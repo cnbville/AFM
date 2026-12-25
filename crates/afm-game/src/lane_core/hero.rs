@@ -387,7 +387,10 @@ fn story(c: &Ctx) -> (String, String) {
     {
         let (a, one, _, _) = t.big(c.lv);
         return (
-            format!("{} years from {a} {one}.", word((last.year - t.year) as usize)),
+            {
+                let n = (last.year - t.year) as usize;
+                format!("{} {} from {a} {one}.", word(n), if n == 1 { "year" } else { "years" })
+            },
             format!("{lead} The {one} came in {}, {}, under {}.", t.year, t.rec(), c.coach_name(t.coach)),
         );
     }

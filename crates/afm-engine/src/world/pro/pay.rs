@@ -569,7 +569,9 @@ pub(crate) fn share_out(w: &mut World, t: usize, short: f64) {
         .iter()
         .filter_map(|&i| {
             let s = w.people[i].pro.as_ref()?.seasons.iter().rev().find(|s| s.year == year)?;
-            (s.pay > 0.0).then_some((i, s.pay))
+            // The playoffs' money is the league's, not the club's.
+            let pay = s.pay - f64::from(s.postseason);
+            (pay > 0.0).then_some((i, pay))
         })
         .collect();
     let all: f64 = men.iter().map(|m| m.1).sum();

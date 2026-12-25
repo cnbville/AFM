@@ -1656,7 +1656,11 @@ fn consider(w: &mut World, id: u32) {
     let mut sc = Scene::new(Kind::Story, d, q);
     sc.a = id as u64;
     sc.stops = stops;
-    sc.place = place(&s);
+    sc.place = if crate::world::stories::seat_team(w).is_some() {
+        place(&s)
+    } else {
+        "At home, your phone on the table.".into()
+    };
     for m in s.cast.iter().take(4) {
         match m.who {
             Who::Player(p) => sc.who.push(scene::Who::Player(p)),

@@ -67,4 +67,4 @@ pub fn flag(g: &Game, cmd: &str, v: &mut Value) {
 
 #[cfg(test)]
 #[path = "calls_tests.rs"]
-mod tests;
+pub(crate) mod tests;

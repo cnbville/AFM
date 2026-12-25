@@ -595,7 +595,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             p.player.train.add_load(load);
             // A high schooler's other sport (topic 10).
             let sport = if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
-                super::offseason::sport_ratio(&p.player, block, d)
+                super::sports::ratio_now(p.sports, block, d)
             } else {
                 None
             };
@@ -742,7 +742,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 return None;
             }
             let kind = super::seat::weak_practice_kind(&mut rng, tw.contact, soft, guard, weak);
-            let weeks = crate::game::sim::injury_weeks(kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
+            let weeks = super::seat::injury_weeks(tier, kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
             let (weeks, _) = crate::game::sim::again_weeks(weak, kind, weeks);
             let days = (weeks * 7.0).round().max(1.0) as i32;
             // A day the team practiced (the six-part day: it shows when

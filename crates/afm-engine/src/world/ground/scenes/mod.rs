@@ -485,8 +485,30 @@ pub fn take_call(w: &mut World, id: u32) -> Result<(String, Option<u32>), String
     let who = w.ground.week.phone.iter().find(|c| c.id == id).map(|c| c.who).ok_or("No such call waiting.")?;
     let before = super::standing::level(w, prog, who);
     let said = week::phone::take(w, id)?;
-    let scene = if w.ground.off { None } else { calls::call_back(w, prog, who, before) };
+    let scene = if w.ground.off { None } else { calls::on_line(w, prog, who, before, true) };
     Ok((said, scene))
+}
+
+/// You ring someone (GR53): when a head coach picks up, or was calling you
+/// back that minute, it plays as the talk it is, once a week a man; a second
+/// call that week is a quick word. What was said, and the scene to open.
+pub fn ring(w: &mut World, who: Who) -> Result<(String, Option<u32>), String> {
+    let prog = week::seat_program(w).ok_or("Ground's week is for a college seat.")?;
+    let before = super::standing::level(w, prog, who);
+    let talked = week::phone::talked(w, who);
+    let c = week::phone::call(w, who)?;
+    let back = match c.reached {
+        week::phone::Reached::Not => return Ok((c.said, None)),
+        week::phone::Reached::Back => true,
+        week::phone::Reached::Up => false,
+    };
+    if w.ground.off {
+        return Ok((c.said, None));
+    }
+    if talked && !back {
+        return Ok((format!("{} You've talked already this week, so it was a quick word.", c.said), None));
+    }
+    Ok((c.said, calls::on_line(w, prog, who, before, back)))
 }
 
 /// A slot the week gave your coordinator: he plays it on his skill and
@@ -686,6 +708,8 @@ pub struct State {
     pub ids: Vec<u32>,
     /// He called you back and you took it (a coach's call, GR14).
     pub back: bool,
+    /// You rang him and he picked up: the call has counted (`phone::call`).
+    pub called: bool,
     /// The talk's topic at a clinic (0 none, 1 your offense, 2 your defense,
     /// 3 recruiting at your place).
     pub topic: u8,

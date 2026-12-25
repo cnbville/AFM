@@ -135,7 +135,9 @@ fn row(w: &World, m: &Mail) -> Value {
     })
 }
 
-/// The inbox list (10b, 10d, 10e, 10f): newest first under day headings.
+/// The inbox list (10b, 10d, 10e, 10f): newest first under day headings. The
+/// mail of the jobs you left keeps to a list of its own (`past`); a search
+/// and your saved mails look through both.
 pub fn list(w: &World, args: &Value) -> Value {
     let Some(c) = &w.career else { return json!({ "rows": [], "unread": 0 }) };
     let show = args.get("show").and_then(Value::as_str).unwrap_or("all");
@@ -145,7 +147,10 @@ pub fn list(w: &World, args: &Value) -> Value {
     let saved = args.get("saved").and_then(Value::as_bool).unwrap_or(false);
     // Mail arrives at its stamp (the six-part day): nothing shows before
     // its hour.
-    let mails: Vec<&Mail> = c.desk.mails.iter().filter(|m| shown(w, m)).collect();
+    let past = args.get("past").and_then(Value::as_bool).unwrap_or(false);
+    let both = saved || !q.is_empty();
+    let all: Vec<&Mail> = c.desk.mails.iter().filter(|m| shown(w, m)).collect();
+    let mails: Vec<&Mail> = all.iter().copied().filter(|m| m.job.is_some() == past).collect();
     let mut counts = vec![0u32; KEYWORDS.len()];
     for m in &mails {
         for (i, n) in counts.iter_mut().enumerate() {
@@ -154,7 +159,7 @@ pub fn list(w: &World, args: &Value) -> Value {
             }
         }
     }
-    let rows: Vec<Value> = mails
+    let rows: Vec<Value> = if both { &all } else { &mails }
         .iter()
         .rev()
         .filter(|m| match show {
@@ -183,7 +188,8 @@ pub fn list(w: &World, args: &Value) -> Value {
         "unread": unread(w),
         "quiet": quiet(w),
         "need": super::needs::count(w),
-        "saved": mails.iter().filter(|m| m.saved).count(),
+        "saved": all.iter().filter(|m| m.saved).count(),
+        "past": all.iter().filter(|m| m.job.is_some()).count(),
         "keywords": KEYWORDS.iter().zip(counts).map(|(k, n)| json!({ "name": k, "count": n })).collect::<Vec<_>>(),
         "notes": notes_count(w),
         "asking": super::asking::count(w),
@@ -748,6 +754,7 @@ fn recap_json(w: &World, r: &Recap) -> Value {
     }
     groups.push(news(Group::Staff));
     groups.push(also("staff", also_title("staff")));
+    groups.push(news(Group::Missed));
     groups.extend(kinds.iter().filter(|k| !matches!(**k, "title" | "fired" | "hire")).map(|k| moments(k)));
     groups.extend([also("lapsed", also_title("lapsed")), also("elsewhere", also_title("elsewhere"))]);
     let groups: Vec<Value> = groups.into_iter().flatten().collect();
@@ -764,7 +771,14 @@ const FOLD_NAMES: usize = 12;
 /// A news group's rows, oldest first (`world::yours`): each named row, and
 /// the lesser ones folded into one when the group runs long.
 fn news_rows(w: &World, r: &Recap, g: afm_engine::world::yours::Group) -> Vec<Value> {
-    let mut list: Vec<&afm_engine::world::yours::News> = r.news.iter().filter(|n| n.group == g).collect();
+    use afm_engine::world::yours::Group;
+    // A target's moment in this recap ("Chose another school") says it with
+    // why and a page to play: his line here would be the same news twice.
+    let played = |n: &afm_engine::world::yours::News| {
+        n.group == Group::Missed
+            && r.reveals.iter().any(|x| x.kind == "miss" && x.about.is_some() && x.about == n.about)
+    };
+    let mut list: Vec<&afm_engine::world::yours::News> = r.news.iter().filter(|n| n.group == g && !played(n)).collect();
     list.sort_by_key(|n| n.at);
     let fold = list.len() > FOLD_PAST && list.iter().filter(|n| n.rank > 0).count() > 1;
     let row = |n: &afm_engine::world::yours::News| {

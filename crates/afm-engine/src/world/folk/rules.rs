@@ -191,6 +191,9 @@ pub enum Response {
     /// He plays while the courts, or the league, run their course (an
     /// arrest).
     Wait,
+    /// Taken back from an indefinite suspension before his court day
+    /// (`arrests::reinstate`).
+    Reinstate,
 }
 
 impl Response {
@@ -209,12 +212,13 @@ impl Response {
             Response::Indefinite => "suspended indefinitely".into(),
             Response::Wait if level == Level::Nfl => "left to the league".into(),
             Response::Wait => "left to the legal process".into(),
+            Response::Reinstate => "reinstated".into(),
         }
     }
     /// Severity, 0 to 6.
     pub(crate) fn severity(self) -> u8 {
         match self {
-            Response::Talk | Response::Council | Response::Wait => 0,
+            Response::Talk | Response::Council | Response::Wait | Response::Reinstate => 0,
             Response::Fine | Response::Running => 1,
             Response::BenchStart => 2,
             Response::BenchGame => 3,
@@ -234,6 +238,30 @@ pub struct Ruling {
     pub response: Response,
     /// A starter or a star at the time.
     pub star: bool,
+}
+
+/// What an answer of yours was over (`Rulebook::answers`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Broke<'a> {
+    Rule(RuleKind),
+    /// An arrest, or its court day. `held`: the games he had sat by then
+    /// (`ArrestRuling::held`).
+    Arrest {
+        charge: &'a str,
+        case: Date,
+        court: bool,
+        held: u8,
+    },
+}
+
+/// One answer of yours to trouble, whichever list keeps it.
+#[derive(Clone, Copy, Debug)]
+pub struct Answer<'a> {
+    pub date: Date,
+    pub id: u32,
+    pub response: Response,
+    pub star: bool,
+    pub over: Broke<'a>,
 }
 
 /// A violation waiting on your answer.
@@ -297,6 +325,37 @@ impl Rulebook {
     }
     pub fn strict(&self, k: RuleKind) -> u8 {
         self.rules.iter().find(|x| x.0 == k).map_or(0, |x| x.1)
+    }
+    /// Every ruling you made, on team rules and on arrests, oldest first.
+    /// The two are kept in lists of their own; whoever reads what you ruled
+    /// reads both here (before, the Rules tab, his record, his talks and
+    /// his family read the team rules' list alone, so a ruling on an arrest
+    /// showed nowhere).
+    pub fn answers(&self) -> Vec<Answer<'_>> {
+        self.answers_where(|_| true)
+    }
+    /// Your rulings on one man, oldest first.
+    pub fn answers_on(&self, id: u32) -> Vec<Answer<'_>> {
+        self.answers_where(|x| x == id)
+    }
+    fn answers_where(&self, who: impl Fn(u32) -> bool) -> Vec<Answer<'_>> {
+        let rules = self.rulings.iter().filter(|r| who(r.id)).map(|r| Answer {
+            date: r.date,
+            id: r.id,
+            response: r.response,
+            star: r.star,
+            over: Broke::Rule(r.kind),
+        });
+        let arrests = self.arrests.iter().filter(|r| who(r.id)).map(|r| Answer {
+            date: r.date,
+            id: r.id,
+            response: r.response,
+            star: r.star,
+            over: Broke::Arrest { charge: &r.charge, case: r.case, court: r.court, held: r.held },
+        });
+        let mut v: Vec<Answer> = rules.chain(arrests).collect();
+        v.sort_by_key(|x| x.date);
+        v
     }
     /// The whole book's weight: number of rules times strictness (the
     /// rules a player can break).
@@ -1030,6 +1089,66 @@ pub(crate) fn rule_due(kind: RuleKind, prior: u8) -> i32 {
     (kind.weight() + prior.min(3)) as i32 - 1
 }
 
+/// Consistency: how many of your past answers to the same offense treated a
+/// star and a backup differently from this one, as this room saw it
+/// (`job::this_job`: your rulings at an earlier job were that room's). An
+/// arrest counts once, by what it came to: a man you took back early sat
+/// the games he sat.
+pub(crate) fn uneven(w: &World, over: &Over, id: u32, star: bool, sev: i32) -> i32 {
+    let here = |d: Date| super::job::this_job(w, d);
+    let past: Vec<(bool, i32)> = match over {
+        Over::Rule(kind, _) => w
+            .folk
+            .rules
+            .rulings
+            .iter()
+            .rev()
+            .filter(|r| here(r.date))
+            .take(30)
+            .filter(|r| r.kind == *kind && r.id != id)
+            .map(|r| (r.star, r.response.severity() as i32))
+            .collect(),
+        Over::Arrest { court, .. } => {
+            let mut seen: Vec<(u32, Date)> = Vec::new();
+            w.folk
+                .rules
+                .arrests
+                .iter()
+                .rev()
+                .filter(|r| here(r.date))
+                .take(30)
+                .filter(|r| r.id != id && r.court == *court)
+                .filter(|r| {
+                    let first = !seen.contains(&(r.id, r.case));
+                    seen.push((r.id, r.case));
+                    first
+                })
+                .map(|r| {
+                    let was = match r.response {
+                        Response::Reinstate => super::arrests::games_sev(r.held as i32),
+                        x => x.severity() as i32,
+                    };
+                    (r.star, was)
+                })
+                .collect()
+        }
+    };
+    past.into_iter()
+        .filter(|&(was_star, was)| (star && !was_star && sev < was) || (!star && was_star && sev > was))
+        .count() as i32
+}
+
+/// Out until you reinstate him or his court day ends it: the one row an
+/// indefinite suspension writes, whether you ruled it in your office or
+/// said it to the press.
+pub(crate) fn out_indefinitely(w: &mut World, id: u32, team: Option<Team>, reason: &str) {
+    offfield::lift(w, id);
+    w.folk.out.retain(|x| x.0 != id);
+    let until = w.today.add(super::arrests::INDEFINITE_DAYS);
+    sit(w, id, until, format!("{} for {reason}", super::arrests::INDEFINITELY), team);
+    talks::mood_event(w, id, Reason::Benched, -0.12);
+}
+
 /// Carries out a ruling: games missed, money, and how he and the room take
 /// it (fairness and consistency, topic 8). `due` is what the offense and
 /// his record call for as the room sees them; `his_due` what he thinks he
@@ -1067,44 +1186,7 @@ pub(crate) fn carry_out(
     // Fair: severity near what the offense and his record call for.
     let gap = sev - his_due;
     let room_gap = sev - due;
-    // Consistency: the same offense, a different answer for a star and a
-    // backup, as this room saw it (`job::this_job`: your rulings at an
-    // earlier job were that room's).
-    let here = |d: Date| super::job::this_job(w, d);
-    let past: Vec<(bool, i32)> = match over {
-        Over::Rule(kind, _) => w
-            .folk
-            .rules
-            .rulings
-            .iter()
-            .rev()
-            .filter(|r| here(r.date))
-            .take(30)
-            .filter(|r| r.kind == *kind && r.id != id)
-            .map(|r| (r.star, r.response.severity() as i32))
-            .collect(),
-        Over::Arrest { court, .. } => w
-            .folk
-            .rules
-            .arrests
-            .iter()
-            .rev()
-            .filter(|r| here(r.date))
-            .take(30)
-            .filter(|r| r.id != id && r.court == *court)
-            .map(|r| (r.star, r.response.severity() as i32))
-            .collect(),
-    };
-    let mut uneven = 0;
-    for (was_star, was) in past {
-        let d = sev - was;
-        if star && !was_star && d < 0 {
-            uneven += 1;
-        }
-        if !star && was_star && d > 0 {
-            uneven += 1;
-        }
-    }
+    let uneven = uneven(w, over, id, star, sev);
     let p = &w.people[i];
     let tr = &p.player.personality.traits;
     let ego = tr.z(Trait::Ego) as f32;
@@ -1220,13 +1302,9 @@ pub(crate) fn carry_out(
             talks::mood_event(w, id, Reason::Benched, -0.06 * left as f32);
         }
         Response::Indefinite => {
-            // Out until you reinstate him, or the court day ends it
-            // (`arrests::court_day`).
-            offfield::lift(w, id);
-            w.folk.out.retain(|x| x.0 != id);
-            let until = w.today.add(super::arrests::INDEFINITE_DAYS);
-            sit(w, id, until, format!("suspended indefinitely for {reason}"), team);
-            talks::mood_event(w, id, Reason::Benched, -0.12);
+            // Out until you reinstate him (`arrests::reinstate`), or the
+            // court day ends it.
+            out_indefinitely(w, id, team, &reason);
         }
         Response::Dismiss => {
             if let Some(t) = team {
@@ -1264,19 +1342,19 @@ pub(crate) fn carry_out(
             }
         }
         Over::Arrest { charge, case, court, held } => {
-            w.folk.rules.arrests.push(super::arrests::ArrestRuling {
-                id,
-                case: *case,
-                charge: charge.clone(),
-                response: resp,
-                date: w.today,
-                star,
-                court: *court,
-                held: *held,
-            });
-            if w.folk.rules.arrests.len() > 120 {
-                w.folk.rules.arrests.remove(0);
-            }
+            super::arrests::keep(
+                w,
+                super::arrests::ArrestRuling {
+                    id,
+                    case: *case,
+                    charge: charge.clone(),
+                    response: resp,
+                    date: w.today,
+                    star,
+                    court: *court,
+                    held: *held,
+                },
+            );
         }
     }
     w.folk.cases.retain(|v| v.id != id || v.scene != s.id);
@@ -1423,7 +1501,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
 /// Whether a discipline meeting's ruling is still to be made: its rule
 /// break's case is open, or its arrest (or court day) has no ruling of
 /// yours yet.
-pub(crate) fn unruled(w: &World, s: &Scene) -> bool {
+pub fn unruled(w: &World, s: &Scene) -> bool {
     match s.kind {
         Kind::Discipline if s.b >= super::arrests::ARREST => super::arrests::unruled(w, s),
         Kind::Discipline => w.folk.cases.iter().any(|v| v.scene == s.id),

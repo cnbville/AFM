@@ -11,6 +11,7 @@ use afm_engine::attributes::{Attr, Category};
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::positions::Position;
 use afm_engine::world::coach::Group;
+use afm_engine::world::folk::Team;
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{
     self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social,
@@ -208,6 +209,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "supp_bid" => (|| {
             let pid = id()?;
             let w = game.wm()?;
+            Team::to_run(w, "A bid in the supplemental draft")?;
             let round = num("round").unwrap_or(0) as u32;
             // A bid lands on the draft's day (`sc::supp::day`): none after
             // 2019, and none once this year's has been held.
@@ -740,7 +742,11 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
         .collect();
     // Board flags.
     let b = &w.scouting.board;
-    let our_rank = b.order.iter().position(|&x| x == id);
+    let our_rank = if matches!(p.stage, Stage::Declared | Stage::College) {
+        board::yours(w).iter().position(|&x| x == id)
+    } else {
+        None
+    };
     let public_rank = if matches!(p.stage, Stage::Declared | Stage::College) {
         board::public_ranks(w).get(&id).copied()
     } else {
@@ -820,6 +826,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
     }))
     .map(|mut v: Value| {
         v["film_now"] = film_now.unwrap_or(Value::Null);
+        v["medical_news"] = json!(sc::med_news::words(w, id));
         v
     })
 }
@@ -852,6 +859,11 @@ pub(crate) fn ask_kinds(w: &World, p: &Person) -> Vec<&'static str> {
         CalLevel::College if p.stage == Stage::College => vec!["Film study", "Call his old staff", "Transcript"],
         _ => Vec::new(),
     };
+    // A tryout and the pre-draft lists are the head coach's
+    // (`Team::to_run`).
+    if w.your_role().is_some() {
+        v.retain(|k| !matches!(*k, "Tryout" | "Private workout" | "Medical recheck"));
+    }
     // Bug 82: you watch his film yourself, today, on your own hours.
     if sc::own::film_cost(w, p.player.id).is_ok() {
         v.insert(0, "Watch his film now");
@@ -893,7 +905,7 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
         _ => None,
     };
     if let Some(list) = list
-        && public::is_prospect(w, person(w, id)?.0)
+        && prospect(w, person(w, id)?.1)
     {
         board_list(w, id, list, true)?;
         return Ok(format!(
@@ -906,6 +918,15 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     // Film your staff studies lands today (`dept::ask_now`).
     if matches!(kind, Kind::Film | Kind::ProFilm) {
         return film_today(w, id, kind, &name);
+    }
+    // Who a club's scouts may speak to: he goes on film instead.
+    if w.seat.is_some_and(|s| s.level == CalLevel::Nfl)
+        && kind == Kind::School
+        && sc::place(w, id).is_some_and(|i| !public::may_speak(w, i))
+    {
+        return Ok(format!(
+            "Your scouts can't speak to {name} or his people yet: he's an underclassman his school hasn't cleared. They'll study his film."
+        ));
     }
     Ok(format!("Done: {} for {name} is on your staff's list.", afm_engine::text::lower(kind.name())))
 }
@@ -1342,6 +1363,7 @@ fn reach_look(w: &mut World, look: &str) -> Result<(), String> {
     if !matches!(readers::seat_staff(w), Some(readers::Staff::Program(_))) {
         return Err("Only a college staff sorts the kids who reach out.".into());
     }
+    Team::to_run(w, "What the staff looks for")?;
     w.scouting.dept.reach_look = if look == "projection" { dept::Look::Projection } else { dept::Look::Now };
     Ok(())
 }
@@ -1421,6 +1443,7 @@ fn assign_targets(w: &World, staff: readers::Staff) -> Vec<Value> {
 }
 
 fn assign(w: &mut World, args: &Value) -> Result<(), String> {
+    Team::to_run(w, "Where the staff works")?;
     let who = args.get("who").and_then(Value::as_u64).ok_or("Missing who.")? as u32;
     let key = args.get("target").and_then(Value::as_str).unwrap_or("");
     // What a state or a group assignment looks for at a college (NR14).
@@ -1450,6 +1473,7 @@ fn assign(w: &mut World, args: &Value) -> Result<(), String> {
 }
 
 fn instruct(w: &mut World, args: &Value) -> Result<(), String> {
+    Team::to_run(w, "What the staff looks for")?;
     let key = args.get("key").and_then(Value::as_str).ok_or("Missing key.")?;
     let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
     let (_, i) = instruction_choices().into_iter().find(|x| x.0 == key).ok_or("Unknown instruction.")?;
@@ -1470,7 +1494,12 @@ fn instruct(w: &mut World, args: &Value) -> Result<(), String> {
 pub fn public_boards(w: &World) -> Value {
     let year = w.year;
     let s = &w.scouting.public;
-    let name = |id: u32| sc::place(w, id).map(|i| row(w, i));
+    // His line, with what's out on his medicals.
+    let name = |id: u32| {
+        let mut r = row(w, sc::place(w, id)?);
+        r["medical"] = json!(sc::med_news::words(w, id));
+        Some(r)
+    };
     let desks: Vec<Value> = w
         .scouting
         .desks
@@ -1542,6 +1571,9 @@ pub fn draft_board(w: &World) -> Reply {
     let t = my_club(w)?;
     let grades = board::seat_grades(w);
     let order = board::ordered(w, &grades);
+    // Where your staff has each man, for the ones you moved.
+    let staff: HashMap<u32, usize> =
+        board::staff_order(&grades).into_iter().enumerate().map(|(k, id)| (id, k + 1)).collect();
     let public = board::public_ranks(w);
     let teams = afm_engine::world::franchise::active_teams_in(w, w.year).len().max(1);
     let b = &w.scouting.board;
@@ -1553,7 +1585,7 @@ pub fn draft_board(w: &World) -> Reply {
     let best_mock = &w.scouting.public.best_mock;
     let rows: Vec<Value> = order
         .iter()
-        .take(400)
+        .take(board::DEPTH)
         .enumerate()
         .filter_map(|(k, &id)| {
             let i = sc::place(w, id)?;
@@ -1566,6 +1598,8 @@ pub fn draft_board(w: &World) -> Reply {
             r["grade_words"] = json!(board::round_words(tier));
             r["public"] = json!(pub_rank.map(|x| x + 1));
             r["limb"] = json!(board::limb(k, pub_rank));
+            r["moved"] = json!(b.place_of(id).is_some());
+            r["staff_rank"] = json!(staff.get(&id));
             r["dnd"] = json!(b.dnd.iter().find(|x| x.0 == id).map(|x| x.1.clone()));
             r["pfa"] = json!(b.pfa.iter().any(|x| x.0 == id));
             r["lists"] = json!(w.scouting.predraft.lists.iter().filter(|x| x.0 == id).map(|x| x.1).collect::<Vec<_>>());
@@ -1617,12 +1651,12 @@ fn undrafted_pool(w: &World) -> f64 {
 
 fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     let grades = board::seat_grades(w);
     if !grades.contains_key(&id) {
         return Err("He isn't on your board.".into());
     }
-    let mut order = board::ordered(w, &grades);
     w.scouting.board.for_year(year);
     if let Some(tier) = args.get("tier").and_then(Value::as_u64) {
         let b = &mut w.scouting.board;
@@ -1630,18 +1664,18 @@ fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
         b.tiers.push((id, (tier as u8).clamp(1, 8)));
     }
     if let Some(to) = args.get("to").and_then(Value::as_u64) {
-        order.retain(|&x| x != id);
-        let to = (to as usize).saturating_sub(1).min(order.len());
-        order.insert(to, id);
-        // Your order is kept for the top 400.
-        order.truncate(400);
-        w.scouting.board.order = order;
+        board::place(w, id, Some((to as usize).saturating_sub(1)))?;
+    }
+    // Back to where your staff's reports have him.
+    if args.get("back").and_then(Value::as_bool) == Some(true) {
+        board::place(w, id, None)?;
     }
     Ok(())
 }
 
 fn board_dnd(w: &mut World, id: u32, on: bool, why: &str) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     w.scouting.board.for_year(year);
     let b = &mut w.scouting.board;
@@ -1656,6 +1690,7 @@ fn board_dnd(w: &mut World, id: u32, on: bool, why: &str) -> Result<(), String> 
 
 fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     w.scouting.board.for_year(year);
     let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
@@ -1676,22 +1711,42 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// The day your staff fills the places you left open on a list, while it's
-/// still ahead: the visits' deadline, and the combine for the interviews.
+/// A prospect of the coming draft, who can go on your board and your
+/// pre-draft lists.
+pub(crate) fn prospect(w: &World, p: &Person) -> bool {
+    w.person_at(p.player.id).is_some_and(|i| public::on_board(w, i))
+}
+
+/// When your staff fills the places you left open on a list, while it's
+/// still ahead: a few visits a week from the first pro day to the deadline,
+/// and the interviews at the combine.
 fn staff_fills(w: &World, list: u8) -> Option<String> {
     let day = match list {
-        predraft::LIST_VISIT => w.dates.top30_deadline,
+        predraft::LIST_VISIT if public::draft_year(w) == w.year && w.today >= w.dates.pro_days.0 => {
+            let day = w.dates.top30_deadline;
+            return (w.today < day).then(|| format!("a few a week until {}", date_text(day)));
+        }
+        predraft::LIST_VISIT => w.dates.pro_days.0,
         predraft::LIST_INTERVIEW => w.dates.combine_start,
         _ => return None,
     };
     // In the fall this year's day has passed and the next draft's is ahead.
     if w.today < day {
-        Some(format!("on {}", date_text(day)))
+        Some(format!("{} {}", if list == predraft::LIST_VISIT { "a few a week from" } else { "on" }, date_text(day)))
     } else if public::draft_year(w) > w.year {
         Some("in the spring".into())
     } else {
         None
     }
+}
+
+/// Whether he has been in on one of your top-30 visits this spring.
+fn came(w: &World, t: usize, id: u32) -> bool {
+    use afm_engine::world::pro::scouts::LookKind;
+    w.clubs
+        .get(t)
+        .and_then(|c| c.files.get(&id))
+        .is_some_and(|f| f.iter().any(|l| l.kind == LookKind::Visit && l.date <= w.today && l.date.year() == w.year))
 }
 
 /// Sandbox mode lifts a pre-draft list's cap: the league's visit and
@@ -1701,13 +1756,31 @@ fn list_lifted(w: &World, list: u8) -> bool {
     w.sandbox(if list <= predraft::LIST_INTERVIEW { Switch::ContactRules } else { Switch::StaffTime })
 }
 
+/// The men your staff has invited who aren't on your own visit list.
+fn staff_visits(w: &World) -> usize {
+    let Ok(t) = my_club(w) else { return 0 };
+    let mine = predraft::seat_list(w, t, predraft::LIST_VISIT);
+    afm_engine::world::pro::scout_year::invited(w, t).iter().filter(|id| !mine.contains(id)).count()
+}
+
+/// The places taken on a pre-draft list by everyone but `id`: your names,
+/// and on the visits the men your staff has invited.
+fn places_taken(w: &World, list: u8, id: u32) -> usize {
+    let on = w.scouting.predraft.lists.iter().filter(|x| x.1 == list && x.0 != id).count();
+    on + if list == predraft::LIST_VISIT { staff_visits(w) } else { 0 }
+}
+
 fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let list = list.min(3);
     let cap = predraft::list_cap(list, w.year);
     let lifted = list_lifted(w, list);
-    let taken = w.scouting.predraft.lists.iter().filter(|x| x.1 == list && x.0 != id).count();
+    let taken = places_taken(w, list, id);
     if on && !lifted && taken >= cap {
+        if list == predraft::LIST_VISIT && staff_visits(w) > 0 {
+            return Err(format!("All {cap} of your visits are used or booked."));
+        }
         return Err(format!(
             "Your {} list is full ({cap}).",
             afm_engine::text::lower(predraft::LIST_NAMES[list as usize])
@@ -1993,6 +2066,22 @@ pub fn predraft_view(w: &World) -> Reply {
             }))
         })
         .collect();
+    // Clubs' medical worries that came out, the most talked about first.
+    let mut hurt: Vec<(usize, u32)> = Vec::new();
+    for m in &pd.medicals {
+        match hurt.iter_mut().find(|h| h.1 == m.player) {
+            Some(h) => h.0 += 1,
+            None => hurt.push((1, m.player)),
+        }
+    }
+    hurt.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let medicals: Vec<Value> = hurt
+        .iter()
+        .filter_map(|&(_, id)| {
+            let i = sc::place(w, id)?;
+            Some(json!({ "player": row(w, i), "said": sc::med_news::words(w, id)? }))
+        })
+        .collect();
     let refuses: Vec<Value> = pd
         .refuses
         .iter()
@@ -2010,11 +2099,12 @@ pub fn predraft_view(w: &World) -> Reply {
                 .filter_map(|x| {
                     let i = sc::place(w, x.0)?;
                     let mut r = row(w, i);
+                    r["came"] = json!(k == predraft::LIST_VISIT && came(w, t, x.0));
                     r["declined"] = json!(k == predraft::LIST_VISIT && predraft::declines(w, i, t));
                     Some(r)
                 })
                 .collect();
-            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids, "fills": staff_fills(w, k) })
+            json!({ "k": k, "name": predraft::LIST_NAMES[k as usize], "cap": predraft::list_cap(k, w.year), "lifted": list_lifted(w, k), "rows": ids, "fills": staff_fills(w, k), "staff": if k == predraft::LIST_VISIT { staff_visits(w) } else { 0 } })
         })
         .collect();
     let dates = &w.dates;
@@ -2031,7 +2121,7 @@ pub fn predraft_view(w: &World) -> Reply {
         ["The draft", date_text(dates.draft[0].date)],
     ]);
     Ok(
-        json!({ "choices": choices, "leaks": leaks, "refuses": refuses, "lists": lists, "calendar": cal, "board": draft_board(w)? }),
+        json!({ "choices": choices, "leaks": leaks, "medicals": medicals, "refuses": refuses, "lists": lists, "calendar": cal, "board": draft_board(w)? }),
     )
 }
 

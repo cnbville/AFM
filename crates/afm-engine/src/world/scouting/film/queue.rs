@@ -111,10 +111,14 @@ pub(crate) fn week(w: &mut World, d: Date) {
             let dt = &w.dates;
             let spring = (2..=4).contains(&d.parts().1) && d < dt.draft[0].date;
             if spring {
-                // The board's prospects nobody senior has seen yet.
-                let order: Vec<u32> = w.scouting.board.order.iter().copied().take(80).collect();
-                let mut ids: Vec<u32> =
-                    if order.is_empty() { w.scouting.dept.my_players.iter().map(|f| f.id).collect() } else { order };
+                // The prospects you follow and the top of your board, those
+                // nobody senior has seen yet.
+                let mut ids: Vec<u32> = w.scouting.dept.my_players.iter().map(|f| f.id).collect();
+                for id in super::super::board::yours(w).into_iter().take(80) {
+                    if !ids.contains(&id) {
+                        ids.push(id);
+                    }
+                }
                 ids.retain(|&id| {
                     super::super::place(w, id)
                         .is_some_and(|i| matches!(w.people[i].stage, Stage::College | Stage::Declared))

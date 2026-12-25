@@ -62,7 +62,7 @@
 .fo-form label:has(input[type="range"]) { grid-template-columns: 1fr auto; align-items: center; }
 .fo-form label:has(input[type="range"]) input { grid-column: 1; }
 .fo-form label:has(input[type="range"]) b { grid-column: 2; grid-row: 2; color: var(--fg); font-size: 13px; letter-spacing: 0; font-variant-numeric: tabular-nums; min-width: 40px; text-align: right; }
-.fo-form input[type="number"], .fo-cond input {
+.fo-form input[type="number"], .fo-tcond input[type="number"] {
   border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 13.5px; text-transform: none; letter-spacing: 0; font-weight: 600;
 }
 .fo .panel > st-menu { justify-self: start; }
@@ -87,23 +87,6 @@
 .fo-request .sub { margin-top: 4px; font-size: 12.5px; line-height: 1.45; }
 .fo-request .st-actions { max-width: 100%; gap: 8px; flex-wrap: wrap; }
 .fo-request st-menu { max-width: min(100%, 240px); }
-.fo-builder > h2 st-menu { margin-left: 6px; }
-.fo-sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.fo-sides > div { display: grid; gap: 8px; min-width: 0; }
-st-table.fo-tradelist { --st-table-max: 340px; --st-table-on: color-mix(in oklab, var(--accent) 16%, transparent); }
-.fo-tradelist input, .fo-pickbox input { accent-color: var(--accent); }
-.fo-pickbox { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 6px; border-radius: 999px; cursor: pointer; border: 1px solid transparent; }
-.fo-pickbox:hover { background: var(--fill-1); }
-.fo-pickbox.on { border-color: var(--edge); background: var(--fill-2); }
-.fo-pickbox input { margin: 0; }
-.fo-pickbox > small { color: var(--fg3); font-size: 11px; font-variant-numeric: tabular-nums; }
-.fo-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--fg2); padding: 10px 12px; border-radius: 14px; background: var(--fill-1); }
-.fo-cond input[type="number"] { width: 64px; }
-.fo-call { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--fill-1); }
-.fo-call + .fo-call { margin-top: 2px; }
-.fo-call b { display: block; font-size: 13.5px; }
-.fo-call small { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--fg2); font-size: 12px; margin-top: 4px; }
-
 /* Choices in the game's question box. */
 .fo-choices { display: grid; gap: 8px; }
 .fo-choice { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--hair); cursor: pointer; }
@@ -112,4 +95,160 @@ st-table.fo-tradelist { --st-table-max: 340px; --st-table-on: color-mix(in oklab
 .fo-choice b { display: block; font-size: 13.5px; }
 .fo-choice small { display: block; color: var(--fg3); font-size: 12px; margin-top: 2px; line-height: 1.4; }
 
-@media (max-width: 1100px) { .fo-sides { grid-template-columns: 1fr; } }
+/* The trade screen (NFL-003, the approved round 4 layout): the heading with
+   its tabs, two club boards side by side (cap, what goes, picks as tickets,
+   players as cards), the GM's answer and the tray under both. Each board
+   takes its club's colour from --fo-tm. */
+.fo-trades { gap: 14px; }
+.fo-thead { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; min-height: 58px; border-bottom: 1px solid var(--hair); }
+.fo-thead .h1 { line-height: 1; }
+.fo-thead > .st-tabs { align-self: stretch; }
+.fo-thead > small { color: var(--fg2); font-size: 13px; }
+.fo-thead > .st-switch { align-self: center; }
+.fo-tfill { flex: 1; }
+.fo-tquiet { border: 0; background: none; color: var(--fg2); font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 10px; cursor: pointer; border-radius: 8px; }
+.fo-tquiet:hover:not(:disabled) { color: var(--fg); background: var(--fill-1); }
+.fo-tquiet:disabled { opacity: .4; cursor: default; }
+.fo-tfind { color: var(--fg); font-size: 13px; }
+.fo-tline { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fo-tline h3 { font-size: 15px; font-weight: 700; margin-right: 6px; }
+.fo-ttag { display: inline-flex; align-items: center; font-size: 10px; font-weight: 800; letter-spacing: .05em; padding: 1px 6px; border-radius: 6px; background: var(--fill-2); color: var(--fg2); margin-left: 6px; vertical-align: 1px; white-space: nowrap; font-style: normal; }
+.fo-ttag.gold { background: color-mix(in oklab, var(--gold) 18%, transparent); color: var(--gold); }
+.fo-ttag.bad { background: color-mix(in oklab, var(--live) 22%, transparent); color: color-mix(in oklab, var(--live) 60%, var(--fg)); }
+.fo-ttag.blue { background: color-mix(in oklab, #5b8ad6 24%, transparent); color: color-mix(in oklab, #5b8ad6 50%, var(--fg)); margin-left: 0; }
+.fo-tbanner { gap: 4px; box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 1px var(--hair); }
+.fo-tbanner small { color: var(--fg2); }
+.fo-tpair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.fo-tpair.shut .fo-tboard { opacity: .7; }
+.fo-tboard {
+  --fo-tone: color-mix(in oklab, var(--fo-tm) 52%, var(--raised));
+  --fo-bg: color-mix(in oklab, var(--fo-tm) 22%, var(--raised));
+  --fo-ink: color-mix(in oklab, var(--fo-tm) 30%, var(--fg));
+  gap: 14px; align-content: start;
+}
+.fo-tclub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; }
+.fo-tname { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.fo-tname h2 { font-size: 17px; font-weight: 750; line-height: 1.25; }
+.fo-tname small { display: block; color: var(--fg2); font-size: 12px; margin-top: 2px; }
+.fo-tname st-menu { font-size: 15px; }
+.fo-tlimit { font-size: 12px; color: var(--fg2); text-align: right; min-width: 170px; }
+.fo-tlimit b { color: var(--fg); font-weight: 600; }
+.fo-tlimit .fo-bar { height: 4px; margin: 6px 0 0; }
+.fo-tlimit .fo-bar i { background: var(--fg2); opacity: .66; }
+.fo-tfig { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--fill-1); color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.fo-tfig:hover { background: var(--fill-2); }
+.fo-tfig > span { display: grid; gap: 2px; min-width: 0; }
+.fo-tfig > span + span { border-left: 1px solid var(--hair); padding-left: clamp(12px, 2vw, 36px); }
+.fo-tfig .st-label { color: var(--fg2); white-space: nowrap; }
+.fo-tfig b { font-size: 26px; font-stretch: 68%; font-weight: 800; line-height: 1.07; font-variant-numeric: tabular-nums; }
+.fo-tfig b.up { color: var(--good); }
+.fo-tfig b.neg, .fo-tnext b.neg { color: var(--live); }
+.fo-tfig > i { color: var(--fg3); font-style: normal; font-size: 18px; }
+.fo-tnext { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 0 14px; font-size: 12px; color: var(--fg2); }
+.fo-tnext b { color: var(--fg); font-weight: 650; font-variant-numeric: tabular-nums; }
+.fo-tnext b.up { color: var(--good); }
+.fo-tyr { font-weight: 800; letter-spacing: .1em; font-size: 10.5px; color: var(--fg3); }
+
+/* What goes from one club. */
+.fo-tstrip { display: flex; align-items: center; gap: 12px; min-height: 83px; padding: 9px 13px; border-radius: 14px; background: var(--fo-bg); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fo-ink) 20%, transparent); }
+.fo-tstrip.many { flex-wrap: wrap; align-content: center; padding-block: 10px; }
+.fo-tside { display: grid; gap: 2px; flex: none; padding-right: 2px; }
+.fo-tside .st-label { color: var(--fo-ink); }
+.fo-tside strong { font-stretch: 68%; font-size: 23px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fo-tnone { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 58px; border: 1px dashed var(--edge); border-radius: 10px; color: var(--fg2); font-size: 13px; }
+.fo-tslot { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; min-height: 58px; padding: 7px 12px; border-radius: 10px; background: var(--fo-tone); box-shadow: inset 0 0 0 1px var(--hair); }
+.fo-tslot > b { font-size: 26px; font-weight: 800; font-stretch: 68%; padding-right: 12px; border-right: 1px dashed var(--edge); }
+.fo-tslot > span { display: grid; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.fo-tslot small { color: var(--fg2); font-size: 12px; font-weight: 500; }
+.fo-tslot::before, .fo-tslot::after { content: ""; position: absolute; left: 40px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--fo-bg); }
+.fo-tslot::after { top: auto; bottom: -4px; }
+.fo-tward { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.fo-tward b { display: block; font-size: 16px; }
+.fo-tward small { display: block; color: var(--fg2); font-size: 12.5px; margin-top: 2px; }
+.fo-tchip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 4px 4px 6px; border-radius: 10px; background: var(--fo-tone); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; font-weight: 700; }
+.fo-tchip small { color: var(--fg2); font-weight: 500; font-size: 11.5px; }
+.fo-tchip > b { font-stretch: 68%; font-size: 20px; font-weight: 800; padding: 0 4px; }
+.fo-tx { margin-left: auto; padding: 2px 6px; border: 0; background: none; color: var(--fg2); font: inherit; font-size: 18px; line-height: 1; cursor: pointer; border-radius: 6px; }
+.fo-tx:hover { color: var(--fg); background: var(--fill-1); }
+
+/* Draft picks as tickets. */
+.fo-tdraft { display: grid; gap: 10px; }
+.fo-tstubs { display: grid; grid-template-columns: repeat(var(--fo-n), minmax(0, 1fr)); gap: 8px; }
+.fo-tstub { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 96px; padding: 8px 0 13px; border: 0; border-radius: 10px; background: var(--fill-1); color: var(--fg); font: inherit; line-height: 1.05; cursor: pointer; box-shadow: inset 0 0 0 1px var(--hair), inset 0 -7px 0 var(--fo-tm); }
+.fo-tstub:hover { background: var(--fill-2); }
+.fo-tstub b { font-stretch: 68%; font-weight: 800; font-size: 24px; }
+.fo-tstub small { font-size: 11.5px; font-weight: 550; color: var(--fg2); }
+.fo-tstub small i { font-style: normal; font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.fo-tstub::before, .fo-tstub::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: -5px; width: 12px; height: 10px; border-radius: 50%; background: var(--raised); box-shadow: 0 -1px 0 var(--hair); }
+.fo-tstub::after { top: -5px; bottom: auto; box-shadow: 0 1px 0 var(--hair); }
+.fo-tstub.on { background: color-mix(in oklab, var(--gold) 9%, var(--fill-1)); box-shadow: inset 0 0 0 1.5px var(--gold), inset 0 -7px 0 var(--fo-tone); }
+.fo-tstub.on b { color: var(--gold); }
+.fo-tstub.on::before { box-shadow: 0 -1.5px 0 var(--gold); }
+.fo-tstub.on::after { box-shadow: 0 1.5px 0 var(--gold); }
+
+/* Players as cards. */
+.fo-tplayers { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--hair); min-width: 0; }
+.fo-tsearch { flex: 1; min-width: 120px; height: 32px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); color: var(--fg); font: inherit; font-size: 12.5px; }
+.fo-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 7px; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
+.fo-tgrid > .st-empty { grid-column: 1 / -1; }
+.fo-tcard { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px 0 2px; border-radius: 11px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; cursor: pointer; }
+.fo-tcard[hidden] { display: none; }
+.fo-tcard:hover { background: var(--fill-2); }
+.fo-tcard > div { min-width: 0; }
+.fo-tcard b { display: block; font-size: 14px; line-height: 1.28; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fo-tcard small { display: block; color: var(--fg2); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+.fo-tcard em { display: block; font-style: normal; white-space: nowrap; }
+.fo-tcard.on { background: color-mix(in oklab, var(--gold) 8%, var(--fill-1)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 55%, transparent); }
+.fo-tcard.off { opacity: .5; cursor: not-allowed; }
+.fo-tcard.flat { cursor: default; min-height: 64px; padding-right: 12px; }
+.fo-tcard.flat .st-actions { margin-left: auto; }
+.fo-tplus { display: grid; place-items: center; flex: none; width: 24px; height: 24px; margin-left: auto; border-radius: 8px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); font-size: 16px; }
+.fo-tcard.on .fo-tplus { color: var(--gold); background: none; box-shadow: none; }
+
+/* Under the boards: the answer, the condition and the tray. */
+.fo-tbottom { display: grid; gap: 10px; }
+.fo-tans { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 18px; border-radius: 18px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hair); animation: st-rise .4s var(--ease) both; }
+.fo-tans.yes { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--good) 45%, transparent); background: color-mix(in oklab, var(--good) 7%, var(--raised)); }
+.fo-tans.counter { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 45%, transparent); background: color-mix(in oklab, var(--gold) 7%, var(--raised)); }
+.fo-tans.no { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--live) 40%, transparent); background: color-mix(in oklab, var(--live) 7%, var(--raised)); }
+.fo-tans q { font-size: 15px; font-weight: 650; }
+.fo-tans small { display: block; color: var(--fg2); font-size: 12px; margin-top: 2px; }
+.fo-tcond { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 18px; font-size: 13px; color: var(--fg2); }
+.fo-tcond b { color: var(--fg); }
+.fo-tcond input[type="number"] { width: 64px; }
+.fo-ttray { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 64px; padding: 12px 18px; }
+.fo-tbal { display: flex; align-items: center; gap: 14px; }
+.fo-tbal b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fo-tbal > span:not(.st-label) { color: var(--fg2); }
+.fo-tsep { border-left: 1px solid var(--hair); border-radius: 0; padding-left: 18px; }
+.fo-tstop { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: color-mix(in oklab, var(--live) 60%, var(--fg)); }
+.fo-tstop::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+
+/* Calls, the block and history. */
+.fo-tlist { display: grid; gap: 10px; align-content: start; }
+.fo-tlist h2 { font-size: 15px; font-weight: 700; }
+.fo-ttwo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.fo-tcall { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.5fr) auto; gap: 18px; align-items: center; padding: 14px 18px; border-radius: 16px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hair); }
+.fo-tcall.done { opacity: .55; }
+.fo-tcall small { display: block; color: var(--fg2); font-size: 12px; margin-top: 2px; }
+.fo-tfor { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fo-thist { display: grid; grid-template-columns: 110px 1fr; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--hair); font-size: 13.5px; line-height: 1.5; }
+.fo-thist > span:first-child { color: var(--fg2); font-size: 12.5px; }
+.fo-tconds { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+.fo-tconds small { display: block; color: var(--fg2); font-size: 12px; }
+
+/* The cap breakdown, over the screen. */
+.overlay .box.fo-tsheet { width: min(860px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; }
+.fo-tsheet h2 { font-size: 17px; font-weight: 750; }
+.fo-tsheet p { font-size: 12.5px; line-height: 1.55; }
+.fo-tbreak { display: grid; align-content: start; }
+.fo-tbreak h3 { font-size: 15px; font-weight: 700; }
+.fo-tbreak h4 { font-size: 10.5px; letter-spacing: .11em; text-transform: uppercase; color: var(--fg3); font-weight: 800; margin: 16px 0 2px; }
+.fo-tmoney { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--hair); font-size: 13px; color: var(--fg2); }
+.fo-tmoney b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.fo-tmoney.sub { padding-left: 14px; font-size: 12.5px; }
+.fo-tmoney.sub b { font-weight: 600; }
+.fo-tmoney.total { color: var(--fg); font-weight: 700; }
+
+@media (max-width: 1150px) { .fo-tpair, .fo-ttwo { grid-template-columns: 1fr; } .fo-tcall { grid-template-columns: auto 1fr; } }
+

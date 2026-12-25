@@ -333,6 +333,8 @@ fn college_world(season: i32) -> (crate::world::World, usize) {
     }
     crate::world::pro::rebuild(&mut w);
     w.add_class_aged(18);
+    // The season itself too: a division's own rules read the year.
+    w.year = season;
     w.rules = w.changes.rules(season);
     let c = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
     (w, c)

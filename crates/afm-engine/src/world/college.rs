@@ -252,6 +252,11 @@ pub(crate) struct CollegeSeason {
     /// morning of a career that starts before it (minor bug 426).
     #[serde(default)]
     pub settled: Option<Date>,
+    /// The men of the teams still playing whom that count left without a
+    /// season (a redshirt kept, a hardship): their rosters list them as
+    /// before it until the team is done (`eligibility::class_now`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sat: Vec<u32>,
     /// Regular-season wins and losses already credited to head coaches.
     pub credited: Vec<(u32, u32)>,
     /// Titles already credited to a head coach who left before the season
@@ -269,6 +274,13 @@ pub(crate) struct CollegeSeason {
     pub honor_teams: Vec<super::honor_teams::HonorTeams>,
     /// Teams in a bowl or playoff game.
     pub bowl_teams: HashSet<usize>,
+    /// The bowls' guests of the last few seasons (`bowls::book`), so none
+    /// has the same team three years in a row.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bowl_book: Vec<super::bowls::Visit>,
+    /// The bowl places turned down this December, and who plays instead.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub turned_down: Vec<super::bowls::TurnedDown>,
     /// Each rivalry's record so far (A28), by index into `RIVALRIES`,
     /// carried from season to season.
     pub series: Vec<Series>,
@@ -397,12 +409,15 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         champions: [None; DIVISION_COUNT],
         finished: false,
         settled: None,
+        sat: Vec::new(),
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
         finalists: Vec::new(),
         honor_teams: Vec::new(),
         bowl_teams: HashSet::new(),
+        bowl_book: super::bowls::book(w),
+        turned_down: Vec::new(),
         series,
         rivalry_of,
         academy_holder: w.college_prev.as_ref().and_then(|c| c.academy_holder),
@@ -716,16 +731,18 @@ fn camp_redshirt(p: &super::Person) -> bool {
         && !p.cal.academic_sit
 }
 
-/// The camp redshirts a staff keeps off the field today (F14). Before 2018
-/// any game cost a redshirt his year, so a staff did not play one; from
-/// 2018 it plays him in up to four games and stops there (settle_eligibility).
-/// A redshirt whose year is already gone, or who still has games under the
-/// four-game rule, costs nothing today and is never held. When absences
+/// The camp redshirts a staff keeps off the field today (F14). Where any
+/// game costs a redshirt his year a staff does not play one; where the
+/// division gives him free games (`eligibility::free_games`) it plays him in
+/// those and stops there (settle_eligibility). A redshirt whose year is
+/// already gone, or who still has free games, costs nothing today and is
+/// never held. The NAIA counts any playoff game as a season, so there a
+/// redshirt has none left once its bracket is drawn. When absences
 /// leave his position short of its two-deep even with those, the best of
 /// the rest play, only as many as fill it, whatever it costs (pulling the
 /// redshirt).
 pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
-    let four = w.rules.four_game_redshirt;
+    let naia_playoffs = cs.brackets.iter().any(|b| b.division == Division::NAIA);
     // Each program on its own, on all cores (world speed lane): the set is
     // the same whatever the order.
     let held: Vec<Vec<u32>> = w
@@ -733,13 +750,13 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
         .par_iter()
         .map(|prog| {
             let mut held = Vec::new();
-            // Five years to play five (S11): every year counts, so nobody is
-            // held out to save one.
-            if super::eligibility::five_in_five(w.year, prog.division) {
+            // Five years to play five (S11), and Division III: every year
+            // counts, so nobody is held out to save one.
+            if super::eligibility::every_year_counts(w.year, prog.division) {
                 return held;
             }
             let mut able = [0usize; crate::positions::POSITION_COUNT];
-            let mut planned: Vec<(crate::positions::Position, f64, u32)> = Vec::new();
+            let mut planned: Vec<(crate::positions::Position, f64, u32, u32)> = Vec::new();
             for &i in &prog.roster {
                 let p = &w.people[i];
                 if p.stage != Stage::College
@@ -749,7 +766,8 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
                     continue;
                 }
                 if camp_redshirt(p) {
-                    planned.push((p.player.position, p.player.overall(), p.player.id));
+                    let free = super::eligibility::free_games_of(p, w.year, prog.division);
+                    planned.push((p.player.position, p.player.overall(), p.player.id, free));
                 } else {
                     able[p.player.position.index()] += 1;
                 }
@@ -757,14 +775,15 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             if planned.is_empty() {
                 return held;
             }
-            // First those who cost nothing today: the year already counts (any
-            // game before 2018, five or more from 2018), or games are left
-            // under the four-game rule.
+            // First those who cost nothing today: the year already counts
+            // (more games than his division lets him have), or free games
+            // are left.
             let mut rest = Vec::new();
-            for (pos, ov, id) in planned {
+            for (pos, ov, id, free) in planned {
                 let games = cs.snaps.get(&id).map_or(0, |s| s.1);
-                let gone = games > 0 && (!four || games > 4);
-                if gone || (four && games < 4) {
+                let gone = games > free;
+                let left = games < free && !(naia_playoffs && prog.division == Division::NAIA);
+                if gone || left {
                     able[pos.index()] += 1;
                 } else {
                     rest.push((pos, ov, id));
@@ -1818,7 +1837,7 @@ pub(crate) fn division_poll_of(cs: &CollegeSeason, division: Division) -> Option
 /// The order selection day reads by era: the committee's ranking (2014
 /// on), the BCS standings (1998-2013) or the AP poll (before), each with
 /// the teams below its top 25 in order of the power rating.
-fn selection_order(w: &World) -> Vec<usize> {
+pub(crate) fn selection_order(w: &World) -> Vec<usize> {
     let kind = match w.rules.cfb_postseason {
         CfbPostseason::PollsOnly => PollKind::Ap,
         CfbPostseason::Bcs => PollKind::Bcs,
@@ -2810,15 +2829,6 @@ pub(crate) fn selection_day(w: &mut World) {
         g.kickoff = (16, 0);
         g
     };
-    // Best eligible team left from a conference ("any" = anyone).
-    let pick = |conf: &str, taken: &HashSet<usize>, min_wins: u32| -> Option<usize> {
-        ranked.iter().copied().find(|&t| {
-            eligible(t)
-                && !taken.contains(&t)
-                && cs.results[t].wins >= min_wins
-                && (conf == "any" || w.programs[t].conference == conf)
-        })
-    };
     match rules.cfb_postseason {
         CfbPostseason::PollsOnly => {
             // The Bowl Alliance: #1 against #2 unless one is bound to the Rose.
@@ -2958,48 +2968,19 @@ pub(crate) fn selection_day(w: &mut World) {
             }
         }
     }
-    // The other bowls under their tie-ins (best eligible team left from each
-    // tie-in conference; teams with five wins fill the last places).
-    let bowls: Vec<usize> = (0..BOWLS.len()).filter(|&k| BOWLS[k].first <= season).collect();
-    for pass_wins in [6u32, 5] {
-        for &k in &bowls {
-            let bw = &BOWLS[k];
-            if used_bowls.contains(bw.name) {
-                continue;
-            }
-            let a = pick(bw.ties[0], &taken, pass_wins)
-                .or_else(|| (bw.ties[0] != "any").then(|| pick("any", &taken, pass_wins)).flatten());
-            let Some(a) = a else { continue };
-            taken.insert(a);
-            let b = pick(bw.ties[1], &taken, pass_wins)
-                .filter(|&b| w.programs[b].conference != w.programs[a].conference)
-                .or_else(|| {
-                    ranked.iter().copied().find(|&t| {
-                        eligible(t)
-                            && !taken.contains(&t)
-                            && cs.results[t].wins >= pass_wins
-                            && w.programs[t].conference != w.programs[a].conference
-                    })
-                });
-            let Some(b) = b else {
-                taken.remove(&a);
-                continue;
-            };
-            taken.insert(b);
-            let date = match bw.day {
-                Some(d) => y.bowl_season.0.add(d),
-                None => {
-                    if bw.name == "Rose Bowl" || bw.name == "Sugar Bowl" {
-                        jan1
-                    } else {
-                        jan1.add(-1)
-                    }
-                }
-            };
-            games.push(mk_bowl(bw.name, a, b, date));
-            used_bowls.insert(bw.name);
-        }
-    }
+    // The other bowls, each in its turn, with their leagues' teams (`bowls`).
+    let open: Vec<usize> =
+        (0..BOWLS.len()).filter(|&k| BOWLS[k].first <= season && !used_bowls.contains(BOWLS[k].name)).collect();
+    let draw = super::bowls::Draw::new(w, cs, &ranked, &pos);
+    games.extend(super::bowls::games(&draw, &open, &mut taken, |k, a, b| {
+        let bw = &BOWLS[k];
+        let date = match bw.day {
+            Some(d) => y.bowl_season.0.add(d),
+            None if bw.name == "Rose Bowl" || bw.name == "Sugar Bowl" => jan1,
+            None => jan1.add(-1),
+        };
+        mk_bowl(bw.name, a, b, date)
+    }));
     // The Celebration Bowl: SWAC and MEAC champions (FCS, since 2015).
     if season >= CELEBRATION_BOWL.2 {
         let fcs_champ = |conf: &str| {
@@ -3042,6 +3023,25 @@ pub(crate) fn selection_day(w: &mut World) {
         }
         w.calendar.post(e);
     }
+    // The committee's reason, when it is a lost quarterback.
+    let field: Vec<usize> = brackets.first().map_or(Vec::new(), |b| b.seed.keys().copied().collect());
+    if !field.is_empty()
+        && let Some((t, id)) = super::polls::snubbed_for_qb(w, &ranked, &field, 4)
+        && let Some(i) = super::folk::person(w, id)
+    {
+        let (name, qb) = (w.programs[t].real_name.clone(), w.people[i].name.clone());
+        let r = &w.college.as_ref().unwrap().results[t];
+        let text = format!(
+            "{name} ({}-{}) misses the playoff: the committee weighed the loss of its quarterback, {qb}.",
+            r.wins, r.losses
+        );
+        w.calendar.post(
+            Event::new(w.today, CalLevel::College, Kind::News, Loudness::Medium, text)
+                .program(t)
+                .person(id, &qb)
+                .school_link(t, &name),
+        );
+    }
     let cs = w.college.as_mut().unwrap();
     for g in games {
         cs.bowl_teams.insert(g.home);
@@ -3067,32 +3067,55 @@ pub(crate) fn no_season_left(p: &super::Person, division: Division, season: i32)
     super::eligibility::seasons_after(p, division, season) == 0
 }
 
-/// Bowl opt-outs (topic 3.2): players with high draft grades skip minor
-/// bowls, rarely playoff games, from their draft read, personality and what
-/// is at stake. Only players headed to the draft opt out: a senior in his
-/// last season, or an underclassman whose plan is to declare, who declares
-/// with it. Selection Day's afternoon runs it, once the bowls are set and
-/// this December's reads are in (from 2027 both come that same Sunday).
-/// Proposed, not confirmed: the chances below; opt-outs began around 2016
-/// and became common from 2018.
+/// How common sitting out a bowl was: nobody before Christian McCaffrey and
+/// Leonard Fournette made it news in December 2016, then more every year to
+/// dozens a December from 2020 (proposed, not confirmed: the shares of the
+/// full rates below).
+fn opt_out_era(season: i32) -> f64 {
+    match season {
+        ..=2015 => 0.002,
+        2016 => 0.05,
+        2017 => 0.15,
+        2018 => 0.3,
+        2019 => 0.45,
+        2020 | 2021 => 0.8,
+        _ => 1.0,
+    }
+}
+
+/// The share of men who skip a bowl by the round they are read in, first to
+/// seventh, and the undrafted within half a draft of it. Real lists run
+/// down the whole board: nearly every first-rounder, half of day two, a
+/// third of the fourth round, and later men with a pro day to train for.
+/// Before 2026-12-25 nobody read past round 3 could sit out, which left 8 to
+/// 17 a year where the lists name dozens. Proposed, not confirmed.
+const OPT_OUT: [f64; 8] = [0.85, 0.62, 0.5, 0.36, 0.28, 0.18, 0.12, 0.05];
+/// One of the big bowls holds a few more.
+const OPT_OUT_MAJOR: f64 = 0.75;
+
+/// The full-era chance a man read in `round` skips his first postseason
+/// game; `near` is an undrafted read the clubs would still call.
+pub(crate) fn opt_out_base(kind: GameKind, major: bool, round: u32, near: bool) -> f64 {
+    match (kind, round) {
+        (GameKind::Playoff(_) | GameKind::Title, 1) => 0.03,
+        (GameKind::Playoff(_) | GameKind::Title, 2 | 3) => 0.005,
+        (GameKind::Playoff(_) | GameKind::Title, _) => 0.0,
+        (_, 8..) if !near => 0.0,
+        (_, r) => OPT_OUT[(r.clamp(1, 8) - 1) as usize] * if major { OPT_OUT_MAJOR } else { 1.0 },
+    }
+}
+
+/// Bowl opt-outs (topic 3.2): players headed to the draft skip bowls, rarely
+/// playoff games, from their draft read, personality and what is at stake.
+/// Only players done with college opt out: a man with no season left, or
+/// one whose plan is to declare, who declares with it. Selection Day's
+/// afternoon runs it, once the bowls are set and this December's reads are
+/// in (from 2027 both come that same Sunday). Proposed, not confirmed: the
+/// chances (`OPT_OUT`, `opt_out_era`).
 pub(crate) fn opt_outs(w: &mut World) {
     let Some(cs) = w.college.as_ref().filter(|cs| cs.started) else { return };
     let season = cs.year;
-    // A yearly ramp (part D 19): a handful before 2016 (Christian
-    // McCaffrey and Leonard Fournette made it news that year), then rising
-    // every year into the 2020s (proposed, not confirmed: the shares of the
-    // full rate below).
-    let era = match season {
-        ..=2015 => 0.03,
-        2016 => 0.15,
-        2017 => 0.3,
-        2018 => 0.45,
-        2019 => 0.6,
-        2020 => 0.85,
-        2021 => 0.9,
-        2022 => 0.95,
-        _ => 1.0,
-    };
+    let era = opt_out_era(season);
     // Each bowl team's first postseason game, and its day.
     let mut first: HashMap<usize, (GameKind, bool, Date)> = HashMap::new();
     let mut later: Vec<&super::schedule::Game> =
@@ -3105,6 +3128,17 @@ pub(crate) fn opt_outs(w: &mut World) {
         }
     }
     let seed = w.options.seed as u64 ^ ((season as u64) << 20) ^ 0x0F70;
+    // The read half a draft past the last pick: the men clubs sign in May.
+    let near = {
+        let mut reads: Vec<f64> = w
+            .people
+            .iter()
+            .filter(|p| p.stage == Stage::College)
+            .filter_map(|p| p.cal.draft_read.map(|r| r.score))
+            .collect();
+        reads.sort_by(|a, b| b.total_cmp(a));
+        reads.get(super::recruiting::read_slots(w) * 3 / 2).copied().unwrap_or(f64::NEG_INFINITY)
+    };
     let mut outs: Vec<(u32, usize, String, bool, Date)> = Vec::new();
     for (i, p) in w.people.iter().enumerate() {
         if p.stage != Stage::College {
@@ -3113,19 +3147,13 @@ pub(crate) fn opt_outs(w: &mut World) {
         let Some(c) = p.college else { continue };
         let Some(&(kind, major, game_day)) = first.get(&c) else { continue };
         let Some(read) = p.cal.draft_read else { continue };
-        let senior = last_season(p, w.programs[c].division, season);
+        // The same answer the December reads go by: a senior who has another
+        // season under the new rules decides like anyone with one left.
+        let senior = no_season_left(p, w.programs[c].division, season);
         if !senior && p.cal.declare_plan != Some(true) {
             continue;
         }
-        let base = match (kind, read.round) {
-            (GameKind::Playoff(_) | GameKind::Title, 1) => 0.03,
-            (GameKind::Playoff(_) | GameKind::Title, _) => 0.005,
-            (_, 1) if major => 0.45,
-            (_, 1) => 0.75,
-            (_, 2 | 3) if major => 0.15,
-            (_, 2 | 3) => 0.35,
-            _ => 0.0,
-        };
+        let base = opt_out_base(kind, major, read.round, read.score >= near);
         if base == 0.0 {
             continue;
         }
@@ -4269,9 +4297,10 @@ pub(crate) fn real_role(started: u32, played: u32, team_games: u32, share: f64) 
 }
 
 /// Whether this season counts against a player's eligibility, settled when
-/// the portal opens (January 2): a redshirt can play four games and keep the
-/// year from 2018 on; a redshirt trick keeps it by stopping at four. Before
-/// 2018 any game a redshirt played cost him the year. A season without a
+/// the portal opens (January 2): a redshirt can play the games his division
+/// gives him (`eligibility::free_games`: four in Division I from 2018) and
+/// keep the year; a redshirt trick keeps it by stopping there. Where it
+/// gives none any game a redshirt played cost him the year. A season without a
 /// game is never a season of competition: a player who never got in uses
 /// his redshirt year if he still has it, in every era.
 ///
@@ -4279,8 +4308,9 @@ pub(crate) fn real_role(started: u32, played: u32, team_games: u32, share: f64) 
 /// with no more than three games or 30% of his team's played, is a medical
 /// hardship and doesn't count; two seasons lost to injury earn a sixth year
 /// on the clock. The 2020 season counted for nobody and added a year to
-/// everyone's clock. From 2026-27 Division I counts every year on a roster
-/// (five years to play five, S11): no redshirts, no hardship waivers.
+/// everyone's clock. Under the five-year model (Division I and II from
+/// 2026-27, S11) every year on a roster counts: no redshirts, no hardship
+/// waivers. Division III has no redshirts either, but keeps the hardship.
 pub(crate) fn settle_eligibility(w: &mut World) {
     use super::eligibility as el;
     let Some(cs) = w.college.as_ref() else { return };
@@ -4288,13 +4318,21 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         return;
     }
     let season = cs.year;
-    let four = w.rules.four_game_redshirt;
     let on_engine = cs.on_engine;
     let games: HashMap<u32, u32> = cs.snaps.iter().map(|(&id, s)| (id, s.1)).collect();
     let team_games: Vec<u32> = cs.results.iter().map(|r| r.games()).collect();
     // The team he played his games for: a December transfer has moved on by now.
     let prog_of: HashMap<u32, usize> = cs.lines.iter().map(|(&id, l)| (id, l.program)).collect();
     let seed = w.options.seed as u64 ^ ((cs.year as u64) << 24) ^ 0x5E77;
+    // The men of the teams still playing, with the seasons they had used.
+    let on: Vec<bool> = (0..w.programs.len()).map(|t| playing_on(cs, t)).collect();
+    let before: Vec<(usize, u32)> = (season != el::COVID_SEASON)
+        .then(|| w.programs.iter().enumerate().filter(|(t, _)| on[*t]).flat_map(|(_, x)| x.roster.iter().copied()))
+        .into_iter()
+        .flatten()
+        .filter(|&i| w.people[i].stage == Stage::College)
+        .map(|i| (i, w.people[i].college_seasons))
+        .collect();
     let programs = &w.programs;
     let mut kept = 0u32;
     let mut hardships = 0u32;
@@ -4327,15 +4365,16 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             }
             continue;
         }
-        // Five years to play five (Division I from 2026-27): every year on a
+        // Five years to play five (`five_in_five`): every year on a
         // roster is one of his five, played or not, hurt or not.
         if el::five_in_five(season, division) {
             p.cal.count_pending = false;
             p.college_seasons += 1;
             continue;
         }
-        // A redshirt from fall camp who got into games: past four (any game
-        // before 2018) the season counts after all.
+        let free = el::free_games_of(p, season, division);
+        // A redshirt from fall camp who got into games: past the ones his
+        // division gives him the season counts after all.
         if !p.cal.count_pending {
             let camp_redshirt = p.last_role == Some(PlayingTime::Redshirt) && !p.cal.academic_sit && p.redshirt_used;
             // A redshirt year an injury took is a season lost to it (toward a sixth year).
@@ -4347,7 +4386,7 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             }
             let age = p.row_age();
             let games = if played == 1 { "game" } else { "games" };
-            let burned = !four || played > 4;
+            let burned = played > free;
             let hardship = burned && played <= el::hardship_games(team) && el::hurt_most_of_season(p);
             if hardship {
                 // Hurt early after a few games: a medical hardship keeps the year.
@@ -4362,7 +4401,7 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             } else {
                 kept += 1;
                 p.note(format!(
-                    "Played in {played} {games} at {age} and kept his redshirt year under the four-game rule."
+                    "Played in {played} {games} at {age} and kept his redshirt year: the rule lets him have {free}."
                 ));
             }
             played_as_redshirt(p, burned && !hardship, seed);
@@ -4370,9 +4409,10 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         }
         p.cal.count_pending = false;
         let hurt = el::hurt_most_of_season(p);
-        if on_engine && !p.redshirt_used && (played == 0 || four && played <= 4) {
+        let may_save = !el::every_year_counts(season, division);
+        if on_engine && may_save && !p.redshirt_used && played <= free {
             p.redshirt_used = true;
-            if four {
+            if free > 0 {
                 kept += 1;
             }
             if hurt {
@@ -4380,7 +4420,10 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             }
             if p.cal.redshirt_trick {
                 let age = p.row_age();
-                p.note(format!("Stopped playing after four games at {age} to keep his redshirt year."));
+                let n = crate::world::news::count(free, "game");
+                p.note(format!(
+                    "Stopped playing at {age} with no more than {n} behind him, to keep his redshirt year."
+                ));
             }
         } else if on_engine && hurt && played <= el::hardship_games(team) {
             // A medical hardship (Bylaw 12.8.4): hurt in the first half of
@@ -4415,8 +4458,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     w.log.medical_hardships += hardships;
     w.log.sixth_years += sixth;
     let today = w.today;
+    let sat = before.into_iter().filter(|&(i, had)| w.people[i].college_seasons == had);
+    let sat: Vec<u32> = sat.map(|(i, _)| w.people[i].player.id).collect();
     if let Some(cs) = w.college.as_mut() {
         cs.settled = Some(today);
+        cs.sat = sat;
     }
 }
 
@@ -4500,11 +4546,12 @@ fn played_as_redshirt(p: &mut super::Person, burned: bool, seed: u64) {
 const REDSHIRT_TRICK_LEAN: f64 = 0.3;
 
 /// The redshirt trick (topic 3): a player who knows he is leaving stops
-/// playing after four games to keep the year (2018 on). Checked the Sunday
+/// playing while the season's games are still free (four in Division I, 2018
+/// to 2025, `eligibility::free_games`) to keep the year. Checked the Sunday
 /// after the fourth week of games.
 pub(crate) fn redshirt_trick(w: &mut World) {
     let Some(cs) = w.college.as_ref() else { return };
-    if !w.rules.four_game_redshirt || !cs.on_engine {
+    if !cs.on_engine {
         return;
     }
     let mut stop = Vec::new();
@@ -4516,7 +4563,11 @@ pub(crate) fn redshirt_trick(w: &mut World) {
         if p.college_seasons >= 2
             && p.cal.lean > REDSHIRT_TRICK_LEAN
             && matches!(p.last_role, Some(PlayingTime::Backup | PlayingTime::Rotation))
-            && cs.snaps.get(&p.player.id).is_some_and(|s| s.1 <= 4)
+            && cs.snaps.get(&p.player.id).is_some_and(|s| {
+                let free =
+                    super::eligibility::free_games_of(p, cs.year, super::eligibility::division_of(p, &w.programs));
+                free > 0 && s.1 <= free
+            })
         {
             stop.push(p.player.id);
         }
@@ -4541,6 +4592,15 @@ pub(crate) fn redshirt_trick(w: &mut World) {
 pub(crate) fn still_playing(cs: &CollegeSeason, t: usize) -> bool {
     cs.games.iter().any(|g| g.played.is_none() && g.involves(t))
         || cs.brackets.iter().any(|b| b.champion.is_none() && b.slots.contains(&Some(t)))
+}
+
+/// Whether a team is still playing in January (`still_playing`, but not
+/// once it is knocked out), read from the end of the schedule, where the
+/// postseason's games are: every row of a roster asks it.
+pub(crate) fn playing_on(cs: &CollegeSeason, t: usize) -> bool {
+    use super::schedule::GameKind;
+    cs.games.iter().rev().take_while(|g| g.kind != GameKind::Regular).any(|g| g.played.is_none() && g.involves(t))
+        || super::postseason::alive(cs, t).is_some()
 }
 
 /// Whether an FBS team is still alive for the national title: a playoff or

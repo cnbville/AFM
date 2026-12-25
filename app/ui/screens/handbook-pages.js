@@ -265,7 +265,7 @@ hbAdd({
   id: "calendar", group: "Running the team", title: "The calendar",
   lede: "The world runs on a daily clock with each level's real dates: games, signing days, the portal, the combine, the draft. Continue stops at each part of your day; Next for you plays on to the next thing that is yours.",
   how: [
-    ["Two gears", "Continue plays to your next stop: six a day (5 AM, 8 AM, 1 PM, 4 PM, 7 PM and 10 PM on your clock) and every live moment, such as your kickoff. Next for you (Shift+Space) plays the stops with nothing of yours through to the next one that has something: your game, a meeting or call at its hour, a new decision or one coming due, an answer you were waiting for. Letters and news wait in your inbox and on the stop's card. Nothing pops up: it lands in your inbox and under Continue."],
+    ["Two gears", "Continue plays to your next stop: six a day (5 AM, 8 AM, 1 PM, 4 PM, 7 PM and 10 PM on your clock) and every live moment, such as your kickoff. Next for you (Shift+Space) plays the stops with nothing of yours through to the next one that has something: your game and the morning after it, the week's plan when it is in (and the day before the game while parts of it still wait), a meeting or call at its hour, a new decision or one coming due, an answer you were waiting for, a target of your own who picks another school. A long press shows the day it is on, and Stop here ends it. Letters and news wait in your inbox and on the stop's card. Nothing pops up: it lands in your inbox and under Continue."],
     ["Each level's year", "High school runs from summer workouts to the state final; college adds recruiting periods, signing days and the portal; the NFL runs from the combine to the Super Bowl."],
     ["Periods decide contact", "Recruiting has contact, evaluation, quiet and dead periods; the NFL has its own scouting calendar."],
     ["What's coming", "The year strip and Ahead show the next dates that matter, with what each one asks of you."],
@@ -293,7 +293,7 @@ hbAdd({
     college: "Your compliance office reports small slips. As head coach you hear the rest: report it, act on the man, handle it inside or sit on it. The NCAA answers with probation, fines, scholarships, bowl bans, recruiting limits, show-cause orders, suspensions and vacated wins. A suspension is served game by game, by the coach himself, at his next school if he moves. When the College Sports Commission asks about a deal, you say what the staff tells it and whether the player gives the money back, sits or plays, then accept its finding or take it to a neutral arbiter. In July it's also your call what happens with deals NIL Go refused.",
     nfl: "The league office fines clubs, takes draft picks and puts coaches off their sideline. Players' bets and conduct bring suspensions. Your owner sits down with you, and the commissioner hears appeals.",
   },
-  where: [["Compliance", "compliance", {}, ["college"]], ["Cases", "compliance_case", {}, ["college", "hs"]], ["Infractions, in Data", "infractions"]],
+  where: [["Compliance", "compliance", {}, ["college", "nfl", "hs"]], ["Cases", "compliance_case", {}, ["college", "nfl", "hs"]], ["Infractions, in Data", "infractions"]],
   rel: ["recruiting", "portal", "people"],
 });
 
@@ -600,9 +600,10 @@ hbScreen("schedule", [
   ["The year", "The whole season's dates, including the ones that aren't games."],
 ]);
 hbScreen("compliance", [
-  ["The office", "Who watches your program and how much they find. The head coach picks lean, standard or full backing.", "The office"],
-  ["Your risks", "Open cases, what earlier ones still hold you to, and breaks you know of that aren't out.", "Your risks"],
-  ["The rules", "The recruiting calendar and every college rule in force today.", "The rules"],
+  ["Your suspension", "Shows on top while you're out: the games you miss, who has them and the day you're back."],
+  ["The office", "Who watches the rules and how much they find. A college head coach picks lean, standard or full backing; a high school has no office.", "The office"],
+  ["Where you stand", "Open cases, what earlier ones still hold the team to, and breaks you know of that aren't out. At a college it's Your risks.", ["Your risks", "Where you stand"]],
+  ["The rules", "Every rule in force at your level today, what it costs and how a case runs.", "The rules"],
 ]);
 hbScreen("compliance_case", [
   ["Where it stands", "What comes next and who rules. Only what you would really know shows."],

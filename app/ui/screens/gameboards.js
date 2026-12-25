@@ -641,7 +641,7 @@ function bdCapCollege(x, st) {
     { kind: b.left < 0 ? "dead" : "space", title: b.left < 0 ? "Over the budget" : "Left", sub: b.left < 0 ? "more promised than there is" : "not yet promised", v: Math.abs(b.left) },
   ];
   const clocks = bdCells([
-    { k: x.house ? "Revenue share" : "Budget", v: bdMoney(b.total), sub: x.house ? "the school's, yours to set" : "" },
+    { k: x.house ? "Revenue share" : "Budget", v: bdMoney(b.total), sub: x.house ? `the school's${b.yours ? ", yours to set" : ""}` : "" },
     b.usualRoster != null
       ? { k: "To the roster", v: bdMoney(b.usualRoster), sub: x.house ? "the school's usual split" : "the collective's usual split" }
       : { k: "To the roster", v: bdMoney(b.roster) },
@@ -676,11 +676,11 @@ function bdCapCollege(x, st) {
       <span class="bd-mtitle">${playerLink(sel.id, sel.name)}</span>
       <div class="bd-hero"><b class="bd-cond bd-big">${bdMoney(sel.hit)}</b><span class="bd-how"><span>his deal for ${x.moneyYear}</span><span class="bd-dim">${sel.pct}% of the ${x.house ? "revenue share" : "budget"}${sel.usual ? ` · the ${x.house ? "school's" : "collective's"} usual split, no deal set yet` : ""}</span></span></div>
       ${bdCells([{ k: "NIL income", v: bdMoney(sel.income), sub: "all his deals so far" }, { k: "Eligibility", v: `${sel.left} left` }, { k: "Your read", html: range(sel.read, "your staff", { p: sel.id, k: "ovr" }) }])}
-      <div class="bd-links"><a class="link" data-go="player" data-id="${sel.id}">His page ›</a><a class="link" data-go="nil_desk">NIL deals ›</a><a class="link" data-go="money">Finances ›</a></div></div>`;
+      <div class="bd-links"><a class="link" data-go="player" data-id="${sel.id}">His page ›</a>${linkTo("nil_desk", {}, "NIL deals ›")}<a class="link" data-go="money">Finances ›</a></div></div>`;
   }
   const budget = `<div class="bd-card"><div class="bd-line2"><span class="st-label">Where the budget comes from</span><span class="bd-dim">${x.house ? "revenue sharing era" : "collective era"}</span></div>
     ${[["Revenue share", b.revenue], ["The collective", b.collective]].map(([k, v]) => `<div class="bd-kv"><span>${k}</span><b class="bd-cond">${bdMoney(v)}</b></div>`).join("")}
-    ${x.house ? `<small class="bd-dim">The school pays its revenue share, under the House cap: that is what you hand out below. The collective's deals come from the boosters beside it${b.yours ? ", and you set those too" : ""}: ${bdMoney(b.collectiveRoster)} to the roster this year as NIL Go clears them${b.nilGoHeld > 0 ? ` (${bdMoney(b.nilGoHeld)} it holds back)` : ""}.</small>` : ""}
+    ${x.house ? `<small class="bd-dim">The school pays its revenue share, under the House cap: that is what ${b.yours ? "you hand" : "the head coach hands"} out below. The collective's deals come from the boosters beside it${b.yours ? ", and you set those too" : ""}: ${bdMoney(b.collectiveRoster)} to the roster this year as NIL Go clears them${b.nilGoHeld > 0 ? ` (${bdMoney(b.nilGoHeld)} it holds back)` : ""}.</small>` : ""}
     <span class="st-label">${x.house ? "Where the revenue share goes" : "Where it goes"}</span>
     ${[["The roster", b.usualRoster ?? b.roster], ["Recruits", b.recruits], ["Portal", b.portal], ["Left", b.leftUsual ?? b.left]].map(([k, v]) => `<div class="bd-kv"><span>${k}</span><span class="bd-kvbar"><i style="width:${b.total > 0 ? Math.max(0, Math.min(100, (100 * v) / b.total)).toFixed(1) : 0}%"></i></span><b class="bd-cond${v < 0 ? " bad" : ""}">${bdMoney(v)}</b></div>`).join("")}
     ${b.yours ? `<small class="bd-dim">Every player's money is yours to set, and each deal stands until you change it. A blank box pays nothing on 1 July: <a class="link" data-go="nil_desk">set them on the NIL desk</a>.</small>` : `<small class="bd-dim">This program's head coach sets its NIL deals: the blocks show the ${x.house ? "school's" : "collective's"} usual split.</small>`}</div>`;

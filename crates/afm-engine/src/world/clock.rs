@@ -535,6 +535,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         w.log.grades_to_juco += juco;
         w.log.grades_left += done;
         timed("college start", || college::start(w));
+        super::grades::nine_hour_games(w);
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
     // The starters each staff expects to lose, for its class plan.
@@ -826,6 +827,8 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
     // plan from this December's reads. From 2027 both come this same
     // Sunday, so the choice waits for the reads.
     if d == y.selection_day {
+        // The teams answer first: a team that stays home has no bowl to skip.
+        super::bowls::answers(w);
         college::opt_outs(w);
     }
     // In-season firings (part B 38): the Sundays from late September to mid-November.
@@ -972,6 +975,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     }
     // Staffs go over the men they offered: injuries and trouble.
     timed("recruit risk", || super::recruit_risk::monday(w, d));
+    // The injuries of the last week that end a college career.
+    timed("career ends", || super::career_end::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {
@@ -1590,7 +1595,8 @@ mod tests {
             p.class_of = 2022;
             p.college_seasons = 9;
             let round = if k < half { 8 } else { 1 };
-            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score: 0.0, round });
+            let score = if round == 1 { 1.0 } else { 0.0 };
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score, round });
         }
         w.rebuild_rosters();
         let mut cs = college::new_season(&w);
@@ -1614,8 +1620,16 @@ mod tests {
         assert!(!outs.is_empty(), "somebody sits out");
         for p in &outs {
             let r = p.cal.draft_read.unwrap();
-            assert!(r.round <= 3, "{} sits out read in round {} this December", p.name, r.round);
+            assert!(r.round <= 8, "{} sits out read in round {} this December", p.name, r.round);
         }
+        // The share of each part of the board that sits out.
+        let share = |rounds: std::ops::RangeInclusive<u32>| {
+            let read = |p: &&super::super::Person| p.cal.draft_read.is_some_and(|r| rounds.contains(&r.round));
+            let all = w.people.iter().filter(read).count();
+            outs.iter().filter(|p| read(p)).count() as f64 / all.max(1) as f64
+        };
+        let (high, late, none) = (share(1..=3), share(4..=7), share(8..=8));
+        assert!(high > late && late > none, "by the board: {high:.2}, {late:.2}, {none:.2}");
         assert_eq!(w.log.opt_outs as usize, outs.len());
     }
 

@@ -419,19 +419,7 @@ pub(crate) fn head_coach(w: &World, t: TeamKey) -> Option<usize> {
 
 /// A team's record this season so far.
 pub(crate) fn record_now(w: &World, t: TeamKey) -> (u32, u32) {
-    match t {
-        TeamKey::College(p) => {
-            w.college.as_ref().and_then(|c| c.results.get(p as usize)).map_or((0, 0), |r| (r.wins, r.losses))
-        }
-        TeamKey::Nfl(n) => {
-            let (wn, l, _) = w.nfl_record(n as usize);
-            (wn, l)
-        }
-        TeamKey::Hs(h) => {
-            w.hs_season.as_ref().and_then(|s| s.results.get(h as usize)).map_or((0, 0), |r| (r.wins, r.losses))
-        }
-        TeamKey::Other(_) => (0, 0),
-    }
+    crate::world::folk::facts::record_now(w, super::folk_team(t))
 }
 
 /// Whose lines a story may borrow past its own kind's.

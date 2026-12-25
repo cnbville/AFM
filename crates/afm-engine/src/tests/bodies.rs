@@ -8,9 +8,16 @@ use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospe
 use crate::positions::Position;
 use crate::rng::Rng;
 
+/// Fixed ids: a player's fill is drawn from his id, and an id left open comes
+/// from a counter every test shares, so the men would change with the order
+/// the tests run in.
 fn at(pos: Position, n: usize, seed: &str) -> Vec<Player> {
     let mut rng = Rng::new(seed);
-    (0..n).map(|_| generate_prospect(&mut rng, ProspectOptions { position: Some(pos), ..Default::default() })).collect()
+    (1..=n as u32)
+        .map(|id| {
+            generate_prospect(&mut rng, ProspectOptions { id: Some(id), position: Some(pos), ..Default::default() })
+        })
+        .collect()
 }
 
 fn shares(players: &[Player], age: f64) -> Vec<f64> {

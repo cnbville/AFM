@@ -120,6 +120,17 @@ screens.groundweek = async () => {
   return `<div class="pad sl gw">${top}<div class="gw-grid"><div class="gw-col a">${letterBox}${roadBox}${hoursBox}</div><section class="gw-pb gw-boardbox"><div><div class="gw-lab">The board</div><b class="gw-h">${esc(gwHeadline(x))}</b></div>${board}</section><div class="gw-col c">${backBox}${frontsBox}${callBox}</div></div>${days}</div>`;
 };
 
+// You ring someone: a head coach who picks up opens as a talk, as his call
+// back does; anyone else, and a message left, is a line.
+async function callHim(who) {
+  try {
+    const r = await api("ground_call", { who });
+    if (r.scene != null) { go("people_scene", { id: r.scene }); return true; }
+    toast(r.said);
+  } catch (e) { toast(e.message); }
+  return false;
+}
+
 // One coach calling you back: on the line now with his button, or when he
 // calls.
 function gwBack(c) {
@@ -218,8 +229,7 @@ Object.assign(CORE_MORE, {
     refresh(el);
   },
   gwcall: async (el) => {
-    try { const r = await api("ground_call", { who: el.dataset.who }); if (r.said) toast(Array.isArray(r.said) ? r.said.join(" ") : r.said); } catch (e) { toast(e.message); }
-    refresh(el);
+    if (!await callHim(el.dataset.who)) refresh(el);
   },
   gwleave: (el) => { GW.hideCall = el.dataset.who; refresh(el); },
   gwcut: async (el) => {

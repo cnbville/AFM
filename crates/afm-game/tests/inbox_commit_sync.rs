@@ -1,7 +1,8 @@
 //! Cain 2026-11-14: a pop-up said a player committed, and nothing was in the
 //! inbox (or it came hours later). The pop-up (the reveal) and the letter
 //! are now one event: the letter is stamped at the stop that shows the news,
-//! and the pop-up is held until its letter is filed.
+//! and the pop-up is held until its letter is filed. Several commitments of
+//! one day are one list.
 
 mod common;
 
@@ -81,5 +82,45 @@ fn a_commitment_pop_up_and_its_letter_arrive_at_the_same_stop() {
         .filter(|r| r["subject"].as_str().is_some_and(|s| s.starts_with("Commitment:") && s.ends_with(&name)))
         .count();
     assert_eq!(n, 1, "one letter, not two: {mail}");
+
+    // Two more on one day: one list, not a letter each.
+    let names: Vec<String> = {
+        let w = g.world.as_mut().unwrap();
+        let Some(TeamRef::College(pi)) = views::mine(w) else { panic!("a college seat") };
+        let today = w.today;
+        let names = w
+            .people
+            .iter_mut()
+            .filter(|p| p.stage == Stage::HighSchool && p.cal.commit.is_none() && p.cal.signed.is_none())
+            .take(2)
+            .map(|p| {
+                p.stars = 3;
+                p.cal.commit = Some((pi, today, false));
+                p.name.clone()
+            })
+            .collect();
+        w.kept = Default::default();
+        names
+    };
+    ok(&mut g, "continue", json!({ "staff": true }));
+    let reveals = ok(&mut g, "reveals", json!({}))["moments"].clone();
+    for name in &names {
+        assert!(
+            reveals.as_array().unwrap().iter().any(|r| r["name"] == name.as_str() && r["kind"] == "commit"),
+            "each still has his pop-up: {reveals}"
+        );
+    }
+    let mail = ok(&mut g, "mail", json!({}));
+    let rows = mail["rows"].as_array().unwrap();
+    let lists: Vec<&Value> = rows.iter().filter(|r| r["subject"].as_str() == Some("Commitments: 2 players")).collect();
+    assert_eq!(lists.len(), 1, "one list for the two: {mail}");
+    for name in &names {
+        assert!(
+            !rows
+                .iter()
+                .any(|r| r["subject"].as_str().is_some_and(|s| s.starts_with("Commitment:") && s.ends_with(name))),
+            "no letter of his own: {mail}"
+        );
+    }
     std::fs::remove_dir_all(dir).ok();
 }

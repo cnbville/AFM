@@ -553,6 +553,7 @@ fn jump_offer(w: &mut World, h: usize) {
         .iter()
         .enumerate()
         .filter(|(_, p)| p.state == state && p.plays(year) && matches!(p.division, Division::FBS | Division::FCS))
+        .filter(|(q, _)| !crate::world::staff::parted(w, me, Employer::College(*q)))
         .map(|(q, p)| {
             (crate::world::season::key_uniform(w.options.seed as u64 ^ 0x1A3C, q as u64 ^ year as u64) + p.prestige, q)
         })

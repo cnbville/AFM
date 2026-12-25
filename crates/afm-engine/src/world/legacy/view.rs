@@ -824,9 +824,21 @@ fn l8(w: &World, p: usize) -> Chase {
     }
 }
 
+/// What the donors gave your collective in a year, as the records keep it.
+/// A save from before the two pots were told apart kept only their sum, so
+/// from 2025 (the first year with a school's share) its year is no answer.
+fn donors_gave(w: &World, year: i32) -> Option<f64> {
+    let c = &w.legacy.college;
+    let at = |v: &[(i32, f64)]| v.iter().find(|x| x.0 == year).map(|x| x.1);
+    at(&c.donors).or_else(|| (year < crate::world::ncaa::HOUSE_START).then(|| at(&c.raised)).flatten())
+}
+
 fn l9(w: &World, p: usize) -> Chase {
     let prog = &w.programs[p];
-    let budget = prog.collective.budget;
+    // The donors' money, today's: the school's revenue share is its own
+    // pot, and no donor has a say in it.
+    let budget = crate::world::ncaa::donor_pot(prog, w.today);
+    let school = (prog.collective.budget - budget).max(0.0);
     // Your split, or the collective's usual one until you set yours.
     let split = w.legacy.college.split;
     let set = split.iter().sum::<f32>() > 0.0;
@@ -862,10 +874,7 @@ fn l9(w: &World, p: usize) -> Chase {
         ));
     }
     let max = rows.iter().map(|r| r.1).fold(0.1, f64::max);
-    let mut raised: Vec<(i32, f64)> = w.legacy.college.raised.clone();
-    raised.sort_by_key(|x| x.0);
-    let now = raised.last().map_or(budget, |x| x.1);
-    let before = raised.len().checked_sub(2).map(|k| raised[k].1);
+    let before = donors_gave(w, crate::world::nil_bid::budget_year(w.today) - 1);
     let waiting: Vec<&super::college::StringAsk> = w.legacy.college.strings.iter().filter(|s| s.answer == 0).collect();
     let (word, tone) = if !waiting.is_empty() {
         ("Strings", 2)
@@ -901,9 +910,13 @@ fn l9(w: &World, p: usize) -> Chase {
         },
         name: "Your collective".into(),
         line: format!(
-            "{} this year{}.",
-            money(now),
-            if waiting.is_empty() { String::new() } else { format!("; {} want a say", waiting.len()) }
+            "{} from donors this year{}.",
+            money(budget),
+            match waiting.len() {
+                0 => String::new(),
+                1 => "; 1 wants a say".into(),
+                n => format!("; {n} want a say"),
+            }
         ),
         word: word.into(),
         tone,
@@ -913,19 +926,24 @@ fn l9(w: &World, p: usize) -> Chase {
         } else {
             Vis::Rows { rows, max }
         },
-        kv: vec![
-            kv(
-                "Raised",
-                before.map_or_else(
-                    || format!("{} this year", money(now)),
-                    |b| format!("{} this year, from {} the year before", money(now), money(b)),
-                ),
-                0,
+        kv: std::iter::once(kv(
+            "Raised",
+            before.map_or_else(
+                || format!("{} this year", money(budget)),
+                |b| format!("{} this year, from {} the year before", money(budget), money(b)),
             ),
+            0,
+        ))
+        .chain(
+            (school > 0.0)
+                .then(|| kv("School's share", format!("{} more, paid by the school itself", money(school)), 1)),
+        )
+        .chain([
             kv("Split", split_words, 1),
             kv("Strings", strings, if waiting.is_empty() { 1 } else { 2 }),
             kv("Risk", "A promise you can't keep becomes a grudge".into(), 2),
-        ],
+        ])
+        .collect(),
     }
 }
 

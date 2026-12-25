@@ -140,7 +140,7 @@ fn the_coordinator_drafts_the_spring_road_and_the_days_come_off_the_140() {
     let nights: Vec<_> = w.ground.week.log.iter().filter(|x| x.kind == DoneKind::NightCall).collect();
     assert_eq!(nights.len(), used as usize, "one night call a man a day out");
     assert!(nights.iter().all(|x| (19 * 60..22 * 60).contains(&x.minute) && x.text.contains('"')));
-    // The morning map tells you what changed overnight.
+    // The morning map reads who moved overnight.
     run(&mut w, mon.add(7), 1);
     assert_eq!(w.ground.week.overnight_day, Some(mon.add(7)));
     let next = plan::letter_for(&w, mon.add(7)).unwrap();
@@ -228,7 +228,9 @@ fn your_call_counts_by_your_name_and_a_message_waits_for_his_hour() {
     let hour = people::makeup(&w, who).hour;
     // Before school he can't come to the phone: you leave a message.
     at(&mut w, 7 * 60);
-    let said = phone::call(&mut w, who).unwrap();
+    let c = phone::call(&mut w, who).unwrap();
+    assert_eq!(c.reached, phone::Reached::Not);
+    let said = c.said;
     assert!(said.contains("left a message") && said.contains(&phone::clock(hour)), "{said}");
     let cb = w.ground.week.phone.last().cloned().unwrap();
     assert!(cb.matters && cb.state == 0 && cb.date == mon && cb.minute == hour);
@@ -256,7 +258,10 @@ fn your_call_counts_by_your_name_and_a_message_waits_for_his_hour() {
         at(&mut w, 7 * 60);
         phone::call(&mut w, who2).unwrap();
         run(&mut w, mon.add(1), 1);
-        assert!(w.ground.week.log.iter().any(|x| x.kind == DoneKind::Missed && x.who == Some(who2)));
+        assert!(
+            w.ground.week.log.iter().any(|x| x.kind == DoneKind::Missed && x.who == Some(who2) && x.date == mon),
+            "the next morning knows yesterday's missed call"
+        );
     }
 }
 
@@ -305,10 +310,130 @@ fn a_call_back_is_taken_on_the_line_and_plays_as_a_talk() {
         at(&mut w, 7 * 60);
         phone::call(&mut w, who).unwrap();
         at(&mut w, hour);
-        let said = phone::call(&mut w, who).unwrap();
+        let (said, id) = scenes::ring(&mut w, who).unwrap();
         assert!(said.contains("called back and you took it"), "{said}");
         assert!(phone::waiting(&w).is_empty());
+        let s = fscene::open(&mut w, id.expect("his call plays as a talk")).unwrap();
+        assert!(s.lines[0].text.contains("calling you back"), "{}", s.lines[0].text);
     }
+}
+
+/// A head coach who picks up your call is worth what his call back is: the
+/// same talk, with one contact counted, once a week. A counselor's call is
+/// the contact alone.
+#[test]
+fn a_coach_who_picks_up_talks_as_when_he_calls_back() {
+    use crate::world::folk::scene as fscene;
+    use crate::world::ground::Holder;
+    use crate::world::ground::scenes;
+    let (mut w, _, _) = college();
+    let mon = spring_monday(&w);
+    run(&mut w, mon, 1);
+    let you = w.career.as_ref().unwrap().coach as u32;
+    let h = w.people.iter().find(|p| p.stage == Stage::HighSchool && p.stars >= 3).map(|p| p.hs).unwrap();
+    let who = people::head_coach_of(&w, h).unwrap();
+    let hour = people::makeup(&w, who).hour;
+    at(&mut w, hour);
+    let contacts = |w: &World| w.ground.get(who, Holder::Coach(you)).map_or(0, |m| m.contacts);
+    let before = contacts(&w);
+    let (said, id) = scenes::ring(&mut w, who).unwrap();
+    assert!(said.starts_with("You called "), "{said}");
+    let s = fscene::open(&mut w, id.expect("he picked up: a talk")).unwrap();
+    assert_eq!(scenes::kind_of(&s), Some(scenes::Kind::CoachCall));
+    assert!(s.lines[0].text.starts_with("You call "), "{}", s.lines[0].text);
+    assert!(!s.done && s.picks.iter().any(|p| p.label == "Ask him about his kids"));
+    assert_eq!(contacts(&w), before + 1, "one call, one contact");
+    let s = fscene::answer(&mut w, s.id, 109).unwrap();
+    assert!(s.done && !s.outcome.is_empty());
+    // Again the same week: a quick word, no second talk.
+    let (said, id) = scenes::ring(&mut w, who).unwrap();
+    assert!(id.is_none() && said.contains("talked already this week"), "{said}");
+    // The next week he talks again.
+    run(&mut w, mon.add(1), 7);
+    at(&mut w, hour);
+    assert!(scenes::ring(&mut w, who).unwrap().1.is_some(), "a new week, a new talk");
+    let counselor = Who::Counselor(h as u32);
+    let hour = people::makeup(&w, counselor).hour;
+    at(&mut w, hour);
+    let (said, id) = scenes::ring(&mut w, counselor).unwrap();
+    assert!(id.is_none() && said.starts_with("You called "), "{said}");
+}
+
+/// The morning names who reached a level and who slipped, each with why; a
+/// man your program already knew isn't news the first time you deal with him.
+#[test]
+fn the_morning_names_who_warmed_and_who_cooled() {
+    use crate::world::ground::Holder;
+    use crate::world::ground::standing::{Contact, Level};
+    let (mut w, prog, _) = college();
+    let mon = spring_monday(&w);
+    run(&mut w, mon, 1);
+    assert!(w.ground.week.moved.is_empty(), "nothing to compare with on the first morning");
+    w.ground.week.roads.clear();
+    // A school that has sent your program kids for years: its counselor
+    // knows you before anyone of yours has called.
+    let mut free = (0..w.high_schools.len())
+        .filter(|&h| w.high_schools[h].coach.is_some() && w.ground.about(Who::Counselor(h as u32)).is_empty());
+    let (known, new) = (free.next().unwrap(), free.next().unwrap());
+    let (old, fresh) = (Who::Counselor(known as u32), Who::Counselor(new as u32));
+    w.programs[prog].hs_pipeline.insert(known, (0.8, w.dates.season));
+    w.programs[prog].hs_pipeline.remove(&new);
+    assert_eq!(standing::level(&w, prog, old), Level::Known);
+    assert_eq!(standing::level(&w, prog, fresh), Level::Stranger);
+    let you = w.career.as_ref().unwrap().coach;
+    standing::contact(&mut w, prog, Some(you), old, Contact::Call, 1.0, mon);
+    standing::contact(&mut w, prog, Some(you), fresh, Contact::Visit, 1.0, mon);
+    for m in w.ground.memories.iter_mut().filter(|m| m.who == fresh) {
+        m.points = 30.0;
+    }
+    w.today = mon.add(1);
+    week::day(&mut w, mon.add(1));
+    let of = |w: &World, who: Who| w.ground.week.moved.iter().find(|m| m.who == who).cloned();
+    assert!(of(&w, old).is_none(), "he knew you already: {:?}", of(&w, old));
+    let up = of(&w, fresh).expect("he warmed");
+    assert_eq!((up.from, up.to), (Level::Stranger as u8, Level::Known as u8));
+    assert!(up.why.contains("visit"), "why in words: {}", up.why);
+    // The next morning nothing moved; then he cools.
+    w.today = mon.add(2);
+    week::day(&mut w, mon.add(2));
+    assert!(of(&w, fresh).is_none());
+    for m in w
+        .ground
+        .memories
+        .iter_mut()
+        .filter(|m| m.who == fresh && matches!(m.holder, Holder::Program(_) | Holder::Coach(_)))
+    {
+        m.points = 10.0;
+    }
+    w.today = mon.add(3);
+    week::day(&mut w, mon.add(3));
+    let down = of(&w, fresh).expect("he cooled");
+    assert_eq!((down.from, down.to), (Level::Known as u8, Level::Stranger as u8));
+}
+
+/// The road is told as it happens: a man's schools show once his day is
+/// done, not from the morning they were drawn.
+#[test]
+fn the_road_shows_once_the_day_has_come() {
+    let (mut w, _, _) = college();
+    let mon = spring_monday(&w);
+    run(&mut w, mon, 2);
+    let tue = mon.add(1);
+    assert!(w.ground.week.log.iter().any(|x| x.kind == DoneKind::Visit && x.date == tue), "a man was out");
+    at(&mut w, 5 * 60);
+    assert!(phone::road_day(&w, tue).is_empty(), "at 5 AM nobody has been anywhere");
+    at(&mut w, 19 * 60);
+    let road = phone::road_day(&w, tue);
+    assert!(!road.is_empty() && road.iter().all(|r| r.schools > 0));
+    // A man who has called in is no longer a call to come.
+    let coming = |w: &World| phone::in_flight(w).iter().filter(|f| f.lands.contains("night call")).count();
+    at(&mut w, 18 * 60);
+    assert!(coming(&w) > 0);
+    at(&mut w, 22 * 60);
+    assert_eq!(coming(&w), 0, "every man has called in by 10 PM");
+    // The next morning it is yesterday's road, whole.
+    run(&mut w, mon.add(2), 1);
+    assert_eq!(phone::road_day(&w, tue), road);
 }
 
 #[test]

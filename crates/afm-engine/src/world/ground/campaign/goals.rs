@@ -1600,6 +1600,7 @@ pub fn read(w: &World, prog: usize, a: &Aim, class: i32) -> Read {
                         class,
                     );
                     crate::world::recruiting::ncaa_tier(div, g) == crate::world::recruiting::Eligibility::Qualifier
+                        && w.programs[prog].admits(p.bg.gpa) != crate::world::program::Admit::No
                 })
                 .count();
             let out = mine.len() - ok;
