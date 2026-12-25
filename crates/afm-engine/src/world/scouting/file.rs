@@ -1028,19 +1028,10 @@ fn trait_reads(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> V
     out
 }
 
-/// The medical read (topic 6): each past injury, a hint of hidden injury
-/// proneness and how long he might last, and a grade, through the medical
-/// staff's diagnosis rating and what they were allowed to examine (the
-/// combine and recheck for invitees, a top-30 or local visit; otherwise
-/// only records and film).
-fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rating: f64) -> MedicalRead {
+/// His injuries on record, in words: what any trainer who has had him can
+/// look up.
+pub fn on_record(p: &crate::world::Person) -> Vec<String> {
     use crate::player::DevelopmentEvent as E;
-    let p = &w.people[i];
-    let id = p.player.id as u64;
-    let examined = looks.iter().any(|l| matches!(l.kind, Kind::Medical | Kind::Visit | Kind::LocalDay));
-    let records = looks.iter().any(|l| {
-        matches!(l.kind, Kind::School | Kind::Call | Kind::OldStaff | Kind::Background | Kind::Official | Kind::Combine)
-    });
     let mut notes = Vec::new();
     let mut minors = 0u32;
     for h in &p.player.history {
@@ -1067,6 +1058,22 @@ fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rat
     if minors > 0 {
         notes.push(format!("{minors} minor knocks on record, nothing that cost him a season."));
     }
+    notes
+}
+
+/// The medical read (topic 6): each past injury, a hint of hidden injury
+/// proneness and how long he might last, and a grade, through the medical
+/// staff's diagnosis rating and what they were allowed to examine (the
+/// combine and recheck for invitees, a top-30 or local visit; otherwise
+/// only records and film).
+fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rating: f64) -> MedicalRead {
+    let p = &w.people[i];
+    let id = p.player.id as u64;
+    let examined = looks.iter().any(|l| matches!(l.kind, Kind::Medical | Kind::Visit | Kind::LocalDay));
+    let records = looks.iter().any(|l| {
+        matches!(l.kind, Kind::School | Kind::Call | Kind::OldStaff | Kind::Background | Kind::Official | Kind::Combine)
+    });
+    let mut notes = on_record(p);
     let seen_any = examined || records || !looks.is_empty();
     let sd = if examined { 0.35 } else { 0.8 } * sharp(rating);
     let lean = key_normal(0x3ED1 ^ (rating as u64) << 8 ^ readers.len() as u64, id);
