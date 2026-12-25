@@ -18,12 +18,12 @@
 //! rating.
 
 use afm_engine::calendar::date_text;
-use afm_engine::game::roster::starters;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::Stage;
 use afm_engine::world::World;
 use afm_engine::world::folk::handoff;
+use afm_engine::world::folk::parts::catalogue::your_places;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::coming::{self, Approach, Come, Wait};
 use afm_engine::world::folk::persona::makeup;
@@ -116,6 +116,7 @@ fn sub(x: &Ask) -> &'static str {
             Come::TradeRequest => "Wants to be traded",
             Come::Pay => "His contract",
             Come::Future => "His future",
+            Come::Bowl => "Sitting out the bowl",
             Come::FamilyCrisis => "Something at home",
             Come::ParentTime => "His playing time",
             Come::AgentDeadline => "An offer on the clock",
@@ -131,7 +132,7 @@ fn sub(x: &Ask) -> &'static str {
 fn subject(a: &Approach) -> Option<&'static str> {
     match (a.who, a.why) {
         (Them::Player(_), Come::Snaps) => Some("role"),
-        (Them::Player(_), Come::TradeRequest | Come::Future) => Some("future"),
+        (Them::Player(_), Come::TradeRequest | Come::Future | Come::Bowl) => Some("future"),
         (Them::Player(_), Come::Pay) => Some("money"),
         (Them::Player(_), Come::FamilyCrisis) => Some("life"),
         _ => None,
@@ -148,7 +149,7 @@ impl Depth {
         let pos = p.player.position;
         let list = self.0.as_ref()?.iter().find(|(x, _)| *x == pos)?;
         let k = list.1.iter().position(|&id| id == p.player.id)?;
-        Some((k, starters(pos)))
+        Some((k, your_places(w, pos).starters))
     }
 }
 

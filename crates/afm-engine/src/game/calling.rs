@@ -10,6 +10,7 @@
 use super::answers;
 use super::groups;
 use super::guess::{self, Guess};
+use super::option::Mix;
 use super::playbook::*;
 use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
 use super::standing::Standing;
@@ -330,6 +331,19 @@ pub struct Memory {
     pub opp_run_log: Vec<f32>,
     #[serde(default)]
     pub opp_pass_epa: f64,
+    /// Their dropbacks today, one by one, and the drive they are on
+    /// (`repeat::expect`).
+    #[serde(default)]
+    pub opp_pass_log: Vec<super::repeat::Seen>,
+    #[serde(default)]
+    pub opp_series: u16,
+    /// What the defense has been sitting on, as this offense's booth sees
+    /// it: how hard, by pass concept (`repeat::notice`).
+    #[serde(default)]
+    pub sat_on: [f32; PASS_CONCEPTS.len()],
+    /// The passes your staff has already told you about (`flow::sat_notes`).
+    #[serde(default)]
+    pub sat_told: Vec<u8>,
     /// The other offense's plays in this game alone, without the prep
     /// snaps in `opp_plays` (update 3, F32-F33).
     #[serde(default)]
@@ -380,6 +394,10 @@ impl Default for Memory {
             opp_quick: 0.0,
             opp_run_log: Vec::new(),
             opp_pass_epa: 0.0,
+            opp_pass_log: Vec::new(),
+            opp_series: 0,
+            sat_on: [0.0; PASS_CONCEPTS.len()],
+            sat_told: Vec::new(),
             opp_game_plays: 0.0,
             opp_concepts: [0.0; PASS_CONCEPTS.len()],
             opp_tell: vec![[0.0; 2]; LOOK_COUNT],
@@ -921,6 +939,10 @@ pub struct CallMemo {
     coverages: Vec<(CoverageKey, [(Coverage, f64); COVERAGE_COUNT])>,
 }
 
+/// Where a memo keeps the weights of an option staff's Wing-T snaps: past
+/// every slot of its caller's list of situations.
+const WING_SLOTS: usize = 1 << 16;
+
 /// How far into the modern game the season is (topic 9.1): motion, RPOs
 /// and empty sets grew through the 2010s.
 fn era(year: i32, from: i32, years: f64) -> f64 {
@@ -965,6 +987,12 @@ pub fn call_offense_memo(
     rng: &mut Rng,
     memo: Option<(&mut CallMemo, usize)>,
 ) -> OffCall {
+    // An option staff that mixes in the Wing-T calls some of its snaps out
+    // of that book (option offense OP2), its weights kept apart.
+    if staff.off_scheme == OffScheme::Option && staff.option.wing > 0.0 && rng.chance(staff.option.wing) {
+        let wing = Staff { off_scheme: OffScheme::WingT, ..*staff };
+        return call_offense_memo(&wing, mem, sit, ctx, rng, memo.map(|(m, slot)| (m, slot + WING_SLOTS)));
+    }
     let c = &staff.offense;
     let scheme = staff.off_scheme;
     let year = staff.year;
@@ -1056,7 +1084,7 @@ pub fn call_offense_memo(
     // action and 24% of straight dropbacks; 13 on 5.5%, 5.8% and 2.9%
     // (nflverse with FTN charting).
     let personnel = weigh(rng, Groups::of(staff, spot, drop, tell, ctx, want, pass, trust(c.creativity), week).all());
-    let gun = rng.chance(gun_chance(scheme, ctx, drop, tell, hurry, week.gun));
+    let gun = rng.chance(gun_chance(scheme, staff.option, ctx, drop, tell, hurry, week.gun));
     // As `backfield_chance` reads it back. A two-back package goes under
     // center on a run or a fake; on a straight drop it lines up in the gun
     // as the draw above says (minor bug 411).
@@ -1225,7 +1253,7 @@ pub(super) fn look_share(scheme: OffScheme, ctx: &OffCtx, f: &Formation, short: 
     let g = Groups::of_table(scheme, spot, drop, TELL_COMMON, ctx, None);
     let group =
         share(g.all().iter().filter(|x| x.0 == f.personnel).map(|x| x.1).sum(), g.all().iter().map(|x| x.1).sum());
-    let gun = gun_chance(scheme, ctx, drop, TELL_COMMON, hurry, 0.0);
+    let gun = gun_chance(scheme, Mix::default(), ctx, drop, TELL_COMMON, hurry, 0.0);
     let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
     let sets = set_weights(scheme, f.personnel, drop, short, TELLS_YEAR, 1.0);
     let set = share(sets.iter().filter(|x| x.0 == f.set).map(|x| x.1).sum(), sets.iter().map(|x| x.1).sum());
@@ -1266,26 +1294,26 @@ fn wanted(staff: &Staff, ctx: &OffCtx) -> Option<(Personnel, f64)> {
     staff.guide.personnel.pull().or(ctx.lean.personnel.map(|p| (p, PERSONNEL_LEAN)))
 }
 
-/// The option's share of its snaps from the gun, runs and throws alike
-/// (lane OP1; proposed, not confirmed).
-const OPTION_GUN: f64 = 0.2;
-
 /// His chance of lining up in the gun or the pistol from it: the scheme's
 /// lean, more below the NFL and in the hurry-up; a run or a fake away from
 /// it by his tell. A straight drop is nearly always from the gun whatever
 /// the system (minor bug 411; real NFL 2022-25: 4% under center for drops,
 /// 58% for runs and play action): the system's share of snaps under
 /// center, a tenth of it, led by the caller's tell. The week's plan moves
-/// the runs and fakes on the odds (`WeekPlan::gun`).
-fn gun_chance(scheme: OffScheme, ctx: &OffCtx, drop: bool, tell: f64, hurry: bool, week: f64) -> f64 {
+/// the runs and fakes on the odds (`WeekPlan::gun`). The option's share is
+/// its own staff's (`own`, `option::Mix`), runs and throws alike, and at
+/// least three in five in the hurry-up.
+fn gun_chance(scheme: OffScheme, own: Mix, ctx: &OffCtx, drop: bool, tell: f64, hurry: bool, week: f64) -> f64 {
     let lean = match scheme {
         OffScheme::AirRaid | OffScheme::SpreadOption => 0.92,
         OffScheme::WestCoast => 0.6,
         OffScheme::WideZone => 0.35,
         OffScheme::PowerGap => 0.4,
         OffScheme::WingT => 0.05,
-        // Navy and Air Force play mostly under center, Army from both.
-        OffScheme::Option => return lean_odds(if hurry { 0.6 } else { OPTION_GUN }, week),
+        OffScheme::Option => {
+            let gun = if hurry { own.gun.max(0.6) } else { own.gun };
+            return if gun <= 0.0 { 0.0 } else { lean_odds(gun.min(0.98), week) };
+        }
     } + if ctx.level == Level::NFL { 0.0 } else { 0.08 }
         + ctx.lean.gun;
     if drop {
@@ -1357,7 +1385,7 @@ pub fn sheet_fake_chance(
     let like = |drop: bool| {
         let cr = trust(staff.offense.creativity);
         let group = share(Groups::of(staff, spot, drop, tell, ctx, want, true, cr, week).all(), f.personnel);
-        let gun = gun_chance(scheme, ctx, drop, tell, hurry, week.gun);
+        let gun = gun_chance(scheme, staff.option, ctx, drop, tell, hurry, week.gun);
         let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
         let empty = if drop { 1.0 / (1.0 - p_fake).max(0.1) } else { 1.0 };
         let sets = set_weights(scheme, f.personnel, drop, short, staff.year, empty);
@@ -2472,6 +2500,9 @@ fn concept_weights(
             let faked = fake && takes_fake(&PASS_CONCEPTS[like]);
             let mine = if faked { ctx.fit.fake[like] } else { ctx.fit.pass[like] } as f64;
             w *= (tr * (ev[like] - mean) + cr * mine).exp();
+            // Away from the play the defense has been sitting on, and to
+            // the ones that start like it (`repeat`).
+            w *= super::repeat::answer_back(mem, c, i).exp();
             // Third and fourth down (topic 6.2): a caller who knows the
             // situation calls routes that reach the sticks.
             if sticks {
@@ -2537,6 +2568,15 @@ pub(crate) fn col(cov: Coverage, blitz: bool) -> usize {
 }
 
 const LOOK_COLS: usize = 2 * COVERAGE_COUNT - 1;
+
+/// What a pass concept gains against a linebacker blitz in this coverage
+/// past what it gains against four rushers, less what every concept does.
+fn blitz_value(concept: usize, cov: Coverage) -> f64 {
+    let t = call_values();
+    let more = |k: usize| t[k][col(cov, true)] - t[k][col(cov, false)];
+    let live = live_concepts();
+    more(concept) - live.iter().map(|&k| more(k)).sum::<f64>() / live.len() as f64
+}
 
 struct Values {
     pass: Vec<[f64; LOOK_COLS]>,
@@ -2930,6 +2970,7 @@ pub fn call_defense_memo(
     // Garbage time: the leading defense keeps everything in front of it
     // (two-high, fewer man looks, no Cover 0) instead of hunting stops.
     let ease = sit.def_ease;
+    let coming = super::repeat::expect(mem, c, off.look());
     // The coordinator's family of coverages, then the situation. Worked
     // out in one place so a memo can keep it: it draws nothing and reads
     // only the staff, memory, situation, context, the look, their
@@ -2953,9 +2994,13 @@ pub fn call_defense_memo(
         // looks that lean on him (quarters, and Cover 1 with a blitz), so
         // he calls them more; without them, more zone.
         let cr = trust(c.creativity);
+        // And against the pass they keep going back to today, as far as it
+        // has hurt him (`repeat`).
+        let table = call_values();
         let w = base.map(|(cov, w)| {
             let own = ctx.fit.look[col(cov, false)] as f64;
             let mut w = w * (-tr * (given[cov as usize] - mean) - cr * own).exp();
+            w *= super::repeat::cover_lean(&coming, |k| tr * table[k][col(cov, false)]).exp();
             if cov.high() == 2 {
                 w *= if long {
                     1.5
@@ -3098,7 +3143,10 @@ pub fn call_defense_memo(
         p_blitz
     } else {
         let gain = ctx.fit.look[col(coverage, false)] - ctx.fit.look[col(coverage, true)];
-        clamp(lean_odds(p_blitz, trust(c.creativity) * gain as f64), 0.05, 0.7)
+        // And whether the blitz gets home on the pass they keep going back
+        // to today, or feeds it (`repeat`).
+        let sent = super::repeat::rush_lean(&coming, |k| trust(c.reading) * blitz_value(k, coverage));
+        clamp(lean_odds(p_blitz, trust(c.creativity) * gain as f64 + sent), 0.05, 0.7)
     };
     let shown = if c.skill > 9.0 { 2.0 } else { 0.5 };
     let five = [

@@ -71,7 +71,7 @@ fn at(w: &mut World, minute: u16) {
 
 #[test]
 fn every_week_has_its_beat_from_the_years_calendar() {
-    let (w, _, _) = college();
+    let (mut w, _, _) = college();
     let first = Date::ymd(2026, 1, 1).on_or_before(Weekday::Mon);
     let weeks: Vec<beat::Beat> = (0..35).map(|k| beat::beat(&w, first.add(7 * k))).collect();
     assert_eq!(weeks[0].week, 1);
@@ -88,7 +88,13 @@ fn every_week_has_its_beat_from_the_years_calendar() {
     assert!(weeks[5].on.iter().any(|x| x.0 == Date::ymd(2026, 2, 4)));
     assert!(weeks[21].on.iter().any(|x| x.1 == "The May list" && x.0 == Date::ymd(2026, 5, 26)));
     assert!(weeks[23].beat.contains("camp"), "{}", weeks[23].beat);
-    assert!(weeks[0].beat.starts_with("Ground waits"), "the takeover's weeks: {}", weeks[0].beat);
+    // January is the portal's; it is the takeover's too only while you take
+    // over (the played year, 24 December 2026).
+    assert!(weeks[0].beat.starts_with("The portal comes first: it closes"), "a settled coach: {}", weeks[0].beat);
+    w.folk.mine.since = Some(Date::ymd(2026, 1, 1));
+    w.folk.takeover = Some(crate::world::folk::takeover::Takeover { rush: true, ..Default::default() });
+    let taking = beat::beat(&w, first).beat;
+    assert!(taking.starts_with("Ground waits"), "the takeover's weeks: {taking}");
     // 2027 follows its own calendar: the January window is ten days.
     let b27 = beat::beat(&w, Date::ymd(2027, 1, 4));
     assert!(b27.on.iter().any(|x| x.1 == "The portal opens" && x.0 == Date::ymd(2027, 1, 4)), "{:?}", b27.on);

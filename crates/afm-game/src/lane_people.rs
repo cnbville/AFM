@@ -559,6 +559,11 @@ fn warmth_words(t: f32) -> &'static str {
     }
 }
 
+/// Whether someone in a scene is your own coach.
+fn is_you(w: &World, who: &Who) -> bool {
+    matches!(who, Who::Coach(c) if afm_engine::world::stories::seat_coach(w) == Some(*c))
+}
+
 fn who_json(w: &World, who: &Who) -> Value {
     match who {
         Who::Player(id) => match folk::person(w, *id) {
@@ -595,7 +600,8 @@ fn scene_brief(w: &World, s: &Scene) -> Value {
         "handed": s.handed,
         "hand": { "tone": folk::handoff::label(w, s).0, "label": folk::handoff::label(w, s).1 },
         "outcome": s.outcome,
-        "who": s.who.iter().take(4).map(|x| who_json(w, x)).collect::<Vec<_>>(),
+        // Scenes filed by older versions can hold your own coach.
+        "who": s.who.iter().filter(|x| !is_you(w, x)).take(4).map(|x| who_json(w, x)).collect::<Vec<_>>(),
     })
 }
 

@@ -37,7 +37,8 @@ fn bank() -> Vec<(String, Vec<String>)> {
 
 /// The literal names a source file sets on a fill: `.set("name"`.
 fn literal_sets(src: &str) -> BTreeSet<String> {
-    src.split(".set(\"").skip(1).filter_map(|s| s.split_once('"').map(|x| x.0.to_string())).collect()
+    let after = |call: &'static str| src.split(call).skip(1).filter_map(|s| s.split_once('"').map(|x| x.0.to_string()));
+    after(".set(\"").chain(after(".tag(\"")).collect()
 }
 
 #[test]

@@ -828,7 +828,7 @@ impl Coach {
 
     /// What he knows of each system, 0-1 (hidden: screens show it in
     /// words through your staff's read, never as a number).
-    pub fn system_know(&self) -> [f64; 11] {
+    pub fn system_know(&self) -> super::systems::PerSystem {
         self.systems.know
     }
 

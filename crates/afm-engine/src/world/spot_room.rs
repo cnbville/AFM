@@ -279,29 +279,32 @@ pub fn arrival(w: &World, p: &Person) -> i32 {
     }
 }
 
-/// The seasons a man in college still has from season `arrival` on, three
-/// at most: his eligibility now, less the seasons he plays before then.
+/// The seasons a man in college will still be at his school from season
+/// `arrival` on, three at most: what he has left there now
+/// (`eligibility::seasons_here`), less the seasons he plays before then.
 /// 0 when he will be gone before it (out of seasons, or in the portal).
 pub fn left_at(w: &World, q: &Person, arrival: i32) -> u8 {
     if q.stage != Stage::College || q.cal.portal.is_some() {
         return 0;
     }
-    seasons_from(w, q, arrival)
+    seasons_from(w, q, arrival, super::eligibility::seasons_here)
 }
 
-/// [`left_at`] for a man in college wherever he is headed.
-fn seasons_from(w: &World, q: &Person, arrival: i32) -> u8 {
+/// The seasons of `left` that remain from season `arrival` on, three at
+/// most.
+fn seasons_from(w: &World, q: &Person, arrival: i32, left: fn(&Person, Division, i32) -> u32) -> u8 {
     use super::eligibility as el;
     let next = el::next_season(w);
-    let now = el::seasons_left(q, el::division_of(q, &w.programs), next);
+    let now = left(q, el::division_of(q, &w.programs), next);
     now.saturating_sub((arrival - next).max(0) as u32).min(3) as u8
 }
 
 /// The seasons he weighs a room over (`Room::years`): a recruit his first
-/// three, a man in college the seasons he has left, three at most.
+/// three, a man in college the seasons he has left, wherever he is headed,
+/// three at most.
 pub fn horizon(w: &World, p: &Person) -> u8 {
     match p.stage {
-        Stage::College => seasons_from(w, p, arrival(w, p)).clamp(1, 3),
+        Stage::College => seasons_from(w, p, arrival(w, p), super::eligibility::seasons_left).clamp(1, 3),
         _ => 3,
     }
 }
@@ -462,8 +465,9 @@ fn room_against(w: &World, i: usize, j: usize, me: f64) -> Room {
     let pos = w.people[i].player.position;
     // While the world stands still (`recruiting::PaidScope`) the men are
     // read once a program; otherwise here, the same reads.
-    let fresh = || room_of(w, i, &men_in(w, j, Some(pos))[0], me);
-    let Some(kept) = super::recruiting::kept_men(w, j, |men| room_of(w, i, &men[pos.index()], me)) else {
+    let starters = w.programs[j].installed.places(pos).starters;
+    let fresh = || room_of(w, i, starters, &men_in(w, j, Some(pos))[0], me);
+    let Some(kept) = super::recruiting::kept_men(w, j, |men| room_of(w, i, starters, &men[pos.index()], me)) else {
         return fresh();
     };
     if w.paid_memo.check {
@@ -493,17 +497,17 @@ pub(crate) fn men_in(w: &World, j: usize, only: Option<Position>) -> Men {
         let left = if q.cal.portal.is_some() {
             0
         } else {
-            el::seasons_left(q, el::division_of(q, &w.programs), next).min(u8::MAX as u32) as u8
+            el::seasons_here(q, el::division_of(q, &w.programs), next).min(u8::MAX as u32) as u8
         };
         v[if only.is_some() { 0 } else { pos.index() }].push((read(w, q), left, k));
     }
     v.into_boxed_slice()
 }
 
-/// The room at `i`'s spot from the men there (`men_in`), against `me`.
-fn room_of(w: &World, i: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
+/// The room at `i`'s spot from the men there (`men_in`), against `me`, for
+/// the `starters` its offense plays (`Installed::places`).
+fn room_of(w: &World, i: usize, starters: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
     let pos = w.people[i].player.position;
-    let starters = crate::game::roster::starters(pos).max(1);
     let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
     let next = super::eligibility::next_season(w);
     let gone = (arrival(w, &w.people[i]) - next).max(0) as u32;
@@ -525,9 +529,8 @@ fn room_of(w: &World, i: usize, men: &[(f64, u8, usize)], me: f64) -> Room {
 
 /// A room from men already read (each man's public read, his seasons from
 /// the arrival and his place in the people; `recruiting::RosterView`),
-/// against `me`, without `who`.
-pub(crate) fn from_men(pos: Position, men: &[(f64, u8, usize)], who: usize, me: f64) -> Room {
-    let starters = crate::game::roster::starters(pos).max(1);
+/// against `me`, without `who`, for the `starters` its offense plays.
+pub(crate) fn from_men(pos: Position, starters: usize, men: &[(f64, u8, usize)], who: usize, me: f64) -> Room {
     let mut r = Room { starters, playing: playing(pos, starters), ..Room::default() };
     for &(x, left, _) in men.iter().filter(|m| m.2 != who) {
         r.staying += 1;

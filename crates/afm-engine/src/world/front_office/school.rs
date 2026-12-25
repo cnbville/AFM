@@ -557,8 +557,8 @@ pub(crate) fn open(w: &mut World, h: usize) {
         let first = first.split_whitespace().next().unwrap_or("Mike").to_string();
         let last = child
             .and_then(|id| super::index_of(w, id))
-            .and_then(|i| w.people[i].name.split_whitespace().last().map(str::to_string))
-            .unwrap_or_else(|| draw_name(w, &mut r, h, age).split_whitespace().last().unwrap_or("Miller").to_string());
+            .map(|i| crate::world::names::surname_of(&w.people[i].name).to_string())
+            .unwrap_or_else(|| crate::world::names::surname_of(&draw_name(w, &mut r, h, age)).to_string());
         let job = r.pick(&JOBS);
         SchoolPerson {
             name: format!("{first} {last}"),

@@ -523,7 +523,7 @@ screens.draftboard = async () => {
   } else if (tab.t === "Horizontal") {
     const cols = x.groups.map((g) => {
       const list = x.rows.filter((r) => r.group === g && !(k.hideTaken && r.taken)).slice(0, 30);
-      return `<div class="sc-hcol"><div class="sc-hhead"><b class="st-wide">${esc(g)}</b><span class="st-cond">${x.rows.filter((r) => r.group === g).length}</span><small>${list.filter((r) => r.tier <= 3).length} with a day-one or two grade</small></div>${list.map((r) => `<button class="sc-hcard ${scTierClass(r.tier)} ${r.taken ? "gone" : ""}" data-act="sc-pick" data-id="${r.id}" title="${esc(r.name)} · ${esc(r.grade_words)}"><b>${esc(r.name.split(" ").slice(-1)[0])}</b><span>${esc(r.pos)} · ${r.rank}${r.public ? " · pub " + r.public : ""}</span></button>`).join("") || '<span class="muted">-</span>'}</div>`;
+      return `<div class="sc-hcol"><div class="sc-hhead"><b class="st-wide">${esc(g)}</b><span class="st-cond">${x.rows.filter((r) => r.group === g).length}</span><small>${list.filter((r) => r.tier <= 3).length} with a day-one or two grade</small></div>${list.map((r) => `<button class="sc-hcard ${scTierClass(r.tier)} ${r.taken ? "gone" : ""}" data-act="sc-pick" data-id="${r.id}" title="${esc(r.name)} · ${esc(r.grade_words)}"><b>${esc(surname(r.name))}</b><span>${esc(r.pos)} · ${r.rank}${r.public ? " · pub " + r.public : ""}</span></button>`).join("") || '<span class="muted">-</span>'}</div>`;
     }).join("");
     main = `<div class="filters"><span class="sub">Coloured by your round grade:</span>${tiers.map((t, i) => `<span class="sc-band ${scTierClass(i + 1)}"><i></i>${esc(t[1] || t[0])}</span>`).join("")}</div><div class="sc-hboard">${cols}</div>`;
   } else if (tab.t === "Lists") {

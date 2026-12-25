@@ -17,7 +17,7 @@ use crate::attributes::Attr;
 use crate::development::{SeasonContext, develop_season};
 use crate::game::playbook::{FAMILY_COUNT, Family};
 use crate::game::{Caller, GamePlayer, GameTeam, Staff as GameStaff};
-use crate::league::depth_slots;
+use crate::league::{DepthSlots, depth_slots};
 use crate::player::{Level, PlayingTime};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::clamp;
@@ -182,22 +182,24 @@ fn travel_base(pos: Position) -> usize {
     }
 }
 
-/// The two-deep at a position: a starter and his backup at each spot, and
-/// one kicker, punter and long snapper.
-pub(crate) fn two_deep(pos: Position) -> usize {
-    if pos.is_specialist() { 1 } else { 2 * depth_slots(pos).starters }
+/// The two-deep at a position with these places: a starter and his backup
+/// at each spot, and one kicker, punter and long snapper.
+pub(crate) fn two_deep(pos: Position, places: DepthSlots) -> usize {
+    if pos.is_specialist() { 1 } else { 2 * places.starters }
 }
 
 /// Roles on one team's depth chart, from how the staff sees each player.
 /// In college the redshirt role goes only to a player with his redshirt
 /// year left who falls below the travel squad (F14): a freshman in it plays
 /// his season in every era. A player sitting the season out (`sits`: an
-/// academic or transfer sit) takes no travel place.
+/// academic or transfer sit) takes no travel place. `places` is what its
+/// offense and defense play at each spot (`Installed::places`).
 pub(crate) fn depth_chart(
     entries: &mut [(usize, Position, f64)],
     travel: Option<usize>,
     redshirt_free: &dyn Fn(usize) -> bool,
     sits: &dyn Fn(usize) -> bool,
+    places: &dyn Fn(Position) -> DepthSlots,
 ) -> Vec<(usize, PlayingTime)> {
     let mut out = Vec::with_capacity(entries.len());
     let mut by_pos: [Vec<(usize, f64)>; POSITION_COUNT] = Default::default();
@@ -207,7 +209,7 @@ pub(crate) fn depth_chart(
     for pos in Position::ALL {
         let list = &mut by_pos[pos.index()];
         list.sort_by(|a, b| b.1.total_cmp(&a.1));
-        let slots = depth_slots(pos);
+        let slots = places(pos);
         // Travel places taken by the players ranked above him.
         let mut travelling = 0;
         for (k, &(i, _)) in list.iter().enumerate() {
@@ -298,15 +300,19 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
             };
             // The roster read as one class: the places a college carries
             // are not a high school's.
-            let open = |filled: &[f64; POSITION_COUNT]| {
+            let squad = college.then(|| Position::ALL.map(|q| super::option_staff::squad(&r.programs[t], q)));
+            let open = move |filled: &[f64; POSITION_COUNT]| {
                 let class = filled.iter().sum::<f64>() / ROOM_CLASSES;
-                if college {
-                    crate::athlete::college_open(filled, class, ROOM_CLASSES)
+                if let Some(squad) = &squad {
+                    crate::athlete::college_open(filled, class, ROOM_CLASSES, squad)
                 } else {
                     crate::athlete::open_places(filled, class, ROOM_CLASSES)
                 }
             };
-            crate::athlete::settle_room(&players, &counts, eye, margin, open, two_deep)
+            let keeps = |pos: Position| {
+                two_deep(pos, if college { r.programs[t].installed.places(pos) } else { depth_slots(pos) })
+            };
+            crate::athlete::settle_room(&players, &counts, eye, margin, open, keeps)
                 .into_iter()
                 .map(move |(k, to)| (men[k], to))
         })
@@ -381,11 +387,11 @@ pub(crate) fn hs_roles(w: &World, schools: &[usize]) -> Vec<(usize, PlayingTime)
                     (i, p.player.position, seen)
                 })
                 .collect();
-            let mut chart = depth_chart(&mut entries, None, &|_| false, &|_| false);
+            let mut chart = depth_chart(&mut entries, None, &|_| false, &|_| false, &depth_slots);
             if seat == Some(h) {
                 let varsity: Vec<(usize, Position, f64)> =
                     entries.iter().copied().filter(|e| !off.contains(&e.0)).collect();
-                your_order(&mut chart, &varsity, &order, &|i| people[i].player.id);
+                your_order(&mut chart, &varsity, &order, &|i| people[i].player.id, &depth_slots);
             }
             for (i, role) in chart.iter_mut() {
                 let p = &people[*i];
@@ -477,9 +483,10 @@ pub(crate) fn camp_chart(
             let p = &people[i];
             p.academic_redshirt || p.cal.spring_ineligible || p.cal.transfer_sit
         },
+        &|pos| prog.installed.places(pos),
     );
     if w.seat_program(prog.id) {
-        your_order(&mut chart, &entries, order, &|i| people[i].player.id);
+        your_order(&mut chart, &entries, order, &|i| people[i].player.id, &|pos| prog.installed.places(pos));
     }
     chart
 }
@@ -500,6 +507,7 @@ pub(crate) fn your_order(
     entries: &[(usize, Position, f64)],
     order: &[(Position, Vec<u32>)],
     id_of: &dyn Fn(usize) -> u32,
+    places: &dyn Fn(Position) -> DepthSlots,
 ) {
     if order.is_empty() {
         return;
@@ -540,7 +548,7 @@ pub(crate) fn your_order(
                 list.push(i);
             }
         }
-        let slots = depth_slots(pos);
+        let slots = places(pos);
         for (k, &i) in list.iter().enumerate() {
             let r = if k < slots.starters {
                 0
@@ -556,7 +564,7 @@ pub(crate) fn your_order(
             }
             let e = best.entry(i).or_insert((2, false));
             e.0 = e.0.min(r);
-            e.1 |= k < yours && k < two_deep(pos);
+            e.1 |= k < yours && k < two_deep(pos, slots);
         }
     }
     for (i, role) in chart.iter_mut() {
@@ -1980,7 +1988,7 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
     // in more (proposed, not confirmed).
     let aware = players.iter().map(|p| p.a(Attr::FootballIq)).sum::<f64>() / players.len().max(1) as f64;
     let install = {
-        let oc = caller(oc_call, inst.off);
+        let oc = caller(oc_call, inst.slot(super::systems::Kind::Offense));
         let who = oc_call.unwrap_or(usize::MAX) as u64;
         let miss = 0.15 * (1.0 - oc.skill / 20.0).max(0.0) * key_normal(0x1257 ^ w.year as u64, who);
         // The film rooms put a little more of the plan in (Capital lane C2).
@@ -1997,8 +2005,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         prog.real_name.clone(),
         players,
         GameStaff {
-            offense: caller(oc_call, inst.off),
-            defense: caller(dc_call, 7 + inst.shell),
+            offense: caller(oc_call, inst.slot(super::systems::Kind::Offense)),
+            defense: caller(dc_call, inst.slot(super::systems::Kind::Shell)),
             game_management: hc.map_or(9.0, |a| a.game_management),
             strictness: hc.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -2017,6 +2025,8 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
+            // How his staff plays the option, when it runs it.
+            option: super::option_staff::mix(w, prog),
             year: w.year,
             film_study,
             install,

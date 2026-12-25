@@ -349,7 +349,7 @@ struct WorldRow<'a> {
     college_spread: f64,
     draft_bars: Option<(f64, f64)>,
     /// Each job's (`Spot` order) typical college score in each system.
-    system_norms: Vec<[f64; 11]>,
+    system_norms: Vec<crate::world::systems::PerSystem>,
     novelty: Vec<Vec<f64>>,
     trends: Vec<&'a crate::world::trends::Trend>,
     level_scales: &'a [crate::level_rating::ScaleHistory],
@@ -468,6 +468,7 @@ fn exit_why(p: &Person) -> (&'static str, Option<&str>) {
         ("Went undrafted and unsigned", "undrafted and unsigned"),
         ("junior college years ran out", "JUCO years ran out"),
         ("Never earned a move up from JUCO", "no move up from JUCO"),
+        (crate::world::juco_road::ONLY_DIV3, "only Division III after JUCO"),
         ("prep school year didn't bring an offer", "no offer after prep school"),
         ("no program would take him", "a serious incident"),
         ("found no school and left football", "portal: no new school"),
