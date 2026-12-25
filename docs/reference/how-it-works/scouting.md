@@ -1,10 +1,10 @@
 # Scouting: how it works today
 
-The portal's tape at every college staff, by the hours and the read your own works with (`portal_tape::hours`, `works`, `file::now_read`; `recruiting/portal_files.rs`) added over main @@COMMIT@@ on 2026-12-25, before it merged.
-
 A former scout's sources read from his old place alone (`first_region`) over main abb78470 on 2026-12-25, before it merged.
 
 Medical news in the desks' grades (`scouting/med_news.rs`) added over main abb9980 on 2026-12-24, before it merged.
+
+The portal's tape at every college staff, by the hours and the read your own works with (`portal_tape::hours`, `works`, `file::now_read`; `recruiting/portal_files.rs`) added over main a434d96 on 2026-12-25, before it merged.
 
 The department, the board and the pre-draft calls only for the head coach (`readers::seat_front_office`, `Team::to_run`; people.md, "An assistant's powers") over main 93cfc8cc on 2026-12-24, before it merged.
 
