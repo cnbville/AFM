@@ -321,6 +321,8 @@ pub fn standing(w: &World, t: usize, school: usize) -> Standing {
                 _ => format!("{called} The staff has been here as long, so what he built still stands."),
             },
         ));
+    } else {
+        parts.push((0.0, "None of your scouts works these schools.".into()));
     }
 
     // One coach there who knows one of yours.
