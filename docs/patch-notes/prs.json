@@ -8137,6 +8137,27 @@
   "title": "End the clubs' scouting year with the draft's last pick",
   "tldr": ""
  },
+ "1656": {
+  "auto": false,
+  "bullets": [],
+  "h": "cbf5387d315a",
+  "look": "",
+  "players": false,
+  "title": "Lift the hold on the Mac downloads",
+  "tldr": ""
+ },
+ "1658": {
+  "auto": false,
+  "bullets": [
+   "The controls move to a second line when the window is narrow.",
+   "The speed buttons now stay on screen in small windows."
+  ],
+  "h": "cd8bde3eb9ed",
+  "look": "a finished game's Watch tab.",
+  "players": true,
+  "title": "Watch tab: no film control cut off",
+  "tldr": "Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows."
+ },
  "318": {
   "auto": true,
   "bullets": [],

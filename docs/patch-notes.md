@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1391 (25 Dec, shipped): watch tab: no film control cut off (PR #1658)
+**TLDR:** Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows.
+- The controls move to a second line when the window is narrow. (PR #1658)
+- The speed buttons now stay on screen in small windows. (PR #1658)
+- Look at: a finished game's Watch tab. (PR #1658)
+- Docs and tooling merged too, no game change: Lift the hold on the Mac downloads (PR #1656).
+
 ## 0.2.1390 (25 Dec, shipped): know where you stand (PR #1591), a saved world carries on the same, and three more full-size world checks fixed (PR #1654), end the clubs' scouting year with the draft's last pick (PR #1655)
 **TLDR:** 3 changes ship together. You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him. Loading a save changes nothing you didn't do, and draft-night trades no longer cost a far-off first for a small move. Save, load and play on: the world carries on just as if you had never stopped. Plus 1 more below.
 - Know where you stand (PR #1591): You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.

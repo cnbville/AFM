@@ -17,6 +17,14 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1391", date: "25 Dec", title: "Watch tab: no film control cut off",
+    notes: [
+      "Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows.",
+      "The controls move to a second line when the window is narrow.",
+      "The speed buttons now stay on screen in small windows.",
+    ],
+  },
+  {
     v: "0.2.1390", date: "25 Dec", title: "A saved world carries on the same, and three more full-size world checks fixed and 1 more",
     notes: [
       "You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.",
