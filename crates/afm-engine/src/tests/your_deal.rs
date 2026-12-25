@@ -295,7 +295,7 @@ fn you_ask_for_a_new_deal_or_show_him_an_offer() {
     let (c, y) = (me(&w), w.year);
     w.coaches[c].job.as_mut().unwrap().first = y;
     w.programs[p].seasons.retain(|s| s.year < y);
-    assert!(home::cant_ask(&w).is_some_and(|x| x.contains("haven't coached a game")));
+    assert!(home::cant_ask(&w).is_some_and(|x| x.contains("before you've coached a game in it")));
     let typed = asked::money(&w, team, AskKind::Extension, &asked::Case::default());
     assert!(!typed.yes && typed.why == [asked::Why::TooSoon], "{typed:?}");
     w.programs[p].seasons.push(season(y, 8, 4, c, Post::default()));
