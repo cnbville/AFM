@@ -3972,9 +3972,9 @@ pub struct Market {
     /// Last season's totals read by position (player id → rating scale).
     pub totals: std::collections::HashMap<u32, f64>,
     pub years: Vec<MarketYear>,
-    /// Trade value one GM took from another (row from column), consensus
-    /// chart points (topic 6 question 3: a GM who fleeced another gets
-    /// fewer calls back).
+    /// Trade value one GM took from another (row from column), in picks
+    /// (classic-chart points) over the league's own prices (topic 6
+    /// question 3: a GM who fleeced another gets fewer calls back).
     pub fleece: Vec<Vec<f64>>,
     /// This year's veterans' consensus reads by position, best first
     /// (`set_ladders`): the comparables every price is read against.

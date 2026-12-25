@@ -1421,7 +1421,7 @@ Cain's standing rule (2026-10-28): code that disagrees with real data is a bug, 
 
 #### Claude's picks (proposed, not confirmed)
 
-- Depth trades: in cutdown week, gain 2+ over the buyer's worst man in its usual count (60 if short), worth as much to the buyer as the man he pushes out, that man's unguaranteed pay counted as room, one a buyer a window, talks fail 35%.
+- Depth trades: in cutdown week, gain 2+ over the buyer's worst man in its usual count (60 if short), worth as much to the buyer as the man he pushes out, that man's unguaranteed pay counted as room, one a buyer a window, talks fail 35%. Since 2026-12-25 he is a man his club would cut, for what the second club would pay ([nfl.md](reference/how-it-works/nfl.md), "Trades and picks").
 - A second March trade window 10 days after the new league year; the camp window three weeks after the veterans report (was one); in-season calls at 0.1 x clamp(weeks since kickoff / 5, 0.15, 1.2).
 - The pay split by regular-season weeks before the trade date; roster and workout bonuses count as paid once the season starts.
 - The retirement hold e^(-60 × next year's pay / cap × worn), worn fading over four years past his usual end.

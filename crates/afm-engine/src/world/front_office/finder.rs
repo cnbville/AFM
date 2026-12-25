@@ -173,12 +173,15 @@ pub fn ask_points(w: &World, me: usize, i: usize, ask: Ask) -> f64 {
     }
 }
 
-/// Your asking price as club `t` reads it: a round you ask for is a pick it
-/// would give up, so it prices that pick on its own chart (a late first is
-/// 590 points on the classic chart and 493 on the flatter one, a mid fifth
-/// 32 and 106, and he is worth the same number to it on either).
+/// Your asking price as club `t` reads it, on its own chart: a round you ask
+/// for is a pick it would give up (a late first is 590 points on the classic
+/// chart and 493 on the flatter one, a mid fifth 32 and 106), and what you
+/// make of him is a price in picks (`trades::on_chart`).
 fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
-    ask_points(w, if matches!(ask, Ask::Round(_)) { t } else { me }, i, ask)
+    match ask {
+        Ask::StarterAndPick => trades::read_by(w, t, trades::player_price(w, me, i).max(0.0)),
+        _ => ask_points(w, t, i, ask),
+    }
 }
 
 /// This year's pay a pay-down covers (TF12): the share of what is still
@@ -190,32 +193,14 @@ pub fn paydown_amount(w: &World, i: usize, share: f64) -> f64 {
     k.map_or(0.0, |k| share * k.check_left(year, weeks.1) * (weeks.1 - weeks.0) as f64)
 }
 
-/// What he is worth to a club on a new deal it would sign him to (TF11):
-/// this season on his deal, then the new years at the new money.
-fn ext_points(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
+/// What he is worth to a club in picks on a new deal it would sign him to
+/// (TF11): this season on his deal, then the new years at the new money.
+fn ext_price(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
     let year = w.year;
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
-    let (_, apy) = market::worth(w, t, i);
-    let pos = w.people[i].player.position;
-    let age = w.people[i].player.age;
-    let now = market::decline(pos, age);
-    let left = 1.0 - trades::paid_share(w, w.today);
-    let race = bargain::race(w, t);
-    let rebuild = w.clubs[t].office.mode == pro::office::Mode::Rebuild;
-    let mut pts = 0.0;
-    let s0 = apy * left - k.to_come(year);
-    pts += 10_000.0 * s0 * if s0 > 0.0 { if rebuild && age >= 27 { 0.35 } else { 0.5 + race } } else { 1.0 }
-        / money::price_cap(year);
-    for n in 1..=o.years {
-        let y = year + n as i32;
-        let s = apy * market::decline(pos, age + n) / now - o.apy;
-        let used = if s > 0.0 && rebuild && age + n >= 27 { 0.35 } else { 1.0 };
-        pts += 10_000.0 * s * used / money::price_cap(y);
-    }
-    if pts > 0.0 {
-        pts *= 1.0 - bargain::health_cut(bargain::doctors(w, t, i));
-    }
-    pts
+    let pay = |y: i32| if y == year { k.to_come(year) } else { o.apy };
+    let pts = trades::deal_price(w, t, i, year + o.years as i32, pay);
+    if pts > 0.0 { pts * (1.0 - bargain::health_cut(bargain::doctors(w, t, i))) } else { pts }
 }
 
 /// The new deal a club would offer him to make the trade (TF11): only for
@@ -232,19 +217,23 @@ fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
     Some(o)
 }
 
-/// A club's top price for him (hidden), with a pay-down counted and, with
-/// your leave, on the new deal it would sign him to.
+/// A club's top price for him on its own chart (hidden), with a pay-down
+/// counted and, with your leave, on the new deal it would sign him to when
+/// that is worth a late pick more to it.
 fn top_for(w: &World, me: usize, t: usize, i: usize, paydown: f64, agent: bool) -> (f64, Option<Offer>) {
-    let year = w.year;
-    let relief = 10_000.0 * paydown_amount(w, i, paydown) / money::price_cap(year);
-    let plain = trades::player_points(w, t, i) - deals::margin(w, t, me) + relief;
+    let relief = trades::money_price(w, paydown_amount(w, i, paydown));
+    let top = |price: f64| {
+        let gets = trades::read_by(w, t, price + relief);
+        gets - deals::margin(w, t, me, gets)
+    };
+    let plain = trades::player_price(w, t, i);
     if agent && let Some(o) = ext_offer(w, t, i) {
-        let on_deal = ext_points(w, t, i, &o) - deals::margin(w, t, me) + relief;
-        if on_deal > plain + 25.0 {
-            return (on_deal, Some(o));
+        let on_deal = ext_price(w, t, i, &o);
+        if on_deal > plain + trades::LATE_PICK {
+            return (top(on_deal), Some(o));
         }
     }
-    (plain, None)
+    (top(plain), None)
 }
 
 /// Why a club won't call back, if it won't (TF2, TF3, TF4).
@@ -264,7 +253,7 @@ fn passes(w: &World, me: usize, t: usize, i: usize, top: f64, ask: f64, paydown:
             "No cap room for him".into()
         });
     }
-    if top <= 30.0 {
+    if top <= 0.0 {
         return Some("Won't buy".into());
     }
     if top < 0.6 * ask {
@@ -1183,7 +1172,8 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
         if t == me || deals::waives_not(w, i, me, t) {
             continue;
         }
-        let need = deals::margin(w, t, me) - trades::player_points(w, t, i);
+        // What it takes to have him off your books, in picks.
+        let need = deals::margin(w, t, me, 0.0) - trades::player_price(w, t, i);
         let mut opts: Vec<Dump> = Vec::new();
         let add = |need: f64, kind: &str, paydown: f64, back: Option<(u32, f64, f64, f64)>, out: &mut Vec<Dump>| {
             let pd = paydown_amount(w, i, paydown);
@@ -1205,7 +1195,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             let (picks, cost) = if need <= 0.0 {
                 (vec![], 0.0)
             } else {
-                match cheapest(w, me, t, &mine, need) {
+                match cheapest(w, me, t, &mine, trades::read_by(w, t, need)) {
                     Some(x) => x,
                     None => return,
                 }
@@ -1223,7 +1213,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             });
         };
         add(need, "picks", 0.0, None, &mut opts);
-        let relief = 10_000.0 * paydown_amount(w, i, 0.5) / money::price_cap(year);
+        let relief = trades::money_price(w, paydown_amount(w, i, 0.5));
         add(need - relief, "paydown", 0.5, None, &mut opts);
         // Their worst deal you'd take back: what it saves them less what it
         // costs you.
@@ -1233,12 +1223,14 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
                 continue;
             }
             // A man others would pay for isn't a contract to be rid of.
-            if trades::player_points(w, t, j) + bargain::sunk_bonus(w, j) >= 0.0 || trades::parting(w, t, me, j) >= 0.0
-            {
+            if trades::player_price(w, t, j) + bargain::sunk_bonus(w, j) >= 0.0 {
                 continue;
             }
-            let theirs = trades::parting(w, t, me, j);
-            let yours = trades::player_points(w, me, j);
+            let theirs = trades::parting_price(w, t, me, j);
+            if theirs >= 0.0 {
+                continue;
+            }
+            let yours = trades::player_price(w, me, j);
             let gain = -theirs + yours.min(0.0);
             if best.is_none_or(|b| gain > b.3) {
                 let kj = w.people[j].pro.as_ref().unwrap().contract.as_ref().unwrap();
@@ -1248,15 +1240,16 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
         if let Some((bid, yours, his_pay, _)) = best
             && let Some(j) = super::index_of(w, bid)
         {
-            let theirs = trades::parting(w, t, me, j);
+            let theirs = trades::parting_price(w, t, me, j);
             let kj = w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref());
+            let yours = trades::read_by(w, me, yours);
             let net =
                 kj.map_or(0.0, |kj| trades::kept_bonus(kj, year, june1).0 - kj.year(year).map_or(0.0, |x| x.proration));
             add(need + theirs, "swap", 0.0, Some((bid, yours, his_pay, net)), &mut opts);
         }
         if let Some(b) = opts.into_iter().min_by(|a, b| {
-            (a.cost + 10_000.0 * (a.dead - kept - paid) / money::price_cap(year))
-                .total_cmp(&(b.cost + 10_000.0 * (b.dead - kept - paid) / money::price_cap(year)))
+            let full = |x: &Dump| x.cost + trades::read_by(w, me, trades::money_price(w, x.dead - kept - paid));
+            full(a).total_cmp(&full(b))
         }) {
             out.push(b);
         }
@@ -1383,8 +1376,9 @@ pub fn night_offers(w: &World, id: u32) -> Result<Vec<Night>, String> {
         if t == me || !bargain::movable(w, me, i) || deals::waives_not(w, i, me, t) {
             continue;
         }
-        let top = trades::player_points(w, t, i) - deals::margin(w, t, me);
-        if top <= 30.0 {
+        let gets = trades::player_points(w, t, i);
+        let top = gets - deals::margin(w, t, me, gets);
+        if top <= 0.0 {
             continue;
         }
         let aim = bargain::aim(w, t, me, i, top);

@@ -353,6 +353,7 @@ mod tendencies;
 mod testing_book;
 mod text_case;
 mod trade_asks;
+mod trade_prices;
 mod training;
 mod under_limit;
 mod university_support;
