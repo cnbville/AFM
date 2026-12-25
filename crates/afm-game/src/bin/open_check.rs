@@ -15,9 +15,11 @@
 //! what moves them (`training::hours`).
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]`:
-//! one arm; run both, side by side, on the same file. `men.csv` gets every man
-//! of every January 1, with the stars he was signed on and where he was drafted
-//! (0 and 0 if he wasn't). Games are on the stand-in. The world file is only
+//! one arm; run both, side by side, on the same file. `men.csv` gets every
+//! college man and pro of every January 1, July 15 (before the staffs' fresh
+//! look at fall camp) and September 1 (`men`): `tools/gen2/risers.py` reads
+//! late risers, position changes and small colleges' stars from the two arms'.
+//! Games are on the stand-in. The world file is only
 //! read. `keep` is a folder: the world as it stands on every fifth January 1
 //! and on the last goes there (`<date>.afmworld`), for `match_check` to play
 //! its clubs on the engine (`AFM_AB_WORLD`): what a rule does to the games
@@ -29,6 +31,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 
 use afm_engine::Attr;
+use afm_engine::athlete::{Eye, fits};
 use afm_engine::open_learning::teachable;
 use afm_engine::positions::Position;
 use afm_engine::training::hours::{self, Cause, Own};
@@ -123,6 +126,60 @@ fn star_marks(men: &Men) -> BTreeMap<&'static str, f64> {
         v[(v.len() - 1) * 99 / 100]
     };
     levels.into_iter().map(|(l, v)| (l, mark(v))).collect()
+}
+
+/// Every college man and every pro on a club as he stands today, a row each:
+/// where he plays, how he got there, how good he is and is taken to become,
+/// what his own hours are worth, where he was drafted (0 and 0 if he wasn't),
+/// and the spot his staff would like him best at but for the one he has, with
+/// how far that is over his own (rating points, as a head coach of middling
+/// skill would read him with that staff's misreads).
+fn men(w: &World, f: &mut impl Write) {
+    let own = hours::everyone(w);
+    let mean = |p: &afm_engine::player::Player, taught: bool| {
+        let v: Vec<f64> = Attr::ALL.iter().filter(|&&a| teachable(a) == taught).map(|&a| p.attributes.get(a)).collect();
+        v.iter().sum::<f64>() / v.len() as f64
+    };
+    for (p, own) in w.people.iter().zip(own) {
+        let Some(level) = level(w, p).filter(|&l| l != "HS") else { continue };
+        let q = &p.player;
+        let at = p.college.filter(|_| p.stage == Stage::College);
+        let division = at.map_or(level, |c| w.programs[c].division.name());
+        let road: Vec<&str> = p.path.iter().map(|&c| w.programs[c].division.name()).collect();
+        let (drafted, _, pick, _) = p.pro.as_ref().and_then(|c| c.draft).unwrap_or_default();
+        let (mut to, mut over) = (q.position, 0.0);
+        if let Some(c) = at.filter(|_| !q.position.is_specialist()) {
+            let fit = fits(q, Eye::coach(12.0).staff(0x434F_0000 ^ c as u32));
+            let best = Position::ALL
+                .into_iter()
+                .filter(|s| !s.is_specialist() && *s != q.position)
+                .max_by(|a, b| fit[a.index()].total_cmp(&fit[b.index()]))
+                .expect("another spot");
+            (to, over) = (best, fit[best.index()] - fit[q.position.index()]);
+        }
+        writeln!(
+            f,
+            "{},{},{division},{},{},{},{},{:.2},{:.2},{:.2},{:.2},{},{},{},{},{},{:.3},{drafted},{pick},{to},{over:.2}",
+            w.today,
+            q.id,
+            at.unwrap_or_default(),
+            q.age,
+            p.class_of,
+            q.position,
+            q.overall(),
+            mean(q, true),
+            mean(q, false),
+            w.truth(q).expect("the truth switch is on").potential(),
+            p.stars,
+            u8::from(p.walk_on),
+            p.transfers,
+            p.college_seasons,
+            road.join(">"),
+            own.map_or(0.0, |o| o.worth()),
+        )
+        .unwrap();
+    }
+    f.flush().unwrap();
 }
 
 fn read(w: &World) -> Men {
@@ -235,7 +292,12 @@ fn main() {
     }
     let mut each = out(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
     if let Some(f) = &mut each {
-        writeln!(f, "date,id,level,age,pos,overall,skills,body,stars,drafted,pick").unwrap();
+        writeln!(
+            f,
+            "date,id,level,program,age,class,pos,overall,skills,body,prime,stars,walk_on,transfers,seasons,road,hours,\
+             drafted,pick,best_other,over"
+        )
+        .unwrap();
     }
     let keep = out(6).map(std::path::PathBuf::from);
     if let Some(dir) = &keep {
@@ -272,6 +334,11 @@ fn main() {
             }
         }
         if !first && w.today.year() == year {
+            if matches!((w.today.month(), w.today.day()), (7, 15) | (9, 1))
+                && let Some(f) = &mut each
+            {
+                men(w, f);
+            }
             continue;
         }
         let now = read(w);
@@ -350,19 +417,7 @@ fn main() {
         println!("stars: {}", stars.join(", "));
         spots(&now, &before);
         if let Some(f) = &mut each {
-            for p in &w.people {
-                if let Some((level, age, v)) = now.get(&p.player.id) {
-                    let (id, pos) = (p.player.id, p.player.position);
-                    let (drafted, _, pick, _) = p.pro.as_ref().and_then(|c| c.draft).unwrap_or_default();
-                    writeln!(
-                        f,
-                        "{},{id},{level},{age},{pos},{:.2},{:.2},{:.2},{},{drafted},{pick}",
-                        w.today, v.overall, v.skills, v.body, p.stars
-                    )
-                    .unwrap();
-                }
-            }
-            f.flush().unwrap();
+            men(w, f);
         }
         drafts(w, year0);
         if open {

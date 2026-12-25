@@ -10,7 +10,9 @@ name: Draft check (world)
 #   development (open_check, docs/reference/how-it-works/open-development.md).
 #   The world is played on once under each rule, a runner each. Then its NFL
 #   clubs and FBS programs, as they stand on every fifth January 1 and at the
-#   end, play on the match engine beside real numbers (match_check).
+#   end, play on the match engine beside real numbers (match_check). Every
+#   college man and pro goes to the artifact (draft-check.men.csv.gz) for
+#   tools/gen2/risers.py.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
@@ -32,6 +34,10 @@ on:
         type: choice
         options: [both, standard, open]
         default: both
+      games:
+        description: "Play the grown worlds' games on the engine too (growth)"
+        type: boolean
+        default: true
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -70,6 +76,7 @@ jobs:
           ls -la && df -h / /mnt
       - name: The drafts
         env:
+          GAMES: ${{ inputs.games }}
           CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
         run: |
@@ -77,9 +84,12 @@ jobs:
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = growth ]; then
-            target/release/open_check "$f" "$ARM" "$DRAFTS" draft-check.csv "" "$(dirname "$f")/kept" 2>&1 | tee draft-check.txt
+            kept="$(dirname "$f")/kept"
+            target/release/open_check "$f" "$ARM" "$DRAFTS" draft-check.csv draft-check.men.csv "$([ "$GAMES" = true ] && echo "$kept")" 2>&1 | tee draft-check.txt
+            gzip draft-check.men.csv
             rm "$f"
-            for w in "$(dirname "$f")"/kept/*.afmworld; do
+            shopt -s nullglob
+            for w in "$kept"/*.afmworld; do
               for level in nfl fbs; do
                 echo "== $ARM, games of $(basename "$w" .afmworld), $level" | tee -a draft-check.txt
                 AFM_AB_WORLD="$w" target/release/match_check $level 800 2>&1 | tee -a draft-check.txt
