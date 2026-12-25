@@ -286,7 +286,7 @@ fn first_believer(w: &World, i: usize) -> Option<usize> {
 pub(crate) fn came_from(w: &World, i: usize) -> String {
     let p = &w.people[i];
     let name = pname(w, i);
-    let last = name.split_whitespace().last().unwrap_or(&name).to_string();
+    let last = crate::world::names::surname_of(&name).to_string();
     let mut offers = p.cal.offers.clone();
     offers.extend(p.cal.early_offers.iter().map(|x| x.0));
     offers.sort_unstable();

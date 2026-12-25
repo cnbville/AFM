@@ -220,6 +220,7 @@ pub fn staff_read(w: &World, staff: Staff, i: usize) -> Read {
 
 /// A man the map counts: his read carried to each of the three falls
 /// (None: gone by then), and why he goes.
+#[derive(Clone)]
 pub struct Man {
     /// His place in the people list.
     pub i: usize,
@@ -242,6 +243,7 @@ pub struct Man {
 /// A man in the transfer portal: the reads he would have carried had he
 /// stayed, why he would have gone anyway, the reason he gave, and whether
 /// he plays his team's playoff run out before he goes.
+#[derive(Clone)]
 pub struct InPortal {
     pub stay: [Option<f64>; 3],
     pub stay_gone: Option<(usize, String)>,
@@ -400,6 +402,22 @@ pub fn verdict(v: Option<f64>, m: Option<&Marks>) -> &'static str {
     }
 }
 
+/// How much a job asks for a new man, 0-100, by the verdict on whoever has
+/// it: the draft room's own scale.
+pub fn need(verdict: &str) -> f64 {
+    match verdict {
+        HOLE => 100.0,
+        THIN => 75.0,
+        "Average" => 45.0,
+        "Solid" => 20.0,
+        _ => 5.0,
+    }
+}
+
+/// How much of a starting job's need the fall still to come is; the rest is
+/// the fall after it (`Map::need`).
+pub const COMING: f64 = 0.6;
+
 /// Whether a recruit is in one of program `c`'s classes, committed or
 /// signed and not yet on campus (`counts::in_class`, the classes every
 /// screen counts).
@@ -447,6 +465,7 @@ pub struct Tools<'a> {
 }
 
 /// One team's needs map.
+#[derive(Clone)]
 pub struct Map {
     pub team: Team,
     /// Now, next fall and two falls out.
@@ -479,6 +498,36 @@ impl Map {
     /// Spot `k`'s verdict in fall `n`.
     pub fn verdict(&self, k: usize, n: usize) -> &'static str {
         verdict(self.val(k, n), self.marks_at(SPOTS[k].1))
+    }
+
+    /// How much spot `k` asks for a new man, 0-100: its verdict in the fall
+    /// still to come and, for a good part, in the one after it, when the
+    /// man there may be out of contract or past his best.
+    pub fn need(&self, k: usize) -> f64 {
+        COMING * need(self.verdict(k, self.coming)) + (1.0 - COMING) * need(self.verdict(k, self.coming + 1))
+    }
+
+    /// The first man behind the starters at a position in fall `n`: the best
+    /// read of the ones who start nowhere (the first in the map's order on a
+    /// tie; None: nobody is left).
+    pub fn next_up(&self, pos: Position, n: usize) -> Option<usize> {
+        let starts = |j: usize| self.starters.iter().any(|s| s[n] == Some(j));
+        (0..self.men.len())
+            .filter(|&j| self.men[j].pos == pos && !starts(j))
+            .filter_map(|j| self.men[j].vals[n].map(|v| (j, v)))
+            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+            .map(|x| x.0)
+    }
+
+    /// The map as it would stand without some of its men (places in the
+    /// people list). Everyone keeps his place in `men`.
+    pub fn without(&self, out: &[usize]) -> Map {
+        let mut m = self.clone();
+        for x in m.men.iter_mut().filter(|x| out.contains(&x.i)) {
+            x.vals = [None; 3];
+        }
+        m.starters = pick_starters(&m.men, &m.order, &|j, n| m.men[j].vals[n]);
+        m
     }
 
     /// The positions the map calls weak in the fall still to come (a hole

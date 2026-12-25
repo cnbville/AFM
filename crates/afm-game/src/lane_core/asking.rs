@@ -116,6 +116,7 @@ fn sub(x: &Ask) -> &'static str {
             Come::TradeRequest => "Wants to be traded",
             Come::Pay => "His contract",
             Come::Future => "His future",
+            Come::Bowl => "Sitting out the bowl",
             Come::FamilyCrisis => "Something at home",
             Come::ParentTime => "His playing time",
             Come::AgentDeadline => "An offer on the clock",
@@ -131,7 +132,7 @@ fn sub(x: &Ask) -> &'static str {
 fn subject(a: &Approach) -> Option<&'static str> {
     match (a.who, a.why) {
         (Them::Player(_), Come::Snaps) => Some("role"),
-        (Them::Player(_), Come::TradeRequest | Come::Future) => Some("future"),
+        (Them::Player(_), Come::TradeRequest | Come::Future | Come::Bowl) => Some("future"),
         (Them::Player(_), Come::Pay) => Some("money"),
         (Them::Player(_), Come::FamilyCrisis) => Some("life"),
         _ => None,
