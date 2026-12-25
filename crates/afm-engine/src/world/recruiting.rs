@@ -6305,18 +6305,11 @@ pub(crate) fn late_signing_day(w: &mut World) {
     }
 }
 
-/// Offers read one by one before the matching reads ahead on all cores
-/// (trial 8 finding 10): the busy stages make about 2.5 million offers, deep
-/// down whole boards, the quiet ones about 40,000, fewer than reading ahead
-/// would cost.
-const READ_AHEAD_AFTER: usize = 100_000;
-
-/// How far down each board it then reads, how many staffs' boards at once,
-/// and how many rows stay read on a board a staff is through with for now
-/// (memory: every row of every board, kept, was 120 MB).
-const READ_AHEAD: usize = 256;
-const AHEAD_STAFFS: usize = 32;
-const KEPT_AHEAD: usize = 16;
+/// Offers read one by one before the matching reads the rest of every
+/// board at once on all cores (trial 8 finding 10): the busy stages make
+/// about 2.5 million offers, deep down whole boards, the quiet ones about
+/// 40,000, fewer than reading every board would cost.
+const READ_ALL_AFTER: usize = 100_000;
 
 /// How visible a recruit is to the services and the staffs (A12, A32): his
 /// school's exposure, his coach's network, the camps his family can pay
@@ -8214,9 +8207,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // each with his ties (the relationship the staff built over the year,
     // 11.18, his own feel for the school, 11.1, and the pull of a
     // commitment) and less the walk-on cost; and the ties alone. Each is
-    // read when a staff's offers get there; once staffs are walking deep
-    // down their boards (places nobody takes), the rows ahead of them are
-    // read on all cores. The offers themselves go out in order,
+    // read when a staff's offers first get there; once staffs are walking
+    // deep down their boards (places nobody takes), the rest of every board
+    // is read at once on all cores. The offers themselves go out in order,
     // so the results are the same.
     #[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
     struct Fixed {
@@ -8257,15 +8250,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             ties,
         }
     };
-    // The rows read ahead on each board, from a rank on. A row is offered
-    // once, so those behind the cursor go: every row of every board, kept
-    // to the end, was 120 MB each Friday of the fall.
-    #[derive(Clone, Default)]
-    struct Ahead {
-        from: usize,
-        rows: Vec<Fixed>,
-    }
-    let mut ahead: Vec<Vec<Ahead>> = vec![vec![Ahead::default(); POSITION_COUNT]; pn];
+    let mut fixed: Vec<Vec<Vec<Fixed>>> = vec![vec![Vec::new(); POSITION_COUNT]; pn];
     let mut read_one_by_one = 0;
     // The 5-stars left without a Division I scholarship once every staff is
     // through its board: each staff that has one on it calls him, wherever
@@ -8325,32 +8310,24 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 if special && special_taken[j] >= programs[j].special_admits {
                     continue;
                 }
-                let read = |a: &Ahead| r.checked_sub(a.from).and_then(|n| a.rows.get(n)).copied();
-                let fx = match read(&ahead[j][i]) {
-                    Some(fx) => fx,
-                    // A call out of turn, far down the board, reads its own row.
-                    None if read_one_by_one < READ_AHEAD_AFTER || r + 1 != cursor[j][i] => {
-                        read_one_by_one += 1;
-                        fixed_at(j, i, r)
+                if r >= fixed[j][i].len() {
+                    if read_one_by_one < READ_ALL_AFTER {
+                        while fixed[j][i].len() <= r {
+                            let e = fixed_at(j, i, fixed[j][i].len());
+                            fixed[j][i].push(e);
+                            read_one_by_one += 1;
+                        }
+                    } else {
+                        fixed.par_iter_mut().enumerate().for_each(|(j, by_pos)| {
+                            for (i, v) in by_pos.iter_mut().enumerate() {
+                                let done = v.len();
+                                v.reserve_exact(boards[j][i].len() - done);
+                                v.extend((done..boards[j][i].len()).map(|r| fixed_at(j, i, r)));
+                            }
+                        });
                     }
-                    None => {
-                        // This staff's boards and the next staffs', on all cores.
-                        ahead[j..(j + AHEAD_STAFFS).min(pn)]
-                            .par_iter_mut()
-                            .enumerate()
-                            .flat_map(|(n, by_pos)| by_pos.par_iter_mut().enumerate().map(move |(i, a)| (j + n, i, a)))
-                            .for_each(|(q, x, a)| {
-                                let next = if (q, x) == (j, i) { r } else { cursor[q][x] };
-                                a.rows.drain(..next.saturating_sub(a.from).min(a.rows.len()));
-                                a.from = next;
-                                if a.rows.len() < KEPT_AHEAD {
-                                    let to = (next + READ_AHEAD).min(boards[q][x].len());
-                                    a.rows.extend((next + a.rows.len()..to).map(|r| fixed_at(q, x, r)));
-                                }
-                            });
-                        read(&ahead[j][i]).expect("the row just read")
-                    }
-                };
+                }
+                let fx = fixed[j][i][r];
                 let who = pool[k].person;
                 let seat = &seats[k];
                 let prog = &programs[j];
@@ -8511,17 +8488,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 taken_at[j][i][walk_on as usize] += 1;
                 special_taken[j] += special as u32;
             }
-            // He is through his boards for now: only the next few rows stay
-            // read, for the places that open again.
-            for (a, &next) in ahead[j].iter_mut().zip(&cursor[j]) {
-                a.rows.drain(..next.saturating_sub(a.from).min(a.rows.len()));
-                a.from = next;
-                a.rows.truncate(KEPT_AHEAD);
-                a.rows.shrink_to_fit();
-            }
         }
     }
-    drop(ahead);
+    drop(fixed);
     // A committed recruit his own school never offered a scholarship this
     // stage (hands-on J16): its places ran out above him on its board (a
     // walk-on place it offered is not his), so the class has no place for
