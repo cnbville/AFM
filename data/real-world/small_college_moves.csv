@@ -1,0 +1,615 @@
+season,kind,school,from_level,from,to_level,to
+2005,league,Charleston Golden Eagles,D2,Independent,D2,WVIAC
+2005,league,Missouri–Rolla Miners,D2,MIAA,D2,Independent
+2005,league,Southeastern Louisiana,FCS,I-AA Independent,FCS,Southland
+2005,league,Stillman Tigers,D2,Independent,D2,SIAC
+2005,level,Chowan Hawks,D3,USA South,D2,Independent (Division II)
+2005,level,FIU,FCS,I-AA Independent,FBS,Sun Belt (I-A)
+2005,level,Florida Atlantic,FCS,I-AA Independent,FBS,Sun Belt (I-A)
+2005,start,Becker Hawks,,No program,D3,Independent
+2005,start,Central State Marauders,,New program,D2,Independent
+2005,start,Saint Paul's Tigers,,New program,D2,CIAA
+2006,close,Hibbing CC,JUCO,,,School closed
+2006,drop,Mansfield Mountaineers,D2,PSAC,,Dropped program
+2006,drop,Ranger College,JUCO,,,Program dropped
+2006,drop,St. Peter's,FCS,MAAC,,Dropped Program
+2006,league,Austin Peay,FCS,Pioneer,FCS,FCS Independent
+2006,league,Central State Marauders,D2,Independent,D2,GLFC
+2006,league,Central Washington Wildcats,D2,GNAC,D2,NCC
+2006,league,Fort Hays State Tigers,D2,RMAC,D2,MIAA
+2006,league,Humboldt State Lumberjacks,D2,GNAC,D2,Independent
+2006,league,Lincoln Blue Tigers,D2,Independent,D2,GLFC
+2006,league,Missouri–Rolla Miners,D2,Independent,D2,GLFC
+2006,league,Northern Colorado,FCS,Great West,FCS,Big Sky
+2006,league,Saint Joseph's Pumas,D2,Independent,D2,GLFC
+2006,league,Tiffin Dragons,D2,Independent,D2,GLFC
+2006,league,Upper Iowa Peacocks,D2,Independent,D2,NSIC
+2006,league,Western New Mexico Mustangs,D2,Independent,D2,RMAC
+2006,league,Western Oregon Wolves,D2,GNAC,D2,Independent
+2006,league,Western Washington Vikings,D2,GNAC,D2,NCC
+2006,level,Central Arkansas,D2,Gulf South (D-II),FCS,FCS Independent
+2006,level,Dixie State Rebels,JUCO,Junior college,D2,Independent
+2006,level,Kentucky Wesleyan Panthers,NAIA,Mid-South (NAIA),D2,GLFC
+2006,level,Mary Marauders,NAIA,DAC (NAIA),D2,Independent
+2006,level,West Virginia Tech Golden Bears,D2,WVIAC,NAIA,Mid-South (NAIA)
+2006,level,Winston-Salem State,D2,CIAA (D-II),FCS,FCS Independent
+2006,start,Brevard Tornadoes,,New program,D2,Independent
+2007,close,Rainy River CC,JUCO,,,School closed
+2007,drop,La Salle,FCS,MAAC,,Dropped Program
+2007,league,Austin Peay,FCS,FCS Independent,FCS,Ohio Valley
+2007,league,Central Arkansas,FCS,FCS Independent,FCS,Southland
+2007,league,Mary Marauders,D2,Independent,D2,NSIC
+2007,league,Stony Brook,FCS,Northeast,FCS,FCS Independent
+2007,league,Winston-Salem State,FCS,FCS Independent,FCS,MEAC
+2007,level,North Carolina Central Eagles,D2,CIAA,FCS,Independent (FCS)
+2007,level,Presbyterian,D2,South Atlantic (D-II),FCS,FCS Independent
+2007,level,Seton Hill Griffins,NAIA,Independent (NAIA),D2,WVIAC
+2007,level,Western Kentucky,FCS,Gateway,FBS,FBS Independent
+2007,start,UNC Pembroke Braves,,New program,D2,Independent
+2008,drop,Blackburn,D3,SLIAC,,Program dropped
+2008,drop,College of Marin,JUCO,,,Program dropped
+2008,drop,Colorado College,D3,SCAC,,Program dropped
+2008,drop,Iona,FCS,FCS Independent,,Dropped Program
+2008,drop,North Iowa Area CC,JUCO,,,Program dropped
+2008,drop,Principia,D3,UMAC,,Program dropped
+2008,drop,Western Washington Vikings,D2,GNAC,,Dropped program
+2008,league,Augustana Vikings,D2,NCC,D2,NSIC
+2008,league,Brevard Tornadoes,D2,Independent,D2,SAC
+2008,league,C. W. Post Pioneers,D2,NE10,D2,PSAC
+2008,league,Central Washington Wildcats,D2,NCC,D2,GNAC
+2008,league,Chowan Hawks,D2,Independent,D2,CIAA
+2008,league,Dixie State Trailblazers,D2,Independent,D2,GNAC
+2008,league,Duquesne,FCS,MAAC,FCS,NEC
+2008,league,Gannon Golden Knights,D2,GLIAC,D2,PSAC
+2008,league,Humboldt State Lumberjacks,D2,Independent,D2,GNAC
+2008,league,Iona,FCS,MAAC,FCS,FCS Independent
+2008,league,Marist,FCS,MAAC,FCS,FCS Independent
+2008,league,Mercyhurst Lakers,D2,GLIAC,D2,PSAC
+2008,league,Minnesota State Mavericks,D2,NCC,D2,NSIC
+2008,league,Nebraska–Omaha Mavericks,D2,NCC,D2,MIAA
+2008,league,North Dakota State,FCS,Great West,FCS,MVFC
+2008,league,Presbyterian,FCS,FCS Independent,FCS,Big South
+2008,league,Samford,FCS,Ohio Valley,FCS,SoCon
+2008,league,South Dakota State,FCS,Great West,FCS,MVFC
+2008,league,Southwest Baptist Bearcats,D2,MIAA,D2,Independent
+2008,league,St. Cloud State Huskies,D2,NCC,D2,NSIC
+2008,league,Stony Brook,FCS,FCS Independent,FCS,Big South
+2008,league,Tiffin Dragons,D2,GLFC,D2,GLIAC
+2008,league,Western Oregon Wolves,D2,Independent,D2,GNAC
+2008,league,Western Washington Vikings,D2,NCC,D2,GNAC
+2008,level,Bryant,D2,Northeast-10 (D-II),FCS,FCS Independent
+2008,level,North Dakota,D2,North Central (D-II),FCS,Great West (FCS)
+2008,level,South Dakota,D2,North Central (D-II),FCS,Great West (FCS)
+2008,start,CSU Pueblo ThunderWolves,,New program,D2,RMAC
+2008,start,Campbell,,New Program,FCS,Pioneer
+2008,start,Lake Erie Storm,,New program,D2,Independent
+2008,start,Lincoln Lions,,New program,D2,Independent
+2009,drop,Hofstra,FCS,CAA,,Dropped program
+2009,drop,Northeastern,FCS,CAA,,Dropped program
+2009,drop,Rock Valley College,JUCO,,,Program dropped
+2009,league,Bryant,FCS,FCS Independent,FCS,NEC
+2009,league,Marist,FCS,FCS Independent,FCS,Pioneer
+2009,level,Ohio Dominican Panthers,NAIA,MSFA (NAIA),D2,Independent
+2009,level,Urbana Blue Knights,NAIA,Independent (NAIA),D2,Independent
+2009,start,Incarnate Word Cardinals,,New program,D2,Independent
+2009,start,New Haven Chargers,,Program revived,D2,NE-10
+2009,start,Old Dominion,,New Program,FCS,FCS Independent
+2010,close,Lambuth Eagles,D2,Independent,,School closed
+2010,drop,Nebraska–Omaha Mavericks,D2,MIAA,,Dropped program
+2010,drop,Saint Paul's Tigers,D2,CIAA,,Dropped program
+2010,league,Central State Marauders,D2,GLFC,D2,Independent
+2010,league,Incarnate Word Cardinals,D2,Independent,D2,Lone Star
+2010,league,Lake Erie Storm,D2,Independent,D2,GLIAC
+2010,league,Lincoln (MO) Blue Tigers,D2,GLFC,D2,Independent
+2010,league,North Carolina Central,FCS,FCS Independent,FCS,MEAC
+2010,league,Ohio Dominican Panthers,D2,Independent,D2,GLIAC
+2010,league,Savannah State,FCS,FCS independent,FCS,MEAC
+2010,league,Urbana Blue Knights,D2,Independent,D2,GLFC
+2010,level,Lambuth Eagles,NAIA,Mid-South (NAIA),D2,Independent
+2010,level,Menlo,D3,Northwest (Division III),NAIA,Independent (NAIA)
+2010,level,Simon Fraser Clan,other,Canada West (CIS),D2,GNAC
+2010,level,Winston-Salem State,FCS,FCS independent,D2,CIAA (D-II)
+2010,start,Georgia State,,New program,FCS,FCS Independent
+2010,start,Lamar,,Revived program,FCS,FCS Independent
+2010,start,Notre Dame Falcons,,New program,D2,Independent
+2011,close,Lon Morris College,JUCO,,,School closed
+2011,drop,Grand Rapids CC,JUCO,,,Program dropped
+2011,drop,Harper College,JUCO,,,Program dropped
+2011,drop,Joliet JC,JUCO,,,Program dropped
+2011,league,Arkansas Tech Wonder Boys,D2,Gulf South,D2,Great American
+2011,league,Central Oklahoma Bronchos,D2,Lone Star,D2,Independent
+2011,league,East Central Tigers,D2,Lone Star,D2,Great American
+2011,league,Harding Bisons,D2,Gulf South,D2,Great American
+2011,league,Henderson State Reddies,D2,Gulf South,D2,Great American
+2011,league,Lamar,FCS,FCS Independent,FCS,Southland
+2011,league,Lincoln Blue Tigers,D2,Independent,D2,MIAA
+2011,league,Northeastern State RiverHawks,D2,Lone Star,D2,Independent
+2011,league,Old Dominion,FCS,FCS Independent,FCS,CAA
+2011,league,Ouachita Baptist Tigers,D2,Gulf South,D2,Great American
+2011,league,Savannah State,FCS,FCS Independent,FCS,MEAC
+2011,league,Southeastern Oklahoma State Savage Storm,D2,Lone Star,D2,Great American
+2011,league,Southern Arkansas Muleriders,D2,Gulf South,D2,Great American
+2011,league,Southwestern Oklahoma State Bulldogs,D2,Lone Star,D2,Great American
+2011,league,Texas State,FCS,Southland,FCS,FCS Independent
+2011,level,Black Hills State Yellow Jackets,NAIA,DAC (NAIA),D2,Independent
+2011,level,Lindenwood Lions,NAIA,HAAC (NAIA),D2,Independent
+2011,level,Minot State Beavers,NAIA,DAC (NAIA),D2,Independent
+2011,level,Sioux Falls Cougars,NAIA,GPAC (NAIA),D2,Independent
+2011,level,South Dakota Mines Hardrockers,NAIA,DAC (NAIA),D2,Independent
+2011,level,William Jewell Cardinals,NAIA,HAAC (NAIA),D2,Independent
+2011,start,South Alabama,,New program<sup>+</sup>,FCS,FCS Independent
+2011,start,UTSA,,New program,FCS,FCS Independent
+2012,drop,Solano CC,JUCO,,,Program dropped
+2012,league,Black Hills State,D2,Independent,D2,RMAC
+2012,league,Cal Poly,FCS,Great West,FCS,Big Sky
+2012,league,Central Oklahoma,D2,Independent,D2,MIAA
+2012,league,Central State,D2,Independent,D2,GLVC
+2012,league,Georgia State,FCS,FCS Independent,FCS,CAA
+2012,league,Indianapolis,D2,GLIAC,D2,GLVC
+2012,league,Kentucky Wesleyan,D2,GLFC,D2,GLVC
+2012,league,Lindenwood,D2,Independent,D2,MIAA
+2012,league,Minot State,D2,Independent,D2,NSIC
+2012,league,Missouri S&T,D2,GLFC,D2,GLVC
+2012,league,Nebraska–Kearney,D2,RMAC,D2,MIAA
+2012,league,North Dakota,FCS,Great West,FCS,Big Sky
+2012,league,Northeastern State,D2,Independent,D2,MIAA
+2012,league,Notre Dame (OH),D2,Independent,D2,GLIAC
+2012,league,Saint Joseph's,D2,GLFC,D2,GLVC
+2012,league,Sioux Falls,D2,Independent,D2,NSIC
+2012,league,South Dakota,FCS,Great West,FCS,MVFC
+2012,league,Southern Utah,FCS,Great West,FCS,Big Sky
+2012,league,Southwest Baptist,D2,Independent,D2,MIAA
+2012,league,UC Davis,FCS,Great West,FCS,Big Sky
+2012,league,Urbana,D2,GLFC,D2,GLVC
+2012,league,William Jewell,D2,Independent,D2,GLVC
+2012,level,Azusa Pacific,NAIA,Independent (NAIA),D2,GNAC
+2012,level,Malone,NAIA,Independent (NAIA),D2,GLIAC
+2012,level,Massachusetts,FCS,CAA (FCS),FBS,MAC (FBS)
+2012,level,McKendree,NAIA,Independent (NAIA),D2,GLVC
+2012,level,McMurry,D3,American Southwest (D-III),D2,Independent
+2012,level,Northwestern Oklahoma State,NAIA,CSFL (NAIA),D2,Independent
+2012,level,Quincy,NAIA,MSFA (NAIA),D2,GLVC
+2012,level,Shorter,NAIA,Mid-South (NAIA),D2,Gulf South
+2012,level,South Alabama,FCS,FCS Independent,FBS,Sun Belt (FBS)
+2012,level,Southern Nazarene,NAIA,CSFL (NAIA),D2,Independent
+2012,level,Texas State,FCS,FCS Independent,FBS,WAC (FBS)
+2012,level,UTSA,FCS,FCS Independent,FBS,WAC (FBS)
+2012,level,Walsh,NAIA,Independent (NAIA),D2,GLIAC
+2013,drop,West Valley College,JUCO,,,Program dropped
+2013,league,Albany,FCS,NEC,FCS,CAA
+2013,league,Central State,D2,GLVC,D2,SIAC
+2013,league,Charleston,D2,WVIAC,D2,Mountain East
+2013,league,Concord,D2,WVIAC,D2,Mountain East
+2013,league,Fairmont State,D2,WVIAC,D2,Mountain East
+2013,league,Glenville State College,D2,WVIAC,D2,Mountain East
+2013,league,LIU Post,D2,PSAC,D2,NE10
+2013,league,Monmouth,FCS,NEC,FCS,FCS Independent
+2013,league,Northwestern Oklahoma State,D2,Independent,D2,Great American
+2013,league,Notre Dame (OH),D2,GLIAC,D2,Mountain East
+2013,league,Old Dominion,FCS,CAA,FCS,FCS Independent
+2013,league,Seton Hill,D2,WVIAC,D2,PSAC
+2013,league,Shepherd,D2,WVIAC,D2,Mountain East
+2013,league,Southern Nazarene,D2,Independent,D2,Great American
+2013,league,Stony Brook,FCS,Big South,FCS,CAA
+2013,league,Truman,D2,MIAA,D2,GLVC
+2013,league,Urbana,D2,GLVC,D2,Mountain East
+2013,league,West Liberty,D2,WVIAC,D2,Mountain East
+2013,league,West Virginia State,D2,WVIAC,D2,Mountain East
+2013,level,Abilene Christian,D2,Lone Star (D-II),FCS,FCS Independent
+2013,level,Alfred State,JUCO,None (NJCAA),D3,Independent
+2013,level,Georgia State,FCS,CAA,FBS,Sun Belt (FBS)
+2013,level,Incarnate Word,D2,Lone Star (D-II),FCS,FCS Independent
+2013,level,Iowa Wesleyan,NAIA,NAIA independent,D3,Independent
+2013,level,Presentation,D3,UMAC (Division III),NAIA,North Star (NAIA)
+2013,level,Southern Virginia,NAIA,NAIA independent,D3,Independent
+2013,level,Virginia–Wise,NAIA,Mid-South (NAIA),D2,Mountain East
+2013,start,Alderson Broaddus,,New program,D2,Independent
+2013,start,Berry,,Program established,D3,Southern Athletic Association
+2013,start,Charlotte,,New program,FCS,FCS Independent
+2013,start,Florida Tech,,New program,D2,Gulf South
+2013,start,Houston Baptist,,New program,FCS,FCS Independent
+2013,start,Mercer,,Revived program,FCS,Pioneer
+2013,start,Stetson,,Revived program,FCS,Pioneer
+2014,drop,Paine Lions,D2,SIAC,,Dropped program
+2014,league,Abilene Christian,FCS,FCS Independent,FCS,Southland
+2014,league,Elon,FCS,SoCon,FCS,CAA
+2014,league,Houston Baptist,FCS,FCS Independent,FCS,Southland
+2014,league,Incarnate Word,FCS,FCS Independent,FCS,Southland
+2014,league,Kentucky Wesleyan Panthers,D2,GLVC,D2,Independent
+2014,league,Lincoln Blue Tigers,D2,MIAA,D2,GLVC
+2014,league,McMurry War Hawks,D2,Independent,D2,Lone Star
+2014,league,Mercer,FCS,Pioneer,FCS,SoCon
+2014,league,Monmouth,FCS,FCS Independent,FCS,Big South
+2014,league,South Dakota Mines Hardrockers,D2,Independent,D2,GNAC
+2014,league,Southwest Baptist Bearcats,D2,MIAA,D2,GLVC
+2014,league,VMI,FCS,Big South,FCS,SoCon
+2014,level,Appalachian State,FCS,SoCon,FBS,Sun Belt (FBS)
+2014,level,Mississippi College,D3,American Southwest (Division III),D2,Gulf South (Division II)
+2014,level,Old Dominion,FCS,FCS Independent,FBS,C-USA (FBS)
+2014,start,George Fox,,Program established,D3,Northwest Conference
+2014,start,Limestone Saints,,New program,D2,Independent
+2014,start,Paine Lions,,New program,D2,SIAC
+2015,close,Globe Tech,JUCO,,,School closed
+2015,drop,Stillman Tigers,D2,SIAC,,Dropped program
+2015,league,Christopher Newport,D3,USA South,D3,NJAC
+2015,league,Frostburg State,D3,Empire 8,D3,NJAC
+2015,league,Morrisville State,D3,NJAC,D3,Empire 8
+2015,league,SUNY Cortland,D3,NJAC,D3,Empire 8
+2015,league,Salisbury,D3,Empire 8,D3,NJAC
+2015,league,Wesley,D3,Independent,D3,NJAC
+2015,level,Belhaven,NAIA,Mid-South (NAIA),D3,Independent
+2015,level,Charlotte,FCS,FCS Independent,FBS,C–USA (FBS)
+2015,level,McMurry,D2,Lone Star (D-II),D3,Independent
+2015,level,Oklahoma Baptist Bison,NAIA,CSFL (NAIA),D2,Great American
+2015,start,East Tennessee State,,Revived program,FCS,FCS Independent
+2015,start,Finlandia,,No program,D3,Independent
+2015,start,Kennesaw State,,New program,FCS,Big South
+2016,close,Saint Joseph's Pumas,D2,GLVC,,School closed
+2016,drop,Maranatha Baptist,D3,Independent,,Dropped program
+2016,drop,Mendocino College,JUCO,,,Program dropped
+2016,league,Alderson Broaddus Battlers,D2,Independent,D2,G-MAC
+2016,league,Carroll,D3,MWC,D3,CCIW
+2016,league,Coastal Carolina,FCS,Big South,FCS,FCS independent
+2016,league,Dixie State Trailblazers,D2,GNAC,D2,RMAC
+2016,league,East Tennessee State,FCS,FCS independent,FCS,SoCon
+2016,league,Kentucky Wesleyan Panthers,D2,Independent,D2,G-MAC
+2016,league,Malone Pioneers,D2,GLIAC,D2,G-MAC
+2016,league,McMurry,D3,Independent,D3,ASC
+2016,league,Oklahoma Panhandle State Aggies,D2,Independent,D2,Lone Star
+2016,league,South Dakota Mines Hardrockers,D2,GNAC,D2,RMAC
+2016,league,Western New Mexico Mustangs,D2,RMAC,D2,Lone Star
+2016,level,Nebraska Wesleyan,NAIA,Great Plains (NAIA),D3,IIAC
+2016,start,UT Permian Basin Falcons,,New program,D2,Lone Star
+2016,start,West Florida Argonauts,,New program,D2,Gulf South
+2017,close,Mount Ida,D3,ECFC,,University closed
+2017,drop,Cheyney Wolves,D2,PSAC,,Dropped program
+2017,league,Alfred State,D3,Independent,D3,ECFC
+2017,league,Austin,D3,SCAC,D3,SAA
+2017,league,Becker,D3,ECFC,D3,CCC Football
+2017,league,Catholic,D3,ODAC,D3,NEWMAC
+2017,league,Chicago,D3,SAA & UAA,D3,MWC
+2017,league,Coast Guard,D3,NEFC,D3,NEWMAC
+2017,league,Curry,D3,NEFC,D3,CCC Football
+2017,league,Endicott,D3,NEFC,D3,CCC Football
+2017,league,Findlay Oilers,D2,GLIAC,D2,G-MAC
+2017,league,Hillsdale Chargers,D2,GLIAC,D2,G-MAC
+2017,league,Lake Erie Storm,D2,GLIAC,D2,G-MAC
+2017,league,Limestone Saints,D2,Independent,D2,South Atlantic
+2017,league,MIT,D3,NEFC,D3,NEWMAC
+2017,league,Maine Maritime,D3,NEFC,D3,NEWMAC
+2017,league,Merchant Marine,D3,Liberty League,D3,NEWMAC
+2017,league,Nichols,D3,NEFC,D3,CCC Football
+2017,league,Norwich,D3,ECFC,D3,NEWMAC
+2017,league,Ohio Dominican Panthers,D2,GLIAC,D2,G-MAC
+2017,league,Salve Regina,D3,NEFC,D3,CCC Football
+2017,league,Southwestern,D3,SCAC,D3,ASC
+2017,league,Springfield,D3,Liberty League,D3,NEWMAC
+2017,league,Texas Lutheran,D3,SCAC,D3,ASC
+2017,league,Trinity (TX),D3,SCAC,D3,SAA
+2017,league,WPI,D3,Liberty League,D3,NEWMAC
+2017,league,Walsh Cavaliers,D2,GLIAC,D2,G-MAC
+2017,league,Washington (MO),D3,SAA & UAA,D3,UAA only
+2017,league,Western New England,D3,NEFC,D3,CCC Football
+2017,level,Brevard,D2,SAC (D-II),D3,USA South
+2017,level,Coastal Carolina,FCS,FCS Independent,FBS,Sun Belt (FBS)
+2017,level,Davenport Panthers,NAIA,Independent (NAIA),D2,GLIAC
+2017,level,Dean,other,USCAA,D3,ECFC
+2017,level,Oklahoma Panhandle State Aggies,D2,Lone Star,NAIA,CSFL (NAIA)
+2018,drop,Arizona Western College,JUCO,,,Program dropped
+2018,drop,Earlham Quakers,D3,HCAC,,Suspended program
+2018,drop,Eastern Arizona College,JUCO,,,Program dropped
+2018,drop,Glendale CC,JUCO,,,Program dropped
+2018,drop,Humboldt State Lumberjacks,D2,GNAC,,Dropped program
+2018,drop,Lindenwood (IL) Lynx,NAIA,MSFA Mideast,,Dropped football
+2018,drop,Malone Pioneers,D2,G-MAC,,Dropped program
+2018,drop,Mesa CC,JUCO,,,Program dropped
+2018,drop,Phoenix College,JUCO,,,Program dropped
+2018,drop,Pima CC,JUCO,,,Program dropped
+2018,drop,Ridgewater College,JUCO,,,Program dropped
+2018,drop,Scottsdale CC,JUCO,,,Program dropped
+2018,league,Campbell,FCS,Pioneer,FCS,Big South
+2018,league,Eureka,D3,UMAC,D3,NACC
+2018,league,Ferrum,D3,USA South,D3,ODAC
+2018,league,Finlandia,D3,D–III Independent,D3,MIAA
+2018,league,Hampton,FCS,MEAC,FCS,FCS Independent
+2018,league,North Dakota,FCS,Big Sky,FCS,FCS Independent
+2018,league,North Greenville Crusaders,D2,Independent,D2,Gulf South
+2018,league,Tiffin Dragons,D2,GLIAC,D2,G-MAC
+2018,league,Washington–St. Louis,D3,UAA,D3,CCIW
+2018,level,Idaho,FBS,Sun Belt (FBS),FCS,Big Sky
+2018,level,Liberty,FCS,Big South,FBS,FBS Independent
+2018,level,North Alabama,D2,Gulf South (D–II),FCS,FCS Independent
+2018,start,Alvernia,,New program,D3,MAC
+2018,start,New England,,New program,D3,CCC Football
+2019,close,MacMurray Highlanders,D3,UMAC,,College shut down before spring 2021 season
+2019,close,Urbana Blue Knights,D2,Mountain East,,School closed
+2019,drop,Dakota College at Bottineau,JUCO,,,Program dropped
+2019,drop,Florida Tech Panthers,D2,Gulf South,,Dropped program
+2019,drop,Fond du Lac Tribal and CC,JUCO,,,Program dropped
+2019,drop,Jacksonville,FCS,Pioneer,,Dropped program
+2019,drop,Minnesota Crookston Golden Eagles,D2,Northern Sun,,Dropped program
+2019,drop,Northland CTC,JUCO,,,Program dropped
+2019,drop,St. Cloud State Huskies,D2,Northern Sun,,Dropped program
+2019,league,Benedictine Ravens,NAIA,HAAC North,NAIA,HAAC South
+2019,league,Buffalo State Bengals,D3,Empire 8,D3,Liberty League
+2019,league,Cincinnati Christian Eagles,NAIA,Mid-South Bluegrass,NAIA,Mid-South Appalachian
+2019,league,Cumberlands Patriots,NAIA,Mid-South Appalachian,NAIA,Mid-South Bluegrass
+2019,league,Edward Waters Tigers,NAIA,Mid-South Sun,NAIA,Independent
+2019,league,Hampton,FCS,FCS independent,FCS,Big South
+2019,league,Husson Eagles,D3,ECFC,D3,Commonwealth Coast
+2019,league,Indiana Wesleyan Wildcats,NAIA,Independent,NAIA,MSFA Mideast
+2019,league,Kentucky Christian Knights,NAIA,Mid-South Bluegrass,NAIA,Mid-South Appalachian
+2019,league,Lawrence Tech Blue Devils,NAIA,Independent,NAIA,MSFA Mideast
+2019,league,Lincoln Blue Tigers,D2,GLVC,D2,MIAA
+2019,league,Lindenwood Lions,D2,MIAA,D2,GLVC
+2019,league,Missouri Baptist Spartans,NAIA,MSFA Mideast,NAIA,MSFA Midwest
+2019,league,North Alabama,FCS,FCS Independent,FCS,Big South
+2019,league,Pikeville Bears,NAIA,Mid-South Appalachian,NAIA,Mid-South Bluegrass
+2019,league,Shepherd Rams,D2,Mountain East,D2,Pennsylvania State Athletic Conference
+2019,league,Southern Virginia Knights,D3,NJAC,D3,ODAC
+2019,league,Virginia–Wise Cavaliers,D2,Mountain East,D2,South Atlantic
+2019,level,Frostburg State Bobcats,D3,NJAC (D-III),D2,Mountain East
+2019,level,LIU,D2,NE-10 (D-II),FCS,NEC (FCS)
+2019,level,Merrimack,D2,NE-10 (D-II),FCS,NEC (FCS)
+2019,level,Savannah State,FCS,MEAC (FCS),D2,SIAC (D-II)
+2019,level,Thomas More Saints,D3,Independent,NAIA,Mid-South (NAIA)
+2019,start,Clarke Pride,,New program,NAIA,HAAC North
+2019,start,Franklin Pierce Ravens,,New program,D2,Northeast-10
+2019,start,St. Thomas Bobcats,,New program,NAIA,Mid-South Sun
+2019,start,Wheeling Cardinals,,New program,D2,Mountain East
+2020,close,Becker,D3,CCC Football,,College closed
+2020,close,Wesley,D3,New Jersey,,College acquired by Delaware State
+2020,drop,Azusa Pacific Cougars,D2,GNAC,,Dropped program
+2020,drop,Maine Maritime,D3,NEWMAC,,Suspended program
+2020,drop,Occidental,D3,Southern California,,Dropped program
+2020,league,North Dakota,FCS,FCS Independent,FCS,MVFC
+2020,league,Presbyterian,FCS,Big South,FCS,FCS Independent
+2020,league,Robert Morris,FCS,NEC,FCS,Big South
+2020,league,St. Norbert Green Knights,D3,Midwest,D3,NACC
+2020,league,UNC Pembroke Braves,D2,Independent,D2,Mountain East
+2020,level,Dixie State,D2,RMAC (D-II),FCS,FCS Independent
+2020,level,Tarleton State,D2,LSC (D-II),FCS,FCS Independent
+2020,start,Barton Bulldogs,,"Returning program, last competed 1950",D2,Independent
+2020,start,Erskine Flying Fleet,,"Returning program, last competed 1951",D2,Independent
+2020,start,Florida Memorial Lions,,Revived program,NAIA,Mid-South Sun
+2020,start,Keystone Giants,,"Returning program, last competed 1947",D3,ECFC
+2020,start,Madonna Crusaders,,New program,NAIA,MSFA Mideast
+2020,start,Roosevelt Lakers,,New program,NAIA,MSFA Midwest
+2021,close,ASA College Brooklyn,JUCO,,,School closed
+2021,close,Itasca CC,JUCO,,,School closed
+2021,drop,Fort Scott CC,JUCO,,,Program dropped
+2021,drop,Los Angeles Harbor College,JUCO,,,Program dropped
+2021,league,Alderson Broaddus Battlers,D2,G-MAC,D2,Mountain East
+2021,league,Ashland Eagles,D2,GLIAC,D2,G-MAC
+2021,league,Austin,D3,SAA,D3,American Southwest
+2021,league,Bethune–Cookman,FCS,MEAC,FCS,SWAC
+2021,league,Dixie State,FCS,FCS Independent,FCS,WAC
+2021,league,Finlandia,D3,Michigan,D3,Upper Midwest
+2021,league,Florida A&M,FCS,MEAC,FCS,SWAC
+2021,league,Macalester,D3,Midwest,D3,Minnesota
+2021,league,North Carolina A&T,FCS,MEAC,FCS,Big South
+2021,league,Presbyterian,FCS,FCS independent,FCS,Pioneer
+2021,league,St. Norbert,D3,Midwest,D3,NACC
+2021,league,St. Scholastica,D3,Upper Midwest,D3,Minnesota
+2021,league,Tarleton State,FCS,FCS Independent,FCS,WAC
+2021,league,UNC Pembroke Braves,D2,Independent,D2,Mountain East
+2021,level,Allen Yellow Jackets,NAIA,Appalachian (NAIA),D2,Independent
+2021,level,Arkansas Baptist Buffaloes,JUCO,Independent (NJCAA),NAIA,Independent
+2021,level,Edward Waters Tigers,NAIA,Independent (NAIA),D2,Southern Intercollegiate Athletic
+2021,level,Emory & Henry,D3,Old Dominion,D2,NCAA Division II independent
+2021,level,Iowa Wesleyan,D3,Upper Midwest,NAIA,North Star (NAIA)
+2021,level,Louisiana Christian Wildcats,D3,Am. Southwest (NCAA D-III),NAIA,Sooner
+2021,level,St. Thomas (MN),D3,MIAC (D-III),FCS,Pioneer (FCS)
+2021,start,Bluefield State Big Blues,,"Returning program, last competed 1980",D2,Independent
+2021,start,Judson University Eagles,,New program,NAIA,MSFA Midwest
+2021,start,Mount Marty Lancers,,New program,NAIA,GPAC
+2022,close,ASA Miami,D3,D-III independent,,School closed
+2022,close,Alderson Broaddus Battlers,D2,Mountain East,,School closed
+2022,close,Finlandia,D3,UMAC,,University closed
+2022,close,Iowa Wesleyan Tigers,NAIA,North Star,,School closed
+2022,close,Presentation Saints,NAIA,North Star,,School closed
+2022,drop,Simon Fraser Red Leafs,D2,Lone Star,,Dropped program
+2022,drop,Trinity International Trojans,NAIA,Mid-States,,Dropped athletics
+2022,drop,Whittier,D3,SCIAC,,Program dropped
+2022,league,Allegheny,D3,NCAC,D3,Presidents'
+2022,league,Ave Maria Gyrenes,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,Averett,D3,USA South,D3,ODAC
+2022,league,Barton Bulldogs,D2,Independent (D-II),D2,SAC
+2022,league,Belhaven,D3,ASC,D3,USA South
+2022,league,Bluefield Rams,NAIA,Mid-South,NAIA,Appalachian
+2022,league,Bryant,FCS,NEC,FCS,Big South
+2022,league,Central Washington Wildcats,D2,GNAC,D2,Lone Star
+2022,league,Emory & Henry Wasps,D2,Independent (D-II),D2,SAC
+2022,league,Erskine Flying Fleet,D2,Independent (D-II),D2,SAC
+2022,league,Florida Memorial Lions,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,Hampton,FCS,Big South,FCS,CAA
+2022,league,Keiser Seahawks,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,Kentucky Christian Knights,NAIA,Mid-South,NAIA,Appalachian
+2022,league,Monmouth,FCS,Big South,FCS,CAA
+2022,league,Northwood Timberwolves,D2,GLIAC,D2,G-MAC
+2022,league,Point Skyhawks,NAIA,Mid-South,NAIA,Appalachian
+2022,league,Reinhardt Eagles,NAIA,Mid-South,NAIA,Appalachian
+2022,league,Saint Thomas (FL) Bobcats,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,Simon Fraser Red Leafs,D2,GNAC,D2,Lone Star
+2022,league,Southeastern (FL) Fire,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,St. Andrews (NC) Knights,NAIA,Mid-South,NAIA,Appalachian
+2022,league,Union (KY) Bulldogs,NAIA,Mid-South,NAIA,Appalachian
+2022,league,Warner Royals,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,Webber International Warriors,NAIA,Mid-South,NAIA,Sun Conference
+2022,league,Western Oregon Wolves,D2,GNAC,D2,Lone Star
+2022,level,James Madison,FCS,CAA (FCS),FBS,Sun Belt (FBS)
+2022,level,Lindenwood,D2,GLVC (D-II),FCS,Ohio Valley (FCS)
+2022,level,North American Stallions,other,Independent (No affiliation),NAIA,Independent
+2022,level,Stonehill,D2,Northeast-10 (D-II),FCS,NEC (FCS)
+2022,level,Texas A&M–Commerce,D2,Lone Star (D-II),FCS,Southland (FCS)
+2022,start,Eastern,,New program,D3,Independent
+2022,start,Hilbert,,New program,D3,Independent
+2022,start,Post Eagles,,New program,D2,Independent
+2023,close,Birmingham–Southern Panthers,D3,SAA,,School closed
+2023,close,Notre Dame (OH) Falcons,D2,Mountain East,,School closed
+2023,drop,St. Augustine's Falcons,D2,CIAA,,Program suspended
+2023,league,Antelope Valley,JUCO,American Pacific (APL),JUCO,National Northern (NNL)
+2023,league,Arizona Christian Firestorm,NAIA,Sooner,NAIA,Frontier
+2023,league,Arkansas Baptist Buffaloes,NAIA,Independent,NAIA,Sooner
+2023,league,Bluefield State Big Blue,D2,Independent (D-II),D2,CIAA
+2023,league,Bryant,FCS,Big South,FCS,Big South–OVC
+2023,league,Campbell,FCS,Big South,FCS,CAA
+2023,league,Catholic,D3,NEWMAC,D3,Landmark
+2023,league,Chaffey,JUCO,National Central (NCL),JUCO,American Metro (AML)
+2023,league,Charleston Southern,FCS,Big South,FCS,Big South–OVC
+2023,league,Chowan Hawks,D2,CIAA,D2,Gulf South
+2023,league,Citrus,JUCO,American Metro (AML),JUCO,National Central (NCL)
+2023,league,Compton,JUCO,American Mountain (AML),JUCO,American Metro (AML)
+2023,league,Desert,JUCO,American Mountain (AML),JUCO,American Metro (AML)
+2023,league,East Los Angeles,JUCO,National Northern (NNL),JUCO,National Central (NCL)
+2023,league,Eastern,D3,Independent,D3,MAC
+2023,league,Eastern Illinois,FCS,Ohio Valley,FCS,Big South–OVC
+2023,league,El Camino,JUCO,National Central (NCL),JUCO,National Northern (NNL)
+2023,league,Evangel Valor,NAIA,Heart of America,NAIA,Kansas
+2023,league,Gardner–Webb,FCS,Big South,FCS,Big South–OVC
+2023,league,Glendale (CA),JUCO,American Metro (AML),JUCO,American Pacific (APL)
+2023,league,Golden West,JUCO,National Southern (NSL),JUCO,National Central (NCL)
+2023,league,Grossmont,JUCO,American Mountain (AML),JUCO,National Southern (NSL)
+2023,league,Juniata,D3,Centennial,D3,Landmark
+2023,league,Keystone,D3,ECFC,D3,Landmark
+2023,league,Lincoln (MO) Blue Tigers,D2,MIAA,D2,GLVC
+2023,league,Lindenwood,FCS,Ohio Valley,FCS,Big South–OVC
+2023,league,Long Beach City,JUCO,National Northern (NNL),JUCO,National Central (NCL)
+2023,league,Los Angeles Southwest,JUCO,American Metro (AML),JUCO,American Pacific (APL)
+2023,league,Lycoming,D3,MAC,D3,Landmark
+2023,league,Missouri Baptist Spartans,NAIA,Mid-States,NAIA,Heart of America
+2023,league,Moorpark,JUCO,American Pacific (APL),JUCO,National Northern (NNL)
+2023,league,Moravian,D3,Centennial,D3,Landmark
+2023,league,Mt. San Jacinto,JUCO,American Mountain (AML),JUCO,National Southern (NSL)
+2023,league,Murray State,FCS,Ohio Valley,FCS,MVFC
+2023,league,North American Stallions,NAIA,Independent,NAIA,Sooner
+2023,league,North Carolina A&T,FCS,Big South,FCS,CAA
+2023,league,Orange Coast,JUCO,American Metro (AML),JUCO,National Central (NCL)
+2023,league,Pasadena City,JUCO,American Mountain (AML),JUCO,American Pacific (APL)
+2023,league,Pikeville Bears,NAIA,Mid-South,NAIA,Appalachian
+2023,league,Riverside City,JUCO,National Central (NCL),JUCO,National Southern (NSL)
+2023,league,Robert Morris,FCS,Big South,FCS,Big South–OVC
+2023,league,SUNY Maritime,D3,ECFC,D3,NEWMAC
+2023,league,Salve Regina,D3,CCC,D3,NEWMAC
+2023,league,San Bernardino Valley,JUCO,National Southern (NSL),JUCO,National Central (NCL)
+2023,league,Santa Barbara City,JUCO,American Pacific (APL),JUCO,National Northern (NNL)
+2023,league,Southeast Missouri State,FCS,Ohio Valley,FCS,Big South–OVC
+2023,league,Southwestern,D3,ASC,D3,SAA
+2023,league,Susquehanna,D3,Centennial,D3,Landmark
+2023,league,Tarleton State,FCS,WAC,FCS,UAC
+2023,league,Tennessee State,FCS,Ohio Valley,FCS,Big South–OVC
+2023,league,UT Martin,FCS,Ohio Valley,FCS,Big South–OVC
+2023,league,Upper Iowa Peacocks,D2,Northern Sun,D2,GLVC
+2023,league,Utah Tech,FCS,WAC,FCS,UAC
+2023,league,Victor Valley,JUCO,American Mountain (AML),JUCO,American Metro (AML)
+2023,league,Wilkes,D3,MAC,D3,Landmark
+2023,level,Jacksonville State,FCS,ASUN (FCS),FBS,C-USA (FBS)
+2023,level,Lyon,NAIA,Sooner (NAIA),D3,Independent
+2023,level,Sam Houston State,FCS,WAC (FCS),FBS,C-USA (FBS)
+2023,level,Thomas More Saints,NAIA,Mid-South (NAIA),D2,G-MAC
+2023,start,Thomas Night Hawks,,New program,NAIA,Sun
+2024,close,Limestone Saints,D2,SAC,,School closed
+2024,close,St. Andrews Knights,NAIA,Appalachian,,School closed
+2024,drop,Concordia (MI) Cardinals,NAIA,Mid-States,,Dropped athletics
+2024,drop,Mississippi College Choctaws,D2,Gulf South,,Dropped program
+2024,drop,North American Stallions,NAIA,Sooner,,Dropped program
+2024,drop,Yuba College,JUCO,,,Program dropped
+2024,league,Austin Kangaroos,D3,ASC,D3,SCAC
+2024,league,Bryant,FCS,Big South–OVC,FCS,CAA
+2024,league,Castleton Spartans,D3,ECFC,D3,MASCAC
+2024,league,Erskine Flying Fleet,D2,SAC,D2,Gulf South
+2024,league,Hilbert Hawks,D3,Independent,D3,Empire 8
+2024,league,Jamestown Jimmies,NAIA,Great Plains,NAIA,North Star
+2024,league,Lincoln (MO) Blue Tigers,D2,Independent (D-II),D2,GLVC
+2024,league,Lyon Scots,D3,Independent,D3,SCAC
+2024,league,McMurry War Hawks,D3,ASC,D3,SCAC
+2024,league,Merrimack,FCS,NEC,FCS,FCS Independent
+2024,league,Northeastern State RiverHawks,D2,MIAA,D2,Independent (D-II)
+2024,league,Post Eagles,D2,Independent (D-II),D2,NE-10
+2024,league,Robert Morris,FCS,Big South–OVC,FCS,NEC
+2024,league,Sacred Heart,FCS,NEC,FCS,FCS Independent
+2024,league,Shorter Hawks,D2,Gulf South,D2,Independent (D-II)
+2024,league,St. Ambrose Fighting Bees,NAIA,Mid-States,NAIA,Heart of America
+2024,league,Stephen F. Austin,FCS,UAC,FCS,Southland
+2024,league,Texas Lutheran Bulldogs,D3,ASC,D3,SCAC
+2024,league,Waldorf Warriors,NAIA,North Star,NAIA,Great Plains
+2024,league,Western Illinois,FCS,MVFC,FCS,Big South–OVC
+2024,level,Defiance Yellow Jackets,D3,HCAC,NAIA,MSFA (NAIA)
+2024,level,Kennesaw State,FCS,FCS Independent,FBS,CUSA (FBS)
+2024,level,Mercyhurst,D2,PSAC (D-II),FCS,NEC
+2024,level,Roosevelt Lakers,NAIA,Mid-States (NAIA),D2,GLIAC
+2024,level,Sul Ross Lobos,D3,ASC (D-III),D2,Lone Star
+2024,level,West Georgia,D2,Gulf South (D-II),FCS,UAC
+2024,start,Anderson (SC) Trojans,,New program,D2,SAC
+2024,start,Calvin Knights,,New program,D3,MIAA
+2024,start,Centenary Gentlemen,,Restarted program,D3,SCAC
+2024,start,Maine Maritime Mariners,,Restarted program,D3,Independent
+2024,start,Simpson Red Hawks,,New program,NAIA,Independent
+2024,start,William Woods Owls,,New program,NAIA,Heart of America
+2025,close,Anna Maria Amcats,D3,MASCAC,,School closed
+2025,close,Siena Heights Saints,NAIA,Mid-States,,School closed
+2025,league,Alfred State Pioneers,D3,ECFC,D3,Empire 8
+2025,league,Anna Maria Amcats,D3,ECFC,D3,MASCAC
+2025,league,Barton Bulldogs,D2,SAC,D2,Carolinas
+2025,league,Carnegie Mellon Tartans,D3,PAC,D3,Centennial
+2025,league,Castleton Spartans,D3,MASCAC,D3,NJAC
+2025,league,Chowan Hawks,D2,Gulf South,D2,Carolinas
+2025,league,Dakota State Trojans,NAIA,North Star,NAIA,Frontier
+2025,league,Dean Bulldogs,D3,ECFC,D3,MASCAC
+2025,league,Dickinson State Blue Hawks,NAIA,North Star,NAIA,Frontier
+2025,league,Erskine Flying Fleet,D2,Gulf South,D2,Carolinas
+2025,league,Gallaudet Bison,D3,ECFC,D3,ODAC
+2025,league,Hendrix Warriors,D3,SAA,D3,SCAC
+2025,league,Hilbert Hawks,D3,Empire 8,D3,Liberty
+2025,league,Hiram Terriers,D3,NCAC,D3,PAC
+2025,league,John Carroll Blue Streaks,D3,OAC,D3,NCAC
+2025,league,Keystone Giants,D3,Landmark,D3,Independent
+2025,league,Maine Maritime Mariners,D3,Independent,D3,CNE
+2025,league,Maryville Scots,D3,USA South,D3,SAA
+2025,league,Mayville State Comets,NAIA,North Star,NAIA,Frontier
+2025,league,North Greenville Trailblazers,D2,Gulf South,D2,Carolinas
+2025,league,Richmond,FCS,CAA Football,FCS,Patriot
+2025,league,Shorter Hawks,D2,Independent (D-II),D2,Carolinas
+2025,league,Simpson Red Hawks,NAIA,Independent,NAIA,Frontier
+2025,league,UNC Pembroke Braves,D2,Mountain East,D2,Carolinas
+2025,league,Valley City State Vikings,NAIA,North Star,NAIA,Frontier
+2025,league,Western Connecticut Wolves,D3,MASCAC,D3,Landmark
+2025,level,Delaware,FCS,CAA Football,FBS,CUSA (FBS)
+2025,level,Ferrum Panthers,D3,ODAC (D-III),D2,Carolinas
+2025,level,Jamestown Jimmies,NAIA,North Star (NAIA),D2,NSIC
+2025,level,Missouri State,FCS,MVFC,FBS,CUSA (FBS)
+2025,level,New Haven,D2,NE-10 (D-II),FCS,NEC
+2025,start,New England College Pilgrims,,New program,D3,CNE
+2025,start,Rio Grande RedStorm,,New program,NAIA,Appalachian
+2025,start,Roanoke Maroons,,New program,D3,ODAC
+2025,start,UTRGV,,New program,FCS,Southland
+2026,league,De Anza Mountain Lions,JUCO,Golden Coast League,JUCO,Bay 6 League
+2026,league,Diablo Valley Vikings,JUCO,Bay 6 League,JUCO,Norcal League
+2026,league,Faulkner Eagles,NAIA,Mid-South,NAIA,Independent
+2026,league,Gallaudet Bison,D3,ODAC,D3,SCAC
+2026,league,Luther Norse,D3,American Rivers,D3,Midwest
+2026,league,McMurry War Hawks,D3,SCAC,D3,American Southwest
+2026,league,Northeastern Oklahoma A&M Golden Norsemen,JUCO,SWJCFC,JUCO,Independent (NJCAA D-I)
+2026,league,Sacred Heart,FCS,Independent,FCS,CAA Football
+2026,league,Shasta Knights,JUCO,Norcal League,JUCO,Golden Coast League
+2026,league,Snow Badgers,JUCO,Independent (NJCAA D-I),JUCO,SWJCFC
+2026,league,Southern Utah,FCS,UAC,FCS,Big Sky
+2026,league,Tennessee Tech,FCS,OVC–Big South,FCS,SoCon
+2026,league,Utah Tech,FCS,UAC,FCS,Big Sky
+2026,league,Villanova,FCS,CAA Football,FCS,Patriot League
+2026,league,Washington University Bears,D3,CCIW,D3,North Coast
+2026,league,William & Mary,FCS,CAA Football,FCS,Patriot League
+2026,level,Andrew Fighting Tigers,JUCO,Independent (NJCAA),NAIA,Independent
+2026,level,Lackawanna Falcons,JUCO,Northeast,D2,PSAC (NCAA D-II)
+2026,level,Monroe Mustangs,JUCO,Northeast,D2,Northeast 10 (NCAA D-II)
+2026,level,North Dakota State,FCS,MVFC,FBS,Mountain West (FBS)
+2026,level,Sacramento State,FCS,Big Sky,FBS,MAC (FBS)
+2026,level,Saint Francis,FCS,NEC,D3,PAC (Division III)
+2026,level,Saint Mary-of-the-Woods Pomeroys,other,MSFL (Sprint football),NAIA,Mid-States
+2026,level,West Florida,D2,GSC (Division II),FCS,UAC
+2026,start,Azusa Pacific Cougars,,Restarted program,D3,SCIAC
+2026,start,Chicago State,,New program,FCS,Independent
+2026,start,Mount Mercy Mustangs,,New program,NAIA,Heart of America
+2026,start,Salem Mighty Oaks,,New program,JUCO,Independent (NJCAA D-III)
+2026,start,Schreiner Mountaineers,,New program,D3,American Southwest
+2026,start,Whittier Poets,,Restarted program,D3,SCIAC

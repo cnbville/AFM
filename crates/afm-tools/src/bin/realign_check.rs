@@ -7,10 +7,18 @@
 //! groups the real moves of 2005-2025 (`data/real-world/realign_real.json`):
 //! into a power league from below, power to power, and below the power
 //! leagues.
+//!
+//! Then the levels below the FBS (`world::lower`): who changed league or
+//! level, which colleges dropped football or began it, and which leagues
+//! ended or were founded, a season, beside the real rates of 2005-2026
+//! (`data/real-world/small_college_moves.json`), each with its own reason.
 //! Usage: realign_check [seed] [history_years] [future_years] [scale]
 //! (`AFM_LOAD=<world file>` reads a world instead, `AFM_PLAY=1` plays it on
-//! `future_years`; `AFM_BUILT=<file>` writes the world as built and
-//! `AFM_SAVE=<file>` as played; `AFM_READS=1` prints each league's best reads).
+//! `future_years`, `AFM_QUICK=1` runs only its colleges' moves on, with
+//! made-up results and no games: seconds a season; `AFM_DRAWS=<n>` other
+//! draws for a quick run; `AFM_BUILT=<file>` writes the world as built and
+//! `AFM_SAVE=<file>` as played; `AFM_READS=1` prints each league's best
+//! reads; `AFM_ROWS=<file>` writes every move below the FBS as a row).
 
 use afm_engine::world::data::Division;
 use afm_engine::world::program::{Program, season_share};
@@ -25,6 +33,18 @@ fn main() {
     let w = match std::env::var("AFM_LOAD") {
         Ok(path) => {
             let mut w = afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world");
+            // Read before anything moves.
+            if std::env::var("AFM_READS").is_ok() {
+                afm_engine::debug::lower_years(&mut w, 0);
+                reads(&w);
+            }
+            // AFM_QUICK=1: the colleges' moves alone, without the games.
+            if std::env::var("AFM_QUICK").is_ok() {
+                if let Some(n) = std::env::var("AFM_DRAWS").ok().and_then(|x| x.parse::<u32>().ok()) {
+                    w.options.seed ^= n.wrapping_mul(0x9E37_79B9);
+                }
+                afm_engine::debug::lower_years(&mut w, future);
+            }
             // AFM_PLAY=1: play the loaded world on `future` seasons.
             if std::env::var("AFM_PLAY").is_ok() {
                 for _ in 0..future {
@@ -61,8 +81,200 @@ fn main() {
         }
     };
     report(&w);
+    below(&w);
     if std::env::var("AFM_READS").is_ok() {
         reads(&w);
+    }
+}
+
+/// One line of the report below the FBS: what happened, the season it took
+/// effect in, the levels before and after (the same inside a level).
+struct Row {
+    kind: &'static str,
+    season: i32,
+    from: Division,
+    to: Division,
+    name: String,
+    was: String,
+    now: String,
+    why: String,
+}
+
+/// The levels below the FBS: moves, stops, starts and leagues after 2026.
+fn below(w: &World) {
+    use afm_engine::world::program::division_era_name;
+    let levels = [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO];
+    let last = w.programs.iter().flat_map(|p| p.seasons.iter().map(|s| s.year)).max().unwrap_or(0);
+    if last < 2027 {
+        return;
+    }
+    let seasons = (last - 2026) as f64;
+    // Why, from its own page: what was said the summer before.
+    let said = |p: &Program, year: i32, words: &[&str]| {
+        p.story
+            .iter()
+            .rev()
+            .find(|s| s.0 == year && words.iter().any(|x| s.1.contains(x)))
+            .map_or(String::new(), |s| s.1.clone())
+    };
+    let mut rows: Vec<Row> = Vec::new();
+    for p in &w.programs {
+        for y in 2027..=last {
+            let (Some((was, wd)), Some((now, nd))) = (conf_of(p, y - 1), conf_of(p, y)) else { continue };
+            if (wd == Division::FBS && nd == Division::FBS) || (was == now && wd == nd) {
+                continue;
+            }
+            let kind = if nd < wd {
+                "up"
+            } else if nd > wd {
+                "down"
+            } else if was.contains("Independent") {
+                "joins"
+            } else if now.contains("Independent") {
+                "alone"
+            } else {
+                "league"
+            };
+            let why = said(p, y - 1, &["next season", "first season of games"]);
+            rows.push(Row { kind, season: y, from: wd, to: nd, name: p.real_name.clone(), was, now, why });
+        }
+    }
+    for s in &w.lower.stops {
+        rows.push(Row {
+            kind: if s.closes { "closes" } else { "drops" },
+            season: s.last,
+            from: s.division,
+            to: s.division,
+            name: w.programs[s.program].real_name.clone(),
+            was: s.conference.clone(),
+            now: String::new(),
+            why: s.why.join("; "),
+        });
+    }
+    for n in w.new_teams.programs.iter().filter(|n| (2027..=last).contains(&n.first)) {
+        let p = &w.programs[n.program];
+        let (now, d) = conf_of(p, n.first).unwrap_or((p.conference.clone(), p.division));
+        rows.push(Row {
+            kind: if n.restart { "restarts" } else { "starts" },
+            season: n.first,
+            from: d,
+            to: d,
+            name: p.real_name.clone(),
+            was: String::new(),
+            now,
+            why: String::new(),
+        });
+    }
+    for l in &w.lower.leagues {
+        rows.push(Row {
+            kind: if l.founded { "founded" } else { "folds" },
+            season: l.season,
+            from: l.division,
+            to: l.division,
+            name: l.name.clone(),
+            was: String::new(),
+            now: String::new(),
+            why: String::new(),
+        });
+    }
+    rows.sort_by(|a, b| (a.season, a.from, a.kind, &a.name).cmp(&(b.season, b.from, b.kind, &b.name)));
+    let rate = |f: &dyn Fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count() as f64 / seasons;
+    println!("\nBelow the FBS over {seasons} seasons, a season (real beside it):");
+    // Real a season (`small_college_moves.json`): league moves inside the
+    // level, one school at a time and with the leagues that began and ended;
+    // stops 2016-2025 and how many of them closed.
+    let real = [
+        ("3.7 to 3.9", "0.10, none closed"),
+        ("3.8 to 5.9", "1.50, 0.50 closed"),
+        ("2.0 to 4.6", "0.80 to 1.0, 0.40 closed"),
+        ("5.5 to 6.7", "1.30, 0.80 closed"),
+        ("only California's regular new leagues", "1.70, 0.20 closed"),
+    ];
+    for (k, &d) in levels.iter().enumerate() {
+        let at = |kinds: &[&str]| rate(&|r: &Row| r.from == d && r.to == d && kinds.contains(&r.kind));
+        println!(
+            "  {:<24} league to league {:.2}, joins one {:.2}, goes alone {:.2} (real {}); stops {:.2}, {:.2} of them closed (real {}); starts {:.2}; leagues end {:.2}, begin {:.2}",
+            division_era_name(d, last),
+            at(&["league"]),
+            at(&["joins"]),
+            at(&["alone"]),
+            real[k].0,
+            at(&["closes", "drops"]),
+            at(&["closes"]),
+            real[k].1,
+            at(&["starts", "restarts"]),
+            at(&["folds"]),
+            at(&["founded"]),
+        );
+    }
+    println!("  between levels:");
+    let real = [
+        (Division::FCS, Division::FBS, "1.0, 1.6 since 2022"),
+        (Division::D2, Division::FCS, "0.95, 1.2 since 2018"),
+        (Division::D3, Division::FCS, "0.05"),
+        (Division::NAIA, Division::D2, "1.3, 0.65 since 2016"),
+        (Division::D3, Division::D2, "0.33 to 0.45"),
+        (Division::JUCO, Division::D2, "0.3 to 0.5 to any four-year level"),
+        (Division::JUCO, Division::NAIA, "as above"),
+        (Division::JUCO, Division::D3, "as above"),
+        (Division::FCS, Division::D2, "0.1"),
+        (Division::FCS, Division::D3, "0.05"),
+        (Division::D2, Division::NAIA, "0.1"),
+        (Division::D2, Division::D3, "0.12"),
+        (Division::NAIA, Division::D3, "0.23 to 0.33"),
+        (Division::D3, Division::NAIA, "0.4"),
+    ];
+    for (a, b, real) in real {
+        let n = rate(&|r: &Row| r.from == a && r.to == b && matches!(r.kind, "up" | "down"));
+        println!("    {a:?} to {b:?}: {n:.2} (real {real})");
+    }
+    for d in levels {
+        let mut leagues: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+        for p in w.programs.iter().filter(|p| p.division == d && p.fields_games(w.year)) {
+            *leagues.entry(if p.conference.contains("Independent") { "alone" } else { &p.conference }).or_insert(0) +=
+                1;
+        }
+        let n: usize = leagues.values().sum();
+        let list = leagues.iter().map(|(c, n)| format!("{c} {n}")).collect::<Vec<_>>().join(", ");
+        println!("  {} in {}: {n} teams: {list}", division_era_name(d, w.year), w.year);
+    }
+    println!("\nevery move below the FBS:");
+    for r in &rows {
+        let what = match r.kind {
+            "up" | "down" => format!("{} {:?} to {:?}, {} -> {}", r.kind, r.from, r.to, r.was, r.now),
+            "league" | "joins" | "alone" => format!("{:?}, {} -> {}", r.from, r.was, r.now),
+            "closes" | "drops" => format!("{} ({:?}, {})", r.kind, r.from, r.was),
+            _ => format!(
+                "{} ({:?}{})",
+                r.kind,
+                r.from,
+                if r.now.is_empty() { String::new() } else { format!(", {}", r.now) }
+            ),
+        };
+        println!(
+            "  {} {}: {what}{}",
+            r.season,
+            r.name,
+            if r.why.is_empty() { String::new() } else { format!(". {}", r.why) }
+        );
+    }
+    if let Ok(path) = std::env::var("AFM_ROWS") {
+        let q = |s: &str| format!("\"{}\"", s.replace('"', "'"));
+        let mut out = String::from("kind,season,from,to,name,was,now,why\n");
+        for r in &rows {
+            out += &format!(
+                "{},{},{:?},{:?},{},{},{},{}\n",
+                r.kind,
+                r.season,
+                r.from,
+                r.to,
+                q(&r.name),
+                q(&r.was),
+                q(&r.now),
+                q(&r.why)
+            );
+        }
+        std::fs::write(&path, out).expect("write the rows");
     }
 }
 
@@ -70,6 +282,7 @@ fn main() {
 /// best, with the parts (`AFM_READS=1`).
 fn reads(w: &World) {
     use afm_engine::world::finance::realign;
+    below_reads(w);
     // How the two levels' last three seasons meet: the Group of 5's best
     // against the power leagues' worst.
     let mut g5: Vec<(f64, &str)> = Vec::new();
@@ -107,6 +320,20 @@ fn reads(w: &World) {
             .collect();
         r.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         println!("  {}:", d.conference);
+        // The FCS schools the leagues outside the power four could call up.
+        if !power(&d.conference, w.year) {
+            let mut up: Vec<(f64, &str, f64)> = (0..w.programs.len())
+                .filter(|&p| w.programs[p].division == Division::FCS && w.programs[p].stadium >= 10_000)
+                .filter_map(|p| {
+                    let c = realign::case(w, p, &d.conference, w.year)?;
+                    Some((c.read, w.programs[p].real_name.as_str(), c.draw))
+                })
+                .collect();
+            up.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+            let show: Vec<String> =
+                up.iter().take(6).map(|x| format!("{} {:.2} (draw {:.2})", x.1, x.0, x.2)).collect();
+            println!("    from the FCS: {}", show.join(", "));
+        }
         // A power league's best from below too.
         let below: Vec<&(f64, usize, realign::Case)> = r
             .iter()
@@ -287,4 +514,76 @@ fn report(w: &World) {
         .map(|d| d.conference.as_str())
         .collect();
     println!("deals with no team playing: {}", if dead.is_empty() { "none".to_string() } else { dead.join(", ") });
+}
+
+/// How the colleges below the FBS read their leagues this summer: what
+/// theirs is worth to them, and what the best other one that would have
+/// them is.
+fn below_reads(w: &World) {
+    let all = afm_engine::debug::league_reads(w);
+    println!("\nhow the levels below read their leagues in {}:", w.year);
+    for d in [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
+        let mut mine: Vec<&afm_engine::debug::LeagueRead> =
+            all.iter().filter(|r| w.programs[r.program].division == d).collect();
+        let n = mine.len().max(1);
+        let gain = |r: &afm_engine::debug::LeagueRead| r.best.as_ref().map_or(-9.0, |b| b.1 - r.now);
+        let over = |g: f64| mine.iter().filter(|r| gain(r) >= g).count();
+        let mut now: Vec<f64> = mine.iter().map(|r| r.now).collect();
+        now.sort_by(f64::total_cmp);
+        println!(
+            "  {} ({n}): worth {:.2} at the 10th, {:.2} in the middle, {:.2} at the 90th percentile; a better \
+             league by 0 {}, 0.05 {}, 0.1 {}, 0.15 {}, 0.2 {}, 0.3 {}",
+            d.name(),
+            now[n / 10],
+            now[n / 2],
+            now[n * 9 / 10],
+            over(0.0),
+            over(0.05),
+            over(0.1),
+            over(0.15),
+            over(0.2),
+            over(0.3),
+        );
+        mine.sort_by(|a, b| gain(b).total_cmp(&gain(a)).then(a.program.cmp(&b.program)));
+        for r in mine.iter().take(14) {
+            let p = &w.programs[r.program];
+            let (name, v) = r.best.clone().unwrap_or_default();
+            println!("    {} ({}, {:.0} miles): {:.2}, the {name} {v:.2}", p.real_name, p.conference, r.miles, r.now);
+        }
+        mine.sort_by(|a, b| b.miles.total_cmp(&a.miles).then(a.program.cmp(&b.program)));
+        let trip = |r: &&afm_engine::debug::LeagueRead| {
+            let p = &w.programs[r.program];
+            format!("{} {:.0} ({})", p.real_name, r.miles, p.conference)
+        };
+        println!("    the longest trips: {}", mine.iter().take(8).map(trip).collect::<Vec<_>>().join(", "));
+    }
+    let stops = afm_engine::debug::stop_reads(w);
+    println!("\nwhose boards are closest to ending football in {} (a yearly chance: closing + dropping it):", w.year);
+    for d in [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
+        let mut mine: Vec<&afm_engine::debug::StopRead> =
+            stops.iter().filter(|r| w.programs[r.program].division == d).collect();
+        mine.sort_by(|a, b| (b.closes + b.cuts).total_cmp(&(a.closes + a.cuts)).then(a.program.cmp(&b.program)));
+        let sum = |f: &dyn Fn(&afm_engine::debug::StopRead) -> f64| mine.iter().map(|r| f(r)).sum::<f64>();
+        println!("  {}: {:.2} close and {:.2} drop it a season", d.name(), sum(&|r| r.closes), sum(&|r| r.cuts));
+        let line = |r: &afm_engine::debug::StopRead| {
+            let p = &w.programs[r.program];
+            println!(
+                "    {:.1}% + {:.1}% {} ({}, {} students, {} seats): {}",
+                100.0 * r.closes,
+                100.0 * r.cuts,
+                p.real_name,
+                p.conference,
+                p.enrollment,
+                p.crowd_seats(),
+                r.why.join("; ")
+            );
+        };
+        let asked = sum(&|r| afm_engine::world::lower::stops::asks(r.closes + r.cuts));
+        println!("    {asked:.1} of {} boards put football on their table in a summer", mine.len());
+        mine.iter().take(12).for_each(|r| line(r));
+        println!(
+            "    the safest: {}",
+            mine.iter().rev().take(8).map(|r| w.programs[r.program].real_name.as_str()).collect::<Vec<_>>().join(", ")
+        );
+    }
 }

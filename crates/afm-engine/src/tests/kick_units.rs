@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::game::quick_game;
-use crate::game::stats::PlayType;
+use crate::game::stats::{PlayRecord, PlayType};
 use crate::game::synthetic::synthetic_league;
 use crate::player::Level;
 use crate::positions::Position;
@@ -95,6 +95,29 @@ fn the_kicker_never_snaps_to_himself() {
     assert!(sn != k && sn != p, "kicker {k}, punter {p}, snapper {sn}");
 }
 
+/// With the punter hurt the backup quarterback holds. A benched starter
+/// drops to second on the chart, behind the man who took his place, and he
+/// held as if he were the backup: he stays off the field while another
+/// quarterback can go.
+#[test]
+fn a_benched_quarterback_does_not_hold_for_kicks() {
+    use crate::game::flow::kick_holder;
+    use crate::game::roster::depth_chart;
+    let team = synthetic_league(Level::FBS, 1, 21).remove(0);
+    let punter = team.players.iter().position(|p| p.position == Position::P).unwrap();
+    let qbs = depth_chart(&team, 99.0).list(Position::QB).to_vec();
+    assert!(qbs.len() >= 3, "{} quarterbacks", qbs.len());
+    let (one, two, three) = (qbs[0], qbs[1], qbs[2]);
+    assert_eq!(kick_holder(&team, &[], &[(one, two)]), punter);
+    assert_eq!(kick_holder(&team, &[punter], &[]), two);
+    assert_eq!(kick_holder(&team, &[punter], &[(one, two)]), three);
+    // With the third man hurt as well, the one who is playing holds; the
+    // benched man does only when nobody else at his spot is left.
+    assert_eq!(kick_holder(&team, &[punter, three], &[(one, two)]), two);
+    let others: Vec<usize> = std::iter::once(punter).chain(qbs[1..].iter().copied()).collect();
+    assert_eq!(kick_holder(&team, &others, &[(one, two)]), one);
+}
+
 /// An arena roster of 24 in a blowout, with its returners and three more
 /// hurt and every other man pulled: the pulled starters come back for the
 /// return unit, so a kickoff always has someone to field it (a test world's
@@ -157,8 +180,10 @@ fn a_fake_punt_is_played_by_the_punt_units() {
                 .chain(res.checks.iter().map(|c| c.1))
                 .chain(res.stats.plays.iter().flat_map(|r| r.fire.ejected.iter().copied()))
                 .collect();
-            for r in res.stats.plays.iter().filter(|r| r.call_why.starts_with("a fake punt") && r.kind == PlayType::Run)
-            {
+            // A fake the punter was to throw is a run only when he never got
+            // it off: a snap he drops is his own carry.
+            let runs = |r: &&PlayRecord| r.kind == PlayType::Run && !r.call.contains("the punter throws");
+            for r in res.stats.plays.iter().filter(|r| r.call_why.starts_with("a fake punt")).filter(runs) {
                 fakes += 1;
                 let o = [h, a][r.offense];
                 let pos = |id: u32| teams[o].players.iter().find(|p| p.id == id).map(|p| p.position);

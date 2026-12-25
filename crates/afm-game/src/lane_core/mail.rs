@@ -872,18 +872,22 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                 continue;
             }
             let level_ok = seat.is_none_or(|s| s.cares(e)) || mine;
-            let realign = e.kind == Kind::RuleChange
-                && e.level == CalLevel::College
-                && (e.text.contains(" leaves the ")
-                    || e.text.contains(" moves up ")
-                    || e.text.contains(" moves down "));
+            let realign = e.rule == afm_engine::world::finance::college::MOVE_RULE
+                || e.kind == Kind::RuleChange
+                    && e.level == CalLevel::College
+                    && (e.text.contains(" leaves the ")
+                        || e.text.contains(" moves up ")
+                        || e.text.contains(" moves down "));
             if realign {
                 // 10h1: college seats keep the FBS moves; their own
                 // conference's come from the conference office.
                 let Some(conf) = &my_conf else { continue };
                 if names_team(&e.text, conf) {
                     conference.push(link(e));
-                } else if e.loud >= Loudness::Big || e.program.is_some_and(|p| Some(w.programs[p].division) == my_div) {
+                } else if e.loud >= Loudness::Big
+                    || e.program.is_some_and(|p| Some(w.programs[p].division) == my_div)
+                    || e.program.is_none() && afm_engine::world::finance::college::move_reaches(w, e) == Some(true)
+                {
                     front.push(link(e));
                 }
                 continue;

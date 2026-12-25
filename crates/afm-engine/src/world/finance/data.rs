@@ -445,6 +445,11 @@ pub fn small_curve(year: i32) -> f64 {
     interp(&[(1984, 0.15), (1995, 0.3), (2005, 0.5), (2014, 0.8), (2020, 0.95), (2024, 1.0)], year, 0.03)
 }
 
+/// The last summer whose moves below the FBS come from the real history
+/// (`college_history.csv` holds every league to the 2026 season, announced
+/// by July 2025).
+pub const REAL_MOVES_TO: i32 = crate::world::data::HISTORY_LAST;
+
 /// Per-school conference money in a season, dollars, from the real curves
 /// (through 2026; the world's own deals after).
 pub fn conference_payout(conf: &str, division: super::super::data::Division, year: i32) -> f64 {

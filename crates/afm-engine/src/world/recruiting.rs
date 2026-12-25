@@ -5295,6 +5295,53 @@ pub(crate) fn release_signee(w: &mut World, i: usize, school: &str) {
     p.note(format!("At {age} he was let out of his signing with {school} after its head coach left."));
 }
 
+/// A school that drops football lets go of everyone who was only on the
+/// way, the day it says so: its commitments open their recruitment again
+/// and its signees are out of their signings (a school can't hold a man to
+/// a team it won't have). How many were committed and signed.
+pub(crate) fn release_class(w: &mut World, prog: usize) -> (u32, u32) {
+    let d = w.today;
+    let school = w.programs[prog].real_name.clone();
+    let early = w.dates.early_signing.is_some_and(|e| d < e);
+    let going: Vec<usize> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.college != Some(prog)
+                && (p.cal.signed.is_some_and(|s| s.program == prog) || p.cal.commit.is_some_and(|c| c.0 == prog))
+        })
+        .collect();
+    let (mut committed, mut signed) = (0, 0);
+    for i in going {
+        let p = &mut w.people[i];
+        let had = p.cal.signed.is_some_and(|s| s.program == prog);
+        p.cal.signed = p.cal.signed.filter(|s| s.program != prog);
+        p.cal.commit = None;
+        p.cal.commit_timing = Some(if early { CommitTiming::Early } else { CommitTiming::Late });
+        let (id, name, pos, age, stars) =
+            (p.player.id, p.name.clone(), p.player.position, p.row_age(), recruiting_stars(p));
+        if had {
+            signed += 1;
+            p.note(format!("At {age} he was let out of his signing with {school}, which drops football."));
+        } else {
+            committed += 1;
+            w.log.decommits += 1;
+            w.log.blue_broken += (stars >= 4) as u32;
+            w.people[i].note(format!("At {age} he opened his recruitment again: {school} drops football."));
+        }
+        if stars >= 3 {
+            let what = if had { "signee" } else { "commit" };
+            let text =
+                format!("{stars}-star {pos} {name}, a {school} {what}, is a recruit again: the school drops football.");
+            let e = Event::new(d, CalLevel::Recruiting, Kind::Commitment, Loudness::Small, text)
+                .program(prog)
+                .person(id, &name)
+                .school_link(prog, &school);
+            w.calendar.post(e);
+        }
+    }
+    (committed, signed)
+}
+
 /// The services' class rankings on a signing day (part B 32), scored as
 /// every page scores a class (`class_rank`), the top three named.
 pub(crate) fn class_rankings_news(w: &mut World, sign_year: i32, label: &str) {
@@ -13045,6 +13092,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             // draw doubled the returns, 7% of entrants to 16% on seed 74).
             let back = (!entry.looking || force)
                 && !matches!(why, Why::Dismissed | Why::Cut | Why::Told)
+                && w.programs[c].plays(season)
                 && counted[c] < super::ncaa::roster_limits(&w.programs[c], season).0
                 && key_uniform(seed ^ 0xBAC, w.people[i].player.id as u64)
                     < if perf >= median(from) - 2.0 { 0.4 } else { 0.15 };

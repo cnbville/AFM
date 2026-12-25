@@ -516,13 +516,14 @@ pub(crate) fn day(w: &mut World) {
 /// The season on takes its list of closed postseasons from the programs
 /// (`CollegeSeason::banned`, read by the standings, the bowls and the
 /// brackets) while a ruling can still close it (`next_postseason`), so a ban
-/// ruled in season is served in that season.
+/// ruled in season is served in that season. A school in the years after a
+/// move between levels is out of it the same way (`Program::shut_out`).
 pub(super) fn close_season(w: &mut World) {
     let from = next_postseason(w);
     let programs = &w.programs;
     if let Some(cs) = w.college.as_mut().filter(|cs| cs.year >= from) {
         for (b, p) in cs.banned.iter_mut().zip(programs) {
-            *b = p.era.banned(cs.year);
+            *b = p.shut_out(cs.year);
         }
     }
 }

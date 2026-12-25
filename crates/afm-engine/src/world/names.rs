@@ -593,9 +593,9 @@ pub fn fictional_program_name(city: &str, index: usize, seed: u32) -> String {
 }
 
 /// Every conference name the world's data carries, today's and history's,
-/// in order: the fictional names are dealt out by place in this list, so
-/// no two real conferences share a fictional one.
-const CONFERENCES: [&str; 131] = [
+/// in order, then the ones a world can found: the fictional names are dealt
+/// out by place in this list, so no two conferences share a fictional one.
+const CONFERENCES: [&str; 155] = [
     "ACC",
     "ACFC",
     "AIC",
@@ -727,6 +727,32 @@ const CONFERENCES: [&str; 131] = [
     "WVIAC",
     "Western Football",
     "Yankee",
+    // The leagues a world can found after 2026 (`lower::leagues`), kept at
+    // the end so the ones before keep their fictional names.
+    "Blue Ridge",
+    "Catskill",
+    "Central Prairie",
+    "Continental Divide",
+    "Cross Timbers",
+    "Cumberland Valley",
+    "Delta States",
+    "Erie Shore",
+    "Granite Coast",
+    "High Desert",
+    "High Plains",
+    "Magnolia",
+    "Northwoods",
+    "Ozark Highlands",
+    "Pacific Slope",
+    "Piedmont",
+    "Prairie Rivers",
+    "Shenandoah",
+    "Sierra Coast",
+    "Susquehanna Valley",
+    "Tidewater",
+    "Two Rivers",
+    "Upper Lakes",
+    "Wabash Valley",
 ];
 
 /// The biggest conferences get names of their own; the rest are dealt
@@ -820,6 +846,10 @@ mod conference_tests {
                     "{prev} and {c} are both {f}"
                 );
             }
+        }
+        // Every league a world can found has its own place in the list.
+        for n in crate::world::lower::leagues::new_names() {
+            assert!(CONFERENCES.contains(&n), "{n}");
         }
     }
 }
