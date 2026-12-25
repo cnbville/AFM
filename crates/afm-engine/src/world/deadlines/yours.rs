@@ -90,6 +90,23 @@ pub fn what(ends: &Ends) -> &'static str {
     }
 }
 
+/// The verb after [`what`]: "is" for one thing, "are" for two.
+pub fn is(ends: &Ends) -> &'static str {
+    match ends {
+        Ends::Extra(e) if e.back.is_some() && e.promise => "are",
+        _ => "is",
+    }
+}
+
+/// The yearly number he falls back to once your date passes; None when no
+/// money hangs on it, or you have taken his number to that or under it
+/// since.
+pub fn falls_to(w: &World, x: &Deadline) -> Option<(Option<f64>, Option<f64>)> {
+    let Ends::Extra(Extra { back: Some(back), .. }) = x.ends else { return None };
+    let sum = |n: (Option<f64>, Option<f64>)| n.0.unwrap_or(0.0) + n.1.unwrap_or(0.0);
+    (sum(fo::college::numbers(w, x.id)) > sum(back)).then_some(back)
+}
+
 /// How your date on him ended, for his file; None while it runs.
 pub fn ended_words(w: &World, x: &Deadline) -> Option<String> {
     let by = date_words(x.by);
@@ -546,7 +563,8 @@ pub(super) fn passed(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str) 
     match x.ends {
         Ends::Place => fo::college::date_passed(w, x.id, None),
         Ends::Extra(e) => {
-            fo::college::date_passed(w, x.id, Some(e.back));
+            let back = falls_to(w, x);
+            fo::college::date_passed(w, x.id, Some(back));
             if e.promise {
                 let j = x.prog;
                 if let Some(c) = w.people[i].cal.cases.iter_mut().find(|c| c.prog as usize == j) {
@@ -700,7 +718,8 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     if q >= 0.55 {
         good.push(match (extra.is_some(), left) {
             (true, _) => "He'd believe it goes after the day.".to_string(),
-            (_, 0 | 1) => format!("He'd believe it: it's your last place at {}.", pos.name()),
+            (_, 0) => format!("He'd believe it: your class is full at {}, and he'd be one more.", pos.name()),
+            (_, 1) => format!("He'd believe it: it's your last place at {}.", pos.name()),
             _ => "He'd believe the place will be gone.".to_string(),
         });
     } else if q < 0.4 {

@@ -179,7 +179,7 @@ fn running(w: &World, x: &Deadline) -> Value {
         "set": day_text(x.set),
         "place": x.ends == Ends::Place,
         "what": yours::what(&x.ends),
-        "back": back_words(x),
+        "back": back_words(w, x),
         "asked": yours::waits(w, x).then(|| x.asked.map(day_text)).flatten(),
         "why": x.asked.and_then(|d| w.deadlines.told(x.id, d)),
         "stands": x.stands,
@@ -194,9 +194,8 @@ fn running(w: &World, x: &Deadline) -> Value {
 
 /// The numbers that come back once the date passes, in words; None when no
 /// money hangs on it.
-fn back_words(x: &Deadline) -> Option<String> {
-    let Ends::Extra(e) = x.ends else { return None };
-    let (nil, coll) = e.back?;
+fn back_words(w: &World, x: &Deadline) -> Option<String> {
+    let (nil, coll) = yours::falls_to(w, x)?;
     let sum = nil.unwrap_or(0.0) + coll.unwrap_or(0.0);
     Some(if sum > 0.0 {
         format!("After it he is back to {} a year from you.", fo::dollars(sum))
@@ -291,7 +290,7 @@ pub(crate) fn on_day(w: &World, d: Date) -> Vec<DayLine> {
                     sub: match x.state {
                         State::Open => {
                             let what = afm_engine::text::upper_first(yours::what(&x.ends));
-                            format!("{what} is there for him to the end of this day.")
+                            format!("{what} {} there for him to the end of this day.", yours::is(&x.ends))
                         }
                         _ => yours::ended_words(w, x).unwrap_or_default(),
                     },

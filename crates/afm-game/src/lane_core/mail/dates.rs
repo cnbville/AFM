@@ -121,7 +121,7 @@ fn stake(x: &Deadline) -> String {
 fn after(x: &Deadline) -> String {
     match x.ends {
         Ends::Place => "his place goes to the next man".to_string(),
-        Ends::Extra(_) => format!("{} is off the table", yours::what(&x.ends)),
+        Ends::Extra(_) => format!("{} {} off the table", yours::what(&x.ends), yours::is(&x.ends)),
     }
 }
 
@@ -167,16 +167,18 @@ fn asks(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
     });
     m.body.extend(our_read(w, x));
     let gone = after(x);
-    if to > x.by && yours::extend_rule(w, x.id).is_ok() {
+    let rule = yours::extend_rule(w, x.id);
+    if to > x.by && rule.is_ok() {
         m.body.push(match x.ends {
             Ends::Place => format!(
                 "More time costs your word nothing when they ask for it, and they remember who gave it. But your class goes on holding his place, so until {} nobody else can have it.",
                 date_words(to)
             ),
             Ends::Extra(_) => format!(
-                "More time costs your word nothing when they ask for it, and they remember who gave it. {} stays on the table until {}.",
-                afm_engine::text::upper_first(yours::what(&x.ends)),
-                date_words(to)
+                "More time costs your word nothing when they ask for it, and they remember who gave it. Until {} {} {} still his.",
+                date_words(to),
+                yours::what(&x.ends),
+                yours::is(&x.ends)
             ),
         });
         m.answers.push(answer(
@@ -186,7 +188,8 @@ fn asks(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
             x.id,
         ));
     } else {
-        m.body.push("There is no later day to give him: signing day is next.".to_string());
+        // Signing day is next, or your staff runs the board now.
+        m.body.extend(rule.err());
     }
     m.answers.push(answer(
         "The date stands",
@@ -225,12 +228,14 @@ fn tomorrow(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
         }
         _ => format!("A call from you today is the last thing left to try. Behind him: {}.", next.join("; ")),
     });
-    m.body.push(if x.stands {
-        "They asked for more time, and you told them the date stands.".to_string()
-    } else {
-        "The day can still move, in his file, but nobody asked for it: a date that moves is believed less the next time."
-            .to_string()
-    });
+    if x.stands {
+        m.body.push("They asked for more time, and you told them the date stands.".to_string());
+    } else if yours::extend_rule(w, x.id).is_ok() {
+        m.body.push(
+            "The day can still move, in his file, but nobody asked for it: a date that moves is believed less the next time."
+                .to_string(),
+        );
+    }
     pen.out.push(m);
 }
 
@@ -284,10 +289,12 @@ fn tomorrow_list(pen: &mut Pen, pi: usize, d: Date, list: &[(usize, &Deadline)])
         }
         .to_string(),
     );
-    m.body.push(
-        "A day can still move, in his file, but one that moves without being asked for is believed less the next time."
-            .to_string(),
-    );
+    if list.iter().any(|(_, x)| yours::extend_rule(w, x.id).is_ok()) {
+        m.body.push(
+            "A day can still move, in his file, but one that moves without being asked for is believed less the next time."
+                .to_string(),
+        );
+    }
     pen.out.push(m);
 }
 
@@ -302,8 +309,9 @@ fn passed(pen: &mut Pen, pi: usize, k: usize, x: &Deadline, d: Date) {
     m.body.push(format!("{}, {} didn't give you his word by {}{why}.", pen.dear, who(w, k), date_words(x.by)));
     if x.is_extra() {
         m.body.push(format!(
-            "{} is off the table, as you told him, and your offer stands at what it was. The race goes on.",
-            afm_engine::text::upper_first(yours::what(&x.ends))
+            "{} {} off the table, as you told him, and your offer stands at what it was. The race goes on.",
+            afm_engine::text::upper_first(yours::what(&x.ends)),
+            yours::is(&x.ends)
         ));
         pen.out.push(m);
         return;

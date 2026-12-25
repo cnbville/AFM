@@ -217,6 +217,29 @@ fn he_asks_for_more_time_in_a_letter_you_answer() {
 }
 
 #[test]
+fn with_the_board_handed_over_the_letter_says_why_the_day_cant_move() {
+    use afm_engine::world::front_office::{Duty, Owner};
+    let (mut w, ids) = desk();
+    let by = w.today.add(14).min(yours::last_day(&w).add(-1));
+    let id = ids[0];
+    offer(&mut w, id);
+    yours::set(&mut w, id, by, yours::Ask::Place).unwrap();
+    let d = w.today;
+    let x = w.deadlines.dates.iter_mut().find(|x| x.id == id).unwrap();
+    (x.asked, x.answers) = (Some(d), by);
+    // Your staff runs the board from tonight, and the day you gave runs on.
+    w.front_office.set_owner(Duty::Board, Owner::Staff);
+    w.advance_day();
+    crate::lane_core::mail::after_days(&mut w);
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let m = mails.iter().find(|m| m.subject.contains("asks for more time")).expect("the letter he asks in");
+    let body = m.body.join(" ");
+    assert!(body.contains("Your recruiting coordinator runs the board now"), "{body}");
+    assert!(!body.contains("signing day is next"), "{body}");
+    assert_eq!(m.answers.len(), 1, "only that the date stands: {m:?}");
+}
+
+#[test]
 fn a_day_that_passes_takes_the_offer_and_the_letter_says_why() {
     let (mut w, ids) = desk();
     let by = w.today.add(3);

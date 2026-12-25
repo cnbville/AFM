@@ -553,3 +553,33 @@ fn a_bigger_number_until_a_day_goes_back_to_what_it_was() {
     assert_eq!(desk::numbers(&w, id), was, "the number goes back");
     assert!(desk::offered_here(&w, id), "and the offer stands");
 }
+
+#[test]
+fn a_number_you_cut_while_the_day_ran_stays_cut() {
+    let (mut w, mine) = seat();
+    w.programs[mine].collective.budget = 40.0e6;
+    let men = offered(&mut w, 1);
+    let (i, id) = (men[0], w.people[men[0]].player.id);
+    settled_elsewhere(&mut w, mine, i);
+    desk::set_promise(&mut w, id, Some(1_000.0), None).unwrap();
+    let was = desk::numbers(&w, id);
+    let by = w.today.add(8);
+    yours::set(&mut w, id, by, yours::Ask::More { money: Some((Some(2_000.0), None)), promise: None }).unwrap();
+    let x = *yours::open(&w, id).unwrap();
+    assert_eq!(yours::falls_to(&w, &x), Some(was), "the bigger number goes back to it");
+    desk::set_promise(&mut w, id, Some(400.0), None).unwrap();
+    assert_eq!(yours::falls_to(&w, &x), None, "under it there is nothing to fall back to");
+    evenings(&mut w, by);
+    assert!(matches!(yours::last(&w, id).unwrap().state, State::Gone(_)));
+    assert_eq!(desk::numbers(&w, id).0, Some(400.0), "the old number doesn't come back over it");
+}
+
+#[test]
+fn two_things_on_a_day_are_two() {
+    let on = |back, promise| Ends::Extra(Extra { back, promise });
+    let both = on(Some((Some(1_000.0), None)), true);
+    assert_eq!((yours::what(&both), yours::is(&both)), ("the bigger number and your promise", "are"));
+    for one in [Ends::Place, on(None, true), on(Some((None, None)), false)] {
+        assert_eq!(yours::is(&one), "is", "{}", yours::what(&one));
+    }
+}

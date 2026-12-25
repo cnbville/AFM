@@ -139,8 +139,9 @@ pub fn recruit_date_set(w: &World, a: &Value) -> Option<Said> {
             });
             let word = promise.map(|k| format!("You promise him {} today.", k.words(w.people[i].player.position)));
             let ups: Vec<String> = [up, word].into_iter().flatten().collect();
+            let (good, off) = if ups.len() > 1 { ("Both are", "they are") } else { ("It is", "it is") };
             format!(
-                "{} It is good until {day}. Without his word by then it is off the table, and your offer stands at what it was.",
+                "{} {good} good until {day}. Without his word by then {off} off the table, and your offer stands at what it was.",
                 ups.join(" ")
             )
         }
