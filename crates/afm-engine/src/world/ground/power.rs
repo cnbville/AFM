@@ -232,7 +232,7 @@ pub fn crowd_words(w: &World, prog: usize, h: usize) -> String {
     let mine = standing::level(w, prog, who) >= Level::Known;
     let n = crowd(w, h) as usize + usize::from(mine);
     let name = people::name(w, who);
-    let last = name.rsplit(' ').next().unwrap_or(&name);
+    let last = crate::world::names::surname_of(&name);
     if mine {
         format!("Coach {last} knows {n} programs, us among them")
     } else {

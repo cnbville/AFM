@@ -170,6 +170,16 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(r)
 }
 
+/// Who on the staff wrote a practice note, in words.
+fn dept_name(dept: &str) -> String {
+    match dept {
+        "position" => "Position coach".into(),
+        "trainers" => "Trainers".into(),
+        "strength" => "Strength staff".into(),
+        x => afm_engine::text::upper_first(x),
+    }
+}
+
 // ---------- shared ----------
 
 fn team_of(w: &World) -> Result<(TeamRef, SeatTeam), String> {
@@ -895,7 +905,7 @@ fn practice(w: &World) -> Reply {
         // A note about a later day waits for it (the six-part day).
         .filter(|n| n.date <= w.today)
         .take(60)
-        .map(|n| json!({ "date": date_text(n.date), "id": n.id, "dept": n.dept, "text": n.text }))
+        .map(|n| json!({ "date": date_text(n.date), "id": n.id, "dept": dept_name(&n.dept), "text": n.text }))
         .collect();
     let log: Vec<Value> = w
         .training
@@ -1256,7 +1266,7 @@ fn dev(w: &World, id: u32) -> Reply {
         .rev()
         .filter(|n| n.id == id && n.date <= w.today)
         .take(14)
-        .map(|n| json!({ "date": date_text(n.date), "dept": n.dept, "text": n.text }))
+        .map(|n| json!({ "date": date_text(n.date), "dept": dept_name(&n.dept), "text": n.text }))
         .collect();
     let plan = w.training.plan_of(id);
     let habit = plan.habit.map(|(k, target)| {
