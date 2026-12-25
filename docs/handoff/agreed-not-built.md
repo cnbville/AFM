@@ -26,11 +26,7 @@ Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table; so did WA2 (people as themselves, real standing on the cards) on 2026-12-11, and WA3 (honesty that costs you) on 2026-12-11.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). Every lane is built: WA1 merged 2026-12-10, WA2, WA3 and WA4 on 2026-12-11, WA5 on 2026-12-24.
 
 ## 2d. Talks with a person (TD1-TD15)
 
@@ -78,7 +74,7 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GP1 | The defense remembers direction; keys and false steps; college long runs (Cain's yes 2026-12-08) | Not started | The engine lanes open tonight |
+| GP1 | The defense remembers direction; keys and false steps (college long runs built 2026-12-24) | Not started | The engine lanes open tonight |
 | GP2 | Series links; self-scouting and chosen breakers | Not started | GP1 |
 | GP3 | Read defenders; gap-scheme blocking | Not started | GP1 |
 | GP4 | Disguise and rotation; match rules | Not started | GP1 |
@@ -121,7 +117,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 24 | Reader housekeeping: odd-28 still shows open; the champions count, quarterbacks' peak age and roster size read the wrong thing | Not started |
 | 2 | Program fortunes: talent read like for like (#918) | Results on an engine world wait on Cain's cost yes |
 | 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). Measured on the next full world built on main (Cain 2026-12-10; queries in the project folder at `afm/kicker-careers/`) |
-| 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs went to GP1) |
+| 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs built 2026-12-24) |
 | 4 | Quarterbacks go first overall too rarely | Built once (#662), still short of real |
 | 6 | The lower divisions score too much | The name read built (#871); two causes traced, not built |
 | 20 | FBS portal entrants | Built (#795, #799); the January window by era is left in `GAPS.md` |
@@ -222,6 +218,38 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
 | RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2 (RR1 and RR3 are built) |
 
+## 12a3. The option offense (OP3)
+
+Agreed 2026-12-24 (decisions section 61, `docs/design/option-offense.md`).
+
+| Lane | What | After |
+|---|---|---|
+| OP3 | The screens: identity, calls, who was read | Nothing (OP1 and OP2 are built) |
+
+## 12a4. The spring game (SG1-SG4)
+
+Agreed 2026-12-24 ("agree on all"; decisions section 62, `docs/design/spring-game.md`). One fresh thread each.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| Two practice periods | From 2027 two spring periods with 21 practices replace the one spring of 15 | Not started | Gen 2 (PR 1483) |
+| SG1 | The teams, the rules and the game itself, with its box score, depth chart and growth | Not started | Two practice periods |
+| SG2 | The day: crowd, recruits, donors, standouts, press, skipping from 2026 | Not started | SG1 |
+| SG3 | Every FBS and FCS program's own date and game | Not started | SG1 |
+| SG4 | The vote on playing another school; the FCS joint practice | Not started | SG3 |
+
+## 12a5. The coordinator's desk (DK1-DK5)
+
+Agreed 2026-12-24 (decisions section 64, `docs/design/coordinator-desk.md`). One fresh thread each.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| DK1 | A coordinator edits his own side's plan and call sheet; the head coach's wishes and last word | Not started | "Hide head coach buttons from assistants" and PR 1540 |
+| DK2 | A head coach who calls your side keeps the calls; the job offer says so | Not started | DK1 |
+| DK3 | Season goals about your side; recruits' announcement calls by side and area | Not started | DK2 |
+| DK4 | The spring's rights: install pitch, battles, who to keep, a name for an open job | Not started | DK3 |
+| DK5 | The desk's screen for college and NFL coordinators and college position coaches | Not started | DK4 |
+
 ## 13. Leftovers inside designs marked built
 
 Each was agreed with its design and is written only as a "Not built" note.
@@ -252,7 +280,6 @@ Each was agreed with its design and is written only as a "Not built" note.
 | Coach ratings | His own new design (thread "Design a new coach ratings system") |
 | The AD layer (PR 386) | His answer |
 | Value model step 2 onward | Proposed only; the hands decision waits for it |
-| Bug 404 | His yes |
 | Live talks checks on the real model | His Mac and key |
 | The high school seat's recruiting side (the coach's highlight reel, SK75) | Ground was kept to college (2026-11-15); waits for his high school update |
 

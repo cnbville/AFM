@@ -32,7 +32,7 @@ fn pct(v: &mut [f64], q: f64) -> f64 {
 }
 
 fn slots(inst: &systems::Installed) -> [usize; 3] {
-    [inst.off, 5 + inst.front, 7 + inst.shell]
+    Kind::ALL.map(|k| inst.slot(k))
 }
 
 pub fn run(scale: f64, years: u32, seed: u32) {
@@ -52,13 +52,26 @@ pub fn run(scale: f64, years: u32, seed: u32) {
     );
 
     println!(
-        "\ninstalls by year (FBS programs: switches; offense WC AR WZ PG SO; front 4-3 3-4; coverage C3 C4 man C2)"
+        "\ninstalls by year (FBS programs: switches; offense WC AR WZ PG SO option; front 4-3 3-4; coverage C3 C4 man C2)"
     );
     for l in &w.log_history {
         let m = l.fbs_systems;
         println!(
-            "  {}  switches {:>3}   offense {:>3} {:>3} {:>3} {:>3} {:>3}   front {:>3} {:>3}   coverage {:>3} {:>3} {:>3} {:>3}",
-            l.year, l.system_switches, m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10]
+            "  {}  switches {:>3}   offense {:>3} {:>3} {:>3} {:>3} {:>3} {:>3}   front {:>3} {:>3}   coverage {:>3} {:>3} {:>3} {:>3}",
+            l.year,
+            l.system_switches,
+            m[0],
+            m[1],
+            m[2],
+            m[3],
+            m[4],
+            m[systems::OPTION_SLOT],
+            m[5],
+            m[6],
+            m[7],
+            m[8],
+            m[9],
+            m[10]
         );
     }
 
@@ -80,7 +93,7 @@ pub fn run(scale: f64, years: u32, seed: u32) {
         "  kind       installed over the kind's mean (mean, sd)   the best over the mean (mean)   running the best   best minus installed (mean, p90)"
     );
     for (kind, name) in KINDS {
-        let r = kind.range();
+        let r = kind.common();
         let (mut inst_over, mut best_over, mut gap) = (Vec::new(), Vec::new(), Vec::new());
         let mut at_best = 0;
         for &p in &fbs {
@@ -88,9 +101,9 @@ pub fn run(scale: f64, years: u32, seed: u32) {
             let ids: Vec<usize> =
                 prog.roster.iter().copied().filter(|&i| w.people[i].stage == Stage::College).collect();
             let v = systems::roster_fit(&w, &ids);
-            let m = r.clone().map(|s| v[s]).sum::<f64>() / r.len() as f64;
+            let m = r.iter().map(|&s| v[s]).sum::<f64>() / r.len() as f64;
             let s = slots(&prog.installed)[kind as usize];
-            let best = r.clone().map(|s| v[s]).fold(f64::MIN, f64::max);
+            let best = r.iter().map(|&s| v[s]).fold(f64::MIN, f64::max);
             inst_over.push(v[s] - m);
             best_over.push(best - m);
             gap.push(best - v[s]);

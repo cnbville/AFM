@@ -22,6 +22,7 @@ use super::readers::{COACH, PERSONNEL, PRO_SCOUT};
 use super::{Kind, SeatLook};
 use crate::calendar::{Date, Weekday};
 use crate::rng::Rng;
+use crate::world::folk::Team;
 use crate::world::pro::scouts::{Board, Role, Scout};
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
@@ -379,6 +380,7 @@ fn street_list(w: &World, d: Date) -> Vec<(u32, u32)> {
 /// free agent (a day of a coach's time).
 pub fn tryout(w: &mut World, id: u32) -> Result<(), String> {
     let t = w.seat.and_then(|s| s.nfl_team).ok_or("Only an NFL club holds tryouts.")?;
+    Team::to_run(w, "Who comes in for a tryout")?;
     let i = super::place(w, id).ok_or("No such player.")?;
     let p = &w.people[i];
     if p.stage != crate::world::Stage::Pro {
@@ -411,8 +413,11 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
     }
     let year = w.year;
     let teams = crate::world::franchise::active_teams_in(w, year);
+    let limit = w.rules.nfl_offseason as usize;
+    let full =
+        |w: &World, t: usize| w.clubs[t].roster.len() >= limit && !crate::world::front_office::roster_lifted(w, t);
     for &t in &teams {
-        if t >= boards.len() {
+        if t >= boards.len() || full(w, t) {
             continue;
         }
         let mut list: Vec<(f64, usize)> = unsigned
@@ -437,6 +442,9 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
         let ov = w.people[i].player.overall();
         let mut signed = None;
         for &t in &clubs {
+            if full(w, t) {
+                continue;
+            }
             let p = 0.08 + 0.01 * (ov - 50.0).clamp(0.0, 10.0);
             if key_uniform(0x3C17 ^ (t as u64) << 24 ^ year as u64, id as u64) < p {
                 signed = Some(t);

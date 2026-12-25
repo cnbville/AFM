@@ -8,17 +8,18 @@ use crate::world::college::new_season;
 use crate::world::data::Division;
 use crate::world::deals;
 use crate::world::finance::college::tier;
+use crate::world::schedule::first_week;
 use crate::world::{World, WorldOptions};
 
 /// The first season read, and the last.
-const SPAN: (i32, i32) = (2021, 2026);
+const SPAN: (i32, i32) = (2021, 2028);
 
 /// The longest run of games at one kind of site.
 fn longest(season: &str, site: char) -> usize {
     season.split(|c| c != site).map(str::len).max().unwrap_or(0)
 }
 
-/// Six seasons built one after another as the clock builds them, each
+/// Eight seasons built one after another as the clock builds them, each
 /// February's contracts in between: every team's season read as a string of
 /// home (H), road (A) and neutral (N) games and set against real schedules,
 /// 2014-2025 without 2020 (`data/real-world/schedule_runs.json`): the share
@@ -32,6 +33,14 @@ fn longest(season: &str, site: char) -> usize {
 fn road_and_home_games_come_in_real_runs() {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 42, ..Default::default() });
     let mut seasons: BTreeMap<&str, Vec<(i32, String, String)>> = BTreeMap::new();
+    // By level and season: the teams, the ones playing the weekend before
+    // Labor Day's, their games and the FCS schools they host.
+    let mut early: BTreeMap<(&str, i32), [f64; 4]> = BTreeMap::new();
+    // By level and season: how many teams open in their first week or
+    // before it, in the one after, and later than that; and the most weeks
+    // a team has open in a row once it has opened.
+    let mut opened: BTreeMap<(&str, i32), [usize; 4]> = BTreeMap::new();
+    let mut late: Vec<String> = Vec::new();
     while w.year < SPAN.1 {
         w.year += 1;
         w.dates = YearDates::new(w.year);
@@ -43,8 +52,23 @@ fn road_and_home_games_come_in_real_runs() {
         w.college_prev = w.college.take();
         w.college = Some(new_season(&w));
         let y = w.year;
+        let games = &w.college.as_ref().unwrap().games;
+        for p in w.programs.iter().filter(|p| p.fields_games(y)) {
+            let on = |g: &&crate::world::schedule::Game| g.involves(p.id);
+            // Tuesday to Monday belongs to the Saturday between.
+            let week = |d: Date| w.dates.cfb_weeks.iter().rposition(|s| s.add(-4) <= d);
+            let mut weeks: Vec<usize> = games.iter().filter(on).filter_map(|g| week(g.date)).collect();
+            weeks.sort_unstable();
+            let by = p.division.name();
+            let o = opened.entry((by, y)).or_default();
+            let after = weeks[0].saturating_sub(first_week(p.division, y));
+            o[after.min(2)] += 1;
+            o[3] = o[3].max(weeks.windows(2).map(|k| (k[1] - k[0]).saturating_sub(1)).max().unwrap_or(0));
+            if after > (p.division != Division::FBS) as usize {
+                late.push(format!("{} ({by}, {y}): {weeks:?}", p.real_name));
+            }
+        }
         if y >= SPAN.0 {
-            let games = &w.college.as_ref().unwrap().games;
             for p in w.programs.iter().filter(|p| p.fields_games(y)) {
                 let level = match (p.division, tier(&w, p.id, y)) {
                     (_, 0) => "Power 4",
@@ -71,6 +95,12 @@ fn road_and_home_games_come_in_real_runs() {
                     })
                     .collect();
                 mine.sort_unstable();
+                let e = early.entry((level, y)).or_default();
+                e[0] += 1.0;
+                e[1] += (mine[0].0 <= w.dates.cfb_weeks[0].add(2)) as u32 as f64;
+                e[2] += mine.len() as f64;
+                let fcs = |q: usize| w.programs[q].division == Division::FCS;
+                e[3] += games.iter().filter(|g| g.home == p.id && fcs(g.away)).count() as f64;
                 let days: HashSet<Date> = mine.iter().map(|m| m.0).collect();
                 assert_eq!(days.len(), mine.len(), "{} plays twice in a day in {y}", p.real_name);
                 let season = mine.iter().map(|m| m.1).collect();
@@ -78,6 +108,90 @@ fn road_and_home_games_come_in_real_runs() {
             }
         }
         deals::top_up(&mut w);
+    }
+    for (&(level, y), e) in &early {
+        eprintln!(
+            "{level} {y}: {:.3} of {} open in Week 0, {:.2} games, {:.2} FCS visitors",
+            e[1] / e[0],
+            e[0],
+            e[2] / e[0],
+            e[3] / e[0]
+        );
+    }
+    // Everyone opens when real teams do. In the FBS one team of 931 opened
+    // a week late in 2019-2026 and none later; at the levels below, outside
+    // the two leagues that start late (the Ivy League and the NESCAC, which
+    // the world doesn't hold back yet), eight of 3,532 opened later than
+    // their second week in 2014-2026 (`schedule_runs.json`, `opens`). Before,
+    // only the first week a team hadn't opened yet counted against its
+    // dates, so Air Force sat out two of them and then played 12 in a row.
+    for ((by, y), o) in &opened {
+        eprintln!("{by} {y}: opens on time {}, a week late {}, later {}; open in a row {}", o[0], o[1], o[2], o[3]);
+    }
+    eprintln!("late: {late:#?}");
+    let mut later: BTreeMap<&str, (usize, f64)> = BTreeMap::new();
+    for ((by, y), o) in &opened {
+        let teams = (o[0] + o[1] + o[2]) as f64;
+        let second = match *by {
+            "FBS" => 0.02,
+            // Real: 3.5% and 5%.
+            "FCS" => 0.08,
+            "D3" => 0.12,
+            // Real: one to six in a hundred, and one in two to one in four
+            // with a week to spare (2024 on).
+            _ => 0.55,
+        };
+        assert!(o[1] as f64 <= second * teams, "{by} {y}: {} teams open a week late", o[1]);
+        let l = later.entry(*by).or_insert((0, 0.0));
+        *l = (l.0 + o[2], l.1 + teams);
+    }
+    // Later still: real teams do 0.23% of the time, and never in the FBS. It
+    // is counted over all the seasons, since one NAIA team in one season is
+    // already 1% of its level.
+    for (by, (n, teams)) in later {
+        let most = if by == "FBS" { 0.0 } else { 0.003 };
+        assert!(n as f64 <= most * teams, "{by}: {n} of {teams} seasons open later than a week late");
+    }
+    // Who opens the weekend before Labor Day's: the few real exceptions
+    // through 2026 in the FBS (5.4% of its teams a year 2021-2025, 11.7% in
+    // 2026) and 2025 in the FCS (5.6%), nobody in Divisions II and III;
+    // then everyone's season starts there, Division III's apart. Before,
+    // 12% of every level's teams in every season.
+    let opens = |levels: &[&str], years: std::ops::RangeInclusive<i32>| {
+        let of = early.iter().filter(|(k, _)| levels.contains(&k.0) && years.contains(&k.1));
+        let (teams, opened) = of.fold((0.0, 0.0), |s, (_, e)| (s.0 + e[0], s.1 + e[1]));
+        opened / teams
+    };
+    let fbs = ["Power 4", "Group of 5"];
+    for (levels, years, low, high) in [
+        (&fbs[..], 2021..=2025, 0.05, 0.12),
+        (&fbs[..], 2026..=2026, 0.09, 0.14),
+        (&fbs[..], 2027..=2028, 0.85, 1.0),
+        (&["FCS"][..], 2021..=2025, 0.03, 0.08),
+        (&["FCS"][..], 2026..=2028, 0.85, 1.0),
+        (&["Division II"][..], 2021..=2025, 0.0, 0.0),
+        (&["Division II"][..], 2026..=2028, 0.55, 0.85),
+        (&["Division III"][..], 2021..=2028, 0.0, 0.0),
+    ] {
+        let share = opens(levels, years.clone());
+        assert!((low..=high).contains(&share), "{levels:?} {years:?}: {share:.3} open in Week 0");
+    }
+    // A Power 4 school's FCS visitor, one nearly every season with nine
+    // league games as with eight (real 0.84 a school 2021-2026, 0.88 in
+    // 2026; the game cut it to 0.43 that year), and a Group of 5 school's
+    // (real 0.97).
+    let visitors = |level: &str, years: std::ops::RangeInclusive<i32>| {
+        let of = early.iter().filter(|(k, _)| k.0 == level && years.contains(&k.1));
+        let (teams, hosted) = of.fold((0.0, 0.0), |s, (_, e)| (s.0 + e[0], s.1 + e[3]));
+        hosted / teams
+    };
+    for (level, years, low, high) in [
+        ("Power 4", 2021..=2025, 0.75, 0.95),
+        ("Power 4", 2026..=2028, 0.75, 0.95),
+        ("Group of 5", 2021..=2028, 0.85, 1.05),
+    ] {
+        let hosted = visitors(level, years.clone());
+        assert!((low..=high).contains(&hosted), "{level} {years:?}: {hosted:.2} FCS visitors a school");
     }
     // Each level's share of teams with a run of three road games, four road
     // games and five home games, between bounds around the real ones.
@@ -112,7 +226,7 @@ fn road_and_home_games_come_in_real_runs() {
         }
         if level == "Power 4" {
             assert!(share(&|s| homes(s) <= 5) <= 0.06, "too many Power 4 schools with five home games");
-            assert!(share(&|s| homes(s) >= 8) <= 0.12, "too many Power 4 schools with eight home games");
+            assert!(share(&|s| homes(s) >= 8) <= 0.07, "too many Power 4 schools with eight home games");
             assert!(share(&|s| homes(&s[..2]) == 0) <= 0.10, "too many Power 4 schools open with two away");
             assert!(all.iter().all(|s| (4..=8).contains(&homes(&s.2))), "a Power 4 school's home games");
         }

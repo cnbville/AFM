@@ -315,6 +315,20 @@ fn memo(w: &mut World, prog: usize, d: Date, minute: u16, subject: String, body:
     week::plan::memo(w, d, minute, &from, subject, body);
 }
 
+/// Your athletic director's talk after signing day, as its page is titled.
+pub const TALK: &str = "The class, and what's next";
+
+/// The day of his next talk while it isn't on the calendar yet (`day`
+/// files it on signing day).
+pub fn talk_ahead(w: &World) -> Option<Date> {
+    seat(w)?;
+    [w.today.year(), w.today.year() + 1]
+        .into_iter()
+        .map(Spring::of)
+        .find(|s| s.signing >= w.today && w.ground.campaign.talked.is_none_or(|t| t.year() != s.year))
+        .map(|s| s.talk)
+}
+
 /// Your seat's campaign each day: flips tracked, the door, the AD's talk,
 /// the February meeting, Monday's lines and warnings, media days, the
 /// verdict, the classes as they sign, later goals as they're judged.
@@ -417,8 +431,15 @@ fn first_offseason(w: &mut World, prog: usize, d: Date, s: &Spring) {
     body.push(ground_words(w, prog));
     if !schools.is_empty() && d < s.signing {
         let names: Vec<String> = schools.iter().map(|&h| school_why(w, prog, h)).collect();
+        // The first day before signing day his own calendar lets a coach out.
+        let open = (0..d.days_to(s.signing)).map(|k| d.add(k)).find(|&x| week::road::window(w, prog, x).is_some());
+        let go = match open {
+            Some(x) if x == d => "The road is open, so you can go yourself.".to_string(),
+            Some(x) => format!("Coaches can go out from {}, you too.", crate::calendar::short_text(x)),
+            None => "Coaches can't go out before then, so start on the phone.".to_string(),
+        };
         body.push(format!(
-            "Your job for January: meet your ground before signing day. It's a contact period, so you can go yourself. Three schools: {}.",
+            "Your job for January: meet your ground before signing day. {go} Three schools: {}.",
             names.join("; ")
         ));
         body.push("Say the word and I'll put you on the road. The coach's list is yours when you walk in.".into());

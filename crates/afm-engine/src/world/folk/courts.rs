@@ -211,7 +211,7 @@ fn mirror(w: &mut World) {
 
 /// Opens a case for a college or high school player of yours whose trouble
 /// is a police matter (the night's roll, `offfield::Kind::police`).
-pub(crate) fn amateur(w: &mut World, i: usize, what: &str, nth: i32) {
+pub fn amateur(w: &mut World, i: usize, what: &str, nth: i32) {
     let police =
         what.contains("arrest") || what.contains("DUI") || what.contains("theft") || what.contains("drug case");
     if !police {
@@ -246,6 +246,7 @@ pub(crate) fn amateur(w: &mut World, i: usize, what: &str, nth: i32) {
 }
 
 fn step(w: &mut World, d: Date) {
+    let year = w.year;
     let mut k = 0;
     while k < w.folk.courts.open.len() {
         let c = w.folk.courts.open[k].clone();
@@ -296,6 +297,7 @@ fn step(w: &mut World, d: Date) {
                         && let Some(pc) = w.people[i].pro.as_mut()
                     {
                         pc.suspended = pc.suspended.saturating_sub(games as u32 - cut);
+                        pc.undock(year, games as u32 - cut);
                         crate::world::people::record_appeal(pc, &c.what, games as u32, cut);
                     }
                     (
@@ -315,7 +317,7 @@ fn step(w: &mut World, d: Date) {
                         && let Some(pc) = w.people[i].pro.as_mut()
                     {
                         pc.suspended = pc.suspended.saturating_sub(games as u32 - 4);
-                        pc.earnings += 0.02 * (games as f64 - 4.0);
+                        pc.undock(year, games as u32 - 4);
                     }
                     (
                         None,
@@ -338,7 +340,7 @@ fn step(w: &mut World, d: Date) {
                     if let Some(i) = super::person(w, c.id)
                         && let Some(pc) = w.people[i].pro.as_mut()
                     {
-                        pc.earnings += amount as f64 / 2.0e6;
+                        pc.earn(year, amount as f64 / 2.0);
                     }
                     (None, Some(format!("{name}'s fine was cut in half on appeal.")))
                 }

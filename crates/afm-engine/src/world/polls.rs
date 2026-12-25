@@ -65,6 +65,12 @@ pub(crate) struct TeamEv {
     pub champ: bool,
     pub conf: u16,
     pub state: usize,
+    /// The points a game its offense is thought to be down for good because
+    /// its quarterback won't be back for the postseason (`qb_lost`).
+    pub qb_lost: f64,
+    /// The weight taken off losses it took without its quarterback, who is
+    /// back since (`QB_MISSED`).
+    pub qb_missed: f64,
 }
 
 /// The season so far, read once per release.
@@ -247,6 +253,20 @@ fn evidence_for(w: &World, committee: bool) -> Ev {
         }
     }
     let avg_games = (games.iter().map(|l| l.len()).sum::<usize>() as f64 / n.max(1) as f64).max(1.0);
+    // Only the committee is asked to weigh who is out; its members hear it
+    // from the leagues before every meeting.
+    let qbs: HashMap<usize, HurtQb> = if committee { hurt_qbs(w, &members) } else { HashMap::new() };
+    let mut scored: HashMap<usize, Vec<(Date, f64)>> = HashMap::new();
+    if !qbs.is_empty() {
+        for g in cs.games.iter() {
+            let Some(p) = g.played.filter(|p| !p.cancelled) else { continue };
+            for (t, pts) in [(g.home, p.score[0]), (g.away, p.score[1])] {
+                if qbs.contains_key(&t) {
+                    scored.entry(t).or_default().push((g.date, pts as f64));
+                }
+            }
+        }
+    }
     let mut conf_names: Vec<String> = Vec::new();
     let mut t: Vec<TeamEv> = Vec::with_capacity(n);
     let (mut power, mut eye, mut margin, mut sos, mut pre, mut brand) =
@@ -298,10 +318,25 @@ fn evidence_for(w: &World, committee: bool) -> Ev {
         sos.push(if l.is_empty() { 0.5 } else { l.iter().map(|g| g.s).sum::<f64>() / l.len() as f64 });
         pre.push(pre_raw[i]);
         brand.push(prog.prestige);
+        let (mut qb_lost, mut qb_missed) = (0.0, 0.0);
+        if let Some(q) = qbs.get(&p) {
+            let own: Vec<(Date, f64)> = scored.get(&p).cloned().unwrap_or_default();
+            if q.gone {
+                qb_lost = points_lost(q.gap, q.from, &own);
+            } else if let Some(from) = q.from {
+                qb_missed = QB_MISSED
+                    * l.iter()
+                        .filter(|g| !g.won && g.date > from && g.date < q.back)
+                        .map(|g| loss_weight(g, 1.0))
+                        .sum::<f64>();
+            }
+        }
         t.push(TeamEv {
             team: p,
             wins,
             losses,
+            qb_lost,
+            qb_missed,
             r: qn - timed,
             r0: qn - flat,
             g5: voters::group_of_five(w, p),
@@ -323,6 +358,120 @@ fn evidence_for(w: &World, committee: bool) -> Ev {
         x.brand = brand[i];
     }
     Ev { t, games, at, h2h }
+}
+
+/// A team's own quarterback who was hurt this fall, or is gone.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct HurtQb {
+    pub id: u32,
+    /// He won't be back for the first postseason games.
+    pub gone: bool,
+    /// The day he was hurt; none when he is out for another reason.
+    pub from: Option<Date>,
+    /// The day he is due back.
+    pub back: Date,
+    /// His overall over the man who plays instead.
+    pub gap: f64,
+}
+
+/// What a point of rating between a quarterback and the man behind him is
+/// worth in points a game, as the committee guesses before it has seen the
+/// team without him: an elite passer against a usual backup, 15 points of
+/// rating, is the 7 to 10 points a betting line moves (proposed, not
+/// confirmed).
+const QB_POINT: f64 = 0.6;
+/// What a point a game of lost offense takes off a team's standing with a
+/// member. Sized on the two real cases: Florida State in 2023 (13-0 and a
+/// champion; 39 points a game with Jordan Travis, 24 and 16 without him,
+/// about 16 down) fell behind two 12-1 champions, half a unit; Ohio State
+/// in 2014 won its only game without J.T. Barrett 59-0 and lost nothing
+/// (proposed, not confirmed).
+const QB_LOST: f64 = 0.03;
+/// The most points a game the committee charges a team for.
+const QB_LOST_MOST: f64 = 24.0;
+/// The share of a loss forgiven when the quarterback who missed it is back
+/// (proposed, not confirmed).
+const QB_MISSED: f64 = 0.3;
+/// The share of a team's games a man starts to be its quarterback.
+const QB_STARTS: f64 = 0.4;
+
+/// Every member team whose own quarterback, the man who started most of its
+/// games, was hurt this fall or can't play again this season. The committee
+/// is told to weigh "the unavailability of key players and coaches that may
+/// have affected a team's performance during the season or likely will
+/// affect its postseason performance"; the quarterback is the one it has
+/// moved teams for. Seasons without the engine keep no starts and read
+/// nobody.
+pub(crate) fn hurt_qbs(w: &World, members: &[usize]) -> HashMap<usize, HurtQb> {
+    let Some(cs) = w.college.as_ref() else { return HashMap::new() };
+    let d = w.today;
+    // The first postseason Saturday: a man back by then is no loss.
+    let need = w.dates.cfp_first_round.0.max(w.dates.selection_day.add(10));
+    let mut out = HashMap::new();
+    for &t in members {
+        let games = cs.results[t].games().max(1) as f64;
+        let mut own: Option<(u32, usize)> = None;
+        for &i in &w.programs[t].roster {
+            let p = &w.people[i];
+            if p.player.position != crate::positions::Position::QB {
+                continue;
+            }
+            let k = cs.starts.get(&p.player.id).copied().unwrap_or(0);
+            if k as f64 >= QB_STARTS * games && k >= 2 && own.is_none_or(|o| k > o.0) {
+                own = Some((k, i));
+            }
+        }
+        let Some((_, i)) = own else { continue };
+        let id = w.people[i].player.id;
+        let barred = cs.out.contains_key(&id);
+        let healing = w.training.healing.get(&id).filter(|h| h.from >= w.dates.fall_camp);
+        let until = w.training.back_on(id, d);
+        if !barred && until.is_none() && healing.is_none() {
+            continue;
+        }
+        let gone = barred || until.is_some_and(|b| b > need);
+        // The best man left who can play.
+        let next = w.programs[t]
+            .roster
+            .iter()
+            .map(|&j| &w.people[j])
+            .filter(|p| p.player.id != id && p.player.position == crate::positions::Position::QB)
+            .filter(|p| !cs.out.contains_key(&p.player.id) && !w.training.hurt_out(p.player.id, d))
+            .map(|p| p.player.overall())
+            .fold(f64::NEG_INFINITY, f64::max);
+        let mine = w.people[i].player.overall();
+        // A walk-on takes the snaps when nobody is left.
+        let gap = if next.is_finite() { mine - next } else { 25.0 };
+        out.insert(
+            t,
+            HurtQb {
+                id,
+                gone,
+                from: healing.map(|h| h.from),
+                back: until.or(healing.map(|h| h.back)).unwrap_or(d),
+                gap: gap.max(0.0),
+            },
+        );
+    }
+    out
+}
+
+/// The points a game a team is thought to be down without its quarterback:
+/// a guess from the gap to the next man, given way to what it has scored
+/// since he went down against what it scored with him. A team that plays as
+/// well without him loses nothing.
+fn points_lost(gap: f64, from: Option<Date>, scored: &[(Date, f64)]) -> f64 {
+    let guess = QB_POINT * gap;
+    let Some(from) = from else { return guess.clamp(0.0, QB_LOST_MOST) };
+    // The game he was hurt in is neither.
+    let with: Vec<f64> = scored.iter().filter(|g| g.0 < from).map(|g| g.1).collect();
+    let without: Vec<f64> = scored.iter().filter(|g| g.0 > from).map(|g| g.1).collect();
+    if with.is_empty() {
+        return guess.clamp(0.0, QB_LOST_MOST);
+    }
+    let usual = with.iter().sum::<f64>() / with.len() as f64;
+    let seen: f64 = without.iter().map(|x| usual - x).sum();
+    ((guess + seen) / (1.0 + without.len() as f64)).clamp(0.0, QB_LOST_MOST)
 }
 
 /// What each team's games since `since` did to a voter's view of it: a
@@ -993,12 +1142,33 @@ fn member_eval(ev: &Ev, tr: Traits, key: u64, i: usize) -> f64 {
         + (0.5 * t.eye + 0.5 * t.margin) * 0.6 * tf(tr.margin)
         + t.power * 0.4
         + t.brand * 0.1 * tf(tr.brand)
-        + if t.champ { 0.8 } else { 0.0 };
+        + if t.champ { 0.8 } else { 0.0 }
+        + t.qb_missed
+        - QB_LOST * t.qb_lost;
     if t.g5 {
         e -= 0.2 * tf(tr.g5);
     }
     e + 0.25 * (1.2 - tf(tr.care)) * key_normal(key, i as u64)
 }
+
+/// The team the committee's ranking leaves lowest for a lost quarterback:
+/// the first ranked team outside the field (`field`) that would be up to
+/// `within` places from it and is charged a real loss for him. Selection
+/// Day's news says it.
+pub(crate) fn snubbed_for_qb(w: &World, order: &[usize], field: &[usize], within: usize) -> Option<(usize, u32)> {
+    let last = order.iter().rposition(|t| field.contains(t))?;
+    let near: Vec<usize> =
+        order.iter().copied().take(last + 1 + within).filter(|t| !field.contains(t)).collect::<Vec<_>>();
+    let ev = evidence_for(w, true);
+    let qbs = hurt_qbs(w, &near);
+    near.into_iter().find_map(|t| {
+        let i = ev.idx(t)?;
+        (QB_LOST * ev.t[i].qb_lost >= SNUB).then(|| qbs.get(&t).map(|q| (t, q.id))).flatten()
+    })
+}
+
+/// The standing lost for a quarterback that is worth a line of news.
+const SNUB: f64 = 0.2;
 
 /// Head-to-head and common opponents between two close teams, as the
 /// protocol has the committee compare them.
@@ -1128,4 +1298,27 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
         placed.extend(rest.into_iter().take(25 - placed.len()));
     }
     Release { top: placed.iter().map(|&i| ev.t[i].team).collect(), points: Vec::new(), firsts: Vec::new() }
+}
+
+#[cfg(test)]
+mod qb_tests {
+    use super::*;
+
+    /// The two real cases the size comes from.
+    #[test]
+    fn a_lost_quarterback_counts_as_the_team_plays_without_him() {
+        let day = |k: i32| Date::ymd(2023, 9, 2).add(7 * k);
+        // Florida State 2023: 39 a game, hurt in the 11th, then 24 and 16.
+        let mut fsu: Vec<(Date, f64)> = (0..10).map(|k| (day(k), 39.0)).collect();
+        fsu.extend([(day(10), 58.0), (day(11), 24.0), (day(12), 16.0)]);
+        let lost = points_lost(15.0, Some(day(10)), &fsu);
+        assert!((14.0..18.0).contains(&lost), "{lost}");
+        // Ohio State 2014: 45 a game, hurt in the 12th, then 59-0.
+        let mut osu: Vec<(Date, f64)> = (0..11).map(|k| (day(k), 45.0)).collect();
+        osu.extend([(day(11), 42.0), (day(12), 59.0)]);
+        assert_eq!(points_lost(8.0, Some(day(11)), &osu), 0.0);
+        // Nobody has seen the team without him yet: the guess from the gap.
+        assert!((points_lost(15.0, Some(day(12)), &fsu) - 9.0).abs() < 1e-9);
+        assert!((points_lost(15.0, None, &fsu) - 9.0).abs() < 1e-9);
+    }
 }

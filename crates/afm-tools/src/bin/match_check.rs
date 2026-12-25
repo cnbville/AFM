@@ -18,6 +18,8 @@
 //! double teams on the pass rush as ESPN does, with the plan's star and his
 //! line mates. AFM_AWARDS=17 reads NFL games as seasons and prints who the
 //! voters choose for MVP and the players of the year (audit item 5).
+//! AFM_TRIES=1 counts the tries after touchdowns: how often a side goes for
+//! two, how often it is good by spot, and what follows a flag on one.
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
@@ -666,6 +668,26 @@ fn main() {
     // every team the league's mean line and player chemistry. A measure only.
     if let Ok(spec) = std::env::var("AFM_FLAT") {
         flatten(&mut teams, &spec);
+    }
+    // AFM_SPAM="mesh:1": every team's call sheet holds one pass in every box
+    // and its coordinator sticks to it that often (1 every throw, 0.5 about
+    // half), to see what going back to the same play gains
+    // (`game/repeat.rs`). Several joined by "+" share the sheet.
+    if let Ok(spec) = std::env::var("AFM_SPAM") {
+        use afm_engine::game::playbook::{Backfield, PASS_CONCEPTS, Personnel, PlayKind, Set};
+        let (names, stick) = spec.split_once(':').unwrap_or((&spec, "1"));
+        let plays: Vec<_> = names
+            .split('+')
+            .map(|n| PASS_CONCEPTS.iter().position(|c| c.name == n).expect("AFM_SPAM: a pass concept's name"))
+            .map(|i| (Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i)))
+            .collect();
+        let stick = stick.parse().expect("AFM_SPAM: a share");
+        for t in teams.iter_mut() {
+            t.prep.sheet =
+                (1..14).filter(|&b| b != afm_engine::game::sheet::SHOTS).map(|b| (b, plays.clone())).collect();
+            t.prep.wet = t.prep.sheet.clone();
+            t.prep.stick = stick;
+        }
     }
     // AFM_STAR=RB:15 makes each team's best player at a position that many
     // points better at everything, to see how a star shares the load.
@@ -1768,14 +1790,15 @@ fn main() {
         // A kickoff after a safety is a free kick from the 20.
         let mut last_safety = false;
         for p in &s.plays {
-            use afm_engine::game::stats::{KICK_FG_FLAG, KICK_PUNT_FLAG, KICK_TRY_FLAG};
+            use afm_engine::game::stats::{KICK_FG_FLAG, KICK_PUNT_FLAG, try_no_play};
             let free_kick = std::mem::replace(&mut last_safety, p.safety);
-            // A kick a flag wiped out (item 21) is a kick's foul too.
+            // A kick a flag wiped out (item 21) is a kick's foul too, and a
+            // try a flag stopped no scrimmage play.
             let kick = matches!(
                 p.kind,
                 PlayType::Kickoff | PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::TwoPoint
             ) || p.kind == PlayType::NoPlay
-                && [KICK_PUNT_FLAG, KICK_FG_FLAG, KICK_TRY_FLAG].contains(&p.call.as_str());
+                && ([KICK_PUNT_FLAG, KICK_FG_FLAG].contains(&p.call.as_str()) || try_no_play(p));
             for &(kind, _, _, yds, accepted) in &p.penalties {
                 if accepted {
                     // The kinds read against nflverse's on scrimmage plays
@@ -3127,6 +3150,16 @@ fn main() {
     if std::env::var("AFM_DEPTH").is_ok() {
         depth_read(&results, level);
     }
+    // AFM_KICKS=1: what became of the punts, the place kicks by distance and
+    // the kickoff returns, against `college_kicks.json`.
+    if std::env::var("AFM_KICKS").is_ok() {
+        kick_read(&results, level);
+    }
+    // AFM_TRIES=1: the tries after touchdowns and what a flag on one led to,
+    // against `try_fouls.json`.
+    if std::env::var("AFM_TRIES").is_ok() {
+        try_read(&results, level);
+    }
     // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
     // item 11) against `late_calls.json`.
     if std::env::var("AFM_LATE").is_ok() {
@@ -3136,19 +3169,20 @@ fn main() {
     // and the score before it, for the drives and quarters read; then its
     // distance, first down, completion, pick, lost fumble, air yards,
     // yards after the catch, throwaway, nullified, kick good, touchback,
-    // kick distance and return. `to` also marks a missed or blocked field
+    // kick distance and return, and last the fair catches, the blocked kicks
+    // and the accepted fouls. `to` also marks a missed or blocked field
     // goal and a kick turned over: count turnovers on `int` and `fum`.
     if let Ok(f) = std::env::var("AFM_PLAYLOG") {
         use std::fmt::Write as _;
         let mut out = String::from(
-            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep\n",
+            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep,fc,blk,pens\n",
         );
         for (g, r) in results.iter().enumerate() {
             let (h, a) = pair(g);
             for pl in &r.stats.plays {
                 let _ = writeln!(
                     out,
-                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1}",
+                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1},{},{},{}",
                     pl.quarter,
                     pl.clock,
                     pl.offense,
@@ -3191,7 +3225,10 @@ fn main() {
                     pl.duration,
                     pl.drop as u8,
                     pl.pbu.is_some() as u8,
-                    pl.separation
+                    pl.separation,
+                    pl.fair_catch as u8,
+                    pl.blocked as u8,
+                    pl.penalties.iter().filter(|p| p.4).count()
                 );
             }
         }
@@ -8059,13 +8096,9 @@ fn foul_counts(results: &[afm_engine::game::GameResult], level: Level) {
             }
             if scrim
                 && (1..=4).contains(&p.down)
-                && ![
-                    afm_engine::game::stats::KICK_TRY,
-                    afm_engine::game::stats::KICK_PUNT_FLAG,
-                    afm_engine::game::stats::KICK_FG_FLAG,
-                    afm_engine::game::stats::KICK_TRY_FLAG,
-                ]
-                .contains(&p.call.as_str())
+                && !afm_engine::game::stats::try_no_play(p)
+                && ![afm_engine::game::stats::KICK_PUNT_FLAG, afm_engine::game::stats::KICK_FG_FLAG]
+                    .contains(&p.call.as_str())
             {
                 let d = &mut by_down[p.down as usize - 1];
                 d[0] += 1.0;
@@ -10666,8 +10699,8 @@ fn run_diag(
             }
             // The first tackler's run blocks on record (scheme-fit item 7,
             // the audit's count): one he never shed (still on it at the
-            // whistle, put down, or picked up by a blocker after his hit),
-            // one he shed, or none. Who was on a block at the hit itself is
+            // whistle, or put down in it; before minor bug 404 also one a
+            // blocker began after his hit), one he shed, or none. Who was on a block at the hit itself is
             // `sim::FIRST_TACKLE_BLOCK`.
             if let Some(&d) = p.tacklers.first() {
                 let held = p.blocks.iter().any(|b| b.1 == d && !b.2 && b.3);
@@ -11036,7 +11069,7 @@ fn run_diag(
         sd(&ybc)
     );
     println!(
-        "  first tackles on backs' runs, his blocks on record: one he never shed (on it at the whistle, put down, or picked up after the hit) {:.3}, one he shed {:.3}",
+        "  first tackles on backs' runs, his blocks on record: one he never shed (on it at the whistle, or put down) {:.3}, one he shed {:.3}",
         ftk_blk[1] / ftk_blk[0].max(1.0),
         ftk_blk[2] / ftk_blk[0].max(1.0)
     );
@@ -12075,7 +12108,7 @@ fn doubles_read(
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
     let mut out = String::from(
-        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer\n",
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air\n",
     );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
@@ -12109,7 +12142,7 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12131,6 +12164,9 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 !p.under_center as u8,
                 (p.call.contains("motion") || p.call.starts_with("shift")) as u8,
                 p.passer.unwrap_or(0),
+                p.route,
+                p.target.unwrap_or(0),
+                p.air_yards,
             );
         }
     }
@@ -12285,6 +12321,242 @@ fn depth_read(results: &[afm_engine::game::GameResult], level: Level) {
             v.iter().filter(|p| p.complete).count() as f64 / v.len().max(1) as f64
         );
     }
+}
+
+/// AFM_TRIES=1: tries after touchdowns in regulation and overtime's kickoff
+/// periods and series (the shootout's plays are left out): how many for two
+/// and how many good, by spot, the snaps a flag wiped out, and the next try
+/// after each flag, against the real NFL's (`try_fouls.json`; no college or
+/// high school count).
+fn try_read(results: &[afm_engine::game::GameResult], level: Level) {
+    use afm_engine::game::stats::{KICK_TRY, KICK_TRY_FLAG, TWO_TRY, TWO_TRY_FLAG, try_no_play};
+    use std::collections::BTreeMap;
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/try_fouls.json")).unwrap();
+    let nfl = level == Level::NFL;
+    let tg = 2.0 * results.len() as f64;
+    let shot = |p: &afm_engine::game::PlayRecord| p.why.starts_with("Overtime shootout");
+    let (mut two, mut good, mut kicks, mut made) = (0.0, 0.0, 0.0, 0.0);
+    // By the snap's yards from the goal line: tries for two, good ones.
+    let mut spots: BTreeMap<u32, [f64; 2]> = BTreeMap::new();
+    let mut next: BTreeMap<String, u32> = BTreeMap::new();
+    for r in results {
+        let tries: Vec<&afm_engine::game::PlayRecord> = r.stats.plays.iter().filter(|p| !shot(p)).collect();
+        for (i, p) in tries.iter().enumerate() {
+            let is_two = p.kind == PlayType::TwoPoint;
+            if is_two {
+                two += 1.0;
+                let g = (p.touchdown && !p.turnover) as u8 as f64;
+                good += g;
+                let e = spots.entry((p.yardline_100 * 2.0).round() as u32).or_default();
+                e[0] += 1.0;
+                e[1] += g;
+            } else if p.kind == PlayType::ExtraPoint {
+                kicks += 1.0;
+                made += p.kick_good as u8 as f64;
+            }
+            let was = match p.call.as_str() {
+                _ if is_two => "two, played",
+                _ if p.kind == PlayType::ExtraPoint => "kick, played",
+                TWO_TRY if try_no_play(p) => "two, before the snap",
+                TWO_TRY_FLAG if try_no_play(p) => "two, wiped out",
+                KICK_TRY if try_no_play(p) => "kick, before the snap",
+                KICK_TRY_FLAG if try_no_play(p) => "kick, wiped out",
+                _ => continue,
+            };
+            let Some(f) = p.penalties.iter().find(|f| f.4).or(p.penalties.first()) else { continue };
+            let side = match () {
+                () if try_no_play(p) && !p.penalties.iter().any(|f| f.4) => "both sides' fouls",
+                () if f.1 == p.offense => "offense's foul",
+                () => "defense's foul",
+            };
+            let after = match tries.get(i + 1) {
+                _ if !try_no_play(p) && f.4 => "kept, yards marked off",
+                _ if !try_no_play(p) => "stands, foul declined",
+                Some(q) if q.kind == PlayType::TwoPoint || [TWO_TRY, TWO_TRY_FLAG].contains(&q.call.as_str()) => "two",
+                Some(_) => "kick",
+                None => "nothing",
+            };
+            *next.entry(format!("{was}, {side}, then {after}")).or_default() += 1;
+        }
+    }
+    let r = &real["2021_2025_regular_season"];
+    let real = |k: &str| if nfl { format!(" (real {})", r[k]) } else { String::new() };
+    println!("\nTries (AFM_TRIES) {tg} team games");
+    println!(
+        "  for two {:.3} a team game{}, good {:.1}%{}; kicks {:.2}{}, good {:.1}%",
+        two / tg,
+        real("two_point_tries_a_team_game"),
+        100.0 * good / f64::max(two, 1.0),
+        real("good"),
+        kicks / tg,
+        real("extra_points_a_team_game"),
+        100.0 * made / f64::max(kicks, 1.0)
+    );
+    for (y, [n, g]) in &spots {
+        println!("  for two from the {:<4} {n:>6} tries, {:.1}% good", *y as f64 / 2.0, 100.0 * g / n);
+    }
+    for (k, n) in &next {
+        println!("  {n:>6}  {k}");
+    }
+}
+
+/// `AFM_KICKS=1`: what became of the punts by where they were kicked from,
+/// place kicks by distance and the spread of the returns, beside the real
+/// FBS's (`data/real-world/college_kicks.json`, whose play text leaves some
+/// returns out: box scores have 30% to 34% of FBS punts returned) and, at
+/// the NFL, nflverse's 2021-25 regular seasons.
+fn kick_read(results: &[afm_engine::game::GameResult], level: Level) {
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/college_kicks.json")).unwrap();
+    let nfl = level == Level::NFL;
+    println!("\n=== The kicking game (AFM_KICKS; real: {}) ===", if nfl { "NFL 2021-25" } else { "FBS 2022-25" });
+    let plays = || results.iter().flat_map(|r| r.stats.plays.iter()).filter(|p| !p.nullified);
+    let spread = |name: &str, mut v: Vec<f64>, real: &str| {
+        v.sort_by(f64::total_cmp);
+        let n = v.len().max(1) as f64;
+        let q = |x: f64| v.get(((v.len() as f64 - 1.0) * x).round().max(0.0) as usize).copied().unwrap_or(0.0);
+        let over = |c: f64| v.iter().filter(|&&x| x >= c).count() as f64 / n;
+        println!(
+            "  {name}: n {:.0} mean {:.2} | 10% {:.0} 25% {:.0} 50% {:.0} 75% {:.0} 90% {:.0} 95% {:.0} 99% {:.0} | 10+ {:.3} 20+ {:.3} 30+ {:.3} 40+ {:.4}  (real {real})",
+            v.len(),
+            v.iter().sum::<f64>() / n,
+            q(0.1),
+            q(0.25),
+            q(0.5),
+            q(0.75),
+            q(0.9),
+            q(0.95),
+            q(0.99),
+            over(10.0),
+            over(20.0),
+            over(30.0),
+            over(40.0)
+        );
+    };
+    let shares = |name: &str, lo: f64, hi: f64, real: &str| {
+        let v: Vec<_> = plays()
+            .filter(|p| p.kind == PlayType::Punt && !p.blocked && p.yardline_100 >= lo && p.yardline_100 < hi)
+            .collect();
+        let n = v.len().max(1) as f64;
+        let s = |f: &dyn Fn(&afm_engine::game::stats::PlayRecord) -> bool| v.iter().filter(|p| f(p)).count() as f64 / n;
+        let back = |p: &afm_engine::game::stats::PlayRecord| p.returner.is_some() && !p.fair_catch && !p.tend.muffed;
+        let dead = |p: &afm_engine::game::stats::PlayRecord| p.returner.is_none() && !p.touchback;
+        let net =
+            v.iter().map(|p| p.kick_distance - p.return_yards - if p.touchback { 20.0 } else { 0.0 }).sum::<f64>() / n;
+        println!(
+            "  {name}: n {n:.0} gross {:.1} hang {:.2} | returned {:.3} fair caught {:.3} dead {:.3} out of bounds {:.3} touchback {:.3} muffed {:.3} | net {net:.1}, return touchdowns per 100 {:.2}  (real {real})",
+            v.iter().map(|p| p.kick_distance).sum::<f64>() / n,
+            v.iter().map(|p| p.hang as f64).sum::<f64>() / n,
+            s(&back),
+            s(&|p| p.fair_catch),
+            s(&|p| dead(p) && !p.why.contains("out of bounds")),
+            s(&|p| dead(p) && p.why.contains("out of bounds")),
+            s(&|p| p.touchback),
+            s(&|p| p.tend.muffed),
+            100.0 * s(&|p| p.touchdown),
+        );
+    };
+    for (name, key, lo, hi, pro) in [
+        ("punts", "all", 0.0, 101.0, "0.408 0.275 0.121 0.101 0.073 0.022, 0.34 per 100"),
+        ("  from their own 1-19", "own_1_19", 81.0, 101.0, "0.645 0.177 0.075 0.080 0.004 0.020"),
+        ("  from their own 20-38", "own_20_38", 62.0, 81.0, "0.529 0.225 0.088 0.103 0.030 0.025"),
+        ("  from their own 39-50", "own_39_50", 50.0, 62.0, "0.260 0.340 0.134 0.117 0.127 0.022"),
+        ("  from the other side", "their_side", 25.0, 50.0, "0.070 0.406 0.242 0.090 0.177 0.015"),
+    ] {
+        let r = if key == "all" { &real["punts"]["all"] } else { &real["punts"]["by_line"][key] };
+        let g = |k: &str| r[k].as_f64().unwrap_or(0.0);
+        let fbs = format!(
+            "{:.1} gross, {:.3} {:.3} {:.3} {:.3} {:.3} {:.3}, net {:.1}, {:.2} per 100",
+            g("gross"),
+            g("returned"),
+            g("fair_catch"),
+            g("downed"),
+            g("out_of_bounds"),
+            g("touchback"),
+            g("muff"),
+            g("net"),
+            g("return_td_per_100_punts")
+        );
+        shares(name, lo, hi, if nfl { pro } else { &fbs });
+    }
+    let punts = || plays().filter(|p| p.kind == PlayType::Punt && !p.blocked);
+    let back: Vec<f64> =
+        punts().filter(|p| p.returner.is_some() && !p.fair_catch && !p.tend.muffed).map(|p| p.return_yards).collect();
+    let line = |v: &Value| {
+        let g = |k: &str| v[k].as_f64().unwrap_or(0.0);
+        format!(
+            "{:.2} | {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} {:.0} | {:.3} {:.3} {:.3} {:.4}",
+            g("mean"),
+            g("q10"),
+            g("q25"),
+            g("q50"),
+            g("q75"),
+            g("q90"),
+            g("q95"),
+            g("q99"),
+            g("10+"),
+            g("20+"),
+            g("30+"),
+            g("40+")
+        )
+    };
+    let pr = line(&real["punts"]["all"]["return_yards"]);
+    spread("punt returns", back, if nfl { "9.90 | 0 4 9 13 19 | 20+ 0.086 40+ 0.0201" } else { &pr });
+    spread(
+        "gross from inside their own 30",
+        punts().filter(|p| p.yardline_100 >= 70.0).map(|p| p.kick_distance).collect(),
+        "FBS 44.2 | 34 39 44 49 55 59 68",
+    );
+    for (xp, name) in [(true, "extra points"), (false, "field goals")] {
+        let kind = if xp { PlayType::ExtraPoint } else { PlayType::FieldGoal };
+        let cuts: &[(f64, f64, &str, &str)] = if xp {
+            &[(0.0, 99.0, "all", "0.951 0.0070")]
+        } else {
+            &[
+                (17.0, 25.0, "17-24", "0.992 0.0040"),
+                (25.0, 30.0, "25-29", "0.972 0.0044"),
+                (30.0, 35.0, "30-34", "0.964 0.0111"),
+                (35.0, 40.0, "35-39", "0.906 0.0220"),
+                (40.0, 45.0, "40-44", "0.832 0.0199"),
+                (45.0, 50.0, "45-49", "0.764 0.0268"),
+                (50.0, 99.0, "50-69", "0.686 0.0305"),
+                (0.0, 99.0, "all", "0.853 0.0197"),
+            ]
+        };
+        println!("  {name}: yards, tries a team game, made, blocked (real made, blocked)");
+        for &(lo, hi, key, pro) in cuts {
+            let v: Vec<_> =
+                plays().filter(|p| p.kind == kind && p.kick_distance >= lo && p.kick_distance < hi).collect();
+            let n = v.len().max(1) as f64;
+            let r = if xp { &real["extra_points"] } else { &real["field_goals"][key] };
+            println!(
+                "    {key:6} {:.3} {:.3} {:.4}  ({})",
+                n / (2.0 * results.len() as f64),
+                v.iter().filter(|p| p.kick_good).count() as f64 / n,
+                v.iter().filter(|p| p.blocked).count() as f64 / n,
+                if nfl {
+                    pro.to_string()
+                } else {
+                    format!("{:.3} {:.4}", r["made"].as_f64().unwrap_or(0.0), r["blocked"].as_f64().unwrap_or(0.0))
+                }
+            );
+        }
+    }
+    let kos: Vec<_> =
+        plays().filter(|p| p.kind == PlayType::Kickoff && p.returner.is_some() && !p.fair_catch).collect();
+    let kos: Vec<_> = kos.into_iter().filter(|p| !p.touchback).collect();
+    let all = plays().filter(|p| p.kind == PlayType::Kickoff).count().max(1) as f64;
+    let ko = line(&real["kickoffs"]["all"]);
+    spread(
+        "kickoff returns",
+        kos.iter().map(|p| p.return_yards).collect(),
+        if nfl { "2025 26.0 | 16 18 22(q25) 25 29 33 38 57" } else { &ko },
+    );
+    println!(
+        "  kickoff return touchdowns per 100 returns {:.2} (real FBS {:.2}), returned {:.3} of kickoffs",
+        100.0 * kos.iter().filter(|p| p.touchdown).count() as f64 / kos.len().max(1) as f64,
+        real["kickoffs"]["all"]["td_per_100_returns"].as_f64().unwrap_or(0.0),
+        kos.len() as f64 / all
+    );
 }
 
 /// `AFM_RPO=1`: run-pass options against the real NFL's (nflverse with FTN's

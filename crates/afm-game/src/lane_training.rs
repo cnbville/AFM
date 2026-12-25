@@ -22,6 +22,7 @@ use afm_engine::training::offseason;
 use afm_engine::training::plan::{Contact, Day, Gear, Kind, Period, Slot, Tempo, Week, Who, available};
 use afm_engine::training::rules::{Block, Tier, block_limits};
 use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesign, SeatTeam, SheetKind, SheetPlay};
+use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
 use afm_engine::training::{FAMILIES, Family};
@@ -167,6 +168,16 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         _ => return None,
     };
     Some(r)
+}
+
+/// Who on the staff wrote a practice note, in words.
+fn dept_name(dept: &str) -> String {
+    match dept {
+        "position" => "Position coach".into(),
+        "trainers" => "Trainers".into(),
+        "strength" => "Strength staff".into(),
+        x => afm_engine::text::upper_first(x),
+    }
 }
 
 // ---------- shared ----------
@@ -775,14 +786,11 @@ fn practice(w: &World) -> Reply {
             v["growth"] = json!(by_id.get(&id).map(|&m| growth_words(m as f64, eye, lean(reader, id))));
             v["plan"] = plan_json(w, id, pos);
             v["may_plan"] = json!(w.may_plan(id));
-            v["sport"] =
-                json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
+            v["sport"] = json!((st.tier == Tier::High).then(|| p.sports.words()).flatten());
             let hurt_why =
                 w.training.hurt_on(id, monday).and_then(|h| h.kind).map(|k| afm_engine::text::lower(k.name()));
             let sport = (st.tier == Tier::High)
-                .then(|| {
-                    offseason::sport_ratio(&p.player, pw.block, monday).map(|x| afm_engine::text::lower(x.0.name()))
-                })
+                .then(|| sports::ratio_now(p.sports, pw.block, monday).map(|x| afm_engine::text::lower(x.0.name())))
                 .flatten();
             let why = hurt_why.or(sport);
             let (prep, word, pr) = week::prep_json(w, &st, &pw, i, role, live, why.as_deref().unwrap_or(""));
@@ -897,7 +905,7 @@ fn practice(w: &World) -> Reply {
         // A note about a later day waits for it (the six-part day).
         .filter(|n| n.date <= w.today)
         .take(60)
-        .map(|n| json!({ "date": date_text(n.date), "id": n.id, "dept": n.dept, "text": n.text }))
+        .map(|n| json!({ "date": date_text(n.date), "id": n.id, "dept": dept_name(&n.dept), "text": n.text }))
         .collect();
     let log: Vec<Value> = w
         .training
@@ -1258,7 +1266,7 @@ fn dev(w: &World, id: u32) -> Reply {
         .rev()
         .filter(|n| n.id == id && n.date <= w.today)
         .take(14)
-        .map(|n| json!({ "date": date_text(n.date), "dept": n.dept, "text": n.text }))
+        .map(|n| json!({ "date": date_text(n.date), "dept": dept_name(&n.dept), "text": n.text }))
         .collect();
     let plan = w.training.plan_of(id);
     let habit = plan.habit.map(|(k, target)| {
@@ -1269,7 +1277,7 @@ fn dev(w: &World, id: u32) -> Reply {
     // His body now, as every other screen shows it and the body plan reads
     // it (a boy still growing is smaller than the man he becomes).
     let body = afm_engine::body::body_now(&p.player);
-    let sport = (st.tier == Tier::High).then(|| offseason::other_sport(&p.player)).flatten();
+    let sport = (st.tier == Tier::High).then(|| p.sports.words()).flatten();
     let mut log_lines: Vec<Value> = Vec::new();
     for l in w.training.log.iter().rev().take(6).filter(|l| days::week_over(w, l)) {
         let g = l.best.iter().chain(l.worst.iter()).find(|x| x.0 == id).map(|x| x.1);
@@ -1306,7 +1314,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "habit": habit,
         "weight": body.weight.round(),
         "height": crate::views::ft_in(body.height),
-        "sport": sport.map(|s| json!({ "name": s.name(), "now": s.in_season(w.today) })),
+        "sport": sport.map(|s| json!({ "name": s, "now": p.sports.now(w.today).is_some() })),
         "mood": mood_words(p),
         "craft": craft::tab(w, t, i, eye),
         "projects": projects::tab(w, t, i),
@@ -1435,6 +1443,7 @@ fn motion_of(s: &str) -> Motion {
     match s {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,
@@ -1787,7 +1796,7 @@ fn design_to_json(d: &Design) -> Value {
         "backfield": backfield_name(d.formation.backfield),
         "set": d.formation.set.name(),
         "strength": if d.formation.strength < 0.0 { "right" } else { "left" },
-        "motion": match d.formation.motion { Motion::None => "none", Motion::Jet => "jet", Motion::Orbit => "orbit", Motion::Across => "across", Motion::Shift => "shift" },
+        "motion": match d.formation.motion { Motion::None => "none", Motion::Jet => "jet", Motion::Orbit => "orbit", Motion::Across => "across", Motion::Shift => "shift", Motion::Tail => "tail" },
         "routes": d.routes.iter().map(|(r, rt)| json!({ "role": role_name(*r), "route": rt.name(), "depth": rt.depth() })).collect::<Vec<_>>(),
         "reads": d.reads.iter().map(|r| role_name(*r)).collect::<Vec<_>>(),
         "protection": protection_name(d.protection),
@@ -2014,7 +2023,7 @@ pub(crate) fn squad(w: &World) -> Reply {
             v["body_target"] = json!(plan.body.map(|b| b.0));
             v["habit"] = json!(plan.habit.map(|(k, _)| Tend::ALL[k as usize % Tend::ALL.len()].label()));
             v["born"] = json!(crate::views::born_text(p.born));
-            v["sport"] = json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
+            v["sport"] = json!((st.tier == Tier::High).then(|| p.sports.words()).flatten());
             v["last_role"] = json!(p.player.history.last().map(|h| h.playing_time.name()));
             v["missed"] = json!(p.player.history.last().map(|h| h.games_missed));
             if let Some(c) = &p.pro {
@@ -2033,7 +2042,7 @@ pub(crate) fn squad(w: &World) -> Reply {
             if p.stage == Stage::College
                 && let Ok(r) = afm_engine::world::front_office::redshirt::read(w, id)
             {
-                v["rs"] = json!({ "on": r.redshirt, "games": r.games, "four": r.four, "can": r.can.is_ok(), "why": r.can.err() });
+                v["rs"] = json!({ "on": r.redshirt, "games": r.games, "free": r.free, "can": r.can.is_ok(), "why": r.can.err() });
             }
             v["years_left"] = json!(match p.stage {
                 Stage::College => Some(afm_engine::world::eligibility::seasons_left(
@@ -2054,12 +2063,28 @@ pub(crate) fn squad(w: &World) -> Reply {
         json!({ "team": team_brief(w, t), "tier": tier_name(st.tier), "rows": rows.into_iter().map(|x| x.1).collect::<Vec<_>>(),
             "qf": crate::quick_filter::catalog(prod.as_ref().map(|x| x.words.as_str())),
             // The redshirt rule this season at your division (minor bug B10).
-            "rs_rule": match t {
-                TeamRef::College(j) if afm_engine::world::eligibility::five_in_five(w.year, w.programs[j].division) => "five",
-                _ if w.rules.four_game_redshirt => "four",
-                _ => "one",
-            } }),
+            "rs_rule": redshirt_rule(w, t) }),
     )
+}
+
+/// The redshirt rule at your division this season, in words.
+fn redshirt_rule(w: &World, t: TeamRef) -> String {
+    use afm_engine::world::eligibility as el;
+    let TeamRef::College(j) = t else { return String::new() };
+    let d = w.programs[j].division;
+    if el::five_in_five(w.year, d) {
+        return "Five years to play five seasons: no redshirts any more.".into();
+    }
+    if el::every_year_counts(w.year, d) {
+        return "Division III has no redshirts: a season he practices in counts.".into();
+    }
+    match (el::free_games(w.year, d, true), el::free_games(w.year, d, false)) {
+        (0, _) => "Redshirt him or play him: one game and his season counts.".into(),
+        (n, 0) => format!(
+            "Redshirt him or play him. In his first year a redshirt may play {n} games and keep his year; after it one game and his season counts."
+        ),
+        (n, _) => format!("Redshirt him or play him. A redshirt may play {n} games and keep his year."),
+    }
 }
 
 // ---------- the depth chart as formation boards ----------

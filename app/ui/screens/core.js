@@ -68,7 +68,10 @@
  */
 
 // ---------- links (L1) ----------
+// To a desk that is the head coach's (nav.js, `navShut`) an assistant gets
+// the words alone; a button, a chip or a signpost ("Cap sheet ›") goes.
 function linkTo(screen, args, html, cls = "link") {
+  if (navShut(screen)) return cls !== "link" || /›\s*$/.test(html) ? "" : html;
   return `<a class="${cls}" data-go="${esc(screen)}" data-args='${esc(JSON.stringify(args || {}))}'>${html}</a>`;
 }
 function rich(text) {
@@ -837,7 +840,7 @@ function peekHtml(x) {
   if (x.kind === "team") {
     const n = x.next;
     return `<div class="pk-head">${mark(x, 44)}<div><b>${esc(x.name)}</b><small>${esc(x.line || "")}</small><small>${esc(x.record || "")}</small></div></div>
-      <div class="pk-body">${x.coach ? `<div class="kvline"><span>Head coach</span><b>${esc(x.coach)}</b></div>` : ""}${n && n.opp ? `<div class="kvline"><span>Next</span><b>${n.home ? "vs" : "at"} ${esc(n.opp.name)}${n.date ? ` · ${esc(n.date)}` : ""}</b></div>` : ""}</div>`;
+      <div class="pk-body">${x.coach ? `<div class="kvline"><span>Head coach</span><b>${esc(x.coach)}</b></div>` : ""}${n && n.opp ? `<div class="kvline"><span>Next</span><b>${esc(n.at)} ${esc(n.opp.name)}${n.date ? ` · ${esc(n.date)}` : ""}</b></div>` : ""}</div>`;
   }
   if (x.kind === "game") return `<div class="pk-head"><div><b>${esc(x.names[1])} ${x.score[1]}, ${esc(x.names[0])} ${x.score[0]}</b><small>${esc(x.date)}</small></div></div>`;
   return "";
@@ -1033,6 +1036,7 @@ async function runMove(m, who, at) {
     case "deal": return go("fo_talk", { id });
     case "restructure":
     case "release": return foCapMove(m.k, id, name, m.cap);
+    case "shop": return go("fo_finder", { id });
     case "block": return moveDo("fo_block", { id, on: m.on }, m.on ? "On the block: buyers will call." : "Off the block.");
     // The game asks first on every move in the world, with its cost (lane A1).
     case "ir": return moveDo("ir_place", { id });
@@ -1041,7 +1045,7 @@ async function runMove(m, who, at) {
     // Your answer to his trade request.
     case "trade_yes":
     case "trade_no": return moveDo("fo_trade_ask", { id, yes: m.k === "trade_yes" });
-    case "trade": { Object.assign(foTrade(), { team: m.team, give: [], givePicks: [], get: [id], getPicks: [], cond: null, answer: null, shop: null }); return go("fo_trades", { team: m.team, get: [id] }); }
+    case "trade": { Object.assign(foTrade(), { team: m.team, give: [], givePicks: [], get: [id], getPicks: [], cond: null, answer: null, request: null }); return go("fo_trades", { team: m.team, get: [id] }); }
     case "trade_with": { Object.assign(foTrade(), { team: m.team, get: [], getPicks: [], cond: null, answer: null }); return go("fo_trades", { team: m.team }); }
     case "visit": return moveDo("fo_visit", { id });
     case "predraft": return moveDo("board_list", { id, list: m.list, on: m.on }, m.on ? `Added to ${m.t.replace(/^Add to /, "")}.` : "Taken off the list.");
@@ -1189,7 +1193,7 @@ const PEEK_MOVES = {
   training: ["dev", "talk", "depth"],
   recruit_board: ["force_sign", "offer", "pull", "board", "file"], recruiting: ["force_sign", "offer", "pull", "board", "file"], visits_desk: ["file", "force_sign", "offer", "pull"], recruit_find: ["offer", "pull", "board", "file"],
   portal_desk: ["portal", "pcall", "poffer", "keep", "talk"], portal_file: ["pcall", "poffer"], nil_desk: ["file", "talk"],
-  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "block", "scout"],
+  fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "shop", "block", "scout"],
   squads: ["squad", "talk"], colleges_calling: ["call", "recruiting", "talk"],
 };
 function peekMoves(x) {
@@ -1862,6 +1866,7 @@ async function coreAct(act, el, ev) {
     case "mshow": keep("mail", {}).show = d.v; refresh(el); return true;
     case "mchip": keep("mail", {}).key = d.v; refresh(el); return true;
     case "msaved": { const m = keep("mail", {}); m.saved = !m.saved; refresh(el); return true; }
+    case "mpast": { Object.assign(keep("mail", {}), { past: !keep("mail", {}).past, show: "all", key: "" }); refresh(el); return true; }
     case "mallread": mailCounts(await api("mail_set", { all: true, read: true })); refresh(el); return true;
     case "mrow": await showLetter(d.id, [...document.querySelectorAll(".mrow[data-id]")].map((r) => r.dataset.id)); return true;
     case "mstar": {
@@ -2257,7 +2262,7 @@ screens.home = async () => {
     }).join("")}</div>`
     : stEmpty("", "Nobody on your list yet.", "Right-click any name, or use \"Add to my players\" on a player's page.", { label: "Open the player finder", screen: "finder" });
   const boss = x.boss;
-  const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
+  const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.job ? `<div><small>${esc(boss.job)}</small></div>` : ""}${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
   const mail = x.mail.length ? `<div class="mlist compact">${x.mail.map(mailRow).join("")}</div>` : stEmpty("", "Nothing in the inbox.", "Mail lands here as the days pass.", { label: "See what is coming", screen: "calendar" });
   // Your first week as a path (sanity check H2, firstweek.js): on top while
   // the week lasts, in place of the Needs you panel, whose rows it holds.
@@ -2302,10 +2307,15 @@ function ibRow(m) {
     <span class="iside"><span class="itime">${esc(m.time)}</span>${count}${need}${clears}<button class="mstar ${m.saved ? "on" : ""}" data-act="mstar" data-id="${m.id}" title="${m.saved ? "Saved" : "Save"}">${icon("star")}</button></span></div>`;
 }
 screens.inbox = async (a) => {
-  const M = keep("mail", { show: "all", key: "", q: "", saved: false });
+  const M = keep("mail", { show: "all", key: "", q: "", saved: false, past: false });
   if (a.key) { M.key = a.key; delete a.key; }
-  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; delete a.show; }
-  const x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
+  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; M.past = false; delete a.show; }
+  let x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved, past: M.past });
+  // The last letter from a job you left has cleared: back to the inbox.
+  if (M.past && !x.past) {
+    M.past = false;
+    x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
+  }
   mailCounts(x);
   title("Inbox");
   let day = null;
@@ -2319,12 +2329,12 @@ screens.inbox = async (a) => {
   }).join("");
   const seg = stSwitch('aria-label="Show"', [["all", "All", x.total], ["need", "Needs you", x.need], ["unread", "Unread", x.unread], ["read", "Read", x.total - x.unread]].map(([v, t, n]) => [v, t, { badge: n }]), M.show, { act: "mshow" });
   const chips = [["", "All", x.total], ...x.keywords.filter((k) => k.count > 0 || k.name === M.key).map((k) => [k.name, k.name, k.count])].map(([v, t, n]) => `<button class="chip" data-act="mchip" data-v="${esc(v)}" aria-pressed="${M.key === v}">${esc(t)}<small>${n}</small></button>`).join("");
-  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.q && `the search "${esc(M.q)}"`];
-  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false })))
+  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.past && "From past jobs", M.q && `the search "${esc(M.q)}"`];
+  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false, past: false })))
     || stEmpty("", x.total ? "No mail matches." : "No mail yet. It arrives each morning as the days play.");
   return `<div class="pad inbox ib">
     <header class="phead"><div class="phead-copy"><div class="st-label">${x.need} need you · ${x.quiet} other unread · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
-    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
+    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.past ? `<button class="tbtn ${M.past ? "on" : ""}" data-act="mpast" title="Mail from the jobs you left">From past jobs <small>${x.past}</small></button>` : ""}${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
     <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || none}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;
 };
@@ -2343,7 +2353,8 @@ const PLAYER_TAB_GROUPS = [
   ["Reports", ["Reports", "Scouting", "At our place"]],
   ["Development", ["Development"]],
   ["Stats", ["Stats", "Data", "Trends", "Passing"]],
-  ["Career", ["Career", "Contract", "School", "Recruiting", "Story"]],
+  ["Contracts & Finances", ["Contract", "Financials", "Career earnings"]],
+  ["Career", ["Career", "School", "Recruiting", "Story"]],
   ["Personal", ["People", "History with you", "Notes"]],
   ["Editor", ["Editor"]],
 ];
@@ -2358,7 +2369,7 @@ function seasonsTable(p) {
     { k: "games", t: "G" },
     { k: "starts", t: "GS", hide: !p.seasons.some((s) => s.starts != null), f: (r) => (r.starts == null ? "" : r.starts) },
     { k: "line", t: "Season", l: true, wrap: true, f: (r) => esc(r.line) },
-    { k: "honors", t: "Honors", l: true, v: (r) => [r.all_america && "All-American", r.pro_bowl && "Pro Bowl", r.all_pro && "All-Pro", ...(r.awards || [])].filter(Boolean).join(", "), f: (r) => [r.all_america && '<span class="tag gold">All-American</span>', r.pro_bowl && '<span class="tag gold">Pro Bowl</span>', r.all_pro && '<span class="tag gold">All-Pro</span>', ...(r.awards || []).map((a) => `<span class="tag gold">${esc(a)}</span>`)].filter(Boolean).join(" ") },
+    { k: "honors", t: "Honors", l: true, v: (r) => [...((r.honor_teams || []).length ? r.honor_teams : [r.all_america && "All-American"]), r.pro_bowl && "Pro Bowl", r.all_pro && "All-Pro", ...(r.awards || [])].filter(Boolean).join(", "), f: (r) => [...((r.honor_teams || []).length ? r.honor_teams.map((h) => `<span class="tag gold">${esc(h)}</span>`) : [r.all_america && '<span class="tag gold">All-American</span>']), r.pro_bowl && '<span class="tag gold">Pro Bowl</span>', r.all_pro && '<span class="tag gold">All-Pro</span>', ...(r.awards || []).map((a) => `<span class="tag gold">${esc(a)}</span>`)].filter(Boolean).join(" ") },
   ], p.seasons, { sort: null, tools: false });
 }
 function measurablesHtml(p) {
@@ -2484,7 +2495,7 @@ const PT = {
   },
   Career: (p) => {
     const hon = p.honors;
-    const honors = [...(hon ? hon.awards.map((a) => `${a.year} ${a.award}`) : []), ...(hon ? hon.all_america.map((a) => `${a.year} All-American (${a.division})`) : []), ...p.nfl_awards.map((a) => `${a.year} ${a.award}`), ...(hon && hon.hall ? [`College Football Hall of Fame, ${hon.hall}`] : [])];
+    const honors = [...(hon ? hon.awards.map((a) => `${a.year} ${a.award}`) : []), ...(hon ? hon.all_america.map((a) => `${a.year} All-American (${a.division})`) : []), ...(hon ? hon.teams.map((a) => `${a.year} ${a.what}`) : []), ...(hon && hon.all_conference ? [`All-conference, ${hon.all_conference} season${hon.all_conference === 1 ? "" : "s"}`] : []), ...p.nfl_awards.map((a) => `${a.year} ${a.award}`), ...(hon && hon.hall ? [`College Football Hall of Fame, ${hon.hall}`] : [])];
     const pos = p.positions_detail && p.positions_detail.length > 1 ? `<div class="panel"><h2>Positions</h2><div class="poshist">${p.positions_detail.map((x) => `<span><b>${esc(x.pos)}</b><small>from age ${x.age}</small></span>`).join('<i>→</i>')}</div></div>` : "";
     return `${honors.length ? `<div class="panel"><h2>Honors</h2><div class="honors">${honors.map((h) => `<span class="tag gold">${esc(h)}</span>`).join("")}</div></div>` : ""}${pos}
       <div class="panel"><h2>Year by year</h2>${table("pcareer", [
@@ -2506,13 +2517,6 @@ const PT = {
       ${r.commit || r.signed ? `<div class="panel"><h2>Where he's going</h2><div class="items">${r.signed ? `<div class="item"><span class="when">${esc(r.signed.date)}</span><span>Signed with ${teamChip(r.signed.team, 18)}${r.signed.early ? " · early enrollee" : ""}</span></div>` : ""}${r.commit ? `<div class="item"><span class="when">${esc(r.commit.date)}</span><span>Committed to ${teamChip(r.commit.team, 18)}${r.commit.walk_on ? " as a walk-on" : ""}</span></div>` : ""}</div></div>` : ""}
       <div class="grid2"><div class="panel"><h2>Offers</h2>${r.offers.length ? `<div class="items">${r.offers.map(line).join("")}</div>` : stEmpty("", "No offers.")}</div><div class="panel"><h2>Visits</h2>${r.visits.length ? `<div class="items">${r.visits.map(line).join("")}</div>` : stEmpty("", "No visits.")}</div></div>`;
   },
-  Contract: (p) => {
-    const c = p.pro.contract;
-    // Your own player's numbers open his row on the cap sheet, every year of the deal.
-    const cap = (h) => (p.mine && seatKind() === "nfl" && screens.fo_cap ? linkTo("fo_cap", { id: p.id }, h) : h);
-    return `<div class="panel"><h2>Contract</h2>${c ? `<div class="st-tiles"><div><b>${cap(money(c.apy))}</b><small>a year</small></div><div><b>${cap(money(c.total))}</b><small>${c.years} year${c.years === 1 ? "" : "s"} total</small></div><div><b>${cap(money(c.guaranteed))}</b><small>guaranteed</small></div><div><b>${cap(money(c.cap_hit))}</b><small>cap hit this year</small></div><div><b>${cap(c.through)}</b><small>through</small></div></div>` : stEmpty("", "No contract.")}
-      <div class="kv"><dt>Drafted</dt><dd>${esc(p.pro.draft || "Undrafted")}</dd><dt>Accrued seasons</dt><dd>${p.pro.accrued}</dd><dt>Career earnings</dt><dd>${money(p.pro.earnings)}</dd></div></div>`;
-  },
   Notes: (p) => `<div class="panel"><h2>Your notes on ${esc(p.name)} <small>only you see them; they stay with him for his whole career</small></h2>
     <div class="pnotes">${p.notes.map((n) => `<div class="pnote"><div class="ns-meta"><span>${esc(n.date)}</span><span class="tspace"></span><a class="link" data-act="pnoteedit" data-id="${p.id}" data-k="${n.k}">Save edit</a><a class="link" data-act="pnotedel" data-id="${p.id}" data-k="${n.k}">Delete</a></div><div class="ns-text" contenteditable="true" spellcheck="true">${esc(n.text)}</div></div>`).join("") || stEmpty("", "No notes yet.")}</div>
     <button class="st-btn small primary" data-act="pnote" data-id="${p.id}" data-name="${esc(p.name)}">Add a note</button></div>`,
@@ -2521,7 +2525,6 @@ const PT = {
 const PT_SHOW = {
   Tendencies: (p) => p.tendencies.length > 0,
   Recruiting: (p) => !!(p.recruiting && (p.recruiting.stars || p.recruiting.offers.length || p.stage === "HighSchool")),
-  Contract: (p) => !!p.pro,
 };
 const PT_BADGE = { Notes: (p) => p.notes.length || "" };
 // A lane's tab: its drawing (it may return a promise of HTML), when it shows
@@ -2594,7 +2597,7 @@ screens.player = async (a) => {
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
-      <div class="meta"><span>Age <b>${p.age}</b></span><span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${pmvNote(p.planned_cut)}${myRate(p)}
+      <div class="meta"><span>Age <b>${p.age}</b></span>${p.pro && p.pro.finance && typeof ctrEntry === "function" ? `<button type="button" class="phero-entry" data-act="tab" data-key="ptab" data-t="Contract" data-v="tab" title="Open his contract and pay">${esc(ctrEntry(p.pro.finance))}</button>` : ""}<span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${p.ended ? `<div class="pjoin">${rich(p.ended)}</div>` : ""}${joinLine(p.joining)}${pmvNote(p.planned_cut)}${myRate(p)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div>${typeof pwvLowCard === "function" ? pwvLowCard(p, low, groups) : ""}</div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };
@@ -2784,10 +2787,10 @@ screens.coach = async (a) => {
   } else {
     body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.")}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
   }
-  return `<div class="pad">${pageHead({ kicker: c.job || !c.now ? jobLine(c.job) : esc(c.now), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: c.job || !c.now ? jobLine(c.job) : esc(c.now), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && foIsHead() ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
 };
 // Hiring is your staff screen's tab (people.js): only a career with a job has one.
-GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
+GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && foIsHead() && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
 
 const STYLE = [["risk", "Risk", "Conservative", "Aggressive"], ["freedom", "Structure or freedom", "Do your job", "Freelance"], ["physical", "Physical", "Protective", "Physical"], ["ball_hunting", "Ball hunting", "Sound", "Ball hunting"], ["mould", "Mould or adapt", "Adapt to him", "Mould him"]];
 // Your profile's own tabs, the second row under "Profile" on Your career
@@ -2819,6 +2822,7 @@ screens.you = async (a) => {
   } else if (tab === "Contract") {
     const c = y.contract;
     body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div>${c.exit > 0 ? `<div><b>${money(c.exit)}</b><small>what a new school pays to get you</small></div>` : ""}<div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", S.status && S.status.seat && S.status.seat.out_of_work ? "No contract while you have no job." : "No written contract: high school coaches work year to year.");
+    if (y.exit) body += `<div class="panel"><h2>The deal you left</h2><p class="sub">${esc(y.exit)}</p></div>`;
     if (typeof leaveJob === "function") body += leaveJob();
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;
@@ -3079,13 +3083,13 @@ screens.calendar = async (a) => {
   const cell = (d) => {
     const g = d.game;
     const res = g && g.score ? (g.score[0] > g.score[1] ? "W" : g.score[0] < g.score[1] ? "L" : "T") : "";
-    const game = g ? `<div class="cal-game ${res ? "r" + res : ""}" title="${esc(g.at + " " + g.opp.name)}">${g.score ? `<b>${res} ${g.score[0]}-${g.score[1]}</b>` : ""}<span>${mark(g.opp, 14)} ${esc(g.at)} ${esc(g.opp.name)}</span></div>` : "";
+    const game = g ? `<div class="cal-game ${res ? "r" + res : ""}" title="${esc([g.opp ? `${g.at} ${g.opp.name}` : g.waits, g.name, g.where].filter(Boolean).join(" · "))}">${g.score ? `<b>${res} ${g.score[0]}-${g.score[1]}</b>` : ""}<span>${g.opp ? `${mark(g.opp, 14)} ${esc(g.at)} ${esc(g.opp.name)}` : esc(g.name)}</span></div>` : "";
     return `<div class="cal-d ${d.in_month ? "" : "out"} ${d.today ? "today" : ""} ${d.past ? "past" : ""} ${C.day === d.iso ? "picked" : ""}" data-act="calday" data-iso="${d.iso}"><span class="cal-n">${d.day}</span>${game}${d.items.map((e) => `<div class="cal-e ${e.mine ? "mine" : ""} loud-${e.loud.toLowerCase()}" title="${esc(plainText(e.text))}">${esc(plainText(e.text))}</div>`).join("")}${d.more ? `<div class="cal-more">+${d.more} more</div>` : ""}</div>`;
   };
   const grid = `<div class="cal-grid">${head}${x.weeks.flat().map(cell).join("")}</div>`;
   const d = x.day;
   const side = d
-    ? `<div class="panel"><h2>${esc(d.pretty)} <small>${d.in === 0 ? "today" : d.in > 0 ? "in " + d.in + " days" : -d.in + " days ago"}</small></h2>${d.game ? `<p class="bigline">${esc(d.game.at)} ${teamA(d.game.opp)}${d.game.score ? ` · ${d.game.score[0]}-${d.game.score[1]}` : ""}${d.game.page != null ? ` · <a class="link" data-go="game" data-index="${d.game.page}">game page</a>` : ""}</p>` : ""}${d.items.length ? `<div class="items">${d.items.map((e) => `<div class="item"><span class="when">${esc(e.kind)}</span><span>${e.mine ? "<b>" : ""}${rich(e.text)}${e.mine ? "</b>" : ""}</span></div>`).join("")}</div>` : stEmpty("", d.in > 0 ? "Nothing posted for this day yet." : "Nothing kept for this day.")}</div>`
+    ? `<div class="panel"><h2>${esc(d.pretty)} <small>${d.in === 0 ? "today" : d.in > 0 ? "in " + d.in + " days" : -d.in + " days ago"}</small></h2>${d.game ? `<p class="bigline">${d.game.opp ? `${esc(d.game.at)} ${teamA(d.game.opp)}` : esc(d.game.waits || "Opponent to be decided")}${d.game.name ? ` · ${esc(d.game.name)}` : ""}${d.game.where ? ` · ${esc(d.game.where)}` : ""}${d.game.score ? ` · ${d.game.score[0]}-${d.game.score[1]}` : ""}${d.game.page != null ? ` · <a class="link" data-go="game" data-index="${d.game.page}">game page</a>` : ""}</p>` : ""}${d.items.length ? `<div class="items">${d.items.map((e) => `<div class="item"><span class="when">${esc(e.kind)}</span><span>${e.mine ? "<b>" : ""}${rich(e.text)}${e.mine ? "</b>" : ""}</span></div>`).join("")}</div>` : stEmpty("", d.in > 0 ? "Nothing posted for this day yet." : "Nothing kept for this day.")}</div>`
     : "";
   const ahead = (x.ahead || []).length ? `<div class="panel"><h2>Coming up</h2><div class="items">${x.ahead.map((e) => `<div class="item cal"><span class="when">${esc(e.date)}<br><small>${e.in === 0 ? "today" : "in " + e.in + " d"}</small></span><span>${e.mine ? "<b>" + esc(e.text) + "</b>" : esc(e.text)}</span></div>`).join("")}</div></div>` : "";
   return `<div class="pad">${pageHead({ kicker: `Today is ${esc(S.status ? S.status.today : x.today)}`, title: esc(x.title), actions: `<button class="st-icon-btn" data-act="calmove" data-v="${x.prev}" aria-label="Previous month">${icon("back")}</button><button class="st-btn small glass" data-act="calmove" data-v="">Today</button><button class="st-icon-btn" data-act="calmove" data-v="${x.next}" aria-label="Next month">${icon("fwd")}</button>` })}
@@ -3095,12 +3099,25 @@ GOTO.calendar = () => [["Schedule", "schedule"], ["Inbox", "inbox"], ["News", "n
 
 // ---------- standings and playoff brackets ----------
 function bracketHtml(b) {
-  if (!b.rounds || !b.rounds.length) return stEmpty("", b.pending ? "The bracket fills in once the playoffs are set." : "No playoffs to show yet.");
-  const side = (t, s, won) => `<div class="bk-t ${won ? "won" : ""}">${t ? `${mark(t, 18)}${teamA(t)}` : '<span class="muted">To be decided</span>'}<b>${s ?? ""}</b></div>`;
-  return `<div class="bracket">${b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map((g) => {
+  if (!b.rounds || !b.rounds.length) return stEmpty("", b.why || (b.pending ? "The bracket fills in once the playoffs are set." : "No playoffs to show yet."));
+  // A side: a team with its seed and score, or the words standing in for one
+  // ("Winner of Texas and Ohio State"). The NFL's and the high schools'
+  // games come as home and away.
+  const side = (x) => `<div class="bk-t ${x.won ? "won" : ""} ${x.team && x.team.mine ? "mine" : ""}">${x.seed ? `<i class="bk-seed">${x.seed}</i>` : ""}${x.team ? `${mark(x.team, 18)}${teamA(x.team)}` : `<span class="muted">${esc(x.text || "To be decided")}</span>`}<b>${x.score ?? ""}</b></div>`;
+  const pair = (g) => {
     const s = g.score;
-    return `<div class="bk-game">${side(g.away, s ? s[1] : null, s && s[1] > s[0])}${side(g.home, s ? s[0] : null, s && s[0] > s[1])}${g.name || g.date ? `<small class="muted">${esc(g.name || "")}${g.name && g.date ? " · " : ""}${esc(g.date || "")}${g.page != null ? ` · <a class="link" data-go="game" data-index="${g.page}">game page</a>` : ""}</small>` : ""}</div>`;
-  }).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("")}</div>`;
+    return [{ team: g.away, score: s ? s[1] : null, won: s && s[1] > s[0] }, { team: g.home, score: s ? s[0] : null, won: s && s[0] > s[1] }];
+  };
+  const game = (g, round) => {
+    const sides = g.sides || pair(g);
+    if (g.bye) return `<div class="bk-game bye">${side(sides.find((x) => x.team || x.text !== "Bye"))}<small class="muted">Bye to the next round</small></div>`;
+    const facts = [g.name === round ? "" : g.name, g.date, g.where].filter(Boolean).map(esc).join(" · ");
+    const page = g.page != null ? `<a class="link" data-go="game" data-index="${g.page}">game page</a>` : "";
+    return `<div class="bk-game">${sides.map(side).join("")}${facts || page ? `<small class="muted">${[facts, page].filter(Boolean).join(" · ")}</small>` : ""}</div>`;
+  };
+  const rounds = b.rounds.map((r) => `<div class="bk-round"><div class="st-label">${esc(r.name)}</div>${r.games.map((g) => game(g, r.name)).join("") || stEmpty('class="bk-game"', "Not played yet")}</div>`).join("");
+  const more = (b.more || []).map((m) => `<h2 class="bk-more">${esc(m.title)}</h2>${bracketHtml(m)}`).join("");
+  return `<div class="bracket">${rounds}</div>${more}`;
 }
 // Standings' own tabs, the second row under the Standings tab (hosts.js):
 // the regular season's tables, then the playoffs (N3).
@@ -3280,6 +3297,7 @@ screens.settings = async () => {
     ${sb && sb.career ? sandboxPanel(sb, nf, row) : ""}
     ${typeof editorPanel === "function" ? await editorPanel(row) : ""}
     ${await aiSettingsPanel()}
+    ${window.AFMPortraits ? await AFMPortraits.panel() : ""}
     ${typeof verPanel === "function" ? await verPanel(row) : ""}
     <div class="panel"><h2>Logos</h2>${row("Logo packs", "AFM has no logos of its own: install a pack, the way Football Manager's work", linkTo("logos", {}, "Logos", "st-btn small"))}</div>
     <div class="panel"><h2>Keys and clicks</h2><div class="keys">${keys.map(([k, t]) => `<div><kbd>${esc(k)}</kbd><span>${esc(t)}</span></div>`).join("")}</div></div></div>`;

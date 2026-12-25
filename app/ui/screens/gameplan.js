@@ -550,9 +550,21 @@ window.dpWeekTab = async (h, parts) => {
     <div class="dp-btns" style="padding:8px 0"><button class="st-btn small ${x.rest.held ? "glass" : "primary"}" ${wk({ rest: { all: "staff" } })}${dis}>Hold back the staff's list</button><button class="st-btn small glass" ${wk({ rest: { all: "none" } })}${dis || (x.rest.held ? "" : " disabled")}>Everyone plays</button></div>
     ${x.rest.men.map(restRow).join("")}${restAdd.length ? `<div style="padding-top:8px">${stMenu('class="dp-wsel" data-dpch="dprestadd" aria-label="Hold back someone else"', [["", "Hold back someone else…"], ...restAdd.map((p) => [p.id, `${p.name} (${p.pos})`])], "")}</div>` : ""}</div>` : "";
   // What your coordinators show more and less of against this opponent.
-  const changes = (l) => (l.length ? esc(l.join(", ")) : "about as usual");
-  const change = `<div><div class="dp-sec"><b>What changes this week</b><small>your coordinators' plan, inside your identity and your calls below</small></div>
-    <div class="dp-st"><span>On offense</span><span>${changes(x.change.offense)}</span></div><div class="dp-st"><span>On defense</span><span>${changes(x.change.defense)}</span></div></div>`;
+  const chg = x.change;
+  const changeRow = (c) => {
+    const says = (n) => c.steps.find((s) => s.to === n).says;
+    const his = dpCap(c.who === "your staff" ? "staff" : c.who);
+    const opts = [["staff", `${his}: ${says(c.staff)}`], ...c.steps.filter((s) => s.to !== c.staff).map((s) => [s.to, s.to === 0 ? `${c.yours === 0 ? "Dropped" : "Drop it"}: as usual` : dpCap(s.says)])];
+    const yours = c.yours != null;
+    const pick = c.set ? "" : `<span class="ctl">${stMenu(`class="dp-wsel" data-dpch="dpshow" data-k="${c.k}" aria-label="${esc(c.name)}"${dis}`, opts, yours ? c.yours : "staff")}${yours ? "<small>your call</small>" : ""}</span>`;
+    const say = [c.why, ...c.notes].filter(Boolean).join(" ");
+    return `<div class="dp-lrow"><span><b>${esc(c.name)}</b><small>${esc(say)}</small>${pick}</span><span>${c.usual == null ? "" : `<b class="${yours ? "gold" : ""}">${c.about}%</b><small title="Your share of ${esc(c.of)} this season; the big number is about where this week's plan puts it">usually ${c.usual}%</small>`}</span></div>`;
+  };
+  const kept = ["offense", "defense"].map((s, i) => (chg.kept[i] ? `${dpPlural(chg.kept[i], "part")} of the ${s}` : "")).filter(Boolean).join(" and ");
+  const noShare = chg.rows.every((c) => c.usual == null) ? "Shares show once your team has played enough snaps this season. " : "";
+  const change = `<div><div class="dp-sec"><b>What changes this week</b><small>this game only</small></div>${chg.rows.map(changeRow).join("")}
+    ${noShare || kept ? `<div class="dp-foot" style="padding-top:8px">${noShare}${kept ? `You approved or changed ${kept} on the call sheet: those plays stay when you change this.` : ""}</div>` : ""}
+    ${chg.yours && x.head ? `<div class="dp-btns" style="padding-top:8px"><button class="st-btn small glass" ${wk({ show: { all: "staff" } })}>Back to your coordinators' plan</button></div>` : ""}</div>`;
   const p1 = `<div class="panel">${rest}${change}<div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
     <div><div class="dp-sec"><b>Snap limits</b><small>back from injury or banged up</small></div>${limits || '<div class="dp-foot">Everyone in the two-deep practised in full: no limit needed.</div>'}${x.more_limits ? `<div class="dp-foot">${dpPlural(x.more_limits, "more man", "more men")} on load management after a heavy stretch; give any of them a limit below.</div>` : ""}${limitAdd ? `<div style="padding-top:8px">${limitAdd}</div>` : ""}</div>
     <div><div class="dp-sec"><b>Matchups</b><small>the week's plan against ${esc(x.opp_name)}</small></div>${parts.matchups || ""}</div></div>`;
@@ -878,6 +890,9 @@ document.addEventListener("change", (ev) => {
       break;
     case "dpans":
       dpDo("dp_week_set", { answer: { k: Number(d.k), [d.f]: d.f === "pkg" ? v : v === "staff" ? null : Number(v) } }, el);
+      break;
+    case "dpshow":
+      dpDo("dp_week_set", { show: { k: Number(d.k), to: v === "staff" ? null : Number(v) } }, el);
       break;
     case "dplimit":
       dpDo("dp_week_set", { limit: { id: Number(d.id), n: Number(v) } }, el);

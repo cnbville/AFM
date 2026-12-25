@@ -142,6 +142,32 @@ fn a_second_visit_in_a_week_buys_half_and_the_head_coachs_call_counts_by_his_nam
     }
 }
 
+/// Several places slipping in one month are one memo, a line a place.
+#[test]
+fn the_months_warnings_are_one_memo() {
+    let (mut w, prog, _, _) = world();
+    clean(&mut w, prog);
+    let ph = Holder::Program(prog as u32);
+    let d0 = Date::ymd(2037, 3, 1);
+    standing::day(&mut w, d0);
+    let mut whos: Vec<Who> = (0..w.high_schools.len()).filter_map(|h| people::head_coach_of(&w, h)).collect();
+    whos.dedup();
+    whos.truncate(4);
+    assert!(whos.len() > 1, "{}", whos.len());
+    for &who in &whos {
+        let m = w.ground.entry(who, ph, || crate::world::ground::Memory::new(who, ph, 0.0, d0));
+        (m.points, m.contacts, m.known_since, m.last) = (25.5, 3, Some(d0.add(-30)), d0);
+        w.ground.set_told(who, Level::Known as u8);
+    }
+    standing::day(&mut w, Date::ymd(2037, 4, 1));
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let of: Vec<_> = mails.iter().filter(|m| m.subject.ends_with("slipping")).collect();
+    assert_eq!(of.len(), 1, "{:?}", of.iter().map(|m| &m.subject).collect::<Vec<_>>());
+    println!("{} {:#?}", of[0].subject, of[0].body);
+    assert_eq!(of[0].subject, format!("{} places are slipping", whos.len()));
+    assert_eq!(of[0].body.iter().filter(|b| b.contains("is slipping: ")).count(), whos.len());
+}
+
 #[test]
 fn standing_fades_warns_and_a_pulled_offer_is_held_for_years() {
     let (mut w, prog, _, h) = world();
@@ -368,6 +394,24 @@ fn the_ground_store_saves_and_an_old_file_loads_empty() {
     println!("ground store: {} memories, {} bytes", w.ground.memories.len(), bytes.len());
 }
 
+/// The first place two values differ, and both sides there.
+fn differ(a: &serde_json::Value, b: &serde_json::Value, at: String) -> Option<String> {
+    use serde_json::Value as V;
+    match (a, b) {
+        (V::Object(x), V::Object(y)) if x.len() == y.len() && x.keys().eq(y.keys()) => {
+            x.iter().find_map(|(k, v)| differ(v, &y[k], format!("{at}/{k}")))
+        }
+        (V::Array(x), V::Array(y)) if x.len() == y.len() => {
+            x.iter().zip(y).enumerate().find_map(|(k, (v, u))| differ(v, u, format!("{at}/{k}")))
+        }
+        _ if a == b => None,
+        _ => {
+            let cut = |v: &V| v.to_string().chars().take(400).collect::<String>();
+            Some(format!("{at}: {} against {}", cut(a), cut(b)))
+        }
+    }
+}
+
 /// The world plays the same with the ground on: it only writes its own
 /// store, your inbox, (lane G4) your seat's own file, (lane G7) your
 /// own network's ground people, (lane G5) your seat's scenes and (lane
@@ -443,15 +487,21 @@ fn the_world_plays_the_same_with_the_ground() {
         f.remove("network");
         f.remove("goals");
         // Your seat's own scenes (lane G5): Ground's are yours alone, so
-        // their ids, the scenes and the meeting log are compared below
-        // without them.
-        f.remove("scenes");
-        f.remove("next_scene");
-        f.remove("log");
+        // their ids, the scenes, the meeting log and which of a line's
+        // versions you have heard are compared below without them.
+        for k in ["scenes", "next_scene", "log", "heard", "shown", "said_on"] {
+            f.remove(k);
+        }
+        // A ruling that waits names its scene, whose number moves with
+        // Ground's own scenes.
+        for c in f["cases"].as_array_mut().unwrap() {
+            c.as_object_mut().unwrap().remove("scene");
+        }
         v
     };
     assert!(off.folk.scenes.iter().all(|s| s.kind != crate::world::folk::scene::Kind::Ground));
-    assert!(strip(fp(&on)) == strip(fp(&off)), "the world moved with the ground");
+    let moved = differ(&strip(fp(&on)).into(), &strip(fp(&off)).into(), String::new());
+    assert!(moved.is_none(), "the world moved with the ground: {}", moved.unwrap());
     let (a, b) = (&on.folk.network.contacts, &off.folk.network.contacts);
     assert_eq!(a.len(), b.len());
     for (x, y) in a.iter().zip(b) {

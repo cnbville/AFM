@@ -43,7 +43,7 @@ use std::collections::HashSet;
 
 use super::case::{self, Path, Stage};
 use super::knowers::{self, Tie};
-use super::{Act, Aide, Channel, Knower, Org, Part, Party, Penalty, Verdict};
+use super::{Act, Aide, Channel, Knower, Org, Part, Party, Penalty, Verdict, suspension};
 use crate::calendar::infractions::{self as book, Body, Grade, RuleId as R};
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness};
 use crate::world::World;
@@ -165,6 +165,9 @@ const STRAIGHT: f64 = -1.0;
 /// A staff man still with you who won't tell the truth refuses to answer
 /// instead of lying this share of the time.
 const REFUSE: f64 = 0.06;
+/// The Commission's investigator is back this many days after you refused,
+/// once your school has to sit you until you answer.
+const ASKS_AGAIN: i32 = 7;
 /// How much each man's truthful answer firms up an act, by his part: a
 /// confession nearly proves it, a man who heard of it adds a little.
 fn told(part: Part) -> f64 {
@@ -178,7 +181,7 @@ fn told(part: Part) -> f64 {
 }
 /// At a hearing the committee weighs the proof again: an act investigators
 /// were less sure of than this can fall, the less sure the likelier.
-const CONTEST_HOLDS: f64 = 0.8;
+pub(super) const CONTEST_HOLDS: f64 = 0.8;
 /// The share of NCAA enforcement investigators who are women (proposed).
 const INVESTIGATOR_WOMEN: f64 = 0.5;
 /// Your boss's trust after a finding, by its level, times your part in it;
@@ -704,7 +707,7 @@ fn discipline(w: &mut World, x: Act2, j: usize, k: u32) {
             crate::world::folk::staffing::fire(w, c, "let go after a rules violation");
         }
         Act2::Sit(id, games) => {
-            let until = case::sit_through(w, games);
+            let until = case::sit_through(w, j, games);
             crate::world::folk::rules::sit(
                 w,
                 id,
@@ -814,9 +817,14 @@ fn inquiry(w: &mut World, c: u32, day: Date, title: &str) {
 /// The investigator's interview with you, a share of the way through the
 /// `days` the investigation has left.
 fn interview(w: &mut World, c: u32, days: i32) {
+    let day = w.today.add(((days as f64 * INTERVIEW_AT).round() as i32).clamp(14, days - 1));
+    sit_down(w, c, day);
+}
+
+/// The investigator sits down with you on `day`.
+fn sit_down(w: &mut World, c: u32, day: Date) {
     let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
     let team = Team::College(j);
-    let day = w.today.add(((days as f64 * INTERVIEW_AT).round() as i32).clamp(14, days - 1));
     yours_mut(w, c).interview = Some(day);
     let name = investigator_person(w, c).0;
     let mut s = Scene::new(Kind::Compliance, day, format!("{name} of {} interviews you", asker(w, c)));
@@ -949,7 +957,10 @@ fn your_acts(w: &World, c: u32) -> Vec<u32> {
 
 fn open_interview(w: &mut World, s: &mut Scene) {
     let c = s.a as u32;
-    if stage_of(w, c) != Some(Stage::Investigation) || !plays(w, c) || yours(w, c).is_some_and(|y| y.said.is_some()) {
+    let said = yours(w, c).and_then(|y| y.said);
+    // You refused, and your school sits you until you answer.
+    let again = said == Some(Said::Refused) && suspension::must_answer(w, c);
+    if stage_of(w, c) != Some(Stage::Investigation) || !plays(w, c) || said.is_some() && !again {
         s.narrate("The investigation moved on before the investigator sat down with you.");
         return s.end();
     }
@@ -959,7 +970,11 @@ fn open_interview(w: &mut World, s: &mut Scene) {
         "{name}, an investigator from {}, sits across the table. The school's counsel sits beside you.",
         if commission { "the College Sports Commission" } else { "the NCAA's enforcement staff" }
     ));
-    s.them(&name, format!("Coach, thank you for your time. We're looking into {}.", case_words(w, c)), None);
+    if again {
+        s.them(&name, "Coach, last time you wouldn't answer. The school has to sit you until you do.", None);
+    } else {
+        s.them(&name, format!("Coach, thank you for your time. We're looking into {}.", case_words(w, c)), None);
+    }
     let mine = your_acts(w, c);
     if mine.is_empty() {
         let (ask, hint) = if any_on_your_watch(w, c) {
@@ -998,7 +1013,9 @@ fn open_interview(w: &mut World, s: &mut Scene) {
         "\"I won't answer that.\"",
         "Refuse",
         "cold",
-        if commission {
+        if suspension::must_answer(w, c) {
+            "Refusing is failure to cooperate, its own Level I with the NCAA, and the school has to sit you out of games until you answer."
+        } else if commission {
             "Refusing is failure to cooperate: it goes to the NCAA as its own Level I."
         } else {
             "Refusing is failure to cooperate: its own Level I, on the record."
@@ -1023,7 +1040,37 @@ fn answer_interview(w: &mut World, s: &mut Scene, code: u32) {
         Said::Denied => format!("You tell {} you knew nothing of it.", p.him()),
         Said::Refused => format!("You refuse to answer, and {} writes that down.", p.he()),
     });
+    if said != Said::Refused {
+        suspension::answered(w, c);
+    } else if let (true, Some(h)) = (suspension::must_answer(w, c), your_coach(w)) {
+        suspension::until_he_answers(w, c, h);
+        s.outcome.push("The school sits you until you answer.".into());
+        let left = w.infractions.cases[c as usize].steps.as_ref().map_or(0, |x| w.today.days_to(x.next));
+        if left > ASKS_AGAIN {
+            sit_down(w, c, w.today.add(ASKS_AGAIN));
+        }
+    }
     s.end();
+}
+
+/// What a man says in his interview: the truth by his part, his honesty,
+/// his loyalty while he is `inside` and what else leans on him, else a
+/// denial, or now and then a staff man's refusal.
+fn answers(m: &Makeup, part: Part, inside: bool, lean: f64, staff: bool, (s, key): (u64, u64)) -> Said {
+    let loyal = if inside { LOYAL * Makeup::z(m.loyalty) } else { 0.0 };
+    let z = truth_base(part) + HONEST * Makeup::z(m.honesty) + lean - loyal;
+    if key_uniform(s, key) < 1.0 / (1.0 + (-z).exp()) {
+        Said::Truth
+    } else if staff && key_uniform(s ^ 0x1, key) < REFUSE {
+        Said::Refused
+    } else {
+        Said::Denied
+    }
+}
+
+/// Whether another school's coach, still there, refuses the investigators.
+pub(super) fn refuses(w: &World, who: Party, part: Part, s: u64) -> bool {
+    answers(&knowers::makeup_of(w, who), part, true, 0.0, true, (s, knowers::key_of(who))) == Said::Refused
 }
 
 /// The investigation ends at your program: every man who knows of an act
@@ -1058,29 +1105,20 @@ pub(crate) fn interviews(w: &mut World, c: u32) -> bool {
                 }
                 let m = knowers::makeup_of(w, p);
                 let inside = t == Tie::Inside;
-                let mut z = truth_base(part) + HONEST * Makeup::z(m.honesty);
-                z += match t {
+                let mut lean = match t {
                     Tie::Sour => SOUR,
                     Tie::Gone => GONE,
                     _ => 0.0,
                 };
                 if inside {
-                    z -= LOYAL * Makeup::z(m.loyalty);
-                    z += match word {
+                    lean += match word {
                         Some(Word::Cooperate) => COOPERATE,
                         Some(Word::Straight) => STRAIGHT,
                         None => 0.0,
                     };
                 }
-                let truth = 1.0 / (1.0 + (-z).exp());
                 let key = (c as u64) << 40 ^ (k as u64) << 16 ^ knowers::key_of(p);
-                let said = if key_uniform(s, key) < truth {
-                    Said::Truth
-                } else if inside && staff(p) && key_uniform(s ^ 0x1, key) < REFUSE {
-                    Said::Refused
-                } else {
-                    Said::Denied
-                };
+                let said = answers(&m, part, inside, lean, inside && staff(p), (s, key));
                 men.push(Answer { who: p, act: k, part, inside, said });
             }
         }
@@ -1239,10 +1277,13 @@ fn agree(w: &World) -> Path {
 /// The path at your program: the one you picked, else the school agrees to
 /// the facts.
 pub(crate) fn path(w: &World, c: u32) -> Option<Path> {
+    let its = super::commission_seat::its(w, c);
+    // The road a school took before the Commission stands, yours or not.
+    let taken = w.infractions.cases[c as usize].steps.as_ref().and_then(|s| s.path).filter(|_| its);
     if !plays(w, c) {
-        return None;
+        return taken;
     }
-    let agrees = if super::commission_seat::its(w, c) { Path::Accepted } else { agree(w) };
+    let agrees = if its { taken.unwrap_or(Path::Accepted) } else { agree(w) };
     Some(yours(w, c).and_then(|y| y.path).unwrap_or(agrees))
 }
 
@@ -1594,10 +1635,11 @@ fn candidates(w: &World, j: usize) -> Vec<usize> {
     v
 }
 
-/// Your suspension in a case: its place in the penalties and the games.
-fn suspension(w: &World, c: u32) -> Option<(usize, u8)> {
+/// The ruling's suspension of you in a case: its place in the penalties
+/// and the games.
+fn your_games(w: &World, c: u32) -> Option<(usize, u8)> {
     w.infractions.cases[c as usize].penalties.iter().enumerate().find_map(|(n, p)| match p {
-        Penalty::Suspension { games, .. } => Some((n, *games)),
+        Penalty::Suspension { games, by: suspension::By::Ruling, .. } => Some((n, *games)),
         _ => None,
     })
 }
@@ -1649,7 +1691,7 @@ fn answer_decision(w: &mut World, s: &mut Scene, code: u32) {
     if (651..=653).contains(&code) {
         let list = candidates(w, j);
         if let Some(&man) = list.get((code - 651) as usize)
-            && let Some((n, _)) = suspension(w, c)
+            && let Some((n, _)) = your_games(w, c)
             && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[c as usize].penalties[n]
         {
             *interim = Some(man);
@@ -1685,7 +1727,7 @@ fn answer_decision(w: &mut World, s: &mut Scene, code: u32) {
         }
     }
     let list = candidates(w, j);
-    match suspension(w, c) {
+    match your_games(w, c) {
         Some((_, games)) if !list.is_empty() => {
             s.them(
                 &bname,
@@ -1879,11 +1921,11 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         INQUIRY => s.outcome.push("Nobody tells the staff anything: each man answers as he would.".into()),
         INTERVIEW => {
-            if stage_of(w, c) == Some(Stage::Investigation)
-                && plays(w, c)
-                && yours(w, c).is_none_or(|y| y.said.is_none())
-            {
+            let said = yours(w, c).and_then(|y| y.said);
+            let again = said == Some(Said::Refused) && suspension::must_answer(w, c);
+            if stage_of(w, c) == Some(Stage::Investigation) && plays(w, c) && (said.is_none() || again) {
                 yours_mut(w, c).said = Some(Said::Truth);
+                suspension::answered(w, c);
                 s.outcome.push("You sat for it with the school's counsel and answered what was asked.".into());
             }
         }

@@ -546,7 +546,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Fixed along the way, no question:** every family call says why, "Heard as" shows a recruit's promise, "unranked" is read as his ranking, one name for one speaker.
 - **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
 - **Proposed, not confirmed:** every size and lanes WA1-WA5.
-- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 (items 6 and 7: parents, guardians, the caller on the line and agents speak as themselves; real standing on every card) on 2026-12-10; its choices in the spec's section 13, proposed, not confirmed. WA4 (items 1 to 5 for your players, one on one and in a room of them) on 2026-12-10; its choices in the spec's section 12, proposed, not confirmed. WA3 (item 8: honesty that costs you builds a recruit's trust) on 2026-12-11; its choices in the spec's section 14, proposed, not confirmed. WA5 not built.
+- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 (items 6 and 7: parents, guardians, the caller on the line and agents speak as themselves; real standing on every card) on 2026-12-10; its choices in the spec's section 13, proposed, not confirmed. WA4 (items 1 to 5 for your players, one on one and in a room of them) on 2026-12-10; its choices in the spec's section 12, proposed, not confirmed. WA3 (item 8: honesty that costs you builds a recruit's trust) on 2026-12-11; its choices in the spec's section 14, proposed, not confirmed. WA5 (items 1 to 5 for staff, bosses, boosters, agents, GMs and the press) on 2026-12-24; its choices in the spec's section 15, proposed, not confirmed. Every lane is built.
 
 ## 41. Promises in your own words (thread "Design free-form custom promises", 2026-12-05/06)
 
@@ -744,6 +744,39 @@ What comes from the count and what is Claude's (proposed, not confirmed): `docs/
 - Your staff's plan at a position never keeps a ready recruit out of a class with places: it is guidance, and the head coach decides. On its own your staff goes up to two men past it for one above everyone still open on your board, as AI staffs do; the size is proposed, not confirmed.
 - Cain, 2026-12-23: "make it so that i cna press "More -> Force Sign" so i can immedaitely open up a spot irregardless of the other persons "wait"". It takes a ready recruit's yes at once, past the plan or a full class, never a man who isn't ready. The man keeps his place through signing day, nobody else loses his for him, and the roster limit still binds in the season.
 - The rule of 2026-12-01 stands for your staff on its own: no commitment past the class.
+
+## 61. The option offense (thread "Make service academies run the option", 2026-12-24)
+
+- Cain, 2026-12-24: "agree on all", to the design in `docs/design/option-offense.md` and its two questions.
+- Build it as described, in three steps in order: the plays (OP1), coaches and recruiting (OP2), the screens (OP3).
+- The service academies in existing saves switch too, at the next spring install, with the players they have.
+- Sizes are proposed, not confirmed, until measured.
+
+## 62. The spring game (thread "Design a real spring game", 2026-12-24)
+
+- Cain, 2026-12-24, 19:12 UTC: "agree on all" to the design in `docs/design/spring-game.md` and its three questions: a real game on the engine with your own split, rules and held-out men, a crowd, recruits and standouts, and every FBS and FCS program on its own date.
+- You can skip it from 2026. This replaces GR55's 2027 for the spring game.
+- An FBS spring game against another school joins the calendar's fixed list as item 16, by a yearly vote from 2028.
+- It is built after Gen 2 (PR 1483) and after the two-period spring practice fix. A snap counts like any scrimmage snap, with no extra growth. Sizes proposed, not confirmed.
+
+## 63. The NFL scouting season (thread "Design the NFL scouting season", 2026-12-24)
+
+Cain, 2026-12-24, to all four: "agree on all". The design is `docs/design/nfl-ground.md`; sizes are proposed, not confirmed.
+
+1. NFL scouting gets its own Ground, laid out like college's: map, weekly meeting, leads, goals.
+2. You always make the pick, also at a club where the GM has the final say (Q1 of 2026-10-10 stands: GM and head coach in one). His line on day one gets corrected.
+3. Your scouting season is judged at the final cuts. The three-year look-back stays.
+4. You argue your case live in the April meeting, with the one or two men most against it.
+5. The screens are Cain's own Detroit mock-ups as they are ("there should already be mock ups"); only what they don't show gets drawn. Each build lane gets its own thread.
+
+## 64. The coordinator's desk (thread "Design the coordinator's desk", 2026-12-24)
+
+Cain, 2026-12-24, 20:01 UTC, to all four: "yes". The design is `docs/design/coordinator-desk.md`; sizes are proposed, not confirmed.
+
+1. A head coach who calls your side himself keeps the calls when you are his coordinator. You build the plan. Until now a coordinator seat always called its side.
+2. NFL coordinators get the desk in the same build, without recruiting.
+3. College position coaches get it too: their room, numbers and goals, no call sheet.
+4. The screen follows the mock-up (https://claude.ai/artifact/KkuyhU4xZ8V4ecacAqzH75).
 
 ## Superseded decisions
 

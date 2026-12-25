@@ -434,14 +434,17 @@ fn standing(w: &mut World, c: u32, given: &[Penalty], v: Option<&Verdict>) -> Ve
                 (to > from).then_some(Penalty::ShowCause { coach, years: (to - from) as u32, until: to, head })
             }
             // Out for games of a season not begun.
-            Penalty::Suspension { program, season: s, interim, games, coach } if now < Date::ymd(s, 9, 1) => {
+            Penalty::Suspension { program, season: s, interim, games, coach, from, served, by }
+                if now < Date::ymd(s, 9, 1) =>
+            {
                 let n = match (v, &new) {
                     (Some(v), Some(r)) if v.hc_charged.is_some() => {
                         (u(0x8, r.suspension) * SEASON_GAMES).round().clamp(1.0, SEASON_GAMES) as u8
                     }
                     _ => 0,
                 };
-                (n > 0).then_some(Penalty::Suspension { program, season: s, interim, games: n.min(games), coach })
+                let games = n.min(games);
+                (n > 0).then_some(Penalty::Suspension { program, season: s, interim, games, coach, from, served, by })
             }
             Penalty::Ineligible { player, through, .. } if through >= now => {
                 let held =
@@ -581,11 +584,7 @@ fn lift(w: &mut World, touched: &[u32], log: &mut Reviewed) {
     }
     // The season on, when its postseason is still to come, reads who is
     // out from its own list.
-    if let Some(cs) = w.college.as_mut().filter(|cs| cs.year >= postseason) {
-        for (j, b) in cs.banned.iter_mut().enumerate() {
-            *b = w.programs[j].era.banned(cs.year);
-        }
-    }
+    close_season(w);
     for c in coaches {
         let to = orders.get(&c).copied();
         let co = &mut w.coaches[c];

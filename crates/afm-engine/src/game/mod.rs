@@ -16,15 +16,18 @@ pub mod flow;
 pub mod fouls;
 pub mod garbage;
 pub mod geom;
+pub mod groups;
 pub mod guess;
 pub mod guide;
 pub mod kicking;
 pub mod live;
+pub mod option;
 pub mod playbook;
 pub mod pose;
 pub mod pull;
 #[cfg(any(test, feature = "engine-reads"))]
 pub mod reads;
+pub mod repeat;
 pub mod replay;
 pub mod roster;
 pub mod roster_fit;

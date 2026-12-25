@@ -270,6 +270,11 @@ pub struct LeagueMen {
     /// the level's: the safeties' shell lean sits about them.
     #[serde(default)]
     hit: Vec<f32>,
+    /// The mean ratings of the teams' long snappers (`Attr::ALL` order), the
+    /// best snapper each lists: a kick's wall reads its snapper about them.
+    /// Empty in a table from before it kept them.
+    #[serde(default)]
+    snapper: Vec<f32>,
 }
 
 /// A league's typical men being summed, team by team in the league's order,
@@ -282,6 +287,7 @@ pub struct LeagueSum {
     n: [u32; SLOTS],
     body: Vec<(f64, u32)>,
     hit: [(f64, u32); 2],
+    snapper: (Vec<f64>, u32),
     teams: u32,
 }
 
@@ -302,6 +308,17 @@ impl LeagueSum {
             }
             row[ROW - 1] += p.weight;
             self.n[s as usize] += 1;
+        }
+        let snapper = players
+            .iter()
+            .filter(|p| p.position == Position::LS)
+            .max_by(|a, b| a.a(Attr::LongSnapping).total_cmp(&b.a(Attr::LongSnapping)).then(b.id.cmp(&a.id)));
+        if let Some(p) = snapper {
+            self.snapper.0.resize(ROW - 1, 0.0);
+            for a in Attr::ALL {
+                self.snapper.0[a.index()] += p.a(a);
+            }
+            self.snapper.1 += 1;
         }
         for p in players {
             let b = &mut self.body[p.position.index()];
@@ -357,7 +374,8 @@ impl LeagueSum {
                 (v, m) => (v / m as f64) as f32,
             })
             .collect();
-        LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit }
+        let snapper = self.snapper.0.iter().map(|v| (v / self.snapper.1 as f64) as f32).collect();
+        LeagueMen { men, cols: ROW as u16, teams: self.teams, weight, hit, snapper }
     }
 }
 
@@ -381,6 +399,15 @@ impl LeagueMen {
         }
     }
 
+    /// The typical long snapper's rating (None for a table from before it
+    /// kept him, or a league with none).
+    pub fn snapper_at(&self, a: Attr) -> Option<f64> {
+        if self.cols as usize != ROW {
+            return None;
+        }
+        self.snapper.get(a.index()).map(|&v| v as f64)
+    }
+
     /// The typical man's number in a feature at a slot (None for a table
     /// from before a new rating).
     pub fn get(&self, slot: Slot, f: u8) -> Option<f64> {
@@ -389,6 +416,15 @@ impl LeagueMen {
         }
         let c = if f == WEIGHT { ROW - 1 } else { f as usize };
         self.men.get(slot as usize * ROW + c).map(|&v| v as f64)
+    }
+
+    /// The Discipline of the league's typical starter: the mean over the men
+    /// who play most snaps, without the fullback and the second and third
+    /// tight ends (`Crew::standard`).
+    pub fn discipline(&self) -> Option<f64> {
+        let on = Slot::ALL.into_iter().filter(|s| !matches!(s, Slot::Fb | Slot::Te2 | Slot::Te3));
+        let men: Option<Vec<f64>> = on.map(|s| self.get(s, Attr::Discipline.index() as u8)).collect();
+        men.map(|m| m.iter().sum::<f64>() / m.len() as f64)
     }
 }
 
@@ -612,6 +648,18 @@ impl OffFit {
             f.group[g] = [value(&dev, Cell::Group(g, false)), value(&dev, Cell::Group(g, true))];
         }
         f
+    }
+
+    /// How much more these men gain running than throwing: the mean of the
+    /// runs the table prices less the mean of the passes. A run the table
+    /// has no row for yet (the midline and the rocket toss, option offense
+    /// OP1) says nothing of the men, so it isn't counted as a zero.
+    pub fn runs_over_passes(&self) -> f64 {
+        let priced = |k: &usize| !table().cells[Cell::Run(*k).id()].is_empty();
+        let runs: Vec<f64> = (0..RUN_N).filter(priced).map(|k| self.run[k] as f64).collect();
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let passes = self.pass.map(|x| x as f64);
+        mean(&runs) - mean(&passes)
     }
 
     /// A group's runs or passes (zero for a group the table doesn't weigh).

@@ -73,6 +73,20 @@ pub fn depth_slots(pos: Position) -> DepthSlots {
     DepthSlots { starters, rotation, roster }
 }
 
+/// The same places in an offense that runs the option from the flexbone:
+/// the fullback and two slotbacks start, with a man behind each, beside two
+/// split ends. Every other spot, and every other offense, has the typical
+/// places (`depth_slots`). `world::systems::Installed::places` and
+/// `game::roster::GameTeam::places` pick between the two.
+pub fn option_slots(pos: Position) -> DepthSlots {
+    let typical = depth_slots(pos);
+    match pos {
+        Position::RB => DepthSlots { starters: 3, rotation: 3, ..typical },
+        Position::WR => DepthSlots { starters: 2, rotation: 2, ..typical },
+        _ => typical,
+    }
+}
+
 /// The chance a man on a 53 in September is on no club's the next September,
 /// by his age against the age men at his position walk away
 /// (`career::retire_age`): about one in five until two years short of it,
@@ -204,6 +218,25 @@ pub fn starter_lines(teams: &[Team]) -> [f64; POSITION_COUNT] {
         v.sort_by(f64::total_cmp);
         v.get(v.len() / 2).copied().unwrap_or(crate::career::STARTER_LINE)
     })
+}
+
+/// The league's middle man at each backup place at each position, best
+/// first: the lines a club reads its own depth against
+/// (`career::depth_need`).
+pub fn depth_lines(teams: &[Team]) -> Vec<Vec<f64>> {
+    Position::ALL
+        .map(|pos| {
+            let slots = depth_slots(pos);
+            let held: Vec<Vec<(f64, u32)>> = teams.iter().map(|t| t.roster_ratings(pos)).collect();
+            (slots.starters..slots.roster)
+                .map(|k| {
+                    let mut v: Vec<f64> = held.iter().filter_map(|h| h.get(k)).map(|x| x.0).collect();
+                    v.sort_by(f64::total_cmp);
+                    v.get(v.len() / 2).copied().unwrap_or(0.0)
+                })
+                .collect()
+        })
+        .to_vec()
 }
 
 /// Age at which a background veteran at a position typically leaves the game.

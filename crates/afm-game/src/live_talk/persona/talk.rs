@@ -434,7 +434,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             // A coach has no sign of his own in the room's list (GM3): his
             // face is GM5's `faces`.
             if let Some(r) = &read {
-                vc_c.room = room_words(r, Them::Coach(c));
+                vc_c.room = room_words(r, c);
             }
             (c, vc_c, t_c, plain)
         });
@@ -528,7 +528,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             let mut rest: Vec<Queued> = Vec::new();
             let (vc, t, plain, notes) = match coach {
                 Some((c, vc_c, t_c, plain)) => {
-                    rest.push(Queued { vc, t, plain: None, hears: Some(Them::Coach(c)), notes });
+                    rest.push(Queued { vc, t, plain: None, hears: Some(c), notes });
                     (vc_c, t_c, Some(plain), Vec::new())
                 }
                 None => {
@@ -1073,6 +1073,10 @@ mod weighed_tests;
 mod weigh_yours_tests;
 
 #[cfg(test)]
+#[path = "weigh_around_tests.rs"]
+pub(crate) mod weigh_around_tests;
+
+#[cfg(test)]
 #[path = "wrap_tests.rs"]
 mod wrap_tests;
 
@@ -1083,6 +1087,10 @@ mod goals_tests;
 #[cfg(test)]
 #[path = "commit_tests.rs"]
 mod commit_tests;
+
+#[cfg(test)]
+#[path = "argument_tests.rs"]
+mod argument_tests;
 
 #[cfg(test)]
 #[path = "replay_tests.rs"]

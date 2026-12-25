@@ -2,8 +2,10 @@
 //! gap 6). At every stop it looks at your team and tells what changed
 //! since its last look: your games with your record after each, players
 //! out for weeks, players who entered the portal, left or joined, the men
-//! on your staff who came and went, and your job (your deal, the interim
-//! tag, your athletic director). All at `Weight::Recap`: when you are
+//! on your staff who came and went, your job (your deal, the interim
+//! tag, your athletic director) and your own recruiting targets who chose
+//! another school (Next for you stands for those, `News::gear`). All at
+//! `Weight::Recap`: when you are
 //! there the game page, the roster and the letters already show it; when
 //! you were away the recap is the one place that does.
 //!
@@ -14,6 +16,7 @@
 use super::{Group, News, tell};
 use crate::calendar::Date;
 use crate::world::folk::{Team, claims};
+use crate::world::front_office::college::{Standing, standing};
 use crate::world::{Stage, World};
 
 /// How long a man is out before the recap names him: four weeks for
@@ -52,6 +55,11 @@ pub struct Seen {
     pub deal: Option<i32>,
     pub interim: bool,
     pub boss: String,
+    /// The recruits and transfers you work yourself, by id, and whether
+    /// each was committed to you (`targets`). None in a save from before it
+    /// was kept: the first look tells nothing.
+    #[serde(default)]
+    pub targets: Option<Vec<(u32, bool)>>,
 }
 
 /// Looks at your team and tells what changed since the last look.
@@ -67,6 +75,11 @@ pub fn watch(w: &mut World) {
     let now = look(w, team, prev.as_ref());
     if let Some(prev) = &prev {
         for n in compare(w, prev, &now) {
+            tell(w, n);
+        }
+        if let Team::College(p) = team
+            && let Some(n) = super::selection::news(w, p).or_else(|| super::selection::late(w, p))
+        {
             tell(w, n);
         }
     }
@@ -147,6 +160,57 @@ fn out_days(w: &World, i: usize) -> Option<(i32, String)> {
     })
 }
 
+/// Whose choice stops you (proposed, not confirmed): on your board, the
+/// targets you give your own time (`Target::priority`) who hold your offer,
+/// and any recruit committed to you; in the portal, a man with your offer
+/// you called, hosted or promised a role. The rest of a board of a hundred
+/// offers is your staff's: their memos say it, and June would stop every day.
+/// Only the ones still to choose, or yours.
+fn targets(w: &World, p: usize) -> Vec<(u32, bool)> {
+    let desk = &w.front_office.college;
+    if desk.program != Some(p) {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for t in desk.board.iter().filter(|t| t.offered.is_some() && t.pulled.is_none()) {
+        let Some(i) = w.person_at(t.id) else { continue };
+        match standing(&w.programs, &w.people[i], p) {
+            Standing::CommittedHere => out.push((t.id, true)),
+            Standing::Open if t.priority => out.push((t.id, false)),
+            _ => {}
+        }
+    }
+    for t in desk.portal.iter().filter(|t| t.offered.is_some() && !t.settled) {
+        let worked = t.called.is_some() || !t.visits.is_empty() || t.promise.is_some();
+        if worked && w.person_at(t.id).is_some_and(|i| w.people[i].cal.portal.is_some()) {
+            out.push((t.id, false));
+        }
+    }
+    out
+}
+
+/// The school a man you were after chose, when it isn't yours: None while
+/// he is still open, chose you, or you pulled your offer.
+fn chose(w: &World, p: usize, id: u32) -> Option<usize> {
+    let desk = &w.front_office.college;
+    let who = &w.people[w.person_at(id)?];
+    if let Some(t) = desk.board.iter().find(|t| t.id == id) {
+        if t.pulled.is_some() {
+            return None;
+        }
+        return match standing(&w.programs, who, p) {
+            Standing::CommittedElsewhere => who.cal.commit.map(|c| c.0),
+            Standing::SignedElsewhere => who.cal.signed.map(|s| s.program),
+            _ => None,
+        };
+    }
+    let t = desk.portal.iter().find(|t| t.id == id)?;
+    (who.cal.portal.is_none() && who.stage == Stage::College)
+        .then_some(who.college)
+        .flatten()
+        .filter(|&c| c != p && c != t.from)
+}
+
 fn look(w: &World, team: Team, prev: Option<&Seen>) -> Seen {
     let roster_ix = crate::world::counts::roster(w, team);
     // A man's place is read once a day: the same day's look keeps it.
@@ -194,6 +258,10 @@ fn look(w: &World, team: Team, prev: Option<&Seen>) -> Seen {
             Team::College(p) => w.programs[p].ad.as_ref().map_or_else(String::new, |a| a.name.clone()),
             _ => String::new(),
         },
+        targets: Some(match team {
+            Team::College(p) => targets(w, p),
+            _ => Vec::new(),
+        }),
     }
 }
 
@@ -202,6 +270,9 @@ fn gone_to(w: &World, team: Team, id: u32) -> String {
     let Some(i) = crate::world::folk::person(w, id) else { return "Done with football.".to_string() };
     let p = &w.people[i];
     if p.stage == Stage::Done {
+        if let Some(e) = crate::world::career_end::ended(w, id) {
+            return format!("{}.", crate::text::upper_first(&e.why()));
+        }
         return "Done with football.".to_string();
     }
     match claims::team_of(w, i) {
@@ -250,7 +321,7 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
             std::cmp::Ordering::Less => "Lost to",
             std::cmp::Ordering::Equal => "Tied",
         };
-        let place = if side == 0 { "at home" } else { "on the road" };
+        let place = w.game_setting(g, side);
         let mut n = News::new(w, format!("game:{k}"), Group::Results, format!("[[g:{k}|{verb} {opp}, {us}-{them}]]"))
             .note(format!("{}, {place}.", record_through(w, team, k)))
             .about(3, k as u32);
@@ -286,6 +357,33 @@ fn compare(w: &World, prev: &Seen, now: &Seen) -> Vec<News> {
             .rank(rank(m))
             .about(0, id),
         );
+    }
+    // Your own targets who chose another school.
+    if let Team::College(p) = team {
+        for &(id, ours) in prev.targets.iter().flatten() {
+            let (Some(to), Some(i)) = (chose(w, p, id), crate::world::folk::person(w, id)) else { continue };
+            let m = &w.people[i];
+            let stars = crate::world::recruiting::recruiting_stars(m);
+            let kind = if m.stage == Stage::HighSchool && stars > 0 {
+                format!("{}, {stars}-star", m.player.position.name())
+            } else {
+                m.player.position.name().to_string()
+            };
+            let who = format!("{} ({kind})", player_link(id, &m.name));
+            let school = w.program_name(to);
+            let (line, note) = if ours {
+                (format!("{who} flipped from you to {school}"), "He was committed to you.")
+            } else {
+                (format!("{who} chose {school}"), "One of your own targets, with your offer in hand.")
+            };
+            out.push(
+                News::new(w, format!("missed:{id}:{}", today.0), Group::Missed, line)
+                    .note(note)
+                    .short(format!("{} to {school}", player_link(id, &m.name)))
+                    .about(0, id)
+                    .gear(),
+            );
+        }
     }
     // Into the portal, and off the roster (one line a man: leaving takes
     // over his portal line).

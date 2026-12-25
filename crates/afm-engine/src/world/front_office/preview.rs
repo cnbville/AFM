@@ -45,7 +45,7 @@ pub struct DutyPreview {
 const AHEAD: i32 = 14;
 
 fn last(name: &str) -> &str {
-    name.split_whitespace().last().unwrap_or(name)
+    crate::world::names::surname_of(name)
 }
 
 /// The anchor days a duty acts on, with what happens then.
@@ -91,7 +91,9 @@ fn dated(w: &World, d: Duty) -> Vec<(Date, String)> {
             add(y.signing_day, "Signing day.");
         }
         Duty::Visits => {
-            add(y.junior_days.0, "Junior days begin.");
+            for (first, _) in crate::calendar::junior_spans(w.calendar_division(), y.season) {
+                add(first, "Junior days begin.");
+            }
             add(y.official_visits_from, "Official visits open.");
         }
         Duty::Portal => {

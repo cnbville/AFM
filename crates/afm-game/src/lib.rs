@@ -62,7 +62,9 @@ pub mod lane_money;
 pub mod lane_paths;
 pub mod lane_people;
 pub mod lane_planned;
+pub mod lane_pools;
 pub mod lane_portalday;
+pub mod lane_portraits;
 pub mod lane_race;
 pub mod lane_ratings;
 mod lane_roster_count;
@@ -77,10 +79,12 @@ pub mod lane_views;
 pub mod live_talk;
 pub mod memory;
 pub mod notebook;
+pub mod papers;
 pub mod quick_filter;
 pub mod reads;
 pub mod road;
 pub mod setup;
+pub mod studio;
 pub mod tallies;
 pub mod truth;
 pub mod versions;
@@ -99,6 +103,14 @@ pub struct Game {
     pub home: PathBuf,
     /// The save file this career was last saved to or loaded from.
     pub save_path: Option<PathBuf>,
+    /// The save Save may write over without asking, as this career read or
+    /// wrote it (`career_save.rs`).
+    pub ours: Option<files::Seen>,
+    /// Which save your notebook and depth chart plan are beside (`papers.rs`).
+    pub papers: papers::Papers,
+    /// Files read or written whole since the game started, and files that
+    /// wouldn't read (`files::Known`).
+    pub known: files::Known,
     /// A world being built or downloaded beside the game.
     pub job: jobs::Shared,
     /// Live talks: the API key (in memory only), the client, this month's
@@ -117,6 +129,9 @@ pub struct Game {
     /// Your men's five-season forecasts, worked out beside the game while
     /// the truth switch is on (`forecast.rs`).
     pub forecast: forecast::Shared,
+    /// A press of Next for you the screen is watching
+    /// (`lane_core::for_you`).
+    pub gear: Option<lane_core::for_you::Going>,
 }
 
 pub type Reply = Result<Value, String>;
@@ -147,6 +162,9 @@ impl Game {
             world: None,
             home,
             save_path: None,
+            ours: None,
+            papers: Default::default(),
+            known: Default::default(),
             job: Default::default(),
             ai,
             autosave: Default::default(),
@@ -154,7 +172,27 @@ impl Game {
             undo: None,
             undo_token: 0,
             forecast: Default::default(),
+            gear: None,
         }
+    }
+
+    /// Before a file is opened over the career you have open: two full worlds
+    /// don't fit in memory, so the career goes before the new file is read
+    /// (`load`). If it holds days no save has, the file is read through first,
+    /// and one that won't open leaves the career as it is.
+    pub(crate) fn keep_unless_readable(&mut self, cmd: &str, args: &Value) -> Result<(), String> {
+        let Some(path) = args.get("path").and_then(Value::as_str).map(PathBuf::from) else { return Ok(()) };
+        let career = self.world.as_ref().is_some_and(|w| w.career.is_some());
+        if !matches!(cmd, "open_world" | "load" | "play_on")
+            || !career
+            || !self.autosave.owed()
+            || jobs::handoff_path().is_some_and(|p| p == path)
+        {
+            return Ok(());
+        }
+        self.known.opens(&path).map_err(|e| {
+            format!("Could not open {}: {}. Your career is still open.", path.display(), e.trim_end_matches('.'))
+        })
     }
 
     fn w(&self) -> Result<&World, String> {
@@ -211,7 +249,17 @@ impl Game {
         // table between two walks. A speed switch: every walk finds the same
         // men either way.
         let table = (!big::TIME.contains(&cmd)).then(afm_engine::world::scan::Use::on);
+        // Anything else that moves the clock or opens a world ends a press
+        // of Next for you still under way.
+        if cmd != "continue" && (autosave::plays_days(cmd) || TABLE_FRESH.contains(&cmd)) {
+            self.gear = None;
+        }
         let mut r = self.run(cmd, args);
+        // A slice of a watched Next for you: the days play on at once, so
+        // what follows a stop you stand at waits for that stop.
+        if r.as_ref().is_ok_and(|v| v["going"] == json!(true)) {
+            return r;
+        }
         // After the days play or a world opens, the table is brought up to
         // date while the people are still in memory, so the next screen
         // reads only the rows. What follows the command (the guided week,
@@ -243,6 +291,28 @@ impl Game {
         // The forecasts (truth switch on): the day's run, and the pages' read.
         forecast::after(self, cmd, &mut r);
         r
+    }
+
+    /// A slice of a watched press of Next for you, or its end (`stop`): where
+    /// it is while it plays on, the stop's own answer once it stands.
+    fn play_gear(&mut self, mut g: lane_core::for_you::Going, stop: bool) -> Reply {
+        self.autosave.finish_first();
+        let w = self.wm()?;
+        let from = g.from();
+        let filed = std::mem::take(&mut g.filed);
+        let stood = if stop {
+            g.stop(w)
+        } else if let Some(s) = g.play(w) {
+            s
+        } else {
+            let at = g.at(w);
+            g.filed = filed;
+            self.gear = Some(g);
+            return Ok(at);
+        };
+        let mut r = views::stopped(w, from, &filed);
+        lane_core::for_you::card(w, &mut r, &stood, true, from);
+        Ok(r)
     }
 
     fn run(&mut self, cmd: &str, args: &Value) -> Reply {
@@ -281,14 +351,14 @@ impl Game {
                     ..d
                 }));
                 self.save_path = None;
+                self.ours = None;
                 self.autosave.reset();
                 if let Some(w) = self.world.as_mut() {
                     world_log::on_open(&self.home, w, None);
                     tallies::on_open(&self.home, w, None);
                 }
                 lane_faces::on_open(self);
-                notebook::on_open(&self.home);
-                depth_plan::on_open(&self.home);
+                papers::on_open(self);
                 Ok(json!({ "built": true }))
             }
             // A full world built on this machine, into the library (hours).
@@ -308,6 +378,7 @@ impl Game {
             // stays in the library as its own world (minutes, beside the game).
             "play_on" => {
                 let path = PathBuf::from(args.get("path").and_then(Value::as_str).ok_or("Missing path.")?);
+                self.keep_unless_readable(cmd, args)?;
                 // A played-on world still kept in memory goes first.
                 let _ = jobs::take_handoff(std::path::Path::new(""));
                 let name = jobs::play_on(&self.job, &self.home.join("worlds"), &path)?;
@@ -316,6 +387,7 @@ impl Game {
                 self.autosave.reset();
                 self.world = None;
                 self.save_path = None;
+                self.ours = None;
                 Ok(json!({ "name": name }))
             }
             "online_worlds" => jobs::online(&self.home.join("worlds")),
@@ -334,6 +406,7 @@ impl Game {
             }
             "open_world" | "load" => {
                 let path = args.get("path").and_then(Value::as_str).ok_or("Missing path.")?;
+                self.keep_unless_readable(cmd, args)?;
                 // A world the play-on just wrote is still in memory.
                 let handed = jobs::take_handoff(std::path::Path::new(path));
                 // The last world goes first, with its log's writer (and any
@@ -342,11 +415,14 @@ impl Game {
                 // the career or world you had open was still in memory held
                 // two, 12 GB, which an 8 GB Mac can't give (the save "won't
                 // load"). The screens ask you to close the open career first
-                // (`leaveCareer`), and a file that can't be read leaves no
-                // world open, which they show as the start page.
+                // (`leaveCareer`). Days not saved are kept by reading the
+                // new file through first (above); past that, a file that
+                // can't be read leaves no world open, which the screens show
+                // as the start page.
                 self.autosave.reset();
                 self.world = None;
                 self.save_path = None;
+                self.ours = None;
                 lane_core::links::forget_names();
                 memory::hand_back();
                 let w = match handed {
@@ -354,9 +430,12 @@ impl Game {
                     None => setup::read(path)?,
                 };
                 self.world = Some(w);
+                self.known.read(std::path::Path::new(path));
                 self.save_path = (cmd == "load").then(|| PathBuf::from(path));
                 if cmd == "load" {
                     career_save::on_load(self, std::path::Path::new(path));
+                } else {
+                    papers::on_open(self);
                 }
                 if let Some(w) = self.world.as_mut() {
                     world_log::on_open(&self.home, w, Some(std::path::Path::new(path)));
@@ -368,8 +447,6 @@ impl Game {
                 lane_core::after_days(self.wm()?);
                 memory::hand_back();
                 lane_faces::on_open(self);
-                notebook::on_open(&self.home);
-                depth_plan::on_open(&self.home);
                 Ok(views::status(self.w()?))
             }
             "save" => career_save::save(self, args),
@@ -401,7 +478,20 @@ impl Game {
             }
             "status" => Ok(views::status(self.w()?)),
             "card" => Ok(cards::card(self.w()?)),
+            // A press of Next for you the screen is watching plays on
+            // ("on") or ends where it stands ("stop").
+            "continue" if matches!(args.get("run").and_then(Value::as_str), Some("on" | "stop")) => {
+                let stop = args.get("run").and_then(Value::as_str) == Some("stop");
+                let gear = self.gear.take();
+                let w = self.wm()?;
+                match gear.filter(|g| g.holds(w)) {
+                    Some(g) => self.play_gear(g, stop),
+                    // Something else moved the clock: nothing to play on.
+                    None => Ok(json!({ "ended": true, "status": views::status(w) })),
+                }
+            }
             "continue" => {
+                self.gear = None;
                 let w = self.wm()?;
                 // A meeting that waits for you holds the clock until you hold
                 // it or hand it to your staff (the open-decisions list's
@@ -457,6 +547,10 @@ impl Game {
                 // something is yours. Either way the card says what of yours
                 // stands at the stop.
                 let gear = args.get("until").and_then(Value::as_str) == Some("yours");
+                if gear && args.get("run").and_then(Value::as_str) == Some("start") {
+                    let g = lane_core::for_you::Going::new(w, filed);
+                    return self.play_gear(g, false);
+                }
                 let stop = lane_core::for_you::press(w, gear);
                 let mut r = views::stopped(w, from, &filed);
                 lane_core::for_you::card(w, &mut r, &stop, gear, from);
@@ -607,6 +701,7 @@ impl Game {
                     lane_money::call,
                     lane_people::call,
                     lane_planned::call,
+                    lane_pools::call,
                     lane_roster_count::call,
                     lane_scouting::call,
                     lane_stories::call,
@@ -635,6 +730,7 @@ impl Game {
                     lane_film::call,
                     lane_signing::call,
                     lane_portalday::call,
+                    lane_portraits::call,
                     lane_handbook::call,
                     lane_groundzero::call,
                     lane_ground_people::call,
@@ -885,6 +981,21 @@ mod nav_table {
     fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
         let at = line.find(&format!("{name}: \""))? + name.len() + 3;
         line[at..].split('"').next()
+    }
+
+    /// An assistant's first week never sends him to a desk that is his head
+    /// coach's (`when: "head"`).
+    #[test]
+    fn an_assistants_week_opens_only_his_own_screens() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+        let rows = block(&nav, "NAV_SCREENS");
+        let head: Vec<&str> =
+            rows.iter().filter(|l| field(l, "when") == Some("head")).filter_map(|l| field(l, "go")).collect();
+        assert!(head.contains(&"nil_desk"), "nav.js marks the head coach's desks");
+        for go in crate::lane_handbook::assistant_screens() {
+            assert!(!head.contains(&go), "{go} is the head coach's desk");
+        }
     }
 
     #[test]

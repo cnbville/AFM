@@ -20,6 +20,7 @@ pub mod hs;
 pub mod lines;
 pub mod nfl;
 pub mod realign;
+pub mod schools;
 
 use std::collections::HashMap;
 
@@ -65,6 +66,9 @@ pub struct Finance {
     pub exits: Vec<Exit>,
     /// Every coach's deal is on the coach (`staff::deals::carry_over`).
     pub one_store: bool,
+    /// Coaches' pay is in the year's own dollars
+    /// (`staff::deals::into_year_money`); false in a file from before.
+    pub year_money: bool,
 }
 
 /// Who a project belongs to.

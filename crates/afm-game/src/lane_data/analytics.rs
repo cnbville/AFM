@@ -509,7 +509,7 @@ fn adj_vals(
         for (i, r) in rows.iter().enumerate() {
             out[i][k] = match (r.vals[k], faced[i], lvl) {
                 (Some(v), Some(f), Some(l)) => match how {
-                    None => (f > 0.0).then(|| v * l / f),
+                    None => (f > 0.0).then_some(v * l / f),
                     Some(m) => Some(v - m * (f - l)),
                 },
                 _ => None,
@@ -745,8 +745,9 @@ impl Filter {
 /// His class in a season, as a roster lists it: (class, redshirted).
 /// College: Fr to Sr by seasons of eligibility used before this one, plus
 /// this one; a year at school that didn't count (a redshirt: no games, or
-/// four or fewer from 2018) makes him a redshirt from then on. Under the
-/// five-year model (Division I from 2026) every year counts. High school by
+/// no more than his division gave him free, `eligibility::free_games`)
+/// makes him a redshirt from then on. Where every year counts
+/// (`eligibility::every_year_counts`) none does. High school by
 /// grade; the NFL by year in the league.
 pub(super) fn class_in(w: &World, tier: Tier, id: u32, b: &Bio, year: i32) -> (u8, bool) {
     match tier {
@@ -760,8 +761,10 @@ pub(super) fn class_in(w: &World, tier: Tier, id: u32, b: &Bio, year: i32) -> (u
                 let division = book.iter().find(|r| r.year as i32 == y).map(|r| r.division).or_else(|| {
                     b.staff.iter().find(|s| s.0 == y).and_then(|s| w.programs.get(s.1)).map(|p| p.division)
                 });
-                let five = division.is_some_and(|d| afm_engine::world::eligibility::five_in_five(y, d));
-                if !five && !rs && (games == 0 || y >= 2018 && games <= 4) {
+                use afm_engine::world::eligibility as el;
+                let every = division.is_some_and(|d| el::every_year_counts(y, d));
+                let free = division.map_or(0, |d| el::free_games(y, d, y <= b.class_of));
+                if !every && !rs && games <= free {
                     rs = true;
                 } else {
                     used += 1;
@@ -848,7 +851,7 @@ fn passes(w: &World, tier: Tier, rows: &[Row], f: &Filter, spot: &dyn Fn(u32) ->
             let age = age_in(&b, r.year);
             // Draft eligible next spring: three years out of high school
             // (the NFL's rule). A transfer: more than one school by then.
-            let eligible = r.year + 1 - b.class_of >= 3;
+            let eligible = r.year + 1 - b.class_of >= afm_engine::world::scouting::public::YEARS_OUT;
             let mut schools: Vec<usize> = b.staff.iter().filter(|s| s.0 <= r.year).map(|s| s.1).collect();
             schools.sort_unstable();
             schools.dedup();

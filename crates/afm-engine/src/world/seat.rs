@@ -39,6 +39,10 @@ pub struct SeatGame {
     /// one. None for a home game with no line (and games kept before).
     #[serde(default)]
     pub spread: Option<f32>,
+    /// Neither side was at home. Read it with `World::game_neutral`, which
+    /// covers a game kept before this was.
+    #[serde(default)]
+    pub neutral: bool,
     /// The game's talks (dialogue D4-D6).
     #[serde(default)]
     pub talks: crate::game::talk::Record,
@@ -135,6 +139,7 @@ impl World {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: talks.clone(),
             whistle: self.calendar.now.map(|(_, m)| m),
             mine: Some(mine as u8),
@@ -167,9 +172,11 @@ impl World {
             && g.level == level
             && g.teams == teams
             && g.date == today
-            && g.spread.is_none()
         {
-            g.spread = line.map(|l| -l[0]).or(neutral.then_some(0.0));
+            g.neutral = neutral;
+            if g.spread.is_none() {
+                g.spread = line.map(|l| -l[0]).or(neutral.then_some(0.0));
+            }
         }
     }
 
@@ -343,16 +350,13 @@ impl World {
                     .into_iter()
                     .find(|f| f.date == d && f.score.is_none() && !f.cancelled)?;
                 let opp = if f.home == p { f.away } else { f.home };
-                Some(format!(
-                    "Game day: {} {}",
-                    if f.home == p || f.neutral { "vs" } else { "at" },
-                    self.program_name(opp)
-                ))
+                let name = f.name.as_ref().map_or(String::new(), |n| format!(", {n}"));
+                Some(format!("Game day: {} {}{name}", f.versus(p), self.program_name(opp)))
             }),
             Level::Nfl => s.nfl_team.and_then(|t| {
                 let f = self.nfl_fixtures(Some(t)).into_iter().find(|f| f.when == Some(d) && !f.played)?;
                 let opp = if f.home == t { f.away } else { f.home };
-                Some(format!("Game day: {} the {}", if f.home == t { "vs" } else { "at" }, self.nfl_team_name(opp)))
+                Some(format!("Game day: {} the {}", f.versus(t), self.nfl_team_name(opp)))
             }),
             Level::HighSchool => s.program.and_then(|h| {
                 let f = self.hs_fixtures(h).into_iter().find(|f| f.date == d)?;
@@ -363,7 +367,8 @@ impl World {
                 let (_, h, a) = super::pro::other::seat_fixtures(self).into_iter().find(|f| f.0 == d)?;
                 let opp = if h == fr { a } else { h };
                 let name = super::pro::other::name(opp, d.year());
-                Some(format!("Game day: {} the {name}", if h == fr { "vs" } else { "at" }))
+                let vs = if h == fr || self.neutral_game(Level::Other, [h, a], d) { "vs" } else { "at" };
+                Some(format!("Game day: {vs} the {name}"))
             }),
             _ => None,
         };
@@ -373,15 +378,29 @@ impl World {
         let mut lines: Vec<String> = game.into_iter().collect();
         // A dated meeting waiting for you (people, takeover item 1).
         lines.extend(super::folk::scene::due(self, d));
-        let frame = crate::training::seat::seat_frame(self, &self.dates);
+        let frame = self.stop_frame();
         lines.extend(self.your_days_on(d, frame.as_ref()).into_iter().map(|x| x.1));
         (!lines.is_empty()).then(|| lines.join(" · "))
+    }
+
+    /// Your team's training frame as Continue's stops read it: winter
+    /// conditioning opens on the Monday after your last game, never while
+    /// your team still plays for a title (`postseason::last_day`).
+    fn stop_frame(&self) -> Option<crate::training::rules::Frame> {
+        let mut f = crate::training::seat::seat_frame(self, &self.dates)?;
+        if let Some((crate::calendar::Level::College, p)) = self.seat_team()
+            && let Some(last) = super::postseason::last_day(self, p, self.dates.season)
+            && last >= f.winter
+        {
+            f.winter = last.add(1).on_or_after(crate::calendar::Weekday::Mon);
+        }
+        Some(f)
     }
 
     /// The days at your level you act on from `from` to `to`, by date, with
     /// a short name each (the Continue bar's "next").
     pub fn your_days(&self, from: Date, to: Date) -> Vec<(Date, String)> {
-        let frame = crate::training::seat::seat_frame(self, &self.dates);
+        let frame = self.stop_frame();
         let mut v = Vec::new();
         let mut d = from;
         while d <= to {
@@ -789,16 +808,22 @@ pub struct Record {
     pub conf_title: bool,
 }
 
-/// A college game on this season's schedule, for the screens.
+/// A college game on this season's schedule, for the screens (and an NFL
+/// neutral-site game's name and place, `World::fixture_of`).
 #[derive(Clone, Debug)]
 pub struct Fixture {
     pub date: Date,
     pub kickoff: (u16, u16),
     pub home: usize,
     pub away: usize,
-    pub name: Option<&'static str>,
+    /// A title, bowl or playoff game's name (`postseason::billing`):
+    /// "SEC Championship Game", "Sugar Bowl (CFP semifinal)".
+    pub name: Option<String>,
+    pub stage: super::postseason::Stage,
     pub conference: bool,
     pub neutral: bool,
+    /// Where a neutral game is played.
+    pub place: Option<super::postseason::Place>,
     pub why: Vec<&'static str>,
     /// Home and away points, once played.
     pub score: Option<[u32; 2]>,
@@ -817,6 +842,8 @@ pub struct NflFixture {
     pub week: usize,
     pub home: usize,
     pub away: usize,
+    /// Played abroad: neither side is at home.
+    pub neutral: bool,
     pub when: Option<Date>,
     /// Kickoff, minutes after midnight Eastern.
     pub minute: Option<u16>,
@@ -827,6 +854,13 @@ pub struct NflFixture {
     pub line: Option<[f32; 2]>,
     /// The crowd, once played (later extras topic 1).
     pub attendance: u32,
+}
+
+impl NflFixture {
+    /// "vs" or "at", as this club says it: a neutral game is "vs" for both.
+    pub fn versus(&self, club: usize) -> &'static str {
+        if self.neutral || self.home == club { "vs" } else { "at" }
+    }
 }
 
 impl World {
@@ -872,24 +906,29 @@ impl World {
         cs.games
             .iter()
             .filter(|g| prog.is_none_or(|p| g.home == p || g.away == p))
-            .map(|g| Fixture {
-                date: g.date,
-                kickoff: g.kickoff,
-                home: g.home,
-                away: g.away,
-                name: g.name,
-                conference: g.conference,
-                neutral: g.site.is_some(),
-                why: g.why.clone(),
-                score: g.played.filter(|p| !p.cancelled).map(|p| p.score),
-                cancelled: g.played.is_some_and(|p| p.cancelled),
-                // The week's lines are out from the Sunday before.
-                line: g.line.or_else(|| {
-                    (g.played.is_none() && g.date >= self.today && g.date <= self.today.add(6))
-                        .then(|| super::finance::lines::college(self, g.home, g.away, g.site.is_some()))
-                        .flatten()
-                }),
-                attendance: g.attendance,
+            .map(|g| {
+                let (name, stage) = super::postseason::billing(self, cs, g);
+                Fixture {
+                    date: g.date,
+                    kickoff: g.kickoff,
+                    home: g.home,
+                    away: g.away,
+                    name,
+                    stage,
+                    conference: g.conference,
+                    neutral: g.site.is_some(),
+                    place: super::postseason::place(self, cs, g),
+                    why: g.why.clone(),
+                    score: g.played.filter(|p| !p.cancelled).map(|p| p.score),
+                    cancelled: g.played.is_some_and(|p| p.cancelled),
+                    // The week's lines are out from the Sunday before.
+                    line: g.line.or_else(|| {
+                        (g.played.is_none() && g.date >= self.today && g.date <= self.today.add(6))
+                            .then(|| super::finance::lines::college(self, g.home, g.away, g.site.is_some()))
+                            .flatten()
+                    }),
+                    attendance: g.attendance,
+                }
             })
             .collect()
     }
@@ -950,6 +989,7 @@ impl World {
                     week: k + 1,
                     home: h,
                     away: a,
+                    neutral: slot.is_some_and(|x| x.site.is_some()),
                     when: slot.map(|x| x.at.date),
                     minute: slot.map(|x| x.at.minute),
                     played: slot.is_some_and(|x| x.played),
@@ -1356,6 +1396,7 @@ impl World {
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
+            tag: None,
             yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
@@ -1432,10 +1473,11 @@ impl World {
 /// team keeps its desk. Each seat store says in its comment whose it is.
 /// The program's stay with the program and close here: the old job's mail
 /// is filed under its team (read, out of the unread count, cleared on its
-/// own day), Ground's program stores and the program's people go, and the
-/// stories whose only tie was the team let you go. Yours come with you:
-/// your notes, "my players", your watches, your finds, your own people and
-/// roots, and the stories that cast you by name. Last, the people side
+/// own day), Ground's program stores and the program's people go, your word
+/// on an NFL club's open jobs stays with the club, and the stories whose
+/// only tie was the team let you go. Yours come with you: your notes, "my
+/// players", your scouting pools, your watches, your finds, your own people
+/// and roots, and the stories that cast you by name. Last, the people side
 /// changes hands the same way (`folk::job`): the old job's meetings,
 /// goals, asks, cases and the rest stay with it, and your time at the job
 /// counts from the new one's first day.
@@ -1461,6 +1503,7 @@ pub(crate) fn job_changed(w: &mut World) {
         if seeded.is_some() && seeded != super::ground::ai::seat_college(w) {
             super::ground::close(w);
         }
+        super::scouting::jobs::left(w);
         super::storylines::seat_changed(w);
     }
     // The people side keeps its own owner (`Mine.team`), so it changes
@@ -1603,6 +1646,10 @@ pub struct Career {
     /// regular season (`staff::interim`).
     #[serde(default)]
     pub interim: Option<(u32, i32)>,
+    /// The athletic director's offer to take the interim tag off, until you
+    /// answer it, and how sure he was of you (`folk::boss_moments`).
+    #[serde(default)]
+    pub tag: Option<(super::coach::Contract, f64)>,
     /// Big for you (`world::yours`): the news the game told you, for the
     /// recap, your letters and the stops, and what the watcher saw last.
     #[serde(default)]
@@ -1768,6 +1815,14 @@ pub struct HsAssistant {
     /// the screens and your scouting department's readers.
     #[serde(default = "super::hs_assistants::no_slot")]
     pub slot: u32,
+    /// You hired him, or moved him up; false for a man who came with the
+    /// job (the holdover staff in your first meetings).
+    #[serde(default)]
+    pub hired: bool,
+    /// Games he won and lost while you were suspended, a teacher on your
+    /// list with no coordinator to stand in (`hs_assistants::led`).
+    #[serde(default)]
+    pub led: (u32, u32),
 }
 
 impl You {
@@ -1825,6 +1880,7 @@ impl World {
         let mean = 4.0 + 12.0 * school.resources;
         let rich = school.resources;
         let state = school.state;
+        let walk_ons = super::hs_assistants::walk_ons(self, h) == super::data::HsWalkOns::Allowed;
         let year = self.year;
         let mut rng = crate::rng::Rng::new(self.options.seed ^ 0x45AF_F000 ^ h as u32);
         // The groups a staff fills in order after its two coordinators
@@ -1836,8 +1892,10 @@ impl World {
             let pool = super::ethnicity::CoachPool::HighSchool(state);
             let eth = super::ethnicity::coach_ethnicity(pool, year, age, &mut rng);
             let name = super::names::person_name(eth, year - age as i32, &mut rng);
-            // Some states allow walk-on coaches who don't teach.
-            let subject = (rng.next() > 0.15).then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
+            // Most states allow walk-on coaches who don't teach
+            // (`hs_assistants::walk_ons`).
+            let subject = (rng.next() > super::hs_assistants::WALK_ONS || !walk_ons)
+                .then(|| SUBJECTS[(rng.next() * 10.0) as usize % 10].to_string());
             let slot = staff.len() as u32;
             staff.push(HsAssistant {
                 born: crate::calendar::born::birth_date(assistant_born_key(&name, year), age, year),
@@ -1852,6 +1910,8 @@ impl World {
                 ethnicity: Some(eth),
                 coach: None,
                 slot,
+                hired: false,
+                led: (0, 0),
             });
         }
         staff
@@ -2033,14 +2093,23 @@ impl World {
         // A file from before minor bug 246 recruits with the new footprints
         // and grows its next classes from the states' new talent from the
         // day it loads.
-        if self.mix_rev < super::MIX_REV {
+        if self.mix_rev < 1 {
             let (overflow, year) = (self.overflow, self.year);
             for p in self.programs.iter_mut() {
                 super::program::rebuild_footprint(p, &overflow, year);
             }
             super::refit_cultures(&mut self.states);
+        }
+        // A file from when each state's boys followed its count of programs
+        // draws its next classes by the boys who really play there. The boys
+        // already in school stay where they are.
+        if self.mix_rev < super::MIX_REV {
+            for (info, real) in self.states.iter_mut().zip(super::state_share::all()) {
+                info.class_share = real.boys;
+            }
             self.mix_rev = super::MIX_REV;
         }
+        super::program::admissions_after_load(self);
         // A file from when talent at 14 set a boy's pounds: his frame comes
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he
@@ -2066,6 +2135,12 @@ impl World {
         if self.standing_rev < super::staff::STANDING_REV {
             super::staff::standing_after_load(self);
             self.standing_rev = super::staff::STANDING_REV;
+        }
+        // A file from before staffs could run the option: the service
+        // academies' staffs learn it, and put it in next spring.
+        if self.option_rev < super::option_staff::REV {
+            super::option_staff::after_load(self);
+            self.option_rev = super::option_staff::REV;
         }
         // Your high school staff's slots, and coordinators linked to the
         // school's own coaches (coaching careers gap 4).

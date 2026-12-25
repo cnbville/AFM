@@ -7,7 +7,7 @@
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::GameTeam;
 use afm_engine::game::live::{Ask, Input, WordOffer};
-use afm_engine::game::stats::{PlayRecord, PlayType};
+use afm_engine::game::stats::{self, PlayRecord};
 use afm_engine::game::talk::{self, Ctx, Landing, Mind, Moment, Move, Pick, Record, Subject, Tilt, Tone, Unit, Why};
 use afm_engine::player::Trait;
 use afm_engine::world::World;
@@ -262,7 +262,7 @@ fn risk(team: &GameTeam, ls: &[Landing], w: &[f64], names: &Names) -> (String, &
 }
 
 fn list(v: &[&str]) -> String {
-    let n: Vec<String> = v.iter().take(3).map(|s| s.split_whitespace().last().unwrap_or(s).to_string()).collect();
+    let n: Vec<String> = v.iter().take(3).map(|s| afm_engine::world::names::surname_of(s).to_string()).collect();
     let more = v.len().saturating_sub(3);
     let s = match n.len() {
         0 => String::new(),
@@ -580,6 +580,9 @@ fn room_yours(w: &World) -> Result<(), String> {
     if w.your_role().is_some() {
         return Err(format!("{} talks to the team before kickoff.", afm_engine::world::folk::head_coach(w)));
     }
+    if super::super::lane_compliance::sits::on_game(w, w.today).is_some() {
+        return Err("You're suspended: your staff has the locker room and the game today.".into());
+    }
     Ok(())
 }
 
@@ -668,6 +671,7 @@ pub(super) fn room(w: &World, a: &Value) -> Reply {
     v["opp"] = views::team_brief(w, refs[1 - side]);
     v["opp_index"] = json!(opp);
     v["home"] = json!(side == 0);
+    v["neutral"] = json!(s.params.neutral);
     // Before a team's first game the record is last season's, so it says which.
     let rec = |t| match views::season_record(w, t) {
         (r, n) if n == "this season" => r,
@@ -764,6 +768,7 @@ fn halftime_room(
     v["me"] = views::team_brief(w, refs[mine]);
     v["opp"] = views::team_brief(w, refs[1 - mine]);
     v["home"] = json!(mine == 0);
+    v["neutral"] = json!(l.game.params.neutral);
     v["level"] = json!(level_name(l.level));
     v["break"] = json!(match l.level {
         CalLevel::Nfl => 13,
@@ -854,7 +859,11 @@ pub(crate) fn typed_room(w: &World, moment: &str) -> Result<Typed, String> {
     let setting = format!(
         "Pregame talk in the locker room, {}, {lv}, {} {}",
         views::date_text(w.today),
-        if side == 0 { "at home against" } else { "away at" },
+        match (s.params.neutral, side) {
+            (true, _) => "at a neutral site against",
+            (_, 0) => "at home against",
+            _ => "away at",
+        },
         s.names[1 - side]
     );
     Ok(typed_of(w, team, &cx, &names, false, setting, coach))
@@ -1011,7 +1020,7 @@ pub(super) fn words_json(w: &World, offers: &[WordOffer], plays: &[PlayRecord], 
             // pattern's three small ones, each with its time and down.
             let at = |n: u32| {
                 plays.iter().rev().find(|r| r.n == n).map_or(String::new(), |r| {
-                    let dd = if matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) {
+                    let dd = if stats::downless(r) {
                         String::new()
                     } else {
                         format!(", {}", super::down_text(r.down, r.togo, r.yardline_100))

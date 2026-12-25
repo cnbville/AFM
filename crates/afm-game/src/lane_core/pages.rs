@@ -113,15 +113,36 @@ pub fn dashboard(w: &World) -> Value {
     let mut slides = super::hero::slides(w, me);
     if let Some(g) = views::next_game(w, me) {
         let opp = &g["opp"];
-        let home = g["home"].as_bool().unwrap_or(false);
+        let side = if g["neutral"].as_bool().unwrap_or(false) {
+            "Neutral site"
+        } else if g["home"].as_bool().unwrap_or(false) {
+            "Home"
+        } else {
+            "Away"
+        };
+        let ground = g["where"].as_str().unwrap_or(side);
         let days = g["in"].as_i64().unwrap_or(0);
         slides.push(json!({
             "kind": "game",
             "kicker": if days == 0 { "Game day".to_string() } else { format!("Next game · in {days} day{}", if days == 1 { "" } else { "s" }) },
-            "title": format!("{} {}", if home { "vs" } else { "at" }, opp["name"].as_str().unwrap_or("")),
-            "sub": format!("{} · {}", g["date"].as_str().unwrap_or(""), g["name"].as_str().unwrap_or(if home { "Home" } else { "Away" })),
+            "title": format!("{} {}", g["at"].as_str().unwrap_or("vs"), opp["name"].as_str().unwrap_or("")),
+            "sub": dotted(&[g["date"].as_str(), g["name"].as_str(), Some(ground)]),
             "colors": opp["colors"],
             "go": { "screen": "team", "args": opp["ref"], "label": "Scout them" },
+            "stat": rec,
+            "stat_label": views::record_note(w, me),
+        }));
+    } else if let Some(r) = views::road(w, me) {
+        // Still in the playoff with the round before still to play.
+        let days = r["in"].as_i64().unwrap_or(0);
+        let meets = r["opponent"].as_str().map(|o| format!("You meet {o}"));
+        slides.push(json!({
+            "kind": "game",
+            "kicker": format!("Next game · in {days} day{}", if days == 1 { "" } else { "s" }),
+            "title": r["name"],
+            "sub": dotted(&[r["date"].as_str(), r["where"].as_str(), meets.as_deref()]),
+            "colors": colors,
+            "go": { "screen": "standings", "args": { "tab": "Playoffs" }, "label": "See the bracket" },
             "stat": rec,
             "stat_label": views::record_note(w, me),
         }));
@@ -233,14 +254,27 @@ pub fn dashboard(w: &World) -> Value {
     {
         week.insert(
             0,
-            json!({ "date": g["date"], "in": g["in"], "text": format!("{} {}", if g["home"].as_bool().unwrap_or(false) { "vs" } else { "at" }, links::team_as(TeamRef::from_args(w, &g["opp"]["ref"]).unwrap_or(me), g["opp"]["name"].as_str().unwrap_or(""))), "mine": true, "kind": "Game" }),
+            json!({ "date": g["date"], "in": g["in"], "text": format!("{} {}{}", g["at"].as_str().unwrap_or("vs"), links::team_as(TeamRef::from_args(w, &g["opp"]["ref"]).unwrap_or(me), g["opp"]["name"].as_str().unwrap_or("")), g["name"].as_str().map_or_else(String::new, |n| format!(" · {n}"))), "mine": true, "kind": "Game" }),
         );
+    } else if let Some((date, days, text)) = views::road(w, me).and_then(|_| views::next_up(w, me))
+        && days <= 7
+    {
+        week.insert(0, json!({ "date": date, "in": days, "text": text, "mine": true, "kind": "Game" }));
     }
     let (boss_name, boss_role) = people::boss(w, me);
     let boss_mail = w.career.as_ref().and_then(|c| {
         c.desk.mails.iter().rev().find(|m| m.from == boss_name && matches!(m.head, Head::School | Head::Club))
     });
+    // Your job when it isn't settled: the interim's tag, or his offer.
+    let interim = w.career.as_ref().filter(|k| afm_engine::world::staff::interim::is_interim(w, k.coach)).map(|_| {
+        if afm_engine::world::folk::boss_moments::offer(w).is_some() {
+            "Interim head coach. The offer to take the tag off waits for your answer."
+        } else {
+            "Interim head coach. The athletic director decides on the job after the regular season."
+        }
+    });
     let boss = json!({
+        "job": interim,
         "name": boss_name,
         "role": boss_role,
         "subject": boss_mail.map(|m| m.subject.clone()),
@@ -535,6 +569,12 @@ pub(crate) fn times_rows(w: &World, p: &afm_engine::world::Person) -> Vec<Value>
     out
 }
 
+/// The honor teams a player made, by season: (2026, "First-team All-SEC").
+fn honor_teams_of(w: &World, id: u32) -> impl Iterator<Item = (i32, String)> + '_ {
+    let named = w.stats.honors.get(&id).map_or(&[][..], |h| &h.named);
+    named.iter().map(|n| (n.year as i32, afm_engine::text::upper_first(&afm_engine::world::honor_teams::words(w, n))))
+}
+
 /// Every season's stat line he has: high school, college, NFL.
 pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
     let p = &w.people[k];
@@ -582,6 +622,7 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
                 "team": views::team_brief(w, TeamRef::College(r.program as usize)),
                 "pos": r.pos.name(), "games": r.games, "line": mail::stat_line(r.pos, |s| r.get(s)),
                 "all_america": w.stats.honors.get(&id).is_some_and(|h| h.all_america.iter().any(|a| a.0 == r.year as i32)),
+                "honor_teams": honor_teams_of(w, id).filter(|n| n.0 == r.year as i32).map(|n| n.1).collect::<Vec<_>>(),
             }))
         })
         .collect();
@@ -607,7 +648,7 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
         let line = match h {
             Some(h)
                 if h.playing_time == afm_engine::player::PlayingTime::Redshirt
-                    && !afm_engine::world::eligibility::five_in_five(year, division) =>
+                    && !afm_engine::world::eligibility::every_year_counts(year, division) =>
             {
                 "Redshirt year: practiced, no games"
             }
@@ -660,8 +701,9 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
 /// His lines in your kept games (the game logs and splits, S3).
 fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
     let mut logs = Vec::new();
-    let (mut home, mut away) = ([0f64; 4], [0f64; 4]);
+    let (mut home, mut away, mut neutral) = ([0f64; 4], [0f64; 4], [0f64; 4]);
     for (k, g) in w.seat_games().iter().enumerate() {
+        let at_neutral = w.game_neutral(g);
         for side in 0..2 {
             let Some(l) = g.stats.players[side].get(&id) else { continue };
             let opp = &g.names[1 - side];
@@ -681,13 +723,19 @@ fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
             }
             let yards = l.pass_yds + l.rush_yds + l.rec_yds;
             let tds = (l.pass_td + l.rush_td + l.rec_td) as f64;
-            let split = if side == 0 { &mut home } else { &mut away };
+            let split = if at_neutral {
+                &mut neutral
+            } else if side == 0 {
+                &mut home
+            } else {
+                &mut away
+            };
             split[0] += 1.0;
             split[1] += yards;
             split[2] += tds;
             split[3] += (l.tackles + l.assists) as f64;
             logs.push(json!({
-                "index": k, "date": date_text(g.date), "opp": format!("{} {opp}", if side == 0 { "vs" } else { "at" }),
+                "index": k, "date": date_text(g.date), "opp": format!("{} {opp}", if side == 0 || at_neutral { "vs" } else { "at" }),
                 "result": format!("{} {us}-{them}", if us > them { "W" } else if us < them { "L" } else { "T" }),
                 "line": if parts.is_empty() { "Played".to_string() } else { parts.join(" · ") },
             }));
@@ -695,7 +743,10 @@ fn game_logs(w: &World, id: u32) -> (Vec<Value>, Vec<Value>) {
     }
     logs.reverse();
     let split = |name: &str, s: [f64; 4]| json!({ "name": name, "games": s[0], "yards": if s[0] > 0.0 { s[1] / s[0] } else { 0.0 }, "td": s[2], "tackles": if s[0] > 0.0 { s[3] / s[0] } else { 0.0 } });
-    let splits = if logs.is_empty() { Vec::new() } else { vec![split("Home", home), split("Away", away)] };
+    let mut splits = if logs.is_empty() { Vec::new() } else { vec![split("Home", home), split("Away", away)] };
+    if neutral[0] > 0.0 {
+        splits.push(split("Neutral", neutral));
+    }
     (logs, splits)
 }
 
@@ -787,6 +838,18 @@ fn position_fit(w: &World, k: usize) -> Vec<Value> {
         .collect()
 }
 
+/// How his football ended, for the head of his page: the last line of his
+/// story, and why nobody drafted him when that is said just before it.
+/// None while he plays.
+fn ended(p: &afm_engine::world::Person) -> Option<String> {
+    if p.stage != Stage::Done {
+        return None;
+    }
+    let last = p.notes.last()?.to_string();
+    let why = p.notes.iter().rev().nth(1).filter(|n| n.starts_with("Nobody drafted him."));
+    Some(why.map_or(last.clone(), |n| format!("{n} {last}")))
+}
+
 pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let mut v = views::player(w, id)?;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -807,8 +870,10 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let honors = w.stats.honors.get(&id).map(|h| {
         json!({
             "awards": h.awards.iter().map(|(y, a)| json!({ "year": y, "award": a })).collect::<Vec<_>>(),
-            "all_america": h.all_america.iter().map(|(y, d)| json!({ "year": y, "division": d.name() })).collect::<Vec<_>>(),
-            "all_conference": h.all_conference,
+            // Honors from before the teams were kept, beside the teams.
+            "all_america": h.all_america.iter().filter(|(y, _)| !h.named.iter().any(|n| n.nation && n.year as i32 == *y)).map(|(y, d)| json!({ "year": y, "division": d.name() })).collect::<Vec<_>>(),
+            "all_conference": (h.all_conference as usize).saturating_sub(h.named.iter().filter(|n| !n.nation && n.division != afm_engine::world::data::Division::JUCO).count()),
+            "teams": honor_teams_of(w, id).map(|(y, what)| json!({ "year": y, "what": what })).collect::<Vec<_>>(),
             "hall": h.inducted,
         })
     });
@@ -832,6 +897,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["key_mental"] = json!(mental);
     v["fit"] = json!(position_fit(w, k));
     v["seasons"] = json!(seasons(w, k));
+    if let Some(c) = p.pro.as_deref() {
+        v["pro"]["finance"] = super::player_money::profile(w, k, c, p.stage);
+    }
     v["game_logs"] = json!(logs);
     v["splits"] = json!(splits);
     v["honors"] = json!(honors);
@@ -852,6 +920,7 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["cut_button"] = json!(super::moves::cut_button(w, id, &moves));
     v["moves"] = json!(moves);
     v["career_story"] = json!(stories);
+    v["ended"] = json!(ended(p));
     // What you changed on him by hand in the editor, for the note at the
     // top of his page (`editor::touched`).
     v["edited"] = afm_engine::world::editor::touched(w, id);
@@ -895,8 +964,8 @@ fn season_lines(w: &World, k: usize) -> Value {
     let last = if p.stage == Stage::Pro { pro().or_else(college) } else { college().or_else(pro) };
     let now = open.map(|o| {
         let tail = match o.level {
-            CalLevel::Nfl | CalLevel::HighSchool => "the rest of the season and the playoffs to come",
-            _ => "bowls and playoffs to come",
+            CalLevel::College if views::team_of(w, p).is_some_and(|t| t.plays_bowls(w)) => "bowls and playoffs to come",
+            _ => "the rest of the season and the playoffs to come",
         };
         (format!("{}, so far ({tail})", o.year), mail::stat_line(o.pos, |s| o.stats[s as usize] as f64))
     });
@@ -1091,7 +1160,7 @@ pub fn find(w: &World, q: &str) -> Value {
         .rev()
         .filter(|(_, g)| g.names.iter().any(|n| hit(n)))
         .take(5)
-        .map(|(k, g)| json!({ "kind": "game", "index": k, "name": format!("{} {} at {} {}", g.names[1], g.stats.score[1], g.names[0], g.stats.score[0]), "sub": date_text(g.date) }))
+        .map(|(k, g)| json!({ "kind": "game", "index": k, "name": w.game_line(g), "sub": date_text(g.date) }))
         .collect();
     if !games.is_empty() {
         groups.push(json!({ "name": "Games", "items": games }));
@@ -1452,7 +1521,70 @@ pub fn history(w: &World, args: &Value) -> Value {
     json!({ "tab": tab, "division": div.name(), "years": years, "body": body, "book": kind, "conf": conf, "state": state, "confs": confs, "states": states })
 }
 
+/// The parts there are, with dots between.
+fn dotted(parts: &[Option<&str>]) -> String {
+    parts.iter().flatten().copied().collect::<Vec<_>>().join(" · ")
+}
+
 // ---- Playoff brackets ----
+
+/// A college bracket for the page: every round's games, each side a team
+/// with its seed, a bye, or the game it waits for.
+fn tree_json(w: &World, t: &afm_engine::world::postseason::Tree) -> Value {
+    use afm_engine::world::postseason::Slot;
+    let rounds: Vec<Value> = t
+        .rounds
+        .iter()
+        .enumerate()
+        .map(|(r, round)| {
+            let games: Vec<Value> = round
+                .ties
+                .iter()
+                .map(|tie| {
+                    let sides: Vec<Value> = tie
+                        .sides
+                        .iter()
+                        .enumerate()
+                        .map(|(k, s)| match *s {
+                            Slot::Team(x) => json!({
+                                "team": views::team_brief(w, TeamRef::College(x)),
+                                "seed": t.seeds.get(&x),
+                                "score": tie.score.map(|p| p[k]),
+                                "won": tie.won == Some(k) && !tie.bye(),
+                            }),
+                            Slot::Bye => json!({ "text": "Bye" }),
+                            Slot::Winner(i) => {
+                                let from = r.checked_sub(1).and_then(|p| t.rounds[p].ties.get(i));
+                                let text = match from.map(|f| f.sides) {
+                                    Some([Slot::Team(a), Slot::Team(b)]) => {
+                                        format!("Winner of {} and {}", w.program_name(a), w.program_name(b))
+                                    }
+                                    _ => "To be decided".to_string(),
+                                };
+                                json!({ "text": text })
+                            }
+                        })
+                        .collect();
+                    if tie.bye() {
+                        return json!({ "sides": sides, "bye": true });
+                    }
+                    let place = tie
+                        .place
+                        .as_ref()
+                        .map(|p| p.text())
+                        .or_else(|| tie.home.map(|h| format!("At {}", w.program_name(h))));
+                    json!({ "sides": sides, "name": tie.name, "date": date_text(tie.date), "where": place })
+                })
+                .collect();
+            json!({ "name": round.name, "games": games })
+        })
+        .collect();
+    json!({
+        "rounds": rounds,
+        "pending": false,
+        "champion": t.champion.map(|c| views::team_brief(w, TeamRef::College(c))),
+    })
+}
 
 pub fn brackets(w: &World, args: &Value) -> Value {
     let level = args.get("level").and_then(Value::as_str).unwrap_or(match views::mine(w) {
@@ -1510,59 +1642,42 @@ pub fn brackets(w: &World, args: &Value) -> Value {
                     _ => Division::FBS,
                 },
             );
-            let start = if div == Division::FBS { (12, 10) } else { (11, 20) };
-            let all: Vec<_> = w
-                .college_fixtures(None)
-                .into_iter()
-                .filter(|g| !g.conference && w.programs[g.home].division == div && w.programs[g.away].division == div)
-                .filter(|g| (g.date.month(), g.date.day()) >= start || g.date.month() <= 2)
-                .collect();
-            // The bracket, built back from the final: each team's previous
-            // postseason game feeds the round before.
-            let mut rounds: Vec<Vec<usize>> = Vec::new();
-            if let Some(fin) = (0..all.len()).max_by_key(|&k| all[k].date) {
-                rounds.push(vec![fin]);
-                loop {
-                    let mut prev = Vec::new();
-                    for &g in rounds.last().unwrap() {
-                        for team in [all[g].home, all[g].away] {
-                            if let Some(p) = (0..all.len())
-                                .filter(|&k| all[k].date < all[g].date && (all[k].home == team || all[k].away == team))
-                                .max_by_key(|&k| all[k].date)
-                                && all[g].date.days_to(all[p].date).abs() <= 21
-                                && !prev.contains(&p)
-                            {
-                                prev.push(p);
-                            }
-                        }
-                    }
-                    if prev.is_empty() || rounds.len() > 6 {
-                        break;
-                    }
-                    rounds.push(prev);
-                }
+            // This season's from the day the field is set, and last season's
+            // until this season's first game.
+            let now = w.playoff_trees(div, false);
+            let begun = w.college_fixtures(None).iter().any(|g| g.score.is_some());
+            let mut trees = if now.is_empty() && !begun { w.playoff_trees(div, true) } else { now };
+            // California's bracket first for one of its schools.
+            if let Some(TeamRef::College(p)) = views::mine(w) {
+                trees.sort_by_key(|t| !t.seeds.contains_key(&p));
             }
-            rounds.reverse();
-            let n = rounds.len();
-            let finished = all.iter().any(|g| g.score.is_some()) && rounds.len() > 1;
-            let names = |i: usize| match n - i {
-                1 => "National championship",
-                2 => "Semifinals",
-                3 => "Quarterfinals",
-                4 => "Second round",
-                _ => "First round",
+            let title = |season: i32, state: bool| {
+                if state {
+                    format!("{season} California community college playoff")
+                } else {
+                    format!("{season} {} playoff", div.name())
+                }
             };
-            let out: Vec<Value> = rounds
-                .iter()
-                .enumerate()
-                .map(|(i, gs)| {
-                    json!({ "name": names(i), "games": gs.iter().map(|&k| {
-                        let g = &all[k];
-                        json!({ "home": views::team_brief(w, TeamRef::College(g.home)), "away": views::team_brief(w, TeamRef::College(g.away)), "score": g.score, "date": date_text(g.date), "name": g.name })
-                    }).collect::<Vec<_>>() })
+            let mut shown = trees.iter().map(|t| {
+                let mut v = tree_json(w, t);
+                v["title"] = json!(title(t.season, t.state));
+                v
+            });
+            let mut v = shown.next().unwrap_or_else(|| {
+                let set = if div == Division::FBS {
+                    format!("on {}", date_text(w.dates.selection_day))
+                } else {
+                    "the Sunday after the regular season".to_string()
+                };
+                json!({
+                    "title": title(w.college_year().unwrap_or(w.year), false), "rounds": [], "pending": true,
+                    "why": format!("The field is set {set}. The whole bracket shows here from then on, every round with its day and its place."),
                 })
-                .collect();
-            json!({ "level": "college", "division": div.name(), "title": format!("{} {} playoff", w.college_year().unwrap_or(w.year), div.name()), "rounds": if finished { out } else { Vec::new() }, "pending": !finished })
+            });
+            v["more"] = json!(shown.collect::<Vec<_>>());
+            v["level"] = json!("college");
+            v["division"] = json!(div.name());
+            v
         }
     }
 }
@@ -1791,6 +1906,7 @@ pub fn career_page(w: &World) -> Value {
     let mut v = views::you(w);
     let co = &w.coaches[c.coach];
     v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c.coach).round(), "exit": deals::exit_owed(w, c.coach, Role::HeadCoach).round(), "buyout_share": k.buyout_share })));
+    v["exit"] = json!(crate::lane_frontoffice::setup::exit_line(w, c.coach));
     v["mentor"] =
         json!(co.mentor.and_then(|m| w.coaches.get(m)).map(
             |m| json!({ "id": m.id, "name": m.name, "job": views::coach(w, m.id).ok().map(|x| x["job"].clone()) })
@@ -1962,9 +2078,11 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
             {
                 let home = f.home == p;
                 let opp = if home { f.away } else { f.home };
-                let at = if home || f.neutral { "vs" } else { "at" };
                 let score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
-                games.insert(f.date.0, json!({ "opp": views::team_brief(w, TeamRef::College(opp)), "at": at, "name": f.name, "score": score, "page": page_of(f.date) }));
+                games.insert(f.date.0, json!({ "opp": views::team_brief(w, TeamRef::College(opp)), "at": f.versus(p), "name": f.name, "where": f.ground(p), "score": score, "page": page_of(f.date) }));
+            }
+            if let Some(r) = w.playoff_road(p).filter(|r| r.date >= start && r.date < next.add(7)) {
+                games.insert(r.date.0, json!({ "opp": Value::Null, "waits": r.opponent(w), "at": "vs", "name": r.name, "where": r.ground(), "score": Value::Null, "page": Value::Null }));
             }
         }
         Some(TeamRef::Nfl(t)) => {
@@ -1973,7 +2091,7 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
                 let home = f.home == t;
                 let opp = if home { f.away } else { f.home };
                 let score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
-                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Nfl(opp)), "at": if home { "vs" } else { "at" }, "name": Value::Null, "score": score, "page": page_of(d) }));
+                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Nfl(opp)), "at": f.versus(t), "name": Value::Null, "score": score, "page": page_of(d) }));
             }
         }
         Some(TeamRef::HighSchool(h)) => {
@@ -1993,7 +2111,9 @@ pub fn calendar_month(w: &World, args: &Value) -> Value {
                     continue;
                 }
                 let score = score.map(|s| [s[0] as u32, s[1] as u32]);
-                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Other(opp)), "at": if home { "vs" } else { "at" }, "name": (round > 0).then_some("Playoffs"), "score": score, "page": page_of(d) }));
+                let vs =
+                    if home || w.neutral_game(afm_engine::calendar::Level::Other, [fr, opp], d) { "vs" } else { "at" };
+                games.insert(d.0, json!({ "opp": views::team_brief(w, TeamRef::Other(opp)), "at": vs, "name": (round > 0).then_some("Playoffs"), "score": score, "page": page_of(d) }));
             }
         }
         None => {}

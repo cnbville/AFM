@@ -118,21 +118,22 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
         if k.last_year() == year {
             ending.push((hit, i));
         }
-        let (dead_now, dead_later) = k.dead_if_cut(year, today, split);
-        let (dj, dj2) = k.dead_if_cut(year, today, true);
+        let cut = pro::release::if_cut_in(w, i, year, today, split).unwrap_or_default();
+        let later = pro::release::if_cut_in(w, i, year, today, true).unwrap_or_default();
         // A trade leaves the bonus still to count here (`trades::kept_bonus`):
         // all of it this year, or this year's share now and the rest next
-        // year once June 1 has passed; the salary and its guarantees go
-        // with him.
+        // year once June 1 has passed; the salary to come and its guarantees
+        // go with him, the pay he has had this year stays.
         let share =
             |pick: &dyn Fn(i32) -> bool| k.years.iter().filter(|x| pick(x.year)).map(|x| x.proration).sum::<f64>();
-        let (trade_now, trade_later) =
+        let (kept, trade_later) =
             if split { (share(&|y| y == year), share(&|y| y > year)) } else { (share(&|y| y >= year), 0.0) };
+        let trade_now = kept + k.paid_in(year).pay();
         let mut moves = vec![
-            json!({ "k": "Cut now", "saves": k.cut_savings(year, today, split).round(), "now": dead_now.round(), "later": dead_later.round() }),
+            json!({ "k": "Cut now", "saves": cut.saves.round(), "now": cut.now.round(), "later": cut.later.round(), "termination": cut.termination.round() }),
         ];
         if june1_open {
-            moves.push(json!({ "k": "Cut after 1 June", "saves": k.cut_savings(year, today, true).round(), "now": dj.round(), "later": dj2.round() }));
+            moves.push(json!({ "k": "Cut after 1 June", "saves": later.saves.round(), "now": later.now.round(), "later": later.later.round() }));
         }
         moves.push(json!({ "k": "Trade now", "saves": (hit - trade_now).round(), "now": trade_now.round(), "later": trade_later.round(), "noTrade": k.no_trade }));
         let pos = p.player.position;
@@ -181,10 +182,21 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
         })
         .collect();
     // Last season's per-game bonuses not earned come back as a credit
-    // (`market::settle_incentives`), one line for them all.
-    let credit: f64 = club.dead.iter().filter(|d| d.year == year && d.amount < 0.0).map(|d| d.amount).sum();
+    // (`market::settle_incentives`), one line for them all; so does
+    // guaranteed pay a man's next club paid instead (`pay::day`).
+    let back = |offset: bool| -> f64 {
+        club.dead
+            .iter()
+            .filter(|d| d.year == year && d.amount < 0.0 && (d.why == pro::DeadWhy::Offset) == offset)
+            .map(|d| d.amount)
+            .sum()
+    };
+    let (credit, offset) = (back(false), back(true));
     if credit < 0.0 {
         dead.push(json!({ "id": null, "name": "Unearned bonuses back", "amount": credit.round(), "credit": true }));
+    }
+    if offset < 0.0 {
+        dead.push(json!({ "id": null, "name": "Guarantees paid by their next clubs", "amount": offset.round(), "credit": true }));
     }
     // A deal that ran out last year leaves its void years' bonus here.
     for &i in &club.roster {

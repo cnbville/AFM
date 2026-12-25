@@ -212,6 +212,8 @@ fn smoke_told_to_one_gm_reaches_only_his_club() {
 #[test]
 fn the_draft_side_talks_open_with_picks_that_do_things() {
     let (mut w, t, id) = club();
+    // The world's own history already holds acts.
+    let before = w.infractions.acts.len();
     // Your security director: what he has, and sending him.
     let s = draft::scene::start(&mut w, Sub::Security, id).unwrap();
     let open = scene::open(&mut w, s).unwrap();
@@ -226,6 +228,24 @@ fn the_draft_side_talks_open_with_picks_that_do_things() {
     scene::open(&mut w, f).unwrap();
     scene::answer(&mut w, f, 801).unwrap();
     assert!(draft::scene::start(&mut w, Sub::Family, id).is_err(), "once a year");
+    // A declared man's people may be called; an underclassman's his school
+    // hasn't cleared may not, and the call is an act for the league office.
+    assert_eq!(w.infractions.acts.len(), before, "a declared man's people");
+    let year = w.year;
+    let k = w.people.iter().position(|p| p.stage == Stage::Pro).unwrap();
+    let p = &mut w.people[k];
+    p.stage = Stage::College;
+    p.pro = None;
+    p.class_of = year;
+    p.college = Some(0);
+    let young = p.player.id;
+    let f = draft::scene::start(&mut w, Sub::Family, young).unwrap();
+    let open = scene::open(&mut w, f).unwrap();
+    assert!(open.lines.iter().any(|l| l.text.contains("hasn't cleared")), "it says so");
+    assert_eq!(w.infractions.acts.len(), before + 1, "one act");
+    let a = w.infractions.acts.last().unwrap();
+    assert_eq!(a.rule, crate::calendar::infractions::RuleId::NflTampering);
+    assert_eq!(a.other, Some(crate::world::infractions::Party::Player(young)));
     // The draft room needs you on the clock.
     assert!(draft::scene::start(&mut w, Sub::Room, id).is_err());
     // A scout tells you what he has on him from his own look.
@@ -234,4 +254,143 @@ fn the_draft_side_talks_open_with_picks_that_do_things() {
     let said = scene::answer(&mut w, sc0, 821).unwrap();
     assert!(said.lines.iter().any(|l| l.by != 1 && !l.text.is_empty()));
     let _ = t;
+}
+
+/// The spring's scouting days to the visits' deadline.
+fn spring(w: &mut World) {
+    let to = w.dates.top30_deadline;
+    let mut d = w.today;
+    while d <= to {
+        w.today = d;
+        crate::world::pro::scout_year::day(w, d);
+        d = d.add(1);
+    }
+}
+
+/// Your NFL club on 1 March with a class every club has a school look on:
+/// the ids, and how many of them can fill a visit list.
+fn class(n: usize) -> (World, usize, Vec<u32>) {
+    let (mut w, t, _) = club();
+    w.today = crate::calendar::Date::ymd(w.year, 3, 1);
+    let d = w.today;
+    let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(n).collect();
+    assert_eq!(pros.len(), n, "enough men for a class");
+    let mut ids = Vec::new();
+    for i in pros {
+        let p = &mut w.people[i];
+        p.stage = Stage::Declared;
+        p.pro = None;
+        ids.push(p.player.id);
+        let look = crate::world::pro::scouts::Look {
+            who: 0,
+            kind: crate::world::pro::scouts::LookKind::School,
+            date: d.add(-100),
+        };
+        let id = p.player.id;
+        for c in w.clubs.iter_mut().filter(|c| !c.scouts.is_empty()) {
+            c.files.entry(id).or_default().push(look);
+        }
+    }
+    (w, t, ids)
+}
+
+/// Who came in for a top-30 visit at your club once the deadline has run.
+fn came(w: &World, t: usize) -> std::collections::BTreeSet<u32> {
+    let visit = crate::world::pro::scouts::LookKind::Visit;
+    w.clubs[t].files.iter().filter(|(_, v)| v.iter().any(|l| l.kind == visit)).map(|(&id, _)| id).collect()
+}
+
+#[test]
+fn your_staff_fills_the_visits_you_leave_open() {
+    use crate::world::pro::scout_year::invited;
+    // The staff's own thirty, with nobody on your list.
+    let (mut w, t, ids) = class(60);
+    spring(&mut w);
+    assert_eq!(invited(&w, t).len(), 30, "the staff fills its places");
+    let staff = came(&w, t);
+    assert!(staff.len() >= 20, "{} visits", staff.len());
+    // A man they would not have brought in, on your list: he comes, on one
+    // of the thirty places, and your staff still fills the other 29. It
+    // counts places, not names: every week's looks move the board the next
+    // week calls from, so two springs may differ by a man near its end.
+    let yours = *ids
+        .iter()
+        .find(|&&id| !staff.contains(&id) && !predraft::declines(&w, sc::place(&w, id).unwrap(), t))
+        .expect("a man off the staff's list");
+    let (mut w, t, _) = class(60);
+    predraft::set_list(&mut w, yours, predraft::LIST_VISIT, true);
+    spring(&mut w);
+    assert!(came(&w, t).contains(&yours));
+    assert_eq!(invited(&w, t).len(), 30, "your staff left a place empty");
+    // On a board that stands still he takes the place of the last man on
+    // it, and every other man your staff wants still comes.
+    let (mut w, t, ids) = class(60);
+    let season = |w: &World| {
+        let mut had: Vec<u32> = Vec::new();
+        for k in 0..6 {
+            let v = predraft::visits(w, t, &had, ids.iter().copied(), (k, 6));
+            had.extend(v);
+        }
+        had
+    };
+    assert_eq!(season(&w), ids[..30].to_vec());
+    predraft::set_list(&mut w, ids[59], predraft::LIST_VISIT, true);
+    assert_eq!(season(&w), [&ids[59..], &ids[..29]].concat());
+    // Thirty places in all, however many you choose; a man who isn't in
+    // this draft takes none of them.
+    let (mut w, t, ids) = class(60);
+    for &id in &ids[..30] {
+        predraft::set_list(&mut w, id, predraft::LIST_VISIT, true);
+    }
+    let rev: Vec<u32> = ids.iter().rev().copied().collect();
+    let v = predraft::visits(&w, t, &[], rev.iter().copied(), (0, 1));
+    assert_eq!(v, ids[..30].to_vec());
+    // A few a week: five of the thirty in the first of six weeks, and your
+    // staff brings nobody while your own list fills the places.
+    assert_eq!(predraft::visits(&w, t, &[], rev.iter().copied(), (0, 6)), ids[..5].to_vec());
+    assert_eq!(predraft::visits(&w, t, &ids[..5], rev.iter().copied(), (1, 6)), ids[5..10].to_vec());
+    let i = sc::place(&w, ids[0]).unwrap();
+    w.people[i].stage = Stage::College;
+    let v = predraft::visits(&w, t, &[], rev.iter().copied(), (0, 1));
+    assert_eq!((v.len(), v[29]), (30, ids[59]));
+    // Another club never reads your list.
+    let other = (0..w.clubs.len()).find(|&c| c != t).unwrap();
+    let v = predraft::visits(&w, other, &[], rev.iter().copied(), (0, 1));
+    assert_eq!(v, rev[..30].to_vec());
+}
+
+#[test]
+fn a_man_off_the_workout_list_is_not_worked_out() {
+    let worked = |w: &World, id: u32| {
+        w.scouting.dept.looks.get(&id).is_some_and(|v| v.iter().any(|l| l.kind == LookKind::Workout))
+    };
+    let run = |w: &mut World| {
+        let from = w.today;
+        for k in 0..14 {
+            w.today = from.add(k);
+            let d = w.today;
+            sc::dept::day(w, d);
+        }
+    };
+    let (mut w, t, ids) = class(4);
+    if w.nfl[t].head_coach.is_none() {
+        w.nfl[t].head_coach = Some(0);
+    }
+    let (on, off, early) = (ids[0], ids[1], ids[2]);
+    predraft::set_list(&mut w, on, predraft::LIST_WORKOUT, true);
+    predraft::set_list(&mut w, off, predraft::LIST_WORKOUT, true);
+    predraft::set_list(&mut w, off, predraft::LIST_MEDICAL, true);
+    predraft::set_list(&mut w, off, predraft::LIST_WORKOUT, false);
+    // On twice is one errand; off one list leaves the other.
+    predraft::set_list(&mut w, on, predraft::LIST_WORKOUT, true);
+    assert_eq!(w.scouting.dept.asks.iter().filter(|a| a.0 == on).count(), 1);
+    assert!(w.scouting.dept.asks.iter().any(|a| (a.0, a.1) == (off, LookKind::Medical)));
+    // One you listed last August is still worked out in the spring.
+    predraft::set_list(&mut w, early, predraft::LIST_WORKOUT, true);
+    let d = w.today;
+    w.scouting.dept.asks.iter_mut().filter(|a| a.0 == early).for_each(|a| a.2 = d.add(-240));
+    run(&mut w);
+    assert!(worked(&w, on), "the man on the list works out");
+    assert!(!worked(&w, off), "the man you took off doesn't");
+    assert!(worked(&w, early), "the man listed in August works out");
 }

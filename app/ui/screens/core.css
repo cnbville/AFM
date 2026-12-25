@@ -658,7 +658,7 @@ a.rc-main:hover { background: var(--fill-1); }
 
 /* ---------- brackets ---------- */
 .bracket { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 22px; overflow-x: auto; padding-bottom: 8px; }
-.bk-round { display: grid; gap: 10px; align-content: space-around; }
+.bk-round { max-width: 460px; display: grid; gap: 10px; align-content: space-around; }
 .bk-game { display: grid; gap: 2px; padding: 8px; border-radius: 14px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--hair); position: relative; }
 .bk-game::after { content: ""; position: absolute; right: -22px; top: 50%; width: 22px; border-top: 1px solid var(--hair); }
 .bk-round:last-child .bk-game::after { display: none; }
@@ -666,6 +666,11 @@ a.rc-main:hover { background: var(--fill-1); }
 .bk-t b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .bk-t.won { background: var(--fill-1); font-weight: 700; }
 .bk-t .st-mark { --s: 18px; }
+.bk-t.mine { box-shadow: inset 2px 0 0 var(--gold); }
+.bk-seed { min-width: 16px; font-style: normal; font-size: 11px; text-align: right; color: var(--fg3); font-variant-numeric: tabular-nums; }
+.bk-game.bye { background: none; opacity: .75; }
+.bk-game small { padding: 0 6px; line-height: 1.35; }
+.bk-more { margin: 22px 0 10px; }
 
 /* ---------- history ---------- */
 .books { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
@@ -843,3 +848,7 @@ tr.muted td { color: var(--fg3); }
 /* A college player with no eligibility left: his class in red on every
    screen that lists him (`clsOf`, Cain 2026-12-12). */
 .spent { color: var(--live); font-weight: 600; }
+
+/* How he came into the league, in the player hero: opens his Contract tab. */
+.phero .phero-entry { padding: 0; background: none; color: inherit; font: inherit; font-weight: 600; border: 0; cursor: pointer; }
+.phero .phero-entry:hover { text-decoration: underline; }

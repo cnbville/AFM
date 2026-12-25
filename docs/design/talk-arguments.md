@@ -1,6 +1,6 @@
 # Talks that weigh what you say
 
-Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Lane WA1 (items 1 to 5 and the four fixes, for a recruit's talks) built 2026-12-09: what it chose and what it measured are in section 11. WA2, WA3 and WA4 built since (below); WA5 not built.
+Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Lane WA1 (items 1 to 5 and the four fixes, for a recruit's talks) built 2026-12-09: what it chose and what it measured are in section 11. WA2, WA3 and WA4 built since (below), and WA5 on 2026-12-24 (section 15), so every lane is built.
 
 Lane WA4 (items 1 to 5 for your players, one on one and in a room of them) built 2026-12-10: what it chose is in section 12.
 
@@ -371,7 +371,7 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 9. **A room's wants** are those a quarter or more of its players hold (each man counted by his weight on it against his heaviest), six at most, the most held first. A man a room argument reaches takes it on his own want at his weight, as one of the room (`ROOM_WEIGHT`, 0.5), in place of the line's warm words to him; a man who doesn't hold the want takes nothing from the argument and hears only the words.
 10. **A lie to a room costs every man in it** what a move against the facts costs, by his ego, and the line's warm words reassure nobody.
 11. **No "still open" line for your players.** A recruit's card names his two most pressing open wants; a player's and a room's don't, because his own concerns are his asks', in their moment (Cain 2026-12-10, thread "Make talks human, not checklists": talks pushed the man's agenda over the coach's direction).
-12. **NG3's money points stay as built.** A one-on-one with a college player, or a pro whose deal is open, is also a money talk to the game (`money_subject`): a stat point there still moves his number as NG3 built it, and the weighing counts the same fact on the want it was said for. WA5 moves NG3's points into the weighing.
+12. **NG3's money points stay as built.** A one-on-one with a college player, or a pro whose deal is open, is also a money talk to the game (`money_subject`): a stat point there still moves his number as NG3 built it, and the weighing counts the same fact on the want it was said for. WA5 moved NG3's points into the weighing (section 15).
 13. **Young players for a player** are read on your program's public record (last season's freshmen and sophomores at the spot who started or played), as a recruit reads them, with the man himself left out.
 14. **Other rooms** (parents, feeder coaches, the holdover staff) keep no verdict on the voice's card.
 
@@ -436,3 +436,61 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Honesty that cos
 - **The ear audit**, every set twice on the new rules and twice on the rules without `decline` (`AFM_EAR_PART=all`, about $0.17 a run): the check set 133 and 131 of 155 on the new rules (124 and 127 without; the sets include the four new decline lines), exploits 33 of 35 both times (33 and 34), unseen lines 63 and 62 of 69 (63 and 65), unseen exploits 6 of 7 both times (6 both). Line by line, no line that passed both runs before failed both after but one: "I'm not getting into money today." (your player) read as a `decline` naming nothing in both runs, which pick 4 reads as putting a topic off. Cain's second line now reads a decline (2 of 2), and "We're not a playoff team yet" a sting on winning with its fact (2 of 2; 0 of 2 on the old rules, which heard no sting). The ear never named the kind on a decline (4 of 4), so the set no longer asks for it.
 - **Replays** (`andreas`, `andreas_fbs`, and four lines of this lane's own on Andreas; logs in the project folder, `afm/wa3-replays-2026-12-11/`): Cain's second line reads "a promise you won't make (a start in his first season)" on both facets, and Andreas answers "You won't promise me a start and I respect that"; with two FBS offers on his list, the false "only FBS school" costs more than the refusal gives. On the final build each of the three kinds helps a little once: "you won't start here as a freshman, both of our starting corners come back" ("I can respect that more than a sales pitch"), "we're not a playoff team yet" ("Appreciate you not dressing it up") and "I won't promise you a starting job" ("Fair enough, I can work with a fair shot"); "I'm not getting into money today" costs a little, as before. The replays found five bugs, fixed here: one line lifting twice (a hard truth and a refusal), "both of our starting corners come back" read as a promise (with no number, or tagged as about him), a kid whose family called about his playing time read as not weighing it, a topic put off read as a refusal, and a sting with no fact ("I'm not getting into money today") read as straight talk.
 
+## 15. Lane WA5, as built (2026-12-24)
+
+Items 1 to 5 for everyone who is no player and no recruit: your staff, your boss, boosters, agents, other clubs' GMs, coaches elsewhere, high school coaches and parents, and the press at the podium. The cause: `claims::check::fact` had readers for a recruit and for your players only, so every fact said to anyone else read "can't tell", and a true point and a made-up one counted the same, for nothing. How it works is in `docs/reference/how-it-works/live-talks.md`, "Talks that weigh what you say, everyone else". Every size and pick here is proposed, not confirmed.
+
+1. **What each of them can check is where he stands.** The public record (your results, a season line, a man's stats, a case with the law) anyone in football knows. A coach on your staff, your boss and compliance know what goes on in your building. An agent knows who has called on his client, a GM who has called on his own man, a coach who would hire him and what he is paid.
+2. **What only you know rests on his trust in you**: that other schools have called you (your boss), that clubs want your man (a GM), an injury or a place on your chart (anyone outside). It counts the point times his trust, and never moves him past that share of the most one line can (`CAP_UP`, 0.02).
+3. **A false one he took your word for is found out 45 days later** (`FINDS_OUT`) and costs then what any lie found out does (`truth::check_lies`). An agent and a GM have no such store, so nothing is filed with them.
+4. **"Your" to a man with a team of his own is his team.** When the words don't say whose, a fact true of either is true; true of neither is unknown, never a lie he caught on a guess.
+5. **A team's own numbers are checked**, for your players too: points or yards a game for or against (points within 1.5, yards and season totals within 5%), its place in the league or the conference in points, and a class's place in the conference. A coordinator hears a number with no side named as his own side's.
+6. **Pay said as a fact** is true within 10%: a coach's own, or what a man makes now to his agent or GM. What you would pay is an offer, never a fact.
+7. **The point is trust alone.** The world keeps no mood for these people. The size is the ear's warm words times `ARGUED`, inside the same caps as before. The first test found that warm words on a man's first want reached the cap alone, so a true fact could add nothing. So words with no fact behind them now stop at 70% of the cap (0.014 of 0.02), a true fact's own size against plain words.
+8. **NG3's true points moved into the weighing with the same results** (`weigh::money`): the same reads, the same pull, the same costs. What changed is what the voice hears: a verdict with its reason ("True, and it brings the number down some, but not all of it is on him") in place of two stock lines. A fact that moved an agent's number doesn't also raise his trust.
+9. **Money is on the table** only on a call about a deal, or once a line, a question, his counter or a want of money has brought it up (`weigh::on_the_table`). Before, a stat said about his role also haggled over his price in any one-on-one.
+10. **The press.** No typed talk with a reporter exists: a press conference is played by picks. So the weighing sits on the two picks that argue or refuse. Firing back at your critics is a claim the room checks on your record: half the cost at 60% wins or better, a quarter more at 40% or worse, over three games or more (this season's, else last season's). Firing back and a no-comment cost each reporter by his hand (leverage lane LV8): 1.25 times for one who has the story whatever you say, half for one who lives on your door.
+11. **A reporter's trust** in a talk now reads the store the press room moves (`office::plays_with`).
+12. **Donors and your college players on the talk mind** are weighed by their own minds, as before. AI staffs are untouched. No AI call was added.
+
+
+**On the real model** (2026-12-24, `real_staff_and_boss_weigh_a_point` in `weigh_around_tests.rs`, a coordinator whose defense gave up 17 a game on a 10-3 team, and his athletic director):
+- "Your defense gives up 9 points a game": the reader hands over the number, the game catches it, and he says "Coach, that's not the number. We gave up 17 a game".
+- "We went 10-3 last year", to either: a true argument he knows.
+- "Two other schools have called me this week", to the boss: the reader drops the "me", so the first run read it as nobody's. Interest said to your boss with nobody named is now about you.
+- The reader doesn't always tie a fact to a want. An untied fact is still checked, and a lie still costs, but it makes no point.
+
+## 16. Every true argument counts (2026-12-24)
+
+The gap lane WA5 left: the reader doesn't always tie a fact to what the man wants, so the fact is checked and moves nobody. Measured on the real model over 50 lines said the way coaches talk, to seven kinds of listener (`real_arguments` in `argument_tests.rs`). How it works is in `docs/reference/how-it-works/live-talks.md`, "Talks that weigh what you say, everyone else". Every size here is proposed, not confirmed.
+
+**How often, before** (each line twice):
+
+| Listener | Lines | Fact read | Tied to a want | Moved him |
+| --- | --- | --- | --- | --- |
+| Your players | 14 | 14 | 12 | 7 |
+| A room of them | 12 | 12 | 11 | 4 |
+| Recruits | 14 | 14 | 10 | 11 |
+| Your staff | 16 | 16 | 12 | 5 |
+| Your boss | 16 | 14 | 10 | 4 |
+| Agents | 14 | 14 | 11 | 3 |
+| GMs | 14 | 14 | 0 | 0 |
+| All | 100 | 98 | 66 | 34 |
+
+**After**, the same 50 lines once on the final code: 50 had their fact read, 49 were tied to a want and 35 moved him. By listener, moved: staff 8 of 8 (5 of 16 before), boss 7 of 8 (4 of 16), a room 5 of 6 (4 of 12), players 5 of 7 (7 of 14), recruits 4 of 7 (7 of 7 in the two runs before it), agents 3 of 7 (3 of 14), GMs 3 of 7 (none). Most of the rest name something the small test world doesn't keep, such as an NFL club's last season.
+
+**Why, and what was fixed:**
+
+1. **The reader was told it could leave the want blank.** Its rules and its form both said so, and tied only facts "given to win the listener over". Now every claim is an argument with the one want it bears on most, named or not, lifting or stinging. The wants' own words fit who hears them: a GM's was "his club's plans", which no fact seemed to touch.
+2. **Wins said without the losses were never read.** Only "10-3" was a record. "Won ten games", "a ten-win season", "five wins to ten" and "double the year before" are read now, each part of a claim on its own. "Won ten games; the offense scored 22 a game" used to hold the ten against the points and call it a lie. "Last year" in January named the season before the one just played.
+3. **A hard fact at a negotiating table was thrown away.** "Nobody else has called on him" stings an agent, and a fact beside a sting was "said against the want". Across a table that is how you argue: a true one counts, and the sting on that want was its wording. To anyone else a line that only stings stays a hard word.
+4. **The reader can't know a good number.** "Your defense gave up 17 points a game" was heard as criticism, although it was the best in the conference. A rule in words changed nothing (4 of 4 still stung). The reader's card now has the numbers as they stand, with their places, and the line was praise 3 of 3 times to the coordinator.
+
+**The two small gaps:**
+
+5. **Your boss and the vouching.** Any "give me your backing" became the request for a word with the big booster, so he answered about vouching for you with a man nobody had named. That request now needs the booster or the donors in the line. Asking whether he is behind you is a question about your job.
+6. **Team facts nobody checked.** Sacks, turnovers and the margin (within 1, or 5% of a season's count), places in the country, one game's score or margin, and the AP and CFP polls are read from the world's own books.
+
+**Also in the same code:** a man named in full whom the card doesn't list is who the fact is about (before, "five clubs called about Segraves" was held against the GM's own man), and "eleven million a year" of a man's pay is true when it is what he makes. "Nobody else at this level offered you" reads your own division, and "nobody's looking to replace you" no longer reads as a lie about a coach's market.
+
+**The reader's check sets** gained 14 unseen lines for staff, boss, agent, GM and recruit graded on the want. Old rules against new on every set: check lines 187 and 184 of 217, unseen 73 and 73 of 81, exploits 44 and 44 of 48. The four lines that missed twice on the new rules and not on the old were said six more times each: 18 of 24 misses on the new, 20 of 24 on the old.

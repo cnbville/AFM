@@ -15,6 +15,7 @@ use crate::world::folk::courts::Step;
 use crate::world::folk::rules::Response;
 use crate::world::folk::talks::{PromiseTo, Reason};
 use crate::world::folk::{Team, life, scene, talks};
+use crate::world::honor_teams;
 use crate::world::people::Trouble;
 use crate::world::pro::asks::Said;
 use crate::world::pro::market::Hold;
@@ -206,10 +207,8 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
         // leave a note, yours a ruling.
         let league = p.notes.iter().rev().take(6).any(|n| n.starts_with("Suspended") && n.contains("by the NFL"));
         let yours = m.mine
-            && w.folk.rules.rulings.iter().rev().any(|x| {
-                x.id == m.id
-                    && x.date.days_to(r.today) <= 60
-                    && matches!(x.response, Response::BenchGame | Response::Suspend(_))
+            && w.folk.rules.answers_on(m.id).iter().any(|x| {
+                x.date.days_to(r.today) <= 60 && matches!(x.response, Response::BenchGame | Response::Suspend(_))
             });
         let by = if yours && !league {
             "you"
@@ -239,6 +238,15 @@ fn suspended(r: &Reader, m: &Man) -> Option<Point> {
         // until you rule, by no ruling of yours yet.
         if why == crate::world::folk::arrests::HELD {
             return Some(Point::new(Kind::Suspended).state("by", "staff").state("ruled", "no").topic("you"));
+        }
+        // Out until you take him back or his case is settled: no last day
+        // and no number of games to name (the row's date is a ceiling).
+        if why.starts_with(crate::world::folk::arrests::INDEFINITELY) {
+            let mut pt = Point::new(Kind::Suspended).state("by", "you").topic("you");
+            if let Some((_, reason)) = why.split_once(" for ") {
+                pt = pt.text("reason", reason);
+            }
+            return Some(pt);
         }
         // The games he owes, whenever they are (`offfield`); the NCAA's and
         // his school's rulings are no call of yours.
@@ -509,10 +517,12 @@ fn bench_cause(r: &Reader, m: &Man, day: Date) -> &'static str {
     let w = r.w;
     let near = |d: Date| (d.days_to(day)).abs() <= 3;
     if w.folk.benched.iter().any(|x| x.0 == m.id)
-        || w.folk.rules.rulings.iter().any(|x| {
-            x.id == m.id
-                && near(x.date)
-                && matches!(x.response, Response::BenchStart | Response::BenchGame | Response::Suspend(_))
+        || w.folk.rules.answers_on(m.id).iter().any(|x| {
+            near(x.date)
+                && matches!(
+                    x.response,
+                    Response::BenchStart | Response::BenchGame | Response::Suspend(_) | Response::Indefinite
+                )
         })
     {
         "discipline"
@@ -685,10 +695,17 @@ fn award(r: &Reader, m: &Man) -> Option<Point> {
         let day = if name.contains("Heisman") { w.dates.heisman } else { w.dates.awards_show };
         return named(name, day);
     }
-    if h.all_america.iter().any(|a| a.0 == season) && w.dates.all_america <= r.today {
-        return Some(Point::new(Kind::Award).on(w.dates.all_america).text("award", "first-team All-America"));
+    // The best team he made this season: any of the nation's, or his
+    // league's first. Honors from before the teams were kept hold only the
+    // nation's first team.
+    let made = h.named.iter().filter(|n| n.year as i32 == season && (n.nation || n.team == 1));
+    if let Some(n) = made.min_by_key(|n| (!n.nation, n.team)) {
+        let day = honor_teams::day_named(w, &w.dates, n)?;
+        return (day <= r.today).then(|| Point::new(Kind::Award).on(day).text("award", honor_teams::words(w, n)));
     }
-    None
+    let &(_, d) = h.all_america.iter().find(|a| a.0 == season)?;
+    let day = honor_teams::nation_day(&w.dates, d);
+    (day <= r.today).then(|| Point::new(Kind::Award).on(day).text("award", "first-team All-America"))
 }
 
 /// Out hurt now.
@@ -947,7 +964,8 @@ fn portal(r: &Reader, m: &Man) -> Option<Point> {
 fn draft(r: &Reader, m: &Man) -> Option<Point> {
     let w = r.w;
     let p = &w.people[m.i];
-    if p.stage != Stage::College || w.year - p.class_of < 3 {
+    let public = crate::world::scouting::public::draft_year(w);
+    if p.stage != Stage::College || !crate::world::scouting::public::old_enough(p, public) {
         return None;
     }
     // hidden: the league's read gives a word for the round, never its

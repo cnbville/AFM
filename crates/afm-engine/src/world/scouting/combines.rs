@@ -12,8 +12,9 @@
 //! film of the ones it puts first and keeps the few whose film holds up.
 //! Either way the finds are leads and come in one letter.
 //!
-//! Your seat only: AI staffs get this channel with lane NR15. Every size
-//! here is the build's pick, proposed, not confirmed.
+//! Your seat's night; every AI staff in Division I reads the kids at the
+//! top of the same sheet when it builds its board (`ground::channels`,
+//! NR15). Every size here is the build's pick, proposed, not confirmed.
 
 use super::camp::{self, Flag};
 use super::dept::{self, Look};
@@ -93,7 +94,7 @@ fn goes(w: &World, prog: usize, stop: &Stop) -> Option<u32> {
     if !combines::may_attend(w, prog, d) || areas::trip(areas::campus(w, prog), stop.place()).flight() {
         return None;
     }
-    if road::window(w, d).and_then(|win| road::left(w, prog, win)) == Some(0) {
+    if road::window(w, prog, d).and_then(|win| road::left(w, prog, win)) == Some(0) {
         return None;
     }
     super::satellite::men_for(w, prog, area(stop), 3)
@@ -109,7 +110,7 @@ fn area(stop: &Stop) -> u16 {
 /// His day out counts as any other on the road (one evaluation day in the
 /// spring's window).
 fn out(w: &mut World, prog: usize, man: usize, stop: &Stop) {
-    let spring = road::window(w, stop.date) == Some(Window::Spring);
+    let spring = road::window(w, prog, stop.date) == Some(Window::Spring);
     if spring && road::pool(w, prog, Window::Spring).is_some() {
         let season = w.dates.season;
         if w.scouting.dept.eval_days.0 != season {
@@ -310,6 +311,7 @@ fn letter(w: &mut World, prog: usize, stop: &Stop, tested: usize, ours: usize, w
                 said,
                 height: Some(m.height() as f32),
                 forty: forty.map(|t| t as f32),
+                clock: Some(leads::Clock::Laser),
                 claim: Some(f.read.claim),
                 projected: f.read.projected,
                 news: Vec::new(),

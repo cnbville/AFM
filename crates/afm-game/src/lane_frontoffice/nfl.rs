@@ -8,7 +8,7 @@
 use afm_engine::positions::Position;
 use afm_engine::world::folk::terms;
 use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, reserve, roster};
-use afm_engine::world::pro::{self, Status, asks, money};
+use afm_engine::world::pro::{self, Status, asks, money, release};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -58,6 +58,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let p = proposal(w, args)?;
             let a = if cmd == "fo_trade_eval" { deals::evaluate(w, &p)? } else { deals::propose(w, &p)? };
             Ok(answer_json(w, &a))
+        }),
+        // Both clubs' cap panels for a trade as you build it (NFL-003):
+        // this year and next, and what stops it today, without asking.
+        "fo_trade_books" => game.world.as_ref().map(|w| {
+            let p = proposal(w, args)?;
+            let (b, stop) = deals::read(w, &p)?;
+            Ok(json!({ "books": b.iter().map(|x| books_json(w, x)).collect::<Vec<_>>(), "stop": stop }))
         }),
         "fo_shop" => game.world.as_mut().map(|w| {
             let list = deals::shop(w, id(args)?)?;
@@ -253,8 +260,7 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
     // After June 1 a release splits its dead money over two years by itself,
     // so today's numbers are the split ones, as `nfl::release` books them.
     let after = pro::after_june1(w, today);
-    let (dn, dn2) = k.dead_if_cut(year, today, after);
-    let (dj, dj2) = k.dead_if_cut(year, today, true);
+    let (cut, split) = (release::if_cut(w, i, today, after)?, release::if_cut(w, i, today, true)?);
     let settle = nfl::settlement_due(w, i);
     let used = w.front_office.nfl.june1.iter().filter(|x| x.1 == year).count();
     // A deal in its last year has no years to spread a bonus over without
@@ -276,9 +282,10 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
         "why": why,
         "last": last,
         "voids": nfl::void_years_allowed(year),
-        "dead": dn.round(), "next": dn2.round(), "saves": k.cut_savings(year, today, after).round(),
+        "dead": cut.now.round(), "next": cut.later.round(), "saves": cut.saves.round(),
+        "gtd": cut.guaranteed.round(), "offsets": cut.offsets, "termination": cut.termination.round(), "locks": cut.locks.round(),
         "settle": settle.map(|x| x.0.round()), "settle_weeks": settle.map(|x| x.1),
-        "dj": dj.round(), "dj2": dj2.round(), "sj": k.cut_savings(year, today, true).round(),
+        "dj": split.now.round(), "dj2": split.later.round(), "sj": split.saves.round(),
         "june1": if after { 0 } else { 2usize.saturating_sub(used) },
     }))
 }
@@ -288,10 +295,8 @@ pub(crate) fn cap_moves(w: &World, i: usize) -> Option<Value> {
 /// since the cut lands then, and today after it. The cut to 53's "Dead if
 /// cut" and the plan's question both read it.
 pub(crate) fn cut_dead(w: &World, i: usize) -> Option<(f64, f64)> {
-    let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
     let d = w.today.max(w.dates.cutdown.date);
-    let june1 = pro::after_june1(w, d);
-    Some((k.dead_if_cut(w.year, d, june1).0, k.cut_savings(w.year, d, june1)))
+    release::if_cut(w, i, d, pro::after_june1(w, d)).map(|x| (x.now, x.saves))
 }
 
 // --- The front office home ---------------------------------------------------------------------
@@ -361,6 +366,7 @@ fn office(w: &World) -> Reply {
         });
         out["expiring"] = json!(nfl::expiring_count(w, t));
         out["calls"] = json!(w.front_office.trades.calls.iter().filter(|c| !c.answered).count());
+        out["finder"] = json!(super::finder::active(w));
         out["talks"] = json!(
             w.front_office
                 .nfl
@@ -412,11 +418,12 @@ fn cap_sheet(w: &World) -> Reply {
                 .collect::<Vec<_>>()
         );
         let after = pro::after_june1(w, today);
-        let (dn, _) = k.dead_if_cut(year, today, after);
-        let (dj, dj2) = k.dead_if_cut(year, today, true);
+        let cut = release::if_cut(w, i, today, after).unwrap_or_default();
+        let split = release::if_cut(w, i, today, true).unwrap_or_default();
         v["cut"] = json!({
-            "dead": dn.round(), "saves": k.cut_savings(year, today, after).round(),
-            "dead_june1": dj.round(), "dead_june1_next": dj2.round(), "saves_june1": k.cut_savings(year, today, true).round(),
+            "dead": cut.now.round(), "saves": cut.saves.round(),
+            "dead_june1": split.now.round(), "dead_june1_next": split.later.round(), "saves_june1": split.saves.round(),
+            "gtd": cut.guaranteed.round(), "offsets": cut.offsets, "termination": cut.termination.round(), "locks": cut.locks.round(),
         });
         v["kind"] = json!(kind_words(k.kind));
         v["apy"] = json!(k.apy().round());
@@ -494,7 +501,7 @@ fn cap_sheet(w: &World) -> Reply {
     }))
 }
 
-fn kind_words(k: money::Kind) -> &'static str {
+pub(crate) fn kind_words(k: money::Kind) -> &'static str {
     match k {
         money::Kind::Rookie => "Rookie",
         money::Kind::Undrafted => "Undrafted",
@@ -523,6 +530,9 @@ fn dead_words(d: pro::DeadWhy) -> &'static str {
         PaidDown => "Traded (salary paid down)",
         Voided => "Void years",
         Incentives => "Incentives settled",
+        PaidEarlier => "Paid on his earlier deal",
+        Termination => "Termination pay",
+        Offset => "Guarantee paid by his next club",
     }
 }
 
@@ -769,7 +779,9 @@ fn preview(w: &World, args: &Value) -> Reply {
         .and_then(|c| c.contract.as_ref())
         .is_some_and(|k| matches!(k.kind, money::Kind::Franchise | money::Kind::Transition));
     let start = if ext && !tagged { w.year + 1 } else { w.year };
-    let k = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
+    let mut k = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
+    // Signed in season, year one pays only the weeks to come.
+    pro::pay::in_season(w, &mut k, w.today);
     // Your room after the deal: the years it replaces of his current deal
     // come off the books, the new cap numbers go on.
     let old = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).filter(|o| o.team == t);
@@ -891,8 +903,10 @@ fn free_agents(w: &World, args: &Value) -> Reply {
         "The negotiating window: agree terms, sign when the league year opens"
     } else if w.today < w.dates.veterans_report {
         "Free agency is open"
+    } else if w.today < w.dates.nfl_kickoff {
+        "Camp: the last deals before the first game"
     } else {
-        "Camp and the season: the street"
+        "The season: the street"
     };
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)), "rows": rows, "phase": phase,
@@ -959,36 +973,48 @@ fn trade_desk(w: &World) -> Reply {
     let mine: Vec<Value> = w.clubs[t]
         .roster
         .iter()
-        .filter(|&&i| tradable(w, t, i, Status::Roster) || tradable(w, t, i, Status::Reserve))
+        .filter(|&&i| tradable(w, t, i))
         .map(|&i| {
             let mut v = prow(w, i);
             v["points"] = json!(deals::player_points(w, t, i).round());
             v["hit"] = json!(
                 w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(w.year)).round()
             );
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            v["through"] = json!(k.map(|k| k.last_year()));
+            v["no_trade"] = json!(k.is_some_and(|k| k.no_trade));
             v["block"] = json!(w.front_office.trades.block.contains(&w.people[i].player.id));
+            v["unavailable"] = json!(fo::finder::eligible(w, i).err());
             v
         })
         .collect();
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)),
         "open": deals::window_open(w),
+        "shut": deals::window_shut(w),
         "deadline": views::date_text(w.dates.trade_deadline.date),
         "league_year": views::date_text(w.dates.league_year.date),
+        "finder": super::finder::active(w),
+        "reply_time": super::finder::reply_time(w),
         "calls": calls, "block": block, "teams": teams, "conditionals": conds, "made": made,
         "picks": deals::picks_of(w, t).iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
         "roster": mine,
         "classic": w.clubs[t].office.gm.classic_chart,
+        // Both cap panels' empty state before anything is picked.
+        "books": deals::read(w, &deals::Proposal { other: (t + 1) % w.nfl.len(), give: Default::default(), get: Default::default(), conditional: None })
+            .ok()
+            .map(|(b, _)| books_json(w, &b[0])),
         "owner": if w.front_office.owner(Duty::Trades) == Owner::You { "you" } else { "staff" },
     }))
 }
 
-/// A player a club can trade today: his deal runs this league year.
-fn tradable(w: &World, t: usize, i: usize, s: Status) -> bool {
-    w.people[i]
-        .pro
-        .as_ref()
-        .is_some_and(|c| c.status == s && c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() >= w.year))
+/// A player who belongs on the Trades screen: on the active roster (nobody
+/// trades a man on injured reserve) on a deal that runs this league year. One
+/// hurt on the active roster shows with why he can't go today.
+fn tradable(w: &World, t: usize, i: usize) -> bool {
+    w.people[i].pro.as_ref().is_some_and(|c| {
+        c.status == Status::Roster && c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() >= w.year)
+    })
 }
 
 pub(crate) fn mode_words(m: afm_engine::world::pro::office::Mode) -> &'static str {
@@ -1009,7 +1035,7 @@ fn trade_team(w: &World, args: &Value) -> Reply {
     let rows: Vec<Value> = w.clubs[o]
         .roster
         .iter()
-        .filter(|&&i| tradable(w, o, i, Status::Roster))
+        .filter(|&&i| tradable(w, o, i))
         .map(|&i| {
             let mut v = prow(w, i);
             v["points"] = json!(deals::player_points(w, me, i).round());
@@ -1017,6 +1043,8 @@ fn trade_team(w: &World, args: &Value) -> Reply {
             v["hit"] = json!(k.map_or(0.0, |k| k.cap_hit(w.year)).round());
             v["through"] = json!(k.map(|k| k.last_year()));
             v["no_trade"] = json!(k.is_some_and(|k| k.no_trade));
+            let hurt = w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks > 0);
+            v["unavailable"] = json!(hurt.then_some("He's hurt, and no club trades for an injured player."));
             v
         })
         .collect();
@@ -1031,7 +1059,7 @@ fn trade_team(w: &World, args: &Value) -> Reply {
     }))
 }
 
-fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, String> {
+pub(crate) fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, String> {
     let other = args.get("team").and_then(Value::as_u64).ok_or("Pick a club.")? as usize;
     let ids = |k: &str| -> Vec<u32> {
         args.get(k)
@@ -1076,6 +1104,22 @@ fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, String> {
         Some((pk, cond, pid))
     });
     Ok(deals::Proposal { other, give, get, conditional })
+}
+
+/// One club's cap panel, rounded to dollars.
+fn books_json(w: &World, b: &deals::Books) -> Value {
+    let r = |x: f64| x.round();
+    json!({
+        "team": views::team_brief(w, TeamRef::Nfl(b.team)),
+        "year": w.year, "capped": b.capped, "lifted": b.lifted,
+        "limit": r(b.limit), "carryover": r(b.carryover), "committed": r(b.committed), "room": r(b.room),
+        "kept_paid": r(b.kept_paid), "kept_bonus": r(b.kept_bonus), "taken_on": r(b.taken_on),
+        "committed_after": r(b.committed_after), "change": r(b.change), "room_after": r(b.room_after),
+        "next": {
+            "year": w.year + 1, "limit": r(b.next_limit), "committed": r(b.next_committed),
+            "kept_bonus": r(b.next_kept_bonus), "change": r(b.next_change), "room_after": r(b.next_room_after),
+        },
+    })
 }
 
 fn answer_json(w: &World, a: &deals::Answer) -> Value {

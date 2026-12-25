@@ -18,6 +18,7 @@ const hb8Rel = (id) => { const p = hbPage(id); return p ? `<button class="hb8-ch
 // bug B53); with no team it leads nowhere and is left out. So is a screen
 // only some seats have (a fourth entry names their levels).
 const hb8Where = (w, pid, seat) => {
+  if (navShut(w[1])) return "";
   if (w[3] && !w[3].includes(seat)) return "";
   if (w[1] === "player" && pid == null) return "";
   const args = w[1] === "player" ? { id: pid, ...(w[2] || {}) } : w[2] || {};
@@ -171,8 +172,9 @@ function hb8Pins() {
   if (!on) return;
   on.forEach((o, i) => {
     if (!o[2]) return;
-    const want = o[2].toLowerCase();
-    const el = [...document.querySelectorAll(".view th, .view [role=tab], .view .st-label, .view h2, .view h3")].find((e) => e.textContent.trim().toLowerCase().startsWith(want));
+    // One name, or one for each level's own heading.
+    const want = [].concat(o[2]).map((n) => n.toLowerCase());
+    const el = [...document.querySelectorAll(".view th, .view [role=tab], .view .st-label, .view h2, .view h3")].find((e) => want.some((n) => e.textContent.trim().toLowerCase().startsWith(n)));
     if (!el) return;
     el.classList.add("hb8-pinned");
     el.insertAdjacentHTML("afterbegin", `<i class="hb8-pin">${i + 1}</i>`);
@@ -249,7 +251,7 @@ function hb8Card(c) {
 // interim: the staff that got it there prepares and calls them, and you run
 // everything else. Home and game day say so.
 function hbInterim(x, big) {
-  const next = x.next ? `${x.next.home ? "vs" : "at"} ${esc((x.next.opp && x.next.opp.name) || "")}${x.next.date ? `, ${esc(x.next.date)}` : ""}${x.next.name ? ` · ${esc(x.next.name)}` : ""}` : "";
+  const next = x.next ? `${esc(x.next.at)} ${esc((x.next.opp && x.next.opp.name) || "")}${x.next.date ? `, ${esc(x.next.date)}` : ""}${x.next.name ? ` · ${esc(x.next.name)}` : ""}` : "";
   const yours = big ? `<ul class="hb8-int-list">${x.yours.map((y) => `<li>${esc(y)}</li>`).join("")}</ul>` : "";
   return `<section class="sl hb8 hb8-int" aria-label="Interim on the sideline">
     <div class="hb8-ch"><div><div class="st-label">Interim on the sideline${next ? ` · next: ${next}` : ""}</div>

@@ -23,12 +23,22 @@
 //!   Kiffin; Georgia paid for assistants it hired, USA Today 2016). It is
 //!   waived for an assistant who leaves to be a head coach. An NFL deal has
 //!   none: a club can refuse a sideways move instead.
+//! - **Leaving first.** Resigning, retiring or stepping away before the new
+//!   job doesn't get him out of it ([`Exit`]): it is still owed if he
+//!   coaches at another college or in the NFL within a year of the day he
+//!   left. Real deals say so: Carlos Locklyn's at Oregon, any college or pro
+//!   coaching job "within 12 months" of resigning; a common clause reads a
+//!   job begun "within one-year after terminating his employment" as leaving
+//!   for it; Deion Sanders's at Colorado lets him retire from coaching and
+//!   pay nothing. It is the rest of the deal on the day he takes the job, so
+//!   it shrinks as he waits.
 //! - **Searches.** A school weighs that cost in what it can pay him
 //!   (`pay::offer`, [`moving_cost`]).
 //!
-//! Salaries here are in 2024 dollars, as every coach's pay in the world;
-//! the books turn them into the year's own (`finance::data::coach_index`).
-//! What the screens and the news say of a deal is in the deal's dollars.
+//! A deal is in the dollars of the year it was struck, as every coach's pay
+//! in the world is (`staff::salary`), and pays the same sum each year it
+//! runs. The books, the boss who weighs a buyout, the screens and the news
+//! all read that one number.
 //!
 //! The terms a deal gets are the world's usual ones for the job
 //! ([`terms`]). A deal whose terms were agreed at a table (your own staff's
@@ -41,7 +51,7 @@ use super::{Employer, Role, World};
 use crate::calendar::{Date, Loudness};
 use crate::world::coach::Contract;
 use crate::world::data::Division;
-use crate::world::finance::{college, data, nfl};
+use crate::world::finance::{college, nfl};
 use crate::world::news::NewsKind;
 
 /// What a school or club owes a coach it let go, paid by the month until
@@ -52,7 +62,7 @@ pub struct Severance {
     pub coach: Option<u32>,
     pub payer: Employer,
     pub role: Role,
-    /// Owed a year, 2024 dollars: his salary at the buyout share.
+    /// Owed a year: his salary at the buyout share.
     pub yearly: f64,
     /// The day he was let go.
     pub from: Date,
@@ -62,16 +72,35 @@ pub struct Severance {
     pub offset: bool,
 }
 
-/// A coach on his way out of a college job for another one, between his
-/// leaving and his hire: what he owes the school he left.
+/// What a coach who left a college job of his own will owes that school if
+/// he coaches again soon: straight away for another job, or after resigning,
+/// retiring or stepping away first.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Exit {
     pub coach: u32,
     pub from: Employer,
     pub role: Role,
-    /// 2024 dollars.
-    pub owed: f64,
+    /// Owed for each year left on the deal the day he takes the new job:
+    /// his salary at the exit share.
+    #[serde(default)]
+    pub yearly: f64,
+    /// The day his deal would have ended.
+    #[serde(default = "past")]
+    pub until: Date,
+    /// The last day a new job costs it: a year after he left, or the deal's
+    /// end if that comes first.
+    #[serde(default = "past")]
+    pub due: Date,
 }
+
+/// An entry an older build left in the middle of a move, which kept only
+/// the sum: over on the next day, as it was then.
+fn past() -> Date {
+    Date(0)
+}
+
+/// How long after he leaves a new job still costs him the exit money.
+const EXIT_DAYS: i32 = 365;
 
 /// The share of head coaches' college deals with an offset. Reported deals
 /// go both ways: Brian Kelly's at LSU, James Franklin's at Penn State had
@@ -145,12 +174,62 @@ pub fn owed(w: &World, c: usize) -> f64 {
 /// What coach `c` would owe his college if he left today for a job as
 /// `role`: waived for an assistant who leaves to be a head coach.
 pub fn exit_owed(w: &World, c: usize, role: Role) -> f64 {
-    let (Some(k), Some(j)) = (of(w, c), w.coaches[c].job) else { return 0.0 };
-    if waived(j.role, role) { 0.0 } else { exit_of(k, j.employer, w.today) }
+    leaving(w, c).filter(|x| !waived(x.role, role)).map_or(0.0, |x| exit_now(w, &x))
 }
 
-fn exit_of(k: &Contract, at: Employer, d: Date) -> f64 {
-    if matches!(at, Employer::College(_)) { k.salary * k.exit_share * years_left(k, d) } else { 0.0 }
+/// The exit money he takes with him if he leaves his job today, whatever he
+/// does next. None where his deal has none.
+pub fn leaving(w: &World, c: usize) -> Option<Exit> {
+    let (k, j) = (of(w, c)?, w.coaches[c].job?);
+    exit_of(k, c, j.employer, j.role, w.today)
+}
+
+/// The exit money on a college job he has left already, while a new job
+/// would still cost it.
+pub fn standing_exit(w: &World, c: usize) -> Option<&Exit> {
+    w.finance.exits.iter().rev().find(|x| x.coach == c as u32 && x.due > w.today)
+}
+
+/// What an exit comes to if he takes a new job today.
+pub fn exit_now(w: &World, x: &Exit) -> f64 {
+    x.yearly * years_until(x.until, w.today)
+}
+
+/// What an exit means for you, in a sentence for every screen that says it.
+pub fn exit_words(w: &World, x: &Exit) -> String {
+    format!(
+        "Take another college or NFL job before {} and your new team pays {} to buy out the deal you left: {} today, less as time passes.{}",
+        crate::calendar::date_text(x.due),
+        super::employer_title(w, x.from),
+        crate::numbers::money_said(exit_now(w, x)),
+        if x.role == Role::HeadCoach { "" } else { " A head coaching job costs them nothing." },
+    )
+}
+
+/// What it costs employer `e` to get coach `c` out of the deals he has left
+/// or would leave for a job as `role`. A team never pays itself.
+pub fn exit_for(w: &World, c: usize, e: Employer, role: Role) -> f64 {
+    if !pays_exits(e) {
+        return 0.0;
+    }
+    let owed = |x: &Exit| if x.from == e || waived(x.role, role) { 0.0 } else { exit_now(w, x) };
+    match w.coaches[c].job.map(|j| j.employer) {
+        // What he owed from before was settled when he took this job.
+        Some(at) if pays_exits(at) => leaving(w, c).map_or(0.0, |x| owed(&x)),
+        _ => standing_exit(w, c).map_or(0.0, owed),
+    }
+}
+
+fn exit_of(k: &Contract, c: usize, at: Employer, role: Role, d: Date) -> Option<Exit> {
+    let (yearly, until) = (k.salary * k.exit_share, ends(k.through));
+    (matches!(at, Employer::College(_)) && yearly > 0.0 && until > d).then(|| Exit {
+        coach: c as u32,
+        from: at,
+        role,
+        yearly,
+        until,
+        due: d.add(EXIT_DAYS).min(until),
+    })
 }
 
 fn waived(from: Role, to: Role) -> bool {
@@ -165,10 +244,7 @@ fn pays_exits(e: Employer) -> bool {
 /// What hiring coach `c` away for `role` at `e` costs a year on top of his
 /// pay: his exit money over the length of the deal he'd sign.
 pub(crate) fn moving_cost(w: &World, c: usize, e: Employer, role: Role) -> f64 {
-    if !pays_exits(e) {
-        return 0.0;
-    }
-    let exit = exit_owed(w, c, role);
+    let exit = exit_for(w, c, e, role);
     if exit > 0.0 { exit / length(w, c, e, role) as f64 } else { 0.0 }
 }
 
@@ -233,6 +309,35 @@ pub(crate) fn terms(w: &World, c: usize, e: Employer, role: Role, years: i32) ->
     }
 }
 
+/// The raise a deal at a power conference school carries each year. Those
+/// deals are written with a step up every season (Mike Locksley's at
+/// Maryland climbed $300,000 a year from $5.5M), a little smaller than the
+/// market's growth, so a man deep in a long deal falls a little behind it.
+/// Group of 5 deals stay flat: their staffs already cost what their schools'
+/// pay line says. Proposed, not confirmed: sized so power staffs cost it
+/// too (they ran 10 to 13% under it once PR 1513 took away a raise that
+/// followed the whole market).
+const YEARLY_STEP: f64 = 1.035;
+
+/// Each 1 July, before the books open: every coach at a power conference
+/// school past his first season there gets his deal's yearly step.
+pub(crate) fn step_up(w: &mut World) {
+    let year = w.year;
+    for c in 0..w.coaches.len() {
+        let Some(Employer::College(p)) = w.coaches[c].job.filter(|j| j.first_season() < year).map(|j| j.employer)
+        else {
+            continue;
+        };
+        if !power(w, p) {
+            continue;
+        }
+        let co = &mut w.coaches[c];
+        if let Some(k) = co.contract.as_mut().filter(|k| k.through >= year) {
+            k.salary = (k.salary * YEARLY_STEP).round();
+        }
+    }
+}
+
 /// A deal for a job at `salary` through season `through`, `years` long, on
 /// the job's usual terms.
 pub(crate) fn deal(w: &World, c: usize, e: Employer, role: Role, salary: f64, through: i32, years: i32) -> Contract {
@@ -251,16 +356,17 @@ fn owes(why: &str) -> bool {
         || why == "his school dropped football"
 }
 
-/// Whether he left of his own will for another job (his exit money).
-fn moves(why: &str) -> bool {
-    matches!(why, "left for another job" | "hired by a college")
+/// Whether he left of his own will, for another job or before one (his exit
+/// money): a promotion keeps him in the building.
+fn walks(why: &str) -> bool {
+    why != "promoted" && super::on_his_own(why)
 }
 
 /// His job at `at` ended today with deal `k` on it (`staff::leave`): the
-/// buyout he is owed starts, or what he owes is kept for his hire.
+/// buyout he is owed starts, or what he owes is kept for his next job.
 pub(crate) fn ended(w: &mut World, c: usize, at: Employer, role: Role, k: &Contract, why: &str) {
     let today = w.today;
-    w.finance.exits.retain(|x| x.coach != c as u32);
+    w.finance.exits.retain(|x| x.due > today);
     if owes(why) && pays_exits(at) {
         let left = years_left(k, today);
         let owed = limit(w, at, k.salary, k.salary * k.buyout_share * left);
@@ -275,38 +381,37 @@ pub(crate) fn ended(w: &mut World, c: usize, at: Employer, role: Role, k: &Contr
                 offset: k.offset,
             });
         }
-    } else if moves(why) {
-        let owed = exit_of(k, at, today);
-        if owed > 0.0 {
-            w.finance.exits.push(Exit { coach: c as u32, from: at, role, owed });
-        }
+    } else if walks(why) {
+        w.finance.exits.extend(exit_of(k, c, at, role, today));
     }
 }
 
 /// He was hired today (`staff::hire`): the school or club that hires him
-/// away pays his old school what he owed it, on both books.
+/// pays his old school what he owes it, on both books. A job at a high
+/// school or in another league costs nothing and leaves it standing.
 pub(crate) fn hired(w: &mut World, c: usize, e: Employer, role: Role) {
-    let Some(k) = w.finance.exits.iter().position(|x| x.coach == c as u32) else { return };
-    let x = w.finance.exits.swap_remove(k);
-    if !pays_exits(e) || e == x.from || waived(x.role, role) || !w.finance.ready {
+    if !pays_exits(e) {
         return;
     }
-    let paid = x.owed * data::coach_index(w.year);
-    post(w, e, paid);
-    post(w, x.from, -paid);
+    let owed = standing_exit(w, c).copied().filter(|x| x.from != e && !waived(x.role, role));
+    w.finance.exits.retain(|x| x.coach != c as u32);
+    let Some(x) = owed.filter(|_| w.finance.ready) else { return };
+    let owed = exit_now(w, &x);
+    post(w, e, owed);
+    post(w, x.from, -owed);
+    let money = crate::numbers::money_said(owed);
+    let (new, old) = (super::employer_title(w, e), super::employer_title(w, x.from));
+    let pays = if matches!(e, Employer::Nfl(_)) { "pay" } else { "pays" };
+    if super::market::is_you(w, c) {
+        let text = format!("{new} {pays} {old} {money} for you: the buyout for leaving your deal early.");
+        super::market::note(w, crate::text::upper_first(&text));
+    }
     let yours = crate::world::folk::Team::seat(w).map(|t| t.employer());
     let mine = yours == Some(e) || yours == Some(x.from);
-    if !mine && (!w.recording || x.owed < 1.0e6) {
+    if !mine && (!w.recording || owed < 1.0e6) {
         return;
     }
-    let text = format!(
-        "{} {} {} {} for {}: the buyout for leaving his deal early.",
-        super::employer_title(w, e),
-        if matches!(e, Employer::Nfl(_)) { "pay" } else { "pays" },
-        super::employer_title(w, x.from),
-        crate::numbers::money_said(x.owed),
-        w.coaches[c].name,
-    );
+    let text = format!("{new} {pays} {old} {money} for {}: the buyout for leaving his deal early.", w.coaches[c].name);
     let text = crate::text::upper_first(&text);
     if mine {
         crate::world::folk::post_mine(w, w.today, Loudness::Small, false, "people: staff", &text);
@@ -362,7 +467,7 @@ fn years_until(until: Date, d: Date) -> f64 {
     d.days_to(until).max(0) as f64 / 365.25
 }
 
-/// What a severance costs a year as things stand today, 2024 dollars: less
+/// What a severance costs a year as things stand today: less
 /// what his new job pays, where the deal had an offset.
 pub fn yearly_now(w: &World, s: &Severance) -> f64 {
     let earns = match s.coach.filter(|_| s.offset) {
@@ -372,20 +477,19 @@ pub fn yearly_now(w: &World, s: &Severance) -> f64 {
     (s.yearly - earns).max(0.0)
 }
 
-/// What is still to pay on it as things stand today, 2024 dollars.
+/// What is still to pay on it as things stand today.
 pub fn left(w: &World, s: &Severance) -> f64 {
     yearly_now(w, s) * years_until(s.until, w.today)
 }
 
-/// What an employer still owes the assistants it let go, 2024 dollars.
+/// What an employer still owes the assistants it let go.
 pub fn owed_to_staff(w: &World, e: Employer) -> f64 {
     let sum: f64 =
         w.finance.severance.iter().filter(|s| s.payer == e && s.role != Role::HeadCoach).map(|s| left(w, s)).sum();
     sum.max(0.0)
 }
 
-/// What the coaches on a staff are paid a year today, 2024 dollars: a
-/// college's head coach and ten assistants, an NFL club's head coach and
+/// What the coaches on a staff are paid a year today: a college's head coach and ten assistants, an NFL club's head coach and
 /// two coordinators (the rest of its staff is the pool,
 /// `finance::nfl::pool`).
 pub fn payroll(w: &World, e: Employer) -> f64 {
@@ -404,7 +508,7 @@ pub fn payroll(w: &World, e: Employer) -> f64 {
 }
 
 /// What the buyouts an employer already owes will cost in the year from
-/// `d`, 2024 dollars: its budget for them.
+/// `d`: its budget for them.
 pub(crate) fn scheduled(w: &World, e: Employer, d: Date) -> f64 {
     let sum: f64 = w
         .finance
@@ -443,7 +547,7 @@ pub(crate) fn month(w: &mut World) {
     let today = w.today;
     let list = std::mem::take(&mut w.finance.severance);
     for s in &list {
-        let paid = yearly_now(w, s) / 12.0 * data::coach_index(w.year);
+        let paid = yearly_now(w, s) / 12.0;
         if paid > 0.0 {
             post(w, s.payer, paid);
         }
@@ -451,10 +555,66 @@ pub(crate) fn month(w: &mut World) {
     w.finance.severance = list.into_iter().filter(|s| s.until > today).collect();
 }
 
-/// The day's end: a man who left for a job and isn't in it (his exit money
-/// was settled the moment he was hired) leaves nothing behind.
+/// The morning: exit money no new job can cost any more is gone, and so is
+/// that of a coach who is done (you are never done for good).
 pub(crate) fn day(w: &mut World) {
-    w.finance.exits.clear();
+    let today = w.today;
+    let coaches = &w.coaches;
+    w.finance.exits.retain(|x| x.due > today && coaches.get(x.coach as usize).is_some_and(|c| !c.retired));
+}
+
+/// A file whose coaches' pay is in 2024 dollars (`Finance::year_money`): the
+/// deals, what is owed on them, your juniors' raises, the market's reads and
+/// the college and NFL jobs offered to you move into this year's dollars,
+/// at which the books already paid them. Runs once, as the file loads.
+pub(crate) fn into_year_money(w: &mut World) {
+    if w.finance.year_money {
+        return;
+    }
+    w.finance.year_money = true;
+    let x = super::pay::year_index(w.year);
+    for co in &mut w.coaches {
+        if co.deal().is_some()
+            && let Some(k) = co.contract.as_mut()
+        {
+            k.salary *= x;
+        }
+    }
+    for s in &mut w.finance.severance {
+        s.yearly *= x;
+    }
+    for e in &mut w.finance.exits {
+        e.yearly *= x;
+    }
+    let staff = &mut w.folk.staff;
+    for d in &mut staff.old_deals {
+        d.salary *= x;
+    }
+    for o in &mut staff.old_owed {
+        o.1 *= x;
+    }
+    for j in &mut staff.junior_pay {
+        j.2 *= x;
+    }
+    for m in &mut staff.market {
+        m.1 *= x as f32;
+    }
+    for t in &mut w.folk.hiring.talks {
+        t.ask *= x;
+        t.named = t.named.map(|n| n * x);
+        t.need = t.need.map(|n| n * x);
+        t.counter = t.counter.map(|(pay, rung)| (pay * x, rung));
+        t.haggle = t.haggle.map(|(now, walk)| (now * x, walk * x));
+        for terms in t.last.iter_mut().chain(t.thinking.as_mut().map(|(_, terms)| terms)) {
+            terms.salary *= x;
+        }
+    }
+    if let Some(k) = w.career.as_mut() {
+        // A high school's offer was in its own year's dollars already.
+        for o in k.market.offers.iter_mut().filter(|o| !matches!(o.employer, Employer::HighSchool(_))) {
+            o.pay *= x;
+        }
+    }
 }
 
 /// A world or save from before the one store: the assistants' deals move

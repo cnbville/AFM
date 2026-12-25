@@ -15,7 +15,7 @@ use crate::calendar::data::MEDIA_DAYS;
 use crate::calendar::date_text;
 use crate::calendar::rules::TransferRule;
 use crate::calendar::zone;
-use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates};
+use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, YearDates, junior_spans};
 
 /// Time spent per step, printed each year with AFM_PROFILE set (tooling).
 static PROFILE: std::sync::Mutex<Vec<(&'static str, f64)>> = std::sync::Mutex::new(Vec::new());
@@ -356,6 +356,15 @@ fn timed_steps(w: &World, d: Date) -> Vec<u16> {
     v.extend(super::pro::other::final_whistles(w, d));
     v.extend(recruiting::draft_steps(w, d));
     v.extend(crate::training::days::practice_steps(w, d));
+    if let Some((due, minute)) = w.front_office.trades.shop.as_ref().and_then(|s| s.replies_at)
+        && due == d
+    {
+        v.push(minute);
+    }
+    // Your offers lapse at the trade deadline's own minute.
+    if w.front_office.trades.shop.is_some() && super::front_office::deals::deadline(w).0 == d {
+        v.push(super::front_office::deals::deadline(w).1);
+    }
     // Cutdown at its anchor's minute (`pro::step`).
     if d == w.dates.cutdown.date {
         v.push(zone::world_day(w.dates.cutdown).1);
@@ -426,6 +435,7 @@ fn run_step(w: &mut World, t: u16) {
     super::portal_day::step(w, d, t);
     // The NFL and the people keep their own hours.
     timed("nfl", || nfl_year::step(w, d, t));
+    super::front_office::finder::step(w, d, t);
     timed("people", || super::folk::step(w, d, t));
     // News written in this step comes out at its moment.
     for n in w.news.iter_mut().rev() {
@@ -455,6 +465,8 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
+    // Your job market is right before you're up: offers that ran out are gone.
+    super::front_office::market::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {
@@ -477,7 +489,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         super::systems::spring_install(w);
         super::systems::set_spots(w);
     }
-    if d == y.junior_days.0 {
+    if junior_spans(Division::FBS, y.season).iter().any(|x| x.0 == d) {
         post(
             w,
             d,
@@ -511,7 +523,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // Head coaches hired since the installs settle who calls the plays.
         staff::calls::yearly(w, false);
         staff::calls::yearly(w, true);
-        // An AI program over its limit trims to it (staff urgency).
+        // An AI program no rule limits trims to the squad it plans for.
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
         // Summer school's grades are in before the season step reads who
@@ -523,6 +535,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         w.log.grades_to_juco += juco;
         w.log.grades_left += done;
         timed("college start", || college::start(w));
+        super::grades::nine_hour_games(w);
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
     // The starters each staff expects to lose, for its class plan.
@@ -698,6 +711,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     super::folk::persona::mind_player::day(w);
     // Your words to donors about a recruit signing, judged (lane MT1).
     super::folk::persona::mind_donor::day(w);
+    // Your men who thought of sitting out the bowl give their answer.
+    super::bowl_talk::day(w);
     // Your players who talked to you first decide on their day.
     if !w.portal_intents.is_empty() {
         recruiting::intents_day(w);
@@ -757,9 +772,10 @@ fn noon(w: &mut World, d: Date, y: &YearDates) {
         timed("selection", || college::selection_day(w));
         college::lean_checkpoint(w, college::LeanCheck::Bowls);
     }
-    if d == y.all_america {
-        recruiting::honors(w);
+    if d == y.award_finalists() {
+        college::awards(w, "position finalists");
     }
+    super::honor_teams::day(w, d, y);
     // The January games name their rosters in the senior fall (part B 35).
     for (date, name) in
         [(Date::ymd(w.year, 10, 15), "All-American Bowl"), (Date::ymd(w.year, 11, 1), "Polynesian Bowl")]
@@ -778,14 +794,8 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
     if y.cfb_weeks.len() > 8 && d == y.cfb_weeks[8].add(1) {
         college::lean_checkpoint(w, college::LeanCheck::MidSeason);
     }
-    for (div, end) in [
-        (Division::JUCO, y.juco_regular_end),
-        (Division::D2, y.d2_regular_end),
-        (Division::NAIA, y.d2_regular_end),
-        (Division::D3, y.d2_regular_end),
-        (Division::FCS, y.fcs_regular_end),
-    ] {
-        if d == end.add(1) {
+    for div in [Division::JUCO, Division::D2, Division::NAIA, Division::D3, Division::FCS] {
+        if d == super::schedule::field_day(div, y) {
             college::regular_season_end(w, div);
         }
     }
@@ -815,6 +825,14 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
         }
         timed("draft reads", || recruiting::draft_reads(w));
     }
+    // Who sits out his bowl: his bowl from noon's draw, his grade and his
+    // plan from this December's reads. From 2027 both come this same
+    // Sunday, so the choice waits for the reads.
+    if d == y.selection_day {
+        // The teams answer first: a team that stays home has no bowl to skip.
+        super::bowls::answers(w);
+        college::opt_outs(w);
+    }
     // In-season firings (part B 38): the Sundays from late September to mid-November.
     if d.weekday() == Weekday::Sun && (4..=10).any(|k| y.cfb_weeks.get(k).is_some_and(|s| d == s.add(1))) {
         staff::in_season_firings(w);
@@ -842,6 +860,9 @@ fn fbs_regular_end(w: &mut World) {
 
 /// 2:00 PM Sundays: the weekly polls.
 fn sunday_polls(w: &mut World, d: Date, y: &YearDates) {
+    if d.weekday() == Weekday::Sun {
+        college::release_division_polls(w);
+    }
     if d.weekday() == Weekday::Sun && d > y.cfb_weeks[0] && d <= y.selection_day {
         let kind = if d == y.selection_day { None } else { Some(PollKind::Ap) };
         if let Some(k) = kind {
@@ -910,8 +931,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 fn market(w: &mut World, d: Date, y: &YearDates) {
     // Your planned cuts and releases due today are made.
     super::front_office::planned::land(w, d);
-    // Your roster is at its limit the evening before your first game.
-    super::under_limit::deadline_day(w, d);
+    // Every program under a limit is at it the evening before its first game.
+    timed("roster limit", || super::under_limit::deadline_day(w, d));
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }
@@ -956,6 +977,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     }
     // Staffs go over the men they offered: injuries and trouble.
     timed("recruit risk", || super::recruit_risk::monday(w, d));
+    // The injuries of the last week that end a college career.
+    timed("career ends", || super::career_end::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {
@@ -1002,6 +1025,8 @@ fn late(w: &mut World, d: Date) {
     timed("stories", || super::stories::day(w, d));
     // The storyline engine (update 2): stories that last.
     timed("storylines", || super::storylines::day(w, d));
+    // A starter back from injury whose staff stays with the other man.
+    super::fill_in::day(w);
     // The systems to chase (update 2, lane 2) and the world's halls.
     timed("legacy", || super::legacy::day(w, d));
     // Lane G9: every other staff works its ground (before your own road).
@@ -1537,6 +1562,112 @@ mod tests {
             names: super::super::names::NameMode::Fictional,
             ..Default::default()
         })
+    }
+
+    /// From 2027 the bowls are drawn and the draft reads come on the same
+    /// Sunday: who sits out his bowl goes by this December's grade, never
+    /// last year's (recruiting gap 11).
+    #[test]
+    fn opt_outs_go_by_this_years_grades() {
+        let mut w = small();
+        w.year = 2027;
+        w.rules = w.changes.rules(2027);
+        w.dates = YearDates::new(2027);
+        let y = w.dates.clone();
+        assert_eq!(y.selection_day, y.fbs_regular_end.add(1), "one Sunday for both");
+        w.add_class_aged(17);
+        let fbs: Vec<usize> = w
+            .programs
+            .iter()
+            .filter(|p| p.division == super::Division::FBS && !crate::world::ncaa::service_academy(p))
+            .map(|p| p.id)
+            .collect();
+        // Seniors in their last season, spread over the FBS, the better half
+        // read as undrafted last December and the other half in round 1.
+        let mut men: Vec<usize> =
+            (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).collect();
+        men.sort_by(|&a, &b| {
+            let o = |i: usize| w.people[i].player.overall();
+            o(b).total_cmp(&o(a)).then(a.cmp(&b))
+        });
+        men.truncate(2 * fbs.len());
+        let half = men.len() / 2;
+        for (k, &i) in men.iter().enumerate() {
+            let p = &mut w.people[i];
+            p.stage = super::super::Stage::College;
+            p.college = Some(fbs[k % fbs.len()]);
+            p.class_of = 2022;
+            p.college_seasons = 9;
+            let round = if k < half { 8 } else { 1 };
+            let score = if round == 1 { 1.0 } else { 0.0 };
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score, round });
+        }
+        w.rebuild_rosters();
+        let mut cs = college::new_season(&w);
+        cs.games.clear();
+        cs.started = true;
+        for &t in &fbs {
+            let r = &mut cs.results[t];
+            r.conf_wins = 3 + (t * 7919 % 97) as u32 % 6;
+            r.conf_losses = 8 - r.conf_wins;
+            r.wins = r.conf_wins + 3;
+            r.losses = 12 - r.wins;
+        }
+        w.college = Some(cs);
+        w.today = y.selection_day;
+        // A draft with about 64 places in it, so 27 men read in rounds 1-3.
+        w.options.scale = 0.25;
+        noon(&mut w, y.selection_day, &y);
+        assert!(w.people.iter().all(|p| !p.cal.opted_out), "nobody decides before the reads");
+        afternoon(&mut w, y.selection_day, &y);
+        let outs: Vec<&super::super::Person> = w.people.iter().filter(|p| p.cal.opted_out).collect();
+        assert!(!outs.is_empty(), "somebody sits out");
+        for p in &outs {
+            let r = p.cal.draft_read.unwrap();
+            assert!(r.round <= 8, "{} sits out read in round {} this December", p.name, r.round);
+        }
+        // The share of each part of the board that sits out.
+        let share = |rounds: std::ops::RangeInclusive<u32>| {
+            let read = |p: &&super::super::Person| p.cal.draft_read.is_some_and(|r| rounds.contains(&r.round));
+            let all = w.people.iter().filter(read).count();
+            outs.iter().filter(|p| read(p)).count() as f64 / all.max(1) as f64
+        };
+        let (high, late, none) = (share(1..=3), share(4..=7), share(8..=8));
+        assert!(high > late && late > none, "by the board: {high:.2}, {late:.2}, {none:.2}");
+        assert_eq!(w.log.opt_outs as usize, outs.len());
+    }
+
+    /// Juniors who stay in school don't push the seniors behind them down
+    /// the board their opt-outs go by.
+    #[test]
+    fn men_who_stay_push_nobody_down_a_round() {
+        let mut w = small();
+        w.add_class_aged(17);
+        w.options.scale = 0.25;
+        let c = w.programs.iter().find(|p| p.division == super::Division::FBS).unwrap().id;
+        let men: Vec<usize> =
+            (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).take(160).collect();
+        // Every other man, from the best read down, is a junior who stays.
+        for (k, &i) in men.iter().enumerate() {
+            let p = &mut w.people[i];
+            p.stage = super::super::Stage::College;
+            p.college = Some(c);
+            p.class_of = if k % 2 == 0 { w.year } else { w.year - 5 };
+            p.college_seasons = if k % 2 == 0 { 1 } else { 9 };
+            p.cal.declare_plan = Some(false);
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score: -(k as f64), round: 8 });
+        }
+        let year = w.year;
+        let rounds = college::leaving_rounds(&w, year);
+        assert_eq!(rounds.len(), 80, "only the seniors leave");
+        let slots = super::super::recruiting::read_slots(&w);
+        for (place, &i) in men.iter().skip(1).step_by(2).enumerate() {
+            let want = if place < slots { crate::career::draft_round(place as u32 + 1, slots as u32) } else { 8 };
+            assert_eq!(rounds.get(&i), Some(&want), "senior {place}");
+        }
+        // One of the juniors plans to go: he takes his place on the board.
+        w.people[men[0]].cal.declare_plan = Some(true);
+        assert_eq!(college::leaving_rounds(&w, year).get(&men[0]), Some(&1));
     }
 
     /// A seat at `level` whose town is in `zone`.

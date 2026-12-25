@@ -8,8 +8,10 @@ use crate::calendar::{Date, Level};
 use crate::world::coach::Employer;
 use crate::world::data::Division;
 use crate::world::infractions::association::Out;
+use crate::world::infractions::suspension::{self, By};
 use crate::world::infractions::{self as inf, Channel, Forum, Org, Penalty};
 use crate::world::led::{self, Tally};
+use crate::world::schedule::{Game, GameKind, Played};
 use crate::world::staff::review;
 use crate::world::{World, WorldOptions, college, hs_year, nfl_year};
 
@@ -293,6 +295,11 @@ fn saturday(w: &mut World, p: usize, won: bool) {
     }
     r.expected += 0.5;
     led::played(w, out);
+    let other = (0..w.programs.len()).find(|&x| x != p).unwrap();
+    let mut g = Game::new(w.today, p, other, Division::FBS, GameKind::Regular);
+    g.played = Some(Played::default());
+    w.college.as_mut().unwrap().games.push(g);
+    suspension::played(w, &[p]);
 }
 
 /// The day's part of a suspension (`backchannel::day`), each day to `d`.
@@ -308,7 +315,16 @@ fn suspend(w: &mut World, p: usize, games: u8) {
     let forum = Forum::Rules(crate::calendar::infractions::Body::Ncaa);
     let mut c = inf::Case::new(w, forum, Org::Program(p), Channel::Paper);
     c.ruled = true;
-    c.penalties.push(Penalty::Suspension { program: p, season, interim: None, games, coach: None });
+    c.penalties.push(Penalty::Suspension {
+        program: p,
+        season,
+        interim: None,
+        games,
+        coach: None,
+        from: None,
+        served: 0,
+        by: By::Ruling,
+    });
     w.infractions.cases.push(c);
 }
 
@@ -459,5 +475,55 @@ fn a_high_school_stand_in_has_the_games_and_the_forfeits() {
         assert_eq!(record(w, hc), (r0.0 + 8, r0.1));
         assert_eq!(record(w, i), (i0.0 + 1, i0.1 + 1));
         assert_eq!(w.high_schools[h].seasons.last().unwrap().coach, Some(hc));
+    }
+}
+
+/// With no coordinator on its books, the assistant who had the team steps
+/// up into the empty chair with the games on his record; at your school the
+/// teacher who has been with you longest keeps them.
+#[test]
+fn a_school_with_no_coordinator_still_credits_the_man_who_led() {
+    for yours in [false, true] {
+        let mut w = if yours { super::legacy::seat("hs") } else { tiny() };
+        w.start_recording();
+        let mut hs = hs_year::new_season(&w);
+        let h = w.seat_school().unwrap_or_else(|| w.high_schools.iter().position(|x| x.coach.is_some()).unwrap());
+        let e = Employer::HighSchool(h);
+        for c in [w.high_schools[h].oc, w.high_schools[h].dc].into_iter().flatten() {
+            crate::world::staff::leave(&mut w, c, "stepped away");
+        }
+        let hc = w.high_schools[h].coach.unwrap();
+        w.today = Date::ymd(w.year, 9, 11);
+        hs.states[w.high_schools[h].state].start = Date::ymd(w.year, 8, 1);
+        w.hs_season = Some(hs);
+        sits(&mut w, hc, 15);
+        for won in [true, false] {
+            let out = led::kickoff(&w, Level::HighSchool);
+            let r = &mut w.hs_season.as_mut().unwrap().results[h];
+            if won {
+                r.wins += 1;
+            } else {
+                r.losses += 1;
+            }
+            led::played(&mut w, out);
+            w.today = w.today.add(7);
+        }
+        let row = w.led.iter().find(|x| x.at == e).expect("on the store");
+        if !yours {
+            let i = w.high_schools[h].oc.expect("he has the chair now");
+            assert_eq!(row.coach, Some(i));
+            assert_eq!((w.coaches[i].wins, w.coaches[i].losses), (1, 1));
+            continue;
+        }
+        assert_eq!(row.coach, None, "a teacher on your list is no coach of the world");
+        assert!(w.high_schools[h].oc.is_none(), "the chair is yours to fill");
+        let staff = &w.career.as_ref().unwrap().hs_staff;
+        let first = staff.iter().map(|a| a.since).min().unwrap();
+        let k = staff.iter().position(|a| a.led == (1, 1)).expect("on his record");
+        assert_eq!(staff[k].since, first);
+        assert_eq!(staff.iter().filter(|a| a.led != (0, 0)).count(), 1);
+        // He takes the games with him when he moves up.
+        let c = crate::world::hs_assistants::to_world(&mut w, k).unwrap();
+        assert_eq!(w.career_record(c), (1, 1));
     }
 }

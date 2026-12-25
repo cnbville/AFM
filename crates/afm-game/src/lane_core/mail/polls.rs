@@ -2,7 +2,7 @@
 //! season runs: where the weekend's polls put you, your record and the next
 //! game with the other side's rank and record (the inbox lane, row 50 of the
 //! event table). Nothing here raises a world event: the polls are the
-//! season's own releases (`World::poll_weeks`) and the record is counted
+//! season's own releases (`World::own_poll_weeks`) and the record is counted
 //! from the games dated before the Monday, so a later stop gives the same
 //! memo.
 
@@ -65,9 +65,9 @@ pub(super) fn where_we_stand(pen: &mut Pen, d: Date) {
     let mine = w.college_fixtures_in(Some(pi), false);
     // The season is open: a game played this past week or a poll out in it.
     let weeks: Vec<_> = w
-        .poll_weeks(false)
+        .own_poll_weeks(pi, false)
         .into_iter()
-        .filter(|p| p.date < d && p.date >= d.add(-7) && POLLS.contains(&p.kind))
+        .filter(|p| p.date < d && p.date >= d.add(-7) && (p.key == "division" || POLLS.contains(&p.kind)))
         .collect();
     let played_week = mine.iter().any(|g| g.date < d && g.date >= d.add(-7) && g.score.is_some());
     if weeks.is_empty() && !played_week {
@@ -114,7 +114,7 @@ pub(super) fn where_we_stand(pen: &mut Pen, d: Date) {
         m.body.push(format!(
             "{}Next: {}{}{} ({}), {when}.",
             if g.date > d.add(6) { "Open date. " } else { "" },
-            if away { "at " } else { "" },
+            if away && !g.neutral { "at " } else { "" },
             their_rank.unwrap_or_default(),
             links::team(w, TeamRef::College(opp)),
             record(theirs),
@@ -139,8 +139,10 @@ mod tests {
             home,
             away,
             name: None,
+            stage: Default::default(),
             conference,
             neutral: false,
+            place: None,
             why: Vec::new(),
             score,
             cancelled: false,

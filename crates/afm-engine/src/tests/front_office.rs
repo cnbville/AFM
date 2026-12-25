@@ -531,17 +531,22 @@ fn a_hurt_man_you_release_in_season_is_owed_a_settlement() {
     let year = w.year;
     let c = w.people[i].pro.as_mut().unwrap();
     c.out_weeks = 4;
-    // No pay guaranteed: every week he misses is owed.
+    // No pay guaranteed, and too young for termination pay: every week he
+    // misses is owed.
+    c.credited = 2;
     for y in &mut c.contract.as_mut().unwrap().years {
         (y.guaranteed, y.injury) = (0.0, 0.0);
     }
     let base = c.contract.as_ref().unwrap().year(year).unwrap().base;
+    // The morning's payroll first: a check is one of the season's weeks.
+    let today = w.today;
+    pro::pay::day(&mut w, today);
     let (owed, weeks) = nfl::settlement_due(&w, i).unwrap();
     assert_eq!(weeks, 4);
-    assert!((owed - base * 4.0 / w.rules.nfl_games as f64).abs() < 1.0, "{owed} of {base}");
+    assert!((owed - base * 4.0 / w.dates.nfl_weeks.len() as f64).abs() < 1.0, "{owed} of {base}");
     assert!(roster::to_squad_words(&w, id).is_err(), "a hurt man went to the squad");
     let dead = w.clubs[t].dead_in(year);
-    let (now, _) = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().dead_if_cut(year, w.today, true);
+    let now = pro::release::if_cut(&w, i, w.today, true).unwrap().now;
     let text = nfl::release(&mut w, id, false).unwrap();
     assert!(text.contains("settlement"), "{text}");
     assert!((w.clubs[t].dead_in(year) - dead - now - owed).abs() < 1.0, "the books differ from the price shown");
@@ -1018,15 +1023,16 @@ fn the_draft_hears_the_coaches_calls() {
     };
     assert_eq!(called_need(&w, &run(4, &heard), t, pos), Some(&c), "the first call there is the starter's");
     // Its need there rises by the job's points times the GM's own lean to
-    // need (0.5 to 1.5), half of it in rounds 1-2 as for any need.
+    // need (0.5 to 1.5) in round 3, half of it in rounds 1-2 as for any
+    // need; later picks answer less of a starter's job.
     let need_at = |r: &DraftRun| draft_value(&w, r, t, i, 1).unwrap().2;
-    let late = need_at(&run(4, &heard)) - need_at(&run(4, &[]));
+    let late = need_at(&run(3, &heard)) - need_at(&run(3, &[]));
     let early = need_at(&run(1, &heard)) - need_at(&run(1, &[]));
     assert!(late >= 0.5 * c.need - 1e-9 && late <= 1.5 * c.need + 1e-9, "{late} for a job of {}", c.need);
     assert!((early - 0.5 * late).abs() < 1e-9);
     // The pick answers the call: the next one there is open, and its why
     // names the man the coaches wanted a man over.
-    let mut r = run(4, &heard);
+    let mut r = run(3, &heard);
     let total = need_at(&r);
     draft_step(&mut w, &mut r, None, None);
     assert_eq!(r.picked.len(), 1);
@@ -1046,7 +1052,7 @@ fn the_draft_hears_the_coaches_calls() {
     let mean = heard.iter().filter(|c| c.starter).map(|c| c.need).sum::<f64>() / starters as f64;
     eprintln!(
         "draft needs from the coaches: {starters} starters' jobs (a mean {mean:.2} points of need) and {depth} \
-         two-deep places across {} clubs; the {} at {}: need {:.2} at a round 4 pick, {late:.2} of it the \
+         two-deep places across {} clubs; the {} at {}: need {:.2} at a round 3 pick, {late:.2} of it the \
          coaches' ({why})",
         clubs.len(),
         w.nfl[t].name,

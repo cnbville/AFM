@@ -44,8 +44,9 @@ use std::collections::HashMap;
 use super::{Duty, Owner, dollars, indices, key, note, tell};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Period, Weekday, recruiting_period};
 use crate::positions::Position;
+use crate::world::program::Admit;
 use crate::world::recruiting::{self as rec, recruiting_stars};
-use crate::world::{Stage, Visit, World, data::Division, geo, ncaa};
+use crate::world::{Stage, Visit, World, counts, data::Division, geo, ncaa};
 
 /// Who put a recruit on your board or made his offer.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -347,6 +348,47 @@ pub struct CollegeDesk {
     /// (ids): they go last (`under_limit::keep`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<u32>,
+    /// What the last NIL payday paid, and whom it left with nothing
+    /// (`after_payouts`): the collective's letter and the NIL desk read it
+    /// until the next one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paid: Option<Payday>,
+}
+
+/// One 1 July at your program as it was paid.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Payday {
+    pub at: crate::calendar::Moment,
+    /// The school's revenue share, and the collective's deals as NIL Go
+    /// cleared them (the whole of it before two pots).
+    pub school: f64,
+    pub coll: f64,
+    /// How many players were paid something.
+    pub players: u32,
+    /// The players who were paid nothing or took their number badly: the
+    /// upset ones first, then by their worth.
+    pub men: Vec<Unpaid>,
+}
+
+/// A player 1 July paid nothing, or far under his worth.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Unpaid {
+    pub id: u32,
+    pub money: f64,
+    /// What the roster split gives a man in his role (`splits_for`).
+    pub worth: f64,
+    /// He took it badly: his lean toward the portal grew.
+    pub upset: bool,
+    pub walk_on: bool,
+}
+
+/// One of your players on 1 July, as `recruiting::nil_payouts` paid him.
+pub(crate) struct PaidMan {
+    pub man: Unpaid,
+    pub school: f64,
+    pub coll: f64,
+    /// He is in the portal and leaving: his deals ended the day he entered.
+    pub leaving: bool,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over
@@ -716,23 +758,30 @@ pub fn off_payroll(w: &World, p: &crate::world::Person, j: usize) -> bool {
     p.stage == Stage::College && p.college == Some(j) && !on_payroll(w, p, j)
 }
 
-/// How many of your players July 1 would pay nothing as your desk stands
-/// today (`deals_now`): no revenue share and no collective deal. One of
-/// yours in the portal and leaving is not counted (`first_deals`). 0 for a
-/// program the desk doesn't pay (the open-decisions list's NIL payday).
-pub fn without_deal(w: &World, j: usize) -> usize {
-    let Some((school, coll)) = deals_now(w, j) else { return 0 };
-    w.programs[j]
-        .roster
+/// How many of your scholarship players July 1 would pay nothing as your
+/// desk stands today: (on the roster, signed and still to enroll). No
+/// revenue share and no collective deal (`deals_now`, and what a signee
+/// signed for). The signees count from the first day, so the number doesn't
+/// jump the week they arrive. One of yours in the portal and leaving is not
+/// counted (`first_deals`), and neither is a walk-on: he came without money
+/// and expects none. (0, 0) for a program the desk doesn't pay (the
+/// open-decisions list's NIL payday).
+pub fn without_deal(w: &World, j: usize) -> (usize, usize) {
+    let Some((school, coll)) = deals_now(w, j) else { return (0, 0) };
+    let roster = &w.programs[j].roster;
+    let here: std::collections::HashSet<u32> = roster.iter().map(|&i| w.people[i].player.id).collect();
+    let coming = w.front_office.college.signed.iter().filter(|x| !here.contains(&x.0) && x.1 + x.2 <= 0.0).count();
+    let on_roster = roster
         .iter()
         .map(|&i| &w.people[i])
-        .filter(|p| on_payroll(w, p, j))
+        .filter(|p| !p.walk_on && on_payroll(w, p, j))
         .filter(|p| p.cal.portal.is_none_or(|e| e.on_hold()))
         .filter(|p| {
             let id = p.player.id;
             school.get(&id).copied().unwrap_or(0.0) + coll.get(&id).copied().unwrap_or(0.0) <= 0.0
         })
-        .count()
+        .count();
+    (on_roster, coming)
 }
 
 /// Each of your players' money next year as he knows it (the stay read,
@@ -989,6 +1038,40 @@ fn promised(t: &Target) -> Option<(f64, f64)> {
     (t.nil.is_some() || t.nil_coll.is_some()).then(|| (t.nil.unwrap_or(0.0), t.nil_coll.unwrap_or(0.0)))
 }
 
+/// The junior college men who had your offer on signing day and went back
+/// for the season they have left there (`juco_road`), in one letter.
+pub(crate) fn went_back(w: &mut World, men: &[usize]) {
+    let line = |i: usize| {
+        let p = &w.people[i];
+        (
+            format!("{} ({})", p.name, p.player.position),
+            p.college.map_or(String::new(), |c| w.program_name(c).to_string()),
+        )
+    };
+    let text = match men {
+        [] => return,
+        &[i] => {
+            let (who, school) = line(i);
+            format!(
+                "{who} turned down your offer and goes back to {school} for the season he has left there. He can move up next winter."
+            )
+        }
+        _ => {
+            let names: Vec<String> =
+                men.iter().take(6).map(|&i| line(i)).map(|(who, at)| format!("{who}, {at}")).collect();
+            let more = if men.len() > 6 { format!("; and {} more", men.len() - 6) } else { String::new() };
+            format!(
+                "{} turned down your offers and go back for the season they have left there: {}{more}. They can move up next winter.",
+                count(men.len(), "junior college player"),
+                names.join("; ")
+            )
+        }
+    };
+    let schools: Vec<usize> = men.iter().take(6).filter_map(|&i| w.people[i].college).collect();
+    note(w, text.clone(), (men.len() == 1).then(|| w.people[men[0]].player.id));
+    super::tell_links(w, w.today, text, false, &men[..men.len().min(6)], &schools);
+}
+
 /// After a signing stage: your coordinator's offers go on your board with
 /// his reason, the commitments he told there was no place (J16) are off
 /// it, and every offer of yours stays on the recruit's list.
@@ -1060,7 +1143,7 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], told: &[
                 j,
                 Duty::Board,
                 Some(i),
-                format!("Offered {name} a scholarship"),
+                format!("Offered {name} a {}", offer_word(w, j)),
                 why,
                 super::report::Door::to("recruit_board", "Pull the offer, or turn his fill switch off"),
             );
@@ -1155,10 +1238,12 @@ fn told_no_place(w: &mut World, j: usize, told: &[u32]) {
     super::tell_about(w, today, text, false, &who);
 }
 
-/// July 1 with your deals: the players paid far under their share hear it.
-pub(crate) fn after_payouts(w: &mut World, short: &[(u32, f64, f64)], held: (usize, f64)) {
+/// July 1 with your deals: the players paid far under their share take it
+/// badly, and the day's result is kept (`Payday`), so the collective's
+/// letter and the NIL desk name everyone it left with nothing. A walk-on
+/// paid nothing is kept too, marked as one.
+pub(crate) fn after_payouts(w: &mut World, roster: Vec<PaidMan>, held: (usize, f64)) {
     let today = w.today;
-    let year = today.year();
     // NIL Go's word on your collective deals (B18).
     if held.0 > 0 {
         tell(
@@ -1172,35 +1257,31 @@ pub(crate) fn after_payouts(w: &mut World, short: &[(u32, f64, f64)], held: (usi
             false,
         );
     }
-    let at = indices(w, &short.iter().map(|s| s.0).collect::<Vec<_>>());
-    for &(id, money, fair) in short {
+    let (school, coll) = roster.iter().fold((0.0, 0.0), |t, m| (t.0 + m.school, t.1 + m.coll));
+    let players = roster.iter().filter(|m| m.man.money > 0.0).count() as u32;
+    let mut men: Vec<Unpaid> =
+        roster.into_iter().filter(|m| m.man.upset || (m.man.money <= 0.0 && !m.leaving)).map(|m| m.man).collect();
+    men.sort_by(|a, b| b.upset.cmp(&a.upset).then(b.worth.total_cmp(&a.worth)).then(a.id.cmp(&b.id)));
+    let upset: Vec<(u32, f64)> = men.iter().filter(|m| m.upset).map(|m| (m.id, m.money)).collect();
+    let at = indices(w, &upset.iter().map(|m| m.0).collect::<Vec<_>>());
+    for (id, money) in upset {
         if let Some(&i) = at.get(&id) {
             let p = &mut w.people[i];
             let age = p.row_age();
-            p.note(format!(
-                "At {age} his NIL deal ({}) fell well short of what players like him were paid; he took it badly.",
-                dollars(money)
-            ));
-            let _ = fair;
+            p.note(if money > 0.0 {
+                format!(
+                    "At {age} his NIL deal ({}) fell well short of what players like him were paid; he took it badly.",
+                    dollars(money)
+                )
+            } else {
+                format!("At {age} he got no NIL deal while players like him were paid; he took it badly.")
+            });
         }
     }
-    if !short.is_empty() {
-        let names: Vec<String> = short.iter().filter_map(|s| at.get(&s.0)).map(|&i| w.people[i].name.clone()).collect();
-        let more = if names.len() > 4 { format!(" and {} more", names.len() - 4) } else { String::new() };
-        tell(
-            w,
-            today,
-            format!(
-                "Your NIL deals for {year}-{} are paid. {} feel underpaid against their role: {}{more}. Their lean toward the portal grew.",
-                (year + 1) % 100,
-                count(short.len(), "player"),
-                names.iter().take(4).cloned().collect::<Vec<_>>().join(", ")
-            ),
-            false,
-        );
-    } else {
-        tell(w, today, format!("Your NIL deals for {year}-{} are paid.", (year + 1) % 100), false);
-    }
+    // The office hour it is paid at, as `payday` names it: the step that
+    // pays runs with the clock still on the stop before.
+    let at = crate::calendar::zone::moment(today, crate::world::clock::hour::OFFICE);
+    w.front_office.college.paid = Some(Payday { at, school, coll, players, men });
 }
 
 // --- The desk's day ------------------------------------------------------------------------
@@ -1725,7 +1806,8 @@ pub fn home_games(w: &World, j: usize) -> Vec<(Date, usize)> {
     v
 }
 
-/// Why a visit can't happen on a day, in the NCAA's words; None when it can.
+/// Why a visit can't happen on a day, on your division's recruiting
+/// calendar; None when it can.
 pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<String> {
     let Some(j) = super::program(w) else { return Some("You have no college job.".into()) };
     let p = &w.people[i];
@@ -1742,7 +1824,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
     if p.cal.signed.is_some() {
         return Some("He has signed: no more visits.".into());
     }
-    let period = recruiting_period(y, d);
+    let period = w.period(j, d);
     // Sandbox mode's contact rules (a test switch): any period, no visit
     // counts. Who may visit when (the class signing next) still holds.
     let lift = w.sandbox(crate::world::sandbox::Switch::ContactRules);
@@ -1836,7 +1918,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         }
         VisitKind::Home => {
             if !lift && period != Period::Contact {
-                return Some(format!("Home visits only in a contact period (this is a {}).", period.name()));
+                return Some(format!("Home visits only in a contact period (this is {}).", period.a_name()));
             }
             if !lift && !senior {
                 return Some("The head coach visits seniors at home.".into());
@@ -1849,11 +1931,16 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
             }
         }
         VisitKind::DropIn => {
-            if !lift && period != Period::Evaluation {
+            if !lift && !period.off_campus() {
                 return Some(format!(
-                    "Coaches watch practice only in an evaluation period (this is a {}).",
-                    period.name()
+                    "Coaches watch practice only in an evaluation or contact period (this is {}).",
+                    period.a_name()
                 ));
+            }
+            // A contact period is for his season too, but he has no Friday
+            // game in the winter's or the spring's.
+            if !lift && period == Period::Contact && !(9..=11).contains(&d.month()) {
+                return Some("Drop-ins are for his season, September to November.".into());
             }
             if d.weekday() != Weekday::Fri {
                 return Some("Your coaches drop in on Fridays, game day at his school.".into());
@@ -1867,6 +1954,12 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         }
     }
     None
+}
+
+/// What a visit day is called on program `j`'s calendar: its period, or an
+/// open day where the level has none.
+pub fn day_words(w: &World, j: usize, p: Period) -> String {
+    if crate::calendar::has_calendar(w.programs[j].division) { p.name().into() } else { "open day".into() }
 }
 
 /// The days a visit could be set in the coming weeks, each with a word.
@@ -1884,7 +1977,7 @@ pub fn visit_dates(w: &World, id: u32, kind: VisitKind) -> Vec<(Date, String)> {
             let sat = if kind == VisitKind::Official { d.add(1) } else { d };
             let word = match opp(sat) {
                 Some(o) if homes.contains(&sat) => format!("home game against {}", w.program_name(o)),
-                _ => recruiting_period(&w.dates, d).name().to_string(),
+                _ => day_words(w, j, w.period(j, d)),
             };
             v.push((d, word));
         }
@@ -2112,7 +2205,7 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
             Some("He signed before the day came.".to_string())
         } else if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(&w.programs, p) {
             Some("He is no longer a recruit.".to_string())
-        } else if !lift && !recruiting_period(&w.dates, d).unofficial_visits() {
+        } else if !lift && !w.period(j, d).unofficial_visits() {
             Some("A dead period closed it.".to_string())
         } else if !lift
             && kind == VisitKind::Official
@@ -2320,7 +2413,7 @@ pub fn set_term(w: &mut World, id: u32, years: u8) -> Result<String, String> {
         return Ok(format!("{name} stays on a one-year deal."));
     }
     // The seasons his money years pay for, from the first one on.
-    let seasons = crate::world::eligibility::seasons_left(&w.people[i], w.programs[j].division, year);
+    let seasons = crate::world::eligibility::seasons_open(w, &w.people[i], w.programs[j].division, year);
     if (seasons as u8) < years {
         return Err(format!("He has {seasons} seasons left to play."));
     }
@@ -2469,6 +2562,15 @@ pub fn set_priority(w: &mut World, id: u32, on: bool) -> Result<String, String> 
     Ok(if on { "He's one of yours: you'll give him your own time." } else { "His position coach leads." }.into())
 }
 
+/// The note of a recruit's first offer, which says whether he had one.
+pub(crate) const FIRST_OFFER: &str = "he got his first college offer";
+
+/// What your offer to a recruit is called: a scholarship, or a roster place
+/// at a school that gives none (`ncaa::offer_word`, the season he arrives).
+pub fn offer_word(w: &World, j: usize) -> &'static str {
+    ncaa::offer_word(&w.programs[j], w.year + 1)
+}
+
 /// A scholarship offer. A recruit off your board goes on it.
 pub fn offer(w: &mut World, id: u32) -> Result<String, String> {
     let j = need(w, Duty::Board)?;
@@ -2542,6 +2644,7 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     t.why = why;
     // He hears it now: the offer is on his list, and an early one is remembered.
     let sign_year = rec::next_class(w);
+    let word = offer_word(w, j);
     w.kept.note_day(today, i);
     let p = &mut w.people[i];
     if !p.cal.offers.contains(&j) {
@@ -2549,9 +2652,8 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     }
     // A pulled offer leaves his lists, so his history says whether he has
     // had a first one already.
-    let first = p.cal.early_offers.is_empty()
-        && p.cal.offers.len() <= 1
-        && !p.notes.iter().any(|n| n.contains("first scholarship offer"));
+    let first =
+        p.cal.early_offers.is_empty() && p.cal.offers.len() <= 1 && !p.notes.iter().any(|n| n.contains(FIRST_OFFER));
     // An offer before his class's first commitment wave (his junior
     // spring) is an early one, as the staffs' dated offers to his class
     // are (their last pass comes at junior days): he remembers who came
@@ -2562,12 +2664,12 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     let school = w.programs[j].name(w.options.names).to_string();
     let age = p.row_age();
     if first {
-        p.note(format!("At {age} he got his first scholarship offer, from {school}."));
+        p.note(format!("At {age} {FIRST_OFFER}, a {word} from {school}."));
     } else {
-        p.note(format!("At {age} {school} offered him a scholarship."));
+        p.note(format!("At {age} {school} offered him a {word}."));
     }
     let (name, pos, stars) = (p.name.clone(), p.player.position, recruiting_stars(p));
-    note(w, format!("Offered {name} ({pos}) a scholarship."), Some(id));
+    note(w, format!("Offered {name} ({pos}) a {word}."), Some(id));
     if stars >= 4 {
         w.calendar.post(
             Event::new(
@@ -2586,7 +2688,15 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     let warn = if rec::ncaa_tier(w.programs[j].division, gpa) == rec::Eligibility::NonQualifier {
         " His transcript is under the academic line today: he can't sign unless it comes up."
     } else {
-        ""
+        match w.programs[j].admits(w.people[i].bg.gpa) {
+            Admit::Clean => "",
+            Admit::Special => {
+                " His transcript is under your school's own bar: he'd be one of the class's few exceptions."
+            }
+            Admit::No => {
+                " Your admissions office won't take his transcript as it stands: he can't sign unless it comes up."
+            }
+        }
     };
     Ok(format!("Offer out to {name}.{warn}"))
 }
@@ -2804,13 +2914,13 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
             // A new staff going through the commitments it inherited: the
             // kid and his coach know how a coaching change goes.
             p.note(format!(
-                "At {age} {school}'s new staff pulled the scholarship offer the old staff had made, and his commitment with it."
+                "At {age} {school}'s new staff pulled the offer the old staff had made, and his commitment with it."
             ));
             text = format!(
                 "Pulled the old staff's offer to {name}; his commitment is over. A new staff resets the board: it costs you nothing."
             );
         } else {
-            p.note(format!("At {age} {school} pulled his scholarship offer, and his commitment with it."));
+            p.note(format!("At {age} {school} pulled its offer, and his commitment with it."));
             text = format!(
                 "Pulled the offer to {name}; his commitment is over. His high school's staff won't forget it soon."
             );
@@ -2820,9 +2930,9 @@ fn pull_at(w: &mut World, j: usize, id: u32, log: bool) -> Result<(String, bool)
             t.seen = Standing::Open;
         }
     } else if free {
-        p.note(format!("At {age} {school}'s new staff pulled the scholarship offer the old staff had made."));
+        p.note(format!("At {age} {school}'s new staff pulled the offer the old staff had made."));
     } else {
-        p.note(format!("At {age} {school} pulled its scholarship offer."));
+        p.note(format!("At {age} {school} pulled its offer."));
     }
     if log {
         note(w, text.clone(), Some(id));
@@ -2931,7 +3041,7 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
             )
         }
         Some((x, _)) => format!("Your NIL promise: {} a year. {said}{yes}", dollars(x)),
-        None => format!("No money promised: your offer is the scholarship alone. {said}{yes}"),
+        None => format!("No money promised: your offer is the {} alone. {said}{yes}", offer_word(w, j)),
     })
 }
 
@@ -3104,7 +3214,8 @@ pub fn budget(w: &World, j: usize) -> Budget {
         (
             live().filter_map(|t| t.nil).sum::<f64>() + waiting().map(|x| x.1).sum::<f64>(),
             live().filter_map(|t| t.nil_coll).sum::<f64>() + waiting().map(|x| x.2).sum::<f64>(),
-            out().filter_map(|t| t.nil).sum::<f64>(),
+            // With the buyouts you agreed to and he hasn't answered (C15).
+            out().filter_map(|t| t.nil).sum::<f64>() + crate::world::folk::backchannel::held_buyouts(w, j),
             out().filter_map(|t| t.nil_coll).sum::<f64>(),
         )
     } else {
@@ -3830,7 +3941,7 @@ fn promise_reaction(w: &World, i: usize, j: usize, before: Option<(f64, f64)>, a
         (Mood::Pleased, _) => format!("It's more than {who_l} expected from you."),
         (Mood::Fine, Some(b)) => format!("It's in line with {}'s money (about {}).", name(b.0), dollars(b.1)),
         (Mood::Fine, None) => {
-            "No other school has put money on the table for him: your scholarship is what counts.".into()
+            format!("No other school has put money on the table for him: your {} is what counts.", offer_word(w, j))
         }
         (Mood::WantsMore, Some(b)) if b.1 > mine_after => {
             format!("{} offers more, about {}, and {who_l} let you know.", name(b.0), dollars(b.1))
@@ -3870,7 +3981,7 @@ fn promise_reaction(w: &World, i: usize, j: usize, before: Option<(f64, f64)>, a
                 format!("You're still {}.", place_words(r1))
             });
         } else {
-            v.push("Without a scholarship offer from you, it's only a number to him.".into());
+            v.push("Without an offer from you, it's only a number to him.".into());
         }
         v.push(match p.cal.commit {
             Some(c) if c.0 == j && mine_after + 1.0 >= mine_before => {
@@ -4329,7 +4440,7 @@ pub fn cut_costs(w: &World, p: &crate::world::Person, j: usize) -> String {
     let season = w.dates.season;
     let limit = ncaa::roster_limits(prog, season).0;
     let whole = ncaa::whole_roster_limit(prog, season);
-    let counts = rec::takes_a_place(p, whole, season);
+    let frees = rec::takes_a_place(p, whole, season) && !counts::out_for_season(w, p, j, whole, season);
     let none = ncaa::no_aid_words(prog, season);
     let aid = if ncaa::aid(prog, season) == ncaa::Aid::Academy {
         "The academy still pays his way: he stays at the academy, on the team or off it.".to_string()
@@ -4343,7 +4454,7 @@ pub fn cut_costs(w: &World, p: &crate::world::Person, j: usize) -> String {
     } else {
         "You won't renew his scholarship: it ends with this school year.".to_string()
     };
-    let place = if !counts {
+    let place = if !frees {
         String::new()
     } else if whole {
         format!(" He no longer counts against your {limit}.")
@@ -4592,17 +4703,24 @@ fn board_bar(w: &mut World, j: usize) {
         .filter(|t| t.offered.is_some() && t.pulled.is_none())
         .map(|t| t.id)
         .collect();
-    let mut room: Option<HashMap<u32, bool>> = None;
-    for id in ids {
-        if !race_ready(w, j, id) {
-            continue;
-        }
-        if room.get_or_insert_with(|| class_room(w, j)).get(&id) == Some(&false) {
-            continue;
-        }
-        if commit_here(w, j, id).is_some() {
-            room = None;
-        }
+    let mut left = ids.as_slice();
+    while !left.is_empty() {
+        // Nobody commits between two men who aren't taken, so the world
+        // stands still from one commitment to the next and every school's
+        // line and room is read once for all of them (`PaidScope`), not
+        // again for each man.
+        let next = {
+            let _paid = rec::PaidScope::open(w);
+            let mut room: Option<(HashMap<u32, bool>, crate::world::counts::PlacesLeft)> = None;
+            left.iter()
+                .position(|&id| {
+                    race_ready(w, j, id) && room.get_or_insert_with(|| class_room_with(w, j)).0.get(&id) != Some(&false)
+                })
+                .zip(room.map(|r| r.1))
+        };
+        let Some((k, places)) = next else { break };
+        commit_with(w, j, left[k], &places);
+        left = &left[k + 1..];
     }
 }
 
@@ -4715,11 +4833,18 @@ pub fn force_read(w: &World, id: u32) -> Option<ForceRead> {
 
 /// His commitment to you, taken: the board's line and the inbox's.
 fn commit_here(w: &mut World, j: usize, id: u32) -> Option<String> {
+    let left = crate::world::counts::places_left(w, j);
+    commit_with(w, j, id, &left)
+}
+
+/// [`commit_here`] with the class's places read already (`counts::places_left`
+/// today, before he commits).
+fn commit_with(w: &mut World, j: usize, id: u32, left: &crate::world::counts::PlacesLeft) -> Option<String> {
     let i = super::index_of(w, id)?;
     let p = &w.people[i];
     let from = p.cal.commit.map(|c| w.program_name(c.0).to_string());
     let today = w.today;
-    let past = no_place(&crate::world::counts::places_left(w, j), p.player.position) == Some(NoPlace::Position);
+    let past = no_place(left, p.player.position) == Some(NoPlace::Position);
     rec::commit_now(w, i, j, today, false);
     // The morning scan has heard it from you already.
     let seen = standing(&w.programs, &w.people[i], j);
@@ -4789,6 +4914,11 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
 /// committed elsewhere who would flip needs a place as an open one does.
 /// Recruits of another class, the signed and the gone are not in it.
 pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
+    class_room_with(w, j).0
+}
+
+/// [`class_room`] with the class's places it is read from.
+fn class_room_with(w: &World, j: usize) -> (HashMap<u32, bool>, crate::world::counts::PlacesLeft) {
     let left = crate::world::counts::places_left(w, j);
     let live: Vec<u32> = w
         .front_office
@@ -4826,7 +4956,7 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
             _ => {}
         }
     }
-    room
+    (room, left)
 }
 
 /// Whether your staff may go past its plan at a position without you, for a
@@ -4941,10 +5071,14 @@ pub fn weighed_offer(w: &World, j: usize, id: u32) -> f64 {
 }
 
 /// Whether his transcript meets your division's academic line today (the
-/// NCAA's, or the NAIA's own; none in Division III or at junior colleges).
+/// NCAA's, or the NAIA's own; none in Division III or at junior colleges)
+/// and your school's own (`Program::admits`).
 pub fn qualifies(w: &World, j: usize, i: usize) -> &'static str {
     let p = &w.people[i];
     let gpa = rec::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of);
+    if w.programs[j].admits(p.bg.gpa) == Admit::No {
+        return "Not admitted yet";
+    }
     match rec::ncaa_tier(w.programs[j].division, gpa) {
         rec::Eligibility::Qualifier => "Qualifier",
         rec::Eligibility::AcademicRedshirt => "Academic redshirt",
@@ -4964,15 +5098,30 @@ pub const CANT_SIGN: &str = "Can't sign yet";
 /// his file shows: his core GPA and, through the class of 2020, his test
 /// score on the NCAA's sliding scale (`recruiting::eligibility_gpa`). A
 /// three-star or better a term's work from the line may still get there by
-/// summer school, as the signing stage lets him. It reads today's
-/// transcript, so it goes the day he qualifies.
+/// summer school, as the signing stage lets him. A school with admissions
+/// of its own (`Program::admits`) has the same word for a man under them.
+/// It reads today's transcript, so it goes the day he qualifies.
 pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
     let p = &w.people[i];
     let div = w.programs[j].division;
     let gpa = p.bg.gpa;
     let elig = rec::eligibility_gpa(gpa, p.cal.test_score, p.class_of);
+    let bar = w.programs[j].admissions_bar;
     if rec::ncaa_tier(div, elig) != rec::Eligibility::NonQualifier {
-        return None;
+        let shown = (gpa * 100.0).round() / 100.0;
+        return (w.programs[j].admits(gpa) == Admit::No).then(|| {
+            // The school's exceptions stop at a C average.
+            let line = if w.programs[j].special_admits > 0 { LINE_TO_SIGN } else { bar };
+            let bends = if line < bar {
+                format!(" asks {bar:.2} and makes no exception under {line:.2}")
+            } else {
+                format!(" asks {bar:.2}")
+            };
+            format!(
+                "Your staff: his core GPA is {shown:.2}, and your admissions office{bends}. As things stand he can't sign with you: he needs {:.2} more first.",
+                (line - shown).max(0.01)
+            )
+        });
     }
     let level = if div == Division::D2 { "Division II" } else { "Division I" };
     // The GPA as his file shows it, to two places.
@@ -5005,7 +5154,8 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
     Some(s)
 }
 
-/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`).
+/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`),
+/// and the least a school's own admissions take (`Program::admits`).
 const LINE_TO_SIGN: f64 = 2.0;
 
 /// The transfer windows around today: this season's winter window, the
@@ -5059,7 +5209,6 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
     let y = &w.dates;
     let s = y.season;
     let mut v: Vec<(Date, String)> = vec![
-        (y.junior_days.0, "Junior days open: juniors visit campus on Saturdays".into()),
         (Date::ymd(s, 3, 20), "Commitment wave after junior days".into()),
         (Date::ymd(s, 4, 30), "Commitment wave after the spring evaluation period".into()),
         (Date::ymd(s, 6, 15), "Commitment wave after June camps and visits".into()),
@@ -5068,6 +5217,10 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
         (Date::ymd(s, 10, 31), "Commitment wave in the fall".into()),
         (y.signing_day, "National signing day".into()),
     ];
+    let div = w.calendar_division();
+    for (first, _) in crate::calendar::junior_spans(div, s) {
+        v.push((first, "Junior days open: juniors visit campus on Saturdays".into()));
+    }
     if let Some(p) = &w.prev_dates
         && p.signing_day >= w.today
     {
@@ -5085,12 +5238,12 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
     for (open, close, name) in windows(w) {
         v.push((open, format!("{name} opens (to {})", date_text(close))));
     }
-    // The NCAA's periods as they change.
+    // Your division's recruiting periods as they change.
     let mut d = w.today;
-    let mut last = recruiting_period(y, d);
+    let mut last = recruiting_period(div, d);
     while d < y.super_bowl {
         d = d.add(1);
-        let p = recruiting_period(y, d);
+        let p = recruiting_period(div, d);
         if p != last {
             v.push((d, format!("{} begins", upper_first(p.name()))));
             last = p;
@@ -5115,9 +5268,13 @@ pub fn next_signing(w: &World) -> Option<(Date, &'static str)> {
     v.into_iter().filter(|s| s.0 >= w.today).min_by_key(|s| s.0)
 }
 
-/// The NCAA period today, in words, and what it allows.
+/// The recruiting period today on your own calendar, in words, and what it
+/// allows.
 pub fn period_today(w: &World) -> (&'static str, &'static str) {
-    let p = recruiting_period(&w.dates, w.today);
+    if !crate::calendar::has_calendar(w.calendar_division()) {
+        return ("no recruiting calendar", "Your level sets no periods: visits, calls and home visits on any day.");
+    }
+    let p = w.your_period(w.today);
     let rule = match p {
         Period::Contact => "In-person contact on and off campus: home visits, official and unofficial visits.",
         Period::Evaluation => "Coaches may watch practices and games but not talk off campus; visits on campus.",
@@ -5278,7 +5435,7 @@ mod tests {
     /// starts on a Friday and is the class signing next's, one per school.
     #[test]
     fn visits_keep_the_ncaa_calendar() {
-        let (w, _) = world(true);
+        let (w, j) = world(true);
         let class = rec::next_class(&w);
         let senior = recruit(&w, class, 3);
         let soph = recruit(&w, class + 2, 3);
@@ -5286,7 +5443,7 @@ mod tests {
         let mut d = w.today.add(1);
         let (mut dead, mut contact_home, mut open_saturday) = (0, 0, 0);
         while d <= y.super_bowl {
-            let period = recruiting_period(y, d);
+            let period = w.period(j, d);
             if period == Period::Dead {
                 dead += 1;
                 for k in VisitKind::ALL {
@@ -5351,8 +5508,8 @@ mod tests {
 
     /// A recruit under the NCAA's line to sign carries your staff's word,
     /// naming what he needs (hands-on lane J17); an academic redshirt, a
-    /// qualifier and a Division III school's man carry none, and the word
-    /// goes the day his grades clear the line.
+    /// qualifier carry none, a man a school's own admissions refuse has its
+    /// word, and it goes the day his grades clear the line.
     #[test]
     fn a_recruit_who_cant_sign_says_what_he_needs() {
         let (mut w, j) = world(true);
@@ -5389,11 +5546,15 @@ mod tests {
         assert!(why.contains("900 SAT") && why.contains("1080") && why.contains("2.30"), "{why}");
         set(&mut w, 2.10, Some(1100), 2019, 3);
         assert_eq!(short_of_line(&w, j, i), None);
-        // Division III has no initial-eligibility line.
+        // Division III has no initial-eligibility line, but its schools
+        // have admissions of their own.
         set(&mut w, 1.50, None, class, 3);
-        let d3 = w.programs.iter().position(|p| p.division == Division::D3).unwrap();
-        assert_eq!(short_of_line(&w, d3, i), None);
+        let d3 = w.programs.iter().position(|p| p.division == Division::D3 && p.admissions_bar == 2.5).unwrap();
+        let why = short_of_line(&w, d3, i).expect("no school takes him");
+        assert!(why.contains("asks 2.50") && why.contains("0.50 more") && !why.contains("NCAA"), "{why}");
         assert!(short_of_line(&w, j, i).is_some());
+        set(&mut w, 2.40, None, class, 3);
+        assert_eq!(short_of_line(&w, d3, i), None, "an exception can still reach him");
     }
 
     /// `n` recruits of the class at one position, each holding only an offer
@@ -5462,6 +5623,32 @@ mod tests {
         assert_eq!(super::super::class_places::forced(&w, rec::next_class(&w)), vec![(last, false)]);
         assert_eq!(crate::world::counts::places_left(&w, j).past[pos.index()], rec::OVER_PLAN + 1);
         assert_eq!(take_yes(&mut w, last).unwrap_err(), "He's committed to you already.");
+    }
+
+    /// Every man waiting on your board is read on the same morning, so the
+    /// schools after them are read once for all of them, not again for each
+    /// man: until 2026-12-24 a full board took most of a career's day.
+    #[test]
+    fn a_morning_reads_every_school_once_for_the_whole_board() {
+        let (mut w, j) = world(true);
+        let (_, room, ids) = eager(&mut w, j, rec::OVER_PLAN + 5);
+        // The desk is this program's, as the career's first day sets it.
+        w.front_office.college.program = Some(j);
+        for &id in &ids {
+            offer(&mut w, id).unwrap();
+        }
+        let waiting = &ids[room + rec::OVER_PLAN..];
+        assert!(waiting.len() == 5 && waiting.iter().all(|&id| race_ready(&w, j, id) && !here(&w, j, id)));
+        let reads = |w: &World| w.paid_memo.opened.load(std::sync::atomic::Ordering::Relaxed);
+        let before = reads(&w);
+        board_bar(&mut w, j);
+        assert_eq!(reads(&w) - before, 1, "the morning's yeses");
+        assert!(waiting.iter().all(|&id| !here(&w, j, id)), "they wait for your word");
+        let before = reads(&w);
+        let today = w.today;
+        super::super::places::close_day(&mut w, today);
+        assert_eq!(reads(&w) - before, 1, "the day's close on every race");
+        assert_eq!(w.front_office.college.places.iter().filter(|p| waiting.contains(&p.id)).count(), 5);
     }
 
     /// Your staff goes past its plan only for a man above everyone still

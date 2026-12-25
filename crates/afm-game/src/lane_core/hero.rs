@@ -387,7 +387,10 @@ fn story(c: &Ctx) -> (String, String) {
     {
         let (a, one, _, _) = t.big(c.lv);
         return (
-            format!("{} years from {a} {one}.", word((last.year - t.year) as usize)),
+            {
+                let n = (last.year - t.year) as usize;
+                format!("{} {} from {a} {one}.", word(n), if n == 1 { "year" } else { "years" })
+            },
             format!("{lead} The {one} came in {}, {}, under {}.", t.year, t.rec(), c.coach_name(t.coach)),
         );
     }
@@ -1466,7 +1469,7 @@ fn wall(c: &Ctx) -> (String, String, Vec<Value>, String) {
                 let score = hall.map_or(0.0, |_| 100.0)
                     + 30.0 * hn.awards.len() as f64
                     + 12.0 * hn.all_america.len() as f64
-                    + 2.0 * hn.all_conference as f64
+                    + 2.0 * hn.conference_worth()
                     + 20.0 * pro.len() as f64;
                 if score < 10.0 {
                     continue;
@@ -1597,7 +1600,12 @@ fn story_slide(c: &Ctx) -> Value {
     };
     let level_line = views::team_line(w, c.me);
     let place = venue(w, c.me).1;
-    let mine = c.before < c.seasons.len() || c.in_season();
+    // Yours once a season you were hired to coach is on the books, whoever
+    // the record credits it to (a man who takes over from an interim in
+    // August finds most of its games on the interim's record).
+    let hired = c.you.and_then(|y| w.coaches.get(y)).and_then(|x| x.job).map(|j| j.first).filter(|&y| y > 0);
+    let coached = hired.is_some_and(|y| c.seasons.last().is_some_and(|s| s.year >= y));
+    let mine = c.before < c.seasons.len() || c.in_season() || coached;
 
     // Three big numbers.
     let since = |f: &dyn Fn(&Season) -> bool| c.seasons.iter().rev().take_while(|x| !f(x)).count();
@@ -1772,7 +1780,7 @@ fn starters(c: &Ctx) -> Vec<usize> {
     let depth = w.seat_game_depth();
     let mut out: Vec<usize> = Vec::new();
     for &pos in Position::ALL.iter() {
-        let n = afm_engine::game::roster::starters(pos).max(1) as usize;
+        let n = afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters.max(1);
         // Last season's starters until this season's games begin, then the depth chart's.
         let mut here: Vec<usize> = if c.in_season() {
             Vec::new()

@@ -20,9 +20,14 @@ pub(crate) fn you() -> You {
     .unwrap()
 }
 
-/// A tiny world with your career at one of each level's teams.
+/// A tiny world with your career at one of each level's teams. A college
+/// seat's FBS schools, yours too, have their February rosters
+/// (`super::rosters`).
 pub(crate) fn seat(level: &str) -> World {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    if matches!(level, "college" | "scholarship") {
+        super::rosters::fill(&mut w);
+    }
     let job = match level {
         "nfl" => Job::Nfl(
             (0..w.clubs.len())

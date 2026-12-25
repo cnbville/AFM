@@ -864,7 +864,7 @@ fn sons(w: &mut World) {
         .filter(|g| crate::world::season::key_uniform(seed ^ 0x50_45 ^ (year as u64) << 20, g.id as u64) < 0.04)
         .filter_map(|g| {
             let state = crate::world::storylines::pi(w, g.id).map(|i| w.people[i].home_state)?;
-            let last = g.name.split_whitespace().last()?.to_string();
+            let last = crate::world::names::surname_of(&g.name).to_string();
             Some((g.id, last, state))
         })
         .take(1)
@@ -928,6 +928,8 @@ pub(crate) fn answer(w: &mut World, target: u32) {
                     ethnicity,
                     coach: None,
                     slot,
+                    hired: true,
+                    led: (0, 0),
                 });
             }
             w.legacy.guys[k].back = 1;

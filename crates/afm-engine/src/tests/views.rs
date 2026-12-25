@@ -71,6 +71,37 @@ fn a_kept_game_replays_exactly() {
     assert!(same_game(&first, &film), "the replay with frames is a different game");
 }
 
+/// A punt is booked to where its returner got it, off the bounce as in the
+/// air: its line less its distance is where the film finds him. The film's
+/// first frame is a tick (0.1 s) later, and by then a man who muffed it may
+/// lie on the ball where it popped to, at most 1.2 yards off (`MUFF_POP`,
+/// `MUFF_CARRY`).
+#[test]
+fn a_punt_is_booked_to_where_he_got_it() {
+    use rayon::prelude::*;
+    let teams = synthetic_league(Level::FBS, 4, 31);
+    let off: Vec<(f64, bool)> = (0..24u64)
+        .into_par_iter()
+        .flat_map_iter(|g| {
+            let mut s = GameSetup::new(&teams[g as usize % 4], &teams[(g as usize + 1) % 4], Level::FBS, 177 + g);
+            s.record = true;
+            let r = play_game(&s);
+            let mut off = Vec::new();
+            for (n, frames) in &r.frames {
+                let rec = r.stats.plays.iter().find(|p| p.n == *n).expect("frames belong to a logged play");
+                if let (PlayType::Punt, false, Some(id)) = (rec.kind, rec.blocked, rec.returner) {
+                    let at = frames[0].players.iter().find(|p| p.0 == id).expect("the returner is on the film").1;
+                    off.push((at as f64 + rec.kick_distance - rec.yardline_100, rec.tend.muffed));
+                }
+            }
+            off
+        })
+        .collect();
+    assert!(off.len() > 20, "{} punts brought back", off.len());
+    let wrong: Vec<_> = off.iter().filter(|(x, muffed)| x.abs() >= if *muffed { 1.2 } else { 0.5 }).collect();
+    assert!(wrong.is_empty(), "{} of {} punts booked off their line: {wrong:.1?}", wrong.len(), off.len());
+}
+
 /// The frames say what bodies do: every recorded snap has a pose for each
 /// player, kick returns and blocked kicks are kept too, a pass shows the
 /// throw and the catch, blocks name their man, and a deep ball rises well

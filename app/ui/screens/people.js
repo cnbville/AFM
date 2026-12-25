@@ -208,9 +208,12 @@ function ppTrust(t) {
 async function ppRules() {
   const r = await api("people_rules");
   if (r.none) return "";
+  // Who sits: a date where there is one, else what ends it, and the way to
+  // end it where the call is yours.
+  const outRow = (o) => `<div class="item"><span class="when">${o.through ? `to ${esc(o.through)}` : "No end date"}</span><span>${rich(o.link)}: ${esc(o.why)}${o.until ? `, ${esc(o.until)}` : ""}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}${o.back ? ` <a class="link small" data-act="ppreinstate" data-id="${o.id}">Reinstate&nbsp;him</a>` : ""}${r.run && o.scene != null ? ` <a class="link small" data-act="ppopen" data-id="${o.scene}">Rule&nbsp;on&nbsp;it</a>` : ""}</span></div>`;
+  const out = r.out.length ? `<div class="items">${r.out.map(outRow).join("")}</div>` : stEmpty("", "Nobody is sitting.");
   if (!r.run) {
-    const sit = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
-    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button></div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${sit}</section></div></div>`;
+    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button></div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${out}</section></div></div>`;
   }
   const levels = [[0, "Off"], [1, "Lenient"], [2, "Firm"], [3, "Strict"]];
   // The grades rule has its own settings (talk direction TD13).
@@ -228,14 +231,15 @@ async function ppRules() {
     : "";
   const rit = r.ritualsOn ? `<section class="panel"><h2>Rookie rituals</h2><p class="muted small">Carrying pads, the haircut, the rookie dinner. Within limits keeps it a rite of passage; the veterans' call risks a bill or a story.</p>${stSwitch('aria-label="Rookie rituals"', [[0, "Banned"], [1, "Within limits"], [2, "The veterans' call"]], r.rituals, { act: "pprituals" })}</section>` : "";
   const council = r.council.length ? `<div class="items">${r.council.map((c) => `<div class="item"><span class="when">Council</span><span>${rich(c.link)} <a class="link small" data-act="ppcouncil" data-id="${c.id}" data-off="1">Remove</a></span></div>`).join("")}</div>` : stEmpty("", "No council.", "Name players from the Room tab or in a one-on-one; the council can decide cases you hand it.");
-  const out = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
+  // A case still waiting for your ruling stands over the ones you made.
+  const waiting = r.waiting.length ? `<div class="pp-cards slim">${r.waiting.map((s) => ppSceneCard(s)).join("")}</div>` : "";
   const rulings = r.rulings.length
-    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "Rule", l: true }, { k: "response", t: "What you did", l: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
-    : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
+    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "What for", l: true, wrap: true }, { k: "response", t: "What you did", l: true, wrap: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
+    : waiting ? "" : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
   const t = r.trouble;
   const tw = t < 0.92 ? "Your book keeps trouble down" : t > 1.08 ? "A loose book: more trouble than usual" : "About the usual trouble";
   return `<div class="grid2"><div class="col"><section class="panel"><h2>Your rules <small>${esc(tw)}</small></h2><div class="pp-rules">${cards}</div></section></div>
-    <div class="col">${rit}${gradesPanel}<section class="panel"><h2>Leadership council <a class="link small" data-act="ppcouncilmeet">Meet them</a></h2>${council}</section><section class="panel"><h2>Sitting now</h2>${out}</section><section class="panel"><h2>Your rulings <small>for consistency</small></h2>${rulings}</section></div></div>`;
+    <div class="col">${rit}${gradesPanel}<section class="panel"><h2>Leadership council <a class="link small" data-act="ppcouncilmeet">Meet them</a></h2>${council}</section><section class="panel"><h2>Sitting now</h2>${out}</section><section class="panel"><h2>Your rulings <small>${r.waiting.length ? `${r.waiting.length} to make` : "for consistency"}</small></h2>${waiting}${rulings}</section></div></div>`;
 }
 
 async function ppBoss() {
@@ -243,7 +247,7 @@ async function ppBoss() {
   if (b.none) return "";
   if (!b.run) return ppHeadCoach(b);
   const goals = b.goals.length
-    ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${ppGoalTag(r, r.now ? "On track" : "Not yet")}${r.stretch ? `<br><span class="small muted">${esc(r.tier)}: a miss costs you nothing</span>` : ""}</span></div>`).join("")}</div>`).join("")
+    ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${esc(r.dealWords[0])}</span><span>${esc(r.words)} ${ppGoalTag(r, r.now ? "On track" : "Not yet")}${r.dealWords[1] ? `<br><span class="small muted">${esc(r.dealWords[1])}</span>` : ""}${r.stretch ? `<br><span class="small muted">${esc(r.tier)}: a miss costs you nothing</span>` : ""}</span></div>`).join("")}${g.dropped.map((d) => `<div class="item"><span class="when">Dropped</span><span><s>${esc(d)}</s><br><span class="small muted">He took it off when you asked for time</span></span></div>`).join("")}</div>`).join("")
     : stEmpty("", "No goals yet.");
   const asks = b.asks.length ? `<div class="items">${b.asks.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.what)}</b> ${a.granted ? '<span class="tag gold">Yes</span>' : '<span class="tag due">No</span>'}<br><span class="muted">${rich(a.words)}</span></span></div>`).join("")}</div>` : stEmpty("", "You haven't asked for anything.");
   const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "No meetings yet.");
@@ -456,7 +460,8 @@ screens.people_staff = async (a) => {
   // him what he thinks.
   const psTabs = x.run ? PS_TABS : PS_TABS.filter((t) => t !== "Hiring");
   const tab = tabOf("pstab", psTabs, was ? { ...a, tab: was } : a);
-  title("Your staff", tab);
+  const psName = x.run ? "Your staff" : "The staff";
+  title(psName, tab);
   let body = "";
   if (tab === "Quality") {
     body = await rrQuality();
@@ -515,7 +520,7 @@ screens.people_staff = async (a) => {
     const hsOpen = x.openings.length ? ` · open: ${x.openings.map((o) => esc(o.name.toLowerCase())).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : "";
     const hsPanel = x.level === "hs" ? `<section class="panel"><h2>Your high school staff <small>${st ? `${st.used} of ${st.paid} stipends` : x.hs.length}${hsOpen}</small></h2>${table("ps-hs", hsCols, x.hs, { empty: "Nobody on your staff: every stipend is open.", tools: false })}</section>` : "";
     const whose = x.run ? "" : `<p class="muted">Hiring, pay and letting a coach go are ${esc(x.headCoach)}’s calls. Your job covers ${esc(x.controls)}.</p>`;
-    body = whose + hsPanel + (x.level === "hs" ? "" : `<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: "No assistants." })}</section>`) + `
+    body = whose + hsPanel + (x.level === "hs" ? "" : `<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches ${x.run ? "you let go" : "let go"}: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: "No assistants." })}</section>`) + `
       ${juniors}<section class="panel"><h2>Support staff and the rest of the building</h2>${table("ps-support", [{ k: "title", t: "Job", l: true }, { k: "name", t: "Name", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)) }, { k: "age", t: "Age" }, { k: "since", t: "Since" }, { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "") }, { k: "pay", t: "Pay" }], x.support, { tools: false, empty: "Nobody on file." })}</section>`;
   } else if (tab === "Hiring") {
     body = x.level === "hs" ? await hrHsSearch(x) : await hrSearch(x);
@@ -523,7 +528,7 @@ screens.people_staff = async (a) => {
     body = await hrWatch();
   }
   const act = `${linkTo("people", {}, "Meetings ›")}${x.run ? '<button class="st-btn small primary" data-act="tab" data-key="pstab" data-t="Hiring">Find a coach</button>' : '<button class="st-btn small primary" data-act="ppbossmeet">Ask your head coach for a word</button>'}`;
-  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", psTabs, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: psName, actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", psTabs, tab)}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people_staff = () => [["People", "people"], ["Planned moves", "planned"], ["Network", "people", { tab: "Network" }], ["Your profile", "you"]];
 {
@@ -613,6 +618,7 @@ Object.assign(CORE_MORE, {
   pprule: async (el) => { try { await api("people_rules_set", { key: el.dataset.k, strict: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradesyou: async (el) => { try { await api("people_rules_set", { gradesYou: el.dataset.v === "1" }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradepull: async (el) => { try { await api("people_rules_set", { pull: Number(el.dataset.id), sit: el.dataset.sit === "1" }); refresh(el); } catch (e) { toast(e.message); } },
+  ppreinstate: async (el) => { try { const r = await api("people_reinstate", { id: Number(el.dataset.id) }); toast(r.said); refresh(el); } catch (e) { toast(e.message); } },
   pprituals: async (el) => { try { await api("people_rules_set", { rituals: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppcouncil: async (el) => {
     try {

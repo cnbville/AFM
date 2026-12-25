@@ -169,6 +169,9 @@ pub struct Contract {
     /// Only your deals carry them (lane N5b makes them).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clauses: Vec<Incentive>,
+    /// What it has handed out this league year (`pay`).
+    #[serde(default, skip_serializing_if = "super::pay::untouched")]
+    pub paid: super::pay::Paid,
 }
 
 /// An incentive with a term (lane N2): what pays, in which league year,
@@ -212,9 +215,11 @@ impl Contract {
     pub fn cap_hit(&self, y: i32) -> f64 {
         self.year(y).map_or(0.0, Year::cap_hit)
     }
-    /// Total new money over the real years: bonuses plus pay.
+    /// Total new money over the real years: bonuses plus pay. A year held
+    /// only in part (signed in season, traded for) reads as the whole year.
     pub fn total(&self) -> f64 {
-        self.signing_bonus + self.years.iter().filter(|x| x.year >= self.new_from).map(Year::pay).sum::<f64>()
+        let whole = |x: &Year| self.paid.part.filter(|p| p.0 == x.year).map_or(x.pay(), |p| p.1);
+        self.signing_bonus + self.years.iter().filter(|x| x.year >= self.new_from).map(whole).sum::<f64>()
     }
     /// Average a year: the headline number agents sell.
     pub fn apy(&self) -> f64 {
@@ -227,25 +232,28 @@ impl Contract {
     /// Pay still guaranteed from league year `y` on (vested injury
     /// guarantees count once the day has passed).
     pub fn guaranteed_left(&self, y: i32, today: Date) -> f64 {
-        self.years
-            .iter()
-            .filter(|x| x.year >= y && !x.void)
-            .map(|x| x.guaranteed + if x.vests.is_some_and(|v| v <= today) { x.injury } else { 0.0 })
-            .sum()
+        self.years.iter().filter(|x| x.year >= y).map(|x| self.guaranteed_in(x.year, today)).sum()
+    }
+    /// The same for one league year: the checks already paid used up the
+    /// guarantee first.
+    pub fn guaranteed_in(&self, y: i32, today: Date) -> f64 {
+        self.year(y).filter(|x| !x.void).map_or(0.0, |x| {
+            let vested = if x.vests.is_some_and(|v| v <= today) { x.injury } else { 0.0 };
+            (x.guaranteed + vested - self.paid_in(y).base).max(0.0)
+        })
     }
     /// Dead money if released in league year `y`: every later year's
-    /// proration accelerates and guaranteed base is owed. A post-June 1
+    /// proration accelerates, what he was paid this year stays and
+    /// guaranteed base is owed. A post-June 1
     /// release (or designation) keeps this year's proration this year and
     /// moves the rest to next year: (this year, next year).
-    pub fn dead_if_cut(&self, y: i32, today: Date, june1: bool) -> (f64, f64) {
+    /// What the deal itself leaves: a release also owes a veteran's
+    /// termination pay, so screens and clubs read `release::if_cut`.
+    pub(crate) fn dead_if_cut(&self, y: i32, today: Date, june1: bool) -> (f64, f64) {
         let now: f64 = self.year(y).map_or(0.0, |x| x.proration);
         let later: f64 = self.years.iter().filter(|x| x.year > y).map(|x| x.proration).sum();
-        let owed = self.guaranteed_left(y, today);
+        let owed = self.guaranteed_left(y, today) + self.paid_in(y).pay();
         if june1 { (now + owed, later) } else { (now + later + owed, 0.0) }
-    }
-    /// The cap saved by releasing him in year `y`.
-    pub fn cut_savings(&self, y: i32, today: Date, june1: bool) -> f64 {
-        self.cap_hit(y) - self.dead_if_cut(y, today, june1).0
     }
 }
 
@@ -409,6 +417,7 @@ pub fn build(team: usize, kind: Kind, start: i32, t: &Terms) -> Contract {
         option: None,
         new_from: start,
         clauses: Vec::new(),
+        paid: Default::default(),
     }
 }
 
@@ -427,7 +436,10 @@ pub const CAP_HIT_MAX: f64 = 0.26;
 /// years added when few are left). Saves cap now, costs it later.
 pub fn restructure(c: &mut Contract, y: i32, keep: f64, add_void: u32) -> f64 {
     let Some(k) = c.years.iter().position(|x| x.year == y && !x.void) else { return 0.0 };
-    let amount = (c.years[k].base - keep).max(0.0);
+    // In season only the salary still to come can turn into a bonus.
+    let p = c.paid_in(y);
+    let left = if p.of > 0 { 1.0 - p.checks as f64 / p.of as f64 } else { 1.0 };
+    let amount = (c.years[k].base - p.base - keep * left).max(0.0);
     if amount <= 0.0 {
         return 0.0;
     }

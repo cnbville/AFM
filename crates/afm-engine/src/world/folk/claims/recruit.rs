@@ -20,7 +20,7 @@ use super::player::last_name;
 use super::program::{self, Ctx};
 use super::sheet::{self, Point, Ref};
 use super::{team, words};
-use crate::calendar::{Date, Link, Period, Weekday, recruiting_period};
+use crate::calendar::{Date, Link, Period, Weekday};
 use crate::world::coach::{Employer, Group as Room, Role};
 use crate::world::college::PollKind;
 use crate::world::folk::Team;
@@ -200,7 +200,7 @@ fn at_spot(c: &Ctx, prog: usize, out: &mut Vec<Point>) {
     let (w, today) = (c.w, c.r.today);
     let room = Room::of(c.pos);
     let mut newest: [Option<(Date, usize)>; 2] = [None, None];
-    for (i, day, signed) in c.r.joined(prog) {
+    for &(i, day, signed) in c.r.joined(prog) {
         if i == c.i || Room::of(w.people[i].player.position) != room {
             continue;
         }
@@ -616,7 +616,16 @@ fn schedule(c: &Ctx, prog: usize) -> Option<Point> {
         pt = pt
             .text("opener", w.program_name(opp))
             .text("opener_day", words::date_words(f.date))
-            .state("opener_at", if f.home == prog { "home" } else { "away" })
+            .state(
+                "opener_at",
+                if f.neutral {
+                    "neutral"
+                } else if f.home == prog {
+                    "home"
+                } else {
+                    "away"
+                },
+            )
             .refer(Ref::Team(Team::College(opp)));
     }
     if let Some((f, m)) = near {
@@ -670,10 +679,10 @@ fn ahead(c: &Ctx, out: &mut Vec<Point>) {
         if next && soon(y.official_visits_from) {
             out.push(point(Kind::VisitsOpen, y.official_visits_from));
         }
-        if recruiting_period(y, today) == Period::Dead
-            && let Some(d) = (1..=AHEAD).map(|k| today.add(k)).find(|&d| recruiting_period(y, d) != Period::Dead)
+        if w.your_period(today) == Period::Dead
+            && let Some(d) = (1..=AHEAD).map(|k| today.add(k)).find(|&d| w.your_period(d) != Period::Dead)
         {
-            out.push(point(Kind::DeadEnds, d).text("then", recruiting_period(y, d).name()));
+            out.push(point(Kind::DeadEnds, d).text("then", w.your_period(d).name()));
         }
         // One-day camps: the second and third Saturdays of June.
         let year = today.year();

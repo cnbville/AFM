@@ -10,7 +10,8 @@
 //! of those on television or radio.
 //!
 //! Money is not here: what leaving costs or pays (exit money, an offset on
-//! a buyout) is `deals::ended`'s.
+//! a buyout) is `deals::ended`'s, and what the next job then costs his new
+//! team `deals::hired`'s.
 
 use super::*;
 use crate::calendar::{Date, date_text};
@@ -20,6 +21,9 @@ use crate::world::front_office::planned;
 
 /// Why you left a job you gave up yourself.
 pub const RESIGNED: &str = "resigned";
+/// Why you left after turning down the head job your interim season earned
+/// you (`staff::interim`).
+pub const DECLINED: &str = "turned the job down after the interim season";
 /// Why you left a job when you retired.
 pub const RETIRED: &str = "retired";
 
@@ -312,9 +316,9 @@ fn give_up(w: &mut World, job: Job, why: &'static str) {
 /// interim as it does after a firing; every other job is filled now (a high
 /// school's coordinator chair waits for its head coach, `hs_staff_year`).
 ///
-/// Money: his deal ends with the job and nothing is owed either way
+/// Money: nobody owes him the rest of his deal, and going first saves nothing
 /// (`deals::ended`); a man who goes to another job owes his exit money.
-pub(super) fn walk_away(w: &mut World, c: usize, why: &'static str) {
+pub(in crate::world) fn walk_away(w: &mut World, c: usize, why: &'static str) {
     let Some(j) = w.coaches[c].job else { return };
     let head = j.role == Role::HeadCoach;
     let o = Opening { employer: j.employer, role: j.role, prestige: employer_prestige(w, j.employer) };

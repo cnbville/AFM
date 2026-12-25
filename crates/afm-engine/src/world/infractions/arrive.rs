@@ -238,11 +238,24 @@ pub fn closed_through(w: &World, team: Team) -> Option<i32> {
     }
 }
 
-/// Whether a ruling closes a season's postseason for a team.
+/// Whether a ruling closes a season's postseason for a team. A college
+/// season whose postseason is under way or over reads its own list, since a
+/// ruling after it (`case::next_postseason`) closes only the ones to come.
 pub fn closed_in(w: &World, team: Team, season: i32) -> bool {
     match team {
-        Team::College(j) => w.programs.get(j).is_some_and(|p| p.era.banned(season)),
-        Team::High(h) => w.infractions.held.banned(h, season),
+        Team::College(j) => w.programs.get(j).is_some_and(|p| {
+            if season >= case::next_postseason(w) {
+                return p.era.banned(season);
+            }
+            match [&w.college, &w.college_prev].into_iter().flatten().find(|cs| cs.year == season) {
+                Some(cs) => cs.banned.get(j).copied().unwrap_or(false),
+                None => p.seasons.iter().any(|s| s.year == season && s.post.closed),
+            }
+        }),
+        Team::High(h) => {
+            w.infractions.held.banned(h, season)
+                || w.high_schools.get(h).is_some_and(|x| x.seasons.iter().any(|s| s.year == season && s.closed))
+        }
         _ => false,
     }
 }
@@ -355,7 +368,11 @@ pub(crate) fn raise(w: &mut World) -> Vec<String> {
         v.push(format!("We're still paying for the last ruling. {}", still.join(" ")));
     }
     if closed_through(w, team_of(at)).is_some() {
-        let what = if matches!(at, Org::School(_)) { "the playoffs" } else { "a bowl or a title" };
+        let what = match at {
+            Org::School(_) => "the playoffs",
+            at if team_of(at).plays_bowls(w) => "a bowl or a title",
+            _ => "the playoffs or a title",
+        };
         v.push(format!("So I'm not asking you for {what} while that runs."));
     }
     if v.is_empty() { v } else { vec![v.join(" ")] }

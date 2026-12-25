@@ -260,6 +260,7 @@ fn results(w: &mut World, wins: u32, losses: u32) {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: Default::default(),
             whistle: None,
             mine: None,
@@ -267,7 +268,15 @@ fn results(w: &mut World, wins: u32, losses: u32) {
             rested: Vec::new(),
         });
     }
+    season_so_far(w, p, wins, losses);
     w.folk.goals.clear();
+}
+
+/// The world's own results for program `p`'s season so far.
+fn season_so_far(w: &mut World, p: usize, wins: u32, losses: u32) {
+    let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(w));
+    (c.results[p].wins, c.results[p].losses) = (wins, losses);
+    w.college = Some(c);
 }
 
 /// Whether `text` is `version` said: a `{fact}` hole takes any words, a
@@ -598,7 +607,7 @@ fn a_deal_you_cant_pay_is_not_on_the_table() {
         let deal = s.picks.iter().any(|x| x.code == 151);
         assert_eq!(deal, offered, "{cost}: {}", text_of(&s));
         assert!(s.picks.iter().any(|x| x.code == 152), "you can always talk to the kid first");
-        let says = text_of(&s).contains("Your collective has");
+        let says = text_of(&s).contains("Your revenue share has");
         assert_eq!(says, !offered, "{cost}: the call says why the deal is gone: {}", text_of(&s));
     }
 }
@@ -626,6 +635,8 @@ fn a_deal_for_a_player_names_what_your_chart_says() {
     // The interior line is one spot on the chart, not "guard".
     assert!(backchannel::chart_words(&w, Position::IOL).expect("a chart").contains("interior line"));
     // A team that can't dress a game team has no chart to speak of.
-    let empty = seat("college");
+    let mut empty = seat("college");
+    let mine = empty.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut empty, mine);
     assert!(backchannel::chart_words(&empty, Position::QB).is_none());
 }

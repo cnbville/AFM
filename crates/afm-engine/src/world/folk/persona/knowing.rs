@@ -166,7 +166,18 @@ pub fn stand(w: &World, him: Them, i: usize) -> Stand {
                 );
         }
         Them::Agent(a) => s.agent = p.pro.as_ref().and_then(|c| c.agent) == Some(a),
-        _ => {}
+        // Your high school position coach sees every player on the team,
+        // his own room every day.
+        _ => {
+            if let Some((t, role, since)) = super::assistant::job(w, him)
+                && team == Some(t)
+            {
+                let g = crate::world::coach::Group::of(p.player.position);
+                s.coach = true;
+                s.position_coach = role == crate::world::coach::Role::PositionCoach(g);
+                s.years = f64::from((w.year - since).max(0));
+            }
+        }
     }
     s
 }
@@ -1000,7 +1011,11 @@ fn goals(w: &World, him: Them) -> Vec<Known> {
         None,
         Source::Himself,
         20.0,
-        crate::world::folk::boss::trust_clause(t, crate::world::pronoun::of(w, him).she),
+        crate::world::folk::boss::trust_clause(
+            t,
+            crate::world::folk::boss::fell(w, team),
+            crate::world::pronoun::of(w, him).she,
+        ),
     ));
     v
 }
@@ -1053,7 +1068,11 @@ fn boss_view(w: &World, him: Them) -> Vec<Known> {
         None,
         Source::Himself,
         20.0,
-        crate::world::folk::boss::trust_clause(t, crate::world::pronoun::of(w, him).she),
+        crate::world::folk::boss::trust_clause(
+            t,
+            crate::world::folk::boss::fell(w, team),
+            crate::world::pronoun::of(w, him).she,
+        ),
     )];
     let (won, lost) = crate::world::folk::facts::record_now(w, team);
     if won + lost > 0 {
@@ -1082,11 +1101,20 @@ fn boss_view(w: &World, him: Them) -> Vec<Known> {
 /// say). A man hired after the season says so. With no season on file, his
 /// record since he came and what practice has shown him.
 fn unit_view(w: &World, him: Them) -> Vec<Known> {
-    let Them::Coach(c) = him else { return Vec::new() };
     let m = makeup::makeup(w, him);
-    if let Some(r) = super::review::review(w, c, &m) {
+    if let Some(r) = super::review::review_of(w, him, &m) {
         return r.lines().into_iter().map(|l| k(Topic::Football, None, Source::Tape, 20.0, l)).collect();
     }
+    let Them::Coach(c) = him else {
+        return vec![k(
+            Topic::Football,
+            None,
+            Source::Tape,
+            20.0,
+            "there are no numbers on the season to go by: only what he has seen of his players in practice and meetings"
+                .into(),
+        )];
+    };
     // No review: a man who hasn't coached a game here, a season too young
     // for numbers, or a special teams coach. Each says only what is true.
     let mut v = Vec::new();
@@ -1132,7 +1160,7 @@ fn unit_view(w: &World, him: Them) -> Vec<Known> {
 /// his answer is a season review, given heaviest first, the rest on a push.
 pub fn is_unit_view(w: &World, him: Them, topic: Topic, about: Option<Them>) -> bool {
     topic == Topic::Football
-        && matches!(him, Them::Coach(_))
+        && (matches!(him, Them::Coach(_)) || super::assistant::of(w, him).is_some())
         && about.is_none_or(|a| a == him)
         && makeup::kind(w, him) == super::wants::Kind::Staff
 }

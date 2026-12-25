@@ -1222,20 +1222,32 @@ fn month(w: &mut World, prog: usize, d: Date) {
         }
     }
     warn.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut memo: Vec<(Who, String, String)> = Vec::new();
     for (_, who, holder, text) in warn.into_iter().take(WARN_MAX) {
         let lv = level(w, prog, who);
         if let Some(m) = w.ground.get_mut(who, holder) {
             m.warned = lv as u8 + 1;
         }
-        let place = people::school(w, who).map_or_else(|| people::name(w, who), |h| w.high_schools[h].town.clone());
         // Behind the lock the road is your staff's: a line in Monday's memo.
         if super::staff_only(w, d) {
             post_routine(w, d, text);
             continue;
         }
-        let subject = format!("{place} is slipping");
-        post(w, who, d, Head::Memo, subject, vec![text], 1);
+        let place = people::school(w, who).map_or_else(|| people::name(w, who), |h| w.high_schools[h].town.clone());
+        memo.push((who, place, text));
     }
+    // The month's warnings are one memo, however many places slip.
+    let Some((who, place, _)) = memo.first() else { return };
+    let (who, n) = (*who, memo.len());
+    let subject = if n == 1 { format!("{place} is slipping") } else { format!("{n} places are slipping") };
+    let mut body: Vec<String> = Vec::new();
+    if n > 1 {
+        body.push(
+            "Coach, these are the places we're about to lose ground in, the ones with the most talent first.".into(),
+        );
+    }
+    body.extend(memo.into_iter().map(|x| x.2));
+    post(w, who, d, Head::Memo, subject, body, 1);
 }
 
 /// "Columbus is slipping: no visit since March, Georgia was there twice.
@@ -1503,38 +1515,59 @@ pub(crate) fn called_words(w: &World, who: Who) -> String {
     format!("{} ({}) called for you about", people::name(w, who), people::role(w, who))
 }
 
-/// A man on your ground calls about a kid you didn't have (lane G4): one
-/// call a man a day, naming every kid he rang about, not a letter a kid
-/// (sanity check T6: a spring week brought 300 such letters from a few
-/// men). `kid` is the kid's player id; `body` the man's words about him.
-pub(crate) fn post_call_about(w: &mut World, who: Who, d: Date, kid: u32, name: &str, body: Vec<String>) {
-    let Some(mut m) = letter(w, who, d, Head::Email, String::new(), Vec::new(), 1) else { return };
-    m.id = key(&[0x6A0F, d.0 as u64, who_key(who)]);
-    let name = name.to_string();
+/// A man on your ground calls about a kid you didn't have (lane G4): his
+/// words about him go into the week's list of calls. `kid` is the kid's
+/// player id.
+pub(crate) fn post_call_about(w: &mut World, who: Who, d: Date, kid: u32, words: String) {
+    post_calls(w, who, d, &[(kid, words)], &[]);
+}
+
+/// The calls about kids are one letter a week (the Monday after, as the
+/// other weekly digests): a row a kid, with who called and his words. Until
+/// 2026-12-24 every man who rang wrote his own "About N kids" letter, 33 of
+/// them in one April week, over the letters that need you; none asks for an
+/// answer. `kids` are player ids and each man's words about him, `why` who
+/// he is to you (the calls from your tree and movers).
+pub(crate) fn post_calls(w: &mut World, who: Who, d: Date, kids: &[(u32, String)], why: &[String]) {
+    if w.career.is_none() || kids.is_empty() {
+        return;
+    }
+    let day = crate::world::desk::digest_day(d);
+    let only = crate::world::scouting::place(w, kids[0].0).map_or_else(String::new, |i| w.people[i].name.clone());
+    let name = people::name(w, who);
+    let role = people::role(w, who);
+    // A why line that already says what he does stands for the role.
+    let said_role = why.iter().any(|y| y.starts_with(&crate::text::upper_first(&role)));
+    let mut caller = if said_role { name } else { format!("{name}, {role}") };
+    for y in why {
+        caller.push_str(&format!(". {y}"));
+    }
+    let rows: Vec<Vec<String>> = kids
+        .iter()
+        .map(|(id, words)| {
+            let kid = crate::world::scouting::place(w, *id)
+                .map_or_else(String::new, |i| crate::world::folk::player_link(w, i));
+            vec![kid, caller.clone(), words.clone(), crate::calendar::short_text(d)]
+        })
+        .collect();
+    let ids: Vec<u32> = kids.iter().map(|k| k.0).collect();
+    let open = "Coach, the calls about kids this week: who rang, about whom, and what he said.";
+    let mut m = digest(w, key(&[0x6A0F, day.0 as u64]), day, open);
+    m.table = vec![["Recruit", "Who called", "What he said", "Day"].iter().map(|x| x.to_string()).collect()];
     let Some(c) = w.career.as_mut() else { return };
-    c.desk.fold(m, body, &[kid], |n| if n == 1 { format!("About {name}") } else { format!("About {n} kids") });
-}
-
-/// A man from your coaching tree calls about his kids (lane NR3): one call
-/// naming them all, at his hour, with who he is to you as its why.
-/// `kids` are the kids' player ids and names.
-pub(crate) fn post_tree_call(
-    w: &mut World,
-    who: Who,
-    d: Date,
-    body: Vec<String>,
-    why: Vec<String>,
-    kids: &[(u32, String)],
-) {
-    let subject = match kids {
-        [(_, name)] => format!("About {name}"),
-        _ => format!("About {} kids", kids.len()),
+    let id = m.id;
+    c.desk.fold(m, Vec::new(), &ids, |_| String::new());
+    let Some(m) = c.desk.mails.iter_mut().find(|m| m.id == id) else { return };
+    m.table.extend(rows);
+    m.count = (m.table.len() - 1) as u32;
+    m.subject = match m.ids.len() {
+        1 => format!("This week's calls: {only}"),
+        n => format!("This week's calls: {n} kids"),
     };
-    post_names(w, who, d, subject, body, why, kids);
 }
 
-/// A person's email naming kids (his call about them, his sheet: lanes NR3
-/// and NR6), with who he is to you, the kids linked.
+/// A person's email naming kids (his sheet: lane NR6), with who he is to
+/// you, the kids linked.
 pub(crate) fn post_names(
     w: &mut World,
     who: Who,

@@ -294,7 +294,7 @@ The picks taken in the build, all proposed, not confirmed:
 5. **Progress a boss sees** besides the record (the margin a game, close losses against blowouts, his classes, the roster against the one he inherited) at -0.6 (`PROGRESS_SEEN`), beside the fit's own win-share gain.
 6. **Legacy fades** 5% a year to half (`LEGACY_FADE`, `LEGACY_FLOOR`).
 7. **A new athletic director** in his first three seasons who didn't hire him fires 1.3 times as readily (`NEW_AD`).
-8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`). The colleges below the FBS were sized the same way at first (the FCS at 0.79 of the FBS's chance, the rest at 1.15) and re-sized on real on 2026-12-22 ("Below the FBS, sized on real", below).
+8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`; +0.2 since 2026-12-24, "High schools, sized on a full-size world" below). The colleges below the FBS were sized the same way at first (the FCS at 0.79 of the FBS's chance, the rest at 1.15) and re-sized on real on 2026-12-22 ("Below the FBS, sized on real", below).
 9. **The expired deal reads the fit** (2026-12-22, night proxy, a gap found by PR 1342). A deal that ran out after a season under the bar (a read of 0.12 or more, `UNDER_READ`) was never renewed, on top of the fit's own firings. The fit already counts deals not renewed as forced out (`scripts/coach_heat.py`), and real FBS schools extend the head coaches they keep: of 188 forced out after the season, 2010-2025, one was a deal not renewed (Doc Holliday, Marshall, after 2020; `coach_firings.json`). Now an expiring deal is the same draw as a firing, with nothing owed (the buyout is 0, so the boss's full chance); a coach it lets go is "not retained when his contract ran out", and a kept coach is renewed. Every college level (not measured on a world).
 10. **The vote of confidence counts goodwill once** (2026-12-22, night proxy, a gap found by PR 1334). The fit already lowers a coach's chance for his titles here, and his bank already takes off what it covers; a second roll then saved 60-95% of the loyal winners the fit fired, and read "winning" as a .700 career record at any school. Now the review draws once: under the fit's chance he is fired, and between it and the chance with nothing built here (no legacy, an empty bank) a coach five seasons or more in the job who rarely left one gets the vote of confidence and a prove-it year, if the season without that goodwill is under the bar (`review::Read::without_goodwill`, `staff::stayed`). His firings stay at the fit's rate; the vote only names which kept coaches were kept by their record here (proposed, not confirmed; not measured on a world).
 11. **The last-chance season reads the fit** (2026-12-22, night proxy, a gap found by PR 1339). Any season under the bar ended a prove-it year for sure; real FBS head coaches five seasons or more in the job, kept after heat of 0.5 or more and under the bar again, were forced out after the season 23% of the time (6 of 26), and 8% when goodwill or titles had covered the down year (4 of 48; `coach_heat.json`, `last_chance`, from `scripts/coach_heat.py`). Now the prove-it year's review is the fit's own draw with one term fitted on top of it: the down year's heat times this one's (`review::PROVE_IT`, 0.977 ± 0.6). The NFL's and high schools' reviews are unchanged (not measured on a world).
@@ -352,6 +352,10 @@ How it works: `docs/reference/how-it-works/program-bar.md`, "The boss's goals", 
 - **Everything else** sits inside one world's noise (an FBS rate carries about 0.7 points of it).
 - **Who is talked about:** after 8.1% of FBS seasons (249 of 3,058) a coach past his first year stays on with a full mark of heat, before the ones a title here protects; the real FBS had 8.3% (166 of 1,992). That is about eleven names a year at 136 programs.
 - **Not measured:** the goals, the reward talks and your public words need your seat, so tests check them (`tests/bar_goals.rs`, `public_bar.rs`), not this world. New deals and the donors' warmth aren't counted by `bar_check`.
+
+## A closed postseason (built 2026-12-24)
+
+A season under a postseason ban was marked as one that missed its bowl or playoff. It now counts as what teams of its record reached at its level over the ten years before it, for the coach, his goodwill and the program's bar alike (`bar::closed_mark`; how it works in `docs/reference/how-it-works/program-bar.md`, "A closed postseason"). Real schools judged those seasons on the field: Penn State's 8-4 in 2012 made Bill O'Brien coach of the year in the conference, and Ohio State's 12-0 the same year only helped Urban Meyer. Picks taken in the lane, proposed, not confirmed: the record's average mark in place of taking the postseason's rungs off the bar (which would have made every banned year an easy one), and a bowl's worth for six wins at an FBS program.
 
 ## PB5, coordinators on their own side (built 2026-12-22)
 
@@ -443,7 +447,7 @@ PB2 sized the colleges below the FBS to keep their old rates, on a world where m
 
 Try 1 had the FCS at 0.55, Division II at 0.33, the NAIA at 0.2 and Division III at 0.07, on the old door. Try 2 had Division II at 0.25 and Division III at 0.05. "Over PR 1344" is try 2's shares (Division III at 0.06) on main with the expiring deal read through the fit: with the door gone the FCS and Division II fell under real, so their shares went up in proportion (0.85 and 0.42), and the built row is that run. Each is a fresh seed 701 world. One small world's noise is about 0.35 points at the NAIA and 0.7 at the FBS (5.4% and 6.1% after the season on the same FBS code). The `bar_check` level table now splits every division and shows in season and after it beside real. Outputs are in the project folder at `afm/program-bar/lower-levels/`.
 
-**What is left.** The in-season firings below the FBS are 1.0-2.4% a season against real 0.4-1.3% (the FCS about twice real). They are `in_season_firings`' own level sizes (0.4 and 0.2 of the FBS's), lane PB4's.
+**Bowls below the FBS (2026-12-24).** The review these sizes were set with read six wins as a bowl at every level, worth a playoff place below the FBS. It now reads each division's own playoff field, and the in-season sizes (0.4 and 0.2 of the FBS's, about twice real) went to 0.22 and 0.1. Measured on seed 829 before and after, the after-season shares above hold: FCS 6.6% after the season, Division II 4.0%, the NAIA 2.2%, Division III 0.8%; in season 1.4%, 0.7%, 0.7% and 0.8%. The why and the table: `docs/reference/how-it-works/program-bar.md`, "Below the FBS". Proposed, not confirmed.
 
 ## Below the FBS, the coaching market (2026-12-22)
 
@@ -535,6 +539,24 @@ Three tries on the same seed (0.02, 12 years, games on the stand-in), 2016-2025.
 The rest, built beside main: own staff promotions FBS 17% to 20% (real 14%), FCS 19% to 19% (19%), NAIA 27% to 30% (51%), Division III 23% to 24% (36%); a level's share is about 2 to 4 points of noise. Head coach changes a season: Division II 17.8% to 16.2% (real 18.2%), Division III 14.8% to 9.5% (13.2%), the NAIA 12.2% to 9.2% (17.7%), because Division III and NAIA head coaches who leave for another job fell from 7.7% and 6.1% a season to 1.7% and 1.3% (real 3.6% and 5.6%): Division II no longer takes them, and the world keeps almost none of their real moves (laterals at their own level, assistant jobs a level up, resignations). Outputs in the project folder at `afm/program-bar/division2/`.
 
 **What is left.** The NAIA and Division III still promote less than real (30% and 24%, real 51% and 36%) and see too few head coach changes now. The FCS's head coaches still leave for another job twice as often as real (11.9% a season, real 5.3%), two thirds of them to FBS coordinator jobs.
+
+## High schools, sized on a full-size world (2026-12-24)
+
+Thread "Stop high school coaches getting fired so often". High school head coaches were fired about twice as often as before the review on the bar.
+
+**Cause.** PB2 sized `HS_SHIFT` on a scale-0.02 world. A state there has a school or two in each classification, so 80% of the schools win the state title each season (seed 823), and a state champion is never fired. +1.0 gave about 3% there. In a full-size world 2.5% win one, and the same +1.0 fires 16%.
+
+**Fix.** `HS_SHIFT` is +0.2, sized on the full-size seed 661 world (games on the stand-in). The fit, the bar and the champion's rule stay. Never size a high school rate on a small world; `bar_check` now prints the share of high school seasons that ended with a state title beside the firing rows.
+
+| Share of schools a year | Before PB2 (2016-2025) | +1.0 | 0.0 | +0.2 | Real |
+|---|---|---|---|---|---|
+| Fired | 6.4% | 15.8% | 6.8% | 8.0% | nobody counts it |
+| Head jobs filled | 14.2% | 29.7% | 16.1% | 17.9% | Texas 21%, Florida 23%, Southern California 19%, Maryland 15% |
+| Hires from another job within 50 miles | 22% | 72% | 73% | 73% | 63% |
+
++1.0 is the winter of 2025-26; 0.0 and +0.2 are the winters of 2025-26 and 2026-27. Real counts in `data/real-world/hs_coach_changes.json`. The FBS, the smaller colleges and the NFL have their own sizes and are untouched. Proposed, not confirmed.
+
+**What is left.** Head coaches almost never leave to run a school or simply stop coaching. In Texas at least 18 of 235 changes in 2025 went to a school administration job. With those exits the filled jobs would sit nearer Texas's and Florida's at the same firing rate.
 
 ## Lanes (agreed 2026-12-20)
 

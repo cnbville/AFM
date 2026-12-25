@@ -116,21 +116,23 @@ fn trust_and_a_winning_home_school_lower_his_number() {
     assert!(warm.total <= crate::world::pro::market::FLOOR_MAX);
 }
 
-/// One of your games with these lines (your side).
+/// A season under way at `p` in the world's own book, twelve games in. None
+/// of them is in your seat's file, as for a coach hired once they were
+/// played: what his season says is read from the world.
 fn game(w: &mut World, p: usize, lines: Vec<(u32, StatLine)>) {
-    let mut stats = crate::game::stats::GameStats::default();
-    for (id, l) in lines {
-        stats.players[0].insert(id, l);
+    let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(w));
+    c.book.clear();
+    for (id, line) in lines {
+        let pos = w.people.iter().find(|q| q.player.id == id).map(|q| q.player.position);
+        c.book.insert(id, crate::world::records::BookLine { program: p, line, pos, games: 12, ..Default::default() });
     }
-    let g: crate::world::seat::SeatGame = serde_json::from_value(serde_json::json!({
-        "date": serde_json::to_value(w.today).unwrap(),
-        "level": serde_json::to_value(crate::calendar::Level::College).unwrap(),
-        "teams": [p, p],
-        "names": ["Us", "Them"],
-        "stats": serde_json::to_value(&stats).unwrap(),
-    }))
-    .unwrap();
-    w.seat_games.push(g);
+    w.college = Some(c);
+    w.seat_games.clear();
+}
+
+/// His line in the world's book.
+fn line_of(w: &mut World, id: u32) -> &mut StatLine {
+    &mut w.college.as_mut().unwrap().book.get_mut(&id).unwrap().line
 }
 
 fn hands(targets: u32, drops: u32) -> StatLine {
@@ -189,18 +191,123 @@ fn a_true_point_moves_his_bar_toward_his_market_never_below_and_he_counters_prov
     }
 }
 
+/// Talk arguments lane WA5 moved NG3's points into the weighing with the
+/// same results: on the same lines the pull on his number, the points kept
+/// and what each costs are what NG3's own loop gave (written out here as it
+/// stood in the turn), for a true point, a false one, one made before and a
+/// cherry-pick.
+#[test]
+fn the_points_on_the_money_weigh_as_they_did_before_the_weighing() {
+    use crate::world::folk::persona::ear::{Act, Turn};
+    use crate::world::folk::persona::talk::weigh;
+    let old = |w: &World, i: usize, acts: &[Act]| {
+        let id = w.people[i].player.id;
+        let skill = points::skill(w, i, points::side(w, i));
+        let (mut argued, mut kept) = (0.0f64, Vec::new());
+        for act in acts {
+            let Act::Claim(st) = act else { continue };
+            if st.kind != "stat" || st.about.is_some_and(|a| a != id) {
+                continue;
+            }
+            let Some(rd) = points::read(w, i, st) else { continue };
+            argued += points::adds(w, i, &rd, skill);
+            kept.push(rd);
+        }
+        (argued, kept)
+    };
+    let (mut w, i, used) = drops_world();
+    let id = w.people[i].player.id;
+    let mate = w.people[used[1]].player.id;
+    let him = Them::Player(id);
+    let say = |kind: &str, about: Option<u32>, v: &str| {
+        Act::Claim(Stated { want: None, kind: kind.into(), about, value: v.into() })
+    };
+    let lines = [
+        vec![say("stat", Some(id), "6 drops")],
+        vec![say("stat", None, "6 drops"), say("stat", Some(id), "15 drops")],
+        vec![say("stat", Some(mate), "6 drops"), say("record", None, "9-3")],
+        vec![],
+    ];
+    let mut moved = 0;
+    for round in 0..3 {
+        // The second time round he has heard the first point; the third, his
+        // season is a good one with the drops picked out of it.
+        if round == 1 {
+            let rd =
+                points::read(&w, i, &Stated { kind: "stat".into(), value: "6 drops".into(), ..Default::default() });
+            points::land(&mut w, i, him, &rd.unwrap(), 0.5);
+        } else if round == 2 {
+            w = drops_world().0;
+            let l = line_of(&mut w, id);
+            (l.graded, l.grade_sum) = (80, 0.2 * 80.0);
+        }
+        for acts in &lines {
+            let mut t = Turn::default();
+            let (pull, counted) = weigh::money(&w, i, acts, &mut t);
+            let (argued, kept) = old(&w, i, acts);
+            assert_eq!(pull, argued, "round {round}: {acts:?}");
+            assert_eq!(t.points, kept, "round {round}: {acts:?}");
+            assert_eq!(counted.len(), kept.iter().filter(|r| r.true_).count());
+            assert_eq!(t.say.weighed.len(), counted.len(), "each true point has its verdict: {:?}", t.say.weighed);
+            moved += usize::from(pull > 0.0);
+        }
+    }
+    assert!(moved >= 2, "the first round's points move his number");
+}
+
+/// Early in a season, before he has played four games, his money season is
+/// last year's, from the book's kept rows, read against the men who played
+/// his position in his division that year.
+#[test]
+fn a_point_early_in_the_season_reads_last_years_book() {
+    use crate::world::records::{SeasonRecord, Stat};
+    let (mut w, i, used) = drops_world();
+    let id = w.people[i].player.id;
+    let six = Stated { kind: "stat".into(), about: Some(id), value: "6 drops".into(), ..Default::default() };
+    let now = points::read(&w, i, &six).expect("this season's six drops");
+    let (p, year) = (w.people[i].college.unwrap(), w.year);
+    let rows: Vec<SeasonRecord> = used
+        .iter()
+        .map(|&j| {
+            let man = w.people[j].player.id;
+            let s = crate::world::records::from_line(line_of(&mut w, man));
+            SeasonRecord {
+                id: man,
+                year: year as i16 - 1,
+                division: w.programs[p].division,
+                pos: Position::WR,
+                program: p as u16,
+                games: 12,
+                footprint: 0,
+                sos: 0.0,
+                s: s.into(),
+            }
+        })
+        .collect();
+    assert!(rows[0].get(Stat::Drops) == 6.0);
+    if w.stats.year_index.last().is_none_or(|x| x.0 != year - 1) {
+        w.stats.year_index.push((year - 1, w.stats.seasons.len()));
+    }
+    for r in rows {
+        w.stats.by_player.entry(r.id).or_default().push(w.stats.seasons.len() as u32);
+        w.stats.seasons.push(r);
+    }
+    for l in w.college.as_mut().unwrap().book.values_mut() {
+        l.games = 1;
+        l.line = hands(4, 0);
+    }
+    let last = points::read(&w, i, &six).expect("last season's six drops still stand");
+    assert!((last.bad - now.bad).abs() < 1e-6, "the same season reads the same: {last:?} against {now:?}");
+}
+
 #[test]
 fn a_cherry_pick_is_caught_or_counts_half() {
     let (mut w, i, _) = drops_world();
     let id = w.people[i].player.id;
     let him = Them::Player(id);
     // A good season by his grade, with the drops in it.
-    for g in w.seat_games.iter_mut() {
-        if let Some(l) = g.stats.players[0].get_mut(&id) {
-            l.graded = 80;
-            l.grade_sum = 0.2 * 80.0;
-        }
-    }
+    let l = line_of(&mut w, id);
+    (l.graded, l.grade_sum) = (80, 0.2 * 80.0);
     let rd = points::read(&w, i, &Stated { want: None, kind: "stat".into(), about: Some(id), value: "6 drops".into() })
         .unwrap();
     assert!(rd.cherry, "{rd:?}");

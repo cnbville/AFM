@@ -575,6 +575,37 @@ pub fn draft_nights(w: &mut crate::world::World, seeds: &[u32]) -> Vec<Vec<Night
     out
 }
 
+/// This morning's draft made whole once for each seed, every pick kept
+/// (`draft_rules_check`; trial tooling only): the boards and the needs stay,
+/// who calls whom is drawn again. The world is left as it was, with its
+/// draft set up.
+/// Club `t`'s read of free agent `i` on today's market: (its view of him,
+/// its walk-away price, his ideal's money, its cap space, whether it makes
+/// an offer today).
+pub fn offer_probe(w: &crate::world::World, t: usize, i: usize) -> (f64, f64, f64, f64, bool) {
+    use crate::world::pro::market;
+    let (view, walk) = market::worth(w, t, i);
+    let ideal = w.people[i].pro.as_ref().and_then(|c| c.ideal).unwrap_or_else(|| market::ideal(w, i, w.today));
+    let space = crate::world::pro::space(w, t, w.year);
+    let offer = market::make_offer(w, t, i, &ideal, 30, 0.0, w.year).is_some();
+    (view, walk, ideal.apy, space, offer)
+}
+
+pub fn draft_replays(w: &mut crate::world::World, seeds: &[u32]) -> (usize, Vec<Vec<ArmPick>>) {
+    let own = w.options.seed;
+    let run = crate::world::recruiting::draft_begin(w);
+    let calls = run.called.clone();
+    let mut out = Vec::new();
+    for &s in seeds {
+        w.options.seed = s;
+        out.push(draft_arm(w, run.clone(), &calls));
+    }
+    w.options.seed = own;
+    let slots = run.board.len();
+    w.draft_run = Some(run);
+    (slots, out)
+}
+
 /// A whole draft made from `r` on its own copy of the league's depth charts,
 /// the only part of the world a pick changes before the night's picks go on
 /// the books.
@@ -1042,4 +1073,54 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
     if let Some(hs) = &mut w.hs_season {
         hs.on_engine = false;
     }
+}
+
+/// One AI trade window opened today, as deadline week's or a Tuesday's in
+/// the season (`trade_check`; trial tooling only).
+pub fn trade_window(w: &mut crate::world::World, deadline: bool) {
+    use crate::world::pro::trades::{self, Window};
+    let d = w.today;
+    trades::trade_window(w, d, if deadline { Window::Deadline } else { Window::Season });
+}
+
+/// A free agent as the market sees him, for the free agency check
+/// (`market_check`): his place on the market's grade scale by the league's
+/// read, what that costs a year as a share of the cap, and why each club
+/// isn't in on him today, counted: no place for him (a club that would
+/// offer otherwise), a price too far under his ask, no use at a crowded
+/// spot, no room; the last counts the clubs that would offer.
+pub fn market_read(w: &crate::world::World, i: usize) -> (f64, f64, [u32; 5]) {
+    let (grade, price, clubs) = market_clubs(w, i);
+    let mut why = [0; 5];
+    for (_, k) in clubs {
+        why[k] += 1;
+    }
+    (grade, price, why)
+}
+
+/// `market_read` club by club: each club with its reason's place in the
+/// count.
+pub fn market_clubs(w: &crate::world::World, i: usize) -> (f64, f64, Vec<(usize, usize)>) {
+    use crate::world::pro::{self, market, money};
+    let p = &w.people[i];
+    let c = p.pro.as_ref().expect("a pro");
+    let grade = market::market_grade(w, p.player.position, market::consensus(w, i));
+    let price = market::market_price(w, p.player.position, grade, c.credited, p.player.age) / money::price_cap(w.year);
+    let ideal = c.ideal.unwrap_or_else(|| market::ideal(w, i, w.today));
+    let limit = pro::roster_limit(w, w.today);
+    let cuts = pro::late::full_clubs(w, limit);
+    let mut why = Vec::new();
+    for t in crate::world::franchise::active_teams_in(w, w.year) {
+        let k = if market::bid(w, t, i, &ideal, w.year).1 < ideal.apy * 0.72 {
+            1
+        } else if market::make_offer(w, t, i, &ideal, 60, 0.0, w.year).is_some() {
+            if pro::late::place_for(w, t, i, 0, limit, &cuts[t]) { 4 } else { 0 }
+        } else if market::make_offer(w, t, i, &ideal, 60, -1e12, w.year).is_some() {
+            3
+        } else {
+            2
+        };
+        why.push((t, k));
+    }
+    (grade, price, why)
 }

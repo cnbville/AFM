@@ -18,6 +18,7 @@ use super::playbook::{DefCall, OffCall, Personnel};
 use super::roster::GameTeam;
 use super::rules::Rules;
 use super::sim::Conditions;
+use crate::calendar::sky::Sky;
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
@@ -300,6 +301,8 @@ pub enum Input {
         offense: Option<OffCall>,
         /// Their foul on the touchdown: take it on the try (true) or later
         /// (false, `TdFoulOffer::later`); None: where your staff would.
+        /// After their foul on your good kick (`TryFoulOffer::good`) no two
+        /// keeps the point.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         on_try: Option<bool>,
     },
@@ -402,6 +405,29 @@ pub struct TdFoulOffer {
     pub staff_try: bool,
 }
 
+/// A flag on your try: it is played again (or, with a good kick, may be),
+/// as a kick or for two from where the foul leaves each.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct TryFoulOffer {
+    pub kind: super::sim::FoulKind,
+    pub player: u32,
+    /// The other side's foul.
+    pub theirs: bool,
+    /// The try it came on was for two.
+    pub two: bool,
+    /// The kick was good: the point is yours to keep.
+    pub good: bool,
+    /// The yards that go with the point you keep and where they go; None
+    /// where the book gives none.
+    pub carry: Option<(f64, TdFoulLater)>,
+    /// Where the next try is snapped from, yards out: for two, and for the
+    /// kick.
+    pub two_from: f64,
+    pub kick_from: f64,
+    /// Your staff would keep the point.
+    pub staff_keep: bool,
+}
+
 /// A decision waiting for you, with what your staff would do and why.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Pending {
@@ -415,6 +441,9 @@ pub struct Pending {
     /// After your touchdown: their foul on it, when where it goes is yours.
     #[serde(default)]
     pub td_foul: Option<TdFoulOffer>,
+    /// After a flag on your try: what it leaves you.
+    #[serde(default)]
+    pub try_foul: Option<TryFoulOffer>,
     pub staff_onside: bool,
     pub staff_toss: Option<TossChoice>,
     pub staff_challenge: bool,
@@ -535,7 +564,9 @@ pub struct StopCtx {
     /// The one word at this stoppage that comes to you is waiting
     /// (dialogue D6, lane J24).
     pub word: bool,
-    /// A foul on your touchdown is yours to take on the try or later.
+    /// A foul on your touchdown is yours to take on the try or later, or
+    /// one on your try yours to answer (their foul, or any on a try for
+    /// two; your own before a kick is left to the usual rule).
     pub td_foul: bool,
     /// Your staff wants to change the lineup (`pull`).
     pub pull: bool,
@@ -828,6 +859,9 @@ pub(crate) fn ai_ot_toss(level: Level, rng: &mut Rng) -> TossChoice {
 pub struct Params {
     pub rules: Rules,
     pub cond: Conditions,
+    /// How the weather turns during it.
+    #[serde(default)]
+    pub sky: Sky,
     pub seed: u64,
     pub neutral: bool,
     pub playoff: bool,
@@ -856,6 +890,7 @@ impl Params {
         Params {
             rules: s.rules,
             cond: s.cond,
+            sky: s.sky,
             seed: s.seed,
             neutral: s.neutral,
             playoff: s.playoff,
@@ -872,6 +907,7 @@ impl Params {
         let mut s = GameSetup::new(home, away, self.rules.level, self.seed);
         s.rules = self.rules;
         s.cond = self.cond;
+        s.sky = self.sky;
         s.neutral = self.neutral;
         s.playoff = self.playoff;
         s.two_way_margin = self.two_way_margin;

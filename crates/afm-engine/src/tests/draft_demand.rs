@@ -151,3 +151,75 @@ fn only_a_club_without_a_quarterback_pays_for_the_best_one() {
     assert_eq!(franchise_chance(86.0, 80.0, 3, 3.0), 0.0);
     assert!(franchise_chance(86.0, 80.0, 1, 3.0) > 6.0);
 }
+
+/// A pick answers its club's need (thread "Compare Codex's draft rules with
+/// today's", 2026-12-24): each man a club drafts at a position tonight is its
+/// plan for a starting job there, so with every starting job planned its
+/// need is only for depth; and a starting job nobody holds is a hole, not
+/// no need at all.
+#[test]
+fn a_pick_answers_the_need_and_an_empty_job_is_a_hole() {
+    use crate::career::{NEED_CAP, NEED_FLOOR, need_planned};
+    use crate::league::Member;
+    let mut rng = Rng::new("need-planned");
+    let mut team = make_league(&mut rng).remove(0);
+    let line = 80.0;
+    // One quarterback, well under the line and young: a real need.
+    team.depth[Position::QB.index()] = vec![Member::background(70.0, 25)];
+    let before = need_planned(&team, Position::QB, line, 0);
+    assert!(before > 1.0, "a weak starter is a need: {before}");
+    assert_eq!(before, need_at(&team, Position::QB, line));
+    // Once it has drafted one, the job has its plan, and the man behind him
+    // hardly plays.
+    let planned = need_planned(&team, Position::QB, line, 1);
+    assert!(planned < 2.0 * NEED_FLOOR, "{planned}");
+    // No quarterback at all: the biggest hole a need reads, until it drafts one.
+    team.depth[Position::QB.index()].clear();
+    assert_eq!(need_at(&team, Position::QB, line), NEED_CAP);
+    assert_eq!(need_planned(&team, Position::QB, line, 1), planned);
+    // Three receivers' jobs, the weakest planned first: the need is read on
+    // the next weakest, and a third pick leaves only depth.
+    team.depth[Position::WR.index()] =
+        vec![Member::background(85.0, 26), Member::background(80.0, 26), Member::background(70.0, 26)];
+    let one = need_planned(&team, Position::WR, line, 1);
+    assert!(one < need_planned(&team, Position::WR, line, 0) && one > NEED_FLOOR, "{one}");
+    assert!((need_planned(&team, Position::WR, line, 3) - NEED_FLOOR).abs() < 1e-9);
+    // One tackle of two: the empty job first.
+    team.depth[Position::OT.index()] = vec![Member::background(90.0, 26)];
+    assert_eq!(need_at(&team, Position::OT, line), NEED_CAP);
+    assert!(need_planned(&team, Position::OT, line, 1) < 0.0, "the other tackle is good");
+}
+
+/// Late picks are for depth (thread "Draft the right number of kickers",
+/// 2026-12-24): a sixth-round pick answers little of a weak starter's job
+/// and more of a thin place behind him, as far as its man plays, and nobody
+/// drafts a kicker for depth.
+#[test]
+fn a_late_pick_reads_the_places_behind_the_starters() {
+    use crate::career::{NEED_CAP, depth_need, need_in_round};
+    use crate::league::{Member, depth_lines};
+    let mut rng = Rng::new("depth-need");
+    let mut league = make_league(&mut rng);
+    let lines = depth_lines(&league);
+    let at = |t: &crate::league::Team, pos: Position| depth_need(t, pos, &lines[pos.index()]);
+    for t in &league {
+        for pos in Position::ALL {
+            let n = at(t, pos);
+            assert!((0.0..=NEED_CAP).contains(&n) && (n == 0.0 || !pos.is_specialist()), "{pos}: {n}");
+        }
+    }
+    let team = &mut league[0];
+    let star = Member::background(90.0, 26);
+    // Nobody behind the corners is a bigger hole than nobody behind the
+    // quarterback, and a man there fills the first of them.
+    team.depth[Position::CB.index()] = vec![star.clone(), star.clone()];
+    team.depth[Position::QB.index()] = vec![star.clone()];
+    let thin = at(team, Position::CB);
+    assert!(thin > 3.0 * at(team, Position::QB), "{thin}");
+    team.depth[Position::CB.index()].push(star);
+    assert!(at(team, Position::CB) < thin);
+    // Early picks are for starters, late ones for depth.
+    assert_eq!(need_in_round(3.0, 1.5, 2), 3.0);
+    assert!(need_in_round(3.0, 0.0, 6) < need_in_round(0.0, 1.5, 6));
+    assert_eq!(need_in_round(-1.5, 0.0, 7), -1.5);
+}

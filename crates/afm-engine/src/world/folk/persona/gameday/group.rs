@@ -134,9 +134,7 @@ pub fn away(w: &World, i: usize) -> Option<Away> {
         return Some(Away::Rehab);
     }
     match p.stage {
-        Stage::HighSchool if !football_now(w, p.hs) => crate::training::offseason::other_sport(&p.player)
-            .filter(|s| s.in_season(today))
-            .map(|s| Away::OtherSport(s.name())),
+        Stage::HighSchool if !football_now(w, p.hs) => p.sports.now(today).map(|s| Away::OtherSport(s.name())),
         Stage::Pro if skips(w, i) => Some(Away::Skipped),
         _ => None,
     }
@@ -220,14 +218,14 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
         && !present.is_empty()
         && let Some(c) = super::super::crowd::position_coach(w, team, g)
     {
-        present.push(Present { who: Them::Coach(c), seat: Seat::YourStaff, speaks: false });
+        present.push(Present { who: c, seat: Seat::YourStaff, speaks: false });
     }
     // Your staff along the wall at a full team meeting (GM5): their faces
     // are part of the room's read, and any of them answers when asked by
     // name.
     if group == Group::Team && !present.is_empty() {
         for c in super::super::crowd::your_staff(w, team) {
-            present.push(Present { who: Them::Coach(c), seat: Seat::YourStaff, speaks: false });
+            present.push(Present { who: c, seat: Seat::YourStaff, speaks: false });
         }
     }
     (!present.is_empty()).then_some(Room { channel: Channel::Group(group), present })

@@ -8,7 +8,8 @@
 //!
 //! A desk's read of a player is the public grade plus the desk's lasting
 //! lean on him (keyed by desk and player, so it never moves without a new
-//! look) and the week's noise, tilted by its bias. Only the latest board
+//! look) and the week's noise, tilted by its bias, less what the news on his
+//! medicals costs him (`med_news`). Only the latest board
 //! and mock of each desk and the weekly consensus top 50 are kept.
 
 use std::collections::HashMap;
@@ -16,7 +17,7 @@ use std::collections::HashMap;
 use crate::calendar::{Date, Weekday};
 use crate::rng::{Rng, clamp};
 use crate::world::season::key_normal;
-use crate::world::{Stage, World};
+use crate::world::{Person, Stage, World};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DeskKind {
@@ -177,7 +178,15 @@ pub fn desk_grade(w: &World, desk: &Desk, i: usize, week: i32) -> Option<f64> {
 /// is read on the calling thread: its units' cache is the thread's own
 /// (world speed lane).
 pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> Option<f64> {
-    w.people[i].cal.draft_read.map(|r| r.score + desk_eye(w, desk, i, week, f))
+    public_score(w, i).map(|s| s + desk_eye(w, desk, i, week, f))
+}
+
+/// Where the public's read puts a man: December's, less what the news on his
+/// medicals costs him (`med_news::price`). The clubs' boards read
+/// December's own and their own doctors.
+pub fn public_score(w: &World, i: usize) -> Option<f64> {
+    let p = &w.people[i];
+    p.cal.draft_read.map(|r| r.score - super::med_news::price(w, p.player.id))
 }
 
 /// How far a desk's read of a prospect is from the public's, in grade
@@ -216,30 +225,261 @@ fn desk_eye(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Foo
     g
 }
 
-/// The prospects of the coming draft the public ranks: declared players,
-/// and before January the seniors with a read.
+/// The coming draft's class (the Data section's Draft data): everyone a
+/// club could take in it today, by the game's own rules for who declares
+/// (`recruiting::declarations`). During your live draft, the men still on
+/// its board. Otherwise every declared player, and every college player at
+/// a four-year school three years out of high school and out of the portal
+/// while his window to declare is open: the regular deadline (its 3 PM
+/// Eastern step), and after it, until four days past the title game, a
+/// player whose team still had a game to play and who didn't opt out
+/// (`Window::holds`). In person order. The public's ranked list
+/// (`prospects`) and the clubs' lists (`Window::listed`) are cut from it.
+pub fn class(w: &World) -> Vec<usize> {
+    use rayon::prelude::*;
+    if let Some(live) = &w.scouting.live {
+        let mut v: Vec<usize> = live.run.pool.iter().map(|&(i, _)| i).collect();
+        v.sort_unstable();
+        return v;
+    }
+    let window = Window::of(w);
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| window.holds(w, i)).collect()
+}
+
+/// What a class member's season line reads, as one stamp: the year, the
+/// open season, the stat book's closed seasons, the games booked in the
+/// college season under way and how many of its games are charted (a day's
+/// games are charted from the next day). Draft data keeps each man's line
+/// until it changes, so a new day without games costs nothing.
+pub fn lines_stamp(w: &World) -> (i32, i32, usize, u64) {
+    let games = w.college.as_ref().map_or(0, |c| {
+        let booked: u64 = c.book.values().map(|b| b.games as u64).sum();
+        booked * 100_000 + c.games.iter().filter(|g| g.date < w.today).count() as u64
+    });
+    (w.year, w.tally_open_season(), w.stats.seasons.len(), games)
+}
+
+/// Years out of high school before the NFL can take a man (its own rule).
+pub const YEARS_OUT: i32 = 3;
+
+/// The first draft the NFL can take him in, by his high school class.
+pub fn first_draft(p: &Person) -> i32 {
+    p.class_of + YEARS_OUT
+}
+
+/// Whether he is far enough out of high school for this draft. Being in its
+/// class takes more: a school that plays in it and his time to declare still
+/// running (`Window::holds`).
+pub fn old_enough(p: &Person, draft: i32) -> bool {
+    first_draft(p) <= draft
+}
+
+/// Whether he is a senior for this draft: a year past the first one the NFL
+/// could take him in.
+pub fn senior(p: &Person, draft: i32) -> bool {
+    first_draft(p) < draft
+}
+
+/// Who can still be in the coming draft today: the one answer every list,
+/// board and screen of the class reads.
+pub struct Window {
+    /// The coming draft's year.
+    pub year: i32,
+    deadline: Date,
+    /// The day a team still playing past the deadline has instead.
+    late_deadline: Date,
+    /// The teams with a game on or after the deadline.
+    late: std::collections::HashSet<usize>,
+    today: Date,
+    /// Today's 3 PM step, when the declarations land, is still to come.
+    before_step: bool,
+}
+
+impl Window {
+    pub fn of(w: &World) -> Window {
+        let year = draft_year(w);
+        // The coming draft's windows are the season before it's: after the
+        // new football year opens they are last season's.
+        let (deadline, title) = if w.year == year - 1 {
+            (w.dates.declare_deadline, w.dates.title_game)
+        } else {
+            let d = crate::calendar::YearDates::new(year - 1);
+            (d.declare_deadline, d.title_game)
+        };
+        let late_deadline = title.add(4).max(deadline);
+        // Who plays past the deadline is known once the semifinals are over.
+        let late = if w.year == year - 1 && w.today.add(14) >= deadline && w.today <= late_deadline {
+            w.college.as_ref().map_or_else(Default::default, |c| {
+                c.games.iter().filter(|g| g.date >= deadline).flat_map(|g| [g.home, g.away]).collect()
+            })
+        } else {
+            Default::default()
+        };
+        let before_step = w.played <= crate::world::clock::hour::LATER;
+        Window { year, deadline, late_deadline, late, today: w.today, before_step }
+    }
+
+    /// The day his time to declare runs out: the deadline, or the playoff
+    /// teams' own day for a man whose team plays past it (one who opted out
+    /// is done with his season already).
+    pub fn decides_by(&self, w: &World, i: usize) -> Date {
+        let p = &w.people[i];
+        if p.college.is_some_and(|c| self.late.contains(&c)) && !p.cal.opted_out {
+            self.late_deadline
+        } else {
+            self.deadline
+        }
+    }
+
+    /// Whether his time to declare is still running.
+    pub fn undecided(&self, w: &World, i: usize) -> bool {
+        let day = self.decides_by(w, i);
+        self.today < day || (self.today == day && self.before_step)
+    }
+
+    /// Whether he is in the coming draft's class today: declared, or a
+    /// college player at a four-year school, old enough and out of the
+    /// portal, who can still declare.
+    pub fn holds(&self, w: &World, i: usize) -> bool {
+        let p = &w.people[i];
+        match p.stage {
+            Stage::Declared => true,
+            Stage::College => {
+                old_enough(p, self.year)
+                    && p.cal.portal.is_none()
+                    && p.college.is_some_and(|c| w.programs[c].division != crate::world::data::Division::JUCO)
+                    && self.undecided(w, i)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether he is on the clubs' lists for the coming draft: of its
+    /// class, the declared and the seniors ([`senior`]).
+    /// The clubs write up an underclassman once he declares.
+    pub fn listed(&self, w: &World, i: usize) -> bool {
+        let p = &w.people[i];
+        (p.stage == Stage::Declared || senior(p, self.year)) && self.holds(w, i)
+    }
+
+    /// Whether the public ranks him for the coming draft: a man of its class
+    /// the analysts have a read on. Their boards open in August; until then
+    /// only a declared man is on them.
+    pub fn ranks(&self, w: &World, i: usize) -> bool {
+        let p = &w.people[i];
+        p.cal.draft_read.is_some()
+            && (p.stage == Stage::Declared || self.today >= Date::ymd(self.year - 1, 8, 1))
+            && self.holds(w, i)
+    }
+
+    /// The first draft he can still be in: the coming one while he is in its
+    /// class, a later one if he is too young for it or his time has run out.
+    pub fn next_draft(&self, w: &World, i: usize) -> i32 {
+        if self.holds(w, i) { self.year } else { first_draft(&w.people[i]).max(self.year + 1) }
+    }
+}
+
+/// The underclassmen an FBS school may name for the clubs' scouts, from the
+/// 2018 draft's class on (real: since February 2017 up to five a school).
+pub const NAMED: usize = 5;
+
+/// Whether NFL scouts may speak to him or his people: a declared man, a
+/// senior, or one of the underclassmen his school has named (its five best
+/// by the last read). Any other underclassman is film only.
+pub fn may_speak(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    let draft = draft_year(w);
+    if p.stage != Stage::College || senior(p, draft) {
+        return true;
+    }
+    let Some(c) = p.college.filter(|&c| w.programs[c].division == crate::world::data::Division::FBS) else {
+        return false;
+    };
+    if draft < 2018 || !old_enough(p, draft) {
+        return false;
+    }
+    let Some(score) = p.cal.draft_read.map(|r| r.score) else { return false };
+    let better = w.programs[c]
+        .roster
+        .iter()
+        .filter(|&&j| {
+            let q = &w.people[j];
+            j != i
+                && q.stage == Stage::College
+                && old_enough(q, draft)
+                && !senior(q, draft)
+                && q.cal.draft_read.is_some_and(|r| (r.score, i) > (score, j))
+        })
+        .count();
+    better < NAMED
+}
+
+/// The men on a club's own board: the public's class, and from the spring
+/// meetings on the rising seniors its scouts already work, whom the public
+/// boards rank only in August.
+pub fn club_pool(w: &World) -> Vec<usize> {
+    use rayon::prelude::*;
+    let window = Window::of(w);
+    let open = crate::world::pro::scout_year::open(w);
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| on_club_board(w, &window, open, i)).collect()
+}
+
+fn on_club_board(w: &World, window: &Window, open: bool, i: usize) -> bool {
+    window.ranks(w, i) || (open && w.people[i].cal.draft_read.is_some() && window.listed(w, i))
+}
+
+/// Whether he can go on a club's board and its pre-draft lists.
+pub fn on_board(w: &World, i: usize) -> bool {
+    on_club_board(w, &Window::of(w), crate::world::pro::scout_year::open(w), i)
+}
+
+/// The prospects of the coming draft the public ranks: everyone in its
+/// class with a read, the undeclared too until their time runs out.
 pub fn prospects(w: &World) -> Vec<usize> {
     // Found on all cores, in person order (world speed lane).
     use rayon::prelude::*;
-    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| is_prospect(w, i)).collect()
+    let window = Window::of(w);
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| window.ranks(w, i)).collect()
 }
 
-/// Whether the public ranks him for the coming draft (`prospects`): a
-/// declared player, or before January a senior with a read.
+/// Whether the public ranks him for the coming draft (`prospects`).
 pub fn is_prospect(w: &World, i: usize) -> bool {
-    let p = &w.people[i];
-    p.cal.draft_read.is_some()
-        && (p.stage == Stage::Declared
-            || (p.stage == Stage::College && draft_year(w) - p.class_of >= 4 && w.today.parts().1 >= 8))
+    Window::of(w).ranks(w, i)
 }
 
-/// The latest consensus top 50 for the coming draft.
+/// The latest consensus top 50 for the coming draft, without the men who
+/// have gone back to school since it came out.
 pub fn consensus(w: &World) -> Option<Vec<u32>> {
     let s = &w.scouting.public;
     if s.year != draft_year(w) {
         return None;
     }
-    s.weekly.last().map(|x| x.1.clone())
+    s.weekly.last().map(|x| still_in(w, &x.1))
+}
+
+/// A published list without the men who have gone back to school since.
+fn still_in(w: &World, list: &[u32]) -> Vec<u32> {
+    let window = Window::of(w);
+    let back =
+        |id: u32| super::place(w, id).is_some_and(|i| w.people[i].stage == Stage::College && !window.holds(w, i));
+    list.iter().copied().filter(|&id| !back(id)).collect()
+}
+
+/// The board before the one out on `date`, to read who climbed and who fell
+/// against: only the men still in the class, since nobody rose past a man
+/// who went back to school. None when the analysts read the class between
+/// the two (`recruiting::draft_reads`, the Sunday after the regular season):
+/// that read brings the underclassmen on, and a man who is new to the boards
+/// climbed nothing.
+pub(crate) fn board_before(w: &World, before: &(Date, Vec<u32>), date: Date) -> Option<Vec<u32>> {
+    let season = draft_year(w) - 1;
+    let end = if w.year == season {
+        w.dates.fbs_regular_end
+    } else {
+        crate::calendar::YearDates::new(season).fbs_regular_end
+    };
+    let read = end.add(1);
+    if before.0 < read && date >= read { None } else { Some(still_in(w, &before.1)) }
 }
 
 /// A desk's big board: the top 100 by its read.
@@ -303,17 +543,28 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
         .filter_map(|(i, f)| {
             let p = &w.people[*i];
             let pos = pro_spot(p);
-            let g = scale.grade(pos, p.cal.draft_read?.grade) + desk_eye(w, desk, *i, week, f);
+            let news = super::med_news::price(w, p.player.id);
+            let g = scale.grade(pos, p.cal.draft_read?.grade) - news + desk_eye(w, desk, *i, week, f);
             Some((scale.score(pos, g), g, pos, *i))
         })
         .collect();
     cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
     cands.truncate(picks * 3);
     let lines = crate::league::starter_lines(&w.nfl);
+    let franchise: Vec<bool> = (0..w.nfl.len()).map(|t| crate::world::recruiting::franchise_qb(w, t)).collect();
     let mut first_qb = true;
     let mut out = Vec::new();
+    // The men each club is mocked at each position so far: as on the night,
+    // each is its plan for a starting job there (`career::need_planned`).
+    let mut mocked: std::collections::HashMap<(usize, Position), usize> = std::collections::HashMap::new();
     for (k, &(t, round)) in slots.iter().take(picks).enumerate() {
-        let need = |pos: Position| w.nfl.get(t).map_or(0.0, |c| crate::career::need_at(c, pos, lines[pos.index()]));
+        let need = |pos: Position| {
+            let planned = mocked.get(&(t, pos)).copied().unwrap_or(0);
+            if pos == Position::QB && franchise.get(t).copied().unwrap_or(false) {
+                return crate::career::FRANCHISE_NEED;
+            }
+            w.nfl.get(t).map_or(0.0, |c| crate::career::need_planned(c, pos, lines[pos.index()], planned))
+        };
         // The two best quarterbacks left, until the first is mocked.
         let mut qbs: Vec<f64> =
             if first_qb { cands.iter().filter(|c| c.2 == Position::QB).map(|c| c.1).collect() } else { Vec::new() };
@@ -332,6 +583,7 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
             break;
         };
         let (_, _, pos, i) = cands.remove(idx);
+        *mocked.entry((t, pos)).or_default() += 1;
         first_qb &= pos != Position::QB;
         out.push(w.people[i].player.id);
     }
@@ -427,7 +679,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// The weekly consensus against last week's: a big riser or faller in the
 /// top 50 makes the news (the media season, topic 10).
 fn risers_and_fallers(w: &mut World, d: Date, top: &[u32]) {
-    let Some((_, last)) = w.scouting.public.weekly.last().cloned() else { return };
+    let Some(last) = w.scouting.public.weekly.last().and_then(|x| board_before(w, x, d)) else { return };
     let mut moves: Vec<(i32, u32)> = Vec::new();
     for (r, id) in top.iter().enumerate() {
         let before = last.iter().position(|x| x == id).map_or(60, |k| k as i32);

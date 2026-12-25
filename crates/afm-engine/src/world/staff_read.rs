@@ -563,7 +563,7 @@ fn support_pay(w: &World, team: Team, job: Job) -> f64 {
         Job::GradAssistant => 25_000.0,
         _ => 120_000.0,
     };
-    (base * rich / 1000.0).round() * 1000.0
+    (base * rich * super::finance::data::coach_index(w.year) / 1000.0).round() * 1000.0
 }
 
 /// The support departments' people for a team (support departments):
@@ -1039,7 +1039,12 @@ pub fn now(w: &World, m: &Member, f: usize) -> Option<(u8, u8)> {
 /// the end of each season since (the last three), and now.
 pub fn steps(w: &World, m: &Member) -> Vec<(String, Date)> {
     // The year his job carries on every page (a college hire's cycle year).
-    let first = if m.kept { "You took over".to_string() } else { format!("Hired {}", m.since) };
+    // An assistant took nothing over: the program is his head coach's.
+    let first = match (m.kept, Team::run(w).is_some()) {
+        (true, true) => "You took over".to_string(),
+        (true, false) => "You arrived".to_string(),
+        (false, _) => format!("Hired {}", m.since),
+    };
     let mut v = vec![(first, m.start)];
     let mut ends: Vec<(String, Date)> = (m.start.year()..=w.today.year())
         .map(|y| (format!("After {y}"), Date::ymd(y + 1, 1, 15)))

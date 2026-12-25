@@ -292,12 +292,14 @@ fn word(w: &World, i: usize, open: &[Blank]) -> Value {
     let pay = finds::pay(p.stars, line, others);
     let offered = p.cal.offers.contains(&prog) || p.cal.early_offers.iter().any(|o| o.0 == prog);
     let mut options = Vec::new();
+    let offer = afm_engine::world::front_office::college::offer_word(w, prog);
     if !offered {
         options.push(json!({
             "key": "offer",
+            "word": offer,
             "label": "Offer now",
             "risk": if low {
-                format!("He becomes your find. A scholarship spent with {} of five blanks open.", open.len())
+                format!("He becomes your find. A {offer} spent with {} of five blanks open.", open.len())
             } else {
                 "The world rates him already: an offer now isn't a find.".to_string()
             },
@@ -572,6 +574,9 @@ fn card(w: &World, id: u32) -> Result<Value, String> {
             "projected": l.projected,
             "said_height": l.height.map(|h| afm_engine::body::height_text((h as f64 * 2.0).round() / 2.0)),
             "said_forty": l.forty,
+            // How his forty was clocked: "laser" or "hand", null on a lead
+            // from an older save.
+            "said_clock": l.clock.map(|c| if c.by_hand() { "hand" } else { "laser" }),
             "word": l.word,
             "man": man(w, l.man),
             "dropped": l.dropped,

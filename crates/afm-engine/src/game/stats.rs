@@ -988,6 +988,23 @@ pub const KICK_BACK_UP: &str = "delay of game to back up the punt";
 pub const KICK_PUNT_FLAG: &str = "punt, no play";
 pub const KICK_FG_FLAG: &str = "field goal, no play";
 pub const KICK_TRY_FLAG: &str = "extra point, no play";
+/// The same for a try from scrimmage: a foul before its snap, and one a
+/// flag during it wiped out.
+pub const TWO_TRY: &str = "two-point try";
+pub const TWO_TRY_FLAG: &str = "two-point try, no play";
+
+/// A try after a touchdown that a flag stopped before its snap or wiped
+/// out: the same side tries again (or keeps to its next choice), so no
+/// down was played and no drive began.
+pub fn try_no_play(r: &PlayRecord) -> bool {
+    r.kind == PlayType::NoPlay && [KICK_TRY, KICK_TRY_FLAG, TWO_TRY, TWO_TRY_FLAG].contains(&r.call.as_str())
+}
+
+/// A play with no down of its own: a kickoff, or a try, played or stopped
+/// by a flag.
+pub fn downless(r: &PlayRecord) -> bool {
+    matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint) || try_no_play(r)
+}
 
 /// A no-play before a punt, field goal or try (EG5), or one a flag during
 /// it wiped out (item 21).
@@ -1053,20 +1070,21 @@ pub fn fg_band(d: f64) -> usize {
 /// easier to hold and a flip misses less; the old weights read CPOE +1.3 to
 /// +4.0) and on the test league built like a world, whose passers complete
 /// less than the old one's (on it the old league's fit read college CPOE
-/// -1.4 to -1.8).
+/// -1.4 to -1.8), and 2026-12-24 with college long runs (the old weights
+/// read CPOE -0.2 to +0.6).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 25,631 throws, 65.4% complete.
-    [1.4866, -0.3260, -0.4316, -1.0604, -1.5657, -2.0288, -2.1756, -2.4959, -0.9139, -0.4155, -0.0404, -0.2503],
-    // FBS: 35,202 throws, 64.1%.
-    [1.4293, -0.2174, -0.2372, -0.8764, -1.2165, -1.4029, -1.6248, -1.8278, -1.1121, -0.5202, -0.3335, -0.5019],
-    // FCS: 35,534 throws, 63.2%.
-    [1.3801, -0.1723, -0.2891, -0.9280, -1.2373, -1.5269, -1.6668, -2.0538, -0.9090, -0.3829, -0.2013, -0.4166],
-    // Small colleges: 34,554 throws, 63.0%.
-    [1.3482, -0.1541, -0.2660, -0.9279, -1.3604, -1.5499, -1.6640, -1.9768, -0.8643, -0.2981, -0.0821, -0.4452],
-    // NFL: 37,585 throws, 68.7%.
-    [1.7361, -0.3796, -0.4139, -0.9606, -1.0576, -1.1326, -1.5030, -1.5797, -1.4956, -0.8254, -0.6347, -0.3921],
+    // High school: 25,734 throws, 65.2% complete.
+    [1.4945, -0.2891, -0.4486, -1.0370, -1.5683, -1.9460, -2.2162, -2.1935, -0.9599, -0.4901, -0.2735, -0.2436],
+    // FBS: 35,072 throws, 63.9%.
+    [1.3920, -0.1830, -0.3034, -0.8299, -1.0777, -1.4349, -1.5202, -1.9358, -1.0467, -0.5201, -0.2991, -0.4633],
+    // FCS: 35,322 throws, 63.8%.
+    [1.4741, -0.2592, -0.3949, -1.0025, -1.3090, -1.6639, -1.8455, -2.1236, -0.8663, -0.4172, -0.1372, -0.3715],
+    // Small colleges: 35,098 throws, 63.0%.
+    [1.4281, -0.2445, -0.4054, -1.0001, -1.2919, -1.6981, -1.7969, -2.0722, -0.8303, -0.3319, -0.1930, -0.3828],
+    // NFL: 40,273 throws, 68.6%.
+    [1.6726, -0.2492, -0.3232, -0.8943, -1.0837, -1.1157, -1.3618, -1.4962, -1.5085, -0.9314, -0.5906, -0.3804],
 ];
 
 /// How many terms the expected-completion model reads.
@@ -1178,6 +1196,57 @@ pub struct GameStats {
     /// The changes made to a lineup during the game (`pull`), both teams.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub subs: Vec<super::pull::Note>,
+    /// How the weather turned during the game, in order; empty when the
+    /// kickoff's weather held.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skies: Vec<SkyNote>,
+}
+
+/// When a game held for lightning ended.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Finish {
+    #[default]
+    SameDay,
+    NextDay,
+    /// Both teams agreed to end it early.
+    Called,
+}
+
+/// The weather from one play of a game on, and the lightning delay before
+/// it (`calendar::sky`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SkyNote {
+    /// The first play it is played in (1 is the opening kickoff).
+    pub from: u32,
+    pub temperature: f32,
+    pub wind: f32,
+    pub wind_along: f32,
+    pub rain: bool,
+    pub snow: bool,
+    /// Minutes play was held for lightning first.
+    #[serde(default)]
+    pub hold: u16,
+    /// The rest was played the next day.
+    #[serde(default)]
+    pub next_day: bool,
+    /// Never went on: both teams agreed to end it there, with the quarter
+    /// and the clock.
+    #[serde(default)]
+    pub called: Option<(u8, f32)>,
+}
+
+impl SkyNote {
+    /// The conditions it leaves on a field that kicked off in `c`.
+    pub fn over(&self, c: super::Conditions) -> super::Conditions {
+        super::Conditions {
+            temperature: self.temperature as f64,
+            wind: self.wind as f64,
+            wind_along: self.wind_along as f64,
+            rain: self.rain,
+            snow: self.snow,
+            ..c
+        }
+    }
 }
 
 /// A hit the officials flagged in a game (coach fire, item 4): what the
@@ -1198,6 +1267,28 @@ pub struct HitFlag {
 }
 
 impl GameStats {
+    /// The weather play `n` was played in, in a game that kicked off in `c`.
+    pub fn weather_at(&self, n: u32, c: super::Conditions) -> super::Conditions {
+        self.skies.iter().rev().find(|x| x.from <= n).map_or(c, |x| x.over(c))
+    }
+
+    /// Minutes of lightning delay in the game.
+    pub fn delay(&self) -> u32 {
+        self.skies.iter().map(|x| x.hold as u32).sum()
+    }
+
+    /// Whether a lightning delay ended the game, or its rest was played the
+    /// next day.
+    pub fn finish(&self) -> Finish {
+        if self.skies.iter().any(|x| x.called.is_some()) {
+            Finish::Called
+        } else if self.skies.iter().any(|x| x.next_day) {
+            Finish::NextDay
+        } else {
+            Finish::SameDay
+        }
+    }
+
     /// The game's personal fouls on hits, taken or declined, with who was
     /// thrown out (coach fire, item 4).
     pub fn hit_flags(&self) -> Vec<HitFlag> {
@@ -1227,16 +1318,31 @@ impl GameStats {
         (p.3, p.4) = (yds, true);
         r.why = format!("{} {why}", r.why);
         let f = foul_facet(r, id, team);
+        self.flag(team, id, yds, f);
+    }
+
+    /// An accepted foul on the man's line and his team's.
+    fn flag(&mut self, team: usize, id: u32, yds: f64, facet: usize) {
         let l = self.line(team, id);
         l.penalties += 1;
         l.penalty_yds += yds;
         l.grade_sum -= 0.8;
         l.graded += 1;
         let x = l.facets.get_or_insert_with(Default::default);
-        x[2 * f] -= 0.8;
-        x[2 * f + 1] += 1.0;
+        x[2 * facet] -= 0.8;
+        x[2 * facet + 1] += 1.0;
         self.team[team].penalties += 1;
         self.team[team].penalty_yds += yds;
+    }
+
+    /// Books only a play's accepted fouls: a try from scrimmage, whose
+    /// yards, throws and tackles are nobody's statistics.
+    pub fn book_flags(&mut self, r: &PlayRecord) {
+        for &(_, team, id, yds, accepted) in &r.penalties {
+            if accepted {
+                self.flag(team, id, yds, foul_facet(r, id, team));
+            }
+        }
     }
 
     /// Book a play into the player lines and team totals. Every number
@@ -1279,19 +1385,7 @@ impl GameStats {
                 l.snaps_st += 1;
             }
         }
-        for &(kind, team, id, yds, accepted) in &r.penalties {
-            if accepted {
-                let l = self.line(team, id);
-                l.penalties += 1;
-                l.penalty_yds += yds;
-                let f = foul_facet(r, id, team);
-                let l = self.line(team, id);
-                grade(l, f, -0.8);
-                self.team[team].penalties += 1;
-                self.team[team].penalty_yds += yds;
-                let _ = kind;
-            }
-        }
+        self.book_flags(r);
         for &id in &r.busts {
             self.line(side(id, d), id).busts += 1;
         }

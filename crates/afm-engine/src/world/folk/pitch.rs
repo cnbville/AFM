@@ -348,7 +348,7 @@ fn first(n: &str) -> String {
 fn base(w: &World, t: &Talk) -> Facts {
     let p = &w.people[t.i];
     let me = scene::your_name(w);
-    let last = me.split_whitespace().last().unwrap_or(&me).to_string();
+    let last = crate::world::names::surname_of(&me).to_string();
     Facts::new()
         .with("name", first(&p.name))
         .with("team", w.program_name(t.j).to_string())
@@ -2409,7 +2409,7 @@ fn setting_words(w: &World, t: &Talk, kid: &str, change: Option<&str>) -> Option
     Some(match t.scene {
         Scenes::RecruitCall => format!("{kid} picks up. Your staff has kept his number warm."),
         Scenes::RecruitMessage => {
-            let noun = crate::calendar::contact::Medium::of(w.today).noun();
+            let noun = crate::calendar::contact::Medium::of(w.programs[t.j].division, w.today).noun();
             format!("You write {kid} a {noun}. One thing, said well.")
         }
         // The call names what changed (talk arguments, fixed along the way

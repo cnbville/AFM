@@ -25,7 +25,7 @@ use afm_engine::game::playbook::{
     PlayKind, Pressure, RUN_CONCEPTS, Set, Stunt, call_family,
 };
 use afm_engine::game::sim::out_for;
-use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
+use afm_engine::game::stats::{self, GameStats, PlayRecord, PlayType};
 use afm_engine::game::win_chance;
 use afm_engine::game::{GameResult, GameTeam};
 use afm_engine::world::World;
@@ -210,7 +210,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
             opp: s.teams[if home { 1 } else { 0 }],
             home,
             neutral: s.game.params.neutral,
-            name: None,
+            name: (level == CalLevel::College).then(|| w.college_fixture_on(t, s.date)?.name).flatten(),
             why: Vec::new(),
             kick: None,
             kick_min: None,
@@ -230,7 +230,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
                 opp: if f.home == t { f.away } else { f.home },
                 home: f.home == t,
                 neutral: f.neutral,
-                name: f.name.map(str::to_string),
+                name: f.name,
                 why: f.why.iter().map(|s| s.to_string()).collect(),
                 kick: Some(kick_text(local(f.date, f.kickoff.0 as u32 * 60 + f.kickoff.1 as u32))),
                 kick_min: Some(local(f.date, f.kickoff.0 as u32 * 60 + f.kickoff.1 as u32)),
@@ -241,7 +241,7 @@ pub(crate) fn next_game(w: &World) -> Option<Next> {
                     date: f.when.unwrap_or(today),
                     opp: if f.home == t { f.away } else { f.home },
                     home: f.home == t,
-                    neutral: false,
+                    neutral: f.neutral,
                     name: Some(format!("Week {}", f.week)),
                     why: Vec::new(),
                     kick: f.minute.map(|m| kick_text(local(f.when.unwrap_or(today), m as u32))),
@@ -326,6 +326,12 @@ fn now(w: &World) -> Value {
         "kick": w.seat_kickoff(w.today).map(|k| w.clock_of(k)) })
 }
 
+/// Why your team has no next game to show, in the same words on every page
+/// that plans for one: Game day, the game plan, the next opponent.
+pub(crate) fn no_game(w: &World) -> String {
+    w.seat_team().map_or_else(|| "You have no team.".into(), |(level, t)| no_game_why(w, level, t))
+}
+
 /// What Game day says with no game of yours on a schedule (sanity check
 /// O2, with H2's last part): it reads the calendar for the season your
 /// next game belongs to (`World::seat_season_ahead`), when that season
@@ -338,12 +344,31 @@ fn no_game_why(w: &World, level: CalLevel, t: usize) -> String {
     let day = views::date_text;
     let coached = w.seat_games().iter().any(|g| g.level == level && g.teams.contains(&t) && w.season_of(g.date) == now);
     let over = if coached { format!("Your {now} season is over. ") } else { String::new() };
+    // In the playoff with the round before still to play: a bye, or a win
+    // before the other game.
+    if level == CalLevel::College
+        && let Some(r) = w.playoff_road(t)
+    {
+        let place = r.ground().map_or_else(String::new, |g| match g.as_str() {
+            "Home" => " at your place".into(),
+            "Away" => " on the road".into(),
+            g => format!(" at {g}"),
+        });
+        let meets = match (r.opponent(w), r.known) {
+            (Some(o), Some(k)) => format!("You meet {o}, who play on {}.", day(k)),
+            (Some(o), None) => format!("You meet {o}."),
+            _ => "Who you meet is settled in the round before.".to_string(),
+        };
+        let bye = if r.bye {
+            format!("You are the No. {} seed with a bye in the first round. ", r.seed)
+        } else {
+            String::new()
+        };
+        return format!("{bye}Your next game is the {}{place} on {}. {meets}", r.name, day(r.date));
+    }
     // College: the regular season played, the bowls and the playoff still
     // to be picked.
-    if level == CalLevel::College
-        && w.today <= w.dates.selection_day
-        && w.college_fixtures(Some(t)).iter().any(|f| f.score.is_some())
-    {
+    if level == CalLevel::College && w.awaiting_pick(t) {
         let regular = if coached { "Your regular season is over. " } else { "" };
         return format!(
             "{regular}Postseason games are set by {}: the conference title games first, then the bowls and the playoff. A game of yours shows here once it is set.",
@@ -367,7 +392,7 @@ fn no_game_why(w: &World, level: CalLevel, t: usize) -> String {
     }
     let opens = match level {
         CalLevel::Nfl => Some(d.nfl_kickoff),
-        CalLevel::College => d.cfb_weeks.first().copied(),
+        CalLevel::College => d.cfb_opener(),
         CalLevel::HighSchool => w
             .high_schools
             .get(t)
@@ -528,6 +553,8 @@ fn hub(w: &World) -> Value {
     json!({
         "has_game": true,
         "job": w.game_job().map(|j| json!({ "offense": j.offense, "defense": j.defense, "covers": w.your_controls() })),
+        // Suspended that day: who has it, and when you are back.
+        "sits": crate::lane_compliance::sits::on_game(w, n.date),
         "today": today,
         "date": views::date_text(n.date),
         "in": w.today.days_to(n.date),
@@ -548,6 +575,8 @@ fn hub(w: &World) -> Value {
         "weather": weather,
         "live": live,
         "can_kick_off": today && setup.is_some() && w.kickoff_come(),
+        // The call sheet's parts you haven't looked at, for the hand-over.
+        "unchecked": afm_engine::world::for_you::plan_waiting(w),
         "settings": settings,
         "rules": rules,
         "plan": {
@@ -669,7 +698,8 @@ fn weather_json(c: &afm_engine::game::Conditions, level: afm_engine::player::Lev
         afm_engine::player::Level::HS => 38.0,
         _ => 47.0,
     };
-    let along = c.wind_along;
+    // Along the field in mph: `wind_along` is the share of it.
+    let along = c.wind_along * c.wind;
     let cold = if c.temperature < 40.0 { (40.0 - c.temperature) / 10.0 } else { 0.0 };
     let alt = c.altitude / 1000.0;
     let with = (base + along.abs() * 0.6 - cold + alt).round();
@@ -1152,6 +1182,23 @@ fn pending_json(
             "kick_from": f.kick_from,
             "staff_try": f.staff_try,
         })),
+        // A flag on your try: what it leaves you.
+        "try_foul": p.try_foul.map(|f| json!({
+            "text": page::with_names(&format!("{} on #{}", f.kind.name(), f.player), names),
+            "theirs": f.theirs,
+            "two": f.two,
+            "good": f.good,
+            "carry": f.carry.map(|(yards, on)| json!({
+                "yards": yards,
+                "on": match on {
+                    live::TdFoulLater::Kickoff => "kickoff",
+                    live::TdFoulLater::Series => "series",
+                },
+            })),
+            "two_from": f.two_from,
+            "kick_from": f.kick_from,
+            "staff_keep": f.staff_keep,
+        })),
         "staff_onside": p.staff_onside,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
@@ -1172,7 +1219,7 @@ fn pending_json(
 /// the game.
 fn play_row(r: &PlayRecord, names: &film::Names, sides: &[String; 2], mine: usize, wp: f64) -> Value {
     let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
-    let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+    let downless = stats::downless(r);
     let off = r.offense.min(1);
     let key = r.touchdown
         || r.turnover
@@ -1220,7 +1267,7 @@ fn live_state(w: &mut World) -> Reply {
     let (level, teams, sides_names, date, mine) = (l.level, l.teams, l.names.clone(), l.date, l.game.ctl.team);
     let settings = l.game.ctl.settings;
     let rules_q = l.game.params.rules.quarter;
-    let cond = l.game.params.cond;
+    let kickoff = l.game.params.cond;
     let neutral = l.game.params.neutral;
     let take_next = l.game.ctl.take_next;
     let job = l.game.ctl.job.clone();
@@ -1230,6 +1277,8 @@ fn live_state(w: &mut World) -> Reply {
     let refs = [team_ref(level, teams[0]), team_ref(level, teams[1])];
     let names = names(w, &refs);
     let r = &step.result;
+    // The weather now: it can have turned since the kickoff.
+    let cond = r.stats.weather_at(u32::MAX, kickoff);
     let m = Wp::new(w, level, teams, date, neutral);
     let over = step.pending.is_none();
     let bar = live_wp(&m, &r.stats, &step, over);
@@ -1386,6 +1435,7 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
     let motion = match s("motion") {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,

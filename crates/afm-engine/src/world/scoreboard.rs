@@ -21,9 +21,10 @@
 use crate::calendar::{Date, Level, YearDates, day_text, month_name, month_words};
 use crate::world::World;
 use crate::world::bar::Rung;
+use crate::world::data::Division;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::cast::{self, CastRef, Role};
-use crate::world::folk::{Team, facts, standing};
+use crate::world::folk::{self, Team, facts, standing};
 use crate::world::ground::campaign::{self, Slot, Stage, goals::Verdict};
 use crate::world::legacy::{ambitions, view};
 
@@ -418,7 +419,7 @@ fn goal_sub(w: &World, team: Team, g: &Goal) -> String {
         GoalKind::BeatRival => {
             facts::rival(w, team).map_or_else(|| how.to_string(), |(r, game, ..)| format!("{}, {game}", r.name(w)))
         }
-        GoalKind::Grades => format!("No more than {} men ruled out for grades", standing::GRADES_MOST),
+        GoalKind::Grades => format!("No more than {} men ruled out for grades", standing::grades_most(w, team)),
         GoalKind::Crowds => format!("{:.0}% of the seats over the home games", 100.0 * standing::FULL_SHARE),
         GoalKind::Develop => {
             "Half the young men you start the season with or more, each against men his age who started where he did"
@@ -451,7 +452,13 @@ fn goal_door(k: GoalKind) -> Door {
 fn judged_by(w: &World, team: Team, k: GoalKind, season: i32) -> (String, Option<Date>, String) {
     let review = standing::review_day(w, team, season);
     let at = |f: &dyn Fn(&YearDates) -> Date| Some(standing::on_dates(w, season, f));
-    let (words, day): (&str, Option<Date>) = match (k, team.level()) {
+    // The day the team's own division picks its field, and what it's called.
+    let field = |p: usize| {
+        let d = w.programs[p].division;
+        let name = if d == Division::FBS { "Selection day" } else { "The playoff field" };
+        (name, at(&|y| crate::world::schedule::field_day(d, y)))
+    };
+    let (words, day): (&str, Option<Date>) = match (folk::bar_goals::at_level(w, team, k), team.level()) {
         (GoalKind::Recruiting(_), _) => ("Signing day", Some(campaign::signing_of(season))),
         (GoalKind::BeatRival, _) => {
             let game = facts::rival(w, team).and_then(|(r, ..)| {
@@ -469,7 +476,10 @@ fn judged_by(w: &World, team: Team, k: GoalKind, season: i32) -> (String, Option
         (GoalKind::Title | GoalKind::Reach(Rung::TitleGame), Level::College) => {
             ("The title games", at(&|y| y.conference_championships))
         }
-        (GoalKind::Reach(Rung::Playoffs), Level::College) => ("Selection day", at(&|y| y.selection_day)),
+        (GoalKind::Reach(Rung::Playoffs), Level::College) => match team {
+            Team::College(p) => field(p),
+            _ => ("The playoff field", None),
+        },
         (GoalKind::Reach(_) | GoalKind::Unbeaten, _) => ("The season's last game", None),
         _ => ("Season review", review),
     };
@@ -831,7 +841,14 @@ fn chase_when(w: &World, code: &str) -> (&'static str, Option<Date>, &'static st
         }
         "L7" => ("Each year", None, "after the season"),
         "L9" => ("Each year", None, "with the donors"),
-        "L10" => ("Selection day", Some(upcoming(w, |y| y.selection_day)), ""),
+        // The day of the season the card reads, past or to come.
+        "L10" => {
+            let season = match w.seat_team() {
+                Some((Level::College, p)) => crate::world::legacy::college::resume_season(w, p),
+                _ => w.year,
+            };
+            ("Selection day", Some(w.season_dates(season).selection_day), "")
+        }
         "L12" => ("The state playoffs", None, "November"),
         "L14" => ("Each year", None, "the feeders' seasons"),
         "L15" => ("When a job opens", None, ""),

@@ -62,6 +62,10 @@ pub struct Sold {
     pub bond: f32,
     /// Straight to the buyer without the portal (a ghost transfer).
     pub ghost: bool,
+    /// The buyout the buyer agreed to pay his school the day he signs with
+    /// it (kind 0), 0 once paid or for the other kinds.
+    #[serde(default)]
+    pub owed: f64,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -166,13 +170,6 @@ pub(crate) fn bonds(w: &World) -> HashMap<(u32, usize), f64> {
     m
 }
 
-/// Whether a program's head coach sits out today's games (a ghost
-/// transfer's half season, an NCAA case's games: `infractions::back_on`).
-pub fn suspended(w: &World, prog: usize) -> bool {
-    let season = w.dates.season;
-    infractions::suspensions(w, season).iter().any(|s| s.2 == prog && w.today < infractions::back_on(season, s.4))
-}
-
 /// An agent's first word on a player for a club this league year (C19).
 pub(crate) fn first_word(w: &World, i: usize, team: usize) -> bool {
     let id = w.people[i].player.id;
@@ -217,6 +214,63 @@ fn price(w: &World, i: usize, from: usize, label: i32) -> (u8, f64) {
     } else {
         (3, 0.0)
     }
+}
+
+/// Whose money pays a head start of a kind (`price`), and what program `j`
+/// has left of it, yours read off your desk: a buyout is the school's, out
+/// of its revenue share under the cap, and a premium the collective's, out
+/// of its own room (one pot before July 2025).
+fn your_room(w: &World, j: usize, kind: u8) -> (f64, &'static str) {
+    let b = crate::world::front_office::college::budget(w, j);
+    match kind {
+        1 if b.two_pots => (b.coll_left, "Your collective"),
+        1 => (b.left, "Your collective"),
+        _ => (b.left, "Your revenue share"),
+    }
+}
+
+/// The same for an AI program: its whole pot of the year.
+fn ai_room(w: &World, j: usize, kind: u8) -> f64 {
+    let q = &w.programs[j];
+    let school = crate::world::ncaa::school_pot(q, w.today);
+    if kind == 0 { school } else { q.collective.budget - school }
+}
+
+/// The buyouts program `j` agreed to and still waits on (C15): held out of
+/// its room while he can still pick it, free again once he signs elsewhere
+/// or stays.
+pub(crate) fn held_buyouts(w: &World, j: usize) -> f64 {
+    let open = |label: i32| {
+        let rule = w.changes.rules(label).transfer;
+        crate::world::clock::portal_windows(label, rule)
+            .into_iter()
+            .find(|x| x.2 == crate::world::clock::PortalWindow::Winter)
+            .is_some_and(|x| w.today <= x.1)
+    };
+    w.folk
+        .backchannel
+        .sold
+        .iter()
+        .filter(|s| s.to == j && s.owed > 0.0)
+        .filter(|s| {
+            super::person(w, s.player).is_some_and(|i| {
+                let p = &w.people[i];
+                p.college == Some(s.from) && (p.cal.portal.is_some() || open(s.label))
+            })
+        })
+        .map(|s| s.owed)
+        .sum()
+}
+
+/// He signs with program `j` today: the buyout it agreed to for him comes
+/// due (C15), 0 without one.
+pub(crate) fn buyout_due(w: &mut World, id: u32, j: usize) -> f64 {
+    w.folk
+        .backchannel
+        .sold
+        .iter_mut()
+        .find(|s| s.player == id && s.to == j && s.owed > 0.0)
+        .map_or(0.0, |s| std::mem::take(&mut s.owed))
 }
 
 /// The rule a paid exit of a kind breaks on a day, from the book: only the
@@ -269,8 +323,8 @@ fn winter_open(w: &World, season: i32) -> Option<Date> {
 
 /// The AI's head starts (C15): at the winter window, some of the stars
 /// moving up were sold beforehand (proposed, not confirmed: one in seven)
-/// to a program a level up, the one whose head coach knows the most people
-/// near the kid's school; it pays the era's price from its money.
+/// to a program a level up that can pay the era's price, the one whose head
+/// coach knows the most people near the kid's school.
 pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
     let mine = match Team::run(w) {
         Some(Team::College(p)) => Some(p),
@@ -286,12 +340,17 @@ pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
         }
         let fd = w.programs[from].division as usize;
         let st = w.programs[from].state;
+        let (kind, cost) = price(w, i, from, label);
         let best = w
             .programs
             .iter()
             .enumerate()
             .filter(|(j, q)| {
-                (q.division as usize) < fd && q.division != Division::JUCO && q.plays(label + 1) && Some(*j) != mine
+                (q.division as usize) < fd
+                    && q.division != Division::JUCO
+                    && q.plays(label + 1)
+                    && Some(*j) != mine
+                    && (cost <= 0.0 || ai_room(w, *j, kind) >= cost)
             })
             .map(|(j, q)| {
                 let net = q.head_coach.map_or(8.0, |c| w.coaches[c].ability().network) / 20.0;
@@ -300,10 +359,10 @@ pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
             })
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, to)) = best else { continue };
-        let (kind, cost) = price(w, i, from, label);
-        let c = &mut w.programs[to].collective;
-        c.budget = (c.budget - cost).max(0.0);
-        w.folk.backchannel.sold.push(Sold { player: id, from, to, label, bond: HEAD_START, ghost: false });
+        // A buyout is paid the day he signs (`buyout_due`), a premium now.
+        let owed = if kind == 0 { cost } else { 0.0 };
+        w.programs[to].collective.budget -= cost - owed;
+        w.folk.backchannel.sold.push(Sold { player: id, from, to, label, bond: HEAD_START, ghost: false, owed });
         // The buyer's head coach made the deal; with the job open, its
         // collective did on its own.
         let by = w.programs[to].head_coach.map_or(Party::Collective(to), Party::Coach);
@@ -429,19 +488,21 @@ fn c15_open(w: &mut World, s: &mut Scene) {
         s.narrate(words);
     }
     // An option you can't afford isn't on the table (talk facts item 22):
-    // the buyout or the premium comes out of your collective's budget.
+    // a buyout comes out of your revenue share, a premium out of your
+    // collective's money (`your_room`).
     let can_pay = match Team::seat(w) {
         Some(Team::College(j)) if cost > 0.0 => {
             let b = crate::world::front_office::college::budget(w, j);
             let free = b.unlimited || w.sandbox(crate::world::sandbox::Switch::Money);
-            if !free && b.left < cost {
+            let (left, whose) = your_room(w, j, kind);
+            if !free && left < cost {
                 s.narrate(format!(
-                    "His price is {}. Your collective has {} left this year.",
+                    "His price is {}. {whose} has {} left this year.",
                     money(cost),
-                    money(b.left)
+                    money(left.max(0.0))
                 ));
             }
-            free || b.left >= cost
+            free || left >= cost
         }
         _ => true,
     };
@@ -505,19 +566,24 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
     };
     match code {
         151 | 153 => {
-            // Sandbox mode (the NIL budget or money switch): it costs your
-            // collective nothing, so the money the AI programs read is the
-            // real one.
+            // Sandbox mode (the NIL budget or money switch): it costs you
+            // nothing, so the money the AI programs read is the real one.
             let b = crate::world::front_office::college::budget(w, j);
             let free = b.unlimited || w.sandbox(crate::world::sandbox::Switch::Money);
+            // Your school pays a buyout the day he signs with you
+            // (`buyout_due`); your collective pays a premium now.
+            let mut owed = 0.0;
             if cost > 0.0 && !free {
-                let left = b.left;
-                if left < cost {
+                if your_room(w, j, kind).0 < cost {
                     s.outcome.push(format!("You don't have {} left this year. You passed.", money(cost)));
                     return s.end();
                 }
-                let c = &mut w.programs[j].collective;
-                c.budget = (c.budget - cost).max(0.0);
+                if kind == 0 {
+                    owed = cost;
+                } else {
+                    let c = &mut w.programs[j].collective;
+                    c.budget = (c.budget - cost).max(0.0);
+                }
             }
             if kind == 2
                 && let Some(k) = k
@@ -533,7 +599,7 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
                 });
             }
             let ghost = code == 153;
-            w.folk.backchannel.sold.push(Sold { player: id, from: p, to: j, label, bond: HEAD_START, ghost });
+            w.folk.backchannel.sold.push(Sold { player: id, from: p, to: j, label, bond: HEAD_START, ghost, owed });
             let _ = crate::world::front_office::college::head_start(w, id);
             // Who sold him: the athletic director or the head coach who
             // called.
@@ -544,7 +610,10 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
             keep_exit(w, kind, cost, id, j, Party::You, seller);
             warm(w, 0.03);
             s.outcome.push(match kind {
-                0 => format!("You paid {school} {} for {name}'s buyout. You'll have the first call.", money(cost)),
+                0 => format!(
+                    "You'll pay {school} {name}'s {} buyout the day he signs with you. You'll have the first call.",
+                    money(cost)
+                ),
                 1 => format!("Your collective put {} on {name}'s deal. You'll have the first call.", money(cost)),
                 2 => format!("{school} will point {name} your way. You owe them one."),
                 _ => format!("{school} gave {name} a release to your school."),
@@ -609,6 +678,9 @@ fn ghost_recorded(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) 
             interim: None,
             games: 6,
             coach: w.career.as_ref().map(|k| k.coach),
+            from: None,
+            served: 0,
+            by: infractions::suspension::By::Ruling,
         },
         Penalty::Fine { dollars: fine, who: None },
     ];
@@ -676,10 +748,10 @@ pub(crate) fn came_out(w: &mut World, k: u32) {
 pub(crate) fn football_budget(w: &World, j: usize) -> f64 {
     use crate::world::finance::college as fc;
     w.finance.college.get(j).map_or(0.0, |d| {
-        [fc::COACHES, fc::STAFF, fc::RECRUITING, fc::SCHOLARSHIPS, fc::REV_SHARE, fc::TRAVEL]
-            .iter()
-            .map(|&k| d.budget.l[k] as f64)
-            .sum()
+        let line = |k: usize| d.budget.l[k] as f64;
+        // The revenue-share line is every sport's: football's part of it.
+        [fc::COACHES, fc::STAFF, fc::RECRUITING, fc::SCHOLARSHIPS, fc::TRAVEL].iter().map(|&k| line(k)).sum::<f64>()
+            + crate::world::ncaa::FOOTBALL_SHARE * line(fc::REV_SHARE)
     })
 }
 
@@ -934,6 +1006,7 @@ fn hs_offer(w: &mut World) {
             .iter()
             .copied()
             .filter(|&j| matches!(w.programs[j].division, Division::FBS | Division::FCS))
+            .filter(|&j| !crate::world::staff::parted(w, me, Employer::College(j)))
             .map(|j| (crate::world::recruiting::appeal(w, i, j, None), j))
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let Some((_, j)) = lead else { continue };
@@ -1473,42 +1546,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if m == 12 && dd == 1 {
         ai_hs_hires(w);
     }
-    // A suspended head coach's games go to his interim.
-    if m == 9 && dd == 1 {
-        let mut standing: Vec<usize> = Vec::new();
-        for (k, n, p, set, _) in infractions::suspensions(w, season) {
-            // A second suspension of his keeps the first one's stand-in.
-            if w.programs[p].sideline.is_none() {
-                // The man you named (lane IF6), if he is still on the staff.
-                let named = set.filter(|&c| {
-                    w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| j.employer == Employer::College(p))
-                });
-                w.programs[p].sideline = named.or_else(|| crate::world::staff::interim(w, p));
-                standing.push(p);
-            }
-            if standing.contains(&p)
-                && let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n]
-            {
-                *interim = w.programs[p].sideline;
-            }
-        }
-    }
-    // Each suspension ends on its own day; the interim stays while another
-    // still runs.
-    let all = if (9..=11).contains(&m) { infractions::suspensions(w, season) } else { Vec::new() };
-    for &(_, _, p, i, g) in &all {
-        let still = all.iter().any(|x| x.2 == p && infractions::back_on(season, x.4) > d);
-        let prog = &mut w.programs[p];
-        // With no head coach to come back, the stand-in is the interim.
-        if d == infractions::back_on(season, g)
-            && !still
-            && i.is_some()
-            && prog.sideline == i
-            && prog.head_coach.is_some()
-        {
-            prog.sideline = None;
-        }
-    }
+    // A suspended head coach's games go to a stand-in.
+    infractions::suspension::day(w);
     if m == 8 && dd == 1 {
         let b = &mut w.folk.backchannel;
         b.sold.retain(|s| s.label >= season - 1);

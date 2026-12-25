@@ -200,6 +200,17 @@ pub fn early_signing(s: i32) -> Option<Date> {
     }
 }
 
+/// February's national signing day, the first Wednesday, of a season's class.
+pub fn signing_day(season: i32) -> Date {
+    Date::nth_weekday(season + 1, 2, Weekday::Wed, 1)
+}
+
+/// The day a summer's freshmen enroll, the first Monday of June: the last
+/// late signing day of the class that finished school that spring.
+pub fn summer_enrollment(year: i32) -> Date {
+    Date::nth_weekday(year, 6, Weekday::Mon, 1)
+}
+
 /// Labor Day: the first Monday of September.
 pub fn labor_day(y: i32) -> Date {
     Date::nth_weekday(y, 9, Weekday::Mon, 1)
@@ -228,9 +239,40 @@ pub fn hs_seniors(d: Date, code: Option<&str>) -> i32 {
     d.year() + i32::from(d > hs_year_end(code, d.year()))
 }
 
+/// Whether a fall has 14 Saturdays from Labor Day weekend to the one after
+/// Thanksgiving (Labor Day on September 1 or 2: 2019, 2024, 2025), not 13.
+pub fn long_fall(season: i32) -> bool {
+    labor_day(season).day() <= 2
+}
+
+/// The first seasons that start for everyone on the 14th Saturday before
+/// the regular season's end: Week 0 when Labor Day weekend is the 13th.
+/// The FBS from 2027 (FBS Oversight Committee April 2026, the Division I
+/// Cabinet in June), so nobody needs a waiver to open early and every team
+/// has two open weeks. The FCS from 2026 (NCAA June 2025), with 12 games
+/// every year; Division II by its real 2026 season (27 August to 14
+/// November), three teams in four opening that weekend.
+pub const STANDARD_START_FBS: i32 = 2027;
+pub const STANDARD_START_FCS_D2: i32 = 2026;
+
+/// The college conference title games' Saturday, the regular season's last
+/// day: a week after rivalry week, and from 2027, with the Power 4 title
+/// games gone, rivalry week's own (Cain 2026-12-10).
+pub fn conference_championships(season: i32) -> Date {
+    let rivalry = thanksgiving(season).add(2);
+    if cfb_postseason(season) == CfbPostseason::TwentyFourTeam { rivalry } else { rivalry.add(7) }
+}
+
 /// Thanksgiving: the fourth Thursday of November.
 pub fn thanksgiving(y: i32) -> Date {
     Date::nth_weekday(y, 11, Weekday::Thu, 4)
+}
+
+/// The last regular Saturday of Division II, Division III and the NAIA: 12
+/// days before Thanksgiving. Until it their staffs coach; after it they
+/// recruit (`world::small_college`).
+pub fn small_college_end(season: i32) -> Date {
+    thanksgiving(season).add(-12)
 }
 
 /// The NFL season opener: the Thursday after Labor Day.
@@ -542,7 +584,7 @@ impl YearDates {
         // From 2027 the Power 4 title games are gone: the Group of 6 leagues
         // that keep theirs play them on the regular season's last Saturday
         // (Cain 2026-12-10), so `ccg` is that Saturday.
-        let ccg = if twenty_four { rivalry } else { rivalry.add(7) };
+        let ccg = conference_championships(s);
         // The Saturday after the regular season's last (the old title-game
         // weekend): Army-Navy and the Heisman from 2027, the bowls' first
         // Saturday a week later in every era.
@@ -651,7 +693,7 @@ impl YearDates {
         let declare_deadline = if s + 1 == 2026 { Date::ymd(2026, 1, 14) } else { Date::ymd(s + 1, 1, 15) };
         // February signing is the first Wednesday of February.
         let early_signing = early_signing(s);
-        let signing_day = Date::nth_weekday(s + 1, 2, Weekday::Wed, 1);
+        let signing_day = signing_day(s);
 
         YearDates {
             season: s,
@@ -740,12 +782,13 @@ impl YearDates {
             army_navy,
             selection_day: selection,
             first_cfp_ranking: first_cfp_ranking(s),
-            // Heisman week: the finalists on Tuesday (Monday from 2027),
-            // the All-Americans on Thursday, the awards show on Friday.
+            // Heisman week: the finalists on Tuesday (Monday from 2027), the
+            // awards show on Friday; the AP's All-Americans the Monday after
+            // the ceremony (December 15, 2025).
             heisman_finalists: if twenty_four { heisman.add(-5) } else { ccg.add(3) },
             awards_show: heisman.add(-1),
             heisman,
-            all_america: heisman.add(-2),
+            all_america: heisman.add(2),
             finals_week: (Date::nth_weekday(s, 12, Weekday::Mon, 2), Date::nth_weekday(s, 12, Weekday::Mon, 2).add(4)),
             december_graduation: Date::nth_weekday(s, 12, Weekday::Sat, 2).add(7),
             bowl_season: (if twenty_four { after.add(7) } else { ccg.add(7) }, Date::ymd(s + 1, 1, 3)),
@@ -759,7 +802,7 @@ impl YearDates {
             juco_title,
             fbs_regular_end: rivalry,
             fcs_regular_end: rivalry.add(-7),
-            d2_regular_end: tg.add(-12),
+            d2_regular_end: small_college_end(s),
             juco_regular_end: Date::nth_weekday(s, 11, Weekday::Sat, 2),
             spring_semester: Date::ymd(s + 1, 1, 12),
             spring_practice: (Date::nth_weekday(s, 3, Weekday::Mon, 1), Date::nth_weekday(s, 4, Weekday::Sat, 3)),
@@ -779,7 +822,7 @@ impl YearDates {
             early_signing,
             signing_day,
             early_enrollment: Date::ymd(s + 1, 1, 10),
-            summer_enrollment: Date::nth_weekday(s, 6, Weekday::Mon, 1),
+            summer_enrollment: summer_enrollment(s),
             hs_school_start: Date::nth_weekday(s, 8, Weekday::Mon, 2),
             junior_days: (Date::ymd(s, 2, 1).max(start), Date::ymd(s, 3, 31)),
             all_american_bowl: all_american_bowl(s),
@@ -794,6 +837,12 @@ impl YearDates {
         }
     }
 
+    /// The Tuesday before rivalry week's games: the position awards name
+    /// their finalists (November 25, 2025).
+    pub fn award_finalists(&self) -> Date {
+        self.rivalry_week.add(-4)
+    }
+
     /// Whether `d` falls inside this football year.
     pub fn contains(&self, d: Date) -> bool {
         d >= self.start && d <= self.super_bowl
@@ -802,6 +851,20 @@ impl YearDates {
     /// The college week number (0-based from Week 0) for a Saturday, if any.
     pub fn cfb_week(&self, d: Date) -> Option<usize> {
         self.cfb_weeks.iter().position(|&w| w == d)
+    }
+
+    /// The same week as people number it: Labor Day weekend is Week 1 and
+    /// the Saturday before it Week 0, until that Saturday opens the season
+    /// for everyone (2027) and is Week 1 itself.
+    pub fn cfb_week_number(&self, d: Date) -> Option<usize> {
+        self.cfb_week(d).map(|k| k + (self.season >= STANDARD_START_FBS && !long_fall(self.season)) as usize)
+    }
+
+    /// The first college Saturday: Week 0 with its few games, or the
+    /// season's opening Saturday once the FBS starts together (2027).
+    pub fn cfb_opener(&self) -> Option<Date> {
+        let k = (self.season >= STANDARD_START_FBS && long_fall(self.season)) as usize;
+        self.cfb_weeks.get(k).copied()
     }
 }
 

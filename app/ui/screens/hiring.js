@@ -50,16 +50,28 @@ function hrReadHtml(x) {
   const jobs = x.yours
     ? stEmpty("", "He's on your staff.")
     : x.openings.length
-      ? `<div class="hrg-jobs">${x.openings.map((o) => `<div class="hrg-job"><span><b>${esc(o.name)}</b> <small class="muted">asks about ${esc(o.asks)}${o.outside ? " · outside the group he came up in" : ""}</small></span><span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${x.coach}" data-role="${o.key}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${x.coach}" data-role="${o.key}">Make an offer</button></span></div>`).join("")}</div>`
+      ? `<div class="hrg-jobs">${x.openings.map((o) => o.hs ? hrHsJob(x.coach, o) : `<div class="hrg-job"><span><b>${esc(o.name)}</b> <small class="muted">asks about ${esc(o.asks)}${o.outside ? " · outside the group he came up in" : ""}</small></span><span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${x.coach}" data-role="${o.key}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${x.coach}" data-role="${o.key}">Make an offer</button></span></div>`).join("")}</div>`
       : stEmpty("", "You have no open job.", "Let someone go first.");
   return `<div class="hrg"><div class="grid2"><div class="col"><section class="panel"><h2>Your read <small>on the hidden 1 to 20 scale · a stranger's is the whole scale</small></h2>${facetRows}
       <div class="hrg-pot"><span class="st-label">Potential</span><b>${esc(x.potential)}</b><small class="muted">${esc(x.sure)}</small></div></section></div>
     <div class="col"><section class="panel"><h2>Look into him <small>${spent ? `${hrHours(x.film)} on his film, ${hrHours(x.talked)} asking around` : "you haven't looked yet"} · ${hrHours(x.hoursLeft)} left this week</small></h2>
       <div class="hrg-acts"><button class="st-btn small primary" data-act="hrfilm" data-id="${x.coach}" title="Two hours of your week">Watch his film</button><button class="st-btn small glass" data-act="hraround" data-id="${x.coach}" title="An hour: his players, his colleagues">Ask around</button></div>
       <span class="st-label hrg-mt">People who know him</span>${sources}${asked ? `<span class="st-label hrg-mt">What you heard</span>${asked}` : ""}</section>
-      <section class="panel"><h2>Hire him <small>${esc(x.now)}</small></h2>${talk}${jobs}</section>
+      ${headDoes(`<section class="panel"><h2>Hire him <small>${esc(x.now)}</small></h2>${talk}${jobs}</section>`)}
       <section class="panel"><h2>His units <small>points a game, ranked at his level</small></h2>${units}</section>
       <section class="panel"><h2>His rooms <small>how his players grew, from what you could see</small></h2>${rooms}</section></div></div></div>`;
+}
+
+// What a job on your high school staff is for him: the stipend, what he'd
+// teach, or what stands in the way.
+function hrHsWords(o) {
+  if (o.hs.blocked) return o.hs.blocked;
+  return `${o.hs.subject ? `teaches ${o.hs.subject}, ${o.hs.stipend} stipend` : `${o.hs.stipend} stipend, no classroom`}${o.outside ? " · outside the group he came up in" : ""}`;
+}
+// One of those jobs on his page. You recommend him, the principal hires.
+function hrHsJob(coach, o) {
+  const acts = o.hs.blocked ? "" : `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${coach}" data-role="${o.key}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${coach}" data-role="${o.key}">Recommend</button></span>`;
+  return `<div class="hrg-job"><span><b>${esc(o.name)}</b> <small class="muted">${esc(hrHsWords(o))}</small></span>${acts}</div>`;
 }
 
 function hrHours(h) {
@@ -73,10 +85,15 @@ async function hrOffer(coach, role) {
   try { x = await api("hiring_coach", { coach }); } catch (e) { toast(e.message); return; }
   const job = x.openings.find((o) => o.key === role);
   if (!job) { toast("That job isn't open."); return; }
+  // At a high school there are no terms to set: the district pays the job.
+  if (job.hs) {
+    try { const r = await api("hiring_offer", { coach, role }); toast(plainText(r.text)); refresh(); } catch (e) { toast(e.message); }
+    return;
+  }
   const prom = x.promises.map((p) => `<label class="hrg-chk"><input type="checkbox" name="pr" value="${esc(p.key)}"><span>${esc(p.name)}</span><small class="muted">${esc(p.believe)}</small></label>`).join("");
   const clauses = [["", "None"], ...x.clauses.map((c) => [`${c.mark}.${c.reward}`, c.words])];
   const html = `<b>Offer ${esc(x.name)} the ${esc(job.name.toLowerCase())} job</b>
-    <small class="sub">He asks about ${esc(job.asks)}.${job.exit ? ` You also pay his school ${esc(job.exit)} to get him out of his deal.` : ""}${x.talk ? ` ${esc(x.talk)}` : ""}${job.outside ? " It's outside the group he came up in: an adaptable man minds less." : ""} A low offer brings a warning, not the end; a promise counts by how much he believes it.</small>
+    <small class="sub">He asks about ${esc(job.asks)}.${job.exit ? ` You also pay ${esc(job.exit)} to buy him out of the deal he signed with his last school.` : ""}${x.talk ? ` ${esc(x.talk)}` : ""}${job.outside ? " It's outside the group he came up in: an adaptable man minds less." : ""} A low offer brings a warning, not the end; a promise counts by how much he believes it.</small>
     <div class="hrg-form"><label>Salary a year<input name="salary" value="${Math.round(job.asksValue / 1000) * 1000}" autocomplete="off"></label>
     <label>Years${stMenu('name="years"', [1, 2, 3, 4, 5], 2)}</label></div>
     <span class="st-label">Promises <small>only what you control</small></span><div class="hrg-proms">${prom}</div>
@@ -152,7 +169,7 @@ async function hrSearch(x) {
     { k: "read", t: c.coord ? "Teaching, his side" : "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => hrMini(r.read, "teaching"), v: (r) => r.read[0] + r.read[1] },
     ...(c.coord ? [{ k: "scheme", t: "Scheme", f: (r) => hrMini(r.scheme, "scheme"), v: (r) => r.scheme[0] + r.scheme[1] }, { k: "calling", t: "Calling", f: (r) => hrMini(r.calling, "play calling"), v: (r) => r.calling[0] + r.calling[1] }] : []),
     { k: "potential", t: "Potential", l: true, wrap: true, f: (r) => `<span class="hrg-two">${esc(r.potential)}${r.hours ? `<small>${r.hours} ${r.hours === 1 ? "hour" : "hours"} in</small>` : ""}</span>` },
-    { k: "asks", t: "Asks", f: (r) => `<span class="hrg-two">${esc(r.asks)}${r.exit ? `<small>+ ${esc(r.exit)} buyout</small>` : ""}</span>`, v: (r) => r.asksValue, tip: "What he asks a year. A buyout is what you pay his school once to get him out of his deal" },
+    { k: "asks", t: "Asks", f: (r) => `<span class="hrg-two">${esc(r.asks)}${r.exit ? `<small>+ ${esc(r.exit)} buyout</small>` : ""}</span>`, v: (r) => r.asksValue, tip: "What he asks a year. A buyout is what you pay once, to the school he leaves or left in the last year, to get him out of his deal" },
     { k: "act", t: "", f: (r) => `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${r.coach}" data-role="${c.role}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${r.coach}" data-role="${c.role}" ${open ? "" : 'disabled title="The job isn\'t open on your staff: let someone go first"'}>Offer</button></span>`, v: () => 0 },
   ];
   const pager = c.pages > 1 ? `<div class="hrg-pager"><button class="st-btn small glass" data-act="hrpage" data-v="${c.page - 1}" ${c.page <= 0 ? "disabled" : ""}>Previous</button><span>Page ${c.page + 1} of ${c.pages}</span><button class="st-btn small glass" data-act="hrpage" data-v="${c.page + 1}" ${c.page + 1 >= c.pages ? "disabled" : ""}>Next</button></div>` : "";
@@ -229,7 +246,7 @@ async function hrHireMenu(el) {
   try { x = await api("hiring_coach", { coach: id }); } catch (e) { toast(e.message); return; }
   if (x.yours) { toast("He's on your staff."); return; }
   if (!x.openings.length) { toast("You have no open job. Let someone go first."); return; }
-  menuAt(el, `<div class="st-label">Hire ${esc(x.name)}</div>${x.openings.map((o) => `<div class="mrow hrg-mrow"><span>${esc(o.name)} <small class="muted">asks about ${esc(o.asks)}</small></span><span><a class="link small" data-hr="i" data-role="${o.key}">Interview</a> · <a class="link small" data-hr="o" data-role="${o.key}">Offer</a></span></div>`).join("")}${x.talk ? `<small class="sub">${esc(x.talk)}</small>` : ""}`, (e) => {
+  menuAt(el, `<div class="st-label">Hire ${esc(x.name)}</div>${x.openings.map((o) => `<div class="mrow hrg-mrow"><span>${esc(o.name)} <small class="muted">${o.hs ? esc(hrHsWords(o)) : `asks about ${esc(o.asks)}`}</small></span>${o.hs && o.hs.blocked ? "" : `<span><a class="link small" data-hr="i" data-role="${o.key}">Interview</a> · <a class="link small" data-hr="o" data-role="${o.key}">${o.hs ? "Recommend" : "Offer"}</a></span>`}</div>`).join("")}${x.talk ? `<small class="sub">${esc(x.talk)}</small>` : ""}`, (e) => {
     const a = e.target.closest("[data-hr]");
     if (!a) return;
     closeMenu();

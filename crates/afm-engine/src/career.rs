@@ -1453,20 +1453,136 @@ pub fn need(team: &Team, pos: Position) -> f64 {
 /// [`need`] against another line: the draft reads each position's own
 /// (`league::starter_lines`).
 pub fn need_at(team: &Team, pos: Position, line: f64) -> f64 {
-    let Some((rating, age)) = team.weakest_starter(pos) else {
-        return 0.0;
-    };
+    need_planned(team, pos, line, 0)
+}
+
+/// [`need_at`] once a club has drafted `planned` men at the position in this
+/// draft: each is its plan for a starting job there, an empty one first and
+/// then the weakest starter's, so the need is read against the weakest
+/// starter it still has no plan for. With a plan for every starting job its
+/// need there is only for depth, below none ([`BACKUP_SNAPS`]; a club that
+/// took its quarterback of the future hardly ever takes another: 12 clubs'
+/// drafts in 830 took two, none in rounds 1-3, nflverse 2000-2025).
+pub fn need_planned(team: &Team, pos: Position, line: f64, planned: usize) -> f64 {
+    let held = team.roster_ratings(pos);
+    let starters = depth_slots(pos).starters;
+    // A starting job with nobody in it is the biggest hole a club can have:
+    // the weakest of the men it has is not that job's starter (a club with
+    // one tackle needs the other one; with no quarterback, one).
+    let empty = starters.saturating_sub(held.len());
+    if planned < empty {
+        return NEED_CAP;
+    }
     if pos == Position::QB {
         // A team with a young franchise quarterback doesn't spend a high pick on another.
         if let Some(best) = team.depth[Position::QB.index()].iter().max_by(|a, b| a.rating.total_cmp(&b.rating))
-            && best.rating >= 82.0
+            && best.rating >= FRANCHISE_QB
             && best.age <= 30
         {
-            return -8.0;
+            return FRANCHISE_NEED;
         }
     }
-    clamp((line - rating) / 2.5, -1.5, 3.0) + if age >= 31 { 1.0 } else { 0.0 }
+    let unplanned = starters.min(held.len()).saturating_sub(planned - empty);
+    if unplanned == 0 {
+        // Only a place behind the starters is left, worth the less the
+        // less its man plays: a club with its quarterback for tonight hardly
+        // ever takes another.
+        return backup_snaps(pos).first().map_or(NEED_FLOOR, |plays| NEED_FLOOR * BACKUP_SNAPS / plays);
+    }
+    let (rating, age) = held[unplanned - 1];
+    clamp((line - rating) / NEED_STEP, NEED_FLOOR, NEED_CAP) + if age >= 31 { 1.0 } else { 0.0 }
 }
+
+/// How much of a club's need for a starter a pick of each round answers over
+/// an undrafted man, beside a third-round pick's: a starter by his second
+/// season (half his side's snaps) was 0.43 of third-rounders, 0.25, 0.21,
+/// 0.11 and 0.08 of the rounds after, and 0.03 of the men who went undrafted
+/// (nflverse, classes of 2013-2024). The first three rounds are drafted to
+/// start. Proposed, not confirmed.
+const FINDS_A_STARTER: [f64; 7] = [1.0, 1.0, 1.0, 0.55, 0.45, 0.20, 0.15];
+
+/// Whether clubs draft a round to find starters ([`FINDS_A_STARTER`]).
+pub fn drafts_starters(round: u32) -> bool {
+    round <= 3
+}
+
+/// The same for a place behind the starters: he played six games or more as
+/// a rookie, 0.88 of third-rounders, 0.82, 0.77, 0.63 and 0.50 of the rounds
+/// after and 0.19 of the undrafted. Early picks aren't spent on depth.
+/// Proposed, not confirmed.
+const FINDS_DEPTH: [f64; 7] = [0.0, 0.0, 0.0, 0.91, 0.84, 0.64, 0.45];
+
+/// How much the men behind the starters at a position play, best first: the
+/// share of his side's snaps and of a game's special teams snaps each has
+/// had over a season, a position's men ranked by them (nflverse snap counts,
+/// 2013-2025). A place is worth filling as far as its man plays: the third
+/// corner and the third safety half the time, the backup quarterback one
+/// snap in seven, the third one hardly ever. Kickers, punters and long
+/// snappers have nobody behind them.
+pub(crate) fn backup_snaps(pos: Position) -> &'static [f64] {
+    match pos {
+        Position::QB => &[0.15, 0.03],
+        Position::RB => &[0.39, 0.27, 0.16],
+        Position::WR => &[0.37, 0.24, 0.14],
+        Position::TE => &[0.49, 0.30],
+        Position::OT => &[0.32, 0.12],
+        Position::IOL => &[0.37, 0.17],
+        Position::EDGE => &[0.33, 0.21, 0.10],
+        Position::DT => &[0.34, 0.20, 0.09],
+        Position::LB => &[0.62, 0.49, 0.39],
+        Position::CB => &[0.59, 0.41, 0.27, 0.16],
+        Position::S => &[0.52, 0.33],
+        Position::K | Position::P | Position::LS => &[],
+    }
+}
+
+/// The typical position's first backup plays this much ([`backup_snaps`]).
+const BACKUP_SNAPS: f64 = 0.37;
+
+/// A club's need for a man behind its starters at a position, 0 or more:
+/// the backup place on its 53 it most wants filled, by how far the place
+/// falls short of the league's middle man there (`lines`,
+/// `league::depth_lines`; an empty one the most a need reads) and how much
+/// its man plays ([`backup_snaps`]). The men it drafted tonight hold theirs.
+pub fn depth_need(team: &Team, pos: Position, lines: &[f64]) -> f64 {
+    let starters = depth_slots(pos).starters;
+    let held = team.roster_ratings(pos);
+    backup_snaps(pos)
+        .iter()
+        .enumerate()
+        .map(|(k, plays)| {
+            let short = match (held.get(starters + k), lines.get(k)) {
+                (None, _) => NEED_CAP,
+                (Some(&(rating, _)), Some(&line)) => clamp((line - rating) / NEED_STEP, 0.0, NEED_CAP),
+                (Some(_), None) => 0.0,
+            };
+            plays * short
+        })
+        .fold(0.0, f64::max)
+}
+
+/// What a club's need is to a pick in a round: a weak starter's job
+/// (`starter`) and the places behind it (`depth`), each as far as the round
+/// answers it over a man signed after the draft. Starters better than the
+/// league's stand in a pick's way whatever the round.
+pub fn need_in_round(starter: f64, depth: f64, round: u32) -> f64 {
+    let r = round.clamp(1, 7) as usize - 1;
+    FINDS_A_STARTER[r] * starter.max(0.0) + starter.min(0.0) + FINDS_DEPTH[r] * depth
+}
+
+/// A young franchise quarterback's mark (82, 30 or younger) and the need a
+/// club with one reads at quarterback.
+pub const FRANCHISE_QB: f64 = 82.0;
+pub const FRANCHISE_NEED: f64 = -8.0;
+
+/// The rating points short of the line that make a point of need.
+pub const NEED_STEP: f64 = 2.5;
+
+/// The least a need reads from the depth chart: no starting job to fill.
+pub const NEED_FLOOR: f64 = -1.5;
+
+/// The most a weak starter adds to a club's need at his position.
+pub const NEED_CAP: f64 = 3.0;
 
 /// A class player who signed with a pro team.
 struct Signing {

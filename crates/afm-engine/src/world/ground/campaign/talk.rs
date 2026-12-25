@@ -25,7 +25,7 @@ pub(crate) fn schedule(w: &mut World, prog: usize, when: Date) {
     if w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == CODE && s.date == when) {
         return;
     }
-    let mut s = Scene::new(Kind::BossMeeting, when, "The class, and what's next");
+    let mut s = Scene::new(Kind::BossMeeting, when, super::TALK);
     s.c = CODE;
     s.team = Some(Team::College(prog));
     s.stops = true;
@@ -69,7 +69,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
     s.them(
         &b.name,
         if pleased { "Good class. People noticed." } else { "We'll talk about that class another day." },
-        Some(boss::trust_words(boss::trust(w, team), b.she)),
+        Some(boss::trust_words(boss::trust(w, team), boss::fell(w, team), b.she)),
     );
     let mut doc = Doc {
         title: format!("What {} wants from the class of {class}", b.first()),
@@ -256,8 +256,8 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
                 format!("That's {}'s, and I don't say no to it lightly. {}", m.who, m.why)
             };
             s.them(&b.name, line, None);
-            // Asking is not an answer: the goal stays on the table.
-            s.picks.retain(|p| p.code != 64);
+            // Asking is not an answer: the goal stays on the table with
+            // the other answers to it (`scene::land`).
             return;
         }
         _ => {}

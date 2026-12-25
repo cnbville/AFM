@@ -4,6 +4,8 @@
 //! with `--game` (fresh load, speed lane SP8, `docs/design/fresh-load.md`),
 //! so a long Continue never freezes the window and a load throws the old
 //! world away by ending its process instead of freeing it piece by piece.
+//! The portraits' worker is a third process, this program with `--portraits`
+//! (`afm_game::studio`), there only once portraits are on.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -13,11 +15,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use afm_game::host::Host;
+use afm_game::studio::{self, KeyBox, Studio};
 use serde_json::{Value, json};
 use tauri::Manager;
 use tauri::menu::{Menu, MenuItem};
 
 mod keychain;
+mod quit;
 
 /// Where the older builds' signed updates are kept: each build's own release
 /// on the AFM repository (`app-<build>`), with a manifest (`downgrade.json`,
@@ -29,14 +33,43 @@ const RELEASES: &str = "https://github.com/cnbville/AFM/releases/download";
 /// goes round the pipe.
 struct Engine(Arc<Mutex<Host>>);
 
-fn locked(host: &Mutex<Host>) -> MutexGuard<'_, Host> {
-    host.lock().unwrap_or_else(PoisonError::into_inner)
+/// The portraits' worker and its key, under a lock of its own: a question
+/// from the Keychain or a picture on its way never holds up the game.
+struct Portraits(Arc<Mutex<Studio>>);
+
+/// The portraits' key in the Keychain, beside the live talks key.
+struct PortraitKey;
+
+impl KeyBox for PortraitKey {
+    fn get(&self) -> Result<Option<String>, String> {
+        keychain::get(keychain::PORTRAITS)
+    }
+    fn set(&self, key: &str) -> Result<(), String> {
+        keychain::set(keychain::PORTRAITS, key)
+    }
+    fn clear(&self) -> Result<(), String> {
+        keychain::clear(keychain::PORTRAITS)
+    }
+}
+
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[tauri::command]
-async fn call(engine: tauri::State<'_, Engine>, cmd: String, args: Value) -> Result<tauri::ipc::Response, String> {
+async fn call(
+    engine: tauri::State<'_, Engine>,
+    portraits: tauri::State<'_, Portraits>,
+    cmd: String,
+    args: Value,
+) -> Result<tauri::ipc::Response, String> {
     let host = engine.0.clone();
+    let studio = portraits.0.clone();
     tauri::async_runtime::spawn_blocking(move || {
+        if studio::owns(&cmd) {
+            let r = locked(&studio).call(&cmd, &args, |c, a| locked(&host).call(c, a));
+            return r.map(tauri::ipc::Response::new);
+        }
         let asked = Instant::now();
         let mut h = locked(&host);
         let waited = asked.elapsed();
@@ -220,10 +253,11 @@ fn update_log(line: &str) {
 fn follow_keychain(cmd: &str, args: &Value) -> Result<(), String> {
     if cmd == "ai_key_set" {
         let key = args.get("key").and_then(Value::as_str).unwrap_or("").trim();
-        keychain::set(key)
+        keychain::set(keychain::TALKS, key)
             .map_err(|e| format!("The key could not be saved in the Keychain, so it lasts until you quit AFM. ({e})"))
     } else {
-        keychain::clear().map_err(|e| format!("The saved key could not be removed from the Keychain. ({e})"))
+        keychain::clear(keychain::TALKS)
+            .map_err(|e| format!("The saved key could not be removed from the Keychain. ({e})"))
     }
 }
 
@@ -258,7 +292,7 @@ const QUIT: &str = "quit";
 
 /// Tauri's Mac menu with its Quit item replaced: the system's ends the program
 /// at once, ours closes the window, so the page asks about an open career
-/// first (app.js, `mayQuit`).
+/// first (app.js, `mayQuit`). The other ways out are in `quit.rs`.
 fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::default(app)?;
     if let Some(own) = menu.items()?.first().and_then(|m| m.as_submenu()) {
@@ -272,15 +306,20 @@ fn menu(app: &tauri::AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 fn main() {
     // The game's own process: the same program started again, never a window.
     let mut argv = std::env::args().skip(1);
-    if argv.next().as_deref() == Some("--game") {
-        let home = argv.next().map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
-        afm_game::host::serve_stdio(home, |_| {});
+    let mode = argv.next();
+    let mut folder = || argv.next().map(std::path::PathBuf::from).unwrap_or_else(afm_game::default_home);
+    match mode.as_deref() {
+        Some("--game") => afm_game::host::serve_stdio(folder(), |_| {}),
+        Some("--portraits") => studio::work(&folder()),
+        _ => {}
     }
     let home = afm_game::default_home();
     let exe = std::env::current_exe().expect("AFM's own program file");
+    let worker = vec!["--portraits".into(), home.clone().into()];
+    let studio = Arc::new(Mutex::new(Studio::new(exe.clone(), worker, &home, Box::new(PortraitKey))));
     let mut host = Host::new(exe, vec!["--game".into(), home.clone().into()], home);
     // The live talks key, saved in the Keychain, is handed to every game once.
-    match keychain::get() {
+    match keychain::get(keychain::TALKS) {
         Ok(Some(k)) => host.set_key(&k, true),
         Ok(None) => {}
         Err(e) => eprintln!("AFM: the Keychain would not give up the live talks key. {e}"),
@@ -289,6 +328,10 @@ fn main() {
     if let Err(e) = host.start() {
         eprintln!("AFM: the game did not start. {e}");
     }
+    // Portraits still waiting go on, once the Keychain gives up their key.
+    // Beside the window, which must not wait for that.
+    let first = studio.clone();
+    std::thread::spawn(move || locked(&first).wake());
     let mut builder = tauri::Builder::default();
     // Only the Mac has a menu bar.
     if cfg!(target_os = "macos") {
@@ -317,7 +360,19 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(Engine(Arc::new(Mutex::new(host))))
-        .invoke_handler(tauri::generate_handler![call, install_version, install_update])
+        .manage(Portraits(studio))
+        .invoke_handler(tauri::generate_handler![
+            call,
+            install_version,
+            install_update,
+            quit::quit_ready,
+            quit::quit_answer
+        ])
+        .setup(|_app| {
+            #[cfg(target_os = "macos")]
+            quit::watch(_app.handle());
+            Ok(())
+        })
         .run(tauri::generate_context!())
         .expect("AFM could not start");
 }

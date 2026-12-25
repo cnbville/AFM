@@ -329,6 +329,13 @@ pub struct Tactics {
     /// D3, `passing_down`), 0-1.
     #[serde(default)]
     pub pass_down: f64,
+    /// The passes the defense was told to expect (`repeat::watch`).
+    #[serde(default)]
+    pub watch: [Option<super::repeat::Watch>; 2],
+    /// The staff teaches the low block (option offense OP1): only an option
+    /// staff does (`option::cut`).
+    #[serde(default)]
+    pub cut: bool,
 }
 
 /// The men a plan keeps a usage promise to on one snap, by player index:
@@ -372,6 +379,8 @@ impl Default for Tactics {
             qb_legs: 0.0,
             feed_ref: None,
             pass_down: 0.0,
+            watch: [None; 2],
+            cut: false,
         }
     }
 }
@@ -769,6 +778,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             Motion::Jet => v2(0.0, -sgn * 0.85 * vm),
             Motion::Orbit => v2(0.0, sgn * 0.6 * vm),
             Motion::Across => v2(0.0, -sgn * 0.35 * vm),
+            // The option's slotback runs at the play from his side.
+            Motion::Tail => v2(0.0, -f.tail_side() * TAIL_PACE * vm),
             _ => agents[m].vel,
         };
     }
@@ -839,6 +850,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         lane: None,
         clock_run: s.clock_run,
         bites: Vec::new(),
+        sooner: [0.0; super::sim::MAX_AGENTS],
         triggers: Vec::new(),
         two_gap: s.two_gap,
         pass_down: s.tac.pass_down,
@@ -847,6 +859,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         gap_run: None,
         fake: None,
         read_key: None,
+        opt: None,
+        cuts: None,
         read_sit: false,
         rpo_key: None,
         rpo_fit: false,
@@ -866,6 +880,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         caught: -9.0,
         tend_memo: super::sim::tend_memo(),
         reach_memo: super::sim::reach_memo(),
+        ways: Default::default(),
+        ways_of: None,
     };
     // The CFL's fifth receiver reads as the tight end in a set without one.
     let find = |r: ORole| {
@@ -991,6 +1007,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     let level_read = super::rules::trait_norm(sim.level, Attr::PlayRecognition)
         - super::rules::trait_norm(crate::Level::FBS, Attr::PlayRecognition);
     let fooling = misdirection(s);
+    // Off the option's look the fake is the option itself: each man has his
+    // own runner to see to before he may leave him.
+    let flex_fake = fake && f.personnel == Personnel::Flex;
     for i in off_n..sim.agents.len() {
         let slot = slot_of[i].unwrap_or(DSlot::Mike);
         // Eyes in the backfield (individual practice): a lineman on a trap
@@ -1017,6 +1036,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         let base = 0.22 + 0.0075 * (100.0 - pr + level_read) + 0.12 * sim.rng.next() - 0.14 * downhill;
         let extra = if fake {
             (0.15 + 0.012 * (100.0 - pr) * sim.rng.next()) * sell * bite * (1.0 + 0.9 * downhill).max(0.1)
+                + if flex_fake { OPTION_HOLD * sell * bite } else { 0.0 }
         } else {
             0.0
         };
@@ -1030,7 +1050,12 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         let prep = 0.3 * (sim.player(i).prep as f64 - 1.0);
         let freeze = if jet && slot.is_lb() { 0.10 * bite } else { 0.0 };
         let new_job = JOB_READ * s.new_job.get(sim.agents[i].p).copied().unwrap_or(0.0) as f64;
-        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + 0.12 * tac.novelty + new_job).max(0.12);
+        // How new the call is, but the option's is in its own parts.
+        let fresh = match s.call.kind {
+            PlayKind::Run(rc) if rc.read_front() => 0.0,
+            _ => 0.12 * tac.novelty,
+        };
+        sim.agents[i].read_at = (base + extra + tend + slow + prep + freeze + fresh + new_job).max(0.12);
         // A drill is a throw and everyone knows it: no run to read.
         if s.drill != Drill::Team {
             sim.agents[i].read_at = 0.12;
@@ -1134,6 +1159,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // the wrong gap or comes late to the alley. Misdirection, motion and a
     // new idea cause more of it; discipline and knowing the front less
     // (proposed, not confirmed).
+    // On the triple option and the midline the defense's parts and who keeps
+    // his are the play's own (`option::set_up`): neither the misdirection
+    // nor how new the option is adds to them, so it isn't paid twice.
+    let read_front = matches!(s.call.kind, PlayKind::Run(rc) | PlayKind::Rpo(rc, _) if rc.read_front());
     let misdirect = matches!(
         s.call.kind,
         PlayKind::Run(rc) | PlayKind::Rpo(rc, _) if matches!(
@@ -1143,7 +1172,6 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 | RunConcept::BuckSweep
                 | RunConcept::ZoneRead
                 | RunConcept::SpeedOption
-                | RunConcept::TripleOption
                 | RunConcept::JetSweep
         )
     );
@@ -1163,7 +1191,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 + 0.003 * (10.0 - disc)
                 + if misdirect { 0.04 } else { 0.0 }
                 + if jet { 0.03 } else { 0.0 }
-                + 0.05 * tac.novelty
+                + if read_front { 0.0 } else { 0.05 * tac.novelty }
                 + JOB_MISFIT * s.new_job.get(sim.agents[i].p).copied().unwrap_or(0.0) as f64;
             let p = p * prep;
             if sim.rng.chance(clamp(p, 0.01, 0.35)) {
@@ -1180,6 +1208,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     let mut zone_read_keep = false;
     // The option (topic 1): the quarterback may still pitch to this man.
     let mut option_live = false;
+    let follow = s.call.kind == PlayKind::Run(RunConcept::QbPower)
+        && f.personnel == Personnel::Flex
+        && f.backfield == Backfield::UnderCenter;
     let mut pitch_man: Option<usize> = None;
     let mut throw_info: Option<(V2, usize, f64, f64, f64)> = None;
 
@@ -1555,6 +1586,13 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             sim.designed_run = true;
             let mesh = match (rc, f.backfield) {
                 (RunConcept::Sneak, _) => sim.agents[qb].pos,
+                // The option's ride: right behind the line, on the
+                // fullback's path.
+                (RunConcept::TripleOption, Backfield::UnderCenter) => v2(los - 2.4, by + 1.3 * dir),
+                (RunConcept::Midline, Backfield::UnderCenter) => v2(los - 2.4, by + 0.5 * dir),
+                (RunConcept::TripleOption, _) => v2(los - 4.0, by + 1.3 * dir),
+                (RunConcept::Midline, _) => v2(los - 4.0, by + 0.6 * dir),
+                (RunConcept::RocketToss, _) => v2(los - 5.0, by + 2.0 * dir),
                 (_, Backfield::UnderCenter) => v2(los - 4.0, by + 0.6 * dir),
                 (_, Backfield::Pistol) => v2(los - 4.6, by + 0.5 * dir),
                 (_, Backfield::Shotgun) => v2(los - 5.2, by + 0.4 * dir),
@@ -1567,6 +1605,12 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 RunConcept::Sneak => 0.0,
                 RunConcept::Draw => 1.5,
                 RunConcept::Toss => 0.45,
+                RunConcept::RocketToss => 0.4,
+                // The fullback in the flexbone lines up right behind the
+                // quarterback and hits it at once.
+                _ if f.personnel == Personnel::Flex && f.backfield == Backfield::UnderCenter => FLEX_MESH,
+                // From the gun he crosses the quarterback's face.
+                _ if rc.read_front() => GUN_MESH,
                 // Gap runs wait for the pullers (the counter step).
                 RunConcept::Power => {
                     if f.backfield == Backfield::UnderCenter {
@@ -1587,8 +1631,31 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     _ => 1.0,
                 },
             };
+            // The option's men (`option`): the fullback dives and a back
+            // trails for the pitch; with one back he dives and the slotback
+            // trails. The midline has no pitch.
+            let option = if rc.read_front() {
+                let trail = if find(ORole::FB).is_some() { find(ORole::RB) } else { motion_man };
+                find(ORole::FB).or_else(|| find(ORole::RB)).map(|dive| {
+                    let trail = trail.filter(|&k| k != dive && rc == RunConcept::TripleOption);
+                    (dive, trail)
+                })
+            } else {
+                None
+            };
             for i in 0..off_n {
                 let r = role_of[i].unwrap();
+                if let Some((dive, trail)) = option {
+                    if i == dive {
+                        sim.agents[i].job = Job::Handoff { aim: aim_pt, mesh, at: mesh_t };
+                        continue;
+                    }
+                    if Some(i) == trail {
+                        sim.agents[i].job = Job::PitchMan;
+                        pitch_man = trail;
+                        continue;
+                    }
+                }
                 sim.agents[i].job = match r {
                     ORole::QB => Job::Fake { to: mesh },
                     ORole::RB => Job::Handoff { aim: aim_pt, mesh, at: mesh_t },
@@ -1621,7 +1688,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 | RunConcept::OutsideZone
                 | RunConcept::ZoneRead
                 | RunConcept::Duo
-                | RunConcept::TripleOption => Some(false),
+                | RunConcept::TripleOption
+                | RunConcept::RocketToss => Some(false),
                 RunConcept::Power
                 | RunConcept::Counter
                 | RunConcept::BuckSweep
@@ -1630,14 +1698,21 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 | RunConcept::Iso => Some(true),
                 _ => None,
             };
-            // The zone read and the triple option (realism audit item 3,
-            // 2026-11-27): the line leaves the read key alone, and his plan
+            // The zone read (realism audit item 3, 2026-11-27): the line leaves the read key alone, and his plan
             // is to crash on the back or sit on the quarterback, sitting more
             // often the more the quarterback can hurt him.
-            if matches!(rc, RunConcept::ZoneRead | RunConcept::TripleOption) {
+            if rc == RunConcept::ZoneRead {
                 sim.read_key = read_key(&sim, off_n, &role_of, dir);
                 let crash = clamp(READ_CRASH - READ_CRASH_LEGS * s.tac.qb_legs, 0.05, 0.95);
                 sim.read_sit = !sim.rng.chance(crash);
+            }
+            // The option: who is read and who on defense has what
+            // (`option::set_up`), before the line is given its men.
+            if let Some((dive, trail)) = option {
+                super::option::set_up(&mut sim, s, off_n, &role_of, rc, dive, trail);
+            }
+            if s.tac.cut {
+                sim.cuts = super::option::cuts(&sim, s.rules.year);
             }
             // The RPO's read man and his plan (`rpo_plan`), before the line
             // is given its men: it leaves him to the read.
@@ -1647,7 +1722,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     rpo_plan(&mut sim, qb, tgt, off_n, &role_of, mesh_t);
                 }
             }
-            run_blocking(&mut sim, off_n, &role_of, rc, dir, pulls);
+            run_blocking(&mut sim, off_n, &role_of, rc, dir, pulls, f.personnel == Personnel::Flex);
             if let Some(look) = s.fake_punt {
                 return_jobs(&mut sim, s, off_n, &slot_of, &role_of, look);
             }
@@ -1666,6 +1741,18 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 if let Some(rb) = find(ORole::RB) {
                     sim.agents[rb].job = Job::RunBlock { target: None, pull: false };
                 }
+            }
+            // The rocket toss: the slotback in motion takes the pitch at
+            // full speed and the fullback leads him.
+            if rc == RunConcept::RocketToss
+                && let Some(m) = motion_man.filter(|_| f.motion == Motion::Tail)
+            {
+                sim.agents[m].job = Job::Handoff { aim: aim_pt, mesh, at: mesh_t };
+                if let Some(rb) = find(ORole::RB) {
+                    sim.agents[rb].job = Job::RunBlock { target: None, pull: true };
+                }
+                let q = sim.agents[qb].pos;
+                sim.agents[qb].job = Job::Fake { to: v2(q.x - 1.0, q.y + 0.5 * dir) };
             }
             // An RPO (topic 1): the line run-blocks, the receivers in the
             // throw run their routes.
@@ -2027,7 +2114,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     let me = sim.agents[i].pos;
                     let d = me.dist(mesh);
                     // A jet man arrives at full speed; a back times the mesh.
-                    let jet_man = Some(i) == motion_man && f.motion == Motion::Jet;
+                    let jet_man = Some(i) == motion_man && matches!(f.motion, Motion::Jet | Motion::Tail);
                     let cap = if jet_man { 1.0 } else { 0.7 };
                     if t < at && d > 0.3 {
                         let speed = (d / (at - t).max(DT)).min(sim.agents[i].vmax * cap);
@@ -2103,21 +2190,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             PlayKind::Run(rc) | PlayKind::Rpo(rc, _) => rc,
                             _ => RunConcept::InsideZone,
                         };
-                        if matches!(rc, RunConcept::ZoneRead | RunConcept::TripleOption) {
+                        if rc == RunConcept::ZoneRead {
                             zone_read_keep = read_option(&mut sim, qb, s.call.dir, off_n);
-                        }
-                        // The triple option's third phase: kept, the
-                        // quarterback attacks the edge with a pitch man.
-                        if zone_read_keep && rc == RunConcept::TripleOption {
-                            let pm = find(ORole::FB)
-                                .or_else(|| find(ORole::Slot))
-                                .or_else(|| find(ORole::TE))
-                                .filter(|&p| p != i);
-                            if let Some(pm) = pm {
-                                sim.agents[pm].job = Job::PitchMan;
-                                pitch_man = Some(pm);
-                                option_live = true;
-                            }
+                        } else if sim.opt.is_some() {
+                            zone_read_keep = super::option::keeps(&mut sim, qb);
                         }
                         if sim.read_key.is_some() {
                             sim.read_at = t;
@@ -2134,6 +2210,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // key when the key is wider than his aim.
                             sim.press = 0.0;
                             let d = s.call.dir;
+                            if let Some(o) = sim.opt.as_mut() {
+                                // The option goes the same way: he attacks
+                                // the next man out with the pitch outside
+                                // him, or on the midline ducks in behind
+                                // the block outside the man he read.
+                                o.live = o.pitch.is_some();
+                                aim = (!o.live).then(|| v2(los + 1.0, by + 2.2 * d));
+                                continue;
+                            }
                             let mut y = by - 6.0 * d;
                             if let Some(e) = sim.read_key {
                                 let ey = sim.agents[e].pos.y - KEEP_OUTSIDE * d;
@@ -2194,14 +2279,18 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         }
                         _ => {
                             let q = sim.agents[qb].pos;
-                            v2(q.x - 1.5, q.y + 4.5 * s.call.dir)
+                            if sim.opt.is_some() {
+                                super::option::trail_spot(&sim, qb, s.call.dir)
+                            } else {
+                                v2(q.x - 1.5, q.y + 4.5 * s.call.dir)
+                            }
                         }
                     };
                     sim.go_to(i, spot, 1.0);
                 }
                 Job::PassBlock { target } => {
                     let q = sim.agents[qb].pos;
-                    match target.filter(|&d| sim.agents[d].up(t) && sim.agents[d].engaged.is_none()) {
+                    match target.filter(|&d| sim.blockable(d) && sim.agents[d].engaged.is_none()) {
                         Some(d) => {
                             // He sets between the rusher and the quarterback and
                             // mirrors him (kick slide), matching his speed. He
@@ -2285,7 +2374,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             let mut near = Nearest::default();
                             for d in off_n..sim.agents.len() {
                                 let a = &sim.agents[d];
-                                if a.up(t)
+                                if sim.blockable(d)
                                     && matches!(a.job, Job::Rush { .. })
                                     && a.engaged.is_none()
                                     && sq_lt(a.pos.dist_sq(me), 4.5)
@@ -2310,6 +2399,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     .iter()
                                     .enumerate()
                                     .filter(|(_, e)| !e.over && e.pass && e.helper.is_none())
+                                    .filter(|(_, e)| sim.blockable(e.defender))
                                     // On the boot the line shows the run
                                     // away from the roll: a lineman with no
                                     // man of his own climbs to the second
@@ -2363,7 +2453,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 Job::RunBlock { target, pull } => {
                     let c = sim.carrier();
                     let combo = sim.agents[i].climb.is_some();
-                    match target.filter(|&d| sim.agents[d].up(t) && (sim.agents[d].engaged.is_none() || combo)) {
+                    match target.filter(|&d| sim.blockable(d) && (sim.agents[d].engaged.is_none() || combo)) {
                         Some(d) => {
                             let dp = sim.agents[d].pos;
                             // Get between him and the ball.
@@ -2403,9 +2493,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // From `me` on the square (`sq_lt`): the steer
                             // set his velocity, not his spot, so it is the
                             // same distance and the same answer.
-                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach)
-                                && sim.lands_block(i, d, ball)
-                            {
+                            let there = sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach;
+                            if there && run_play && super::option::cut(&mut sim, i, d) {
+                                continue;
+                            }
+                            if there && sim.lands_block(i, d, ball) {
                                 sim.engage(i, d, false);
                                 // A double team already full: he goes on to
                                 // his linebacker.
@@ -2436,11 +2528,12 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                     // was the unblocked end behind him, and the
                                     // center turned round and ran back at him.
                                     let ahead = !(rpo_hold && is_line(sim.agents[i].label)) || a.pos.x > me.x;
-                                    if a.up(t)
+                                    if sim.blockable(d)
                                         && a.engaged.is_none()
                                         && a.pos.x > ballx - 1.0
                                         && ahead
                                         && Some(d) != sim.read_key
+                                        && sim.opt.as_ref().is_none_or(|o| !o.live || Some(d) != o.second)
                                         && (handoff_done || Some(d) != sim.rpo_key)
                                     {
                                         let sq = a.pos.dist_sq(me);
@@ -2641,13 +2734,23 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         }
 
         // ---- the option pitch: the quarterback reads the man on the edge
-        if option_live
+        let veer = sim.opt.as_ref().is_some_and(|o| o.live);
+        if (option_live || veer)
             && let Some(pm) = pitch_man
             && sim.carrier() == Some(qb)
             && !sim.dead
             && t > 0.4
         {
-            match option_pitch(&mut sim, qb, pm, s.call.dir, off_n) {
+            let read = if veer {
+                super::option::pitch_read(&mut sim, qb, off_n)
+            } else {
+                option_pitch(&mut sim, qb, pm, s.call.dir, off_n)
+            };
+            if let Some(o) = sim.opt.as_mut().filter(|_| read.is_some()) {
+                o.live = false;
+                o.pitched_at = if read == Some(true) { t } else { 0.0 };
+            }
+            match read {
                 Some(true) => {
                     option_live = false;
                     sim.agents[qb].job = Job::RunBlock { target: None, pull: false };
@@ -2704,6 +2807,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.ball = Ball::Dead(me);
             } else if s.call.laterals && sim.agents[c].side == 0 && lateral(&mut sim, c) {
                 // The ball went back to a teammate, or is on the ground.
+            } else if c == qb && sim.opt.as_ref().is_some_and(|o| o.live) {
+                super::option::attack(&mut sim, qb);
+            } else if c == qb && follow && t < FOLLOW_STEP {
+                // The follow from under center: he opens up and gets behind
+                // the fullback before he turns up.
+                let to = v2(los - 3.2 * sim.goal, by + 1.4 * s.call.dir) - sim.agents[qb].pos;
+                let vm = sim.agents[qb].vmax * 0.6;
+                sim.steer(qb, to.norm().scale(vm));
             } else if s.hurry && sim.agents[c].side == 0 {
                 hurry_run(&mut sim, c);
             } else {
@@ -3284,10 +3395,17 @@ const FORCE_WIDE: f64 = 4.0;
 /// of 10-19 (46.8%), and 11% of the runs that reached 10 went on to 20 (real
 /// 21.8%, nflverse 2024). Sizes measured with `sim.rs`'s `SHUFFLE`,
 /// `SQUARE_UP` and `CARRY_PACE` on the NFL test league (proposed, not
-/// confirmed).
+/// confirmed). The alley was still 9.75 yards deep and came at 0.85 of his
+/// speed once the back was 4.75 past the line, so too many runs reached 8 to
+/// 12 yards and died there on a man waiting for them (college long runs,
+/// 2026-12-24: 10 or more on 12.4% of the backs' runs on a world's NFL clubs
+/// in October, real 10.4%). Now he runs the alley as a real one does: he
+/// fits at 7.75, attacks once the back is 2.75 past the line and comes at
+/// full speed (10 or more 10.5%). The run he misses has fewer men behind it
+/// (`sim.rs`, `REACT`).
 const FIT_LAST: (f64, f64, f64) = (7.0, 13.0, 0.3);
 const FIT_AWAY: (f64, f64, f64) = (6.5, 12.0, 0.4);
-const FIT_ALLEY: (f64, f64, f64) = (4.75, 9.75, 0.85);
+const FIT_ALLEY: (f64, f64, f64) = (2.75, 7.75, 1.0);
 const FIT_DOWNHILL: f64 = 0.1;
 /// A back rolled down into the box comes to his fit at this share.
 const BOX_SHARE: f64 = 0.6;
@@ -3532,11 +3650,40 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
         s.defense.iter().any(|(d, _)| *d == DSlot::NT) && s.defense.iter().filter(|(d, _)| d.is_line()).count() == 3;
     // The front's techniques (topic 1): where each lineman shades.
     let look = s.dcall.front;
+    let flex = s.call.formation.personnel == Personnel::Flex;
+    let five = s.defense.iter().filter(|(d, _)| d.is_line()).count() >= 5;
+    // Both edges manned without the strong safety: he's the extra man, over
+    // to the side the slotback's motion points at.
+    let extra = five || s.defense.iter().any(|(d, _)| *d == DSlot::DCB);
+    let roll = if s.call.formation.motion == Motion::Tail { -s.call.formation.tail_side() } else { st };
     s.defense
         .iter()
         .map(|(d, di)| {
             // A yard further off in the CFL.
             let dl = los + 0.9 + s.rules.code.line_off;
+            // Against the flexbone (option offense OP1) both edges get a man
+            // outside the slotback, whoever he is, the linebackers sit over
+            // the guards and the safeties play the alleys from eight yards:
+            // somebody for the dive, the quarterback and the pitch on either
+            // side. Five on the line stand their ends out there and put the
+            // two beside the nose on the tackles (proposed, not confirmed).
+            if flex {
+                let left = if matches!(d, DSlot::LE | DSlot::DTL) { 1.0 } else { -1.0 };
+                match d {
+                    DSlot::LE | DSlot::RE if five => return v2(dl, by + left * (FLEX_EDGE - 0.3)),
+                    DSlot::DTL | DSlot::DTR if five => return v2(dl, by + left * 3.1),
+                    DSlot::Sam | DSlot::NCB => return v2(los + 3.5, by + st * FLEX_EDGE),
+                    DSlot::DCB => return v2(los + 3.5, by - st * FLEX_EDGE),
+                    DSlot::Mike => return v2(los + 4.5, by + st * 1.2),
+                    DSlot::Will => return v2(los + 4.5, by - st * 1.6),
+                    DSlot::SS if two_high => return v2(los + 8.0, by + st * 6.0),
+                    DSlot::FS if two_high => return v2(los + 8.0, by - st * 6.0),
+                    DSlot::SS if extra => return v2(los + 7.0, by + roll * 3.0),
+                    DSlot::SS => return v2(los + 4.5, by - st * FLEX_EDGE),
+                    DSlot::FS => return v2(los + 11.0, by),
+                    _ => {}
+                }
+            }
             match d {
                 DSlot::LE | DSlot::RE => {
                     let side = if *d == DSlot::LE { 1.0 } else { -1.0 };
@@ -4070,6 +4217,7 @@ fn assign_defense(
             }
         }
     }
+    sit_on_play(sim, s, roles, off_n);
     // Bunch and stack (topic 1): stacked receivers pick man defenders off
     // each other, unless the defenders banjo (switch by an in-out rule),
     // which smart ones do. A man trailing a receiver in motion across starts
@@ -5156,7 +5304,7 @@ const SHOW_SET: f64 = 0.5;
 /// The man the quarterback reads, whom the blocking leaves alone: the zone
 /// read's end, or the RPO's man in conflict.
 fn read_man(sim: &Sim, i: usize) -> bool {
-    Some(i) == sim.read_key || Some(i) == sim.rpo_key
+    Some(i) == sim.read_key || Some(i) == sim.rpo_key || sim.opt.as_ref().is_some_and(|o| o.second == Some(i))
 }
 
 fn is_line(label: &str) -> bool {
@@ -5165,7 +5313,7 @@ fn is_line(label: &str) -> bool {
 
 /// Run blocking by scheme (topic 3): zone linemen take the man in their
 /// play-side gap or climb to a linebacker; gap schemes down-block and pull.
-fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunConcept, dir: f64, pulls: u8) {
+fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunConcept, dir: f64, pulls: u8, flex: bool) {
     let n = sim.agents.len();
     let mut line: Vec<usize> = (0..off_n)
         .filter(|&i| roles[i].is_some_and(|r| r.is_line() || matches!(r, ORole::TE | ORole::TE2 | ORole::TE3)))
@@ -5177,11 +5325,20 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
         .filter(|&i| {
             sim.agents[i].pos.x >= sim.los + 2.5
                 && sim.agents[i].pos.x < sim.los + 8.0
-                && Some(i) != sim.rpo_key
+                && !read_man(sim, i)
                 && (sim.agents[i].pos.y - sim.agents[0].pos.y).abs() < 9.0
         })
         .collect();
     let mut taken = vec![false; n];
+    // The option's two men read are nobody's block, and its backs have
+    // their own jobs.
+    let (mut runs, opt) = ([None; 2], sim.opt.is_some());
+    if let Some(o) = sim.opt.as_ref() {
+        runs = [Some(o.dive), o.pitch];
+        for k in [sim.read_key, o.second].into_iter().flatten() {
+            taken[k] = true;
+        }
+    }
     // Pullers: backside guard (and tackle on counter, both guards on buck sweep).
     let mut pullers: Vec<usize> = Vec::new();
     if pulls > 0 {
@@ -5231,8 +5388,9 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
             sim.agents[b].job = Job::RunBlock { target: t, pull: false };
             continue;
         }
-        // The end man of the line also takes a man lined up outside him.
-        let end = b == line[0];
+        // The end man of the line also takes a man lined up outside him,
+        // but the flexbone's slotback has the edge.
+        let end = b == line[0] && !flex;
         let gap = |d: usize, sim: &Sim| {
             let dy = (sim.agents[d].pos.y - y) * dir;
             if pulls > 0 {
@@ -5273,7 +5431,13 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
     // confirmed).
     let combos = match rc {
         RunConcept::InsideZone | RunConcept::ZoneRead | RunConcept::Duo | RunConcept::Draw => 2,
-        RunConcept::OutsideZone | RunConcept::Power | RunConcept::Counter | RunConcept::Iso => 1,
+        RunConcept::OutsideZone
+        | RunConcept::Power
+        | RunConcept::Counter
+        | RunConcept::Iso
+        | RunConcept::TripleOption
+        | RunConcept::Midline
+        | RunConcept::RocketToss => 1,
         _ => 0,
     };
     let mut made = 0;
@@ -5316,6 +5480,9 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
     }
     // Fullback leads to the first linebacker; receivers stalk the man on them.
     for i in 0..off_n {
+        if opt && runs.contains(&Some(i)) {
+            continue;
+        }
         match roles[i] {
             Some(ORole::FB) => {
                 let t = second.iter().copied().filter(|&d| !taken[d]).min_by(|&a, &c| {
@@ -5329,14 +5496,39 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
                 sim.agents[i].job = Job::RunBlock { target: t, pull: true };
             }
             Some(ORole::X | ORole::Z | ORole::Slot | ORole::Slot2 | ORole::Slot3) => {
-                let me = sim.agents[i].pos;
+                let (me, by) = (sim.agents[i].pos, sim.agents[0].pos.y);
                 // A receiver stalks a man off the line, never a down
                 // lineman: he took the nearest man, a defensive end too, and
                 // lost (minor bug 164).
                 let t = (off_n..n)
                     .filter(|&d| !taken[d] && sim.agents[d].pos.dist(me) < 9.0)
-                    .filter(|&d| !matches!(sim.agents[d].label, "DE" | "DT") && sim.agents[d].pos.x >= sim.los + 1.5)
+                    .filter(|&d| {
+                        let a = &sim.agents[d];
+                        let edge = flex && (a.pos.y - by).abs() > 4.5;
+                        edge || !matches!(a.label, "DE" | "DT") && a.pos.x >= sim.los + 1.5
+                    })
                     .min_by(|&a, &c| sim.agents[a].pos.dist(me).total_cmp(&sim.agents[c].pos.dist(me)));
+                // The flexbone's slotbacks are backs in the box's edge: on an
+                // inside run the one to the play folds in on the linebacker
+                // at the hole, on the midline and the quarterback's follow
+                // with the lineman already going to him (option offense
+                // OP1).
+                let fold = flex
+                    && (me.y - sim.agents[0].pos.y) * dir > 0.0
+                    && matches!(roles[i], Some(ORole::Slot | ORole::Slot2))
+                    && !matches!(rc, RunConcept::TripleOption | RunConcept::RocketToss);
+                let hole = v2(sim.los + 3.5 * sim.goal, sim.agents[0].pos.y + 2.0 * dir);
+                let near = |d: &usize| sim.agents[*d].pos.dist(hole) < 4.0;
+                let t = if fold {
+                    let two = matches!(rc, RunConcept::Midline | RunConcept::QbPower);
+                    let pick = |free: bool| {
+                        (second.iter().copied().filter(near).filter(|&d| !free || !taken[d]))
+                            .min_by(|&a, &c| sim.agents[a].pos.dist(hole).total_cmp(&sim.agents[c].pos.dist(hole)))
+                    };
+                    pick(true).or_else(|| if two { pick(false) } else { None }).or(t)
+                } else {
+                    t
+                };
                 if let Some(d) = t {
                     taken[d] = true;
                 }
@@ -5835,10 +6027,9 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
     // The same tests on the squared distances (`sq_lt`) and the same pick as
     // `min_by` on his distance (`Nearest`): roots only where they decide
     // (world speed lane). Every test is pure, so the order is free.
-    let t = sim.t;
     let mut near = Nearest::default();
     for (d, a) in sim.agents.iter().enumerate() {
-        if a.side == side || !a.up(t) || a.engaged.is_some() {
+        if a.side == side || a.engaged.is_some() || !sim.blockable(d) {
             continue;
         }
         let dp = a.pos;
@@ -6219,15 +6410,31 @@ fn late_on_slide(sim: &mut Sim, c: usize) {
 /// tells its end to squeeze and play the quarterback when he can hurt them
 /// and to take the back when he can't. Proposed, not confirmed.
 const READ_CRASH: f64 = 0.3;
-const READ_CRASH_LEGS: f64 = 0.008;
+pub(super) const READ_CRASH_LEGS: f64 = 0.008;
 /// Seconds after the snap the read key shows his plan, crash or sit: his
 /// first step is the quarterback's read at the mesh. Proposed, not
 /// confirmed.
-const READ_SHOW: f64 = 0.1;
+pub(super) const READ_SHOW: f64 = 0.1;
 /// Yards behind the line he crashes to, flat down it on the back's path: a
 /// deeper crash put him in the quarterback's path, so a keep against a
 /// crash lost ground on one carry in five. Proposed, not confirmed.
 const READ_CRASH_DEPTH: f64 = 0.5;
+/// The tail man's speed at the snap, a share of his top speed, and when the
+/// flexbone's fullback gets the ball under center (option offense OP1;
+/// proposed, not confirmed).
+const TAIL_PACE: f64 = 0.7;
+const FLEX_MESH: f64 = 0.7;
+/// When the ball is in the fullback's belly on the option from the gun, and
+/// how much longer a fake off the flexbone holds a man than any other
+/// (seconds, before the seller's hands and his own discipline).
+const GUN_MESH: f64 = 0.85;
+const OPTION_HOLD: f64 = 0.4;
+/// How long the quarterback takes to get behind his fullback on the follow
+/// from under center, seconds (proposed, not confirmed).
+const FOLLOW_STEP: f64 = 0.6;
+/// How far from the ball the edge men line up against the flexbone, a yard
+/// and a half outside the slotback.
+const FLEX_EDGE: f64 = 5.8;
 /// Yards outside the read key the quarterback aims when he keeps it, when
 /// the key is wider than his own aim.
 const KEEP_OUTSIDE: f64 = 2.5;
@@ -6236,7 +6443,7 @@ const KEEP_OUTSIDE: f64 = 2.5;
 /// `SELL_PER_POINT`, a point either way): a man who crashed keeps on his
 /// course after a keep, a man who sat stays home after a handoff, until he
 /// sees who has it. Proposed, not confirmed.
-const MESH_HOLD: f64 = 0.35;
+pub(super) const MESH_HOLD: f64 = 0.35;
 
 /// The zone read's read key: the first man on the line outside the last
 /// blocker on the backside (the backside tackle, or a tight end beyond
@@ -6344,7 +6551,7 @@ fn rpo_plan(sim: &mut Sim, qb: usize, tgt: usize, off_n: usize, roles: &[Option<
 
 /// How well the quarterback sells the mesh, about his level's typical
 /// starter (Ball Handling).
-fn mesh_sell(sim: &Sim, qb: usize) -> f64 {
+pub(super) fn mesh_sell(sim: &Sim, qb: usize) -> f64 {
     let typ = sim.typical_passer(Attr::BallHandling);
     (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).exp()
 }
@@ -6766,6 +6973,9 @@ const AIM_DEEP: f64 = 0.014;
 const DEEP_FROM: f64 = 20.0;
 const DEEP_JUDGE: f64 = 0.35;
 const DEEP_EASE: f64 = 0.2;
+/// How much more a long ball misses along its line for the air under it, for
+/// the league's typical starting passer (`throw`).
+const AIR_MISS: f64 = 0.25;
 
 /// Man coverage within a level: the man defender's reaction lag, seconds a
 /// point of Man Coverage about his level's typical starter at his position.
@@ -8483,9 +8693,29 @@ const MPH_A_YARD_A_SECOND: f64 = 2.045;
 /// 74 in the NFL (proposed, not confirmed).
 const GRAVITY_YARDS: f64 = 9.81 / 0.9144;
 
-fn ball_speed(arm: f64, dist: f64) -> f64 {
+/// A deep ball is dropped over the coverage, not driven on a line: from
+/// `ARC_FROM` yards from him, fully by `ARC_FULL`, he throws it no flatter
+/// than `DEEP_ARC` degrees, so an arm that could drive it takes speed off
+/// it (43 yards at 50 mph, not the 58 a typical NFL starter's arm has; NFL
+/// passers throw 45 to 50 mph over a game and 54 to 58 at best,
+/// `docs/research/throw-speed.md`). A weaker arm needs the arc to get it
+/// there at all, so college balls barely change and high school's not at all. Every
+/// NFL deep ball used to come out at his best speed, about 20 degrees up,
+/// and was there before the coverage could close (the NFL scoring lane,
+/// 2026-12-25; proposed, not confirmed).
+const DEEP_ARC: f64 = 25.0;
+const ARC_FROM: f64 = 25.0;
+const ARC_FULL: f64 = 35.0;
+
+pub(crate) fn ball_speed(arm: f64, dist: f64) -> f64 {
     let map = (BALL_MPH_AT_54 + (arm - 54.0) / BALL_POINTS_A_MPH) / MPH_A_YARD_A_SECOND;
-    map.max((GRAVITY_YARDS * dist).sqrt())
+    let map = map.max((GRAVITY_YARDS * dist).sqrt());
+    if dist <= ARC_FROM {
+        return map;
+    }
+    let arc = (GRAVITY_YARDS * dist / (2.0 * DEEP_ARC).to_radians().sin()).sqrt();
+    let share = ((dist - ARC_FROM) / (ARC_FULL - ARC_FROM)).min(1.0);
+    map + share * (arc - map).min(0.0)
 }
 
 /// How open a receiver will be when the ball gets there: the gap the
@@ -8943,23 +9173,22 @@ fn throw(
     // Depth is judged less well once the ball needs air under it: the miss
     // along the line grows from `DEEP_FROM` yards downfield and levels off
     // (`deep_judge`; a long throw across the field is not a deep ball). A
-    // deep ball needs the arm too: past 20 yards of flight, fully from 30, a
-    // weaker arm than the typical NFL starter's has to put more air under
-    // it, and a stronger one less, 1% of the miss a point. A ball's flight is
-    // the same at every level, so his arm is read against one passer, not
-    // his level's (a typical FBS starter's 62 misses a 30-yard ball 25%
-    // wider along its line than a typical pro's 87). Read against each
-    // level's own starter, the college game lost its real gap to the pros:
-    // the FBS test league completed 2.2 points fewer passes than the NFL's
-    // and gained 0.54 yards an attempt more (real 3.9 fewer and 0.24 more);
-    // read against the pro it is 3.5 and 0.20 (the throw's miss lane,
-    // 2026-12-08; it was 1.1 × the gap to a 75 past 25 yards of flight).
+    // deep ball needs the arm too: past 20 yards of flight, fully from 30,
+    // the ball his level's typical starter puts air under misses `AIR_MISS`
+    // more along its line, and a stronger arm than his league's typical
+    // starter's takes 1% of the miss a point off it, a weaker one adds it.
+    // It was read against the typical NFL starter's arm at every level, who
+    // had none of it because he drove the ball flat; he throws it with the
+    // same arc now (`DEEP_ARC`), so it misses as a college starter's does.
+    // Off-target NFL deep balls were too few: 26% of those 20 to 30 yards
+    // past the line fell with nobody's hand on them, FTN charting 38% (the
+    // NFL scoring lane, 2026-12-25; proposed, not confirmed).
     // A Hail Mary is thrown up to a spot among his men, not to one man on
     // the run, so its depth is no harder than its line (engine gaps item 15).
     let judge = if s.call.hail { 1.0 } else { deep_judge(down) };
-    let arm = super::synthetic::typical_starter(crate::player::Level::NFL, Position::QB, Attr::ArmStrength);
+    let arm = sim.typical_passer(Attr::ArmStrength);
     let ramp = clamp((dist - 20.0) / 10.0, 0.0, 1.0);
-    let deep = judge * (1.0 + ramp * (clamp(1.0 + 0.01 * (arm - power), 0.8, 1.4) - 1.0));
+    let deep = judge * (1.0 + ramp * (AIR_MISS + 0.01 * (arm - power)).clamp(0.05, 0.6));
     let e1 = sd * deep * gauss(sim.rng);
     let e2 = sd * gauss(sim.rng);
     let mut to = target + along.scale(e1) + across.scale(e2);
@@ -9950,6 +10179,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         sim.steer(i, (spot - me).norm().scale(vm));
         return;
     }
+    // His part of the option until he sees where the ball went.
+    if super::option::play_duty(sim, i, qb) {
+        return;
+    }
     // Once the ball is caught or handed off and he has seen it, he chases.
     if let Some(c) = carrier {
         let handed = c != qb || pass.as_ref().is_some_and(|p| p.scramble || p.broken);
@@ -10503,7 +10736,11 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
         return None;
     }
     let lean = sim.lean(i, Tend::JumpRoutes);
-    if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean), 0.0, 0.9) {
+    // Told to expect a route, he goes for it more, and guesses right when it
+    // is the one he gets (`repeat`).
+    let told = sim.sooner[w];
+    let eager = JUMP_TOLD * told.abs();
+    if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean) * (1.0 + eager), 0.0, 0.9) {
         return None;
     }
     let antic = sim.agents[i].a(Attr::Anticipation);
@@ -10520,7 +10757,11 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
     let fooled_by = s.tac.double_moves > 0.0 || sim.fake.is_some() || is_rpo_half(p.concept);
     let peeks = if fooled_by { sim.craft_at(i, crate::craft::Craft::Peeks) } else { 0.0 };
     let antic = antic + stare + bait + peeks;
-    let p_right = clamp(0.35 + 0.012 * (antic - 60.0) + 0.006 * (pr - 60.0) - 0.25 * s.tac.double_moves, 0.1, 0.9);
+    let p_right = clamp(
+        0.35 + 0.012 * (antic - 60.0) + 0.006 * (pr - 60.0) - 0.25 * s.tac.double_moves + JUMP_RIGHT * told,
+        0.1,
+        0.9,
+    );
     let right = play_draw(sim, i, 2) < p_right;
     let id = sim.agents[i].id;
     if sim.notes.tend.jump.is_none() {
@@ -10547,6 +10788,93 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
         *settle = false;
     }
     Some(guess)
+}
+
+/// How much more often a man jumps a route he was told to expect, and how
+/// much more often he is right, a second sooner that he reads it
+/// (`repeat::sooner`; proposed, not confirmed).
+const JUMP_TOLD: f64 = 10.0;
+const JUMP_RIGHT: f64 = 2.0;
+
+/// Seconds sooner (below nothing, later) defender `d` reads receiver `r`'s
+/// route from the plays the staff told him to expect (`repeat`): a man who
+/// knows the game makes more of it, and is fooled by less.
+fn told(sim: &Sim, d: usize, r: usize) -> f64 {
+    let x = sim.sooner[r];
+    if x == 0.0 {
+        return 0.0;
+    }
+    let ts = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::PlayRecognition);
+    let knows = clamp((sim.agents[d].a(Attr::PlayRecognition) - ts) / 40.0, -0.6, 0.6);
+    x * if x > 0.0 { 1.0 + knows } else { 1.0 - knows }
+}
+
+/// Where a zone defender plays receiver `r`, and the way he takes him to be
+/// going, when he reads him `lead` seconds ahead (below nothing, behind)
+/// and was `told` his route: he reads the break that much sooner, and on
+/// the straight part he stays where he always plays it, as a man defender's
+/// mirror does. Told wrong, he goes on the old way that much longer.
+/// (Reading the straight part sooner too ran a deep man five yards deeper
+/// and opened the curl and the dig in front of him.)
+fn read_told(sim: &Sim, trail: &Trails, r: usize, lead: f64, told: f64) -> (V2, V2) {
+    let at = lead + told;
+    let (p, v) = if at < 0.0 && trail.ticks > 0 {
+        trail.at(trail.ticks - 1 - ((-at / DT).round() as usize).min(trail.ticks - 1), r)
+    } else {
+        let (p, dir) = route_ahead(sim, r, at.max(0.0));
+        (p, dir.scale(sim.agents[r].vel.len()))
+    };
+    (p - v.scale(told), v)
+}
+
+/// The plays the defense was told to expect (`repeat::watch`): how much
+/// sooner it reads each receiver's route, and the help that shades to where
+/// the play has hurt it. The deep man nearest the receiver who did it leans
+/// across to him (a bracket you ordered on him already does), and the
+/// underneath man nearest where he would break leans there.
+fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
+    use super::repeat::{HELP_DEEP, HELP_NEAR, HELP_UNDER, sooner};
+    let (PlayKind::Pass(c) | PlayKind::Rpo(_, c)) = s.call.kind else { return };
+    if s.tac.watch.iter().all(|w| w.is_none()) {
+        return;
+    }
+    let f = s.call.formation;
+    let concept = pass_concept(c);
+    for i in 0..off_n {
+        if let Some(r) = roles[i] {
+            sim.sooner[i] = sooner(&s.tac.watch, &f, r, route_in(concept, &f, r));
+        }
+    }
+    for w in s.tac.watch.iter().flatten() {
+        let Some(b) = w.man.and_then(|p| (0..off_n).find(|&k| sim.agents[k].p == p)) else { continue };
+        let Some(role) = roles[b] else { continue };
+        let at = sim.agents[b].pos;
+        let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
+        let (pts, _) = route_in(&PASS_CONCEPTS[w.concept as usize], &f, role).points(at, s.los, out);
+        let Some(&brk) = pts.first() else { continue };
+        let near = |sim: &Sim, is_deep: bool, to: V2| {
+            (off_n..sim.agents.len())
+                .filter_map(|i| match sim.agents[i].job {
+                    Job::Zone { deep, spot, .. } if deep == is_deep => {
+                        Some((i, (spot.y - to.y).abs() + (spot.x - to.x).abs() * (!is_deep) as u8 as f64))
+                    }
+                    _ => None,
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+        };
+        if s.tac.bracket != w.man
+            && let Some((h, _)) = near(sim, true, at)
+            && let Job::Zone { spot, .. } = &mut sim.agents[h].job
+        {
+            spot.y += HELP_DEEP * w.sure * (at.y - spot.y);
+        }
+        if let Some((h, d)) = near(sim, false, brk)
+            && let Job::Zone { spot, .. } = &mut sim.agents[h].job
+        {
+            let pull = HELP_UNDER * w.sure * (-(d / HELP_NEAR).powi(2)).exp();
+            *spot = *spot + (brk - *spot).scale(pull);
+        }
+    }
 }
 
 /// A route jumper who guessed wrong keeps going for the break he guessed
@@ -10576,7 +10904,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // As it goes he sits on the break sooner.
             let open = clamp((end_line() - sim.agents[target].pos.x - 1.0) / END_LINE_ROOM, 0.0, 1.0);
             let shut = 1.0 - open;
-            let lag = lag - END_LINE_SIT * shut;
+            let lag = lag - END_LINE_SIT * shut - told(sim, i, target);
             // He mirrors where he last saw his man going (topic 2): when the
             // receiver breaks, he is late by his reaction time.
             let now = sim.agents[target].vel.len();
@@ -10683,7 +11011,10 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 // far ahead, or a beat behind him, where the man was and the
                 // way he was going then, not his break since.
                 let lead_r = if deep { lead - zone_stem(sim, i, r) } else { 0.0 };
-                let (ap, av) = if lead_r < 0.0 && trail.ticks > 0 {
+                let told = if deep { told(sim, i, r) } else { 0.0 };
+                let (ap, av) = if told != 0.0 {
+                    read_told(sim, trail, r, lead_r, told)
+                } else if lead_r < 0.0 && trail.ticks > 0 {
                     let k = ((-lead_r / DT).round() as usize).min(trail.ticks - 1);
                     trail.at(trail.ticks - 1 - k, r)
                 } else if lead_r != 0.0 {
@@ -10825,7 +11156,14 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
-                let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };
+                let told = told(sim, i, r);
+                let (rp, rv) = if told != 0.0 {
+                    read_told(sim, trail, r, -lag, told)
+                } else if n > 0 {
+                    trail.at(n - 1 - k, r)
+                } else {
+                    (sim.agents[r].pos, sim.agents[r].vel)
+                };
                 let under = rp + (q - rp).norm().scale(1.3);
                 let lim = width / 2.0 + 3.0;
                 let floor = if rp.x > s.los + 3.5 { s.los } else { (spot.x - 3.0).max(s.los + 2.0) };
@@ -11660,6 +11998,8 @@ const OPI_HELP: f64 = 0.3;
 /// (2026-12-22, it was 0.05 + air / 32): the deep men who came to play
 /// closer to the ball since had already put balls of 21 yards and more at
 /// 1.4 times real's flags a target, and a corner on the hip who turns for
-/// the ball is at it more often still. Proposed, not confirmed.
+/// the ball is at it more often still. The push-off was 0.032 until its
+/// typical man was the league's own (`Crew::standard`). Proposed, not
+/// confirmed.
 const PI_DEPTH: (f64, f64) = (0.17, 66.0);
-const OPI_BASE: f64 = 0.032;
+const OPI_BASE: f64 = 0.028;

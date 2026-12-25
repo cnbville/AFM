@@ -31,8 +31,9 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
+use crate::world::bar::Rung;
 use crate::world::coach::{Employer, Group, Role};
-use crate::world::staff::deals;
+use crate::world::staff::{deals, moves};
 
 pub const PROMISE_CALLING: u8 = 1;
 pub const PROMISE_TITLE: u8 = 2;
@@ -43,18 +44,19 @@ pub const PROMISE_ASSISTANT: u8 = 8;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ClauseTerm {
     /// 1 his side top 25 in points (top 10 in the NFL), 2 the postseason
-    /// (a bowl, the playoffs), 3 a player from his room drafted.
+    /// (a bowl or the playoff, the playoffs below the FBS), 3 a player from his room drafted.
     pub mark: u8,
     /// 1 a 15% raise, 2 a year added.
     pub reward: u8,
 }
 
 impl ClauseTerm {
-    pub fn words(self, nfl: bool) -> String {
+    /// `fbs` for a coach at an FBS school, the only level that plays bowls.
+    pub fn words(self, nfl: bool, fbs: bool) -> String {
         let mark = match self.mark {
             1 if nfl => "his side top 10 in points",
             1 => "his side top 25 in points",
-            2 if nfl => "a playoff berth",
+            2 if !fbs => "a playoff berth",
             2 => "a bowl",
             _ => "a player from his room drafted",
         };
@@ -141,7 +143,11 @@ pub fn lowball_line(w: &World, c: usize, asked: f64) -> f64 {
 /// (`persona::haggle::moved`): his ask is the market's, his family's price
 /// is his own. His pace: his ambition slows him (a coach's greed), the
 /// step up your job is for him and his patience in these talks speed him.
+/// None at a high school, whose pay the district sets.
 pub fn haggle(w: &World, c: usize, role: Role, t: &Terms) -> Option<Haggle> {
+    if let Some(Team::High(_)) = Team::seat(w) {
+        return None;
+    }
     let now_pay = talk(w, c).and_then(|k| k.counter.map(|x| x.0)).unwrap_or_else(|| pay_now(w, c)).max(pay_now(w, c));
     let mut bare = t.clone();
     bare.salary = 0.0;
@@ -306,9 +312,13 @@ pub fn pay_now(w: &World, c: usize) -> f64 {
 /// unless it's a step up. A man new to your level or the rung asks from
 /// what he has been paid, as far as he hasn't proven himself for it
 /// (`staff::pay::newcomer`; before, a high school coach asked a proven
-/// SEC coordinator's $1.8M).
+/// SEC coordinator's $1.8M). A high school job pays what the district says
+/// (`hs_assistants::set_pay`): there is nothing to ask for.
 pub fn ask(w: &World, c: usize, role: Role) -> f64 {
     let Some(team) = Team::seat(w) else { return 0.0 };
+    if let Team::High(h) = team {
+        return (crate::world::hs_assistants::set_pay(w, h, c, role) / 1000.0).round() * 1000.0;
+    }
     let co = &w.coaches[c];
     let base = crate::world::staff::salary(w, team.employer(), role);
     let employed = co.job.is_some();
@@ -371,6 +381,17 @@ pub struct Weigh {
     pub cant_say_no: bool,
 }
 
+impl Weigh {
+    /// What weighs most against it for him, in words.
+    pub fn against(&self) -> String {
+        self.parts
+            .iter()
+            .filter(|p| p.0 < -0.02 && !p.1.is_empty())
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or("it isn't enough to move him".to_string(), |p| p.1.clone())
+    }
+}
+
 /// What a promotion is worth to him (C29, C44): 0.5 for an average man,
 /// 0.2 to 0.8 by ambition; twice that under 45, back to normal by 60.
 pub fn promotion_worth(ambition: f64, age: u32) -> f64 {
@@ -391,6 +412,39 @@ pub fn promotion_worth(ambition: f64, age: u32) -> f64 {
 /// the raise), and here a raise counts 0.6 a share of his pay, so a 50%
 /// raise reads 15 times as much (0.3 against 0.02).
 pub const FAMILY_SCALE: f64 = 15.0;
+
+/// What leaving a job for yours across the country costs him: a third of it
+/// the job itself, the rest his house by the miles (`staff::moves::cost`).
+/// Proposed, not confirmed.
+const UPROOT: f64 = 0.25;
+
+/// What a teacher gives up when a high school in another state hires him:
+/// his license has to be granted again and his pension stops growing (state
+/// teacher pensions don't move with him, and most take years to vest), so
+/// it is worth more the longer he has taught in his state. Teachers seldom
+/// cross a state line even where one runs through their own city: in the
+/// Vancouver, Washington area nearly three times as many moved 75 miles or
+/// more inside the state as crossed into Oregon (CALDER working paper 143).
+/// Proposed, not confirmed.
+const LICENSE: f64 = 0.15;
+const LICENSE_YEARS: f64 = 15.0;
+
+fn license_lost(w: &World, c: usize, to: Employer) -> Option<(f64, String)> {
+    let co = &w.coaches[c];
+    let state = |e: Employer| match e {
+        Employer::HighSchool(h) => w.high_schools.get(h).map(|x| x.state),
+        _ => None,
+    };
+    let (job, there) = (co.job?, state(to)?);
+    let here = state(job.employer).filter(|&s| s != there)?;
+    let past = co.history.iter().filter(|s| state(s.employer) == Some(here)).map(|s| s.to - s.from).sum::<i32>();
+    let years = (past + w.year - job.since).max(0) as f64;
+    let code = w.states.get(here).map_or("his state", |s| facts::state_name(&s.code));
+    Some((
+        -LICENSE * (0.2 + 0.8 * (years / LICENSE_YEARS).min(1.0)),
+        format!("his teaching license and pension are in {code}"),
+    ))
+}
 
 /// He weighs your offer. `now` is what he makes (after a counter).
 pub fn weigh(w: &World, c: usize, role: Role, t: &Terms, now: f64) -> Weigh {
@@ -512,14 +566,30 @@ fn weigh_in(w: &World, c: usize, role: Role, t: &Terms, now: f64, family: bool) 
     }
     let rep = facts::your_rep(w) / 20.0;
     parts.push((0.3 * (rep - 0.5), String::new()));
-    // Uprooting: a man in a job pays to move; out of work, he wants one.
-    let uproot = match (co.job, co.junior_now()) {
-        (Some(_), _) => -(0.25 + 0.2 * loyal),
-        (None, Some(_)) => -0.05,
-        _ => 0.2,
-    };
-    parts.push((uproot, if uproot < -0.3 { "he's settled where he is".into() } else { String::new() }));
-    // His family, when your job moves it to another state (coach life lane
+    // Uprooting: a man in a job pays to leave it, by his loyalty, and to
+    // move his house, by the miles (`staff::moves`); out of work, he wants a
+    // job. A bigger job on the staff he is on moves nobody.
+    let here = Team::seat(w).map(|t| t.employer());
+    match (co.job, co.junior_now()) {
+        (Some(job), _) if here == Some(job.employer) => {}
+        (Some(_), _) => {
+            let leaving = -(UPROOT * moves::LEAVING + 0.2 * loyal);
+            parts.push((leaving, if leaving < -0.13 { "he's settled where he is".into() } else { String::new() }));
+            if let Some(to) = here {
+                let house = UPROOT * (1.0 - moves::LEAVING) * moves::uproots(w, c, to);
+                let far = moves::miles_to(w, c, to).filter(|m| *m > moves::HOUSE_MOVES);
+                let words = far.map_or(String::new(), |m| {
+                    let near = if m < 100.0 { 10.0 } else { 50.0 };
+                    format!("it would move his home about {} miles", ((m / near).round() * near) as i64)
+                });
+                parts.push((-house, words));
+                parts.extend(license_lost(w, c, to));
+            }
+        }
+        (None, Some(_)) => parts.push((-0.05, String::new())),
+        _ => parts.push((0.2, String::new())),
+    }
+    // His family, when your job moves it from its house (coach life lane
     // CL7): a teenager's last years of high school, a wife who has built a
     // life where they are or whose work doesn't move, a household still
     // settling in, children who live with their mother.
@@ -740,10 +810,12 @@ fn set_pay(w: &mut World, c: usize, pay: f64) {
 /// his answer in words.
 pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String, String> {
     let team = Team::to_run(w, "Hiring a coach")?;
-    // A high school's principal hires on your word, into a teaching job:
-    // no deal to argue (coaching careers gap 4).
+    // A high school's principal hires on your word, into a teaching job at
+    // the district's pay: no deal to argue (coaching careers gap 4). The
+    // school and the man himself decide (`hs_assistants::barred`, `answer`).
     if let Team::High(_) = team {
-        return crate::world::hs_assistants::hire(w, role, crate::world::hs_assistants::Who::Coach(c));
+        let text = crate::world::hs_assistants::hire(w, role, crate::world::hs_assistants::Who::Coach(c))?;
+        return Ok(close(w, c, text));
     }
     if !super::staffing::openings(w).contains(&role) {
         return Err("That job isn't open on your staff. Let someone go first.".into());
@@ -850,20 +922,6 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
         let tk = talk_mut(w, c, role);
         tk.need = None;
     }
-    // A high school needs a teaching opening.
-    if let Employer::HighSchool(_) = emp {
-        let opening = super::roll(w, 0x7EAC, c as u64 ^ w.year as u64) < 0.55;
-        if !opening {
-            return Ok(close(
-                w,
-                c,
-                format!(
-                    "The principal has no teaching opening in {}'s subject this year. The board won't approve a coaching-only hire.",
-                    co.name
-                ),
-            ));
-        }
-    }
     let mut now = pay_now(w, c);
     let mut wg = weigh(w, c, role, &t, now);
     let mut said = String::new();
@@ -916,12 +974,7 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
     }
     if wg.score <= wg.bar {
         let name = co.name.clone();
-        let why = wg
-            .parts
-            .iter()
-            .filter(|p| p.0 < -0.02 && !p.1.is_empty())
-            .min_by(|a, b| a.0.total_cmp(&b.0))
-            .map_or("it isn't enough to move him".to_string(), |p| p.1.clone());
+        let why = wg.against();
         let text = format!("{said}{name} said no for now: {why}.");
         let tk = talk_mut(w, c, role);
         let moved = match (&tk.last, tk.named) {
@@ -1287,7 +1340,12 @@ fn settle_clauses(w: &mut World, d: Date) {
                 crate::world::units::rank(w, team, season, stat).is_some_and(|r| r.0 <= if nfl { 10 } else { 25 })
             }
             2 => match team {
-                Team::College(p) => w.programs[p].seasons.iter().any(|s| s.year == season && s.wins >= 7),
+                Team::College(p) => w.programs[p].seasons.iter().any(|s| {
+                    s.year == season && {
+                        let got = crate::world::bar::reached_college(s);
+                        got.contains(&Rung::Bowl) || got.contains(&Rung::Playoffs)
+                    }
+                }),
                 Team::Nfl(t) => {
                     w.nfl_prev.as_ref().is_some_and(|s| s.year == season && s.seed.get(t).is_some_and(|x| x.is_some()))
                 }
@@ -1325,7 +1383,7 @@ fn settle_clauses(w: &mut World, d: Date) {
             }
         }
         w.folk.mine.nudge(coach_key(cl.coach), 0.04);
-        let text = format!("{name} hit his mark: {}.", cl.term.words(nfl));
+        let text = format!("{name} hit his mark: {}.", cl.term.words(nfl, team.plays_bowls(w)));
         super::post_mine(w, d, Loudness::Small, false, "people: staff", &text);
     }
     w.folk.hiring.clauses.retain(|c| c.season >= season - 3);

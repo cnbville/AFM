@@ -7,10 +7,13 @@
 //! coming up. Everything is read from the calendar, the rule books, your
 //! training week and your season page: nothing new is stored.
 
-use afm_engine::calendar::{Date, Level as CalLevel, Period, Weekday, YearDates, recruiting_period};
+use afm_engine::calendar::{
+    Date, Level as CalLevel, Period, Weekday, YearDates, has_calendar, junior_spans, recruiting_period,
+};
 use afm_engine::training::plan::{Gear, Kind};
 use afm_engine::training::rules::{Block, Frame, Tier, block_limits, book};
 use afm_engine::training::seat as ts;
+use afm_engine::world::data::Division;
 use afm_engine::world::season_page::{self as sp, Held, SeasonPage};
 use afm_engine::world::{Stage, Visit, World};
 use serde_json::{Value, json};
@@ -66,6 +69,7 @@ fn short(name: &str) -> &str {
         "Summer program" | "Summer workouts" => "Summer",
         "Training camp" | "Fall camp" | "Preseason practice" => "Camp",
         "Bowl practice and December" => "Bowls",
+        "Playoffs and December" => "Playoffs",
         "Offseason program, phase 1" => "Phase 1",
         "Offseason program, phase 2" => "Phase 2",
         "OTAs and minicamp" => "OTAs",
@@ -152,7 +156,15 @@ fn block_facts(tier: Tier, b: Block, season: i32, state: &str, heat: bool, days:
 }
 
 /// Your training blocks over the year, the season split at its playoffs.
-fn football(frame: &Frame, y: &YearDates, page: Option<&SeasonPage>, state: &str, heat: bool) -> Vec<Phase> {
+/// `bowls`: your level plays bowls, not only its own playoffs.
+fn football(
+    frame: &Frame,
+    y: &YearDates,
+    page: Option<&SeasonPage>,
+    state: &str,
+    heat: bool,
+    bowls: bool,
+) -> Vec<Phase> {
     let mut segs: Vec<(Block, Date, Date)> = Vec::new();
     let mut d = frame.start;
     while d <= frame.end {
@@ -241,7 +253,11 @@ fn football(frame: &Frame, y: &YearDates, page: Option<&SeasonPage>, state: &str
             if let Some(r) = post_rec.as_ref() {
                 kv.insert(0, ("Record".into(), r.clone()));
             }
-            kv.push(("Bowl season".into(), span_text(y.bowl_season.0, y.bowl_season.1)));
+            if bowls {
+                kv.push(("Bowl season".into(), span_text(y.bowl_season.0, y.bowl_season.1)));
+            } else {
+                name = "Playoffs and December".into();
+            }
         }
         let mut s = Phase::new(0, a, z, &name);
         s.kv = kv;
@@ -329,19 +345,23 @@ fn dates_lanes(w: &World, level: CalLevel, team: usize, y: &YearDates, page: Opt
             });
             let with_offers = roster.iter().filter(|&&i| !views::offers_of(&w.people[i]).is_empty()).count();
             let committed = roster.iter().filter(|&&i| w.people[i].cal.commit.is_some()).count();
-            out.push(
-                Phase::new(2, y.junior_days.0, y.junior_days.1, "Junior days")
-                    .kv("Who", "your juniors visit colleges")
-                    .kv("With offers", with_offers.to_string()),
-            );
-            out.push(
-                Phase::new(2, Date::ymd(s, 4, 15), Date::ymd(s, 5, 31), "Spring evaluation")
-                    .kv("Colleges", "coaches watch practice, no talking with players")
-                    .kv(
-                        "Official visits",
-                        format!("open from {}", span_text(y.official_visits_from, y.official_visits_from)),
-                    ),
-            );
+            if let Some(&(a, b)) = junior_spans(Division::FBS, s).first() {
+                out.push(
+                    Phase::new(2, a, b, "Junior days")
+                        .kv("Who", "your juniors visit colleges")
+                        .kv("With offers", with_offers.to_string()),
+                );
+            }
+            if let Some((a, b)) = spring_evaluation(Division::FBS, s) {
+                out.push(
+                    Phase::new(2, a, b, "Spring evaluation")
+                        .kv("Colleges", "coaches watch practice, no talking with players")
+                        .kv(
+                            "Official visits",
+                            format!("open from {}", span_text(y.official_visits_from, y.official_visits_from)),
+                        ),
+                );
+            }
             out.push(
                 Phase::new(2, Date::ymd(s, 6, 1), Date::ymd(s, 6, 21), "Camps and visits")
                     .kv("June", "college camps and official visits"),
@@ -385,16 +405,27 @@ fn dates_lanes(w: &World, level: CalLevel, team: usize, y: &YearDates, page: Opt
                     .kv("Window", format!("{} days", y.portal_open.days_to(y.portal_close) + 1))
                     .kv("Rule", "players enter only inside the window"),
             );
-            out.push(
-                Phase::new(2, y.junior_days.0, y.junior_days.1, "Junior days")
-                    .kv("Who", format!("the class of {}", s + 1))
-                    .kv("Offers out, not yet answered", offers.to_string()),
-            );
-            out.push(
-                Phase::new(2, Date::ymd(s, 4, 15), Date::ymd(s, 5, 31), "Spring evaluation")
-                    .kv("Contact", "none with the player off campus")
-                    .kv("Who goes", "your assistants, to high schools"),
-            );
+            let division = w.programs[team].division;
+            // The spring's for next spring's class, then January's for the
+            // one after it.
+            for (k, (a, b)) in junior_spans(division, s).into_iter().enumerate() {
+                let mut days =
+                    Phase::new(2, a, b, "Junior days").kv("Who", format!("the class of {}", s + 1 + k as i32));
+                if k == 0 {
+                    days = days.kv("Offers out, not yet answered", offers.to_string());
+                }
+                out.push(days);
+            }
+            if let Some((a, b)) = spring_evaluation(division, s) {
+                out.push(Phase::new(2, a, b, "Spring evaluation").kv("Contact", "none with the player off campus").kv(
+                    "Who goes",
+                    if division == Division::FBS {
+                        "your assistants, to high schools"
+                    } else {
+                        "your staff, to high schools"
+                    },
+                ));
+            }
             out.push(
                 Phase::new(2, Date::ymd(s, 6, 1), Date::ymd(s, 6, 21), "June official visits")
                     .kv("Booked", official.to_string())
@@ -428,10 +459,30 @@ fn dates_lanes(w: &World, level: CalLevel, team: usize, y: &YearDates, page: Opt
     out
 }
 
+/// The first and last evaluation day of April and May on a division's own
+/// calendar (none where it has no such period).
+fn spring_evaluation(division: Division, year: i32) -> Option<(Date, Date)> {
+    let days = (0..61).map(|k| Date::ymd(year, 4, 1).add(k));
+    let mut open = days.filter(|&d| recruiting_period(division, d) == Period::Evaluation);
+    let first = open.next()?;
+    Some((first, open.next_back().unwrap_or(first)))
+}
+
 /// The rules lane, day by day: the recruiting periods (college and high
 /// school), the CBA's offseason at the NFL. `run_to`: the last day of an
 /// NFL playoff run, the season's rules till then.
-fn rules_lane(level: CalLevel, frame: &Frame, y: &YearDates, run_to: Option<Date>) -> Vec<(Date, Date, &'static str)> {
+fn rules_lane(
+    w: &World,
+    level: CalLevel,
+    team: usize,
+    frame: &Frame,
+    y: &YearDates,
+    run_to: Option<Date>,
+) -> Vec<(Date, Date, &'static str)> {
+    let college = level == CalLevel::College;
+    if college && !has_calendar(w.programs[team].division) {
+        return Vec::new();
+    }
     let mut out: Vec<(Date, Date, &'static str)> = Vec::new();
     let mut d = frame.start;
     while d <= frame.end {
@@ -444,7 +495,8 @@ fn rules_lane(level: CalLevel, frame: &Frame, y: &YearDates, run_to: Option<Date
                 _ => "d",
             }
         } else {
-            match recruiting_period(y, d) {
+            let period = if college { w.period(team, d) } else { recruiting_period(Division::FBS, d) };
+            match period {
                 Period::Contact => "c",
                 Period::Evaluation => "e",
                 Period::Quiet => "q",
@@ -572,7 +624,7 @@ pub(super) fn year(w: &World) -> Reply {
     });
 
     // The bars.
-    let mut phases = football(&frame, y, page.as_ref(), st.state, st.heat);
+    let mut phases = football(&frame, y, page.as_ref(), st.state, st.heat, t.plays_bowls(w));
     phases.extend(dates_lanes(w, level, team, y, page.as_ref()));
     phases.retain(|p| p.b >= start && p.a <= end);
     let today = w.today;
@@ -605,7 +657,7 @@ pub(super) fn year(w: &World) -> Reply {
         };
         Some(if lost { g.date } else { y.super_bowl })
     });
-    let rules: Vec<Value> = rules_lane(level, &frame, y, run_to)
+    let rules: Vec<Value> = rules_lane(w, level, team, &frame, y, run_to)
         .into_iter()
         .map(|(a, b, k)| json!({ "x": x(a), "w": x(b.add(1).min(end)) - x(a), "k": k, "d": span_text(a, b) }))
         .collect();
@@ -747,6 +799,17 @@ pub(super) fn year(w: &World) -> Reply {
             ));
         }
     }
+    if let Some(r) = views::road(w, t)
+        && let TeamRef::College(c) = t
+        && let Some(d) = w.playoff_road(c).map(|r| r.date)
+    {
+        let s = [r["kick"].as_str(), r["where"].as_str(), r["opponent"].as_str()];
+        ahead.push((
+            d,
+            r["name"].as_str().unwrap_or("").to_string(),
+            s.into_iter().flatten().collect::<Vec<_>>().join(" · "),
+        ));
+    }
     for p in phases.iter().filter(|p| p.a > today) {
         ahead.push((p.a, p.name.clone(), format!("{} · {}", lanes[p.lane as usize + 1], span_text(p.a, p.b))));
     }
@@ -815,7 +878,7 @@ mod tests {
             Frame::high(&y, Date::ymd(2026, 8, 28), Date::ymd(2026, 12, 19), true),
         ];
         for frame in frames {
-            let bars = football(&frame, &y, None, "TX", false);
+            let bars = football(&frame, &y, None, "TX", false, true);
             assert_eq!(bars.first().map(|b| b.a), Some(frame.start));
             assert_eq!(bars.last().map(|b| b.b), Some(frame.end));
             for w in bars.windows(2) {

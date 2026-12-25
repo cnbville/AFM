@@ -119,11 +119,11 @@ pub fn clock_minutes(year: i32, round: u32) -> u32 {
     }
 }
 
-/// Opens the war room on draft day when your seat is at an NFL club that
-/// drafts this year. The AI picks run up to your first turn. Returns false
-/// (the draft runs whole) without such a seat.
+/// Opens the war room on draft day when you run an NFL club that drafts
+/// this year. The AI picks run up to your first turn. Returns false (the
+/// draft runs whole) without one: an assistant's club picks on its own.
 pub(crate) fn start(w: &mut World, run: &mut DraftRun) -> bool {
-    let Some(team) = w.seat.filter(|s| s.level == crate::calendar::Level::Nfl).and_then(|s| s.nfl_team) else {
+    let Some(team) = super::readers::seat_front_office(w) else {
         return false;
     };
     // A club without a pick this year watches the draft on television.
@@ -348,19 +348,47 @@ fn refused(w: &mut World, l: &mut LiveDraft, i: usize, pk: u32) {
     l.run.swaps.push((buyer, l.team, pk, format!("pick {} for {name}'s rights", s + 1), None));
 }
 
-/// Your staff's pick: the top of your board that is still there, unless the
-/// position is one your club would never take (a kicker you don't need).
+/// Your staff's pick: the man at the top of what's left on your board when
+/// you moved him up there yourself (your word), otherwise the man your front
+/// office values most at this pick, as every other club's draft room reads
+/// him: its board, with a man you moved graded at the place you gave him, his position's worth
+/// and your needs at this pick (`recruiting::draft_value`), so it drafts a
+/// backup quarterback over a starter's job only as a club would, never by
+/// grade alone.
 pub fn staff_choice(w: &World, l: &LiveDraft) -> Option<u32> {
-    let grades = grades(w, l);
-    let order = super::board::ordered(w, &grades);
     let pick = l.run.next;
-    order.into_iter().filter(|id| !w.scouting.board.is_dnd(*id)).find(|id| {
-        l.run
-            .pool
-            .iter()
-            .find(|x| w.people[x.0].player.id == *id)
-            .is_some_and(|x| recruiting::draft_value(w, &l.run, l.team, x.0, pick).is_some())
-    })
+    let board = &w.scouting.board;
+    let grades = grades(w, l);
+    // How far your places are over (or under) your staff's grades.
+    let over = super::board::over(w, &grades);
+    let value = |i: usize| {
+        let id = w.people[i].player.id;
+        if board.is_dnd(id) {
+            return None;
+        }
+        recruiting::draft_value(w, &l.run, l.team, i, pick).map(|v| {
+            let over = over.get(&id).copied().unwrap_or(0.0);
+            (id, v.0 + over, over)
+        })
+    };
+    let left: std::collections::HashMap<u32, usize> =
+        l.run.pool.iter().map(|&(i, _)| (w.people[i].player.id, i)).collect();
+    if !board.moved.is_empty() {
+        let top = super::board::ordered(w, &grades).into_iter().find_map(|id| value(left[&id]));
+        if let Some((id, _, over)) = top
+            && over > 0.0
+        {
+            return Some(id);
+        }
+    }
+    recruiting::candidates(&l.run, l.team)
+        .into_iter()
+        .map(|k| l.run.pool[k].0)
+        .chain(board.moved.iter().filter_map(|x| left.get(&x.0).copied()))
+        .filter_map(value)
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .or_else(|| l.run.pool.iter().find_map(|&(i, _)| value(i)))
+        .map(|x| x.0)
 }
 
 /// Your club's grade of every player left (player id to the aligned grade).
@@ -374,6 +402,12 @@ pub fn grades(w: &World, l: &LiveDraft) -> std::collections::HashMap<u32, f64> {
             (w.people[i].player.id, g)
         })
         .collect()
+}
+
+/// Your club's grade of every player taken so far.
+pub fn taken_grades(w: &World, l: &LiveDraft) -> Vec<(u32, f64)> {
+    let Some(b) = l.run.boards.get(l.team) else { return Vec::new() };
+    l.run.picked.iter().filter_map(|x| b.grade.get(&x.0).map(|&g| (w.people[x.0].player.id, g))).collect()
 }
 
 /// The clock ran out: the next club may pick first, and you stay on the

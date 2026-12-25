@@ -10,7 +10,7 @@
  *                  people you have dealt with, the last in touch first.
  *
  * It reads `ground_person` and `ground_people`, and writes `ground_call`
- * (lane G3) and `face_drawn_store` (a drawn head, kept for next time). No
+ * (lane G3), `ground_take` when he's calling back (`takecall`, daystop.js) and `face_drawn_store` (a drawn head, kept for next time). No
  * hidden number is ever on it: his eye, how straight he is and his nature
  * are words from his record and your staff's read. Every class is gpe- (the
  * glass and rows reuse the school page's grd- ones) so the app's global names
@@ -22,6 +22,14 @@ CRUMBS.groundperson = "People";
 
 const GP = { face: null };
 const gpLink = (k, inner, cls = "") => `<a class="${cls}" data-go="groundperson" data-kind="${esc(k.kind)}" data-id="${k.id}">${inner}</a>`;
+// Call him; or, when he's calling you back, his hour, and the call itself
+// while he's on the line.
+function gpCallBtn(x) {
+  const c = x.waiting;
+  if (c && c.on) return `<button class="st-btn primary" data-act="takecall" data-id="${c.id}" title="${callMissed(c)}">Take his call</button>`;
+  const wait = c && !c.gone ? `<div class="gpe-stat"><span>Calls you back</span><b>${esc(gpCap(c.day))}, ${esc(c.time)}</b></div>` : "";
+  return `${wait}<button class="st-btn ${wait ? "glass" : "primary"}" data-act="gpcall" data-who="${esc(x.call)}">Call him</button>`;
+}
 const gpCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 screens.groundperson = async (args) => {
@@ -37,7 +45,7 @@ screens.groundperson = async (args) => {
     <div class="gpe-stat"><span>With you</span><b>${esc(x.level)}</b></div>
     <div class="gpe-stat"><span>Next level</span><b>${esc(x.next)}</b></div>
     <div class="gpe-stat"><span>Last in touch</span><b>${esc(x.last || "Never")}</b></div>
-    <button class="st-btn primary" data-act="gpcall" data-who="${esc(x.call)}">Call him</button></div>`;
+    ${gpCallBtn(x)}</div>`;
 
   // ---- the left column: his face, his life, your staff's read ----
   const f = x.face;
@@ -105,11 +113,7 @@ async function gpList() {
 
 Object.assign(CORE_MORE, {
   gpcall: async (el) => {
-    try {
-      const r = await api("ground_call", { who: el.dataset.who });
-      if (r && r.said) toast(Array.isArray(r.said) ? r.said.join(" ") : r.said);
-    } catch (e) { toast(e.message); }
-    refresh(el);
+    if (!await callHim(el.dataset.who)) refresh(el);
   },
 });
 

@@ -20,7 +20,6 @@ const trCap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 // A level's name in a page's kicker: "High school", "College", "NFL".
 const trTier = (t) => ({ hs: "High school", college: "College", nfl: "NFL" })[t] || trCap(t);
 const trMine = (a) => !a || !a.kind || (S.status && S.status.mine && S.status.mine.ref.kind === a.kind && S.status.mine.ref.id === Number(a.id));
-const trLast = (n) => { const w = String(n || "").split(" ").filter((x) => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(x)); return w[w.length - 1] || n; };
 const trPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 async function trDo(cmd, args, said) {
   try {
@@ -950,7 +949,7 @@ async function dvFocus(d) {
   const codes = cr.points.map((x) => x.code);
   const pk = keep("devpick:" + d.id, { code: codes[0] != null ? codes[0] : cr.seen.length ? cr.seen[0].code : cr.tools.length ? cr.tools[0].code : null });
   const onOf = (code) => (cr.by === "you" ? codes.indexOf(code) + 1 : 0);
-  const coach = cr.teacher.name ? trLast(cr.teacher.name) : "His coach";
+  const coach = cr.teacher.name ? surname(cr.teacher.name) : "His coach";
   const flaws = cr.seen.filter((x) => x.kind === "flaw");
   const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : stEmpty("", "Nothing named yet.", "His coaches name a flaw once the tape or practice shows it.")}
     ${cr.unexplained ? `<div class="dv-unx"><span class="muted">${trPlural(cr.unexplained, "loss", "losses")} on tape lately the staff can't explain yet.</span></div>` : ""}
@@ -975,7 +974,7 @@ function dvProjects(d) {
   if (pj.none) return `<div class="panel warm dv-pj"><h2>Development projects</h2>${stEmpty("", esc(pj.none))}</div>`;
   const st = keep("devproj:" + d.id, { open: null, pick: null });
   const dis = pj.may_plan ? "" : 'disabled title="The head coach plans him"';
-  const coach = d.craft.teacher.name ? trLast(d.craft.teacher.name) : "His coach";
+  const coach = d.craft.teacher.name ? surname(d.craft.teacher.name) : "His coach";
   return `<div class="panel warm dv-pj"><h2>Development projects <small>a bet on more than he shows today, on your staff's read</small></h2><div class="dv-two">${dvSkillProj(d, pj.skill, st, dis, coach, pj.eye)}${dvBodyProj(d, pj.body, st, dis)}</div></div>`;
 }
 function dvSlots(used, on, slots, others, label) {
@@ -1268,7 +1267,7 @@ async function squadDraft(x) {
   x.draft = { committee: adv.committee, limit: adv.limit, sent: adv.sent, deadline: o.deadline };
   x.rows = x.rows.map((r) => {
     const d = out.get(r.id) || {}, j = jr.get(r.id);
-    return { ...r, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, advisory: d.advisory || (j && j.grade) || null, invites: d.invites || [], junior: !!j, sent: !!(j && j.sent), talk: j ? j.talk : null };
+    return { ...r, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", advisory: d.advisory || (j && j.grade) || null, invites: d.invites || [], junior: !!j, sent: !!(j && j.sent), talk: j ? j.talk : null };
   });
   // Declared, drafted and undrafted players have left the roster: the
   // outlook still lists them, after the squad.
@@ -1277,7 +1276,7 @@ async function squadDraft(x) {
   const unit = (p) => (/^(K|P|LS)$/.test(p) ? "ST" : /^(QB|RB|WR|TE|OT|IOL)$/.test(p) ? "OFF" : "DEF");
   for (const d of o.rows) {
     if (have.has(d.id)) continue;
-    x.rows.push({ id: d.id, name: d.name, pos: d.pos, class: d.class || "", group: unit(d.pos), ovr: d.read, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, advisory: d.advisory || null, invites: d.invites || [], junior: false, sent: false, talk: null });
+    x.rows.push({ id: d.id, name: d.name, pos: d.pos, class: d.class || "", group: unit(d.pos), ovr: d.read, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", advisory: d.advisory || null, invites: d.invites || [], junior: false, sent: false, talk: null });
   }
 }
 function squadCalls(r, x) {
@@ -1323,11 +1322,11 @@ function squadCols(view, x) {
     Depth: [name, pos, cls, { k: "depth", t: "Depth", tip: "His place at his position on game day: opens his spot on the depth chart", v: (r) => (r.depth == null ? 99 : -r.depth), f: (r) => (r.depth ? linkTo("depth", { tab: SQ_BOARD[r.group] || "Offense", pid: r.id }, r.depth === 1 ? "<b>1st</b>" : r.depth === 2 ? "2nd" : r.depth === 3 ? "3rd" : r.depth + "th") : '<span class="muted">-</span>') }, { k: "role", t: "Practice role", l: true }, { k: "last_role", t: "Last season", l: true, f: (r) => esc(trCap(r.last_role || "")) }, ovr, { k: "grade_words", t: "Practice grades", l: true, v: (r) => r.grade }],
     Contract: pro
       ? [name, pos, { k: "age", t: "Age" }, { k: "class", t: "Experience", l: true, v: (r) => classRank(r.class) }, { k: "apy", t: "A year", f: (r) => money(r.apy) }, { k: "through", t: "Through" }, { k: "accrued", t: "Accrued seasons" }, ovr, { k: "deal", t: "New deal", l: true, tip: "Talk terms before he reaches the market", v: (r) => (r.deal ? 1 : 0), f: (r) => (r.deal ? moveBtn({ k: "deal", t: r.deal }, { id: r.id, name: r.name }, "st-btn small glass") : '<span class="muted">-</span>') }]
-      : [name, pos, cls, { k: "age", t: "Age" }, { k: "years_left", t: x.tier === "hs" ? "Years left" : "Seasons left", tip: x.tier === "hs" ? "School years before he graduates" : "Seasons of eligibility left to play" }, { k: "redshirt", t: "Redshirt", l: true, hide: x.tier === "hs", f: (r) => (r.redshirt ? "Used" : '<span class="muted">Available</span>'), v: (r) => (r.redshirt ? 1 : 0) }, { k: "rs", t: "This season", l: true, hide: x.tier === "hs", tip: x.rs_rule === "five" ? "Five years to play five seasons from 2026: Division I has no redshirts any more." : x.rs_rule === "four" ? "Redshirt him or play him. From 2018 a redshirt may play four games and keep his year." : "Redshirt him or play him: one game and his season counts.", v: (r) => (r.rs ? r.rs.games : -1), f: sqRedshirt }, { k: "offers", t: "College offers", hide: x.tier !== "hs", f: (r) => (r.offers ? linkTo("player", { id: r.id, tab: "Recruiting" }, String(r.offers)) : '<span class="muted">0</span>') }, { k: "stars", t: "★", f: (r) => (r.stars ? "★".repeat(r.stars) : '<span class="muted">-</span>') }],
+      : [name, pos, cls, { k: "age", t: "Age" }, { k: "years_left", t: x.tier === "hs" ? "Years left" : "Seasons left", tip: x.tier === "hs" ? "School years before he graduates" : "Seasons of eligibility left to play" }, { k: "redshirt", t: "Redshirt", l: true, hide: x.tier === "hs", f: (r) => (r.redshirt ? "Used" : '<span class="muted">Available</span>'), v: (r) => (r.redshirt ? 1 : 0) }, { k: "rs", t: "This season", l: true, hide: x.tier === "hs", tip: x.rs_rule, v: (r) => (r.rs ? r.rs.games : -1), f: sqRedshirt }, { k: "offers", t: "College offers", hide: x.tier !== "hs", f: (r) => (r.offers ? linkTo("player", { id: r.id, tab: "Recruiting" }, String(r.offers)) : '<span class="muted">0</span>') }, { k: "stars", t: "★", f: (r) => (r.stars ? "★".repeat(r.stars) : '<span class="muted">-</span>') }],
     Draft: x.draft
       ? [name, pos, cls,
           { k: "d_status", t: "Draft status", l: true, v: (r) => r.d_group, f: (r) => (r.d_status ? esc(r.d_status) : '<span class="muted">Not eligible yet</span>') },
-          { k: "outlook", t: "Outlook", l: true, tip: "Where he'd go, in the committee's or the scouts' words", f: (r) => (r.outlook ? `<b class="${/Round 1/.test(r.outlook) ? "gold" : ""}">${esc(r.outlook)}</b>` : '<span class="muted">-</span>') },
+          { k: "outlook", t: "Outlook", l: true, tip: "Where he'd go, in the committee's or the scouts' words", f: (r) => (r.outlook ? `<b class="${/Round 1/.test(r.outlook) ? "gold" : ""}">${esc(r.outlook)}</b>${r.medical ? ` <small class="muted" title="${esc(r.medical)}">Medical worry</small>` : ""}` : '<span class="muted">-</span>') },
           { k: "scouts", t: "NFL scouts", l: true, tip: "What the NFL scouts who came through say", f: (r) => (r.scouts ? esc(r.scouts) : '<span class="muted">-</span>') },
           { k: "advisory", t: "Advisory", l: true, tip: "The NFL's advisory committee grade, sent to your school", f: (r) => (r.advisory ? `<b>${esc(r.advisory)}</b>` : '<span class="muted">-</span>') },
           { k: "invites", t: "Invites", l: true, wrap: true, tip: "All-star games and the combine", v: (r) => r.invites.join(", "), f: (r) => (r.invites.length ? r.invites.map((i) => `<span class="tag ${/^Turned/.test(i) ? "soft" : "gold"}">${esc(i)}</span>`).join(" ") : '<span class="muted">-</span>') },
@@ -1350,9 +1349,9 @@ function trTeamCol(sq) {
 function sqRedshirt(r) {
   const s = r.rs;
   if (!s) return '<span class="muted">-</span>';
-  const games = s.four ? `${s.games} of 4 games` : trPlural(s.games, "game");
+  const games = s.free ? `${s.games} of ${s.free} games` : trPlural(s.games, "game");
   const now = s.on ? "Redshirting" : "Playing";
-  const btn = s.can ? " " + moveBtn({ k: "redshirt", t: s.on ? "Play him" : "Redshirt him", on: !s.on, games: s.games, four: s.four }, { id: r.id, name: r.name }, "st-btn small glass") : "";
+  const btn = s.can ? " " + moveBtn({ k: "redshirt", t: s.on ? "Play him" : "Redshirt him", on: !s.on, games: s.games, free: s.free }, { id: r.id, name: r.name }, "st-btn small glass") : "";
   return `${now} <small class="muted" ${s.why ? `title="${esc(s.why)}"` : ""}>${games}</small>${btn}`;
 }
 screens.roster = async (a) => {
@@ -1407,10 +1406,10 @@ function bdFrame(slots) {
 }
 function slotCard(s, k, b, sel, fr) {
   const p = s.player;
-  const prop = s.fill ? `<em title="Nobody is listed for this spot; the engine sends the best man left in the room">next man up</em>` : s.proposal && (!p || s.proposal.id !== p.id) ? `<em title="Your position coach would put ${esc(s.proposal.name)} here">Coach: ${esc(trLast(s.proposal.name))}</em>` : "";
+  const prop = s.fill ? `<em title="Nobody is listed for this spot; the engine sends the best man left in the room">next man up</em>` : s.proposal && (!p || s.proposal.id !== p.id) ? `<em title="Your position coach would put ${esc(s.proposal.name)} here">Coach: ${esc(surname(s.proposal.name))}</em>` : "";
   const drag = s.controls && p ? `data-drag="1" data-name="${esc(p.name)}"` : "";
   return `<div class="tr-slot ${sel ? "sel" : ""} ${p ? "" : "empty"} ${s.controls ? "" : "locked"} ${p && p.practice !== "full" ? "tr-p-" + p.practice : ""}" style="left:${bdX(s.y)}%;top:${fr.y(s.x)}%" data-act="tr-slot" data-k="${k}" data-board="${esc(b.key)}" ${drag} ${p ? `data-pid="${p.id}"` : ""}>
-    <small>${esc(s.slot)}</small><b>${p ? esc(trLast(p.name)) : "Open"}</b>${p ? `<span class="tr-sr">${p.ovr ? rpair(p.ovr) : "?"}${p.pos !== s.pos ? ` · ${esc(p.pos)}` : ""}</span>` : ""}${prop}</div>`;
+    <small>${esc(s.slot)}</small><b>${p ? esc(surname(p.name)) : "Open"}</b>${p ? `<span class="tr-sr">${p.ovr ? rpair(p.ovr) : "?"}${p.pos !== s.pos ? ` · ${esc(p.pos)}` : ""}</span>` : ""}${prop}</div>`;
 }
 screens.depth = async (a) => {
   if (a.kind && !trMine(a)) return depthBase(a);
@@ -1810,7 +1809,8 @@ document.addEventListener("change", async (ev) => {
         const bits = (pl.extra.film ? 1 : 0) | (pl.extra.work ? 2 : 0) | (pl.extra.lift ? 4 : 0);
         args.extra = el.checked ? bits | Number(d.bit) : bits & ~Number(d.bit);
       }
-      if (await trDo("practice_plan", args, "Plan saved.")) trRedraw();
+      // A No to a move that breaks your word puts the menu back.
+      if ((await trDo("practice_plan", args, "Plan saved.")) || d.f === "moving") trRedraw();
       break;
     }
     case "tr-lean": await trDo("plans_set", { lean: Number(el.value) / 100 }, "The lean is set."); trRedraw(); break;

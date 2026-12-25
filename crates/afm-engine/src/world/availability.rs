@@ -9,7 +9,7 @@
 //! Before this the screens read only injuries, so the staff's chart made
 //! an academically ineligible man the starter while the game sat him.
 
-use super::{Stage, World, college::CollegeSeason, folk};
+use super::{Stage, World, college::CollegeSeason, folk, under_limit};
 use crate::calendar::{Date, date_text};
 use crate::player::PlayingTime;
 
@@ -78,6 +78,7 @@ fn season_word(why: &str) -> Bar {
         "sitting out a transfer year" => Bar::Transfer,
         "entered the transfer portal" => Bar::Portal,
         "cut from the team" => Bar::Cut,
+        under_limit::OUT => Bar::Hurt,
         _ => Bar::OptedOut,
     }
 }
@@ -113,7 +114,7 @@ pub fn out(w: &World, i: usize) -> Option<Out> {
                 let bar = season_word(why);
                 let tail = match bar {
                     Bar::Grades if p.cal.fall_ineligible && !p.cal.academic_sit => " for the postseason",
-                    Bar::Grades | Bar::Transfer => " this season",
+                    Bar::Grades | Bar::Transfer | Bar::Hurt => " this season",
                     _ => "",
                 };
                 return Some(Out::new(bar, format!("{why}{tail}")));
@@ -161,7 +162,13 @@ fn sitting(w: &World, id: u32, d: Date) -> Option<Out> {
     }
     if let Some(x) = w.folk.out.iter().filter(|x| x.0 == id && x.1 >= d).max_by_key(|x| x.1) {
         let why = if x.2.is_empty() { "sitting by a team rule".to_string() } else { x.2.clone() };
-        return Some(Out::new(Bar::TeamRule, format!("{why}, through {}", date_text(x.1))));
+        let ends = match folk::arrests::open_ended(w, &why) {
+            // "held out by your staff until you rule on his arrest" says it.
+            Some(_) if why == folk::arrests::HELD => String::new(),
+            Some(until) => format!(", {until}"),
+            None => format!(", through {}", date_text(x.1)),
+        };
+        return Some(Out::new(Bar::TeamRule, format!("{why}{ends}")));
     }
     if let Some(&until) = w.folk.ai_out.get(&id).filter(|&&u| u >= d) {
         return Some(Out::new(Bar::Suspended, format!("suspended by his team through {}", date_text(until))));

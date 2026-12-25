@@ -19,7 +19,7 @@ use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::scene::Kind as SceneKind;
 use crate::world::folk::{Team, coach_look, facts};
-use crate::world::systems::{self, Kind as SysKind};
+use crate::world::systems::{self, Kind as SysKind, PerSystem};
 
 /// The most recruits he names from his board, and from his signings.
 pub const NAMED: usize = 3;
@@ -70,6 +70,7 @@ fn roster_team(w: &World, c: usize) -> Option<Team> {
     if mine.is_some() && (his == mine || interviewing(w, c)) { mine } else { his }
 }
 
+/// An offense in his words, by its place in `systems::OFFENSES`.
 fn offense_words(slot: usize) -> &'static str {
     [
         "a West Coast offense: quick, timed throws that stretch the field sideways, with the run game and play action built off them",
@@ -77,6 +78,7 @@ fn offense_words(slot: usize) -> &'static str {
         "a wide zone offense: outside zone runs that stretch the line, with play action and bootlegs off them",
         "a power gap offense: downhill gap runs with pullers and tight ends, and play action shots off them",
         "a spread option offense: shotgun, the zone read and RPOs, with the quarterback a real run threat",
+        "the triple option: the fullback dive, the quarterback's keep and the pitch off one read, and a throw when they crowd it",
     ][slot]
 }
 
@@ -108,12 +110,18 @@ pub fn short_name(slot: usize) -> &'static str {
         "quarters",
         "man pressure",
         "Cover 2",
+        "triple option",
     ][slot]
 }
 
+/// A system's place in its kind's list, by its slot in the fit arrays.
+fn place(kind: SysKind, slot: usize) -> usize {
+    kind.slots().iter().position(|&s| s == slot).unwrap_or(0)
+}
+
 /// The best and second-best slots he knows in a kind.
-fn best_two(know: &[f64; 11], kind: SysKind) -> (usize, Option<usize>) {
-    let mut v: Vec<usize> = kind.range().collect();
+fn best_two(know: &PerSystem, kind: SysKind) -> (usize, Option<usize>) {
+    let mut v: Vec<usize> = kind.slots().to_vec();
     v.sort_by(|&a, &b| know[b].total_cmp(&know[a]).then(a.cmp(&b)));
     (v[0], v.get(1).copied())
 }
@@ -123,11 +131,10 @@ fn best_two(know: &[f64; 11], kind: SysKind) -> (usize, Option<usize>) {
 /// the system it fits clearly better, if one does. Proposed, not confirmed:
 /// 0.4 points either way is a clear fit or a stretch, 0.8 better a clearly
 /// better fit.
-fn fit_words(fit: &[f64; 11], kind: SysKind, slot: usize, here: bool) -> String {
-    let r = kind.range();
-    let n = r.len() as f64;
-    let mean = r.clone().map(|s| fit[s]).sum::<f64>() / n;
-    let top = r.clone().max_by(|&a, &b| fit[a].total_cmp(&fit[b]).then(b.cmp(&a))).unwrap_or(slot);
+fn fit_words(fit: &PerSystem, kind: SysKind, slot: usize, here: bool) -> String {
+    let r = kind.common();
+    let mean = r.iter().map(|&s| fit[s]).sum::<f64>() / r.len() as f64;
+    let top = r.iter().copied().max_by(|&a, &b| fit[a].total_cmp(&fit[b]).then(b.cmp(&a))).unwrap_or(slot);
     let whose = if here { "the roster here" } else { "his roster" };
     let d = fit[slot] - mean;
     let mut s = if d >= 0.4 {
@@ -179,11 +186,12 @@ pub fn scheme(w: &World, him: Them) -> Vec<Known> {
     }
     if off {
         let (best, second) = best_two(&know, SysKind::Offense);
-        let mut s = format!("he runs {}; {}", offense_words(best), depth_words(know[best]));
+        let his = place(SysKind::Offense, best);
+        let mut s = format!("he runs {}; {}", offense_words(his), depth_words(know[best]));
         if let Some(sec) = second.filter(|&x| know[x] >= 0.5 && know[best] - know[x] <= 0.1) {
             s += &format!(", and he's comfortable in the {} too", short_name(sec));
         }
-        let lean = crate::world::systems::OFFENSES[best].pass_lean();
+        let lean = systems::OFFENSES[his].pass_lean();
         if lean > 0.05 {
             s += "; it throws more than most";
         } else if lean < -0.03 {
@@ -195,12 +203,12 @@ pub fn scheme(w: &World, him: Them) -> Vec<Known> {
             f.push(fit_words(fit, SysKind::Offense, best, here));
         }
         if let Some(inst) = installed {
-            f.push(if inst.off == best {
+            f.push(if inst.slot(SysKind::Offense) == best {
                 "it's what the team already runs".to_string()
             } else {
                 format!(
                     "the team runs the {} now, and a switch costs the players a year of learning",
-                    short_name(inst.off)
+                    short_name(inst.slot(SysKind::Offense))
                 )
             });
         }
@@ -211,8 +219,8 @@ pub fn scheme(w: &World, him: Them) -> Vec<Known> {
     if def {
         let (front, _) = best_two(&know, SysKind::Front);
         let (shell, _) = best_two(&know, SysKind::Shell);
-        let fs = front - SysKind::Front.range().start;
-        let ss = shell - SysKind::Shell.range().start;
+        let fs = place(SysKind::Front, front);
+        let ss = place(SysKind::Shell, shell);
         v.push(known(
             Topic::Scheme,
             format!(
@@ -233,8 +241,8 @@ pub fn scheme(w: &World, him: Them) -> Vec<Known> {
             } else {
                 format!(
                     "the defense runs the {} with {} now, and a switch costs the players a year of learning",
-                    short_name(SysKind::Front.range().start + inst.front),
-                    short_name(SysKind::Shell.range().start + inst.shell)
+                    short_name(inst.slot(SysKind::Front)),
+                    short_name(inst.slot(SysKind::Shell))
                 )
             });
         }
@@ -554,17 +562,21 @@ pub fn read_note(w: &World, c: usize, topic: Topic) -> Option<String> {
 
 /// The holdover staff in their meeting about the whole room: the position
 /// coaches still on your staff from the last one (at a high school, every
-/// assistant held over).
+/// assistant held over: its coordinators, then the teachers who coach a
+/// room, `assistant`).
 pub fn holdover_room(w: &World) -> Option<Room> {
     use super::room::{Present, Seat};
     let team = Team::seat(w)?;
-    let present: Vec<Present> = facts::assistants(w, team)
+    let coaches = facts::assistants(w, team)
         .into_iter()
         .filter(|(c, role)| {
             (matches!(role, Role::PositionCoach(_)) || matches!(team, Team::High(_)))
                 && super::talk::stakes::holdover(w, *c).is_some()
         })
-        .map(|(c, _)| Present { who: Them::Coach(c), seat: Seat::Listener, speaks: false })
+        .map(|(c, _)| Them::Coach(c));
+    let present: Vec<Present> = coaches
+        .chain(super::assistant::held_over(w, team))
+        .map(|who| Present { who, seat: Seat::Listener, speaks: false })
         .collect();
     (!present.is_empty()).then_some(Room { channel: Channel::Group(RoomGroup::Staff), present })
 }
@@ -588,10 +600,10 @@ pub fn answerer(w: &World, room: &Room, reading: &super::ear::Reading) -> Option
         .collect();
     for a in &reading.acts {
         let super::ear::Act::Question { topic, about, .. } = a else { continue };
-        if let Some(Them::Coach(x)) = about
-            && coaches.contains(x)
+        if let Some(x) = about
+            && room.present.iter().any(|p| p.who == *x)
         {
-            return Some(Them::Coach(*x));
+            return Some(*x);
         }
         let best = |f: &dyn Fn(usize) -> f64| {
             coaches.iter().copied().max_by(|&a, &b| f(a).total_cmp(&f(b)).then(b.cmp(&a))).map(Them::Coach)

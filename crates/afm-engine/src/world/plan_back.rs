@@ -10,11 +10,12 @@
 //! the next week's plan replaces it. The counts are read off the game's
 //! play log (`lines`). Nothing here moves the world: it only reads.
 //!
-//! The seven kinds (the plan's pick 6, proposed, not confirmed): a play
+//! The eight kinds (the plan's pick 6, proposed, not confirmed): a play
 //! added, a play kept against your coordinator's cut mark, a play of his
 //! you cut, a play moved up a box (the script's order), an "if they do
-//! this" line (yours on, or his off), a player instruction and a game rule
-//! changed for this game.
+//! this" line (yours on, or his off), a player instruction, a game rule
+//! changed for this game and your say on what the team shows this week
+//! (`game::week::Show`).
 
 use super::World;
 use super::live_seat::GameRules;
@@ -25,6 +26,7 @@ use crate::game::playbook::{PASS_CONCEPTS, pass_concept};
 use crate::game::roster::IFS;
 use crate::game::sheet;
 use crate::game::stats::{GameStats, PlayRecord, PlayType};
+use crate::game::week::{Part, Show};
 use crate::tendencies::Instruction;
 use crate::text::upper_first;
 use crate::training::seat::{SHEET, SheetKind, SheetPlay};
@@ -50,6 +52,8 @@ pub enum Kind {
     /// The game rules changed for this game: the standing ones and the
     /// game's.
     Rules(GameRules, GameRules),
+    /// What the team showed more or less of that week: his step and yours.
+    Show(Show),
 }
 
 /// A change and who it overruled: the side (0 offense, 1 defense, 2 the
@@ -104,6 +108,10 @@ pub fn capture(w: &World, date: Date) -> Option<ChangeSet> {
         for &(id, k) in &wk.orders {
             let side = ORDERS.get(k as usize).map_or(2, |o| order_side(o.0));
             out.push(Change { side, kind: Kind::Order(id, k), by: None });
+        }
+        for &s in &wk.shows {
+            let side = if s.part.offense() { 0 } else { 1 };
+            out.push(Change { side, kind: Kind::Show(s), by: by[side as usize] });
         }
     }
     if let Some((d, r)) = w.gameday.week_rules
@@ -207,7 +215,8 @@ pub fn for_game(w: &World, date: Date) -> Option<ChangeSet> {
 pub struct Line {
     /// 0 offense, 1 defense, 2 the kicking game or the whole team.
     pub side: u8,
-    /// "added", "kept", "cut", "moved", "if", "order" or "rule".
+    /// "added", "kept", "cut", "moved", "if", "order", "rule" or
+    /// "show".
     pub kind: &'static str,
     /// What you changed: "You added 11 gun doubles · mesh to Third and
     /// medium". Players as "#id" (the screens put their names in).
@@ -279,10 +288,10 @@ impl Nums {
         n
     }
     fn epa(&self) -> Option<f64> {
-        (self.snaps > 0).then(|| self.epa / self.snaps as f64)
+        (self.snaps > 0).then_some(self.epa / self.snaps as f64)
     }
     fn success(&self) -> Option<f64> {
-        (self.snaps > 0).then(|| 100.0 * self.ok as f64 / self.snaps as f64)
+        (self.snaps > 0).then_some(100.0 * self.ok as f64 / self.snaps as f64)
     }
     /// Good for your team: more than half successful, or EPA above zero.
     fn good(&self) -> bool {
@@ -555,9 +564,56 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
             }
             l.came = words;
         }
+        Kind::Show(x) => {
+            l.kind = "show";
+            let (his, yours) = (x.part.says(x.his), x.part.says(x.to));
+            l.what = if x.to == 0 {
+                format!("You dropped the plan for {his}")
+            } else if x.his == 0 {
+                format!("You asked for {yours}")
+            } else {
+                format!("You asked for {yours} where the plan had {his}")
+            };
+            let on: Vec<(&PlayRecord, bool)> =
+                s.plays.iter().filter(ours).filter_map(|r| x.part.showed(r).map(|b| (r, b))).collect();
+            let shown = on.iter().filter(|x| x.1).count();
+            l.came = show_words(x.part, shown, on.len());
+            if x.to != 0 {
+                // The snaps that went the way you asked.
+                let n = Nums::of(on.iter().filter(|r| r.1 == (x.to > 0)).map(|r| r.0), mine);
+                set(&mut l, &n);
+                l.view = (n.snaps > 0).then(|| {
+                    if n.good() {
+                        "Good call. It gave us something this week.".to_string()
+                    } else if x.his == 0 {
+                        "I'd have left it as it was.".to_string()
+                    } else {
+                        format!("I had {his} in for a reason.")
+                    }
+                });
+            } else {
+                l.view = Some(format!("I had {his} in for a reason."));
+            }
+        }
         Kind::Rules(..) => {}
     }
     l
+}
+
+/// How often the team showed one of the week's five things.
+fn show_words(p: Part, n: usize, of: usize) -> String {
+    if of == 0 {
+        return "It never came up.".into();
+    }
+    let share = (100.0 * n as f64 / of as f64).round();
+    let (what, snaps) = match p {
+        Part::Heavy => ("Two tight ends or more", "snaps"),
+        Part::Gun => ("From the gun", "runs"),
+        Part::Motion => ("Motion", "snaps"),
+        Part::Man => ("Man coverage", "throws"),
+        Part::Rush => ("A blitz", "snaps"),
+    };
+    format!("{what} on {n} of {of} {snaps} ({share}%).")
 }
 
 /// His reason as the end of "I had it in because it ...": most reasons

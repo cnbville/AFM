@@ -48,7 +48,7 @@ const TAGS: &str = concat!(
 const HELD: &[&str] = &["saw_chart"];
 
 const FACTS: &str = concat!(
-    "about amateur at_college at_hs at_pro boss boss_title came_up coach coach_last count count_next friend full games ",
+    "about amateur at_college at_hs at_pro in_season off_season boss boss_title came_up coach coach_last count count_next friend full games ",
     "gameday gone lead lead_last made mark met milestone money n n_words name not_hs nth_week old old_last ",
     "old_school opp other other_name other_short outlet player pos question rank rank_of record record_mark ",
     "result rival rival_last rivalry role scope score season series since since_year starters stars_now stars_was ",
@@ -454,6 +454,7 @@ fn asked() -> Vec<String> {
     // Ground's scenes (lane G5, ground.txt).
     v.push("ground.visit.greet".into());
     v.push("ground.call.greet".into());
+    v.push("ground.call.back".into());
     // What your eye catches in person (lane DL2, ground.txt): every thing a
     // place shows, and the coaching reads that came out low.
     for s in crate::world::ground::scenes::eye::Seen::ALL {

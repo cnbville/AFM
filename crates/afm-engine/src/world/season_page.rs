@@ -18,6 +18,7 @@ use super::nfl_year::NflSeason;
 use super::schedule::GameKind;
 use super::season::key_uniform;
 use crate::calendar::{Date, Level};
+use crate::game::stats::Finish;
 
 /// Seasons of your own kept whole (the oldest go first).
 const KEEP_SEASONS: usize = 40;
@@ -247,6 +248,16 @@ pub fn weather_text(temperature: f64, wind: f64, rain: bool, snow: bool, indoor:
     format!("{:.0}°{sky}{wind}", temperature)
 }
 
+/// What a lightning delay did to a game, after its weather's words.
+pub fn delay_text(minutes: u32, finish: Finish) -> String {
+    match (minutes, finish) {
+        (0, _) => String::new(),
+        (m, Finish::SameDay) => format!(", {m} min lightning delay"),
+        (_, Finish::NextDay) => ", stopped by lightning and finished the next day".to_string(),
+        (_, Finish::Called) => ", ended early by lightning".to_string(),
+    }
+}
+
 /// A W-L-T line as counted from results: +1 to the right slot.
 fn tally(r: &mut [u32; 3], mine: u32, theirs: u32) {
     if mine > theirs {
@@ -304,6 +315,7 @@ pub fn site_stadium(town: &str, year: i32) -> Option<&'static str> {
         "Jacksonville" if year >= 2018 => "TIAA Bank Field",
         "Jacksonville" if year >= 2010 => "EverBank Field",
         "Jacksonville" => "Jacksonville Municipal Stadium",
+        "Nashville" if year >= 2027 => "New Nissan Stadium",
         "Nashville" => "Nissan Stadium",
         "Memphis" => "Simmons Bank Liberty Stadium",
         "Charlotte" => "Bank of America Stadium",
@@ -331,6 +343,8 @@ pub fn site_stadium(town: &str, year: i32) -> Option<&'static str> {
         "Honolulu" if year >= 2023 => "Clarence T.C. Ching Complex",
         "Honolulu" => "Aloha Stadium",
         "Detroit" => "Ford Field",
+        "Green Bay" => "Lambeau Field",
+        "Kansas City" => "Arrowhead Stadium",
         "Bronx" => "Yankee Stadium",
         "Boston" => "Fenway Park",
         "Annapolis" => "Navy-Marine Corps Memorial Stadium",
@@ -351,7 +365,7 @@ pub fn site_stadium(town: &str, year: i32) -> Option<&'static str> {
 
 /// The poll a college game's ranks come from at a date: the playoff
 /// committee's once it is out (2014 on), else the AP poll.
-fn poll_at(polls: &[Poll], d: Date, year: i32) -> Option<&Poll> {
+pub(crate) fn poll_at(polls: &[Poll], d: Date, year: i32) -> Option<&Poll> {
     let before = |p: &&Poll| p.date <= d;
     let cfp = polls.iter().filter(|p| p.kind == PollKind::Cfp).filter(before).max_by_key(|p| p.date);
     if year >= 2014 && cfp.is_some() {
@@ -364,7 +378,7 @@ fn poll_at(polls: &[Poll], d: Date, year: i32) -> Option<&Poll> {
         .max_by_key(|p| p.date)
 }
 
-fn rank_in(p: Option<&Poll>, team: usize) -> Option<u8> {
+pub(crate) fn rank_in(p: Option<&Poll>, team: usize) -> Option<u8> {
     p.and_then(|p| p.top.iter().position(|&t| t == team)).map(|k| k as u8 + 1)
 }
 
@@ -442,7 +456,7 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
             tags.push("Title game".to_string());
         }
         let riv = g.rivalry.and_then(|r| crate::calendar::data::RIVALRIES.get(r));
-        let name = g.name.map(str::to_string).or_else(|| riv.map(|r| r.name_in(year).to_string()));
+        let name = super::postseason::billing(w, cs, g).0.or_else(|| riv.map(|r| r.name_in(year).to_string()));
         let site =
             g.site.map(|s| (s.town.to_string(), w.states.get(s.state).map_or(String::new(), |x| x.code.clone())));
         let deal = super::deals::find(w, year, g.home, g.away);
@@ -453,13 +467,10 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
             .or_else(|| g.site.and_then(|s| site_stadium(s.town, year)).map(str::to_string));
         let x = played(g);
         let indoor = x.map_or(g.site.is_some_and(|s| s.indoor), |x| x.indoor);
-        let weather = g.played.filter(|x| !x.cancelled).map(|x| {
-            let mut t = weather_text(x.temperature, x.wind, x.rain, x.snow, x.indoor);
-            if x.delay > 0 {
-                t.push_str(&format!(", {} min lightning delay", x.delay));
-            }
-            t
-        });
+        let weather = g
+            .played
+            .filter(|x| !x.cancelled)
+            .map(|x| weather_text(x.temperature, x.wind, x.rain, x.snow, x.indoor) + &delay_text(x.delay, x.finish));
         let score = x.map(|x| if home { [x.score[0], x.score[1]] } else { [x.score[1], x.score[0]] });
         // The line once it closed, or the week's line from the Sunday before.
         let line = g
@@ -695,7 +706,9 @@ fn nfl_page(w: &World, s: &NflSeason, t: usize) -> SeasonPage {
         let neutral = sl.site.is_some();
         let weather = sl.played.then(|| {
             let v = super::pro::games::venue(w, h, a, sl.at, neutral, 0.0);
+            // The NFL finishes a held game the same night.
             weather_text(v.cond.temperature, v.cond.wind, v.cond.rain, v.cond.snow, v.indoor)
+                + &delay_text(v.sky.delay(), Default::default())
         });
         let score = sl.score.map(|[x, y]| if home { [x, y] } else { [y, x] });
         let tv = super::broadcast::nfl(&super::broadcast::NflGame {
@@ -1152,8 +1165,13 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
         let host = if home { h } else { opp };
         let hostx = &w.high_schools[host];
         let playoff = k.is_none();
-        let wx =
-            crate::calendar::weather::weather_in(w.options.seed as u64, school.state, &code, &hostx.town, date, 19);
+        let neutral = playoff && st.rounds.last() == Some(&date);
+        // The night's weather as the game had it: a final's is the state's.
+        let wx = if neutral {
+            crate::calendar::weather::weather_at(w.options.seed as u64, school.state, &code, date, 19)
+        } else {
+            crate::calendar::weather::weather_in(w.options.seed as u64, school.state, &code, &hostx.town, date, 19)
+        };
         let done = date < w.today || seat_games.iter().any(|x| x.date == date);
         let kept = seat_games.iter().find(|x| x.date == date);
         let score = kept.map(|x| {
@@ -1180,7 +1198,6 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
             });
         }
         let ki = k.unwrap_or(weeks.len());
-        let neutral = playoff && st.rounds.last() == Some(&date);
         let played = score.is_some() || won.is_some();
         let crowd = if played {
             hs_crowd(w, host, if home { opp } else { h }, date, rival, playoff, (wx.temperature, wx.rain))
@@ -1207,7 +1224,19 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
             site: None,
             site_stadium: None,
             indoor: false,
-            weather: (done && played).then(|| weather_text(wx.temperature, wx.wind, wx.rain, wx.snow, false)),
+            weather: (done && played).then(|| {
+                let (delay, finish) = match kept {
+                    Some(x) => (x.stats.delay(), x.stats.finish()),
+                    None => {
+                        let away = if home { opp } else { h };
+                        let sky = super::hs_year::hs_sky(w, [host, away], &wx, 0.0, date, neutral);
+                        // Whether they agreed to end it isn't kept.
+                        let next = if sky.suspended() { Finish::NextDay } else { Finish::SameDay };
+                        (sky.delay(), next)
+                    }
+                };
+                weather_text(wx.temperature, wx.wind, wx.rain, wx.snow, false) + &delay_text(delay, finish)
+            }),
             line: None,
             score,
             won,
@@ -1401,8 +1430,8 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
                     w.program_name(opp)
                 ),
                 note: format!(
-                    "{note} · signed {}{}",
-                    d.signed,
+                    "{note} · {}{}",
+                    if d.published { "published".to_string() } else { format!("signed {}", d.signed) },
                     if yours(d.home, d.away) { " · booked by you" } else { "" }
                 ),
             });
@@ -1425,13 +1454,15 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
             });
         }
         // The rivalries outside the conference, every year.
+        let (division, conference) = super::deals::standing(w, p, y);
         for r in crate::calendar::data::RIVALRIES.iter().filter(|r| r.a == me.real_name || r.b == me.real_name) {
             let other = if r.a == me.real_name { r.b } else { r.a };
             let Some(q) = w.programs.iter().find(|q| q.real_name == other) else { continue };
-            if q.division != me.division
+            let his = super::deals::standing(w, q.id, y);
+            if his.0 != division
                 || !q.plays(y)
-                || (q.conference == me.conference
-                    && !me.conference.contains("Independent")
+                || (his.1 == conference
+                    && !conference.contains("Independent")
                     && r.slot != crate::calendar::data::RivalrySlot::ArmyNavy)
                 || super::data::rivalry_past(r.a, r.b).is_some_and(|h| !h.played(y))
             {
@@ -1448,11 +1479,30 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
                 note,
             });
         }
-        let conf = super::deals::conference_games(w, p, y);
+        // The league games already announced, then how many are still to come.
+        for (q, g) in super::deals::announced(w, p, y) {
+            let site = super::deals::site_of(g).and_then(|k| super::deals::SITES.get(k as usize));
+            let home = g.home == me.real_name;
+            lines.push(AheadLine {
+                opp: Some(q),
+                what: format!("{}{}", if home || site.is_some() { "" } else { "at " }, w.program_name(q)),
+                note: match site {
+                    Some(s) => format!("conference · {}, {}", s.stadium_in(y), s.town),
+                    None => format!("conference · {}", if home { "home" } else { "away" }),
+                },
+            });
+        }
+        let known = lines.iter().filter(|l| l.note.starts_with("conference")).count() as u32;
+        let conf = super::deals::conference_games(w, p, y).saturating_sub(known);
         if conf > 0 {
             lines.push(AheadLine {
                 opp: None,
-                what: format!("{}: {conf} games", w.conference_name(&me.conference)),
+                what: format!(
+                    "{}: {conf} {}game{}",
+                    w.conference_name(conference),
+                    if known > 0 { "more " } else { "" },
+                    if conf == 1 { "" } else { "s" }
+                ),
                 note: if y == w.year + 1 {
                     "opponents and dates out in the winter".to_string()
                 } else {
@@ -1460,8 +1510,9 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
                 },
             });
         }
-        let open = super::deals::slots(w, p, y)
-            .saturating_sub(lines.iter().filter(|l| l.opp.is_some() && !l.note.starts_with("annual")).count() as u32);
+        let signed =
+            |l: &&AheadLine| l.opp.is_some() && !l.note.starts_with("annual") && !l.note.starts_with("conference");
+        let open = super::deals::slots(w, p, y).saturating_sub(lines.iter().filter(signed).count() as u32);
         if open > 0 {
             lines.push(AheadLine {
                 opp: None,

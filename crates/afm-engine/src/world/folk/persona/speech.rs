@@ -74,7 +74,7 @@ fn age(w: &World, him: Them) -> u32 {
         }
         Them::Coach(c) => w.coaches.get(c).map_or(45, |co| born::age_or(co.born, w.today, co.age)),
         Them::Kin(..) => 45,
-        _ => 50,
+        _ => super::assistant::of(w, him).map_or(50, |a| a.age_on(w.today)),
     }
 }
 
@@ -134,7 +134,7 @@ fn address(to_you: Call, kind: Kind, m: &Makeup, age: u32, coach: &str, she: boo
     let z = Makeup::z;
     let mut words = coach.split_whitespace();
     let first = words.next().unwrap_or(coach);
-    let surname = coach.split_whitespace().last().unwrap_or(coach);
+    let surname = crate::world::names::surname_of(coach);
     // "Coach Coach" for a coach whose last name is Coach (the test coach).
     let surname = if surname.eq_ignore_ascii_case("coach") { "" } else { surname };
     let first = if first.eq_ignore_ascii_case("coach") || first == surname { "" } else { first };

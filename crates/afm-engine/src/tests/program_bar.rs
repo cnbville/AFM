@@ -62,7 +62,7 @@ fn a_postseason_keeps_its_bowl_title_game_and_deepest_round() {
     p.played(GameKind::ConferenceTitle, None);
     p.played(GameKind::Playoff(1), Some(3));
     p.played(GameKind::Playoff(2), Some(2));
-    assert_eq!(p, Post { bowl: true, title_game: true, playoff: Some(2) });
+    assert_eq!(p, Post { bowl: true, title_game: true, playoff: Some(2), closed: false });
     let s = season(2025, 11, 3, p, true, false);
     let r = bar::reached_college(&s);
     for want in [Rung::Bowl, Rung::Winning, Rung::Wins9, Rung::Wins10, Rung::Wins11, Rung::TitleGame, Rung::Playoffs] {
@@ -123,7 +123,7 @@ fn a_division_books_its_ladder_marks_and_bars() {
     for year in [2024, 2025] {
         for (k, &p) in fbs.iter().enumerate() {
             let (post, w_, l) = if p == champ {
-                (Post { bowl: true, title_game: false, playoff: Some(0) }, 13, 1)
+                (Post { bowl: true, playoff: Some(0), ..Default::default() }, 13, 1)
             } else if k < 20 {
                 (Post { bowl: true, ..Default::default() }, 8, 5)
             } else {

@@ -21,7 +21,7 @@ use crate::game::playbook::{
 };
 use crate::game::roster::{DefSheetCall, SheetCall, Teams};
 use crate::game::sheet;
-use crate::game::week::WeekPlan;
+use crate::game::week::{Part, Show, WeekPlan, Why};
 use crate::game::{Film, GameTeam, PlayType};
 use crate::rng::{Rng, clamp};
 use crate::tendencies::Instruction;
@@ -75,6 +75,13 @@ pub struct SeatPlans {
     /// handed to your staff for one week and left to them for a season.
     pub levers: Levers,
 }
+
+/// The plan's key among the levers: handing it to your staff also keeps the
+/// plan from stopping Next for you (`for_you::plan_here`).
+pub const PLAN_LEVER: u8 = 2;
+
+/// The parts of a week's draft you look at: six a side (`Draft::status`).
+pub const DRAFT_PARTS: usize = 12;
 
 /// This week's levers on Home (sanity check J23). A lever is one of the
 /// game crate's keys (0 the team talk, 1 film, 2 the plan, 3 game rules,
@@ -278,6 +285,10 @@ pub struct Week {
     /// Extra film tonight (1) and an extra walkthrough (2), per player.
     pub extra: Vec<(u32, u8)>,
     pub keys: Vec<Key>,
+    /// Your say on what your coordinators show more and less of this week,
+    /// where it isn't theirs (`game::week`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shows: Vec<Show>,
     /// You locked the week's plan: the staff's own checks and "if they do
     /// this" lines are written in as they stand.
     pub locked: bool,
@@ -1127,10 +1138,32 @@ pub struct DraftIn {
     pub plan: WeekPlan,
 }
 
-/// What your coordinators show more and less of against this opponent
-/// (`game::week`), as your sheets are drafted to: the same read and the same
-/// idea all week, new for each game.
+/// What your team shows more and less of against this opponent
+/// (`game::week`), as your sheets are drafted to: your coordinators' plan
+/// with your own say on it.
 pub fn week_plan(w: &World, team: &GameTeam, next: &Next) -> WeekPlan {
+    week_made(w, team, next).plan
+}
+
+/// The week's plan and how it came about.
+#[derive(Clone, Copy, Debug)]
+pub struct WeekMade {
+    /// What your coordinators would do left alone, and why.
+    pub made: WeekPlan,
+    pub why: Why,
+    /// The same inside your identity and your promises.
+    pub staff: WeekPlan,
+    /// With your own say on this game: what the team plays.
+    pub plan: WeekPlan,
+    /// How much of each part a promise of yours already speaks for
+    /// (`Part::ALL`'s order).
+    pub promised: [f64; 5],
+}
+
+/// Your coordinators' plan for this opponent: the same read and the same
+/// idea all week, new for each game. And your say on it, which is for this
+/// game alone.
+pub fn week_made(w: &World, team: &GameTeam, next: &Next) -> WeekMade {
     use crate::game::roster_fit::{DefFit, depth_men};
     let level = level_of(next.level);
     let them = opp_team(w, next).map_or_else(DefFit::default, |t| {
@@ -1144,7 +1177,42 @@ pub fn week_plan(w: &World, team: &GameTeam, next: &Next) -> WeekPlan {
     // Your promises, whether or not this team has your week on it yet.
     let prep = crate::game::roster::Prep { keep: super::folk::usage::keep(w), ..team.prep.clone() };
     let lean = crate::game::flow::plan_lean(&prep, |_| true);
-    WeekPlan::make(&team.staff, &film, &them, nfl, &mut rng).held(&team.staff, &lean)
+    let (made, why) = WeekPlan::reasoned(&team.staff, &film, &them, nfl, &mut rng);
+    let staff = made.held(&team.staff, &lean);
+    let yours: &[Show] = if w.plans.week.game == Some(next.date) { &w.plans.week.shows } else { &[] };
+    WeekMade { made, why, staff, plan: staff.with(yours, &lean), promised: Part::ALL.map(|p| p.promised(&lean)) }
+}
+
+/// Your say on one of the week's changes: `to` steps (`Part::says`), 0 to
+/// drop it, None to take your coordinator's. It holds for this game. The
+/// parts of that side's call sheet you haven't approved or changed are
+/// drafted again to it.
+pub fn set_show(w: &mut World, part: Part, to: Option<i8>) -> Result<(), String> {
+    let next = next_game(w).ok_or("No game ahead to plan for.")?;
+    let team = our_team(w).ok_or("Your team can't dress for a game yet.")?;
+    let m = week_made(w, &team, &next);
+    if to.is_some() && m.promised[part as usize] >= 1.0 {
+        return Err("Your word to a player already sets this.".into());
+    }
+    let his = m.staff.level(part);
+    let shows = &mut week_mut(w).shows;
+    let old = shows.clone();
+    shows.retain(|s| s.part != part);
+    if let Some(to) = to.map(|t| t.clamp(-2, 2)).filter(|&t| t != his) {
+        shows.push(Show { part, his, to });
+    }
+    if *shows == old {
+        return Ok(());
+    }
+    let side = if part.offense() { 0 } else { 1 };
+    if let Some(d) = w.plans.draft.clone().filter(|d| d.game == next.date && d.opp == next.opp) {
+        let open = d.status[side].iter().zip(d.edits[side]).map(|(&s, e)| s != 1 && e == 0).collect::<Vec<_>>();
+        let fresh = redraw(w, &next, &d, d.notes.clone(), d.round, |p, s| s == side && open[p])?;
+        w.plans.draft = Some(fresh);
+        sync(w);
+    }
+    w.refresh_seat_team();
+    Ok(())
 }
 
 /// The next opponent as the engine would build them now.
@@ -1698,6 +1766,41 @@ pub fn ensure_draft(w: &mut World) -> bool {
     true
 }
 
+/// A draft with the parts `redo` names (part, side) drawn up again; the
+/// rest, and every play you added, as they were.
+fn redraw(
+    w: &World,
+    next: &Next,
+    old: &Draft,
+    notes: [Vec<u8>; 2],
+    round: u8,
+    redo: impl Fn(usize, usize) -> bool,
+) -> Result<Draft, String> {
+    let mut fresh =
+        draft_for(w, next, [&notes[0], &notes[1]], round).ok_or("Your coordinators can't draft without a team.")?;
+    let merge = |old_list: &[Entry], fresh_list: Vec<Entry>, s: usize| -> Vec<Entry> {
+        let mut v: Vec<Entry> =
+            old_list.iter().filter(|e| !redo(part_of(e.k), s) || e.marks & YOURS != 0).cloned().collect();
+        // A play that stayed isn't added again; one the coordinator scripts
+        // twice stays twice.
+        let kept = v.len();
+        for e in fresh_list.into_iter().filter(|e| redo(part_of(e.k), s)) {
+            let dup = v[..kept].iter().any(|x| x.k == e.k && x.play == e.play && (x.marks & WET) == (e.marks & WET));
+            if !dup {
+                v.push(e);
+            }
+        }
+        v
+    };
+    fresh.off = merge(&old.off, std::mem::take(&mut fresh.off), 0);
+    fresh.def = merge(&old.def, std::mem::take(&mut fresh.def), 1);
+    fresh.status = old.status;
+    fresh.edits = old.edits;
+    fresh.cut = old.cut.clone();
+    fresh.drafted = old.drafted;
+    Ok(fresh)
+}
+
 /// Your review of a side's draft: approve parts (None: all), or send it
 /// back with notes, and the coordinator redrafts what you haven't approved.
 pub fn review(w: &mut World, side: usize, part: Option<usize>, approve: bool, notes: Vec<u8>) -> Result<(), String> {
@@ -1718,29 +1821,11 @@ pub fn review(w: &mut World, side: usize, part: Option<usize>, approve: bool, no
     let old = w.plans.draft.clone().ok_or("No draft.")?;
     let mut all = old.notes.clone();
     all[side] = notes.clone();
-    let round = old.round.saturating_add(1);
-    let mut fresh =
-        draft_for(w, &next, [&all[0], &all[1]], round).ok_or("Your coordinators can't draft without a team.")?;
     // The coordinator redraws the part sent back (every part not approved
     // when none is named). Approved parts, the other parts, the other side
     // and the plays you added yourself stay as they were.
     let redo = |p: usize, s: usize| s == side && old.status[s][p] != 1 && part.is_none_or(|x| x == p);
-    let merge = |old_list: &[Entry], fresh_list: Vec<Entry>, s: usize| -> Vec<Entry> {
-        let mut v: Vec<Entry> =
-            old_list.iter().filter(|e| !redo(part_of(e.k), s) || e.marks & YOURS != 0).cloned().collect();
-        for e in fresh_list.into_iter().filter(|e| redo(part_of(e.k), s)) {
-            let dup = v.iter().any(|x| x.k == e.k && x.play == e.play && (x.marks & WET) == (e.marks & WET));
-            if !dup {
-                v.push(e);
-            }
-        }
-        v
-    };
-    fresh.off = merge(&old.off, std::mem::take(&mut fresh.off), 0);
-    fresh.def = merge(&old.def, std::mem::take(&mut fresh.def), 1);
-    fresh.status = old.status;
-    fresh.edits = old.edits;
-    fresh.cut = old.cut.clone();
+    let mut fresh = redraw(w, &next, &old, all, old.round.saturating_add(1), redo)?;
     let list = if side == 0 { &fresh.off } else { &fresh.def };
     for p in 0..fresh.status[side].len() {
         if redo(p, side) {
@@ -1751,7 +1836,6 @@ pub fn review(w: &mut World, side: usize, part: Option<usize>, approve: bool, no
             fresh.edits[side][p] = yours.min(u8::MAX as usize) as u8;
         }
     }
-    fresh.drafted = old.drafted;
     w.plans.draft = Some(fresh);
     sync(w);
     w.refresh_seat_team();
@@ -2379,7 +2463,7 @@ pub fn disagreements(w: &World, c: usize, g: &Guidelines, offense: bool) -> Vec<
     if offense {
         if let Some(s) = g.system.to {
             let i = super::systems::OFFENSES.iter().position(|&o| o == s).unwrap_or(3);
-            if know[i] < 0.6 {
+            if know[super::systems::Kind::Offense.slot(i)] < 0.6 {
                 v.push(("system", g.system.firm));
             }
         }

@@ -154,6 +154,12 @@ pub fn weigh(w: &World, him: Them, o: &Offer) -> Option<Weighed> {
             if !staffing::openings(w).contains(&role) {
                 return Some(Weighed::No);
             }
+            // A high school job is the district's to price: the school and
+            // the man say yes or no to it as it is.
+            if let Team::High(_) = team {
+                let ok = crate::world::hs_assistants::judge(w, c, role).is_ok();
+                return Some(if ok { Weighed::Yes } else { Weighed::No });
+            }
             let t = weighed_terms(w, c, role, o);
             let now = hiring::pay_now(w, c);
             if terms(w, c, role, o).salary < LOWBALL * hiring::ask(w, c, role) {
@@ -196,7 +202,7 @@ pub fn weigh(w: &World, him: Them, o: &Offer) -> Option<Weighed> {
             // Your extension (topic 12), weighed as you put it: what you put
             // up for it, his trust, his budget and his nature
             // (`folk::asked`).
-            let a = asked::money(w, team, AskKind::Extension, &case_of(team, o));
+            let a = asked::money(w, team, AskKind::Extension, &case_of(w, team, o));
             Some(if a.yes { Weighed::Yes } else { Weighed::No })
         }
         _ => None,
@@ -242,15 +248,16 @@ pub fn extension(o: &Offer) -> bool {
 
 /// What you put up for your extension: a bar in your words, else a season
 /// term on the offer (lane N2's terms: wins, a title, a rank).
-pub fn case_of(team: Team, o: &Offer) -> Case {
-    let case = Case::read(&o.words, team.level());
+pub fn case_of(w: &World, team: Team, o: &Offer) -> Case {
+    let case = Case::read_for(w, team, &o.words);
     if case.bar.is_some() {
         return case;
     }
     Case { bar: o.terms.iter().find(|u| u.season).map(|u| GoalKind::Measure(*u)) }
 }
 
-/// Your boss's answer to your extension in words, for the voice.
+/// Your boss's answer to your extension in words, for the voice; a coach's
+/// no to a job on your high school staff, with the reason the game has.
 pub fn why(w: &World, him: Them, o: &Offer) -> Vec<String> {
     let Some(team) = Team::seat(w) else { return Vec::new() };
     if matches!(him, Them::Coach(_)) && staff_deal(o) && w.your_role().is_some() {
@@ -259,11 +266,18 @@ pub fn why(w: &World, him: Them, o: &Offer) -> Vec<String> {
             crate::world::folk::head_coach(w)
         )];
     }
+    if let (Them::Coach(c), Team::High(_)) = (him, team)
+        && staff_deal(o)
+        && !super::asks::yours(w, c)
+        && let Some(role) = role_for(w, c)
+    {
+        return crate::world::hs_assistants::judge(w, c, role).err().into_iter().collect();
+    }
     let Some(she) = your_boss_she(w, him) else { return Vec::new() };
     if !extension(o) {
         return Vec::new();
     }
-    let a = asked::money(w, team, AskKind::Extension, &case_of(team, o));
+    let a = asked::money(w, team, AskKind::Extension, &case_of(w, team, o));
     asked::voice(&Said { level: team.level(), what: AskKind::Extension.words(), she }, &a)
 }
 
@@ -277,7 +291,7 @@ pub fn your_boss_she(w: &World, him: Them) -> Option<bool> {
 /// A no to your extension in the talk, kept on record with his reasons
 /// (`asked::refuse`). Returns the outcome line.
 pub fn refused(w: &mut World, team: Team, o: &Offer, she: bool) -> String {
-    let case = case_of(team, o);
+    let case = case_of(w, team, o);
     let mut a = asked::money(w, team, AskKind::Extension, &case);
     if a.yes {
         a = Answer { yes: false, why: vec![asked::Why::Close] };
@@ -402,7 +416,7 @@ pub fn agree(w: &mut World, _id: u32, him: Them, o: &Offer) -> Option<Vec<String
             }
             // He said yes in the talk; your confirm makes it real.
             let she = your_boss_she(w, him).unwrap_or(false);
-            Some(asked::take(w, team, AskKind::Extension, &case_of(team, o), she))
+            Some(asked::take(w, team, AskKind::Extension, &case_of(w, team, o), she))
         }
         _ => None,
     }

@@ -435,48 +435,16 @@ impl Resolving for Conversation<'_> {
             }
             (best, gives, backs)
         };
-        // The stat points made in a money talk with your college player
-        // (negotiation item 3a): each read against his season, his side's
-        // answer said, and their pull counted for an offer in this line.
-        let money = s.and_then(|s| money_subject(w, s));
-        let mut argued = 0.0f64;
-        if let Some(i) = money {
-            let id = w.people[i].player.id;
-            let skill = points::skill(w, i, points::side(w, i));
-            for act in &reading.acts {
-                let Act::Claim(st) = act else { continue };
-                if st.kind != "stat" || st.about.is_some_and(|a| a != id) {
-                    continue;
-                }
-                let Some(rd) = points::read(w, i, st) else { continue };
-                let adds = points::adds(w, i, &rd, skill);
-                argued += adds;
-                if rd.true_ && rd.cherry && points::caught(w, i, skill) {
-                    t.say.released.push("He points out his whole season says otherwise.".into());
-                } else if let Some(b) = rd.back.filter(|_| rd.true_ && rd.bad > 0.0) {
-                    t.say.released.push(format!("He pushes back: {b}."));
-                }
-                t.points.push(rd);
-            }
-        }
-        // A high school recruit (negotiation item 7): a true point about
-        // his film or his place on your depth chart counts for the money
-        // in this line too (`Offer::argued`, read by `Deals::recruit`).
+        // The true points on the money in this line (negotiation items 3a
+        // and 7), weighed with every other argument (talk arguments lane
+        // WA5): each read against his season, his side's verdict for the
+        // voice, and their pull counted for an offer in this line.
+        let money =
+            s.filter(|s| weigh::on_the_table(s, &reading.acts, &wants, &open)).and_then(|s| money_subject(w, s));
+        let (mut argued, counted) = money.map_or((0.0, Vec::new()), |i| weigh::money(w, i, &reading.acts, &mut t));
         let recruit = recruit_subject(w, him);
         if let Some((i, j)) = recruit {
-            let id = w.people[i].player.id;
-            for act in &reading.acts {
-                let Act::Claim(st) = act else { continue };
-                if st.about.is_some_and(|a| a != id) {
-                    continue;
-                }
-                if let Some((rp, true)) = points::recruit_read(w, i, j, st)
-                    && !t.recruit_points.contains(&rp)
-                {
-                    t.recruit_points.push(rp);
-                    argued = 1.0;
-                }
-            }
+            argued = argued.max(weigh::recruit_money(w, i, j, &reading.acts, &mut t));
         }
         // Your answer to his counter (talk replies item 3): taking it up
         // makes it your offer on his terms (weighed, then the confirm card
@@ -670,26 +638,31 @@ impl Resolving for Conversation<'_> {
                     t.told.push(told);
                 }
                 Act::Claim(st) => {
-                    // A stat point in a money talk is checked on his season.
-                    let stat = money.filter(|_| st.kind == "stat").and_then(|i| points::read(w, i, st));
-                    // A recruit's film is checked against his film now (item 7).
-                    let film = recruit
-                        .and_then(|(i, j)| points::recruit_read(w, i, j, st))
-                        .filter(|(rp, _)| *rp == points::RecruitPoint::Film);
-                    let truth = match (stat, film) {
-                        (Some(rd), _) if rd.true_ => Truth::True,
-                        (Some(_), _) => Truth::False,
-                        (None, Some((_, true))) => Truth::True,
-                        (None, Some((_, false))) => Truth::False,
-                        (None, None) => s.map_or(Truth::Unknown, |s| claims::check::fact(w, s, st)),
-                    };
+                    // A stat point in a money talk is checked on his
+                    // season, a recruit's film on his film; a fact said to
+                    // anyone but a player or a recruit on what that man can
+                    // check (lane WA5), and every other on its scene.
+                    let mut unseen = false;
+                    let truth = weigh::money_truth(w, money, recruit, st).unwrap_or_else(|| match s {
+                        Some(s) if facet == Facet::Other && !crowd && !matches!(him, Them::Player(_)) => {
+                            let x = claims::check::around::read(w, s, him, st);
+                            unseen = !x.knows && matches!(x.truth, Truth::True | Truth::False);
+                            x.truth
+                        }
+                        Some(s) => claims::check::fact(w, s, st),
+                        None => Truth::Unknown,
+                    });
+                    if unseen {
+                        t.unseen.push(t.claims.len());
+                    }
                     // A recruit's lie he can only check on a later day (a
                     // money figure at signing) isn't caught as you say it:
                     // it rests on his trust now and is judged on its day
                     // (talk arguments item 2; lane 10's `landed` files it).
-                    let unseen = facet == Facet::Recruit
-                        && truth == Truth::False
-                        && s.is_some_and(|s| claims::check::recruit::read(w, s, st).sees.is_some());
+                    let unseen = unseen
+                        || facet == Facet::Recruit
+                            && truth == Truth::False
+                            && s.is_some_and(|s| claims::check::recruit::read(w, s, st).sees.is_some());
                     if truth == Truth::False && !unseen && yours_room {
                         t.caught.push(t.claims.len());
                         // Said to a room of your players, every man in it
@@ -1220,7 +1193,9 @@ impl Resolving for Conversation<'_> {
         // decision in this line that says the opposite of an open promise
         // of yours breaks it now; he's told, and he raises it.
         if let Some(i) = yours_across(w, him, s) {
-            let against = Against::read(w, i, &acts, &facts);
+            let mut against = Against::read(w, i, &acts, &facts);
+            // A move he says yes to in this very line is his too.
+            against.moved.retain(|p| !t.asked.iter().any(|x| x.0 == Request::Position(*p) && x.1 == Willing::Yes));
             // Asking him to move isn't going back on your word: his no
             // leaves him where you promised, and his yes is his.
             if let Some(Request::Position(to)) =
@@ -1294,21 +1269,15 @@ impl Resolving for Conversation<'_> {
                 t.hits.push(sz);
             }
         }
-        // Each argument in a line to your player or a room of your players,
-        // weighed on the want it speaks to (talk arguments, lane WA4), in
-        // place of the ear's warm words on it: part of the line's own hits
-        // (his day, the caps). Every one-on-one with a college player or a
-        // pro whose deal is open is also a money talk (`money_subject`): a
-        // stat point there still moves his number as NG3 built it (lane WA5
-        // moves that into the weighing), and here it counts on the want it
-        // was said for.
+        // Each argument in a line to your player or a room of your players
+        // (talk arguments, lane WA4), or to anyone else but a recruit (lane
+        // WA5), weighed on the want it speaks to, in place of the ear's warm
+        // words on it: part of the line's own hits (his day, the caps).
         let mut reached: Vec<Vec<usize>> = Vec::new();
-        let to_yours = facet == Facet::Other;
-        if to_yours && yours_room {
+        if facet == Facet::Other && yours_room {
             reached = weigh::room(w, room, &rw, self.parts.wanting, &reading.acts, &open, first, &mut t);
-        } else if to_yours && s.and_then(|s| claims::truth::your_player(w, s)).is_some_and(|id| Them::Player(id) == him)
-        {
-            weigh::player(w, him, &reading.acts, &wants, &open, first, &mut t);
+        } else if facet == Facet::Other && !crowd {
+            weigh::one_on_one(w, him, &reading.acts, &wants, &open, first, &counted, &mut t);
         }
         let sized = first..t.hits.len();
         // Each argument in a recruit's line, weighed on the want it speaks
@@ -1496,18 +1465,6 @@ impl Resolving for Conversation<'_> {
             (Facet::HsCall, Some(_)) => {}
             (_, Some(s)) => {
                 hits::cap(w, s, room, &mut t.hits);
-                // Your player's or your room's arguments (lane WA4): how far
-                // each moved them, and the verdict for the voice.
-                if !t.argued.is_empty() {
-                    weigh::settle_yours(&mut t, &reached);
-                    let words = if yours_room {
-                        let men = super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).count();
-                        weigh::room_words(&rw, men, &reached, &t)
-                    } else {
-                        weigh::player_words(w, him, &wants, first, &t)
-                    };
-                    t.say.weighed.extend(words);
-                }
             }
             _ => {}
         }
@@ -1518,6 +1475,18 @@ impl Resolving for Conversation<'_> {
         // of the older meetings.
         if let Some(s) = s {
             super::meetings::cap(w, s, room, &mut t.hits);
+        }
+        // Inside the caps: how far each argument moved him, or the room, and
+        // the verdict for the voice (lanes WA4 and WA5).
+        if facet == Facet::Other && !t.argued.is_empty() {
+            weigh::settle_yours(him, &mut t, &reached);
+            let words = if yours_room {
+                let men = super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).count();
+                weigh::room_words(&rw, men, &reached, &t)
+            } else {
+                weigh::one_on_one_words(w, him, &wants, first, &t)
+            };
+            t.say.weighed.extend(words);
         }
         // His own ask (5.4, question 3): what he wants most that you
         // haven't given, once a talk per want.
@@ -1995,6 +1964,13 @@ impl Resolving for Conversation<'_> {
                 sc.outcome.push(line);
             }
         }
+        // A false thing he had to take your word for: he finds out on a later
+        // day (talk arguments lane WA5).
+        for &k in &t.unseen {
+            if let Some((fact, Truth::False)) = t.claims.get(k) {
+                claims::check::around::keep_lie(w, him, fact);
+            }
+        }
         let made_from = w.folk.promises.len();
         // Promises count the moment you say them (question 4), through P1
         // (a recruit's through the recruiting desk, above): to a player, to
@@ -2120,10 +2096,15 @@ impl Resolving for Conversation<'_> {
                 }
             }
         }
-        // A move to a new spot he said yes to is his as much as yours.
+        // A move to a new spot he said yes to is his as much as yours, until
+        // he says no to it.
         for (r, wl, _) in t.asked.iter().filter(|_| !in_group) {
-            if let (super::terms::Request::Position(to), Willing::Yes, Them::Player(pid)) = (r, wl, him) {
-                talks::agreed_to_move(w, pid, *to);
+            if let (super::terms::Request::Position(to), Them::Player(pid)) = (r, him) {
+                match wl {
+                    Willing::Yes => talks::agreed_to_move(w, pid, *to),
+                    Willing::No => _ = talks::refused_move(w, pid, *to),
+                    _ => {}
+                }
             }
         }
         // An ask put to someone else in the room: his answer, and what he
@@ -2644,6 +2625,8 @@ impl Against {
                     Act::Decision(Decision::PositionMoved(p)) => Some(*p),
                     _ => None,
                 })
+                // Making a move he wants goes back on nothing.
+                .filter(|p| !talks::his_move(w, id, *p))
                 .collect(),
         }
     }
@@ -2767,6 +2750,12 @@ fn his_number(w: &World, him: Them, topic: Topic, act: &Act) -> Option<String> {
             && NUMBER_WORDS.iter().any(|x| low.contains(x)));
     if !asks_money {
         return None;
+    }
+    if let Some(folk::Team::High(_)) = folk::Team::seat(w) {
+        return Some(format!(
+            "The district sets the pay, and he knows it: about {} a year for this job.",
+            super::terms::money_words(folk::hiring::ask(w, c, role))
+        ));
     }
     // One number for the whole talk (`hiring::number`): the one he last
     // named, which he stands by, else where his haggling opens.

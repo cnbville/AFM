@@ -333,6 +333,8 @@ fn college_world(season: i32) -> (crate::world::World, usize) {
     }
     crate::world::pro::rebuild(&mut w);
     w.add_class_aged(18);
+    // The season itself too: a division's own rules read the year.
+    w.year = season;
     w.rules = w.changes.rules(season);
     let c = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
     (w, c)
@@ -347,7 +349,7 @@ fn the_redshirt_role_goes_only_below_the_travel_squad() {
     assert_eq!(travel_slots(Position::QB, 76), 3);
     let mut entries: Vec<(usize, Position, f64)> = (0..6).map(|i| (i, Position::QB, 80.0 - i as f64)).collect();
     let roles = |entries: &mut [(usize, Position, f64)], sits: &dyn Fn(usize) -> bool| {
-        let mut r = depth_chart(entries, Some(76), &|_| true, sits);
+        let mut r = depth_chart(entries, Some(76), &|_| true, sits, &crate::league::depth_slots);
         r.sort_by_key(|x| x.0);
         r.into_iter().map(|x| x.1).collect::<Vec<_>>()
     };

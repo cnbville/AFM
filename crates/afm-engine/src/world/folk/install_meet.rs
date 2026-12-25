@@ -147,15 +147,21 @@ fn caller(w: &World, kind: Kind) -> Option<usize> {
     }
 }
 
+/// How many of a kind's systems the meeting puts on the table at a level,
+/// in the order of the kind's list: every one, but no option in the pros.
+fn offered(level: Level, kind: Kind) -> usize {
+    if matches!(level, Level::College | Level::HighSchool) { kind.slots().len() } else { kind.common().len() }
+}
+
 /// Your staff's read of one kind: what its caller would put in, what runs
 /// now, each system's read worth for these men in points a game, and how
 /// far off the read can be.
-fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
+pub(crate) fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
     let (level, t) = w.seat_team()?;
     let c = caller(w, kind)?;
     let inst = current(w)?;
-    let r = kind.range();
-    let cur = inst.slot(kind) - r.start;
+    let cur = inst.at(kind);
+    let n = offered(level, kind);
     if level == Level::College {
         let prog = &w.programs[t];
         let value = systems::program_value(w, prog);
@@ -164,22 +170,25 @@ fn read(w: &World, kind: Kind) -> Option<systems::Weighed> {
             Some(systems::Weighed {
                 pick: cur,
                 cur,
-                read: (0..r.len()).map(|i| (i, value[r.start + i])).collect(),
+                read: (0..n).map(|i| (i, value[kind.slot(i)])).collect(),
                 read_sd: 0.0,
             }),
         );
     }
-    // The NFL's staffs and a high school's install what they know best
-    // (`nfl_install`, `school_install`); the read of your men is the staff's
-    // advice beside it, blurred by the caller's scheme sense.
+    // The NFL's staffs and a high school's install what they know best of
+    // the common systems (`nfl_install`, `school_install`); the read of your
+    // men is the staff's advice beside it, blurred by the caller's scheme
+    // sense.
     let value = systems::roster_fit(w, w.seat_roster());
     let coach = &w.coaches[c];
     let read_sd = 0.8 * (20.0 - coach.ability().scheme) / 10.0;
     let seed = systems::install_seed(w) ^ (t as u64) << 4 ^ 0x4A18;
     let know = &coach.systems.know;
-    let pick = (0..r.len()).max_by(|&a, &b| know[r.start + a].total_cmp(&know[r.start + b])).unwrap_or(cur);
-    let read = (0..r.len())
-        .map(|i| (i, value[r.start + i] + read_sd * key_normal(seed, (c as u64) << 8 | (r.start + i) as u64)))
+    let pick =
+        (0..kind.common().len()).max_by(|&a, &b| know[kind.slot(a)].total_cmp(&know[kind.slot(b)])).unwrap_or(cur);
+    let read = (0..n)
+        .map(|i| (i, kind.slot(i)))
+        .map(|(i, s)| (i, value[s] + read_sd * key_normal(seed, (c as u64) << 8 | s as u64)))
         .collect();
     Some(systems::Weighed { pick, cur, read, read_sd })
 }
@@ -256,8 +265,10 @@ fn present(w: &World, s: &mut Scene, k: usize) {
     let mine = you(w) == Some(c);
     let his = name(kind, x.pick);
     let coach = &w.coaches[c];
-    let r = kind.range();
+    let n = w.seat.map_or(0, |s| offered(s.level, kind));
+    let known = |i: usize| knows(coach.systems.know[kind.slot(i)]);
     let at = |i: usize| x.read.iter().find(|r| r.0 == i).map_or(0.0, |r| r.1);
+    let new_option = kind == Kind::Offense && x.pick == systems::OPTION && x.cur != systems::OPTION;
     let side = match kind {
         Kind::Offense => "the offense",
         Kind::Front => "the front",
@@ -265,14 +276,20 @@ fn present(w: &World, s: &mut Scene, k: usize) {
     };
     let why = if x.pick == x.cur {
         "These men know it, and nothing else reads a clear point a game better once you count the learning.".to_string()
+    } else if new_option {
+        format!(
+            "It's the offense I come from, and I know it {}. My read of our men has it {}. It means a quarterback who runs, more backs and fewer receivers, and it goes in only if you say so.",
+            known(x.pick),
+            against(at(x.pick) - at(x.cur), x.read_sd, &name(kind, x.cur))
+        )
     } else if x.read_sd > 0.0 && w.seat.is_some_and(|s| s.level == Level::College) {
         format!(
             "My read of our men has it {}, and I know it {}.",
             against(at(x.pick) - at(x.cur), x.read_sd, &name(kind, x.cur)),
-            knows(coach.systems.know[r.start + x.pick])
+            known(x.pick)
         )
     } else {
-        format!("It's what I know best: I know it {}.", knows(coach.systems.know[r.start + x.pick]))
+        format!("It's what I know best: I know it {}.", known(x.pick))
     };
     if mine {
         s.narrate(format!(
@@ -287,13 +304,13 @@ fn present(w: &World, s: &mut Scene, k: usize) {
         let verb = if x.pick == x.cur { "stay with" } else { "put in" };
         s.them(&coach.name, format!("\"I'd {verb} the {his}. {why}\""), None);
     }
-    let rows: Vec<DocRow> = (0..r.len())
+    let rows: Vec<DocRow> = (0..n)
         .map(|i| DocRow {
             pid: None,
             cells: vec![
                 upper_first(&name(kind, i)),
                 if i == x.pick { "His pick".to_string() } else { against(at(i) - at(x.pick), x.read_sd, &his) },
-                knows(coach.systems.know[r.start + i]).to_string(),
+                known(i).to_string(),
                 format!("{:.0}%", 100.0 * systems::overlap(kind, x.cur, i)),
             ],
         })
@@ -309,10 +326,9 @@ fn present(w: &World, s: &mut Scene, k: usize) {
         rows,
     });
     let who = if mine { "You".to_string() } else { coach.name.clone() };
-    for i in 0..r.len() {
+    for i in 0..n {
         let n = name(kind, i);
-        let known =
-            format!("{who} {} it {}.", if mine { "know" } else { "knows" }, knows(coach.systems.know[r.start + i]));
+        let known = format!("{who} {} it {}.", if mine { "know" } else { "knows" }, known(i));
         if i == x.pick {
             s.pick(
                 CODE[k] + i as u32,
@@ -346,7 +362,7 @@ fn next(w: &World, s: &mut Scene, k: usize) {
     }
     let call = w.plans.install_call;
     let inst = current(w).unwrap_or_default();
-    let what = |k: usize| call.and_then(|c| c.pick[k]).unwrap_or_else(|| inst.slot(KINDS[k]) - KINDS[k].range().start);
+    let what = |k: usize| call.and_then(|c| c.pick[k]).unwrap_or_else(|| inst.at(KINDS[k]));
     let day = date_text(Date(s.a as i32));
     s.outcome.push(format!(
         "Going in on {day}: the {}, the {}, {} as the base coverage.",
@@ -384,7 +400,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &scene::Pi
         let reply = if his == Some(i) {
             "\"Good. It'll be in by the first practice.\"".to_string()
         } else {
-            let cur = current(w).map_or(i, |x| x.slot(kind) - kind.range().start);
+            let cur = current(w).map_or(i, |x| x.at(kind));
             if systems::overlap(kind, cur, i) < 1.0 {
                 format!("\"Your call. It's a lot of new teaching, but the {} will be ready.\"", name(kind, i))
             } else {
@@ -486,11 +502,14 @@ pub(crate) fn installed(w: &mut World, old: Installed, new: Installed, called: b
         name(Kind::Shell, new.shell)
     );
     let college = w.seat.is_some_and(|s| s.level == Level::College);
+    // The option your caller would put in waits for your word
+    // (`systems::waits_for_you`).
+    let waits =
+        college && new.off != systems::OPTION && read(w, Kind::Offense).is_some_and(|x| x.pick == systems::OPTION);
     let why: Vec<String> = KINDS
         .iter()
         .map(|&kind| {
-            let r = kind.range();
-            let (o, n) = (old.slot(kind) - r.start, new.slot(kind) - r.start);
+            let (o, n) = (old.at(kind), new.at(kind));
             let side = match kind {
                 Kind::Offense => "the offense",
                 Kind::Front => "the front",
@@ -498,6 +517,8 @@ pub(crate) fn installed(w: &mut World, old: Installed, new: Installed, called: b
             };
             let reason = if crate::world::guide::install_bonus(&guide, kind, n) >= 1.6 {
                 "your guideline asked for it".to_string()
+            } else if kind == Kind::Offense && waits {
+                "your staff would run the triple option here; it goes in only when you say so".to_string()
             } else if o == n {
                 "it stayed, since nothing read a clear point a game better once the learning is counted".to_string()
             } else if college {

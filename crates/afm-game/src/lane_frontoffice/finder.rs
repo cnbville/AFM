@@ -3,6 +3,7 @@
 //! draft night. The clubs' top prices stay in the engine: the screens get
 //! the offers, your staff's ranges and your own chart's points.
 
+use afm_engine::calendar::{Date, day_text, zone};
 use afm_engine::world::World;
 use afm_engine::world::front_office::{self as fo, deals, finder};
 use afm_engine::world::pro::{self, bargain, money};
@@ -158,11 +159,35 @@ fn step_json(s: &finder::Step) -> Value {
     json!({ "what": s.what, "due": views::date_text(s.due), "done": s.done })
 }
 
+fn reply_text(w: &World, (day, minute): (Date, u16)) -> String {
+    w.when_text(zone::moment(day, minute))
+}
+
+pub(super) fn reply_time(w: &World) -> Option<String> {
+    finder::reply_time(w).map(|at| reply_text(w, at))
+}
+
+/// A shortcut back to the same request after leaving the finder or loading a save.
+pub(super) fn active(w: &World) -> Option<Value> {
+    let s = w.front_office.trades.shop.as_ref().filter(|s| !s.closed)?;
+    let i = fo::index_of(w, s.player)?;
+    Some(json!({
+        "id": s.player, "name": w.people[i].name,
+        "offers": s.bids.iter().filter(|b| b.state == finder::State::Offer).count(),
+        "waiting": s.bids.iter().filter(|b| b.state == finder::State::Waiting).count(),
+        "replies_at": s.replies_at.map(|at| reply_text(w, at)),
+        "closing": s.closing.as_ref().is_some_and(|c| c.result.is_none()),
+    }))
+}
+
 /// How he's taking it (TF19): his trust in the club, and whether he knows.
 fn mood(w: &World, i: usize, knows: bool) -> Value {
     let trust = w.people[i].pro.as_ref().map_or(0.5, |c| c.trust);
+    let asked = w.people[i].pro.as_ref().is_some_and(|c| c.wants_out);
     let words = if !knows {
         "He doesn't know he's being shopped."
+    } else if asked {
+        "He asked for a trade, so he's glad you're looking."
     } else if trust >= 0.6 {
         "He knows, and takes it as business."
     } else if trust >= 0.35 {
@@ -183,7 +208,9 @@ fn view(w: &World, args: &Value) -> Reply {
         _ => return Err("You don't run an NFL club.".into()),
     };
     let shop = w.front_office.trades.shop.as_ref();
-    let pid = id(args).ok().or(shop.map(|s| s.player)).ok_or("Pick a player to shop.")?;
+    let Some(pid) = id(args).ok().or(shop.map(|s| s.player)) else {
+        return Ok(json!({ "pick": true }));
+    };
     let i = fo::index_of(w, pid).ok_or("No such player.")?;
     let year = w.year;
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
@@ -196,14 +223,19 @@ fn view(w: &World, args: &Value) -> Reply {
     // Traded away (the shop closed on a deal): what he was worth is gone.
     let ours = w.people[i].pro.as_ref().and_then(|c| c.team) == Some(me);
     player["mine"] = json!(ours);
+    player["unavailable"] = json!(finder::eligible(w, i).err());
     if !ours {
         player["points"] = Value::Null;
         player["gone_to"] = w.people[i].pro.as_ref().and_then(|c| c.team).map_or(Value::Null, |o| json!(w.nfl[o].name));
     }
     let this = shop.filter(|s| s.player == pid);
-    let ask_v = if args.get("ask").is_some() { ask(args) } else { this.map_or(finder::Ask::Best, |s| s.ask) };
-    let paydown = if args.get("paydown").is_some() { num(args, "paydown") } else { this.map_or(0.0, |s| s.paydown) };
-    let agent = if args.get("agent").is_some() { flag(args, "agent") } else { this.is_some_and(|s| s.agent) };
+    let live = this.filter(|s| !s.closed);
+    let ask_v = live.map_or_else(|| ask(args), |s| s.ask);
+    let paydown = live.map_or_else(|| num(args, "paydown"), |s| s.paydown);
+    let agent = live.map_or_else(|| flag(args, "agent"), |s| s.agent);
+    // The bonus you'd keep can put you over the cap: said before you ask
+    // the league, since no offer could be accepted until you make room.
+    player["over"] = json!(finder::over_cap(w, i, paydown).filter(|_| ours).map(f64::round));
     let reads: Vec<Value> = if ours { finder::reads(w, pid, ask_v, paydown, agent)? } else { vec![] }
         .into_iter()
         .map(|r| {
@@ -226,7 +258,9 @@ fn view(w: &World, args: &Value) -> Reply {
         "player": player,
         "open": deals::window_open(w),
         "deadline": views::date_text(w.dates.trade_deadline.date),
+        "deadline_short": day_text(w.dates.trade_deadline.date),
         "deadline_day": w.today >= w.dates.trade_deadline.date,
+        "reply_time": reply_time(w),
         "today": views::date_text(w.today),
         "ask": ask_key(ask_v),
         "ask_points": finder::ask_points(w, me, i, ask_v).round(),
@@ -235,6 +269,7 @@ fn view(w: &World, args: &Value) -> Reply {
         "classic": w.clubs[me].office.gm.classic_chart,
         "mood": mood(w, i, this.is_some_and(|s| s.open || s.leaked) || shop.is_none() && w.people[i].pro.as_ref().is_some_and(|c| c.wants_out)),
         "shopping_other": shop.filter(|s| s.player != pid && !s.closed).and_then(|s| fo::index_of(w, s.player)).map(|j| w.people[j].name.clone()),
+        "other_id": shop.filter(|s| s.player != pid && !s.closed).map(|s| s.player),
     });
     if let Some(s) = this {
         let mine_worth = deals::player_points(w, me, i).max(1.0);
@@ -246,7 +281,7 @@ fn view(w: &World, args: &Value) -> Reply {
                 json!({
                     "club": b.club, "team": views::team_brief(w, TeamRef::Nfl(b.club)),
                     "gm": w.clubs[b.club].office.gm.name, "state": key, "words": words,
-                    "due": views::date_text(b.due), "until": views::date_text(b.until),
+                    "due": views::date_text(b.due), "until": views::date_text(b.until), "until_short": day_text(b.until),
                     "package": b.package.as_ref().map(|p| package_json(w, p, b.club)),
                     "against": b.package.as_ref().map(|p| (100.0 * p.worth / mine_worth).round()),
                     "ext": b.ext.map(|o| json!({ "apy": o.apy.round(), "years": o.years })),
@@ -260,22 +295,7 @@ fn view(w: &World, args: &Value) -> Reply {
             .map(|l| json!({ "date": views::date_text(l.date), "club": l.club, "text": l.text, "you": l.you }))
             .collect();
         let closing = s.closing.as_ref().map(|c| {
-            let pd = finder::paydown_amount(w, i, s.paydown);
-            // Done: what your books carry for him; before, what they would.
-            let kept = if ours {
-                bargain::kept_now(w, i)
-            } else {
-                w.clubs[me].dead.iter().filter(|d| d.player == pid && d.year == year).map(|d| d.amount).sum::<f64>()
-                    - pd
-            };
-            let hit = k.map_or(0.0, |k| k.cap_hit(year));
-            let back_hits: f64 = c
-                .package
-                .back
-                .iter()
-                .filter_map(|&id| fo::index_of(w, id))
-                .filter_map(|j| w.people[j].pro.as_ref().and_then(|p| p.contract.as_ref()).map(|k| k.cap_hit(year)))
-                .sum();
+            let cap = c.cap.unwrap_or_else(|| finder::cap_effect(w, i, &c.package, s.paydown));
             json!({
                 "club": c.club, "team": views::team_brief(w, TeamRef::Nfl(c.club)),
                 "package": package_json(w, &c.package, c.club),
@@ -285,14 +305,16 @@ fn view(w: &World, args: &Value) -> Reply {
                 "ext": c.ext.map(|o| json!({ "apy": o.apy.round(), "years": o.years })),
                 "physical": step_json(&c.physical),
                 "result": c.result,
-                "cap": { "hit": hit.round(), "dead": (kept + pd).round(), "paydown": pd.round(),
-                         "back": back_hits.round(), "room": pro::cap_room(w, me, year).round(),
-                         "saved": (hit - kept - pd - back_hits).round() },
+                "cap": { "hit": cap.hit.round(), "dead": cap.dead.round(), "paydown": cap.paydown.round(),
+                         "back": cap.back.round(), "room": pro::cap_room(w, me, year).round(),
+                         "saved": cap.saved.round() },
             })
         });
         let counts = |k: &str| bids.iter().filter(|b| b["state"] == k).count();
         out["shop"] = json!({
             "open": s.open, "opened": views::date_text(s.opened), "closed": s.closed, "leaked": s.leaked,
+            "replies_at": s.replies_at.map(|at| reply_text(w, at)),
+            "next_due": s.bids.iter().filter(|b| b.state == finder::State::Waiting).map(|b| b.due).min().map(views::date_text),
             "ask": ask_key(s.ask), "paydown": s.paydown, "agent": s.agent,
             "bids": bids, "log": log, "closing": closing,
             "count": { "offers": counts("offer"), "waiting": counts("waiting"),
@@ -305,12 +327,14 @@ fn view(w: &World, args: &Value) -> Reply {
             s.bids
                 .iter()
                 .filter(|b| b.state == finder::State::Offer)
-                .max_by(|a, b| a.bid.total_cmp(&b.bid))
+                .max_by(|a, b| {
+                    let worth = |x: &finder::Bid| x.package.as_ref().map_or(0.0, |p| p.worth);
+                    worth(a).total_cmp(&worth(b)).then(b.club.cmp(&a.club))
+                })
                 .map(|b| b.club)
         });
         if let Some(c) = talk.filter(|&c| c < w.nfl.len()) {
             let theirs: Vec<Value> = deals::picks_of(w, c).iter().map(|p| pick_json(w, p)).collect();
-            let me_bid = s.bids.iter().find(|b| b.club == c);
             // Any club can be named: one with a higher offer in hand is
             // the truth, the rest are bluffs, the likeliest believed first.
             let mut rivals: Vec<(bool, f64, Value)> = afm_engine::world::franchise::active_teams_in(w, w.year)
@@ -318,7 +342,7 @@ fn view(w: &World, args: &Value) -> Reply {
                 .filter(|&r| r != c && r != me)
                 .map(|r| {
                     let bid = s.bids.iter().find(|b| b.club == r && b.state == finder::State::Offer);
-                    let truth = bid.is_some_and(|rb| me_bid.is_some_and(|b| rb.bid >= b.bid));
+                    let truth = finder::better_offer(w, s, i, c, r).is_some();
                     let believe = if truth { 100.0 } else { (finder::believable(w, c, r, i) * 100.0).round() };
                     let v = json!({
                         "club": r, "team": views::team_brief(w, TeamRef::Nfl(r)),
@@ -340,11 +364,8 @@ fn view(w: &World, args: &Value) -> Reply {
     }
     if flag(args, "move") && ours {
         let (worth, list) = finder::dumps(w, pid)?;
-        let release = k.map(|k| {
-            let june1 = pro::after_june1(w, w.today);
-            let (now, later) = k.dead_if_cut(year, w.today, june1);
-            json!({ "dead": now.round(), "later": later.round(), "saved": (k.cap_hit(year) - now).round() })
-        });
+        let release = pro::release::if_cut(w, i, w.today, pro::after_june1(w, w.today))
+            .map(|x| json!({ "dead": x.now.round(), "later": x.later.round(), "saved": x.saves.round() }));
         out["move"] = json!({
             "worth": worth.round(),
             "options": list.iter().map(|d| json!({

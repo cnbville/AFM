@@ -27,8 +27,22 @@
 //!   missions, active military duty and maternity still pause the clock.
 //!   Players with eligibility left after 2025-26 use whichever model is
 //!   better for them (the new one never gives less); a player whose last
-//!   season was 2025-26 gets nothing more. Division II, the NAIA and junior
-//!   colleges keep their old rules.
+//!   season was 2025-26 gets nothing more. Division II's Executive Board
+//!   adopted the same model on August 5, 2026, for 2026-27. The NAIA's
+//!   members voted on November 4, 2026 for five seasons inside its ten
+//!   semesters, competition from August 2027, for anyone with three used or
+//!   fewer on August 1, 2026. Division III (its members voted a change down
+//!   in January 2026) and the junior colleges keep their old rules.
+//! - **Games that don't cost the year** (`free_games`): any game did before
+//!   2018. Division I let a redshirt play four from 2018 to 2025; Division
+//!   II let a first-year man play three in 2023 and 2024 and four in 2025;
+//!   the NAIA lets anyone play two from 2021 to 2026 (20% of the games), and
+//!   a playoff game costs him the year. At a junior college one game always
+//!   has.
+//! - **Division III has no redshirts**: since August 2004 a season is one he
+//!   practiced in after the first game, played or not (Bylaw 14.2.4.1), so
+//!   every year on the roster counts (`every_year_counts`). Its medical
+//!   hardship stays.
 //!
 //! The long roads (A3), the ones the world lacked:
 //! - **Missions**: a Latter-day Saint player may serve a two-year mission,
@@ -55,6 +69,12 @@ use crate::player::{DevelopmentEvent, PlayingTime};
 
 /// The first season under the five-year model (2026-27).
 pub const FIVE_IN_FIVE_FROM: i32 = 2026;
+
+/// The NAIA's first season of it, a year after the NCAA's.
+const NAIA_FIVE_FROM: i32 = 2027;
+
+/// The first season Division III counts whether he plays or not.
+const D3_ALL_COUNT_FROM: i32 = 2004;
 
 /// The COVID season: it didn't count, and added a year to the clock.
 pub const COVID_SEASON: i32 = 2020;
@@ -144,12 +164,42 @@ pub struct Roads {
 
 /// Whether a season ran under the five-year model at a division.
 pub fn five_in_five(season: i32, division: Division) -> bool {
-    season >= FIVE_IN_FIVE_FROM && matches!(division, Division::FBS | Division::FCS)
+    match division {
+        Division::FBS | Division::FCS | Division::D2 => season >= FIVE_IN_FIVE_FROM,
+        Division::NAIA => season >= NAIA_FIVE_FROM,
+        Division::D3 | Division::JUCO => false,
+    }
 }
 
-/// Seasons of competition a player gets at his division in `season`.
+/// Whether every year on a roster at a division counts against his seasons,
+/// played or not: the five-year model, and Division III from 2004.
+pub fn every_year_counts(season: i32, division: Division) -> bool {
+    five_in_five(season, division) || division == Division::D3 && season >= D3_ALL_COUNT_FROM
+}
+
+/// The games a man may play in `season` and still not use one of his
+/// seasons, 0 where any game costs it. `first_year`: his first year in
+/// college, the only one Division II's rule covered.
+pub fn free_games(season: i32, division: Division, first_year: bool) -> u32 {
+    match (division, season) {
+        (Division::FBS | Division::FCS, 2018..FIVE_IN_FIVE_FROM) => 4,
+        (Division::D2, 2023..=2024) if first_year => 3,
+        (Division::D2, 2025) if first_year => 4,
+        (Division::NAIA, 2021..NAIA_FIVE_FROM) => 2,
+        _ => 0,
+    }
+}
+
+/// [`free_games`] for a man, by his year in school.
+pub fn free_games_of(p: &Person, season: i32, division: Division) -> u32 {
+    free_games(season, division, school_year(p, season) <= 1)
+}
+
+/// Seasons of competition a player gets at his division in `season`. The
+/// NAIA's fifth reaches the men of 2026 too: one whose fourth season that
+/// is comes back for 2027.
 pub fn seasons_allowed(season: i32, division: Division) -> u32 {
-    if five_in_five(season, division) { 5 } else { 4 }
+    if five_in_five(season, division) || division == Division::NAIA && season >= FIVE_IN_FIVE_FROM { 5 } else { 4 }
 }
 
 /// The seasons of football a junior college player gets, in every era: the
@@ -157,6 +207,14 @@ pub fn seasons_allowed(season: i32, division: Division) -> u32 {
 /// included, however long he has been in school (2026-27 bylaws, seasons of
 /// participation; the 2005-06 student brochure says the same).
 pub const JUCO_SEASONS: u32 = 2;
+
+/// The seasons a man can play for a school at `division` in all, the ones
+/// he has used counted: the division's allowance ([`seasons_allowed`]), and
+/// at a junior college its own two, whatever a four-year school could still
+/// get from him.
+fn seasons_there(season: i32, division: Division) -> u32 {
+    if division == Division::JUCO { JUCO_SEASONS } else { seasons_allowed(season, division) }
+}
 
 /// Whether a junior college could still play him: a season of its two left,
 /// the one in play or just played counted.
@@ -188,10 +246,18 @@ pub fn juco_player(p: &Person, programs: &[super::program::Program]) -> bool {
 /// Seasons he has left to play at `division` from `season` on, this one
 /// included: the division's allowance less the seasons he has used, within
 /// his five-year clock. Every screen reads it here (minor bug B9), so five
-/// seasons show only where the engine gives them (Division I from 2026).
+/// seasons show only where the engine gives them (`seasons_allowed`).
 pub fn seasons_left(p: &Person, division: Division, season: i32) -> u32 {
     let clock = (clock_last(p) - season + 1).max(0) as u32;
     seasons_allowed(season, division).saturating_sub(p.college_seasons).min(clock)
+}
+
+/// Seasons he can still give the school he is at, from `season` on, within
+/// his five-year clock. A junior college's sophomore has two seasons left
+/// ([`seasons_left`]) and none for the room he leaves.
+pub fn seasons_here(p: &Person, division: Division, season: i32) -> u32 {
+    let clock = (clock_last(p) - season + 1).max(0) as u32;
+    seasons_there(season, division).saturating_sub(p.college_seasons).min(clock)
 }
 
 /// Seasons he has left to play after `season` is played, from `season + 1`
@@ -214,11 +280,12 @@ pub fn seasons_after_played(p: &Person, division: Division, season: i32) -> u32 
 }
 
 /// Whether `season`, not yet begun, will count against him once he is on
-/// the roster at fall camp: every season does under five-in-five
-/// (`five_in_five`), and under the old rules one does unless he takes a
-/// redshirt, so a man with his redshirt still to use is settled at camp.
+/// the roster at fall camp: every season does under five-in-five and in
+/// Division III (`every_year_counts`), and under the old rules one does
+/// unless he takes a redshirt, so a man with his redshirt still to use is
+/// settled at camp.
 pub fn sure_to_count(p: &Person, division: Division, season: i32) -> bool {
-    five_in_five(season, division) || p.redshirt_used
+    every_year_counts(season, division) || p.redshirt_used
 }
 
 /// The first season not yet counted against anyone's eligibility: this
@@ -229,6 +296,52 @@ pub fn sure_to_count(p: &Person, division: Division, season: i32) -> bool {
 /// reads it from here, not from `w.year`.
 pub fn next_season(w: &super::World) -> i32 {
     if counted_on(w, w.year).is_some() { w.year + 1 } else { w.year }
+}
+
+/// The seasons a man on a roster can play there from `fall` on, `fall`
+/// included: 0 when he is gone by then, a junior college's sophomore too.
+/// Every page that plans a fall to come reads it here. A season between
+/// today and `fall` counts as played, whether or not January 2 has counted
+/// it yet, and each fall's own rules say whether he plays it (a senior of
+/// 2025 gets a fifth year in 2026). A redshirt sitting the season in play
+/// under the old rules doesn't use one on it. Before, a page that read
+/// `seasons_left` at the season just played took it off twice from January 2
+/// to the Super Bowl, so every man with one season to come read as gone in
+/// the portal window.
+pub fn seasons_open(w: &super::World, p: &Person, division: Division, fall: i32) -> u32 {
+    let next = next_season(w);
+    if fall < next {
+        // Played already: it stands beside the ones still to come.
+        return seasons_open(w, p, division, next) + (next - fall) as u32;
+    }
+    let sitting = next == w.year
+        && w.today >= w.dates.fall_camp
+        && !every_year_counts(next, division)
+        && !p.cal.count_pending
+        && p.stage == Stage::College;
+    let plays = |f: i32| {
+        let used = p.college_seasons + ((f - next) as u32).saturating_sub(sitting as u32);
+        used < seasons_there(f, division)
+    };
+    (fall..=clock_last(p)).take_while(|&f| plays(f)).count() as u32
+}
+
+/// The season in play for a man whose team still has a game of it left
+/// after January 2 counted it (`counted_on`): None once his team is done,
+/// or he is in the portal and out of it. His roster lists his class and his
+/// season left as they were in the fall until then, as a real one does: a
+/// senior in a semifinal is a senior. A career that starts before the count
+/// reads next season's classes everywhere from its first morning (Cain
+/// 2026-12-09), so nothing holds there.
+pub fn season_in_play(w: &super::World, p: &Person) -> Option<i32> {
+    let day = counted_on(w, w.year)?;
+    let cs = w.college.as_ref().filter(|c| c.year == w.year)?;
+    let team = p.college?;
+    let playing = day >= crate::calendar::anchors::eligibility_day(w.year)
+        && matches!(p.stage, Stage::College | Stage::Declared)
+        && !p.cal.portal.is_some_and(|e| e.open(w.today))
+        && super::college::playing_on(cs, team);
+    playing.then_some(w.year)
 }
 
 /// Whether a college player has no season left to play: every season his
@@ -374,16 +487,25 @@ pub fn college_class(p: &Person, season: i32, next: i32, division: Division) -> 
 
 /// His class today as his roster lists it (`college_class` for the next
 /// season not yet counted: the season in play until January 2 counts it,
-/// then the one to come).
+/// then the one to come). A team still in its playoff keeps the season's
+/// classes until its last game (`season_in_play`).
 pub fn class_now(w: &super::World, p: &Person) -> (u32, bool) {
     let next = next_season(w);
+    if let Some(season) = season_in_play(w, p) {
+        // The class he had before the count: a year it left uncounted isn't
+        // one of his redshirt years yet.
+        let sat = w.college.as_ref().is_some_and(|c| c.sat.contains(&p.player.id)) as u32;
+        let rs = uncounted_years(p, next).saturating_sub(sat) > 0;
+        let year = school_year(p, season).max(1) as u32;
+        return ((year - 1).saturating_sub(rs as u32).min(4), rs);
+    }
     college_class(p, next, next, division_of(p, &w.programs))
 }
 
-/// His depth chart role as a label reads it. From 2026 Division I has no
-/// redshirts (five years to play five): the chart's "redshirt" there is only a
-/// man held off the travel squad, a backup, and every year he is on the
-/// roster counts. A man who really sat (a redshirt kept from the old rules,
+/// His depth chart role as a label reads it. Where every year on the roster
+/// counts (`every_year_counts`: five years to play five, and Division III)
+/// there are no redshirts: the chart's "redshirt" there is only a man held
+/// off the travel squad, a backup. A man who really sat (a redshirt kept from the old rules,
 /// a grades sit, a transfer's sit) keeps the word. Only labels read it: the
 /// chart's own role still decides growth and the travel squad.
 pub fn label_role(w: &super::World, p: &Person) -> Option<crate::player::PlayingTime> {
@@ -395,7 +517,7 @@ pub fn label_role(w: &super::World, p: &Person) -> Option<crate::player::Playing
                 && !p.cal.academic_sit
                 && !p.cal.sitting_transfer
                 && !p.cal.transfer_sit
-                && five_in_five(next_season(w), division_of(p, &w.programs)) =>
+                && every_year_counts(next_season(w), division_of(p, &w.programs)) =>
         {
             Some(PlayingTime::Backup)
         }
@@ -405,22 +527,24 @@ pub fn label_role(w: &super::World, p: &Person) -> Option<crate::player::Playing
 
 /// The role on the `k`th row of his season history as a label reads it,
 /// the row's own season in hand (the rows keep none: `record_season` counts
-/// it back from his birth date). The same rule as `label_role`: from 2026 a
-/// Division I row's "redshirt" is only a man held off the travel squad, a
-/// backup. A row can't say whether that year was a real sit, so only his
+/// it back from his birth date), and `below`, the division he played it at
+/// where the row says only that it was below Division I. The same rule as
+/// `label_role`: where every year counts a row's "redshirt" is only a man
+/// held off the travel squad, a backup. A row can't say whether that year was a real sit, so only his
 /// latest row keeps the word, and only while a grades or transfer sit is
 /// still on his card.
-pub fn label_row_role(p: &Person, k: usize, season: i32) -> crate::player::PlayingTime {
+pub fn label_row_role(p: &Person, k: usize, season: i32, below: Option<Division>) -> crate::player::PlayingTime {
     use crate::player::{Level, PlayingTime};
     let h = &p.player.history[k];
     let division = match h.level {
         Level::FBS => Division::FBS,
         Level::FCS => Division::FCS,
+        Level::SmallCollege if below.is_some() => below.unwrap_or(Division::JUCO),
         _ => return h.playing_time,
     };
     let real_sit =
         k + 1 == p.player.history.len() && (p.cal.academic_sit || p.cal.sitting_transfer || p.cal.transfer_sit);
-    if h.playing_time == PlayingTime::Redshirt && five_in_five(season, division) && !real_sit {
+    if h.playing_time == PlayingTime::Redshirt && every_year_counts(season, division) && !real_sit {
         PlayingTime::Backup
     } else {
         h.playing_time

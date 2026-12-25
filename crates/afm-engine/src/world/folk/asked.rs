@@ -30,6 +30,7 @@ use super::cast::{Cast, Want};
 use super::facts;
 use crate::calendar::Level;
 use crate::world::World;
+use crate::world::bar::Rung;
 
 /// The most a bar you put up adds to his yes chance, at full belief.
 /// Proposed, not confirmed.
@@ -122,6 +123,12 @@ impl Case {
         Case::default()
     }
 
+    /// The bar in the words themselves, as your team plays for it: "the
+    /// playoffs" and never a bowl below the FBS.
+    pub fn read_for(w: &World, team: Team, words: &str) -> Case {
+        Case { bar: Case::read(words, team.level()).bar.map(|g| super::bar_goals::at_level(w, team, g)) }
+    }
+
     /// The bar in an ask's words read against your world: the goal the ear
     /// named by its key after `goal:` (the commitment keys,
     /// `commit::keys`: "NIL money, goal:state_one", "goal:wins 9"), else
@@ -132,7 +139,7 @@ impl Case {
         {
             return Case { bar: Some(g) };
         }
-        Case::read(strip_goal(words), team.level())
+        Case::read_for(w, team, strip_goal(words))
     }
 
     /// A key for the day's roll, so the same ask with the same bar gets the
@@ -443,7 +450,9 @@ pub(crate) fn credible(w: &World, team: Team, g: GoalKind) -> (f64, Option<u32>)
             Some(s) => ((1.0 - (m as f64 - s.wins as f64).max(0.0) / 4.0).clamp(0.0, 1.0), Some(s.wins)),
             None => (0.5, None),
         },
-        GoalKind::Postseason => (share.map_or(0.5, |x| (x / 0.55).min(1.0)), last.map(|s| s.wins)),
+        GoalKind::Postseason | GoalKind::Reach(Rung::Playoffs) => {
+            (share.map_or(0.5, |x| (x / 0.55).min(1.0)), last.map(|s| s.wins))
+        }
         GoalKind::Title => {
             let won = last.as_ref().is_some_and(|s| s.note.contains("champion") || s.note.contains("won"));
             (if won { 0.9 } else { share.map_or(0.4, |x| 0.2 + 1.2 * (x - 0.5).max(0.0)) }, last.map(|s| s.wins))
@@ -684,7 +693,9 @@ fn effect(k: AskKind) -> &'static str {
         AskKind::Facility => "A facility project breaks ground after the season.",
         AskKind::RecruitingMoney => "The recruiting budget is 10% bigger.",
         AskKind::NilMoney => "The collective puts in 8% more.",
-        AskKind::RosterSpots => "You keep the extra practice-squad players.",
+        AskKind::RosterSpots => {
+            "New practice squad deals pay half again the weekly rate, and about half the men other clubs call stay with you."
+        }
         AskKind::Extension => "Two more years on your contract, and a raise.",
     }
 }
@@ -709,12 +720,14 @@ pub(crate) fn hold(w: &mut World, team: Team, g: GoalKind) {
 /// up no public bar.
 pub(crate) fn hold_goal(w: &mut World, team: Team, g: GoalKind) {
     let season = bar_season(w, team, g);
+    let was = boss::expected(w, season);
     // Your bar takes the place of his own of that kind, and of a good or a
     // special year that asks no more than it.
     w.folk.goals.retain(|x| {
         !(x.season == season && same(&x.kind, &g) && (x.tier == 0 || super::commit::above(x.kind, g) != Some(true)))
     });
     w.folk.goals.push(Goal { kind: g, season, deal: 1, met: None, set_on: w.today, talk: true, tier: 0 });
+    boss::goals_moved(w, season, &was);
 }
 
 /// A yes you confirmed: the money moves (`boss::grant`), your bar goes on
@@ -765,7 +778,13 @@ pub fn settle_time(w: &mut World, team: Team, a: &Answer, she: bool) -> String {
     };
     if a.yes {
         boss::settle_time(w, season, true);
-        return format!("{he} lowered the bar for the season.");
+        let now = boss::moves_said(w, season, team.level());
+        return match now.is_empty() {
+            true => {
+                format!("{he} gave you time, but nothing on {} list could come down.", if she { "her" } else { "his" })
+            }
+            false => format!("{he} lowered the bar for the season: {now}."),
+        };
     }
     if a.why.contains(&Why::TimeAsked) {
         return format!("{he} kept the bar where it was. {}", because(&s, a));

@@ -791,9 +791,11 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     s.you(&scene::your_name(w), picked.label.clone());
     let sub = (s.b != 0).then(|| super::person(w, s.b as u32)).flatten();
     let deflect = picked.mv == "Deflect";
-    // Reporters warm to answers with substance and cool on deflections.
+    // Reporters warm to answers with substance and cool on deflections, by
+    // the hand each one holds.
     for r in reporters(w, team) {
-        w.folk.mine.nudge(r.key(), if deflect { -0.015 } else { 0.01 });
+        let by = if deflect { -0.015 * swallows(w, s, &r) } else { 0.01 };
+        w.folk.mine.nudge(r.key(), by);
     }
     let boss = super::boss::boss(w, team);
     // Your public line, as the press has it (coach voice): the chip's tone,
@@ -912,8 +914,24 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             s.outcome.push("Your words are on the rival's locker room wall by tonight.".into());
         }
         (Q::HotSeat, 1) => {
+            // "They're wrong about me" is an argument, and every man in the
+            // room knows your record (talk arguments lane WA5).
+            let backed = record_backs(w, team);
+            let fact = match backed {
+                Some(true) => FIRE_BACKED,
+                Some(false) => FIRE_AGAINST,
+                None => 1.0,
+            };
             for r in reporters(w, team) {
-                w.folk.mine.nudge(r.key(), -0.08);
+                let by = -0.08 * fact * swallows(w, s, &r);
+                w.folk.mine.nudge(r.key(), by);
+            }
+            if let Some(ok) = backed {
+                s.outcome.push(if ok {
+                    "The room knows your record backs you up: most of them let it go.".into()
+                } else {
+                    "The room knows your record: firing back on it made it worse with them.".into()
+                });
             }
             w.folk.mine.nudge(boss.key(), -0.04);
             for i in team.roster(w) {
@@ -929,14 +947,24 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             if let Some(i) = sub {
                 let id = w.people[i].player.id;
                 w.people[i].trust = (w.people[i].trust - 0.1).max(0.0);
-                w.folk.out.retain(|x| x.0 != id);
-                let until = facts::team_games(w, team)
-                    .iter()
-                    .map(|g| g.0)
-                    .filter(|&d| d >= w.today)
-                    .nth(1)
-                    .unwrap_or(w.today.add(14));
-                super::rules::sit(w, id, until, "suspended indefinitely".into(), Some(team));
+                if team.level() == Level::Nfl {
+                    // A club can't sit him past four weeks (Article 42), and
+                    // the league rules on the case: his next two games.
+                    w.folk.out.retain(|x| x.0 != id);
+                    let until = facts::team_games(w, team)
+                        .iter()
+                        .map(|g| g.0)
+                        .filter(|&d| d >= w.today)
+                        .nth(1)
+                        .unwrap_or(w.today.add(14));
+                    super::rules::sit(w, id, until, "suspended by the club".into(), Some(team));
+                } else {
+                    // The same ruling as in your office, until you take him
+                    // back or his court day.
+                    super::arrests::said_out(w, team, id);
+                    let name = w.people[i].name.clone();
+                    s.outcome.push(format!("{name} is suspended indefinitely: you can take him back in your rules."));
+                }
                 w.folk.mine.hard = (w.folk.mine.hard + 0.1).min(1.0);
                 w.folk.mine.nudge(boss.key(), 0.03);
             }
@@ -973,6 +1001,40 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         ask_next(w, s, team, next);
     } else {
         wrap(w, s, team);
+    }
+}
+
+/// What firing back at your critics costs with the reporters when your
+/// record backs you, and when it doesn't, against 1 when it says neither.
+/// Proposed, not confirmed.
+const FIRE_BACKED: f32 = 0.5;
+const FIRE_AGAINST: f32 = 1.25;
+/// A share of wins this high backs you, this low doesn't, over at least
+/// this many games. Proposed, not confirmed.
+const BACKED: (f32, f32, u32) = (0.6, 0.4, 3);
+
+/// Whether your record backs you when you tell your critics they're wrong:
+/// this season's once it has games enough, else the last one's.
+fn record_backs(w: &World, team: Team) -> Option<bool> {
+    let now = facts::record_now(w, team);
+    let (won, lost) =
+        if now.0 + now.1 >= BACKED.2 { now } else { facts::seasons(w, team, 1).last().map(|x| (x.wins, x.losses))? };
+    if won + lost < BACKED.2 {
+        return None;
+    }
+    let share = won as f32 / (won + lost) as f32;
+    if share >= BACKED.0 { Some(true) } else { (share <= BACKED.1).then_some(false) }
+}
+
+/// How hard a reporter takes a deflection or being snapped at: one who has
+/// his story whatever you say takes it harder, one who lives on your door
+/// swallows more (his hand, leverage lane LV8). Proposed, not confirmed.
+fn swallows(w: &World, s: &Scene, r: &Cast) -> f32 {
+    use super::persona::talk::leverage::Hand;
+    match hand::hand_of(w, s, r) {
+        Hand::Strong => 1.25,
+        Hand::Even => 1.0,
+        Hand::Weak => 0.5,
     }
 }
 

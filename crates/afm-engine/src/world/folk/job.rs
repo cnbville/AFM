@@ -36,6 +36,9 @@ use super::scene::Kind;
 use crate::calendar::{Date, Level};
 use crate::world::World;
 
+/// Who took a meeting that closed because you left the job: nobody.
+pub const LEFT: &str = "nobody: you left the job";
+
 /// Meetings that are yours wherever you work: your own job interviews, the
 /// calls about other jobs and the all-star invitations, your family, and
 /// someone you're seeing (a move decides whether she comes:
@@ -102,7 +105,7 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     }) {
         s.done = true;
         s.picks.clear();
-        s.handed = Some("nobody: you left the job".into());
+        s.handed = Some(LEFT.into());
     }
     super::persona::office::prune(w);
     // Who is on the team you have now: what is about anyone else's men
@@ -111,15 +114,17 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     let f = &mut w.folk;
     // Your boss's goals, your asks of him and your open rule cases.
     f.goals.retain(|g| !before(g.set_on));
+    f.goal_moves.retain(|m| !before(m.on));
     // The young men a develop goal judged were the old job's.
     f.young.retain(|y| now == Some(y.team));
     f.asks.retain(|a| !before(a.date));
     f.cases.retain(|v| !before(v.date));
     if live {
-        // His yes to more staff or recruiting money was for that job. The
+        // His yes to more staff, recruiting or squad money was for that job. The
         // buyouts of the staff you let go there stay on its books.
         f.staff.recruit_bonus = 0.0;
         f.staff.pool_bonus = 0.0;
+        f.staff.squad_bonus = 0.0;
         // Its room heard those tones.
         f.mine_tones.clear();
     }

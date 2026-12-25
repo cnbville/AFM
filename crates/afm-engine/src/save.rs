@@ -45,6 +45,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use serde::de::{DeserializeOwned, DeserializeSeed, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::crew;
 use crate::world::World;
 
 pub const MAGIC: &[u8; 8] = b"AFMWORLD";
@@ -159,30 +160,56 @@ fn cut<T>(v: &[T], pieces: usize) -> Vec<&[T]> {
     v.chunks(v.len().div_ceil(pieces)).collect()
 }
 
+/// Work shared out over the cores: each thread takes the next of `order`
+/// until none is left or one fails.
+struct Race<'a> {
+    order: &'a [usize],
+    next: AtomicUsize,
+    stop: AtomicBool,
+    /// The first that failed.
+    error: Mutex<Option<std::io::Error>>,
+}
+
+impl<'a> Race<'a> {
+    fn new(order: &'a [usize]) -> Race<'a> {
+        Race { order, next: AtomicUsize::new(0), stop: AtomicBool::new(false), error: Mutex::new(None) }
+    }
+
+    /// One thread a core, never more than there are things to do.
+    fn threads(&self) -> usize {
+        std::thread::available_parallelism().map_or(4, |n| n.get()).min(self.order.len()).max(1)
+    }
+
+    /// One thread's share.
+    fn work(&self, job: impl Fn(usize) -> std::io::Result<()>) {
+        while !self.stop.load(Ordering::Relaxed) {
+            let Some(&i) = self.order.get(self.next.fetch_add(1, Ordering::Relaxed)) else { break };
+            if let Err(e) = job(i) {
+                self.stop.store(true, Ordering::Relaxed);
+                self.error.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(e);
+            }
+        }
+    }
+
+    fn end(self) -> std::io::Result<()> {
+        self.error.into_inner().unwrap_or_else(|p| p.into_inner()).map_or(Ok(()), Err)
+    }
+}
+
 /// Runs `job(i)` for every `i` in `order` on every core, the first in
 /// `order` first. Stops at the first error and returns it.
 fn on_every_core(order: &[usize], job: impl Fn(usize) -> std::io::Result<()> + Sync) -> std::io::Result<()> {
-    let next = AtomicUsize::new(0);
-    let stop = AtomicBool::new(false);
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(order.len()).max(1);
-    let errors: Vec<std::io::Error> = std::thread::scope(|s| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                s.spawn(|| -> std::io::Result<()> {
-                    while !stop.load(Ordering::Relaxed) {
-                        let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
-                        if let Err(e) = job(i) {
-                            stop.store(true, Ordering::Relaxed);
-                            return Err(e);
-                        }
-                    }
-                    Ok(())
-                })
-            })
-            .collect();
-        workers.into_iter().filter_map(|t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)).err()).collect()
-    });
-    errors.into_iter().next().map_or(Ok(()), Err)
+    let race = Race::new(order);
+    let hands = (0..race.threads()).map(|_| Box::new(|| race.work(&job)) as crew::Hand).collect();
+    crew::run(hands, || ())?;
+    race.end()
+}
+
+/// Makes the few values a write reads that are made once, the first time
+/// they are asked for. The game calls this before it forks an autosave: a
+/// value another thread was just making would never be ready in the copy.
+pub fn ready() {
+    crate::world::ready_blanks();
 }
 
 /// Writes the world to `path` in format 2 (see the module notes), with the
@@ -258,34 +285,41 @@ pub fn write_world(
         r.map_err(std::io::Error::other)?;
         b.flush()
     };
-    // Each part is packed on its own core; one more thread writes each
-    // packed part whole wherever the file has got to, and the table says
-    // where. The queue to the writer is short, so few packed parts wait in
-    // memory.
+    // Each part is packed on its own core; this thread writes each packed
+    // part whole wherever the file has got to, and the table says where.
+    // The queue to it is short, so few packed parts wait in memory. An
+    // autosave runs this in a forked copy of the game, so the threads are a
+    // crew's (`crew`).
     let mut spots = vec![(0u64, 0u64); parts.len()];
-    let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(2);
     let order: Vec<usize> = (0..parts.len()).collect();
-    let mut file = std::thread::scope(|s| -> std::io::Result<std::fs::File> {
-        let spots = &mut spots;
-        let mut at = head.len() as u64;
-        let writer = s.spawn(move || -> std::io::Result<std::fs::File> {
-            for (i, bytes) in rx {
-                file.write_all(&bytes)?;
-                spots[i] = (at, bytes.len() as u64);
-                at += bytes.len() as u64;
-            }
-            Ok(file)
-        });
-        let packed = on_every_core(&order, |i| {
-            let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
-            encode(i, &mut z)?;
-            tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
-        });
-        drop(tx);
-        // The writer's own error first: it is why the packers stopped.
-        let file = writer.join().unwrap_or_else(|p| std::panic::resume_unwind(p))?;
-        packed.map(|_| file)
-    })?;
+    let race = Race::new(&order);
+    let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(2);
+    let hands = (0..race.threads())
+        .map(|_| {
+            // Each packer has a sender of its own: the queue ends with the
+            // last of them.
+            let (tx, race, encode) = (tx.clone(), &race, &encode);
+            Box::new(move || {
+                race.work(|i| {
+                    let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
+                    encode(i, &mut z)?;
+                    tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
+                })
+            }) as crew::Hand
+        })
+        .collect();
+    drop(tx);
+    let mut at = head.len() as u64;
+    // The writing's own error first: it is why the packers stopped.
+    crew::run(hands, || -> std::io::Result<()> {
+        for (i, bytes) in rx {
+            file.write_all(&bytes)?;
+            spots[i] = (at, bytes.len() as u64);
+            at += bytes.len() as u64;
+        }
+        Ok(())
+    })??;
+    race.end()?;
     for (p, &(offset, len)) in parts.iter_mut().zip(&spots) {
         (p.offset, p.len) = (offset, len);
     }
@@ -340,6 +374,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     };
     // The game keeps no trial game log.
     w.options.keep_game_log = false;
+    // Coaches' pay from before it was kept in the year's own dollars.
+    crate::world::staff::deals::into_year_money(&mut w);
     // Ground's areas come from the shared table, never the file.
     crate::world::ground::areas::place_schools(&mut w.high_schools);
     // A file from before the contract books (update 2, lane 6): fill them.
@@ -363,13 +399,26 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A case that was open when you took your job, from before it became
     // yours, and a ruling kept without its numbers.
     crate::world::infractions::arrive::after_load(&mut w);
+    // A suspension from before its games were counted.
+    crate::world::infractions::suspension::after_load(&mut w);
+    // A file from before the acts nothing can reach were let go.
+    crate::world::infractions::store::sweep(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before its boss's goals followed the level: no bowl goal
+    // below the FBS.
+    crate::world::folk::bar_goals::after_load(&mut w);
+    // A file from before pay went out week by week.
+    crate::world::pro::pay::after_load(&mut w);
+    // A file from before the playoffs paid the players.
+    crate::world::pro::playoff_pay::after_load(&mut w);
     // A file from before families had wishes of their own.
     crate::world::family_say::after_load(&mut w);
     // A file from before the store of who led each game, saved in season.
     crate::world::led::after_load(&mut w);
+    // A file from before a high schooler's other sports were one decision.
+    crate::training::sports::after_load(&mut w);
     // A file from before the House designation was stored keeps its rule.
     crate::world::counts::designations_after_load(&mut w);
     // A file from before the measured fit (lane SF11): each job's norms.
@@ -383,6 +432,63 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
         w.people.par_iter_mut().for_each(|p| crate::craft::ensure(&mut p.player));
     }
     Ok(w)
+}
+
+/// Whether `read_world` can read a file, without keeping a second world: every
+/// part is read as what it holds and dropped, a list's items one at a time.
+/// About as long as a load; what `read_world` does past reading isn't run.
+pub fn check(path: &Path) -> std::io::Result<()> {
+    let mut f = BufReader::new(std::fs::File::open(path)?);
+    let (_, version) = header(&mut f)?;
+    if version == 1 {
+        // One stream: whole and well formed, as far as it can be told
+        // without the world.
+        let z = BufReader::with_capacity(BUFFER, zstd::Decoder::new(f)?);
+        return rmp_serde::decode::from_read::<_, serde::de::IgnoredAny>(z).map(|_| ()).map_err(std::io::Error::other);
+    }
+    let parts = table(&mut f)?;
+    let mut order: Vec<usize> = (0..parts.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(parts[i].len));
+    on_every_core(&order, |i| {
+        let p = &parts[i];
+        if p.kind == Kind::Rest {
+            return unpack::<World>(path, p).map(drop);
+        }
+        let r = open_part(path, p)?;
+        match p.kind {
+            Kind::Rest => Ok(()),
+            Kind::Alumni => tried(r, p.count, |w| &w.alumni),
+            Kind::News => tried(r, p.count, |w| &w.news),
+            Kind::People => tried(r, p.count, |w| &w.people[..]),
+            Kind::Seasons => tried(r, p.count, |w| &w.stats.seasons),
+        }
+    })
+}
+
+/// One list read item by item, each dropped at once: every one reads and
+/// there are `count` of them. `_list` only names the list's type.
+fn tried<T: DeserializeOwned, L: AsRef<[T]> + ?Sized>(
+    r: impl Read,
+    count: u64,
+    _list: fn(&World) -> &L,
+) -> std::io::Result<()> {
+    struct Each<T>(std::marker::PhantomData<T>);
+    impl<'de, T: DeserializeOwned> Visitor<'de> for Each<T> {
+        type Value = u64;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a list")
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<u64, A::Error> {
+            let mut n = 0;
+            while seq.next_element::<T>()?.is_some() {
+                n += 1;
+            }
+            Ok(n)
+        }
+    }
+    let mut de = rmp_serde::Deserializer::new(r);
+    let n = de.deserialize_seq(Each::<T>(std::marker::PhantomData)).map_err(std::io::Error::other)?;
+    if n == count { Ok(()) } else { Err(bad("a list's length")) }
 }
 
 fn bad(why: &str) -> std::io::Error {
@@ -401,8 +507,9 @@ fn unpack<T: DeserializeOwned>(path: &Path, p: &Part) -> std::io::Result<T> {
     rmp_serde::decode::from_read(open_part(path, p)?).map_err(std::io::Error::other)
 }
 
-/// A format 2 world: the table, then every part on every core.
-fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
+/// Where every part of a format 2 file is, with one each of the parts there
+/// is only one of.
+fn table(f: &mut impl Read) -> std::io::Result<Vec<Part>> {
     let mut n = [0u8; 4];
     f.read_exact(&mut n)?;
     let mut table = vec![0u8; u32::from_le_bytes(n) as usize * ENTRY];
@@ -415,13 +522,16 @@ fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
         })?;
         parts.push(Part { kind, count: word(0), offset: word(1), len: word(2) });
     }
-    let one = |k: Kind| -> std::io::Result<Part> {
-        let mut it = parts.iter().filter(|p| p.kind == k);
-        match (it.next(), it.next()) {
-            (Some(p), None) => Ok(*p),
-            _ => Err(bad("the table of parts")),
-        }
-    };
+    if [Kind::Rest, Kind::Alumni, Kind::News].iter().any(|k| parts.iter().filter(|p| p.kind == *k).count() != 1) {
+        return Err(bad("the table of parts"));
+    }
+    Ok(parts)
+}
+
+/// A format 2 world: the table, then every part on every core.
+fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
+    let parts = table(f)?;
+    let one = |k: Kind| parts.iter().find(|p| p.kind == k).copied().ok_or_else(|| bad("the table of parts"));
     let (rest, alumni, news) = (one(Kind::Rest)?, one(Kind::Alumni)?, one(Kind::News)?);
     let pieces = |k: Kind| -> Vec<usize> { parts.iter().filter(|p| p.kind == k).map(|p| p.count as usize).collect() };
     let (n_people, n_seasons) = (pieces(Kind::People).iter().sum(), pieces(Kind::Seasons).iter().sum());

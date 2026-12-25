@@ -54,9 +54,6 @@ pub(crate) fn avail(w: &World, t: TeamRef, i: usize, offset: i32, roster: &[usiz
     let p = &w.people[i];
     let f0 = w.year;
     let fall = f0 + offset;
-    // His seasons left count from the first season not yet counted, which
-    // from January 2 to the Super Bowl is the next football year's.
-    let next = afm_engine::world::eligibility::next_season(w);
     if roster.contains(&i) {
         let here = match p.stage {
             Stage::College => {
@@ -67,7 +64,7 @@ pub(crate) fn avail(w: &World, t: TeamRef, i: usize, offset: i32, roster: &[usiz
                         TeamRef::College(j) => w.programs[j].division,
                         _ => afm_engine::world::eligibility::division_of(p, &w.programs),
                     };
-                    afm_engine::world::eligibility::seasons_left(p, div, next) as i32 > fall - next
+                    afm_engine::world::eligibility::seasons_open(w, p, div, fall) > 0
                 }
             }
             Stage::HighSchool | Stage::PrepSchool => p.class_of > fall,
@@ -85,7 +82,7 @@ pub(crate) fn avail(w: &World, t: TeamRef, i: usize, offset: i32, roster: &[usiz
             // it does for the men already here.
             (Some(_), _) => match t {
                 TeamRef::College(j) => {
-                    afm_engine::world::eligibility::seasons_left(p, w.programs[j].division, next) as i32 > fall - next
+                    afm_engine::world::eligibility::seasons_open(w, p, w.programs[j].division, fall) > 0
                 }
                 _ => false,
             },
@@ -447,7 +444,6 @@ pub(crate) fn put(w: &World, plan: &mut Plan, args: &Value) -> Result<Option<Str
         c.extend(tail);
         plan.set(fall, p.name(), c);
     }
-    plan.prune(w.year);
     Ok(None)
 }
 
@@ -548,7 +544,7 @@ pub(crate) fn pos_view(w: &World, plan: &Plan, args: &Value) -> Result<Value, St
     let set: Vec<&str> = Position::ALL.iter().map(|p| p.name()).filter(|p| plan.get(fall, p).is_some()).collect();
     Ok(json!({
         "falls": falls, "offset": offset, "fall": fall, "pos": pos.name(),
-        "starters": if here.is_empty() { afm_engine::game::roster::starters(pos) } else { here.len() },
+        "starters": if here.is_empty() { afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters } else { here.len() },
         "slots": here.iter().map(|s| s.slot.clone()).collect::<Vec<_>>(),
         "controls": w.controls(pos),
         "yours": mine.is_some(), "set": set, "rows": rows, "gone": gone,
@@ -571,7 +567,6 @@ pub(crate) fn pos_put(w: &World, plan: &mut Plan, args: &Value) -> Result<Option
     }
     if args.get("reset").and_then(Value::as_bool).unwrap_or(false) {
         plan.clear(fall, &[pos.name()]);
-        plan.prune(w.year);
         return Ok(Some(format!("{} in fall {fall} follows your chart again.", pos.name())));
     }
     let t = my_team(w)?;
@@ -591,6 +586,5 @@ pub(crate) fn pos_put(w: &World, plan: &mut Plan, args: &Value) -> Result<Option
         }
     }
     plan.set(fall, pos.name(), ids.into_iter().map(Some).collect());
-    plan.prune(w.year);
     Ok(None)
 }

@@ -136,6 +136,30 @@ impl How {
     }
 }
 
+/// How the forty a lead's teller gave you was clocked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Clock {
+    /// A laser time on record (a camp, a combine): anyone can look it up.
+    Laser,
+    /// The laser at the teller's own camp, as he tells it.
+    Gates,
+    /// By hand: the forty his school lists for him.
+    School,
+    /// By hand: the teller's own watch.
+    Watch,
+}
+
+impl Clock {
+    pub fn by_hand(self) -> bool {
+        matches!(self, Clock::School | Clock::Watch)
+    }
+}
+
+/// A forty with how it was clocked, as a teller says it.
+pub(crate) fn runs(f: f32, clock: Clock) -> String {
+    if clock.by_hand() { format!("runs a {f:.2} by hand") } else { format!("ran a {f:.2} on the laser") }
+}
+
 /// One lead.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Lead {
@@ -159,6 +183,9 @@ pub struct Lead {
     /// when your camp measures the kid.
     pub height: Option<f32>,
     pub forty: Option<f32>,
+    /// How that forty was clocked (None on a lead from an older save).
+    #[serde(default)]
+    pub clock: Option<Clock>,
     /// His claim: 0 worth a look, 1 can play for you, 2 a sure thing.
     pub claim: Option<u8>,
     /// His claim is on what the kid will be, not what he is (the
@@ -608,18 +635,26 @@ fn lean(w: &World, prog: usize, who: Who) -> f64 {
     (agenda * (1.0 - straight / 20.0) * (1.2 - warmth)).clamp(0.0, 1.0)
 }
 
-/// What he says a kid measures and runs: the truth, shaded his way, and
-/// blurred by his eye.
-pub(crate) fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
+/// What he says a kid measures and runs, and how the forty was clocked:
+/// his height the truth, shaded his way and blurred by his eye. The forty
+/// is the one that is out on the kid (`Times::forty_out`: his laser time,
+/// else the one his school lists by hand); a kid with none gets the
+/// teller's own watch, fast as every hand time is, shaded and blurred.
+pub(crate) fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32, Clock) {
+    use crate::world::times::{HAND_FAST, Timed};
     let p = &w.people[i];
     let id = p.player.id as u64;
     let (eye, _, _) = teller(w, who);
     let lean = lean(w, prog, who);
     let blur = (21.0 - eye) / 20.0;
     let h = body_now(&p.player).height + 0.6 * lean + 0.5 * blur * crate::world::season::key_normal(salt ^ 1, id);
-    let f = Drills::of(&p.player).expected().forty - 0.08 * lean
+    if let Some(t) = w.times.forty_out(p.player.id) {
+        let clock = if t.timed == Timed::Hand { Clock::School } else { Clock::Laser };
+        return (h as f32, t.secs, clock);
+    }
+    let f = Drills::of(&p.player).expected().forty - HAND_FAST - 0.08 * lean
         + 0.05 * blur * crate::world::season::key_normal(salt ^ 2, id);
-    (h as f32, f as f32)
+    (h as f32, f as f32, Clock::Watch)
 }
 
 /// His word on a kid on his list (lane DL1): what he claims, whether it's
@@ -733,7 +768,7 @@ pub(crate) fn list_words(
     w: &mut World,
     i: usize,
     said: &Said,
-    (h, f): (f32, f32),
+    (h, f, clock): (f32, f32, Clock),
     trusted: bool,
     coach: Who,
     salt: u64,
@@ -748,7 +783,7 @@ pub(crate) fn list_words(
     let p = &w.people[i];
     let pos = p.player.position.name();
     let weight = body_now(&p.player).weight.round();
-    let fast = if p.player.position.is_specialist() { String::new() } else { format!(", runs about a {f:.2}") };
+    let fast = if p.player.position.is_specialist() { String::new() } else { format!(", {}", runs(f, clock)) };
     let mut s = format!(
         "\"{}, a {} {pos}: {}, {weight}{fast}. {why}{}.",
         p.name,
@@ -868,6 +903,7 @@ pub(crate) fn list_of(
                 said,
                 height: nums.map(|x| x.0),
                 forty: nums.map(|x| x.1),
+                clock: nums.map(|x| x.2),
                 claim,
                 projected,
                 news: Vec::new(),
@@ -989,6 +1025,7 @@ fn walk_up(kid: u32, d: Date, how: How, man: Option<u32>, said: String) -> Lead 
         said,
         height: None,
         forty: None,
+        clock: None,
         claim: None,
         projected: false,
         news: Vec::new(),
@@ -1001,13 +1038,25 @@ fn walk_up(kid: u32, d: Date, how: How, man: Option<u32>, said: String) -> Lead 
 
 /// He was measured and timed (a camp, a combine): the teller's word on
 /// his size and speed settles if it was off (an inch, a tenth of a second).
+/// A hand time is judged as the laser time it stands for, the school's
+/// listing only against its own coach, and a time on record against nobody.
 fn measured(w: &mut World, i: usize, d: Date) {
     let id = w.people[i].player.id;
     let Some(l) = lead(w, id) else { return };
     if l.word.is_some() || l.height.is_none() {
         return;
     }
-    let (said_h, said_f) = (l.height.unwrap_or(0.0) as f64, l.forty);
+    let said_h = l.height.unwrap_or(0.0) as f64;
+    // What his word on the forty stands for on a laser, when it was his.
+    use crate::world::times::{At, Timed, head_start};
+    let said_f = l.forty.map(f64::from).and_then(|f| match l.clock {
+        None | Some(Clock::Gates) => Some((f, f)),
+        Some(Clock::Watch) => Some((f, f + head_start(Timed::Hand, At::Meet))),
+        Some(Clock::School) if matches!(l.from, Some(Who::Coach(_))) => {
+            Some((f, f + head_start(Timed::Hand, At::School)))
+        }
+        _ => None,
+    });
     let p = &w.people[i];
     let b = body_now(&p.player);
     let ran = w
@@ -1018,7 +1067,7 @@ fn measured(w: &mut World, i: usize, d: Date) {
         .find(|t| t.event == crate::world::times::Event::Forty && t.timed == crate::world::times::Timed::Laser)
         .map_or_else(|| Drills::of(&p.player).expected().forty, |t| t.secs as f64);
     let short = said_h - b.height > 1.0;
-    let slow = said_f.is_some_and(|f| ran - f as f64 > 0.10) && !p.player.position.is_specialist();
+    let slow = said_f.is_some_and(|f| ran - f.1 > 0.10) && !p.player.position.is_specialist();
     if !short && !slow {
         return;
     }
@@ -1027,7 +1076,6 @@ fn measured(w: &mut World, i: usize, d: Date) {
     let teller = people::name(w, who);
     // Where he was measured: another school's camp your staff worked and a
     // combine's sheet aren't your camp.
-    use crate::world::times::At;
     let at = match w.times.of(id).iter().rev().find(|t| t.date == d).map(|t| t.at) {
         Some(At::Regional | At::National) => crate::world::combines::event_name(w, id, d),
         Some(At::Camp(j)) if standing::seat_program(w) != Some(j as usize) => {
@@ -1038,7 +1086,14 @@ fn measured(w: &mut World, i: usize, d: Date) {
     let what = if short {
         format!("{} at {at}, not the {} {teller} said", height_text(b.height.round()), height_text(said_h.round()))
     } else {
-        format!("a {ran:.2} at {at}, not the {:.2} {teller} said", said_f.unwrap_or(0.0))
+        let (f, laser) = said_f.unwrap_or_default();
+        if laser > f {
+            format!(
+                "a {ran:.2} on the laser at {at}: the {f:.2} by hand {teller} gave you should be about a {laser:.2}"
+            )
+        } else {
+            format!("a {ran:.2} at {at}, not the {f:.2} {teller} said")
+        }
     };
     let body = vec![format!("{name} measured {what}."), format!("{teller}'s word with you: {}.", record_words(w, who))];
     standing::post_memo(w, who, d, format!("{name} was oversold"), body, 1);
@@ -1096,6 +1151,8 @@ pub(crate) fn from_tip(
             said: text.to_string(),
             height: nums.map(|x| x.1 as f32),
             forty: nums.map(|x| x.0 as f32),
+            // Only a camp man's tip carries numbers: his own laser.
+            clock: nums.map(|_| Clock::Gates),
             claim: Some(c),
             projected,
             news: Vec::new(),
@@ -1159,6 +1216,7 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
             said: said.clone(),
             height: None,
             forty: None,
+            clock: None,
             claim: None,
             projected: false,
             news: vec![n.key],
@@ -1181,9 +1239,8 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
             standing::took(w, prog, n.you.day, what, Some(&said), &[n.kid], "");
             return;
         }
-        let name = w.people[i].name.clone();
-        let body = vec![said, news::order_words(w, n)];
-        standing::post_call_about(w, who, n.you.day, n.kid, &name, body);
+        let words = format!("{said} {}", news::order_words(w, n));
+        standing::post_call_about(w, who, n.you.day, n.kid, words);
     }
 }
 

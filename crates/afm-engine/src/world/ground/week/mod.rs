@@ -231,6 +231,17 @@ pub struct MayList {
     pub invited: Vec<u32>,
 }
 
+/// Someone whose level with your staff changed between two mornings.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Moved {
+    pub who: Who,
+    /// His level yesterday morning and this morning (`Level as u8`).
+    pub from: u8,
+    pub to: u8,
+    /// Why he stands where he does ("four visits this year").
+    pub why: String,
+}
+
 /// Your week's store, on `Ground.week`.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -253,8 +264,9 @@ pub struct Week {
     pub board: Vec<u32>,
     /// Each person's level this morning (the morning map).
     pub levels: Vec<(Who, u8)>,
-    /// The morning map's overnight lines and their day.
-    pub overnight: Vec<String>,
+    /// Who warmed or cooled to your staff overnight (the morning map), and
+    /// the morning it was read.
+    pub moved: Vec<Moved>,
     pub overnight_day: Option<Date>,
     pub may: MayList,
     pub(crate) next_id: u32,
@@ -289,7 +301,7 @@ pub fn man_words(w: &World, c: u32) -> String {
 /// A man's last name ("Davis").
 pub fn last_name(w: &World, c: u32) -> String {
     let n = w.coaches.get(c as usize).map_or_else(|| "Coach".into(), |x| x.name.clone());
-    n.rsplit(' ').next().unwrap_or(&n).to_string()
+    crate::world::names::surname_of(&n).to_string()
 }
 
 /// Your recruiting coordinator (the best recruiter on your staff).
@@ -412,7 +424,7 @@ fn hosted(w: &mut World, prog: usize, d: Date) {
         }
     }
     let wd = d.weekday();
-    let junior = wd == Weekday::Sat && d >= w.dates.junior_days.0 && d <= w.dates.junior_days.1 && un > 0;
+    let junior = un > 0 && crate::calendar::junior_day(w.programs[prog].division, d);
     let camp = beat::camp_days(w.dates.season).contains(&d);
     let wk = &mut w.ground.week;
     if junior {
@@ -437,11 +449,12 @@ fn hosted(w: &mut World, prog: usize, d: Date) {
     }
 }
 
-/// Takes a week or two off in July's dead period (GR58): your tiredness
+/// Takes a week or two off in the summer's dead period, or in July where
+/// your division's summer has none (GR58): your tiredness
 /// goes back to zero, your family gets the time and your coordinator holds
 /// the phones (a call he takes counts as his).
 pub fn take_off(w: &mut World, from: Date, weeks: u32) -> Result<String, String> {
-    seat_program(w).ok_or("Ground's week is for a college head coach's seat.")?;
+    let prog = seat_program(w).ok_or("Ground's week is for a college head coach's seat.")?;
     if !(1..=2).contains(&weeks) {
         return Err("A week or two.".into());
     }
@@ -449,11 +462,14 @@ pub fn take_off(w: &mut World, from: Date, weeks: u32) -> Result<String, String>
         return Err("That week has gone.".into());
     }
     let to = from.add(7 * weeks as i32 - 1);
-    let y = beat::dates_for(w, from);
+    let dead = beat::summer_dead(w, prog, from.year()).is_some();
     for k in 0..(7 * weeks as i32) {
         let d = from.add(k);
-        if crate::calendar::recruiting_period(&y, d) != crate::calendar::Period::Dead || !matches!(d.month(), 6 | 7) {
+        if dead && (w.period(prog, d) != crate::calendar::Period::Dead || !matches!(d.month(), 6 | 7)) {
             return Err(format!("Only inside the summer dead period: {} isn't.", short_text(d)));
+        }
+        if !dead && d.month() != 7 {
+            return Err(format!("Only in July: {} isn't.", short_text(d)));
         }
     }
     w.ground.week.off = Some((from, to));

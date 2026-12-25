@@ -129,7 +129,7 @@ impl Lens {
         Lens(if w.clubs[t].office.gm.classic_chart { 0.0 } else { OWN_CHART })
     }
     fn at(self, pick: f64) -> f64 {
-        (1.0 - self.0) * chart(true, pick) + self.0 * chart(false, pick)
+        (1.0 - self.0) * chart(true, pick) + self.0 * trades::flat(pick)
     }
     /// A later draft's pick, by how long the club can wait.
     fn later(self, w: &World, t: usize, year: i32, round: u32, now: i32) -> f64 {
@@ -205,7 +205,7 @@ impl View {
 
 /// The chance the man at place `k` of the public order of the men left is
 /// taken in the next `n` picks: even for the last of the first `n`.
-fn gone_by(k: usize, n: usize) -> f64 {
+pub(crate) fn gone_by(k: usize, n: usize) -> f64 {
     let n = n as f64 + 0.5;
     n / (n + k as f64 + 0.5)
 }

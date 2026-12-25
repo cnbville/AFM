@@ -166,7 +166,7 @@ async function frMap() {
     board: [["c", "Committed"], ["g", "Offered"], ["b", "Leaning away"], ["n", "Not offered yet"]].map(([c, t]) => `<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle class="frm-dot ${c}" cx="6" cy="6" r="${FRM_DOT[c][0]}"/></svg>${t}</span>`).join(""),
     all: '<span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle class="frm-metro" cx="7" cy="7" r="5.5"/></svg>Metro areas, sized by prospects</span>',
     rivals: `<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect class="frm-camp" x="2.5" y="2.5" width="7" height="7" rx="1.5"/></svg>Other ${esc(m.conference)} campuses</span>`,
-    areas: m.staff.map((c, i) => `<span><em class="frm-sw" style="background:${FC_AREA[i % FC_AREA.length]}"></em>${esc(trLast(c.name))} <small class="fr-mute">${c.states.length}</small></span>`).join(""),
+    areas: m.staff.map((c, i) => `<span><em class="frm-sw" style="background:${FC_AREA[i % FC_AREA.length]}"></em>${esc(surname(c.name))} <small class="fr-mute">${c.states.length}</small></span>`).join(""),
   }[k.mode];
   const ramp = k.mode === "areas" ? "" : `<span class="frm-ramp"><b class="fr-num">0</b><i></i><b class="fr-num">${max}</b><span>per state</span></span>`;
   const legend = `<div class="frm-key">${ramp}${keys}<span class="frm-ringkey"><i></i>250 and 500 miles from ${esc(m.campus.city)}</span></div>`;
@@ -212,7 +212,7 @@ async function frMap() {
   const bar = `<div class="frm-split">${parts.map((v, i) => (v ? `<i style="width:${((v / tot) * 100).toFixed(1)}%;background:${shades[i]}"></i>` : "")).join("")}</div>`;
   const splitCells = c.split.map((s) => [s.k, s.v]).concat([["Open", c.open]]);
   const classCard = `<div class="frm-card"><div class="fr-ph"><span class="fr-k">Class of ${m.year}</span><span class="fr-mute">${c.signing ? `${esc(c.signing.name.toLowerCase())} ${esc(c.signing.date)}` : ""}</span></div>
-    <div class="frm-hero"><b class="fr-num">${c.commits}</b><div><span>on scholarship in the class, of ${frPlural(c.slots, "place")}</span><span class="fr-mute">${c.open ? esc(c.open_words) : "the class is full"}</span></div></div>
+    <div class="frm-hero"><b class="fr-num">${c.commits}</b><div><span>${c.aid ? "on scholarship " : ""}in the class, of ${frPlural(c.slots, "place")}</span><span class="fr-mute">${c.open ? esc(c.open_words) : "the class is full"}</span></div></div>
     ${bar}<div class="frm-quad">${splitCells.map(([kk, v]) => `<div><span class="fr-mute">${esc(kk)}</span><b class="fr-num">${v}</b></div>`).join("")}</div>
     <div class="frm-tri">
       <div><span class="fr-k">National</span><b class="fr-num">${c.rank ? frmOrd(c.rank) : "—"}</b><span class="fr-mute">${c.rank ? `of ${c.rank_of} ${esc(level)}` : "not ranked yet"}</span></div>

@@ -12,6 +12,7 @@
 //! seat. New randomness is keyed by the career's seed (`key`), so it moves
 //! no other draw.
 
+pub(crate) mod answers;
 pub mod chain;
 pub mod class_places;
 pub mod college;
@@ -20,6 +21,7 @@ pub mod finder;
 pub mod market;
 pub mod nfl;
 pub mod offer_read;
+pub mod parting;
 pub mod places;
 pub mod planned;
 pub mod portal;

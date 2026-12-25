@@ -120,7 +120,7 @@ fn wait(g: &mut Game, ticket: u64) -> Value {
 
 /// A real room for a team talk: `n` more men on your roster, a position
 /// group each in turn, a third of them starting, two captains (one a side).
-fn fill_room(w: &mut afm_engine::world::World, n: usize) {
+pub(super) fn fill_room(w: &mut afm_engine::world::World, n: usize) {
     use afm_engine::player::PlayingTime;
     use afm_engine::positions::Position;
     use afm_engine::world::Stage;
@@ -439,7 +439,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             fill_room(g.world.as_mut().unwrap(), 44);
             let w = g.world.as_mut().unwrap();
             if let Some(team) = Team::seat(w)
-                && let Some(c) = afm_engine::world::folk::persona::crowd::position_coach(w, team, Pos::DL)
+                && let Some(Them::Coach(c)) = afm_engine::world::folk::persona::crowd::position_coach(w, team, Pos::DL)
             {
                 w.folk.mine.set_trust(afm_engine::world::folk::coach_key(c), 0.6);
             }

@@ -16,6 +16,8 @@ use crate::game::playbook::{Backfield, Personnel, PlayKind, RunConcept, Set};
 use crate::game::sim::InjuryKind;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::world::data::Division;
+use crate::world::progress;
 use crate::world::{Stage, World};
 use std::collections::{BTreeMap, HashMap};
 
@@ -533,6 +535,10 @@ pub struct SeatTraining {
     /// part (`SeatTraining::weak`).
     #[serde(default)]
     pub healing: std::collections::BTreeMap<u32, Healing>,
+    /// College careers an injury ended or is about to end, and each young
+    /// player's concussions (`world::career_end`).
+    #[serde(default)]
+    pub ends: crate::world::career_end::CareerEnds,
     /// The day `healing` last let go of parts long since sound. Working
     /// memory only, never saved.
     #[serde(skip)]
@@ -922,6 +928,12 @@ impl SeatTraining {
     pub fn hurt_out(&self, id: u32, d: Date) -> bool {
         self.hurt.iter().any(|h| h.id == id && h.from <= d && h.until > d)
             || self.others_hurt.get(&id).is_some_and(|x| x.0 > d)
+    }
+
+    /// The day a man hurt on day `d` is due back, whichever store holds him.
+    pub fn back_on(&self, id: u32, d: Date) -> Option<Date> {
+        let yours = self.hurt.iter().filter(|h| h.id == id && h.until > d).map(|h| h.until).max();
+        yours.max(self.other_hurt(id, d).map(|x| x.0))
     }
 
     /// Another team's player out hurt on day `d`: what it is and when he is back.
@@ -1397,7 +1409,7 @@ pub fn roles(w: &World, st: &SeatTeam) -> HashMap<usize, Role> {
             let kb = order.iter().position(|&id| id == w.people[b].player.id).unwrap_or(usize::MAX);
             ka.cmp(&kb).then(w.people[b].player.overall().total_cmp(&w.people[a].player.overall()))
         });
-        let s = crate::league::depth_slots(pos);
+        let s = crate::world::folk::parts::catalogue::your_places(w, pos);
         for (k, i) in list.into_iter().enumerate() {
             let role = if pos.is_specialist() {
                 Role::Specialist
@@ -1602,6 +1614,9 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         .iter()
         .map(|&i| (crate::world::grades::year_now(w, &w.people[i]), crate::world::grades::first_term(w, &w.people[i])))
         .collect();
+    let season = crate::world::grades::academic_season(w);
+    let division = w.people.get(st.roster.first().copied().unwrap_or(0));
+    let division = division.and_then(|p| p.college).map(|c| w.programs[c].division);
     for (k, &i) in st.roster.iter().enumerate() {
         let id = w.people[i].player.id;
         if grind < 0.0 {
@@ -1610,36 +1625,46 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         let p = &mut w.people[i];
         p.mood = (p.mood + room).clamp(-1.0, 1.0);
         // The same men the practice screen lists, by his transcript.
-        if hall != 0.0 && study_flag(st.tier, crate::world::grades::gpa(p), years[k].0, years[k].1) {
+        if hall != 0.0 && study_flag(st.tier, division, season, crate::world::grades::gpa(p), years[k].0, years[k].1) {
             p.bg.gpa = clamp(p.bg.gpa + 0.003 * hall, 0.0, 4.0);
         }
     }
 }
 
 /// The level's real academic eligibility line (update 3, F12): a high
-/// schooler's 2.0; in college the NCAA's, the freshman's 2.3 core average,
-/// then progress toward a degree at 90%, 95% and 100% of a 2.0 (1.8, 1.9,
-/// 2.0) in his second, third and later years. `year` is his year in school
+/// schooler's 2.0; in college his division's, the freshman's core average
+/// (Division I's 2.3, Division II's 2.2, the NAIA's 2.3, a 2.0 where no
+/// association asks one), then its line after each year
+/// (`progress::line_after`: Division I's progress toward a degree at 90%,
+/// 95% and 100% of a 2.0, so 1.8, 1.9 and 2.0). `season` is the academic
+/// year in progress, by its fall, and `year` is his year in school
 /// in the academic year in progress (`grades::year_now`, 1 for a first-year
 /// man): the NCAA reads years enrolled, so a year he sat (a redshirt, a
 /// transfer's sit) moves him on as a year he played does. Before, it read
 /// his seasons played, so a redshirt sophomore met a freshman's line. Study
 /// hall and the practice screen flag the players under it, and every
 /// college player in his first term.
-pub fn eligibility_line(tier: Tier, year: i32) -> f64 {
-    match (tier, year) {
-        (Tier::High, _) => 2.0,
-        (_, ..=1) => 2.3,
-        (_, 2) => 1.8,
-        (_, 3) => 1.9,
-        _ => 2.0,
+pub fn eligibility_line(tier: Tier, division: Option<Division>, season: i32, year: i32) -> f64 {
+    let Some(d) = division.filter(|_| tier == Tier::College) else { return 2.0 };
+    match year {
+        ..=1 => match d {
+            Division::FBS | Division::FCS | Division::NAIA => 2.3,
+            Division::D2 => 2.2,
+            Division::D3 | Division::JUCO => 2.0,
+        },
+        // Where the association asked nothing after his first year (the NAIA
+        // before 2022) his school's good standing did.
+        _ => match progress::line_after(d, season - 1, year - 1) {
+            x if x > 0.0 => x,
+            _ => progress::GOOD_STANDING,
+        },
     }
 }
 
 /// Whether study hall flags him (update 3, F12; TR14): under his line, or a
 /// college man in his first term on campus (`grades::first_term`).
-pub fn study_flag(tier: Tier, gpa: f64, year: i32, first_term: bool) -> bool {
-    tier != Tier::Pro && (gpa < eligibility_line(tier, year) || (tier == Tier::College && first_term))
+pub fn study_flag(tier: Tier, division: Option<Division>, season: i32, gpa: f64, year: i32, first_term: bool) -> bool {
+    tier != Tier::Pro && (gpa < eligibility_line(tier, division, season, year) || (tier == Tier::College && first_term))
 }
 
 /// A week's minutes in the periods `f` picks.
@@ -1703,7 +1728,7 @@ pub fn prep_detail(
         Status::Pulled
     } else if pw.books.iter().any(|b| b.voluntary) && !super::week::attends(&p.player, key) {
         Status::Absent
-    } else if st.tier == Tier::High && super::offseason::sport_ratio(&p.player, pw.block, d).is_some() {
+    } else if st.tier == Tier::High && super::sports::ratio_now(p.sports, pw.block, d).is_some() {
         Status::Away
     } else if w.training.is_new(id, d) {
         Status::New
@@ -1908,7 +1933,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         }
         // A high schooler's other sport takes its share of the week.
         if st.tier == Tier::High
-            && let Some((_, sr)) = super::offseason::sport_ratio(&p.player, pw.block, d)
+            && let Some((_, sr)) = super::sports::ratio_now(p.sports, pw.block, d)
         {
             for f in 0..FAMILIES {
                 r[f] *= sr[f];
@@ -1936,11 +1961,14 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             p.player.train.add_focus_minutes(f.minutes);
         }
         let prev = super::prep::latest(&p.player.train);
+        // Rehab is no poor effort: a week he was out hurt, this one or the
+        // last, never counts toward "two weeks running".
+        let hurt_run = pr.status == super::prep::Status::Out || super::prep::was_out(&p.player.train);
         super::prep::record(&mut p.player, pr.word, pr.mental);
         if pr.status == super::prep::Status::Out {
             super::prep::mark_out(&mut p.player.train);
         }
-        if (1..=2).contains(&pr.word) && (1..=2).contains(&prev) {
+        if !hurt_run && (1..=2).contains(&pr.word) && (1..=2).contains(&prev) {
             let word = crate::text::lower(super::prep::WORDS[pr.word as usize]);
             notes.push((id, "position", format!("has been {word} two weeks running: {}", pr.why())));
         }
@@ -2213,7 +2241,12 @@ pub(crate) fn game_injuries(
                 date,
                 inj.id,
                 "trainers",
-                format!("[[p:{}|{name}]] was hurt{again} in the game ({}{same}): out {long}.", inj.id, inj.kind.name()),
+                format!(
+                    "[[p:{}|{name}]] was hurt{again} in the game ({}{same}): {}out {long}.",
+                    inj.id,
+                    inj.kind.name(),
+                    if crate::game::sim::needs_surgery(inj.kind, inj.weeks) { "he needs surgery, " } else { "" }
+                ),
             );
         } else {
             w.training.note_other_hurt(inj.id, back, inj.kind);
@@ -2722,6 +2755,19 @@ pub fn weak_practice_kind(
     rng.weighted(&crate::game::sim::weak_mix(&practice_mix(contact, soft, guard), weak).0)
 }
 
+/// How long a practice injury keeps him out, before his own healing: the
+/// weeks a game injury has at his level, surgery among them
+/// (`sim::school_severe`).
+pub fn injury_weeks(tier: Tier, kind: InjuryKind, rng: &mut Rng) -> f64 {
+    use crate::player::Level as L;
+    let level = match tier {
+        Tier::High => L::HS,
+        Tier::College => L::FBS,
+        Tier::Pro => L::NFL,
+    };
+    crate::game::sim::injury_weeks_at(kind, level, rng)
+}
+
 /// The days of a week with field work, Monday first (bit k); a game day's
 /// walkthrough is not a practice.
 pub fn field_days(wk: &Week) -> u8 {
@@ -2817,7 +2863,7 @@ fn practice_injuries(
             continue;
         }
         let kind = weak_practice_kind(&mut rng, contact, soft, guard, weak);
-        let weeks = crate::game::sim::injury_weeks(kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
+        let weeks = injury_weeks(st.tier, kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
         let (weeks, again) = crate::game::sim::again_weeks(weak, kind, weeks);
         let days = (weeks * 7.0).round().max(1.0) as i32;
         // A day the week practices (the six-part day: it shows when that
@@ -2828,11 +2874,11 @@ fn practice_injuries(
         let at = super::days::seat_practice_end(w, d.add(day));
         let hurt = Hurt { id, kind: Some(kind), from: d.add(day), until: d.add(day + days), how: "practice".into() };
         let note = format!(
-            "{name} hurt in practice: {}{}, out about {} day{}.",
+            "{name} hurt in practice: {}{}, {}out about {}.",
             kind.name(),
             if again.is_some() { " again" } else { "" },
-            days,
-            if days == 1 { "" } else { "s" }
+            if crate::game::sim::needs_surgery(kind, weeks) { "needs surgery, " } else { "" },
+            crate::game::sim::out_for(days)
         );
         w.training.pending.push((at, hurt, note));
         n += 1;

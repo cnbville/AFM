@@ -86,6 +86,29 @@ impl Seat {
     }
 }
 
+/// What your owner's yes to practice-squad money pays over the weekly rate,
+/// as clubs pay the squad men others would sign (proposed, not confirmed).
+pub const SQUAD_RAISE: f32 = 0.5;
+
+/// The share over the weekly rate club `t` pays its squad: your owner's yes.
+fn squad_share(w: &World, t: usize) -> f64 {
+    let yours = super::Team::seat(w) == Some(super::Team::Nfl(t));
+    if yours { w.folk.staff.squad_bonus.max(0.0) as f64 } else { 0.0 }
+}
+
+/// A week's practice squad pay at club `t`.
+pub(crate) fn squad_week(w: &World, t: usize) -> f64 {
+    crate::world::pro::money::practice_squad_week(w.year) * (1.0 + squad_share(w, t))
+}
+
+/// Whether a squad man of club `t` stays on a day another club would sign
+/// him: paid well over the rate, half of them would rather stay with the
+/// staff that knows them (proposed, not confirmed).
+pub(crate) fn squad_stays(w: &World, t: usize, i: usize, d: Date) -> bool {
+    let share = squad_share(w, t);
+    share > 0.0 && crate::world::season::key_uniform(w.options.seed as u64 ^ 0x5AD_57A7 ^ d.0 as u64, i as u64) < share
+}
+
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Staffs {
@@ -102,6 +125,10 @@ pub struct Staffs {
     /// and visits (people topic 12), as a share above the usual: 0.1 a yes.
     /// Read by [`recruit_bonus`]; a new job starts at none.
     pub recruit_bonus: f32,
+    /// Your owner's practice-squad money: the share he lets your club pay its
+    /// squad over the league's weekly rate ([`squad_week`]). A new job starts
+    /// at none.
+    pub squad_bonus: f32,
     /// Drawn jobs whose holder changed (job key, term).
     pub terms: Vec<(u64, u16)>,
     /// Interviews you've held (coach, day, his interview read 1-20).
@@ -169,7 +196,8 @@ pub fn staff_bonus(w: &World, team: Team) -> f64 {
 pub fn junior_salary(w: &World, c: usize) -> Option<f64> {
     let j = w.coaches.get(c)?.junior_now()?;
     let raised = w.folk.staff.junior_pay.iter().find(|x| x.0 as usize == c && x.1 == j.since).map(|x| x.2);
-    Some(raised.unwrap_or_else(|| crate::world::staff::junior_pay(w, j.employer, j.post)))
+    let post = crate::world::staff::junior_pay(w, j.employer, j.post);
+    Some(raised.map_or(post, |r| r.max(post)))
 }
 
 /// Whether a coach holds a junior post on your staff (a graduate
@@ -813,7 +841,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 potential: super::coach_look::potential_in(w, &x, c).0,
                 hours: look.map_or(0.0, |l| l.film + l.talk),
                 asks: super::hiring::ask(w, c, role),
-                exit: deals::exit_owed(w, c, role),
+                exit: deals::exit_for(w, c, emp, role),
                 blocked,
                 outside,
             }
@@ -1104,25 +1132,30 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
     if w.folk.staff.interviewed.len() > 60 {
         w.folk.staff.interviewed.remove(0);
     }
-    if s.step >= 2 {
+    interview_goes_on(w, s, code);
+    if asked(s) >= QUESTIONS_EACH {
         s.outcome.push(format!("You interviewed {name}. Your read of him is sharper: his page shows it."));
         s.end();
-    } else {
-        let used = s.lines.iter().filter(|l| l.by == 1).count();
-        let all = [
-            (60, "Ask about his scheme"),
-            (61, "Ask about a difficult player"),
-            (62, "Ask where he recruits"),
-            (63, "Ask what he wants"),
-        ];
-        for (code2, label) in all.iter() {
-            if *code2 != code && s.picks.iter().all(|p| p.code != *code2) && used < 3 {
-                s.pick(*code2, *label, "Ask", "calm", "");
-            }
-        }
-        meet_pick(w, s, c, role);
-        s.pick(69, "Thank him and wrap it up", "End", "calm", "");
     }
+}
+
+/// What you can ask a candidate (`interview_open`), and how many of them an
+/// interview has time for.
+const QUESTIONS: std::ops::RangeInclusive<u32> = 60..=63;
+const QUESTIONS_EACH: usize = 3;
+
+/// How many of the questions you have asked: the ones off the table.
+fn asked(s: &Scene) -> usize {
+    QUESTIONS.count() - s.picks.iter().filter(|p| QUESTIONS.contains(&p.code)).count()
+}
+
+/// The interview after an answer: the questions you haven't asked, the
+/// booster's lunch while you owe him one, and the goodbye.
+fn interview_goes_on(w: &World, s: &mut Scene, used: u32) {
+    s.keep_table(used);
+    s.picks.retain(|p| p.code != 69);
+    meet_pick(w, s, s.a as usize, role_from(s.b));
+    s.pick(69, "Thank him and wrap it up", "End", "calm", "");
 }
 
 /// Gives an assistant a raise (keeps a promise of one).
@@ -1631,7 +1664,7 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, _picked: &Pick) {
         Kind::Interview if code == 68 => {
             let c = s.a as usize;
             super::backers::meet(w, s, c);
-            s.picks.retain(|p| p.code != 68);
+            interview_goes_on(w, s, code);
         }
         Kind::Interview if code == 69 => {
             s.outcome.push(format!("You interviewed {}.", w.coaches[s.a as usize].name));
@@ -1687,9 +1720,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
         w.folk.staff.renewed = w.year;
         let year = w.year;
         // The new pay (realism audit item 6): the world's assistants re-sign
-        // at their market read when it says more than a 3% raise, never
-        // past what their employer can pay; your own staff's deals are
-        // yours to redo and take the 3%.
+        // at their market read when it says more than keeping up with the
+        // job's pay (at least a 3% raise), never past what their employer
+        // can pay; your own staff's deals are yours to redo and only keep
+        // up.
         crate::world::staff::pay::refresh(w);
         let mine = Team::run(w).map(|t| t.employer());
         // A deal that ran out is signed again for its usual length, on the
@@ -1700,8 +1734,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
             let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
             let Some(k) = w.coaches[c].deal().copied().filter(|k| k.through < year) else { continue };
             let my = Some(job.employer) == mine;
-            let salary = if my { k.salary * 1.03 } else { crate::world::staff::pay::renewed(w, c, k.salary, 1.03) };
             let usual = deals::length(w, c, job.employer, job.role);
+            // The old deal paid one sum all along: the raise makes up what
+            // his job's pay moved meanwhile.
+            let raise = crate::world::staff::pay::caught_up(w, usual).max(1.03);
+            let salary = if my { k.salary * raise } else { crate::world::staff::pay::renewed(w, c, k.salary, raise) };
             let signs = usual <= 1 || crate::world::staff::trust::signs(w, c, salary / k.salary.max(1.0));
             if !signs && my {
                 short.push(c);

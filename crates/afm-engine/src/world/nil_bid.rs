@@ -411,6 +411,16 @@ pub struct Review {
     pub denied: bool,
 }
 
+/// Third-party money NIL Go turned down becomes program `j`'s revenue share
+/// (item 11): out of its room under the cap, and on the department's books
+/// both ways (`finance::college::share_moved`).
+pub(crate) fn moved_in(w: &mut World, j: usize, amount: f64) {
+    if amount > 0.0 {
+        w.programs[j].collective.moved += amount;
+        super::finance::college::share_moved(w, j, amount);
+    }
+}
+
 /// NIL Go on `coll`, program `j`'s third-party deal with him (B18, items
 /// 10 and 11): a reviewed deal past the top of his range is denied and
 /// resubmitted at the top; the rest moves into football's revenue share
@@ -752,7 +762,6 @@ impl Market {
         let pos = p.player.position;
         let k = pos.index();
         let stars = super::recruiting::recruiting_stars(p);
-        let slots = crate::league::depth_slots(pos).starters;
         let medians = &self.medians;
         // A transfer who hasn't played here yet is read in the place he
         // landed in (`nil_role`, cleared at fall camp).
@@ -776,7 +785,7 @@ impl Market {
             let d = prog.division;
             let at = perf - super::recruiting::competition_discount(from) + super::recruiting::competition_discount(d);
             let ahead = self.depth[r][k].partition_point(|&v| v >= at);
-            let role = super::recruiting::role_at(ahead, slots);
+            let role = super::recruiting::role_at(ahead, prog.installed.places(pos).starters);
             if role == PlayingTime::Backup {
                 continue;
             }
@@ -905,7 +914,7 @@ pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
         let Some((amount, coll, r)) = keep_pays(w, &w.people[i], keep, (role, edge), free, year) else { continue };
         let j = w.people[i].college.expect("a college player");
         count(w, coll, &r);
-        w.programs[j].collective.moved += r.moved;
+        moved_in(w, j, r.moved);
         let p = &mut w.people[i];
         let raised = p.cal.nil_deal.is_some_and(|d| d.contract() && d.pays(year) && amount > d.amount);
         (p.cal.nil_keep, p.cal.nil_deal) = after_offer(p, year, amount, rival);
@@ -913,6 +922,7 @@ pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
             let age = p.row_age();
             p.note(format!("At {age} his school raised his multi-year NIL deal to keep him from the portal."));
         }
+        super::infractions::refused::keep(w, i, j, coll, &r, super::infractions::Gain::Paid, false);
     }
 }
 
@@ -1051,12 +1061,16 @@ pub fn ensure(w: &mut World) {
     w.nil_rev = NIL_REV;
 }
 
+/// The money year a program's NIL budget is for on a day: the book on
+/// February's signing day sets the coming one's (`staff::update_programs`).
+pub fn budget_year(d: Date) -> i32 {
+    if d.month() > 2 || (d.month() == 2 && d.day() >= 8) { d.year() } else { d.year() - 1 }
+}
+
 /// `ensure` before version 2: the money year's pots again and the book.
 fn refit(w: &mut World) {
     let d = w.today;
-    // The book on February's signing day set the coming money year's
-    // budgets (`staff::update_programs`).
-    let year = if d.month() > 2 || (d.month() == 2 && d.day() >= 8) { d.year() } else { d.year() - 1 };
+    let year = budget_year(d);
     if super::ncaa::nil_era(year) {
         let athletic: Vec<f64> = (0..w.programs.len()).map(|p| super::staff::program_earned(w, p)).collect();
         for (p, prog) in w.programs.iter_mut().enumerate() {
@@ -1122,7 +1136,7 @@ pub fn tape(w: &World, p: &Person) -> Option<f64> {
         sum += keep * e.centred() / e.n as f64;
         reads += 1;
     }
-    (reads > 0).then(|| sum / reads as f64)
+    (reads > 0).then_some(sum / reads as f64)
 }
 
 /// His season as the college market reads it for a price (negotiation

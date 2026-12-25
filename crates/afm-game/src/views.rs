@@ -39,6 +39,11 @@ impl TeamRef {
         }
     }
 
+    /// Whether its season can end in a bowl (`folk::Team::plays_bowls`).
+    pub fn plays_bowls(self, w: &World) -> bool {
+        matches!(self, TeamRef::College(p) if afm_engine::world::folk::Team::College(p).plays_bowls(w))
+    }
+
     pub fn json(self) -> Value {
         match self {
             TeamRef::Nfl(i) => json!({ "kind": "nfl", "id": i }),
@@ -631,6 +636,8 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
             let y = p.pro.as_ref().map_or(0, |c| c.accrued);
             if y == 0 { "Rookie".into() } else { format!("{y} yr{}", if y == 1 { "" } else { "s" }) }
         }
+        // A man no club ever had didn't retire: his playing days ended.
+        Stage::Done if p.pro.is_none() => "Done playing".into(),
         Stage::Done => "Retired".into(),
         Stage::Away => match p.roads.away.map(|a| a.kind) {
             Some(
@@ -646,9 +653,11 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
 }
 
 /// Whether he has no college eligibility left (`eligibility::out_of_eligibility`):
-/// every screen that lists him shows his class in red (Cain 2026-12-12).
+/// every screen that lists him shows his class in red (Cain 2026-12-12). A
+/// senior still in his playoff has this season left until his last game.
 pub(crate) fn spent(w: &World, p: &Person) -> bool {
-    afm_engine::world::eligibility::out_of_eligibility(w, p)
+    use afm_engine::world::eligibility as el;
+    el::out_of_eligibility(w, p) && el::season_in_play(w, p).is_none()
 }
 
 pub(crate) fn level_of(w: &World, p: &Person) -> Level {
@@ -800,15 +809,17 @@ pub(crate) fn role_words(r: PlayingTime) -> &'static str {
 /// A season row's role in words: high school has no redshirt, so a
 /// Redshirt there is a transfer's year sat out.
 ///
-/// The `k`th row of his record, read at its own season: from 2026 a
-/// Division I row's redshirt is a backup (`eligibility::label_row_role`).
+/// The `k`th row of his record, read at its own season: where every year
+/// counts a redshirt is a backup (`eligibility::label_row_role`).
 pub(crate) fn row_role(w: &World, p: &Person, k: usize) -> &'static str {
     let h = &p.player.history[k];
     if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt {
         return "Sat out";
     }
     let season = crate::lane_squadboards::arc::record_season(w, p, k);
-    role_words(afm_engine::world::eligibility::label_row_role(p, k, season))
+    // The row says only "below Division I": his coaches' book has the school.
+    let below = p.college_staff.iter().find(|s| s.0 == season).and_then(|s| w.programs.get(s.1)).map(|g| g.division);
+    role_words(afm_engine::world::eligibility::label_row_role(p, k, season, below))
 }
 
 pub(crate) fn person_index(w: &World, id: u32) -> Option<usize> {
@@ -872,20 +883,7 @@ pub(crate) fn unit(pos: Position) -> &'static str {
 }
 
 pub fn status(w: &World) -> Value {
-    let mut next = next_dates(w, 3);
-    // Your next game is on the bar too, in its place by date.
-    if let Some(g) = mine(w).and_then(|t| next_game(w, t))
-        && let Some(days) = g["in"].as_i64()
-    {
-        let text = format!(
-            "{} {}",
-            if g["home"].as_bool().unwrap_or(false) { "vs" } else { "at" },
-            g["opp"]["name"].as_str().unwrap_or("")
-        );
-        let at = next.iter().position(|e| e["in"].as_i64().is_some_and(|d| d > days)).unwrap_or(next.len());
-        next.insert(at, json!({ "date": g["date"], "in": days, "text": text }));
-        next.truncate(3);
-    }
+    let next = next_dates(w, 3);
     json!({
         "today": date_text(w.today),
         // The top bar: your local date and section (the six-part day).
@@ -972,16 +970,71 @@ pub fn interim(w: &World) -> Value {
     })
 }
 
-/// The next dated moments on your calendar (for the Continue bar): the big
-/// ones that matter to you and the days at your level Continue stops on.
+/// Your next game as the bar says it, with its days away: "vs Georgia ·
+/// Sugar Bowl (CFP semifinal)", or the playoff round you wait for.
+pub(crate) fn next_up(w: &World, t: TeamRef) -> Option<(String, i64, String)> {
+    if let Some(g) = next_game(w, t) {
+        let name = match t {
+            TeamRef::College(_) => g["name"].as_str().map_or_else(String::new, |n| format!(" · {n}")),
+            _ => String::new(),
+        };
+        let text = format!("{} {}{name}", g["at"].as_str().unwrap_or("vs"), g["opp"]["name"].as_str().unwrap_or(""));
+        return Some((g["date"].as_str()?.to_string(), g["in"].as_i64()?, text));
+    }
+    let TeamRef::College(p) = t else { return None };
+    let r = w.playoff_road(p)?;
+    Some((date_text(r.date), w.today.days_to(r.date) as i64, r.line(w)))
+}
+
+/// The playoff round your college team waits for, on any page that shows
+/// your games: the round, its day, its place and who comes out of it.
+pub(crate) fn road(w: &World, t: TeamRef) -> Option<Value> {
+    let TeamRef::College(p) = t else { return None };
+    let r = w.playoff_road(p)?;
+    Some(json!({
+        "name": r.name,
+        "seed": r.seed,
+        "bye": r.bye,
+        "date": date_text(r.date),
+        "in": w.today.days_to(r.date),
+        "kick": w.clock_of(afm_engine::calendar::Moment::at(r.date, r.kickoff.0, r.kickoff.1)),
+        "where": r.ground(),
+        "opponent": r.opponent(w),
+        "meets": r.meets.iter().map(|&o| team_brief(w, TeamRef::College(o))).collect::<Vec<_>>(),
+        "known": r.known.map(date_text),
+    }))
+}
+
+/// Whether a day ahead is one of your own dates: your team's, or a date
+/// your whole level works to (a window, a deadline, the draft). Another
+/// school's paperwork and the sport's news happen on a day too, but they
+/// ask nothing of you: they stay on the calendar and never count down. A
+/// school coming into or leaving your conference is yours.
+pub(crate) fn your_date(w: &World, e: &afm_engine::calendar::Event) -> bool {
+    use afm_engine::calendar::Kind;
+    use afm_engine::world::{big_days, finance::college::MOVE_RULE};
+    if e.rule == MOVE_RULE
+        && let Some(p) = w.seat.and_then(|s| s.college())
+        && !w.programs[p].conference.is_empty()
+        && e.text.contains(&*w.programs[p].conference)
+    {
+        return true;
+    }
+    let whole_level = e.program.is_none() && e.nfl_team.is_none();
+    let news = matches!(e.kind, Kind::News | Kind::Whisper) && !matches!(e.rule, "Your school" | "Your career");
+    big_days::yours(w.seat, e) && !(whole_level && news)
+}
+
+/// The next dated moments on your calendar (the top bar, and the stop
+/// card's next date): your next game or the playoff round you wait for, the
+/// big ones that matter to you and the days at your level Continue stops on.
 pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
-    let seat = w.seat;
     let mut v: Vec<(Date, String)> = w
         .calendar
         .events
         .range(w.today..)
         .flat_map(|(d, evs)| evs.iter().map(move |e| (d, e)))
-        .filter(|(_, e)| e.loud >= Loudness::Big && seat.is_none_or(|s| s.cares(e)))
+        .filter(|(_, e)| e.loud >= Loudness::Big && your_date(w, e))
         .take(n)
         .map(|(d, e)| (*d, e.text.clone()))
         .collect();
@@ -992,8 +1045,16 @@ pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
         }
     }
     v.sort_by_key(|x| x.0);
+    let mut v: Vec<Value> = v
+        .into_iter()
+        .map(|(d, text)| json!({ "date": date_text(d), "in": w.today.days_to(d), "text": text }))
+        .collect();
+    if let Some((date, days, text)) = mine(w).and_then(|t| next_up(w, t)) {
+        let at = v.iter().position(|e| e["in"].as_i64().is_some_and(|d| d > days)).unwrap_or(v.len());
+        v.insert(at, json!({ "date": date, "in": days, "text": text }));
+    }
     v.truncate(n);
-    v.into_iter().map(|(d, text)| json!({ "date": date_text(d), "in": w.today.days_to(d), "text": text })).collect()
+    v
 }
 
 /// Where a decision opens (minor bug 69): its desk, on the player it
@@ -1151,6 +1212,15 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
                 "go": { "screen": "training", "args": { "tab": "This week" }, "label": "Report" } }),
         ));
     }
+    // The morning's news of your ground: who warmed or cooled overnight and
+    // whose call you missed, with the map's "Your day" behind it.
+    if let Some(text) = first_stop.then(|| crate::lane_groundweek::morning_line(w)).flatten() {
+        rows.push((
+            now,
+            json!({ "t": w.clock_of(now), "k": "Ground", "x": text, "mine": true, "dl": false,
+                "go": { "screen": "ground", "args": { "side": "day" }, "label": "See why" } }),
+        ));
+    }
     rows.sort_by_key(|x| x.0);
     let total = rows.len();
     // Your own and the deadlines first when the list runs long.
@@ -1191,7 +1261,7 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
     let games = w.seat_games();
     let game = games.iter().rposition(|g| g.whistle.is_some_and(|m| m > from && m <= now)).map(|k| {
         let g = &games[k];
-        json!({ "index": k, "text": format!("{} {} at {} {}", g.names[1], g.stats.score[1], g.names[0], g.stats.score[0]) })
+        json!({ "index": k, "text": w.game_line(g) })
     });
     let meeting = w
         .folk
@@ -1287,6 +1357,8 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
         // lane CD1, `folk::building`), drawn on the card with each moment's
         // check-in (lane CD3).
         "here": here_card(w),
+        // A coach calling you back who is on the line now (Ground, GR14).
+        "caller": crate::lane_groundweek::on_line(w),
         // The stop it is the card of: the date opens it again while the
         // clock stands here (`stop_here`).
         "at": stop_stamp(w),
@@ -1475,7 +1547,7 @@ pub(crate) fn next_game(w: &World, t: TeamRef) -> Option<Value> {
         TeamRef::College(i) => w
             .college_fixtures(Some(i))
             .into_iter()
-            .filter(|g| g.score.is_none() && g.date >= w.today)
+            .filter(|g| g.score.is_none() && !g.cancelled && g.date >= w.today)
             .min_by_key(|g| g.date)
             .map(|g| {
                 let home = g.home == i;
@@ -1485,6 +1557,9 @@ pub(crate) fn next_game(w: &World, t: TeamRef) -> Option<Value> {
                     "in": w.today.days_to(g.date),
                     "opp": team_brief(w, TeamRef::College(opp)),
                     "home": home,
+                    "at": g.versus(i),
+                    "neutral": g.neutral,
+                    "where": g.ground(i),
                     "name": g.name,
                     "why": g.why,
                 })
@@ -1498,6 +1573,8 @@ pub(crate) fn next_game(w: &World, t: TeamRef) -> Option<Value> {
                 "week": g.week,
                 "opp": team_brief(w, TeamRef::Nfl(opp)),
                 "home": home,
+                "at": g.versus(i),
+                "neutral": g.neutral,
             })
         }),
         TeamRef::HighSchool(i) => w.hs_fixtures(i).into_iter().find(|g| g.date >= w.today).map(|g| {
@@ -1508,17 +1585,21 @@ pub(crate) fn next_game(w: &World, t: TeamRef) -> Option<Value> {
                 "in": w.today.days_to(g.date),
                 "opp": team_brief(w, TeamRef::HighSchool(opp)),
                 "home": home,
+                "at": if home { "vs" } else { "at" },
             })
         }),
         TeamRef::Other(i) => afm_engine::world::pro::other::season_games(w, i)
             .into_iter()
             .find(|g| g.3.is_none() && g.0 >= w.today)
             .map(|(d, opp, home, _, _)| {
+                let neutral = w.neutral_game(afm_engine::calendar::Level::Other, [i, opp], d);
                 json!({
                     "date": date_text(d),
                     "in": w.today.days_to(d),
                     "opp": team_brief(w, TeamRef::Other(opp)),
                     "home": home,
+                    "at": if home || neutral { "vs" } else { "at" },
+                    "neutral": neutral,
                 })
             }),
     }
@@ -1976,7 +2057,6 @@ pub(crate) fn fixed_dates(w: &World, years: &[i32]) -> Vec<(Date, String)> {
 }
 
 pub fn calendar(w: &World) -> Value {
-    let seat = w.seat;
     type Line<'a> = (Date, String, &'a str, bool, Vec<Ref>, Option<usize>, Option<usize>);
     let mut items: Vec<Line> = fixed_dates(w, &[w.year, w.year + 1])
         .into_iter()
@@ -1996,7 +2076,7 @@ pub fn calendar(w: &World) -> Value {
                 *d,
                 e.text.to_string(),
                 e.loud.name(),
-                my_slot(e) || seat.is_some_and(|s| s.cares(e)),
+                my_slot(e) || w.seat.is_some() && your_date(w, e),
                 e.refs.clone(),
                 e.program,
                 e.nfl_team,
@@ -2027,17 +2107,16 @@ pub(crate) fn schedule_rows(w: &World, t: TeamRef) -> Vec<(Date, String, Vec<Ref
         TeamRef::College(p) => w
             .college_fixtures(Some(p))
             .into_iter()
-            .filter(|f| f.score.is_none())
+            .filter(|f| f.score.is_none() && !f.cancelled)
             .map(|f| {
-                let home = f.home == p;
-                let opp = if home { f.away } else { f.home };
-                let at = if home || f.neutral { "vs" } else { "at" };
+                let opp = if f.home == p { f.away } else { f.home };
                 let name = team_name(w, TeamRef::College(opp));
-                let text = format!("{at} {name}");
+                let text = f.line(p, &name);
                 let mut refs = Vec::new();
                 afm_engine::calendar::events::add_ref(&mut refs, &text, Link::Program(opp as u32), &name);
                 (f.date, text, refs)
             })
+            .chain(w.playoff_road(p).map(|r| (r.date, r.line(w), Vec::new())))
             .collect(),
         TeamRef::Nfl(c) => w
             .nfl_fixtures(Some(c))
@@ -2047,7 +2126,7 @@ pub(crate) fn schedule_rows(w: &World, t: TeamRef) -> Vec<(Date, String, Vec<Ref
                 let home = f.home == c;
                 let opp = if home { f.away } else { f.home };
                 let name = w.nfl_team_name(opp);
-                let text = format!("{} {name}", if home { "vs" } else { "at" });
+                let text = format!("{} {name}", f.versus(c));
                 let mut refs = Vec::new();
                 afm_engine::calendar::events::add_ref(&mut refs, &text, Link::Club(opp as u32), &name);
                 Some((f.when?, text, refs))
@@ -2073,7 +2152,9 @@ pub(crate) fn schedule_rows(w: &World, t: TeamRef) -> Vec<(Date, String, Vec<Ref
             .filter(|g| g.3.is_none() && g.0 >= w.today)
             .map(|(d, opp, home, _, _)| {
                 let name = afm_engine::world::pro::other::name(opp, w.year);
-                (d, format!("{} the {name}", if home { "vs" } else { "at" }), Vec::new())
+                let vs =
+                    if home || w.neutral_game(afm_engine::calendar::Level::Other, [i, opp], d) { "vs" } else { "at" };
+                (d, format!("{vs} the {name}"), Vec::new())
             })
             .collect(),
     }
@@ -2342,7 +2423,7 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                     "date": g.when.map(date_text),
                     "kick": g.minute.zip(g.when).map(|(m, d)| w.clock_of(afm_engine::calendar::Moment { date: d, minute: m })),
                     "opp": team_brief(w, TeamRef::Nfl(opp)),
-                    "at": if home { "vs" } else { "at" },
+                    "at": g.versus(i),
                     "result": result,
                     "line": line_json(g.line, home, score, g.attendance),
                 })
@@ -2362,7 +2443,8 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                     let [a, b] = k.stats.score;
                     let (me, them) = if home { (a, b) } else { (b, a) };
                     let res = format!("{} {me}-{them}", if me > them { "W" } else if me < them { "L" } else { "T" });
-                    (k.date, json!({ "date": date_text(k.date), "kick": afm_engine::calendar::clock(19 * 60), "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": if home { "vs" } else { "at" }, "result": res }))
+                    let at = if home || w.game_neutral(k) { "vs" } else { "at" };
+                    (k.date, json!({ "date": date_text(k.date), "kick": afm_engine::calendar::clock(19 * 60), "opp": team_brief(w, TeamRef::HighSchool(opp)), "at": at, "result": res }))
                 })
                 .collect();
             for g in w.hs_fixtures(i).into_iter().filter(|g| g.date >= w.today) {
@@ -2395,11 +2477,12 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
                             }
                         )
                     });
+                    let neutral = w.neutral_game(afm_engine::calendar::Level::Other, [i, opp], d);
                     json!({
                         "week": if round == 0 { json!(n + 1) } else { Value::Null },
                         "date": date_text(d),
                         "opp": team_brief(w, TeamRef::Other(opp)),
-                        "at": if home { "vs" } else { "at" },
+                        "at": if home || neutral { "vs" } else { "at" },
                         "name": (round > 0).then(|| format!("Playoffs, round {round} (the {title} last)")),
                         "result": result,
                     })
@@ -2412,7 +2495,7 @@ pub fn schedule(w: &World, t: TeamRef) -> Value {
         .iter()
         .enumerate()
         .rev()
-        .map(|(k, g)| json!({ "index": k, "date": date_text(g.date), "home": g.names[0], "away": g.names[1], "score": g.stats.score }))
+        .map(|(k, g)| json!({ "index": k, "date": date_text(g.date), "home": g.names[0], "away": g.names[1], "score": g.stats.score, "line": w.game_line(g) }))
         .collect();
     json!({ "team": team_brief(w, t), "games": games, "box_scores": if is_mine(w, t) { kept } else { Vec::new() } })
 }
@@ -2662,9 +2745,14 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
             if is_mine(w, t)
                 && let Some(k) = w.career.as_ref()
             {
-                // Your coordinators are the school's coaches, listed above.
-                for a in k.hs_staff.iter().filter(|a| a.coach.is_none()) {
+                // Your coordinators are the school's coaches, listed above; a
+                // coach you hired into a room has a page of his own too.
+                for a in k.hs_staff.iter().filter(|a| a.coach.is_none() || a.coordinator.is_none()) {
                     let g = Group::ALL[a.group as usize];
+                    if let Some(c) = a.coach {
+                        rows.push(coach_row(w, places, c, &suspended(w, Party::Coach(c), g.coach_title().into())));
+                        continue;
+                    }
                     let role = match a.coordinator {
                         Some(true) => "Offensive coordinator".to_string(),
                         Some(false) => "Defensive coordinator".to_string(),
@@ -2674,7 +2762,8 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                         "id": null, "name": a.name, "role": suspended(w, Party::Assistant(a.key()), role), "age": a.age_on(w.today),
                         "reputation": "Local",
                         "came_up": a.subject.as_ref().map_or("Walk-on coach (doesn't teach)".to_string(), |s| format!("Teaches {s}")),
-                        "record": "", "since": a.since, "pay": a.stipend, "you": false,
+                        "record": if a.led == (0, 0) { String::new() } else { format!("{}-{}", a.led.0, a.led.1) },
+                        "since": a.since, "pay": a.stipend, "you": false,
                     }));
                 }
             }
@@ -2869,7 +2958,7 @@ pub fn depth(w: &World) -> Value {
             json!({
                 "pos": pos.name(),
                 "controls": w.controls(pos),
-                "starters": afm_engine::game::roster::starters(pos),
+                "starters": afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters,
                 "set_by_you": yours,
                 "listed": dressed,
                 "slots": slots,
@@ -3050,7 +3139,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         "pro": pro,
         "offers": offers,
         "notes": notes,
-        "stories": p.notes.iter().rev().take(20).collect::<Vec<_>>(),
+        "stories": story_lines(p, 20),
         "left": left_lines(w, id),
     });
     // His class in red once he has no college eligibility left (`spent`).
@@ -3059,6 +3148,27 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
     // it is at the macro's recursion limit).
     v["my_stars"] = json!(w.my_stars(id));
     Ok(v)
+}
+
+/// His story's lines for a screen, newest first. The world's own record
+/// can carry his exact rating ("rated 71", and in older worlds "+4.3
+/// overall by the spring game"): no screen ever says it.
+pub fn story_lines(p: &Person, n: usize) -> Vec<String> {
+    p.notes.iter().rev().take(n).map(|s| plain_story(s)).collect()
+}
+
+fn plain_story(s: &str) -> String {
+    if let Some((head, tail)) = s.split_once(": +")
+        && tail.ends_with(" overall by the spring game.")
+    {
+        return format!("{head}.");
+    }
+    if s.starts_with("Released by")
+        && let Some((head, tail)) = s.split_once(": rated ")
+    {
+        return format!("{head}{}", tail.trim_start_matches(|c: char| c.is_ascii_digit()));
+    }
+    s.to_string()
 }
 
 /// Each time he left a program of yours by the portal, newest first: the
@@ -3157,7 +3267,7 @@ pub fn my_games(w: &World) -> Value {
         .iter()
         .enumerate()
         .rev()
-        .map(|(k, g)| json!({ "index": k, "date": date_text(g.date), "home": g.names[0], "away": g.names[1], "score": g.stats.score }))
+        .map(|(k, g)| json!({ "index": k, "date": date_text(g.date), "home": g.names[0], "away": g.names[1], "score": g.stats.score, "line": w.game_line(g) }))
         .collect();
     json!({ "games": games })
 }
@@ -3218,9 +3328,8 @@ pub fn game(w: &World, k: usize) -> Result<Value, String> {
         .plays
         .iter()
         .map(|r| {
-            use afm_engine::game::stats::PlayType;
             // Kicks after a score have no down.
-            let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+            let downless = afm_engine::game::stats::downless(r);
             json!({
                 "q": r.quarter,
                 "clock": format!("{}:{:02}", (r.clock / 60.0) as u32, (r.clock % 60.0) as u32),
@@ -3401,7 +3510,14 @@ pub(crate) fn play_text(r: &afm_engine::game::stats::PlayRecord, name: &dyn Fn(u
                     )
                 })
                 .collect();
-            format!("Penalty before the snap: {}", fouls.join("; "))
+            // One a flag wiped out was played; the rest never began.
+            let what = match (r.nullified, afm_engine::game::stats::try_no_play(r)) {
+                (true, true) => "Flag on the try",
+                (true, false) => "Flag on the play",
+                (false, true) => "Penalty before the try",
+                _ => "Penalty before the snap",
+            };
+            format!("{what}: {}", fouls.join("; "))
         }
         PlayType::TwoPoint => {
             // The try as the play it was, then whether it counted.
@@ -3532,7 +3648,7 @@ pub fn search(w: &World, q: &str) -> Value {
         .take(60)
         .map(|&(_, _, _, k)| {
             let p = &w.people[k];
-            json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today), "where": where_now(w, p), "level": if p.stage == Stage::Done { "Retired" } else { level_words(level_of(w, p)) } })
+            json!({ "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today), "where": where_now(w, p), "level": if p.stage == Stage::Done { class_text(w, p) } else { level_words(level_of(w, p)).to_string() } })
         })
         .collect();
     let brief = |t: TeamRef| {
@@ -3994,6 +4110,25 @@ mod short_name_tests {
             if let Some(other) = seen.insert(*s, c.name.as_str()) {
                 panic!("{} and {} are both {s}", other, c.name);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod story_line_tests {
+    use super::plain_story;
+
+    /// The world's record can hold an exact rating; a screen never says it.
+    #[test]
+    fn a_players_story_never_shows_a_rating() {
+        assert_eq!(
+            plain_story("Senior breakout in spring practice: +4.3 overall by the spring game."),
+            "Senior breakout in spring practice."
+        );
+        let released = plain_story("Released by the Dolphins in 2026: rated 71, 5 years in.");
+        assert_eq!(released, "Released by the Dolphins in 2026, 5 years in.");
+        for same in ["Drafted by the Giants: round 2, pick 41.", "Went for +12 yards on third down."] {
+            assert_eq!(plain_story(same), same);
         }
     }
 }

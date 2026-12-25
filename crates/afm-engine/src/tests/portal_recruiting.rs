@@ -12,11 +12,15 @@ use crate::world::front_office::{college as desk, places, portal};
 use crate::world::{PortalEntry, Stage, World, recruiting};
 
 /// Your FBS program, and a good starter at another FBS program in the
-/// portal, deciding in ten days.
+/// portal, deciding in ten days, on the eve of a day your recruiting
+/// calendar lets a transfer on campus.
 fn entrant() -> (World, usize, usize) {
     let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(20);
+    while !w.transfer_period(mine, w.today.add(1)).unofficial_visits() {
+        w.today = w.today.add(1);
+    }
     let i = enter(&mut w, mine, true);
     (w, mine, i)
 }
@@ -96,15 +100,16 @@ fn a_transfer_takes_your_call_and_your_promise() {
 #[test]
 fn he_visits_your_campus_and_the_sit_down_waits_for_you() {
     let (mut w, mine, i) = entrant();
+    // Your desk set up before the offer, as on a job's first morning.
+    desk::ready(&mut w);
     let id = w.people[i].player.id;
+    let days_left = w.people[i].cal.portal;
     desk::portal_offer(&mut w, id, None, None).unwrap();
+    // An offer alone may satisfy him; this one wants to see the campus first.
+    w.people[i].cal.portal = days_left;
+    w.front_office.college.portal.iter_mut().find(|t| t.id == id).unwrap().committed = None;
     let days = portal::visit_dates(&w, id, desk::VisitKind::Official);
-    let Some(&(d, _)) = days.first() else {
-        // A dead period covers his whole window: no visit, by the rules.
-        let d = w.today.add(1);
-        assert!(portal::set_visit(&mut w, id, desk::VisitKind::Official, d).is_err());
-        return;
-    };
+    let d = days.first().expect("his campus visit can be set").0;
     match portal::set_visit(&mut w, id, desk::VisitKind::Official, d) {
         Ok(_) => {
             assert!(
@@ -695,6 +700,7 @@ fn a_usage_promise_keeps_its_doubt_in_his_race() {
     use crate::world::folk::usage::{self, Usage};
     let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
+    super::rosters::clear(&mut w, mine);
     w.add_class_aged(20);
     // A full room at your school, so a role with you is worth a promise.
     let mut men: Vec<usize> = (0..w.people.len()).filter(|&k| w.people[k].stage == Stage::HighSchool).collect();

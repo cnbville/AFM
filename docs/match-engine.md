@@ -1200,7 +1200,7 @@ Scheme-fit item 7 (`docs/design/scheme-fit.md`), in Cain's words: a defender in 
 What was wrong on main (4,000 `match_check nfl` games on seed 11, `AFM_RUNDIAG=1`, with a count at the hit):
 
 - **The shed as the runner comes read nobody.** Every run block that wasn't sealed got the same pull off it as the runner came within 2.2 yards (`SHED_RUNNER`, minor bugs 164 and 253), whoever was winning it, so a back met the same men at the same spots behind a good line or a bad one. The line's edge (its five blockers' Run Blocking less the other side's four linemen's Block Shedding) moved the backs' yards before contact 0.030 a carry a point, and on world seed 1's NFL clubs nothing (-0.006).
-- **The tackle from a block was small.** The audit's 34% (first tackles by a man in a block he never shed) reads the play log's block records, which also hold a man put down earlier or picked up by a blocker after his hit (minor bug 404). Counted at the hit, 4.9% of the hits that start the tackle on designed runs came from a man on a block, and 0.6% from one he wasn't winning (the gate let him try from w -0.2, at 0.25 + 0.3 × w).
+- **The tackle from a block was small.** The audit's 34% (first tackles by a man in a block he never shed) reads the play log's block records, which also hold a man put down earlier or picked up by a blocker after his hit (minor bug 404, fixed 2026-12-24). Counted at the hit, 4.9% of the hits that start the tackle on designed runs came from a man on a block, and 0.6% from one he wasn't winning (the gate let him try from w -0.2, at 0.25 + 0.3 × w).
 - **The runner counted a sealed man as 0.15 of a free one** when he picked his lane.
 
 What changed (`game/sim.rs`; every size proposed, not confirmed):
@@ -1264,7 +1264,7 @@ Tried and dropped (NFL test rosters, seed 11):
 - **No floor on the pull** (2 × 0.9 × (0.5 + w)₊, so a man well behind on his block gets none): 5.03 a carry, linemen 33.9% of first tackles (real 43.1%).
 - **An added drift of 0.2 × the edge while the runner is near:** 0.058 a point but 4.58 a carry and 2.54 yards before contact, so the league's run game moves.
 - **e^(edge / 6) and e^(edge / 12):** 0.070 and 0.058 a point, 20.2% and 19.0% of runs for 0 or less; 9 sits between.
-- **A blocker can't pick up a man already in the tackle** (minor bug 404): the play log's count falls from 37.5% to 24.8% and yards a carry rise to 4.47 with the pile and yards after contact, a change outside item 7, so it is left for its own call.
+- **A blocker can't pick up a man already in the tackle** (minor bug 404): the play log's count falls from 37.5% to 24.8% and yards a carry rise to 4.47 with the pile and yards after contact, a change outside item 7, so it is left for its own call. Built 2026-12-24 ("Blockers leave the man in the tackle").
 
 Still off: inside runs 0.3 a carry short and outside runs 0.3 long (world clubs 1.3), linebackers make too few first tackles, and runs of 20+ are half of real (item 9, lane SF9). Short yardage (item 8) is measured again after this lane, as its spec asks: team 0's backs convert 77-78% of designed runs on 3rd and 4th and 2 or less at the NFL (78-80% before) and 81-84% at FBS (82-84% before), against 67% real, and its quarterbacks 89-95% (real 79%), so it stays lane SF9's. Runs of 20+ don't move (NFL 0.9-1.2% of the backs' carries, FBS 1.3-1.8%, real 2.2%).
 
@@ -1810,6 +1810,35 @@ Still off, with their owners (each in `GAPS.md`):
 - High school coaches go for two after 30% of touchdowns, so more of them take the foul on the try.
 
 **What is left.** The scored-on team fouls on a touchdown less than half as often as real. One real foul in six is the beaten side's unsportsmanlike conduct or taunting (14 of 83), which the engine never draws on a score; roughing the passer (30) and late hits (22) on a touchdown are rarer here too.
+
+Sizes proposed, not confirmed.
+
+## A flag on the try (2026-12-24)
+
+**The cause.** A try for two was one snap that couldn't be played again. Its fouls were weighed as on an ordinary down, and then "no touchdown" was read as a failed try, so a defense that held or jumped offside had stopped it. The extra point was played again, but nobody asked the coach what he wanted from the new spot.
+
+**What changed.** Every try runs until one counts, by each level's book. The defense's foul on a failed try plays it again closer; on a good one the score stands and the yards go on the kickoff where the book gives them. The offense's foul takes a good try off and plays it again farther back; on a failed one it is declined. Fouls by both sides play it again from the same spot. After each flag the coach picks again between two and a kick, from the new spots and the score; yours is your own call. In the NFL each kind of try moves from its own spot, so offside on an extra point leaves two from the 1; in college and high school both are played from where the ball is. The overtime shootout plays flagged snaps again too. How it works: `docs/reference/how-it-works/match-engine.md`, "A foul on the try itself".
+
+**Measured** on the test leagues (1,500 NFL games, 1,000 FBS, 1,000 high school, the same games before and after; `AFM_TRIES=1 match_check`), real from `data/real-world/try_fouls.json`:
+
+| | before | after | real |
+|---|---|---|---|
+| NFL tries for two a team game | 0.319 | 0.324 | 0.244 |
+| good | 39.1% | 40.0% | 47.5% |
+| NFL extra points a team game | 2.62 | 2.62 | 2.25 |
+| good | 95.0% | 94.9% | |
+| FBS tries for two a team game | 0.246 | 0.248 | no count |
+| good | 42.0% | 43.5% | 44.2% |
+| High school tries for two a team game | 1.145 | 1.101 | no count |
+| good | 39.5% | 42.7% | no count |
+| Points a team game, NFL / FBS / high school | 25.69 / 25.17 / 19.92 | 25.73 / 25.18 / 19.90 | |
+
+- NFL tries for two played from the 1 or closer: 0.018 a team game (54), none before; real 0.031.
+- A flag after the snap wiped out 20 of the NFL's 992 plays for two (2.0%) and 20 of its 7,900 or so kicks (0.25%); real 78 of 1,577 snaps (4.9%) and 66 of 15,186 (0.43%), both counting the wiped-out snaps.
+- The coaches switch: 23 NFL extra points turned into tries for two from the 1 after the defense's foul, 34 good ones kept the point with the yards on the kickoff, and 6 of 13 tries for two moved back by the offense's own foul became kicks.
+- High school goes for two a little less often, since 52 of the 92 sides whose own foul moved the try back kicked instead.
+
+**What is left.** NFL tries for two are good 40% of the time against a real 47.5%, before this lane as after it: the offense gets in from the 2 too rarely, which is the goal line's own size, not the flags'. Flags after the snap on a try come about half as often as real, as fouls do on touchdowns. No count of college or high school coaches' choices after a flag exists, so theirs are read as the NFL's before 2024.
 
 Sizes proposed, not confirmed.
 
@@ -2946,7 +2975,7 @@ Item 9, traced and stopped. Each variant on the same 4,000 NFL games (seed 11; m
 - **The fit moved, the wall moved with it.** The deep fit at 12 yards: 10+ 15.4%, 20+ 1.07% (the runs reach 10 and stop there). Attacking at 7: 11.9% and 1.29%. A one-high safety as the last man and two-high safeties split by the run's side: 12.3% and 1.07%. The rotated-down safety his own fit (2.5 and 6.5 yards): 8.72% and 1.30%, at 4.26 yards a carry (main 4.44, real 4.50). The box count out to 9.5 yards: 9.04% and 1.33% at 4.28. The deep back coming down at full speed before the runner is through (0.6 of it today): 10.2% and 2.66%, but 42% of the 20+ runs went 40+ (real 25%) at 4.88 a carry and 130 rushing yards a team game (real 118).
 - **A later read did nothing.** The tackler reading the carrier's cut 0.15 to 0.35 s late, or his spot 0.25 s late: 20+ 1.01% to 1.05%; the late read in the chase too, 1.30%. Head-on tackles missed more (their angle term -0.3 to +0.3): 1.25%.
 - **Only the open field opens it.** A squared-up tackler shuffling at 55% of his top speed: 10+ 9.99%, 20+ 1.88%, 20+ of 10+ 18.8%. At 1.5 times the gap a second: 10.1%, 2.17% and 21.6%. But the same tackle meets receivers after the catch: yards after the catch rose to 5.75 and 5.73 a catch (real 5.20), pass yards 237 to 248 and 247 a team game, rushing yards to 127 and 131 (real 118), points to 28.62 and 29.04, and safeties ended 10% of the 20+ runs (real 40%).
-- **What it needs** (Cain chose this as its own lane on 2026-11-21, lane SF9b, straight after SF10; its sizes proposed, not confirmed; built the same day, "The open-field tackle" below). The open-field tackle as one piece for runs, the catch and returns (the return breakaways are short too, `GAPS.md`): a squared-up tackler gives ground to the carrier's cut by his own and the carrier's ratings rather than a near-perfect shuffle, sized so the backs' tail, yards after the catch and returns land on real together, with the deep safeties' fit read by the coverage and the wide run's stuffs and sideline (below). The burner arms (`fit_check`'s `RB1-pg-fast` and the rest) were not run, since the tail did not move.
+- **What it needs** (Cain chose this as its own lane on 2026-11-21, lane SF9b, straight after SF10; its sizes proposed, not confirmed; built the same day, "The open-field tackle" below). The open-field tackle as one piece for runs, the catch and returns (the return breakaways are short too): a squared-up tackler gives ground to the carrier's cut by his own and the carrier's ratings rather than a near-perfect shuffle, sized so the backs' tail, yards after the catch and returns land on real together, with the deep safeties' fit read by the coverage and the wide run's stuffs and sideline (below). The burner arms (`fit_check`'s `RB1-pg-fast` and the rest) were not run, since the tail did not move.
 
 Also seen on the way (`GAPS.md`): wide runs are 32% of the backs' runs (real end-gap runs 20%) and are stuffed for no gain or a loss 11.6% of the time (real 23.2%), linebackers making 2.4% of those stuffs (27.7%); wide runs of 1-4 yards end out of bounds 0.1% of the time (real 12.8%) and of 5-9 3.7% (19.4%).
 
@@ -4870,7 +4899,7 @@ Two gaps (`GAPS.md`): high school kickoffs went too far (59.5 yards from the 40 
 
 Points a team game: FBS 28.12 to 28.31, the NFL in 2022 26.31 to 27.01 and in 2023 26.42 to 27.02, high school 22.73 to 23.45, FCS 28.67 to 28.32 (1,000 games); the NFL today 29.05 to 29.09 (its kickoff starts nobody before the ball lands, so only the hang's clock moved).
 
-Left (`GAPS.md`): high school returns are still 3 yards short and its drives after a kickoff 4 to 8 yards short, most of it the breakaway (kickoff return touchdowns 0.002 a team game against MaxPreps' 0.042, "Return breakaways still short"); the returner's fair catch call was sized on the old coverage, so under the NFL's 2023 book he now fair-catches a quarter as often as real (0.009 against 0.034) and at FBS 0.079 against 0.128; under the NFL's kickoff since 2024 the returns already run over real (28.7 against 25.9), so the returner's run-up isn't given there.
+Left (`GAPS.md`): high school returns are still 3 yards short and its drives after a kickoff 4 to 8 yards short, most of it the breakaway (kickoff return touchdowns 0.002 a team game against MaxPreps' 0.042; the college kicking lane of 2026-12-24 built it, below); the returner's fair catch call was sized on the old coverage, so under the NFL's 2023 book he now fair-catches a quarter as often as real (0.009 against 0.034) and at FBS 0.079 against 0.128; under the NFL's kickoff since 2024 the returns already run over real (28.7 against 25.9), so the returner's run-up isn't given there.
 
 ## How separation is made at the catch point: the defender's drive to the ball and the receiver's fight for it (engine gaps item 14, 2026-12-09)
 
@@ -5177,7 +5206,7 @@ The ask: under the NFL's kickoff since 2024 a drive after a score started 12.6 y
 
 Under the 2019 kickoff (`AFM_YEAR=2019`) the two sides' luck now reads +0.105 (+0.16 before), each quarter's within 0.03 of real, and a game's luck 12.00. The rest of the link under today's kickoff isn't traced here (the lane's brief); a drive after a kickoff still starts 10.3 yards better than one after a punt (real 7.4): punts come back too little (below) and kickoffs a little too far by the touchbacks' 35.
 
-**What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before ("Return breakaways still short" in `GAPS.md`); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
+**What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before (built since, "College kicking" below); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
 
 ## Punt return men who hold up and run with their man (realism audit item 11, the field position leftovers, 2026-12-10)
 
@@ -5207,7 +5236,7 @@ The ask: after the kickoff field position lane a score still gave the other side
 
 The luck correlation's move is inside its noise on 2,976 games; the gap between the two drive starts is 9.1 yards (real 7.4). What is left on punts: no return is stopped at the catch (the bottom tenth of real returns gain nothing, the engine's 3 to 4 yards), and punts land inside the 20 42% of the time (real 39%).
 
-**Kickoffs, traced and stopped.** Kickoff returns are at real on average (26.5 yards) but bunch in the middle (21 to 31 yards from the 25th to the 75th percentile, real 22 to 29) and lack the long ones (40+ 2.2%, real 4.2%). Since the kickoff field position lane a cover man leaves a block in space once the returner is past the line and 3 yards to his side (`update_blocks`, `SPACE_BLOCK_LEAVE`); on a return the line is the catch, so he walks off any block, a sealed one too, the moment the returner steps up, the wall barely counts and the coverage converges before a seam can open. Two tries on the NFL test league, both stopped: the leave read only once the returner is within 5 or 10 yards of the cover man (31.3 and 30.8 yards, 40+ 10.7% and 9.3%), and also when the cover man is winning his block (30.9 to 31.5). Without any leave they go 31.6. So the blocks are the cause: held, a return blocker seals nearly every cover man under the NFL's setup zone, where real cover men get past the blocks and stop the returner about the 29, in front of the return team's own line. The fix is the block in space on kick units, its own lane (`GAPS.md`, "Kickoff return blocks are sealed or worthless"). `match_check nfl` prints both returns' quantiles against real now.
+**Kickoffs, traced and stopped.** Kickoff returns are at real on average (26.5 yards) but bunch in the middle (21 to 31 yards from the 25th to the 75th percentile, real 22 to 29) and lack the long ones (40+ 2.2%, real 4.2%). Since the kickoff field position lane a cover man leaves a block in space once the returner is past the line and 3 yards to his side (`update_blocks`, `SPACE_BLOCK_LEAVE`); on a return the line is the catch, so he walks off any block, a sealed one too, the moment the returner steps up, the wall barely counts and the coverage converges before a seam can open. Two tries on the NFL test league, both stopped: the leave read only once the returner is within 5 or 10 yards of the cover man (31.3 and 30.8 yards, 40+ 10.7% and 9.3%), and also when the cover man is winning his block (30.9 to 31.5). Without any leave they go 31.6. So the blocks are the cause: held, a return blocker seals nearly every cover man under the NFL's setup zone, where real cover men get past the blocks and stop the returner about the 29, in front of the return team's own line. The fix is the block in space on kick units, its own lane (`GAPS.md`, "Kickoff return blocks are a cycle, and a block from behind is never called"). `match_check nfl` prints both returns' quantiles against real now.
 ## The rest of the two sides' link, traced (realism audit item 11, 2026-12-10)
 
 The ask: after the kickoff lane the two sides' luck in an NFL game still moves together, so a game holds too little luck. Trace only, no fix; two attempts. Over main b2cdf22, `match_check nfl 2976 1` reads +0.205 (a game's luck 11.47, one side's 9.09). The real one, read the same way on nflverse's 2018-2025 regular seasons with each season's offense and defense, is +0.054. It is +0.051 in 2024-2025 alone (544 games), so the 2024 kickoff didn't lift the real link: the drive start after a kickoff that is still 2.9 yards too good against a punt's (10.2 yards better, real 7.4) can only be a small part.
@@ -5612,7 +5641,7 @@ The ask: with the contact in space fixed (above), size the return battle again: 
 The real NFL rows are nflverse's 2025 regular season (returns from the catch; accepted fouls a team game: kickoffs' holding 0.232 and blocks in the back 0.031, punts' blocks in the back with blindside blocks 0.053); FBS from `college_plays.json`, high school from `hs_special_teams.json`. The college and high school punt and battle ranges are three arms of build 1.
 
 **What it found.**
-- Under the NFL's setup zone the battle works. Holds and blocks in the back come from where real ones come from (a beaten blocker grabbing, a blocker behind his man throwing it), drives after a kickoff start at real, and punt returns and their blocks in the back are at real. At one size for both kinds kickoff holding runs twice real at today's grab (`RET_GRAB_KICKOFF`) and kickoff blocks in the back a third of real (about 10 times the scrimmage habit would fit them), so both need sizing by kind. The middle still runs a yard long and the top short, as in "Return breakaways still short" (`GAPS.md`).
+- Under the NFL's setup zone the battle works. Holds and blocks in the back come from where real ones come from (a beaten blocker grabbing, a blocker behind his man throwing it), drives after a kickoff start at real, and punt returns and their blocks in the back are at real. At one size for both kinds kickoff holding runs twice real at today's grab (`RET_GRAB_KICKOFF`) and kickoff blocks in the back a third of real (about 10 times the scrimmage habit would fit them), so both need sizing by kind. The middle still runs a yard long and the top short, as it did before.
 - College and high school kickoffs fall: FBS 19.7 to 17.4, high school 13.7 to 12.5. The rule alone, on main's cycle, takes FBS to 18.4 and flags 6.7% of its returns: main's college returns lean on blocks from behind that are illegal and never called. No arm of the battle kept FBS: without its whiffs beaten 17.7, without its leaves beaten 18.6, with nothing beaten 18.9, with the run block's start in place of the fit 18.9 (and NFL returns 29.0).
 - The contact is not the cause now. Under the battle a try to land a return block whiffs 15.4% at the NFL and 13.9% at FBS (main 16.1% and 14.9%), and 59% to 62% of kickoff tries read set. What differs is how many cover men the wall reaches: 10.7 return blocks start an NFL kickoff return under the setup zone, 6.6 an FBS one (main's cycle 42 and 21, mostly the same men again). At both levels they start from the side (the blocker 67 to 69 degrees off the man's line to the ball on average), so the man is ahead and sheds it in about half a second.
 - What is left is the old-style wall (FBS, FCS, high school and the NFL's books before 2024; not tried). Each return man stands at rest at his depth when the ball is caught, at most 2 yards in front of the first cover man (`WALL_FRONT`), takes the cover man in his lane counted from the outside, and sets on that man's line to the ball while the man comes down his lane at full speed (`kicking.rs`, `run_return`, `block_man`). Real front lines drop with the coverage during the hang, turn and fit on their man from in front, and wall him off the return's designed lane (middle, left or right), which the returner runs to. Main's leave-and-grab cycle hides it: the blocker who lost his man lands on him again from behind.
@@ -6569,9 +6598,53 @@ No college or high school participation data exists, so both are read beside the
 High school coordinators are less creative, so they change less.
 
 **Still different from real.**
-- The three-receiver, tight end and gun shares move less in points because the test league's NFL offenses live further from the middle: three receivers on 78% of these snaps (real 60%), two tight ends on 15% (31%). On the log odds, which is how the plan is sized, the spreads are real's (0.41 against 0.40 for receivers, 0.52 against 0.47 for tight ends, 0.32 against 0.32 for the gun), so they come up with the averages. The averages are the coordinators' own systems' (their own lane).
+- The three-receiver, tight end and gun shares move less in points because the test league's NFL offenses live further from the middle: three receivers on 78% of these snaps (real 60%), two tight ends on 15% (31%). On the log odds, which is how the plan is sized, the spreads are real's (0.41 against 0.40 for receivers, 0.52 against 0.47 for tight ends, 0.32 against 0.32 for the gun), so they come up with the averages. The averages came to real the same day (below, "Two tight ends like real offenses").
 - Real defenses play 1.2 points less man against an offense that uses more motion. The film keeps no motion, so nobody reads it.
 - Real offenses carry 0.22 to 0.33 of a game's groups and gun into the next game. Each plan here is new.
+
+## Two tight ends like real offenses (2026-12-24)
+
+**The cause.** Three things, all in how a call picks its group:
+- The Air Raid and the spread option (42% of the test league's NFL sides) had no group with two tight ends at all, and no system had 13 personnel. Real offenses use two tight ends as often in either kind of system: the quarter of team seasons most in the gun has them on 28% of its snaps, the quarter least in it on 29%, and Kingsbury's Air Raid has 12 on 25% to 29%.
+- No group read the down, the distance, the score or the clock. First and ten and third and twelve drew from the same table, and a side up two scores late played as many receivers as one down two.
+- Short yardage never had three receivers on (real NFL: 53% of third and fourth and one), and college systems had too many fullback sets.
+
+**Real** (nflverse play-by-play, participation and FTN charting, 2022-25 regular seasons; `data/real-world/personnel.json`, `scripts/personnel.py`). College has published shares only: 12 on 23% to 24% of FBS snaps in 2024 and 2025, 12 and 13 on 25.2% (CBS Sports), 10 on 5,750 plays against 11's 78,343 (On3), 13, 21 and 22 together 9.6% in 2022 (StatsBomb). No high school count exists, so high school keeps its groups; only the situation's lean reaches it.
+
+**The fix** (`game/groups.rs`; how it works in `docs/reference/how-it-works/play-calling.md`, "Personnel"; sizes proposed, not confirmed). Every NFL and college system has its own 11, 12, 13 and 21. The league's own chance of a throw here leans the groups, one read for the down, distance, score and clock, at the size real NFL offenses show. Short yardage and the hurry-up have the real NFL's groups. Each play caller has a career habit with tight ends (`Staff::tight`).
+
+**Results** (`AFM_GASH=file.csv AFM_GAPS=1 AFM_RUNDIAG=1 match_check nfl 3000 7`, `fbs 1500 7`, `hs 1500 7`; main 9745333 > this lane):
+
+| share of snaps | NFL | real | FBS | published | high school |
+|---|---|---|---|---|---|
+| three or more receivers, normal downs | 78.1% > 61.0% | 61.8% | 57.7% > 63.2% | | 75.8% > 76.6% |
+| two or more tight ends, normal downs | 14.8% > 32.0% | 30.2% | 27.3% > 31.7% | | 15.4% > 14.9% |
+| 11, every snap | 73.8% > 62.8% | 63.4% | 50.0% > 61.5% | about 64% | 53.7% > 53.4% |
+| 12 | 12.0% > 23.8% | 21.4% | 22.5% > 24.7% | 23% to 24% | 13.2% > 12.9% |
+| 13 | 1.0% > 4.7% | 4.0% | 1.1% > 2.7% | about 2% | |
+| 21 | 6.6% > 6.2% | 7.2% | 13.7% > 4.7% | | 8.3% > 8.0% |
+| 10 | 4.4% > 1.0% | 0.5% | 9.3% > 4.1% | about 5% | 22.4% > 23.2% |
+
+NFL by situation, after (real): three receivers and a tight end on first and ten runs 46% (45%), second and long 70% (71%), third and three or more 88% (87%), third and one 57% (53%), up 9 to 16 in the fourth quarter 31% (31%), down 9 to 16 75% (78%).
+
+| a team game | NFL | real | FBS | real | high school |
+|---|---|---|---|---|---|
+| points | 24.74 > 24.63 | 22.51 | 25.10 > 24.81 | 26.97 | 22.07 > 22.31 |
+| yards a carry | 4.72 > 4.61 | 4.50 | 4.98 > 5.01 | 5.12 | 5.76 > 5.74 |
+| rush yards | 121.0 > 118.1 | | 168.7 > 169.7 | | 158.7 > 158.1 |
+| net pass yards | 228.3 > 230.5 | | 203.0 > 198.9 | | 163.6 > 166.2 |
+| yards a dropback, normal downs | 6.13 > 6.21 | 6.20 | | | |
+| tight ends' share of targets | 17.9% > 20.6% | 21.9% | 21.7% > 23.4% | 15.7% | 15.6% > 15.2% |
+| third and fourth and one made | 69.1% > 69.9% | 68.7% | | | |
+
+Why the changes: NFL sides run 0.1 a carry shorter because a heavier group brings a heavier box, as in real football (11 gains 4.74 a carry here, 12 4.35 and 13 4.18; real 4.52, 4.10 and 3.98). Throws from two tight ends gain more than from three receivers (6.60 against 6.06 a dropback; real 6.58 and 6.02), so points hold. The points at every level are inside the noise of the run (0.2 to 0.3).
+
+**The weekly plans hold.** From one game to the next an NFL team's three-receiver share now moves 0.097 (0.071 before, real 0.095) and its two-tight-end share 0.097 (0.066; 0.099): with the averages at real the same plan now has real's size. The gun 0.056, motion 0.059, man 0.060 and five rushers 0.061 stay. FBS 0.106 and 0.106 (0.089 and 0.086), high school 0.057 and 0.053.
+
+**Still different from real.**
+- NFL teams differ from each other less than real ones: 11's share spreads 0.10 (0.19 before, when two systems had no other group; real 0.145), 12's 0.07 (0.09). A career habit doesn't hold what changes a real team from one season to the next.
+- College tight ends draw 23% of targets (real 16%), further over with more of them on the field (`GAPS.md`, "FBS tight ends draw a third more targets than real").
+- Every year of a world's history reads today's groups.
 
 ## Your standing calls on defense (2026-12-23)
 
@@ -6817,6 +6890,175 @@ World 661's FBS teams run 11.2 drives a team game (10.9 before; real 11.8) at 2.
 
 The typical men of every position but quarterback are still the test league's. Sizes proposed, not confirmed.
 
+## College long runs (2026-12-24)
+
+**Real.** Backs' designed runs, FBS against FBS (cfbfastR 2024): 13.1% go 10 yards or more, 6.5% go 15, 3.8% go 20 and 1.0% go 40. The NFL (nflverse 2024): 10.4%, 4.4%, 2.3% and 0.6%. So of the college runs that reach 10 yards half go on to 15, of the NFL's 42% (`data/real-world/run_lengths.json`).
+
+**The cause, in two parts:**
+- **No defender ever took a false step or a bad angle in the open field.** The angle and the shuffle that keeps a man in front of the runner were worked out each tick from the way the runner was heading on that tick, whoever the defender was. The runner's cut beat nobody, a slow reader no more than a quick one, so a college back broke long hardly more often than a pro (2.7% and 2.5% at 20 or more), and of the college runs that reached 10 yards only 35% went on to 15.
+- **The alley safety waited deep.** He held 9.75 yards and came at 0.85 of his speed once the back was 4.75 past the line, so too many runs reached 8 to 12 yards and ended there on a man standing square to them.
+
+**The fix:**
+- A defender goes to where the runner was heading a moment ago, at the speed he has now (`game/sim.rs`, `sees_way`, `keep_way`). The moment is 0.2 s at a 75 in his read (half Play Recognition, half Pursuit) and 0.01 s more for each point under it, from 0.06 to 0.5 (`REACT`, `REACT_READ`). The typical NFL safety reads 85 and goes with the cut after 0.10 s, the typical college starter 61, after 0.34. One rule, so the levels differ by their men. A man who has just got the ball is expected to turn upfield.
+- The alley safety fits at 7.75, attacks once the back is 2.75 past the line and comes at full speed (`game/scrimmage.rs`, `FIT_ALLEY`). The run he misses has fewer men behind it.
+- With the cut seen late, yards after the catch rose 0.6 a catch in college, and the catch's own fault showed: a man hit as he caught it fought and dodged from the first tick like a runner at speed, so a fifth of catches gained nothing after the catch (real NFL a quarter). Hit within half a second of the catch his move is 20 points short and he goes down 2.5 times as readily (`FRESH_CATCH_MOVE`, `FRESH_CATCH_DOWN`).
+
+**What it does** (`match_check` on world 659's own teams as they stood in October 2025; before is main a5781b7, the first with the whole match engine group in it, after is this lane over main 8b8a408; NFL 2,720 and 1,360 games, FBS 6,000 and 3,000, high school the same):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points a team game | 27.2 | 26.8 | 22.5 | 25.6 | 27.2 | 27.0 | 21.6 | 23.8 | 26.4 |
+| Yards a carry, all | 5.06 | 4.85 | 4.50 | 5.25 | 5.34 | 5.12 | 5.76 | 6.03 | |
+| Backs' yards a designed run | 4.83 | 4.58 | 4.36 | 5.14 | 5.17 | 5.07 | 5.56 | 5.78 | |
+| Runs of 5 or more | 40.2% | 34.7% | 34.9% | 41.6% | 39.3% | 36.6% | 42.3% | 42.1% | |
+| 10 or more | 12.4% | 11.2% | 10.4% | 14.6% | 13.9% | 13.1% | 19.2% | 17.8% | |
+| 15 or more | 4.4% | 4.9% | 4.4% | 5.2% | 6.5% | 6.5% | 7.4% | 8.7% | |
+| 20 or more | 2.5% | 2.8% | 2.3% | 2.7% | 3.6% | 3.8% | 3.2% | 4.5% | |
+| 40 or more | 0.7% | 0.8% | 0.6% | 0.7% | 0.8% | 1.0% | 0.5% | 0.9% | |
+| Yards after a catch | 5.11 | 4.94 | 5.2 | 5.26 | 5.60 | 5.4 | 6.89 | 7.82 | |
+| Catches with nothing after | 20% | 26% | 25% | 21% | 26% | | 16% | 21% | |
+| Yards an attempt | 7.40 | 7.32 | 7.05 | 7.23 | 7.45 | 7.29 | 7.09 | 7.59 | 7.85 |
+| Completion | 65.1% | 65.0% | 64.5% | 59.9% | 60.1% | 60.6% | 60.4% | 60.4% | 56.3% |
+| Sacks | 2.28 | 2.32 | 2.41 | 1.76 | 1.79 | 2.00 | 1.69 | 1.73 | 1.08 |
+| Third downs made | 42.0% | 41.2% | 39.8% | 39.9% | 39.9% | 40.3% | 39.8% | 40.2% | |
+| Kickoff return | 28.5 | 28.5 | 25.9 | 16.7 | 16.8 | 20.6 | 11.5 | 11.5 | 16.8 |
+| Third and fourth and 1 or 2, backs | 67.8% | 66.4% | 66.9% | 67.1% | 66.5% | | 70.8% | 71.0% | |
+
+**Left:**
+- NFL clubs score 4 points too many in October. Their runs outside the tackles gain 6.4 a carry (real 4.7) and those inside 3.8 (4.3), and they throw 246 net yards a game (219).
+- Safeties end 29% of the NFL backs' runs and 25% of the college ones (real NFL 18%), interior linemen 16% and 14% (22%): the front seven comes off its blocks too late for the runs of 3 to 9 yards. A trial that let blocked men leave sooner once the runner was past moved 4 points of them back to the front but took the long runs with it.
+- A kick's cover men still know the returner's cut at once. With the reaction in, punt returns ran to 15 yards (real 9.5) and their touchdowns more than doubled, because each cover man chases the ball and none keeps his lane.
+- Kickoff returns in college and high school are 4 to 5 yards short.
+
+Tried and dropped: the reaction on speed as well as direction (FBS 5.70 a carry), on the near men alone (runs of 20 or more 2.9%), the shallower safety alone (NFL 4.33 a carry, 20 or more 2.2%), more missed tackles in space (5.42 a carry), longer fights with more broken tackles (moves only the 1 to 3 yard runs) and every deep back 2 yards shallower (4.59 at FBS). The trials' patch and every raw read-out are in the project folder at `afm/run-game-after-group/`. The play values and the expected completion, rush and yards-after-catch models are measured again on it. Sizes proposed, not confirmed.
+
+## Blockers leave the man in the tackle (minor bug 404, 2026-12-24)
+
+**The cause.** A blocker looking for a man asked whether the man was on his feet and not in a block. Nobody asked whether he already had the runner. A free tackler is in no block, so the nearest blocker went to him, and the next man coming to the tackle was left alone.
+
+**How often** (`match_check` on world 659's own teams as they stood in October 2025; NFL 2,720 games, FBS and high school 3,000):
+
+| Plays that end in a tackle and had such a block | NFL | FBS | High school |
+|---|---|---|---|
+| Designed runs | 14.6% | 16.4% | 22.7% |
+| Passes, scrambles included | 2.4% | 3.3% | 5.4% |
+| Kicks | 4.6% | 7.4% | 16.0% |
+| On runs, another free defender was within 5 yards | 82% | 78% | 81% |
+
+**The fix.** One test for every blocker, on runs, screens, returns and in pass protection: a man in on the tackle can't be taken (`game/sim.rs`, `blockable`). The blocker takes the next free man instead, or runs on ahead of the ball. `engage` asserts it in the test builds.
+
+**What it is worth** (the same teams and games before and after, over the college long runs lane):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after |
+|---|---|---|---|---|---|---|---|---|
+| Backs' yards a designed run | 4.50 | 4.53 | 4.36 | 5.25 | 5.30 | 5.07 | 5.81 | 5.89 |
+| Runs of 5 or more | 34.7% | 35.2% | 34.9% | 40.2% | 40.9% | 36.6% | 42.2% | 43.4% |
+| 10 or more | 10.7% | 10.8% | 10.4% | 14.2% | 14.2% | 13.1% | 17.9% | 18.1% |
+| 20 or more | 2.6% | 2.6% | 2.3% | 3.6% | 3.7% | 3.8% | 4.6% | 4.6% |
+| Points a team game | 26.4 | 27.0 | 22.5 | 27.9 | 27.7 | 27.0 | 25.4 | 25.3 |
+| Yards after a catch | 4.92 | 4.99 | 5.2 | 5.58 | 5.64 | 5.4 | 7.73 | 7.81 |
+| First tackle on runs by the line | 35.1% | 35.3% | 43.1% | 33.5% | 33.6% | | 35.4% | 35.5% |
+| Tackles a team game | 64.7 | 64.7 | 62.0 | 65.1 | 64.9 | 65.9 | | |
+| First tackler with a block on record he never shed | 32.8% | 21.6% | | 32.0% | 20.1% | | 33.0% | 17.3% |
+
+- The gain is 0.03 to 0.08 yards a run, nearly all of it in the 3 to 9 yard runs. Long runs and who makes the tackle don't move. NFL teams score 0.5 more, on points that were already 4 too many (luck alone moves this many games by about 0.2); the other two levels stay where they were.
+- The line's block record is honest now. A third of the first tacklers had a block on record they never shed, and in a third to a half of those cases the block began after the hit, so a blocker was credited with holding the man who made the tackle.
+- The play values and the fitted models are not measured again: the college pass measures them once, after its last engine piece.
+
+The trial patch and the raw read-outs are in the project folder at `afm/bug-404/`.
+
+## The NFL's deep ball gets an arc (NFL scoring, 2026-12-25)
+
+**Where the extra points came from.** World 659's NFL clubs in October 2025 scored 26.8 points a team game (real 22.5). Their plays and real ones (nflverse 2024-25) were priced on one expected-points model fitted on 2022-24, regulation only. Points a team game over real:
+
+| | before | after |
+|---|---|---|
+| Passes | +1.33 | -0.21 |
+| Runs | +0.57 | +0.75 |
+| Sacks | +0.34 | +0.30 |
+| Scrambles | -0.53 | -0.47 |
+| All plays | +1.72 | +0.38 |
+| Drive starts (11.3 drives, real 10.5, and better spots) | +1.61 | +1.61 |
+| Penalties between plays and field goals | +0.26 | +0.19 |
+
+Throws of 20 yards or more in the air were the biggest single piece: +1.6 alone.
+
+**The cause.** Every ball came out at the passer's best speed, whatever its length. The typical NFL starter threw a 43-yard ball at 58 mph, about 20 degrees up, so it was there before the coverage could close, and he was the one passer whose deep miss had nothing added for the air under the ball. College and high school arms can only get it there with an arc, so their deep balls were at real and the NFL's were not.
+
+**The fix** (`game/scrimmage.rs`):
+- From 25 yards away, fully by 35, a passer throws it no flatter than 25 degrees (`ball_speed`, `DEEP_ARC`, `ARC_FROM`, `ARC_FULL`). A 43-yard NFL ball leaves at 50 mph; passers throw 45 to 50 mph over a game and 54 to 58 at best (`docs/research/throw-speed.md`, a weak source). The passer's window reads the same flight, so he sees the time the coverage has. His arm still drives anything shorter and still sets how far he can throw.
+- The miss along a long ball's line is a quarter wider for the league's typical starter at every level (`throw`, `AIR_MISS`), and 1% less a point of Arm Strength over him. It was read against the typical pro at every level, so a typical college starter had that quarter already.
+
+**What it does** (the same teams; NFL 2,720 games, FBS and high school 2,000, seed 1; before is main 2c2d3dc, after is this lane over main 1b5f371):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points a team game | 26.8 | 25.4 | 22.5 | 28.2 | 27.9 | 27.0 | 25.7 | 25.8 | 26.4 |
+| Yards an attempt | 7.31 | 6.98 | 7.05 | 7.45 | 7.37 | 7.29 | 7.56 | 7.66 | 7.85 |
+| Completion | 65.4% | 64.3% | 64.5% | 60.4% | 60.1% | 60.6% | 60.3% | 60.7% | 56.3% |
+| Throws of 20+ yards, completed | 45.1% | 37.9% | 37.9% | 36.2% | 34.9% | 35.9% | 26.5% | 28.5% | |
+| Share of throws, throwaways out | 12.1% | 11.6% | 11.2% | 14.5% | 14.7% | 13.7% | 12.4% | 12.2% | |
+| Third downs made | 41.6% | 40.5% | 39.8% | | | | | | |
+| Picks a team game | 0.77 | 0.83 | 0.76 | 0.84 | 0.88 | 0.80 | 0.68 | 0.66 | |
+| Designed runs of 20+ | 3.0% | 3.0% | | 4.0% | 4.0% | | 5.0% | 4.9% | |
+
+**Left:**
+- NFL clubs still score 2.9 too many. Most of it is now 0.8 more drives a team game and better starting spots (+1.6). Runs outside the tackles are the next piece; fixed alone they are worth about 0.4 to 0.5.
+- Deep balls 20 to 30 yards out are broken up more (25%, real 15% to 18%) and fall untouched less (26% to 29%, real 36% to 42%) than real, so NFL picks run 0.07 a team game high. In man coverage the deep ball is still completed 44% of the time, in zone 35%.
+- The play values and the fitted models (expected completion among them) are not measured again: the college pass measures them once, after its last engine piece.
+
+Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-scoring/`.
+
+## The clock at the end of a play and on kicks (NFL drives, 2026-12-25)
+
+**Where the extra drives came from.** World 659's NFL clubs in October 2025 had 11.3 drives a team game (real 10.6 in 2025 and 2026) and started them 1.0 yard too far up the field, together worth about 1.6 of the points NFL teams score over real (the section above). A drive took nearly as many snaps as a real one (5.5, real 5.7), and the seconds between snaps were at real. The clock was lost at the ends of drives: a punt took 5.5 seconds of clock (real 9.4), a fourth down run that came up short 2.5 (5.3), an interception 6.4 (8.3).
+
+**The causes.** Four, each in one place:
+- **The whistle came with the hold.** The clock stopped on the tick a tackler held the man with the ball, not when he was down. A play that leaves the clock running has that time in the seconds to the next snap; a play that ends the drive lost it. Kicks lost more: a punt's clock started when the ball left the punter's foot, a field goal took 3.0 seconds from any distance, and a kickoff counted its flight, when the clock isn't running.
+- **A kickoff returner ran before he had the ball.** He was at a run on the tick it touched his hands, so NFL returns went 28.4 yards (real 25.9) and high school ones 18.2 (16.8).
+- **Kickoffs came down too deep.** NFL kickers aimed from the goal line to the 5, sized on the old test league's legs. With a world's legs 28% went for a touchback at the 35 (real 16%), and no kick ever got by the returner and rolled in for a touchback at the 20, as 3% of real ones do.
+- **The flags read a stale typical man.** What a man's Discipline means is read against his level's typical man, a fixed 67 in the NFL and 48 in the FBS. A world's starters average 74.9 and 51.9, so its officials took every man for a disciplined one, NFL defenses gave up 1.02 first downs a team game by penalty (real 1.33), and drives died that would have gone on.
+
+**The fix:**
+- A play the whistle stops the clock on runs until the man is down, 1.6 seconds after the hold (`TACKLE_DOWN`): a turnover, a safety, a flag taken, a last down that comes up short, and a first down where the chains stop the clock. One size meets the NFL's and the FBS's real seconds on every kind of play. The NFL's signal comes 0.8 seconds after a kick as it does 1.3 after a play (`KICK_WHISTLE`, `Game::signal`).
+- Every kick runs the clock from where its rule starts it: a punt from the snap, a kickoff from the touch, a place kick for its distance (`place_time`), and a punt left alone until it is downed (`PUNT_DOWNED`).
+- A kickoff returner takes 0.4 seconds to put the ball away before he runs (`KO_GATHER`), at every level.
+- NFL kickers aim from the 2 to the 7 (`KO_ZONE_AIM`), and a kick that comes down near the goal line gets by the returner into the end zone 8.5% of the time at the line, less farther out, more off a kicker with technique and less past a returner who tracks the ball (`KO_ROLL`).
+- The officials' typical man is the mean of the two teams' leagues' own typical starters (`Crew::standard`, `LeagueMen::discipline`), as the play calls have read their league since November. Three kinds of flag had been sized to real on the stale one and are sized again: false starts, face masks and the push-off (`FALSE_START`, `FACE_MASK`, `OPI_BASE`).
+
+**What it does** (over main 28eef41, the same teams and games before and after, seed 1; NFL 2,720 games, FBS and high school 2,000; real NFL is nflverse 2025-26, FBS cfbfastR 2024-25, high school MaxPreps 2026):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Drives a team game | 11.33 | 11.08 | 10.58 | 11.86 | 11.69 | 11.90 | 9.95 | 9.73 |  |
+| Yards to the end zone at a drive's start | 68.2 | 69.1 | 69.3 | 70.9 | 71.0 | 70.0 | 65.4 | 65.8 |  |
+| after a kickoff | 66.7 | 68.6 | 69.1 | 73.8 | 74.4 | 74.2 | 64.4 | 65.4 |  |
+| after a punt | 76.9 | 76.6 | 75.9 | 74.6 | 74.4 | 73.4 | 69.7 | 69.2 |  |
+| Points a team game | 25.6 | 25.0 | 22.5 | 27.7 | 27.3 | 27.0 | 26.0 | 25.3 | 25.9 |
+| Plays a team game | 62.9 | 62.0 | 61.9 | 66.6 | 65.7 | 66.6 | 54.5 | 53.3 | 45.8 |
+| Kickoffs, touchback | 28.3% | 18.9% | 18.6% | 40.5% | 40.8% | 54.7% | 7.4% | 7.5% | 21.7% |
+| Yards a kickoff return | 28.4 | 25.7 | 25.9 | 21.7 | 20.3 | 20.3 | 18.2 | 16.7 | 16.8 |
+| Penalties a team game | 4.91 | 5.52 | 6.00 | 5.63 | 5.76 | 5.3 to 6.0 | 6.30 | 5.78 |  |
+| First downs by a flag before the snap or in place of the play | 1.02 | 1.20 | 1.33 | 1.02 | 1.10 |  | 0.73 | 0.70 |  |
+| Seconds of clock: a punt | 5.5 | 9.0 | 9.4 | 4.9 | 7.7 | 7.0 | 4.8 | 8.1 |  |
+| a field goal | 3.0 | 3.9 | 4.0 | 3.0 | 3.0 | 3.3 | 3.0 | 2.9 |  |
+| a returned kickoff | 7.3 | 5.8 | 6.0 | 6.6 | 4.6 | 5.9 | 5.0 | 4.0 |  |
+| an interception | 6.4 | 7.7 | 8.3 | 6.0 | 7.4 | 7.3 | 7.1 | 8.3 |  |
+| a lost fumble | 6.3 | 7.7 | 8.4 | 5.3 | 6.6 | 7.6 | 5.1 | 6.6 |  |
+| a fourth down run that comes up short | 2.5 | 5.4 | 5.3 | 2.5 | 4.0 | 4.4 | 2.5 | 4.1 |  |
+
+- Most NFL flags sit at real by kind now: offensive holding 0.87 a team game (0.67 before, real 0.89), pass interference 0.52 (0.43, real 0.50), false starts 1.14 (1.13), face masks 0.12 (0.12).
+- NFL points fell 0.7, not the 1.6 the extra drives and their starting spots were worth: half the extra drives are left, and the flags give 0.2 back, since a drive a penalty keeps alive goes on to score. On the test league they went from 23.8 to 23.7 and drives from 11.2 to 11.0.
+- Under 2022's rules NFL kickoffs come back 22.4 yards (23.6 before, real 23.2).
+
+**Left:**
+- NFL teams still get 0.5 drives too many. The clock at a drive's end is at real; what is left is how drives end: 2.75 touchdowns a team game (real 2.43), 1.26 turnovers (1.13) and 0.77 stops on downs (0.63) where real ones punt. Runs outside the tackles and scrambles are the next pieces.
+- FBS games run 0.9 plays and 0.2 drives a team fewer than before and end 1% under real, since the seconds between their snaps were sized with the short whistle. A returned college kickoff takes 4.6 seconds of clock (6.6 before, real 5.9).
+- Punt returners still run on the tick they catch it (12.3 yards a return in the NFL, real 9.9). The same pause cuts their long returns, already short of real, before their middle ones, so it waits for gunners who keep their lanes.
+- The play values and the fitted models (the win chance and the fourth down tables among them) are not measured again: the college pass measures them once, after its last engine piece.
+
+Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-drives/`.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
@@ -6890,3 +7132,188 @@ Why this size: a room that has quit on its coach is rare and real football doesn
 | Portal entries; head coaches changed (college, NFL) | 5,592; 191, 8 | 5,379; 152, 4 |
 
 Records grow no more lopsided: a losing team's room averages about -0.13, worth about 0.15 points a game, under a twentieth of a win over a season. One world and one season, so the stories, the portal and the coaching changes are within what another draw of results moves; the losing rooms run a little lower, which may be why more stories opened.
+
+## College kicking (2026-12-24)
+
+Five gaps from the last college pass, one lane: punts came back half the time, extra points and field goals were missed and blocked too often, and kickoffs almost never went the distance. Measured on world 661's own FBS teams in October (1,600 games, `AFM_KICKS=1 match_check fbs` with `AFM_AB_WORLD`) and on the NFL, high school and FCS test leagues, against cfbfastR 2022-25 (`data/real-world/college_kicks.json`), nflverse 2021-25 and MaxPreps' 2026 teams. Every size is proposed, not confirmed.
+
+**What was wrong**
+
+- **Every punt was fielded.** The returner caught every punt that came down outside his 10, however far he had to run, and no punt ever went out of bounds. The coverage was a formula, not men running.
+- **The coverage stood in the wrong places.** The three-man shield ran down the right, the left side was one man deep, and nobody stayed back. The men who had rushed the punter were also blocking for the returner 40 yards away.
+- **Nothing was stopped at the catch.** A returner always signalled with a man within 1.5 yards and hardly ever past 5.
+- **Long field goals came off too low.** The launch fell 0.37 degrees a yard, so tries from 45 yards on were blocked four times as often as real ones. A kick was also read from the middle of the field, wherever the ball lay, and a college leg paid for its accuracy on the pros' slope.
+- **A world's kicks were blocked twice as often as the test league's.** The snapper was read against his level's typical long snapper, not his own league's, and a world's snappers are lighter.
+- **The kickoff wall had no lane.** The return wall stood spread evenly behind men already past it, so there was no seam to run to.
+
+**What it does now**
+
+- The returner stands where this punter's usual punt comes down and fields what he can get under in the ball's hang. The rest bounces, dies, goes out or into the end zone, and he may pick a bouncing one up when the cover men are far enough off.
+- Every cover man is where his own sprint, his jam and his release leave him when the ball comes down. He runs a lane across the whole field, with a safety and the punter behind.
+- Each punt sends part of the return team after the punter, and those men hold nobody up.
+- The fair catch reads the nearest cover man's distance on a curve, with the returner's judgment and risk.
+- A punter's distance, hang, line, shanks and pins follow his Punt Power, Punt Placement and Composure, and below the NFL some staffs roll him out.
+- A place kick rises at a height that falls 0.16 degrees a yard, from the hash the ball lies on, and the snapper is read against his own league's (`LeagueMen::snapper_at`).
+- A kickoff return has a lane, up the middle or 12 yards to a side. Each blocker fits a man from in front on the lane's side, and the returner runs to it for 25 yards.
+
+The mechanics with their numbers are in `docs/reference/how-it-works/match-engine.md`, "Kicking".
+
+**Before and after** (the same games on main without the lane and with it)
+
+| World 661's FBS teams | Before | After | Real |
+|---|---|---|---|
+| Punts returned | 49.8% | 34.4% | about 32% (22% in the play text) |
+| Fair caught | 30.7% | 28.2% | 31.2% |
+| Downed or dead | 12.9% | 23.4% | 24 to 33% |
+| Out of bounds | 0 | 6.4% | 6.8% |
+| Touchbacks | 3.5% | 4.6% | 5.8% |
+| Gross and net yards | 43.6, 36.4 | 43.3, 39.2 | 42.8, 39.6 |
+| Yards a punt return | 13.0 | 9.0 | 8.4 |
+| Punt returns of 20 or more, 40 or more | 15.6%, 4.1% | 6.8%, 2.2% | 11.6%, 2.6% |
+| Extra points made (blocked) | 95.4% (1.1%) | 97.1% (1.2%) | 98.0% (0.5%) |
+| Field goals made (blocked) | 75.1% (5.4%) | 79.1% (2.9%) | 76.0% (2.4%) |
+| Blocked from 45 to 49, from 50 on | 11.2%, 18.0% | 4.8%, 7.6% | 3.4%, 3.1% |
+| Yards a kickoff return | 16.8 | 21.4 | 19.2 (2025: 20.4) |
+| Kickoff returns of 30 or more, 40 or more | 3.6%, 1.1% | 14.2%, 4.0% | 11.9%, 3.9% |
+| Kickoff return touchdowns, 100 returns | 0.14 | 0.65 | 0.54 |
+| Points a team game | 24.7 | 24.9 | 27.0 |
+
+| Other levels | Before | After | Real |
+|---|---|---|---|
+| NFL punts: gross, net | 46.8, 41.4 | 46.5, 40.4 | 47.0, 41.5 |
+| NFL returned, out of bounds | 39.7%, 0 | 38.6%, 7.5% | 40.8%, 10.1% |
+| NFL yards a punt return, 40 or more | 10.8, 2.8% | 11.7, 1.5% | 9.9, 2.0% |
+| NFL extra points and field goals | 94.7%, 85.2% | 94.7%, 85.0% | 95.1%, 85.3% |
+| High school punts: yards, returned | 37.2, 59.0% | 33.1, 39.0% | 32.4, about 38% |
+| High school yards a kickoff return | 11.7 | 17.7 | 16.8 |
+| High school field goals blocked | 12.0% | 4.1% | no count |
+| FCS returned, net yards | 56.1%, 34.8 | 38.5%, 38.2 | no count |
+
+Real FBS counts read the play text, which leaves out returns of no yards the box scores keep, hence the two numbers for punts returned.
+
+**What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.
+
+## Defenses answer a repeated pass (2026-12-24)
+
+**The problem.** An offense could call the same pass that works all game. Slant-flat on two dropbacks in three gained +0.18 EPA a call the first time and +0.15 after the twentieth (NFL test league, 600 games).
+
+**The cause.** A staff kept only how often each pass was called, film and today in one pile, and one sum of what all their passes had gained. What each play did today was never kept. So the calls hardly leaned, and the men on the field read the play's routes the twentieth time as they had the first.
+
+**What real teams do** (nflverse play-by-play with participation, NFL 2022-25, 67,140 targets, `data/real-world/repeat_pass.json`, `scripts/repeat_pass.py`; no open file charts the concept, so the route of the man thrown to stands for it):
+
+- A route that worked today is no gift the next time: +0.027 EPA for each EPA it had gained (0.012 either way), against +0.069 for the rest of today's passing.
+- Offenses hardly go back to it for having worked: +0.016 of its usual share for each EPA (0.012).
+- The calls answer a little. For a point of EPA a dropback, outs and flats bring 9 points more two-high, slants, crosses and hitches 5 points more man, deep routes and screens 3 to 5 points fewer five-man rushes.
+
+**The fix** (`game/repeat.rs`; every size proposed, not confirmed). Each staff logs today's passes one by one. From them its coordinator reads how likely each play is to come again and how much it has hurt. No count sets it off. His Adaptation decides what he takes in during the series; by the next it has been drawn up on the bench. His Reading decides whether he places the play, and how much of one lucky long gain he believes. Then:
+
+- **The calls** lean to the coverage and rush the call table says give this play up least. The head coach's standing calls and the call sheet still hold.
+- **The help** leans to the man who did the damage and to where he has been breaking.
+- **The men** sit on its routes and read the breaks up to 0.6 s sooner, and jump them more. On the straight part of a route a zone man stays where he always plays it (`scrimmage::read_told`): reading that sooner too ran the deep men five yards deeper, and the curl and the dig in front of them opened. A man who sits on one play is beaten by the others, so he plays the odds: he gives it a twentieth of himself at one pass in five, two thirds at half of them.
+- **The price:** a route that starts the same and breaks another way beats him by as much, and what the call and the help leave is open.
+- **The offense answers back:** its coordinator sees what they sit on, leaves it for a while and calls the plays that start like it.
+
+Your own coordinators do both, tell you when it starts to matter, and a play's why says so.
+
+**Results: one play over and over** (`AFM_SPAM="slant-flat:0.7" AFM_GASH=file.csv match_check <level> 600 7`; the same games with the day's log off > on; EPA a call, 0.01 to 0.02 either way on all calls, 0.02 to 0.04 on a part of them):
+
+| | NFL | FBS | High school |
+|---|---|---|---|
+| Slant-flat on two dropbacks in three, all calls | +0.153 > +0.086 | +0.167 > +0.096 | +0.221 > +0.205 |
+| its first call | +0.180 > +0.169 | +0.328 > +0.336 | +0.285 > +0.316 |
+| its 16th to 20th | +0.138 > +0.050 | +0.187 > +0.105 | +0.273 > +0.202 |
+| the third of the staffs with the best defensive callers, from the 7th on | +0.137 > +0.041 | +0.082 > +0.001 | +0.249 > +0.197 |
+| the third with the worst | +0.128 > +0.054 | +0.172 > +0.091 | +0.206 > +0.182 |
+| their other passes | +0.008 > +0.044 | -0.043 > +0.011 | +0.005 > +0.017 |
+| Curl-flat on two in three, all calls | -0.105 > -0.180 | -0.085 > -0.141 | -0.124 > -0.170 |
+| Slant-flat on one dropback in three, all calls | +0.167 > +0.156 | +0.152 > +0.157 | +0.234 > +0.215 |
+
+So a play mixed in with the rest stays a good play, a play leaned on wears out, and what they left open pays the offense back. A better caller stops more of it in the NFL and FBS, though at the size of the noise.
+
+On the field alone (an NFL test league of 8 teams, 1,200 snaps a play and coverage in Cover 1, 3 and 4, yards a snap less 25 for a turnover, 0.2 to 0.4 either way each): men told the play they get give up 4.6 against 5.5 on curl-flat, 6.5 against 7.5 on slant-flat, 6.8 against 8.3 on Y-cross and 4.8 against 5.0 on dagger; told smash instead they give up 6.6 on curl-flat.
+
+**Results: normal games** (`match_check <level> 3000 7`, log off > on):
+
+| | NFL | real NFL | FBS | High school |
+|---|---|---|---|---|
+| Points a team game | 24.62 > 24.47 | 22.51 | 24.86 > 24.99 | 22.75 > 22.71 |
+| Yards an attempt | 7.24 > 7.20 | 7.05 | 7.15 > 7.17 | 7.19 > 7.18 |
+| Two-high share | 42.5% > 42.7% | 41.6% | 44.9% > 44.9% | 45.0% > 44.9% |
+| Man share | 33.9% > 34.6% | 37.6% | 34.0% > 34.4% | 31.0% > 31.3% |
+| Five or more rushers | 27.0% > 27.4% | 26.5% | 29.7% > 29.8% | 28.2% > 28.2% |
+
+No pass call's share moves more than 0.1 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.015 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.029 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.027 (-0.032) and screens -0.026 > -0.039 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.127 (+0.030). College and high school have no participation data, so both are read beside the NFL.
+
+**With the college long runs in.** The two tables above were read before the college long runs (PR 1522) came in. Read again with them (same games, same way), it holds:
+
+| EPA a call, log off > on | NFL | FBS | High school |
+|---|---|---|---|
+| Slant-flat on two dropbacks in three, all calls | +0.149 > +0.072 | +0.173 > +0.115 | +0.245 > +0.222 |
+| its 16th to 20th | +0.144 > +0.040 | +0.192 > +0.095 | +0.222 > +0.199 |
+| their other passes | +0.026 > +0.063 | +0.025 > +0.050 | +0.044 > +0.074 |
+| Curl-flat on two in three, all calls | -0.097 > -0.181 | -0.082 > -0.099 | -0.092 > -0.119 |
+| Slant-flat on one dropback in three, all calls | +0.152 > +0.124 | +0.197 > +0.159 | +0.243 > +0.259 |
+| **Normal games:** points a team game (real 22.51, about 27.0, about 26.4) | 24.42 > 24.45 | 27.02 > 27.24 | 25.72 > 26.07 |
+| yards an attempt (NFL real 7.05) | 7.18 > 7.20 | 7.45 > 7.42 | 7.78 > 7.80 |
+| two-high share | 43.9% > 44.1% | 45.7% > 45.8% | 45.5% > 45.4% |
+| man share | 33.2% > 33.6% | 32.9% > 33.4% | 30.7% > 30.7% |
+| five or more rushers | 25.8% > 25.9% | 28.1% > 28.1% | 27.5% > 27.4% |
+
+No pass call's share moves more than 0.06 points.
+
+**What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.22. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`). High school defenses take away the least.
+
+## The option's plays (2026-12-24)
+
+Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Force run the triple option. The engine had one play with that name, and it was a zone read with its pitch man on the wrong side: traced with `play_trace`, 1 in 300 was pitched.
+
+**What was built** (`game/option.rs`; how each part works is in `docs/reference/how-it-works/match-engine.md`, "The triple option"). The flexbone, the triple option with two reads to one side, the midline, the rocket toss, the quarterback following the fullback, throws off the same look, low blocks by each season's rules, and a job for each defender: dive, quarterback or pitch. Every size is proposed, not confirmed.
+
+**What it measures** (`option_check 400 1`: one average FBS team with the option on the test league's schedule, 400 games, against Army, Navy and Air Force 2014-25 from cfbfastR; "the same men" is that team in the spread option):
+
+| | Option | Same men, spread option | Academies | FBS |
+|---|---|---|---|---|
+| Pass plays, share | 18.7% | 44.5% | 16-23% | 49% |
+| Down 9 or more | 20.6% | 49.9% | 19-36% | |
+| Third and 7 or more | 39.7% | 70.8% | 42-63% | |
+| Rushing yards a game | 298 | 185 | 241-328 | 167 |
+| Yards a carry | 5.49 | 4.91 | 5.3 | 5.0 |
+| Runs that lose yards | 9.2% | 11.6% | 6.6% | 10.2% |
+| Runs of 10 or more | 15.6% | 12.8% | 11-13% | 14.7% |
+| Runs of 20 or more | 3.7% | 3.2% | 3.2-3.7% | 4.1% |
+| Quarterback's share of carries | 38.1% | 38.8% | 41% | 21% |
+| Yards a pass play | 6.2 | 5.9 | 8.1 | 6.7 |
+| Drives a game | 11.6 | 12.6 | 10.1 | 11.7 |
+| Plays a game | 66.6 | 67.3 | 63-68 | 68 |
+| Goes on fourth and 1 to 3 | 62.0% | 50.1% | 63% | 47% |
+| Points a drive (a check, not a target) | 2.18 | 1.99 | 2.8 | 2.2 |
+
+- The triple option gains 5.9 to 6.4 yards. The pitch comes on 26% to 38% of them, the quarterback keeps 22% to 33%. The rocket toss gains 7.2 to 7.5, the midline 4.3 to 4.6 from under center (2.8 to 3.1 from the gun), the quarterback's follow 3.6 to 4.3.
+- The reads matter: the same quarterback with Decisions and Play Recognition 15 lower gains 5.34 yards a carry and scores 24.0 points; 15 higher 5.70 and 27.0 (400 games each, seed 3).
+- The team is an average one. With men 4 points better at every rating it gains 6.2 a carry, 8.5 a pass play and 3.2 points a drive; with men 3 points worse 4.6, 5.2 and 1.3 (200 games each).
+
+**Every other offense plays the same games.** `engine_hash 200 1` against a clean build of main 4b280a3: in 200 NFL and 200 FBS games every play, injury, flag and decision is the same (one word is new: a speed option that was pitched now says so in its play text). Two averages had to change for that. The box a defense plans for its opponent averages how well his men fit each run, and the two new runs counted as zeros until the table prices them (`OffFit::runs_over_passes`); the film study's count errors drew once a look, so looks nobody lined up in now draw nothing. High school games change, because their triple option is the new play.
+
+**High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
+
+**Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
+
+## Weather that changes during a game (2026-12-25)
+
+**The cause.** A game's weather was one draw at the kickoff, kept for the whole game (`GameSetup::cond`), and nothing in the engine could change it. Lightning only wrote a number of minutes on a college game's record. "About 55% chance of rain in a 3-hour window" was played as rain on every snap.
+
+**What was built** (`calendar/sky.rs`; `game/flow.rs`, `sky_turns`, `lightning_delay`, `agree_to_end`; how it works in `docs/reference/how-it-works/match-engine.md`, "Weather that changes during a game"). Every size is proposed, not confirmed.
+
+**What it measures** (`sky::tests`: 44,928 games a level in 24 states over 24 seasons, September to November):
+
+| | FBS | High school | NFL | Real |
+|---|---|---|---|---|
+| Games stopped by lightning | 2.0% | 2.1% | 2.1% | 23 a year, mostly college: 1.5% of FBS and FCS games, 2.7% if all were FBS |
+| Under an hour and a half | 57% | 57% | 59% | most |
+| Longest | 330 min | 330 min | 330 min | 348 min |
+| Held before the kickoff | 31% | 38% | 33% | 26% |
+| Not finished that night | 9% | 18% | 0% | 14%, mostly college |
+
+Real delays: Holle and Flanagan's count of 136 games changed by lightning in 2010-2015, and their conference poster (about 66 delays during games, 34 late starts, 12 at halftime, 18 never restarted), both read through search results, not in full. The rules: NCAA lightning guideline and rule 3-3-3, NFHS guidelines (October 2024) and rule 3-1-4 as the Ohio and Arizona associations quote it.
+
+**Games whose weather holds play as before.** The turns are drawn from their own keys, and a game without one takes no new path in the engine: weather due after the final whistle leaves every play the same (`tests/game_sky.rs`).

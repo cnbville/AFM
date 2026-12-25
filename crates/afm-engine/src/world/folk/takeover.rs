@@ -1435,7 +1435,7 @@ fn add_message_picks(w: &World, s: &mut Scene, arr: &super::claims::team_rooms::
     );
     let old_last = arr.old.map(|(o, _)| {
         let n = &w.coaches[o].name;
-        format!("Coach {}", n.split_whitespace().last().unwrap_or(n))
+        format!("Coach {}", crate::world::names::surname_of(n))
     });
     s.pick(
         11,
@@ -1728,7 +1728,7 @@ pub fn base_facts(w: &World, team: Team) -> Facts {
     if let Some(o) = w.folk.takeover.as_ref().and_then(|t| t.old_coach) {
         let n = &w.coaches[o].name;
         f.set("old", n.clone());
-        f.set("old_last", n.split_whitespace().last().unwrap_or(n).to_string());
+        f.set("old_last", crate::world::names::surname_of(n).to_string());
     }
     if let Some((r, game, a, b)) = facts::rival(w, team) {
         f.set("rival", r.name(w));
@@ -2115,7 +2115,10 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
         rows: Vec::new(),
     };
     if let Team::High(_) = team {
-        let staff = w.career.as_ref().map(|c| c.hs_staff.clone()).unwrap_or_default();
+        // The men who came with the job, the same ones the talk seats
+        // (`coaching::holdover_room`).
+        let mut staff = w.career.as_ref().map(|c| c.hs_staff.clone()).unwrap_or_default();
+        staff.retain(|a| !a.hired);
         s.who.push(Who::Group("The holdover staff".into()));
         s.narrate(format!(
             "{} assistants from the last staff, most of them teachers here. They coach for a stipend on top of their teaching contracts; letting one go takes his stipend, not his classroom.",
@@ -3399,7 +3402,7 @@ fn signee_open(w: &mut World, s: &mut Scene, team: Team) {
         pp.cal.offers.iter().filter(|&&o| o != p).take(2).map(|&o| w.program_name(o).to_string()).collect();
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach).map(|o| {
         let n = &w.coaches[o].name;
-        n.split_whitespace().last().unwrap_or(n).to_string()
+        crate::world::names::surname_of(n).to_string()
     });
     s.narrate(format!(
         "{} calls with his family on the line: {}, {}, signed {} with the last staff.",
@@ -4166,14 +4169,7 @@ fn tour(w: &mut World, s: &mut Scene, team: Team) {
             .take(12)
             .map(|f| {
                 let opp = if f.home == p { f.away } else { f.home };
-                (
-                    f.date,
-                    format!(
-                        "{} {}",
-                        if f.home == p { "vs" } else { "at" },
-                        crate::world::folk::Team::College(opp).link(w)
-                    ),
-                )
+                (f.date, format!("{} {}", f.versus(p), crate::world::folk::Team::College(opp).link(w)))
             })
             .collect::<Vec<_>>(),
         Team::Nfl(t) => w
@@ -4182,7 +4178,7 @@ fn tour(w: &mut World, s: &mut Scene, team: Team) {
             .take(17)
             .filter_map(|f| {
                 let opp = if f.home == t { f.away } else { f.home };
-                Some((f.when?, format!("{} {}", if f.home == t { "vs" } else { "at" }, Team::Nfl(opp).link(w))))
+                Some((f.when?, format!("{} {}", f.versus(t), Team::Nfl(opp).link(w))))
             })
             .collect(),
         Team::High(h) => w

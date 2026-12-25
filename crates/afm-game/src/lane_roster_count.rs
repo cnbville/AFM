@@ -6,7 +6,7 @@
 //!   books, the limit and why it is what it is, the day it binds and your
 //!   staff's list of cuts;
 //! - `roster_keep` `{id, on}`: your staff cuts him last, or in his turn
-//!   again. A cut itself is `college_cut` or, on a day of its own,
+//!   again; for a man out for the season, it holds his place on the roster. A cut itself is `college_cut` or, on a day of its own,
 //!   `plan_cut` (`lane_planned`).
 //!
 //! The rules are the engine's (`world::under_limit`). How it works:
@@ -16,7 +16,7 @@ use afm_engine::calendar::date_text;
 use afm_engine::world::World;
 use afm_engine::world::folk::Team;
 use afm_engine::world::front_office::college as fc;
-use afm_engine::world::under_limit::{self as limit, Rule};
+use afm_engine::world::under_limit::{self as limit, Part, Rule};
 use serde_json::{Value, json};
 
 use crate::{Game, Reply, reads, views};
@@ -54,7 +54,16 @@ fn view(w: &World) -> Reply {
         .map(|l| {
             json!({
                 "label": l.part.label(), "why": l.part.why(), "n": l.n, "comes": l.part.comes(),
-                "men": l.men.iter().map(|&i| man(w, i)).collect::<Vec<_>>(),
+                "men": l.men.iter().map(|&i| {
+                    let mut v = man(w, i);
+                    if l.part == Part::Hurt {
+                        let id = w.people[i].player.id;
+                        v["back"] = json!(w.training.back_on(id, w.today).map(date_text));
+                        // Your word to hold his place (`roster_keep`).
+                        v["hold"] = json!(head && limit::can_hold(w, j, i));
+                    }
+                    v
+                }).collect::<Vec<_>>(),
             })
         })
         .collect();

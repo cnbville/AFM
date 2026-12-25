@@ -32,9 +32,12 @@
 //! school's campus (lane NR10, `satellite`): a `Site` in place of your
 //! campus, with your name counted by the part of your staff there.
 //!
-//! Your seat only: the other schools' camps are `times::camps`, and AI
-//! staffs get this channel with lane NR15. Every size here is the build's
-//! pick, proposed, not confirmed.
+//! Every other school's camps fill by the same read (national recruiting
+//! NR15): on a June day a kid who goes to a camp picks the school by its
+//! name, its miles, the trip's cost and who wants him (`June`, for
+//! `times::camps`), and the satellite camps AI staffs work draw theirs as
+//! yours does (`guests`). Every size here is the build's pick, proposed,
+//! not confirmed.
 
 use rayon::prelude::*;
 
@@ -156,7 +159,7 @@ pub fn draw(w: &World, p: &Program) -> f64 {
 
 /// A school's pull over the miles: half as much at `HALF`, further out the
 /// bigger the name.
-pub(super) fn near(draw: f64, miles: f64) -> f64 {
+pub(crate) fn near(draw: f64, miles: f64) -> f64 {
     let half = HALF.0 + (HALF.1 - HALF.0) * draw;
     1.0 / (1.0 + (miles / half).powi(3))
 }
@@ -204,7 +207,10 @@ struct Hosts {
     of: Vec<Option<(f64, (f64, f64))>>,
     /// Each high school's place, and after them each state's center.
     places: Vec<(f64, f64)>,
-    /// Each place's sum over the hosts.
+    /// Each different town among the places, and each place's.
+    towns: Vec<(f64, f64)>,
+    town: Vec<usize>,
+    /// Each town's sum over the hosts.
     sum: Vec<Pull>,
     schools: usize,
 }
@@ -255,11 +261,9 @@ fn hosts(w: &World, prog: usize) -> Hosts {
             of.iter().flatten().fold(Pull::default(), |s, &(dr, c)| s.plus(weigh(dr, geo::miles_between(t, c)), 1.0))
         })
         .collect();
-    let sum = places
-        .iter()
-        .map(|&a| towns.binary_search_by_key(&bits(a), |&t| bits(t)).map_or(Pull::default(), |k| sums[k]))
-        .collect();
-    Hosts { of, places, sum, schools }
+    // Every place is one of the towns.
+    let town = places.iter().map(|&a| towns.partition_point(|&t| bits(t) < bits(a))).collect();
+    Hosts { of, places, towns, town, sum: sums, schools }
 }
 
 /// Everyone who may come to your camps this June, with his chance of
@@ -323,7 +327,7 @@ fn odds_with(w: &World, prog: usize, season: i32, board: &[usize], site: Option<
             let money = q.bg.money.clamp(0.0, 1.0);
             let home = hosts.home(q);
             let warm = warmth(q, prog, on_board);
-            let mut them = hosts.sum[home];
+            let mut them = hosts.sum[hosts.town[home]];
             let mut asked: Vec<usize> = q.cal.offers.clone();
             asked.extend(q.cal.early_offers.iter().map(|o| o.0));
             asked.sort_unstable();
@@ -390,12 +394,7 @@ fn crowd(w: &World, prog: usize, d: Date, site: Option<&Site>) -> Vec<usize> {
     };
     let yours = site.is_none() && days(season).contains(&d);
     // A kid at another school's camp today can't be at yours too.
-    let mut in_state: Vec<Vec<usize>> = vec![Vec::new(); w.states.len()];
-    for (j, g) in w.programs.iter().enumerate() {
-        if times::camp_host_ok(g) && j != prog {
-            in_state[g.state].push(j);
-        }
-    }
+    let june = June::read(w, Some(prog));
     let came: Vec<usize> = odds_with(w, prog, season, &sorted, site)
         .into_iter()
         .filter(|&(i, chance)| {
@@ -404,7 +403,7 @@ fn crowd(w: &World, prog: usize, d: Date, site: Option<&Site>) -> Vec<usize> {
             key_uniform(key, id) < chance
                 && dates[((key_uniform(key ^ 0x5A7, id) * dates.len() as f64) as usize).min(dates.len() - 1)] == d
                 && !at_yours(w, q.player.id, season)
-                && times::camp_host(w, q, d, Some(prog), &in_state[q.home_state]).is_none()
+                && times::camp_host(w, q, d, &june).is_none()
         })
         .map(|x| x.0)
         .collect();
@@ -427,6 +426,181 @@ fn crowd(w: &World, prog: usize, d: Date, site: Option<&Site>) -> Vec<usize> {
     let known: std::collections::HashSet<usize> = out.iter().copied().collect();
     out.extend(came.into_iter().filter(|i| !known.contains(i)));
     out
+}
+
+/// The schools that hold June camps, as a kid chooses between them on a day
+/// he goes to one (`times::camp_host`): your own left out, whose crowd is
+/// yours.
+pub(crate) struct June {
+    hosts: Vec<Rival>,
+}
+
+struct Rival {
+    prog: usize,
+    campus: (f64, f64),
+    /// Its pull's half distance, and what its name is worth to a rated kid
+    /// and to one nobody has rated (`weigh`'s parts).
+    half: f64,
+    rated: f64,
+    unknown: f64,
+}
+
+impl June {
+    pub(crate) fn read(w: &World, yours: Option<usize>) -> June {
+        let hosts = w
+            .programs
+            .iter()
+            .enumerate()
+            .filter(|(j, p)| Some(*j) != yours && times::camp_host_ok(p) && p.plays(w.year))
+            .map(|(prog, p)| {
+                let draw = draw(w, p);
+                let name = draw.max(0.02);
+                Rival {
+                    prog,
+                    campus: geo::campus(p.state, &p.city),
+                    half: HALF.0 + (HALF.1 - HALF.0) * draw,
+                    rated: name.powf(STEEP),
+                    unknown: name.powf(STEEP_UNKNOWN),
+                }
+            })
+            .collect();
+        June { hosts }
+    }
+
+    /// The school he picks: `how` says whether he shops by the name today
+    /// (a kid the services rate, by his stars), `which` which one, two draws
+    /// from 0 to 1. None when no school is near enough to weigh anything.
+    pub(crate) fn pick(&self, w: &World, p: &Person, how: f64, which: f64) -> Option<usize> {
+        let home = recruiting::home_place(&w.high_schools, p.hs, p.home_state);
+        let money = p.bg.money.clamp(0.0, 1.0);
+        let by_name = how < standing(p);
+        let mut sum = 0.0;
+        let run: Vec<f64> = self
+            .hosts
+            .iter()
+            .map(|h| {
+                let miles = geo::miles_between(home, h.campus);
+                let near = 1.0 / (1.0 + (miles / h.half).powi(3));
+                let far = far(miles);
+                let trip = (1.0 - far) + far * money;
+                let name = if by_name { h.rated } else { h.unknown };
+                sum += name * near * trip * warmth(p, h.prog, false);
+                sum
+            })
+            .collect();
+        if sum <= 0.0 {
+            return None;
+        }
+        let k = run.partition_point(|&s| s <= which * sum);
+        self.hosts.get(k).map(|h| h.prog)
+    }
+}
+
+/// The satellite camps at one host on a day: the AI staffs who work it, each
+/// with the part of its own camp's staff it sent (`satellite::presence`).
+pub(crate) struct Guests {
+    pub host: usize,
+    pub staffs: Vec<(usize, f64)>,
+}
+
+/// What one more staff at a shared camp is worth to a kid beside the
+/// stronger names there (`rank` from 0): he has one day and one line at his
+/// position's drills, so the second name gets half the look at him the
+/// first does and the tenth a tenth. A field with 90 staffs on it draws a
+/// few times what one with four does, not 20 times: Mercer's mega camp had
+/// about 1,400 kids for more than 90 schools (41NBC). Proposed, not
+/// confirmed.
+fn one_day(rank: usize) -> f64 {
+    1.0 / (rank + 1) as f64
+}
+
+/// Who comes to the day's satellite camps (people index, host), in person
+/// order: the read of `odds_at` with every guest's name in the site's pull,
+/// against every school's own camp. A kid at a camp already today stays
+/// there, and he goes to one site at most.
+pub(crate) fn guests(w: &World, d: Date, sites: &[Guests]) -> Vec<(usize, usize)> {
+    let season = d.year();
+    let hosts = hosts(w, usize::MAX);
+    // Each site's pull from each town: its staffs by the name they bring,
+    // each worth less to a kid than the one before (`one_day`).
+    let draws: Vec<Vec<(usize, f64, f64)>> = sites
+        .iter()
+        .map(|s| {
+            let mut v: Vec<(usize, f64, f64)> =
+                s.staffs.iter().map(|&(j, there)| (j, draw(w, &w.programs[j]), there)).collect();
+            v.sort_by(|a, b| (b.1 * b.2).total_cmp(&(a.1 * a.2)).then(a.0.cmp(&b.0)));
+            v.iter().enumerate().map(|(r, &(j, dr, there))| (j, dr, there * one_day(r))).collect()
+        })
+        .collect();
+    let at: Vec<(f64, f64)> = sites
+        .iter()
+        .map(|s| {
+            let h = &w.programs[s.host];
+            geo::campus(h.state, &h.city)
+        })
+        .collect();
+    let pull: Vec<Vec<Pull>> = (0..sites.len())
+        .map(|k| {
+            hosts
+                .towns
+                .par_iter()
+                .map(|&t| {
+                    let miles = geo::miles_between(t, at[k]);
+                    draws[k].iter().fold(Pull::default(), |s, &(_, dr, there)| s.plus(weigh(dr, miles), there))
+                })
+                .collect()
+        })
+        .collect();
+    let key = w.options.seed as u64 ^ SALT ^ 0x4E15_0000 ^ (d.0 as u64) << 24;
+    w.people
+        .par_iter()
+        .enumerate()
+        .with_min_len(4096)
+        .filter_map(|(i, q)| {
+            let camps = times::june_camps(q, season)?;
+            if w.times.of(q.player.id).last().is_some_and(|t| t.date == d) {
+                return None;
+            }
+            let money = q.bg.money.clamp(0.0, 1.0);
+            let home = hosts.home(q);
+            let town = hosts.town[home];
+            let mut asked: Vec<usize> = q.cal.offers.clone();
+            asked.extend(q.cal.early_offers.iter().map(|o| o.0));
+            asked.sort_unstable();
+            asked.dedup();
+            let mut them = hosts.sum[town];
+            for (dr, c) in asked.iter().filter_map(|&j| hosts.of.get(j).copied().flatten()) {
+                them = them.plus(weigh(dr, geo::miles_between(hosts.places[home], c)), OFFERED - 1.0);
+            }
+            let them = them.to(money);
+            let rated = standing(q);
+            for (k, s) in sites.iter().enumerate() {
+                let mut us = pull[k][town];
+                // A staff there that offered him, or has his word, is why he
+                // comes; the host's offer warms him to the whole camp.
+                for &(j, dr, there) in &draws[k] {
+                    let warm = warmth(q, j, false);
+                    if warm > 1.0 {
+                        let miles = geo::miles_between(hosts.places[home], at[k]);
+                        us = us.plus(weigh(dr, miles), there * (warm - 1.0));
+                    }
+                }
+                let here = match q.cal.commit {
+                    Some((j, _, _)) if j != s.host && !s.staffs.iter().any(|x| x.0 == j) => COMMITTED,
+                    Some(_) => 1.0,
+                    None => warmth(q, s.host, false),
+                };
+                let us = us.to(money);
+                let part = |us: f64, them: f64| here * us / (here * us + them).max(1e-12);
+                let share = rated * part(us.0, them.0) + (1.0 - rated) * part(us.1, them.1);
+                let chance = (1.0 - (-camps * share).exp()).min(MOST);
+                if key_uniform(key ^ (s.host as u64) << 4, q.player.id as u64) < chance {
+                    return Some((i, s.host));
+                }
+            }
+            None
+        })
+        .collect()
 }
 
 /// Whether he has been to your camp this June already.
@@ -774,6 +948,7 @@ pub(super) fn flag_lines(
                 said,
                 height: Some(b.height as f32),
                 forty: t,
+                clock: Some(leads::Clock::Laser),
                 claim: Some(f.read.claim),
                 projected: f.read.projected,
                 news: Vec::new(),

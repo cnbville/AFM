@@ -203,7 +203,7 @@ pub fn club_read(w: &World, t: usize) -> ClubRead {
         losing *= 0.6;
     }
     ClubRead {
-        bars: crate::world::people::starter_bars(w, &w.clubs[t].roster),
+        bars: crate::world::people::starter_bars(w, &w.clubs[t].roster, crate::league::depth_slots),
         losing,
         far: crate::world::franchise::era_in(w, t, w.year).and_then(|e| crate::world::geo::state_index(e.state)),
     }
@@ -227,9 +227,10 @@ fn may_ask(w: &World, t: usize, i: usize, d: Date) -> bool {
         && c.seasons.iter().any(|s| s.team == Some(t) && s.games > 0 && (s.year < w.year))
 }
 
-/// Whether his deal can be traded this year: as in every trade, not one he
-/// signed this league year, so a man who chose to stay in March doesn't ask
-/// out in May. A rookie deal and a tag, which he didn't choose, can.
+/// Whether he may ask out of his deal this year: not one he signed this
+/// league year, so a man who chose to stay in March doesn't ask out in May,
+/// though his club may trade him from camp on (`bargain::settled`). A rookie
+/// deal and a tag, which he didn't choose, can.
 fn tradable(k: &money::Contract, year: i32) -> bool {
     k.signed < year || matches!(k.kind, money::Kind::Rookie | money::Kind::Franchise | money::Kind::Transition)
 }
@@ -347,6 +348,13 @@ fn plays_there(w: &World, b: usize, i: usize) -> bool {
     let mine = super::grade(w, b, i);
     let above = w.clubs[b].depth[pos.index()].iter().filter(|&&j| super::grade(w, b, j) >= mine).count();
     above < s.starters + s.rotation
+}
+
+/// Whether man `i` would go to club `b`: one tired of losing won't join a
+/// club that isn't trying to win.
+pub(crate) fn would_join(w: &World, i: usize, b: usize) -> bool {
+    let losing = w.people[i].pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == Reason::Losing);
+    !losing || w.clubs[b].office.mode != Mode::Rebuild
 }
 
 /// Every man who could ask today with his club, his case and how many
@@ -629,12 +637,11 @@ pub struct Calls {
 }
 
 pub fn calls(w: &World, d: Date, seller: usize, i: usize) -> Calls {
-    let losing = w.people[i].pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == Reason::Losing);
     let mut x = Calls { ask: super::bargain::reservation(w, seller, i).max(1.0), top: f64::MIN, ..Calls::default() };
     for b in crate::world::franchise::active_teams_in(w, w.year) {
         if b == seller
             || fo::yours(w, b, Duty::Trades)
-            || losing && w.clubs[b].office.mode == Mode::Rebuild
+            || !would_join(w, i, b)
             || !plays_there(w, b, i)
             // His no-trade clause lets him pick among them.
             || fo::deals::waives_not(w, i, seller, b)

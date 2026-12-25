@@ -54,7 +54,7 @@ fn world() -> (World, usize, u32) {
     (w, t, id)
 }
 
-fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, usize, u32) {
+pub(crate) fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, usize, u32) {
     let p: PathBuf = std::env::temp_dir().join(format!("afm-live-n5b-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
@@ -126,6 +126,129 @@ fn a_call_to_his_agent_signs_him_on_your_confirm() {
     let w = g.world.as_ref().unwrap();
     let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
     assert!(k.team == t && k.last_year() >= w.year, "signed on the confirm");
+}
+
+/// Talk arguments lane WA5: an agent knows who has called on his client, so
+/// a fact about the market is one he checks himself: true it is a point, a
+/// made-up one he catches. A club's GM knows the calls on his own man, and
+/// has only your word for the calls on yours.
+#[test]
+fn an_agent_and_a_gm_check_who_else_is_calling() {
+    use crate::live_talk::persona::talk::weigh_around_tests::{argued, want_tag};
+    use crate::live_talk::persona::talk::{n7_tests, room_of};
+    use afm_engine::world::folk::claims::check::around;
+    use afm_engine::world::folk::claims::{Stated, Truth};
+    use afm_engine::world::folk::persona::negotiate::leverage;
+    use afm_engine::world::folk::persona::{makeup, wants};
+    let mut kept = Vec::new();
+    for lie in [false, true] {
+        let (mut g, f, t, id) = game(if lie { "wa5-agent-lie" } else { "wa5-agent" }, true);
+        let f = f.unwrap();
+        let sid = ok(&mut g, "talk_agent", json!({ "id": id }))["scene"].as_u64().unwrap() as u32;
+        ok(&mut g, "people_scene", json!({ "id": sid }));
+        let n = {
+            let w = g.world.as_ref().unwrap();
+            leverage::other_bidders(w, afm_engine::world::folk::person(w, id).unwrap()).expect("his market reads")
+        };
+        let real =
+            if n == 0 { "nobody else has called on him".to_string() } else { format!("{n} other clubs want him") };
+        let said = if lie { format!("{} other clubs want him", n + 5) } else { real };
+        let want = want_tag(&g, sid);
+        f.push(
+            EAR,
+            Ok(body(
+                &json!({ "acts": [argued("interest", &said, &want)], "hits": [], "dodged": false, "not_talk": false })
+                    .to_string(),
+                900,
+                60,
+            )),
+        );
+        f.push(VOICE, Ok(body(&json!({ "line": "I know who's called.", "colour": "" }).to_string(), 900, 60)));
+        let tk = ok(&mut g, "people_say", json!({ "id": sid, "text": "I know what his market is." }))["ticket"]
+            .as_u64()
+            .unwrap();
+        let v = finish(&mut g, tk);
+        assert_eq!(v["state"], "done", "{v}");
+        let card = n7_tests::last_cards(&f).1;
+        let verdict = if lie { "That isn't so, and you know it" } else { "True, and you know it" };
+        assert!(card.contains(verdict), "{card}");
+        let w = g.world.as_ref().unwrap();
+        let call = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+        let him = afm_engine::world::folk::persona::talk::across(&room_of(w, call)).expect("his agent");
+        kept.push(afm_engine::world::folk::persona::talk::trust_of(w, him));
+        if lie {
+            continue;
+        }
+        // The GM: his man's calls he knows, your man's he takes your word on.
+        let (club, his) = {
+            let club = (0..w.clubs.len())
+                .find(|&c| {
+                    c != t && afm_engine::world::franchise::active_in(w, c, w.year) && !w.clubs[c].roster.is_empty()
+                })
+                .unwrap();
+            (club, w.people[w.clubs[club].roster[0]].player.id)
+        };
+        let gid = ok(&mut g, "talk_gm", json!({ "club": club, "id": his }))["scene"].as_u64().unwrap() as u32;
+        let w = g.world.as_ref().unwrap();
+        let s = w.folk.scenes.iter().find(|s| s.id == gid).unwrap();
+        let gm = afm_engine::world::folk::persona::talk::across(&room_of(w, s)).expect("their GM");
+        assert_eq!(makeup::kind(w, gm), wants::Kind::Gm, "{gm:?}");
+        let calls = |about: u32| {
+            let i = afm_engine::world::folk::person(w, about).unwrap();
+            let n = leverage::buyers(w, club, i).unwrap();
+            let st = Stated {
+                kind: "interest".into(),
+                about: Some(about),
+                value: format!("{} other clubs have called", n + 1),
+                ..Default::default()
+            };
+            around::read(w, s, gm, &st)
+        };
+        let (own, mine) = (calls(his), calls(id));
+        assert_eq!((own.truth, own.knows), (Truth::False, true), "calls on his own man");
+        assert_eq!((mine.truth, mine.knows), (Truth::False, false), "calls on yours");
+    }
+    assert!(kept[1] < kept[0], "a market he knows you made up costs trust: {kept:?}");
+}
+
+/// A hard fact is how a table argues ("nobody else has called on him"): the
+/// ear hears it sting his client's money, and true, it counts there, where
+/// the sting alone only costs. Before, any fact said beside a sting was
+/// thrown away.
+#[test]
+fn a_hard_true_fact_counts_across_the_table() {
+    use crate::live_talk::persona::talk::weigh_around_tests::{argued, want_tag};
+    use crate::live_talk::persona::talk::{n7_tests, room_of};
+    use afm_engine::world::folk::persona::negotiate::leverage;
+    let mut kept = Vec::new();
+    for fact in [false, true] {
+        let (mut g, f, _, id) = game(if fact { "hard-fact" } else { "hard-word" }, true);
+        let f = f.unwrap();
+        let sid = ok(&mut g, "talk_agent", json!({ "id": id }))["scene"].as_u64().unwrap() as u32;
+        ok(&mut g, "people_scene", json!({ "id": sid }));
+        let n = {
+            let w = g.world.as_ref().unwrap();
+            leverage::other_bidders(w, afm_engine::world::folk::person(w, id).unwrap()).expect("his market reads")
+        };
+        let said =
+            if n == 0 { "nobody else has called on him".into() } else { format!("only {n} other clubs want him") };
+        let want = want_tag(&g, sid);
+        let acts = if fact { vec![argued("interest", &said, &want)] } else { vec![] };
+        let read = json!({ "acts": acts, "hits": [{ "on": "", "item": want, "how": "stung" }], "dodged": false,
+            "not_talk": false });
+        f.push(EAR, Ok(body(&read.to_string(), 900, 60)));
+        f.push(VOICE, Ok(body(&json!({ "line": "I know his market.", "colour": "" }).to_string(), 900, 60)));
+        let tk = ok(&mut g, "people_say", json!({ "id": sid, "text": "Look at his market." }))["ticket"].as_u64();
+        let v = finish(&mut g, tk.unwrap());
+        assert_eq!(v["state"], "done", "{v}");
+        let card = n7_tests::last_cards(&f).1;
+        assert_eq!(card.contains("True, and you know it"), fact, "{card}");
+        let w = g.world.as_ref().unwrap();
+        let call = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+        let him = afm_engine::world::folk::persona::talk::across(&room_of(w, call)).expect("his agent");
+        kept.push(afm_engine::world::folk::persona::talk::trust_of(w, him));
+    }
+    assert!(kept[1] > kept[0], "a true hard fact counts for more than the hard word alone: {kept:?}");
 }
 
 #[test]

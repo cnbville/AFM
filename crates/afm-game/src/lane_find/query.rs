@@ -167,6 +167,11 @@ impl Query {
             };
             let text = match c.get("v") {
                 Some(Value::String(s)) => s.clone(),
+                // A search saved when the field was a word kept its place
+                // in the list (the other sport).
+                Some(Value::Number(n)) if field.kind == FKind::Text && !field.opts.is_empty() => {
+                    n.as_f64().and_then(|x| field.opts.get(x as usize)).map_or(String::new(), |s| s.to_string())
+                }
                 Some(x) => x.to_string(),
                 None => String::new(),
             };

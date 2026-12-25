@@ -14,12 +14,14 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::combines::{self, Mark, Stop};
+use super::scouting::camp::June;
 use super::season::{key_normal, key_uniform};
 use super::{Person, Stage, World};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Weekday};
-use crate::positions::{POSITION_COUNT, Position};
+use crate::positions::POSITION_COUNT;
 use crate::rng::clamp;
+use crate::training::sports::Sport;
 
 /// What he ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,13 +78,10 @@ pub struct Time {
     pub lb: u16,
 }
 
-/// Every recorded time, by player id, and this spring's runners.
+/// Every recorded time, by player id.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Times {
     pub by_id: BTreeMap<u32, Vec<Time>>,
-    /// This spring's track runners (people indexes) and the year.
-    #[serde(skip)]
-    runners: (i32, Vec<usize>),
     /// Every posted combine sheet (national recruiting NR11), by player id,
     /// oldest first.
     #[serde(default)]
@@ -93,6 +92,25 @@ impl Times {
     /// His times, oldest first.
     pub fn of(&self, id: u32) -> &[Time] {
         self.by_id.get(&id).map_or(&[], |v| v.as_slice())
+    }
+
+    /// The forty that is out on him: his newest laser time, else his newest
+    /// by hand (his school's listing). What he, his coach and the people
+    /// around him quote.
+    pub fn forty_out(&self, id: u32) -> Option<&Time> {
+        let forties = || self.of(id).iter().rev().filter(|t| t.event == Event::Forty);
+        forties().find(|t| t.timed == Timed::Laser).or_else(|| forties().find(|t| t.timed == Timed::Hand))
+    }
+
+    /// His best time on the track at a sprint: fully timed, else by hand.
+    pub fn track_best(&self, id: u32, event: Event) -> Option<&Time> {
+        let best = |hand: bool| {
+            self.of(id)
+                .iter()
+                .filter(|t| t.event == event && (t.timed == Timed::Hand) == hand)
+                .min_by(|a, b| a.secs.total_cmp(&b.secs))
+        };
+        best(false).or_else(|| best(true))
     }
 
     /// His newest posted combine sheet.
@@ -162,12 +180,23 @@ fn read_spread(event: Event) -> f64 {
 }
 
 /// How fast a hand time runs (Mann et al., JSCR 2015: hand 4.90 against
-/// electronic 5.12 on 81 Division I players), and the extra spread.
-const HAND_FAST: f64 = 0.24;
-const HAND_SD: f64 = 0.10;
+/// electronic 5.12 on 81 Division I players, 0.22 fast with experienced
+/// timers and 0.26 with new ones), and the extra spread (0.07 and 0.08 there;
+/// a high school's watch is the new timer's).
+pub const HAND_FAST: f64 = 0.24;
+const HAND_SD: f64 = 0.08;
 /// A high school's own listed forty runs faster still: a coach rounds his
 /// players down (proposed, not confirmed: another 0.05 to 0.15 seconds).
 const SCHOOL_FAST: (f64, f64) = (0.05, 0.10);
+
+/// How much faster a time reads than a laser would have it, on average.
+pub(crate) fn head_start(timed: Timed, at: At) -> f64 {
+    match (timed, at) {
+        (Timed::Hand, At::School) => HAND_FAST + SCHOOL_FAST.0 + 0.5 * SCHOOL_FAST.1,
+        (Timed::Hand, _) => HAND_FAST,
+        _ => 0.0,
+    }
+}
 
 /// His age on a day, in years with the part since his birthday.
 fn age_at(p: &Person, d: Date) -> f64 {
@@ -288,40 +317,21 @@ pub(crate) fn day(w: &mut World, d: Date) {
         };
         w.times.by_id.retain(|&id, _| here(id));
         w.times.marks.retain(|&id, _| here(id));
+        crate::training::sports::summer(w);
     }
 }
 
-/// How likely a boy is to run spring track (S6a): skill players most, the
-/// big men rarely, and the faster he is the likelier (proposed, not
-/// confirmed: about 45% of receivers, backs and defensive backs at an
-/// average speed, 18% of quarterbacks, tight ends and linebackers, 4% of
-/// linemen).
-fn runs_track(p: &Person) -> f64 {
-    let base = match p.player.position {
-        Position::WR | Position::CB | Position::RB | Position::S => 0.45,
-        Position::QB | Position::TE | Position::LB | Position::EDGE => 0.18,
-        Position::DT | Position::OT | Position::IOL => 0.04,
-        Position::K | Position::P | Position::LS => 0.05,
-    };
-    let a = &p.player.attributes;
-    let mix = 0.9 * a.get(Attr::Speed) + 0.1 * a.get(Attr::Acceleration);
-    base * clamp(0.5 + 0.035 * (mix - 62.0), 0.2, 1.6)
+/// This spring's runners (people indexes, in order): the high schoolers
+/// whose spring sport is track, the sprints (`training::sports`, the one
+/// place it is decided).
+fn runners(w: &World) -> Vec<usize> {
+    use rayon::prelude::*;
+    w.people.par_iter().enumerate().with_min_len(4096).filter(|(_, p)| runs_track(p)).map(|(i, _)| i).collect()
 }
 
-/// This spring's runners, drawn once a year (and again after a load).
-fn runners(w: &mut World, y: i32) {
-    if w.times.runners.0 == y && !w.times.runners.1.is_empty() {
-        return;
-    }
-    let list: Vec<usize> =
-        w.people.iter().enumerate().filter(|(_, p)| runs_track_in(w, p, y)).map(|(i, _)| i).collect();
-    w.times.runners = (y, list);
-}
-
-/// Whether he is one of a spring's track runners (the draw `runners` makes).
-pub(crate) fn runs_track_in(w: &World, p: &Person, y: i32) -> bool {
-    let seed = w.options.seed as u64 ^ 0x7AC0_0000 ^ (y as u64) << 8;
-    p.stage == Stage::HighSchool && key_uniform(seed, p.player.id as u64) < runs_track(p)
+/// Whether he is one of the spring's track runners.
+pub(crate) fn runs_track(p: &Person) -> bool {
+    p.stage == Stage::HighSchool && p.sports.plays(Sport::Track)
 }
 
 /// Whether a runner runs at a Saturday's meet (`meet`'s draw).
@@ -334,15 +344,9 @@ fn meet_key(w: &World, d: Date) -> u64 {
 }
 
 fn meet(w: &mut World, d: Date) {
-    let y = d.year();
-    runners(w, y);
     let key = meet_key(w, d);
-    let runners = std::mem::take(&mut w.times.runners.1);
-    for &i in &runners {
+    for i in runners(w) {
         let p = &w.people[i];
-        if p.stage != Stage::HighSchool {
-            continue;
-        }
         let id = p.player.id as u64;
         // He runs most Saturdays; a meet has the electric timing three times in four.
         if !runs_meet(w, p.player.id, d) {
@@ -355,7 +359,6 @@ fn meet(w: &mut World, d: Date) {
             run(w, i, Event::M200, timed, At::Meet, d, key ^ 5);
         }
     }
-    w.times.runners.1 = runners;
 }
 
 /// A runner's best fully timed 100m this spring (a hand time counts at its
@@ -373,13 +376,9 @@ fn best_100(w: &World, id: u32, y: i32) -> Option<f64> {
 fn state_meet(w: &mut World, d: Date) {
     let y = d.year();
     let seed = w.options.seed as u64 ^ 0x57A7_0000 ^ (y as u64) << 8;
-    runners(w, y);
     let mut by_state: Vec<Vec<(f64, usize)>> = vec![Vec::new(); w.states.len()];
-    for &i in &w.times.runners.1 {
+    for i in runners(w) {
         let p = &w.people[i];
-        if p.stage != Stage::HighSchool {
-            continue;
-        }
         if let Some(t) = best_100(w, p.player.id, y) {
             by_state[w.high_schools[p.hs].state].push((t, i));
         }
@@ -582,18 +581,12 @@ pub(crate) fn june_camps(p: &Person, year: i32) -> Option<f64> {
 }
 
 /// The colleges' June camps (S6d): every June day some kids go to a camp,
-/// at a school that offered them or one in their state; a school far away
-/// takes a family that can afford the trip. Your own camps are your staff's
-/// (`scouting::dept`), so they are left out here.
+/// the school picked by its name, how near it is, what the trip costs his
+/// family and who has offered him (national recruiting NR15, `June`). Your
+/// own camps are your staff's (`scouting::dept`), so they are left out here.
 fn camps(w: &mut World, d: Date) {
     let key = camp_key(w, d);
-    let yours = camp_yours(w);
-    let mut in_state: Vec<Vec<usize>> = vec![Vec::new(); w.states.len()];
-    for (j, g) in w.programs.iter().enumerate() {
-        if camp_host_ok(g) && Some(j) != yours {
-            in_state[g.state].push(j);
-        }
-    }
+    let june = June::read(w, camp_yours(w));
     // Each kid's choice is keyed by the day and his id: found on all cores,
     // kept in person order (world speed lane).
     use rayon::prelude::*;
@@ -602,11 +595,13 @@ fn camps(w: &mut World, d: Date) {
         .par_iter()
         .enumerate()
         .with_min_len(4096)
-        .filter_map(|(i, p)| camp_host(w, p, d, yours, &in_state[p.home_state]).map(|h| (i, h)))
+        .filter_map(|(i, p)| camp_host(w, p, d, &june).map(|h| (i, h)))
         .collect();
     for (i, host) in goes {
         test(w, i, At::Camp(host as u16), d, key ^ 4, &[]);
     }
+    // The satellite camps AI staffs work today (national recruiting NR15).
+    super::ground::channels::satellites_day(w, d);
 }
 
 fn camp_key(w: &World, d: Date) -> u64 {
@@ -627,34 +622,15 @@ pub(crate) fn camp_host_ok(g: &super::Program) -> bool {
 }
 
 /// The camp a kid goes to on a June day, if any: `camps`' own rule, given
-/// the camp programs in his home state (yours left out).
-pub(crate) fn camp_host(w: &World, p: &Person, d: Date, yours: Option<usize>, in_state: &[usize]) -> Option<usize> {
+/// the schools that hold them (`June`, yours left out).
+pub(crate) fn camp_host(w: &World, p: &Person, d: Date, june: &June) -> Option<usize> {
     let key = camp_key(w, d);
     let age = camp_age(p, d.year())?;
     let id = p.player.id as u64;
     if key_uniform(key, id) >= camps_wanted(p, age) / 30.0 {
         return None;
     }
-    let offers: Vec<usize> = p
-        .cal
-        .offers
-        .iter()
-        .copied()
-        .chain(p.cal.early_offers.iter().map(|o| o.0))
-        .filter(|&j| Some(j) != yours)
-        .collect();
-    let host = if !offers.is_empty() && key_uniform(key ^ 1, id) < 0.6 {
-        offers[(key_uniform(key ^ 2, id) * offers.len() as f64) as usize % offers.len()]
-    } else {
-        if in_state.is_empty() {
-            return None;
-        }
-        in_state[(key_uniform(key ^ 3, id) * in_state.len() as f64) as usize % in_state.len()]
-    };
-    if super::geo::miles(w.programs[host].state, p.home_state) > 400.0 && p.bg.money < 0.5 {
-        return None;
-    }
-    Some(host)
+    june.pick(w, p, key_uniform(key ^ 1, id), key_uniform(key ^ 2, id))
 }
 
 /// Your camp's laser times (minor bug 23: stored the day he runs them).
@@ -735,10 +711,11 @@ pub fn seen(w: &World, p: &Person) -> Seen {
     let mut timed = false;
     for t in w.times.of(p.player.id) {
         let (mix, per) = shape(t.event);
-        let (off, sd, wt) = match (t.timed, t.at) {
-            (Timed::Hand, At::School) => (HAND_FAST + SCHOOL_FAST.0 + 0.5 * SCHOOL_FAST.1, 0.15, SCHOOL_WEIGHT),
-            (Timed::Hand, _) => (HAND_FAST, (read_spread(t.event).powi(2) + HAND_SD * HAND_SD).sqrt(), HAND_WEIGHT),
-            _ => (0.0, read_spread(t.event), 1.0),
+        let off = head_start(t.timed, t.at);
+        let (sd, wt) = match (t.timed, t.at) {
+            (Timed::Hand, At::School) => (0.15, SCHOOL_WEIGHT),
+            (Timed::Hand, _) => ((read_spread(t.event).powi(2) + HAND_SD * HAND_SD).sqrt(), HAND_WEIGHT),
+            _ => (read_spread(t.event), 1.0),
         };
         timed |= t.timed != Timed::Hand;
         // The time back to the mix of speed and burst it measures.
@@ -842,6 +819,7 @@ fn floors_by_speed(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positions::Position;
 
     /// A time read back gives the mix of speed and burst it was run from
     /// (S6f), and the times land where real ones do (S6).

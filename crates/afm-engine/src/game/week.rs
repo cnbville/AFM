@@ -29,11 +29,16 @@
 //! and never an order: the head coach's identity narrows it by how firm it
 //! is (`WeekPlan::held`), and his standing calls (`standing`) are steered to
 //! last whatever it says.
+//!
+//! You can take each of your coordinators' five changes, move it or drop it
+//! for the one game (`Show`, `WeekPlan::with`), and each says why he wants
+//! it (`Why`): the same reads the plan is made from, never a second story.
 
 use super::calling::{Film, Lean, film_pass_expected};
 use super::playbook::{Coverage, Personnel};
 use super::roster::{Caller, Staff};
 use super::roster_fit::DefFit;
+use super::stats::{PlayRecord, PlayType};
 use crate::rng::{Rng, clamp};
 
 /// How far a staff leans this week. All zero is the staff's own habits.
@@ -94,13 +99,18 @@ impl WeekPlan {
     /// its defense's men as the roster table prices them (`them`). The read
     /// is as good as his staff's film study.
     pub fn make(staff: &Staff, film: &Film, them: &DefFit, nfl: bool, rng: &mut Rng) -> WeekPlan {
+        WeekPlan::reasoned(staff, film, them, nfl, rng).0
+    }
+
+    /// The same plan with what each part of it comes from.
+    pub fn reasoned(staff: &Staff, film: &Film, them: &DefFit, nfl: bool, rng: &mut Rng) -> (WeekPlan, Why) {
         let (o, d) = (own(&staff.offense), own(&staff.defense));
         let study = clamp(staff.film_study / 20.0, 0.05, 1.0);
         let off = |seen: f64, usual: f64, n: f64| study * (seen - usual * n) / (n + PRIOR);
         let dn = film.def_snaps as f64;
         let blitz = off(film.blitz as f64, TYPICAL_BLITZ, dn);
-        let man = Coverage::ALL.iter().filter(|c| c.is_man()).map(|&c| film.cov[c as usize] as f64).sum::<f64>();
-        let man = off(man, TYPICAL_MAN, dn);
+        let man_calls = Coverage::ALL.iter().filter(|c| c.is_man()).map(|&c| film.cov[c as usize] as f64).sum::<f64>();
+        let man = off(man_calls, TYPICAL_MAN, dn);
         let thrown = film.by_down.iter().map(|x| x[0] as f64).sum::<f64>();
         let pass = study * (thrown - film_pass_expected(film, !nfl)) / (film.off_snaps as f64 + PRIOR);
         // How much more they give up to the pass than to the run.
@@ -109,13 +119,25 @@ impl WeekPlan {
         let mut idea = || rng.normal(0.0, 1.0);
         let (heavy, gun, motion, cover, rush) = (idea(), idea(), idea(), idea(), idea());
         let with = |r: f64, a: f64, b: f64| r * a + (1.0 - r * r).sqrt() * b;
-        WeekPlan {
+        let plan = WeekPlan {
             heavy: HEAVY_BLITZ * blitz + HEAVY_SOFT * soft + OWN_HEAVY * o * heavy,
             gun: GUN_SOFT * soft + OWN_GUN * o * with(GUN_WITH_HEAVY, heavy, gun),
             motion: MOTION_MAN * man + OWN_MOTION * o * motion,
             man: OWN_MAN * d * cover,
             rush: RUSH_PASS * pass + OWN_RUSH * d * with(RUSH_WITH_MAN, cover, rush),
-        }
+        };
+        let why = Why {
+            reads: [
+                [(Cause::Blitz, HEAVY_BLITZ * blitz), (Cause::Soft, HEAVY_SOFT * soft)],
+                [(Cause::Soft, GUN_SOFT * soft), (Cause::With, OWN_GUN * o * GUN_WITH_HEAVY * heavy)],
+                [(Cause::Man, MOTION_MAN * man), (Cause::With, 0.0)],
+                [(Cause::With, 0.0); 2],
+                [(Cause::Pass, RUSH_PASS * pass), (Cause::With, OWN_RUSH * d * RUSH_WITH_MAN * cover)],
+            ],
+            blitz: film.blitz as f64 / dn.max(1.0),
+            man: man_calls / dn.max(1.0),
+        };
+        (plan, why)
     }
 
     /// The plan inside what the head coach asked for: each part shrinks by
@@ -136,43 +158,244 @@ impl WeekPlan {
 
     /// The lean of a personnel group, on the log of its weight.
     pub(super) fn group(&self, p: Personnel) -> f64 {
-        self.heavy
-            * match p.base() {
-                Personnel::P10 => -1.0,
-                Personnel::P12 => 1.0,
-                Personnel::P13 => 1.5,
-                Personnel::P21 => 0.5,
-                Personnel::P22 => 1.3,
-                _ => 0.0,
-            }
+        self.heavy * super::groups::blockers(p)
     }
 
-    /// The plan in words, the biggest changes first: nothing for a week
-    /// that looks like any other.
-    pub fn lines(&self, offense: bool) -> Vec<&'static str> {
-        let parts: &[(f64, f64, [&'static str; 2])] = &if offense {
-            [
-                (self.heavy, OWN_HEAVY, ["more two and three tight ends", "more three receivers"]),
-                (self.gun, OWN_GUN, ["more runs and play action from the gun", "more snaps under center"]),
-                (self.motion, OWN_MOTION, ["more motion", "less motion"]),
-            ]
-            .to_vec()
+    /// One part's lean.
+    pub fn part(&self, p: Part) -> f64 {
+        [self.heavy, self.gun, self.motion, self.man, self.rush][p as usize]
+    }
+
+    fn part_mut(&mut self, p: Part) -> &mut f64 {
+        match p {
+            Part::Heavy => &mut self.heavy,
+            Part::Gun => &mut self.gun,
+            Part::Motion => &mut self.motion,
+            Part::Man => &mut self.man,
+            Part::Rush => &mut self.rush,
+        }
+    }
+
+    /// How big one part's change is, in steps (`Part::says`): 0 is a week
+    /// like any other.
+    pub fn level(&self, p: Part) -> i8 {
+        let x = self.part(p) / p.size();
+        let n = if x.abs() < SAID {
+            0
+        } else if x.abs() < FAR {
+            1
         } else {
-            [
-                (self.man, OWN_MAN, ["more man coverage", "more zone"]),
-                (self.rush, OWN_RUSH, ["more blitzes", "fewer blitzes"]),
-            ]
-            .to_vec()
+            2
         };
-        let mut v: Vec<(f64, &'static str)> = parts
-            .iter()
-            .map(|(x, size, w)| (x.abs() / size, if *x > 0.0 { w[0] } else { w[1] }))
-            .filter(|x| x.0 >= SAID)
-            .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        v.into_iter().map(|x| x.1).collect()
+        if x < 0.0 { -n } else { n }
+    }
+
+    /// The plan with the head coach's own say on this game in place of his
+    /// coordinators' (`Show`). It is his word for one week, so his standing
+    /// guidelines don't narrow it; a promise he gave a player still does
+    /// (`lean`), as it does theirs.
+    pub fn with(mut self, yours: &[Show], lean: &Lean) -> WeekPlan {
+        for s in yours {
+            let to = s.to.clamp(-2, 2) as f64 * s.part.size();
+            *self.part_mut(s.part) = to * (1.0 - s.part.promised(lean));
+        }
+        self
     }
 }
 
-/// How big a change has to be to be told, in the typical week's changes.
+/// How big a change has to be to be told, in the typical week's changes,
+/// and to be told as a big one.
 const SAID: f64 = 0.7;
+const FAR: f64 = 1.5;
+
+/// The five things a week's plan leans on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Part {
+    Heavy,
+    Gun,
+    Motion,
+    Man,
+    Rush,
+}
+
+/// Your own say on one of the week's changes, for one game: what your
+/// coordinator had and what you made it, both in steps (`WeekPlan::level`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Show {
+    pub part: Part,
+    pub his: i8,
+    pub to: i8,
+}
+
+impl Part {
+    pub const ALL: [Part; 5] = [Part::Heavy, Part::Gun, Part::Motion, Part::Man, Part::Rush];
+
+    /// The typical week's change, which is one step.
+    fn size(self) -> f64 {
+        [OWN_HEAVY, OWN_GUN, OWN_MOTION, OWN_MAN, OWN_RUSH][self as usize]
+    }
+
+    pub fn offense(self) -> bool {
+        matches!(self, Part::Heavy | Part::Gun | Part::Motion)
+    }
+
+    /// A step in words, -2 to 2.
+    pub fn says(self, step: i8) -> &'static str {
+        let w: [&'static str; 5] = match self {
+            Part::Heavy => [
+                "far more three receivers",
+                "more three receivers",
+                "as usual",
+                "more tight ends",
+                "far more tight ends",
+            ],
+            Part::Gun => {
+                ["far more under center", "more under center", "as usual", "more from the gun", "far more from the gun"]
+            }
+            Part::Motion => ["far less motion", "less motion", "as usual", "more motion", "far more motion"],
+            Part::Man => ["far more zone", "more zone", "as usual", "more man", "far more man"],
+            Part::Rush => ["far fewer blitzes", "fewer blitzes", "as usual", "more blitzes", "far more blitzes"],
+        };
+        w[(step.clamp(-2, 2) + 2) as usize]
+    }
+
+    /// How much of a change a promise to a player already speaks for.
+    pub fn promised(self, lean: &Lean) -> f64 {
+        match self {
+            Part::Heavy if lean.personnel.is_some() => super::calling::PERSONNEL_LEAN,
+            Part::Gun if lean.gun != 0.0 => 1.0,
+            _ => 0.0,
+        }
+    }
+
+    /// Whether a snap of this side showed it: two tight ends or more, a run
+    /// from the gun, motion, man coverage on a throw, a blitz. None for a
+    /// snap that says nothing about it.
+    pub fn showed(self, r: &PlayRecord) -> Option<bool> {
+        let run = r.kind == PlayType::Run;
+        if r.nullified || !(run || matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble)) {
+            return None;
+        }
+        match self {
+            Part::Heavy => Some(matches!(r.personnel.as_str(), "12" | "13" | "22")),
+            Part::Gun => run.then(|| r.call.contains(" gun ") || r.call.contains(" pistol ")),
+            Part::Motion => Some(r.call.contains("motion") || r.call.starts_with("shift")),
+            Part::Man => (!run).then_some(r.coverage_man),
+            Part::Rush => Some(r.blitz),
+        }
+    }
+
+    /// About what share a lean makes of a usual one. `groups` are the
+    /// offense's usual snaps by personnel, which the tight ends' lean moves
+    /// each by its own blockers.
+    pub fn expected(self, usual: f64, groups: &[(Personnel, f64)], lean: f64) -> f64 {
+        if self != Part::Heavy {
+            let u = clamp(usual, 0.005, 0.995);
+            let odds = u / (1.0 - u) * lean.exp();
+            return odds / (1.0 + odds);
+        }
+        let at = WeekPlan { heavy: lean, ..WeekPlan::default() };
+        let (mut two, mut all) = (0.0, 0.0);
+        for &(p, n) in groups {
+            let w = n * at.group(p).exp();
+            all += w;
+            if matches!(p, Personnel::P12 | Personnel::P13 | Personnel::P22) {
+                two += w;
+            }
+        }
+        if all > 0.0 { two / all } else { usual }
+    }
+}
+
+/// What a part of the plan is read from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cause {
+    /// How often they blitz.
+    Blitz,
+    /// How much more they give up to the pass than to the run.
+    Soft,
+    /// How much man they play.
+    Man,
+    /// How much they throw.
+    Pass,
+    /// It goes with his other idea this week.
+    With,
+}
+
+/// Why the plan is what it is: what each read put into each part, in the
+/// plan's own units. The rest of a part is the coordinator's own idea.
+#[derive(Clone, Copy, Debug)]
+pub struct Why {
+    reads: [[(Cause, f64); 2]; 5],
+    /// Their blitz rate and man share on film.
+    blitz: f64,
+    man: f64,
+}
+
+/// A read this much of the change is a reason for it, and an idea of his
+/// own this much of it is told as one.
+const REASON: f64 = 0.2;
+const IDEA: f64 = 0.35;
+
+impl Why {
+    /// Why `who` wants the change he made to a part (`made`, before the
+    /// head coach's identity narrows it): the reads that push it his way,
+    /// and his own idea where that is what is left.
+    pub fn words(&self, p: Part, made: &WeekPlan, who: &str) -> String {
+        let x = made.part(p);
+        if made.level(p) == 0 {
+            return "Nothing asks for a change.".into();
+        }
+        let up = x > 0.0;
+        // An idea that goes with a change he isn't making is his own.
+        let partner = if p == Part::Gun { Part::Heavy } else { Part::Man };
+        let goes = made.level(partner) != 0;
+        let mut told: Vec<(f64, String)> = Vec::new();
+        for (c, r) in self.reads[p as usize] {
+            let share = r / x;
+            if share >= REASON && (c != Cause::With || goes) {
+                told.push((share, self.fact(c, p, up)));
+            }
+        }
+        told.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let rest = 1.0 - told.iter().map(|t| t.0).sum::<f64>();
+        let mut out: Vec<String> = told.into_iter().map(|t| t.1).collect();
+        if out.is_empty() {
+            out.push(crate::text::upper_first(&format!("{who}'s own idea for this week, not off their film.")));
+        } else if rest >= IDEA {
+            out.push(format!("The rest is {who}'s own idea."));
+        }
+        out.join(" ")
+    }
+
+    fn fact(&self, c: Cause, p: Part, up: bool) -> String {
+        let pct = |v: f64| (100.0 * v).round();
+        match (c, up) {
+            (Cause::Blitz, true) => {
+                format!("They blitz on {}% of snaps, more than most: tight ends help protect.", pct(self.blitz))
+            }
+            (Cause::Blitz, false) => {
+                format!("They blitz on only {}% of snaps, so more receivers can go out.", pct(self.blitz))
+            }
+            (Cause::Man, true) => {
+                format!("They play man on {}% of snaps, more than most: motion shows it.", pct(self.man))
+            }
+            (Cause::Man, false) => format!("They play man on only {}% of snaps, so motion tells less.", pct(self.man)),
+            (Cause::Pass, true) => "They run more than most, so an extra man can come.".into(),
+            (Cause::Pass, false) => "They throw more than most, so an extra man stays in coverage.".into(),
+            // The tight ends lean away from a soft pass defense, the gun
+            // toward it.
+            (Cause::Soft, _) if up == (p == Part::Gun) => {
+                "Their pass defense looks softer than their run defense.".into()
+            }
+            (Cause::Soft, _) => "Their run defense looks softer than their pass defense.".into(),
+            (Cause::With, _) => match (p, up) {
+                (Part::Gun, true) => "It goes with the three receivers.",
+                (Part::Gun, false) => "It goes with the tight ends.",
+                (_, true) => "It goes with the man coverage.",
+                (_, false) => "It goes with the zone.",
+            }
+            .into(),
+        }
+    }
+}

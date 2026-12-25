@@ -29,7 +29,7 @@ fn argued(kind: &str, value: &str, want: &str) -> Value {
 
 /// `n` of your games in the last weeks, with him on all 60 of his side's
 /// snaps (a start) and `line` as the rest of his line.
-fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
+pub(super) fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
     let w = g.world.as_mut().unwrap();
     let team = Team::seat(w).unwrap();
     let Team::College(p) = team else { panic!("a college seat") };
@@ -61,6 +61,7 @@ fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
             marks: Vec::new(),
             gone: Vec::new(),
             spread: None,
+            neutral: false,
             talks: Default::default(),
             whistle: None,
             mine: Some(0),

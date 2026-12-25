@@ -188,6 +188,17 @@ fn ours(b: &sl::Beat) -> bool {
     matches!(b.by, Voice::Staff | Voice::You) || matches!(b.what, BeatKind::Memo | BeatKind::Private)
 }
 
+/// Your next game (`views::next_game`) in a sentence: "home to Georgia",
+/// "at Georgia", or "vs Georgia" at a neutral site.
+fn game_against(g: &Value) -> String {
+    let opp = g["opp"]["name"].as_str().unwrap_or("");
+    let at = match g["at"].as_str() {
+        Some("vs") if g["neutral"] != json!(true) => "home to",
+        x => x.unwrap_or("vs"),
+    };
+    format!("{at} {opp}")
+}
+
 /// What forces it next, with its day: a game for the families a game
 /// settles, else the story's own deadline.
 fn next_text(w: &World, s: &Story) -> (String, Option<Date>) {
@@ -196,12 +207,7 @@ fn next_text(w: &World, s: &Story) -> (String, Option<Date>) {
         return (String::new(), None);
     }
     let game = s.team.and_then(|t| views::next_game(w, tref(t)));
-    let game_words = |g: &Value| {
-        let opp = g["opp"]["name"].as_str().unwrap_or("").to_string();
-        let home = g["home"].as_bool().unwrap_or(true);
-        let date = g["date"].as_str().unwrap_or("").to_string();
-        (format!("{} {opp}", if home { "home to" } else { "at" }), date)
-    };
+    let game_words = |g: &Value| (game_against(g), g["date"].as_str().unwrap_or("").to_string());
     match (s.family(), &game) {
         (Family::Rivalry, _) if due.is_some() && s.other.is_some() => {
             let other = s.other.map(|t| st::short_name(w, t)).unwrap_or_default();
@@ -213,7 +219,10 @@ fn next_text(w: &World, s: &Story) -> (String, Option<Date>) {
         }
         (Family::Battle, Some(g)) => {
             let (t, d) = game_words(g);
-            (format!("your depth chart before {}, {d}", t.replace("home to ", "")), due)
+            (
+                format!("your depth chart before {}, {d}", t.trim_start_matches("home to ").trim_start_matches("vs ")),
+                due,
+            )
         }
         _ => match due {
             Some(d) => (format!("{what}, {}", date_text(d)), Some(d)),
@@ -496,7 +505,7 @@ fn heat_at(pts: &[(i32, u8)], d: i32) -> f32 {
 fn cast_row(w: &World, s: &Story, m: &sl::Member) -> Value {
     let name = credit::member_name_in(w, s, m.who).unwrap_or_else(|| "Someone".into());
     let last = |who: Option<Who>| {
-        who.and_then(|x| credit::member_name_in(w, s, x)).map(|n| n.split_whitespace().last().unwrap_or(&n).to_string())
+        who.and_then(|x| credit::member_name_in(w, s, x)).map(|n| afm_engine::world::names::surname_of(&n).to_string())
     };
     let (link, role, mood) = match m.who {
         Who::Player(id) => match views::person_index(w, id) {
@@ -791,7 +800,7 @@ fn previously(w: &mut World) -> Value {
                 };
                 format!("You {res} {opp} {}-{}.", us.max(them), us.min(them))
             }
-            None => format!("{} {} at {} {}.", g.names[1], b, g.names[0], a),
+            None => format!("{}.", w.game_line(g)),
         }
     });
     if mine.is_empty() && last_game.is_none() && own.is_none() {
@@ -799,14 +808,9 @@ fn previously(w: &mut World) -> Value {
     }
     view::previously_seen(w);
     let w: &World = w;
-    let next = views::mine(w).and_then(|t| views::next_game(w, t)).map(|g| {
-        format!(
-            "Next: {} {} on {}.",
-            if g["home"].as_bool().unwrap_or(true) { "home to" } else { "at" },
-            g["opp"]["name"].as_str().unwrap_or(""),
-            g["date"].as_str().unwrap_or("")
-        )
-    });
+    let next = views::mine(w)
+        .and_then(|t| views::next_game(w, t))
+        .map(|g| format!("Next: {} on {}.", game_against(&g), g["date"].as_str().unwrap_or("")));
     let hottest = mine.first().map(|s| format!("The loudest story: {}", view::question(w, s)));
     let market = own.is_some();
     let lead = [own, last_game, next, hottest].into_iter().flatten().collect::<Vec<_>>().join(" ");
@@ -969,7 +973,7 @@ fn chapters(w: &World, season: Option<i32>) -> Value {
                 ties += 1;
                 "T"
             };
-            let opp = format!("{}{}", if k == 0 { "" } else { "at " }, g.names[1 - k]);
+            let opp = format!("{}{}", if k == 0 || w.game_neutral(g) { "" } else { "at " }, g.names[1 - k]);
             slots.push((g.date, r.into(), opp));
         }
     }
@@ -1209,7 +1213,11 @@ fn jobs(w: &mut World) -> Value {
         let why = if o.applied {
             "Your name is in".to_string()
         } else {
-            o.decides.map_or("Open now".to_string(), |d| format!("Open · decides around {}", date_text(d)))
+            match o.decides {
+                Some(d) => format!("Open · decides around {}", date_text(d)),
+                None if o.waits => "Waits for their new head coach".to_string(),
+                None => "Open now".to_string(),
+            }
         };
         list.push((None, o.employer, o.role, why, None));
     }

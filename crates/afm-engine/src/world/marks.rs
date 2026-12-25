@@ -462,7 +462,7 @@ fn add_parts(a: &mut Parts, b: &Parts) {
 /// A rate's value from its counts. College's passer rating is the NCAA's
 /// passing efficiency.
 pub fn rate(k: usize, p: &Parts, tier: Tier) -> Option<f64> {
-    let r = |n: f64, d: f64| (d > 0.0).then(|| n / d);
+    let r = |n: f64, d: f64| (d > 0.0).then_some(n / d);
     match k {
         0 if tier == Tier::College => analytics::passing_efficiency(p[0], p[1], p[2], p[3], p[4]),
         0 => analytics::passer_rating(p[0], p[1], p[2], p[3], p[4]),

@@ -53,7 +53,11 @@ pub fn synthetic(level: Level, seed: u32) -> Vec<Squad> {
 
 /// A world's 32 NFL clubs as they would dress today (a world file).
 pub fn world_nfl(path: &str) -> Vec<Squad> {
-    let w = afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file");
+    nfl_squads(&afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file"))
+}
+
+/// The same from a world already read.
+pub fn nfl_squads(w: &afm_engine::world::World) -> Vec<Squad> {
     let mut v: Vec<Squad> =
         (0..w.nfl.len()).filter_map(|t| w.debug_nfl_team(t)).map(|(team, people)| Squad { team, people }).collect();
     let mut teams: Vec<GameTeam> = v.iter().map(|s| s.team.clone()).collect();
@@ -98,14 +102,18 @@ pub fn sub_safeties(teams: &mut [GameTeam]) {
 /// staff at the typical one, and their sixth back would differ far less
 /// than real staffs' does. Each gets one here, drawn as the next season's
 /// build draws it for its coordinator (a standard normal), by the team's
-/// name. Teams that carry any are left alone.
+/// name. Teams that carry any are left alone. The offensive coordinators'
+/// tight end habits (`Staff::tight`) come the same way.
 pub fn dime_habits(teams: &mut [GameTeam]) {
-    if teams.iter().any(|t| t.staff.dime != 0.0) {
-        return;
-    }
+    let (dime, tight) = (teams.iter().any(|t| t.staff.dime != 0.0), teams.iter().any(|t| t.staff.tight != 0.0));
     for t in teams {
         let key = t.name.bytes().fold(0x811C_9DC5u32, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193));
-        t.staff.dime = Rng::new(key ^ 0x6C8E_9CF5).normal(0.0, 1.0);
+        if !dime {
+            t.staff.dime = Rng::new(key ^ 0x6C8E_9CF5).normal(0.0, 1.0);
+        }
+        if !tight {
+            t.staff.tight = Rng::new(key ^ 0x3A97_E1C5).normal(0.0, 1.0);
+        }
     }
 }
 

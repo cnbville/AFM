@@ -192,6 +192,10 @@ fn context(w: &World, i: usize, pos: Position) -> f64 {
         (O::SpreadOption, Position::QB) => 0.3,
         (O::SpreadOption | O::WideZone | O::PowerGap, Position::RB) => 0.4,
         (O::PowerGap, Position::QB | Position::WR) => -0.4,
+        // The option: its backs' yards a carry come from the read and the
+        // cut blocks, and nobody who throws or catches there has numbers.
+        (O::Option, Position::RB) => 0.6,
+        (O::Option, Position::QB | Position::WR | Position::TE) => -0.6,
         (O::WideZone, Position::QB) => -0.1,
         _ => 0.0,
     };
@@ -628,21 +632,22 @@ pub fn scheme_asks(inst: &crate::world::systems::Installed, pos: Position) -> &'
             O::PowerGap => &[ArmStrength, PocketPresence, DeepAccuracy],
             O::SpreadOption => &[Speed, BallHandling, ThrowOnMove],
             O::WingT => &[BallHandling, Touch],
+            O::Option => &[Decisions, BallHandling, Speed],
         },
         P::RB => match inst.offense() {
             O::WideZone => &[BallCarrierVision, Acceleration],
-            O::PowerGap | O::WingT => &[LegDrive, BallSecurity],
+            O::PowerGap | O::WingT | O::Option => &[LegDrive, BallSecurity],
             O::SpreadOption => &[Speed, Elusiveness],
             O::AirRaid | O::WestCoast => &[Catching, RouteRunning, PassBlocking],
         },
         P::WR => match inst.offense() {
             O::AirRaid => &[RouteRunning, Release, Speed],
             O::WestCoast => &[RouteRunning, Catching],
-            O::WideZone | O::PowerGap | O::WingT => &[BlockingInSpace, ContestedCatch],
+            O::WideZone | O::PowerGap | O::WingT | O::Option => &[BlockingInSpace, ContestedCatch],
             O::SpreadOption => &[Speed, BlockingInSpace],
         },
         P::TE => match inst.offense() {
-            O::WideZone | O::PowerGap | O::WingT => &[RunBlocking, BlockingInSpace],
+            O::WideZone | O::PowerGap | O::WingT | O::Option => &[RunBlocking, BlockingInSpace],
             _ => &[RouteRunning, Catching],
         },
         P::OT | P::IOL => match inst.offense() {
@@ -650,6 +655,7 @@ pub fn scheme_asks(inst: &crate::world::systems::Installed, pos: Position) -> &'
             O::PowerGap => &[Strength, RunBlocking, Anchor],
             O::AirRaid | O::WestCoast => &[PassBlocking, Anchor, HandUse],
             O::SpreadOption | O::WingT => &[Agility, RunBlocking],
+            O::Option => &[Agility, BlockingInSpace, RunBlocking],
         },
         P::EDGE | P::DT => match inst.front() {
             Front::FourThree => &[FinesseRush, Acceleration, PowerRush],

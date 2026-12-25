@@ -36,11 +36,14 @@ use afm_engine::calendar::iso;
 use std::collections::HashMap;
 
 use afm_engine::calendar::anchors::nfl_regular_weeks;
-use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Period, YearDates, recruiting_period};
+use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Period, YearDates, has_calendar};
 use afm_engine::training::plan::{Gear, Week};
 use afm_engine::training::rules::{Block, Frame, Tier};
 use afm_engine::training::seat as ts;
 use afm_engine::training::week::Frames;
+use afm_engine::world::data::Division;
+use afm_engine::world::postseason::Stage as Billed;
+use afm_engine::world::schedule::field_day;
 use afm_engine::world::season_page::{self as sp, Held, PageGame};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -63,7 +66,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     }
 }
 
-fn parse_day(s: &str) -> Option<Date> {
+pub(crate) fn parse_day(s: &str) -> Option<Date> {
     let mut it = s.split('-').map(|x| x.parse::<i32>().ok());
     let (y, m, d) = (it.next()??, it.next()??, it.next().flatten().unwrap_or(1));
     ((1900..=2200).contains(&y) && (1..=12).contains(&m) && (1..=31).contains(&d))
@@ -164,7 +167,10 @@ fn frame_for(w: &World, now: Option<&Frame>, t: TeamRef, season: i32, ys: &mut Y
 /// One of your games on the month.
 struct MyGame {
     date: Date,
-    opp: TeamRef,
+    /// None for a playoff round you wait for: `waits` says who comes out
+    /// of it.
+    opp: Option<TeamRef>,
+    waits: String,
     /// "vs" or "at" (a neutral site reads "vs").
     at: &'static str,
     neutral: bool,
@@ -172,6 +178,8 @@ struct MyGame {
     score: Option<[u32; 2]>,
     name: Option<String>,
     playoff: bool,
+    /// What a college game is in its season.
+    stage: Billed,
     kick: Option<u32>,
     page: Option<usize>,
     tv: String,
@@ -180,6 +188,19 @@ struct MyGame {
 }
 
 impl MyGame {
+    /// The game in a cell: the opponent, or the round you wait for.
+    fn short(&self, w: &World) -> String {
+        match (self.opp, &self.name) {
+            (None, Some(n)) => n.clone(),
+            _ if self.at == "at" => format!("@ {}", self.who(w)),
+            _ => self.who(w),
+        }
+    }
+
+    /// The opponent by name, or who you wait for.
+    fn who(&self, w: &World) -> String {
+        self.opp.map_or_else(|| self.waits.clone(), |o| views::team_name(w, o))
+    }
     fn result(&self) -> Option<&'static str> {
         self.score.map(|[a, b]| match a.cmp(&b) {
             std::cmp::Ordering::Greater => "W",
@@ -192,6 +213,7 @@ impl MyGame {
         match (self.result(), self.score) {
             (Some(r), Some([a, b])) => format!("{r} {a}-{b}"),
             _ if self.neutral => "Neutral".into(),
+            _ if self.opp.is_none() => String::new(),
             _ if self.at == "vs" => "Home".into(),
             _ => "Away".into(),
         }
@@ -214,7 +236,7 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
     let mut push = |mut g: MyGame| {
         if g.date >= from && g.date < to {
             // On your local clock (a high school's kickoff is its town's).
-            if !matches!(g.opp, TeamRef::HighSchool(_)) {
+            if !matches!(g.opp, Some(TeamRef::HighSchool(_))) {
                 g.kick = g
                     .kick
                     .map(|k| w.local(afm_engine::calendar::Moment { date: g.date, minute: k as u16 }).minute as u32);
@@ -228,7 +250,7 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
             g.tv = pg.tv.clone();
             g.name = g.name.or(pg.name.clone());
             g.playoff |= pg.playoff || pg.bowl;
-            g.place = pg.site.as_ref().map(|s| s.0.clone()).or(pg.site_stadium.clone());
+            g.place = g.place.or(pg.site.as_ref().map(|s| s.0.clone())).or(pg.site_stadium.clone());
             g.opp_rec = Some(pg.opp_in);
             if g.score.is_none() {
                 g.score = pg.score;
@@ -238,12 +260,14 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
     };
     let blank = |date: Date, opp: TeamRef, at: &'static str| MyGame {
         date,
-        opp,
+        opp: Some(opp),
+        waits: String::new(),
         at,
         neutral: false,
         score: None,
         name: None,
         playoff: false,
+        stage: Billed::Regular,
         kick: None,
         page: page_of(date),
         tv: String::new(),
@@ -255,12 +279,28 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
             for f in w.college_fixtures(Some(p)).into_iter().filter(|f| !f.cancelled) {
                 let home = f.home == p;
                 let opp = if home { f.away } else { f.home };
-                let mut g = blank(f.date, TeamRef::College(opp), if home || f.neutral { "vs" } else { "at" });
+                let mut g = blank(f.date, TeamRef::College(opp), f.versus(p));
+                g.stage = f.stage;
+                g.place = f.place.as_ref().map(|p| p.text());
                 g.neutral = f.neutral;
                 g.score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
-                g.name = f.name.map(str::to_string);
+                g.name = f.name.clone();
                 g.kick = Some(f.kickoff.0 as u32 * 60 + f.kickoff.1 as u32);
                 push(fill(g, on_page(f.date)));
+            }
+            // The playoff round it waits for: a bye, or a win before the
+            // other game.
+            if let Some(r) = w.playoff_road(p) {
+                let mut g = blank(r.date, t, "vs");
+                g.opp = None;
+                g.waits = r.opponent(w).unwrap_or_else(|| "Opponent to be decided".into());
+                g.neutral = r.place.is_some();
+                g.name = Some(r.name.clone());
+                g.playoff = true;
+                g.stage = Billed::Playoff;
+                g.kick = Some(r.kickoff.0 as u32 * 60 + r.kickoff.1 as u32);
+                g.place = r.place.as_ref().map(|p| p.text());
+                push(g);
             }
         }
         TeamRef::Nfl(c) => {
@@ -268,7 +308,8 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
                 let Some(d) = f.when else { continue };
                 let home = f.home == c;
                 let opp = if home { f.away } else { f.home };
-                let mut g = blank(d, TeamRef::Nfl(opp), if home { "vs" } else { "at" });
+                let mut g = blank(d, TeamRef::Nfl(opp), f.versus(c));
+                g.neutral = f.neutral;
                 g.score = f.score.map(|s| if home { s } else { [s[1], s[0]] });
                 g.kick = f.minute.map(u32::from);
                 push(fill(g, on_page(d)));
@@ -289,7 +330,9 @@ fn my_games(w: &World, t: TeamRef, from: Date, to: Date) -> Vec<MyGame> {
         }
         TeamRef::Other(fr) => {
             for (d, opp, home, score, round) in afm_engine::world::pro::other::season_games(w, fr) {
-                let mut g = blank(d, TeamRef::Other(opp), if home { "vs" } else { "at" });
+                let neutral = w.neutral_game(afm_engine::calendar::Level::Other, [fr, opp], d);
+                let mut g = blank(d, TeamRef::Other(opp), if home || neutral { "vs" } else { "at" });
+                g.neutral = neutral;
                 g.score = score.map(|s| [s[0] as u32, s[1] as u32]);
                 g.playoff = round > 0;
                 push(g);
@@ -512,9 +555,10 @@ fn lines_on(
 ) -> Vec<Line> {
     let mut out: Vec<Line> = Vec::new();
     if let Some(g) = game {
-        let opp = views::team_name(w, g.opp);
-        let short = if g.at == "at" { format!("@ {opp}") } else { opp.clone() };
+        let opp = g.who(w);
+        let short = g.short(w);
         let full_text = match g.score {
+            None if g.opp.is_none() => format!("{short} · {opp}"),
             Some([a, b]) => format!("{} {opp} · {a}-{b}", if g.at == "at" { "at" } else { "vs" }),
             None => format!(
                 "{} {opp}{}",
@@ -787,27 +831,29 @@ fn nfl_period(d: Date, ys: &mut Years) -> &'static str {
     "quiet"
 }
 
-/// The recruiting period on a day (the NCAA's calendar).
-fn ncaa_period(d: Date, ys: &mut Years) -> &'static str {
-    let s = season_of(d, ys);
-    match recruiting_period(ys.get(s), d) {
+/// The recruiting period on a day: your division's calendar, FBS's for a
+/// high school's callers, none where the division keeps none.
+fn ncaa_period(d: Date, w: &World) -> Option<&'static str> {
+    Some(match w.your_calendar(d)? {
         Period::Contact => "contact",
         Period::Evaluation => "eval",
         Period::Quiet => "quiet",
         Period::Dead => "dead",
-    }
+    })
 }
 
 fn period_on(d: Date, lv: Lv, ys: &mut Years) -> Option<&'static str> {
     match lv {
-        Lv::College | Lv::High => Some(ncaa_period(d, ys)),
+        Lv::College | Lv::High => ncaa_period(d, ys.w),
         Lv::Nfl => Some(nfl_period(d, ys)),
         Lv::Other => None,
     }
 }
 
-fn period_names(lv: Lv) -> Vec<(&'static str, &'static str)> {
+fn period_names(w: &World, lv: Lv) -> Vec<(&'static str, &'static str)> {
     match lv {
+        // Division III, the NAIA and the junior colleges keep no calendar.
+        Lv::College | Lv::High if !has_calendar(w.calendar_division()) => Vec::new(),
         Lv::Nfl => {
             vec![("contact", "Meet them"), ("eval", "See them work"), ("quiet", "Film only"), ("dead", "Draft week")]
         }
@@ -860,6 +906,9 @@ fn phases(
             Some(f) => {
                 let b = f.block(d);
                 let (mut n, mut l) = phase_name(b, f.tier);
+                if b == Block::Postseason && !t.plays_bowls(w) {
+                    n = "Playoffs";
+                }
                 let y = ys.get(s).clone();
                 if f.tier == Tier::Pro && b == Block::Winter {
                     if d >= y.combine_start && d <= y.combine_end {
@@ -1006,27 +1055,20 @@ fn week_row(
     });
     let (big, a) = match game {
         Some(g) => {
-            let opp = views::team_name(w, g.opp);
+            let opp = g.who(w);
             let a = if g.at == "at" {
                 format!("@ {opp}")
-            } else if g.neutral {
-                format!("{opp} · neutral")
+            } else if g.neutral || g.opp.is_none() {
+                g.place.as_ref().map_or_else(|| opp.clone(), |p| format!("{opp} · {p}"))
             } else {
                 format!("{opp} · home")
             };
             let big = match lv {
-                Lv::College => match (&g.name, y.cfb_week(g.date)) {
-                    (Some(n), _)
-                        if g.playoff || n.contains("Championship") || n.contains("Bowl") || n.contains("Playoff") =>
-                    {
-                        if n.contains("Championship") && !n.contains("National") {
-                            "Title".to_string()
-                        } else if n.contains("Bowl") {
-                            "Bowl".to_string()
-                        } else {
-                            "Playoff".to_string()
-                        }
-                    }
+                Lv::College => match (g.stage, y.cfb_week_number(g.date)) {
+                    (Billed::ConferenceTitle, _) => "Title".to_string(),
+                    (Billed::Bowl, _) => "Bowl".to_string(),
+                    (Billed::Playoff, _) => "Playoff".to_string(),
+                    (Billed::Title, _) => "Championship".to_string(),
                     (_, Some(k)) => format!("Wk {k}"),
                     _ => "Game week".into(),
                 },
@@ -1090,6 +1132,10 @@ fn week_row(
 /// every football year the span touches, from its own dates and rule book.
 fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys: &mut Years) -> Vec<notes::Hit> {
     let mut out = Vec::new();
+    let division = match me {
+        Some(TeamRef::College(j)) => w.programs.get(j).map(|p| p.division),
+        _ => None,
+    };
     for yr in (from.year() - 1)..=to.year() {
         let y = ys.get(yr).clone();
         let hs = match me {
@@ -1114,7 +1160,7 @@ fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys
         let counted = afm_engine::world::eligibility::counted_on(w, yr)
             .filter(|&d| d < afm_engine::calendar::anchors::eligibility_day(yr));
         out.extend(
-            notes::all(&y, &w.changes.rules(yr), lv, hs.as_ref())
+            notes::all(&y, &w.changes.rules(yr), lv, division, hs.as_ref())
                 .into_iter()
                 .map(|mut h| {
                     if let Some(d) = counted
@@ -1187,6 +1233,7 @@ fn board(w: &World, args: &Value) -> Value {
             m = next_month(m);
         }
         let lane_b = match lv {
+            Lv::College if period_names(w, lv).is_empty() => "",
             Lv::College => "Recruiting",
             Lv::High => "College coaches",
             Lv::Nfl => "Draft and scouting",
@@ -1255,7 +1302,7 @@ fn board(w: &World, args: &Value) -> Value {
     rows.sort_by_key(|l| (l.minute.unwrap_or(0), l.k));
     let week_now = weeks.get((start.days_to(pick) / 7) as usize).cloned().unwrap_or(json!({}));
     let per = period_on(pick, lv, &mut ys);
-    let per_name = per.and_then(|k| period_names(lv).into_iter().find(|p| p.0 == k)).map(|p| p.1);
+    let per_name = per.and_then(|k| period_names(w, lv).into_iter().find(|p| p.0 == k)).map(|p| p.1);
     let lane_b = match lv {
         Lv::College => "Recruiting",
         Lv::High => "College coaches",
@@ -1306,7 +1353,7 @@ fn board(w: &World, args: &Value) -> Value {
         "days": days,
         "day": day,
         "ahead": ahead,
-        "legend": { "r": if lv == Lv::Nfl { "Scouting" } else { "Recruiting" }, "periods": period_names(lv).into_iter().map(|(k, n)| json!({ "k": k, "n": n })).collect::<Vec<_>>() },
+        "legend": { "r": if lv == Lv::Nfl { "Scouting" } else { "Recruiting" }, "periods": period_names(w, lv).into_iter().map(|(k, n)| json!({ "k": k, "n": n })).collect::<Vec<_>>() },
     })
 }
 
@@ -1322,11 +1369,13 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
     let today = w.today;
     let mut out: Vec<Dated> = Vec::new();
     for g in games.iter().filter(|g| g.date >= today).take(2) {
-        let opp = views::team_name(w, g.opp);
-        let title = if g.at == "at" { format!("@ {opp}") } else { opp.clone() };
+        let opp = g.who(w);
+        let title = g.short(w);
         let mut sub: Vec<String> = Vec::new();
-        if let Some(n) = &g.name {
-            sub.push(n.clone());
+        match &g.name {
+            Some(n) if g.opp.is_some() => sub.push(n.clone()),
+            _ if g.opp.is_none() => sub.push(opp),
+            _ => {}
         }
         if let Some([a, b, c]) = g.opp_rec.filter(|r| r[0] + r[1] + r[2] > 0) {
             sub.push(format!("they are {}", if c > 0 { format!("{a}-{b}-{c}") } else { format!("{a}-{b}") }));
@@ -1345,7 +1394,7 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
     let mut dates: Vec<Dated> = Vec::new();
     for y in [ys.get(s).clone(), ys.get(s + 1).clone()] {
         match (lv, t) {
-            (Lv::College, TeamRef::College(_)) => {
+            (Lv::College, TeamRef::College(p)) => {
                 if let Some(e) = y.early_signing {
                     dates.push((e, "Early signing period".into(), "Letters out at 7 AM".into(), class.clone()));
                 }
@@ -1361,8 +1410,12 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
                     format!("Open to {}", day_text(y.portal_close)),
                     None,
                 ));
-                dates.push((y.selection_day, "Playoff selection day".into(), "The committee's field".into(), None));
-                dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
+                let division = w.programs[p].division;
+                let field = field_day(division, &y);
+                dates.push((field, "Playoff selection day".into(), "The committee's field".into(), None));
+                if division == Division::FBS {
+                    dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
+                }
                 dates.push((y.spring_practice.0, "Spring practice opens".into(), String::new(), None));
                 dates.push((y.fall_camp, "Fall camp opens".into(), String::new(), None));
             }

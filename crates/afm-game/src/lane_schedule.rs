@@ -647,6 +647,11 @@ fn seasons(w: &World, t: TeamRef, level: CalLevel, i: usize, cur: Option<&Season
         TeamRef::Other(_) => Vec::new(),
     };
     let (this, last) = sp::held_years(w, level);
+    // A college's book holds the regular season until the title game is
+    // played: until then its record comes from its games, bowls and all.
+    if level == CalLevel::College && w.today <= w.dates.title_game {
+        v.retain(|x| Some(x.0) != this);
+    }
     for y in [last, this].into_iter().flatten() {
         if !v.iter().any(|x| x.0 == y) {
             // The season under way: its record so far.
@@ -762,6 +767,18 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
             }
             rows.push(r);
         }
+        if let TeamRef::College(c) = t
+            && Some(p.year) == this
+        {
+            if mine && let Some(choice) = title_choice(w, c).or_else(|| bowl_choice(w, c)) {
+                rows.push(choice);
+            }
+            // The playoff round it waits for, in its place at the end.
+            if let Some(mut road) = views::road(w, t) {
+                road["kind"] = json!("road");
+                rows.push(road);
+            }
+        }
         totals_v = totals(p, level);
         sos_v = p.sos.as_ref().filter(|s| s.of > 0 && s.wins + s.losses + s.ties > 0).map_or(Value::Null, |s| {
             let n = s.wins + s.losses + s.ties;
@@ -838,6 +855,59 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
         "can_scout": w.seat_team().is_some_and(|(l, _)| l == level),
         "release": views::date_text(w.dates.schedule_release),
     })
+}
+
+/// Your title game as a choice, under its game (2027 on, a Group of 6 team
+/// in playoff contention): what it means, the staff's read, the day it
+/// closes, and its letter, whose answers the row takes.
+fn title_choice(w: &World, p: usize) -> Option<Value> {
+    use crate::lane_core::mail::act::DECLINE_TITLE;
+    let staff_out = w.title_game_choice(p)?;
+    let day = w.dates.conference_championships;
+    Some(json!({
+        "kind": "choice",
+        "ask": "Play the title game, or turn your place down?",
+        "why": "You are in the playoff picture, so you may sit it out and the next team in the standings plays.",
+        "by": views::date_text(day.add(-1)),
+        "read": if staff_out { "Your staff would turn it down." } else { "Your staff would play it." },
+        "letter": choice_letter(w, p, DECLINE_TITLE, day.add(-14)),
+    }))
+}
+
+/// Your bowl as a choice, while you may still turn it down.
+fn bowl_choice(w: &World, p: usize) -> Option<Value> {
+    use crate::lane_core::mail::act::DECLINE_BOWL;
+    use afm_engine::world::bowls;
+    let c = bowls::choice(w, p)?;
+    Some(json!({
+        "kind": "choice",
+        "ask": format!("Play the {}, or turn it down?", c.bowl),
+        "why": format!(
+            "A school may stay home and the next team asked plays.{}",
+            if c.fined { " Your league would fine the school $500,000." } else { "" }
+        ),
+        "by": views::date_text(bowls::answer_by(w)),
+        "read": if c.staff_no { "Your staff would stay home." } else { "Your staff would go." },
+        "letter": choice_letter(w, p, DECLINE_BOWL, w.dates.selection_day),
+    }))
+}
+
+/// The letter a choice's answers belong to: the newest since `from` that
+/// offers `act` to your program.
+fn choice_letter(w: &World, p: usize, act: u8, from: afm_engine::calendar::Date) -> Option<Value> {
+    let m = w
+        .career
+        .as_ref()?
+        .desk
+        .mails
+        .iter()
+        .rev()
+        .find(|m| m.answers.iter().any(|a| a.act == act && a.target as usize == p) && m.date >= from)?;
+    Some(json!({
+        "id": m.id.to_string(),
+        "answers": m.answers.iter().map(|a| json!({ "label": a.label, "does": a.does })).collect::<Vec<_>>(),
+        "answered": m.answered,
+    }))
 }
 
 /// A season the world no longer holds game by game: its line in the book.

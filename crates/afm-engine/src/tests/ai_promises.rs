@@ -14,7 +14,7 @@ use crate::world::data::Division;
 use crate::world::folk::ai_promise::{self, AiPromise, From};
 use crate::world::folk::claims::Ear;
 use crate::world::folk::{case, pledge, promise};
-use crate::world::{Stage, World, college, stay_read};
+use crate::world::{Stage, World, college, spot_room, stay_read};
 
 /// An FBS program that isn't yours, with a head coach.
 fn ai_fbs(w: &World) -> usize {
@@ -58,13 +58,19 @@ fn room_of(w: &mut World, j: usize, n: usize) -> Vec<usize> {
     v
 }
 
+/// The head coach at `j` sits down with a recruit and reads his room.
+fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) -> Option<ai_promise::Sold> {
+    let seen = spot_room::room(w, i, j);
+    ai_promise::recruit_in(w, i, j, ear, seed, seen)
+}
+
 /// What the head coach at `j` promises each recruit: (any, starts).
 fn promises(w: &mut World, j: usize, v: &[usize]) -> (usize, usize) {
     let (mut any, mut starts) = (0, 0);
     for (n, &i) in v.iter().enumerate() {
         w.people[i].cal.cases.clear();
         w.folk.ai_promises.pending.clear();
-        if let Some(k) = ai_promise::recruit(w, i, j, Ear::Decider, 0xA1 ^ n as u64) {
+        if let Some(k) = recruit(w, i, j, Ear::Decider, 0xA1 ^ n as u64) {
             any += 1;
             starts += usize::from(k.pledge() == Some(pledge::Kind::Start));
         }
@@ -76,6 +82,8 @@ fn promises(w: &mut World, j: usize, v: &[usize]) -> (usize, usize) {
 fn a_seller_promises_more_than_a_careful_coach_and_his_room_decides_what() {
     let mut w = seat("college");
     let j = ai_fbs(&w);
+    // His own men leave, so the room he reads is the one built here.
+    super::rosters::clear(&mut w, j);
     let v = recruits(&mut w, 200, 4);
     coach(&mut w, j, 18.0, 4.0);
     let (seller, seller_starts) = promises(&mut w, j, &v);
@@ -90,7 +98,7 @@ fn a_seller_promises_more_than_a_careful_coach_and_his_room_decides_what() {
     let before = ai_promise::room(&w, i, j);
     let k = (0..50u64).find_map(|s| {
         w.people[i].cal.cases.clear();
-        ai_promise::recruit(&mut w, i, j, Ear::Decider, s)
+        recruit(&mut w, i, j, Ear::Decider, s)
     });
     assert!(k.is_some());
     let after = ai_promise::room(&w, i, j);
@@ -109,18 +117,15 @@ fn a_recruits_promise_pulls_on_its_case_and_goes_in_the_book_when_he_enrolls() {
     let j = ai_fbs(&w);
     let c = coach(&mut w, j, 20.0, 1.0);
     let v = recruits(&mut w, 40, 5);
-    let i = *v
-        .iter()
-        .find(|&&i| ai_promise::recruit(&mut w, i, j, Ear::Decider, 7).is_some_and(|k| k.pledge().is_some()))
-        .unwrap();
+    let i = *v.iter().find(|&&i| recruit(&mut w, i, j, Ear::Decider, 7).is_some_and(|k| k.pledge().is_some())).unwrap();
     let x = *case::of(&w.people[i], j).unwrap();
     assert!(x.promise != 0 && x.pledge > 0.0 && x.belief > 0.0);
     assert!(case::pull(&w.people[i], j) >= x.pledge as f64);
     // One a school: a second sit-down adds nothing.
-    assert!(ai_promise::recruit(&mut w, i, j, Ear::Decider, 8).is_none());
+    assert!(recruit(&mut w, i, j, Ear::Decider, 8).is_none());
     // Your program never gets an AI promise.
     let mine = w.seat.and_then(|s| s.program).unwrap();
-    assert!(ai_promise::recruit(&mut w, i, mine, Ear::Decider, 9).is_none());
+    assert!(recruit(&mut w, i, mine, Ear::Decider, 9).is_none());
     ai_promise::log_recruit(&mut w, i, j);
     let b = w.folk.ai_promises.promises.last().copied().unwrap();
     assert_eq!((b.to, b.prog as usize, b.coach as usize, b.from), (w.people[i].player.id, j, c, From::Recruit));
@@ -332,7 +337,7 @@ fn weighing(w: &mut World, v: &[usize], dev: f64, snaps: f64) {
 
 /// What the head coach at `j` sold each recruit.
 fn sold(w: &mut World, j: usize, v: &[usize]) -> Vec<(usize, ai_promise::Sold)> {
-    v.iter().filter_map(|&i| ai_promise::recruit(w, i, j, Ear::Himself, 0x77 ^ i as u64).map(|s| (i, s))).collect()
+    v.iter().filter_map(|&i| recruit(w, i, j, Ear::Himself, 0x77 ^ i as u64).map(|s| (i, s))).collect()
 }
 
 fn coach_word(w: &World, i: usize) -> AiPromise {

@@ -12,6 +12,13 @@
 #   jab, post (.paper before 2008), quote (.boss .ask .spin .spin_straight), peak,
 #   memo (.up .down .even .gap: your staff, in private), fizzle, end, legacy, chapter,
 #   callback.memento (a shelf piece).
+# Family-loss, academics, a feud, an NIL dispute, a second opinion and a
+#   locker room rift are off the field but nobody is in trouble: they never
+#   use sl.offfield's report-to-memo lines (consequences, apologies, "gone"),
+#   and a family loss uses only its own (tell.rs, `keys`).
+# Tags, each empty when it fits: {at_hs} {at_college} {at_pro} {amateur} {not_hs}
+#   for the level; {in_season} while that level's games are on, {off_season} when
+#   they are not. A line about a game or a week of practice needs {in_season}.
 # Placeholders: {team} {city} {state} {other} {other_short} {lead} {lead_last} {lead_first}
 #   {lead_pos} {rival} {rival_last} {rival_first} {rival_pos} {coach} {coach_last} {boss}
 #   {boss_title} {record} {weeks} {nth_week} {since} {question} {writer} {outlet} {season}
@@ -315,7 +322,7 @@ People close to {lead} say the family is doing the deciding, and the family is t
 [sl.recruiting.leak]
 A source close to the family says {lead} is leaning one way and has told one school.
 One recruiting insider has a new pick and would not say why, which usually means a visit went well.
-A source says a home visit last week changed things.
+A source says a visit to {lead}'s home last week changed things.
 [sl.recruiting.column]
 In a sport built on recruiting, a kid like {lead} decides more than a season. He decides who wins the next four.
 The national view: {lead} is the kind of player who makes a class, and everyone knows it.
@@ -372,7 +379,7 @@ A photo of signing day: the hat, the table, the family behind him.
 [sl.leaving.report]
 {writer} of {outlet} spent the week on it. {question}
 People close to {lead} are saying less than usual, which is its own answer.
-Nothing is settled. {question}
+Nothing is settled with {lead_last}. {question}
 [sl.leaving.leak]
 A source says {team} has already started planning for either answer.
 One person who knows the numbers says it is closer than it looks from the outside.
@@ -574,7 +581,7 @@ The game ball from the rivalry, kept on the office shelf.
 
 # ---------------------------------------------------------------- rise and fall
 [sl.rise.report]
-{writer} of {outlet} says the scouts have noticed. Three were at practice this week.
+{writer} of {outlet} says the scouts have noticed. Three were at practice this week.{in_season}
 The numbers keep coming, and so do the people asking about {lead}.
 [sl.rise.leak]
 A source says the staff has known for a while. They were just waiting for everyone else to see it.
@@ -679,14 +686,15 @@ This is the part of the job nobody puts on a recruiting pitch, and it decides mo
 This is the part of the job nobody puts in a press release, and it decides more seasons than anyone admits.{at_pro}
 The national view: what {team} does here will say more about the team than any game.
 [sl.offfield.radio]
-The callers want consequences, and they want them before the next game.
+The callers want consequences, and they want them before the next game.{in_season}
+The callers want consequences, and they want them now.{off_season}
 Talk radio split: some callers want {lead} gone, others want everyone to wait for the facts.
 [sl.offfield.fans.for]
 The fans are waiting for the facts. Most of them want {lead} to get a fair hearing.
 [sl.offfield.fans.against]
 The fans are angry. "Embarrassing," said the most liked post, and the replies piled on.
 [sl.offfield.jab]
-Opposing fans have a new chant. It is not kind.
+Opposing fans have a new chant. It is not kind.{in_season}
 [sl.offfield.post]
 {lead} posted a short apology, then deleted it, then posted it again.
 [sl.offfield.post.paper]
@@ -710,7 +718,7 @@ That was handled internally. We're past it.
 [sl.offfield.quote.spin_straight]
 There have been incidents here, and the culture needs work. The board knows it.
 [sl.offfield.fizzle]
-The story faded without a final word. {lead} is back at practice.
+The story faded without a final word. {lead} is still with the team.
 [sl.offfield.chapter]
 The {lead_last} situation
 Off the field
@@ -1994,7 +2002,7 @@ Remembered as the year the {trophy} was on the line.
 Remembered as the year {team} got another shot at {other}.
 
 [sl.conference_race.spark]
-{team} and {other} are fighting for {conf}. {question}
+{team} and {other} are fighting for the {conf} title. {question}
 [sl.conference_race.report]
 {writer} of {outlet} says the {conf} race has come down to {team} and {other}.
 [sl.conference_race.radio]
@@ -2006,13 +2014,13 @@ The fans are nervous about the tiebreakers.
 [sl.conference_race.peak]
 It comes down to the last weeks. {question}
 [sl.conference_race.end.won]
-{team} won {conf}.
+{team} won the {conf} title.
 [sl.conference_race.end.lost]
-{team} came up short in {conf}.
+{team} came up short in the {conf} title race.
 [sl.conference_race.chapter]
 The {conf} race
 [sl.conference_race.legacy]
-Remembered as the year {team} chased {conf}.
+Remembered as the year {team} chased the {conf} title.
 
 [sl.bulletin_board.spark]
 {lead} said what {he} thought of {other}. It is on their locker room wall now. {question}
@@ -2048,7 +2056,8 @@ Remembered as the year the walk-on {lead_last} became a star.
 {lead} is {spot_rank}. A year ago he was not starting. {question}
 {lead} has broken out.
 [sl.breakout.report]
-Scouts have started asking about {lead_last}. {writer} of {outlet} counted three at practice this week.
+Scouts have started asking about {lead_last}. {writer} of {outlet} counted three at practice this week.{in_season}
+Scouts have started asking about {lead_last}. {writer} of {outlet} hears the same question from three teams.{not_hs}{off_season}
 [sl.breakout.end.for_real]
 {lead} is for real. The breakout lasted the whole season.
 [sl.breakout.end.cooled]
@@ -2288,17 +2297,47 @@ Remembered as the semester {lead_last} fought for his eligibility.
 [sl.family_loss.spark]
 {lead} lost someone close to him. {question}
 [sl.family_loss.report]
-{lead_last}'s teammates wore his family's initials on their wrist tape this week.
+{lead_last}'s teammates wore his family's initials on their wrist tape this week.{in_season}
+Several teammates made the trip to be with {lead_last} and his family.
+{writer} of {outlet} says {team} has told {lead_last} to take all the time he needs.
+The head coach has been in touch with {lead_last}'s family every day this week.
 [sl.family_loss.fans.for]
 The fans sent cards. The team says there are boxes of them.
+Fans of {team} left flowers and handwritten notes outside the building.
+[sl.family_loss.fans.against]
+The boards were quiet about football for once. Most of the messages were for {lead}'s family.
+[sl.family_loss.post]
+{lead} posted an old family photo with no words. His teammates filled the replies with hearts.
+{lead} thanked everyone who has reached out to his family.
+[sl.family_loss.post.paper]
+{lead} thanked everyone who wrote to his family, in a short note in the local paper.
+[sl.family_loss.quote.ask]
+Coach, how is {lead} doing?
+Coach, have you been able to spend time with {lead} and his family?
+[sl.family_loss.quote.spin]
+He's with his family, and that's where he should be. He has all the time he needs.
+[sl.family_loss.quote.spin_straight]
+He's hurting, and so are the people close to him. The job is to be there for him.
+[sl.family_loss.peak]
+{lead} is grieving with his family, and nobody at {team} is asking him for a date.
+[sl.family_loss.memo.up]
+He is holding up, and he wants to be around the team. Let him set the pace.
+[sl.family_loss.memo.down]
+He is having a hard time. Check on him yourself, and don't bring up football first.
+[sl.family_loss.memo.even]
+He says he's fine. Give him time, and keep someone close to him.
+[sl.family_loss.fizzle]
+{lead} is back in his routine, and the people around him are still checking on him.
 [sl.family_loss.end.played]
-{lead} played. His teammates met him at midfield after the game.
+{lead} played. His teammates met him at midfield after the game.{in_season}
+{lead} is back with the team. His teammates were waiting for him at the door.{off_season}
 [sl.family_loss.end.stepped_away]
 {lead} stepped away from the team to be with his family.
 [sl.family_loss.chapter]
 For his family
 [sl.family_loss.legacy]
-Remembered as the week {lead_last} played through his grief.
+Remembered as the week {lead_last} played through his grief.{in_season}
+Remembered as the spring and summer {lead_last}'s teammates stood by his family.{off_season}
 
 [sl.public_feud.spark]
 {lead} and {rival} are not speaking, and everyone can tell. {question}
@@ -2316,7 +2355,7 @@ Remembered as the season {lead_last} and {rival_last} fell out.
 [sl.team_rules.spark]
 {lead} is suspended indefinitely for breaking team rules. {question}
 [sl.team_rules.report]
-{lead_last} has not been at practice. The staff says only that he knows what he has to do.
+{lead_last} is not working with the team. The staff says only that he knows what he has to do.
 [sl.team_rules.end.reinstated]
 {lead} is back with the team.
 [sl.team_rules.end.dismissed]

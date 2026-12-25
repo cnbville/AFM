@@ -214,7 +214,9 @@ fn news_reaches_you_on_its_day_as_a_lead_and_a_call() {
     assert_eq!(l.how, How::Called);
     assert!(l.said.contains("first"), "{}", l.said);
     let mails = &w.career.as_ref().unwrap().desk.mails;
-    assert!(mails.iter().any(|m| m.subject == format!("About {name}")), "his call at his hour");
+    let call = mails.iter().find(|m| m.subject == format!("This week's calls: {name}")).expect("his call");
+    assert_eq!(call.date, crate::world::desk::digest_day(day));
+    assert_eq!(call.table.len(), 2, "one row for one kid");
     // A four-star already rated by the public doesn't make a new lead.
     let i1 = idx(&w, kids[1]);
     w.people[i1].stars = 4;
@@ -312,6 +314,7 @@ fn a_kid_the_world_rates_low_is_your_find_and_his_blooms_pay() {
             pos: None,
             all_america: Vec::new(),
             all_conference: 1,
+            named: Vec::new(),
             awards: Vec::new(),
             inducted: None,
         },
@@ -335,6 +338,73 @@ fn a_kid_the_world_rates_low_is_your_find_and_his_blooms_pay() {
     assert_eq!(f.steps, 2, "he's still your find");
 }
 
+/// A teller quotes the forty that is out on the kid, clocked as it was, so
+/// his word never sits half a second from the time beside it; with none out
+/// it is his own watch, fast as a hand time is.
+#[test]
+fn a_teller_quotes_the_forty_that_is_out() {
+    use crate::world::times::{At, Event, HAND_FAST, Time, Timed};
+    let (mut w, prog, h, kids) = world();
+    let who = coach(&w, h);
+    let (d, id) = (w.today, kids[0]);
+    let i = idx(&w, id);
+    let ran = |timed, secs, at| Time { event: Event::Forty, timed, secs, date: d, at, lb: 190 };
+    w.times.by_id.remove(&id);
+    let (_, f, clock) = leads::numbers(&w, prog, who, i, 7);
+    let laser = crate::body::Drills::of(&w.people[i].player).expected().forty;
+    assert_eq!(clock, leads::Clock::Watch);
+    let fast = laser - f as f64;
+    assert!((HAND_FAST - 0.2..HAND_FAST + 0.3).contains(&fast), "{fast}");
+    w.times.by_id.insert(id, vec![ran(Timed::Hand, 4.24, At::School)]);
+    let (_, f, clock) = leads::numbers(&w, prog, who, i, 7);
+    assert_eq!((f, clock), (4.24, leads::Clock::School));
+    assert_eq!(leads::runs(f, clock), "runs a 4.24 by hand");
+    w.times.by_id.insert(id, vec![ran(Timed::Laser, 4.58, At::Regional), ran(Timed::Hand, 4.24, At::School)]);
+    let (_, f, clock) = leads::numbers(&w, prog, who, i, 7);
+    assert_eq!((f, clock), (4.58, leads::Clock::Laser));
+}
+
+/// The camp's laser judges a hand time as the laser time it stands for: a
+/// 4.24 by hand is about a 4.58, so a 4.60 holds and a 4.75 doesn't.
+#[test]
+fn a_hand_time_is_judged_at_its_head_start() {
+    use crate::world::times::{At, Event, Time, Timed};
+    for (secs, word) in [(4.60, None), (4.75, Some(false))] {
+        let (mut w, prog, h, kids) = world();
+        let (who, d, id) = (coach(&w, h), w.today, kids[0]);
+        let i = idx(&w, id);
+        let lead = Lead {
+            kid: id,
+            since: d,
+            how: How::List,
+            from: Some(who),
+            tipper: None,
+            man: None,
+            level: 1,
+            said: String::new(),
+            height: Some(crate::body::body_now(&w.people[i].player).height as f32),
+            forty: Some(4.24),
+            clock: Some(leads::Clock::School),
+            claim: Some(1),
+            projected: false,
+            news: Vec::new(),
+            word: None,
+            dropped: false,
+            closed: None,
+            again: None,
+        };
+        leads::add(&mut w, lead);
+        let run = Time { event: Event::Forty, timed: Timed::Laser, secs, date: d, at: At::Camp(prog as u16), lb: 190 };
+        w.times.by_id.insert(id, vec![run]);
+        let man = w.programs[prog].head_coach.unwrap();
+        crate::world::scouting::dept::add(&mut w, id, readers::COACH + man as u32, Kind::Camp, d);
+        assert_eq!(leads::lead(&w, id).unwrap().word, word, "{secs}");
+        let mails = &w.career.as_ref().unwrap().desk.mails;
+        let told = mails.iter().flat_map(|m| &m.body).any(|b| b.contains("should be about a 4.58"));
+        assert_eq!(told, word.is_some());
+    }
+}
+
 #[test]
 fn an_oversold_kid_drops_the_tellers_record() {
     let (mut w, prog, h, kids) = world();
@@ -355,6 +425,7 @@ fn an_oversold_kid_drops_the_tellers_record() {
             said: "\"He's 6'4\".\"".into(),
             height: Some(tall),
             forty: None,
+            clock: None,
             claim: Some(1),
             projected: false,
             news: Vec::new(),
@@ -400,6 +471,7 @@ fn a_blank_fills_by_its_look_and_your_board_reads_your_ground() {
             said: String::new(),
             height: None,
             forty: None,
+            clock: None,
             claim: None,
             projected: false,
             news: Vec::new(),

@@ -9,7 +9,7 @@ use afm_engine::game::GameResult;
 use afm_engine::game::drives::{Drive, drives};
 use afm_engine::game::live::Reviewer;
 use afm_engine::game::sim::out_for;
-use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
+use afm_engine::game::stats::{self, GameStats, PlayRecord, PlayType};
 use afm_engine::world::World;
 use afm_engine::world::tally::{self, calls, decide};
 use serde_json::{Value, json};
@@ -221,9 +221,11 @@ fn scoring_summary(s: &GameStats, names: &Names, dr: &[Drive]) -> Vec<Value> {
             continue;
         };
         let rest = &s.plays[i + 1..];
-        // The try right after a touchdown.
-        let tried =
-            rest.iter().take(3).find(|x| matches!(x.kind, PlayType::ExtraPoint | PlayType::TwoPoint) && !x.nullified);
+        // The try right after a touchdown, past any a flag stopped.
+        let tried = rest
+            .iter()
+            .take_while(|x| matches!(x.kind, PlayType::ExtraPoint | PlayType::TwoPoint | PlayType::NoPlay))
+            .find(|x| matches!(x.kind, PlayType::ExtraPoint | PlayType::TwoPoint) && !x.nullified);
         let after = rest
             .iter()
             .find(|x| !matches!(x.kind, PlayType::ExtraPoint | PlayType::TwoPoint | PlayType::NoPlay))
@@ -252,7 +254,7 @@ fn scoring_summary(s: &GameStats, names: &Names, dr: &[Drive]) -> Vec<Value> {
 
 fn play_line(r: &PlayRecord, names: &Names, sides: &[String; 2], wp: f64, swing: f64) -> Value {
     let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
-    let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+    let downless = stats::downless(r);
     json!({
         "n": r.n,
         "q": quarter_text(r.quarter, r.quarter > 4),
@@ -470,7 +472,7 @@ fn officiating(s: &GameStats, names: &[String; 2], people: &Names) -> Value {
                     "pos": people.get(id).map_or(String::new(), |x| x.1.clone()),
                     "yards": y.round(),
                     "accepted": accepted,
-                    "pre_snap": r.kind == PlayType::NoPlay,
+                    "pre_snap": r.kind == PlayType::NoPlay && !r.nullified,
                 })
             })
         })
@@ -566,6 +568,11 @@ pub fn game_page(w: &World, k: usize) -> Result<Value, String> {
     let s = &g.stats;
     let refs = [team_ref(g.level, g.teams[0]), team_ref(g.level, g.teams[1])];
     let names = crate::lane_boards::game_names(w, g, &refs);
+    // A title, bowl or playoff game's name and its place.
+    let fixture = w.game_fixture(g);
+    v["name"] = json!(fixture.as_ref().and_then(|f| f.name.clone()));
+    v["place"] = json!(fixture.as_ref().and_then(|f| f.place.as_ref()).map(|p| p.text()));
+    v["neutral"] = json!(fixture.is_some_and(|f| f.neutral));
     let mine = w.seat_team().and_then(|(_, t)| g.teams.iter().position(|&x| x == t));
     let m = Wp::of_game(w, g);
     let sw = swings(s, &m);

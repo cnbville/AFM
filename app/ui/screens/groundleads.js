@@ -24,7 +24,6 @@ CRUMBS.groundleads = "Leads";
 
 const GL = { id: null, ask: null, pin: null, tab: null, order: [], f: { read: "cleared", pos: "", cls: "", how: "" } };
 const glIni = (name, size = 28) => `<span class="gl-ini" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
-const glLast = (n) => { const w = (n || "").split(" ").filter(Boolean); while (w.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w[w.length - 1])) w.pop(); return w[w.length - 1] || ""; };
 // A line he said, in quotes once (the engine's own line may carry them already).
 const glQuote = (t) => `\u201C${String(t || "").replace(/^["\u201C]+|["\u201D"]+$/g, "")}\u201D`;
 const glWord = (n) => ["no", "one", "two", "three", "four", "five", "six"][n] ?? String(n);
@@ -186,7 +185,7 @@ function glFaces() {
 function glLeft(x) {
   const k = x.kid, l = x.lead, sv = x.services;
   const teller = l && l.from ? l.from : null;
-  const chips = [teller ? `${glLast(teller.name)}'s word` : l && l.how === "reached" ? "He reached out" : l && l.tipper ? `${l.tipper}'s tip` : "", l && l.man ? `${glLast(l.man.name)}'s area` : ""].filter(Boolean).map((c) => `<span class="gl-tag">${esc(c)}</span>`).join("");
+  const chips = [teller ? `${surname(teller.name)}'s word` : l && l.how === "reached" ? "He reached out" : l && l.tipper ? `${l.tipper}'s tip` : "", l && l.man ? `${surname(l.man.name)}'s area` : ""].filter(Boolean).map((c) => `<span class="gl-tag">${esc(c)}</span>`).join("");
   const all = x.offers_all || k.offers;
   const offers = all.length ? `${all.length} ${all.length === 1 ? "offer" : "offers"}` : "None";
   const offerLine = all.length ? all.slice(0, 3).join(", ") + (all.length > 3 ? ` and ${all.length - 3} more` : "") : "public";
@@ -196,6 +195,12 @@ function glLeft(x) {
     <div class="gl-kv"><div><span>The services</span><b>${sv.rated ? `${sv.stars} ${sv.stars === 1 ? "star" : "stars"}` : "Not rated"}</b><small>${sv.rated ? "rated" : `the ${esc(sv.next.season)} update is ${esc(shortText(sv.next.date))}`}</small></div>
       <div><span>Offers</span><b>${esc(offers)}</b><small>${esc(offerLine)}</small></div></div></section>`;
   return `<div class="gl-col a">${face}${glGrowth(x)}${glRecord(x)}</div>`;
+}
+
+// The forty as his teller gave it, with how it was clocked.
+function glSaid(l) {
+  const how = l.said_clock === "hand" ? " by hand" : l.said_clock === "laser" ? " on the laser" : " in the forty";
+  return `${l.said_forty.toFixed(2)}${how}`;
 }
 
 function glGrowth(x) {
@@ -215,8 +220,8 @@ function glGrowth(x) {
       ${forty ? `<div><span>The forty</span><span class="tr"><i class="b" style="width:${Math.max(8, Math.min(100, Math.round(100 * (5.6 - forty) / 1.2)))}%"></i></span><b>${forty.toFixed(2)}</b></div>` : ""}</div>
       <small class="gl-dim">${t.weight} pounds and ${esc(t.height)} a year ago, ${m.weight} and ${esc(m.height)} now${forty ? `, ${forty.toFixed(2)} ${f.timed === "Laser" ? "on the laser" : f.timed === "Fat" ? "fully timed" : "by hand"}` : ""}.</small>`;
   } else {
-    const said = l && (l.said_height || l.said_forty) ? `His word: ${[l.said_height, l.said_forty ? l.said_forty.toFixed(2) + " in the forty" : ""].filter(Boolean).join(", ")}. ` : "";
-    body = `<p class="gl-note">${esc(said)}Nobody of yours has measured him yet.${forty ? ` Timed ${forty.toFixed(2)} ${f.timed === "Hand" ? "by hand" : f.timed === "Laser" ? "on the laser" : "fully timed"}.` : ""} Your camp or an open combine does it.</p>`;
+    const said = l && (l.said_height || l.said_forty) ? `His word: ${[l.said_height, l.said_forty ? glSaid(l) : ""].filter(Boolean).join(", ")}. ` : "";
+    body = `<p class="gl-note">${esc(said)}Nobody of yours has measured him yet.${forty && !(l && l.said_forty && l.said_forty.toFixed(2) === forty.toFixed(2)) ? ` Timed ${forty.toFixed(2)} ${f.timed === "Hand" ? "by hand" : f.timed === "Laser" ? "on the laser" : "fully timed"}.` : ""}${(l && l.said_clock === "hand") || (f && f.timed === "Hand") ? " A hand time runs about a quarter of a second faster than a laser." : ""} Your camp or an open combine does it.</p>`;
   }
   const oversold = l && l.word === false ? `<p class="gl-warn">He isn't what he said he was.</p>` : l && l.word === true ? `<p class="gl-ok">He was what he said he was.</p>` : "";
   return `<section class="gl-pb"><div class="gl-lab">He's growing · a year ago to now</div>${body}${oversold}</section>`;
@@ -231,7 +236,7 @@ function glRecord(x) {
   if (t) {
     const held = t.held, of = t.of;
     segs = of ? `<div class="gl-seg" role="img" aria-label="${held} of ${of} held up">${Array.from({ length: Math.min(of, 24) }, (_, i) => `<i class="${i < held ? "h" : "m"}"></i>`).join("")}</div>` : "";
-    head = `<div class="gl-row"><div class="gl-lab">${esc(glLast(t.name))}'s record</div><span class="gl-dim sm">kids he told you about</span></div>${segs}
+    head = `<div class="gl-row"><div class="gl-lab">${esc(surname(t.name))}'s record</div><span class="gl-dim sm">kids he told you about</span></div>${segs}
       <div class="gl-row sm"><span>${of ? `<b>${held} of ${of}</b> held up` : "No kid of his judged yet"}</span><span class="gl-dim">${esc(t.role)}</span></div>`;
   } else if (l.how === "reached") {
     // He sent you his film himself, and your staff flagged it (NR7).
@@ -271,7 +276,7 @@ function glMid(x) {
       return `<div class="gl-ev"><span class="n">${i + 1}</span><div><b>${esc(b.name)}</b><p>${esc(found(b))}</p></div><div class="wh">${glIni(b.filled.by, 28)}<div><b>${esc(b.filled.by)}</b>${esc(b.filled.how || "")} · ${esc(shortText(b.filled.iso))}</div></div></div>`;
     }
     const first = b === next;
-    const note = b.key === "character" && l && l.how !== "reached" ? `${esc(l.from ? glLast(l.from.name) : "He")} says ${esc(glQuote(l.said))} That's what he tells you at ${esc((l.from && l.from.level) || "his level")}.` : "";
+    const note = b.key === "character" && l && l.how !== "reached" ? `${esc(l.from ? surname(l.from.name) : "He")} says ${esc(glQuote(l.said))} That's what he tells you at ${esc((l.from && l.from.level) || "his level")}.` : "";
     const btn = b.asked
       ? `<span class="gl-wait">Asked. It waits for its day.</span>`
       : b.can === false ? `<span class="gl-wait">Not before he leaves school</span>`
@@ -397,7 +402,7 @@ function glWordBox(x) {
   const acts = w.options.map((o, i) => {
     if (o.key === "offer") {
       const sure = GL.ask === "offer";
-      return `<button class="gl-act go${sure ? " sure" : ""}" data-act="gloffer" data-id="${k.id}"><b>${sure ? `Yes, offer ${esc(glLast(k.name))} a scholarship` : "Offer him now"}</b><small>${esc(o.risk)}${sure ? " It goes out today. Pulling it back is on the recruiting desk." : ""}</small></button>`;
+      return `<button class="gl-act go${sure ? " sure" : ""}" data-act="gloffer" data-id="${k.id}"><b>${sure ? `Yes, offer ${esc(surname(k.name))} a ${esc(o.word)}` : "Offer him now"}</b><small>${esc(o.risk)}${sure ? " It goes out today. Pulling it back is on the recruiting desk." : ""}</small></button>`;
     }
     if (o.key === "fill") return `<button class="gl-act" data-act="glfill" data-id="${k.id}" data-blank="${esc(o.blank)}"><b>${esc(o.label)}</b><small>${esc(o.risk)}</small></button>`;
     return `<div class="gl-act wait"><b>${esc(o.label)}</b><small>${esc(o.risk)}</small></div>`;

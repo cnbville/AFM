@@ -26,14 +26,17 @@ pub mod film;
 pub mod footage;
 pub mod grades;
 pub mod hs;
+pub mod jobs;
 pub mod letters;
 pub mod lines;
 pub mod live;
 pub mod lookback;
+pub mod med_news;
 pub mod outside;
 pub mod own;
 pub mod physical;
 pub mod pitch;
+pub mod pools;
 pub mod portal_tape;
 pub mod predraft;
 pub mod pro;
@@ -374,6 +377,12 @@ pub struct Scouting {
     /// Your draft board as you set it.
     #[serde(default)]
     pub board: board::SeatBoard,
+    /// Your own scouting pools: they come with you to another club.
+    #[serde(default)]
+    pub pools: pools::Pools,
+    /// What you said about your club's open jobs: it stays with the club.
+    #[serde(default)]
+    pub jobs: jobs::Jobs,
     /// The draft while it is live in your war room.
     #[serde(default)]
     pub live: Option<live::LiveDraft>,
@@ -384,6 +393,10 @@ pub struct Scouting {
     /// leaked, true or planted.
     #[serde(default)]
     pub predraft: predraft::PreDraft,
+    /// The clubs' scouting year: what is planned, day by day, from the
+    /// spring meetings to the top-30 deadline.
+    #[serde(default)]
+    pub nfl_year: crate::world::pro::scout_year::ScoutYear,
     /// Supplemental drafts held (through 2019).
     #[serde(default)]
     pub supplemental: Vec<supp::SuppPick>,
@@ -437,6 +450,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
     public::day(w, d);
     services::day(w, d);
     predraft::day(w, d);
+    med_news::day(w, d);
     supp::day(w, d);
     if d.parts().1 == 8 && d.parts().2 == 1 {
         own::ai_athletes(w);
@@ -444,6 +458,11 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
     if w.seat.is_some() {
         crate::world::ground::week::day(w, d);
         dept::day(w, d);
+    }
+    // Every NFL club's scouting year (`docs/design/nfl-ground.md`, NF1),
+    // after your own assignments: a day on them is a day off his route.
+    crate::world::pro::scout_year::day(w, d);
+    if w.seat.is_some() {
         crate::world::ground::day(w, d);
         crate::world::ground::scenes::after_road(w, d);
         crate::world::ground::leads::day(w, d);
@@ -472,6 +491,8 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
     pro::take_over(w);
     // A save from before lane J11 draws its staff's portal board.
     portal_tape::after_load(w);
+    // A save from before 2026-12-24 kept your draft board's order frozen.
+    board::thaw(w);
     // A save from before minor bug 333: each class's size for its look-back.
     lookback::fill_sizes(&mut w.scouting.records);
 }

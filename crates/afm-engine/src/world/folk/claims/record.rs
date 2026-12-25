@@ -18,7 +18,7 @@
 
 use crate::calendar::{Date, born};
 use crate::world::World;
-use crate::world::folk::rules::Response;
+use crate::world::folk::rules::{Broke, Response};
 
 /// What a line of his record is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -185,11 +185,26 @@ pub fn record(w: &World, i: usize) -> Vec<Entry> {
         .map(|(mark, age)| Entry { mark, age, year: season_of(p.born, age) })
         .collect();
     let id = p.player.id;
-    for r in w.folk.rules.rulings.iter().filter(|r| r.id == id) {
+    let rulings = w.folk.rules.answers_on(id);
+    for (k, r) in rulings.iter().enumerate() {
+        // The games he had already sat for the case by an arrest's ruling.
+        let (sat, case) = match r.over {
+            Broke::Arrest { held, case, .. } => (held, Some(case)),
+            Broke::Rule(_) => (0, None),
+        };
+        // An indefinite suspension you ended is the entry you ended it on,
+        // with the games it came to.
+        let ended = case.is_some()
+            && rulings[k + 1..].iter().any(|x| {
+                x.response == Response::Reinstate && matches!(x.over, Broke::Arrest { case: c, .. } if Some(c) == case)
+            });
         let games = match r.response {
-            Response::BenchGame => 1,
-            Response::Suspend(n) => n,
+            Response::BenchGame => sat.max(1),
+            Response::Suspend(n) => sat.max(n),
+            Response::Indefinite if ended => continue,
             Response::Indefinite => 0,
+            Response::Reinstate => sat,
+            _ if sat > 0 => sat,
             _ => continue,
         };
         out.push(Entry { mark: Mark::Yours(games), age: p.age_on(r.date), year: Some(season_of_date(r.date)) });

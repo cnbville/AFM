@@ -33,10 +33,10 @@
 //! - The men of your tree who coach at a junior college call too, about
 //!   their program's movers (lane NR3 left them here).
 //!
-//! Your seat only: the AI's staffs already weigh a mover's coach through
-//! his visibility (`recruiting::recruit_visibility`), and the AI on these
-//! channels is lane NR15's. The sizes are the build's picks (proposed, not
-//! confirmed).
+//! Your seat's calls; the AI's staffs hear of a mover from the junior
+//! college coaches whose players they have (`ground::channels`, NR15), and
+//! weigh his coach through his visibility (`recruiting::recruit_visibility`).
+//! The sizes are the build's picks (proposed, not confirmed).
 
 use super::leads::{self, How, Lead, Said};
 use super::people::{self, Holder, Who};
@@ -279,7 +279,7 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
     let trusted = lv >= Level::Trusted;
     // While Ground is locked your coordinator takes the call (lane SS3).
     let (man, locked) = standing::taker(w, prog, you, d);
-    let mut body = if locked { Vec::new() } else { vec![opener(w, who, first, d)] };
+    let mut opening = if locked { None } else { Some(opener(w, who, first, d)) };
     let mut named: Vec<(u32, String)> = Vec::new();
     for (i, s) in picked {
         let id = w.people[i].player.id;
@@ -289,8 +289,12 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
         if trusted || locked {
             tape(w, id, trusted.then_some(readers::COACH + man as u32), i, d);
         }
-        body.push(said);
-        named.push((id, w.people[i].name.clone()));
+        // His first words go with the first kid's row.
+        let words = match opening.take() {
+            Some(o) if !o.is_empty() => format!("{o} {said}"),
+            _ => said,
+        };
+        named.push((id, words));
     }
     let why = to_you(w, prog, who, first);
     if locked {
@@ -299,7 +303,7 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
         standing::took(w, prog, d, what, why.last().map(String::as_str), &ids, " and I've asked for the tape");
         return true;
     }
-    standing::post_tree_call(w, who, d, body, why, &named);
+    standing::post_calls(w, who, d, &named, &why);
     true
 }
 
@@ -331,7 +335,17 @@ fn pick(w: &mut World, prog: usize, who: Who, kids: &[usize], raw_ok: bool, salt
 }
 
 #[allow(clippy::too_many_arguments)]
-fn lead(id: u32, d: Date, how: How, who: Who, man: usize, lv: Level, said: String, nums: (f32, f32), s: &Said) -> Lead {
+fn lead(
+    id: u32,
+    d: Date,
+    how: How,
+    who: Who,
+    man: usize,
+    lv: Level,
+    said: String,
+    nums: (f32, f32, leads::Clock),
+    s: &Said,
+) -> Lead {
     Lead {
         kid: id,
         since: d,
@@ -343,6 +357,7 @@ fn lead(id: u32, d: Date, how: How, who: Who, man: usize, lv: Level, said: Strin
         said,
         height: Some(nums.0),
         forty: Some(nums.1),
+        clock: Some(nums.2),
         claim: Some(s.claim),
         projected: s.projected,
         news: Vec::new(),

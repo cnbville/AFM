@@ -16,9 +16,12 @@ pub mod availability;
 pub mod award_vote;
 pub mod background;
 pub mod bar;
+pub mod bowl_talk;
+pub mod bowls;
 pub mod broadcast;
 pub mod buildings;
 pub mod capital;
+pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
@@ -45,6 +48,7 @@ pub(crate) mod elsewhere;
 pub mod ethnicity;
 pub mod fame;
 pub mod family_say;
+pub mod fill_in;
 pub mod finance;
 pub mod folk;
 pub(crate) mod follow_recruiter;
@@ -63,6 +67,7 @@ pub mod growth;
 pub mod guide;
 pub mod help;
 pub mod high_school;
+pub mod honor_teams;
 pub mod hs_assistants;
 pub mod hs_playoffs;
 pub(crate) mod hs_staff;
@@ -70,6 +75,7 @@ pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
+pub(crate) mod juco_road;
 pub mod kept;
 pub(crate) mod league_rota;
 pub mod league_rules;
@@ -86,6 +92,7 @@ pub mod news;
 pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
+pub mod option_staff;
 pub mod room_read;
 pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
@@ -98,6 +105,7 @@ pub(crate) fn nfl_year_order(w: &World) -> Option<Vec<usize>> {
 }
 pub mod departments;
 pub mod people;
+pub mod periods;
 mod person_form;
 pub mod plan_back;
 pub mod plans;
@@ -105,11 +113,14 @@ pub mod playbook;
 pub(crate) mod polls;
 pub mod portal_day;
 pub(crate) mod portal_room;
+pub mod postseason;
 pub mod power;
 pub mod pro;
 pub mod program;
+pub mod progress;
 pub mod pronoun;
 pub mod qb_job;
+pub(crate) mod qualify;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
@@ -128,9 +139,11 @@ pub mod season_page;
 pub mod seat;
 pub mod seat_names;
 pub mod sections;
+pub mod small_college;
 pub mod sports_act;
 pub mod staff;
 pub mod staff_read;
+pub mod state_share;
 pub mod stay_read;
 pub mod stay_seen;
 pub mod stored;
@@ -271,11 +284,13 @@ pub struct StateInfo {
     pub transfer: TransferRule,
     /// Whether high school players may earn NIL money (topic 8; filled from data).
     pub hs_nil: bool,
-    /// Football culture: participation, spring ball, 7v7, coaching depth. A
-    /// shift in the talent draw, calibrated so FBS signees per state match the
-    /// real 2022-26 counts.
+    /// Football culture: spring ball, 7v7, coaching depth. How much talent
+    /// its average program turns out, from the state's real FBS signees and
+    /// college rosters ([`state_culture`]). The boys' own draw follows from
+    /// it and from how many of them play (`state_share`).
     pub culture: f64,
-    /// Share of the national class growing up here.
+    /// Share of the national class growing up here: its real share of the
+    /// boys who play (`state_share`).
     pub class_share: f64,
     pub schools: Vec<usize>,
 }
@@ -351,6 +366,9 @@ pub struct Person {
     /// he was 14, and in a file from before it. What he knows of its
     /// playbook reads it (`playbook::school_years`).
     pub hs_since: i16,
+    /// His other sports in high school, the winter's and the spring's: the
+    /// one decision every reader uses (`training::sports`).
+    pub sports: crate::training::sports::Sports,
     pub last_role: Option<PlayingTime>,
     /// His high school seasons' stat lines, from the seasons played on the
     /// match engine (section 8, choice 2).
@@ -662,6 +680,13 @@ pub struct CalMore {
     pub term: Option<grades::Term>,
 }
 crate::world::stored::blank!(CalMore);
+
+/// Makes every blank part's one value (`stored`): `save::ready`.
+pub(crate) fn ready_blanks() {
+    <Later as stored::Blank>::blank();
+    <CalMore as stored::Blank>::blank();
+    coach::blank_work();
+}
 
 impl std::ops::Deref for PersonCal {
     type Target = CalMore;
@@ -1070,9 +1095,9 @@ pub struct World {
     /// (`tally/`). Only reads games and seasons.
     #[serde(default)]
     pub tallies: tally::Tallies,
-    /// The version of the recruiting footprints and the states' talent
-    /// ([`MIX_REV`]): a file saved before minor bug 246 reads 0 and rebuilds
-    /// both when it loads.
+    /// The version of the recruiting footprints, the states' talent and
+    /// their share of the boys ([`MIX_REV`]): an older file brings them up to
+    /// date when it loads.
     #[serde(default)]
     pub(crate) mix_rev: u8,
     /// The version of everyone's frame ([`FRAME_REV`]): a file from when
@@ -1109,6 +1134,11 @@ pub struct World {
     /// every standing put on the trade's one scale when it loads.
     #[serde(default)]
     pub(crate) standing_rev: u8,
+    /// The version of the option's coaches (`option_staff::REV`): a file
+    /// saved before staffs could run the option reads 0, and the service
+    /// academies' staffs learn it when it loads.
+    #[serde(default)]
+    pub(crate) option_rev: u8,
     /// The version of the programs' developer records
     /// (`developer::DEVELOPER_REV`): a file saved before lane DL9 reads 0
     /// and reads every program's record once when it loads.
@@ -1148,7 +1178,7 @@ pub struct World {
     pub(crate) system_norms: systems::SystemNorms,
     /// Recruiting and portal records for trials (dynasty item 11 checks).
     pub recruiting_log: RecruitingLog,
-    next_person: u32,
+    pub(crate) next_person: u32,
     /// Section 4: today on the clock, this football year's real dates (from
     /// the day after one Super Bowl to the next) and last year's (for days
     /// that fall after its Super Bowl, like a 1990s signing day).
@@ -1419,6 +1449,14 @@ pub struct World {
     /// team (`qb_job`).
     #[serde(default)]
     pub qb_jobs: Vec<qb_job::Job>,
+    /// What each team's passers have done lately, for the staff's choice
+    /// between games (`qb_job`).
+    #[serde(default)]
+    pub qb_forms: qb_job::Forms,
+    /// Who fills in for a hurt starter, and whether he keeps the job
+    /// (`fill_in`).
+    #[serde(default)]
+    pub fill_ins: fill_in::Fills,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1430,9 +1468,11 @@ pub struct World {
 pub struct CalendarLog {
     pub year: i32,
     /// Spring system changes by college staffs (S3), and the FBS programs
-    /// running each system after spring (offenses, fronts, shells).
+    /// running each system after spring (the common offenses, fronts,
+    /// shells, and last the option: a fit array's slots).
     pub system_switches: u32,
-    pub fbs_systems: [u32; 11],
+    #[serde(deserialize_with = "systems::widen")]
+    pub fbs_systems: [u32; systems::SLOTS],
     pub games: u32,
     pub snow_games: u32,
     pub rain_games: u32,
@@ -1581,6 +1621,19 @@ pub struct CalendarLog {
     pub grades_to_juco: u32,
     #[serde(default)]
     pub grades_left: u32,
+    /// Signees whose final transcript changed what they signed as
+    /// (`qualify`): couldn't enroll, sat the first year, or cleared after
+    /// all.
+    #[serde(default)]
+    pub signees_not_qualified: u32,
+    #[serde(default)]
+    pub signees_academic_redshirt: u32,
+    #[serde(default)]
+    pub signees_qualified_late: u32,
+    /// Division I players who owed games at the start of the season for
+    /// passing under 9 hours the fall before (`grades::nine_hour_games`).
+    #[serde(default)]
+    pub nine_hour_sits: u32,
     pub combine_invites: u32,
     pub all_star_invites: u32,
     /// College all-star invitations turned down (part C 5).
@@ -1855,6 +1908,9 @@ impl World {
             p.prestige_start = p.prestige;
         }
         program::seed_pipelines(self);
+        // Whatever the spin-up made of it, the option starts where it
+        // really was that season.
+        option_staff::start(self);
     }
 
     /// The world with programs, schools and staffs but no players or history yet.
@@ -1938,8 +1994,8 @@ impl World {
             info.transfer = high_school::transfer_rule(&row.transfer_rule);
             // Switched on in its first NIL season (`clock`, minor bug B19).
             info.hs_nil = false;
-            info.class_share = row.programs as f64 / total_programs;
-            info.culture = state_culture(row, total_signees, info.class_share);
+            info.class_share = state_share::of(idx).boys;
+            info.culture = state_culture(row, total_signees, row.programs as f64 / total_programs);
             info.schools = ids;
         }
         let year = options.start_year - options.history_years as i32 - SPIN_UP_YEARS as i32;
@@ -1997,6 +2053,7 @@ impl World {
             leaves: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
             standing_rev: staff::STANDING_REV,
+            option_rev: option_staff::REV,
             developer_rev: developer::DEVELOPER_REV,
             room_rev: room_read::ROOM_REV,
             room_norms: Default::default(),
@@ -2063,7 +2120,7 @@ impl World {
             live: None,
             gameday: Default::default(),
             charts: Default::default(),
-            finance: finance::Finance::default(),
+            finance: finance::Finance { year_money: true, ..Default::default() },
             scouting: Default::default(),
             draft_run: None,
             formers: Default::default(),
@@ -2092,11 +2149,15 @@ impl World {
             bars: Default::default(),
             led: Vec::new(),
             qb_jobs: Vec::new(),
+            qb_forms: Default::default(),
+            fill_ins: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
         capital::rooms::after_load(&mut w);
         staff::staff_everyone(&mut w);
+        // The schools that ran the option that season.
+        option_staff::start(&mut w);
         pro::fill_league(&mut w);
         systems::spring_install(&mut w);
         systems::set_spots(&mut w);
@@ -2386,7 +2447,6 @@ impl World {
         self.next_person += kids.len() as u32;
         let seed_world = self.options.seed;
         let schools = &self.high_schools;
-        let states = &self.states;
         let start = self.people.len();
         // Grow by exactly the class (section 8, memory): doubling a list of
         // 850,000 people reserved room for two million. The class is built
@@ -2394,18 +2454,24 @@ impl World {
         // (final build: 0.45 GB less at the peak of the summer).
         self.people.reserve_exact(kids.len());
         self.people.par_extend(kids.par_iter().enumerate().map(|(k, &(s, hs, seed))| {
-            new_kid(seed_world, &states[s], s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
+            new_kid(seed_world, s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
         }));
         // The family weighs football at 14 (HS2): a few leave the school
         // they were drawn to for a stronger football school.
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
+        // The sports each plays besides football, on the spot his staff gave
+        // him: keyed, so no draw moves.
+        self.people[start..]
+            .par_iter_mut()
+            .for_each(|p| p.sports = crate::training::sports::draw(&p.player, seed_world));
     }
 
     /// A boy out of another sport who comes out for football at your
     /// school (SK22): made like any new boy, keyed, with the tools his sport
-    /// built and the football skills of someone who never played. Ids rise
+    /// built and the football skills of someone who never played. `sport` is
+    /// the one he keeps playing (None: he gave it up for football). Ids rise
     /// along the list, so he goes on the end. Returns his place.
     #[allow(clippy::too_many_arguments)]
     pub fn add_athlete(
@@ -2418,6 +2484,7 @@ impl World {
         pos: crate::positions::Position,
         built: &[crate::attributes::Attr],
         z: f64,
+        sport: Option<crate::training::sports::Sport>,
     ) -> usize {
         use crate::attributes::{Attr, Category};
         let s = self.high_schools[hs].state;
@@ -2436,8 +2503,7 @@ impl World {
         let season = if developed { self.year + 1 } else { self.year };
         let age = (season + 18 - class_of).clamp(14, 18) as u32;
         let seed = (key ^ (key >> 32)) as u32 ^ 0x5A7E;
-        let mut p =
-            new_kid(self.options.seed, &self.states[s], s, &self.high_schools[hs], hs, seed, id, age, season, Some(z));
+        let mut p = new_kid(self.options.seed, s, &self.high_schools[hs], hs, seed, id, age, season, Some(z));
         p.name = name.to_string();
         p.ethnicity = ethnicity;
         p.class_of = class_of;
@@ -2454,6 +2520,11 @@ impl World {
         // His sport's spot, on his card with its spot and its weight (it was
         // written over his position alone: see `athlete::set_position`).
         crate::athlete::set_position(&mut p.player, pos);
+        p.sports = crate::training::sports::draw(&p.player, self.options.seed);
+        // He still plays the sport he came from.
+        if let Some(x) = sport {
+            p.sports = p.sports.with(x);
+        }
         let start = self.people.len();
         self.people.push(p);
         // He is on the team from today, so his state's season start develops
@@ -2776,10 +2847,11 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
     out
 }
 
-/// The version of the recruiting footprints and the states' talent: a file
-/// saved before minor bug 246 rebuilds both when it loads
-/// (`World::after_load`).
-pub(crate) const MIX_REV: u8 = 1;
+/// The version of the recruiting footprints, the states' talent and their
+/// share of the boys: a file saved before minor bug 246 (0) rebuilds the
+/// first two when it loads, one from when a state's share followed its
+/// count of programs (1) takes the real shares (`World::after_load`).
+pub(crate) const MIX_REV: u8 = 2;
 
 /// The version of everyone's frame: a file saved when talent at 14 set a
 /// boy's pounds (0) or his inches (1) takes the talent out of each frame
@@ -2857,32 +2929,36 @@ pub(crate) const TALENT_FIT: [(&str, f64); 51] = [
     ("WY", -0.259),
 ];
 
-/// A state's talent shift: its recruiting-service signees over its share of
-/// the class, then the fit to the real rosters ([`TALENT_FIT`]).
-pub(crate) fn state_culture(row: &data::StateRow, total_signees: f64, class_share: f64) -> f64 {
+/// How much talent a state's average program turns out, as a shift of the
+/// talent draw with the same boys at every program: its recruiting-service
+/// signees over its share of the programs, then the fit to the real rosters
+/// ([`TALENT_FIT`]). `state_share` turns it into the draw of the boys who
+/// really play there.
+pub(crate) fn state_culture(row: &data::StateRow, total_signees: f64, program_share: f64) -> f64 {
     let fit = TALENT_FIT.iter().find(|r| r.0 == row.code).map_or(0.0, |r| r.1);
-    culture_shift(row.fbs_signees_per_year / total_signees, class_share) + fit
+    culture_shift(row.fbs_signees_per_year / total_signees, program_share) + fit
 }
 
 /// Every state's talent shift again, as a new world sets it: a file from
 /// before minor bug 246 grows its next classes from the fit.
 pub(crate) fn refit_cultures(states: &mut [StateInfo]) {
     let total_signees: f64 = data::STATES.iter().map(|s| s.fbs_signees_per_year).sum();
+    let total_programs: f64 = data::STATES.iter().map(|s| s.programs as f64).sum();
     for row in data::STATES.iter() {
         if let Some(info) = geo::state_index(&row.code).and_then(|i| states.get_mut(i)) {
-            info.culture = state_culture(row, total_signees, info.class_share);
+            info.culture = state_culture(row, total_signees, row.programs as f64 / total_programs);
         }
     }
 }
 
 /// The culture shift that makes a state's share of FBS signees match the data,
-/// given its share of the class. FBS signees come from roughly the top 1.3% of
-/// a class, so the shift moves that tail.
-fn culture_shift(signee_share: f64, class_share: f64) -> f64 {
-    if class_share <= 0.0 {
+/// given its share of the programs. FBS signees come from roughly the top 1.3%
+/// of a class, so the shift moves that tail.
+fn culture_shift(signee_share: f64, program_share: f64) -> f64 {
+    if program_share <= 0.0 {
         return 0.0;
     }
-    let ratio = (signee_share / class_share).max(0.02);
+    let ratio = (signee_share / program_share).max(0.02);
     // Tail mass above t=2.23 shifts by about exp(2.4 * shift) for small shifts.
     clamp(ratio.ln() / 2.6, -0.6, 0.5)
 }
@@ -2893,7 +2969,6 @@ fn culture_shift(signee_share: f64, class_share: f64) -> f64 {
 #[allow(clippy::too_many_arguments)]
 fn new_kid(
     seed_world: u32,
-    state: &StateInfo,
     s: usize,
     school: &HighSchool,
     hs: usize,
@@ -2904,8 +2979,8 @@ fn new_kid(
     z: Option<f64>,
 ) -> Person {
     let mut rng = Rng::new(seed);
-    let culture = state.culture;
-    let z = z.unwrap_or_else(|| rng.normal(culture, 1.0));
+    let (middle, spread) = state_share::of(s).talent;
+    let z = z.unwrap_or_else(|| rng.normal(middle, spread));
     // His birthday, and whether he is a year older or younger
     // than his class (A1, A2): keyed, so no draw moves.
     let (born, years) = crate::calendar::born::schoolboy(born_key(seed_world, id), age, year);
@@ -2962,6 +3037,7 @@ fn new_kid(
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,
