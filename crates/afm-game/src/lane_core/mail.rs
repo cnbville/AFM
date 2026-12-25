@@ -95,7 +95,9 @@ pub const PEOPLE: u16 = 1 << 9;
 pub const MEDIA: u16 = 1 << 10;
 pub const LEAGUE: u16 = 1 << 11;
 
-/// What a picked answer does (`Answer::act`).
+/// What a picked answer does (`Answer::act`). Each number once, the engine's
+/// among them: `pick` answers them all in one `match`, so the compiler stops
+/// a number that two answers share.
 pub mod act {
     /// The answers that only file the reply or put names on your list
     /// (files the reply, every named player, the one player, the first
@@ -133,9 +135,9 @@ pub mod act {
     /// Turns down your bowl (target: your program).
     pub const DECLINE_BOWL: u8 = 14;
     /// A week more on the day you put on the recruit's offer (target).
-    pub const DATE_TIME: u8 = 15;
+    pub const DATE_TIME: u8 = 18;
     /// The day you put on the recruit's offer (target) stands.
-    pub const DATE_STANDS: u8 = 16;
+    pub const DATE_STANDS: u8 = 19;
 }
 
 /// What leaving a word to the staff does, in an answer's words (J13): who
@@ -2604,17 +2606,6 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         }
         (m.answers.get(k).cloned().ok_or("No such answer.")?, m.ids.clone())
     };
-    // Your head coach's wish for your side's plan: the engine files your
-    // answer on his letter, and it may wait for you again.
-    let say = match a.act {
-        act::HIS_WAY => Some(side::Say::HisWay),
-        act::MAKE_CASE => Some(side::Say::Case),
-        act::KEEP_MINE => Some(side::Say::Keep),
-        _ => None,
-    };
-    if let Some(say) = say {
-        return side::answer(w, a.target, say).map(|_| ());
-    }
     let lift = |w: &mut World, pid: u32, mood: f32, trust: f32| {
         if let Some(i) = views::person_index(w, pid) {
             let coach = w.career.as_ref().map(|c| c.coach as u32);
@@ -2628,6 +2619,11 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
     let mut contacts: Vec<(u8, u32, &str)> = Vec::new();
     let mut list: Vec<u32> = Vec::new();
     match a.act {
+        // Your head coach's wish for your side's plan: the engine files your
+        // answer on his letter, and it may wait for you again.
+        act::HIS_WAY => return side::answer(w, a.target, side::Say::HisWay).map(|_| ()),
+        act::MAKE_CASE => return side::answer(w, a.target, side::Say::Case).map(|_| ()),
+        act::KEEP_MINE => return side::answer(w, a.target, side::Say::Keep).map(|_| ()),
         act::CALL => {
             lift(w, a.target, 0.08, 0.03);
             contacts.push((0, a.target, "Call"));
