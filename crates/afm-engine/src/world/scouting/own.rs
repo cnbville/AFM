@@ -20,6 +20,7 @@ use crate::attributes::Attr;
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness, Weekday};
 use crate::positions::{Position, overall_for};
 use crate::rng::{Rng, clamp};
+use crate::training::sports::Sport;
 use crate::world::folk::Team;
 use crate::world::pro::scouts::{self, Role, Scout};
 use crate::world::season::{key_normal, key_uniform};
@@ -2589,14 +2590,22 @@ pub fn talk_of(w: &World, id: u32) -> Option<u8> {
 
 // --- SK22: the athletes in your building ----------------------------------------------------
 
-/// A sport and the football spot it feeds.
-pub const SPORTS: [(&str, Position, &[Attr]); 6] = [
-    ("Soccer", Position::K, &[Attr::KickPower, Attr::ShortKickAccuracy, Attr::Stamina]),
-    ("Basketball", Position::TE, &[Attr::Jumping, Attr::BodyControl, Attr::Catching]),
-    ("Wrestling", Position::IOL, &[Attr::Strength, Attr::LowerBody, Attr::Balance, Attr::HandUse]),
-    ("Track (sprints)", Position::CB, &[Attr::Speed, Attr::Acceleration]),
-    ("Baseball", Position::QB, &[Attr::ArmStrength, Attr::QuickRelease, Attr::BallTracking]),
-    ("Track (throws)", Position::DT, &[Attr::Strength, Attr::LowerBody, Attr::Flexibility]),
+/// A sport, the football spot it feeds, what it built, and the sport he
+/// keeps playing beside football (`training::sports`). A soccer player who
+/// comes out gives soccer up: it is a fall sport in most states, football's
+/// own season.
+pub const SPORTS: [(&str, Position, &[Attr], Option<Sport>); 6] = [
+    ("Soccer", Position::K, &[Attr::KickPower, Attr::ShortKickAccuracy, Attr::Stamina], None),
+    ("Basketball", Position::TE, &[Attr::Jumping, Attr::BodyControl, Attr::Catching], Some(Sport::Basketball)),
+    (
+        "Wrestling",
+        Position::IOL,
+        &[Attr::Strength, Attr::LowerBody, Attr::Balance, Attr::HandUse],
+        Some(Sport::Wrestling),
+    ),
+    ("Track (sprints)", Position::CB, &[Attr::Speed, Attr::Acceleration], Some(Sport::Track)),
+    ("Baseball", Position::QB, &[Attr::ArmStrength, Attr::QuickRelease, Attr::BallTracking], Some(Sport::Baseball)),
+    ("Track (throws)", Position::DT, &[Attr::Strength, Attr::LowerBody, Attr::Flexibility], Some(Sport::Throws)),
 ];
 
 /// An athlete in your building who doesn't play football: drawn by key from
@@ -2709,7 +2718,17 @@ pub(crate) fn ai_athletes(w: &mut World) {
         }
     }
     for (h, a) in adds {
-        w.add_athlete(h, &a.name, a.ethnicity, a.class_of, a.key, a.pos, SPORTS[a.sport].2, (a.truth - 10.0) / 3.0);
+        w.add_athlete(
+            h,
+            &a.name,
+            a.ethnicity,
+            a.class_of,
+            a.key,
+            a.pos,
+            SPORTS[a.sport].2,
+            (a.truth - 10.0) / 3.0,
+            SPORTS[a.sport].3,
+        );
     }
 }
 
@@ -2735,7 +2754,17 @@ pub fn recruit_athlete(w: &mut World, key: u64) -> Result<String, String> {
         w.scouting.own.athletes.push(AthleteTalk { key, date: d, yes: false, id: None, name, sport });
         return Ok(format!("{} thanks you and sticks with {}.", a.name, crate::text::lower(SPORTS[a.sport].0)));
     }
-    let i = w.add_athlete(h, &a.name, a.ethnicity, a.class_of, key, a.pos, SPORTS[a.sport].2, (a.truth - 10.0) / 3.0);
+    let i = w.add_athlete(
+        h,
+        &a.name,
+        a.ethnicity,
+        a.class_of,
+        key,
+        a.pos,
+        SPORTS[a.sport].2,
+        (a.truth - 10.0) / 3.0,
+        SPORTS[a.sport].3,
+    );
     let id = w.people[i].player.id;
     let (name, sport) = (a.name.clone(), SPORTS[a.sport].0.to_string());
     w.scouting.own.athletes.push(AthleteTalk { key, date: d, yes: true, id: Some(id), name, sport });

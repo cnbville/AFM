@@ -674,8 +674,8 @@ fn letter(w: &mut World, prog: usize, d: Date, staff: &[Personnel], week: &Week,
             });
         }
         let told = r.why.iter().any(|x| matches!(x, projection::Why::Sport(_)));
-        if !told && let Some(s) = crate::training::offseason::other_sport(&p.player) {
-            said.push(format!("He plays {} too.", s.name()));
+        if !told && let Some(does) = p.sports.does() {
+            said.push(format!("He {does} too."));
         }
         if let Some(t) = &notes[k] {
             said.push(t.clone());
