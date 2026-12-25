@@ -16,6 +16,8 @@ use crate::game::playbook::{Backfield, Personnel, PlayKind, RunConcept, Set};
 use crate::game::sim::InjuryKind;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::world::data::Division;
+use crate::world::progress;
 use crate::world::{Stage, World};
 use std::collections::{BTreeMap, HashMap};
 
@@ -537,6 +539,10 @@ pub struct SeatTraining {
     /// part (`SeatTraining::weak`).
     #[serde(default)]
     pub healing: std::collections::BTreeMap<u32, Healing>,
+    /// College careers an injury ended or is about to end, and each young
+    /// player's concussions (`world::career_end`).
+    #[serde(default)]
+    pub ends: crate::world::career_end::CareerEnds,
     /// The day `healing` last let go of parts long since sound. Working
     /// memory only, never saved.
     #[serde(skip)]
@@ -1763,6 +1769,9 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         .iter()
         .map(|&i| (crate::world::grades::year_now(w, &w.people[i]), crate::world::grades::first_term(w, &w.people[i])))
         .collect();
+    let season = crate::world::grades::academic_season(w);
+    let division = w.people.get(st.roster.first().copied().unwrap_or(0));
+    let division = division.and_then(|p| p.college).map(|c| w.programs[c].division);
     for (k, &i) in st.roster.iter().enumerate() {
         let id = w.people[i].player.id;
         if grind < 0.0 {
@@ -1771,36 +1780,46 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         let p = &mut w.people[i];
         p.mood = (p.mood + room).clamp(-1.0, 1.0);
         // The same men the practice screen lists, by his transcript.
-        if hall != 0.0 && study_flag(st.tier, crate::world::grades::gpa(p), years[k].0, years[k].1) {
+        if hall != 0.0 && study_flag(st.tier, division, season, crate::world::grades::gpa(p), years[k].0, years[k].1) {
             p.bg.gpa = clamp(p.bg.gpa + 0.003 * hall, 0.0, 4.0);
         }
     }
 }
 
 /// The level's real academic eligibility line (update 3, F12): a high
-/// schooler's 2.0; in college the NCAA's, the freshman's 2.3 core average,
-/// then progress toward a degree at 90%, 95% and 100% of a 2.0 (1.8, 1.9,
-/// 2.0) in his second, third and later years. `year` is his year in school
+/// schooler's 2.0; in college his division's, the freshman's core average
+/// (Division I's 2.3, Division II's 2.2, the NAIA's 2.3, a 2.0 where no
+/// association asks one), then its line after each year
+/// (`progress::line_after`: Division I's progress toward a degree at 90%,
+/// 95% and 100% of a 2.0, so 1.8, 1.9 and 2.0). `season` is the academic
+/// year in progress, by its fall, and `year` is his year in school
 /// in the academic year in progress (`grades::year_now`, 1 for a first-year
 /// man): the NCAA reads years enrolled, so a year he sat (a redshirt, a
 /// transfer's sit) moves him on as a year he played does. Before, it read
 /// his seasons played, so a redshirt sophomore met a freshman's line. Study
 /// hall and the practice screen flag the players under it, and every
 /// college player in his first term.
-pub fn eligibility_line(tier: Tier, year: i32) -> f64 {
-    match (tier, year) {
-        (Tier::High, _) => 2.0,
-        (_, ..=1) => 2.3,
-        (_, 2) => 1.8,
-        (_, 3) => 1.9,
-        _ => 2.0,
+pub fn eligibility_line(tier: Tier, division: Option<Division>, season: i32, year: i32) -> f64 {
+    let Some(d) = division.filter(|_| tier == Tier::College) else { return 2.0 };
+    match year {
+        ..=1 => match d {
+            Division::FBS | Division::FCS | Division::NAIA => 2.3,
+            Division::D2 => 2.2,
+            Division::D3 | Division::JUCO => 2.0,
+        },
+        // Where the association asked nothing after his first year (the NAIA
+        // before 2022) his school's good standing did.
+        _ => match progress::line_after(d, season - 1, year - 1) {
+            x if x > 0.0 => x,
+            _ => progress::GOOD_STANDING,
+        },
     }
 }
 
 /// Whether study hall flags him (update 3, F12; TR14): under his line, or a
 /// college man in his first term on campus (`grades::first_term`).
-pub fn study_flag(tier: Tier, gpa: f64, year: i32, first_term: bool) -> bool {
-    tier != Tier::Pro && (gpa < eligibility_line(tier, year) || (tier == Tier::College && first_term))
+pub fn study_flag(tier: Tier, division: Option<Division>, season: i32, gpa: f64, year: i32, first_term: bool) -> bool {
+    tier != Tier::Pro && (gpa < eligibility_line(tier, division, season, year) || (tier == Tier::College && first_term))
 }
 
 /// A week's minutes in the periods `f` picks.

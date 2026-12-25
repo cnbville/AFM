@@ -688,6 +688,7 @@ const I = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   fwd: '<path d="M9 5l7 7-7 7"/>',
   ffwd: '<path d="M4 6l6 6-6 6M12 6l6 6-6 6"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
   team: '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',
   recruit: '<path d="M4 20V6l8-3 8 3v14M9 20v-6h6v6M8 9h.01M16 9h.01"/>',
   money: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9v6M18 9v6"/>',
@@ -753,9 +754,9 @@ function frame(content, crumb) {
         <nav class="crumb" aria-label="Where you are">${crumb || ""}</nav>
         <div class="search"><span class="sicon">${icon("search")}</span><input id="q" placeholder="Search anything" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></div>
         <button class="st-icon-btn nb-toggle" data-act="notebook" title="Notebook: your own notes, in categories, beside any screen" aria-label="Notebook" aria-pressed="${typeof NOTEBOOK !== "undefined" && NOTEBOOK.open}">${icon("notebook")}</button>
-        <div class="datebox" data-act="stopcard" title="This stop's card"><b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small></div>
+        <div class="datebox" data-act="stopcard" title="This stop's card">${S.going ? goingHtml() : `<b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small>`}</div>
         <button class="st-btn primary continue ${S.busy ? "busy" : ""}" data-act="continue" title="Continue to the next stop (space)">${S.busy ? "Playing…" : "Continue"}</button>
-        <button class="st-btn glass for-you ${S.busy ? "busy" : ""}" data-act="foryou" title="${esc(forYouTitle(st))}" aria-label="Next for you">${icon("ffwd")}<span>Next for you</span></button>
+        ${S.going ? stopHtml() : `<button class="st-btn glass for-you ${S.busy ? "busy" : ""}" data-act="foryou" title="${esc(forYouTitle(st))}" aria-label="Next for you">${icon("ffwd")}<span>Next for you</span></button>`}
         ${S.busy ? '<div class="progress"><i></i></div>' : ""}
       </header>
       ${pinnedHtml(st)}
@@ -771,6 +772,43 @@ function forYouTitle(st) {
   const n = st && st.for_you;
   const to = n ? `, ${n.when}: ${n.what}` : "";
   return `Next for you: play on to the next thing that is yours${to}. Anything new of yours stops it sooner (Shift+Space).`;
+}
+
+// A long press of Next for you under way (`S.going`, set by `contRun`): the
+// top bar shows the day it is on and the stops it played, and the button
+// ends it at the stop it has reached (Shift+Space again does too).
+function goingHtml() {
+  const g = S.going;
+  return `<b>${esc(g.clock)}</b><small>${g.passed} quiet stop${g.passed === 1 ? "" : "s"} played</small>`;
+}
+function stopHtml() {
+  const on = !S.going.stop;
+  return `<button class="st-btn glass for-you ${on ? "" : "busy"}" data-act="gearstop" title="Stop at the stop it has reached (Shift+Space)" aria-label="Stop here">${icon("stop")}<span>${on ? "Stop here" : "Stopping…"}</span></button>`;
+}
+function goingPaint() {
+  const d = $(".topbar .datebox");
+  if (d) d.innerHTML = goingHtml();
+  const b = $(".topbar .for-you");
+  if (b && (b.dataset.act !== "gearstop" || S.going.stop)) b.outerHTML = stopHtml();
+}
+// Plays a press of Next for you a slice at a time: the game answers `going`
+// with the clock until something is yours, or you stop it.
+async function contRun(args) {
+  let r = await api("continue", { ...args, run: "start" });
+  S.going = null;
+  try {
+    while (r.going) {
+      S.going = { clock: r.clock, passed: r.passed, stop: !!(S.going && S.going.stop) };
+      goingPaint();
+      r = await api("continue", { until: "yours", run: S.going.stop ? "stop" : "on" });
+    }
+  } finally { S.going = null; }
+  return r;
+}
+function gearStop() {
+  if (!S.going || S.going.stop) return;
+  S.going.stop = true;
+  goingPaint();
 }
 
 // What needs you sits under Continue (topic 1; the open-decisions list,
@@ -1341,7 +1379,9 @@ function autosaveSee(r) {
   if (AUTO.state === "saving") AUTO.poll = setTimeout(autosaveTick, 4000);
 }
 async function autosaveTick() {
-  if (AUTO.ticking || !(S.status && (S.status.mine || S.status.you)) || outside(S.route)) return;
+  // Not between two slices of a long Next for you: the days would wait for
+  // the file. The next tick after it asks again.
+  if (AUTO.ticking || S.busy || !(S.status && (S.status.mine || S.status.you)) || outside(S.route)) return;
   AUTO.ticking = true;
   try { autosaveSee(await api("autosave_tick")); } catch (e) { /* the next tick tries again */ } finally { AUTO.ticking = false; }
 }
@@ -1369,7 +1409,7 @@ async function cont(args = {}) {
   document.documentElement.classList.add("running");
   const from = S.route;
   try {
-    const r = await api("continue", args);
+    const r = args.until ? await contRun(args) : await api("continue", args);
     S.status = r.status;
     S.busy = false;
     document.documentElement.classList.remove("running");
@@ -1405,6 +1445,8 @@ async function cont(args = {}) {
         if (S.route.screen === "home") render(); else go("home", {}, { root: true });
         slStop(r.story);
       }
+      // The morning after your game opens its page.
+      else if (r.after && !moved) go("gameday", { tab: r.after.tab });
       else render();
     }
     if (typeof showReveals === "function") showReveals(r.status && r.status.reveals);
@@ -1520,6 +1562,7 @@ async function appAct(d, el, ev) {
     case "continue": cont(); break;
     case "needdismiss": await needDismiss(d, el); break;
     case "foryou": cont({ until: "yours" }); break;
+    case "gearstop": gearStop(); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
     case "navsec": navToggle(d.sec); break;
     case "save": {
@@ -1599,7 +1642,7 @@ document.addEventListener("keydown", (ev) => {
   // ⌘S saves, as the sidebar's Save game does; ⇧⌘S saves as a new save.
   if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s" && inCareer) { ev.preventDefault(); const b = $('[data-act="save"]'); if (b) { b.dataset.as = ev.shiftKey ? "1" : ""; b.click(); } return; }
   // Space is Continue; Shift+Space is its second gear, Next for you.
-  if (ev.key === " " && ev.target === document.body && inCareer && !document.querySelector(".overlay, .letter-room, .st-moment.fixed")) { ev.preventDefault(); cont(ev.shiftKey ? { until: "yours" } : {}); return; }
+  if (ev.key === " " && ev.target === document.body && inCareer && !document.querySelector(".overlay, .letter-room, .st-moment.fixed")) { ev.preventDefault(); if (ev.shiftKey && S.going) gearStop(); else cont(ev.shiftKey ? { until: "yours" } : {}); return; }
   // Option+arrows move by a word inside a text field on a Mac.
   if (ev.altKey && !typing && ev.key === "ArrowLeft" && inCareer) goBack();
   if (ev.altKey && !typing && ev.key === "ArrowRight" && inCareer) goFwd();

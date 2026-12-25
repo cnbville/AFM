@@ -3,7 +3,8 @@
 //! door. The report's five: the team talk, film hours left, the plan's
 //! parts not yet looked at, game rules still on "Staff" and a wet sheet
 //! never opened. It is not the list of what needs you (`needs`): nothing
-//! on it stops Continue, and it never repeats "Next for you" (`for_you`).
+//! on it stops Continue. One lever has a stop of "Next for you" behind it:
+//! the plan, until it is checked or handed over (`for_you::plan_here`).
 //!
 //! A lever goes when you use it or hand it to your staff for the week;
 //! one you leave to your staff on purpose can come off the row for the
@@ -25,7 +26,7 @@ use crate::Reply;
 
 pub const TALK: u8 = 0;
 pub const FILM: u8 = 1;
-pub const PLAN: u8 = 2;
+pub const PLAN: u8 = plans::PLAN_LEVER;
 pub const RULES: u8 = 3;
 pub const WET_SHEET: u8 = 4;
 

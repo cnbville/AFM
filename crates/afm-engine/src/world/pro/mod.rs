@@ -1511,6 +1511,11 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             // In season, each Tuesday: injured players to reserve.
             if d >= y.cutdown.date && d.weekday() == crate::calendar::Weekday::Tue && d <= y.super_bowl {
                 super::clock::timed("pro heal", || heal_week(w));
+                // Each front office looks at where its season stands again.
+                if w.nfl_season.as_ref().is_some_and(|s| s.year == w.year && s.started) {
+                    super::nfl_year::read_now(w);
+                    office::course_week(w, d);
+                }
             }
             // The league's rulings on their days, and a week served each
             // Tuesday (section 6).

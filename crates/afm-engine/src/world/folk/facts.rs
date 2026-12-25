@@ -424,7 +424,9 @@ pub fn due(w: &World, team: Team) -> Vec<(Date, String)> {
             v.push((y.spring_semester, "Spring semester classes start: grades and study hall".into()));
             v.push((y.spring_practice.0, "Spring practice opens (15 sessions)".into()));
             v.push((y.spring_game, "The spring game".into()));
-            v.push((y.junior_days.0, "Junior days: juniors on campus".into()));
+            for (first, _) in crate::calendar::junior_spans(w.calendar_division(), y.season) {
+                v.push((first, "Junior days: juniors on campus".into()));
+            }
             v.push((y.portal_open, "The January transfer window opens".into()));
             v.push((y.spring_term_end, "Spring term ends: eligibility is checked".into()));
             v.push((y.official_visits_from, "Official visit season opens".into()));
@@ -688,27 +690,32 @@ pub fn fresh_game(w: &World, team: Team) -> Option<(bool, i32, i32, Team)> {
     (date.days_to(w.today) <= GAME_FRESH_DAYS).then_some(game)
 }
 
-/// Your team's record this season from the games kept whole.
+/// A team's record this season, from the world's own results: every game it
+/// has played, whoever coached it, so a coach hired in October knows the
+/// record he took over. None played yet (or last season's results still on
+/// the books) reads 0-0.
 pub fn record_now(w: &World, team: Team) -> (u32, u32) {
-    let (k, i) = team.parts();
-    let start = match team.level() {
-        Level::Nfl => w.dates.preseason[2].add(3),
-        _ => w.dates.fall_camp,
-    };
-    let mut r = (0, 0);
-    for g in w
-        .seat_games
-        .iter()
-        .filter(|g| g.date >= start && g.teams.contains(&i) && (k == "nfl") == (g.level == Level::Nfl))
-    {
-        let side = if g.teams[0] == i { 0 } else { 1 };
-        if g.stats.score[side] > g.stats.score[1 - side] {
-            r.0 += 1;
-        } else {
-            r.1 += 1;
-        }
+    match team {
+        Team::College(p) => w
+            .college
+            .as_ref()
+            .filter(|c| c.year == w.year)
+            .and_then(|c| c.results.get(p))
+            .map_or((0, 0), |r| (r.wins, r.losses)),
+        Team::Nfl(t) => w
+            .nfl_season
+            .as_ref()
+            .filter(|s| s.year == w.year)
+            .map_or((0, 0), |s| (s.wins.get(t).copied().unwrap_or(0), s.losses.get(t).copied().unwrap_or(0))),
+        Team::High(h) => w.hs_season.as_ref().and_then(|s| s.results.get(h)).map_or((0, 0), |r| (r.wins, r.losses)),
+        Team::Other(f) => w
+            .others
+            .live
+            .iter()
+            .filter(|l| l.year == w.year)
+            .find_map(|l| l.table.iter().find(|r| r.fr as usize == f))
+            .map_or((0, 0), |r| (r.w.into(), r.l.into())),
     }
-    r
 }
 
 /// A state's name from its postal code.

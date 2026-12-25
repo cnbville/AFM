@@ -1441,10 +1441,12 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         // competition. A redshirt is decided now; whether the season counts
         // is settled when it ends, by the games he played (the 2018 rule).
         p.cal.academic_sit = academic_sit;
-        // From 2026-27 Division I has no redshirts (five years to play five,
-        // S11): every year on the roster counts, settled January 2.
-        let five = p.stage == Stage::College
-            && super::eligibility::five_in_five(year as i32, programs[p.college.unwrap_or(0)].division);
+        // Under the five-year model (S11) there are no redshirts: every year
+        // on the roster counts, settled January 2. Division III has none
+        // either, but a year sat for grades or a transfer stays uncounted.
+        let college = (p.stage == Stage::College).then(|| programs[p.college.unwrap_or(0)].division);
+        let every = college.is_some_and(|d| super::eligibility::every_year_counts(year as i32, d));
+        let five = college.is_some_and(|d| super::eligibility::five_in_five(year as i32, d));
         if five {
             // The season counts for him from today, as every reader of
             // `count_pending` takes it (the class plan, the portal's
@@ -1454,7 +1456,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             // read as having a year left.
             p.cal.count_pending = true;
         } else if p.stage == Stage::College && !academic_sit {
-            if role == PlayingTime::Redshirt {
+            if role == PlayingTime::Redshirt && !every {
                 p.redshirt_used = true;
             } else {
                 p.cal.count_pending = true;

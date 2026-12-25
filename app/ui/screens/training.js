@@ -1436,7 +1436,7 @@ function squadCols(view, x) {
     Depth: [name, pos, cls, { k: "depth", t: "Depth", tip: "His place at his position on game day: opens his spot on the depth chart", v: (r) => (r.depth == null ? 99 : -r.depth), f: (r) => (r.depth ? linkTo("depth", { tab: SQ_BOARD[r.group] || "Offense", pid: r.id }, r.depth === 1 ? "<b>1st</b>" : r.depth === 2 ? "2nd" : r.depth === 3 ? "3rd" : r.depth + "th") : '<span class="muted">-</span>') }, { k: "role", t: "Practice role", l: true }, { k: "last_role", t: "Last season", l: true, f: (r) => esc(trCap(r.last_role || "")) }, ovr, { k: "grade_words", t: "Practice grades", l: true, v: (r) => r.grade }],
     Contract: pro
       ? [name, pos, { k: "age", t: "Age" }, { k: "class", t: "Experience", l: true, v: (r) => classRank(r.class) }, { k: "apy", t: "A year", f: (r) => money(r.apy) }, { k: "through", t: "Through" }, { k: "accrued", t: "Accrued seasons" }, ovr, { k: "deal", t: "New deal", l: true, tip: "Talk terms before he reaches the market", v: (r) => (r.deal ? 1 : 0), f: (r) => (r.deal ? moveBtn({ k: "deal", t: r.deal }, { id: r.id, name: r.name }, "st-btn small glass") : '<span class="muted">-</span>') }]
-      : [name, pos, cls, { k: "age", t: "Age" }, { k: "years_left", t: x.tier === "hs" ? "Years left" : "Seasons left", tip: x.tier === "hs" ? "School years before he graduates" : "Seasons of eligibility left to play" }, { k: "redshirt", t: "Redshirt", l: true, hide: x.tier === "hs", f: (r) => (r.redshirt ? "Used" : '<span class="muted">Available</span>'), v: (r) => (r.redshirt ? 1 : 0) }, { k: "rs", t: "This season", l: true, hide: x.tier === "hs", tip: x.rs_rule === "five" ? "Five years to play five seasons from 2026: Division I has no redshirts any more." : x.rs_rule === "four" ? "Redshirt him or play him. From 2018 a redshirt may play four games and keep his year." : "Redshirt him or play him: one game and his season counts.", v: (r) => (r.rs ? r.rs.games : -1), f: sqRedshirt }, { k: "offers", t: "College offers", hide: x.tier !== "hs", f: (r) => (r.offers ? linkTo("player", { id: r.id, tab: "Recruiting" }, String(r.offers)) : '<span class="muted">0</span>') }, { k: "stars", t: "★", f: (r) => (r.stars ? "★".repeat(r.stars) : '<span class="muted">-</span>') }],
+      : [name, pos, cls, { k: "age", t: "Age" }, { k: "years_left", t: x.tier === "hs" ? "Years left" : "Seasons left", tip: x.tier === "hs" ? "School years before he graduates" : "Seasons of eligibility left to play" }, { k: "redshirt", t: "Redshirt", l: true, hide: x.tier === "hs", f: (r) => (r.redshirt ? "Used" : '<span class="muted">Available</span>'), v: (r) => (r.redshirt ? 1 : 0) }, { k: "rs", t: "This season", l: true, hide: x.tier === "hs", tip: x.rs_rule, v: (r) => (r.rs ? r.rs.games : -1), f: sqRedshirt }, { k: "offers", t: "College offers", hide: x.tier !== "hs", f: (r) => (r.offers ? linkTo("player", { id: r.id, tab: "Recruiting" }, String(r.offers)) : '<span class="muted">0</span>') }, { k: "stars", t: "★", f: (r) => (r.stars ? "★".repeat(r.stars) : '<span class="muted">-</span>') }],
     Draft: x.draft
       ? [name, pos, cls,
           { k: "d_status", t: "Draft status", l: true, v: (r) => r.d_group, f: (r) => (r.d_status ? esc(r.d_status) : '<span class="muted">Not eligible yet</span>') },
@@ -1463,9 +1463,9 @@ function trTeamCol(sq) {
 function sqRedshirt(r) {
   const s = r.rs;
   if (!s) return '<span class="muted">-</span>';
-  const games = s.four ? `${s.games} of 4 games` : trPlural(s.games, "game");
+  const games = s.free ? `${s.games} of ${s.free} games` : trPlural(s.games, "game");
   const now = s.on ? "Redshirting" : "Playing";
-  const btn = s.can ? " " + moveBtn({ k: "redshirt", t: s.on ? "Play him" : "Redshirt him", on: !s.on, games: s.games, four: s.four }, { id: r.id, name: r.name }, "st-btn small glass") : "";
+  const btn = s.can ? " " + moveBtn({ k: "redshirt", t: s.on ? "Play him" : "Redshirt him", on: !s.on, games: s.games, free: s.free }, { id: r.id, name: r.name }, "st-btn small glass") : "";
   return `${now} <small class="muted" ${s.why ? `title="${esc(s.why)}"` : ""}>${games}</small>${btn}`;
 }
 screens.roster = async (a) => {

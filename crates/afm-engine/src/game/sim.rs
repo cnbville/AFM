@@ -760,6 +760,10 @@ pub enum FoulKind {
     /// the snapper in any kick formation; 15 yards and an automatic first
     /// down.
     RoughingSnapper,
+    /// A low block the season's rules don't allow (option offense OP1,
+    /// `option::low_block_ok`): 15 yards at every level, marked off as an
+    /// illegal block.
+    BelowWaist,
 }
 
 impl FoulKind {
@@ -790,6 +794,7 @@ impl FoulKind {
             FoulKind::RunningIntoKicker => "running into the kicker",
             FoulKind::RoughingKicker => "roughing the kicker",
             FoulKind::RoughingSnapper => "roughing the snapper",
+            FoulKind::BelowWaist => "illegal block below the waist",
         }
     }
     /// A personal foul: a hit the league office reviews for a fine, and
@@ -1107,6 +1112,8 @@ pub const PLANT_INJURIES: [(InjuryKind, f64); 19] = game_part(2);
 /// A collision's injury chance at a force of 1,700 and a share of 1
 /// (`Sim::injury_check`): the rate trial 9 finding 13 set for tackles alone.
 pub const HIT_RATE: f64 = 0.022;
+/// Seconds between a defender's tries at the carrier.
+pub const TRY_GAP: f64 = 0.7;
 /// Each collision's part in the game's injuries (engine gaps item 1), on
 /// its force. Tackles alone carried every one before, so backs took 35% of
 /// the injuries and offensive linemen 0.2% (real about 8% and 18%,
@@ -1383,6 +1390,12 @@ pub struct Notes {
     /// Laterals thrown on the play (engine gaps item 16).
     #[serde(default)]
     pub laterals: u8,
+    /// Low blocks thrown on the play and the men they put down
+    /// (`option::cut`).
+    #[serde(default)]
+    pub cuts: u8,
+    #[serde(default)]
+    pub cut_down: u8,
     /// Each pass rusher's first contact with a blocker (id, seconds after
     /// the snap): what the Data section reads as his get-off.
     #[serde(default)]
@@ -1879,6 +1892,10 @@ pub struct Sim<'a> {
     pub read_key: Option<usize>,
     pub read_sit: bool,
     pub read_at: f64,
+    /// The triple option or the midline as it runs (`option`).
+    pub opt: Option<super::option::OptionPlay>,
+    /// The low blocks open to this snap's offense (`option::cut`).
+    pub cuts: Option<super::option::Cuts>,
     /// On an RPO: the defender in conflict the quarterback reads
     /// (`scrimmage::rpo_plan`), whom the blocking leaves to the read, and
     /// whether his plan is to fit the run rather than stay under the throw.
@@ -2384,7 +2401,7 @@ const SPACE_SHUFFLE: (f64, f64) = (3.0, 0.5);
 const SPACE_BEHIND: f64 = 0.5;
 
 /// From 0 at `lo` to 1 at `hi`, flat past either end.
-fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
+pub(super) fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
     clamp((v - lo) / (hi - lo), 0.0, 1.0)
 }
 
@@ -2581,8 +2598,8 @@ pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// tackler's block at that moment: free, on a block he isn't winning (w at
 /// 0 or below), and winning it at w up to 0.3, up to 0.6 and past it (read
 /// by `match_check` with `AFM_RUNDIAG`; lane SF3). A play a flag later wipes
-/// out counts too. The play log's blocks can't tell this: a block on record
-/// may have been picked up after the hit.
+/// out counts too. The play log's blocks can't tell this: the man on record
+/// in a block may have been put down in it before he got up for the hit.
 pub static FIRST_TACKLE_BLOCK: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
 
 /// Turns on the tackle debug counts (`FALL_NEAR`, `FIGHT_LEN`); `match_check`
@@ -3226,7 +3243,18 @@ impl<'a> Sim<'a> {
         true
     }
 
+    /// Whether a blocker can still take `d`: on his feet, and not in on the
+    /// tackle already (minor bug 404). A man with his arms round the runner
+    /// is past blocking. Only `engaged` was asked, which a free tackler never
+    /// is, so a blocker went to him on one run in six and left the next man
+    /// coming alone. Whether he is in a block already is the caller's test: a
+    /// double team goes to a man who is.
+    pub fn blockable(&self, d: usize) -> bool {
+        self.agents[d].up(self.t) && !self.fight.contains(&d)
+    }
+
     pub fn engage(&mut self, b: usize, d: usize, pass: bool) {
+        debug_assert!(!self.fight.contains(&d), "a block on a man already making the tackle");
         if self.agents[d].engaged.is_some() {
             // Help on a block already going: a double team.
             let k = self.agents[d].engaged.unwrap();
@@ -4861,7 +4889,7 @@ impl<'a> Sim<'a> {
             let d = &self.agents[i];
             // His last try is tested first: every test before a draw is
             // pure, so their order changes nothing.
-            if d.side == c_side || !d.up(t) || self.fight.contains(&i) || t - d.last_try < 0.7 {
+            if d.side == c_side || !d.up(t) || self.fight.contains(&i) || t - d.last_try < TRY_GAP {
                 continue;
             }
             let free_reach = if d.engaged.is_none() && in_space { self.open_reach } else { 1.6 };

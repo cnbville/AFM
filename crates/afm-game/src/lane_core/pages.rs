@@ -649,7 +649,7 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
         let line = match h {
             Some(h)
                 if h.playing_time == afm_engine::player::PlayingTime::Redshirt
-                    && !afm_engine::world::eligibility::five_in_five(year, division) =>
+                    && !afm_engine::world::eligibility::every_year_counts(year, division) =>
             {
                 "Redshirt year: practiced, no games"
             }
@@ -976,6 +976,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["key_mental"] = json!(mental);
     v["fit"] = json!(position_fit(w, k));
     v["seasons"] = json!(seasons(w, k));
+    if let Some(c) = p.pro.as_deref() {
+        v["pro"]["finance"] = super::player_money::profile(w, k, c, p.stage);
+    }
     v["game_logs"] = json!(logs);
     v["splits"] = json!(splits);
     v["honors"] = json!(honors);

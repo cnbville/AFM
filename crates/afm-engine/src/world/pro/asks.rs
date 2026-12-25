@@ -227,9 +227,10 @@ fn may_ask(w: &World, t: usize, i: usize, d: Date) -> bool {
         && c.seasons.iter().any(|s| s.team == Some(t) && s.games > 0 && (s.year < w.year))
 }
 
-/// Whether his deal can be traded this year: as in every trade, not one he
-/// signed this league year, so a man who chose to stay in March doesn't ask
-/// out in May. A rookie deal and a tag, which he didn't choose, can.
+/// Whether he may ask out of his deal this year: not one he signed this
+/// league year, so a man who chose to stay in March doesn't ask out in May,
+/// though his club may trade him from camp on (`bargain::settled`). A rookie
+/// deal and a tag, which he didn't choose, can.
 fn tradable(k: &money::Contract, year: i32) -> bool {
     k.signed < year || matches!(k.kind, money::Kind::Rookie | money::Kind::Franchise | money::Kind::Transition)
 }

@@ -1613,6 +1613,7 @@ fn motion_of(s: &str) -> Motion {
     match s {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,
@@ -1965,7 +1966,7 @@ fn design_to_json(d: &Design) -> Value {
         "backfield": backfield_name(d.formation.backfield),
         "set": d.formation.set.name(),
         "strength": if d.formation.strength < 0.0 { "right" } else { "left" },
-        "motion": match d.formation.motion { Motion::None => "none", Motion::Jet => "jet", Motion::Orbit => "orbit", Motion::Across => "across", Motion::Shift => "shift" },
+        "motion": match d.formation.motion { Motion::None => "none", Motion::Jet => "jet", Motion::Orbit => "orbit", Motion::Across => "across", Motion::Shift => "shift", Motion::Tail => "tail" },
         "routes": d.routes.iter().map(|(r, rt)| json!({ "role": role_name(*r), "route": rt.name(), "depth": rt.depth() })).collect::<Vec<_>>(),
         "reads": d.reads.iter().map(|r| role_name(*r)).collect::<Vec<_>>(),
         "protection": protection_name(d.protection),
@@ -2211,7 +2212,7 @@ pub(crate) fn squad(w: &World) -> Reply {
             if p.stage == Stage::College
                 && let Ok(r) = afm_engine::world::front_office::redshirt::read(w, id)
             {
-                v["rs"] = json!({ "on": r.redshirt, "games": r.games, "four": r.four, "can": r.can.is_ok(), "why": r.can.err() });
+                v["rs"] = json!({ "on": r.redshirt, "games": r.games, "free": r.free, "can": r.can.is_ok(), "why": r.can.err() });
             }
             v["years_left"] = json!(match p.stage {
                 Stage::College => Some(afm_engine::world::eligibility::seasons_left(
@@ -2232,12 +2233,28 @@ pub(crate) fn squad(w: &World) -> Reply {
         json!({ "team": team_brief(w, t), "tier": tier_name(st.tier), "rows": rows.into_iter().map(|x| x.1).collect::<Vec<_>>(),
             "qf": crate::quick_filter::catalog(prod.as_ref().map(|x| x.words.as_str())),
             // The redshirt rule this season at your division (minor bug B10).
-            "rs_rule": match t {
-                TeamRef::College(j) if afm_engine::world::eligibility::five_in_five(w.year, w.programs[j].division) => "five",
-                _ if w.rules.four_game_redshirt => "four",
-                _ => "one",
-            } }),
+            "rs_rule": redshirt_rule(w, t) }),
     )
+}
+
+/// The redshirt rule at your division this season, in words.
+fn redshirt_rule(w: &World, t: TeamRef) -> String {
+    use afm_engine::world::eligibility as el;
+    let TeamRef::College(j) = t else { return String::new() };
+    let d = w.programs[j].division;
+    if el::five_in_five(w.year, d) {
+        return "Five years to play five seasons: no redshirts any more.".into();
+    }
+    if el::every_year_counts(w.year, d) {
+        return "Division III has no redshirts: a season he practices in counts.".into();
+    }
+    match (el::free_games(w.year, d, true), el::free_games(w.year, d, false)) {
+        (0, _) => "Redshirt him or play him: one game and his season counts.".into(),
+        (n, 0) => format!(
+            "Redshirt him or play him. In his first year a redshirt may play {n} games and keep his year; after it one game and his season counts."
+        ),
+        (n, _) => format!("Redshirt him or play him. A redshirt may play {n} games and keep his year."),
+    }
 }
 
 // ---------- the depth chart as formation boards ----------
