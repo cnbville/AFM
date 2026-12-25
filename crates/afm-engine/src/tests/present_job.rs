@@ -2,12 +2,12 @@
 //! (`staff::lately`): the seasons that got him the job are in his standing
 //! from then on, and don't sell him to the next school a year later. And a
 //! head coach answers a bigger program on the pull and his makeup, as any
-//! coach does.
+//! coach does, but seldom leaves the chair in his first year there.
 
 use crate::world::coach::{Employer, Role, Seen};
 use crate::world::data::Division;
 use crate::world::program::ProgramSeason;
-use crate::world::staff::{Opening, employer_prestige, hotness, lately, leave, weigh_offer};
+use crate::world::staff::{Interest, Opening, employer_prestige, hotness, interest, lately, leave, weigh_offer};
 use crate::world::{World, WorldOptions};
 
 fn tiny() -> World {
@@ -94,4 +94,25 @@ fn a_small_program_s_head_coach_takes_a_top_program_s_call() {
     let o = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
     let yes = (0..2000).filter(|_| weigh_offer(&mut w, c, o).is_some()).count() as f64 / 2000.0;
     assert!(yes > 0.75, "{yes}");
+}
+
+#[test]
+fn a_head_coach_in_his_first_year_takes_a_bigger_step_to_call_away() {
+    let mut w = tiny();
+    // How much bigger a program has to be for a search to read its job as
+    // a step up for him.
+    let mut step = |first: i32| {
+        let c = after_three(&mut w, first);
+        let Employer::College(from) = w.coaches[c].job.unwrap().employer else { unreachable!() };
+        let to = (0..w.programs.len()).find(|&p| p != from && w.programs[p].division == Division::FBS).unwrap();
+        let e = Employer::College(to);
+        w.programs[from].prestige = 0.3;
+        (0..70).map(|k| 0.01 * k as f64).find(|by| {
+            w.programs[to].prestige = 0.3 + by;
+            let o = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
+            interest(&w, c, o) == Interest::StepUp
+        })
+    };
+    let (settled, first_year) = (step(2034).unwrap(), step(2036).unwrap());
+    assert!(first_year > settled + 0.04, "{settled} {first_year}");
 }

@@ -240,31 +240,43 @@ fn form_by(w: &World, c: usize, reader: Seen) -> f64 {
     if last.shows >= reader.shows { 1.0 } else { last.shows / reader.shows }
 }
 
+/// The last season booked at an employer: none for another league's club,
+/// whose seasons nobody reads against expectation.
+fn booked(w: &World, e: Employer) -> Option<i32> {
+    match e {
+        Employer::College(p) => w.programs[p].seasons.last().map(|s| s.year),
+        Employer::HighSchool(h) => w.high_schools[h].seasons.last().map(|s| s.year),
+        Employer::Nfl(_) => w.nfl_seasons.last().map(|s| s.year),
+        Employer::Other(_) => None,
+    }
+}
+
+/// How many seasons he has coached in the job he holds, the last one booked
+/// among them: 0 until his first is over. None for a man out of work and in
+/// another league.
+fn seasons_here(w: &World, c: usize) -> Option<usize> {
+    let job = w.coaches[c].job?;
+    Some((booked(w, job.employer)? - job.first_season() + 1).max(0) as usize)
+}
+
 /// His results against expectation over the last three seasons booked, the
 /// newest first, as a search counts them: what he has done lately in the
 /// job he holds. The seasons before it got him the job and are in his
 /// standing; counted again, the year that made a man a head coach in
 /// December sold him to the next school a year later. A man between jobs
 /// shows his last results where they fall, so two seasons out he has one of
-/// the three left. 0 for a season with none, and for another league's,
-/// which nobody reads against expectation.
+/// the three left. 0 for a season with none, and for another league's.
 pub(crate) fn lately(w: &World, c: usize) -> [f64; 3] {
     let co = &w.coaches[c];
-    let booked = |e: Employer| match e {
-        Employer::College(p) => w.programs[p].seasons.last().map(|s| s.year),
-        Employer::HighSchool(h) => w.high_schools[h].seasons.last().map(|s| s.year),
-        Employer::Nfl(_) => w.nfl_seasons.last().map(|s| s.year),
-        Employer::Other(_) => None,
-    };
     // How many of his newest results count, and how many seasons were
     // booked after the newest.
     let (count, since) = match co.job {
-        Some(job) => (booked(job.employer).map_or(0, |y| y - job.first_season() + 1), 0),
+        Some(_) => (seasons_here(w, c).unwrap_or(0), 0),
         None if co.junior_now().is_some() => (3, 0),
-        None => (3, co.history.iter().rev().find_map(|s| Some(booked(s.employer)? - s.to)).unwrap_or(0)),
+        None => (3, co.history.iter().rev().find_map(|s| Some(booked(w, s.employer)? - s.to)).unwrap_or(0)),
     };
     let mut seen = [0.0; 3];
-    for (r, at) in co.recent.iter().rev().take(count.max(0) as usize).zip(since.max(0) as usize..3) {
+    for (r, at) in co.recent.iter().rev().take(count).zip(since.max(0) as usize..3) {
         seen[at] = *r;
     }
     seen
@@ -1357,6 +1369,16 @@ enum Eye {
 /// confirmed).
 const STAFF_SEAT: f64 = 0.025;
 
+/// What his first year in the chair weighs against another job for a head
+/// coach: a year ago he signed a class, hired a staff and gave them all his
+/// word, and the price of getting him out of his deal is at its highest.
+/// Every search knows it, so few call. Real FBS head coaches who won in
+/// their first season left for another FBS head job half as often as
+/// settled men off the same record (6 of 135 in 2010-2025, where the settled
+/// men's rates give 11.5). Proposed, not confirmed: sized on three full-size
+/// winters (`docs/trials/head-coach-careers.md`).
+const FIRST_YEAR: f64 = 0.10;
+
 /// The parts of the pull of opening `o` at `offer` for man `c` in `job`
 /// (11.13), as `eye` reads them, and where the money's part is among them.
 /// A search sees the job against his own by level, prestige, rung and pay,
@@ -1445,6 +1467,10 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
         && let Employer::College(p) = job.employer
     {
         parts.push((-0.03 * young_core(w, p), String::new()));
+    }
+    // His first year in the chair.
+    if in_chair && o.employer != job.employer && seasons_here(w, c).is_some_and(|n| n <= 1) {
+        parts.push((-FIRST_YEAR, String::new()));
     }
     let tenure = (w.year - job.since).clamp(0, 12) as f64;
     if let Employer::HighSchool(h) = job.employer
