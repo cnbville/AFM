@@ -12,7 +12,7 @@
 use super::World;
 use super::coach::Group;
 use super::season::{key_normal, key_uniform};
-use super::systems::{FRONTS, Kind, OFFENSES, SHELLS};
+use super::systems::{FRONTS, Kind, OFFENSES, PerSystem, SHELLS, SLOTS};
 use crate::calendar::Level;
 use crate::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
 use crate::game::{GameTeam, OffScheme, Shell};
@@ -32,15 +32,14 @@ fn firmness(w: &World, head: usize) -> Firm {
     }
 }
 
-/// The slot he knows best in a kind and whether it stands clear of the
-/// rest (a real leaning, not a coin flip).
-fn leaning(know: &[f64; 11], r: std::ops::Range<usize>) -> Option<usize> {
-    let start = r.start;
-    let mut v: Vec<(usize, f64)> = r.map(|s| (s, know[s])).collect();
+/// The common system he knows best in a kind and whether it stands clear
+/// of the rest (a real leaning, not a coin flip).
+fn leaning(know: &PerSystem, kind: Kind) -> Option<usize> {
+    let mut v: Vec<(usize, f64)> = kind.common().iter().enumerate().map(|(i, &s)| (i, know[s])).collect();
     v.sort_by(|a, b| b.1.total_cmp(&a.1));
     let (best, k) = v[0];
     let next = v.get(1).map_or(0.0, |x| x.1);
-    (k >= 0.8 && k - next >= 0.15).then_some(best - start)
+    (k >= 0.8 && k - next >= 0.15).then_some(best)
 }
 
 /// An AI head coach's guidelines from his own leanings: the systems he
@@ -56,10 +55,19 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
     let know = &c.systems.know;
     let mut g = Guidelines::default();
     let college = level != Level::Nfl;
-    if let Some(o) = leaning(know, 0..5) {
+    // A man from the option runs it where the school lets him, and holds
+    // his staff to it whatever his nature: it is why he was hired (option
+    // offense OP2).
+    let option = level == Level::College && super::option_staff::wants_it(w, h);
+    // An academy's head coach from the defense leaves the offense to the
+    // option's men.
+    let theirs = level == Level::College && super::option_staff::leaves_it(w, h);
+    if option {
+        g.system = Want::new(OffScheme::Option, Firm::Firm);
+    } else if let Some(o) = leaning(know, Kind::Offense).filter(|_| !theirs) {
         g.system = Want::new(OFFENSES[o], firm);
     }
-    if let Some(f) = leaning(know, 5..7) {
+    if let Some(f) = leaning(know, Kind::Front) {
         let nickel = college
             && matches!(c.came_up, Group::DB | Group::LB)
             && key_uniform(0x4250 ^ (w.year as u64 / 4), id) < if level == Level::HighSchool { 0.35 } else { 0.25 };
@@ -73,7 +81,7 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
             firm,
         );
     }
-    if let Some(s) = leaning(know, 7..11) {
+    if let Some(s) = leaning(know, Kind::Shell) {
         g.man = Want::new(guide::habit_man(SHELLS[s]), firm);
     }
     // His nature: an aggressive head coach wants more pressure, a careful
@@ -84,7 +92,8 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
     }
     // A line or backs coach by background wants to run it; a quarterback
     // or receivers coach to throw it.
-    let best_off = (0..5).max_by(|&a, &b| know[a].total_cmp(&know[b])).map_or(OffScheme::WestCoast, |o| OFFENSES[o]);
+    let best = (0..Kind::Offense.common().len()).max_by(|&a, &b| know[a].total_cmp(&know[b]));
+    let best_off = if option { OffScheme::Option } else { best.map_or(OffScheme::WestCoast, |o| OFFENSES[o]) };
     let own_run = 1.0 - guide::habit_pass(college, best_off, 10.0);
     let lean = match c.came_up {
         Group::OL | Group::RB => Some(0.05),
@@ -92,9 +101,11 @@ pub fn head_guidelines(w: &World, head: Option<usize>, level: Level) -> Guidelin
         _ => None,
     };
     if let Some(l) = lean {
-        g.run = Want::new(clamp(own_run + l + 0.02 * key_normal(0x7255, id), 0.25, 0.65), firm);
+        let most = if option { 0.9 } else { 0.65 };
+        g.run = Want::new(clamp(own_run + l + 0.02 * key_normal(0x7255, id), 0.25, most), firm);
     }
-    if matches!(best_off, OffScheme::AirRaid | OffScheme::SpreadOption)
+    if !theirs
+        && matches!(best_off, OffScheme::AirRaid | OffScheme::SpreadOption)
         && know[OFFENSES.iter().position(|&o| o == best_off).unwrap_or(0)] >= 0.85
     {
         g.pace = Want::new(if key_uniform(0x9ACE, id) < 0.2 { Pace::NoHuddle } else { Pace::Mixed }, firm);
@@ -145,13 +156,17 @@ pub(crate) fn team_guidelines(
 }
 
 /// What a level's football allows (the Identity board's own rule): the
-/// wing-T is a high school offense, and a pro team's base front has four
-/// or more in the box, not a nickel front.
+/// wing-T is a high school offense, no pro staff runs the triple option,
+/// and a pro team's base front has four or more in the box, not a nickel
+/// front.
 pub fn fit_level(mut g: Guidelines, level: Level) -> Guidelines {
-    if level != Level::HighSchool && g.system.to == Some(OffScheme::WingT) {
+    let pro = matches!(level, Level::Nfl | Level::Other);
+    if level != Level::HighSchool && g.system.to == Some(OffScheme::WingT)
+        || pro && g.system.to == Some(OffScheme::Option)
+    {
         g.system = Want::default();
     }
-    if matches!(level, Level::Nfl | Level::Other) && g.front.to.is_some_and(|b| b.nickel_base()) {
+    if pro && g.front.to.is_some_and(|b| b.nickel_base()) {
         g.front = Want::default();
     }
     g
@@ -231,14 +246,11 @@ pub(crate) fn install_wanted(g: &Guidelines, kind: Kind, i: usize) -> bool {
 /// Your high school's systems: what your guidelines ask for (a lean or
 /// firm one), else what the staff knows best.
 pub(crate) fn wanted_install(g: &Guidelines, mut inst: super::systems::Installed) -> super::systems::Installed {
-    for (kind, n) in [(Kind::Offense, OFFENSES.len()), (Kind::Front, FRONTS.len()), (Kind::Shell, SHELLS.len())] {
+    for kind in Kind::ALL {
+        let n = kind.slots().len();
         let best = (0..n).max_by(|&a, &b| install_bonus(g, kind, a).total_cmp(&install_bonus(g, kind, b)));
         if let Some(i) = best.filter(|&i| install_wanted(g, kind, i)) {
-            match kind {
-                Kind::Offense => inst.off = i,
-                Kind::Front => inst.front = i,
-                Kind::Shell => inst.shell = i,
-            }
+            inst.put(kind, i);
         }
     }
     inst
@@ -254,7 +266,7 @@ pub(crate) fn nfl_bonus(g: &Guidelines, kind: Kind, i: usize) -> f64 {
 /// the installed coverage family, blended with the family the man-coverage
 /// guideline moves him toward by the share of snaps it moves.
 fn man_fit(w: &World, dc: Option<usize>, shell: Shell, g: &Guidelines) -> f64 {
-    let know = dc.map_or([0.8; 11], |c| w.coaches[c].systems.know);
+    let know = dc.map_or([0.8; SLOTS], |c| w.coaches[c].systems.know);
     let inst = SHELLS.iter().position(|&s| s == shell).unwrap_or(0);
     let own = know[7 + inst];
     let fit = |k: f64| 0.7 + 0.3 * k;

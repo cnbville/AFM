@@ -753,7 +753,7 @@ fn mix(a: u64, b: u64) -> u64 {
     x ^ (x >> 31)
 }
 
-fn uniform(a: u64, b: u64) -> f64 {
+pub(super) fn uniform(a: u64, b: u64) -> f64 {
     (mix(a, b) >> 11) as f64 / (1u64 << 53) as f64
 }
 
@@ -831,7 +831,8 @@ fn draw(seed: u64, state: usize, code: &str, town: Option<&TownNormals>, d: Date
     };
     let temperature = low + (high - low) * shape + anomaly;
     let wet_day = uniform(key ^ 0x7A1, day) < wet;
-    // A wet day is wet for part of it: about 55% chance of rain in a 3-hour window.
+    // A wet day is wet for part of it: about 55% chance of rain in a 3-hour
+    // window (when in it: `sky::game_sky`).
     let raining = wet_day && uniform(key ^ 0x7A2, day * 24 + hour as u64) < 0.55;
     let snow = raining && temperature < 34.0;
     let rain = raining && !snow;
@@ -854,15 +855,6 @@ fn draw(seed: u64, state: usize, code: &str, town: Option<&TownNormals>, d: Date
 /// Indoor venues: no weather.
 pub fn indoors() -> Weather {
     Weather { temperature: 70.0, dew_point: 50.0, wind: 0.0, ..Weather::default() }
-}
-
-/// Minutes a game is held for lightning under each level's rule (A37): play
-/// stops for 30 minutes after each strike within 8 miles, and the clock
-/// restarts with every new strike (NCAA and NFHS; the NFL follows the same
-/// 30-minute rule). Proposed, not confirmed: strikes per storm.
-pub fn lightning_delay(seed: u64, key: u64) -> u32 {
-    let restarts = (uniform(seed ^ 0x11, key) * 3.0) as u32;
-    30 + restarts * (10 + (uniform(seed ^ 0x12, key) * 20.0) as u32)
 }
 
 #[cfg(test)]

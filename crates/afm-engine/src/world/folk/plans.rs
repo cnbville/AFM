@@ -248,7 +248,9 @@ pub fn tell_ahead(w: &mut World, id: u32, plan: &PlanRead) -> Option<usize> {
 /// "next year" is the one he comes for, his second or sophomore year the
 /// one after it. A year further off can't be held from the day he comes.
 fn first_season(plan: &PlanRead) -> Option<PlanRead> {
-    let said = format!(" {} ", plan.words.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " "));
+    // Lowered only to match words.
+    let low = plan.words.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " ");
+    let said = format!(" {low} ");
     let has = |v: &[&str]| v.iter().any(|x| said.contains(&format!(" {x} ")));
     if has(&["junior year", "senior year", "third year", "year three", "year 3", "fourth year", "year four", "year 4"])
     {

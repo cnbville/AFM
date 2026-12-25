@@ -124,7 +124,7 @@ fn the(w: &World, e: Employer) -> String {
 /// What he did before, in a sentence.
 fn before(w: &World, him: usize, e: Employer) -> String {
     let co = &w.coaches[him];
-    let last = co.name.split_whitespace().last().unwrap_or_default();
+    let last = crate::world::names::surname_of(&co.name);
     match co.history.last() {
         Some(s) if s.employer == e && s.role == Role::HeadCoach => format!("{last} was already running the team."),
         Some(s) if s.employer == e => format!("{last} was our {}.", s.role.name()),

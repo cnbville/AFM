@@ -17,7 +17,7 @@ use afm_engine::world::World;
 use afm_engine::world::coach::{Group, Role};
 use afm_engine::world::folk::cast::{self, CastRef};
 use afm_engine::world::folk::persona::{Them, office};
-use afm_engine::world::folk::rules::RuleKind;
+use afm_engine::world::folk::rules::{Broke, Response, RuleKind};
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
 use afm_engine::world::folk::{self as folk, Team, bar_goals, boss, facts, juniors, network, staffing, ties};
@@ -32,7 +32,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 51] = [
+const COMMANDS: [&str; 52] = [
     "people_agenda",
     "people_call_family",
     "people_sitdown",
@@ -55,6 +55,7 @@ const COMMANDS: [&str; 51] = [
     "people_room",
     "people_rules",
     "people_rules_set",
+    "people_reinstate",
     "people_council",
     "people_council_meet",
     "people_position_meet",
@@ -309,6 +310,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_room" => Ok(room(w)),
         "people_rules" => Ok(rules(w)),
         "people_rules_set" => rules_set(w, args),
+        // A man you suspended indefinitely, back before his court day.
+        "people_reinstate" => (|| {
+            let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
+            let mut v = rules(w);
+            v["said"] = json!(said);
+            Ok(v)
+        })(),
         "people_council" => (|| {
             let ids: Vec<u32> = args
                 .get("ids")
@@ -551,6 +559,11 @@ fn warmth_words(t: f32) -> &'static str {
     }
 }
 
+/// Whether someone in a scene is your own coach.
+fn is_you(w: &World, who: &Who) -> bool {
+    matches!(who, Who::Coach(c) if afm_engine::world::stories::seat_coach(w) == Some(*c))
+}
+
 fn who_json(w: &World, who: &Who) -> Value {
     match who {
         Who::Player(id) => match folk::person(w, *id) {
@@ -587,7 +600,8 @@ fn scene_brief(w: &World, s: &Scene) -> Value {
         "handed": s.handed,
         "hand": { "tone": folk::handoff::label(w, s).0, "label": folk::handoff::label(w, s).1 },
         "outcome": s.outcome,
-        "who": s.who.iter().take(4).map(|x| who_json(w, x)).collect::<Vec<_>>(),
+        // Scenes filed by older versions can hold your own coach.
+        "who": s.who.iter().filter(|x| !is_you(w, x)).take(4).map(|x| who_json(w, x)).collect::<Vec<_>>(),
     })
 }
 
@@ -1220,21 +1234,39 @@ fn rules(w: &World) -> Value {
         .iter()
         .filter_map(|&id| folk::person(w, id).map(|i| json!({ "id": id, "link": folk::player_link(w, i) })))
         .collect();
+    // Rulings on team rules and on arrests, in one list.
     let rulings: Vec<Value> = book
-        .rulings
+        .answers()
         .iter()
         .rev()
         .take(60)
         .map(|r| {
+            let (rule, held) = match r.over {
+                Broke::Rule(kind) => (kind.name().to_string(), 0),
+                Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
+                Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
+            };
+            let mut response = r.response.words(level);
+            if held > 0 {
+                let games = afm_engine::world::news::count(held as u32, "game");
+                response.push_str(&match r.response {
+                    Response::Reinstate => format!(" after {games}"),
+                    _ => format!(" ({games} already sat)"),
+                });
+            }
             json!({
                 "date": date_text(r.date),
                 "who": folk::person(w, r.id).map_or_else(|| "A former player".to_string(), |i| folk::player_link(w, i)),
-                "rule": r.kind.name(),
-                "response": r.response.words(level),
+                "rule": rule,
+                "response": response,
                 "star": r.star,
             })
         })
         .collect();
+    // The rulings still to make: a rule broken, an arrest, a court day.
+    let mut open: Vec<&Scene> = w.folk.scenes.iter().filter(|s| !s.done && folk::rules::unruled(w, s)).collect();
+    open.sort_by_key(|s| (s.date, s.id));
+    let waiting: Vec<Value> = open.iter().map(|s| scene_brief(w, s)).collect();
     let out: Vec<Value> = w
         .folk
         .out
@@ -1244,7 +1276,20 @@ fn rules(w: &World) -> Value {
             // Your men only: a league's sit goes with a man who left
             // (sanity check J4); one in the portal is still yours, marked.
             folk::person(w, x.0).filter(|&i| folk::leaving::on_books(w, i, team)).map(|i| {
-                json!({ "link": folk::player_link(w, i), "through": date_text(x.1), "why": x.2, "portal": w.people[i].cal.portal.is_some() })
+                let until = folk::arrests::open_ended(w, &x.2);
+                // A man held for your ruling: the meeting to rule in.
+                let scene = w.folk.scenes.iter().find(|s| s.a == x.0 as u64 && folk::arrests::is_held(w, s));
+                json!({
+                    "id": x.0,
+                    "link": folk::player_link(w, i),
+                    // No last day while he is out until someone decides.
+                    "through": until.is_none().then(|| date_text(x.1)),
+                    "why": x.2,
+                    "until": until.filter(|_| x.2 != folk::arrests::HELD),
+                    "back": folk::arrests::can_return(w, x.0).is_ok(),
+                    "scene": scene.map(|s| s.id),
+                    "portal": w.people[i].cal.portal.is_some(),
+                })
             })
         })
         .collect();
@@ -1287,6 +1332,7 @@ fn rules(w: &World) -> Value {
         "ritualsOn": level != Level::HighSchool,
         "council": council,
         "rulings": rulings,
+        "waiting": waiting,
         "out": out,
         "trouble": folk::rules::trouble_factor(w),
     })

@@ -95,8 +95,10 @@ fn league_games_follow_the_real_year() {
     };
     assert_eq!(acc.len(), 17);
     assert_eq!(eight(&w, 2026), ["Boston College", "Clemson", "Florida State", "Georgia Tech", "North Carolina"]);
-    // From 2027 one of the 17 plays eight, a different one each year.
-    let turns: Vec<Vec<String>> = (2027..2044).map(|y| eight(&w, y)).collect();
+    // Clemson's published 2027 has eight. From then on one of the 17 plays
+    // eight, a different one each year.
+    assert_eq!(eight(&w, 2027), ["Clemson"]);
+    let turns: Vec<Vec<String>> = (2028..2045).map(|y| eight(&w, y)).collect();
     assert!(turns.iter().all(|t| t.len() == 1));
     assert_eq!(turns.iter().flatten().collect::<std::collections::BTreeSet<_>>().len(), 17);
 }

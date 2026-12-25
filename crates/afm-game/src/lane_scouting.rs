@@ -806,7 +806,7 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
         "academics": academics,
         "tests": tests,
         "history": history,
-        "stories": p.notes.iter().rev().take(12).collect::<Vec<_>>(),
+        "stories": crate::views::story_lines(p, 12),
         "voices": voices,
         "board": {
             "rank": our_rank.map(|r| r + 1),

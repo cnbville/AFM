@@ -1813,6 +1813,39 @@ pub fn reasons(w: &World, id: u32) -> Vec<(Date, String, f32)> {
     v
 }
 
+/// What a player holds against his head coach most since `from`, as a
+/// reporter could write it: the heaviest of his dated reasons the coach
+/// answers for. His life away from football, his injuries and his own
+/// arrests are not the coach's doing and never count.
+pub fn holds(w: &World, id: u32, from: Date) -> Option<&'static str> {
+    let k = super::person(w, id).map_or(1.0, |i| crate::world::departments::clinic_for(w, i)) as f32;
+    let notes = &w.folk.moods.iter().find(|x| x.0 == id)?.1;
+    notes
+        .iter()
+        .filter(|x| x.0 >= from && x.2 < 0)
+        .filter_map(|&(d, r, v)| {
+            let words = match Reason::from_u8(r) {
+                Reason::PromiseBroken | Reason::PlanBroken | Reason::LieSeen | Reason::RecruitLie => {
+                    "what they were told is not what happened"
+                }
+                Reason::TeamTalk | Reason::FirstMeeting | Reason::PositionRoom | Reason::Leaders => {
+                    "what the head coach said to them in meetings"
+                }
+                Reason::Discipline => "how the head coach handles discipline",
+                Reason::FriendLeft | Reason::CoachLeft | Reason::CoachLetGo => "the people who are gone",
+                Reason::Practice => "how hard the practice weeks are",
+                Reason::OpenQuestion => "questions the head coach never answered",
+                Reason::Benched => "who was benched",
+                Reason::Room => "what went on in the locker room",
+                _ => return None,
+            };
+            Some((words, left(r, v, d.days_to(w.today), k)))
+        })
+        .filter(|x| x.1 <= -0.02)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|x| x.0)
+}
+
 /// His dated reasons still felt, newest first, in words.
 pub fn dated(w: &World, id: u32) -> Vec<(Date, String, f32)> {
     let today = w.today;
@@ -2331,7 +2364,7 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     {
         let n = &w.coaches[o].name;
         f.set("old", n.clone());
-        f.set("old_last", n.split_whitespace().last().unwrap_or(n).to_string());
+        f.set("old_last", crate::world::names::surname_of(n).to_string());
     }
     let exit_key = leaving.key().filter(|_| exit && point.is_none() && !asked && !came);
     let line = match (&point, stance, exit_key) {
