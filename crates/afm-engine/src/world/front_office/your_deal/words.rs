@@ -13,9 +13,13 @@ use crate::world::folk::{Team, bar_goals};
 /// How often what you see is what he means.
 const HONEST_TELL: f64 = 0.75;
 
-fn pick<'a>(w: &World, what: u64, salt: u64, list: &[&'a str]) -> &'a str {
-    let k = (draw(w, 0x50 + what, salt) * list.len() as f64) as usize;
-    list[k.min(list.len() - 1)]
+/// One of his lines: one you haven't had from him at this table, or else the
+/// one you had longest ago. `at` is the round he last said it in.
+fn pick<'a>(w: &World, what: u64, salt: u64, list: &[&'a str], at: impl Fn(&str) -> Option<usize>) -> &'a str {
+    let oldest = list.iter().map(|x| at(x)).min().flatten();
+    let from: Vec<&'a str> = list.iter().copied().filter(|x| at(x) == oldest).collect();
+    let k = (draw(w, 0x50 + what, salt) * from.len() as f64) as usize;
+    from[k.min(from.len() - 1)]
 }
 
 /// A count of years: "one year", "six years".
@@ -142,19 +146,27 @@ pub fn changes(from: &Package, to: &Package, e: Employer) -> Vec<String> {
 }
 
 /// Why he can't do a term, in his job's words.
-fn reason(w: &World, t: Term, ask: &Package, e: Employer, role: Role, salt: u64) -> String {
-    let nfl = matches!(e, Employer::Nfl(_) | Employer::Other(_));
-    let school = matches!(e, Employer::HighSchool(_));
-    let assistant = role != Role::HeadCoach;
-    let s = |l: &[&'static str]| pick(w, 7, salt ^ t as u64, l).to_string();
+fn reason(w: &World, table: &Table, t: Term, ask: &Package, salt: u64) -> String {
+    let nfl = matches!(table.employer, Employer::Nfl(_) | Employer::Other(_));
+    let school = matches!(table.employer, Employer::HighSchool(_));
+    let assistant = table.role != Role::HeadCoach;
+    // At your own job he talks to a man he knows.
+    let home = table.why != Why::Job;
+    let s = |l: &[&'static str]| pick(w, 7, salt ^ t as u64, l, |x| table.said_at(x)).to_string();
     match t {
         Term::Salary if assistant => s(&[
             "The pay comes from upstairs, and they gave me a ceiling for this chair.",
             "I can't pay one assistant that and look the others in the eye.",
+            "I'd be taking it from somebody else on this staff.",
+        ]),
+        Term::Salary if nfl && home => s(&[
+            "I know what this league pays, and I'm not setting the market.",
+            "I've counted what you did for us. It's in the number already.",
         ]),
         Term::Salary if nfl => s(&[
             "I know what this league pays, and I'm not setting the market.",
             "That's what you get once you've won here.",
+            "I'm paying for what you do here, not for what you did before.",
         ]),
         Term::Salary => s(&[
             "I'd have to explain that pay to the board, and I can't.",
@@ -163,11 +175,24 @@ fn reason(w: &World, t: Term, ask: &Package, e: Employer, role: Role, salt: u64)
         ]),
         Term::Years => {
             let n = years_said(ask.years);
-            if nfl || assistant {
-                format!("I don't sign anyone for {n} before I've seen them work here.")
+            let said = |x: &str| x.replace("{n}", &n).replace("{N}", &crate::text::upper_first(&n));
+            let lines = if !(nfl || assistant) {
+                [
+                    "Nobody on the board will sign {n}. Win, and we'll add them as we go.",
+                    "{N} on paper is {n} I have to pay for if it goes wrong.",
+                ]
+            } else if home {
+                [
+                    "I'm not ready to go to {n}. Show me a good season first.",
+                    "{N} is further than I look ahead with anybody.",
+                ]
             } else {
-                format!("Nobody on the board will sign {n}. Win, and we'll add them as we go.")
-            }
+                [
+                    "I don't sign anyone for {n} before I've seen them work here.",
+                    "{N} is a long time to be wrong about somebody I've never worked with.",
+                ]
+            };
+            said(pick(w, 7, salt ^ t as u64, &lines, |x| table.said_at(&said(x))))
         }
         Term::Buyout => s(&[
             "I've watched schools pay men for years not to coach. I'm not signing up for all of it.",
@@ -223,7 +248,7 @@ pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round
     let school = matches!(t.employer, Employer::HighSchool(_));
     let warm = man.warmth >= 13.0 && man.temper < 14.0;
     let hard = man.temper >= 14.0;
-    let s = |what: u64, l: &[&'static str]| pick(w, what, salt, l).to_string();
+    let s = |what: u64, l: &[&'static str]| pick(w, what, salt, l, |x| t.said_at(x)).to_string();
     let home = t.why != Why::Job;
     let given: Vec<Term> = Term::ALL.into_iter().filter(|&x| next.better(x, was) > 1e-6).collect();
     let gave_up = Term::ALL.into_iter().any(|x| ask.better(x, was) < -1e-6);
@@ -234,7 +259,9 @@ pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round
         .filter(|x| refused.contains(x))
         .or_else(|| refused.iter().copied().find(|x| *x != Term::Salary))
         .or_else(|| refused.first().copied());
-    let why = no.map(|x| reason(w, x, ask, t.employer, t.role, salt));
+    let why = no.map(|x| reason(w, t, x, ask, salt));
+    // The ask he has just said no to, put up again.
+    let again = t.rounds.last().is_some_and(|x| x.answer == Answer::Held && x.asked == *ask);
     let mut out: Vec<String> = Vec::new();
     match answer {
         Answer::Yes => {
@@ -269,7 +296,9 @@ pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round
             }
         }
         Answer::Held => {
-            if let Some(x) = why {
+            if again {
+                out.push(s(10, &["You asked me that already.", "The same ask gets the same answer, Coach."]));
+            } else if let Some(x) = why {
                 out.push(x);
             }
             if !last {
@@ -329,6 +358,7 @@ pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round
 /// left; sometimes it's only how he sits.
 pub(super) fn tell(
     w: &World,
+    t: &Table,
     man: &Across,
     left: f64,
     answer: Answer,
@@ -336,80 +366,56 @@ pub(super) fn tell(
     salt: u64,
 ) -> String {
     let honest = draw(w, 0x61, salt) < HONEST_TELL;
+    let p = man.pro();
+    let him = |x: &str| x.replace("{He}", p.he_cap()).replace("{he}", p.he()).replace("{his}", p.his());
+    let s = |l: &[&'static str]| pick(w, 8, salt, l, |x| t.rounds.iter().rposition(|r| r.tell == him(x)));
     let line = match answer {
-        Answer::Yes => pick(w, 8, salt, &["{He} holds out {his} hand.", "{He} smiles and puts {his} hand out."]),
-        Answer::Walked => pick(
-            w,
-            8,
-            salt,
-            &["{He} has the phone in {his} hand before you reach the door.", "{He} closes the folder and stands up."],
-        ),
-        Answer::Wild => pick(
-            w,
-            8,
-            salt,
-            &["{He} laughs, then sees that you mean it.", "{He} leans back and says nothing for a while."],
-        ),
+        Answer::Yes => s(&["{He} holds out {his} hand.", "{He} smiles and puts {his} hand out."]),
+        Answer::Walked => {
+            s(&["{He} has the phone in {his} hand before you reach the door.", "{He} closes the folder and stands up."])
+        }
+        Answer::Wild => {
+            s(&["{He} laughs, then sees that you mean it.", "{He} leans back and says nothing for a while."])
+        }
         _ if last => {
             let real = if honest { !bluff } else { bluff };
             if real {
-                pick(
-                    w,
-                    8,
-                    salt,
-                    &[
-                        "{He} closes the folder and caps {his} pen.",
-                        "{He} holds your eye until you look away.",
-                        "{He} pushes {his} chair back and gets up.",
-                    ],
-                )
+                s(&[
+                    "{He} closes the folder and caps {his} pen.",
+                    "{He} holds your eye until you look away.",
+                    "{He} pushes {his} chair back and gets up.",
+                ])
             } else {
-                pick(
-                    w,
-                    8,
-                    salt,
-                    &[
-                        "{He} says it a little too fast.",
-                        "{He} looks down at {his} papers when {he} says it.",
-                        "{He} says it, but {he} makes no move to get up.",
-                    ],
-                )
+                s(&[
+                    "{He} says it a little too fast.",
+                    "{He} looks down at {his} papers when {he} says it.",
+                    "{He} says it, but {he} makes no move to get up.",
+                ])
             }
         }
         _ => {
             if (left > 0.5) == honest {
-                pick(
-                    w,
-                    8,
-                    salt,
-                    &[
-                        "{He} writes it down without stopping to think.",
-                        "{He} doesn't look at {his} notes once.",
-                        "{He} seems in no hurry to finish.",
-                    ],
-                )
+                s(&[
+                    "{He} writes it down without stopping to think.",
+                    "{He} doesn't look at {his} notes once.",
+                    "{He} seems in no hurry to finish.",
+                ])
             } else {
-                pick(
-                    w,
-                    8,
-                    salt,
-                    &[
-                        "{He} does the sum twice before {he} says it.",
-                        "{He} takes a long look at the paper first.",
-                        "{He} steps out to make a call before {he} answers.",
-                    ],
-                )
+                s(&[
+                    "{He} does the sum twice before {he} says it.",
+                    "{He} takes a long look at the paper first.",
+                    "{He} steps out to make a call before {he} answers.",
+                ])
             }
         }
     };
-    let p = man.pro();
-    line.replace("{He}", p.he_cap()).replace("{he}", p.he()).replace("{his}", p.his())
+    him(line)
 }
 
 /// His opening line, before anyone has asked for anything.
 pub fn opening(w: &World, t: &Table, man: &Across) -> String {
     let salt = super::talk::id(t);
-    let s = |l: &[&'static str]| pick(w, 9, salt, l).to_string();
+    let s = |l: &[&'static str]| pick(w, 9, salt, l, |_| None).to_string();
     let expired = "Your deal is up, and I'd like to keep going. This is what I have in mind.";
     match &t.why {
         Why::Job if matches!(t.employer, Employer::HighSchool(_)) => s(&[

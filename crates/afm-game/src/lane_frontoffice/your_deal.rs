@@ -240,7 +240,10 @@ fn table_json(w: &World, at: Which, t: &Table) -> Value {
             "family": o.family,
             "cases": super::setup::cases(w, e, true),
             "starts": market::starts_on(w, e, role).map(date_text),
-            "leaving": me.and_then(|me| deals::leaving(w, me)).map(|x| deals::exit_words(w, &x)),
+            "leaving": me.and_then(|me| deals::taking_words(w, me, e, role)),
+            "owed": me.map(|me| {
+                deals::still_owed(w, me).map(|s| deals::beside_words(w, s, t.now.salary)).collect::<Vec<_>>()
+            }),
         })),
     })
 }
@@ -681,7 +684,7 @@ fn facts_json(w: &World, me: usize, live: Option<&Live>) -> Vec<Value> {
             out.push(fact(
                 label(Term::Exit),
                 format!("{} of the rest", words::percent(k.exit_share)),
-                deals::exit_words(w, &x),
+                deals::leaving_words(w, &x),
             ));
         } else if matches!(e, Employer::College(_)) {
             out.push(fact(label(Term::Exit), "Nothing".into(), "You can take another job at no cost to it.".into()));

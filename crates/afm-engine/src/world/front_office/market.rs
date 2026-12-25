@@ -693,16 +693,18 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64, rank: us
     // What the staff says it wants from you, from the job and your ratings
     // as people around football see them (your strongest side for the job).
     let Some(y) = w.your_ability() else { return };
+    let need = || format!("they need {} and your name came up", crate::text::with_article(r.name()));
     why.push(match r {
         Role::HeadCoach => "they want your plan for the program".into(),
         Role::PositionCoach(g) if y.teaching[g as usize] >= 13.0 => {
-            format!("they like how you teach {}", g.name())
+            let name = g.name();
+            format!("they like how you teach {}{name}", if name.ends_with(" line") { "the " } else { "" })
         }
         Role::PositionCoach(_) if y.recruiting >= 13.0 => "they want a position coach who recruits".into(),
-        Role::PositionCoach(g) => format!("they need a {} and your name came up", g.coach_title()),
+        Role::PositionCoach(_) => need(),
         _ if y.scheme >= 13.0 => "they want your scheme".into(),
         _ if y.recruiting >= 13.0 => "they want a coordinator who recruits".into(),
-        _ => format!("they need an {} and your name came up", r.name()),
+        _ => need(),
     });
     if let Some((_, share)) = hazard {
         why.push(format!(

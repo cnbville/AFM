@@ -14,7 +14,7 @@ use crate::world::bar::Rung;
 use crate::world::coach::{Contract, Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::boss::{self, AskKind, GoalKind};
-use crate::world::folk::{Team, bar_goals};
+use crate::world::folk::{Team, asked, bar_goals};
 use crate::world::front_office::market;
 use crate::world::front_office::your_deal::{
     self, Answer, Package, Term, Which, Why, agent, home, kept, price, price::Price, talk, words,
@@ -66,6 +66,15 @@ fn offered(w: &mut World, e: Employer, r: Role) -> usize {
 
 fn on_table(w: &World, which: Which) -> Package {
     your_deal::table(w, which).unwrap().now
+}
+
+/// A season with games for college `p` under the deal you have today: nobody
+/// talks about a new one before that.
+fn played(w: &mut World, p: usize) {
+    let (c, from) = (me(w), kept::of(w).unwrap().from);
+    w.year = w.year.max(from);
+    w.programs[p].seasons.retain(|s| s.year < from);
+    w.programs[p].seasons.push(season(from, 8, 4, c, Post::default()));
 }
 
 /// The pay, the years, both buyouts, the offset and what goes with them are
@@ -143,6 +152,7 @@ fn he_has_a_last_number() {
         let mut last_at = None;
         for n in 0..12 {
             let Some(t) = your_deal::table(&w, which) else { break };
+            let before = t.rounds.last().map(|r| (r.said.clone(), r.tell.clone()));
             let mut ask = t.now.clone();
             ask.salary = ask.salary.max(t.first.salary) * 1.08;
             let Ok(r) = talk::step(&mut w, which, &ask, Some(Term::Salary), false) else {
@@ -151,6 +161,9 @@ fn he_has_a_last_number() {
             };
             assert!(p.cost(&r.now) <= top + 1.0, "past his limit: {r:?}");
             assert!(!r.said.is_empty() && !r.said.contains('{') && !r.tell.contains('{'), "{r:?}");
+            if let Some((said, tell)) = before {
+                assert!(said != r.said && tell != r.tell, "the same words twice running: {r:?}");
+            }
             if r.last && last_at.is_none() {
                 last_at = Some((n, r.now.salary));
             }
@@ -196,6 +209,8 @@ fn a_season_pays_what_it_reached_once() {
     if let Some(l) = w.career.as_mut().and_then(|c| c.deal.live.as_mut()) {
         l.package.roll = Some(8);
     }
+    let coming = kept::status(&w, &live, y + 1);
+    assert!(coming.iter().all(|s| s.state == "open"), "a season nobody has scheduled yet is all ahead of it");
     let through = contract(&w).through;
     w.programs[p].seasons.push(season(y, 9, 3, c, Post { bowl: true, ..Default::default() }));
     next(&mut w);
@@ -255,14 +270,23 @@ fn a_new_deal_at_home_waits_for_you() {
     assert_eq!(contract(&w).through, up.through);
 }
 
-/// You ask your boss for a new deal: a man who trusts you puts one on the
-/// table, and you can't ask again right away. Another team's offer on his
-/// desk is a table too, once a year.
+/// You ask your boss for a new deal once you have coached a game under the
+/// old one: a man who trusts you puts one on the table, and you can't ask
+/// again right away. Another team's offer on his desk is a table too, once a
+/// year.
 #[test]
 fn you_ask_for_a_new_deal_or_show_him_an_offer() {
     let mut w = seat("scholarship");
     let team = Team::seat(&w).unwrap();
+    let Team::College(p) = team else { panic!() };
     let key = boss::boss(&w, team).key();
+    let (c, y) = (me(&w), w.year);
+    w.coaches[c].job.as_mut().unwrap().first = y;
+    w.programs[p].seasons.retain(|s| s.year < y);
+    assert!(home::cant_ask(&w).is_some_and(|x| x.contains("haven't coached a game")));
+    let typed = asked::money(&w, team, AskKind::Extension, &asked::Case::default());
+    assert!(!typed.yes && typed.why == [asked::Why::TooSoon], "{typed:?}");
+    w.programs[p].seasons.push(season(y, 8, 4, c, Post::default()));
     // Three years in, not your first.
     w.folk.mine.since = Some(w.today.add(-1_100));
     let (start, mut yes, mut no) = (w.today, 0, 0);
@@ -282,7 +306,6 @@ fn you_ask_for_a_new_deal_or_show_him_an_offer() {
 
     let mut old = contract(&w);
     old.salary *= 0.6;
-    let c = me(&w);
     w.coaches[c].contract = Some(old);
     let e = Employer::College(power(&w));
     let (mut fights, mut blesses) = (0, 0);
@@ -401,7 +424,9 @@ fn an_assistant_talks_with_his_head_coach() {
     let now = on_table(&w, Which::Offer(k));
     market::accept(&mut w, k).unwrap();
     assert_eq!(contract(&w).salary, now.salary);
-    // At home the ask is his head coach's to answer.
+    // At home the ask is his head coach's to answer, once a game is played.
+    assert!(home::ask(&mut w).is_err());
+    played(&mut w, p);
     for s in 0..40 {
         w.career.as_mut().unwrap().seed = s;
         w.folk.asks.clear();
@@ -500,5 +525,4 @@ fn a_save_from_before_the_talks_loads() {
     ask.salary *= 1.05;
     talk::step(&mut w, Which::Offer(0), &ask, None, false).unwrap();
     assert!(!words::line(&t.now, e).is_empty());
-    let _ = AskKind::Extension;
 }

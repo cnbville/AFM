@@ -1272,7 +1272,7 @@ pub fn your_deal_sign(w: &World, _: &Value) -> Option<Said> {
     let t = deal::table(w, deal::Which::Home)?;
     let at = market::employer_name(w, t.employer);
     let what = if t.why == deal::Why::Tag {
-        format!("You're the {} at {at} from today, no longer the interim.", market::role_title(t.role).to_lowercase())
+        format!("You're the {} at {at} from today, no longer the interim.", t.role.name())
     } else {
         "It takes the place of the deal you have now, from today.".into()
     };
@@ -1360,14 +1360,15 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
     let cases = arrive::org_of(o.employer).map_or(Vec::new(), |at| arrive::disclose(w, at, true));
     let cases =
         if cases.is_empty() { String::new() } else { format!(" You'd take over this too: {}", cases.join(" ")) };
+    let others = if w.career.as_ref()?.market.offers.len() > 1 { " Every other offer on the table goes." } else { "" };
     said(
         format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
         match market::starts_on(w, o.employer, o.role) {
-            Some(d) => format!(
-                "You finish the school year first and start on {}. Every other offer on the table goes.{cases}",
-                date_text(d)
-            ),
-            None => format!("You leave your job today, and every other offer on the table goes.{cases}"),
+            Some(d) => format!("You finish the school year first and start on {}.{others}{cases}", date_text(d)),
+            None => match market::your_job(w) {
+                Some(j) => format!("You leave {} today.{others}{cases}", market::employer_name(w, j.employer)),
+                None => format!("You start today.{others}{cases}"),
+            },
         },
         deal_line(&t.now, t.employer),
         FINAL,

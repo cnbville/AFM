@@ -448,6 +448,7 @@ fn roads_json(w: &World) -> Value {
         "back": date_text(roads::back_on(w)),
         "posts": posts,
         "exit": exit_line(w, me),
+        "owed": owed_lines(w, me),
     })
 }
 
@@ -455,6 +456,12 @@ fn roads_json(w: &World) -> Value {
 pub(crate) fn exit_line(w: &World, me: usize) -> Option<String> {
     use afm_engine::world::staff::deals;
     deals::standing_exit(w, me).map(|x| deals::exit_words(w, x))
+}
+
+/// What the teams that let you go still pay you, a sentence each.
+pub(crate) fn owed_lines(w: &World, me: usize) -> Vec<String> {
+    use afm_engine::world::staff::deals;
+    deals::still_owed(w, me).map(|s| deals::owed_words(w, s)).collect()
 }
 
 /// Your family in brief, for Profile and the job market: your status, your

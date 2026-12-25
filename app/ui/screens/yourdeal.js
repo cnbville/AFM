@@ -12,6 +12,8 @@ GOTO.yourdeal = (a) => (a && a.team
   : [["Your contract today", "you", { tab: "Contract" }], ["Your boss", "people", { tab: "Boss" }], ["Job market", "market"]]);
 
 const ydSay = (list) => esc((list || []).join(", "));
+// A button that opens a page, for a row of buttons.
+const ydGo = (screen, args, html, cls = "glass") => `<button class="st-btn ${cls}" data-go="${screen}" data-args='${esc(JSON.stringify(args))}'>${html}</button>`;
 const ydMost = (v) => (v > 0 ? `Up to ${moneyFull(v)} a season` : "None");
 // A sum as people type it: "$6.1m", "450k", "5,650,000". A bare number under
 // a thousand is in the deal's own size: millions with a decimal point or
@@ -44,7 +46,7 @@ const ydAgain = (el) => (el.closest(".beside") ? drawBeside(true) : render(0));
 // ---------- the table ----------
 function ydTerms(x, d) {
   const on = new Set(d.draft.changed.map((c) => c[0]));
-  const head = `<tr><th class="l">Term</th><th class="l">On the table</th><th class="l">Usual for this job</th>${x.home ? '<th class="l">Your deal now</th>' : ""}${x.can_ask ? '<th class="l">Your ask</th>' : ""}</tr>`;
+  const head = `<tr><th class="l">Term</th><th class="l">On the table</th><th class="l">Usual</th>${x.home ? '<th class="l">Your deal now</th>' : ""}${x.can_ask ? '<th class="l">Your ask</th>' : ""}</tr>`;
   const ask = (t) => {
     if (!t.open) return `<span class="muted">${esc(t.fixed)}</span>`;
     const name = `aria-label="Your ask: ${esc(t.label)}"`;
@@ -61,7 +63,7 @@ function ydBonuses(x, d) {
   if (!x.bonuses.length) return "";
   const open = x.can_ask && x.terms.some((t) => t.key === "bonuses" && t.open);
   const rows = x.bonuses.map((b, i) => `<tr><td class="l wrap"><b>${esc(b.label)}</b></td><td class="num">${b.now ? moneyFull(b.now) : "Nothing"}</td><td class="num">${b.usual ? moneyFull(b.usual) : "Nothing"}</td><td class="l wrap">${esc(b.lately || "")}</td>${open ? `<td class="num"><input class="yd-sum" data-yd="bonuses" data-i="${i}" data-like="${Math.max(b.now, b.usual)}" value="${moneyFull(d.terms.bonuses[i])}" autocomplete="off" spellcheck="false" aria-label="Your ask: ${esc(b.label)}"></td>` : ""}</tr>`).join("");
-  return `<section class="panel"><h2>Bonuses <small>what a season pays on top</small></h2>${stTable('class="plain" data-key="yd-bonuses"', `<tr><th class="l">For</th><th class="num">On the table</th><th class="num">Usual for this job</th><th class="l">This team lately</th>${open ? '<th class="num">Your ask</th>' : ""}</tr>`, rows, { text: true, sort: false, find: false, cols: false })}
+  return `<section class="panel"><h2>Bonuses <small>what a season pays on top</small></h2>${stTable('class="plain" data-key="yd-bonuses"', `<tr><th class="l">For</th><th class="num">On the table</th><th class="num">Usual</th><th class="l">This team lately</th>${open ? '<th class="num">Your ask</th>' : ""}</tr>`, rows, { text: true, sort: false, find: false, cols: false })}
     ${x.bonuses.some((b) => b.ladder === 0) ? '<p class="sub">A deep run pays its biggest step, not every step on the way.</p>' : ""}</section>`;
 }
 // What he says, what you see while he says it, and your read of it.
@@ -85,8 +87,8 @@ function ydWorth(x, d) {
     ["leave", "Owed for you after a season", "if you leave; your next team pays it"],
     ["bonuses", "A season's bonuses at most", "on top of the pay"],
   ].filter(([k]) => now[k] || (ask && ask[k]));
-  const sum = (v) => moneyFull(Math.round(v / 1000) * 1000);
-  return `<h2>What it comes to</h2>${stTable('class="plain dense" data-key="yd-worth"', `<tr><th class="l"></th><th class="num">On the table</th>${ask ? '<th class="num">Your ask</th>' : ""}</tr>`, lines.map(([k, t, note]) => `<tr><td class="l wrap">${t}<small>${note}</small></td><td class="num">${sum(now[k])}</td>${ask ? `<td class="num"><b>${sum(ask[k])}</b></td>` : ""}</tr>`).join(""), { text: true, sort: false, find: false, cols: false })}`;
+  const sum = (v) => { const step = v < 1e5 ? 100 : 1000; return moneyFull(Math.round(v / step) * step); };
+  return `<h2>What it comes to</h2><dl class="ctr-list yd-list">${lines.map(([k, t, note]) => `<div><dt>${t}<small>${note}</small></dt><dd>${sum(now[k])}${ask && sum(ask[k]) !== sum(now[k]) ? `<small class="yd-asked">Your ask: ${sum(ask[k])}</small>` : ""}</dd></div>`).join("")}</dl>`;
 }
 // Your ask as it stands, and what you can do with the table.
 function ydMove(x, d) {
@@ -113,8 +115,8 @@ function ydRounds(x) {
 function ydJob(x) {
   const o = x.offer;
   if (!o) return "";
-  return `<section class="panel"><h2>The job</h2><p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}${o.leaving ? `<p class="sub">${esc(o.leaving)}</p>` : ""}
-    <div class="st-actions">${linkTo("jobpick", { index: x.k }, "What you'd walk into", "st-btn small glass")}</div></section>`;
+  return `<section class="panel"><h2>The job</h2><p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}${[o.leaving, ...(o.owed || [])].filter(Boolean).map((t) => `<p class="sub">${esc(t)}</p>`).join("")}
+    <div class="st-actions">${ydGo("jobpick", { index: x.k }, "What you'd walk into", "small glass")}</div></section>`;
 }
 function ydNoAgent(x) {
   if (x.agent) return "";
@@ -126,7 +128,7 @@ screens.yourdeal = async (a) => {
   if (!x.open) return ydClosed(x, a || {});
   delete S.keep.ydgone;
   setColors(x.team.colors);
-  title(x.home ? "Your new contract" : `The ${x.team.name} offer`);
+  title(x.home ? "Your new contract" : `${x.team.name} offer`);
   const d = ydDraft(x);
   const head = pageHead({ kicker: `${x.home ? "A new deal" : "A job offer"} · ${esc(x.line)}`, title: `${esc(x.role)}, ${teamLink(x.team)}`, sub: x.home ? "Read it, ask for what you want, and sign it when it's right." : "Everything in it is up for talk until one of you is done." });
   return `<div class="pad ydeal" data-team='${x.home ? "" : esc(JSON.stringify(x.team.ref))}'><div class="yd-head">${mark(x.team, 52)}<div class="yd-headcopy">${head}</div></div>${gotoFor("yourdeal", a)}
@@ -149,7 +151,7 @@ function ydClosed(x, a) {
 
 // ---------- your agent ----------
 function ydAgentCard(g, more = "") {
-  return `<section class="panel"><h2>Your agent</h2><div><b>${esc(g.name)}</b> <span class="muted">${esc(g.agency)}</span><p class="sub">${esc(g.known)} ${esc(g.size)}, with ${numText(g.clients)} client${g.clients === 1 ? "" : "s"}.${g.old ? " Looked after you in your playing days." : ""}${g.since ? ` With you since ${esc(g.since)}.` : ""}</p></div>${more}</section>`;
+  return `<section class="panel"><h2>Your agent</h2><div><b>${esc(g.name)}</b> <span class="muted">${esc(g.agency)}</span><p class="sub">${esc(g.known)}. ${esc(g.size)}, with ${numText(g.clients)} client${g.clients === 1 ? "" : "s"}.${g.old ? " Looked after you in your playing days." : ""}${g.since ? ` With you since ${esc(g.since)}.` : ""}</p></div>${more}</section>`;
 }
 function ydAgentList(x) {
   const rows = x.list.map((g) => `<tr><td class="l wrap"><b>${esc(g.name)}</b><small>${esc(g.agency)}</small></td><td class="l wrap">${esc(g.size)}<small>${numText(g.clients)} client${g.clients === 1 ? "" : "s"}</small></td><td class="l wrap">${esc(g.known)}${g.old ? "<small>Looked after you in your playing days.</small>" : ""}</td><td class="l wrap">${g.no ? `<small>${esc(g.no)}</small>` : `<button class="st-btn small glass" data-act="ydhire" data-id="${g.id}">Hire</button>`}</td></tr>`).join("");
@@ -157,19 +159,20 @@ function ydAgentList(x) {
 }
 
 // ---------- the Contract tab of Your career (core.js) ----------
-const YD_BIG = ["Pay", "Runs through", "Length", "If they let you go", "If you leave"];
+const YD_OWED = "If they let you go";
+const YD_BIG = ["Pay", "Runs through", "Length", YD_OWED, "If you leave"];
 async function ydContract(y) {
   const c = y.deal;
   const out = S.status && S.status.seat && S.status.seat.out_of_work;
   const list = c && !c.agent && c.agents ? await api("your_agents") : null;
   let html = "";
-  if (c && c.table) html += `<section class="panel warm"><h2>A new deal is on your table</h2><p>${esc(cap(c.table.line))}.</p><p class="sub">${c.table.agreed ? "You two shook on it. " : ""}${esc(c.table.if_nothing)}</p><div class="st-actions">${linkTo("yourdeal", {}, c.table.agreed ? "Sign it" : "Read it and answer", "st-btn primary")}</div></section>`;
+  if (c && c.table) html += `<section class="panel warm"><h2>A new deal is on your table</h2><p>${esc(cap(c.table.line))}.</p><p class="sub">${c.table.agreed ? "You two shook on it. " : ""}${esc(c.table.if_nothing)}</p><div class="st-actions">${ydGo("yourdeal", {}, c.table.agreed ? "Sign it" : "Read it and answer", "primary")}</div></section>`;
   if (c && c.facts.length) {
     const big = c.facts.filter((f) => YD_BIG.includes(f.label)).slice(0, 4), rest = c.facts.filter((f) => !big.includes(f));
     html += `<div class="panel ctr-facts yd-facts-${big.length}">${big.map((f) => ctrFact(f.label, f.value, f.note)).join("")}</div>`;
     const more = rest.map((f) => `<div><dt>${esc(f.label)}</dt><dd>${esc(f.value)}<small>${esc(f.note)}</small></dd></div>`).join("");
     const ask = c.table ? "" : c.can_ask ? '<div class="st-actions"><button class="st-btn small glass" data-act="ydopen">Ask for a new deal</button></div>' : `<p class="sub">${esc(c.why_not || "")}</p>`;
-    html += `<section class="panel"><h2>Your contract <small>your boss reads it with your results: a big sum owed buys patience</small></h2>${more ? `<dl class="ctr-list yd-list">${more}</dl>` : ""}${ask}</section>`;
+    html += `<section class="panel"><h2>Your contract${c.facts.some((f) => f.label === YD_OWED) ? " <small>your boss reads it with your results: a big sum owed buys patience</small>" : ""}</h2>${more ? `<dl class="ctr-list yd-list">${more}</dl>` : ""}${ask}</section>`;
   } else html += stEmpty("", out ? "No contract while you have no job." : "No written contract.", out ? "The next job comes with one to talk about." : "");
   const b = c && c.bonuses;
   if (b && b.rows.length) {
@@ -178,13 +181,14 @@ async function ydContract(y) {
   }
   if (c && c.agent) html += ydAgentCard(c.agent, '<div class="st-actions"><button class="st-btn small glass" data-act="yddrop">Let the agent go</button></div>');
   else if (list) html += ydAgentList(list);
+  if (y.owed.length) html += `<section class="panel"><h2>What you're still owed</h2>${y.owed.map((t) => `<p class="sub">${esc(t)}</p>`).join("")}</section>`;
   if (y.exit) html += `<section class="panel"><h2>The deal you left</h2><p class="sub">${esc(y.exit)}</p></section>`;
   if (c && c.past.length) html += `<section class="panel"><h2>Deals behind you</h2>${stTable('class="plain" data-key="yd-past"', '<tr><th class="l">Job</th><th class="l">Signed</th><th class="l">Ended</th><th class="l">The deal</th><th class="num">Bonuses paid</th></tr>', c.past.map((p) => `<tr><td class="l wrap"><b>${esc(p.team)}</b><small>${esc(p.title)}</small></td><td class="l">${esc(p.signed)}</td><td class="l">${esc(p.ended)}</td><td class="l wrap">${esc(p.line)}</td><td class="num">${p.paid ? moneyFull(p.paid) : "None"}</td></tr>`).join(""), { text: true, sort: false, find: false, cols: false })}</section>`;
   return `<div class="ctr ydeal">${html}</div>`;
 }
 
 // The way to it from your boss's page (people.js).
-const ydDoor = (d) => (!d ? "" : d.open ? linkTo("yourdeal", {}, "Read the new deal", "st-btn small glass") : d.can_ask ? '<button class="st-btn small glass" data-act="ydopen">Ask for a new deal</button>' : "");
+const ydDoor = (d) => (!d ? "" : d.open ? ydGo("yourdeal", {}, "Read the new deal", "small glass") : d.can_ask ? '<button class="st-btn small glass" data-act="ydopen">Ask for a new deal</button>' : "");
 
 // ---------- an offer's deal on its card in the job market (fo-school.js) ----------
 function ydOffer(o) {
