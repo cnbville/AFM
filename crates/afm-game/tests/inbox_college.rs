@@ -12,6 +12,7 @@ use afm_engine::world::data::Division;
 use afm_engine::world::infractions;
 use afm_engine::world::news::{Channel, NewsItem, NewsKind};
 use afm_engine::world::records::Honors;
+use afm_engine::world::yours::{self, From, Group, Letter, News, Weight};
 use afm_game::Game;
 use afm_game::views::{self, TeamRef};
 use serde_json::{Value, json};
@@ -79,12 +80,21 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
         ] {
             w.news.push(news(kind, other, sunday, &text));
         }
-        w.news.push(news(
-            NewsKind::NcaaPenalty,
-            pi,
-            monday.add(-2),
-            "The NCAA penalizes Home for a booster's payments to 3 recruits (about $90K): 6 scholarships over three seasons.",
-        ));
+        // A ruling on your program is told as the engine tells every step of
+        // a case (`infractions::heard::ruled`): your boss's letter.
+        let ruling =
+            News::new(w, "case:0:ruling", Group::Job, "The NCAA ruled on your program over a booster's payments")
+                .weight(Weight::Letter)
+                .letter(Letter {
+                    from: From::Boss,
+                    subject: "The NCAA's ruling".into(),
+                    body: vec![
+                        "The NCAA ruled on us over a booster's payments to 3 recruits.".into(),
+                        "What it costs us:".into(),
+                        "6 scholarships over three seasons.".into(),
+                    ],
+                });
+        yours::tell(w, ruling);
         let case_day = monday.add(-3);
         infractions::keep_practice(
             w,
@@ -160,8 +170,8 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
     assert!(letter["body"].to_string().contains("extension"), "{letter}");
     assert!(letter["body"].to_string().contains("assistant"), "{letter}");
 
-    // The NCAA's letter, from my athletic director.
-    let ncaa = with(&all, "NCAA penalties");
+    // The NCAA's ruling, from my athletic director.
+    let ncaa = with(&all, "The NCAA's ruling");
     assert_eq!(ncaa.len(), 1, "{all:?}");
     let letter = ok(&mut g, "letter", json!({ "id": ncaa[0]["id"] }));
     assert!(letter["body"].to_string().contains("booster's payments"), "{letter}");
