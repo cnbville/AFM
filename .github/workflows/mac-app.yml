@@ -216,7 +216,11 @@ jobs:
       group: mac-app-publish
       cancel-in-progress: false
     steps:
+      # main, not this run's own commit: a build takes hours, and a hold put in
+      # .github/app-hold while it compiled must count when it publishes.
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Move latest and the downloads page forward
         env:
           REPO: ${{ github.repository }}
