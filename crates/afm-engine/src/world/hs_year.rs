@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::coach::TitleKind;
 use super::high_school::HsSeason;
+use super::idmap::IdMap;
 use super::recruiting::film_raw;
 use super::season::{self, TeamResult, key_normal, key_uniform, win_chance};
 use super::{Stage, World};
@@ -55,6 +56,75 @@ pub(crate) struct StateSeason {
     /// so a Wyoming staff reads its back's speed about Wyoming's backs.
     #[serde(default)]
     pub men: Option<std::sync::Arc<crate::game::roster_fit::LeagueMen>>,
+    /// The regular season's games a storm moved or called off (`storms`), or
+    /// lightning stopped for the night.
+    #[serde(default)]
+    pub later: Vec<Later>,
+    /// The playoff rounds a storm moved, from their first day.
+    #[serde(default)]
+    pub moved: Vec<(u8, super::storms::Storm)>,
+}
+
+/// A regular-season game a storm moved off its week's Friday, or lightning
+/// stopped: the day it is played or finished, none when it is called off.
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Later {
+    pub week: u8,
+    pub home: u32,
+    pub away: u32,
+    pub on: Option<Date>,
+    /// The storm that moved it; none when only lightning stopped it.
+    pub why: Option<Severe>,
+    /// The night it began, when its rest is played another day.
+    #[serde(default)]
+    pub begun: Option<Date>,
+}
+
+impl StateSeason {
+    /// What a storm did to the week's game between two schools.
+    pub(crate) fn storm(&self, k: usize, h: usize, a: usize) -> Option<&Later> {
+        self.later.iter().find(|x| x.week as usize == k && x.home as usize == h && x.away as usize == a)
+    }
+
+    /// The night a game that lightning stopped began.
+    pub(crate) fn begun(&self, k: usize, h: usize, a: usize) -> Option<Date> {
+        self.storm(k, h, a).and_then(|x| x.begun)
+    }
+
+    /// Lightning stopped the week's game on `d`: its rest is played `on`,
+    /// or never.
+    fn halt(&mut self, k: usize, h: usize, a: usize, d: Date, on: Option<Date>) {
+        let its = |x: &&mut Later| x.week as usize == k && x.home as usize == h && x.away as usize == a;
+        match self.later.iter_mut().find(its) {
+            Some(x) => (x.on, x.begun) = (on, Some(d)),
+            None => {
+                self.later.push(Later { week: k as u8, home: h as u32, away: a as u32, on, why: None, begun: Some(d) })
+            }
+        }
+    }
+
+    /// The day a week's game is played: its Friday, or the day a storm
+    /// moved it to; none when it is called off.
+    pub(crate) fn game_on(&self, k: usize, h: usize, a: usize) -> Option<Date> {
+        self.storm(k, h, a).map_or_else(|| self.weeks.get(k).copied(), |x| x.on)
+    }
+
+    /// The day of a school's game in week `k` (`game_on`), or the week's
+    /// Friday when it has none.
+    fn day_of(&self, k: usize, h: usize) -> Option<Date> {
+        let its = |x: &&Later| x.week as usize == k && [x.home, x.away].contains(&(h as u32));
+        self.later.iter().find(its).map_or_else(|| self.weeks.get(k).copied(), |x| x.on)
+    }
+
+    /// The weeks with games on `d`: the one whose Friday it is, and any a
+    /// storm moved games from.
+    fn weeks_on(&self, d: Date) -> Vec<usize> {
+        let mut v: Vec<usize> = self.weeks.iter().enumerate().filter(|x| *x.1 == d).map(|x| x.0).collect();
+        v.extend(self.later.iter().filter(|x| x.on == Some(d)).map(|x| x.week as usize));
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
 }
 
 /// A classification inside a state: its schools play each other.
@@ -140,13 +210,25 @@ impl HsLine {
     }
 }
 
-/// A season's line while it is played.
+/// A season's line while it is played, in the same small numbers his filed
+/// line keeps (`HsLine::s`): every player in the country has one.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct HsAcc {
     school: u32,
     pos: Position,
     games: u8,
-    s: [i32; HS_STAT_COUNT],
+    s: [i16; HS_STAT_COUNT],
+}
+
+impl HsAcc {
+    fn counts(&self) -> [i32; HS_STAT_COUNT] {
+        self.s.map(i32::from)
+    }
+}
+
+/// A count as a high school line keeps it.
+fn small(v: i32) -> i16 {
+    v.clamp(i16::MIN as i32, i16::MAX as i32) as i16
 }
 
 /// How many of his school's games so far a quarterback has been its passer,
@@ -154,7 +236,7 @@ struct HsAcc {
 /// starts).
 pub(crate) fn passing_share(w: &World, h: usize, i: usize) -> f64 {
     let Some(hs) = w.hs_season.as_ref() else { return 0.0 };
-    let line = |j: usize| hs.book.get(&j).filter(|e| e.school == h as u32);
+    let line = |j: usize| hs.book.get(&(j as u32)).filter(|e| e.school == h as u32);
     let att = |j: usize| line(j).map_or(0, |e| e.s[HsStat::Att as usize]) as f64;
     let men = w.high_schools[h].roster.iter().filter(|&&j| w.people[j].player.position == Position::QB);
     let all: f64 = men.map(|&j| att(j)).sum();
@@ -173,19 +255,19 @@ pub(crate) fn running_in(
         .iter()
         .flat_map(|hs| hs.book.iter())
         .filter(move |(_, e)| state.is_none_or(|st| w.high_schools[e.school as usize].state == st))
-        .map(|(&i, e)| (i, e.school as usize, e.pos, e.games, e.s))
+        .map(|(i, e)| (i as usize, e.school as usize, e.pos, e.games, e.counts()))
 }
 
 /// His season so far: his school and counts (the record store's running
 /// totals).
 pub(crate) fn running(w: &World, i: usize) -> Option<(usize, [i32; HS_STAT_COUNT])> {
-    w.hs_season.as_ref()?.book.get(&i).map(|e| (e.school as usize, e.s))
+    w.hs_season.as_ref()?.book.get(&(i as u32)).map(|e| (e.school as usize, e.counts()))
 }
 
 /// His season so far with its position and games, until his state's final
 /// files it (`records::season_so_far`).
 pub(crate) fn running_line(w: &World, i: usize) -> Option<(Position, u8, [i32; HS_STAT_COUNT])> {
-    w.hs_season.as_ref()?.book.get(&i).map(|e| (e.pos, e.games, e.s))
+    w.hs_season.as_ref()?.book.get(&(i as u32)).map(|e| (e.pos, e.games, e.counts()))
 }
 
 pub(crate) fn hs_counts(l: &crate::game::stats::StatLine) -> [i32; HS_STAT_COUNT] {
@@ -215,9 +297,103 @@ pub(crate) fn hs_counts(l: &crate::game::stats::StatLine) -> [i32; HS_STAT_COUNT
     s
 }
 
+/// One man's season as an award vote reads it (`prizes`, `all_state`).
+pub(crate) struct SeasonMan {
+    pub i: usize,
+    pub school: usize,
+    pub pos: Position,
+    pub games: u8,
+    pub line: crate::game::stats::StatLine,
+    /// How he played in the games the stand-in decided, which keeps no
+    /// line; 0 on the engine.
+    pub level: f64,
+}
+
+/// A season's counts as a stat line again, for the reads every level's
+/// awards share.
+fn stat_line(s: impl Fn(HsStat) -> f64) -> crate::game::stats::StatLine {
+    use HsStat::*;
+    let n = |k| s(k).max(0.0) as u32;
+    let mut l = crate::game::stats::StatLine {
+        snaps_off: n(SnapsOff),
+        snaps_def: n(SnapsDef),
+        att: n(Att),
+        cmp: n(Cmp),
+        pass_yds: s(PassYds),
+        pass_td: n(PassTd),
+        int: n(Int),
+        rush: n(Rush),
+        rush_yds: s(RushYds),
+        rush_td: n(RushTd),
+        rec: n(Rec),
+        rec_yds: s(RecYds),
+        rec_td: n(RecTd),
+        tackles: n(Tackles),
+        tfl: s(Tfl),
+        sacks: s(Sacks),
+        ints: n(Ints),
+        pbus: n(Pbus),
+        xp_made: n(XpMade),
+        ..Default::default()
+    };
+    // The distances aren't kept: every kick counts as one of middle length.
+    l.fg_made[1] = n(FgMade);
+    l.fg_att[1] = n(FgAtt);
+    l
+}
+
+/// The seasons of a state's high schoolers this year: the lines still
+/// being played and those a finished state has filed, or without the engine
+/// how each starter played.
+pub(crate) fn season_men(w: &World, s: usize) -> Vec<SeasonMan> {
+    let Some(hs) = w.hs_season.as_ref() else { return Vec::new() };
+    let mut out: Vec<SeasonMan> = Vec::new();
+    let mut roster: Vec<usize> =
+        w.states[s].schools.iter().flat_map(|&h| w.high_schools[h].roster.iter().copied()).collect();
+    roster.sort_unstable();
+    roster.dedup();
+    for i in roster {
+        let p = &w.people[i];
+        if p.stage != Stage::HighSchool {
+            continue;
+        }
+        if !hs.on_engine {
+            if p.last_role == Some(PlayingTime::Starter)
+                && let Some(level) = p.last_performance.get()
+            {
+                let (school, pos) = (p.hs, p.player.position);
+                let games = hs.results[school].games().min(255) as u8;
+                out.push(SeasonMan { i, school, pos, games, line: Default::default(), level });
+            }
+            continue;
+        }
+        if let Some(e) = hs.book.get(&(i as u32)) {
+            let half = |k: HsStat| {
+                let v = e.s[k as usize] as f64;
+                if matches!(k, HsStat::Tfl | HsStat::Sacks) { v / 2.0 } else { v }
+            };
+            let (school, pos, games) = (e.school as usize, e.pos, e.games);
+            out.push(SeasonMan { i, school, pos, games, line: stat_line(half), level: 0.0 });
+        } else if let Some(l) = p.hs_lines.last().filter(|l| l.year as i32 == w.year) {
+            let (school, pos, games) = (l.school as usize, l.pos, l.games);
+            out.push(SeasonMan { i, school, pos, games, line: stat_line(|k| l.get(k)), level: 0.0 });
+        }
+    }
+    out
+}
+
+impl HsSeasonState {
+    /// A state's classifications and their schools.
+    pub(crate) fn classes(&self, s: usize) -> Vec<(u32, Vec<usize>)> {
+        self.groups.iter().filter(|g| g.state == s).map(|g| (g.class, g.schools.clone())).collect()
+    }
+}
+
 /// One engine game, kept small: the score, each side's team totals and
 /// each player's counts (person index, counts, whether he played).
 struct HsPlayed {
+    /// Whether lightning stopped it for the night, or for good.
+    finish: crate::game::stats::Finish,
     /// The game's injuries, by its team (update 3, A1).
     injuries: Vec<(usize, crate::game::sim::Injury)>,
     /// The players who missed it hurt (`hurt_dressed`).
@@ -280,7 +456,7 @@ pub(crate) struct HsSeasonState {
     #[serde(default)]
     sat_weeks: HashMap<usize, u32>,
     /// The season's lines so far, by person.
-    book: HashMap<usize, HsAcc>,
+    book: IdMap<HsAcc>,
     /// Each school's district this season (U-d), by school id.
     #[serde(default)]
     district: Vec<u32>,
@@ -386,6 +562,11 @@ impl HsSeasonState {
         out
     }
 
+    /// A state's games in regular week `k`: (home, away).
+    pub(crate) fn week_games(&self, state: usize, k: usize) -> impl Iterator<Item = &(usize, usize)> {
+        self.groups.iter().filter(move |g| g.state == state).filter_map(move |g| g.schedule.get(k)).flatten()
+    }
+
     /// A school's district this season, if it has one.
     pub(crate) fn district_of(&self, h: usize) -> Option<u32> {
         self.district.get(h).copied().filter(|&d| d != super::hs_playoffs::NONE)
@@ -438,7 +619,17 @@ fn state_dates(w: &World, year: i32) -> Vec<StateSeason> {
             let span = ((playoffs.days_to(finals) + 3) / 7).max(1);
             let mut rounds: Vec<Date> = (0..span).map(|k| playoffs.add(7 * k)).collect();
             rounds.push(finals);
-            StateSeason { start, finals, weeks, rounds, developed: false, done: false, men: None }
+            StateSeason {
+                start,
+                finals,
+                weeks,
+                rounds,
+                developed: false,
+                done: false,
+                men: None,
+                later: Vec::new(),
+                moved: Vec::new(),
+            }
         })
         .collect()
 }
@@ -544,7 +735,7 @@ pub(crate) fn new_season(w: &World) -> HsSeasonState {
         on_engine: hs_on_engine(w, year),
         grade_weeks: HashMap::new(),
         sat_weeks: HashMap::new(),
-        book: HashMap::new(),
+        book: IdMap::new(),
         district,
         played: Vec::new(),
         brackets: Vec::new(),
@@ -789,7 +980,11 @@ pub(crate) fn state_final(w: &World, s: usize, d: Date) -> u16 {
 
 /// Whether state `s` plays on `d` (a week, a playoff round or the finals).
 fn plays_on(st: &StateSeason, d: Date) -> bool {
-    !st.done && (st.weeks.contains(&d) || st.rounds.contains(&d) || st.finals == d)
+    !st.done
+        && (st.weeks.contains(&d)
+            || st.rounds.contains(&d)
+            || st.finals == d
+            || st.later.iter().any(|x| x.on == Some(d)))
 }
 
 /// The final whistles of the day's high school games, by state.
@@ -810,7 +1005,7 @@ pub(crate) fn games_at(w: &mut World, d: Date, t: u16) {
             super::clock::timed("hs play", || played.play(w, &now[n..], d));
         }
         let st = w.hs_season.as_ref().unwrap().states[s].clone();
-        if let Some(k) = st.weeks.iter().position(|&g| g == d) {
+        for k in st.weeks_on(d) {
             super::clock::timed("hs week", || play_week(w, s, k, d, &mut played));
         }
         if let Some(r) = st.rounds.iter().position(|&x| x == d) {
@@ -864,7 +1059,8 @@ impl Played {
         let mut bills: Vec<Bill> = Vec::new();
         for &s in states {
             self.states.push(s);
-            bills.extend(week_bill(w, s, d).or_else(|| round_bill(w, s, d)));
+            bills.extend(week_bills(w, s, d));
+            bills.extend(round_bill(w, s, d));
             if bills.iter().map(|b| b.games.len()).sum::<usize>() >= AT_ONCE {
                 break;
             }
@@ -1267,10 +1463,7 @@ enum Fate {
 /// One Friday of a state's regular season, before anybody plays.
 struct Friday {
     seed: u64,
-    world_seed: u64,
     wx: crate::calendar::weather::Weather,
-    /// How much of the state a landfall reaches: none without one.
-    landfall: Option<f64>,
     seat: Option<usize>,
 }
 
@@ -1281,16 +1474,12 @@ fn week_key(h: usize, a: usize) -> u64 {
 
 impl Friday {
     fn of(w: &World, s: usize, k: usize, d: Date) -> Friday {
-        let code = &w.states[s].code;
-        // Severe weather can cancel a state's Friday (A38): most are made up
-        // the next day; some become no contests.
-        let wx = weather_at(w.options.seed as u64, s, code, d, 19);
-        let storm = wx.severe == Some(Severe::Hurricane);
+        // The games in a storm's way were moved or called off on an earlier
+        // morning (`storms`).
+        let wx = weather_at(w.options.seed as u64, s, &w.states[s].code, d, 19);
         Friday {
             seed: w.options.seed as u64 ^ (w.year as u64) << 24 ^ (k as u64) << 8 ^ 0x6761,
-            world_seed: w.options.seed as u64,
             wx,
-            landfall: storm.then(|| crate::calendar::weather::hurricane_school_share(code)),
             seat: w.seat_school(),
         }
     }
@@ -1301,9 +1490,7 @@ impl Friday {
         if hs.results[h].roster == 0 || hs.results[a].roster == 0 {
             return Fate::Off;
         }
-        // A landfall reaches the coastal schools only (part B 41).
-        let hit = self.landfall.is_some_and(|x| key_uniform(self.world_seed ^ 0xC0A5, h as u64) < x);
-        if hit && key_uniform(seed ^ 0x51, key) < 0.3 || key_uniform(seed ^ 0x52, key) < 0.002 {
+        if key_uniform(seed ^ 0x52, key) < 0.002 {
             return Fate::NoContest;
         }
         // A forfeit (A39): a short roster can't field a team; it counts
@@ -1322,30 +1509,32 @@ impl Friday {
     }
 }
 
-/// The engine games of state `s`'s regular week on `d`, if it has one.
-fn week_bill(w: &World, s: usize, d: Date) -> Option<Bill> {
-    let hs = w.hs_season.as_ref()?;
-    let k = hs.states[s].weeks.iter().position(|&g| g == d)?;
-    let friday = Friday::of(w, s, k, d);
-    let games = hs
-        .groups
-        .iter()
-        .filter(|g| g.state == s)
-        .filter_map(|g| g.schedule.get(k))
-        .flatten()
-        .filter(|&&(h, a)| friday.fate(hs, h, a) == Fate::Engine)
-        .map(|&(h, a)| (h, a, week_key(h, a)))
-        .collect();
-    Some(Bill { state: s, week: k, games, wx: friday.wx, final_game: false, seed: friday.seed ^ 0x55 })
+/// The engine games of state `s`'s regular season on `d`, a bill for each
+/// week they belong to (a storm can put two weeks' games on one day).
+fn week_bills(w: &World, s: usize, d: Date) -> Vec<Bill> {
+    let Some(hs) = w.hs_season.as_ref() else { return Vec::new() };
+    let st = &hs.states[s];
+    let bill = |k: usize| {
+        let friday = Friday::of(w, s, k, d);
+        let games = hs
+            .week_games(s, k)
+            .filter(|&&(h, a)| st.game_on(k, h, a) == Some(d) && friday.fate(hs, h, a) == Fate::Engine)
+            .map(|&(h, a)| (h, a, week_key(h, a)))
+            .collect();
+        Bill { state: s, week: k, games, wx: friday.wx, final_game: false, seed: friday.seed ^ 0x55 }
+    };
+    st.weeks_on(d).into_iter().map(bill).collect()
 }
 
-/// One Friday of a state's regular season: every classification plays.
+/// One Friday of a state's regular season: every classification plays (or
+/// the games of week `k` a storm moved to this day).
 fn play_week(w: &mut World, s: usize, k: usize, d: Date, played: &mut Played) {
     // The games a suspended head coach misses are his stand-in's (`led`).
     let suspended = super::led::kickoff(w, crate::calendar::Level::HighSchool);
     let friday = Friday::of(w, s, k, d);
     let seed = friday.seed;
     let hs = w.hs_season.as_mut().unwrap();
+    let st = hs.states[s].clone();
     let mut games = 0;
     let mut forfeits = 0;
     let mut no_contests = 0;
@@ -1358,6 +1547,9 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date, played: &mut Played) {
     for g in hs.groups.iter().filter(|g| g.state == s) {
         let Some(week) = g.schedule.get(k) else { continue };
         for &(h, a) in week {
+            if st.game_on(k, h, a) != Some(d) {
+                continue;
+            }
             let key = week_key(h, a);
             let fate = friday.fate(hs, h, a);
             match fate {
@@ -1368,14 +1560,17 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date, played: &mut Played) {
                 }
                 _ => {}
             }
-            games += 1;
-            if let Some((hc, sn)) = hs.marks[h] {
-                homecomings += (hc == d) as u32;
-                senior_nights += (sn == d) as u32;
+            // A game stopped last night was counted then.
+            if st.begun(k, h, a).is_none() {
+                games += 1;
+                if let Some((hc, sn)) = hs.marks[h] {
+                    homecomings += (hc == d) as u32;
+                    senior_nights += (sn == d) as u32;
+                }
+                let pe = win_chance(hs.results[h].preseason, hs.results[a].preseason, HS_SPREAD, 0.8);
+                hs.results[h].expected += pe;
+                hs.results[a].expected += 1.0 - pe;
             }
-            let pe = win_chance(hs.results[h].preseason, hs.results[a].preseason, HS_SPREAD, 0.8);
-            hs.results[h].expected += pe;
-            hs.results[a].expected += 1.0 - pe;
             let home_wins = match fate {
                 Fate::Forfeit(home_wins) => {
                     forfeits += 1;
@@ -1417,7 +1612,8 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date, played: &mut Played) {
     let engine_wins = engine_games(w, &bill, d, played);
     let mut all: Vec<(usize, usize)> = outcomes.clone();
     for (&(h, a, _), home_wins) in bill.games.iter().zip(engine_wins) {
-        all.push(if home_wins { (h, a) } else { (a, h) });
+        // None: lightning stopped it for the night.
+        all.extend(home_wins.map(|home_wins| if home_wins { (h, a) } else { (a, h) }));
     }
     let teams: Vec<usize> = all.iter().flat_map(|&(a, b)| [a, b]).collect();
     rooms_feel(w, &all, false);
@@ -1453,7 +1649,7 @@ pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, l
     if hs.states.get(st).is_none_or(|x| x.done) {
         return 0;
     }
-    let weeks = hs.states[st].weeks.clone();
+    let state = hs.states[st].clone();
     let Some(g) = hs.groups.iter().find(|g| g.state == st && g.schedule.iter().flatten().any(|x| x.0 == h || x.1 == h))
     else {
         return 0;
@@ -1464,13 +1660,9 @@ pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, l
     let mut read: Vec<usize> = Vec::new();
     let mut back: Vec<(usize, Date)> = Vec::new();
     for (k, week) in g.schedule.iter().enumerate() {
-        let Some(&day) = weeks.get(k) else { break };
-        if day >= today {
-            break;
-        }
-        let Some(o) = week.iter().find_map(|&(a, b)| if a == h { Some(b) } else { (b == h).then_some(a) }) else {
-            continue;
-        };
+        let Some(&(host, visitor)) = week.iter().find(|x| x.0 == h || x.1 == h) else { continue };
+        let Some(day) = state.game_on(k, host, visitor).filter(|&x| x < today) else { continue };
+        let o = if host == h { visitor } else { host };
         let is = |p: &(u32, u32)| *p == (h as u32, o as u32) || *p == (o as u32, h as u32);
         let Some(at) = hs.played.iter().enumerate().find(|(n, p)| is(p) && !read.contains(n)).map(|x| x.0) else {
             continue;
@@ -1526,8 +1718,8 @@ pub(crate) fn days_left(w: &World, h: usize) -> Vec<Date> {
     if st.done {
         return Vec::new();
     }
-    let rounds = st.rounds.iter().filter(|_| today < st.rounds[0] || w.hs_alive(h));
-    st.weeks.iter().chain(rounds).copied().filter(|&d| d >= today).collect()
+    let rounds = st.rounds.iter().copied().filter(|_| today < st.rounds[0] || w.hs_alive(h));
+    (0..st.weeks.len()).filter_map(|k| st.day_of(k, h)).chain(rounds).filter(|&d| d >= today).collect()
 }
 
 /// The high school season a ruling today lands on: this one until the
@@ -1552,10 +1744,12 @@ pub(crate) fn weaker(w: &mut World, h: usize, from: Date, until: Date, by: f64) 
     let st = w.high_schools[h].state;
     let Some(hs) = w.hs_season.as_mut() else { return };
     let Some(s) = hs.states.get(st).filter(|s| s.developed && !s.done) else { return };
-    let days: Vec<Date> = s.weeks.iter().chain(&s.rounds).copied().collect();
+    // A game a storm called off costs nothing.
+    let days: Vec<Option<Date>> =
+        (0..s.weeks.len()).map(|k| s.day_of(k, h)).chain(s.rounds.iter().copied().map(Some)).collect();
     let v = hs.out.entry(h).or_insert_with(|| vec![0.0; days.len()]);
     for (k, x) in v.iter_mut().enumerate() {
-        if days.get(k).is_some_and(|&d| d >= from && d < until) {
+        if days.get(k).copied().flatten().is_some_and(|d| d >= from && d < until) {
             *x += by;
         }
     }
@@ -1858,8 +2052,15 @@ pub(crate) fn film_team(w: &World, h: usize) -> Option<(GameTeam, Vec<(u32, usiz
 /// The school's games played so far this season.
 fn this_week(w: &World, h: usize) -> usize {
     w.hs_season.as_ref().map_or(0, |hs| {
-        let st = &hs.states[w.high_schools[h].state];
-        st.weeks.iter().chain(&st.rounds).filter(|&&d| d < w.today).count()
+        let s = w.high_schools[h].state;
+        let st = &hs.states[s];
+        // A game a storm moved is this week's until it is played.
+        let due = st.later.iter().find(|x| {
+            (x.home as usize == h || x.away as usize == h)
+                && x.on.is_some_and(|c| c >= w.today)
+                && st.weeks.get(x.week as usize).is_some_and(|&c| c < w.today)
+        });
+        due.map_or_else(|| st.weeks.iter().chain(&st.rounds).filter(|&&d| d < w.today).count(), |x| x.week as usize)
     })
 }
 
@@ -1903,7 +2104,8 @@ fn hs_conditions(
 
 /// How that night's weather turns: when the rain comes and goes, and the
 /// lightning delays. A final at a neutral site (`final_game`) reads the
-/// state's weather, as its conditions do.
+/// state's weather, as its conditions do. A playoff game plays on however
+/// late it gets.
 pub(crate) fn hs_sky(
     w: &World,
     [h, a]: [usize; 2],
@@ -1911,7 +2113,9 @@ pub(crate) fn hs_sky(
     along: f64,
     date: Date,
     final_game: bool,
+    playoff: bool,
 ) -> crate::calendar::sky::Sky {
+    use crate::calendar::sky::Resume;
     let school = &w.high_schools[h];
     let slot = crate::calendar::sky::Slot {
         seed: w.options.seed as u64,
@@ -1922,6 +2126,7 @@ pub(crate) fn hs_sky(
         town: (!final_game).then_some(&school.town),
         date,
         hour: 19.0,
+        if_late: if playoff { Resume::Tonight } else { Resume::Tomorrow },
     };
     crate::calendar::sky::game_sky(&slot, wx, along)
 }
@@ -1944,12 +2149,13 @@ pub(crate) fn seat_setup(w: &World, me: usize) -> Option<super::live_seat::SeatS
     let code = w.states[s].code.clone();
     let rules = crate::game::Rules::high_school(&code, w.year);
     // (home, away, week index, seed, key, final, playoff)
-    let found = if let Some(k) = st.weeks.iter().position(|&g| g == d) {
+    let week = st.weeks_on(d).into_iter().find_map(|k| {
         let seed = (w.options.seed as u64 ^ (w.year as u64) << 24 ^ (k as u64) << 8 ^ 0x6761) ^ 0x55;
-        hs.groups.iter().filter(|g| g.state == s).find_map(|g| {
-            let &(h, a) = g.schedule.get(k)?.iter().find(|&&(h, a)| h == me || a == me)?;
-            Some((h, a, k, seed, (h as u64) << 20 ^ a as u64, false, false))
-        })
+        let &(h, a) = hs.week_games(s, k).find(|&&(h, a)| (h == me || a == me) && st.game_on(k, h, a) == Some(d))?;
+        Some((h, a, k, seed, week_key(h, a), false, false))
+    });
+    let found = if week.is_some() {
+        week
     } else if let Some(r) = st.rounds.iter().position(|&x| x == d) {
         let seed = w.options.seed as u64 ^ (w.year as u64) << 24 ^ (r as u64) << 12 ^ 0x706F;
         let last = st.rounds.len() - 1;
@@ -1964,11 +2170,13 @@ pub(crate) fn seat_setup(w: &World, me: usize) -> Option<super::live_seat::SeatS
         None
     }?;
     let (h, a, week, seed, key, final_game, playoff) = found;
+    let begun = st.begun(week, h, a);
+    let night = begun.unwrap_or(d);
     // The home town's own climate (U-e); a neutral-site final, the state's.
     let wx = if final_game {
         weather_at(w.options.seed as u64, s, &code, d, 19)
     } else {
-        crate::calendar::weather::weather_in(w.options.seed as u64, s, &code, &w.high_schools[h].town, d, 19)
+        crate::calendar::weather::weather_in(w.options.seed as u64, s, &code, &w.high_schools[h].town, night, 19)
     };
     let (mut home, _) = hs_team(w, h, week)?;
     let (mut away, _) = hs_team(w, a, week)?;
@@ -1982,7 +2190,7 @@ pub(crate) fn seat_setup(w: &World, me: usize) -> Option<super::live_seat::SeatS
     );
     setup.rules = rules;
     setup.cond = hs_conditions(w, h, &wx, seed, key);
-    setup.sky = hs_sky(w, [h, a], &wx, setup.cond.wind_along, d, final_game);
+    setup.sky = hs_sky(w, [h, a], &wx, setup.cond.wind_along, night, final_game, playoff);
     // The season, as the day's game has it (minor bug 364).
     setup.year = w.year;
     setup.neutral = final_game;
@@ -1991,6 +2199,7 @@ pub(crate) fn seat_setup(w: &World, me: usize) -> Option<super::live_seat::SeatS
     let params = crate::game::live::Params::of(&setup);
     Some(super::live_seat::SeatSetup {
         level: Level::HighSchool,
+        begun,
         teams: [h, a],
         names: [w.school_name(h).to_string(), w.school_name(a).to_string()],
         home,
@@ -2067,6 +2276,8 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
     // are the same on any core count.
     let one = |bill: &Bill, (h, a, key): (usize, usize, u64)| -> HsGame {
         let (s, week, final_game, seed) = (bill.state, bill.week, bill.final_game, bill.seed);
+        // A game stopped last night is the game that began then.
+        let night = world.hs_season.as_ref().and_then(|x| x.states[s].begun(week, h, a)).unwrap_or(day);
         let state_wx = &bill.wx;
         let rules = crate::game::Rules::high_school(&world.states[s].code, world.year);
         let ((mut home, hid), (mut away, aid)) = match (hs_team(world, h, week), hs_team(world, a, week)) {
@@ -2080,7 +2291,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
         let wx = if final_game {
             state_wx
         } else {
-            town_wx = crate::calendar::weather::weather_in(world.options.seed as u64, s, code, &school.town, day, 19);
+            town_wx = crate::calendar::weather::weather_in(world.options.seed as u64, s, code, &school.town, night, 19);
             &town_wx
         };
         let cond = hs_conditions(world, h, wx, seed, key);
@@ -2094,10 +2305,10 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
         );
         setup.rules = rules;
         setup.cond = cond;
-        setup.sky = hs_sky(world, [h, a], wx, cond.wind_along, day, final_game);
         setup.year = world.year;
         setup.neutral = final_game;
         setup.playoff = week >= world.hs_season.as_ref().unwrap().states[s].weeks.len();
+        setup.sky = hs_sky(world, [h, a], wx, cond.wind_along, night, final_game, setup.playoff);
         // Your school's game keeps its setup for the film; Friday night
         // under the lights (7 pm).
         setup.keep = seat.is_some_and(|x| x == h || x == a);
@@ -2178,6 +2389,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
             .map(|(side, t)| super::qb_job::team_day(&r.stats, side, t, crate::player::Level::HS));
         let hurt = [h, a].into_iter().flat_map(|x| hurt_dressed(world, x, week)).collect();
         Ok(HsPlayed {
+            finish: r.stats.finish(),
             results,
             injuries,
             hurt,
@@ -2204,7 +2416,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
 
 /// Files a state's engine games of the day, played with the states around it
 /// (`Played`): the results and lines. Returns whether each home team won.
-fn engine_games(w: &mut World, bill: &Bill, day: Date, played: &mut Played) -> Vec<bool> {
+fn engine_games(w: &mut World, bill: &Bill, day: Date, played: &mut Played) -> Vec<Option<bool>> {
     let &Bill { state: s, week, final_game, .. } = bill;
     let games = &bill.games;
     if games.is_empty() {
@@ -2231,10 +2443,14 @@ fn engine_games(w: &mut World, bill: &Bill, day: Date, played: &mut Played) -> V
                     super::records::hs_result(w, wn, true);
                     super::records::hs_result(w, l, false);
                 }
-                out.push(home_wins);
+                out.push(Some(home_wins));
                 continue;
             }
         };
+        if stopped(w, bill, [h, a], &g, day) {
+            out.push(None);
+            continue;
+        }
         let home_wins = if g.score[0] == g.score[1] { key & 1 == 0 } else { g.score[0] > g.score[1] };
         if let Some((ev, ids)) = g.results {
             crate::results::world_game(w, crate::player::Level::HS, ev, &|id| ids.get(&id).copied());
@@ -2261,11 +2477,15 @@ fn engine_games(w: &mut World, bill: &Bill, day: Date, played: &mut Played) -> V
         for (side, school) in [(0usize, h), (1usize, a)] {
             for &(i, c, on) in &g.lines[side] {
                 let pos = w.people[i].player.position;
-                let e =
-                    hs.book.entry(i).or_insert(HsAcc { school: school as u32, pos, games: 0, s: [0; HS_STAT_COUNT] });
+                let e = hs.book.entry(i as u32).or_insert(HsAcc {
+                    school: school as u32,
+                    pos,
+                    games: 0,
+                    s: [0; HS_STAT_COUNT],
+                });
                 e.games = e.games.saturating_add(on as u8);
                 for (x, y) in e.s.iter_mut().zip(c) {
-                    *x += y;
+                    *x = small(i32::from(*x) + y);
                 }
             }
         }
@@ -2339,9 +2559,55 @@ fn engine_games(w: &mut World, bill: &Bill, day: Date, played: &mut Played) -> V
             super::records::hs_result(w, wn, true);
             super::records::hs_result(w, l, false);
         }
-        out.push(home_wins);
+        out.push(Some(home_wins));
     }
     out
+}
+
+/// Whether lightning stopped a regular-season game on its first night: the
+/// rest is played the next day (Monday after a Saturday), when its result
+/// is filed, or never, when only its injuries stay.
+fn stopped(w: &mut World, bill: &Bill, [h, a]: [usize; 2], g: &HsPlayed, day: Date) -> bool {
+    use crate::game::stats::Finish;
+    let (s, week) = (bill.state, bill.week);
+    let st = &w.hs_season.as_ref().unwrap().states[s];
+    let off = match g.finish {
+        Finish::NextDay => false,
+        Finish::NoContest => true,
+        _ => return false,
+    };
+    if week >= st.weeks.len() || st.begun(week, h, a).is_some() {
+        return false;
+    }
+    let next = if day.weekday() == Weekday::Sat { day.add(2) } else { day.add(1) };
+    let on = (!off).then_some(next);
+    let yours = w.seat_school().is_some_and(|m| m == h || m == a);
+    if yours {
+        w.live_stopped(Level::HighSchool, [h, a], on);
+    }
+    w.hs_season.as_mut().unwrap().states[s].halt(week, h, a, day, on);
+    if off {
+        w.log.hs_no_contests += 1;
+        let side = [h, a].iter().position(|&x| w.seat_school() == Some(x));
+        crate::training::seat::game_injuries(w, day, &g.injuries, [0.0; 2], side);
+    }
+    if yours {
+        let (hn, an) = (w.school_name(h).to_string(), w.school_name(a).to_string());
+        let text = super::storms::stopped_words(&hn, &an, on);
+        w.calendar.post(
+            crate::calendar::Event::new(
+                day,
+                Level::HighSchool,
+                crate::calendar::Kind::Weather,
+                crate::calendar::Loudness::Medium,
+                text,
+            )
+            .rule("Your school")
+            .hs_link(a, &an)
+            .hs_link(h, &hn),
+        );
+    }
+    true
 }
 
 /// How a state's writers rate a school (A33; lane 9 review, proposed,
@@ -2500,7 +2766,7 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date, played_now: &mut Playe
     let Bill { seed, week, final_game, .. } = bill;
     let mut played: Vec<Option<bool>> = vec![None; pairs.len()];
     for (k, won) in on.iter().zip(engine_games(w, &bill, d, played_now)) {
-        played[*k] = Some(won);
+        played[*k] = won;
     }
     let off_engine: Vec<bool> = played.iter().map(|x| x.is_none()).collect();
     let hs = w.hs_season.as_mut().unwrap();
@@ -2722,6 +2988,7 @@ pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
             );
         }
     }
+    super::prizes::state_coaches(w, s, d);
     // Each school's season against its bar (lane PB1).
     super::bar::book_hs(w, s, year);
 }
@@ -2809,15 +3076,14 @@ fn file_lines(w: &mut World, s: usize) {
     let hs = w.hs_season.as_mut().unwrap();
     let mut mine: Vec<(usize, HsAcc)> = Vec::new();
     let schools = &w.high_schools;
-    hs.book.retain(|&i, e| {
+    hs.book.retain(|i, e| {
         if schools[e.school as usize].state == s {
-            mine.push((i, e.clone()));
+            mine.push((i as usize, e.clone()));
             false
         } else {
             true
         }
     });
-    mine.sort_by_key(|x| x.0);
     let mut filed: Vec<(usize, HsLine)> = Vec::with_capacity(mine.len());
     for (i, e) in mine {
         if e.games == 0 {
@@ -2828,7 +3094,7 @@ fn file_lines(w: &mut World, s: usize) {
             school: e.school,
             pos: e.pos,
             games: e.games,
-            s: e.s.map(|v| v.clamp(i16::MIN as i32, i16::MAX as i32) as i16),
+            s: e.s,
             listed: {
                 let (ht, wt) = super::scouting::file::listed(&w.people[i].player);
                 super::scouting::file::pack_listing(ht, wt)
@@ -2901,8 +3167,18 @@ fn file_lines(w: &mut World, s: usize) {
     super::marks::hs_close(w, s, &filed);
 }
 
-/// All-state teams (A32): in each classification, the best starter at each
-/// spot on the first team, the next on the second.
+/// What playing for an unbeaten team is worth beside a winless one to an
+/// all-state voter, in spreads of a position's starters: a league voter's
+/// share (`honor_teams`; proposed, not confirmed).
+const ALL_STATE_TEAM: f64 = 0.4;
+
+/// All-state teams (A32): in each classification, the best season at each
+/// spot on the first team, the next on the second. A season is read as the
+/// college teams read one: his numbers against the typical starter's at his
+/// spot in his classification, and a little for his team's wins. Blockers,
+/// punters and snappers have no line at this level, so the coaches who vote
+/// go by how good they are. Before, every spot was picked on last camp's
+/// draw, whatever he did on Friday nights.
 fn all_state(w: &mut World, s: usize, d: Date) {
     let groups: Vec<(u32, Vec<usize>)> = w
         .hs_season
@@ -2915,9 +3191,33 @@ fn all_state(w: &mut World, s: usize, d: Date) {
         .collect();
     let code = w.states[s].code.clone();
     let mut named = 0;
+    let men = season_men(w, s);
+    let on_engine = w.hs_season.as_ref().unwrap().on_engine;
     for (class, schools) in groups {
         let mut by_pos: [Vec<(f64, usize)>; POSITION_COUNT] = Default::default();
-        for &h in &schools {
+        let mine: HashSet<usize> = schools.iter().copied().collect();
+        if on_engine {
+            use crate::world::pro::honors::stats_value;
+            let hs = w.hs_season.as_ref().unwrap();
+            let men: Vec<&SeasonMan> = men
+                .iter()
+                .filter(|m| mine.contains(&m.school) && m.games as u32 * 2 >= hs.results[m.school].games().max(1))
+                .collect();
+            let watched = |pos| matches!(pos, Position::OT | Position::IOL | Position::P | Position::LS);
+            let seasons: Vec<super::award_vote::SpotSeason> = men
+                .iter()
+                .map(|m| {
+                    let film = w.people[m.i].player.overall();
+                    (m.pos, stats_value(&m.line, m.pos), film, if watched(m.pos) { 1.0 } else { 0.0 })
+                })
+                .collect();
+            let reads = super::award_vote::against_spot(&seasons, schools.len());
+            for (m, read) in men.iter().zip(reads) {
+                let team = ALL_STATE_TEAM * hs.results[m.school].win_pct();
+                by_pos[m.pos.index()].push((read + team, m.i));
+            }
+        }
+        for &h in schools.iter().filter(|_| !on_engine) {
             for &i in &w.high_schools[h].roster {
                 let p = &w.people[i];
                 if p.stage != Stage::HighSchool || p.last_role != Some(PlayingTime::Starter) {
@@ -2930,7 +3230,7 @@ fn all_state(w: &mut World, s: usize, d: Date) {
         }
         for pos in Position::ALL {
             let list = &mut by_pos[pos.index()];
-            list.sort_by(|a, b| b.0.total_cmp(&a.0));
+            list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             // A first and a second team per classification, as many at each
             // spot as start; a smaller world names fewer, rounded by a keyed
             // draw so the count is right on average.
@@ -3547,8 +3847,10 @@ pub(crate) fn played_on(w: &World, d: Date) -> Vec<usize> {
     let Some(hs) = w.hs_season.as_ref() else { return Vec::new() };
     let mut v = Vec::new();
     for g in &hs.groups {
-        for (k, _) in hs.states[g.state].weeks.iter().enumerate().filter(|x| *x.1 == d) {
-            v.extend(g.schedule.get(k).into_iter().flatten().flat_map(|&(a, b)| [a, b]));
+        let st = &hs.states[g.state];
+        for k in st.weeks_on(d) {
+            let games = g.schedule.get(k).into_iter().flatten();
+            v.extend(games.filter(|x| st.game_on(k, x.0, x.1) == Some(d)).flat_map(|&(a, b)| [a, b]));
         }
     }
     for g in &hs.playoff_games {
@@ -3576,7 +3878,10 @@ pub type HsStanding = (usize, u32, u32);
 /// A high school game on this season's schedule, for the screens.
 #[derive(Clone, Debug)]
 pub struct HsFixture {
+    /// The day it is played (a storm can move it off its week's Friday).
     pub date: Date,
+    /// Its regular week, from 0.
+    pub week: usize,
     pub home: usize,
     pub away: usize,
     /// A playoff game (rounds are filled in as the field is set).
@@ -3597,7 +3902,8 @@ impl World {
     }
 
     /// A school's regular season this year (empty before the schedule is
-    /// made in the summer).
+    /// made in the summer), each game on the day it is played; a game a
+    /// storm called off is not in it (`hs_storms`).
     pub fn hs_fixtures(&self, h: usize) -> Vec<HsFixture> {
         let Some(hs) = self.hs_season.as_ref() else { return Vec::new() };
         let Some(state) = self.high_schools.get(h).map(|s| s.state) else { return Vec::new() };
@@ -3605,17 +3911,30 @@ impl World {
         // A game is filed under the home team's classification, so a road
         // game at a school of another class is in that class's group.
         for g in hs.groups.iter().filter(|g| g.state == state) {
-            let weeks = &hs.states[g.state].weeks;
+            let st = &hs.states[g.state];
             for (k, week) in g.schedule.iter().enumerate() {
-                if let (Some(&(home, away)), Some(&date)) =
-                    (week.iter().find(|&&(a, b)| a == h || b == h), weeks.get(k))
+                if let Some(&(home, away)) = week.iter().find(|&&(a, b)| a == h || b == h)
+                    && let Some(date) = st.game_on(k, home, away)
                 {
-                    out.push(HsFixture { date, home, away, playoff: false });
+                    out.push(HsFixture { date, week: k, home, away, playoff: false });
                 }
             }
         }
         out.sort_by_key(|f| f.date);
         out
+    }
+
+    /// What storms did to a school's regular season: each game's first day,
+    /// and where it went.
+    pub(crate) fn hs_storms(&self, h: usize) -> Vec<(Date, Later)> {
+        let Some(st) = self.high_schools.get(h).and_then(|x| self.hs_season.as_ref()?.states.get(x.state)) else {
+            return Vec::new();
+        };
+        st.later
+            .iter()
+            .filter(|x| x.home as usize == h || x.away as usize == h)
+            .filter_map(|x| Some((*st.weeks.get(x.week as usize)?, *x)))
+            .collect()
     }
 
     /// A school's next playoff game once its bracket sets it: (date, home,

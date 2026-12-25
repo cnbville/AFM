@@ -193,14 +193,25 @@ fn a_flag_on_your_try_is_yours_to_answer() {
             assert_eq!(p.ask, Ask::Pat);
             assert!(p.td_foul.is_none() && !p.off_options.is_empty());
             let n = step.result.stats.plays.len();
+            // The plays after your answer. The next try can draw a flag of
+            // its own and stop the game before it is in the book (a good
+            // kick, their foul): the staff answers that one.
             let next = |two: bool| {
-                let r = live.clone().answer(Input::Pat { two, offense: None, on_try: None });
+                let mut on = live.clone();
+                let mut r = on.answer(Input::Pat { two, offense: None, on_try: None });
+                while r.result.stats.plays.len() == n && r.pending.is_some() {
+                    r = on.answer(Input::Staff);
+                }
                 r.result.stats.plays[n..].to_vec()
             };
             let (went, not) = (next(true), next(false));
             if f.good {
                 kept += 1;
-                assert!(f.theirs && !f.two && f.two_from < 2.0);
+                assert!(f.theirs && !f.two);
+                // From inside the 2, unless a flag before it on the same try
+                // (yours) had moved the ball back.
+                let flagged = step.result.stats.plays.last().is_some_and(try_no_play);
+                assert!(flagged || f.two_from < 2.0, "{f:?}");
                 // Taken off, then the two from closer; or the point stands.
                 assert!(try_no_play(&went[0]) && went[0].nullified && !went[0].kick_good, "{}", went[0].why);
                 assert_eq!(went[1].yardline_100, f.two_from);

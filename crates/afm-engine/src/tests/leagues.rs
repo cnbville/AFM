@@ -122,12 +122,15 @@ fn whole_day(w: &mut World, d: Date) {
 fn the_xfl_of_2001_plays_to_a_champion() {
     let mut w = World::empty(WorldOptions { scale: 0.001, ..Default::default() });
     w.year = 2001;
+    let parted = crate::world::pro::pay::parted(&w).len();
     let mut d = Date::ymd(2001, 1, 1);
     while d < Date::ymd(2001, 5, 1) {
         w.today = d;
         whole_day(&mut w, d);
         d = d.add(1);
     }
+    // Every dollar is on a season's row, a man's who never dressed too.
+    assert_eq!(crate::world::pro::pay::parted(&w).len(), parted);
     let s = w.others.seasons.iter().find(|s| s.league == XFL01 && s.year == 2001).expect("the XFL's season");
     assert_eq!(s.table.len(), 8);
     assert!(s.table.iter().all(|r| r.w + r.l + r.t == 10), "{:?}", s.table);

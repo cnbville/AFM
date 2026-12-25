@@ -554,6 +554,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // The invitation, when the world's realignment sends one.
     if w.legacy.college.invited.is_none()
         && let Some((_, conf)) = w.realign.iter().find(|r| r.0 == p).cloned()
+        && earned(w, p)
     {
         w.legacy.college.invited = Some((year, conf.clone()));
         pay(
@@ -567,6 +568,14 @@ pub(crate) fn day(w: &mut World, d: Date) {
         );
         super::boss_by(w, 0.08);
     }
+}
+
+/// Whether your program's announced move is a step up its coach earned: into
+/// or inside the FBS, or to a higher level. A small college that changes
+/// league to save on travel, or steps down, was not picked for its football.
+fn earned(w: &World, p: usize) -> bool {
+    let (d, _) = crate::world::lower::next_home(w, p);
+    d == Division::FBS || d < w.programs[p].division
 }
 
 fn booking_letter(w: &mut World, p: usize) {

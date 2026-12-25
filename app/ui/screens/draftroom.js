@@ -237,7 +237,7 @@ screens.draftoutlook = async () => {
       <span><b class="dr-ow ${/Round 1/.test(r.outlook) ? "gold" : /Free|Return|early/.test(r.outlook) ? "dim" : ""}">${esc(r.outlook)}</b><small class="dr-dim" title="${esc(r.status)}">${esc(r.status)}</small></span>
       <span>${r.draft ? `${mark(r.draft.team, 22)} ${teamLink(r.draft.team)}` : r.advisory ? `<b>${esc(r.advisory)}</b><small class="dr-dim">advisory committee</small>` : '<span class="dr-dim">–</span>'}</span>
       <span>${r.scouts ? `<b>${esc(r.scouts)}</b><small class="dr-dim">NFL scouts' word</small>` : '<span class="dr-dim">–</span>'}</span>
-      <span>${r.public ? `<b>${drOrd(r.public)}</b><small class="dr-dim">public${r.mock ? ` · mock ${r.mock}` : ""}</small>` : r.mock ? `<b>Mock ${r.mock}</b><small class="dr-dim">best mock</small>` : '<span class="dr-dim">–</span>'}${r.medical ? `<small class="dr-dim" title="${esc(r.medical)}">Medical worry</small>` : ""}</span>
+      <span>${r.public ? `<b>${drOrd(r.public)}</b><small class="dr-dim">public${r.mock ? ` · mock ${r.mock}` : ""}</small>` : r.mock ? `<b>Mock ${r.mock}</b><small class="dr-dim">best mock</small>` : '<span class="dr-dim">–</span>'}${r.workout ? `<small class="dr-dim" title="${esc(r.workout.said)}">${r.workout.up ? "Up" : "Down"} after his workout</small>` : ""}${r.medical ? `<small class="dr-dim" title="${esc(r.medical)}">Medical worry</small>` : ""}</span>
       <span>${range(r.read, hs ? "the public read" : "your staff", { p: r.id, k: "ovr" })}${r.staff ? `<small class="dr-dim">${esc(r.staff)}</small>` : ""}</span>
     </div>`;
   const secs = groups.map(([g, name]) => {

@@ -21,10 +21,10 @@ const tfClub = (t, sub) => `<div class="p3-club">${mark(t, 28)}<div><b>${teamLin
 const tfPkg = (pk) => {
   if (!pk) return "";
   const chips = pk.picks.map((p) => tfPick(p) + (p.cond ? `<span class="p3-tag gold" title="${esc(p.cond)}">Conditional</span>` : "")).join("");
-  const swap = pk.swap ? `<span class="p3-tag">Swap of ${pk.swap.get.year} R${pk.swap.get.round}s</span>` : "";
+  const change = pk.change ? `<span class="p3-tag" title="${esc(pk.change.text)} · ${pk.change.points} on your chart">You add ${pk.change.year} R${pk.change.round}</span>` : "";
   const back = pk.back.map((r) => `<div class="t2" style="margin-top:6px">${playerLink(r.id, r.name)} · ${esc(r.pos)} · ${r.age} · ${range(r.ovr, null, { p: r.id, k: "ovr" })}</div>`).join("");
   const conds = pk.picks.filter((p) => p.cond).map((p) => `<div class="t3" style="margin-top:6px">${p.year} R${p.round} moves up a round ${esc(p.cond)}.</div>`).join("");
-  return `<div class="p3-pks">${chips}${swap}</div>${conds}${back}`;
+  return `<div class="p3-pks">${chips}${change}</div>${conds}${back}`;
 };
 
 screens.fo_finder = async (a = {}) => {
@@ -150,12 +150,11 @@ function tfOfferRow(o, active) {
     for (const p of pk.picks) counts.set(p.round, (counts.get(p.round) || 0) + 1);
     summary.push([...counts].sort(([a], [b]) => a - b).map(([r, n]) => n === 1 ? `R${r}` : `${n} × R${r}`).join(" · "));
   }
-  if (pk.swap) summary.push("Pick swap");
   if (pk.picks.some((p) => p.cond)) summary.push("Conditional");
   if (o.ext) summary.push("Extension");
   return `<button type="button" class="p3-offer-row" data-act="tf" data-tf="review" data-club="${o.club}" aria-pressed="${active}">
       ${mark(o.team, 34)}
-      <span><b>${esc(o.team.name)}</b><small>${summary.join(" + ")}</small></span>
+      <span><b>${esc(o.team.name)}</b><small>${summary.join(" + ")}${pk.change ? ` · you add R${pk.change.round}` : ""}</small></span>
       <span><b>${numText(pk.worth)} pts</b><small>${o.state === "won" ? "Accepted" : `By ${esc(o.until_short)}`}</small></span>
     </button>`;
 }
@@ -188,7 +187,7 @@ function tfOfferDetail(x, o, other, all, side, closing) {
   const assets = `<div class="p3-receive"><span class="lb">You receive</span>
       ${back}${picks ? `<div class="p3-tickets">${picks}</div>` : ""}
       ${conditions}
-      ${pk.swap ? `<div class="t2">Swap your ${tfPick(pk.swap.give)} for ${tfPick(pk.swap.get)}</div>` : ""}
+      ${pk.change ? `<div class="t2">You add ${tfPick(pk.change)}</div>` : ""}
       ${o.ext ? `<p class="t2"><b>Extension required</b> · ${o.ext.years} years at ${foM(o.ext.apy)} a year. The trade depends on him signing.</p>` : ""}
     </div>`;
   const difference = diff === 0 ? "Even value" : `${numText(Math.abs(diff))} pts ${diff > 0 ? "above" : "below"} your value`;
@@ -213,10 +212,10 @@ function tfOffers(x, st) {
   const categories = [
     ["all", "All", () => true],
     ["picks", "Picks only", (p) => !p.back.length],
-    ["players", "Players only", (p) => p.back.length && !p.picks.length && !p.swap],
-    ["both", "Players + picks", (p) => p.back.length && (p.picks.length || p.swap)],
+    ["players", "Players only", (p) => p.back.length && !p.picks.length],
+    ["both", "Players + picks", (p) => p.back.length && p.picks.length],
     ["conditional", "Conditional", (p) => p.picks.some((pick) => pick.cond)],
-    ["swap", "Pick swaps", (p) => p.swap],
+    ["change", "You add a pick", (p) => p.change],
   ].map(([key, title, test]) => [key, title, all.filter((o) => test(o.package))]).filter(([, , items]) => items.length);
   const selected = categories.find(([key]) => key === st.filter) || categories[0];
   const offers = categories.length > 2 ? selected[2] : all;

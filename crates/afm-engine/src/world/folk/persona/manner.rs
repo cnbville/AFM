@@ -1016,6 +1016,14 @@ pub fn pressure(w: &mut World, him: Them, reading: &super::ear::Reading) {
     }
 }
 
+/// Whether player `id` filed a complaint of abuse against you at college
+/// `p`, the job you hold (the college sports law frees such a man to
+/// transfer, `sports_act`).
+pub(crate) fn abused_at(w: &World, id: u32, p: usize) -> bool {
+    Team::seat(w) == Some(Team::College(p))
+        && book(w).complaints.iter().any(|c| c.kind == Complaint::Abuse && c.who == Them::Player(id))
+}
+
 // --- The boss: complaints, an outside review, firing for cause ------------
 
 /// Complaints in the last year that start an outside review: a pattern,

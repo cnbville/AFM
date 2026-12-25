@@ -793,42 +793,27 @@ const WELCOME: u32 = 1;
 const GRACE: u32 = 2;
 const DOOR: u32 = 3;
 
-/// The kids your offer touched who decided: a commitment (to you or
-/// elsewhere) or a flip away from you, each a call the night before he
-/// posts it.
+/// The kid whose commitment comes tonight calls you this morning, before he
+/// posts it: one of yours who flips, or one on your board, to you or to
+/// another school. It reads the commitments still to come
+/// (`recruiting::tonight`), never one already made: before 2026-12-25 it
+/// compared yesterday's commitments with today's, so he said "tonight" the
+/// morning after, with the news and your staff's letter already out. A kid
+/// who gave you his word on the phone has made his call.
 pub(super) fn announcements(w: &mut World, prog: usize, d: Date) {
-    let mut now: Vec<(u32, Option<u32>)> = Vec::new();
-    for q in w.people.iter().filter(|q| q.stage == Stage::HighSchool && q.cal.offers.contains(&prog)) {
-        now.push((q.player.id, q.cal.commit.map(|c| c.0 as u32)));
-    }
-    now.sort_unstable();
-    let before = std::mem::take(&mut w.ground.scenes.commits);
-    let first = before.is_empty();
-    w.ground.scenes.commits = now.clone();
-    if first {
-        return;
-    }
-    // The commitments (and flips) since yesterday of the kids who matter
-    // to you: yours who flip, and the ones on your board. One call a
-    // morning, the biggest: a flip first, then stars (the rest are the
-    // news's).
     let board: Vec<usize> = dept::watch(w, prog);
-    let mut calls: Vec<(bool, u8, u32, u32)> = Vec::new();
-    for (id, to) in now {
-        let was = before.binary_search_by_key(&id, |x| x.0).ok().map(|k| before[k].1);
-        let Some(to) = to else { continue };
-        if was == Some(Some(to)) {
-            continue;
+    // One call a morning, the biggest: a flip away from you first, then
+    // stars (the rest are the news's).
+    let mut calls: Vec<(bool, u8, u32, usize)> = Vec::new();
+    for (i, to) in crate::world::recruiting::tonight(w, d) {
+        let p = &w.people[i];
+        let leaves = p.cal.commit.is_some_and(|c| c.0 == prog);
+        if leaves || p.cal.offers.contains(&prog) && board.contains(&i) {
+            calls.push((leaves, p.stars, p.player.id, to));
         }
-        let flip = matches!(was, Some(Some(p)) if p as usize == prog);
-        let Some(i) = folk::person(w, id) else { continue };
-        if !flip && !board.contains(&i) {
-            continue;
-        }
-        calls.push((flip, w.people[i].stars, id, to));
     }
     calls.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)).then(a.2.cmp(&b.2)));
-    for (flip, _, id, to) in calls.into_iter().take(1) {
+    for (leaves, _, id, to) in calls.into_iter().take(1) {
         let Some(i) = folk::person(w, id) else { continue };
         let name = w.people[i].name.clone();
         let mut s = Scene::new(crate::world::folk::scene::Kind::Ground, d, format!("The announcement: {name}"));
@@ -838,12 +823,22 @@ pub(super) fn announcements(w: &mut World, prog: usize, d: Date) {
         s.place = "On the phone, early, before he posts it".into();
         s.a = id as u64;
         s.c = to as i64;
-        s.f[0] = if flip { 1.0 } else { 0.0 };
+        s.f[0] = if leaves { 1.0 } else { 0.0 };
         s.who = vec![SWho::Player(id)];
         let st = State { ids: vec![id], kids: vec![id], ..State::default() };
         put_state(&mut s, &st);
         crate::world::folk::scene::add(w, s);
     }
+}
+
+/// Whether recruit `id` called you on the morning of day `d` with the
+/// commitment he posts that night.
+pub fn called_ahead(w: &World, id: u32, d: Date) -> bool {
+    let code = Kind::Announcement.code();
+    w.folk
+        .scenes
+        .iter()
+        .any(|s| s.kind == crate::world::folk::scene::Kind::Ground && s.b == code && s.a == id as u64 && s.date == d)
 }
 
 pub(super) fn open_announcement(w: &mut World, prog: usize, s: &mut Scene) {
@@ -856,8 +851,18 @@ pub(super) fn open_announcement(w: &mut World, prog: usize, s: &mut Scene) {
     let fst = first(&w.people[i].name);
     let flip = s.f[0] > 0.5;
     let school = w.program_name(to).to_string();
+    // The school he leaves for it, when he is another's commitment.
+    let from = w.people[i].cal.commit.filter(|c| c.0 != to && c.0 != prog).map(|c| w.program_name(c.0).to_string());
     if to == prog {
-        s.them(&fst, format!("Coach, I wanted you to hear it from me before I post it. I'm coming to {school}."), None);
+        let line = match &from {
+            Some(old) => format!(
+                "Coach, I wanted you to hear it from me before I post it tonight. I'm flipping from {old}. I'm coming to {school}."
+            ),
+            None => {
+                format!("Coach, I wanted you to hear it from me before I post it tonight. I'm coming to {school}.")
+            }
+        };
+        s.them(&fst, line, None);
         s.pick(
             WELCOME,
             "Welcome him to the family",
@@ -866,11 +871,15 @@ pub(super) fn open_announcement(w: &mut World, prog: usize, s: &mut Scene) {
             "His family and his coach hear how you took it",
         );
     } else if flip {
-        s.them(&fst, format!("Coach, this is hard. I'm flipping to {school}. I wanted you to hear it from me."), None);
+        s.them(&fst, format!("Coach, this is hard. I'm flipping to {school}, and it goes out tonight. I wanted you to hear it from me."), None);
         s.pick(GRACE, "Wish him well", "Gracious", "calm", "His coach and family remember how you took it");
         s.pick(DOOR, "Tell him the door stays open until he signs", "Keep the door open", "firm", "You keep calling");
     } else {
-        s.them(&fst, format!("Coach, I'm committing to {school} tonight. I wanted you to know first."), None);
+        let line = match &from {
+            Some(old) => format!("Coach, I'm flipping from {old} to {school} tonight. I wanted you to know first."),
+            None => format!("Coach, I'm committing to {school} tonight. I wanted you to know first."),
+        };
+        s.them(&fst, line, None);
         s.pick(GRACE, "Wish him well", "Gracious", "calm", "His coach and family remember how you took it");
         s.pick(DOOR, "Tell him the door stays open until he signs", "Keep the door open", "firm", "You keep calling");
     }
@@ -891,8 +900,8 @@ pub(super) fn answer_announcement(w: &mut World, prog: usize, s: &mut Scene, cod
     match code {
         WELCOME => {
             s.you(&me, "Welcome home. Put your mom on, I want to tell her myself.");
-            super::wanted(w, prog, fam, "He called the night our son committed and talked to us himself.", d);
-            s.outcome = vec![format!("{name} committed to you; you welcomed him and his family yourself.")];
+            super::wanted(w, prog, fam, "He welcomed our son the day he committed and talked to us himself.", d);
+            s.outcome = vec![format!("{name} commits to you tonight; you welcomed him and his family yourself.")];
         }
         GRACE => {
             s.you(&me, "I'm proud of you. Go be great, and call me if you ever need anything.");
@@ -906,11 +915,12 @@ pub(super) fn answer_announcement(w: &mut World, prog: usize, s: &mut Scene, cod
                     d,
                 );
             }
-            s.outcome = vec![format!("{name} chose {school}; you wished him well, and his people noticed.")];
+            s.outcome =
+                vec![format!("{name} commits to {school} tonight; you wished him well, and his people noticed.")];
         }
         _ => {
             s.you(&me, "I respect it. Until you sign, my door's open and my phone's on.");
-            s.outcome = vec![format!("{name} chose {school}; you'll keep calling until he signs.")];
+            s.outcome = vec![format!("{name} commits to {school} tonight; you'll keep calling until he signs.")];
         }
     }
     let _ = standing::level(w, prog, fam);
@@ -922,8 +932,8 @@ pub(super) fn hand_announcement(w: &mut World, prog: usize, s: &mut Scene) {
     let name = folk::person(w, id).map_or_else(|| "He".into(), |i| w.people[i].name.clone());
     let school = w.program_name(s.c as usize).to_string();
     s.outcome = vec![if s.c as usize == prog {
-        format!("{name} committed to you; your position coach took the call.")
+        format!("{name} commits to you tonight; your position coach took the call.")
     } else {
-        format!("{name} chose {school}; your staff took the call.")
+        format!("{name} commits to {school} tonight; your staff took the call.")
     }];
 }

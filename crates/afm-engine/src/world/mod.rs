@@ -12,6 +12,7 @@
 //! game is decided from the two teams' starters, with home field and luck.
 
 pub mod analytics;
+pub mod apr;
 pub mod availability;
 pub mod award_vote;
 pub mod background;
@@ -25,7 +26,7 @@ pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
-pub use clock::{Back, portal_windows_for};
+pub use clock::{Back, Holiday, portal_windows_for};
 pub mod big_days;
 pub mod class_rank;
 pub mod coach;
@@ -35,6 +36,7 @@ pub mod combines;
 pub mod counts;
 pub mod craft_work;
 pub mod data;
+pub mod deadlines;
 pub mod deals;
 pub mod decisions;
 pub mod desk;
@@ -46,6 +48,7 @@ pub mod editor;
 pub mod eligibility;
 pub(crate) mod elsewhere;
 pub mod ethnicity;
+pub(crate) mod extra_year;
 pub mod fame;
 pub mod family_say;
 pub mod fill_in;
@@ -74,6 +77,7 @@ pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
+pub(crate) mod idmap;
 pub mod infractions;
 pub(crate) mod juco_road;
 pub mod kept;
@@ -83,6 +87,7 @@ pub mod led;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
+pub mod lower;
 pub mod marks;
 pub mod names;
 pub mod ncaa;
@@ -93,6 +98,7 @@ pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
 pub mod option_staff;
+pub mod prizes;
 pub mod room_read;
 pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
@@ -131,6 +137,7 @@ pub mod scan;
 pub mod schedule;
 pub mod schedule_share;
 pub mod school_choice;
+pub mod school_sizes;
 pub mod scoreboard;
 pub mod scouting;
 pub(crate) mod season;
@@ -149,6 +156,7 @@ pub mod stay_read;
 pub mod stay_seen;
 pub mod stored;
 pub mod stories;
+pub mod storms;
 pub mod storylines;
 pub mod systems;
 pub mod tally;
@@ -159,6 +167,7 @@ pub mod trends;
 pub mod under_limit;
 pub mod units;
 pub mod voters;
+pub mod waiting_on;
 mod which_season;
 pub(crate) mod who_leaves;
 pub mod wlog;
@@ -1101,7 +1110,7 @@ pub struct World {
     /// date when it loads.
     #[serde(default)]
     pub(crate) mix_rev: u8,
-    /// The version of everyone's frame ([`FRAME_REV`]): a file from when
+    /// The version of how everyone was made ([`FRAME_REV`]): a file from when
     /// talent at 14 set a boy's pounds reads 0 and takes the talent out of
     /// each frame when it loads.
     #[serde(default)]
@@ -1224,6 +1233,10 @@ pub struct World {
     /// (`sports_act::SIGNED` is the game's own). Not saved.
     #[serde(skip)]
     pub act_signed: Option<crate::calendar::Date>,
+    /// What that law keeps: the coaches' deals from before it, and head
+    /// coaches hired who still finish their own team's season.
+    #[serde(default)]
+    pub(crate) act: sports_act::Book,
     /// Players whose head coach left for another college head job and wants
     /// them there (minor bug 86): player id, his new program, the pull.
     #[serde(default)]
@@ -1415,6 +1428,10 @@ pub struct World {
     /// College programs and high schools that started after 2026 (SK68).
     #[serde(default)]
     pub new_teams: new_teams::NewTeams,
+    /// The colleges below the FBS after 2026: level moves announced, the
+    /// leagues that ended or began, and the programs that stopped.
+    #[serde(default)]
+    pub lower: lower::Lower,
     /// The hunts (SK67): yours, the AI's and the generational prospects.
     #[serde(default)]
     pub hunt: hunt::Hunts,
@@ -1442,10 +1459,18 @@ pub struct World {
     /// ladder of milestones (the program's bar, lane PB1, `bar`).
     #[serde(default)]
     pub bars: bar::Bars,
+    /// Division I's Academic Progress Rate: each program's points by year,
+    /// the terms being counted and the NCAA's rulings (`apr`).
+    #[serde(default)]
+    pub apr: apr::Apr,
     /// The games this season and last that a stand-in led, or a man who left
     /// his job in season (`led`).
     #[serde(default)]
     pub led: Vec<led::Led>,
+    /// Coaches' awards in college and high school, high school players' and
+    /// the leagues' (`prizes`).
+    #[serde(default)]
+    pub prizes: prizes::PrizeBook,
     /// The quarterbacks who took the job from a man pulled for his play, by
     /// team (`qb_job`).
     #[serde(default)]
@@ -1454,6 +1479,10 @@ pub struct World {
     /// between games (`qb_job`).
     #[serde(default)]
     pub qb_forms: qb_job::Forms,
+    /// The days put on offers, yours and other schools', and what each head
+    /// coach did with his (exploding offers, `deadlines`).
+    #[serde(default)]
+    pub deadlines: deadlines::Store,
     /// Who fills in for a hurt starter, and whether he keeps the job
     /// (`fill_in`).
     #[serde(default)]
@@ -1692,6 +1721,11 @@ pub struct CalendarLog {
     /// offer on real days").
     #[serde(default)]
     pub bar_commits: u32,
+    /// The days staffs put on offers, by the program's division: set, said
+    /// yes to, passed with the place or the extra gone, passed and left out
+    /// after all, moved back (exploding offers, `deadlines::Counted`).
+    #[serde(default)]
+    pub offer_dates: [[u32; 5]; data::DIVISION_COUNT],
     /// Blue chips signed (4 and 5 stars on the services' read, high school
     /// and prep recruits), and those of them who committed to the school
     /// they signed with before September 1 of the senior year (thread "Get
@@ -2088,6 +2122,7 @@ impl World {
             late_windows: Vec::new(),
             window_programs: Vec::new(),
             act_signed: None,
+            act: Default::default(),
             coach_follows: Vec::new(),
             recruit_weighs: Vec::new(),
             commit_book: None,
@@ -2141,6 +2176,7 @@ impl World {
             kept_schedules: Vec::new(),
             expansion: Default::default(),
             new_teams: Default::default(),
+            lower: Default::default(),
             hunt: Default::default(),
             nfl_units: Vec::new(),
             results: crate::results::Book::default(),
@@ -2148,9 +2184,12 @@ impl World {
             capital: Default::default(),
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
+            apr: Default::default(),
             led: Vec::new(),
+            prizes: Default::default(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
+            deadlines: Default::default(),
             fill_ins: Default::default(),
             kept: Default::default(),
         };
@@ -2237,6 +2276,12 @@ impl World {
         each_day: &mut dyn FnMut(&mut World),
     ) -> clock::Back {
         clock::holiday_plan(self, until, pass, each_day)
+    }
+
+    /// A holiday played a stop at a time (`clock::Holiday`): `holiday_plan`
+    /// a screen can watch and end.
+    pub fn holiday_start(&mut self, until: crate::calendar::Date, pass: &[crate::calendar::Date]) -> clock::Holiday {
+        clock::Holiday::new(self, until, pass)
     }
 
     /// Sandbox mode's jump (a test tool): every day to `until` played as
@@ -2751,14 +2796,12 @@ impl World {
             .collect();
         // A man who left football has no next checkpoint to close his
         // season's results at, so his ledger goes with him instead of
-        // waiting a year for the sweep (memory diet item 11). The map is
-        // handed its room back after.
+        // waiting a year for the sweep (memory diet item 11).
         for (p, m) in self.people.iter().zip(&map) {
             if m.is_none() {
                 self.results.ledgers.remove(&p.player.id);
             }
         }
-        self.results.ledgers.shrink_to_fit();
         // The stories they are in keep their names, and so do your games.
         storylines::keep_names(self, &map);
         // The portal entrants still shopping past signing day (minor bug 337).
@@ -2848,17 +2891,20 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
     out
 }
 
-/// The version of the recruiting footprints, the states' talent and their
-/// share of the boys: a file saved before minor bug 246 (0) rebuilds the
+/// The version of the recruiting footprints, the states' talent, their
+/// share of the boys and their schools' sizes: a file saved before minor bug 246 (0) rebuilds the
 /// first two when it loads, one from when a state's share followed its
-/// count of programs (1) takes the real shares (`World::after_load`).
-pub(crate) const MIX_REV: u8 = 2;
+/// count of programs (1) takes the real shares, one from when every state's
+/// schools were drawn at the same sizes (2) takes each state's real sizes
+/// (`World::after_load`, `school_sizes::after_load`).
+pub(crate) const MIX_REV: u8 = 3;
 
-/// The version of everyone's frame: a file saved when talent at 14 set a
-/// boy's pounds (0) or his inches (1) takes the talent out of each frame
+/// The version of how everyone was made: a file saved when talent at 14 set
+/// a boy's pounds (0) or his inches (1) takes the talent out of each frame
 /// when it loads (`World::after_load`, `athlete::frame_after_load`,
-/// `frame_height_after_load`).
-pub(crate) const FRAME_REV: u8 = 2;
+/// `frame_height_after_load`), and one from when he lost the skills his spot
+/// doesn't use (2) gives them back (`athlete::skills_after_load`).
+pub(crate) const FRAME_REV: u8 = 3;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of

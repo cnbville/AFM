@@ -40,7 +40,8 @@
 //! place of the days it plays nothing: for every man off his club's
 //! starting places, whether some other club's points for him clear the
 //! seller's ask today, by drafts since his.
-//! `window [n]` opens today's deadline-week trade window n times (6 unless
+//! `window [n] [deadline|season|offseason]` opens one of today's trade
+//! windows, deadline week's unless another is named, n times (6 unless
 //! given), the calls drawn again each time, and prints what every man went
 //! for: a change of price on a written world in a minute. `market` prints
 //! each man of 26 or more with his club's ask, how many clubs would bid and
@@ -119,7 +120,7 @@ fn main() {
         return;
     }
     if a[2] == "window" {
-        window(&mut w, a.get(3).and_then(|n| n.parse().ok()).unwrap_or(6));
+        window(&mut w, a.get(3).and_then(|n| n.parse().ok()).unwrap_or(6), a.get(4).map_or("deadline", |k| k.as_str()));
         return;
     }
     let days: u32 = a[2].parse().expect("days");
@@ -129,6 +130,7 @@ fn main() {
     let mut seasons: BTreeMap<i32, Season> = BTreeMap::new();
     let mut inseason: Vec<String> = Vec::new();
     let mut paid_by: [Vec<f64>; 3] = Default::default();
+    let mut forms: [Form; 3] = Default::default();
     for d in 0..days {
         if let Some(dir) = std::env::var_os("AFM_SNAP") {
             // The trade windows' mornings, to open the same window again
@@ -188,19 +190,9 @@ fn main() {
                 continue;
             }
             y.trades += 1;
-            // What went for him in picks, on the classic chart at mid-round,
-            // a round later for each draft past the next, as the real trades
-            // in the file's head are priced.
-            let paid: f64 = x
-                .picks
-                .iter()
-                .map(|q| {
-                    let late = (q.0 - next).max(0) as f64;
-                    trades::chart(true, (q.1 as f64 - 0.5 + late) * 32.0)
-                })
-                .sum();
             let part = if !kicked && x.date < w.dates.draft[0].date { 0 } else { 1 + kicked as usize };
-            paid_by[part].push(paid);
+            paid_by[part].push(net(&x, next));
+            forms[part].count(&x, next);
             let Some(i) = w.people.iter().position(|p| p.player.id == x.player) else { continue };
             let p = &w.people[i];
             let c = p.pro.as_ref().unwrap();
@@ -285,7 +277,7 @@ fn main() {
     println!(
         "\nPicks paid for a man, in classic chart points (10th, 25th, 50th, 75th, 90th percentile; 100+, 300+, 590+):"
     );
-    for (name, v) in ["spring", "draft to kickoff", "season"].iter().zip(paid_by.iter_mut()) {
+    for ((name, v), form) in ["spring", "draft to kickoff", "season"].iter().zip(paid_by.iter_mut()).zip(&forms) {
         v.sort_by(f64::total_cmp);
         let at = |q: f64| v.get((v.len() as f64 * q) as usize).copied().unwrap_or(0.0).round();
         let over = |x: f64| v.iter().filter(|&&p| p >= x).count();
@@ -297,6 +289,7 @@ fn main() {
             over(300.0),
             over(590.0)
         );
+        form.print();
     }
     for b in &inseason {
         println!("{b}");
@@ -312,7 +305,6 @@ fn main() {
 /// clear the seller's ask (its walk-away, at least 30, and 5% more), by
 /// drafts since his: what the market would sell if every club called.
 fn probe(w: &World) {
-    use afm_engine::world::front_office::deals;
     use afm_engine::world::pro::{Status, bargain, office::Mode};
     let year = w.year;
     let last = last_draft(w);
@@ -341,11 +333,11 @@ fn probe(w: &World) {
                     None => 4,
                 };
                 men[g] += 1;
-                let ask = bargain::reservation(w, t, i).max(30.0) * 1.05;
+                let ask = bargain::reservation(w, t, i).max(8.0) * 1.05;
                 let Some((o, best)) = clubs
                     .iter()
                     .filter(|&&o| o != t && w.clubs[o].office.mode != Mode::Rebuild)
-                    .map(|&o| (o, deals::player_points(w, o, i)))
+                    .map(|&o| (o, trades::player_price(w, o, i)))
                     .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
                 else {
                     continue;
@@ -356,10 +348,11 @@ fn probe(w: &World) {
                 cleared[g] += 1;
                 // The package at the middle of the gap, as the window builds
                 // it, must be worth 95% of the ask on the seller's chart.
-                let lim = bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
+                let lim = bargain::Limits { back: true, cond: true, change: true, ..Default::default() };
+                let read = |c: usize, price: f64| trades::on_chart(w.clubs[c].office.gm.classic_chart, price);
                 let price = ask + (best - ask) * 0.5;
-                let Some(pk) = bargain::build(w, o, t, i, price, lim) else { continue };
-                if pk.worth >= ask * 0.95 {
+                let Some(pk) = bargain::build(w, o, t, i, read(o, price), lim) else { continue };
+                if pk.worth >= read(t, ask) * 0.95 {
                     sold[g] += 1;
                     over[g].push(best - ask);
                     let firsts = pk.picks.iter().filter(|p| p.round == 1).count();
@@ -408,7 +401,7 @@ fn market(w: &World) {
                 k.last_year() - w.year,
                 w.clubs[t].office.mode,
                 w.clubs[t].office.gm.classic_chart,
-                afm_engine::world::front_office::deals::player_points(w, t, i),
+                trades::player_price(w, t, i),
                 bargain::reservation(w, t, i),
                 bids.len(),
                 bids.first().map_or(0.0, |b| b.top),
@@ -420,30 +413,74 @@ fn market(w: &World) {
     }
 }
 
-/// Today's deadline-week window opened `n` times over, the calls drawn
-/// again each time, and what the men went for.
-fn window(w: &mut World, n: u32) {
+/// What went for a man in picks, less the pick that went with him, on the
+/// classic chart at mid-round, a round later for each draft past the next, as
+/// the real trades in the file's head are priced.
+fn net(x: &trades::Trade, next: i32) -> f64 {
+    let points = |q: &(i32, u32, usize)| trades::chart(true, (q.1 as f64 - 0.5 + (q.0 - next).max(0) as f64) * 32.0);
+    x.picks.iter().map(points).sum::<f64>() - x.change.as_ref().map_or(0.0, points)
+}
+
+/// How many picks a man costs: (for him, with him) and the drafts they are
+/// in, next, the one after, later. Real, July to the deadline, 2016-2025
+/// (277 trades): 1-0 57%, 1-1 28%, 2-0 7%, 2-1 4%; 1.17 a man; 63% / 33% /
+/// 4%. A trade for a man alone is left out, as there.
+#[derive(Default)]
+struct Form {
+    kinds: BTreeMap<(usize, usize), u32>,
+    ahead: [u32; 3],
+}
+
+impl Form {
+    fn count(&mut self, x: &trades::Trade, next: i32) {
+        if x.picks.is_empty() {
+            return;
+        }
+        *self.kinds.entry((x.picks.len(), x.change.is_some() as usize)).or_default() += 1;
+        for q in &x.picks {
+            self.ahead[((q.0 - next).max(0) as usize).min(2)] += 1;
+        }
+    }
+
+    fn print(&self) {
+        let n = self.kinds.values().sum::<u32>().max(1) as f64;
+        let of = |f: &dyn Fn(&(usize, usize)) -> usize| {
+            self.kinds.iter().map(|(k, c)| f(k) as f64 * *c as f64).sum::<f64>() / n
+        };
+        let kinds: Vec<String> = self.kinds.iter().map(|((a, b), c)| format!("{a}-{b} {c}")).collect();
+        println!(
+            "\tpicks for him - with him: {}; {:.2} a man, {:.2} back; next/+1/+2 {:?}",
+            kinds.join(", "),
+            of(&|k| k.0),
+            of(&|k| k.1),
+            self.ahead
+        );
+    }
+}
+
+/// One of today's windows opened `n` times over, the calls drawn again each
+/// time, and what the men went for.
+fn window(w: &mut World, n: u32, kind: &str) {
     let own = w.options.seed;
     let next = last_draft(w) + 1;
     let from = w.market.picks.trades.len();
     for s in 0..n {
         w.options.seed = own ^ (s << 16);
-        afm_engine::debug::trade_window(w, true);
+        afm_engine::debug::trade_window(w, kind);
     }
     w.options.seed = own;
     let all = w.market.picks.trades[from..].to_vec();
     let mut paid: Vec<f64> = Vec::new();
-    let mut picks = [0u32; 6];
+    let mut form = Form::default();
     let mut back = 0;
     for x in &all {
-        let v: f64 =
-            x.picks.iter().map(|q| trades::chart(true, (q.1 as f64 - 0.5 + (q.0 - next).max(0) as f64) * 32.0)).sum();
+        let v = net(x, next);
         let men = x.text.split(" for ").skip(1).collect::<String>().contains("(");
         if men && !x.text.contains("a round higher") {
             back += 1;
         } else {
             paid.push(v);
-            picks[x.picks.len().min(5)] += 1;
+            form.count(x, next);
         }
         let (rs, rb) = (w.nfl_record(x.seller), w.nfl_record(x.buyer));
         let i = w.people.iter().position(|p| p.player.id == x.player).unwrap();
@@ -452,9 +489,10 @@ fn window(w: &mut World, n: u32) {
     paid.sort_by(f64::total_cmp);
     let at = |q: f64| paid.get((paid.len() as f64 * q) as usize).copied().unwrap_or(0.0).round();
     println!(
-        "{} trades, {back} with a man back; picks alone {:?}, 100+/300+/590+ {:?}, picks a trade 0-5 {picks:?}",
+        "{} trades, {back} with a man back; picks alone {:?}, 100+/300+/590+ {:?}",
         all.len(),
         [0.1, 0.25, 0.5, 0.75, 0.9].map(at),
         [100.0, 300.0, 590.0].map(|x| paid.iter().filter(|&&p| p >= x).count())
     );
+    form.print();
 }

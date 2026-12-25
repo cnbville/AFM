@@ -24,6 +24,7 @@ const RIVALRY_HOSTS_CSV: &str = include_str!("../../../../data/real-world/rivalr
 const FUTURE_GAMES_CSV: &str = include_str!("../../../../data/real-world/future_games.csv");
 const TALENT_CSV: &str = include_str!("../../../../data/real-world/talent_by_state.csv");
 const NFL_TEAMS_CSV: &str = include_str!("../../../../data/real-world/nfl_teams.csv");
+const STATE_COLLEGES_CSV: &str = include_str!("../../../../data/real-world/state_colleges.csv");
 
 /// A college's division in the data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -37,6 +38,16 @@ pub enum Division {
     D3,
     /// Junior colleges (NJCAA and California's CCCAA).
     JUCO,
+}
+
+/// The public four-year colleges below the FBS whose names don't say so.
+static STATE_COLLEGES: LazyLock<std::collections::BTreeSet<&'static str>> =
+    LazyLock::new(|| STATE_COLLEGES_CSV.lines().skip(1).filter_map(|l| l.split(',').next()).collect());
+
+/// Whether a four-year college below the FBS is its state's (or, two
+/// academies, the country's) own.
+pub fn state_college(name: &str) -> bool {
+    name.contains("State") || STATE_COLLEGES.contains(name)
 }
 
 /// The number of college divisions, for arrays indexed by `Division as usize`.
@@ -541,11 +552,12 @@ pub(crate) fn published_from(season: i32) -> impl Iterator<Item = &'static Publi
 }
 
 /// Programs that played since 1984 and have since dropped football, with
-/// their first span's division and conference (`college_history_dropped.csv`).
+/// their first span's division and conference and their students today
+/// (`college_history_dropped.csv`).
 pub static DROPPED_COLLEGES: LazyLock<Vec<CollegeRow>> = LazyLock::new(|| {
     let t = Table::parse(COLLEGE_DROPPED_CSV);
-    let (name, div, conf, city, state) =
-        (t.col("name"), t.col("division"), t.col("conference"), t.col("city"), t.col("state"));
+    let (name, div, conf, city, state, enr) =
+        (t.col("name"), t.col("division"), t.col("conference"), t.col("city"), t.col("state"), t.col("enrollment"));
     let mut out: Vec<CollegeRow> = Vec::new();
     for r in &t.rows {
         if out.iter().any(|c| c.name == r[name]) {
@@ -558,7 +570,7 @@ pub static DROPPED_COLLEGES: LazyLock<Vec<CollegeRow>> = LazyLock::new(|| {
             conference: r[conf].clone(),
             city: r[city].clone(),
             state: r[state].clone(),
-            enrollment: 8000,
+            enrollment: r[enr].parse().unwrap_or(8000),
             national_titles: 0,
             last_5yr_win_pct: None,
             stadium_capacity: None,

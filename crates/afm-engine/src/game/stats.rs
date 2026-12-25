@@ -97,6 +97,15 @@ pub struct PlayRecord {
     pub duration: f64,
     /// Special teams.
     pub kicker: Option<u32>,
+    /// Who snapped a punt, a field goal or a try and who held the place
+    /// kick, whatever they are listed at: a team without a long snapper on
+    /// its roster (most high schools) has a lineman do it (`Side::snapper`,
+    /// `Side::holder`). Never written: only film reads them, and it plays
+    /// the game again (`film::tape`).
+    #[serde(skip)]
+    pub snapper: Option<u32>,
+    #[serde(skip)]
+    pub holder: Option<u32>,
     pub returner: Option<u32>,
     pub kick_distance: f64,
     pub return_yards: f64,
@@ -111,8 +120,15 @@ pub struct PlayRecord {
     pub kick_pressure: f64,
     /// (kind, team, player, yards, accepted)
     pub penalties: Vec<(FoulKind, usize, u32, f64, bool)>,
-    /// Blocks: (blocker, defender, pass, won, seconds, gave up pressure).
-    pub blocks: Vec<(u32, u32, bool, bool, f64, bool)>,
+    /// Every block on the snap as it ended, whatever ended it
+    /// (`Sim::log_block`). Plays kept before 2026-12-25 have only the blocks
+    /// a man shed and those still on at the whistle. Charting counts a man's
+    /// snap, not his blocks: `block_rep` and `beat_block` read it.
+    pub blocks: Vec<Block>,
+    /// The second man's part of each double team, the same way (none on
+    /// plays kept before): the man in it is the first blocker's, in `blocks`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub help: Vec<Block>,
     /// Laterals on the play (engine gaps item 16).
     #[serde(default)]
     pub laterals: u8,
@@ -129,6 +145,11 @@ pub struct PlayRecord {
     /// keep frames only; never written (`film::tape`, `Notes::manned`).
     #[serde(skip)]
     pub manned: Vec<u32>,
+    /// The defenders who went after a thrown ball on their own read of where
+    /// it comes down, on plays that keep frames only; never written
+    /// (`film::tape`, `Notes::tracked`).
+    #[serde(skip)]
+    pub tracked: Vec<u32>,
     /// Every pass blocker with each rush move his block was weighed against,
     /// on plays that keep frames only; never written (`film::tape`,
     /// `Notes::weighed`).
@@ -156,6 +177,11 @@ pub struct PlayRecord {
     /// frames only; never written (`film::tape`, `Notes::fought`).
     #[serde(skip)]
     pub fought: Vec<u32>,
+    /// The blockers whose Discipline the play read as they were first
+    /// beaten, on plays that keep frames only; never written (`film::tape`,
+    /// `Notes::beaten`).
+    #[serde(skip)]
+    pub beaten: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -339,6 +365,12 @@ pub struct PlayRecord {
     /// before.
     #[serde(default, skip_serializing_if = "super::standing::Excuse::is_none")]
     pub excuse: super::standing::Excuse,
+    /// Who the quarterback read on an option, what each man did and whether
+    /// he was right (option offense lane OP3): on the triple option, the
+    /// midline, the zone read and the speed option. None on every other
+    /// play and on plays kept before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<Box<super::option::OptionRead>>,
 }
 
 /// A designed run this long or longer keeps the block that sprang it
@@ -402,6 +434,8 @@ impl PlayRecord {
             nullified: false,
             duration: 0.0,
             kicker: None,
+            snapper: None,
+            holder: None,
             returner: None,
             kick_distance: 0.0,
             return_yards: 0.0,
@@ -414,17 +448,20 @@ impl PlayRecord {
             kick_pressure: 0.0,
             penalties: Vec::new(),
             blocks: Vec::new(),
+            help: Vec::new(),
             laterals: 0,
             rush_wins: Vec::new(),
             rush_moves: Vec::new(),
             eyes_on_blitz: Vec::new(),
             manned: Vec::new(),
+            tracked: Vec::new(),
             weighed: Vec::new(),
             broke_down: Vec::new(),
             chased: Vec::new(),
             doubled: Vec::new(),
             motor: Vec::new(),
             fought: Vec::new(),
+            beaten: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
@@ -473,6 +510,7 @@ impl PlayRecord {
             doubles: 0,
             chips: 0,
             excuse: super::standing::Excuse::None,
+            option: None,
         }
     }
 
@@ -530,6 +568,77 @@ impl PlayRecord {
         })
     }
 
+    /// Whether he got to the passer: a hurry, a hit or a sack, as the NFL's
+    /// charters keep a pressure.
+    pub fn got_to_passer(&self, id: u32) -> bool {
+        self.pressures.contains(&id) || self.hits.contains(&id) || self.sackers.contains(&id)
+    }
+
+    /// Whether a block gave up a pressure: a pass block lost, and its man
+    /// got to the passer. The second man of a double team gave up none: the
+    /// man wasn't his.
+    pub fn gave_up(&self, b: &Block) -> bool {
+        b.2 && !b.3 && self.got_to_passer(b.1)
+    }
+
+    /// Whether a run block was lost to the tackle: the man it was on made
+    /// the stop within `STOP_DEPTH` yards of the line, on the block or off
+    /// it.
+    fn stopped_by(&self, id: u32) -> bool {
+        self.yards < STOP_DEPTH && self.tackled_by().contains(&id)
+    }
+
+    /// Whether a block was won: held to its end, and on a run or downfield
+    /// the man it was on didn't make the stop at the line anyway.
+    pub fn block_held(&self, b: &Block) -> bool {
+        b.3 && (b.2 || !self.stopped_by(b.1))
+    }
+
+    /// The men who blocked on the snap, each once, in the order their first
+    /// block ended.
+    pub fn blockers(&self) -> Vec<u32> {
+        first_seen(self.blocks.iter().chain(&self.help).map(|b| b.0))
+    }
+
+    /// The men a block was thrown on, each once.
+    pub fn blocked_men(&self) -> Vec<u32> {
+        first_seen(self.blocks.iter().map(|b| b.1))
+    }
+
+    /// A blocker's snap as charting keeps it, on the pass or the run (a
+    /// screen's lineman has both): one rep however many men he took in turn,
+    /// won when he lost none of them. None when he blocked nobody.
+    pub fn block_rep(&self, id: u32, pass: bool) -> Option<BlockRep> {
+        let mut rep: Option<BlockRep> = None;
+        let own = self.blocks.iter().map(|b| (b, self.gave_up(b)));
+        let help = self.help.iter().map(|b| (b, false));
+        for (b, gave) in own.chain(help).filter(|(b, _)| b.0 == id && b.2 == pass) {
+            let held = self.block_held(b);
+            let x = rep.get_or_insert(BlockRep { held: true, win: true, pressure: false, hit: false, sack: false });
+            x.held &= held;
+            x.win &= !gave && (held || pass && b.4 >= PASS_WIN);
+            x.pressure |= gave;
+            x.sack |= gave && self.sackers.contains(&b.1);
+            x.hit |= gave && self.hits.contains(&b.1);
+        }
+        rep.map(|x| BlockRep { hit: x.hit && !x.sack, ..x })
+    }
+
+    /// A blocked man's snap the same way: whether he beat a block thrown on
+    /// him, shed or won, or made the stop at the line all the same. None
+    /// when nobody blocked him.
+    pub fn beat_block(&self, id: u32, pass: bool) -> Option<bool> {
+        let mut on = self.blocks.iter().filter(|b| b.1 == id && b.2 == pass).peekable();
+        on.peek()?;
+        Some(on.any(|b| !self.block_held(b)))
+    }
+
+    /// Whether he beat a pass block inside `PASS_WIN` seconds: a pass rush
+    /// win.
+    pub fn beat_pass_block(&self, id: u32) -> bool {
+        self.blocks.iter().any(|b| b.1 == id && b.2 && !b.3 && b.4 < PASS_WIN)
+    }
+
     /// Every man who rushed the passer on a dropback, in id order: the
     /// `rushed` bits, with every man blocked on a pass, who pressured, hit
     /// or sacked for plays kept before them. Reading only the last three
@@ -564,6 +673,46 @@ impl PlayRecord {
             None
         }
     }
+}
+
+/// One man's part of one block (`PlayRecord::blocks`): blocker, defender,
+/// pass, won, seconds it lasted, gave up pressure.
+pub type Block = (u32, u32, bool, bool, f64, bool);
+
+/// A blocker's snap (`PlayRecord::block_rep`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlockRep {
+    /// He lost none of his blocks.
+    pub held: bool,
+    /// The snap won as ESPN counts it: a pass block that lasts `PASS_WIN`
+    /// seconds is won even if the man gets off it later, unless it gave up a
+    /// pressure.
+    pub win: bool,
+    /// What he gave up to his own man: a pressure, and whether it was a hit
+    /// or a sack.
+    pub pressure: bool,
+    pub hit: bool,
+    pub sack: bool,
+}
+
+/// How long a pass block has to last to be won (ESPN's pass block and pass
+/// rush win rates, on NFL Next Gen Stats tracking), in seconds.
+pub const PASS_WIN: f64 = 2.5;
+
+/// How far past the line a defender's tackle still beats the man blocking
+/// him (ESPN's run stop win: a tackle within three yards of the line), in
+/// yards.
+pub const STOP_DEPTH: f64 = 3.0;
+
+/// Each id once, in the order they first come.
+fn first_seen(ids: impl Iterator<Item = u32>) -> Vec<u32> {
+    let mut v = Vec::new();
+    for id in ids {
+        if !v.contains(&id) {
+            v.push(id);
+        }
+    }
+    v
 }
 
 /// One player's line for a game, a season or a career (8.3). Everything is
@@ -1208,8 +1357,10 @@ pub enum Finish {
     #[default]
     SameDay,
     NextDay,
-    /// Both teams agreed to end it early.
+    /// Ended early, and the score stands.
     Called,
+    /// Stopped for good before it counted: a no contest.
+    NoContest,
 }
 
 /// The weather from one play of a game on, and the lightning delay before
@@ -1233,6 +1384,17 @@ pub struct SkyNote {
     /// and the clock.
     #[serde(default)]
     pub called: Option<(u8, f32)>,
+    /// It never went on and counts for nobody.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub void: bool,
+    /// How wet the field still is once the rain has stopped
+    /// (`Conditions::soaked`), at this play; it dries from here.
+    #[serde(default, skip_serializing_if = "dry")]
+    pub soaked: f32,
+}
+
+fn dry(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl SkyNote {
@@ -1244,6 +1406,7 @@ impl SkyNote {
             wind_along: self.wind_along as f64,
             rain: self.rain,
             snow: self.snow,
+            soaked: self.soaked as f64,
             ..c
         }
     }
@@ -1277,10 +1440,12 @@ impl GameStats {
         self.skies.iter().map(|x| x.hold as u32).sum()
     }
 
-    /// Whether a lightning delay ended the game, or its rest was played the
-    /// next day.
+    /// Whether a lightning delay ended the game, for its score or for
+    /// nobody's, or its rest was played the next day.
     pub fn finish(&self) -> Finish {
-        if self.skies.iter().any(|x| x.called.is_some()) {
+        if self.skies.iter().any(|x| x.void) {
+            Finish::NoContest
+        } else if self.skies.iter().any(|x| x.called.is_some()) {
             Finish::Called
         } else if self.skies.iter().any(|x| x.next_day) {
             Finish::NextDay
@@ -1518,7 +1683,7 @@ impl GameStats {
                 }
                 // Routes run by everyone in a pattern.
                 for &id in &r.on_field[0] {
-                    if Some(id) != r.passer && !r.blocks.iter().any(|b| b.0 == id && b.2) {
+                    if Some(id) != r.passer && r.block_rep(id, true).is_none() {
                         self.line(o, id).routes += 1;
                     }
                 }
@@ -1647,54 +1812,45 @@ impl GameStats {
             }
             l.ttp_sum += r.time_to_throw;
         }
-        // Blocks: wins, pressures and sacks allowed (the beaten blocker).
-        // On an interception return the defense blocks. A rusher's win is
-        // once a dropback, as his rush snap is: a man who beat both men of
-        // a double team won one rush.
-        let mut won_rush: Vec<u32> = Vec::new();
-        for &(b, def, pass, won, secs, _) in &r.blocks {
-            let gave_sack = !won && r.sackers.contains(&def);
-            let gave_pressure = !won && (r.pressures.contains(&def) || gave_sack);
-            {
-                let l = self.line(side(b, o), b);
-                if pass {
-                    l.pb_snaps += 1;
-                    let w = won || secs >= 2.5;
-                    l.pb_wins += w as u32;
-                    if gave_pressure {
-                        l.pressures_allowed += 1;
-                    }
-                    if gave_sack {
-                        l.sacks_allowed += 1.0;
-                    }
-                    grade(
-                        l,
-                        PASS_BLOCK,
-                        if gave_sack {
-                            -1.5
-                        } else if gave_pressure {
-                            -0.8
-                        } else if w {
-                            0.15
-                        } else {
-                            -0.3
-                        },
-                    );
-                } else {
-                    l.rb_snaps += 1;
-                    l.rb_wins += won as u32;
-                    grade(l, RUN_BLOCK, if won { 0.25 } else { -0.35 });
-                }
+        // Blocks, a snap at a time as charting counts them: a blocker's rep
+        // is one however many men he took in turn, and what he gave up is
+        // one pressure. On an interception return the defense blocks.
+        for b in r.blockers() {
+            let l = self.line(side(b, o), b);
+            if let Some(x) = r.block_rep(b, true) {
+                l.pb_snaps += 1;
+                l.pb_wins += x.win as u32;
+                l.pressures_allowed += x.pressure as u32;
+                l.sacks_allowed += x.sack as u8 as f64;
+                grade(
+                    l,
+                    PASS_BLOCK,
+                    if x.sack {
+                        -1.5
+                    } else if x.pressure {
+                        -0.8
+                    } else if x.win {
+                        0.15
+                    } else {
+                        -0.3
+                    },
+                );
             }
+            if let Some(x) = r.block_rep(b, false) {
+                l.rb_snaps += 1;
+                l.rb_wins += x.win as u32;
+                grade(l, RUN_BLOCK, if x.win { 0.25 } else { -0.35 });
+            }
+        }
+        // The man in the block the same way: a rusher who beat both men of a
+        // double team won one rush.
+        for def in r.blocked_men() {
             let l = self.line(side(def, d), def);
-            if !won {
-                if pass && secs < 2.5 && !won_rush.contains(&def) {
-                    won_rush.push(def);
-                    l.rush_wins += 1;
+            l.rush_wins += r.beat_pass_block(def) as u32;
+            for (pass, facet) in [(true, PASS_RUSH), (false, RUN_DEF)] {
+                if let Some(beat) = r.beat_block(def, pass) {
+                    grade(l, facet, if beat { 0.3 } else { -0.1 });
                 }
-                grade(l, if pass { PASS_RUSH } else { RUN_DEF }, 0.3);
-            } else {
-                grade(l, if pass { PASS_RUSH } else { RUN_DEF }, -0.1);
             }
         }
         // A rush snap is each dropback he rushed, blocked or not, once

@@ -31,7 +31,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile
-        run: cargo build --release --bin carousel_check
+        run: .github/scripts/compile_tools.sh --bin carousel_check
       - name: The world
         run: |
           ./target/release/carousel_check "${{ inputs.years }}" "${{ inputs.seed }}" "${{ inputs.scale }}" 2>&1 | tee carousel-check.txt

@@ -404,6 +404,10 @@ pub struct Program {
     /// and plays no games.
     #[serde(default)]
     pub build_year: Option<i32>,
+    /// The seasons its level keeps it out of the postseason after a move
+    /// between levels, the first and the last (`lower::levels::wait`).
+    #[serde(default)]
+    pub waiting: Option<(i32, i32)>,
     /// Its real past where it differs from today (1984-2025, college
     /// history): first and last season, division (None: no team) and conference.
     pub history: Vec<(i32, i32, Option<Division>, String)>,
@@ -549,7 +553,7 @@ pub const RECORD_STATS: [(&str, f64); 4] =
 /// Admissions bars of academically strict Division I programs (proposed, not confirmed:
 /// schools don't publish football admission floors; these follow their
 /// reputations). Every other one sits at the NCAA floor.
-const STRICT_ADMISSIONS: [(&str, f64); 26] = [
+const STRICT_ADMISSIONS: [(&str, f64); 33] = [
     ("Stanford", 3.6),
     ("Northwestern", 3.5),
     ("Duke", 3.4),
@@ -576,13 +580,22 @@ const STRICT_ADMISSIONS: [(&str, f64); 26] = [
     ("Lehigh", 3.2),
     ("Bucknell", 3.3),
     ("Georgetown", 3.3),
+    // Without a team today (`college_candidates.csv`): what they would ask
+    // of one.
+    ("UC San Diego", 3.2),
+    ("UC Santa Barbara", 3.2),
+    ("UC Irvine", 3.2),
+    ("Binghamton", 3.1),
+    ("UC Riverside", 3.0),
+    ("Santa Clara", 3.0),
+    ("George Washington", 3.0),
 ];
 
 /// Division III's own bars above `D3_BAR`, by the schools' standing: the
 /// NCAA sets no academic line there, so each school's admissions office
 /// does, and the most selective ones hold athletes close to it (proposed,
 /// not confirmed, like the list above).
-const D3_ADMISSIONS: [(&str, f64); 64] = [
+const D3_ADMISSIONS: [(&str, f64); 77] = [
     ("MIT", 3.7),
     ("Chicago", 3.6),
     ("Johns Hopkins", 3.6),
@@ -647,6 +660,20 @@ const D3_ADMISSIONS: [(&str, f64); 64] = [
     ("Randolph-Macon", 2.8),
     ("Christopher Newport", 2.8),
     ("Wisconsin-La Crosse", 2.8),
+    // Without a team today, as above.
+    ("Caltech", 3.8),
+    ("NYU", 3.6),
+    ("Emory", 3.6),
+    ("Brandeis", 3.4),
+    ("Vassar", 3.4),
+    ("Colorado College", 3.4),
+    ("Babson", 3.3),
+    ("Stevens", 3.3),
+    ("Skidmore", 3.2),
+    ("Whitman", 3.1),
+    ("UC Santa Cruz", 3.1),
+    ("Emerson", 3.0),
+    ("SUNY Geneseo", 3.0),
 ];
 
 /// What an ordinary Division III school asks: these colleges take most who
@@ -664,7 +691,7 @@ const LEAST_ADMITTED: f64 = 2.0;
 /// A school's own admissions bar, a core GPA, and the exceptions a class.
 /// Division II and the rest of Division I sit at the NCAA's line, and the
 /// junior colleges take anyone.
-fn admissions(division: Division, conference: &str, name: &str) -> (f64, u32) {
+pub(crate) fn admissions(division: Division, conference: &str, name: &str) -> (f64, u32) {
     let of = |list: &[(&str, f64)]| list.iter().find(|(n, _)| *n == name).map(|x| x.1);
     match division {
         Division::D3 => (of(&D3_ADMISSIONS).unwrap_or(D3_BAR), 3),
@@ -686,15 +713,36 @@ pub enum Admit {
 }
 
 /// A file from before Division III and the NAIA had admissions bars gets
-/// them, and the strict ones their national reach.
+/// them, and the strict ones their national reach. A selective college that
+/// has never had a team reads today's bar too (`new_teams::college` asks).
 pub(crate) fn admissions_after_load(w: &mut super::World) {
     let (overflow, year) = (w.overflow, w.year);
     for p in w.programs.iter_mut() {
-        if p.admissions_bar <= 0.0 && matches!(p.division, Division::D3 | Division::NAIA) {
-            (p.admissions_bar, p.special_admits) = admissions(p.division, &p.conference, &p.real_name);
+        let bars = admissions(p.division, &p.conference, &p.real_name);
+        let none = p.admissions_bar <= 0.0 && matches!(p.division, Division::D3 | Division::NAIA);
+        let no_team = p.seasons.is_empty() && !p.plays(year) && p.admissions_bar < bars.0;
+        if none || no_team {
+            (p.admissions_bar, p.special_admits) = bars;
             rebuild_footprint(p, &overflow, year);
         }
     }
+}
+
+/// The colleges that dropped football before 2026 each had 8,000 students in
+/// a file from before their real numbers were read.
+pub(crate) fn students_after_load(w: &mut super::World) {
+    for c in data::DROPPED_COLLEGES.iter() {
+        if let Some(p) = w.programs.iter_mut().find(|p| p.real_name == c.name && p.enrollment == 8_000) {
+            p.enrollment = c.enrollment;
+        }
+    }
+}
+
+/// A school at a new level (`lower::levels::settle`): its admissions bar is
+/// the level's, and it recruits as the level does.
+pub(crate) fn new_level(p: &mut Program, overflow: &[f64; 51], year: i32) {
+    (p.admissions_bar, p.special_admits) = admissions(p.division, &p.conference, &p.real_name);
+    rebuild_footprint(p, overflow, year);
 }
 
 impl Program {
@@ -714,6 +762,18 @@ impl Program {
     /// started football yet, or had dropped or suspended it, does not.
     pub fn plays(&self, year: i32) -> bool {
         !self.dark.iter().any(|&(a, b)| (a..=b).contains(&year))
+    }
+
+    /// Whether it plays this season in the years after a move between
+    /// levels, which its new level plays without a postseason.
+    pub fn in_transition(&self, season: i32) -> bool {
+        self.waiting.is_some_and(|(a, b)| (a..=b).contains(&season))
+    }
+
+    /// Whether the postseason is closed to it: a ruling, or the years after
+    /// a move between levels.
+    pub fn shut_out(&self, season: i32) -> bool {
+        self.era.banned(season) || self.in_transition(season)
     }
 
     /// Whether it plays games this season: it fields a team and isn't in
@@ -830,6 +890,12 @@ pub(crate) fn division_scale(d: Division) -> f64 {
         Division::D3 => 0.15,
         Division::JUCO => 0.15,
     }
+}
+
+/// The crowd a program's name, its last seasons and its stadium draw, 0 to
+/// 1. Its fans move toward it each year (`staff::update_programs`).
+pub(crate) fn crowd_drawn(p: &Program) -> f64 {
+    clamp(0.4 * p.tradition + 0.4 * p.recent + 0.2 * (p.crowd_seats() as f64 / 110_000.0).sqrt(), 0.0, 1.0)
 }
 
 /// A season's mark on a program's name, 0 to about 1.45: its level's scale
@@ -966,6 +1032,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         prestige_start: 0.0,
         prestige_rel: 0.5,
         dark: Vec::new(),
+        waiting: None,
         build_year: None,
         history: Vec::new(),
         base: Some((row.division, row.conference.clone())),
@@ -1152,6 +1219,10 @@ pub fn national_reach(p: &Program) -> f64 {
 /// The service academies: every recruit is nominated from his own
 /// congressional district, so they draw from the whole country.
 pub const SERVICE_ACADEMIES: [&str; 3] = ["Army", "Navy", "Air Force"];
+
+/// The federal academies that play in Division III. The country pays for
+/// them as it does for Army and sets their size by law.
+pub const SMALL_ACADEMIES: [&str; 2] = ["Coast Guard", "Merchant Marine"];
 
 /// How far a school reads the country for recruits who clear its own
 /// admissions bar, 0-1 (minor bug 256): the service academies all of it,
@@ -1440,7 +1511,18 @@ pub fn division_era_name(d: Division, season: i32) -> &'static str {
     }
 }
 
-fn conference_phrase(c: &str) -> String {
+/// Which way a move between levels goes, in a word. The NAIA and Division
+/// III are neither above nor below each other: one gives scholarships, the
+/// other has more schools and bigger ones.
+pub(crate) fn level_word(from: Division, to: Division) -> &'static str {
+    match (from, to) {
+        (Division::NAIA, Division::D3) | (Division::D3, Division::NAIA) => "moves",
+        _ if (to as usize) < from as usize => "moves up",
+        _ => "moves down",
+    }
+}
+
+pub(crate) fn conference_phrase(c: &str) -> String {
     if c.contains("Independent") { "as an independent".to_string() } else { format!("in the {c}") }
 }
 
@@ -1452,6 +1534,23 @@ fn conference_phrase(c: &str) -> String {
 pub(crate) fn apply_history(w: &mut super::World) {
     use crate::calendar::{Event, Kind, Level, Loudness};
     let season = w.year;
+    // Dropped or paused after last season, in the real past or the world's
+    // own (`lower::stops`): the staff goes.
+    for i in 0..w.programs.len() {
+        let p = &w.programs[i];
+        if p.plays(season - 1) && !p.plays(season) {
+            let staff: Vec<usize> =
+                [p.head_coach, p.oc, p.dc].into_iter().chain(p.position_coaches.iter().copied()).flatten().collect();
+            for c in staff {
+                super::staff::leave(w, c, "his school dropped football");
+            }
+            // Its graduate assistants, its analysts and its support staff too.
+            for c in super::staff::juniors_of(w, super::coach::Employer::College(i)) {
+                super::staff::end_junior(w, c);
+            }
+            super::people::program_ends(w, i);
+        }
+    }
     if season > data::HISTORY_LAST + 1 {
         return;
     }
@@ -1467,15 +1566,14 @@ pub(crate) fn apply_history(w: &mut super::World) {
     for i in 0..w.programs.len() {
         let p = &w.programs[i];
         let (was, now) = (p.plays(season - 1), p.plays(season));
-        if was && !now {
-            // Dropped or paused after last season: the staff goes.
-            let staff: Vec<usize> =
-                [p.head_coach, p.oc, p.dc].into_iter().chain(p.position_coaches.iter().copied()).flatten().collect();
-            for c in staff {
-                super::staff::leave(w, c, "his school dropped football");
-            }
+        if !now {
             continue;
         }
+        // The years its new level keeps it out of the postseason.
+        if let Some(wait) = super::lower::levels::real_wait(p, season) {
+            w.programs[i].waiting = Some(wait);
+        }
+        let p = &w.programs[i];
         let Some((d, c)) = p.real_status(season) else { continue };
         let name = p.real_name.clone();
         let (old_d, old_c) = (p.division, p.conference.clone());
@@ -1491,7 +1589,7 @@ pub(crate) fn apply_history(w: &mut super::World) {
                 )
             }
         } else if d != old_d {
-            let dir = if (d as usize) < old_d as usize { "moves up" } else { "moves down" };
+            let dir = level_word(old_d, d);
             format!(
                 "{name} {dir} from {} to {} and plays {}.",
                 division_era_name(old_d, season),
@@ -1543,25 +1641,5 @@ pub(crate) fn apply_history(w: &mut super::World) {
         } else {
             w.calendar.post(Event::new(today, Level::College, Kind::RuleChange, loud, text).program(i));
         }
-    }
-}
-
-/// The schools dropping or pausing football after this season announce it
-/// when their regular season ends (college history); every player with
-/// eligibility left is free to transfer in the winter.
-pub(crate) fn announce_drops(w: &mut super::World) {
-    use crate::calendar::{Event, Kind, Level, Loudness};
-    let season = w.year;
-    let today = w.today;
-    for i in 0..w.programs.len() {
-        let p = &w.programs[i];
-        if !p.plays(season) || p.plays(season + 1) || p.roster.is_empty() && p.head_coach.is_none() {
-            continue;
-        }
-        // Nobody knows yet whether it comes back (UAB did, two years later).
-        let text = format!("{} drops football after this season. Its players are free to transfer.", p.real_name);
-        let loud = if p.division == Division::FBS { Loudness::Big } else { Loudness::Medium };
-        w.programs[i].story.push((season, text.clone()));
-        w.calendar.post(Event::new(today, Level::College, Kind::RuleChange, loud, text).program(i));
     }
 }

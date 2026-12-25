@@ -28,6 +28,7 @@ use afm_engine::world::folk::persona::ear::{Confirm, Ends, Resolving, Turn};
 use afm_engine::world::folk::persona::gameday::{decide, group};
 use afm_engine::world::folk::persona::negotiate::{self, Played};
 use afm_engine::world::folk::persona::room::Room;
+use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::{self, Conversation, Parts, Said, channels, store};
 use afm_engine::world::folk::persona::terms::{Decision, Request as Ask, Valuing, Weighed};
 use afm_engine::world::folk::persona::{asks, coaching, crowd, deals, meetings, office};
@@ -371,15 +372,37 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // The game's own actions said in the line (talk replies item 13):
         // each waits on your confirm, or he hears why it can't run.
         super::actions::said(w, &er, &keys, &mut t, &mut notes);
+        // The day you gave a recruit in it waits on your confirm too.
+        super::actions::dated(w, talk::across(&room), &mut t);
         // The game's own staff notes under his line (a firm recruit: what
         // might unsettle him).
         notes.extend(t.notes.iter().cloned());
         let mut heard = cards::heard(w, &room, &t);
-        if let Some(Them::Player(pid) | Them::Kin(pid, _)) = talk::across(&room)
-            && !is_group
-            && conv.said.plans.iter().any(|p| folk::plans::counts(w, pid, p))
-        {
-            heard = heard.replace("a plan, not a promise", "a plan he'll count on, not a promise");
+        let on = |f: &dyn Fn(&folk::plans::PlanRead) -> bool| conv.said.plans.iter().any(f);
+        let counts = |x: Them, p: &folk::plans::PlanRead| match x {
+            Them::Player(pid) | Them::Kin(pid, _) => folk::plans::counts(w, pid, p),
+            Them::Coach(c) => folk::plans::coach_counts(w, c, p),
+            _ => false,
+        };
+        let who = if is_group {
+            // One man's plan said in the room, or the whole room's.
+            on(&|p| {
+                let men = afm_engine::world::folk::persona::floor::covers(
+                    w,
+                    &room,
+                    None,
+                    p.read.to,
+                    &p.read.kind,
+                    talk::across(&room).unwrap_or(p.read.to.unwrap_or(Them::Player(0))),
+                );
+                men.into_iter().any(|x| counts(x, p))
+            })
+            .then_some("they'll")
+        } else {
+            talk::across(&room).filter(|&x| on(&|p| counts(x, p))).map(|_| "he'll")
+        };
+        if let Some(who) = who {
+            heard = heard.replace("a plan, not a promise", &format!("a plan {who} count on, not a promise"));
         }
         let mut vc = cards::voice(w, &s, &room, &conv.parts, &t, &words, &keys);
         // A room: how it took the line, by groups (group talks, item 8), for
@@ -706,7 +729,16 @@ fn waits(g: &mut Game, id: u32, room: &Room, t: &Turn) -> Vec<Value> {
         .iter()
         .map(|c| match (c, f) {
             (Confirm::Offer(o), Some((w, s))) => {
-                negotiate::confirm_words(w, negotiate::facet(w, s), o).unwrap_or_else(|| confirm_words(c))
+                let mut text =
+                    negotiate::confirm_words(w, negotiate::facet(w, s), o).unwrap_or_else(|| confirm_words(c));
+                // With a day on it, what the day means is on the card.
+                if let Some(Dated::With(by)) = t.dated {
+                    text.push_str(&format!(
+                        ". It's his until {}: without his word by then the offer is gone, and his place goes to the next man.",
+                        afm_engine::calendar::date_words(by)
+                    ));
+                }
+                text
             }
             (Confirm::Request(r @ Ask::Money(_)), Some((w, _))) => {
                 format!("Go ahead: {}", asks::request_words_in(w, r))
@@ -953,6 +985,8 @@ fn run(w: &mut World, scene: u32, him: Them, c: &Confirm) -> Vec<String> {
                 // His number to commit today: he commits on your confirm
                 // (recruit negotiation, items 2 and 5).
                 out.extend(talk::recruit::commit_on_offer(w, him));
+                // Else the day you named goes on it (exploding offers).
+                out.extend(talk::dates::with_offer(w, him, o));
                 // Committed (on the money's own check or here), he has
                 // nothing left to get back to you on.
                 if talk::recruit::committed_to_you(w, him) {
@@ -1159,6 +1193,10 @@ mod leverage_recruit_tests;
 #[cfg(test)]
 #[path = "offer_flow_tests.rs"]
 mod offer_flow_tests;
+
+#[cfg(test)]
+#[path = "offer_date_tests.rs"]
+mod offer_date_tests;
 
 #[cfg(test)]
 #[path = "call_about_tests.rs"]

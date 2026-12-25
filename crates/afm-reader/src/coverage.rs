@@ -27,6 +27,10 @@ pub fn what(table: &str) -> String {
         ("college", "this college season: teams, games, lines, polls, brackets"),
         ("college_prev", "last college season, kept whole"),
         ("hs_season", "this high school season: groups, schedules, results"),
+        (
+            "prizes__won",
+            "coaches' awards in college and high school, and the leagues', junior colleges' and high school players' (the four-year schools' trophies are in stats__honors)",
+        ),
         ("nfl_book", "the NFL's record book: careers, awards, Pro Bowls, All-Pro, the Hall"),
         ("stats", "the college and high school stat books, honors, streaks and records"),
         ("market", "the NFL market: agents, tags, trades, picks and yearly counts"),

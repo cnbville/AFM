@@ -142,6 +142,7 @@ OWNERS = {
     "screens/trends.css": ["sf", "sf-", "tnd", "tnd-"],
     "screens/views.css": ["vw", "vw-", "vw3-"],
     "screens/worth.css": ["pwv", "pwv-"],
+    "screens/yourdeal.css": ["ydeal", "yd-"],
     "showtime.css": ["st", "st-"],
     "versions.css": ["ver-"],
 }

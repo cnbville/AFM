@@ -147,6 +147,18 @@ function fcStanding(r) {
 function fcCantSign(why) {
   return why ? `<span class="st-pill gold" title="${esc(why)}">Can't sign yet</span>` : "";
 }
+// Your date running on him (exploding offers): until when, and gold once he
+// or his people ask for more time, since that is yours to answer.
+function fcDue(x) {
+  if (!x) return "";
+  const until = `${fcDateHolds(x)} until ${x.date}, ${fcIn(x.in)}.`;
+  return ` <span class="st-pill${x.asked ? " gold" : ""}" title="${esc(until)}${x.asked ? " His side asks for more time: his file has your answers." : ""}">${x.asked ? "Asks for time · " : ""}Until ${esc(x.date)}</span>`;
+}
+// The first date another school gave him that you know of, under his
+// interest on the board.
+function fcRivalDue(x) {
+  return x ? `<span class="fc-race"><span class="fc-rpass" title="${esc(x.words)}">${esc(x.team.name)}'s date: ${esc(x.date)}</span></span>` : "";
+}
 // Your offer's state on the board: when it went out and whether the class
 // has room to take his yes (only commitments take places).
 function fcOfferCell(r) {
@@ -161,8 +173,10 @@ function fcOfferCell(r) {
     const room = r.committable !== false ? ""
       : r.past === "position"
         ? ` <span class="st-pill gold" title="Your class has places left, but the commitments you hold at ${esc(r.pos)} fill your staff's plan there. The plan is guidance: your staff takes his yes only if he is above everyone still open on your board, and Force Sign, under More, takes it whenever he is ready.">Plan full at ${esc(r.pos)}</span>`
+        : r.past === "held"
+        ? ` <span class="st-pill gold" title="${esc(r.past_why || "")}">Waits on your date</span>`
         : ' <span class="st-pill gold" title="The commitments you hold fill the class\'s places: your staff takes no yes until a place opens. Force Sign, under More, takes it whenever he is ready and opens a place for him.">Past the class</span>';
-    return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${none}${line}`;
+    return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${fcDue(r.due)}${room}${none}${line}`;
   }
   if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>${line}`;
   return `<span class="muted">No offer</span>${line}`;
@@ -344,7 +358,7 @@ async function fcTargets(x, k) {
           <span class="st-outline fc-hsmark" aria-hidden="true">${esc(initials(r.hs ? r.hs.name : "") || r.pos)}</span>
           ${r.priority ? '<span class="fc-yourtime" title="You give him your own time">●</span>' : ""}
           <span class="st-poster-cap"><b>${esc(r.name)}</b><small>${esc(r.hs ? r.hs.name : "")}</small><small>${esc(r.town)}${r.class_of !== year ? ` · ${r.class_of}` : ""}</small>
-          <small class="fc-cap-int ${fcTone(r.tone)}">${esc(r.interest)}</small><small class="fc-cap-stars">${r.stars ? "★".repeat(r.stars) + " public" : "Unranked"}</small>${fcCantSign(r.cant_sign)}</span>
+          <small class="fc-cap-int ${fcTone(r.tone)}">${esc(r.interest)}</small>${r.due ? `<small class="fc-cap-int warn">${r.due.asked ? "Asks for more time" : `Until ${esc(r.due.date)}`}</small>` : ""}<small class="fc-cap-stars">${r.stars ? "★".repeat(r.stars) + " public" : "Unranked"}</small>${fcCantSign(r.cant_sign)}</span>
         </button></div>`;
     })
     .join("");
@@ -411,7 +425,7 @@ function fcFile(f, ctx, compact) {
       <div class="fc-block"><div class="fc-h"><span class="st-label">His top schools</span><small class="sub">${f.schools_n > 1 ? `${f.schools_n} schools after him · ` : ""}as your staff hears it</small></div><div class="fc-schools">${schools}</div></div>
       <div class="fc-next"><span class="st-label">Next contact</span><span>${nextLine}</span></div>
     </div>`;
-  const right = `<div class="fc-right">${actions}${visits}</div>`;
+  const right = `<div class="fc-right">${actions}${fcDate(f)}${visits}</div>`;
   const family = `<div class="panel fc-family"><h2>Family and transcript <small>what your staff has learned</small></h2>
       <dl class="kv"><dt>Who decides</dt><dd>${esc(f.decides)}</dd><dt>Home</dt><dd>${esc(f.town)}, ${Math.round(f.miles)} miles from campus</dd><dt>Transcript</dt><dd>${esc(f.gpa)} core GPA${f.test ? ` · test ${esc(f.test)}` : ""}</dd><dt>Eligibility</dt><dd>${esc(f.qualifies)}</dd><dt>Visits taken</dt><dd>${fcPlural(f.officials_used, "official visit")}${f.official_cap ? ` of ${f.official_cap}` : ""}</dd></dl></div>`;
   const early = f.early && f.early.length
@@ -504,6 +518,135 @@ function fcVisitPlanner(f) {
   return `<div class="fc-block"><div class="fc-h"><span class="st-label">Plan a visit</span><small class="sub">on the NCAA's calendar</small></div>${staffLine}<div class="fc-vopts">${rows}</div></div>`;
 }
 
+// ---------- a date on his offer (docs/design/exploding-offers.md) ----------
+// "Commit by a date": his place in your class, a bigger number or a promise
+// on his role is his until a day you name. Before you set one, your
+// recruiting coordinator reads that date with you, so the block asks the
+// game again each time you change it and paints only itself: what you typed
+// and picked stays. A date that runs shows what hangs on it, how it looks
+// and your moves on it; the other schools' dates you know of are under it.
+let FC_DATE = null; // his file on the page: { f, s: the game's section, reads, now }
+const fcDateHolds = (x) => (x.place ? "Your class holds his place" : `${fcCap(x.what)} ${/ and /.test(x.what) ? "are" : "is"} there for him`);
+function fcDate(f) {
+  const s = f.deadline;
+  FC_DATE = null;
+  if (!s || ["signed", "enrolled", "signed_elsewhere", "gone"].includes(f.standing)) return "";
+  // Committed, with nothing to tell: the block has no job.
+  if (["committed", "committed_elsewhere"].includes(f.standing) && !s.can && !s.open && !s.last && !s.rivals.length) return "";
+  const k = keep("fcd", { id: null });
+  if (k.id !== f.id) Object.assign(k, { id: f.id, what: "place", d: s.pick, role: s.roles.length ? s.roles[0].key : null, nil: null, coll: null, to: null });
+  if (!s.days.some((d) => d.d === k.d)) k.d = s.pick;
+  // A date that runs has used what you picked; the next one starts fresh.
+  if (s.open) Object.assign(k, { what: "place", nil: null, coll: null });
+  if (k.what === "money" && !s.money) k.what = "place";
+  FC_DATE = { f, s, reads: new Map(), now: null };
+  if (s.can && !s.open) setTimeout(fcDateAsk, 0);
+  return `<div class="fc-block" id="fc-date">${fcDateBody()}</div>`;
+}
+// What the date would be asked with today, or null while a box is missing.
+function fcDateArgs() {
+  const { f, s } = FC_DATE, k = keep("fcd", {});
+  const a = { id: f.id, date: k.d, what: k.what };
+  if (k.what === "money") {
+    const n = (v, was) => (v == null ? was || 0 : v === "" ? 0 : Math.max(0, Number(v)) * 1000);
+    a.nil = n(k.nil, f.nil);
+    if (f.two_pots) a.coll = n(k.coll, f.nil_coll);
+    if (a.nil + (a.coll || 0) <= (f.nil || 0) + (f.nil_coll || 0)) return null;
+  }
+  if (k.what === "role") { if (!k.role) return null; a.role = k.role; }
+  return s.can && !s.open ? a : null;
+}
+function fcDateBody() {
+  const { f, s } = FC_DATE, k = keep("fcd", {});
+  const o = s.open;
+  const rivals = s.rivals.length
+    ? `<div class="fc-rdates">${s.rivals.map((r) => `<div>${mark(r.team, 20)}<span>${esc(r.words)}</span>${r.open ? `<span class="st-pill gold">${esc(fcCap(fcIn(r.in)))}</span>` : ""}</div>`).join("")}</div>`
+    : "";
+  const head = (small) => `<div class="fc-h"><span class="st-label">Commit by a date</span>${small ? `<small class="sub">${small}</small>` : ""}</div>`;
+  if (o) {
+    const facts = [o.in <= 0 ? "The day ends tonight." : `${fcPlural(o.in, "day")} left.`, o.back, o.moved ? `You gave him more time ${o.moved === 1 ? "once" : o.moved === 2 ? "twice" : `${o.moved} times`}.` : "", o.stands ? "You told him the date stands." : ""].filter(Boolean).join(" ");
+    const ask = o.asked ? `<div class="fc-answer"><span class="st-pill gold">Asks for more time</span><span>${esc(o.why || "He wants longer than the day you gave him.")}</span><small>${esc(o.asked)}</small></div>` : "";
+    const later = o.later.length
+      ? `<div class="fc-vset">${stMenu('data-fcdate="to" aria-label="His new day"', o.later.map((d) => [d.d, d.date]), o.later.some((d) => d.d === k.to) ? k.to : o.week)}<button class="st-btn small ${o.asked ? "primary" : "glass"}" data-fc="datemore" data-id="${f.id}" title="${o.asked ? "He asked, so it costs you nothing" : "Nobody asked for it: people learn that your dates move"}">Give him the time</button></div>`
+      : o.why_not ? `<small class="sub">${esc(o.why_not)}</small>` : "";
+    const btns = [
+      o.asked ? `<button class="st-btn small glass" data-fc="datestand" data-id="${f.id}">The date stands</button>` : "",
+      f.board_yours ? `<button class="st-btn small glass" data-fc="dateoff" data-id="${f.id}" title="He can take his time again; your next date is believed a little less">Take the date off</button>` : "",
+    ].filter(Boolean).join("");
+    return `${head(`set ${esc(o.set)}`)}
+      <div class="fc-interest ${fcTone(o.tone)}">${fcDot(fcTone(o.tone))}<b>${esc(fcDateHolds(o))} until ${esc(o.date)}</b></div>
+      <p class="sub">${esc(facts)}${o.read ? ` ${esc(o.read)}` : ""}</p>${ask}${later}${btns ? `<div class="fc-acts">${btns}</div>` : ""}${rivals}`;
+  }
+  const past = [s.last, s.again ? "Offer him again so soon and your next date is believed less." : ""].filter(Boolean).join(" ");
+  if (!s.can) return `${head()}${past ? `<p class="sub">${esc(past)}</p>` : ""}<p class="sub">${esc(s.why || "Not possible today.")}</p>${rivals}`;
+  const whats = [
+    ["place", "His place"],
+    ...(s.money ? [["money", "A bigger number"]] : []),
+    ["role", "A promise", { off: !!s.role_off, tip: s.role_off || "" }],
+  ];
+  const box = (key, label, was) => `<label class="fc-moneyin">${label ? `<span class="fc-pot">${label}</span>` : ""}$<input type="number" min="0" step="5" value="${k[key] != null ? esc(k[key]) : was ? Math.round(was / 1000) : ""}" placeholder="none" data-fcdate="${key}">thousand a year</label>`;
+  const role = s.roles.find((r) => r.key === k.role) || s.roles[0];
+  const more = k.what === "money"
+    ? `<div class="fc-nilrow">${box("nil", f.two_pots ? "Revenue share" : "", f.nil)}${f.two_pots ? box("coll", "Collective deal", f.nil_coll) : ""}</div>`
+    : k.what === "role" && role
+      ? `${stMenu('data-fcdate="role" aria-label="The promise"', s.roles.map((r) => [r.key, r.text]), role.key)}<small class="sub">${esc(role.hint)}</small>`
+      : "";
+  const does = {
+    place: "Your class holds his place until the day. Without his word by the end of it, the offer is gone.",
+    money: "The number is his today. Without his word by the end of the day you name, it goes back to what he had.",
+    role: "The promise is his today. Without his word by the end of the day you name, it's gone and your offer stands.",
+  }[k.what];
+  return `${head()}${past || s.name ? `<p class="sub">${esc([past, s.name].filter(Boolean).join(" "))}</p>` : ""}
+    ${stSwitch('class="small" aria-label="What he has until the day"', whats, k.what, { fc: "datewhat" })}${more}
+    <small class="sub">${does}</small>
+    <div class="fc-vset">${stMenu('data-fcdate="d" aria-label="The day"', s.days.map((d) => [d.d, `${d.date} · ${fcIn(d.in)}`]), k.d)}<button class="st-btn small primary" data-fc="dateset" data-id="${f.id}"${fcDateRead().off ? " disabled" : ""}>Set the date</button></div>
+    <div id="fc-dateread">${fcDateRead().html}</div>${rivals}`;
+}
+// The coordinator's read of the date as it stands on the page: what it says,
+// that he is still at it, what is missing first, or that it didn't load.
+function fcDateRead() {
+  const a = fcDateArgs();
+  if (!a) return { off: true, html: '<small class="sub">Make it more than he has from you today, and your coordinator reads it.</small>' };
+  const r = FC_DATE.reads.get(JSON.stringify(a));
+  if (!r) return { off: false, html: '<small class="sub" role="status">Your recruiting coordinator is reading it…</small>' };
+  if (r.failed) return { off: false, html: stError("small", "", "His read didn't load", r.failed, '<button class="st-btn small glass" data-fc="dateread">Try again</button>') };
+  if (r.not) return { off: true, html: `<small class="sub">${esc(r.not)}</small>` };
+  const line = (tone, t) => `<span>${fcDot(tone)}${esc(t)}</span>`;
+  return { off: false, html: `<div class="fc-dread"><small class="sub">Your recruiting coordinator's read</small><div class="fc-interest ${fcTone(r.tone)}">${fcDot(fcTone(r.tone))}<b>${esc(r.words)}</b></div>${r.good.map((t) => line("good", t)).join("")}${r.bad.map((t) => line("bad", t)).join("")}${r.cost ? line("warn", r.cost) : ""}</div>` };
+}
+// Asks the game for the read on the page, once for each date you try.
+async function fcDateAsk() {
+  const on = FC_DATE;
+  const a = on && fcDateArgs();
+  if (!a) return fcDatePaint();
+  const key = JSON.stringify(a);
+  if (on.now === key || on.reads.has(key)) return fcDatePaint();
+  on.now = key;
+  let r;
+  try { r = await api("recruit_date_read", a); } catch (e) { r = { failed: failedWhy(e) }; }
+  if (on.now === key) on.now = null;
+  if (FC_DATE !== on) return;
+  on.reads.set(key, r);
+  fcDatePaint();
+}
+// The read and the button, in place: the boxes you are typing in stay.
+function fcDatePaint(tries = 0) {
+  if (!FC_DATE) return;
+  const el = document.getElementById("fc-dateread");
+  // The page may still be on its way in when the first read lands.
+  if (!el) { if (tries < 40) setTimeout(() => fcDatePaint(tries + 1), 50); return; }
+  const r = fcDateRead();
+  el.innerHTML = r.html;
+  const btn = document.querySelector('#fc-date [data-fc="dateset"]');
+  if (btn) btn.disabled = r.off;
+}
+// Another kind of date, promise or day: the block again, then its read.
+function fcDateAgain() {
+  const el = document.getElementById("fc-date");
+  if (el && FC_DATE) el.innerHTML = fcDateBody();
+  return fcDateAsk();
+}
+
 // A board row's place with its ▲ ▼ (when the board is yours). The span names
 // the recruit so the right-click menu and the arrow keys find him.
 function fcPlaceCell(r, yours) {
@@ -543,7 +686,7 @@ function fcBoardTable(x, k, yours) {
     { k: "yours", t: "Yours", tip: "Your own read: what you have seen of him yourself, or your first impression", v: (r) => mid(r.yours), f: (r) => yourRange(r.yours, undefined, { p: r.id, k: "ovr" }) },
     { k: "for_us", t: "For us", tip: "Best for us: his read with when he'd play here and how he fits what you run (his path on his page)", v: (r) => (r.for_us == null ? -99 : r.for_us), f: (r) => (r.for_us == null ? '<span class="muted">-</span>' : `<b>${Math.round(r.for_us)}</b>`) },
     { k: "pot", t: "Ceiling", l: true, tip: "How far he can go: your own words once you've seen him yourself, your staff's before", v: (r) => (r.pot ? r.pot.tier : ""), f: (r) => fcPot(r.pot) },
-    { k: "interest", t: "His interest", l: true, div: true, f: (r) => `<span title="${esc(r.reason)}">${fcDot(fcTone(r.tone))}${esc(r.interest)}</span>${fcRace(r.race, { screen: "recruit_file", id: r.id, at: "race" })}` },
+    { k: "interest", t: "His interest", l: true, div: true, f: (r) => `<span title="${esc(r.reason)}">${fcDot(fcTone(r.tone))}${esc(r.interest)}</span>${fcRace(r.race, { screen: "recruit_file", id: r.id, at: "race" })}${fcRivalDue(r.rival_due)}` },
     { k: "leader", t: "Leader", l: true, v: (r) => (r.leader ? r.leader.name : ""), f: (r) => (r.leader ? teamLink(r.leader) : '<span class="muted">-</span>') },
     { k: "offers", t: "Offers" },
     { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: fcOfferCell },
@@ -588,7 +731,7 @@ function fcPlan(x) {
     <div style="display:grid;gap:18px">
       <div class="panel"><h2>Class of ${c.year} by position <small>your staff's plan: how many it would chase at each spot${c.aid === "none" ? "" : ", on scholarship"}</small></h2>
         ${stTable('class="warm"', `<tr><th class="l">Pos</th><th title="Scholarship recruits your staff would chase at the spot; the class itself takes only its places">Chase</th><th title="Committed on scholarship, not signed">Committed</th><th title="Signed on scholarship, on campus early or not">Signed</th><th title="Walk-ons in the class at the spot, outside its scholarship places">Walk-ons</th><th title="Offers out, not yet answered">Offers</th><th title="Places left at the spot, your staff's estimate">Open</th></tr>`, rows)}
-        <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).</p></div>
+        <p class="sub">${esc(limit)} ${esc(c.count.words)}. The class can take ${fcPlural(c.left.n, "more commitment")}${c.left.n ? "" : ": new yeses wait for a place, and your staff takes none before"} (your staff's estimate: it moves as men decide to leave).${c.held ? ` Your dates hold ${c.held} of them for the men you gave a day.` : ""}</p></div>
       ${fcPlaceLedger(c, 12, true)}
       <div class="panel"><h2>Who runs what <small>hand any of it to your staff, take it back any day</small></h2>${duties}${fill}</div>
       ${foActs(x.duties.report)}
@@ -604,7 +747,7 @@ screens.recruit_file = async (a) => {
   const [f, b] = await Promise.all([api("recruit_file", { id: a.id }), api("recruit_board")]);
   setColors(b.team.colors);
   const go = fcGoto([["recruit_board", "Recruiting board"], ["recruit_race", "The race", { id: f.id }], ["visits_desk", "Visits"], ["player", "His player page", { id: f.id }], ["recruit_find", "Find recruits"]]);
-  fcScrollTo(a, "fc-race");
+  fcScrollTo(a, a && a.at === "date" ? "fc-date" : "fc-race");
   return `<div class="film"><div class="pad fc-pad">
     <div class="fc-bar"><div><div class="st-label">${teamLink(b.team)} · Recruiting · Class of ${f.class_of}</div><div class="h1">${esc(f.name)}</div></div>${go}</div>
     ${fcFile(f, b, false)}
@@ -628,6 +771,7 @@ function fcPortalMoves(f) {
     b.push(`<p class="sub">${fcDot("good")}He told you yes on ${esc(f.committed)}. He signs tonight.</p>`);
   } else if (f.shopping) {
     b.push(`<button class="st-btn small primary" data-fc="pcall" data-id="${f.id}" ${f.called_today ? 'disabled title="You called him today"' : 'title="You or his position coach on the phone: what you sell him, and a promise if you make one"'}>${f.called_today ? "Called today" : "Call him"}</button>`);
+    if (f.force) b.push(`<button class="st-btn small primary" data-fc="pforce" data-id="${f.id}" title="He would say yes today. Take him, even past a full roster.">Force Sign</button>`);
     if (f.offered) b.push(`<button class="st-btn small glass" data-fc="ppull" data-id="${f.id}">Pull the offer</button>`);
   }
   let pay = "";
@@ -1205,6 +1349,13 @@ document.addEventListener(
         // The game asks first, with what it costs (lane A1).
         case "pull": await fcDo("recruit_pull", { id }); break;
         case "force": await fcDo("recruit_force", { id }); break;
+        // A date on his offer: the game asks first here too.
+        case "datewhat": { const k = keep("fcd", {}); k.what = d.v; await fcDateAgain(); break; }
+        case "dateread": { const a = FC_DATE && fcDateArgs(); if (a) FC_DATE.reads.delete(JSON.stringify(a)); fcDatePaint(); await fcDateAsk(); break; }
+        case "dateset": { const a = FC_DATE && fcDateArgs(); if (a) await fcDo("recruit_date_set", a); break; }
+        case "datemore": { const m = document.querySelector('#fc-date st-menu[data-fcdate="to"]'); if (m) await fcDo("recruit_date_more", { id, date: Number(m.value) }); break; }
+        case "datestand": await fcDo("recruit_date_stand", { id }); break;
+        case "dateoff": await fcDo("recruit_date_off", { id }); break;
         // The fresh start's reset: every old offer, or all but the commitments.
         case "reset": {
           const f = FC_FRESH;
@@ -1279,6 +1430,7 @@ document.addEventListener(
         case "duty": await fcDo("college_duty", { duty: d.duty, owner: d.owner }); break;
         case "fill": await fcDo("college_fill", { on: d.on === "1" }); break;
         case "poffer": await fcDo("portal_offer", fcPortalMoney(id)); break;
+        case "pforce": await fcDo("portal_force", { id }); break;
         case "ppull": await fcDo("portal_pull", { id }); break;
         case "pcall":
           try {
@@ -1419,6 +1571,22 @@ document.addEventListener("input", (ev) => {
   if (!btn) return;
   btn.hidden = ![...cell.querySelectorAll("input[data-was]")].some((i) => i.value !== i.dataset.was);
 });
+// The number a date would carry: your coordinator reads it once you stop
+// typing, and Enter sets the date.
+let fcDateTimer = 0;
+document.addEventListener("input", (ev) => {
+  const key = ev.target.dataset && ev.target.dataset.fcdate;
+  if (key !== "nil" && key !== "coll") return;
+  keep("fcd", {})[key] = ev.target.value;
+  fcDatePaint();
+  clearTimeout(fcDateTimer);
+  fcDateTimer = setTimeout(fcDateAsk, 350);
+});
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" || !ev.target.matches || !ev.target.matches("input[data-fcdate]")) return;
+  const btn = document.querySelector('#fc-date [data-fc="dateset"]');
+  if (btn && !btn.disabled) { ev.preventDefault(); btn.click(); }
+});
 // The desk's selects save on change.
 document.addEventListener("change", (ev) => {
   const t = ev.target;
@@ -1433,6 +1601,14 @@ document.addEventListener("change", (ev) => {
     if (t.dataset.fcinv === "id") Object.assign(k, { id: Number(t.value), kind: null });
     else k.kind = t.value;
     render($(".view") && $(".view").scrollTop);
+    return;
+  }
+  // The date's day and promise: read again. The money boxes read as you type.
+  if (t.dataset.fcdate) {
+    const k = keep("fcd", {});
+    if (t.dataset.fcdate === "to") k.to = Number(t.value);
+    else if (t.dataset.fcdate === "d") { k.d = Number(t.value); fcDateAsk(); fcDatePaint(); }
+    else if (t.dataset.fcdate === "role") { k.role = t.value; fcDateAgain(); }
     return;
   }
   if (t.dataset.fcterm) {

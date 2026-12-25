@@ -38,6 +38,13 @@ const ppHours = (h) => (h == null ? "" : `${Math.round(h * 10) / 10} h`);
 // Where a promise stands, as a tag (sanity check J5): behind, owed and
 // broken in the live colour, kept in gold, waiting, paused and closed quiet.
 const PP_WORD_CLS = { behind: "due", owed: "due", broken: "due", kept: "gold", on_track: "", missed: "", paused: "soft", waiting: "soft", closed: "soft" };
+// Out of a closed talk: your people, or the job market while you have no
+// team (People needs one).
+function ppBack() {
+  const people = S.status && S.status.mine;
+  return `<button type="button" class="st-btn small glass" data-nav="${people ? "people" : "home"}">${people ? "Back to People" : "Back to the job market"}</button>`;
+}
+
 function ppWordTag(p) {
   const s = p.state || (p.quiet ? "closed" : p.kept === true ? "kept" : p.kept === false ? "broken" : "waiting");
   return `<span class="tag ${PP_WORD_CLS[s] ?? "soft"}">${esc(p.stateName || ppCap(s.replace("_", " ")))}</span>`;
@@ -66,7 +73,7 @@ function ppWordRow(p) {
 function ppPlanRow(p, named) {
   const what = p.what ? esc(named ? p.what : ppCap(p.what)) : `\u201c${esc(p.words)}\u201d`;
   const said = p.what && p.words ? `<br><span class="small">You said: \u201c${esc(p.words)}\u201d</span>` : "";
-  const days = `Told him ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
+  const days = `Told ${p.men > 1 ? "them" : "him"} ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
   return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${named && p.who ? `${rich(p.who)}: ` : ""}${what}${said}<br><span class="small muted">${days}</span></span></div>`;
 }
 function ppMoodDot(v) {
@@ -129,6 +136,32 @@ function ppGoalTag(g, open = "") {
   return open ? `<span class="tag soft">${open}</span>` : "";
 }
 
+// Where someone stands with you (`folk::holds`): who holds the better hand,
+// what counts for him, against him, and what else is true, in words.
+function ppStand(s, titleText, sub, good, bad) {
+  if (!s || !s.hand) return "";
+  const list = (t, xs) => (xs.length ? `<div><div class="st-label">${esc(t)}</div><ul class="pp-rep">${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : "");
+  return `<section class="panel"><h2>${esc(titleText)} <small>${esc(sub)}</small></h2><p>${esc(s.hand)}${s.keep ? ` ${esc(s.keep)}` : ""}</p>${list(good, s.good)}${list(bad, s.bad)}${list("Also true", s.facts)}</section>`;
+}
+// What's between you and one of your men: his asks, his word to you and how
+// you left things in your talks.
+function ppBetween(rows) {
+  return rows.map((m) => `<div class="item"><span class="when">${m.date ? esc(m.date) : "He's waiting"}</span><span>${m.good == null ? "" : `<span class="delta ${m.good ? "up" : "down"}">${m.good ? "▲" : "▼"}</span> `}${esc(m.words)}</span></div>`).join("");
+}
+// A coach on your staff, on his page (the Profile tab).
+function ppCoachHolds(h) {
+  if (!h) return { stand: "", between: "" };
+  const promises = (h.promises || []).map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}</span></div>`).join("");
+  const between = ppBetween(h.between || []);
+  return { stand: ppStand(h, "What he holds", "as your athletic director and your network read it", "What helps his hand", "What weakens it"),
+    between: `<section class="panel"><h2>Between you</h2>${promises ? `<div class="st-label">Your promises to him</div><div class="items">${promises}</div>` : ""}${between ? `<div class="st-label">His asks, his word and your talks</div><div class="items">${between}</div>` : ""}${promises || between ? "" : stEmpty("", "Nothing open between you.", "A promise to him, something he asks for or a talk that went badly shows here.")}</section>` };
+}
+// What you're waiting on (`world::waiting_on`): who owes you an answer, on
+// what, and by when, the soonest first.
+function waitsHtml(list, n) {
+  if (!list.length) return stEmpty("", "Nobody owes you an answer.", "An offer you make, a number you set or a question you send waits here until it's answered.");
+  return `<div class="items">${list.slice(0, n).map((r) => `<div class="item"><span class="when">${r.by ? esc(r.by) : "No day set"}</span><span>${rich(r.who)}: ${rich(r.what)}${r.since ? `<br><span class="small muted">Since ${esc(r.since)}</span>` : ""}</span></div>`).join("")}</div>${list.length > n ? `<p class="small muted">And ${list.length - n} more. ${linkTo("people", { tab: "Agenda" }, "All of them")}</p>` : ""}`;
+}
 function ppAgenda(x) {
   const now = x.waiting.filter((s) => s.today || s.late);
   const ahead = x.waiting.filter((s) => !s.today && !s.late);
@@ -153,7 +186,7 @@ function ppAgenda(x) {
   const due = x.due.length ? `<div class="items">${x.due.map((d) => `<div class="item"><span class="when">${esc(d.date)}</span><span>${rich(d.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing dated ahead.");
   const log = x.log.length ? `<div class="items">${x.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span><b>${rich(e.source)}</b> ${rich(e.text)}</span></div>`).join("")}</div>` : stEmpty("", "Nothing said yet.");
   return `<div class="grid2">
-    <div class="col"><section class="panel"><h2>Waiting for you <small>${now.length || ""}</small></h2>${waiting}</section>${later}
+    <div class="col"><section class="panel"><h2>Waiting for you <small>${now.length || ""}</small></h2>${waiting}</section><section class="panel"><h2>You're waiting on <small>${(x.waitingOn || []).length || ""}</small></h2>${waitsHtml(x.waitingOn || [], 40)}</section>${later}
       <section class="panel"><h2>Lately <small>what came of it</small></h2>${recent}</section></div>
     <div class="col">
       <section class="panel"><h2>Your boss <small>${esc(x.boss.title)}</small></h2><p class="bigline">${rich(x.boss.link)}</p><p class="muted">${esc(x.boss.words)}</p>${x.run ? goals : '<p class="muted small">The team’s goals are his. Yours is the job he gave you.</p>'}<div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">${x.run ? "Ask for a meeting" : "Ask him for a word"}</button><a class="link small" data-act="pptabgo" data-t="Boss">The full file</a></div></section>
@@ -253,17 +286,17 @@ async function ppBoss() {
   const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const others = b.others.length ? `<div class="items">${b.others.map((o) => `<div class="item"><span class="when">${esc(o.title)}</span><span>${rich(o.link)}${o.trust ? ` · <span class="muted">${esc(o.trust)}</span>` : ""}</span></div>`).join("")}</div>` : "";
   const P = pronoun(b.boss);
-  return `<div class="grid2"><div class="col">${ppCastCard(b.boss, `<div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet" ${b.canRequest ? "" : `disabled title="You saw ${P.him} less than a month ago"`}>Ask for a meeting</button></div>`)}
+  return `<div class="grid2"><div class="col">${ppCastCard(b.boss, `<div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet" ${b.canRequest ? "" : `disabled title="You saw ${P.him} less than a month ago"`}>Ask for a meeting</button>${ydDoor(b.deal)}</div>`)}
       <section class="panel"><h2>Goals</h2>${goals}</section></div>
-    <div class="col"><section class="panel"><h2>What you've asked for</h2>${asks}</section><section class="panel"><h2>Meetings</h2>${meet}</section>${others ? `<section class="panel"><h2>Above and around ${P.him}</h2>${others}</section>` : ""}</div></div>`;
+    <div class="col">${ppStand(b.stand, "Where your job stands", "as your staff would tell you", "What holds it", "What puts it at risk")}<section class="panel"><h2>What you've asked for</h2>${asks}</section><section class="panel"><h2>Meetings</h2>${meet}</section>${others ? `<section class="panel"><h2>Above and around ${P.him}</h2>${others}</section>` : ""}</div></div>`;
 }
 // An assistant answers to his head coach: who he is, where you stand with
 // him, what your job covers, and a word with him.
 function ppHeadCoach(b) {
   const c = b.boss;
-  return `<div class="grid2"><div class="col"><section class="panel pp-person"><div class="pp-person-top">${face({ name: c.name, colors: null }, 64)}<div><div class="st-label">${esc(c.title)}</div><p class="bigline">${rich(c.link)}</p><p class="muted small">${c.age} · in the job since ${c.since} · ${rich(b.team.link)}</p></div></div>
+  return `<div class="grid2"><div class="col"><section class="panel pp-person"><div class="pp-person-top">${face({ name: c.name, colors: null }, 64)}<div><div class="st-label">${esc(c.title)}</div><p class="bigline">${rich(c.link)}</p><p class="muted small">${c.age} · in the job, ${sinceYear(c.since)} · ${rich(b.team.link)}</p></div></div>
       <div class="kv"><dt>Where you stand</dt><dd>${esc(c.trust.words)}</dd><dt>Your job covers</dt><dd>${esc(b.controls)}</dd></div>
-      <div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet">Ask him for a word</button></div></section></div>
+      <div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet">Ask him for a word</button>${ydDoor(b.deal)}</div></section></div>
     <div class="col"><section class="panel"><h2>Whose call it is</h2><p>The staff, the team’s rules, discipline, the press and the people above are his. If you see something you’d do differently, tell him.</p></section></div></div>`;
 }
 function ppCastCard(c, extra = "") {
@@ -351,7 +384,7 @@ screens.people_scene = async (a) => {
   }).join("");
   const docs = s.docs.map((d) => `<section class="pp-doc"><h3>${esc(d.title)}</h3>${d.note ? `<p class="muted small">${rich(d.note)}</p>` : ""}${stTable("", `<tr>${d.cols.map((c, i) => `<th class="${i === 0 || i === d.cols.length - 1 ? "l" : "l"}">${esc(c)}</th>`).join("")}</tr>`, `${d.rows.map((r) => `<tr>${r.cells.map((c) => `<td class="l wrap">${rich(c)}</td>`).join("")}</tr>`).join("")}`)}</section>`).join("");
   const outcome = s.done
-    ? `<section class="pp-end"><div class="st-label">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("")}<div class="pp-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button class="st-btn small glass" data-nav="people">Back to People</button></div></section>`
+    ? `<section class="pp-end"><div class="st-label">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("")}<div class="pp-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}${ppBack()}</div></section>`
     : "";
   // Your moves.
   let moves = "";
@@ -555,7 +588,9 @@ playerTab("People", {
       ? `${x.bondSays ? `<p class="small"><span class="st-label">Your staff says</span><br>${esc(x.bondSays)}</p>` : ""}<div class="items">${x.bonds.map((b) => `<div class="item"><span class="when">${esc(b.step)}</span><span>${rich(b.who)} <span class="muted">· ${esc(b.role)} · ${esc(b.met)}</span><br><span class="small muted">${esc(b.sign)}</span>${b.moments.length ? `<br><span class="small">${b.moments.map((m) => `${esc(m.date)}: ${esc(m.what)}`).join("<br>")}</span>` : ""}</span></div>`).join("")}</div>`
       : stEmpty("", "No coach close to him yet.");
     const promises = x.promises.length ? `<div class="items">${x.promises.map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}${q.test ? `<br><span class="small">${esc(q.test)}</span>` : ""}</span></div>`).join("")}</div>` : "";
-    return `<div class="grid2"><div class="col"><section class="panel"><h2>How he is</h2><p class="pp-mood">${ppMoodDot(x.mood.value)} ${esc(x.mood.words)}${x.trust ? ` · <span class="muted">${esc(x.trust.words)}</span>` : ""}</p>${x.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(x.staffSays)}</p>` : ""}${reasons}${x.out ? `<p><span class="tag due">Sitting</span> ${esc(x.out)}</p>` : ""}${x.life ? `<p><span class="st-label">At home</span><br>${esc(ppCap(x.life))}</p>` : ""}${x.case ? `<p><span class="st-label">A case</span><br>${esc(x.case)}</p>` : ""}</section>${mine}</div>
+    const between = x.stand ? ppBetween(x.stand.between || []) : "";
+    const stand = x.stand ? `${ppStand(x.stand, "What he holds", "as his position coach would tell you", "What helps his hand", "What weakens it")}${between ? `<section class="panel"><h2>Between you</h2><div class="items">${between}</div></section>` : ""}` : "";
+    return `<div class="grid2"><div class="col"><section class="panel"><h2>How he is</h2><p class="pp-mood">${ppMoodDot(x.mood.value)} ${esc(x.mood.words)}${x.trust ? ` · <span class="muted">${esc(x.trust.words)}</span>` : ""}</p>${x.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(x.staffSays)}</p>` : ""}${reasons}${x.out ? `<p><span class="tag due">Sitting</span> ${esc(x.out)}</p>` : ""}${x.life ? `<p><span class="st-label">At home</span><br>${esc(ppCap(x.life))}</p>` : ""}${x.case ? `<p><span class="st-label">A case</span><br>${esc(x.case)}</p>` : ""}</section>${stand}${mine}</div>
       <div class="col"><section class="panel"><h2>His coaches</h2>${bonds}</section><section class="panel"><h2>In his ear</h2>${ear}</section><section class="panel"><h2>Close ties</h2>${x.mentor ? `<p class="small">Mentor: ${rich(x.mentor)}</p>` : ""}${ties}</section>${promises ? `<section class="panel"><h2>Promises to him</h2>${promises}</section>` : ""}${(x.plans || []).length ? `<section class="panel"><h2>Plans he counts on <small>what you told him you mean to do; not promises, but a broken one costs trust</small></h2><div class="items">${x.plans.map((q) => ppPlanRow(q)).join("")}</div></section>` : ""}</div></div>`;
   },
 });

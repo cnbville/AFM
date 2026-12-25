@@ -131,6 +131,56 @@ fn the_weeks_changes(g: &mut Game, change: &Value) {
     assert_eq!(ok(g, "dp_identity", json!({}))["rows"], identity);
 }
 
+/// The option on your screens (option offense lane OP3): you ask for it on
+/// the identity page, put it on the sheet and order it, and the week says
+/// who has what when a team that runs it is next.
+fn the_option(g: &mut Game) {
+    let id = ok(g, "dp_identity", json!({}));
+    let has = |id: &Value, key: &str, v: &str| row(id, key)["options"].as_array().unwrap().iter().any(|o| o["v"] == v);
+    assert!(has(&id, "system", "option"), "{}", row(&id, "system"));
+    assert!(!has(&id, "personnel", "flexbone"), "the flexbone is the option's");
+    let id = ok(g, "dp_guide", json!({ "key": "system", "to": "option", "firm": "firm" }));
+    assert!(has(&id, "personnel", "flexbone"), "{}", row(&id, "personnel"));
+    let id = ok(g, "dp_guide", json!({ "key": "personnel", "to": "flexbone" }));
+    assert_eq!(row(&id, "personnel")["value"], "flexbone");
+    let id = ok(g, "dp_guide", json!({ "key": "system", "to": null }));
+    assert_eq!(row(&id, "personnel")["value"], Value::Null, "the wish goes with the option");
+
+    to_game_week(g);
+    let sheet = ok(g, "dp_sheet", json!({ "side": "offense" }));
+    let menu = &sheet["add"];
+    let k = menu["runs"].as_array().unwrap().iter().find(|r| r["name"] == "triple option").unwrap()["i"].clone();
+    let play = |group: &str, order: &str| json!({ "kind": "run", "k": k, "personnel": group, "backfield": "under center", "set": "doubles", "order": order });
+    let add = |group: &str, order: &str| json!({ "side": "offense", "i": 0, "act": "add", "play": play(group, order) });
+    assert!(g.call("dp_sheet_edit", &add("12", "")).is_err(), "12 personnel has no pitch man");
+    assert!(g.call("dp_sheet_edit", &add("flexbone", "punt")).is_err(), "no such order");
+    let sheet = ok(g, "dp_sheet_edit", add("flexbone", "pitch"));
+    let mine = |s: &Value| {
+        let boxes =
+            [&s["script"]].into_iter().chain(s["grid"].as_array().unwrap()).chain(s["extras"].as_array().unwrap());
+        let mut plays = boxes.flat_map(|b| b["plays"].as_array().unwrap());
+        plays.find(|p| p["orders"] == json!(["give", "keep", "pitch"])).cloned()
+    };
+    let p = mine(&sheet).expect("the triple option on the sheet");
+    assert_eq!(p["order"], "pitch", "{p}");
+    let sheet = ok(g, "dp_sheet_edit", json!({ "side": "offense", "i": p["i"], "act": "order", "order": "read" }));
+    assert_eq!(mine(&sheet).unwrap()["order"], Value::Null);
+
+    // An option team is next.
+    let week = ok(g, "dp_week", json!({}));
+    let answers = week["answers"].as_array().unwrap().len();
+    assert_eq!(week["option"], Value::Null, "{}", week["option"]);
+    let w = g.world.as_mut().unwrap();
+    let opp = plans::next_game(w).unwrap().opp;
+    w.programs[opp].installed.off = afm_engine::world::systems::OPTION;
+    let week = ok(g, "dp_week", json!({}));
+    let jobs = week["option"]["jobs"].as_array().unwrap();
+    assert_eq!(jobs.len(), 3, "{}", week["option"]);
+    assert!(jobs.iter().all(|j| !j["men"].as_array().unwrap().is_empty()), "{}", week["option"]);
+    assert_eq!(week["answers"].as_array().unwrap().len(), answers + 1, "your answer to the flexbone");
+    assert_eq!(ok(g, "gameday", json!({}))["option"], week["option"]);
+}
+
 #[test]
 fn the_game_plan_from_the_identity_to_game_day() {
     let t = std::time::Instant::now();
@@ -292,6 +342,7 @@ fn the_game_plan_from_the_identity_to_game_day() {
             break;
         }
     }
+    the_option(&mut g);
     println!("game plan test in {:.0}s", t.elapsed().as_secs_f64());
     let _ = std::fs::remove_dir_all(dir);
 }

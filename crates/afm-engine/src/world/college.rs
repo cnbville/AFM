@@ -13,7 +13,7 @@
 //! Heisman by its 870 media voters, former winners and the fan vote. The
 //! position awards are still read from stats and film (Claude's pick).
 
-use crate::calendar::date_text;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -28,6 +28,7 @@ use crate::calendar::data::{BOWLS, CELEBRATION_BOWL, INDOOR_PROGRAMS, RIVALRIES,
 use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::{self, Severe};
 use crate::calendar::{CfbPostseason, Date, Event, Kind, Level as CalLevel, Loudness, Moment};
+use crate::game::stats::Finish;
 use crate::game::{Conditions, GameTeam, Venue, quick_game_in};
 use crate::player::PlayingTime;
 use crate::rng::clamp;
@@ -235,7 +236,7 @@ pub(crate) struct CollegeSeason {
     pub lines: HashMap<u32, Line>,
     /// Every player's summed game lines at every division, for the career
     /// stats record (section 3, topic 8).
-    pub book: HashMap<u32, super::records::BookLine>,
+    pub book: super::idmap::IdMap<super::records::BookLine>,
     /// Players who sit out games from now on, and why.
     #[serde(deserialize_with = "crate::save::leaked")]
     pub out: HashMap<u32, &'static str>,
@@ -341,7 +342,7 @@ pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.banned = Vec::new();
     c.snaps = HashMap::new();
     c.lines = HashMap::new();
-    c.book = HashMap::new();
+    c.book = Default::default();
     c.out = HashMap::new();
     c.polls = Vec::new();
     c.credited = Vec::new();
@@ -400,13 +401,13 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         results: vec![TeamResult::default(); np],
         teams: Vec::new(),
         coaches: Vec::new(),
-        banned: w.programs.iter().map(|p| p.era.banned(w.year)).collect(),
+        banned: w.programs.iter().map(|p| p.shut_out(w.year)).collect(),
         on_engine: w.options.engine_from.is_none_or(|from| w.year >= from),
         started: false,
         snaps: HashMap::new(),
         starts: HashMap::new(),
         lines: HashMap::new(),
-        book: HashMap::new(),
+        book: Default::default(),
         out: HashMap::new(),
         division_polls: Vec::new(),
         polls: Vec::new(),
@@ -616,7 +617,7 @@ pub(crate) fn league_of(
 
 /// Weather for a game: from the climate of the home town (or the neutral
 /// site) at local kickoff, or indoors.
-fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played, Option<Severe>) {
+fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played) {
     let home = &w.programs[g.home];
     let (state, indoor) = match g.site {
         Some(s) => (s.state, s.indoor),
@@ -631,7 +632,8 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played, Option<Severe>) 
     };
     // The town's own climate (U-e), with the state's swing for the day.
     let mut wx = if indoor { weather::indoors() } else { weather::weather_in(seed, state, code, city, g.date, local) };
-    // A landfall reaches only the coastal plain (part B 41).
+    // A landfall reaches only the coastal plain (part B 41); the games it
+    // reaches moved on an earlier morning (`storms`).
     if wx.severe == Some(Severe::Hurricane) && !weather::hurricane_reaches(code, city) {
         wx.severe = None;
     }
@@ -703,7 +705,9 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played, Option<Severe>) 
     } else {
         let level = division_level(home.division.min(w.programs[g.away].division));
         let (key, hour) = (k as u64, local as f64 + g.kickoff.1 as f64 / 60.0);
-        sky::game_sky(&Slot { seed, key, level, state, code, town: Some(city), date: g.date, hour }, &wx, along)
+        let if_late = if_late(w, g, k);
+        let slot = Slot { seed, key, level, state, code, town: Some(city), date: g.date, hour, if_late };
+        sky::game_sky(&slot, &wx, along)
     };
     let venue = Venue {
         cond,
@@ -724,9 +728,103 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played, Option<Severe>) 
         snow: wx.snow,
         indoor,
         delay: sky.delay(),
+        moved: g.storm.is_some(),
         ..Played::default()
     };
-    (venue, played, wx.severe)
+    (venue, played)
+}
+
+/// The trip, in miles, after which a visitor flies home the same night, and
+/// the share of those who do rather than stay for the rest of a game lightning
+/// stopped (Akron couldn't stay at Nebraska in 2018, Southern Mississippi went
+/// home to a final at Kentucky in 2024). Proposed, not confirmed.
+const FLIES_HOME: f64 = 300.0;
+const CANT_STAY: f64 = 0.5;
+
+/// What becomes of a game lightning keeps from finishing the same night
+/// (NCAA 3-3-3 leaves it to the conference, or to both schools). A title or a
+/// playoff game plays on whatever the hour; a league game is finished the
+/// next day; a visitor from outside the league may have to go home; and
+/// nobody comes back to a bowl (the 2018 First Responder Bowl).
+fn if_late(w: &World, g: &Game, k: usize) -> sky::Resume {
+    match g.kind {
+        GameKind::ConferenceTitle | GameKind::Playoff(_) | GameKind::Title => sky::Resume::Tonight,
+        GameKind::Bowl(_) | GameKind::Celebration => sky::Resume::Never,
+        GameKind::Regular => {
+            let at = |t: usize| geo::place(w.programs[t].state, &w.programs[t].city);
+            let far = geo::miles_between(at(g.home), at(g.away)) > FLIES_HOME;
+            let key = w.options.seed as u64 ^ (w.year as u64) << 32 ^ 0xF1E5;
+            let gone = !g.conference && far && key_uniform(key, k as u64) < CANT_STAY;
+            if gone { sky::Resume::Never } else { sky::Resume::Tomorrow }
+        }
+    }
+}
+
+/// A game as it kicked off: one lightning stopped is still that night's.
+fn first_night(g: &Game) -> Cow<'_, Game> {
+    match g.begun {
+        Some((date, kickoff)) => Cow::Owned(Game { date, kickoff, ..g.clone() }),
+        None => Cow::Borrowed(g),
+    }
+}
+
+/// The rest of a game lightning stopped, from its first night: 10 AM the next
+/// day at the stadium, on Eastern time; on a division's last weeks 10 AM
+/// Eastern, before its Sunday books.
+fn resume_at(w: &World, g: &Game) -> (Date, (u16, u16)) {
+    let state = g.site.map_or(w.programs[g.home].state, |s| s.state);
+    let last = g.date >= super::schedule::regular_end(g.division, &w.dates).add(-7);
+    let behind = if last { 0 } else { et_offset(&w.states[state].code).max(0) as u16 };
+    (g.date.add(1), (10 + behind, 0))
+}
+
+/// The injuries of a college game, with each side's medical staff and
+/// recovery center (Capital lane C2), the injured first (support
+/// departments).
+fn hurt_in(w: &mut World, date: Date, teams: [usize; 2], injuries: &[(usize, crate::game::sim::Injury)]) {
+    let seat = super::folk::Team::seat(w);
+    let side = teams.iter().position(|&t| seat == Some(super::folk::Team::College(t)));
+    let med = teams.map(|t| {
+        super::people::Support::zf(super::departments::first(
+            w,
+            super::people::Who::Prog(t),
+            super::departments::Area::Medical,
+        )) + super::capital::rooms::recovery_days(&w.programs[t])
+    });
+    crate::training::seat::game_injuries(w, date, injuries, med, side);
+}
+
+/// Lightning stopped a game for the night, or for good: the rest is played
+/// the next day, when its result is filed, or it is a no contest and only
+/// its injuries stay (a no contest's statistics don't count: the 2018 First
+/// Responder Bowl).
+fn stopped(w: &mut World, k: usize, date: Date, r: &crate::game::GameResult, mut played: Played) {
+    let g = w.college.as_ref().unwrap().games[k].clone();
+    let (h, a) = (g.home, g.away);
+    let on = (r.stats.finish() == Finish::NextDay).then(|| resume_at(w, &g));
+    w.live_stopped(CalLevel::College, [h, a], on.map(|x| x.0));
+    let game = &mut w.college.as_mut().unwrap().games[k];
+    match on {
+        Some((day, kickoff)) => {
+            game.begun = Some((game.date, game.kickoff));
+            (game.date, game.kickoff) = (day, kickoff);
+        }
+        None => {
+            (played.delay, played.finish, played.cancelled) = (r.stats.delay(), Finish::NoContest, true);
+            game.played = Some(played);
+            w.log.weather_cancels += 1;
+            hurt_in(w, date, [h, a], &r.injuries);
+        }
+    }
+    let (hn, an) = (w.programs[h].real_name.clone(), w.programs[a].real_name.clone());
+    let text = super::storms::stopped_words(&hn, &an, on.map(|x| x.0));
+    let whose = w.seat_college().filter(|&t| t == a || t == h).unwrap_or(h);
+    w.calendar.post(
+        Event::new(date, CalLevel::College, Kind::Weather, Loudness::Medium, text)
+            .program(whose)
+            .school_link(a, &an)
+            .school_link(h, &hn),
+    );
 }
 
 /// A travelling team's road wear (trial 4 topic 3), extra fatigue per play
@@ -832,7 +930,10 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
 pub(crate) fn final_whistle(g: &Game) -> u16 {
     let kick = Moment::at(g.date, g.kickoff.0, g.kickoff.1);
     let (_, m) = crate::calendar::zone::world_day(kick);
-    (m + super::clock::hour::COLLEGE_GAME).min(crate::calendar::zone::DAY - 1)
+    // The rest of a game lightning stopped is about half of one.
+    let long =
+        if g.begun.is_some() { super::clock::hour::COLLEGE_GAME * 6 / 11 } else { super::clock::hour::COLLEGE_GAME };
+    (m + long).min(crate::calendar::zone::DAY - 1)
 }
 
 /// The final whistles of the day's college games still to play.
@@ -863,55 +964,6 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
     }
     // The games a suspended head coach misses are his stand-in's (`led`).
     let out = super::led::kickoff(w, CalLevel::College);
-    // Severe weather (A38): a hurricane moves a regular-season game to a
-    // later open Saturday, or cancels it when there is none. Snow is played in.
-    let mut moved = Vec::new();
-    for &k in &idx {
-        let g = &w.college.as_ref().unwrap().games[k];
-        let (_, _, severe) = conditions(w, g, k);
-        if severe == Some(Severe::Hurricane) && g.kind == GameKind::Regular && g.site.is_none_or(|s| !s.indoor) {
-            moved.push(k);
-        }
-    }
-    for k in moved {
-        let cs = w.college.as_mut().unwrap();
-        let (a, b) = (cs.games[k].home, cs.games[k].away);
-        let busy: HashSet<Date> = cs.games.iter().filter(|g| g.involves(a) || g.involves(b)).map(|g| g.date).collect();
-        let later =
-            w.dates.cfb_weeks.iter().copied().find(|&d| d > date && !busy.contains(&d) && d <= w.dates.fbs_regular_end);
-        let name = format!("{} at {}", w.programs[b].real_name, w.programs[a].real_name);
-        let (an, bn) = (w.programs[a].real_name.clone(), w.programs[b].real_name.clone());
-        let cs = w.college.as_mut().unwrap();
-        match later {
-            Some(d) => {
-                cs.games[k].date = d;
-                if let Some(p) = cs.games[k].played.as_mut() {
-                    p.moved = true;
-                }
-                cs.games[k].tags.retain(|_| true);
-                let text = format!("{name} is moved to {} because of a hurricane.", date_text(d));
-                w.calendar.post(
-                    Event::new(date, CalLevel::College, Kind::Weather, Loudness::Medium, text)
-                        .program(a)
-                        .school_link(b, &bn)
-                        .school_link(a, &an),
-                );
-                w.log.weather_moves += 1;
-            }
-            None => {
-                cs.games[k].played = Some(Played { cancelled: true, moved: true, ..Played::default() });
-                let text = format!("{name} is cancelled because of a hurricane: a no contest.");
-                w.calendar.post(
-                    Event::new(date, CalLevel::College, Kind::Weather, Loudness::Medium, text)
-                        .program(a)
-                        .school_link(b, &bn)
-                        .school_link(a, &an),
-                );
-                w.log.weather_cancels += 1;
-            }
-        }
-        idx.retain(|&x| x != k);
-    }
     // A program that can't dress a team in the spin-up plays no games.
     let empty: Vec<usize> = idx
         .iter()
@@ -930,10 +982,15 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         return;
     }
     // The books hang a line on every FBS and FCS game (C8).
-    super::finance::college::pregame(w, &idx);
+    let new: Vec<usize> =
+        idx.iter().copied().filter(|&k| w.college.as_ref().unwrap().games[k].begun.is_none()).collect();
+    super::finance::college::pregame(w, &new);
     let cs = w.college.as_ref().unwrap();
     let capped = if cs.on_engine { held_redshirts(w, cs) } else { HashSet::new() };
-    let seed = w.options.seed as u64 ^ ((cs.year as u64) << 32) ^ ((date.0 as u64) << 8);
+    let seed_of = |g: &Game| {
+        let night = g.begun.map_or(date, |x| x.0);
+        w.options.seed as u64 ^ ((cs.year as u64) << 32) ^ ((night.0 as u64) << 8)
+    };
     struct Job {
         k: usize,
         venue: Venue,
@@ -949,8 +1006,10 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
     let jobs: Vec<Job> = idx
         .par_iter()
         .map(|&k| {
-            let g = &cs.games[k];
-            let (mut venue, played, _) = conditions(w, g, k);
+            // A game stopped last night is the game that began then.
+            let g = first_night(&cs.games[k]);
+            let (g, date) = (g.as_ref(), g.date);
+            let (mut venue, played) = conditions(w, g, k);
             // Your game keeps its setup, so its film can be watched back.
             venue.keep = w.seat_plays(crate::calendar::Level::College, [g.home, g.away]);
             // The days each side had to prepare (T6.2).
@@ -1024,10 +1083,33 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             {
                 return Some(r.clone());
             }
-            let s = seed.wrapping_mul(1_000_003).wrapping_add(j.k as u64);
+            let s = seed_of(&cs.games[j.k]).wrapping_mul(1_000_003).wrapping_add(j.k as u64);
             Some(quick_game_in(a, b, level, s, j.context, j.venue))
         })
         .collect();
+    // The games lightning stopped, for the night or for good, are filed
+    // apart; a game's second day is always its last.
+    let mut stops: Vec<(usize, Played, crate::game::GameResult)> = Vec::new();
+    let mut filed = Vec::with_capacity(jobs.len());
+    for ((j, r), level) in jobs.into_iter().zip(outcomes).zip(levels) {
+        let finish = r.as_ref().map(|r| r.stats.finish());
+        let first = cs.games[j.k].begun.is_none();
+        match r {
+            Some(r) if first && matches!(finish, Some(Finish::NextDay | Finish::NoContest)) => {
+                stops.push((j.k, j.played, r));
+            }
+            r => filed.push((j, r, level)),
+        }
+    }
+    let ties: Vec<u64> = filed.iter().map(|x| seed_of(&cs.games[x.0.k])).collect();
+    let mut ties = ties.into_iter();
+    let (mut jobs, mut outcomes, mut levels) = (Vec::new(), Vec::new(), Vec::new());
+    for (j, r, level) in filed {
+        jobs.push(j);
+        outcomes.push(r);
+        levels.push(level);
+    }
+    idx.retain(|k| !stops.iter().any(|x| x.0 == *k));
     let recording_log = w.options.keep_game_log && w.recording;
     let year = cs.year;
     let watch = w.tape_watch(CalLevel::College);
@@ -1123,6 +1205,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
     let mut on_field: Vec<usize> = Vec::new();
     for (j, r) in jobs.into_iter().zip(outcomes) {
         let k = j.k;
+        let seed = ties.next().unwrap_or(0);
         let log_part = to_log.next().flatten();
         let tally_part = to_tally.next().flatten();
         let results_part = to_results.next().flatten();
@@ -1170,19 +1253,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             }
             on_field.extend([home, away]);
             // Injuries outlast the game (update 3, A1).
-            let seat = super::folk::Team::seat(w);
-            let side = [home, away].iter().position(|&t| seat == Some(super::folk::Team::College(t)));
-            // The medical staff and the recovery center (Capital lane C2).
-            // The medical department, the injured first (support
-            // departments).
-            let med = [home, away].map(|t| {
-                super::people::Support::zf(super::departments::first(
-                    w,
-                    super::people::Who::Prog(t),
-                    super::departments::Area::Medical,
-                )) + super::capital::rooms::recovery_days(&w.programs[t])
-            });
-            crate::training::seat::game_injuries(w, date, &r.injuries, med, side);
+            hurt_in(w, date, [home, away], &r.injuries);
             // The hits the officials flagged: targeting and its first half
             // (coach fire, item 4).
             let none: Vec<u32> = Vec::new();
@@ -1423,6 +1494,9 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         season_mood::played(w, &game, r.as_ref().map(season_mood::shares).as_ref());
     }
     follow_chart(w, date, &on_field);
+    for (k, played, r) in stops {
+        stopped(w, k, date, &r, played);
+    }
     // The gate, the guarantees and the lines settled (later extras topic 1, C8).
     super::finance::college::played(w, &idx);
     // The game log's rows, with the crowd and the gate now known.
@@ -1907,7 +1981,7 @@ pub(crate) fn rank_of(cs: &CollegeSeason, division: Division, t: usize) -> Optio
 /// year: seven games in, an FBS team with two losses at most in the top 15,
 /// a team below it in the field its committee would pick today or at its
 /// edge.
-fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
+pub(crate) fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
     let r = &cs.results[t];
     r.games() >= 7
         && match division {
@@ -4749,13 +4823,12 @@ pub(crate) const COACH_GONE: &str = "his head coach is gone";
 /// bug 15, Cain's item 7, 2026-11-13): [`coach_gone_factor`].
 pub(crate) fn coach_gone(w: &mut World, prog: usize, coach: usize) {
     let today = w.today;
-    let pushes: Vec<(usize, f64)> = (0..w.people.len())
+    let pushes: Vec<(usize, f64)> = w
+        .kept_college(&[prog])
+        .into_iter()
         .filter(|&i| {
             let p = &w.people[i];
-            p.stage == Stage::College
-                && p.college == Some(prog)
-                && p.cal.lean > 0.0
-                && !p.cal.lean_events.iter().any(|e| e.1 == COACH_GONE)
+            p.cal.lean > 0.0 && !p.cal.lean_events.iter().any(|e| e.1 == COACH_GONE)
         })
         .map(|i| (i, coach_gone_factor(super::folk::takeover::tie_to_old(w, i, Some(coach)))))
         .collect();
@@ -5054,6 +5127,7 @@ pub(crate) fn finals_week(w: &mut World) {
 /// players are judged by their own rules.
 pub(crate) fn spring_term_check(w: &mut World) {
     let flagged = super::grades::spring_check(w);
+    super::apr::spring_grades(w);
     w.log.spring_ineligible += flagged;
 }
 
@@ -5067,6 +5141,7 @@ fn fall_term_check(w: &mut World) {
         None => vec![false; w.programs.len()],
     };
     let flagged = super::grades::fall_check(w, &playing);
+    super::apr::fall_grades(w);
     w.log.fall_ineligible += flagged.len() as u32;
     if let Some(cs) = w.college.as_mut() {
         for (id, _) in flagged.into_iter().filter(|f| f.1) {
@@ -5112,6 +5187,21 @@ pub(crate) fn december_graduation(w: &mut World) {
     }
 }
 
+/// The draw behind a year's May degrees.
+pub(crate) fn may_seed(w: &World) -> u64 {
+    w.options.seed as u64 ^ (w.year as u64) << 20 ^ 0x3A76
+}
+
+/// The chance a player ends a year in school with his degree in May.
+pub(crate) fn may_chance(years: i32, gpa: f64) -> f64 {
+    match years {
+        ..=3 => 0.0,
+        _ if gpa < 2.0 => 0.0,
+        4 => clamp(0.45 + 0.25 * (gpa - 2.0), 0.0, 0.9),
+        _ => 0.85,
+    }
+}
+
 /// Spring commencement in May (part B 36), where most players graduate:
 /// at the end of a fourth or fifth year, by his grades. A graduate with a
 /// season left may then move as a graduate transfer (`portal_open`).
@@ -5119,7 +5209,7 @@ pub(crate) fn december_graduation(w: &mut World) {
 /// fifth-year players with a 2.0 or better.
 pub(crate) fn may_graduation(w: &mut World) {
     let year = w.year;
-    let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ 0x3A76;
+    let seed = may_seed(w);
     let mut n = 0;
     let mut grads: Vec<u32> = Vec::new();
     for p in w.people.iter_mut() {
@@ -5127,12 +5217,7 @@ pub(crate) fn may_graduation(w: &mut World) {
             continue;
         }
         let years = super::eligibility::school_year(p, year) - 1;
-        let chance = match years {
-            ..=3 => 0.0,
-            4 => clamp(0.45 + 0.25 * (p.bg.gpa - 2.0), 0.0, 0.9) * (p.bg.gpa >= 2.0) as u8 as f64,
-            _ => 0.85 * (p.bg.gpa >= 2.0) as u8 as f64,
-        };
-        if key_uniform(seed, p.player.id as u64) >= chance {
+        if key_uniform(seed, p.player.id as u64) >= may_chance(years, p.bg.gpa) {
             continue;
         }
         p.cal.graduated = true;
@@ -5145,20 +5230,22 @@ pub(crate) fn may_graduation(w: &mut World) {
     w.log.graduates += n;
     // The coaches who come to see him walk (coach and player bonds).
     super::folk::bonds::graduation(w, &grads);
+    // The men whose playing days are over walk too (`apr`).
+    super::apr::commencement(w);
 }
 
 /// Your college game today as the day will play it (section 9): both
 /// teams as they dress, the venue, each coach's read of the season and the
 /// game's seed. None when your program has no game today on the engine.
 pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSetup> {
-    let date = w.today;
     let cs = w.college.as_ref()?;
     if !cs.on_engine {
         return None;
     }
-    let k = cs.games.iter().position(|g| g.date == date && g.involves(p) && g.played.is_none())?;
+    let k = cs.games.iter().position(|g| g.date == w.today && g.involves(p) && g.played.is_none())?;
     // The day's stakes first: they make the crowd.
-    let mut game = cs.games[k].clone();
+    let mut game = first_night(&cs.games[k]).into_owned();
+    let date = game.date;
     if let Some((_, tags, loud, huge_for, why)) = stakes_of(w, &[k]).0.pop() {
         (game.tags, game.loud, game.huge_for, game.why) = (tags, loud, huge_for, why);
     }
@@ -5166,7 +5253,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     if w.programs[g.home].roster.len() < 22 || w.programs[g.away].roster.len() < 22 {
         return None;
     }
-    let (venue, _, _) = conditions(w, g, k);
+    let (venue, _) = conditions(w, g, k);
     let capped = held_redshirts(w, cs);
     let week = |me: usize| {
         let last =
@@ -5211,6 +5298,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     setup.indoor = venue.indoor;
     let params = crate::game::live::Params::of(&setup);
     Some(super::live_seat::SeatSetup {
+        begun: game.begun.map(|x| x.0),
         level: CalLevel::College,
         teams: [g.home, g.away],
         names: [w.program_name(g.home).to_string(), w.program_name(g.away).to_string()],
@@ -5674,9 +5762,11 @@ mod tests {
         let d2 = division_field(Division::D2, 2025, &order, champ, none, conf);
         assert_eq!((d2.len(), champs_in(&d2)), (32, 10));
         assert!(d2.windows(2).all(|w| w[0] < w[1]), "seeded in the committee's order");
-        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams.
+        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams
+        // until 2021 and six from 2022.
         assert_eq!(division_field(Division::D3, 2023, &order, champ, none, conf).len(), 32);
-        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 0, "six-team leagues");
+        assert_eq!(champs_in(&division_field(Division::D3, 2021, &order, champ, none, conf)), 0, "six-team leagues");
+        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 10, "six-team leagues");
         let wide = |t: usize| leagues[t % 8].as_str();
         let d3 = division_field(Division::D3, 2025, &order, |t| t >= 52, none, wide);
         assert_eq!((d3.len(), champs_in(&d3)), (40, 8));

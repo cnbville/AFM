@@ -8,6 +8,562 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1390 (25 Dec, shipped): know where you stand (PR #1591), a saved world carries on the same, and three more full-size world checks fixed (PR #1654), end the clubs' scouting year with the draft's last pick (PR #1655)
+**TLDR:** 3 changes ship together. You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him. Loading a save changes nothing you didn't do, and draft-night trades no longer cost a far-off first for a small move. Save, load and play on: the world carries on just as if you had never stopped. Plus 1 more below.
+- Know where you stand (PR #1591): You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.
+- A coach's page shows who needs whom more, what speaks for him and against him, your promises to him and what's still open between you. (PR #1591)
+- A player's People tab shows the same: his place, the market for him and how you left your last talks. (PR #1591)
+- Your boss's page and your contract show what holds your job and what puts it at risk, in plain words. (PR #1591)
+- One list of what you're waiting on: offers out, questions asked, coaches thinking it over, and when each answer comes. (PR #1591)
+- A college player's School tab shows his last term, his hours and whether he's on course to stay eligible. (PR #1591)
+- A saved world carries on the same, and three more full-size world checks fixed (PR #1654): Loading a save changes nothing you didn't do, and draft-night trades no longer cost a far-off first for a small move. Save, load and play on: the world carries on just as if you had never stopped.
+- A career plays on exactly the same after a save and a load, in season and at New Year. (PR #1654)
+- Players who sat a whole CFL or spring league season now show that year on their page. (PR #1654)
+- Clubs only put picks two drafts away into moves for a first-round pick. (PR #1654)
+- New high school classes match their home state's and position's real mix more closely. (PR #1654)
+- End the clubs' scouting year with the draft's last pick (PR #1655): no summary in the PR
+- Look at: the Profile tab of one of your coordinators, then "You're waiting on" on Home. (PR #1591) the draft's trades, and a player page with a year in another league. (PR #1654)
+- Docs and tooling merged too, no game change: Push a finished build's tag with git, so GitHub never refuses it (PR #1651).
+
+## 0.2.1386 (25 Dec, shipped): give each state its real share of players (PR #1576), NFL clubs shop a player around before they trade him (PR #1608), talk a player out of skipping the bowl (PR #1599), and 47 more
+**TLDR:** 50 changes ship together. High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have. NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay. Plus 48 more below.
+- Give each state its real share of players (PR #1576): High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.
+- Texas has about one in six of the country's high school players, twice as many as before. (PR #1576)
+- A Texas program carries about 140 boys, one in Pennsylvania or New York about 50. (PR #1576)
+- The best recruits still come from each state at their real rate: the extra Texans are mostly ordinary players. (PR #1576)
+- Your save picks this up with each new class of freshmen, so its high schools fill in over four years. A new world has it from day one. (PR #1576)
+- NFL clubs shop a player around before they trade him (PR #1608): NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay.
+- A club that wants to move a man calls the others first, and he goes to the best offer. The news names who else bid. (PR #1608)
+- When you ask another club for a man, he costs what the other clubs would pay for him. The GM tells you when others would give more. (PR #1608)
+- GMs who use different pick charts now price players and picks on the same scale, so late picks no longer buy stars. (PR #1608)
+- Clubs hold back when they like a man far more than the rest of the league does. (PR #1608)
+- Rebuilding clubs now buy young players too. (PR #1608)
+- Talk a player out of skipping the bowl (PR #1599): Your draft-bound players come to you before they skip the bowl, and a good talk can keep them.
+- A player who thinks of sitting out asks to see you first. (PR #1599)
+- He decides after the talk. Trust in you matters, and first-rounders are the hardest to keep. (PR #1599)
+- Leave him waiting and he sits out. (PR #1599)
+- Two crashes fixed: scouts who have left, NIL appeals (PR #1597): Two crashes are gone: one when an NFL club cut its scouting staff after a scout had left, one when a school took a refused NIL deal to the arbiter.
+- A scout who has left keeps his name, his eye and his sources on the reports he wrote, however small his old club's staff gets. (PR #1597)
+- When your scouts split on a prospect, the strength of a former scout's opinion shows again. (PR #1597)
+- A college's appeal over a refused NIL deal now looks at the right deals in its past. (PR #1597)
+- Careers saved since the new scouting year load as they are. (PR #1597)
+- News and reports that say why (PR #1569): News, staff reports and your calendar now say who they are about and why. Play a week and read your Monday inbox.
+- Your coordinators ask for a change only when the last game gave them a reason, and give it time to work. (PR #1569)
+- A story about a lost locker room tells you what the players hold against the coach. (PR #1569)
+- News about a death in a player's family is told with care, in its own words. (PR #1569)
+- Night calls name the best few kids, each a link to his page. (PR #1569)
+- Planning a holiday shows the meetings with your boss it would miss. (PR #1569)
+- AI staffs recruit on every national channel (PR #1539): Rival staffs now recruit the whole country the way you do, so expect company on the kids you find far from home.
+- Rival schools plan their road by where the talent is and where their name pulls, not only by the states around them. (PR #1539)
+- In June they work satellite camps at other schools' campuses, by the rules of the day. (PR #1539)
+- They hear about kids from old players, 7v7 coaches, trainers, junior college coaches, clinics and combine sheets. (PR #1539)
+- Kids send their film to schools anywhere, and pick summer camps by the school's name, the drive, the cost and who has offered them. (PR #1539)
+- Autosaves that never get stuck (PR #1606): Autosaves can no longer get stuck. A very rare one never finished, held your next day up for 90 seconds and was lost.
+- The background autosave now always runs to its end, whatever else the game is doing. (PR #1606)
+- Continue no longer waits for an autosave that would never finish. (PR #1606)
+- Your older autosave was never at risk, and still isn't. (PR #1606)
+- The draft room knows who you just drafted (PR #1612): On draft night, "Our needs" now counts the players you have already picked, so the list always shows what your team is still missing.
+- Draft a tackle early and tackle drops down your needs right away. (PR #1612)
+- A pick in the first three rounds fills a starting job. A later pick fills the place behind the starters. (PR #1612)
+- The "Top need" mark on the board follows the new list. (PR #1612)
+- It holds through all three nights of the draft. (PR #1612)
+- Count the staff's pre-draft visits by places, so pull requests can pass again (PR #1629): no summary in the PR
+- Kicks, flags and the clock (PR #1621): NFL games keep time like real ones, and the kickoff is worth watching again: more kicks come back, fewer end in a touchback, and returners have to secure the ball first.
+- NFL touchbacks on kickoffs fall from 28% to 19%, as in real games. (PR #1621)
+- Kickoff returns come back 2 to 3 yards shorter at the NFL and a yard or two shorter in college and high school. (PR #1621)
+- Punts, turnovers and failed fourth downs take the time off the clock they really take, so NFL teams get slightly fewer drives. (PR #1621)
+- NFL officials call more holding and pass interference, close to the real rate. (PR #1621)
+- Now and then an NFL kickoff rolls past the returner into the end zone, and the ball comes out to the 20. (PR #1621)
+- Junior college players move up again (PR #1619): Junior college players now get both of their seasons and a real shot at a four-year school. Check the junior college list in Find recruits after the season: far more of them stay in the game.
+- A player who sat out a year at a junior college goes back for the season he has left instead of quitting football. (PR #1619)
+- Finished players find places again, most of them at Division II and NAIA schools, and they can sign with one in December. (PR #1619)
+- Division II, Division III and NAIA schools now fill their classes from September into spring, so bigger schools can still win a recruit late. (PR #1619)
+- A player with a season left weighs your offer against going back. A letter tells you when he turns you down for it. (PR #1619)
+- Division III gives no athletic scholarships, so only some players can afford a place there. (PR #1619)
+- More draft prospects sit out their bowl (PR #1622): More seniors headed for the draft now skip their bowl, about as many as in real life.
+- About 60 players sat out in a full test season, up from 37. (PR #1622)
+- Most are first- to fourth-round prospects. (PR #1622)
+- A senior's draft stock is now read against the players who are really leaving, not juniors who stay in school. (PR #1622)
+- Open films, team money pages and case pages again (PR #1630): The 2D and 3D films open again, and so do two pages that stayed blank.
+- Every 2D and 3D film of a game or a play opens again. (PR #1630)
+- A team's Money page in the Data section opens with its chart of money against wins. (PR #1630)
+- An infractions case page opens after you have given your interview, and says what your men's answers wait for. (PR #1630)
+- Defenses answer a pass you keep going back to (PR #1551): Defenses now take away a pass you keep going back to. Mix it in and it stays a good play; lean on it and it wears out.
+- Their coordinator sees which pass is hurting him, and a sharp one sees it within the series. (PR #1551)
+- He changes the coverage, sends help to the man doing the damage, and his defenders sit on the routes. (PR #1551)
+- Sitting on one play opens others: a play that starts the same and breaks another way beats them. (PR #1551)
+- Your own coordinators do the same on both sides, and tell you when they see it. (PR #1551)
+- A play's why says when a defender sat on it. (PR #1551)
+- A coordinator plans his own side of the week (coordinator's desk, lane DK1) (PR #1617): As a coordinator you now build your own side's game plan all week, for a head coach who has his own ideas about it. Follow him, or make your case and see if he comes around.
+- The call sheet, the week's plan, packages, line rotation and self-scout of your side are yours to change, in college and the NFL, and stay yours when your head coach is fired or suspended. (PR #1617)
+- A plan card shows your week: what is ready each morning, and the day your head coach reads all of it. (PR #1617)
+- He may ask for more two tight end sets, more man coverage or fewer blitzes. You see everything he weighs before you argue. (PR #1617)
+- Going against him costs trust and he can overrule you. When your way works on Saturday, he says so and trusts you more. (PR #1617)
+- For every coach: the Report, Film room, Game plan and Calling tabs on Game day open again between games. (PR #1617)
+- Grades count for the whole team (PR #1611): Grades now count for the whole program: the NCAA scores your team every year, and a program that keeps losing players to failed classes pays for it. The new Progress rate tab on Compliance shows where you stand.
+- Each fall and spring, every scholarship player earns points for staying eligible and for coming back to school. (PR #1611)
+- In May the NCAA rules on your last four years. Under 930 costs practice hours and the postseason, and a second bad year costs spring practice too. (PR #1611)
+- Every FBS and FCS program lives by the same rules, with the real rules of each season back to the 2000s. (PR #1611)
+- Your academic staff writes you when the rate slips and when the ruling comes. (PR #1611)
+- When bowls run short of winning teams, five-win teams get in by their progress rate. (PR #1611)
+- Your own contract, negotiated (PR #1593): You can negotiate your own contract now, at a new school and at the job you have. What you agree is what you sign.
+- Talk terms on any job offer: pay, length, what they owe you if they let you go, what you owe for leaving, bonuses, staff money and a building project. (PR #1593)
+- Say what matters most to you and trade the rest for it. He answers with one deal, and he may be bluffing about his last number. (PR #1593)
+- Hire an agent who reads the man across the table and can do the talking for you. (PR #1593)
+- Your boss puts a new deal in front of you after a big season or when yours runs out. Ask him for one, or take another team's offer to him. (PR #1593)
+- Bonuses pay out the day the season gets there, and a good season can add a year to your deal. (PR #1593)
+- Option schools look for option coaches (PR #1631): A school that runs the option now looks for another option coach when its head coach moves on, so more option programs last.
+- After a firing the school wants a change and looks at everyone. (PR #1631)
+- Army, Navy and Air Force no longer go after each other's head coaches. (PR #1631)
+- An academy keeps the option while its offensive coordinator's job is open. (PR #1631)
+- Seniors decide, and transfers find the right level (PR #1555): College rosters turn over more like real life, and every senior now decides whether to play his fifth season.
+- Seniors weigh one more year by their role, their love of the game, their money and their injuries. Some stop, and you hear about yours on New Year's Day or after your last game. (PR #1555)
+- Transfers can come as depth, not only as starters, so more Power 4 backups find another Power 4 school. (PR #1555)
+- Coaching staffs compare the men in the portal and call the best ones their open places can take. (PR #1555)
+- Your class plan counts on some seniors leaving. (PR #1555)
+- Stop building the tools' 123 programs on every quick check (PR #1616): no summary in the PR
+- Keep NFL clubs under the cap all year (PR #1626): Every NFL club now stays under the salary cap all year from the day the league year opens in March, as in real life, and next year's cap room reads right in the trade screen.
+- A deal a club has agreed to counts against its room at once, so it can't spend the same money twice. (PR #1626)
+- Clubs make room for their draft class and for a tagged player's long-term deal. (PR #1626)
+- The clubs' own trades follow the same cap rules as yours. (PR #1626)
+- If you are over the cap you hear by how much before the league year opens. Whatever is still missing then, your cap manager finds for you. (PR #1626)
+- Next year's room no longer counts money you only carried into this year. (PR #1626)
+- Hold an NFL career in about 0.7 GB less memory (PR #1605): NFL careers need about 0.7 GB less memory at their busiest, so the game stays smoother on an 8 GB Mac.
+- The season takes less memory week by week, so there is less to swap in and out. (PR #1605)
+- Friday evenings, when recruits everywhere weigh their schools, need a third less extra memory. (PR #1605)
+- Saves and autosaves hardly add any memory while they write. (PR #1605)
+- Your saves load as before, and the same world plays out the same way. (PR #1605)
+- Keep every block on the play record (PR #1602): Your blockers now get credit for every block they make. Open the Data section after a game and see who really cleared the way.
+- Blocks downfield, on screens and on the climb to a linebacker used to be missing. They all count now. (PR #1602)
+- The second man of a double team is on the record too. (PR #1602)
+- A blocker's snap counts once, as real charting does it, however many men he blocked on it. (PR #1602)
+- Film, grades and growth from games read the same full record. (PR #1602)
+- Linebackers make the stops again (PR #1632): Linebackers now fill their own gaps and meet the back at the line, and pass rushers chase the ball once it's thrown. Defenses look and count like real ones, so your front seven's work shows up in the numbers.
+- Each linebacker reads his keys and takes a gap, so he meets the runner at the line instead of waiting behind it. (PR #1632)
+- Safeties stay behind the front and clean up, instead of running at the line on every handoff. (PR #1632)
+- Linemen come off their blocks for a runner beside them, and pass rushers run down short throws and screens. (PR #1632)
+- Tackles spread the way they do in real football: more for linebackers and the line, fewer for safeties. (PR #1632)
+- NFL teams score about a point less a game, closer to real life. (PR #1632)
+- Let small colleges change leagues or drop football (PR #1609): The college map below the FBS is alive now. Small schools change leagues, climb a level and start new conferences, and some drop football for good, each for reasons you can read.
+- A school far from its league mates looks for a league closer to home. A league that runs short of members refills or ends, and a Division III league of six keeps its playoff place, as in real life. (PR #1609)
+- Winning programs can move up a level, and leagues outside the power conferences call up FCS schools. (PR #1609)
+- Small colleges that lose students and money can close or drop football. Their players, commits and coaches go free, so there is new talent in the portal every winter. If it is your school, its board writes to you first. (PR #1609)
+- A school that brings football back starts with its new level's name and crowd. Colleges like Caltech hardly ever start a team. (PR #1609)
+- On kicks, a quarterback you benched stays on the bench instead of coming back to hold, and high school film shows the lineman who snaps. (PR #1609)
+- Every college staff watches transfers before it offers them (PR #1627): Every college staff now watches transfers before it offers them, so rivals can miss on a man, or find one you didn't.
+- Rival staffs work through the portal with their own people and hours, like yours. A big staff gets to about 1,500 men in January, a small one to about 700. (PR #1627)
+- Each staff makes its own grade of a man, so two schools seldom agree on him. Some transfers turn out less than their new school told them. (PR #1627)
+- In a man's first days anyone may call. After that only the schools that watched his tape are still after him. (PR #1627)
+- Your own evaluators get through six men a day, a real staff's pace, and also check the portal on Mondays through the spring. (PR #1627)
+- Storms move games (PR #1637): Blizzards and hurricanes now move real games on your schedule, and a game lightning stops at night is finished another day. Watch your schedule and your inbox when snow is coming.
+- NFL games wait a day or two, or go to a stadium with a roof. They are never called off. (PR #1637)
+- College games move to another day, or don't count when no day is left. High school playoffs move a whole round at once. (PR #1637)
+- When it gets too late to go on, you decide whether to end your game there or finish it another day. (PR #1637)
+- Your own game waits at the exact play where it stopped, with the same score and clock. (PR #1637)
+- Rain leaves the ball wet for a while after it stops, longer on grass than on turf. (PR #1637)
+- Make NFL trade prices real (PR #1644): NFL clubs now pay for players what real clubs pay: a late pick for a useful starter, a high one only for a star. Shop a solid veteran or go after a star and see the difference.
+- An ordinary starter goes for a fifth, sixth or seventh, however cheap his contract is. (PR #1644)
+- Stars money can't buy still cost seconds and firsts. (PR #1644)
+- Rebuilding clubs keep a young star with years left on his deal. (PR #1644)
+- In cutdown week clubs trade the men they would cut, for late picks. (PR #1644)
+- Small deals get done: a GM no longer wants a fifth on top of a man worth a sixth. (PR #1644)
+- Defensive backs' hands decide what they pick off (PR #1648): Your ballhawks finally earn their money. A defensive back with great hands now turns the balls he reaches into interceptions, and one with stone hands drops them.
+- Good hands decide who picks a ball off and who only knocks it down. (PR #1648)
+- Safeties make far more of the interceptions, linebackers fewer, as in real football. (PR #1648)
+- Ball Tracking shows: a good tracker is at the spot when a deep ball comes down, a poor one misjudges it. (PR #1648)
+- Linebackers no longer knock down balls that fly over their heads. (PR #1648)
+- Safeties and other players in your save get skills back that were cut when they were made. (PR #1648)
+- Signing day keeps its class page (PR #1586): Signing day keeps its class page: who signed, who held off, who you lost, and the real reason for each. Force Sign now works for transfers too.
+- The signing day page stays after the day is over, with December and February side by side. (PR #1586)
+- Every commitment who held off and every recruit you lost has his real reason: grades, no place in the class, a flip, or the thing the other school beat you on. (PR #1586)
+- Force Sign takes a ready transfer's yes even when your roster is full. You make room before the season. (PR #1586)
+- Your staff never takes your class past its total on signing day, and never signs a man it first offered that same morning. (PR #1586)
+- A recruit who calls you with his decision now does it before the news breaks. (PR #1586)
+- Call the option your way (PR #1642): You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right.
+- On a live call and on your call sheet, leave an option to your quarterback's read or order the give, the keep or the pitch. (PR #1642)
+- The play log and the film room show the man he read, what that man did and whether the read was right. (PR #1642)
+- When an option team is next, your staff shows who has the dive, the quarterback and the pitch, and who may leave his job. (PR #1642)
+- The scouting report on an option team opens with where the ball goes and how well their quarterback reads it. (PR #1642)
+- The flexbone is on your call sheet, your identity page and your answers for the week. (PR #1642)
+- Give each state's high schools their real sizes (PR #1625): High schools now have the real sizes of their own state, so Texas has its tiny country schools and its giants. Start a high school career in Texas and look at who is on your schedule.
+- Every state's schools match the real spread of student numbers, from Iowa's small towns to Florida's big suburbs. (PR #1625)
+- Schools read the real sizes in their own town, so Allen, Texas, is one school of nearly 7,000 students. (PR #1625)
+- Bigger schools bring deeper rosters and bigger staffs, and small ones have to get by with fewer. (PR #1625)
+- Your existing saves pick up the new sizes when you load them. Every player stays at his school. (PR #1625)
+- Every small-state recruit now has film to watch, even with no school of his size nearby. (PR #1625)
+- Commit-by dates on offers (PR #1604): You can give a recruit until a day to take his place, or put a bigger number or a promise on the table until then. Other staffs do it too, so a kid now has to ask himself whether the place will still be there.
+- His file has "Commit by a date": pick the day and what hangs on it, and your recruiting coordinator tells you how it would go, and why, before you set it. (PR #1604)
+- Your class holds his place until the day. He may ask for a week more: give it, or hold him to the day. If it passes without his word, the offer is gone and the place is open again. (PR #1604)
+- No date beats a school he likes better. Pride, short notice, a family that wants time and visits he hasn't had yet all work against it, and a yes he was pushed into is softer for two months. (PR #1604)
+- When another school gives one of your targets a date, you hear about it in time to call him or get him on campus. (PR #1604)
+- In a talk you can name the day in your own words, such as "I need to know by Friday". (PR #1604)
+- Playing for the winning kick (PR #1577): The last two minutes of a tied game now play out like the real thing. Get into field goal range and your team can milk the clock and win it on the final kick.
+- A team in range of the winning field goal runs the ball, stays in bounds and lets the clock go down before it kicks. (PR #1577)
+- Some teams kneel to center the ball for their kicker. (PR #1577)
+- A defense about to lose on a field goal spends its timeouts to get the ball back. (PR #1577)
+- A kicker with a big leg lets his team play for the kick from farther out. (PR #1577)
+- More close college and high school games go to overtime. (PR #1577)
+- Keep the plans you promise players (PR #1614): Your staff now keeps the snaps you promise or plan with a player, starter or backup. What you tell a room, a recruit or a coach counts too, and so does "we'll blitz more".
+- Give a player a number of snaps, carries or touches and your staff works him in through the game until he has it. (PR #1614)
+- A limit works too: tell him "no more than 40" and he comes out in time. (PR #1614)
+- Say you'll blitz more, play more man, run more or go no-huddle, and your coordinators call it. Your men judge you on it over the season. (PR #1614)
+- A plan told to a whole room, a recruit or one of your coaches is remembered, and breaking it costs trust. (PR #1614)
+- Snaps wiped out by a flag now count toward his number, as they do in the box score. (PR #1614)
+- High school coaches quit, retire early and move into school administration (PR #1624): High school coaches now leave the way real ones do. Some retire on a teacher's pension, some become principals or athletic directors, and some give up coaching to teach.
+- A coach's age, stress, ambition and children at home decide whether he stays. (PR #1624)
+- Some coaches who step down come back after a year or more. (PR #1624)
+- A coach's page tells you when he is in school administration or teaching. (PR #1624)
+- A school whose coach left on his own is likelier to promote one of its coordinators. (PR #1624)
+- High school jobs open a little more often, mostly for reasons other than a firing. (PR #1624)
+- Life after a firing (PR #1615): Getting fired is now a real moment, and the hunt after it feels like one. Your old boss faces you, your old staff know you, and job offers come as letters you can weigh.
+- The man who let you go sits down with you. Ask him why, ask to tell your players yourself, or ask him to speak for you with other teams. (PR #1615)
+- Coaches you worked with stay on your list of people who know you, and that helps when a job opens where they are. (PR #1615)
+- Each job offer is a letter with the deal and the day they need your answer. Only the best one on your table stops the clock. (PR #1615)
+- With no team, your calendar shows interviews, answers due and the days searches decide, not signing days. (PR #1615)
+- Every interview asks questions that fit that school or club. (PR #1615)
+- NFL scouting: a head coach's day at a college (lane NF3) (PR #1636): no summary in the PR
+- Draft boards react to workouts (PR #1638): A great combine or pro day now moves a prospect up the public draft boards, and a poor one drops him. Watch the boards the week after the combine.
+- Boards, mock drafts and public ranks react to published workout results. (PR #1638)
+- A man is judged against others ranked where he is, so most prospects move little. (PR #1638)
+- The talk cools as the draft gets closer, and part of the move stays. (PR #1638)
+- A new list on the pre-draft page shows who moved most and the results behind it. (PR #1638)
+- Public boards no longer shuffle from week to week without news. (PR #1638)
+- His answer to your case points only to what he knows (coordinator's desk, DK1 follow-up) (PR #1643): Your head coach's answer when you make your case now only points to things that are true that week.
+- Early in a season he talks about how well your men suit the plan, not about numbers that don't exist yet. (PR #1643)
+- If you coached somewhere else last season, he says your side fell short there. (PR #1643)
+- What he decides stays the same. (PR #1643)
+- Holidays you can watch (PR #1603): A holiday now shows the day it is on and you can come back whenever you like. It also knows your team's own big games, so you are back in time for them.
+- The holiday screen counts the days, "Day 5 of 30", with the date and a bar that fills. (PR #1603)
+- Come back now, or Escape, ends the holiday where it stands. (PR #1603)
+- Your bowl, playoff and title games are on the list at every level, high school and lower divisions included, and you are back that morning, before kickoff. (PR #1603)
+- Playoff rounds your team can still reach are listed too: you are back only if your team plays. (PR #1603)
+- Each date has one row and one switch. (PR #1603)
+- Coach of the Year at every level (PR #1610): Coaches now win real awards in college and high school, and players below the FBS have their own trophies. Win one and your name grows on the job market.
+- Every conference and every high school state names its coach of the year, and the AP, the coaches' association and the Broyles Award pick the best in the country. (PR #1610)
+- Votes follow the season: winning, how far you turned a team around and where you finished ranked. (PR #1610)
+- The Walter Payton, Buck Buchanan, Harlon Hill, Gagliardi and more are handed out on their real days, along with each conference's players of the year. (PR #1610)
+- High school has Gatorade players of the year, and all-state teams now go to the best seasons. (PR #1610)
+- An award lifts a coach's reputation, so rivals may come for your best coordinator. (PR #1610)
+- Coaching moves read the program's own lists, not everyone (PR #1635): Winter days with many coaching moves play faster.
+- When a coach changes schools, the game now looks only at his own players and recruits, not at everyone in the world. (PR #1635)
+- Who follows him, who reopens his recruitment and who stays is exactly as before. (PR #1635)
+- Clearer words on your contract (PR #1645): The Contract tab tells you which season a new deal starts with and what this season can still pay you.
+- A deal you sign in December starts with the next season, and the page says so. (PR #1645)
+- It says when your boss will talk about the next one: once you've coached a game in that season. (PR #1645)
+- Under your bonuses, the most the season can pay leaves out the steps your team can't reach any more. (PR #1645)
+- The college sports law's missing rules, off until it is signed (PR #1623): Scholarships are now safe at every Division I school, not only in the big conferences, as in real life since 2024. The rest of the new college sports law is ready for the day it is signed.
+- Cut a scholarship player at any FBS or FCS school that gives athletic aid and he keeps his aid while he stays in school. (PR #1623)
+- The same goes for a walk-on you put on scholarship. (PR #1623)
+- Ready for the law, and off until it is signed: head coaches finish their season before another head job, and new buyouts stop at a year's pay. (PR #1623)
+- The screens' check fails on names that exist nowhere (PR #1641): no summary in the PR
+- FBS head coaches move on what they did in the job they hold (PR #1640): Head coaches move up the way real ones do. A coach who just took over a program mostly stays, and the men who keep winning at smaller schools get and take the big calls.
+- A head coach hired last winter is judged on what he has done at his new school. His old wins no longer sell him to the next program a year later. (PR #1640)
+- In his first year a head coach seldom listens to another program: he has just signed a class and hired a staff. Only a much bigger job moves him. (PR #1640)
+- Coaches who have won for a few years at a smaller school say yes to big programs as often as real ones do. (PR #1640)
+- A coach who has been out of work for years isn't hired off old wins any more. (PR #1640)
+- The names in the rumors about an open head job follow the same view of each coach. (PR #1640)
+- Fix two full-size world checks and three screen tests, and give the longest nightly test more time (PR #1634): An NFL player's page now says when he signed during camp or the season.
+- "Signed in camp, after a week to weigh it" instead of a line that reads like a spring signing. (PR #1634)
+- The same for free agents signed once the games have started. (PR #1634)
+- Compile the Mac apps on Linux and link them on a Mac (PR #1618): no summary in the PR
+- Trades for one pick (PR #1650): Most NFL players now go for one pick, or a sixth for him and your seventh, not a pile of late picks years away. Shop a veteran and see how clean the offers read.
+- Most players go for one pick in the next draft or the one after. (PR #1650)
+- A club can offer a better pick and ask for a late one of yours with him. (PR #1650)
+- Good players, worth a fourth-round pick or more, can still cost several. (PR #1650)
+- If a club's doctors find something at the physical, its pick drops to a later one instead of vanishing. (PR #1650)
+- When a club raises its offer, the new one is always worth more to you. (PR #1650)
+- Look at: Find recruits by state, or the roster of a big Texas high school. (PR #1576) the trade news in the weeks before the deadline, and any star you try to buy on the Trades screen. (PR #1608) Asking for you, in the days after Selection Day. (PR #1599)
+- Docs and tooling merged too, no game change: Hold the Mac downloads at 0.2.1297 until the career crashes are fixed (PR #1613); Junior college moves: the measured page on the final rule, with a third winter (PR #1633); Junior college moves: the third winter on main as merged (PR #1639); The option offense: the merged code measured on three worlds (PR #1647); Exploding offers on the shared lists: decided, listed, off the gaps (PR #1652); Compile every workflow's tools with memory to spare (PR #1628).
+
+## 0.2.1349 (25 Dec, shipped): his yes to a new position counts (PR #1542), make your boss's grades goal fair (PR #1600), show arrest rulings with your other rulings, and reinstate a suspended man before his court day (PR #1584), and 8 more
+**TLDR:** 11 changes ship together. When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot. Your boss now asks for a fair number of eligible players, based on your level and the size of your roster. Plus 9 more below.
+- His yes to a new position counts (PR #1542): When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot.
+- A yes to a new position now counts in every one-on-one, in high school, college and the NFL. (PR #1542)
+- Once he agrees, you can put the move on his practice plan right from the talk. (PR #1542)
+- If he says no later, or you promise him he stays, his yes is gone and you need to ask again. (PR #1542)
+- The practice plan now warns you before a new position breaks a promise you made him. (PR #1542)
+- Make your boss's grades goal fair (PR #1600): Your boss now asks for a fair number of eligible players, based on your level and the size of your roster.
+- The grades goal allows more players ruled out on big college rosters than before. (PR #1600)
+- Transfers sitting out their year no longer count against you. (PR #1600)
+- Your boss says the number in the goals meeting. (PR #1600)
+- Show arrest rulings with your other rulings, and reinstate a suspended man before his court day (PR #1584): You decide when a man you suspended indefinitely comes back, and every arrest ruling now stands beside your other rulings.
+- Reinstate a suspended player on the Rules tab any day while his case runs. (PR #1584)
+- You see how many games he has sat and how that fits the charge before you decide. (PR #1584)
+- Bring him back too soon and the room notices; his court day still counts the games he missed. (PR #1584)
+- Arrests waiting for your ruling sit at the top of "Your rulings". (PR #1584)
+- Tell the press he's suspended indefinitely and it now holds until you say otherwise. (PR #1584)
+- Fewer letters, same news (PR #1588): The week's calls about recruits arrive as one list, and a big commitment day is one letter.
+- The coaches who ring you about kids are gathered into one list each Monday. (PR #1588)
+- Several commitments on the same day come in one letter, with a row for each recruit. (PR #1588)
+- From that letter you can call every one of them, send each a note, or leave it to your staff. (PR #1588)
+- Your day on the Ground map (PR #1590): Every morning the Ground map now tells you who warmed to you, who slipped and why. When a coach picks up your call, you get the full talk.
+- The map has a new Your day tab: who moved overnight and why, the calls you missed, and what is still to come. (PR #1590)
+- Your men's road is there too, man by man, with what each said on his night call. (PR #1590)
+- The morning stop card names who moved and whose call you missed, with a way to see why. (PR #1590)
+- A head coach who picks up your call now opens the same talk as when he calls you back. One full talk a week each. (PR #1590)
+- Missed a call? Call him back from the same list. (PR #1590)
+- Make Mac builds publish every time (PR #1574): no summary in the PR
+- Write the extra swap file once, so GitHub's test machines stop freezing (PR #1598): no summary in the PR
+- A hurt starter has to win his job back (PR #1595): An injury can now open a door: the man who fills in can play well enough to keep the job. Your staff makes the case, and your depth chart has the last word.
+- When a starter is healthy again, his staff weighs both men instead of handing the job straight back. (PR #1595)
+- A long absence, a new starter who plays well and a winning team all help the man who filled in. A settled star is still very safe. (PR #1595)
+- It counts at every position, in high school, college and the pros. (PR #1595)
+- Your staff tells you the day he is healthy when it wants to stay with the new man. An order you set yourself always stands. (PR #1595)
+- He can win the job back later when the new man slips. (PR #1595)
+- Weather that changes during games (PR #1607): The weather can now change in the middle of a game. Rain starts and stops, the wind turns, and lightning can clear the field at every level.
+- Rain and snow come and go during a game, and your play calls, throws and kicks change with them. (PR #1607)
+- Lightning stops play in college, the NFL and high school until 30 minutes after the last strike. (PR #1607)
+- After a delay both teams are fresh, but legs are stiff for the first snaps and some fans have gone home. (PR #1607)
+- A college or high school game that runs too late is finished the next day, or ends there if the lead is safe. (PR #1607)
+- The schedule, the live game and the film view show when the weather turned. (PR #1607)
+- The real future schedules (PR #1601): Your school's real future opponents are on its schedule. The 2026 season is the real one, and the years after it start from the games the schools have already announced.
+- All of 2026's opponents are the real ones, at the real stadiums. (PR #1601)
+- From 2027 to 2037 the games schools have already signed and announced are on the books, and your athletic director fills the rest. (PR #1601)
+- League opponents the SEC, Big Ten, Big 12 and ACC have announced are played as announced. (PR #1601)
+- USC and Notre Dame get their game again once the series is back. (PR #1601)
+- Smaller schools play seven home games about as often as they really do. (PR #1601)
+- A career still in its 2025 or 2026 season gets the announced games when you load it. The games you booked yourself stay. (PR #1601)
+- Army, Navy and Air Force run the option (PR #1594): The service academies now play the triple option every week, the way they do in real life. In your current save they switch next spring.
+- Army, Navy and Air Force run the ball on about four plays in five, and each staff has its own mix of under center and shotgun. Navy adds the Wing-T. (PR #1594)
+- The offense follows its coaches. A school that hires an option coach may start running it, and one that loses him may drop it. (PR #1594)
+- Option schools carry more running backs and linemen and fewer receivers, and they look for quarterbacks who can run. (PR #1594)
+- Coaching an academy? Your staff offers you the option at the spring install meeting. It goes in only if you say yes. (PR #1594)
+- Look at: a player's Development tab, "Learn a new position". (PR #1542) the grades goal on your scoreboard. (PR #1600) People, the Rules tab, "Sitting now" and "Your rulings". (PR #1584)
+
+## 0.2.1338 (25 Dec, shipped): pay cut NFL veterans what they're owed (PR #1532), your saves and your notes are safer (PR #1547), refused NIL deals don't just disappear (PR #1523), and 38 more
+**TLDR:** 41 changes ship together. Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide. Your notebook and depth chart plans now stay with your career, whichever save you open. AFM also asks before anything could cost you a career. Plus 39 more below.
+- Pay cut NFL veterans what they're owed (PR #1532): Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide.
+- A veteran cut after your first game gets termination pay: it hits your cap that day and he collects it after the season, once in his career, or twice if the first one was small. (PR #1532)
+- Sign a veteran after week 1 and only part of his deal is protected, so waiting a week can save you money. Other clubs wait too. (PR #1532)
+- When a cut player's deal says so, what his next club pays him comes off what you still owe him, and you get the cap room back. (PR #1532)
+- Other clubs weigh what a veteran is owed before they pick who goes. (PR #1532)
+- Your cap page names each charge: termination pay, and guarantees paid by a man's next club. (PR #1532)
+- Your saves and your notes are safer (PR #1547): Your notebook and depth chart plans now stay with your career, whichever save you open. AFM also asks before anything could cost you a career.
+- Notes and plans you made after an autosave show when you load it, and saving keeps them. (PR #1547)
+- Deleting or renaming a save no longer takes your notes and plans from a career that still needs them. (PR #1547)
+- Save asks before it replaces a save this career didn't come from, and tells you whose it is. (PR #1547)
+- Quit from the Dock, logging out and shutting down now ask you to save first. (PR #1547)
+- If a save won't open, your current career stays open with every day you played. (PR #1547)
+- Refused NIL deals don't just disappear (PR #1523): When NIL Go refuses a deal, the people around it now decide what happens next. Schools, donors and players can all make a choice that ends up in front of the College Sports Commission.
+- Some staffs go around the revenue cap and pay a refused deal another way, and the Commission can investigate them for it. (PR #1523)
+- A donor may pay a refused deal himself, and now that can happen at your program behind your back. (PR #1523)
+- A player can take his refused deal to a neutral arbiter and win it back. (PR #1523)
+- Your director of compliance brings you your refused deals on July 1: leave them, go to the arbiter, or break the rule knowingly. (PR #1523)
+- Other schools now fight thin Commission findings instead of always accepting them. (PR #1523)
+- Flags on the try count (PR #1541): A penalty on a two-point try or an extra point is now enforced the way the real rules do it, and you decide what to do with it.
+- A flag that wipes out a two-point try has it played again from the new spot. It no longer counts as a failed try. (PR #1541)
+- After a foul on an extra point you can switch to going for two from closer, or kick again. (PR #1541)
+- If they foul on your good kick, keep the point or take it off the board and go for two. (PR #1541)
+- Other coaches make the same choices from the new spot and the score. (PR #1541)
+- The NFL, college and high school each follow their own rule book. (PR #1541)
+- Smaller schools get their own race (PR #1545): Coaching below the top level now feels like its own world. Your job is judged by your division's playoff and league title, and every division has its own weekly ranking to climb.
+- Your boss asks for a playoff place, not a bowl game nobody at your level plays. (PR #1545)
+- Every division has its own top 25 from October, with who would be in the playoff today. (PR #1545)
+- Late-season games are big when a league title or a playoff place is on the line. (PR #1545)
+- Coaches at smaller schools keep or lose their jobs about as often as in real life. (PR #1545)
+- Schools that give no scholarships now offer a roster place. (PR #1545)
+- Bowl opt-outs follow this year's draft grades (PR #1566): From the 2027 season, players decide whether to skip their bowl on the draft grade they earned this year.
+- A player who climbs into the first three rounds this fall can now sit out his bowl. (PR #1566)
+- A player whose grade fell since last year no longer sits out on the old one. (PR #1566)
+- An underclassman's choice follows this year's plan to declare or stay. (PR #1566)
+- Draft boards keep everyone until the deadline (PR #1535): Big boards, mocks and public ranks now keep every prospect who can still declare, right up to the deadline. January's boards read like the real ones.
+- Seniors and undecided juniors keep their public rank through December and early January. (PR #1535)
+- A player on a team still in the playoff keeps his until his own later day. (PR #1535)
+- A player who goes back to school leaves the boards that day, and nobody "rises" just because he left. (PR #1535)
+- Find prospects, the prospect card, the draft outlook and player talks all agree on who can still come out. (PR #1535)
+- All-America and all-conference teams earned on the field (PR #1527): The honor teams now go to the players who had the best seasons. Watch December to see which of your men made a team.
+- All-America and all-conference teams are picked position by position from the season's stats and film, with first and second teams, and third teams in the top division. (PR #1527)
+- The news names the players, and your inbox lists every one of yours with his spot and team. (PR #1527)
+- The Doak Walker, Biletnikoff and the other position awards now name finalists in rivalry week, and the winner comes from them. (PR #1527)
+- Junior colleges have their own All-America teams. (PR #1527)
+- A player's page shows each team he made, and History has a new Honor teams view for every season. (PR #1527)
+- Leaving a college job has a price (PR #1536): Resigning before you take another college or NFL job no longer skips your buyout. You see what your next team would pay before you decide.
+- Resign or retire and your next college or NFL team still buys out your old deal for up to a year. (PR #1536)
+- The price shrinks as you wait, and ends with your old deal. (PR #1536)
+- The question before you resign says who pays, how much and until when. (PR #1536)
+- Computer coaches follow the same rule, and schools weigh the cost when they call them. (PR #1536)
+- Hiring a coach who just walked away from a school can cost you too: the Hiring screen shows it. (PR #1536)
+- Bring back college football's long runs (PR #1522): College backs break long runs as often as real ones. Defenders who read the game slowly now get beaten by a good cut.
+- A runner's cut can leave a defender on the wrong angle. Smart, quick-reading defenders recover fast, slow readers get left behind. (PR #1522)
+- College backs go 20 yards or more about a third more often, and college teams score at real rates. (PR #1522)
+- NFL runs lose the extra 8 to 12 yard gains they had, because safeties now come up to meet the run sooner. (PR #1522)
+- A receiver hit right as he catches the ball goes down more often instead of always squeezing out a few yards. (PR #1522)
+- Coaches call plays from what works in these games. (PR #1522)
+- Your say on the week's plan (PR #1540): You can now take, change or drop each thing your coordinators want to do differently this week, and see why they want it.
+- Five things have their own row: two tight ends or more, runs from the gun, motion, man coverage and blitzes. (PR #1540)
+- Each row says why your coordinator wants it, your usual share this season and about where the plan puts it. (PR #1540)
+- Your pick holds on game day and ends after that game. Your identity stays as it is. (PR #1540)
+- Open parts of the call sheet are drawn up again to match. Parts you approved keep their plays. (PR #1540)
+- After the game, your changes come back with how often they showed and what they gave. (PR #1540)
+- Blockers leave the man who is already making the tackle (PR #1571): Blockers no longer waste themselves on a defender who already has your runner. They go and get the next man instead.
+- Linemen and lead blockers pick up the next free defender when a tackle has started. (PR #1571)
+- Backs gain a little more after first contact, most of it on runs of 3 to 9 yards. (PR #1571)
+- Blocking stats are fairer: a lineman no longer gets credit for holding the man who made the tackle. (PR #1571)
+- It works the same on screens and kick returns. (PR #1571)
+- The real recruiting calendar (PR #1514): Recruiting now follows the real NCAA calendar, and every level has its own. Plan your visits, junior days and road trips around the same dates real staffs do.
+- FBS and FCS run on their real published calendars, day by day, from 2021 to 2027. (PR #1514)
+- Division II has its own calendar. Division III, the NAIA and junior colleges have no closed periods, so you can visit and call all year. (PR #1514)
+- Junior days fall in late January and March at FBS, when campuses are open. (PR #1514)
+- Small-college staffs now go out on the road to see recruits. (PR #1514)
+- The Calendar, Compliance, Visits, Ground and Schedule screens show your own division's periods. (PR #1514)
+- NFL contract pages on the game's own money (PR #1528): Every NFL player's page now has a full Contracts & Finances section: his deal year by year to the dollar, what he has been paid this season, what a release or a trade would cost, and everything he has earned.
+- Contract: base, cash, cap hit and what is still guaranteed each year, the deal's terms, the fifth-year option and what kind of free agent he'll be. (PR #1528)
+- Release or trade today: dead money now and next year, the cap saved, the injury settlement, a June 1 designation, and what the buyer takes and the seller keeps. (PR #1528)
+- Financials: pick a year for his cash and the club's cap charge side by side, and this season's checks paid and to come. (PR #1528)
+- Career earnings: what he was paid each season, with every club he played for and his service time. (PR #1528)
+- How he came into the league now shows under his name; click it to open his contract. (PR #1528)
+- NFL clubs change course in season (PR #1543): NFL clubs now change course during the season. A losing contender starts selling before the trade deadline, and a surprise winner starts buying.
+- Every week each club looks again at its record, injuries, quarterback and the age of its core, and decides whether it is chasing a title or playing for next year. (PR #1543)
+- The news tells you when a club starts listening to offers or calling around for help. (PR #1543)
+- Injuries now count in a club's playoff odds, so losing key players changes what it will pay. (PR #1543)
+- Clubs can trade players they signed this year, from training camp on. (PR #1543)
+- The Trades screen no longer lists players on injured reserve, and marks hurt players who can't be traded. (PR #1543)
+- A calmer inbox (PR #1519): Your inbox now sums things up in one letter with a list, so the mail that needs an answer stands out.
+- Your recruiting coordinator sends one list on Mondays with every recruit you are about to lose your head start on. (PR #1519)
+- When several players plan to leave, one letter shows who, why, and what would keep each of them. (PR #1519)
+- Nobody asks to talk about his future in the locker room minutes after your season ends. (PR #1519)
+- Outside a transfer window, portal entries and landings come once a week. (PR #1519)
+- Slipping recruiting areas come as one memo a month. (PR #1519)
+- Late draft picks go to backups, not to kickers (PR #1549): Clubs now use late draft picks on backups and depth, the way real clubs do, instead of on kickers and punters.
+- About two or three kickers and as many punters go in a draft, down from about five and four. (PR #1549)
+- A club drafts a kicker only when he is clearly better than the one it could sign for nothing after the draft. (PR #1549)
+- From round 4, clubs look at how thin they are behind their starters, most of all where backups play a lot. (PR #1549)
+- A pick's reason now tells you when a club was thin behind its starters. (PR #1549)
+- Each college division plays by its own academic and eligibility rules (PR #1565): Every college level now plays by its own real academic rules, so small-college rosters hold real students and your signees have to finish the job in class.
+- Division III and NAIA schools have admission standards of their own, from an open door at a C+ to MIT. (PR #1565)
+- A signee's last term counts: he can miss out, sit his first year or finish strong and play right away. (PR #1565)
+- Pass fewer than 9 hours in the fall in Division I and you miss the first four games next season, unless summer school wins them back. (PR #1565)
+- Redshirts and seasons follow each division's real rules, and Division II players now get five seasons in five years. (PR #1565)
+- Your staff tells you when your own admissions office won't take a recruit. (PR #1565)
+- Let an injury end a college career (PR #1570): Some college players now have their careers ended by an injury, as in real life. A third concussion or a badly torn knee can be the last one.
+- Every injury is weighed: what it is, what he has been through before, whether he plays and how much he loves the game. (PR #1570)
+- Starters nearly always come back. Men who rarely play walk away more often. (PR #1570)
+- Doctors decide on heads, necks and backs, so a player can stay out for weeks before you know. (PR #1570)
+- Your trainers write to you when a career is over and tell you if he keeps his scholarship. (PR #1570)
+- His place opens at once in the offseason, and the next season if your roster was already handed in. (PR #1570)
+- A real triple option (PR #1575): High schools that call the triple option now run the real play: hand it to the diving back, keep it, or pitch it outside.
+- The quarterback reads two defenders, one after the other, and a sharp reader picks right more often. (PR #1575)
+- A back trails him for the pitch, on the correct side. (PR #1575)
+- Every defender has one man to take, and an undisciplined one can lose his. (PR #1575)
+- This is the first step toward Army, Navy and Air Force running their real offense. (PR #1575)
+- Next for you stops for your game week, and a long press can be watched and stopped (PR #1564): Next for you now stops for your game week: the plan when it is ready, the day before the game if you still have parts to check, and the morning after.
+- One stop when your staff's game plan is in, with a door to the call sheet and a way to leave it to them for the week. (PR #1564)
+- The morning after your game opens on its own, with Continue as well. (PR #1564)
+- A recruit you are chasing yourself who picks another school stops Next for you, and so does a commitment who flips. (PR #1564)
+- A long press shows the day it is on, and Stop here ends it where it stands. (PR #1564)
+- Handing the game to your staff tells you how many parts of the plan you haven't checked. (PR #1564)
+- College money from the real schools (PR #1563): College budgets now follow the real schools, so money feels right wherever you coach. A program its university backs, such as UConn or James Madison, has far more to work with than Louisiana-Monroe.
+- Each university gives its athletic department what the real one does. (PR #1563)
+- Smaller schools earn, travel and pay for scholarships like their real selves. (PR #1563)
+- When you agree to buy out a player in the portal, the money leaves your budget only when he signs with you. (PR #1563)
+- In contract talks, a player's numbers count from the whole season, even if you took the job halfway through it. (PR #1563)
+- Coaches at the biggest schools now get a raise written into every year of their deal. (PR #1563)
+- Hide the head coach's buttons from assistants (PR #1572): As an assistant you now see your own job, not your head coach's. Buttons you could never use are gone, and your first week gives you your own work.
+- Hiring, NIL deals, the draft board and the scouting department show where things stand, without the head coach's buttons. (PR #1572)
+- As an NFL coordinator, your club now runs its own draft. You no longer land in the war room. (PR #1572)
+- Your first week at a new job covers your depth chart, your side of the game plan and your players' plans. (PR #1572)
+- The staff page knows you arrived as an assistant and no longer says you took the program over. (PR #1572)
+- Your film, your trips, your interviews and your word on your players are still yours. (PR #1572)
+- The job hunt answers you (PR #1544): After you lose or leave a job, the hunt for the next one now works the way it should. Every school you talk to gives you an answer, and your old one stays in the past.
+- When a job you wanted goes to someone else, you get a letter the next morning with who they hired and why he had the edge. (PR #1544)
+- An interview you hadn't had yet is called off if the school hires someone first, or if you take another job. (PR #1544)
+- A school that fired you, or that you resigned from, won't call you again this hiring season or the next. (PR #1544)
+- Your old team's stories move to its next head coach. The ones about you come with you. (PR #1544)
+- Mail from jobs you left has its own list in the inbox, "From past jobs". (PR #1544)
+- High school head coaches are fired at a real rate (PR #1582): High school head coaches keep their jobs about as long as real ones. The yearly turnover on the coaching market is back to a realistic size.
+- About 8% of high schools now fire their head coach in a year, down from about 16%. (PR #1582)
+- About 18% of head jobs open each year, close to real counts from Texas, Florida and Southern California. (PR #1582)
+- A coach whose team meets expectations is safe. One bad year costs a job about one time in four, not one in two. (PR #1582)
+- Most new head coaches still come from within 50 miles. (PR #1582)
+- One move on your draft board moves one man, and new reports still move the rest (PR #1562): Move a prospect on your draft board and only he moves. Everyone else keeps rising and falling with your scouts' new reports.
+- A player you move holds the number you gave him until you move someone past him. (PR #1562)
+- Players you moved carry a "You" mark with your staff's own rank for him. (PR #1562)
+- One click gives a player back to your staff's order. (PR #1562)
+- Left to pick for you, your staff takes the player you put on top, then drafts for value and need. (PR #1562)
+- "Your board" ranks show on prospect cards and at the combine from day one, not only after your first move. (PR #1562)
+- Who got no NIL money (PR #1567): After the 1 July NIL payday you now see exactly who got nothing and who took it badly, by name. Your collective's total is the donors' money alone.
+- One letter on payday lists every scholarship player who was paid nothing, with what a man in his role usually gets. (PR #1567)
+- The NIL desk keeps that list, and marks anyone who has left since. (PR #1567)
+- The payday reminder counts your signees who have no deal yet, not only the players already on campus. (PR #1567)
+- "Your collective" shows what donors gave. The school's revenue share has its own line. (PR #1567)
+- Good NFL veterans find a club (PR #1579): NFL clubs with cap room now spend it, and good veterans sign for real money before the season instead of sitting at home all summer.
+- Free agency stays open through training camp, right up to the first game. (PR #1579)
+- A club with far more cap room than it needs pays over the usual price, so rebuilding teams rent good veterans for a year. (PR #1579)
+- Clubs restructure a deal or let a backup go when a clear upgrade is still on the market. (PR #1579)
+- A veteran who signs in August gets a fair price, not the minimum. (PR #1579)
+- Speed up days with recruiting visits (PR #1573): Fall weekends with recruiting visits play faster.
+- Fridays full of official visits no longer stop to look up every school again for each visit. (PR #1573)
+- Winter days with home visits are quicker too. (PR #1573)
+- Visits, promises and commitments come out exactly as before. (PR #1573)
+- Pay NFL players for the playoffs (PR #1581): NFL players now get paid for the playoffs, with the league's real amounts for every round. Open a champion's Career earnings tab to see what his run was worth.
+- Every man who qualifies gets the same amount: in the 2026 season $64,500 for a divisional game and $188,000 for winning the Super Bowl. (PR #1581)
+- The league pays it, so it never touches your cap. (PR #1581)
+- Injured men, late signings and men who left during the season are paid by the real rules. (PR #1581)
+- Past playoff runs in your save are added to career earnings the first time you load it. (PR #1581)
+- Both clubs' cap in your trades, this year and next (NFL-003 part 1) (PR #1583): Your trades before the season now read the cap the way the league does, so a deal the cap allows is no longer turned down.
+- Before the first game only a club's 51 biggest cap hits count, and your trades now follow that rule for both clubs. (PR #1583)
+- A player who comes in can push a smaller contract off the count, so he may cost less room than his cap hit. (PR #1583)
+- Both clubs are checked on the same numbers the new trade screen will show. (PR #1583)
+- Throw NFL deep balls with a real arc so NFL scoring comes down (PR #1587): NFL games score closer to real ones, because deep passes now have to be dropped over the coverage instead of being fired in flat.
+- NFL passers complete 38% of their throws of 20 yards or more, as real ones do. It was 45%. (PR #1587)
+- NFL teams score about 1.4 points a game less. (PR #1587)
+- Safeties and corners have time to get to a long ball, so more of them are broken up or picked. (PR #1587)
+- A big arm still drives the medium throws and still reaches farther down the field. (PR #1587)
+- College and high school games stay about where they were. (PR #1587)
+- Your scouts work all year (PR #1568): At an NFL club your scouts now work the whole year, day by day. The next draft class opens in May, and every look lands on the day it was made, so you can act on it.
+- The spring meetings bring your area scouts' own names in May. They film their lists in June and late July. (PR #1568)
+- School visits run from mid August to Thanksgiving week, then your national scouts and your director check the top of your board week by week. (PR #1568)
+- Top-30 visits come a few a week in March and April. The names on your list go first, and your staff fills the rest. (PR #1568)
+- A player who goes back to school keeps his file, your notes and your tier for next year. (PR #1568)
+- Scouts may only speak to seniors, declared players and up to five underclassmen a school names. Calling another underclassman's family can bring in the league office. (PR #1568)
+- Keep your seniors, classes and numbers through January (PR #1580): January now plans like a real staff: your seniors with a year left stay in next fall's plan, and a playoff team keeps its numbers and classes until its last game.
+- The portal desk and your needs map no longer count a player with a season to come as already gone. (PR #1580)
+- Players keep their jersey numbers for as long as they are on your team, whoever leaves or arrives. (PR #1580)
+- A team still in the playoff keeps this season's class years until its run ends. (PR #1580)
+- The portal's opening day page tells you when the window is open, when it closes, and takes you to the portal desk. (PR #1580)
+- Bowls picked the real way (PR #1589): Bowls pick the team that fits them, teams and players can say no, and the playoff committee notices a lost quarterback.
+- Bowls weigh fans, distance and last year's guests, not only the ranking. (PR #1589)
+- A team can turn its bowl down. The next team asked plays, and a power league fines the school. (PR #1589)
+- You decide on your own bowl until Tuesday, on the letter or the schedule page. (PR #1589)
+- The committee drops a team that lost its starting quarterback for the season. (PR #1589)
+- Players from the whole draft board skip bowls now, not only early picks. (PR #1589)
+- One decision for a high schooler's other sports (PR #1546): High school players now have one clear set of other sports, and everything in the game agrees on it. A kid listed at track has the meet times to go with it.
+- A player can play one sport in the winter and one in the spring, such as basketball and track, and he keeps them as he grows. (PR #1546)
+- Basketball and wrestling are now common, where almost every multi-sport kid used to play baseball. (PR #1546)
+- Better athletes play more sports: about three in four of the best recruits do. (PR #1546)
+- Big men on the track team throw the shot, and your scouts no longer call them sprinters. (PR #1546)
+- Your current save keeps the sports and times it has already shown you. (PR #1546)
+- Compliance for high schools and NFL clubs (PR #1585): High school and NFL coaches now have a Compliance screen of their own, and if you're suspended it tells you exactly which games you miss and when you're back.
+- See how long you're out, who has your games and the first game you get back, at every level. (PR #1585)
+- High schools: what your state hands out for recruiting a player, who is ruled out, probation and the playoffs. (PR #1585)
+- NFL: the club's compliance office, forfeited picks, players sitting and the league's rules. (PR #1585)
+- Press a case to see where it stands, at NFL clubs too. (PR #1585)
+- A suspended high school coach no longer calls his own game live: your staff has it. (PR #1585)
+- Medical worries reach the mock drafts (PR #1578): Mock drafts and public boards now hear when clubs' doctors worry about a prospect, so a big draft-day fall comes with a warning.
+- From the week after the combine, word gets out when a club's doctors fail a prospect or have a major concern over an old injury. (PR #1578)
+- The more clubs say it, the further he drops on public boards, in mock drafts and in your staff's own mock. (PR #1578)
+- The news names the injury and how many clubs are worried. Your own club's doctors never talk. (PR #1578)
+- Clubs still make up their own minds, so one worried club doesn't stop another from taking him early. (PR #1578)
+- Your facts count in talks (PR #1548): When you make a point with a real fact in a talk, the person across now weighs it for what he cares about. Bring your record, your numbers and the market, and use them.
+- Say it your way: "we won ten games", "10-3" and "five wins to ten" all count. (PR #1548)
+- Coaches, your boss, agents and other clubs' GMs now feel the facts you put in front of them. (PR #1548)
+- A good number is heard as praise, because everyone in the talk knows where it ranks. (PR #1548)
+- National ranks, sacks, turnovers, single-game scores and the polls are now checked, so a made-up one gets caught. (PR #1548)
+- Ask your boss whether he is behind you, and he answers that. (PR #1548)
+- The new NFL trade screen: both clubs side by side (NFL-003 part 2) (PR #1592): Trading in the NFL now happens on one screen with both clubs side by side. You can see each club's cap this year and next before you ask.
+- Your club and theirs each get a board with cap room now, the change and room after the trade, plus next year's line. (PR #1592)
+- Draft picks are tickets you tap and players are cards with faces, search and a position filter. (PR #1592)
+- Open the cap figures for a full breakdown of both clubs' money in the deal. (PR #1592)
+- Ask their GM for an answer, call him, or add a condition that moves one of your picks up a round. (PR #1592)
+- Calls from other clubs, your trading block and your trade history have their own tabs. (PR #1592)
+- Let college and high school injuries need surgery (PR #1596): College and high school players can now suffer the injuries that need surgery, so losing a man for the season is no longer only about torn ACLs.
+- A shoulder, foot, neck, hip, knee or broken bone can need an operation and cost most of a season. (PR #1596)
+- Players aren't hurt more often: some of the injuries they already had are now the serious kind. (PR #1596)
+- High school players need surgery less often than college players. (PR #1596)
+- Your trainers tell you when a player needs surgery. (PR #1596)
+- A long injury opens a roster place, stays on his record and reaches the NFL's doctors at the draft. (PR #1596)
+- Look at: release a veteran backup in October and read the cost before you confirm. (PR #1532) load an autosave and open the notebook. (PR #1547) your compliance meeting on July 1, then the world's cases on the Infractions page. (PR #1523)
+
 ## 0.2.1297 (25 Dec, shipped): take a coach's call back in Ground (PR #1561)
 **TLDR:** When a high school coach calls you back, you can now pick up. Take the call and have the talk he was calling for.
 - The day stops when he calls, and the card has a Take the call button. (PR #1561)

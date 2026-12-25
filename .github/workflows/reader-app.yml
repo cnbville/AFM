@@ -20,19 +20,17 @@ concurrency:
   group: reader-app-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  # Each chip on its own machine at the same time, as for the game: the
-  # engine and the book's builder are one big compile per chip. The Intel one
-  # cross-compiles on Apple silicon.
+  # Each chip on its own Linux machine at the same time, all but the last
+  # step, as for the game (mac-app.yml): a GitHub Mac lacks the memory for the
+  # engine, so from mid-November to 2026-12-24 every build here ran out its
+  # two hours and no new reader came out.
   build:
     strategy:
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
     name: build (${{ matrix.target }})
-    # macOS 15: GitHub retires its macOS 14 machines on 2026-11-02, and
-    # their scheduled brownouts before that cancel jobs (Mac app runs 304
-    # and 305 on 2026-10-30).
-    runs-on: macos-15
-    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.100.1
@@ -46,30 +44,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The C compiler for the few crates with C in them (mac/cc).
+      - run: pip install --user --break-system-packages ziglang==0.17.1
+      # As ci.yml: the build needs 20 to 25 GB at its peak.
+      - name: More swap
+        run: .github/scripts/more_swap.sh 16
       # Each build has its own version, 0.1.<run>, so an installed reader knows
       # a newer one exists. It signs its update with the game's key (the
       # TAURI_SIGNING_PRIVATE_KEY secret and TAURI_UPDATER_PUBKEY variable)
-      # when they are set. Both jobs pass the same settings.
-      - name: Build the app
-        working-directory: reader/src-tauri
+      # when they are set. Both jobs pass the same settings; only the bundle
+      # job has the key.
+      - name: Compile the app
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          SIGNED: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
           conf=$(jq -cn --arg v "0.1.${{ github.run_number }}" '{version: $v}')
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$PUBKEY" ]; then
+          if [ "$SIGNED" = true ] && [ -n "$PUBKEY" ]; then
             conf=$(echo "$conf" | jq -c --arg k "$PUBKEY" '. + {bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $k}}}')
           fi
-          npx --yes @tauri-apps/cli@^2 build --target ${{ matrix.target }} --no-bundle --config "$conf"
+          bash .github/scripts/mac-compile.sh reader/src-tauri ${{ matrix.target }} afm-world-reader-${{ matrix.target }}.tar.zst "$conf"
       - uses: actions/upload-artifact@v4
         with:
           name: afm-world-reader-${{ matrix.target }}
-          path: reader/src-tauri/target/${{ matrix.target }}/release/afm-world-reader
+          path: afm-world-reader-${{ matrix.target }}.tar.zst
           if-no-files-found: error
+          compression-level: 0
           retention-days: 3
-  # The two builds joined into one app (lipo), bundled, signed for updates and
-  # published.
+  # On a Mac: each chip's program linked (mac-link.sh), the two joined into one
+  # app (lipo), bundled, signed for updates and published.
   bundle:
     needs: build
     runs-on: macos-15
@@ -86,13 +89,11 @@ jobs:
         with:
           pattern: afm-world-reader-*
           path: built
-      - name: Join the two builds
+      - name: Link the two builds and join them
         working-directory: reader/src-tauri
         run: |
           for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            mkdir -p target/$t/release
-            cp ../../built/afm-world-reader-$t/afm-world-reader target/$t/release/afm-world-reader
-            chmod +x target/$t/release/afm-world-reader
+            bash ../../.github/scripts/mac-link.sh ../../built/afm-world-reader-$t/afm-world-reader-$t.tar.zst target/$t/release/afm-world-reader
           done
           mkdir -p target/universal-apple-darwin/release
           lipo -create -output target/universal-apple-darwin/release/afm-world-reader \

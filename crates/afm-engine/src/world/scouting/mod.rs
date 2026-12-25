@@ -45,12 +45,14 @@ pub mod public;
 pub mod reach;
 pub mod readers;
 pub mod satellite;
+pub mod schools;
 pub mod services;
 pub mod signs;
 pub mod social;
 pub mod stake;
 pub mod supp;
 pub mod sweep;
+pub mod workouts;
 pub mod yours;
 
 use std::collections::HashMap;
@@ -384,6 +386,9 @@ pub struct Scouting {
     /// What you said about your club's open jobs: it stays with the club.
     #[serde(default)]
     pub jobs: jobs::Jobs,
+    /// Your days at the colleges as an NFL head coach (NFL Ground NF3).
+    #[serde(default)]
+    pub schools: schools::Schools,
     /// The draft while it is live in your war room.
     #[serde(default)]
     pub live: Option<live::LiveDraft>,
@@ -464,6 +469,9 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
         crate::world::ground::week::day(w, d);
         dept::day(w, d);
     }
+    // Every other college staff's night at the portal's tape, as yours has
+    // just had its own.
+    crate::world::recruiting::portal_files::night(w, d);
     // Every NFL club's scouting year (`docs/design/nfl-ground.md`, NF1),
     // after your own assignments: a day on them is a day off his route.
     crate::world::pro::scout_year::day(w, d);
@@ -475,6 +483,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
         hs::day(w, d);
         lookback::day(w, d);
         own::day(w, d);
+        schools::day(w, d);
         stake::day(w, d);
         letters::day(w, d);
         crate::world::folk::persona::draft::day(w, d);

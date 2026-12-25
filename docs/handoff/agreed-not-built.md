@@ -184,7 +184,6 @@ Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `doc
 |---|---|---|---|---|
 | Draft values speed | NFL boards value speed like real teams (real: 94% of combine 4.30s are drafted) | 2026-11-17 | Not started | Nothing (it waited on the scheme-fit lanes, all built) |
 | Production on boards | Draft boards read what a man produced on tape at every school, not only against weak schedules | 2026-11-15 | Not started | Nothing (it waited on the engine lane, built) |
-| Exploding offers | "Commit by this date for a bigger promise" in recruiting | 2026-12-05 (asked as its own update) | Not started | Sizes go to Cain first |
 | January room | Each AI class plan keeps places open for the January window, held only when the staff expects a transfer better than the best high schooler it could sign for that place now (`docs/trials/january-portal-commitments.md`, proposal 1) | 2026-12-10 | Not started (fresh thread asked) | Nothing |
 | Push by read | An AI staff pushes off the commitment it reads lowest at the transfer's spot, only when his read sits well below his class, not the one with the fewest stars (same doc, proposal 2) | 2026-12-10 | Not started (fresh thread asked) | Nothing |
 
@@ -238,14 +237,13 @@ Agreed 2026-12-24 ("agree on all"; decisions section 62, `docs/design/spring-gam
 | SG3 | Every FBS and FCS program's own date and game | Not started | SG1 |
 | SG4 | The vote on playing another school; the FCS joint practice | Not started | SG3 |
 
-## 12a5. The coordinator's desk (DK1-DK5)
+## 12a5. The coordinator's desk (DK2-DK5)
 
 Agreed 2026-12-24 (decisions section 64, `docs/design/coordinator-desk.md`). One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DK1 | A coordinator edits his own side's plan and call sheet; the head coach's wishes and last word | Not started | "Hide head coach buttons from assistants" and PR 1540 |
-| DK2 | A head coach who calls your side keeps the calls; the job offer says so | Not started | DK1 |
+| DK2 | A head coach who calls your side keeps the calls; the job offer says so | Not started | Nothing: DK1 merged 2026-12-25 (PR 1617) |
 | DK3 | Season goals about your side; recruits' announcement calls by side and area | Not started | DK2 |
 | DK4 | The spring's rights: install pitch, battles, who to keep, a name for an open job | Not started | DK3 |
 | DK5 | The desk's screen for college and NFL coordinators and college position coaches | Not started | DK4 |

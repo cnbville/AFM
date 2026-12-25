@@ -100,6 +100,13 @@ fn each_reader_sees_his_own_level() {
 fn a_great_high_school_year_reaches_an_fbs_search_in_part() {
     let mut w = tiny();
     let k = hs_head(&w);
+    // Both of them at the school he coaches: a search counts the seasons he
+    // made in the job he holds.
+    let job = w.coaches[k].job.as_mut().unwrap();
+    (job.since, job.first) = (2034, 2035);
+    let Employer::HighSchool(h) = job.employer else { unreachable!() };
+    let last = r#"{"year":2036,"wins":11,"losses":2,"state_title":false,"coach":null,"points":[0,0]}"#;
+    w.high_schools[h].seasons.push(serde_json::from_str(last).unwrap());
     w.coaches[k].recent = vec![0.3, 0.3];
     w.coaches[k].stat_buzz = 0.0;
     let form = 10.0 * 0.3 + 4.0 * 0.3;

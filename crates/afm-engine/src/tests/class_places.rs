@@ -221,7 +221,7 @@ fn commit(w: &mut World, mine: usize, n: usize) -> Vec<u32> {
 
 /// A seat whose class is `over` past its places: (world, program, the
 /// commitments in board order).
-fn over_by(over: usize) -> (World, usize, Vec<u32>) {
+pub(super) fn over_by(over: usize) -> (World, usize, Vec<u32>) {
     // The country's biggest name: its commitments hold.
     let mut w = World::empty(crate::world::WorldOptions {
         scale: 0.001,
@@ -268,7 +268,7 @@ fn over_by(over: usize) -> (World, usize, Vec<u32>) {
     (w, mine, ids)
 }
 
-fn person(w: &World, id: u32) -> &crate::world::Person {
+pub(super) fn person(w: &World, id: u32) -> &crate::world::Person {
     w.people.iter().find(|p| p.player.id == id).unwrap()
 }
 

@@ -33,6 +33,8 @@ fn sit(togo: f64, yl: f64, lead: i32, quarter: u8, clock: f64, level: Level) -> 
         half_go: false,
         fourth: Default::default(),
         trying: false,
+        kick_reach: 0.0,
+        for_kick: false,
     }
 }
 

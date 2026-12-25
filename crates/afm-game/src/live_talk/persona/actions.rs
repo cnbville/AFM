@@ -21,12 +21,14 @@
 //! as kept. Sizes and wording are proposed, not confirmed.
 
 use afm_engine::attributes::Attr;
+use afm_engine::calendar::date_words;
 use afm_engine::craft::{Craft, Point};
 use afm_engine::positions::Position;
 use afm_engine::progression as pg;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
+use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::terms::{Decision, Request};
 use afm_engine::world::folk::{self as folk, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
@@ -34,6 +36,7 @@ use serde_json::{Value, json};
 
 use super::{EarKeys, EarReply};
 use crate::Game;
+use crate::lane_frontoffice::dates as desk_dates;
 use crate::lane_training::projects;
 
 /// Every action the ear may name with `do`, and what it means.
@@ -245,8 +248,13 @@ fn name_of(w: &World, id: u32) -> String {
 /// action, or why it can't run.
 pub fn check(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, across: bool) -> Result<Action, String> {
     let mut a = check_plain(w, key, about, value, across)?;
-    // A move in the world says on the card what it does and costs, in the
-    // big actions' words, since the card is its one confirm (lane A1).
+    consequences(w, &mut a);
+    Ok(a)
+}
+
+/// A move in the world says on the card what it does and costs, in the big
+/// actions' words, since the card is its one confirm (lane A1).
+fn consequences(w: &World, a: &mut Action) {
     for (cmd, args) in &a.steps {
         if let Some((_, s)) = crate::big::consequence(w, cmd, args) {
             for part in [&s.what, &s.cost, &s.back].into_iter().filter(|x| !x.is_empty()) {
@@ -255,7 +263,34 @@ pub fn check(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, acr
             }
         }
     }
-    Ok(a)
+}
+
+/// The day your line put on a recruit's offer (exploding offers,
+/// `talk::dates`): the button in his file, waiting on your confirm. A day on
+/// an offer you make in the same line goes with that offer
+/// (`dates::with_offer`), so it brings no card of its own.
+pub fn dated(w: &World, him: Option<Them>, t: &mut Turn) {
+    let (Some(Them::Player(id)), Some(d)) = (him, t.dated) else { return };
+    let Some(i) = folk::person(w, id) else { return };
+    let name = folk::plain(&w.people[i].name);
+    let (card, cmd, args) = match d {
+        Dated::With(_) => return,
+        Dated::Set(by, ask) => (
+            format!("Give {name} until {} to commit?", date_words(by)),
+            "recruit_date_set",
+            desk_dates::set_args(id, by, &ask),
+        ),
+        Dated::Move(by) => (
+            format!("Give {name} until {} instead?", date_words(by)),
+            "recruit_date_more",
+            json!({ "id": id, "date": by.0 }),
+        ),
+        Dated::Stand => (format!("Hold {name} to the day you gave?"), "recruit_date_stand", json!({ "id": id })),
+    };
+    let mut a = Action { key: "date".into(), about: Some(id), card, steps: vec![(cmd.into(), args)], word: None };
+    consequences(w, &mut a);
+    t.settled.push(format!("open: {}", card_short(&a.card)));
+    t.confirm.push(Confirm::Action(a));
 }
 
 fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, across: bool) -> Result<Action, String> {

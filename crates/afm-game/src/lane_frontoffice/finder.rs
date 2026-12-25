@@ -136,7 +136,7 @@ fn package_json(w: &World, pk: &bargain::Package, from: usize) -> Value {
             v
         }).collect::<Vec<_>>(),
         "back": pk.back.iter().filter_map(|&id| fo::index_of(w, id)).map(|j| prow(w, j)).collect::<Vec<_>>(),
-        "swap": pk.swap.map(|(mine, theirs)| json!({ "give": pick_json(w, &mine), "get": pick_json(w, &theirs) })),
+        "change": pk.change.map(|p| pick_json(w, &p)),
         "worth": pk.worth.round(),
         "text": finder::package_words(w, pk, from),
     })

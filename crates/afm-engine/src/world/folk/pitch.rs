@@ -660,6 +660,10 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
             Some("long") => format!("I've been here {}. I'm not going anywhere.", g("seasons")),
             Some("new") => "I'm new here, and I'm building this around players like you.".into(),
             Some("hot") => "People talk about my job. I'm here to win now, and I need players like you.".into(),
+            Some("ending") => {
+                "My contract runs through this season. I plan on being here a lot longer than that, and I want you in on it."
+                    .into()
+            }
             Some("interim") => {
                 "I'm the interim head coach. I'm coaching for this job, and I want to build it with players like you."
                     .into()
@@ -3049,7 +3053,8 @@ pub fn promise_parts(w: &World, s: &Scene, kind: &str) -> Option<(pledge::Kind, 
     Some((k, pledge::parts(w, k, t.i, t.j, t.ear)))
 }
 
-fn hs_kind(kind: &str) -> Option<pledge::Kind> {
+/// The high school promise a typed kind is, if it is one.
+pub(crate) fn hs_kind(kind: &str) -> Option<pledge::Kind> {
     Some(match kind {
         "start" | "ahead_of" => pledge::Kind::Start,
         "role" | "touches" | "place" => pledge::Kind::Role,

@@ -690,7 +690,7 @@ pub(crate) fn climb_to_gm(
 }
 
 /// The area scout who covers a region at a club.
-pub(super) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
+pub(crate) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
     let areas = scouts.iter().filter(|s| s.role == Role::Area).count().max(1) as u8;
     scouts.iter().position(|s| s.role == Role::Area && s.region == region % areas).map(|k| k as u8)
 }
@@ -1385,10 +1385,11 @@ pub(crate) fn settle(w: &mut World, t: usize, before: &[Scout]) {
     club.former = former;
 }
 
-/// The draft the clubs are working toward: this year's through its last
-/// day, then next year's (the fall, the all-star games in January).
+/// The draft the clubs are working toward: this year's until it has been
+/// held, then next year's (the fall, the all-star games in January).
 pub(crate) fn coming_draft(w: &World) -> i32 {
-    if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 }
+    let held = w.today > w.dates.draft[2].date || w.scouting.nfl_year.held == w.year;
+    if held { w.year + 1 } else { w.year }
 }
 
 /// The clubs that scout now: those that pick in the coming draft (a new
@@ -2305,7 +2306,7 @@ pub(crate) fn after_rush(w: &mut World) {
         c.files.shrink_to_fit();
     }
     w.clubs = clubs;
-    w.scouting.nfl_year = Default::default();
+    w.scouting.nfl_year = super::scout_year::ScoutYear::after(w.year);
     let mut board = std::mem::take(&mut w.scouting.board);
     board.turn(w.year + 1, |id| w.person_at(id).is_some_and(|i| w.people[i].stage == Stage::College));
     w.scouting.board = board;

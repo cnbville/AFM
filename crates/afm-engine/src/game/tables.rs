@@ -42,6 +42,10 @@ const PLAY_ACTION_CSV: &str = include_str!("../../../../data/real-world/nfl_play
 /// `nfl_timeouts.py`). Every level reads it: no college or high school
 /// count on file (proposed, not confirmed).
 const TIMEOUT_CSV: &str = include_str!("../../../../data/real-world/nfl_timeout_habit.csv");
+/// A one-score game's last five minutes by what a field goal does and where
+/// the ball is (`last_drive.py`): the lean on the pass rate, the defense's
+/// timeouts and the kneel that centers the ball.
+const LAST_DRIVE_CSV: &str = include_str!("../../../../data/real-world/last_drive.csv");
 
 fn rows(csv: &str) -> impl Iterator<Item = Vec<&str>> {
     csv.lines().skip(1).filter(|l| !l.trim().is_empty()).map(|l| l.split(',').collect())
@@ -524,6 +528,92 @@ pub fn real_offense_timeout(quarter: u8, half_left: f64, warning: bool) -> f64 {
     let Some(t) = timeout_bin(half_left, warning) else { return 0.0 };
     let q = if quarter == 2 { 2 } else { 4 };
     TIMEOUTS.get(&(true, q, -1, -1, -1, t)).copied().unwrap_or(0.0)
+}
+
+/// The last drive's fits (`last_drive.py`), log odds at each spot of
+/// `DRIVE_SPOTS`.
+struct LastDrive {
+    /// By level (NFL, FBS), need (`drive_need`) and time band.
+    pass: [[[[f64; 7]; 5]; 4]; 2],
+    /// By need (tied, down one or two, down three) and time band.
+    defense: [[[f64; 7]; 5]; 3],
+    /// By whether the defense has a timeout left and time band.
+    kneel: [[[f64; 7]; 5]; 2],
+}
+
+/// The yards from the end zone each column of the fits stands for, and the
+/// time bands' lower bounds, for the calls and for the clock.
+const DRIVE_SPOTS: [f64; 7] = [5.0, 15.0, 25.0, 34.0, 42.0, 53.0, 75.0];
+const DRIVE_CALLS: [f64; 4] = [180.0, 120.0, 80.0, 40.0];
+const DRIVE_CLOCK: [f64; 4] = [120.0, 80.0, 45.0, 20.0];
+
+static LAST_DRIVE: LazyLock<LastDrive> = LazyLock::new(|| {
+    let mut t = LastDrive { pass: [[[[0.0; 7]; 5]; 4]; 2], defense: [[[0.0; 7]; 5]; 3], kneel: [[[0.0; 7]; 5]; 2] };
+    for r in rows(LAST_DRIVE_CSV) {
+        let at = |i: usize| r[i].parse::<usize>().unwrap();
+        let (need, time, spot) = (at(2), at(3), at(4));
+        let v: f64 = r[5].parse().unwrap();
+        match r[0] {
+            "pass" => t.pass[(r[1] == "fbs") as usize][need][time][spot] = v,
+            "defense" => t.defense[need][time][spot] = v,
+            _ => t.kneel[need][time][spot] = v,
+        }
+    }
+    t
+});
+
+/// What the side with the ball needs: 0 tied, 1 down one or two (a field
+/// goal wins both), 2 down three (it ties), 3 down four to eight.
+fn drive_need(lead: i32) -> usize {
+    match lead {
+        0.. => 0,
+        -2..=-1 => 1,
+        -3 => 2,
+        _ => 3,
+    }
+}
+
+fn drive_band(left: f64, bands: &[f64; 4]) -> usize {
+    bands.iter().position(|&b| left > b).unwrap_or(4)
+}
+
+/// A fit's row read at a spot, straight between its columns.
+fn at_spot(row: &[f64; 7], spot: f64) -> f64 {
+    let s = spot.clamp(DRIVE_SPOTS[0], DRIVE_SPOTS[6]);
+    let k = DRIVE_SPOTS[1..6].iter().position(|&x| s <= x).unwrap_or(5);
+    let f = (s - DRIVE_SPOTS[k]) / (DRIVE_SPOTS[k + 1] - DRIVE_SPOTS[k]);
+    row[k] + f * (row[k + 1] - row[k])
+}
+
+fn odds_share(x: f64) -> f64 {
+    1.0 / (1.0 + (-x).exp())
+}
+
+/// How far real offenses tied or down one score with `left` seconds of the
+/// game to play, five minutes or less, lean from the pass rate table by
+/// where the ball is, on the log odds: in the kicker's range when a field
+/// goal wins they run it (NFL sides tied or down one or two threw 5% to 25%
+/// of such snaps from inside the 30 in the last 80 seconds, the table says
+/// 75% to 85%), short of it they throw nearly every down. `spot` is the
+/// yards to go to the end zone, moved by how much farther or nearer his
+/// kicker's range is than the level's typical one.
+pub fn last_drive_pass(lead: i32, left: f64, spot: f64, college: bool) -> f64 {
+    at_spot(&LAST_DRIVE.pass[college as usize][drive_need(lead)][drive_band(left, &DRIVE_CALLS)], spot)
+}
+
+/// How often a real NFL defense with a timeout left stops the clock after a
+/// play in the last three minutes, the offense tied or down three or less
+/// and now `spot` yards out: two times in three once the offense is in the
+/// kicker's range, seldom before.
+pub fn last_drive_timeout(lead: i32, left: f64, spot: f64) -> f64 {
+    odds_share(at_spot(&LAST_DRIVE.defense[drive_need(lead).min(2)][drive_band(left, &DRIVE_CLOCK)], spot))
+}
+
+/// How often a real NFL offense in range of the winning field goal kneels
+/// on first to third down of the last two minutes: it centers the ball and
+/// risks nothing.
+pub fn last_drive_kneel(stops: bool, left: f64, spot: f64) -> f64 {
+    odds_share(at_spot(&LAST_DRIVE.kneel[stops as usize][drive_band(left, &DRIVE_CLOCK)], spot))
 }
 
 static WP: LazyLock<HashMap<(i32, i32, i32), f64>> = LazyLock::new(|| {

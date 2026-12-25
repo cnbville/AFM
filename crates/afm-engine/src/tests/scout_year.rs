@@ -99,6 +99,29 @@ fn a_save_that_missed_the_summer_picks_the_year_up_on_its_days() {
     assert_eq!(days(&c, K::School).values().sum::<usize>(), 1);
 }
 
+/// On the evening of the draft the year is over: it opened again for the
+/// class just drafted, and a club that had already gone dark (the Browns,
+/// 1995) hired a department it kept until it came back.
+#[test]
+fn draft_night_closes_the_year_until_the_next_class_opens() {
+    let mut w = world();
+    let y = w.year;
+    let night = w.dates.draft[2].date;
+    w.today = night;
+    assert_eq!(scouts::coming_draft(&w), y);
+    scouts::after_rush(&mut w);
+    assert_eq!(scouts::coming_draft(&w), y + 1);
+    let t = scouts::clubs(&w)[0];
+    w.clubs[t].scouts.clear();
+    scout_year::day(&mut w, night);
+    assert!(!scout_year::open(&w) && w.clubs[t].scouts.is_empty(), "nothing opens on draft night");
+    let opens = scout_year::opens(night);
+    play(&mut w, night.add(1), opens.add(-1));
+    assert!(!scout_year::open(&w) && w.clubs[t].scouts.is_empty());
+    play(&mut w, opens, opens);
+    assert!(scout_year::open(&w) && !w.clubs[t].scouts.is_empty(), "the next class opens in May");
+}
+
 #[test]
 fn a_man_who_goes_back_to_school_keeps_his_file_and_your_reasons() {
     let mut w = world();

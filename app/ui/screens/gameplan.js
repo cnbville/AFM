@@ -373,7 +373,7 @@ function dpPl(p, n, script) {
   const on = DP.sel.play === p.i;
   const marks = `${p.fav ? '<span class="m" title="The quarterback\'s favourite">★</span>' : ""}${p.breaker ? '<span class="m" title="Breaks a tendency">↺</span>' : ""}${p.cut ? '<span class="m bad" title="Your coordinator would cut it">✂</span>' : ""}${p.yours ? '<span class="m" title="Yours">●</span>' : ""}`;
   const tail = script && p.tests ? p.tests : p.look;
-  return `<button class="dp-pl${on ? " on" : ""}${p.cut ? " cut" : ""}" data-act="dpsel" data-k="play" data-v="${p.i}" title="${esc(`${dpCap(p.name)} · ${p.look}${p.why ? " · " + p.why : ""}`)}"><span class="i">${n}</span><span class="n">${esc(dpCap(p.name))}</span>${marks}<span class="t">${esc(tail)}</span></button>`;
+  return `<button class="dp-pl${on ? " on" : ""}${p.cut ? " cut" : ""}" data-act="dpsel" data-k="play" data-v="${p.i}" title="${esc(`${dpCap(p.name)} · ${p.look}${p.why ? " · " + p.why : ""}`)}"><span class="i">${n}</span><span class="n">${esc(dpCap(p.name))}${p.order ? ` <small class="gold">${esc(p.order)}</small>` : ""}</span>${marks}<span class="t">${esc(tail)}</span></button>`;
 }
 function dpBox(b, split) {
   let inner;
@@ -420,7 +420,7 @@ async function dpSheetTab() {
   if (play) {
     const marks = [play.fav && "the quarterback's favourite", play.breaker && "breaks a tendency", play.cut && `your ${own ? "staff" : "coordinator"} would cut it`, play.yours && "yours", play.wet && "for wet weather"].filter(Boolean).join(" · ");
     const hash = play.hash === 1 ? "left hash" : play.hash === 2 ? "right hash" : "either hash";
-    card = `<div class="dp-card"><span class="dp-lbl">${esc(dpBoxOf(x, play.i))} · ${hash}</span><b>${esc(dpCap(play.name))}</b>${marks ? `<small class="${play.cut ? "bad" : "gold"}">${esc(marks)}</small>` : ""}<small>${esc(play.look)}</small><small>${play.twin ? "On the dry and the wet sheet" : `Only on the ${here} sheet`}</small><span class="dp-lbl">Why ${play.yours || own ? "it's there" : x.by ? `${esc(plainText(x.by))} has it` : "your coordinator has it"}</span><span>${esc(play.why || "your call")}</span>${play.tests ? `<div class="dp-kv2"><span>Tests</span><span>${esc(play.tests)}</span></div>` : ""}
+    card = `<div class="dp-card"><span class="dp-lbl">${esc(dpBoxOf(x, play.i))} · ${hash}</span><b>${esc(dpCap(play.name))}</b>${marks ? `<small class="${play.cut ? "bad" : "gold"}">${esc(marks)}</small>` : ""}<small>${esc(play.look)}</small><small>${play.twin ? "On the dry and the wet sheet" : `Only on the ${here} sheet`}</small><span class="dp-lbl">Why ${play.yours || own ? "it's there" : x.by ? `${esc(plainText(x.by))} has it` : "your coordinator has it"}</span><span>${esc(play.why || "your call")}</span>${play.tests ? `<div class="dp-kv2"><span>Tests</span><span>${esc(play.tests)}</span></div>` : ""}${(play.orders || []).length ? `<div class="dp-kv2"><span>The read</span><span>${may ? stMenu(`class="dp-wsel" data-dpch="dporderplay" data-i="${play.i}" aria-label="What the quarterback does with it"`, [["", "He reads it"], ...play.orders.map((o) => [o, `Order the ${o}`])], play.order || "") : play.order ? `ordered: ${esc(play.order)}` : "he reads it"}</span></div>` : ""}
       ${may ? `<div class="dp-btns">${play.cut ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="keep">Keep it</button>` : ""}<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="up">Move up</button><button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="cut">Cut it</button>${play.twin ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="other_off">Take it off the ${there} sheet</button>` : `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="other_on">Put it on the ${there} sheet too</button>`}</div>` : ""}</div>`;
   } else {
     const favs = !def && x.favourites.length ? `<span class="dp-lbl">The quarterback's favourites</span>${x.favourites.slice(0, 4).map((f) => `<div class="dp-opt"><span>★ ${esc(dpCap(f.name))}</span><small>${dpPlural(f.n, "throw")} · ${f.epa >= 0 ? "+" : ""}${f.epa} EPA a throw</small></div>`).join("")}` : "";
@@ -434,7 +434,9 @@ async function dpSheetTab() {
       const list = a.kind === "run" ? x.add.runs : x.add.passes;
       if (!list.some((p) => p.i === Number(a.k))) a.k = list[0] ? list[0].i : 0;
       const sel = (f, opts, cur) => stMenu(`class="dp-wsel" data-dpch="dpadd" data-f="${f}"`, opts, cur);
-      add = `<div class="dp-notes">${sel("personnel", x.add.personnels.map((p) => [p, p + " personnel"]), a.personnel)}${sel("backfield", x.add.backfields.map((b) => [b, dpCap(b)]), a.backfield)}${sel("set", x.add.sets.map((s) => [s, dpCap(s)]), a.set)}${sel("kind", [["pass", "Pass"], ["run", "Run"]], a.kind)}${sel("k", list.map((p) => [p.i, dpCap(p.name)]), a.k)}</div>`;
+      const run = a.kind === "run" && x.add.runs.find((r) => r.i === Number(a.k));
+      const orders = run && window.optionOrders(x.add.options, run.name);
+      add = `<div class="dp-notes">${sel("personnel", x.add.personnels.map((p) => [p, p + " personnel"]), a.personnel)}${sel("backfield", x.add.backfields.map((b) => [b, dpCap(b)]), a.backfield)}${sel("set", x.add.sets.map((s) => [s, dpCap(s)]), a.set)}${sel("kind", [["pass", "Pass"], ["run", "Run"]], a.kind)}${sel("k", list.map((p) => [p.i, dpCap(p.name)]), a.k)}${orders ? sel("order", orders, a.order || "") : ""}</div>`;
     } else {
       const a = keep("dpaddd", { coverage: 0, pressure: 0 });
       const sel = (f, opts, cur) => stMenu(`class="dp-wsel" data-dpch="dpaddd" data-f="${f}"`, opts.map((o) => [o.i, o.name]), cur);
@@ -639,6 +641,7 @@ window.dpWeekTab = async (h, parts) => {
   const change = `<div><div class="dp-sec"><b>What changes this week</b><small>this game only</small></div>${chg.rows.map(changeRow).join("")}
     ${noShare || kept ? `<div class="dp-foot" style="padding-top:8px">${noShare}${kept ? `You approved or changed ${kept} on the call sheet: those plays stay when you change this.` : ""}</div>` : ""}
     ${chg.yours && mine ? `<div class="dp-btns" style="padding-top:8px"><button class="st-btn small glass" ${wk({ show: { all: "staff" } })}>Back to your ${x.head ? "coordinators'" : "staff's"} plan</button></div>` : ""}</div>`;
+  const option = typeof window.optionNext === "function" ? window.optionNext(x.option) : "";
   const p1 = `<div class="panel">${rest}${change}<div><div class="dp-sec"><b>Their personnel, our answer</b><small>${esc(x.opp_name)}${x.film_snaps ? ` · ${x.film_snaps} snaps of film` : " · no film yet"}</small></div>${answers}</div>
     <div><div class="dp-sec"><b>Snap limits</b><small>back from injury or banged up</small></div>${limits || '<div class="dp-foot">Everyone in the two-deep practised in full: no limit needed.</div>'}${x.more_limits ? `<div class="dp-foot">${dpPlural(x.more_limits, "more man", "more men")} on load management after a heavy stretch; give any of them a limit below.</div>` : ""}${limitAdd ? `<div style="padding-top:8px">${limitAdd}</div>` : ""}</div>
     <div><div class="dp-sec"><b>Matchups</b><small>the week's plan against ${esc(x.opp_name)}</small></div>${parts.matchups || ""}</div></div>`;
@@ -672,7 +675,7 @@ window.dpWeekTab = async (h, parts) => {
     <div><div class="dp-sec"><b>Keys to the game</b><small>checked after the final whistle</small></div>${keys}</div>${last}${rules}</div>`;
   const bar = `<div class="dp-ph" style="margin-bottom:12px"><span><span class="dp-pt">The week's plan</span><span class="dp-ps">against ${rich(x.opp)} · ${esc(x.game)}${x.locked ? " · locked" : ""}</span></span><span class="dp-btns"><button class="st-btn small glass" data-go="plans" data-tab="Call sheet">The call sheet${x.sheet.waiting ? ` · ${dpPlural(x.sheet.waiting, "part")} waiting` : x.sheet.drafted ? ` · ${x.plan ? "ready" : "approved"}` : ""}</button>${x.head ? `<button class="st-btn small ${x.locked ? "glass" : "primary"}" ${wk({ lock: !x.locked })}>${x.locked ? "Unlock the plan" : "Lock the plan"}</button>` : ""}</span></div>`;
   const foot = x.head ? "" : mine ? "The other side of the ball is its coordinator's. The kicking teams, the game rules and the lock are the head coach's. You see all of it." : "The head coach's plan: you see it and coach your room to it.";
-  return `<div class="dp">${dpSideCard(x.plan, "week")}${bar}<div class="dp-cols three">${p1}${p2}${p3}</div>${foot ? `<div class="dp-foot" style="padding-top:10px">${foot}</div>` : ""}</div>`;
+  return `<div class="dp">${dpSideCard(x.plan, "week")}${bar}${option}<div class="dp-cols three">${p1}${p2}${p3}</div>${foot ? `<div class="dp-foot" style="padding-top:10px">${foot}</div>` : ""}</div>`;
 };
 window.dpLikeUs = async (h) => {
   const k = keep("dplike", { side: null });
@@ -950,7 +953,7 @@ Object.assign(CORE_MORE, {
       play = { coverage: Number(a.coverage), pressure: Number(a.pressure) };
     } else {
       const a = keep("dpadd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", k: 0 });
-      play = { kind: a.kind, k: Number(a.k), personnel: a.personnel, backfield: a.backfield, set: a.set };
+      play = { kind: a.kind, k: Number(a.k), personnel: a.personnel, backfield: a.backfield, set: a.set, order: a.kind === "run" ? a.order || "" : "" };
     }
     return dpDo("dp_sheet_edit", { side: k.side, i, act: "add", play, only: !!k.only }, el, k.only ? "Added to this sheet." : "Added to both sheets.");
   },
@@ -983,10 +986,29 @@ document.addEventListener("change", (ev) => {
       dpLocal(el);
       break;
     }
-    case "dpadd":
-      keep("dpadd", {})[d.f] = v;
+    case "dpadd": {
+      const a = keep("dpadd", {});
+      a[d.f] = v;
+      // The option needs its men, and a new play starts on his own read.
+      if (["personnel", "kind", "k"].includes(d.f)) {
+        const { runs, options } = DP.sheet.add;
+        if (d.f === "kind" && v === "run") a.k = runs[0].i;
+        a.order = "";
+        const run = a.kind === "run" && runs.find((r) => r.i === Number(a.k));
+        if (run) {
+          const fit = window.optionFit(options, runs.map((r) => r.name), { play: run.name, personnel: a.personnel }, d.f === "personnel");
+          a.personnel = fit.personnel;
+          a.k = runs.find((r) => r.name === fit.play).i;
+        }
+      }
       dpLocal(el);
       break;
+    }
+    case "dporderplay": {
+      const k = keep("dpsheet", { side: "offense", wet: false });
+      dpDo("dp_sheet_edit", { side: k.side, i: Number(d.i), act: "order", order: v, only: !!k.only }, el, `${v ? `Ordered: ${v}.` : "He reads it."}${k.only ? "" : " Both sheets."}`);
+      break;
+    }
     case "dpaddd":
       keep("dpaddd", {})[d.f] = v;
       dpLocal(el);

@@ -1296,6 +1296,11 @@ pub fn successor_cold(w: &World, roster: &[usize], old: u32) -> f32 {
     0.15 * sum / roster.len() as f32
 }
 
+/// The closeness from which a player feels his coach go, and the mood it
+/// costs him at a closeness of 1.
+pub(crate) const FELT: f32 = 0.15;
+pub(crate) const HURT: f32 = 0.25;
+
 /// A coach leaves a job (`staff::leave`): every player close to him feels
 /// it, mood -0.25 x closeness (at "Family" the size of a death in the
 /// family), and a high-need kid's trouble risk rises for a season
@@ -1306,7 +1311,9 @@ pub(crate) fn coach_left(w: &mut World, coach: usize, employer: crate::world::co
         Employer::College(j) => w.programs.get(j).map_or_else(Vec::new, |p| p.roster.clone()),
         Employer::HighSchool(h) => w.high_schools.get(h).map_or_else(Vec::new, |s| s.roster.clone()),
         Employer::Nfl(t) => {
-            (0..w.people.len()).filter(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t))).collect()
+            let mut men = w.kept_pros();
+            men.retain(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t)));
+            men
         }
         Employer::Other(_) => Vec::new(),
     };
@@ -1316,10 +1323,10 @@ pub(crate) fn coach_left(w: &mut World, coach: usize, employer: crate::world::co
     for i in roster {
         let id = w.people[i].player.id;
         let c = close(w, id, Some(coach));
-        if c < 0.15 {
+        if c < FELT {
             continue;
         }
-        let hurt = -0.25 * c;
+        let hurt = -HURT * c;
         if mine.binary_search(&i).is_ok() {
             super::talks::mood_event(w, id, super::talks::Reason::CoachLeft, hurt);
         } else {

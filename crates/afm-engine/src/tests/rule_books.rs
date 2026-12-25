@@ -419,9 +419,10 @@ fn a_flag_on_a_try_is_enforced() {
                             // the next try is, and check which way it moved.
                             let next = &plays[i + 1];
                             at[0] = if is_kick(next) { f64::NAN } else { next.yardline_100 };
+                            // (No spot is kept through a kick in between.)
                             let toward = was[0] - at[0];
                             assert!(
-                                at[0].is_nan() || if f.1 == 1 { toward > 0.0 } else { toward < 0.0 },
+                                toward.is_nan() || if f.1 == 1 { toward > 0.0 } else { toward < 0.0 },
                                 "{level:?}: {was:?} to {at:?} {f:?} {}",
                                 p.why
                             );
@@ -608,7 +609,9 @@ fn a_foul_on_a_touchdown_is_enforced() {
                     continue;
                 };
                 let Some(ko) = after.iter().find(|x| x.kind == PlayType::Kickoff) else { continue };
-                if ko.call != "kickoff" || ko.returner.is_none() || ko.quarter != p.quarter {
+                // A squib (up for 1.8 to 2.2 s) skips on once it is down, so
+                // where it was fielded isn't where it came down.
+                if ko.call != "kickoff" || ko.returner.is_none() || ko.quarter != p.quarter || ko.hang <= 2.2 {
                     continue;
                 }
                 if let Some((_, f)) = r.frames.iter().find(|f| f.0 == ko.n) {

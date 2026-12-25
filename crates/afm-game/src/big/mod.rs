@@ -92,6 +92,7 @@ pub const TABLE: &[Big] = &[
     big("chain_sign_all", Kind::Offer, said::chain_sign_all),
     big("visit_cancel", Kind::Offer, said::visit_cancel),
     big("portal_offer", Kind::Offer, said::portal_offer),
+    big("portal_force", Kind::Offer, said::portal_force),
     big("portal_pull", Kind::Offer, said::portal_pull),
     big("portal_visit_cancel", Kind::Offer, said::portal_visit_cancel),
     big("college_cut", Kind::Roster, said::college_cut),
@@ -145,6 +146,12 @@ pub const TABLE: &[Big] = &[
     big("eval_let_go", Kind::Staff, said::eval_let_go),
     big("eval_review_close", Kind::Staff, said::eval_review_close),
     big("market_accept", Kind::Staff, said::market_accept),
+    big("market_decline", Kind::Staff, said::market_decline),
+    big("your_deal_sign", Kind::Staff, said::your_deal_sign),
+    big("your_deal_leave", Kind::Staff, said::your_deal_leave),
+    big("your_deal_ask", Kind::Staff, said::your_deal_ask),
+    big("your_deal_finish", Kind::Staff, said::your_deal_finish),
+    big("your_agent_drop", Kind::Staff, said::your_agent_drop),
     big("career_resign", Kind::Staff, said::career_resign),
     big("career_retire", Kind::Staff, said::career_retire),
     big("career_road", Kind::Staff, said::career_road),
@@ -163,6 +170,10 @@ pub const TABLE: &[Big] = &[
     big("plan_release", Kind::Staff, said::plan_release),
     big("supp_bid", Kind::Roster, said::supp_bid),
     big("recruit_promise", Kind::Offer, said::recruit_promise),
+    // A day on his offer: set, moved back unasked, taken off.
+    big("recruit_date_set", Kind::Offer, said::recruit_date_set),
+    big("recruit_date_more", Kind::Offer, said::recruit_date_more),
+    big("recruit_date_off", Kind::Offer, said::recruit_date_off),
     big("nil_set", Kind::Contract, said::nil_set),
     big("nil_quiet", Kind::Contract, said::nil_quiet),
     big("nil_usual", Kind::Contract, said::nil_usual),
@@ -263,6 +274,7 @@ pub fn consequence(w: &World, cmd: &str, args: &Value) -> Option<(&'static Big, 
 pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
     use afm_engine::world::folk::parts::warn::{self, Act};
     use afm_engine::world::folk::scene::Kind as Meet;
+    use afm_engine::world::front_office::your_deal as deal;
     let num = |k: &str| args.get(k).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())));
     let id = num("id").map(|x| x as u32);
     let acts: Vec<Act> = match cmd {
@@ -287,8 +299,8 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         "tf_accept" | "tf_revised" => {
             w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
         }
-        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad"
-        | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
+        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "portal_force" | "fo_offer"
+        | "fo_sign_squad" | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
         "chain_sign" => id
             .filter(|i| w.front_office.chain.recs.iter().any(|r| r.id == *i && !r.pull))
             .map(Act::Sign)
@@ -296,6 +308,10 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
             .collect(),
         "practice_plan" => id.zip(said::new_spot(w, args)).map(|(i, to)| Act::Move(i, to)).into_iter().collect(),
         "market_accept" | "career_resign" | "career_retire" => vec![Act::Leave],
+        // An interim's offer is the job itself: turned down, you're gone.
+        "your_deal_leave" if deal::table(w, deal::Which::Home).is_some_and(|t| t.why == deal::Why::Tag) => {
+            vec![Act::Leave]
+        }
         "people_answer" => {
             let (sid, code) = (num("id").unwrap_or(0) as u32, num("code").unwrap_or(0) as u32);
             w.folk

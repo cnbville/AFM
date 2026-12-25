@@ -154,6 +154,8 @@ pub fn why_left(why: &str) -> &'static str {
     match why {
         "fired" => "he was fired",
         "retired" => "he retired",
+        crate::world::staff::teachers::ADMINISTRATION => "he moved into school administration",
+        w if w.contains("family") => "he stepped away for his family",
         w if w.contains("burned out") => "he stepped away, worn out",
         w if w.contains("health") => "he stepped away for his health",
         w if w.contains("resigned") => "he resigned",
@@ -423,8 +425,10 @@ pub fn due(w: &World, team: Team) -> Vec<(Date, String)> {
             }
             v.push((y.signing_day, "National signing day: the rest of the class signs".into()));
             v.push((y.spring_semester, "Spring semester classes start: grades and study hall".into()));
-            v.push((y.spring_practice.0, "Spring practice opens (15 sessions)".into()));
-            v.push((y.spring_game, "The spring game".into()));
+            if matches!(team, Team::College(c) if !crate::world::apr::loses_spring(w, c, y.season)) {
+                v.push((y.spring_practice.0, "Spring practice opens (15 sessions)".into()));
+                v.push((y.spring_game, "The spring game".into()));
+            }
             for (first, _) in crate::calendar::junior_spans(w.calendar_division(), y.season) {
                 v.push((first, "Junior days: juniors on campus".into()));
             }

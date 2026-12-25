@@ -175,7 +175,8 @@ fn a_title_above_the_roster_raises_a_coach_more_than_one_as_expected() {
     assert!(riser.reputation - base.reputation > 2.0 * (favorite.reputation - base.reputation));
     riser.recent = vec![0.3, 0.25, 0.3];
     favorite.recent = vec![0.0, 0.05, 0.0];
-    assert!(riser.above_three() > 0.8 && favorite.above_three() < 0.1);
+    let three = |c: &crate::world::coach::Coach| c.last_three().iter().sum::<f64>();
+    assert!(three(&riser) > 0.8 && three(&favorite) < 0.1);
 }
 
 #[test]
