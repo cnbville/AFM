@@ -544,6 +544,8 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
             }
         }
     }
+    // Who can still declare for the coming draft.
+    let draft = crate::world::scouting::public::Window::of(w);
     let mut men: Vec<Man> = Vec::new();
     for (i, commit) in people {
         let p = &w.people[i];
@@ -575,9 +577,10 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
             }
             Stage::College => {
                 let div = division.unwrap_or_else(|| crate::world::eligibility::division_of(p, &w.programs));
-                let left = crate::world::eligibility::seasons_left(p, div, f0) as i32;
+                // The fall just played stays his from January 2 to the
+                // Super Bowl, and the falls to come read the count once.
                 for (n, h) in here.iter_mut().enumerate() {
-                    *h = left > n as i32;
+                    *h = crate::world::eligibility::seasons_open(w, p, div, falls[n]) > 0;
                 }
                 if let Some(n) = here.iter().position(|h| !h) {
                     gone = Some((n, format!("runs out of eligibility after {}", falls[n] - 1)));
@@ -603,12 +606,16 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
         let path = growth::carry(tools.growth, m0, age, &tiers, growth::MID);
         let mut vals: [Option<f64>; 3] = [0, 1, 2].map(|n| here[n].then_some(path[n]));
         // A college player among the level's best leaves early for the
-        // draft once three years out of high school.
+        // draft once three years out of high school. A man whose time to
+        // declare for this draft has run out is back.
         if p.stage == Stage::College
             && let Some(m) = marks.get(&pos).and_then(|m| m.as_ref())
         {
             for n in 0..2 {
                 let season = falls[n];
+                if n == 0 && draft.year == season + 1 && !draft.undecided(w, i) {
+                    continue;
+                }
                 if vals[n].is_some_and(|v| v >= m.elite) && vals[n + 1].is_some() && season >= p.class_of + 2 {
                     for v in vals.iter_mut().skip(n + 1) {
                         *v = None;
