@@ -1728,9 +1728,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     // carrier got past him the engine reads it only on some of those snaps,
     // so the record, not the frames, says when it shows.
     let motor = r.motor.contains(&me);
-    // A block of his the man shed: he was beaten, and the engine weighed his
-    // Discipline then (whether he grabs, `Sim`'s beaten blocker).
-    let beaten = r.blocks.iter().chain(&r.help).any(|b| b.0 == me && !b.3);
+    // Beaten on a block (`PlayRecord::beaten`): the engine weighed his
+    // Discipline then, whether he grabs or lets the man go (`game::sim`,
+    // `update_blocks`). The block's own row can't say it: it reads lost
+    // when it ended while he was only losing it, as most do when the ball
+    // leaves.
+    let beaten = r.beaten.contains(&me);
     // Every block, run or pass, either side of it: the fit and the fight
     // read his lower body, hands, balance and strength (`game::sim`,
     // `block_base`, `shed_power`), and his feet getting there and staying on

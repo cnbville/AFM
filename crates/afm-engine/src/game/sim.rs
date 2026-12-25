@@ -1539,6 +1539,12 @@ pub struct Notes {
     /// Tackling and Lower Body Strength whoever finishes it.
     #[serde(skip)]
     pub fought: Vec<u32>,
+    /// The blockers whose Discipline the play read as they were first beaten
+    /// (`update_blocks`: he grabs, or lets the man go), on plays that keep
+    /// frames only (film tapes). A block that ends while he is only losing
+    /// it, and a double team's second man, are read by nobody.
+    #[serde(skip)]
+    pub beaten: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -4203,6 +4209,12 @@ impl<'a> Sim<'a> {
                 // One moment of decision when he is first beaten.
                 self.eng[k].grab_checked = true;
                 let disc = self.trait20(b, Attr::Discipline);
+                if self.record.is_some() {
+                    let id = self.agents[b].id;
+                    if !self.notes.beaten.contains(&id) {
+                        self.notes.beaten.push(id);
+                    }
+                }
                 let (bb, dd) = (&self.agents[b], &self.agents[d]);
                 let tech = if e.pass { bb.a(Attr::PassBlocking) } else { bb.a(Attr::RunBlocking) };
                 // How badly he is beaten, technique and hands against the
