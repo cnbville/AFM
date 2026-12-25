@@ -34,7 +34,7 @@ use super::former::Want as Hiring;
 use super::program::Program;
 use super::season::key_uniform;
 use super::staff::slot;
-use super::systems::{Kind, OPTION, OPTION_SLOT, SLOTS};
+use super::systems::{Kind, OPTION, OPTION_SLOT, SLOTS, Systems};
 use super::{World, ncaa};
 use crate::game::OffScheme;
 use crate::game::guide::{Firm, Guidelines};
@@ -306,11 +306,16 @@ fn learned(w: &mut World, c: usize, f: Flavor) {
 /// best: he has run it all along.
 fn never_had(w: &mut World, c: usize) {
     let (scheme, seed) = (w.coaches[c].ability().scheme, w.options.seed as u64);
+    let best = usual(&w.coaches[c].systems);
     let s = &mut w.coaches[c].systems;
-    let best = Kind::Offense.common().iter().copied().max_by(|&a, &b| s.know[a].total_cmp(&s.know[b])).unwrap_or(0);
     s.know[best] = s.know[best].max(s.know[OPTION_SLOT]);
     s.know[OPTION_SLOT] = a_little(c, scheme, seed);
     s.option = None;
+}
+
+/// The common offense a coach knows best.
+fn usual(s: &Systems) -> usize {
+    Kind::Offense.common().iter().copied().max_by(|&a, &b| s.know[a].total_cmp(&s.know[b])).unwrap_or(0)
 }
 
 /// The men who teach a program's offense: its head coach, its coordinator
@@ -333,11 +338,11 @@ pub(crate) fn schools() -> impl Iterator<Item = &'static str> {
 }
 
 /// Puts the option where it really was this season: the schools that ran it
-/// have it in, taught by men who come from it, and at every other college
-/// the men have another offense. It is set before the world's first season,
-/// and again when its recorded history begins (`World::start_recording`),
-/// whatever the spin-up's searches made of it. From then on it moves with
-/// the coaches.
+/// have it in, taught by men who come from it, and every other college has
+/// another offense in, the one its men know. It is set before the world's
+/// first season, and again when its recorded history begins
+/// (`World::start_recording`), whatever the spin-up's searches made of it.
+/// From then on it moves with the coaches.
 pub(crate) fn start(w: &mut World) {
     for p in 0..w.programs.len() {
         let wing = ran_in(&w.programs[p], w.year);
@@ -358,6 +363,11 @@ pub(crate) fn start(w: &mut World) {
                 None if his || w.coaches[c].systems.know[OPTION_SLOT] >= 0.5 => never_had(w, c),
                 None => {}
             }
+        }
+        if wing.is_none() && runs_it(&w.programs[p]) {
+            let prog = &w.programs[p];
+            let man = prog.installed.by[Kind::Offense as usize].or(prog.head_coach).or(prog.oc);
+            w.programs[p].installed.off = man.map_or(0, |c| usual(&w.coaches[c].systems));
         }
     }
 }

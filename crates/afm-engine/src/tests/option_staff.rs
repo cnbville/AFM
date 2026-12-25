@@ -91,9 +91,11 @@ fn recorded_history_begins_with_the_real_option_schools_whatever_the_spin_up_mad
     w.year = 1996;
     systems::spring_install(&mut w);
     assert!(opt::runs_it(&w.programs[p]));
+    let real = ["Air Force", "Army", "Navy", "Nebraska", "Ohio", "Rice"];
     w.start_recording();
+    assert_eq!(running(&w), real, "from its first day");
     systems::spring_install(&mut w);
-    assert_eq!(running(&w), ["Air Force", "Army", "Navy", "Nebraska", "Ohio", "Rice"]);
+    assert_eq!(running(&w), real, "and the spring's install keeps it");
 }
 
 #[test]
