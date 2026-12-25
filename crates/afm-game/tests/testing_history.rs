@@ -136,11 +136,16 @@ fn a_period_gives_back(g: &mut Game, x: &Value, days: &[Value]) {
         .iter()
         .flat_map(|d| d["periods"].as_array().unwrap().iter().map(move |p| (d["day"].clone(), p.clone())))
         .find(|(_, p)| p["gave"]["film"] == true)
-        .expect("a team period on film");
+        .expect("a period on film");
     let args = json!({ "day": day, "period": p["at"] });
     let f = ok(g, "film_practice", args.clone());
     let plays = f["plays"].as_array().unwrap();
-    assert_eq!(plays.len() as u64, p["gave"]["line"]["snaps"].as_u64().unwrap(), "every charted snap is on film");
+    // One-on-ones are no team snaps: their reps are counted by station.
+    let ones = &p["gave"]["ones"];
+    let charted = p["gave"]["line"]["snaps"].as_u64().unwrap()
+        + ones["rush"].as_u64().unwrap_or(0)
+        + ones["routes"].as_u64().unwrap_or(0);
+    assert_eq!(plays.len() as u64, charted, "every charted snap is on film: {p}");
     assert!(f["practice"]["title"].as_str().is_some_and(|t| !t.is_empty()), "{f}");
     assert!(plays.iter().all(|s| s["unit"].as_str().is_some_and(|u| !u.is_empty())), "each snap names its unit");
     let mut one = args.clone();

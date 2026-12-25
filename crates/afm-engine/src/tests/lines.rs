@@ -114,6 +114,9 @@ const FACTS: &str = concat!(
     // leverage (lane LV1): a record he can stand on, and whether other jobs
     // are calling (claims/rooms.rs `Unit::fill`, takeover.rs)
     "winning market ",
+    // the job you were let go from and the man who did it, in an interview
+    // for the next one (dialogue.rs, `interview_ask`)
+    "old_team old_boss ",
 );
 
 /// The parts the code asks for (talks, press, boss, rules, staffing,
@@ -346,7 +349,7 @@ fn asked() -> Vec<String> {
     for k in ["football", "grades", "character"] {
         v.push(format!("hscall.ask.{k}"));
     }
-    for k in ["plan", "staff", "past"] {
+    for k in ["plan", "staff", "past", "last", "players.college", "players.hs", "players.pro"] {
         v.push(format!("interview.ask.{k}"));
     }
     for k in ["pressure", "zone", "run", "pass"] {

@@ -15,6 +15,7 @@ use super::season::{key_normal, key_uniform};
 use super::systems::{FRONTS, Kind, OFFENSES, PerSystem, SHELLS, SLOTS};
 use crate::calendar::Level;
 use crate::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
+use crate::game::playbook::Personnel;
 use crate::game::{GameTeam, OffScheme, Shell};
 use crate::rng::clamp;
 
@@ -165,6 +166,9 @@ pub fn fit_level(mut g: Guidelines, level: Level) -> Guidelines {
         || pro && g.system.to == Some(OffScheme::Option)
     {
         g.system = Want::default();
+    }
+    if pro && g.personnel.to == Some(Personnel::Flex) {
+        g.personnel = Want::default();
     }
     if pro && g.front.to.is_some_and(|b| b.nickel_base()) {
         g.front = Want::default();
@@ -361,5 +365,29 @@ pub(crate) fn seat_apply(w: &World, team: &mut GameTeam) {
     let oc_call = super::season::play_caller(w, oc, head, true).or(head);
     let dc_call = super::season::play_caller(w, dc, head, false).or(head);
     let g = team_guidelines(w, head, oc_call, dc_call, s.level, true);
+    let g = your_word(&team.staff, g, super::folk::usage::styles(w));
     apply(w, team, g, oc_call, dc_call);
+}
+
+/// Your guidelines with the football you told your men you'd play on top
+/// (`folk::usage::styles`, each style's move): the shares your coordinators
+/// land on move by that much, whatever the guidelines had asked. The run
+/// share and play action lean through the game plan (`roster::Keep`).
+/// Nothing for a word you never gave.
+pub(crate) fn your_word(staff: &crate::game::Staff, mut g: Guidelines, by: [f64; 5]) -> Guidelines {
+    use super::folk::usage::{BLITZ, MAN, NO_HUDDLE};
+    let by = |kind: u8| by[kind as usize - 1];
+    let ask = |own: f64, now: Want<f64>, by: f64| {
+        if by == 0.0 {
+            return now;
+        }
+        let lands = now.pull().map_or(own, |(t, k)| guide::expected(own, t, k)) + by;
+        Want::new((own + (lands - own) / Firm::Firm.pull()).clamp(0.0, 1.0), Firm::Firm)
+    };
+    g.man = ask(guide::habit_man(staff.shell), g.man, by(MAN));
+    g.pressure = ask(guide::habit_pressure(staff.defense.aggressiveness), g.pressure, by(BLITZ));
+    if by(NO_HUDDLE) != 0.0 {
+        g.pace = Want::new(if by(NO_HUDDLE) > 0.0 { Pace::NoHuddle } else { Pace::Huddle }, Firm::Firm);
+    }
+    g
 }

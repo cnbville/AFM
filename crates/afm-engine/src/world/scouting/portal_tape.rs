@@ -27,7 +27,7 @@
 //! Sizes proposed, not confirmed until measured.
 
 use super::dept::{self, PortalBoard};
-use super::readers::{self, COACH, PERSONNEL, Staff};
+use super::readers::{self, COACH, PERSONNEL, Personnel, Staff};
 use super::{Kind, file};
 use crate::calendar::Date;
 use crate::positions::Position;
@@ -36,10 +36,12 @@ use crate::world::folk::Team;
 use crate::world::needs::{self, Map};
 use crate::world::{Stage, World};
 
-/// Tapes a personnel staffer works through on a portal day at work 10:
-/// a first evaluation is 30 to 45 minutes of cut-ups, and in the window
-/// the department does little else (proposed, not confirmed).
-pub const PERSONNEL_TAPES: f64 = 12.0;
+/// Men a personnel staffer evaluates on a portal day at work 10: his tape,
+/// what the numbers say of him and a written report. Real: TCU's six
+/// evaluators are said to get through 500 to 1,000 men a cycle, at the most
+/// six or seven a day each over the 25 nights staffs are at it here
+/// (proposed, not confirmed).
+pub const PERSONNEL_TAPES: f64 = 6.0;
 
 /// Tapes a position coach works through on a portal day at work 10,
 /// about three hours beside his recruiting and his players (proposed, not
@@ -56,6 +58,12 @@ pub const PASS_SD: f64 = 2.0;
 /// half at 20.
 fn pace(work: f64) -> f64 {
     0.5 + work.clamp(1.0, 20.0) / 20.0
+}
+
+/// The tapes of a day's `n` watched between two parts of it (0 to 1): whole
+/// ones, so the parts of a day add up to the day's.
+fn tapes(n: f64, part: (f64, f64)) -> usize {
+    ((n * part.1).round() - (n * part.0).round()).max(0.0) as usize
 }
 
 /// The bar at a position: halfway from the level's typical backup to its
@@ -234,40 +242,52 @@ fn group_coach(w: &World, prog: usize, g: Group) -> Option<usize> {
     p.position_coaches.get(g as usize).copied().flatten().or(if g.offense() { p.oc } else { p.dc })
 }
 
-/// The day's watching: the personnel staff on the best men nobody of
-/// yours has watched, each staffer's first tape on the best of them; each
-/// position coach (never you) on the best at his group's needs he hasn't
-/// watched himself, a second look on top of the department's. Every look
-/// is dated `d`. `share` is the part of a day's tape this pass watches (1 for
-/// a whole day).
-fn watch(w: &mut World, prog: usize, d: Date, map: &Map, share: f64) {
-    let list = entrants(w, prog, map);
-    if list.is_empty() {
-        return;
-    }
-    let ids: Vec<u32> = list.iter().map(|x| w.people[x.0].player.id).collect();
+/// A man on a staff's list for the portal's tape.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Listed {
+    pub(crate) id: u32,
+    pub(crate) group: Group,
+    /// What the staff knows of him puts him close enough to what it needs
+    /// to be worth a tape.
+    pub(crate) worth: bool,
+    /// Someone there has watched him.
+    pub(crate) seen: bool,
+}
+
+/// Who of program `prog`'s staff watches whom in a `part` of the day (from
+/// and to: 0 to 1 is a whole one), as (reader code, his id), with the men of
+/// its `list` best first: the personnel staff (`people`) on the best men
+/// nobody there has watched, each staffer's first tape on the best of them;
+/// each position coach (never you) on the best of his groups he hasn't
+/// watched himself (`by` answers for a man and a reader), a second look on
+/// top of the department's. Every program's staff works these hours, yours
+/// (`watch`) and the AI's (`recruiting::portal_files`).
+pub(crate) fn hours(
+    w: &World,
+    prog: usize,
+    people: &[Personnel],
+    list: &[Listed],
+    by: &dyn Fn(u32, u32) -> bool,
+    part: (f64, f64),
+) -> Vec<(u32, u32)> {
     // The personnel staff, by its hours.
-    let people = readers::personnel(w, prog);
     let budget = crate::world::departments::film_budget(w, prog);
-    let tapes: Vec<usize> =
-        people.iter().map(|h| (PERSONNEL_TAPES * pace(h.work) * budget * share).round().max(0.0) as usize).collect();
+    let each: Vec<usize> = people.iter().map(|h| tapes(PERSONNEL_TAPES * pace(h.work) * budget, part)).collect();
     let mut slots: Vec<u32> = Vec::new();
-    for t in 0..tapes.iter().copied().max().unwrap_or(0) {
-        for (k, &n) in tapes.iter().enumerate() {
+    for t in 0..each.iter().copied().max().unwrap_or(0) {
+        for (k, &n) in each.iter().enumerate() {
             if n > t {
                 slots.push(PERSONNEL + k as u32);
             }
         }
     }
-    let todo: Vec<u32> = list.iter().zip(&ids).filter(|(x, id)| x.3 && !has_film(w, **id)).map(|(_, &id)| id).collect();
-    for (&who, &id) in slots.iter().zip(&todo) {
-        dept::add(w, id, who, Kind::PortalFilm, d);
-    }
+    let mut out: Vec<(u32, u32)> =
+        slots.into_iter().zip(list.iter().filter(|x| x.worth && !x.seen)).map(|(who, x)| (who, x.id)).collect();
     // The position coaches, each over every group he watches for.
     let you = readers::you(w);
     let mut coaches: Vec<(usize, Vec<Group>)> = Vec::new();
     for g in Group::ALL {
-        if !list.iter().any(|x| Group::of(x.1) == g) {
+        if !list.iter().any(|x| x.group == g) {
             continue;
         }
         let Some(c) = group_coach(w, prog, g).filter(|&c| Some(c) != you) else { continue };
@@ -279,17 +299,31 @@ fn watch(w: &mut World, prog: usize, d: Date, map: &Map, share: f64) {
     for (c, groups) in coaches {
         let who = COACH + c as u32;
         let work = readers::reader(w, Staff::Program(prog), who, groups[0] as usize).map_or(10.0, |r| r.work);
-        let n = (COACH_TAPES * pace(work) * share).round().max(0.0) as usize;
-        let mine: Vec<u32> = list
-            .iter()
-            .zip(&ids)
-            .filter(|(x, id)| x.3 && groups.contains(&Group::of(x.1)) && !watched_by(w, **id, who))
-            .map(|(_, &id)| id)
-            .take(n)
-            .collect();
-        for id in mine {
-            dept::add(w, id, who, Kind::PortalFilm, d);
-        }
+        let n = tapes(COACH_TAPES * pace(work), part);
+        out.extend(
+            list.iter().filter(|x| x.worth && groups.contains(&x.group) && !by(x.id, who)).take(n).map(|x| (who, x.id)),
+        );
+    }
+    out
+}
+
+/// Your staff's watching on the entrants at the map's positions of need
+/// (`hours`). Every look is dated `d`. `part` is the part of the day's tape
+/// this pass watches.
+fn watch(w: &mut World, prog: usize, d: Date, map: &Map, part: (f64, f64)) {
+    let list: Vec<Listed> = entrants(w, prog, map)
+        .into_iter()
+        .map(|(i, pos, _, worth)| {
+            let id = w.people[i].player.id;
+            Listed { id, group: Group::of(pos), worth, seen: has_film(w, id) }
+        })
+        .collect();
+    if list.is_empty() {
+        return;
+    }
+    let people = readers::personnel(w, prog);
+    for (who, id) in hours(w, prog, &people, &list, &|id, who| watched_by(w, id, who), part) {
+        dept::add(w, id, who, Kind::PortalFilm, d);
     }
 }
 
@@ -301,43 +335,51 @@ fn keep(w: &mut World, prog: usize, board: &Board) {
     w.scouting.dept.portal = PortalBoard { program: Some(prog), date: Some(w.today), fits };
 }
 
-/// How many days after a man enters your staff still gets to the tape it
-/// had no hours for, once the window has closed.
+/// How many days after a man enters staffs still get to the tape they had
+/// no hours for, once the window has closed.
 const CATCH_UP: i32 = 7;
 
-/// Your program's day on the portal's tape (`dept::college_day`): while
-/// the portal is open, on each window day and in the week after anyone
-/// enters, your staff watches, then redraws its board.
-pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
-    if w.portal_market.is_none() {
-        return;
-    }
-    let window = crate::world::front_office::college::windows(w).iter().any(|x| x.0 <= d && d <= x.1);
+/// Whether staffs, yours and everyone's (`recruiting::portal_files`), are at
+/// the portal's tape on day `d`: each window day, the week after anyone
+/// enters, and Mondays while anyone is still in it, for the rooms the
+/// spring opens.
+pub(crate) fn works(w: &World, d: Date) -> bool {
     let since = d.add(-CATCH_UP);
-    let entered =
-        w.portal_pending.iter().any(|&i| w.people[i].cal.portal.is_some_and(|e| e.entered >= since && e.entered <= d));
-    if !window && !entered {
-        return;
-    }
-    // A window's opening day watched three quarters of it through the
-    // afternoon (`portal_day::step`): the night keeps the rest.
-    let share = if crate::world::portal_day::opening(w, d).is_some() {
-        1.0 - crate::world::portal_day::TAPE_STEPS.len() as f64 * crate::world::portal_day::TAPE_SHARE
+    let entered = |i: usize| w.people[i].cal.portal.is_some_and(|e| e.entered >= since && e.entered <= d);
+    (d.weekday() == crate::calendar::Weekday::Mon && !w.portal_pending.is_empty())
+        || crate::world::front_office::college::windows(w).iter().any(|x| x.0 <= d && d <= x.1)
+        || w.portal_pending.iter().any(|&i| entered(i))
+}
+
+/// The part of a day's tape the night watches: all of it, but the last
+/// quarter of a window's opening day at your program, the rest of which was
+/// watched through the afternoon (`portal_day::step`).
+pub(crate) fn night_part(w: &World, d: Date) -> (f64, f64) {
+    if crate::world::portal_day::opening(w, d).is_some() {
+        (crate::world::portal_day::TAPE_STEPS.len() as f64 * crate::world::portal_day::TAPE_SHARE, 1.0)
     } else {
-        1.0
-    };
-    pass(w, prog, d, share);
+        (0.0, 1.0)
+    }
+}
+
+/// Your program's night on the portal's tape (`dept::college_day`): while
+/// the portal is open, on the nights staffs are at it (`works`), your staff
+/// watches, then redraws its board.
+pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
+    if w.portal_market.is_some() && works(w, d) {
+        pass(w, prog, d, night_part(w, d));
+    }
 }
 
 /// One pass of the day's watching and the board drawn after it.
-fn pass(w: &mut World, prog: usize, d: Date, share: f64) {
+fn pass(w: &mut World, prog: usize, d: Date, part: (f64, f64)) {
     // A service academy takes no transfers (`ncaa::takes_transfers`): its
     // staff spends no hours on the portal's tape.
     if !crate::world::ncaa::takes_transfers(&w.programs[prog]) {
         return;
     }
     let Some(map) = needs::seat_map(w) else { return };
-    watch(w, prog, d, &map, share);
+    watch(w, prog, d, &map, part);
     let staff = Staff::Program(prog);
     let board = board_on(w, &map, &|i| needs::staff_read(w, staff, i).overall);
     if let Some(b) = board {
@@ -346,19 +388,19 @@ fn pass(w: &mut World, prog: usize, d: Date, share: f64) {
 }
 
 /// A part of an opening day's tape, watched in the afternoon
-/// (`portal_day::step`): the same watching `day` does, over `share` of its
+/// (`portal_day::step`): the same watching `day` does, over a `part` of its
 /// hours, while the window is open and men are in the pool.
-pub(crate) fn slice(w: &mut World, d: Date, share: f64) {
+pub(crate) fn slice(w: &mut World, d: Date, part: (f64, f64)) {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else { return };
     if w.portal_market.is_none() {
         return;
     }
-    pass(w, prog, d, share);
+    pass(w, prog, d, part);
 }
 
 /// A save from before lane J11, or a new job while the portal is open
-/// (`World::start_career_as`, `market::hired`): the board is drawn from
-/// the file as it stands (no looks are added).
+/// (`World::start_career_as`, `market::hired`): the staff's looks at the men
+/// in the portal come with the job, and the board is drawn from the file.
 pub(crate) fn after_load(w: &mut World) {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else { return };
     if w.portal_market.is_none()
@@ -367,6 +409,7 @@ pub(crate) fn after_load(w: &mut World) {
     {
         return;
     }
+    crate::world::recruiting::portal_files::hand_over(w, prog);
     if let Some(b) = board(w) {
         keep(w, prog, &b);
     }

@@ -127,10 +127,18 @@ screens.squads = async () => {
 
 // ---------- the player page's School tab (screens topic 5, tab 8) ----------
 // One of your players: the team he plays on, his grade, what keeps him
-// eligible, and the same Move to as Varsity and JV.
+// eligible, and the same Move to as Varsity and JV. A college player's is
+// his term grades and hours, line by line.
+async function fsGrades(p) {
+  let x;
+  try { x = await api("school_grades", { id: p.id }); } catch (e) { return panelFailed(e); }
+  const rows = x.rows.map((e) => `<div class="item"><span class="when">${esc(e.what)}</span><span>${e.ok == null ? "" : `<span class="dot ${e.ok ? "good" : "bad"}"></span>`}${esc(e.words)}</span></div>`).join("");
+  return `<div class="panel"><h2>Grades <small>as your academic staff has them</small></h2>${x.sits ? `<p><span class="tag due">Sitting</span> ${esc(x.sits)}</p>` : ""}<div class="items">${rows}</div><p class="sub">${linkTo("people", { tab: "Rules" }, "Your grades rule")}</p></div>`;
+}
 playerTab("School", {
-  show: (p) => !!p.mine && !!(p.team && p.team.ref && p.team.ref.kind === "hs"),
+  show: (p) => !!p.mine && !!(p.team && p.team.ref && (p.team.ref.kind === "hs" || p.team.ref.kind === "college")),
   draw: async (p) => {
+    if (p.team.ref.kind === "college") return fsGrades(p);
     let x;
     try { x = await api("school_player", { id: p.id }); } catch (e) { return panelFailed(e); }
     const teamName = (c) => (c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1));
@@ -293,7 +301,7 @@ screens.market = async () => {
   const offers = x.offers.map((o) => `<div class="fs-offer">
       <div class="fs-who">${mark(o.team, 40)}<div><b>${esc(o.role)}, ${teamLink(o.team)}</b><small>${esc(o.line)} · offered ${esc(o.made)} · answer by ${esc(o.until)}</small></div></div>
       ${ydOffer(o)}
-      <p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
+      <p>${esc(o.why)}</p>${o.starts ? `<p>${esc(o.starts)}</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
       <div class="st-actions"><button class="st-btn primary" data-fs="accept" data-k="${o.k}">Take the job</button>${o.deal && o.deal.talks && !o.deal.agreed ? ydGo("yourdeal", { team: o.team.ref }, "Talk terms") : ""}<button class="st-btn glass" data-fs="decline" data-k="${o.k}">Turn it down</button>${screens.jobpick ? ydGo("jobpick", { index: o.k }, "What you'd walk into") : ""}${x.job && o.deal && !o.deal.shop ? `<button class="st-btn glass" data-act="ydshop" data-k="${o.k}">Take it to your boss</button>` : ""}</div>${x.job && o.deal && o.deal.shop ? `<small class="sub">${esc(o.deal.shop)}</small>` : ""}
     </div>`).join("");
   const q = f.q.trim().toLowerCase();
@@ -315,7 +323,7 @@ screens.market = async () => {
     <div><div class="st-label">${esc(x.title)}${x.teaching_at ? ` · still teaching at ${esc(x.teaching_at)}` : ""}</div><div class="h1">Job market</div>
     <p class="sub">${job ? `You are ${esc(job.role.toLowerCase())} at ${teamLink(job.team)}. ${i.listening ? "You are taking calls about other jobs." : "You aren't taking calls about other jobs: searches pass you by unless you put your name in."}` : x.roads && x.roads.quiet ? "You have no team, and no one calls you about jobs for now." : "You have no team. Searches call the coaches whose names are in and the ones who let it be known they want that kind of job; teams judge you as they judge every candidate, by your record, your reputation and who knows you."} Your reputation: <b>${esc(x.reputation)}</b>.</p>${gotoFor("market")}</div>
     ${x.roads && x.roads.on === "retired" ? roadsPanel(x.roads) : ""}
-    ${x.signed ? `<div class="panel warm"><h2>Your next job</h2><p>You signed as ${esc(x.signed.role.toLowerCase())} at ${teamLink(x.signed.team)}. You finish the school year here and start on ${esc(x.signed.starts)}.</p></div>` : ""}
+    ${x.signed ? `<div class="panel warm"><h2>Your next job</h2><p>You signed as ${esc(x.signed.role.toLowerCase())} at ${teamLink(x.signed.team)}. ${esc(x.signed.wait || "You start in the morning.")}</p></div>` : ""}
     ${offers ? `<div class="panel warm"><h2>Offers <small>the job waits for your answer; turn it down and it goes to the next name</small></h2><div class="fs-offers">${offers}</div></div>` : ""}
     ${x.roads && x.roads.on !== "retired" ? roadsPanel(x.roads) : ""}
     <div class="fs-row">
@@ -326,7 +334,7 @@ screens.market = async () => {
         <div class="fs-states"><span class="st-label">Where</span>${chips || '<span class="sub">Anywhere</span>'}${addState}</div>
         <small class="sub">NFL and other-league jobs go anywhere.</small></div>
       ${fam ? `<div class="panel"><h2>Your family <small>${esc(fam.mood)}</small></h2><dl class="kv"><dt>Home</dt><dd>${esc(fam.home || "")}${fam.since ? ` since ${fam.since}` : ""}${fam.moves ? ` · moved ${fam.moves} time${fam.moves === 1 ? "" : "s"}` : ""}</dd>${fam.status === "Married" && fam.spouse ? `<dt>Married to</dt><dd>${esc(fam.spouse)}</dd>` : fam.status ? `<dt>Status</dt><dd>${esc(fam.status)}</dd>` : ""}${fam.children.length ? `<dt>Children</dt><dd>${fam.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())})</span>`).join("; ")}</dd>` : ""}</dl>${linkTo("life", {}, "Your life ›", "link")}</div>` : ""}
-      <div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div>${(x.known || []).length > 6 ? '<a class="link sub" data-go="you">Everyone who knows you, on your profile</a>' : ""}</div>
+      <div class="panel"><h2>People who know you <small>a search calls them about you</small></h2>${x.boss_word ? `<p><span class="st-pill ${x.boss_word.good ? "good" : "bad"}">Your last boss</span> ${rich(x.boss_word.text)}</p>` : ""}<div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div>${(x.known || []).length > 6 ? '<a class="link sub" data-go="you">Everyone who knows you, on your profile</a>' : ""}</div>
     </div>
     <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > cap ? `, the first ${cap} by standing` : ""}</small></h2>
       <div class="filters">${stSwitch('aria-label="Show"', [["fits", "What you'd take"], ["all", "Every opening"]], f.show, { fs: "show" })}<input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>

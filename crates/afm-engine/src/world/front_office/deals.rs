@@ -238,11 +238,13 @@ pub(crate) fn met_chance(w: &World, t: usize, i: usize, c: Condition) -> f64 {
     }
 }
 
-/// The value of a side to club `t`.
+/// The value of a side to club `t`: its picks on its chart, and its men at
+/// what they would fetch together. Five men worth a sixth each come to a
+/// fourth on any chart; read one by one on the flat chart, they were a first.
 fn side_points(w: &World, t: usize, s: &Side, at: &std::collections::HashMap<u32, usize>) -> f64 {
-    let players: f64 = s.players.iter().filter_map(|id| at.get(id)).map(|&i| player_points(w, t, i)).sum();
+    let players: f64 = s.players.iter().filter_map(|id| at.get(id)).map(|&i| trades::player_price(w, t, i)).sum();
     let picks: f64 = s.picks.iter().map(|p| pick_points(w, t, p)).sum();
-    players + picks
+    trades::read_by(w, t, players) + picks
 }
 
 /// Checks a proposal against the rules: the window, who owns what, the
@@ -475,14 +477,18 @@ fn ids(p: &Proposal) -> Vec<u32> {
     p.give.players.iter().chain(p.get.players.iter()).copied().collect()
 }
 
-/// What the other GM needs: his gain on his own chart must clear a margin
-/// (a GM fleeced by you before asks more, a GM who fleeced you less).
-pub(crate) fn margin(w: &World, o: usize, me: usize) -> f64 {
+/// What the other GM needs in a deal where he gives `gives` on his own
+/// chart: his gain must clear a margin of 40 points (a GM fleeced by you
+/// before asks more, a GM who fleeced you less), or a quarter of a smaller
+/// deal, a late pick's worth at the least. Before, it was 40 in any deal, a
+/// fifth-round pick on top of a man who goes for a sixth. Proposed, not
+/// confirmed.
+pub(crate) fn margin(w: &World, o: usize, me: usize, gives: f64) -> f64 {
     let fleece = w.market.fleece.get(o).and_then(|v| v.get(me)).copied().unwrap_or(0.0);
     // A GM who caught you bluffing wants more from you for a year (TF8).
     let burned =
         if w.front_office.trades.distrust.iter().any(|&(t, until)| t == o && w.today <= until) { 60.0 } else { 0.0 };
-    40.0 + (fleece / 5000.0).clamp(0.0, 0.3) * 400.0 + burned
+    (40.0 + (fleece / 5000.0).clamp(0.0, 0.3) * 400.0 + burned) * clamp(gives / 160.0, 0.2, 1.0)
 }
 
 /// The other GM's answer to your offer, without making it.
@@ -506,12 +512,12 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
     let asked: Vec<usize> = p.get.players.iter().filter_map(|id| at.get(id)).copied().collect();
     let men: Vec<(usize, f64, f64)> = asked
         .iter()
-        .map(|&i| (i, trades::parting(w, o, me, i), player_points(w, o, i) + bargain::sunk_bonus(w, i)))
+        .map(|&i| (i, trades::parting_price(w, o, me, i), trades::player_price(w, o, i) + bargain::sunk_bonus(w, i)))
         .collect();
     let picks: f64 = p.get.picks.iter().map(|x| pick_points(w, o, x)).sum();
-    let gives = picks + men.iter().map(|m| m.1).sum::<f64>();
-    let own = picks + men.iter().map(|m| m.2).sum::<f64>();
-    let need = margin(w, o, me);
+    let gives = picks + trades::read_by(w, o, men.iter().map(|m| m.1).sum());
+    let own = picks + trades::read_by(w, o, men.iter().map(|m| m.2).sum());
+    let need = margin(w, o, me, gives);
     let yours = (side_points(w, me, &p.give, &at), side_points(w, me, &p.get, &at));
     // No-trade clauses: a player can waive his for a better club.
     for id in &p.get.players {
@@ -711,7 +717,15 @@ pub(crate) fn execute(w: &mut World, me: usize, p: &Proposal) {
     }
     let player = p.get.players.first().or(p.give.players.first()).copied().unwrap_or(0);
     let picks: Vec<(i32, u32, usize)> = p.give.picks.iter().map(|x| (x.year, x.round, x.orig)).collect();
-    w.market.picks.trades.push(trades::Trade { date: d, buyer: me, seller: o, player, picks, text: text.clone() });
+    w.market.picks.trades.push(trades::Trade {
+        date: d,
+        buyer: me,
+        seller: o,
+        player,
+        picks,
+        change: None,
+        text: text.clone(),
+    });
     w.front_office.trades.made.push((d, text.clone()));
     if w.front_office.trades.made.len() > 60 {
         w.front_office.trades.made.remove(0);
@@ -779,8 +793,9 @@ pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, Stri
         if o == me || waives_not(w, i, me, o) {
             continue;
         }
-        let worth = player_points(w, o, i) - margin(w, o, me);
-        if worth <= 30.0 {
+        let gets = player_points(w, o, i);
+        let worth = gets - margin(w, o, me, gets);
+        if worth <= 0.0 {
             continue;
         }
         let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());

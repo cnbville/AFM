@@ -48,6 +48,17 @@ pub struct ScoutYear {
     /// Weeks of cross-checks and of the spring already booked.
     fall_weeks: u8,
     spring_weeks: u8,
+    /// The draft just held, until the next class opens: on its last evening
+    /// the clubs already work toward the next one.
+    #[serde(default)]
+    pub(crate) held: i32,
+}
+
+impl ScoutYear {
+    /// The days between a draft and the next class's opening.
+    pub(crate) fn after(draft: i32) -> ScoutYear {
+        ScoutYear { held: draft, ..Default::default() }
+    }
 }
 
 /// An area scout's fall: the schools in the order he gets to them.
@@ -496,6 +507,21 @@ fn school_calls(w: &mut World, season: i32, d: Date) {
     }
     w.scouting.nfl_year.routes = plan;
     scouts::file_all(w, looks);
+}
+
+/// A club's next school call at a program: the area scout and the day. None
+/// before the routes are set, and once he has no call left there.
+pub(crate) fn next_call(w: &World, t: usize, school: usize) -> Option<(u8, Date)> {
+    let y = &w.scouting.nfl_year;
+    let (from, to) = calls(y.draft - 1);
+    let days = weekdays(from, to);
+    let hits = y.routes.iter().filter(|r| r.club as usize == t).filter_map(|r| {
+        let left = r.stops.get(r.made as usize..)?;
+        // The days your assignments took come off the end of his route.
+        let day = (r.days + r.away) as usize + left.iter().position(|&c| c as usize == school)?;
+        (day < r.stops.len()).then(|| (r.scout, spread(&days, day, r.stops.len())))
+    });
+    hits.min_by_key(|h| (h.1, h.0))
 }
 
 /// A club's own list today, best first, by player id.

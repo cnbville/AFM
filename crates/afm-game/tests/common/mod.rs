@@ -112,6 +112,21 @@ fn kept_world(g: &mut afm_game::Game, key: &str, build: impl FnOnce(&mut afm_gam
     }
 }
 
+/// The world's own unread mail on a career's first morning, beside the
+/// letters every career opens with: a player of yours entering the portal in
+/// a coaching-change window still open when you take the job (seed 11's
+/// Michigan on main b928a3c), and the letter naming who can't play (seed
+/// 11's Auburn, two men out on their grades or a suspension).
+pub fn world_mail(mail: &Value) -> u64 {
+    let portal = |r: &Value| r["keys"].as_array().is_some_and(|k| k.iter().any(|x| x == "Portal"));
+    let out = |r: &Value| {
+        let s = r["subject"].as_str().unwrap_or_default();
+        s.ends_with(" players ruled out") || s.contains(" is ruled out: ")
+    };
+    let rows = mail["rows"].as_array().unwrap();
+    rows.iter().filter(|r| r["unread"] == true && (portal(r) || out(r))).count() as u64
+}
+
 /// A command's answer, or a panic that names it.
 pub fn ok(g: &mut afm_game::Game, cmd: &str, args: Value) -> Value {
     match g.call(cmd, &args) {

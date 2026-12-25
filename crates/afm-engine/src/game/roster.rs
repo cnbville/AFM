@@ -630,8 +630,17 @@ pub struct GameTeam {
     pub medical: f32,
 }
 
-/// A call sheet play: the formation's personnel, backfield and set, and the play.
-pub type SheetCall = (Personnel, Backfield, Set, PlayKind);
+/// A call sheet play: the formation's personnel, backfield and set, the
+/// play, and your order on an option (`OffCall::order`, lane OP3; a sheet
+/// written before has none).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SheetCall(
+    pub Personnel,
+    pub Backfield,
+    pub Set,
+    pub PlayKind,
+    #[serde(default)] pub Option<super::option::Order>,
+);
 
 /// A defensive call sheet play (update 2, G8): the coverage and the
 /// pressure; the front follows the offense's set as the coordinator reads it.
@@ -685,7 +694,8 @@ pub struct Prep {
     /// Our answer to each of their personnel groups this week (G16): 11,
     /// 12, 10 and 21 personnel.
     #[serde(default)]
-    pub answers: [super::calling::Answer; 4],
+    #[serde(deserialize_with = "super::calling::padded")]
+    pub answers: [super::calling::Answer; super::calling::ANSWERS],
     /// Special teams this week (G18).
     #[serde(default)]
     pub teams: Teams,
@@ -779,6 +789,9 @@ pub struct Keep {
     pub qb_runs: i8,
     /// Throw more: the quarterback promised throws a game.
     pub pass: bool,
+    /// The run share you told your men, as a move from the staff's own (more
+    /// runs above 0).
+    pub run: f32,
     /// More play action.
     pub play_action: bool,
     /// The backfield: 1 the gun more, -1 under center more.
@@ -807,6 +820,34 @@ pub struct Keep {
     pub rob: f32,
     /// He returns: first on kickoff returns and the punt returner.
     pub returner: Vec<u32>,
+    /// His number a game: a man goes in when he falls behind it, starter or
+    /// not, and comes out at a ceiling (`flow`, `Side::pace`).
+    pub counts: Vec<Quota>,
+}
+
+/// What a `Quota` counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Counted {
+    /// His side's scrimmage snaps.
+    #[default]
+    Snaps,
+    /// A back's carries.
+    Carries,
+    /// A back's carries and targets.
+    Touches,
+}
+
+/// A number you gave a man for a game: "30 snaps", "half the snaps", "15
+/// carries", "no more than 40 snaps".
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Quota {
+    pub id: u32,
+    pub what: Counted,
+    /// The number, or the share of his side's.
+    pub n: f32,
+    pub share: bool,
+    /// At most, not at least.
+    pub most: bool,
 }
 
 impl Keep {

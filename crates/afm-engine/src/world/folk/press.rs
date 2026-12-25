@@ -18,6 +18,7 @@
 use super::cast::{self, Cast, Role};
 use super::claims::{self, Point};
 use super::persona::talk::leverage::press as hand;
+use super::podium;
 use super::scene::{self, Kind, Pick, Scene, Who};
 use super::talks::{self, PromiseKind, PromiseTo, Reason};
 use super::voice::{Facts, Speaker};
@@ -609,18 +610,13 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             // out can't be suspended again, and a man who has been here
             // before is not "a good kid" in the same breath.
             let step = case.as_ref().and_then(|c| c.check("step"));
-            let charge = case.as_ref().and_then(|c| c.get("charge"));
             let again = case.as_ref().is_some_and(|c| c.is("again", "yes"));
-            let out = sheet.as_ref().is_some_and(|x| x.has(claims::Kind::Suspended));
+            // Firm is a suspension, and yours to carry out (`podium`): not on
+            // the table when he is already out or it isn't your call.
+            let word = sub.and_then(|i| podium::word(w, w.people[i].player.id, podium::About::Case));
             s.pick(base, then("0", trouble_deflect(step), ""), "Deflect", "calm", "The standard line.");
-            if !out {
-                s.pick(
-                    base + 1,
-                    then("1", &trouble_warn(charge), ""),
-                    "Warn",
-                    "firm",
-                    "Firm in public; he hears it from the TV first.",
-                );
+            if let Some(x) = word {
+                s.pick(base + 1, then("1", &x.line("He"), ""), "Warn", "firm", podium::HINT);
             }
             s.pick(
                 base + 2,
@@ -711,14 +707,6 @@ fn trouble_deflect(step: Option<&str>) -> &'static str {
         Some("charged") => "He's been charged, and he'll have his day in court. I'm going to let that process work.",
         Some("court") => "It's in front of a judge. I'm not going to comment on a case that's in court.",
         _ => "We're aware of it. It's being handled internally.",
-    }
-}
-
-/// Your firm answer. It names the charge when the sheet has it.
-fn trouble_warn(charge: Option<&str>) -> String {
-    match charge {
-        Some(c) => format!("He's suspended indefinitely while {c} plays out. We hold our players to a standard."),
-        None => "He's suspended indefinitely. We hold our players to a standard.".into(),
     }
 }
 
@@ -946,26 +934,11 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         (Q::Trouble, 1) => {
             if let Some(i) = sub {
                 let id = w.people[i].player.id;
+                // He hears it from the TV; the rest is the ruling's own.
                 w.people[i].trust = (w.people[i].trust - 0.1).max(0.0);
-                if team.level() == Level::Nfl {
-                    // A club can't sit him past four weeks (Article 42), and
-                    // the league rules on the case: his next two games.
-                    w.folk.out.retain(|x| x.0 != id);
-                    let until = facts::team_games(w, team)
-                        .iter()
-                        .map(|g| g.0)
-                        .filter(|&d| d >= w.today)
-                        .nth(1)
-                        .unwrap_or(w.today.add(14));
-                    super::rules::sit(w, id, until, "suspended by the club".into(), Some(team));
-                } else {
-                    // The same ruling as in your office, until you take him
-                    // back or his court day.
-                    super::arrests::said_out(w, team, id);
-                    let name = w.people[i].name.clone();
-                    s.outcome.push(format!("{name} is suspended indefinitely: you can take him back in your rules."));
+                if let Some(x) = podium::word(w, id, podium::About::Case) {
+                    s.outcome.extend(podium::carry(w, id, x));
                 }
-                w.folk.mine.hard = (w.folk.mine.hard + 0.1).min(1.0);
                 w.folk.mine.nudge(boss.key(), 0.03);
             }
         }

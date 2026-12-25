@@ -51,8 +51,8 @@ jobs:
       # 18 machine-hours: started all at once they took 13 of the 20 for two
       # hours and more, and every pull request's quick check waited behind
       # them (84 runs queued at 04:00 UTC on 2026-12-23). worlds-shared, the
-      # longest (about 2.5 hours), is listed first so it starts first; six at
-      # once finish a run in about three hours.
+      # longest (3 to 4 hours), is listed first so it starts first; six at
+      # once finish a run in about four hours.
       max-parallel: 6
       # Each shard builds its libraries with the same packages its tests pick,
       # so the test step reuses them (afm-tools turns on the engine's debug
@@ -119,7 +119,9 @@ jobs:
             engine: -p afm-engine -p afm-ai --features afm-engine/debug
     name: test (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    # worlds-shared builds the full-size world on its own (3 hours and more on a
+    # slow machine): 240 minutes cut it off in 2 of 4 nightly runs.
+    timeout-minutes: ${{ matrix.part == 'worlds-shared' && 350 || 240 }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.100.1

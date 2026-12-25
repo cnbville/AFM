@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::views::date_text;
 use crate::{Game, Reply};
 
+pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
@@ -310,7 +311,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_room" => Ok(room(w)),
         "people_rules" => Ok(rules(w)),
         "people_rules_set" => rules_set(w, args),
-        // A man you suspended indefinitely, back before his court day.
+        // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
@@ -868,6 +869,7 @@ fn agenda(w: &World) -> Value {
         "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
+        "waitingOn": holds::waiting(w),
         "recent": recent,
         "goals": goals,
         "promises": promises,
@@ -900,34 +902,46 @@ fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
     (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
 }
 
-/// The plans you told your players here (`folk::plans`), one man's or all,
+/// The plans you told your people here (`folk::plans`), one man's or all,
 /// newest first: what he counts on, your words, and where it stands or how
-/// it ended. A plan about something nobody can hold you to shows only on
-/// his own page, as what you told him.
+/// it ended. One you told a room is one row for all who count on it, and a
+/// recruit's waits until he is on your team. A plan about something nobody
+/// can hold you to shows only on his own page, as what you told him.
 fn plans(w: &World, him: Option<u32>) -> Vec<Value> {
-    use folk::plans::End;
+    use folk::plans::{End, Plan};
     let here = Team::seat(w);
-    let shown = |x: &&folk::plans::Plan| {
+    let shown = |x: &&Plan| {
         Some(x.team) == here
-            && him.map_or(x.what.is_some(), |id| x.to == id)
+            && him.map_or(x.what.is_some() || x.heard.is_some(), |id| x.to == id)
             && !matches!(x.end, Some((End::Closed, _)))
     };
-    w.folk
-        .plans
-        .iter()
-        .rev()
-        .filter(shown)
-        .map(|x| {
+    let mut rows: Vec<(&Plan, usize)> = Vec::new();
+    for x in w.folk.plans.iter().rev().filter(shown) {
+        let same =
+            |y: &&mut (&Plan, usize)| him.is_none() && x.room && y.0.room && y.0.day == x.day && y.0.words == x.words;
+        match rows.iter_mut().find(same) {
+            Some(r) => r.1 += 1,
+            None => rows.push((x, 1)),
+        }
+    }
+    rows.into_iter()
+        .map(|(x, men)| {
             let (key, name) = match (x.end.map(|e| e.0), folk::plans::state(w, x)) {
                 (Some(End::Done), _) => ("kept", "Happened"),
                 (Some(End::Changed), _) => ("closed", "You changed it"),
                 (Some(_), _) => ("broken", "Didn't happen"),
                 (None, Some(s)) => (s.key(), s.name()),
+                (None, None) if x.heard.is_some() => ("closed", "Once he's here"),
                 (None, None) => ("closed", "Told him"),
             };
-            let i = folk::person(w, x.to);
+            let who = match (men, x.coach) {
+                (2.., _) => Some(format!("{men} of your men")),
+                (_, Some(c)) => Some(folk::coach_link(w, c)),
+                _ => folk::person(w, x.to).map(|i| folk::player_link(w, i)),
+            };
             json!({
-                "who": i.map(|i| folk::player_link(w, i)),
+                "who": who,
+                "men": men,
                 "what": x.what.as_deref().map(folk::plans::about),
                 "words": folk::plain(&x.words),
                 "made": date_text(x.day),
@@ -1083,12 +1097,13 @@ fn player(w: &World, id: u32) -> Reply {
         .filter_map(|(o, words)| folk::person(w, o).map(|j| json!({ "link": folk::player_link(w, j), "words": words })))
         .collect();
     let line = w.folk.lines.iter().find(|x| x.0 == id).map(|x| x.1.words());
-    let out = w
-        .folk
-        .out
-        .iter()
-        .find(|x| x.0 == id && x.1 >= w.today)
-        .map(|x| format!("{} (through {})", x.2, date_text(x.1)));
+    let out =
+        w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today).map(|x| match folk::arrests::open_ended(w, id, &x.2) {
+            // No last day: what ends it, unless the words say so themselves.
+            Some(_) if x.2 == folk::arrests::HELD => x.2.clone(),
+            Some(until) => format!("{}, {until}", x.2),
+            None => format!("{} (through {})", x.2, date_text(x.1)),
+        });
     // Your word to him, each with where it stands (sanity check J5).
     let promises: Vec<Value> = w
         .folk
@@ -1146,6 +1161,8 @@ fn player(w: &World, id: u32) -> Reply {
         "plans": plans(w, Some(id)),
         // Your staff's sense of what's on his mind, only for your own players
         // (what your position coach would tell you).
+        // What he holds, and what he has asked for or remembers.
+        "stand": if mine { holds::player(w, id) } else { Value::Null },
         "staffSays": if mine { Some(upper_first(&worry)) } else { None },
         "ear": ear,
         // His bonds with his coaches (coach and player bonds): yours with
@@ -1230,7 +1247,7 @@ fn rules(w: &World) -> Value {
         .take(60)
         .map(|r| {
             let (rule, held) = match r.over {
-                Broke::Rule(kind) => (kind.name().to_string(), 0),
+                Broke::Rule { kind, held } => (kind.name().to_string(), held),
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
@@ -1264,7 +1281,7 @@ fn rules(w: &World) -> Value {
             // Your men only: a league's sit goes with a man who left
             // (sanity check J4); one in the portal is still yours, marked.
             folk::person(w, x.0).filter(|&i| folk::leaving::on_books(w, i, team)).map(|i| {
-                let until = folk::arrests::open_ended(w, &x.2);
+                let until = folk::arrests::open_ended(w, x.0, &x.2);
                 // A man held for your ruling: the meeting to rule in.
                 let scene = w.folk.scenes.iter().find(|s| s.a == x.0 as u64 && folk::arrests::is_held(w, s));
                 json!({
@@ -1453,6 +1470,7 @@ fn boss_page(w: &World) -> Value {
         "meetings": meetings,
         "others": others,
         "canRequest": can,
+        "stand": holds::you(w),
         "deal": crate::lane_frontoffice::your_deal::door_json(w),
     })
 }
@@ -1739,12 +1757,19 @@ fn plan_move(w: &World, c: usize) -> Value {
 
 /// Why no staff could hire coach `c` today, if none could.
 fn no_hire(w: &World, c: usize) -> Option<String> {
+    use afm_engine::world::staff::teachers;
     let co = w.coaches.get(c)?;
     if co.retired {
+        if let Some(now) = teachers::now(co) {
+            return Some(format!("He is done coaching. {now}."));
+        }
         return Some("He has retired from coaching.".into());
     }
     if co.age > 70 {
         return Some("He's past 70 and isn't looking for a new job.".into());
+    }
+    if teachers::teaching(w, c) {
+        return Some("He gave up coaching to teach and isn't ready to come back.".into());
     }
     let y = co.show_cause.filter(|&y| y >= w.year)?;
     Some(format!("He has a show-cause penalty through {y}."))

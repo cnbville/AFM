@@ -574,7 +574,12 @@ fn a_go_between_leaves_no_record_and_his_call_proves_nothing_of_the_staff() {
     let half = case::sure(&w, k);
     assert!(half > 0.3 && half < 0.6, "through the collective: {half}");
     // The man who did it.
-    let k = inf::act(&mut w, through);
+    let k = inf::act(&mut w, through.clone());
     knowers::lead(&mut w, k, Channel::Knower, Some((Party::Coach(h), Part::Did)));
     assert!(case::sure(&w, k) >= 0.75);
+    // The college sports law binds agents: his word counts as a booster's.
+    w.act_signed = Some(w.today);
+    let k = inf::act(&mut w, through);
+    knowers::lead(&mut w, k, Channel::Knower, Some((player, Part::Gained)));
+    assert_eq!(case::sure(&w, k), half);
 }

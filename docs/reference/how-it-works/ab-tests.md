@@ -1,6 +1,6 @@
 # A/B tests: how it works today
 
-Checked against main at bafba04 on 2026-12-21 (the drafted lens, thread "Size body leans on drafted men").
+Checked against main at 6bcdfd35 on 2026-12-25 (two men head to head, thread "Compare two players in simulations").
 
 `ab_check` changes one thing for every man at a position and plays the same games on the same seeds in every arm (`crates/afm-tools/src/ab/`, `bin/ab_check.rs`; the plan in the project folder's `afm/ab-tests/plan.md`). Paths are relative to `crates/afm-tools/src/` unless they start with `crates/`, `data/` or `docs/`.
 
@@ -15,6 +15,10 @@ Checked against main at bafba04 on 2026-12-21 (the drafted lens, thread "Size bo
 - Why match on overall and check against the same slot? A drafted man's overall is where the draft placed him; `bench_check` reads both and they differ (a heavier linebacker at the same slot benches 1.42 reps more a 10 lb, at the same overall 1.12), so a fit is sized on the slot, as the real is held.
 - How sure is an as-recruited row? Its band holds only the games. A group is a few dozen men drawn once, so the men themselves move a row too: run it again with `AFM_AB_DRAFT_SEED=2` (other classes), and read a row that moves past its band between drafts as the men, not the body.
 - How long does the drafted lens take? About 12 minutes on 4 cores to grow its classes, once a run; `AFM_AB_DRAFTED=<file>` keeps them for the next run with the same classes and draft (delete it after any change to the player draw).
+
+## Two men head to head
+
+`ab_check vs <level> <position> <A> <B> [games] [seed]` (`ab/duo.rs`) sets several things at once on each team's starter at the position, once as player A and once as player B, and plays both on the same games. A and B are comma lists: a rating (`speed=85`, `strength+10`), a body number or drill (`weight=250`, `height=6-4`, `forty=4.55`; NFL numbers, read at his level below the NFL), or a habit (`tend:scramble=16`). What isn't named stays the league's own man, so an empty list is him. The starter is held at the top of his team's order, so a weaker man isn't benched. The rows are the ones the position's own tests read.
 
 ## Where the knobs are
 

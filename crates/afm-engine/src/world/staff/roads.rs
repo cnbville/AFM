@@ -61,11 +61,12 @@ pub fn words(w: &World, c: usize) -> Option<String> {
         return Some(format!("{} at {at}", crate::text::upper_first(j.post.name())));
     }
     if co.retired {
-        return Some("Retired".into());
+        return Some(teachers::now(co).unwrap_or("Retired").into());
     }
     match co.away?.road {
         Road::Television(d) => Some(desk_words(d).into()),
         Road::YearOut => sitting_out(w, c).then(|| "Taking a year out".into()),
+        Road::Teaching => sitting_out(w, c).then(|| teachers::TEACHING.into()),
         Road::Retired => Some("Retired".into()),
     }
 }
@@ -199,8 +200,14 @@ pub(crate) fn after_firing(w: &mut World, c: usize, e: Employer) {
         Some(d) if u(2) < tv => Road::Television(d),
         _ => Road::YearOut,
     };
-    let years = 1 + (1..LONGEST).take_while(|&k| u(2 + k as u64) < LONGER).count() as i32;
-    w.coaches[c].away = Some(Away { road, since: w.today, back: cycle + years });
+    let back = cycle + seasons_out(|k| u(2 + k));
+    w.coaches[c].away = Some(Away { road, since: w.today, back });
+}
+
+/// How many seasons a man who sits out misses before he takes calls again
+/// (`LONGER`, `LONGEST`), on his own draws from the first on.
+pub(super) fn seasons_out(u: impl Fn(u64) -> f64) -> i32 {
+    1 + (1..LONGEST).take_while(|&k| u(k as u64) < LONGER).count() as i32
 }
 
 // ---------------------------------------------------------------------------
@@ -250,8 +257,8 @@ fn cost(w: &World, job: Job) -> f64 {
 /// The recruits committed to a program who haven't signed: a head coach's
 /// leaving can reopen them (`recruiting::decommit_after_firing`).
 pub fn unsigned(w: &World, p: usize) -> usize {
-    let high = |x: &&crate::world::Person| x.stage == crate::world::Stage::HighSchool && x.cal.signed.is_none();
-    w.people.iter().filter(high).filter(|x| x.cal.commit.is_some_and(|c| c.0 == p)).count()
+    let high = |x: &crate::world::Person| x.stage == crate::world::Stage::HighSchool && x.cal.signed.is_none();
+    w.kept_commits(&[p]).into_iter().filter(|&i| high(&w.people[i])).count()
 }
 
 /// Resigns from your job today.

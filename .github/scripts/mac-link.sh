@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# The last step of compiling the Mac app, on a Mac: links what mac-compile.sh
+# packed, with the command the compiler wrote.
+#
+#   bash .github/scripts/mac-link.sh <pack.tar.zst> <program to make>
+set -euo pipefail
+pack=$1
+mkdir -p "$(dirname "$2")"
+made=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
+at=$(mktemp -d)
+zstd -q -d -c "$pack" | tar -C "$at" -x
+cd "$at"
+args=()
+while IFS= read -r w; do args+=("$w"); done <args
+cc "${args[@]}" -o "$made"
+# What the compiler does after linking a release build, with its own tool
+# (which finds its library only when told where the compiler lives).
+rust=$(rustc --print sysroot)
+DYLD_FALLBACK_LIBRARY_PATH="$rust/lib" \
+  "$rust/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-objcopy" --strip-debug "$made"
+cd /
+rm -rf "$at"
+file "$made"
+otool -L "$made"

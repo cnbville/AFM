@@ -731,7 +731,17 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
         if c.out_weeks > 0 {
             return format!("Injured, {} wk", c.out_weeks);
         }
-        return hurt.unwrap_or_else(|| s.to_string());
+        if let Some(h) = hurt {
+            return h;
+        }
+        // Held out by the league, his club or your ruling.
+        if let Some(i) = person_index(w, p.player.id)
+            && let Some(o) = afm_engine::world::availability::out(w, i)
+        {
+            return afm_engine::world::folk::offfield::status(w, p.player.id)
+                .unwrap_or_else(|| afm_engine::text::upper_first(&o.why));
+        }
+        return s.to_string();
     }
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);
@@ -1029,6 +1039,15 @@ pub(crate) fn your_date(w: &World, e: &afm_engine::calendar::Event) -> bool {
 /// card's next date): your next game or the playoff round you wait for, the
 /// big ones that matter to you and the days at your level Continue stops on.
 pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
+    let row = |(d, text): (Date, String)| json!({ "date": date_text(d), "in": w.today.days_to(d), "text": text });
+    // Out of work, the days that count are your job hunt's; with none of
+    // them set, football's big days.
+    if w.career.is_some() && w.seat_team().is_none() {
+        let hunt = afm_engine::world::front_office::market::hunt_days(w);
+        if !hunt.is_empty() {
+            return hunt.into_iter().take(n).map(row).collect();
+        }
+    }
     let mut v: Vec<(Date, String)> = w
         .calendar
         .events
@@ -1045,10 +1064,7 @@ pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
         }
     }
     v.sort_by_key(|x| x.0);
-    let mut v: Vec<Value> = v
-        .into_iter()
-        .map(|(d, text)| json!({ "date": date_text(d), "in": w.today.days_to(d), "text": text }))
-        .collect();
+    let mut v: Vec<Value> = v.into_iter().map(row).collect();
     if let Some((date, days, text)) = mine(w).and_then(|t| next_up(w, t)) {
         let at = v.iter().position(|e| e["in"].as_i64().is_some_and(|d| d > days)).unwrap_or(v.len());
         v.insert(at, json!({ "date": date, "in": days, "text": text }));

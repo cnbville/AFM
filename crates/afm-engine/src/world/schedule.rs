@@ -148,6 +148,13 @@ pub struct Game {
     /// side, with the dollars. Last season's page reads it as booked.
     #[serde(default)]
     pub paid: Option<(u8, f32)>,
+    /// The storm that moved it or called it off (`storms`).
+    #[serde(default)]
+    pub storm: Option<super::storms::Storm>,
+    /// The night it began and its kickoff then, when lightning stopped it
+    /// and its rest is played on `date`.
+    #[serde(default)]
+    pub begun: Option<(Date, (u16, u16))>,
 }
 
 impl Game {
@@ -173,6 +180,8 @@ impl Game {
             line: None,
             attendance: 0,
             paid: None,
+            storm: None,
+            begun: None,
         }
     }
     pub fn involves(&self, p: usize) -> bool {

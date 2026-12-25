@@ -609,6 +609,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
                     kind: RuleKind::Curfew,
                     response: Response::Running,
                     star: false,
+                    held: 0,
                 });
                 println!(
                     "  [setup] you and the coach: {}",

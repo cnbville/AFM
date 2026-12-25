@@ -164,7 +164,7 @@ What it says:
 Each is its own engine lane (topic 6). None is built here; each waits for Cain's yes.
 
 1. A quarterback's play under pressure pays nothing (the Composure entry, now with the real numbers and Pocket Presence). Built 2026-12-11 (the QB under pressure lane), with the real numbers read again.
-2. A defensive back's hands pay almost nothing.
+2. A defensive back's hands pay almost nothing. Built 2026-12-25 (the catch point lane, `docs/match-engine.md`, "Who gets a hand on a thrown ball, and who holds it"): one team's corners and safeties 20 points better against 20 worse in all four hands ratings are worth 3.1 points a game (1.3 in the tables before), and a step in picks, read the way section 3 reads real ones, 0.24 for a corner and 0.17 for a safety (real 0.13 and 0.23). The tables read it at their next nightly measure.
 3. Weight only slows a man (2026-12-20: compared like for like, section 5).
 4. A back's speed pays two to four times real.
 5. Size pays where real play shows nothing (a quarterback's height, a receiver's arms and height).

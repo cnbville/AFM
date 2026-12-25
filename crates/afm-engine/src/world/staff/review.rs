@@ -71,9 +71,9 @@ pub const LEGACY_FLOOR: f64 = 0.5;
 pub const NFL_SHIFT: f64 = 0.75;
 /// The high schools' shift: sized on the full-size seed 661 world, so about
 /// 8% of the schools let their head coach go a year and, with the men who
-/// retire or move on, about 18% fill the job (real 15% to 23% by state,
-/// `hs_coach_changes.json`; proposed, not confirmed). Never size it on a
-/// small world: at scale 0.02 a state has a school or two a classification,
+/// leave on their own (`teachers`) or for another job, about 22% fill the
+/// job (real 15% to 24% by state, `hs_coach_changes.json`; proposed, not
+/// confirmed). Never size it on a small world: at scale 0.02 a state has a school or two a classification,
 /// so most win the state title every year and are never fired (it read 1.0
 /// there, twice the firings).
 pub const HS_SHIFT: f64 = 0.2;

@@ -286,9 +286,9 @@ pub fn cant_ask(w: &World) -> Option<String> {
     if w.career.as_ref().is_some_and(|c| c.deal.home.is_some()) {
         return Some("There is an offer on the table already.".into());
     }
-    if kept::unplayed(w) {
+    if let Some(season) = kept::unplayed(w) {
         return Some(format!(
-            "You haven't coached a game under your deal yet. {who} won't talk about a new one before you have."
+            "Your deal starts with the {season} season. {who} won't talk about a new one before you've coached a game in it."
         ));
     }
     if let Some(a) = w
@@ -562,11 +562,15 @@ pub fn worth(w: &World, t: &Table, p: &Package) -> Worth {
     let raised = july.max(here + 1);
     let pay = |season: i32| p.salary * step.powi((season - raised + 1).max(0));
     let left = pay(from) * f64::from(years - 1);
+    // The college sports law's cap on both buyouts, a year of the pay then.
+    let cap = |pay: f64, owed: f64| {
+        crate::world::sports_act::cap_years(w, t.employer).map_or(owed, |years| owed.min(years * pay))
+    };
     Worth {
         all: (from..=last).map(pay).sum(),
-        sure: p.salary * f64::from(years) * p.buyout,
-        fired: left * p.buyout,
-        leave: left * p.exit,
+        sure: cap(p.salary, p.salary * f64::from(years) * p.buyout),
+        fired: cap(pay(from), left * p.buyout),
+        leave: cap(pay(from), left * p.exit),
         bonuses: price::most(Team::from_employer(t.employer), &p.bonuses),
     }
 }

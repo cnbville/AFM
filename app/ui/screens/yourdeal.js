@@ -115,7 +115,7 @@ function ydRounds(x) {
 function ydJob(x) {
   const o = x.offer;
   if (!o) return "";
-  return `<section class="panel"><h2>The job</h2><p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}${[o.leaving, ...(o.owed || [])].filter(Boolean).map((t) => `<p class="sub">${esc(t)}</p>`).join("")}
+  return `<section class="panel"><h2>The job</h2><p>${esc(o.why)}</p>${o.starts ? `<p>${esc(o.starts)}</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}${[o.leaving, ...(o.owed || [])].filter(Boolean).map((t) => `<p class="sub">${esc(t)}</p>`).join("")}
     <div class="st-actions">${ydGo("jobpick", { index: x.k }, "What you'd walk into", "small glass")}</div></section>`;
 }
 function ydNoAgent(x) {
@@ -177,7 +177,8 @@ async function ydContract(y) {
   const b = c && c.bonuses;
   if (b && b.rows.length) {
     const state = (r) => (r.state === "paid" ? `<span class="st-pill good">Paid ${moneyFull(r.paid)}</span><small>${esc(r.on || "")}</small>` : r.state === "due" || r.state === "reached" ? `<span class="st-pill good">Reached</span><small>${r.state === "due" ? "The money is on its way." : "The bigger step pays."}</small>` : r.state === "gone" ? '<span class="muted">Out of reach</span>' : "Still open");
-    html += `<section class="panel"><h2>${b.season} bonuses <small>${b.usual ? "what this job usually pays" : "written in your deal"}</small></h2>${stTable('class="plain" data-key="yd-season"', '<tr><th class="l">For</th><th class="num">Pays</th><th class="l">This season</th><th class="l">This team lately</th></tr>', b.rows.map((r) => `<tr><td class="l wrap"><b>${esc(r.label)}</b>${r.rule ? `<small>${esc(r.rule)}</small>` : ""}</td><td class="num">${moneyFull(r.pays)}</td><td class="l wrap">${state(r)}</td><td class="l wrap">${esc(r.lately || "")}</td></tr>`).join(""), { text: true, sort: false, find: false, cols: false })}<p class="sub">Paid so far: ${moneyFull(b.paid)}. The season can pay ${moneyFull(b.most)} at most: a deep run pays its biggest step, not every step on the way.</p></section>`;
+    const came = b.most > b.paid ? `Paid so far: ${moneyFull(b.paid)}. The season can pay ${moneyFull(b.most)} at most: a deep run pays its biggest step, not every step on the way.` : b.paid ? `The season paid ${moneyFull(b.paid)}.` : "The season paid no bonus.";
+    html += `<section class="panel"><h2>${b.season} bonuses <small>${b.usual ? "what this job usually pays" : "written in your deal"}</small></h2>${stTable('class="plain" data-key="yd-season"', '<tr><th class="l">For</th><th class="num">Pays</th><th class="l">This season</th><th class="l">This team lately</th></tr>', b.rows.map((r) => `<tr><td class="l wrap"><b>${esc(r.label)}</b>${r.rule ? `<small>${esc(r.rule)}</small>` : ""}</td><td class="num">${moneyFull(r.pays)}</td><td class="l wrap">${state(r)}</td><td class="l wrap">${esc(r.lately || "")}</td></tr>`).join(""), { text: true, sort: false, find: false, cols: false })}<p class="sub">${came}</p></section>`;
   }
   if (c && c.agent) html += ydAgentCard(c.agent, '<div class="st-actions"><button class="st-btn small glass" data-act="yddrop">Let the agent go</button></div>');
   else if (list) html += ydAgentList(list);

@@ -5,13 +5,15 @@
 
 use super::legacy::seat;
 use super::nil::season_row;
+use crate::attributes::Attr;
 use crate::level_rating::PositionAligner;
 use crate::player::{DevelopmentEvent as Ev, Level, PlayingTime, SeasonRecord};
+use crate::positions::Position;
 use crate::world::folk::Team;
 use crate::world::pro::scouts;
 use crate::world::recruiting::{self, DraftRun};
 use crate::world::scouting::file::medical_truth;
-use crate::world::scouting::{med_news, public};
+use crate::world::scouting::{med_news, public, workouts};
 use crate::world::yours::Weight;
 use crate::world::{DraftRead, Stage, World};
 
@@ -236,4 +238,70 @@ fn an_undrafted_man_has_a_reason_and_his_coach_a_letter() {
     if w.people[liked].stage == Stage::Pro {
         assert!(line(liked).contains("signed with the"), "{body}");
     }
+}
+
+/// The public's boards move on published workouts, on what men ranked there
+/// usually run: a great day lifts a man, a poor one drops him, a usual one
+/// hardly shows, and a man who skips the combine waits for his pro day. The
+/// clubs' starting read stands.
+#[test]
+fn the_public_moves_on_workouts() {
+    let mut w = seat("nfl");
+    let year = w.year;
+    scouts::staff(&mut w, false, year);
+    let men: Vec<usize> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::Pro && p.player.position == Position::WR
+        })
+        .take(4)
+        .collect();
+    assert_eq!(men.len(), 4, "four receivers to borrow");
+    let (program, w_id) = (0, w.programs[0].id);
+    // The same body, on four testing days: the ratings behind the drills.
+    for (k, &i) in men.iter().enumerate() {
+        clean(&mut w, i, 8);
+        let p = &mut w.people[i];
+        p.stage = Stage::Declared;
+        p.pro = None;
+        p.college = Some(program);
+        p.cal.pro_position = None;
+        p.cal.combine_invite = true;
+        p.cal.draft_read = Some(DraftRead { grade: 80.0, score: 80.0 - 0.01 * k as f64, round: 2 });
+        let level = [99.0, 60.0, 99.0, 82.0][k];
+        for a in [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Jumping, Attr::Flexibility, Attr::LowerBody] {
+            p.player.attributes.set(a, level);
+        }
+        for c in &mut w.clubs {
+            c.roster.retain(|&x| x != i);
+        }
+    }
+    let [fast, slow, skipped, usual] = men[..] else { unreachable!() };
+    let id = |w: &World, i: usize| w.people[i].player.id;
+    w.scouting.predraft.choices.insert(id(&w, skipped), crate::world::scouting::predraft::SKIP_COMBINE);
+    let score = |w: &World, i: usize| public::public_score(w, i).unwrap() - w.people[i].cal.draft_read.unwrap().score;
+
+    w.today = w.dates.combine_end;
+    recruiting::combine(&mut w);
+    let (up, down, still) = (score(&w, fast), score(&w, slow), score(&w, usual));
+    assert!(up > 0.5 && down < -0.5, "{up} {down}");
+    assert!(still.abs() < up.min(-down), "a usual day moves a man less: {still}");
+    assert_eq!(score(&w, skipped), 0.0, "nothing to read yet");
+    let said = workouts::words(&w, id(&w, fast)).unwrap();
+    assert!(said.0 && said.1.contains("the combine"), "{}", said.1);
+    assert!(!workouts::words(&w, id(&w, slow)).unwrap().0);
+    let ranks = crate::world::scouting::board::public_ranks(&w);
+    assert!(ranks[&id(&w, fast)] < ranks[&id(&w, slow)]);
+    assert!(men.iter().all(|&i| w.people[i].cal.draft_read.unwrap().grade == 80.0), "December's read stands");
+
+    // His pro day comes out for him alone, and the talk cools by the draft.
+    let day = w.today.add(20);
+    w.today = day;
+    let first = *workouts::of(&w, id(&w, fast)).unwrap();
+    workouts::pro_day(&mut w, w_id, day);
+    assert_eq!(*workouts::of(&w, id(&w, fast)).unwrap(), first, "tested once");
+    assert!(workouts::of(&w, id(&w, skipped)).unwrap().pro_day && score(&w, skipped) > 0.5);
+    w.today = w.dates.draft[0].date;
+    let last = score(&w, fast);
+    assert!(last > 0.4 * up && last < up, "{up} settles to {last}");
 }

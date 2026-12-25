@@ -341,11 +341,16 @@ fn interview_over(w: &mut World, id: u32) {
     super::store::close(w, id);
 }
 
+/// The action that takes a man back from his suspension (the talks'
+/// `reinstate`).
+pub const BACK: &str = "reinstate";
+
 /// The meeting's own answer that a move you confirm in its talk is: letting
 /// the coach across go in his firing meeting or a holdover's, a second
 /// opinion or clearing him in the trainer's meeting about his injury, a
 /// punishment in a discipline meeting (sitting him a game for "suspended",
-/// the start for "benched", dismissal or release for "cut"). Only a pick the
+/// the start for "benched", dismissal or release for "cut"; telling him he's
+/// back lets him play on his arrest's or his court day's). Only a pick the
 /// meeting still offers, and only on the man the meeting is about. None
 /// leaves the move to run as it always has. Proposed, not confirmed.
 pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
@@ -365,6 +370,11 @@ pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
             (b, Decision::Suspended) if b < arrests::ARREST => &[503],
             (b, Decision::Benched) if b < arrests::ARREST => &[506],
             (b, Decision::Cut) if b < arrests::ARREST => &[505],
+            _ => &[],
+        },
+        (Kind::Discipline, Confirm::Action(a)) if a.key == BACK && a.about == Some(player) => match s.b {
+            arrests::ARREST => &[523],
+            arrests::COURT => &[530, 534, 533, 537],
             _ => &[],
         },
         _ => &[],

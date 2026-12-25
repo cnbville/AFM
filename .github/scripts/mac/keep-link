@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Stands where the Mac's linker would on the Linux machine that compiles the
+app (mac-compile.sh). Linking needs Apple's own libraries, which only a Mac
+may hold, so this copies every file the link reads into $MAC_LINK_DIR with the
+exact words of the command, and mac-link.sh runs them on a Mac. Only the app
+itself is linked for the Mac: build scripts and macros run here and use the
+machine's own linker."""
+
+import os
+import shutil
+import sys
+
+LISTS = ("-Wl,-exported_symbols_list,", "-Wl,-force_load,")
+
+
+def words(argv):
+    """The command's words, a long command's read out of its @file."""
+    for w in argv:
+        if w.startswith("@") and os.path.isfile(w[1:]):
+            with open(w[1:], encoding="utf-8") as f:
+                for line in f.read().splitlines():
+                    yield line.replace("\\ ", " ").replace("\\\\", "\\")
+        else:
+            yield w
+
+
+def main():
+    to = os.environ["MAC_LINK_DIR"]
+    if os.path.exists(os.path.join(to, "args")):
+        sys.exit(f"{to} already holds a link: a second program for the Mac?")
+    os.makedirs(os.path.join(to, "in"))
+    kept, made, n = [], None, 0
+    argv = iter(list(words(sys.argv[1:])))
+    for w in argv:
+        if w == "-o":
+            made = next(argv)
+            continue
+        if w == "-L":
+            next(argv)
+            continue
+        if w == "-isysroot":
+            next(argv)  # the Mac finds its own
+            continue
+        if w.startswith("-L"):
+            continue  # folders of this machine; every library here is a file
+        lead = next((x for x in LISTS if w.startswith(x)), "")
+        path = w[len(lead) :]
+        if os.path.isfile(path):
+            name = f"in/{n:05}-{os.path.basename(path)}"
+            n += 1
+            shutil.copyfile(path, os.path.join(to, name))
+            kept.append(lead + name)
+        elif path.startswith("/"):
+            sys.exit(f"the link names a file that isn't here: {w}")
+        else:
+            kept.append(w)
+    if made is None:
+        sys.exit("the link names no program to make")
+    with open(os.path.join(to, "args"), "w", encoding="utf-8") as f:
+        f.write("\n".join(kept) + "\n")
+    # Something for the compiler to find where the program would be.
+    with open(made, "wb") as f:
+        f.write(b"linked on the Mac\n")
+
+
+main()

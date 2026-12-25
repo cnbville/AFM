@@ -1100,8 +1100,13 @@ fn round_fee(x: f64) -> f32 {
 
 /// Fills the books once for a world from before them, or from before the
 /// real schools' published lists (`to_publish`), so a career sees the
-/// seasons ahead.
+/// seasons ahead. A world saved on the night the year turned waits for its
+/// own first morning (`clock::year_start`), which fills them once the new
+/// season's leagues stand.
 pub fn ensure(w: &mut World) {
+    if w.college.as_ref().is_some_and(|c| c.year < w.year) {
+        return;
+    }
     if (w.deals.is_empty() || to_publish(w)) && w.programs.iter().any(|p| p.division == Division::FBS) {
         top_up(w);
     }

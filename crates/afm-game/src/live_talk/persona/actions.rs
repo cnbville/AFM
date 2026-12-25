@@ -21,23 +21,27 @@
 //! as kept. Sizes and wording are proposed, not confirmed.
 
 use afm_engine::attributes::Attr;
+use afm_engine::calendar::date_words;
 use afm_engine::craft::{Craft, Point};
 use afm_engine::positions::Position;
 use afm_engine::progression as pg;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
+use afm_engine::world::folk::persona::talk::dates::Dated;
+use afm_engine::world::folk::persona::talk::wrap;
 use afm_engine::world::folk::persona::terms::{Decision, Request};
-use afm_engine::world::folk::{self as folk, talks};
+use afm_engine::world::folk::{self as folk, arrests, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
 use serde_json::{Value, json};
 
 use super::{EarKeys, EarReply};
 use crate::Game;
+use crate::lane_frontoffice::dates as desk_dates;
 use crate::lane_training::projects;
 
 /// Every action the ear may name with `do`, and what it means.
-pub const ROWS: [(&str, &str); 22] = [
+pub const ROWS: [(&str, &str); 23] = [
     ("skill_project", "start a skill project for a player of the coach's (value: the skill, from the actions list)"),
     ("end_skill_project", "end a player's skill project"),
     ("body_project", "start a body project for a player (value: strength or speed)"),
@@ -50,6 +54,10 @@ pub const ROWS: [(&str, &str); 22] = [
     ("reserve", "put a hurt player on injured reserve"),
     ("reserve_back", "bring a player back from injured reserve"),
     ("scholarship", "put a walk-on on scholarship"),
+    (
+        "reinstate",
+        "take a player back from a suspension, his suspension over and him with the team again today (never a wish or a condition: \"you'll be back if\")",
+    ),
     ("block", "put a pro on the trading block"),
     ("off_block", "take a pro off the trading block"),
     ("trade_yes", "let the agent of a pro who asked for a trade find one"),
@@ -245,8 +253,13 @@ fn name_of(w: &World, id: u32) -> String {
 /// action, or why it can't run.
 pub fn check(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, across: bool) -> Result<Action, String> {
     let mut a = check_plain(w, key, about, value, across)?;
-    // A move in the world says on the card what it does and costs, in the
-    // big actions' words, since the card is its one confirm (lane A1).
+    consequences(w, &mut a);
+    Ok(a)
+}
+
+/// A move in the world says on the card what it does and costs, in the big
+/// actions' words, since the card is its one confirm (lane A1).
+fn consequences(w: &World, a: &mut Action) {
     for (cmd, args) in &a.steps {
         if let Some((_, s)) = crate::big::consequence(w, cmd, args) {
             for part in [&s.what, &s.cost, &s.back].into_iter().filter(|x| !x.is_empty()) {
@@ -255,7 +268,34 @@ pub fn check(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, acr
             }
         }
     }
-    Ok(a)
+}
+
+/// The day your line put on a recruit's offer (exploding offers,
+/// `talk::dates`): the button in his file, waiting on your confirm. A day on
+/// an offer you make in the same line goes with that offer
+/// (`dates::with_offer`), so it brings no card of its own.
+pub fn dated(w: &World, him: Option<Them>, t: &mut Turn) {
+    let (Some(Them::Player(id)), Some(d)) = (him, t.dated) else { return };
+    let Some(i) = folk::person(w, id) else { return };
+    let name = folk::plain(&w.people[i].name);
+    let (card, cmd, args) = match d {
+        Dated::With(_) => return,
+        Dated::Set(by, ask) => (
+            format!("Give {name} until {} to commit?", date_words(by)),
+            "recruit_date_set",
+            desk_dates::set_args(id, by, &ask),
+        ),
+        Dated::Move(by) => (
+            format!("Give {name} until {} instead?", date_words(by)),
+            "recruit_date_more",
+            json!({ "id": id, "date": by.0 }),
+        ),
+        Dated::Stand => (format!("Hold {name} to the day you gave?"), "recruit_date_stand", json!({ "id": id })),
+    };
+    let mut a = Action { key: "date".into(), about: Some(id), card, steps: vec![(cmd.into(), args)], word: None };
+    consequences(w, &mut a);
+    t.settled.push(format!("open: {}", card_short(&a.card)));
+    t.confirm.push(Confirm::Action(a));
 }
 
 fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, across: bool) -> Result<Action, String> {
@@ -391,6 +431,14 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
                 one("set_depth", json!({ "pos": pos.name(), "ids": order })),
                 None,
             ))
+        }
+        wrap::BACK => {
+            // In the meeting that rules on him it is that meeting's answer
+            // (`wrap::own_answer`); anywhere else it lifts the suspension.
+            if !arrests::in_ruling(w, id) {
+                arrests::can_return(w, id)?;
+            }
+            Ok(act(format!("Take {name} back?"), one("people_reinstate", json!({ "id": id })), None))
         }
         _ => {
             let (cmd, args) = from_moves(w, id, key, value).ok_or_else(|| why_not(w, id, key))?;
@@ -638,6 +686,9 @@ pub fn card_lines(w: &World, keys: &EarKeys) -> Vec<String> {
         }
         if w.seat_game_depth().is_some_and(|d| d.iter().any(|(_, v)| v.contains(&id))) {
             can.push("depth".into());
+        }
+        if check_plain(w, wrap::BACK, Some((id, i)), "", false).is_ok() {
+            can.push(wrap::BACK.into());
         }
         for key in [
             "redshirt",

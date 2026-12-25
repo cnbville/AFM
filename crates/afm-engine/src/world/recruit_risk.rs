@@ -416,6 +416,7 @@ fn pull(w: &mut World, d: Date, i: usize, from: &[usize], broken: bool, why: &Wh
         p.note(format!("At {age} {s} ended his commitment {after}."));
     }
     w.log.offers_pulled += open.len() as u32;
+    super::deadlines::offers_ended(w, id, from, d);
     if let (Some(j), Some(s)) = (own, school) {
         w.log.decommits += 1;
         w.log.commits_dropped += 1;

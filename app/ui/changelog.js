@@ -17,6 +17,50 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1390", date: "25 Dec", title: "A saved world carries on the same, and three more full-size world checks fixed and 1 more",
+    notes: [
+      "You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.",
+      "A coach's page shows who needs whom more, what speaks for him and against him, your promises to him and what's still open between you.",
+      "A player's People tab shows the same: his place, the market for him and how you left your last talks.",
+      "Your boss's page and your contract show what holds your job and what puts it at risk, in plain words.",
+      "One list of what you're waiting on: offers out, questions asked, coaches thinking it over, and when each answer comes.",
+      "A college player's School tab shows his last term, his hours and whether he's on course to stay eligible.",
+    ],
+  },
+  {
+    v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 16 more",
+    notes: [
+      "You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right.",
+      "On a live call and on your call sheet, leave an option to your quarterback's read or order the give, the keep or the pitch.",
+      "The play log and the film room show the man he read, what that man did and whether the read was right.",
+      "When an option team is next, your staff shows who has the dive, the quarterback and the pitch, and who may leave his job.",
+      "The scouting report on an option team opens with where the ball goes and how well their quarterback reads it.",
+      "The flexbone is on your call sheet, your identity page and your answers for the week.",
+    ],
+  },
+  {
+    v: "0.2.1379", date: "25 Dec", title: "Signing day keeps its class page and 27 more",
+    notes: [
+      "High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.",
+      "Texas has about one in six of the country's high school players, twice as many as before.",
+      "A Texas program carries about 140 boys, one in Pennsylvania or New York about 50.",
+      "The best recruits still come from each state at their real rate: the extra Texans are mostly ordinary players.",
+      "Your save picks this up with each new class of freshmen, so its high schools fill in over four years. A new world has it from day one.",
+      "NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay.",
+    ],
+  },
+  {
+    v: "0.2.1349", date: "25 Dec", title: "Army, Navy and Air Force run the option and 8 more",
+    notes: [
+      "When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot.",
+      "A yes to a new position now counts in every one-on-one, in high school, college and the NFL.",
+      "Once he agrees, you can put the move on his practice plan right from the talk.",
+      "If he says no later, or you promise him he stays, his yes is gone and you need to ask again.",
+      "The practice plan now warns you before a new position breaks a promise you made him.",
+      "Your boss now asks for a fair number of eligible players, based on your level and the size of your roster.",
+    ],
+  },
+  {
     v: "0.2.1338", date: "25 Dec", title: "Let college and high school injuries need surgery and 40 more",
     notes: [
       "Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide.",

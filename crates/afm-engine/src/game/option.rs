@@ -18,14 +18,16 @@
 
 use super::fouls::Fouls;
 use super::geom::{DT, V2, mid, v2};
-use super::playbook::{ORole, RunConcept};
+use super::playbook::{ORole, PlayKind, RunConcept};
+use super::rules::{TRAIT_STEP, trait_norm};
 use super::scrimmage::{MESH_HOLD, READ_CRASH_LEGS, READ_SHOW, Snap, mesh_sell};
 use super::sim::{Foul, FoulKind, MAX_AGENTS, Sim, TRY_GAP, ramp};
 use crate::attributes::Attr;
+use crate::player::Level;
 use crate::rng::clamp;
 
 /// The part of the option a defender has.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Duty {
     /// The fullback's dive.
     Dive,
@@ -33,6 +35,161 @@ pub enum Duty {
     Keeper,
     /// The pitch man.
     Pitch,
+}
+
+/// What the quarterback does with the ball on an option (lane OP3): what an
+/// order from the sideline tells him to do, and what he did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Order {
+    Give,
+    Keep,
+    Pitch,
+}
+
+impl Order {
+    pub const ALL: [Order; 3] = [Order::Give, Order::Keep, Order::Pitch];
+    pub fn name(self) -> &'static str {
+        ["give", "keep", "pitch"][self as usize]
+    }
+    pub fn of(name: &str) -> Option<Order> {
+        Order::ALL.into_iter().find(|o| o.name() == name)
+    }
+}
+
+/// What a caller can order on a run the quarterback reads (none on a run he
+/// doesn't): the triple option has all three, the midline and the zone read
+/// no pitch, the speed option no give.
+pub fn orders(rc: RunConcept) -> &'static [Order] {
+    match rc {
+        RunConcept::TripleOption => &Order::ALL,
+        RunConcept::Midline | RunConcept::ZoneRead => &[Order::Give, Order::Keep],
+        RunConcept::SpeedOption => &[Order::Keep, Order::Pitch],
+        _ => &[],
+    }
+}
+
+/// A man the quarterback read on an option, and what he did about him.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ReadMan {
+    pub id: u32,
+    /// What the man took: the dive (the back), the quarterback or the pitch.
+    pub took: Duty,
+    /// What the quarterback did with the ball on him.
+    pub did: Order,
+    /// Whether that was the right answer to what he took. On an order it is
+    /// what the read would have said.
+    pub right: bool,
+    /// When, in seconds after the snap.
+    pub at: f32,
+}
+
+/// An option as it was read (lane OP3): kept on the play for the play log
+/// and the 2D view. Only a record: the reads are made in `keeps`,
+/// `pitch_read` and `scrimmage`'s own two.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct OptionRead {
+    pub play: RunConcept,
+    /// The caller's order (None: he read it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<Order>,
+    /// The man read at the mesh; None when a block or a fall took him out
+    /// of it, and on the speed option, which has no mesh.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<ReadMan>,
+    /// The man read for the pitch; None when it never came to that read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second: Option<ReadMan>,
+    /// Where the ball went in the end.
+    pub went: Order,
+}
+
+impl OptionRead {
+    /// The reads he made, in order.
+    pub fn reads(&self) -> impl Iterator<Item = &ReadMan> {
+        self.first.iter().chain(self.second.iter())
+    }
+    /// Whether he read it right: None when there was nobody to read or the
+    /// ball went where it was ordered.
+    pub fn right(&self) -> Option<bool> {
+        if self.order.is_some() {
+            return None;
+        }
+        self.reads().map(|r| r.right).reduce(|a, b| a && b)
+    }
+    /// The read in words: who he read, what the man did and whether the
+    /// quarterback was right (`name`: a player's name from his id).
+    pub fn words(&self, name: impl Fn(u32) -> String) -> String {
+        let back = if self.play == RunConcept::ZoneRead { "the back" } else { "the dive" };
+        let took = |d: Duty| match d {
+            Duty::Dive => format!("took {back}"),
+            Duty::Keeper => "took the quarterback".to_string(),
+            Duty::Pitch => "took the pitch".to_string(),
+        };
+        let did = |o: Order| match o {
+            Order::Give => "gave it",
+            Order::Keep => "kept it",
+            Order::Pitch => "pitched it",
+        };
+        let should = |m: &ReadMan, first: bool| match (m.took, first) {
+            (Duty::Dive, _) => "a keep",
+            (_, true) => "a give",
+            (Duty::Pitch, false) => "a keep",
+            (_, false) => "a pitch",
+        };
+        if let Some(o) = self.order {
+            let mut w = format!("Ordered {}: he read nobody.", o.name());
+            for (m, first) in self.first.iter().map(|m| (m, true)).chain(self.second.iter().map(|m| (m, false))) {
+                w.push_str(&format!(" {} {}, so the read was {}.", name(m.id), took(m.took), should(m, first)));
+            }
+            return w;
+        }
+        let mut w = String::new();
+        if let Some(m) = &self.first {
+            w = format!("He read {}, who {}, and {}: ", name(m.id), took(m.took), did(m.did));
+            w.push_str(if m.right { "the right read." } else { "the wrong read." });
+        } else if self.play != RunConcept::SpeedOption {
+            w = format!("The man he reads was blocked, so he {}.", did(self.went));
+        }
+        if let Some(m) = &self.second {
+            if !w.is_empty() {
+                w.push(' ');
+            }
+            w.push_str(&format!(
+                "{} {}, who {}, and {}: ",
+                if self.first.is_some() { "Then he read" } else { "He read" },
+                name(m.id),
+                took(m.took),
+                did(m.did)
+            ));
+            w.push_str(if m.right { "the right read." } else { "the wrong read." });
+        } else if self.went != Order::Give && orders(self.play).contains(&Order::Pitch) {
+            if !w.is_empty() {
+                w.push(' ');
+            }
+            w.push_str(if self.went == Order::Pitch {
+                "Nobody was left to read outside, so he pitched it."
+            } else {
+                "He turned up before a pitch read."
+            });
+        }
+        w
+    }
+}
+
+/// Keeps the read at the mesh (`first`) or for the pitch on the play.
+pub(super) fn note(sim: &mut Sim, s: &Snap, first: bool, did: Order, man: Option<(usize, Duty, bool)>) {
+    let PlayKind::Run(play) = s.call.kind else { return };
+    let at = sim.t as f32;
+    let man = man.map(|(k, took, right)| ReadMan { id: sim.agents[k].id, took, did, right, at });
+    let n = sim.notes.option.get_or_insert_with(|| {
+        Box::new(OptionRead { play, order: s.call.ordered(), first: None, second: None, went: did })
+    });
+    n.went = did;
+    if first {
+        n.first = man;
+    } else {
+        n.second = man;
+    }
 }
 
 /// How an option staff plays it (option offense OP2): the share of its
@@ -94,6 +251,9 @@ const SEE_PITCH: f64 = 0.2;
 /// and how near any free man forces it.
 const PITCH_READ: f64 = 3.5;
 const PITCH_FORCED: f64 = 2.4;
+/// How far outside the quarterback (yards) the pitch man must be for an
+/// ordered pitch (lane OP3).
+pub(super) const PITCH_WIDE: f64 = 2.5;
 /// The share of his top speed he runs at the second man with.
 const ATTACK: f64 = 0.85;
 /// The quarterback's chance to read either man right before his mind for
@@ -106,6 +266,55 @@ const READ_MIND: f64 = 0.005;
 /// where he stands.
 const FAKE_HIT: f64 = 0.5;
 const SIT: (f64, f64) = (0.2, 0.8);
+
+/// The speed option ordered pitched (lane OP3): he strings it out along the
+/// line at this share of his top speed, this far (yards) behind it, so the
+/// back, who starts on the far side of him, gets outside for the pitch. Left
+/// to read it he runs for the corner at full speed and outruns his pitch
+/// man (4 of 296 pitched). Proposed, not confirmed.
+const STRING: f64 = 0.6;
+const STRING_DEPTH: f64 = 2.5;
+
+pub(super) fn string_out(sim: &mut Sim, qb: usize, dir: f64) {
+    let q = sim.agents[qb].pos;
+    let to = v2((sim.los - STRING_DEPTH).max(q.x), q.y + 5.0 * dir) - q;
+    let vm = sim.agents[qb].vmax * STRING;
+    sim.steer(qb, to.norm().scale(vm));
+}
+
+/// Where the pitch man runs on that play: his spot outside the quarterback
+/// as it will be when he gets there. A man sent to the spot itself slows as
+/// he nears it and trails a quarterback on the move by about 1.8 yards of
+/// the 4.5, never far enough outside to take a pitch.
+const PITCH_LEAD: f64 = 0.45;
+
+pub(super) fn pitch_lead(sim: &Sim, qb: usize, dir: f64) -> V2 {
+    let q = &sim.agents[qb];
+    v2(q.pos.x - 1.5, q.pos.y + 4.5 * dir) + q.vel.scale(PITCH_LEAD)
+}
+
+/// How often a defender loses his job on one option snap: his Discipline on
+/// the 20 scale, his Play Recognition over his level's typical starter, how
+/// well he knows his front's rules (0-1) and his week's prep.
+fn lost(discipline: f64, read: f64, know: f64, prep: f64) -> f64 {
+    let lost = (LOST - LOST_DISCIPLINE * (discipline - 10.0) - LOST_READ * read + LOST_KNOW * (0.9 - know)) * prep;
+    clamp(lost, 0.01, 0.4)
+}
+
+/// How often this man would lose his job on one option snap, for your
+/// staff's week (lane OP3): his Discipline and Play Recognition as somebody
+/// reads them, the rest his own.
+pub fn loses_job(gp: &super::roster::GamePlayer, level: Level, discipline: f64, recognition: f64) -> f64 {
+    let d20 = clamp(10.0 + (discipline - trait_norm(level, Attr::Discipline)) / TRAIT_STEP, 1.0, 20.0);
+    let typ = super::synthetic::typical_starter(level, gp.position, Attr::PlayRecognition);
+    lost(d20, recognition - typ, gp.know[super::playbook::Family::Front as usize] as f64, gp.prep as f64)
+}
+
+/// Whether a run is the option itself: a man read for the dive or the
+/// pitch. The zone read is most teams' everyday run and isn't.
+pub fn is_option(rc: RunConcept) -> bool {
+    matches!(rc, RunConcept::TripleOption | RunConcept::Midline | RunConcept::SpeedOption)
+}
 
 /// The first man read: on the triple option the man on the line on or
 /// outside the end blocker's outside shoulder, on the midline the first
@@ -194,13 +403,11 @@ pub(super) fn set_up(
         let read = gp.a(Attr::PlayRecognition) - typ;
         let know = gp.know[super::playbook::Family::Front as usize] as f64;
         let prep = gp.prep as f64;
-        let lost = (LOST - LOST_DISCIPLINE * (sim.trait20(d, Attr::Discipline) - 10.0) - LOST_READ * read
-            + LOST_KNOW * (0.9 - know))
-            * prep;
+        let lost = lost(sim.trait20(d, Attr::Discipline), read, know, prep);
         let id = sim.agents[d].id;
         sim.agents[d].misfit = false;
         sim.notes.misfits.retain(|&m| m != id);
-        if sim.rng.chance(clamp(lost, 0.01, 0.4)) {
+        if sim.rng.chance(lost) {
             sim.notes.misfits.push(id);
             duty[d] = Some(match job {
                 // The dive is in his face: a man inside bites on it, and a
@@ -218,14 +425,23 @@ pub(super) fn set_up(
 
 /// The first read, at the mesh: whether he keeps it. He gives it unless
 /// the man he reads takes the dive; a sharp quarterback reads him right more
-/// often.
-pub(super) fn keeps(sim: &mut Sim, qb: usize) -> bool {
-    if sim.read_key.is_none_or(|k| sim.agents[k].engaged.is_some()) {
-        return false;
-    }
+/// often. On an order from the sideline (lane OP3) he reads nobody: the
+/// ball goes where he was told.
+pub(super) fn keeps(sim: &mut Sim, s: &Snap, qb: usize) -> bool {
+    let order = s.call.ordered();
     let on_dive = !sim.read_sit;
-    let right = sim.rng.chance(clamp(READ_RIGHT + READ_MIND * sim.agents[qb].a(Attr::Decisions), 0.5, 0.98));
-    right == on_dive
+    let key = sim.read_key.filter(|&k| sim.agents[k].engaged.is_none());
+    let keep = match (order, key) {
+        (Some(o), _) => o != Order::Give,
+        (None, None) => false,
+        (None, Some(_)) => {
+            let right = sim.rng.chance(clamp(READ_RIGHT + READ_MIND * sim.agents[qb].a(Attr::Decisions), 0.5, 0.98));
+            right == on_dive
+        }
+    };
+    let took = if on_dive { Duty::Dive } else { Duty::Keeper };
+    note(sim, s, true, if keep { Order::Keep } else { Order::Give }, key.map(|k| (k, took, keep == on_dive)));
+    keep
 }
 
 /// Where the pitch man belongs: about four yards outside the quarterback and
@@ -256,8 +472,11 @@ pub(super) fn attack(sim: &mut Sim, qb: usize) {
 
 /// The pitch read: Some(true) pitches, Some(false) keeps for good and turns
 /// up, None strings it out. He reads the second man: he pitches it when that
-/// man takes him and keeps it when he stays with the pitch.
-pub(super) fn pitch_read(sim: &mut Sim, qb: usize, off_n: usize) -> Option<bool> {
+/// man takes him and keeps it when he stays with the pitch. Ordered to
+/// pitch, he does as soon as the pitch is there; ordered to keep, he turns
+/// up where he would have read it.
+pub(super) fn pitch_read(sim: &mut Sim, s: &Snap, qb: usize, off_n: usize) -> Option<bool> {
+    let order = s.call.ordered();
     let o = sim.opt.as_ref()?;
     let (dir, second, pm) = (o.dir, o.second, o.pitch?);
     let duty = second.and_then(|k| o.duty[k]);
@@ -280,7 +499,8 @@ pub(super) fn pitch_read(sim: &mut Sim, qb: usize, off_n: usize) -> Option<bool>
     });
     // Past the first man with nobody to read, or out of time, he decides.
     let since = t - sim.read_at;
-    if !forced && !there && since < 1.1 {
+    let told = order == Some(Order::Pitch) && (p.y - q.y) * dir > PITCH_WIDE;
+    if !forced && !there && !told && since < 1.1 {
         return None;
     }
     // The pitch is there: behind him, not across the field, with the man on
@@ -292,9 +512,18 @@ pub(super) fn pitch_read(sim: &mut Sim, qb: usize, off_n: usize) -> Option<bool>
     let on_pitch = second.is_some_and(|k| {
         free(sim, k) && (duty == Some(Duty::Pitch) || sim.agents[k].pos.dist(p) < sim.agents[k].pos.dist(q))
     });
-    let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
-    let right = sim.rng.chance(clamp(READ_RIGHT + READ_MIND * iq, 0.6, 0.98));
-    Some(right != on_pitch)
+    let pitch = match order {
+        Some(o) => o == Order::Pitch,
+        None => {
+            let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
+            let right = sim.rng.chance(clamp(READ_RIGHT + READ_MIND * iq, 0.6, 0.98));
+            right != on_pitch
+        }
+    };
+    let took = if on_pitch { Duty::Pitch } else { Duty::Keeper };
+    let man = second.filter(|&k| free(sim, k)).map(|k| (k, took, pitch != on_pitch));
+    note(sim, s, false, if pitch { Order::Pitch } else { Order::Keep }, man);
+    Some(pitch)
 }
 
 /// A defender playing his part of the option until he sees where the ball

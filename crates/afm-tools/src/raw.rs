@@ -501,7 +501,7 @@ pub fn write_raw(w: &World, dir: &str, seed: u32, years: u32) -> String {
     let mut f = Lines::new(dir, "nfl_trades.jsonl");
     for t in &w.market.picks.trades {
         let y = t.date.year();
-        f.put(json!({"date": date_text(t.date), "buyer": club(t.buyer, y), "seller": club(t.seller, y), "picks": t.picks, "text": t.text}));
+        f.put(json!({"date": date_text(t.date), "buyer": club(t.buyer, y), "seller": club(t.seller, y), "picks": t.picks, "change": t.change, "text": t.text}));
     }
     for c in &w.market.picks.comp {
         f.put(json!({"comp": true, "year": c.year, "team": club(c.team, c.year), "owner": club(c.owner, c.year), "round": c.round, "kind": format!("{:?}", c.kind), "value": r1(c.value)}));

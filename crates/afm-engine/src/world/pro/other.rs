@@ -1558,6 +1558,50 @@ pub fn seat_fixtures(w: &World) -> Vec<(Date, usize, usize)> {
     out
 }
 
+/// One playoff round your club in another league still has ahead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatRound {
+    pub date: Date,
+    /// The title game by its own name, else the round's.
+    pub name: String,
+    /// The other club, once your game is set.
+    pub opp: Option<usize>,
+}
+
+/// The playoff rounds your club can still play this season, the round it is
+/// in first: with the club it meets once that is set, without one while it
+/// still has to get there. Empty once it is out of them, and in a league
+/// without playoffs.
+pub fn seat_rounds(w: &World) -> Vec<SeatRound> {
+    let Some((fr, li, f)) = seat_league(w) else { return Vec::new() };
+    let live = &w.others.live[li];
+    let total = match f.playoff {
+        Playoff::None => 0,
+        Playoff::Cfl => 3,
+        Playoff::PerDiv => 2,
+        Playoff::Top(n) => (n as usize).next_power_of_two().trailing_zeros() as usize,
+    };
+    if total == 0 || f.stop_after.is_some() || !plays_on(w, fr) {
+        return Vec::new();
+    }
+    let (reg, wk) = (live.weeks.len(), live.week as usize);
+    let me = fr as u16;
+    let set = if wk >= reg { next_pairs(live, &f) } else { Vec::new() };
+    (wk.max(reg)..reg + total)
+        .map(|k| {
+            let left = reg + total - k;
+            let name = if left == 1 {
+                f.title.to_string()
+            } else {
+                format!("the playoffs' {}", crate::world::postseason::round_word(left, total))
+            };
+            let game = set.iter().find(|&&(h, a)| k == wk && (h == me || a == me));
+            let opp = game.map(|&(h, a)| if h == me { a as usize } else { h as usize });
+            SeatRound { date: f.start.add(7 * k as i32), name, opp }
+        })
+        .collect()
+}
+
 /// The teams your club may still meet: the rest of its schedule, and in
 /// the playoffs every team still alive.
 pub fn seat_opponents(w: &World) -> Vec<usize> {
@@ -1618,6 +1662,7 @@ pub(crate) fn seat_setup(w: &World) -> Option<crate::world::live_seat::SeatSetup
     setup.cold_unused = v.cold_unused;
     let params = crate::game::live::Params::of(&setup);
     Some(crate::world::live_seat::SeatSetup {
+        begun: None,
         level: crate::calendar::Level::Other,
         teams: [h as usize, a as usize],
         names: [name(h as usize, year).to_string(), name(a as usize, year).to_string()],
@@ -1984,6 +2029,15 @@ fn seat_arrivals(w: &mut World, fr: usize, d: Date) {
     }
 }
 
+/// A man's row for a season with a team outside the NFL, made if he has none.
+fn season_row(c: &mut super::ProCareer, league: u8, year: i32, team: u16) -> &mut OtherSeason {
+    let j = c.other.iter().position(|s| s.year == year && s.team == team).unwrap_or_else(|| {
+        c.other.push(OtherSeason { year, league, team, ..OtherSeason::default() });
+        c.other.len() - 1
+    });
+    &mut c.other[j]
+}
+
 fn record(w: &mut World, k: u8, teams: [u16; 2], r: &GameResult, who: [&HashMap<u32, usize>; 2]) {
     let year = w.year;
     for side in 0..2 {
@@ -1998,13 +2052,7 @@ fn record(w: &mut World, k: u8, teams: [u16; 2], r: &GameResult, who: [&HashMap<
             }
             let starter = 2 * l.snaps_off >= max_off || 2 * l.snaps_def >= max_def;
             let fr = teams[side];
-            let s = match c.other.iter().position(|s| s.year == year && s.team == fr) {
-                Some(j) => &mut c.other[j],
-                None => {
-                    c.other.push(OtherSeason { year, league: k, team: fr, ..OtherSeason::default() });
-                    c.other.last_mut().unwrap()
-                }
-            };
+            let s = season_row(c, k, year, fr);
             s.games += 1;
             s.starts += starter as u16;
             s.cmp += l.cmp as u16;
@@ -2107,9 +2155,9 @@ fn finish(w: &mut World, d: Date, li: usize, f: &Format, note: &'static str) {
             let money = pay(k, year, star) * if played > 0 { 1.0 } else { 0.5 };
             if let Some(c) = w.people[i].pro.as_mut() {
                 c.earnings += money;
-                if let Some(s) = c.other.iter_mut().find(|s| s.year == year && s.team as usize == fr) {
-                    s.pay += money as f32;
-                }
+                // One who never dressed has no row from the games: he was
+                // here and was paid, so the season is on his page.
+                season_row(c, k, year, fr as u16).pay += money as f32;
                 // A season of real snaps for his development.
                 if played > 0 && k != CFL {
                     c.spring_snaps = c.spring_snaps.max(clamp(played as f64 / 18.0, 0.2, 0.8));

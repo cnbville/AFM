@@ -518,11 +518,9 @@ fn departed(w: &mut World, prog: usize, man: usize, d: Date) {
     }
     // His commits waver (a warning and one call each).
     let mut shaken = Vec::new();
-    for (i, q) in w.people.iter().enumerate() {
+    for i in w.kept_commits(&[prog]) {
+        let q = &w.people[i];
         if !matches!(q.stage, Stage::HighSchool | Stage::PrepSchool) || q.cal.signed.is_some() {
-            continue;
-        }
-        if q.cal.commit.is_none_or(|c| c.0 != prog) {
             continue;
         }
         if beats::recruiter_for_school(w, prog, q.hs) == Some(man) {
@@ -706,6 +704,9 @@ fn settle_waver(w: &mut World, prog: usize, k: usize, d: Date) -> String {
     let school = w.programs[prog].real_name.clone();
     if follows {
         w.kept.note_day(d, i);
+        if let Some(q) = near {
+            w.kept.note_commit(i, q);
+        }
     }
     let p = &mut w.people[i];
     let line = if follows {

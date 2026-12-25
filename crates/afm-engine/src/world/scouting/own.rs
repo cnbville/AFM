@@ -243,6 +243,22 @@ pub fn sign(w: &mut World, k: usize, place: Option<u8>) -> Result<String, String
     Ok(format!("{name} signs with you from 1 June."))
 }
 
+/// Each scout's record from your look-backs, kept with him.
+fn keep_record(r: &super::lookback::Records, scouts: &mut [Scout]) {
+    for (k, s) in scouts.iter_mut().enumerate() {
+        let (held, high, low) = super::lookback::record_of(r, k as u32);
+        s.held = s.held.max(held as u16);
+        s.missed = s.missed.max((high + low) as u16);
+    }
+}
+
+/// You leave club `t`: its scouts keep the record they made with you.
+pub(super) fn keep_records(w: &mut World, t: usize) {
+    if let Some(c) = w.clubs.get_mut(t) {
+        keep_record(&w.scouting.records, &mut c.scouts);
+    }
+}
+
 fn scout_sizes(w: &World, t: usize) -> (usize, usize) {
     let areas = w.clubs[t].scouts.iter().filter(|s| s.role == Role::Area).count();
     let nats = w.clubs[t].scouts.iter().filter(|s| s.role == Role::National).count() + 1;
@@ -267,12 +283,7 @@ pub fn close_review(w: &mut World) -> Result<String, String> {
     let mut changed: Vec<u8> = Vec::new();
     let mut left: Vec<String> = Vec::new();
     let mut out = Vec::new();
-    // His record from your look-backs, kept with him.
-    for (k, s) in scouts.iter_mut().enumerate() {
-        let (held, high, low) = super::lookback::record_of(&w.scouting.records, k as u32);
-        s.held = s.held.max(held as u16);
-        s.missed = s.missed.max((high + low) as u16);
-    }
+    keep_record(&w.scouting.records, &mut scouts);
     let promoted_dir = r
         .calls
         .iter()
@@ -1038,7 +1049,7 @@ fn take_trips(w: &mut World, d: Date) {
 /// The press reports you there (SK13). At an NFL club the interest leaks
 /// into the other clubs' reads of the market; at a college his stock rises
 /// with every staff in the land.
-fn leak(w: &mut World, i: usize, kind: TripKind, d: Date) {
+pub(super) fn leak(w: &mut World, i: usize, kind: TripKind, d: Date) {
     let you = w.career.as_ref().map_or("The coach".to_string(), |c| c.you.name.clone());
     let p = &w.people[i];
     let (pname, id) = (p.name.clone(), p.player.id);
@@ -1505,7 +1516,7 @@ pub struct Source {
     pub record: (u8, u8),
 }
 
-fn shade_code(s: super::file::Shade) -> u8 {
+pub(super) fn shade_code(s: super::file::Shade) -> u8 {
     use super::file::Shade as S;
     match s {
         S::Warm => 0,
@@ -1643,6 +1654,11 @@ pub struct SourceAnswer {
     pub unknown: Vec<&'static str>,
 }
 
+/// The key of a source's draws: what he says of a man holds all year.
+pub(super) fn source_key(code: u8, who: u64, year: i32) -> u64 {
+    0x50C0_0000 ^ (code as u64) << 56 ^ who << 20 ^ (year as u64) << 8
+}
+
 /// What a source says on a topic, worked out by the engine (no time spent,
 /// nothing kept): the traits his look shows, in the file's words.
 pub fn source_answer(w: &World, id: u32, code: u8, topic: u8) -> Result<(Source, SourceAsk, SourceAnswer), String> {
@@ -1651,7 +1667,7 @@ pub fn source_answer(w: &World, id: u32, code: u8, topic: u8) -> Result<(Source,
     let i = super::place(w, id).ok_or("No such player.")?;
     let p = &w.people[i];
     let who = s.coach.map_or(p.hs as u64 ^ 0x7EAC << 32, |c| c as u64);
-    let key = 0x50C0_0000 ^ (code as u64) << 56 ^ who << 20 ^ (w.today.year() as u64) << 8;
+    let key = source_key(code, who, w.today.year());
     let ask = SourceAsk {
         id,
         date: w.today,
@@ -1708,16 +1724,21 @@ pub fn ask_source(w: &mut World, id: u32, code: u8, topic: u8) -> Result<SourceA
     if !crate::world::folk::talks::spend(w, SOURCE_HOURS) {
         return Err("Your week is full.".into());
     }
+    keep_source(w, ask);
+    Ok(answer)
+}
+
+/// Keeps what a source told you, for the file's character read.
+pub(super) fn keep_source(w: &mut World, ask: SourceAsk) {
     let list = &mut w.scouting.own.sources;
     list.push(ask);
     if list.len() > MAX_SOURCES {
         list.remove(0);
     }
-    Ok(answer)
 }
 
 /// The most source asks kept (the oldest go first).
-pub const MAX_SOURCES: usize = 600;
+pub const MAX_SOURCES: usize = 1_500;
 
 /// What the sources you asked add to your file's character read (LT12):
 /// each told trait at his look's spread, his shade taken off as far as your

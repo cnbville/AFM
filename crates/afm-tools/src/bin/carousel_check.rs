@@ -18,8 +18,15 @@
 //!   level and job, the words as the trade and each man's own level read
 //!   him, and the trade's best by name.
 //!
+//! - FBS head jobs by cycle (`head_jobs`): why they opened, by season in the
+//!   job, where the new men came from, and the men on FBS staffs whose first
+//!   job in coaching it is.
+//!
 //! Usage: carousel_check [history_years] [seed] [scale] [future]
-//! (`AFM_ENGINE_FROM=2100` keeps the history on the stand-in, for speed).
+//! (`AFM_ENGINE_FROM=2100` keeps the history on the stand-in, for speed), or
+//! carousel_check world <world file> [days] [first cycle] [last cycle] [out]
+//! for a world file, played on first with `days` (stand-in games) and
+//! written with `out`: the head jobs by cycle only.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Instant;
@@ -31,6 +38,9 @@ use afm_engine::world::{World, WorldOptions};
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    if a.get(1).map(String::as_str) == Some("world") {
+        return on_file(&a[2..]);
+    }
     let n = |k: usize, d: f64| a.get(k).and_then(|s| s.parse().ok()).unwrap_or(d);
     let (years, seed, scale, future) = (n(1, 30.0) as u32, n(2, 2026.0) as u32, n(3, 1.0), n(4, 0.0) as u32);
     let env = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<i64>().ok());
@@ -58,12 +68,46 @@ fn main() {
     }
     formers(&w);
     fbs_turnover(&w);
+    head_jobs(&w, 2016, w.year - 1);
     holdovers(&w);
     who(&w);
     overlaps(&w);
     champions(&w);
     standing(&w);
     places(&w);
+}
+
+/// `carousel_check world`: a world file played on, then its FBS head jobs.
+fn on_file(a: &[String]) {
+    let path = |i: usize| a.get(i).map(std::path::Path::new);
+    let mut w = afm_engine::save::read_world(path(0).expect("a world file")).expect("read the world");
+    let n = |i: usize| a.get(i).and_then(|x| x.parse::<i32>().ok());
+    let days = n(1).unwrap_or(0);
+    // `AFM_LUCK=k` plays the same days on other luck: every draw keyed on the
+    // world's seed changes, and with it the shared stream's order.
+    if let Some(k) = std::env::var("AFM_LUCK").ok().and_then(|v| v.parse::<u32>().ok()) {
+        w.options.seed = w.options.seed.wrapping_add(k.wrapping_mul(7919));
+    }
+    if days > 0 {
+        w.options.engine_from = Some(2100);
+        // A season already open in the file set its games when it opened.
+        afm_engine::debug::hs_stand_in(&mut w);
+        let t = Instant::now();
+        for d in 0..days {
+            w.advance_day();
+            if d % 30 == 29 {
+                eprintln!("{:?}, {:.0} s", w.today, t.elapsed().as_secs_f64());
+            }
+        }
+        if let Some(out) = path(4) {
+            afm_engine::save::write_world(&w, out, "carousel_check", "carousel_check", None).expect("write the world");
+        }
+    }
+    println!("world: seed {}, scale {}, standing {:?}", w.options.seed, w.options.scale, w.today);
+    let last = n(3).unwrap_or(w.year - 1);
+    let first = n(2).unwrap_or(last - 9);
+    head_jobs(&w, first, last);
+    lower_jobs(&w, first, last);
 }
 
 /// A program's division in a season (its real past where it differs).
@@ -77,6 +121,379 @@ fn division(w: &World, p: usize, year: i32) -> Option<Division> {
 
 fn pct(x: usize, of: usize) -> f64 {
     100.0 * x as f64 / of.max(1) as f64
+}
+
+/// Head coaches below the FBS who left for another job, by cycle span: of
+/// all, after their first season in the job and after later ones, with the
+/// real shares of team seasons (`coach_changes_lower.json`, 2010-2025).
+fn lower_jobs(w: &World, y0: i32, y1: i32) {
+    // Man-seasons and leavers, first season and later.
+    let mut by: BTreeMap<&str, [usize; 4]> = BTreeMap::new();
+    let name = |e: Employer, y: i32| match e {
+        Employer::College(p) => match division(w, p, y) {
+            Some(Division::FCS) => Some("FCS"),
+            Some(Division::D2) => Some("Division II"),
+            Some(Division::D3) => Some("Division III"),
+            Some(Division::NAIA) => Some("NAIA"),
+            Some(Division::JUCO) => Some("junior college"),
+            _ => None,
+        },
+        _ => None,
+    };
+    for co in &w.coaches {
+        let mut s: Vec<(Employer, Role, i32, i32, &str)> =
+            co.history.iter().map(|h| (h.employer, h.role, h.from, h.to, h.ended)).collect();
+        s.extend(co.job.map(|j| (j.employer, j.role, j.since, i32::MAX, "")));
+        for (e, r, a, z, ended) in s {
+            if r != Role::HeadCoach || ended.contains("interim") {
+                continue;
+            }
+            for y in (a + 1).max(y0)..=z.min(y1) {
+                let Some(d) = name(e, y) else { continue };
+                let x = by.entry(d).or_default();
+                let later = usize::from(y - a > 1);
+                x[later] += 1;
+                x[2 + later] += usize::from(y == z && ended == "left for another job");
+            }
+        }
+    }
+    let real = [("FCS", 5.3), ("Division II", 6.9), ("Division III", 3.6), ("NAIA", 5.6), ("junior college", f64::NAN)];
+    let cells: Vec<String> = real
+        .iter()
+        .filter_map(|&(d, r)| {
+            let x = by.get(d)?;
+            let real = if r.is_nan() { "no real count".to_string() } else { format!("real {r}%") };
+            Some(format!(
+                "{d} {:.1}% ({real}; after one season {:.1}%, later {:.1}%)",
+                pct(x[2] + x[3], x[0] + x[1]),
+                pct(x[2], x[0]),
+                pct(x[3], x[1])
+            ))
+        })
+        .collect();
+    println!("\nHead coaches below the FBS who left for another job, a season, cycles {y0}-{y1}: {}", cells.join("; "));
+}
+
+/// The size of a step from one FBS head job to another after season `y`, by
+/// the conferences the two programs played in: power or group.
+fn step(w: &World, from: Employer, to: Employer, y: i32) -> &'static str {
+    let power = |e: Employer, y: i32| matches!(e, Employer::College(p) if w.programs[p].power_conference(y));
+    match (power(from, y), power(to, y + 1)) {
+        (false, true) => "group to power",
+        (true, true) => "power to power",
+        (false, false) => "group to group",
+        (true, false) => "power to group",
+    }
+}
+
+/// FBS head jobs by carousel cycle (the season the change follows; a hire
+/// in January 2026 is cycle 2025's), `y0` to `y1`. Real, from
+/// `coach_firings.json`'s 392 changes of 2010-2025 without the interims
+/// replaced: 24.75 a cycle (13.3 forced out, 6.1 to another FBS head job,
+/// 0.4 to an NFL one, 0.9 to an assistant's, 2.4 resigned, 1.4 retired), and
+/// what became of 362 men after each of their seasons in the job. Hires,
+/// 2021-2025 (`coach_moves.json`): 49% head coaches, 37% assistants, 5% from
+/// the NFL, 9.2% the school's own; 2010-2025 14% its own
+/// (`head_coach_promotions.json`).
+fn head_jobs(w: &World, y0: i32, y1: i32) {
+    let fbs = |e: Employer, y: i32| matches!(e, Employer::College(p) if division(w, p, y) == Some(Division::FBS));
+    let cycles = f64::from(y1 - y0 + 1);
+    println!("\nFBS head jobs, cycles {y0}-{y1}");
+    // Why they opened, by the season in the job he had just coached.
+    let mut why: BTreeMap<String, usize> = BTreeMap::new();
+    let mut by_season: BTreeMap<i32, (usize, [usize; 5])> = BTreeMap::new();
+    let mut per_cycle: BTreeMap<i32, [usize; 2]> = BTreeMap::new();
+    // Where the new men came from, and the men new to coaching.
+    let mut from: BTreeMap<String, usize> = BTreeMap::new();
+    let mut hires = 0;
+    let mut seats: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut new_men: Vec<String> = Vec::new();
+    // Moves between FBS head jobs by the size of the step: (all of them,
+    // after one or two seasons in the job).
+    let mut steps: BTreeMap<&str, [usize; 2]> = BTreeMap::new();
+    // By the school he coached, power or group, and his season there: men,
+    // to a power head job, to a group one, let go, all gone.
+    let mut by_school: BTreeMap<(bool, i32), [usize; 5]> = BTreeMap::new();
+    // Off the same record, by the school he coached (power or group), its
+    // record that season and whether it was his first: men, and those who
+    // left for another FBS head job.
+    let mut by_record: BTreeMap<(bool, usize, bool), [usize; 2]> = BTreeMap::new();
+    let record = |e: Employer, y: i32| {
+        let Employer::College(p) = e else { return None };
+        let s = w.programs[p].seasons.iter().rev().find(|s| s.year == y)?;
+        let share = f64::from(s.wins) / f64::from((s.wins + s.losses).max(1));
+        Some([0.75, 0.65, 0.5].iter().position(|&m| share >= m).unwrap_or(3))
+    };
+    let power = |e: Employer, y: i32| matches!(e, Employer::College(p) if w.programs[p].power_conference(y));
+    // FBS coordinators by their season in the job, and of those hired away
+    // as FBS head coaches the seasons they had had it.
+    let mut coordinators: BTreeMap<i32, [usize; 2]> = BTreeMap::new();
+    for co in &w.coaches {
+        let mut s: Vec<(Employer, Role, i32, i32, Option<&str>)> =
+            co.history.iter().map(|h| (h.employer, h.role, h.from, h.to, Some(h.ended))).collect();
+        s.extend(co.job.map(|j| (j.employer, j.role, j.since, i32::MAX, None)));
+        for (i, &(e, r, a, z, ended)) in s.iter().enumerate() {
+            if !matches!(e, Employer::College(_)) {
+                continue;
+            }
+            if matches!(r, Role::OffensiveCoordinator | Role::DefensiveCoordinator) {
+                for y in (a + 1).max(y0)..=z.min(y1) {
+                    if fbs(e, y) {
+                        coordinators.entry((y - a).min(5)).or_default()[0] += 1;
+                    }
+                }
+                let next = s.get(i + 1).filter(|n| n.2 == z && n.0 != e && n.1 == Role::HeadCoach);
+                if next.is_some_and(|n| (y0..=y1).contains(&z) && fbs(e, z) && fbs(n.0, z + 1)) {
+                    coordinators.entry((z - a).clamp(1, 5)).or_default()[1] += 1;
+                }
+            }
+            // His seasons in the job as an FBS head coach that fall in the span.
+            if r == Role::HeadCoach && !ended.is_some_and(|x| x.contains("interim") || x.starts_with("replaced before"))
+            {
+                for y in (a + 1).max(y0)..=z.min(y1) {
+                    if fbs(e, y) {
+                        by_season.entry((y - a).min(11)).or_default().0 += 1;
+                        by_school.entry((power(e, y), (y - a).min(8))).or_default()[0] += 1;
+                        if let Some(r) = record(e, y) {
+                            by_record.entry((power(e, y), r, y - a == 1)).or_default()[0] += 1;
+                        }
+                    }
+                }
+                if let Some(x) = ended.filter(|_| (y0..=y1).contains(&z) && fbs(e, z)) {
+                    let next = s.get(i + 1).filter(|n| n.2 == z);
+                    let (tag, col) = if x == "left for another job" || x.starts_with("left for") {
+                        match next {
+                            Some(n) if n.1 == Role::HeadCoach && fbs(n.0, z + 1) => {
+                                let step = steps.entry(step(w, e, n.0, z)).or_default();
+                                step[0] += 1;
+                                step[1] += usize::from(z - a <= 2);
+                                ("left: FBS head job", 1)
+                            }
+                            Some(n) if n.1 == Role::HeadCoach && matches!(n.0, Employer::Nfl(_)) => {
+                                ("left: NFL head job", 2)
+                            }
+                            Some(_) => ("left: any other job", 3),
+                            None => ("left: nothing yet", 3),
+                        }
+                    } else if x.starts_with("fired") || x.starts_with("not retained") || x.starts_with("not kept") {
+                        (x, 0)
+                    } else {
+                        (x, 4)
+                    };
+                    let school = by_school.entry((power(e, z), (z - a).min(8))).or_default();
+                    match (col, next) {
+                        (1, Some(n)) => school[if power(n.0, z + 1) { 1 } else { 2 }] += 1,
+                        (0, _) => school[3] += 1,
+                        _ => {}
+                    }
+                    school[4] += 1;
+                    if col == 1
+                        && let Some(r) = record(e, z)
+                    {
+                        by_record.entry((power(e, z), r, z - a == 1)).or_default()[1] += 1;
+                    }
+                    *why.entry(tag.to_string()).or_default() += 1;
+                    by_season.entry((z - a).clamp(0, 11)).or_default().1[col] += 1;
+                    per_cycle.entry(z).or_default()[0] += 1;
+                }
+            }
+            if !(y0..=y1).contains(&a) || !fbs(e, a + 1) {
+                continue;
+            }
+            let prev = i.checked_sub(1).map(|k| s[k]);
+            let seat = match r {
+                Role::HeadCoach => "head coach",
+                Role::OffensiveCoordinator => "offensive coordinator",
+                Role::DefensiveCoordinator => "defensive coordinator",
+                Role::PositionCoach(_) => "position coach",
+            };
+            *seats.entry(seat).or_default() += 1;
+            // No job before this one, off-field posts included.
+            if prev.is_none() && !matches!(r, Role::PositionCoach(_)) {
+                let junior = co.junior.map_or("none".to_string(), |j| format!("{}-{:?}", j.since, j.until));
+                let Employer::College(p) = e else { continue };
+                new_men.push(format!(
+                    "    {} {} ({}), {seat} of {} in cycle {a}, {} then, off-field post {junior}{}",
+                    co.id,
+                    co.name,
+                    match co.ethnicity {
+                        Ethnicity::Black => "Black",
+                        Ethnicity::White => "white",
+                        _ => "other",
+                    },
+                    w.programs[p].name(w.options.names),
+                    co.age as i32 - (w.year - a),
+                    if co.ex_pro { ", ex-pro" } else { "" },
+                ));
+            }
+            if r != Role::HeadCoach {
+                continue;
+            }
+            hires += 1;
+            per_cycle.entry(a).or_default()[1] += 1;
+            let level = |e: Employer, y: i32| match e {
+                Employer::College(p) => match division(w, p, y) {
+                    Some(Division::FBS) => "FBS",
+                    Some(Division::FCS) => "FCS",
+                    _ => "smaller college",
+                },
+                Employer::Nfl(_) => "NFL",
+                Employer::HighSchool(_) => "high school",
+                Employer::Other(_) => "other league",
+            };
+            let rung = |r: Role| match r {
+                Role::HeadCoach => "head coach",
+                Role::PositionCoach(_) => "position coach",
+                _ => "coordinator",
+            };
+            let k = match prev {
+                None => "new to coaching".to_string(),
+                Some((pe, pr, ..)) if pe == e => format!("own staff: {}", rung(pr)),
+                Some((pe, pr, _, to, x)) => {
+                    let how = if to < a - 1 {
+                        "out a season or more, last "
+                    } else if x.is_some_and(|x| x.starts_with("left for")) {
+                        ""
+                    } else {
+                        "let go or gone, last "
+                    };
+                    format!("{how}{} {}", level(pe, to), rung(pr))
+                }
+            };
+            *from.entry(k).or_default() += 1;
+        }
+    }
+    let list = |m: BTreeMap<String, usize>, of: f64| {
+        let mut v: Vec<_> = m.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.iter().map(|(k, n)| format!("{k} {:.1}", *n as f64 / of)).collect::<Vec<_>>().join(", ")
+    };
+    let each: Vec<String> = per_cycle.iter().map(|(y, n)| format!("{y} {}/{}", n[0], n[1])).collect();
+    println!("  opened / filled by cycle: {}", each.join(", "));
+    println!("  why they opened, a cycle (real 24.75 in all): {}", list(why, cycles));
+    println!("  where the new men came from, a cycle ({:.1}): {}", hires as f64 / cycles, list(from, cycles));
+    println!("  after his season in the job: men, let go, FBS head job, NFL head job, other job, the rest, all gone");
+    // Real shares gone after each season, and the men still there past it.
+    let real = [4.4, 13.7, 21.3, 28.3, 24.4, 33.7, 24.5, 32.4, 26.1, 25.0, 10.0];
+    let real_let_go = [1.4, 7.5, 14.6, 16.6, 15.1, 18.1, 10.2, 14.7, 17.4, 6.2, 0.0];
+    let real_fbs = [2.8, 4.7, 3.6, 8.6, 1.7, 9.6, 4.1, 11.8, 0.0, 12.5, 0.0];
+    let (mut left, mut really) = (1.0, 1.0);
+    for (k, (n, x)) in by_season {
+        if k == 0 {
+            println!("    before a game: {x:?}");
+            continue;
+        }
+        let gone: usize = x.iter().sum();
+        left *= 1.0 - gone as f64 / n.max(1) as f64;
+        let i = (k - 1) as usize;
+        really *= 1.0 - real[i] / 100.0;
+        println!(
+            "    {k:>2}{}: {n:>5} {:>5.1}% (real {:>4.1}) {:>5.1}% ({:>4.1}) {:>5.1}% {:>5.1}% {:>5.1}% {:>5.1}% ({:>4.1}); still there {:>3.0}% ({:>3.0})",
+            if k == 11 { "+" } else { " " },
+            pct(x[0], n),
+            real_let_go[i],
+            pct(x[1], n),
+            real_fbs[i],
+            pct(x[2], n),
+            pct(x[3], n),
+            pct(x[4], n),
+            pct(gone, n),
+            real[i],
+            100.0 * left,
+            100.0 * really,
+        );
+    }
+    // The same for group and power schools apart (real: 757 and 711 seasons
+    // of men whose start is known, 2010-2025).
+    let real: [[[f64; 4]; 8]; 2] = [
+        [
+            [2.5, 1.0, 1.0, 4.4],
+            [6.4, 0.6, 6.4, 15.6],
+            [5.3, 0.0, 18.0, 27.1],
+            [10.9, 4.3, 16.3, 33.7],
+            [0.0, 1.8, 12.7, 27.3],
+            [7.9, 2.6, 13.2, 28.9],
+            [8.3, 0.0, 16.7, 37.5],
+            [2.6, 5.1, 10.3, 25.6],
+        ],
+        [
+            [1.9, 0.0, 1.9, 4.4],
+            [2.0, 0.0, 8.8, 11.5],
+            [1.7, 0.0, 10.8, 15.0],
+            [2.1, 0.0, 16.8, 23.2],
+            [1.6, 0.0, 17.2, 21.9],
+            [8.9, 0.0, 22.2, 37.8],
+            [0.0, 0.0, 4.0, 12.0],
+            [3.6, 1.8, 14.5, 27.3],
+        ],
+    ];
+    for (tier, name) in [(false, "group"), (true, "power")] {
+        println!("  at a {name} school: season, men, to a power head job, to a group one, let go, all gone (real)");
+        for k in 1..=8 {
+            let x = by_school.get(&(tier, k)).copied().unwrap_or_default();
+            let r = real[usize::from(tier)][(k - 1) as usize];
+            let cells: Vec<String> = (0..4).map(|i| format!("{:>5.1}% ({:>4.1})", pct(x[i + 1], x[0]), r[i])).collect();
+            println!("    {k:>2}{}: {:>5} {}", if k == 8 { "+" } else { " " }, x[0], cells.join(" "));
+        }
+    }
+    // Real, 2010-2025 (Wikipedia's standings joined to the changes): how
+    // often a head coach left for another FBS head job off that record,
+    // after his first season and after later ones.
+    let real = [
+        ("group", [(23.1, 28.8), (5.3, 13.0), (4.5, 5.7), (0.9, 0.8)]),
+        ("power", [(0.0, 5.1), (0.0, 7.3), (0.0, 3.1), (2.8, 1.0)]),
+    ];
+    println!("  to another FBS head job off the season's record, after his first season, after a later one (real)");
+    for (tier, (name, real)) in [false, true].into_iter().zip(real) {
+        let cells: Vec<String> = [".750 and up", ".650-.749", ".500-.649", "under .500"]
+            .iter()
+            .zip(real)
+            .enumerate()
+            .map(|(k, (share, r))| {
+                let [n, m] = by_record.get(&(tier, k, true)).copied().unwrap_or_default();
+                let [ln, lm] = by_record.get(&(tier, k, false)).copied().unwrap_or_default();
+                format!("{share} {m}/{n} {:.1}% ({}), {lm}/{ln} {:.1}% ({})", pct(m, n), r.0, pct(lm, ln), r.1)
+            })
+            .collect();
+        println!("    at a {name} school: {}", cells.join("; "));
+    }
+    // Real, 2021-22's outside assistants hired as FBS head coaches
+    // (`coach_moves.json`, the 22 whose dates are given): 5 after one season
+    // in the job, 9 after two, 3 after three, 5 after more.
+    let (men, went) = coordinators.values().fold((0, 0), |s, x| (s.0 + x[0], s.1 + x[1]));
+    let cells: Vec<String> = coordinators
+        .iter()
+        .map(|(k, x)| {
+            let k = if *k == 5 { "5+".to_string() } else { k.to_string() };
+            format!("season {k} {:.0}% of them, {:.0}% of the {went} hired", pct(x[0], men), pct(x[1], went))
+        })
+        .collect();
+    println!(
+        "  coordinators hired as FBS head coaches elsewhere (real 23% after one season, 41% two): {}",
+        cells.join("; ")
+    );
+    // Real, 2010-2025: 97 moves, 25 of the 68 with a known start after one
+    // or two seasons.
+    let real_steps = [("group to power", 56), ("power to power", 24), ("group to group", 15), ("power to group", 2)];
+    let moves: usize = steps.values().map(|x| x[0]).sum();
+    let cells: Vec<String> = real_steps
+        .iter()
+        .map(|&(k, r)| {
+            let [n, soon] = steps.get(k).copied().unwrap_or_default();
+            format!(
+                "{k} {:.1} a cycle, {:.0}% (real {:.1}, {r}%), {soon} after 1-2 seasons",
+                n as f64 / cycles,
+                pct(n, moves),
+                f64::from(r) / 16.0
+            )
+        })
+        .collect();
+    println!("  from one FBS head job to another: {}", cells.join("; "));
+    println!("  FBS seats filled, by seat: {seats:?}");
+    println!("  head coaches and coordinators whose first job in coaching it was: {}", new_men.len());
+    for x in new_men {
+        println!("{x}");
+    }
 }
 
 /// Holdovers (program fortunes item 5): after an FBS head coaching change,

@@ -372,6 +372,14 @@ fn stipend_base(code: &str) -> f64 {
     }
 }
 
+/// Whether the head job is a coach's salary of its own, not a stipend on a
+/// teacher's: the big public schools of Texas.
+pub(crate) fn coaching_salary(w: &World, h: usize) -> bool {
+    let school = &w.high_schools[h];
+    let texas = w.states.get(school.state).is_some_and(|s| *s.code == *"TX");
+    texas && school.enrollment >= 1500 && !school.private
+}
+
 /// What a high school head job pays a year as an offer reads it: the
 /// teaching salary and the coaching stipend (a big Texas school's
 /// coordinator salary covers both).
@@ -381,7 +389,7 @@ pub(crate) fn offer_pay(w: &World, h: usize) -> f64 {
     let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
     let raise = 1.03f64.powi(w.year - 2024);
     let size = (school.enrollment as f64 / 2000.0).min(1.2);
-    if code == "TX" && school.enrollment >= 1500 && !school.private {
+    if coaching_salary(w, h) {
         (pay + 25_000.0 + 30_000.0 * size + 15_000.0 * school.prestige) * raise
     } else {
         (pay * 1.06 + stipend_base(&code) * (0.55 + 0.6 * size) * (1.0 + 0.4 * school.prestige)) * raise
@@ -1093,8 +1101,8 @@ fn top_lines(stats: &crate::game::stats::GameStats, side: usize) -> Vec<(u32, St
 /// districts schedule them). Sub-varsity games run on the engine with
 /// 10-minute quarters and the NFHS running clock. They are your school's
 /// alone: nothing else in the world reads them.
-fn sub_games(w: &mut World, h: usize, week: usize, friday: Date, d: Date) {
-    let Some(f) = w.hs_fixtures(h).into_iter().find(|f| f.date == friday) else { return };
+fn sub_games(w: &mut World, h: usize, week: usize, d: Date) {
+    let Some(f) = w.hs_fixtures(h).into_iter().find(|f| f.week == week) else { return };
     let opp = if f.home == h { f.away } else { f.home };
     let home = f.home != h;
     let (jv, fr) = fields(w, h);
@@ -1988,7 +1996,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // Thursday: JV and freshman games.
     if let Some(k) = weeks.iter().position(|&f| f.add(-1) == d) {
-        sub_games(w, h, k, weeks[k], d);
+        sub_games(w, h, k, d);
         if k >= 1 {
             ready_to_move_up(w, h, d);
         }

@@ -295,6 +295,34 @@ fn a_cut_filed_for_the_cutdown_names_your_word() {
     assert!(word[0].as_str().unwrap().contains(&name), "{v}");
 }
 
+/// Where your own people and your own job stand reaches the screens: a
+/// player's page, the Boss tab and your contract, his term grades, and what
+/// you're waiting on on the agenda and on Home.
+#[test]
+fn stands_grades_and_what_you_wait_on_reach_the_screens() {
+    let (mut w, _, ids) = world(15);
+    let coach = (0..w.coaches.len()).find(|&c| w.coaches[c].job.is_none()).expect("a coach out of work");
+    let by = w.today.add(3);
+    w.folk.hiring.talks.push(afm_engine::world::folk::hiring::Talk {
+        coach,
+        opened: w.today,
+        thinking: Some((by, Default::default())),
+        ..Default::default()
+    });
+    let mut g = game_with(w);
+    let p = ok(&mut g, "people_player", json!({ "id": ids[0] }));
+    assert!(p["stand"]["hand"].is_string(), "{}", p["stand"]);
+    let boss = ok(&mut g, "people_boss", json!({}));
+    let you = ok(&mut g, "career_page", json!({}));
+    assert!(boss["stand"]["hand"].is_string());
+    assert_eq!(boss["stand"], you["stand"], "one read of your job");
+    let grades = ok(&mut g, "school_grades", json!({ "id": ids[0] }));
+    assert!(rows(&grades, "rows").iter().any(|r| r["what"] == "Last term"), "{grades}");
+    let waits = rows(&ok(&mut g, "people_agenda", json!({})), "waitingOn");
+    assert!(waits.iter().any(|r| r["by"] == json!(afm_engine::calendar::text::day_text(by))), "{waits:?}");
+    assert_eq!(rows(&ok(&mut g, "dashboard", json!({})), "waiting_on"), waits);
+}
+
 /// The Rules tab on an arrest: the ruling waits at the top of your rulings,
 /// then stands in the list beside the team-rule ones; a man suspended
 /// indefinitely shows what ends it in place of a date, and taking him back
@@ -333,4 +361,21 @@ fn an_arrest_ruling_shows_on_the_rules_tab_and_its_suspension_ends_there() {
     assert!(rows(&r, "out").is_empty() && r["said"].as_str().unwrap().contains("reinstated"), "{r}");
     assert_eq!(r["rulings"][0]["response"], "reinstated");
     assert_eq!(rows(&r, "rulings").len(), 2);
+}
+
+/// A pro's status says he is suspended, and by whom, for as long as he sits.
+#[test]
+fn a_suspended_pros_status_says_so() {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let t = (0..w.clubs.len())
+        .filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year))
+        .max_by_key(|&t| w.clubs[t].roster.len())
+        .unwrap();
+    w.start_career(&you(), Job::Nfl(t), 7);
+    let i = w.clubs[t].roster[0];
+    w.people[i].pro.as_mut().unwrap().suspended = 2;
+    let text = |w: &World| crate::views::status_text(w, &w.people[i]);
+    assert_eq!(text(&w), "Suspended by the league, 2 games to sit");
+    w.people[i].pro.as_mut().unwrap().suspended = 0;
+    assert_eq!(text(&w), "");
 }

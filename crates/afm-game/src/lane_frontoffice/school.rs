@@ -7,11 +7,12 @@
 //! freshmen coming up, what you've given each feeder, the athletes in your
 //! building, the school's football history). `school_player` is one of
 //! your players' School tab: his team, his grade and his eligibility.
+//! `school_grades` is a college player's: his term grades and hours.
 
 use afm_engine::calendar::data::{GradeCheck, hs_calendar};
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
-use afm_engine::world::folk::boss;
+use afm_engine::world::folk::{self, boss};
 use afm_engine::world::front_office::school::{self, PROJECTS, SchoolPerson, Squad, WANTS};
 use afm_engine::world::front_office::{Duty, Owner, dollars, index_of};
 use afm_engine::world::hs_year::HsStat;
@@ -30,6 +31,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "school_player" => game.w().and_then(|w| {
             let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
             player(w, id)
+        }),
+        "school_grades" => game.w().and_then(|w| {
+            let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
+            grades(w, id)
         }),
         "set_squad" => game.wm().and_then(|w| {
             let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
@@ -458,6 +463,32 @@ fn check_words(c: GradeCheck) -> &'static str {
     }
 }
 
+/// A player's grades, line by line (`grades::sheet`), for his page and the
+/// study hall list.
+pub(crate) fn sheet_rows(w: &World, p: &Person) -> Vec<Value> {
+    afm_engine::world::grades::sheet(w, p)
+        .into_iter()
+        .map(|l| json!({ "what": l.what, "words": l.words, "ok": l.ok }))
+        .collect()
+}
+
+/// One of your college players' School tab: his term grades, his hours and
+/// the lines he has to meet, as your academic staff lays them out.
+fn grades(w: &World, id: u32) -> Result<Value, String> {
+    let i = index_of(w, id)
+        .filter(|&i| folk::Team::seat(w).is_some_and(|t| t.roster(w).contains(&i)))
+        .ok_or("He isn't on your roster.")?;
+    let p = &w.people[i];
+    let sits = if folk::grades_rule::sits_games(w, id) {
+        Some("Your grades rule has him out of games until the next grade check clears him.")
+    } else if folk::grades_rule::sits_practice(w, id) {
+        Some("Your grades rule has him out of practice until the next grade check clears him.")
+    } else {
+        None
+    };
+    Ok(json!({ "id": id, "rows": sheet_rows(w, p), "sits": sits }))
+}
+
 /// One of your players' School tab (screens topic 5, tab 8): the team he
 /// plays on and the staff's list he was on, his grade, what keeps him
 /// eligible (his grades under the state's check, a transfer's sit-out, a
@@ -488,6 +519,11 @@ fn player(w: &World, id: u32) -> Result<Value, String> {
         "ok": !p.cal.academic_sit && out == 0,
         "note": format!("GPA {gpa:.2}. {}.", check_words(hs_calendar(&st.code).grades)),
     })];
+    // How this grading period is going, before the check reads it.
+    eligibility.extend(sheet_rows(w, p).into_iter().map(|mut r| {
+        r["note"] = json!("");
+        r
+    }));
     // A transfer's sit is drawn at his state's season start: a whole-year
     // rule lives in his role; a part-season rule sits his first games
     // (minor bug B21). The games read both.
@@ -510,7 +546,7 @@ fn player(w: &World, id: u32) -> Result<Value, String> {
         }));
     }
     if let Some(x) = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today) {
-        let until = afm_engine::world::folk::arrests::open_ended(w, &x.2)
+        let until = afm_engine::world::folk::arrests::open_ended(w, id, &x.2)
             .map_or_else(|| format!("Through {}", date_text(x.1)), afm_engine::text::upper_first);
         eligibility.push(json!({ "what": "Out", "words": x.2, "ok": false, "note": until }));
     } else if afm_engine::world::folk::rules::sitting(w, id, w.today) {

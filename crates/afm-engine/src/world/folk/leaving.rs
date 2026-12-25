@@ -437,6 +437,11 @@ pub(crate) fn served(w: &mut World, serving: &[u32]) {
     }
 }
 
+/// The games a pro still owes his club, of those on his count.
+pub(crate) fn club_games(w: &World, id: u32) -> u32 {
+    w.folk.leaving.sat.iter().filter(|s| s.id == id && s.until.is_none()).map(|s| s.games).sum()
+}
+
 /// The men a club's games are being served for this week (before the
 /// count goes down): in season, on a club, with games left.
 pub(crate) fn serving(w: &World, in_season: bool) -> Vec<u32> {
