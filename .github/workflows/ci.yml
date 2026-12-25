@@ -144,14 +144,10 @@ jobs:
       # this machine's 15.6 GB of memory and 3 GB of swap. Out of memory,
       # GitHub shuts the machine down ("The runner has received a shutdown
       # signal", exit code 143, or "lost communication with the server").
-      # 20 GB more swap on its disk (85 GB free) gives the engine room.
+      # 8 GB more swap on its disk (85 GB free) gives the engine room: the
+      # builds here had at most 2 GB in swap by 2026-12-25.
       - name: More swap
-        run: |
-          sudo fallocate -l 20G /swapfile-engine
-          sudo chmod 600 /swapfile-engine
-          sudo mkswap /swapfile-engine
-          sudo swapon /swapfile-engine
-          free -m
+        run: .github/scripts/more_swap.sh 8
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       # The updater's patch maker: crates/afm-patch with its `make` feature,
@@ -166,9 +162,9 @@ jobs:
       # alone, then the rest. heavy_step.py writes the memory in use every
       # 30 seconds, and its fence keeps 2.5 GB for the runner.
       - name: The engine's library, alone
-        run: python3 .github/scripts/heavy_step.py --fence -- cargo build $ENGINE --lib --profile test $ENGINE_LEAN
+        run: python3 .github/scripts/heavy_step.py -- cargo build $ENGINE --lib --profile test $ENGINE_LEAN
       - name: The other libraries
-        run: python3 .github/scripts/heavy_step.py --fence --engine-built -- cargo build --workspace --lib --profile test $ENGINE_LEAN
+        run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build --workspace --lib --profile test $ENGINE_LEAN
       # Every unit test but the engine's and afm-ai's (the other half runs
       # those) and the quick integration tests. A test that builds a world
       # goes in SKIPS and runs in full-tests.yml.
@@ -209,19 +205,13 @@ jobs:
       # 16 GB in early December. More codegen units (256: 18.2) or a lower
       # opt-level (1: 18.2) don't bring it down, since the peak is the
       # compiler's own picture of the crate before code generation. So it
-      # builds with 20 GB more swap inside heavy_step.py's memory fence: past
-      # 13.1 GB the compiler's oldest pages go to swap, and 2.5 GB stay for
-      # the runner, which lost its machine in this step in 2 of 10 runs on
-      # 2026-12-23 without one.
+      # builds with 16 GB more swap (at most 8.1 GB used by 2026-12-25)
+      # inside heavy_step.py's memory fence: past 13.1 GB the compiler's
+      # oldest pages go to swap, and 2.5 GB stay for the runner.
       - name: More swap
-        run: |
-          sudo fallocate -l 20G /swapfile-engine
-          sudo chmod 600 /swapfile-engine
-          sudo mkswap /swapfile-engine
-          sudo swapon /swapfile-engine
-          free -m
+        run: .github/scripts/more_swap.sh 16
       - name: The engine's unit tests, built alone
-        run: python3 .github/scripts/heavy_step.py --fence -- cargo test $ENGINE --lib --no-run $ENGINE_LEAN
+        run: python3 .github/scripts/heavy_step.py -- cargo test $ENGINE --lib --no-run $ENGINE_LEAN
       - name: The engine's unit tests
         run: python3 .github/scripts/heavy_step.py --engine-built -- cargo test $ENGINE --lib $ENGINE_LEAN -- $SKIPS
   # No decimals added up in a random order (a hash map's, or the order threads

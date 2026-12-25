@@ -105,28 +105,38 @@ fn medical(kind: InjuryKind) -> bool {
 /// The chance this injury ends his career. The levels: a torn ACL 4% for a
 /// starter and about 18% for a man who doesn't play (the study's 5% and 27%,
 /// which count the seniors with no season left, whose careers don't end
-/// here); a concussion about 2.5% over everyone's history once men carry one
-/// (2.9% of 1,832 concussed college athletes were medically disqualified,
-/// CARE 2020, rising steeply with the ones before).
+/// here); an operation on a shoulder a little under it (85% of Division I
+/// players came back from one, 91% of starters and 76% of men who rarely
+/// played, Robins et al. 2017), and on a knee, foot, hip or broken bone much
+/// the same; a concussion about 2.5% over everyone's history once men carry
+/// one (2.9% of 1,832 concussed college athletes were medically
+/// disqualified, CARE 2020, rising steeply with the ones before).
 pub fn chance(c: &Case) -> f64 {
     use InjuryKind as K;
-    // How far into the bad end of its own range it is; past the range (a
-    // complication) it rises on.
-    let long = |lo: f64, hi: f64| clamp((c.weeks - lo) / (hi - lo), 0.0, 1.0) * (c.weeks / hi).max(1.0).powi(2);
-    let surgery = clamp((c.weeks / 44.0).powf(1.5), 0.6, 4.0);
+    let graft = clamp((c.weeks / 44.0).powf(1.5), 0.6, 4.0);
+    // An injury that heals on its own, by how far into the bad end of its
+    // range it is; or one the surgeon saw (`sim::school_severe`), by how
+    // long it keeps him out against the typical one (a complication more).
+    let or_surgery = |mild: f64, lo: f64, hi: f64, surgery: f64| {
+        let heals = mild * clamp((c.weeks - lo) / (hi - lo), 0.0, 1.0);
+        let cut = clamp((c.weeks - 9.0) / 6.0, 0.0, 1.0) * clamp((c.weeks / 22.0).powf(1.5), 0.6, 4.0);
+        heals.max(surgery * cut)
+    };
     let base = match c.kind {
         K::Concussion => [0.012, 0.03, 0.08, 0.2][c.heads.min(3) as usize] * clamp(c.weeks / 1.3, 0.5, 3.0),
-        K::Neck => 0.25 * long(3.0, 10.0),
-        K::Back => 0.16 * long(1.5, 4.0),
-        K::Acl => 0.09 * surgery,
-        K::Achilles => 0.12 * surgery,
-        K::Hip => 0.10 * long(2.0, 7.0),
-        K::Fracture => 0.06 * long(4.0, 12.0),
-        K::Foot => 0.08 * long(3.0, 9.5),
-        K::Shoulder => 0.08 * long(3.0, 8.0),
-        K::Knee => 0.06 * long(3.0, 6.0),
-        K::HighAnkleSprain => 0.03 * long(4.0, 7.0),
-        _ => 0.0,
+        K::Acl => 0.09 * graft,
+        K::Achilles => 0.12 * graft,
+        K::Neck => or_surgery(0.14, 3.0, 10.0, 0.45),
+        K::Back => or_surgery(0.09, 1.5, 4.0, 0.30),
+        K::Hip => or_surgery(0.05, 2.0, 7.0, 0.08),
+        K::Fracture => or_surgery(0.03, 4.0, 12.0, 0.07),
+        K::Foot => or_surgery(0.045, 3.0, 9.5, 0.07),
+        K::Shoulder => or_surgery(0.045, 3.0, 8.0, 0.075),
+        K::Knee => or_surgery(0.03, 3.0, 6.0, 0.07),
+        K::HighAnkleSprain | K::AnkleSprain => or_surgery(0.015, 4.0, 7.0, 0.05),
+        K::Hamstring | K::Groin | K::Calf | K::Quad => or_surgery(0.0, 0.0, 1.0, 0.04),
+        K::Hand => or_surgery(0.0, 0.0, 1.0, 0.03),
+        K::Bruise | K::Ribs => 0.0,
     };
     let again = if c.again && c.kind != K::Concussion { 1.8 } else { 1.0 };
     let before = 1.5f64.powi(c.majors.min(3) as i32);

@@ -31,10 +31,10 @@ use crate::positions::{POSITION_COUNT, Position};
 use crate::text::upper_first;
 use crate::training::seat::GROUP_ONES;
 use crate::world::folk::claims::words;
-use crate::world::folk::rules::Response;
+use crate::world::folk::rules::{Broke, Response};
 use crate::world::folk::scene::{Kind as SceneKind, Said, Scene, Who};
 use crate::world::folk::talks::{Promise, PromiseKind, PromiseTo, Reason};
-use crate::world::folk::{self as folk, Name, Team, bar_goals, boss, facts, pledge, promise, seen};
+use crate::world::folk::{self as folk, Name, Team, arrests, bar_goals, boss, facts, pledge, promise, seen};
 use crate::world::{Stage, Visit, World};
 
 /// The most of each kind of memory the card carries, newest first
@@ -117,6 +117,12 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, true, &mut out);
             plans(w, id, Voice::You, &mut out);
+            if let Some(to) = folk::talks::move_agreed(w, id) {
+                out.push(format!(
+                    "You told the coach yes when he asked you to move to {}. You haven't made the move yet",
+                    words::spot(to)
+                ));
+            }
             if let Some(d) = w.folk.mine.told_straight.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
                 out.push(format!(
                     "{} the coach told you straight what he could and couldn't promise you",
@@ -1040,7 +1046,7 @@ fn talks(w: &World, him: Them, first: bool, out: &mut Vec<String>) -> usize {
 /// pushed.
 fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
     let level = Team::seat(w).map_or(Level::College, |t| t.level());
-    let rulings: Vec<_> = w.folk.rules.rulings.iter().filter(|r| r.id == id).collect();
+    let rulings = w.folk.rules.answers_on(id);
     for r in rulings.iter().rev().take(MAX_RULINGS).rev() {
         let did = match r.response {
             Response::Talk => "the coach talked to you and warned you".to_string(),
@@ -1052,16 +1058,25 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             Response::Suspend(n) => format!("the coach suspended you for {n} games"),
             Response::Dismiss => "the coach dismissed you".into(),
             Response::Council => "the coach let the leadership council decide".into(),
-            Response::Indefinite => "the coach has you out until your case is settled".into(),
+            Response::Indefinite => "the coach suspended you indefinitely".into(),
+            Response::Reinstate => "the coach took you back before your case was settled".into(),
             Response::Wait => "the coach let you keep playing while your case runs".into(),
         };
-        out.push(format!(
-            "{} you broke the team rule on {}, and {did}",
-            upper_first(&when(w, r.date)),
-            crate::text::lower_first(r.kind.name())
-        ));
+        let when = upper_first(&when(w, r.date));
+        out.push(match r.over {
+            Broke::Rule(kind) => {
+                format!("{when} you broke the team rule on {}, and {did}", crate::text::lower_first(kind.name()))
+            }
+            Broke::Arrest { charge, court: false, .. } => format!("{when} the coach ruled on {charge}: {did}"),
+            Broke::Arrest { charge, .. } => format!("{when} your case ({charge}) was settled, and {did}"),
+        });
     }
-    if let Some((_, through, why)) = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today)
+    let sits = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today);
+    if sits.is_some_and(|x| x.2 == arrests::HELD) {
+        out.push("The coach's staff is holding you out of games until the coach rules on your arrest".into());
+    } else if let Some(x) = sits.filter(|x| x.2.starts_with(arrests::INDEFINITELY)) {
+        out.push(format!("The coach has you out until he takes you back or your case is settled: {}", x.2));
+    } else if let Some((_, through, why)) = sits
         && (why.contains("by you") || why.contains("suspended"))
     {
         out.push(format!(

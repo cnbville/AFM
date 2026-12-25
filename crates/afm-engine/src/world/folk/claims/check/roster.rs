@@ -65,8 +65,7 @@ pub(super) fn of_team(w: &World, team: Team, him: Option<u32>, stated: &Stated) 
     };
     match stated.kind.as_str() {
         "record" => {
-            return super::team::numbers(w, team, None, &v)
-                .or_else(|| super::team::class(w, team, &v))
+            return super::team::line(w, team, None, &v)
                 .or_else(|| record(w, team, spot(), &v))
                 .unwrap_or(Truth::Unknown);
         }
@@ -79,7 +78,7 @@ pub(super) fn of_team(w: &World, team: Team, him: Option<u32>, stated: &Stated) 
         }
         // The team's own season line ("our defense gave up 21 a game").
         "stat" if stated.about.is_none() && team_words(&v) => {
-            return super::team::numbers(w, team, None, &v).unwrap_or(Truth::Unknown);
+            return super::team::line(w, team, None, &v).unwrap_or(Truth::Unknown);
         }
         _ => {}
     }
@@ -281,7 +280,11 @@ fn last_game(w: &World, id: u32) -> Option<Season> {
 /// see, and his player knows it. None when the world kept no line of that
 /// season for his team (history played without lines).
 fn season(w: &World, team: Team, i: usize, v: &str) -> Option<Season> {
-    let s = if has(v, &LAST_SEASON) { w.season_now() - 1 } else { w.season_shown(team.level()) };
+    let s = match Said::of(w, v) {
+        Said::Year(y) => y,
+        Said::Last => last_season(w),
+        _ => w.season_shown(team.level()),
+    };
     season_in(w, team, i, s)
 }
 
@@ -534,6 +537,25 @@ fn stat_named(t: &[String], v: &str, pos: Position) -> Option<Stat> {
 /// Words that name the season before the one under way.
 const LAST_SEASON: [&str; 4] = ["last year", "last season", "last fall", "a year ago"];
 
+/// The season "last year" names: the year before today's on the calendar.
+/// In January that is the season just played, though the football year
+/// still runs, and from the spring on the one before the season ahead.
+pub(super) fn last_season(w: &World) -> i32 {
+    w.today.year() - 1
+}
+
+/// "Two years ago": how many years back the words go, with where they
+/// stand in them.
+fn years_ago(v: &str) -> Option<(i32, std::ops::Range<usize>)> {
+    ["years ago", "seasons ago", "falls ago"].iter().find_map(|x| {
+        let end = v.find(x)?;
+        let n = v[..end].split_whitespace().last()?;
+        let start = v[..end].trim_end().len() - n.len();
+        let back = word_number(n).filter(|n| (2.0..=30.0).contains(n))? as i32;
+        Some((back, start..end + x.len()))
+    })
+}
+
 /// Words that name the season under way.
 const THIS_SEASON: [&str; 3] = ["this year", "this season", "this fall"];
 
@@ -567,6 +589,7 @@ impl Said {
             .find(|y| (1869..=w.year).contains(y));
         match year {
             Some(y) => Said::Year(y),
+            None if years_ago(v).is_some() => Said::Year(w.today.year() - years_ago(v).map_or(0, |x| x.0)),
             None if has(v, &THIS_SEASON) => Said::This,
             None if has(v, &LAST_SEASON) => Said::Last,
             None => Said::Unnamed,
@@ -576,24 +599,125 @@ impl Said {
     /// The words with the year they name taken out, so it isn't read as a
     /// count ("the national title in 2019").
     pub(super) fn counts(self, v: &str) -> std::borrow::Cow<'_, str> {
+        let v: std::borrow::Cow<str> = match years_ago(v) {
+            Some((_, at)) => format!("{} {}", &v[..at.start], &v[at.end..]).into(),
+            None => v.into(),
+        };
         match self {
             Said::Year(y) => v.replace(&y.to_string(), " ").into(),
-            _ => v.into(),
+            _ => v,
         }
     }
 
     /// The team's finished season it names, from its rows (newest last):
-    /// that year's, this season's once it is over, the newest before the
-    /// season under way, or with none named the newest.
+    /// that year's, this season's once it is over, last year's
+    /// (`last_season`), or with none named the newest.
     pub(super) fn row(self, w: &World, rows: &[facts::Season]) -> Option<(u32, u32, bool, bool)> {
-        let s = match self {
-            Said::Year(y) => rows.iter().find(|s| s.year == y),
-            Said::This => rows.last().filter(|s| s.year == w.year),
-            Said::Last => rows.iter().rev().find(|s| s.year < w.year),
-            Said::Unnamed => rows.last(),
-        }?;
+        let s = &rows[self.at(w, rows)?];
         Some((s.wins, s.losses, s.conference, s.champion))
     }
+
+    /// That season's place in its rows.
+    fn at(self, w: &World, rows: &[facts::Season]) -> Option<usize> {
+        match self {
+            Said::Year(y) => rows.iter().position(|s| s.year == y),
+            Said::This => rows.len().checked_sub(1).filter(|&k| rows[k].year == w.year),
+            Said::Last => rows.iter().rposition(|s| s.year <= last_season(w)),
+            Said::Unnamed => rows.len().checked_sub(1),
+        }
+    }
+}
+
+/// A season's wins said without its losses: "ten wins", "won ten games",
+/// "a ten-win season", "from five wins to ten" (`from` the season before
+/// it). Before it only "10-3" was a record, so the way coaches mostly say
+/// it was never checked and moved nobody.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Wins {
+    from: Option<u32>,
+    n: u32,
+    /// "At least nine", "nine or more".
+    least: bool,
+}
+
+/// The wins the words count, none when they count a split, a streak or
+/// wins over somebody.
+fn wins_said(v: &str) -> Option<Wins> {
+    // "Last year" is a season; "the last ten" and "the past two" aren't.
+    let bare = LAST_SEASON.iter().fold(v.to_string(), |s, x| s.replace(x, " "));
+    if split_record(&bare) || has(&bare, &["straight", "in a row", " over ", "last ", "past ", "combined"]) {
+        return None;
+    }
+    let t = tokens(v);
+    let num = |k: usize| t.get(k).and_then(|x| word_number(x)).filter(|n| n.fract() == 0.0 && *n <= 20.0);
+    let is = |k: usize, words: &[&str]| t.get(k).is_some_and(|x| words.contains(&x.as_str()));
+    let k = (0..t.len()).find(|&k| {
+        num(k).is_some()
+            && !is(k, &["a", "an", "single", "lone"])
+            && (is(k + 1, &["win", "wins"])
+                || is(k + 1, &["game", "games"]) && t[..k].iter().rev().take(3).any(|x| x == "won" || x == "win")
+                || is(k + 1, &["game"]) && is(k + 2, &["winner", "winners"]))
+    })?;
+    let least = has(v, &["at least", "or more", "more than"]);
+    // "From five wins to ten".
+    let to = (k + 1..t.len()).take(4).find(|&j| t[j] == "to").and_then(|j| num(j + 1));
+    Some(match to {
+        Some(n) => Wins { from: num(k).map(|x| x as u32), n: n as u32, least },
+        None => Wins { from: None, n: num(k)? as u32, least },
+    })
+}
+
+/// A part of a record fact that counts wins ("ten wins last year", "five
+/// wins two years ago", "double the season before"), against the season it
+/// names itself, else the one the whole fact names.
+pub(super) fn wins(
+    w: &World,
+    rows: &[facts::Season],
+    now: (u32, u32),
+    whole: Said,
+    part: &str,
+    modest: bool,
+) -> Option<Truth> {
+    let said = match Said::of(w, part) {
+        Said::Unnamed => whole,
+        x => x,
+    };
+    if has(part, &["double", "twice"]) && has(part, &["before", "previous", "prior"]) {
+        let k = whole.at(w, rows)?;
+        return Some(truth(rows[k].wins >= 2 * rows.get(k.checked_sub(1)?)?.wins));
+    }
+    let x = wins_said(part)?;
+    // "Five wins the year before, ten last year": the season before the one
+    // the whole fact names.
+    if x.from.is_none() && Said::of(w, part) == Said::Unnamed && has(part, &YEAR_BEFORE) {
+        let before = rows.get(whole.at(w, rows)?.checked_sub(1)?)?;
+        return Some(truth(if modest || x.least { x.n <= before.wins } else { x.n == before.wins }));
+    }
+    wins_truth(w, rows, now, said, x, modest)
+}
+
+/// Words for the season before the one a fact names.
+const YEAR_BEFORE: [&str; 4] = ["the year before", "the season before", "the previous year", "the previous season"];
+
+/// A season's wins against the rows: the season the words name, or the one
+/// under way (`now`) when they name none and it has games. `modest` takes
+/// fewer than the real number as true (a recruit hears modesty).
+fn wins_truth(w: &World, rows: &[facts::Season], now: (u32, u32), said: Said, x: Wins, modest: bool) -> Option<Truth> {
+    let open = matches!(said, Said::Unnamed | Said::This) && now.0 + now.1 > 0;
+    let at = |n: u32, real: u32| if modest || x.least { n <= real } else { n == real };
+    if open && x.from.is_none() {
+        // A finished season's count said with no year ("a ten-win team")
+        // is the last one's as well as this one's.
+        let last = (said == Said::Unnamed).then(|| Said::Last.row(w, rows)).flatten();
+        return Some(truth(at(x.n, now.0) || last.is_some_and(|r| at(x.n, r.0))));
+    }
+    let k = said.at(w, rows)?;
+    let won = rows[k].wins;
+    if let Some(from) = x.from {
+        let before = rows.get(k.checked_sub(1)?)?.wins;
+        return Some(truth(at(x.n, won) && from == before));
+    }
+    Some(truth(at(x.n, won)))
 }
 
 /// A won-lost record said is a split the rows don't keep.
@@ -606,6 +730,9 @@ pub(super) fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> 
     let said = Said::of(w, v);
     let now = facts::record_now(w, team);
     each_part(v, |part| {
+        if let Some(t) = super::results::game(w, team, part) {
+            return Some(t);
+        }
         // A won-lost record (overall: a split is no row's) is only that.
         if win_loss(part).is_some() || has(part, &UNBEATEN) || has(part, &WINLESS) {
             if split_record(part) {
@@ -616,6 +743,9 @@ pub(super) fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> 
                 _ => said.row(w, &rows).map(|s| (s.0, s.1)),
             };
             return r.map(|r| record_words(r, part));
+        }
+        if let Some(t) = wins(w, &rows, now, said, part, false) {
+            return Some(t);
         }
         let Team::College(j) = team else { return None };
         if let Some(t) = title_won(w, j, &rows, said, part) {

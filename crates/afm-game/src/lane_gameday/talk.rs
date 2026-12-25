@@ -580,6 +580,9 @@ fn room_yours(w: &World) -> Result<(), String> {
     if w.your_role().is_some() {
         return Err(format!("{} talks to the team before kickoff.", afm_engine::world::folk::head_coach(w)));
     }
+    if super::super::lane_compliance::sits::on_game(w, w.today).is_some() {
+        return Err("You're suspended: your staff has the locker room and the game today.".into());
+    }
     Ok(())
 }
 

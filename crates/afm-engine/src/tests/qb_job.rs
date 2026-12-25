@@ -99,7 +99,13 @@ fn benched(w: &World, old: usize, new: usize, epa: f32) -> Day {
     let (out, inn) = (w.people[old].player.id, w.people[new].player.id);
     let today = Today { dropbacks: 20, attempts: 20, completions: 12, epa, ..Default::default() };
     let played = vec![(out, Today::default()), (inn, today)];
-    Day { played, room: room(w, &[old, new]), change: Some(Change { out, inn, today }), won: false }
+    Day {
+        played,
+        room: room(w, &[old, new]),
+        change: Some(Change { out, inn, today }),
+        won: false,
+        ..Default::default()
+    }
 }
 
 fn first(w: &World, t: usize) -> usize {
@@ -132,7 +138,13 @@ fn the_man_who_took_the_job_starts_until_he_loses_it() {
     let id = w.people[new].player.id;
     assert_eq!(qb_job::holder(&w, key), Some(id));
     // It holds through a game without a change, whatever the ratings say.
-    let quiet = Day { played: vec![(id, Today::default())], change: None, won: true, room: room(&w, &[old, new]) };
+    let quiet = Day {
+        played: vec![(id, Today::default())],
+        change: None,
+        won: true,
+        room: room(&w, &[old, new]),
+        ..Default::default()
+    };
     w.today = w.today.add(7);
     qb_job::after_game(&mut w, key, &quiet);
     pro::order_depth(&mut w, t);
@@ -232,7 +244,13 @@ fn a_run_of_poor_games_costs_him_the_job_sooner_than_one() {
 /// A game nobody was pulled in: the starter's dropbacks and their points.
 fn quiet(w: &World, men: [usize; 2], epa: f32, won: bool) -> Day {
     let today = Today { dropbacks: 35, attempts: 32, completions: 20, epa, ..Default::default() };
-    Day { played: vec![(w.people[men[0]].player.id, today)], room: room(w, &men), change: None, won }
+    Day {
+        played: vec![(w.people[men[0]].player.id, today)],
+        room: room(w, &men),
+        change: None,
+        won,
+        ..Default::default()
+    }
 }
 
 /// Weeks of games for a new season each time: how often the starter has lost

@@ -45,6 +45,13 @@ fn a_starter_comes_back_from_the_knee_more_often_and_heads_add_up() {
     assert!(chance(&Case { again: true, majors: 1, ..acl }) > 2.0 * chance(&acl), "a second torn ACL");
     assert!(chance(&Case { love: 18.0, ..acl }) < chance(&acl), "he loves the game");
 
+    // An operation on a shoulder ends a career a little less often than one
+    // on an ACL, and one that heals on its own seldom does.
+    let shoulder = |weeks| chance(&case(InjuryKind::Shoulder, weeks));
+    let torn = chance(&acl);
+    assert!((0.5 * torn..torn).contains(&shoulder(22.0)), "{:.3} against {torn:.3}", shoulder(22.0));
+    assert!(shoulder(5.0) < 0.3 * shoulder(22.0) && shoulder(32.0) < 2.0 * shoulder(22.0));
+
     let head = case(InjuryKind::Concussion, 1.3);
     let after = |heads| chance(&Case { heads, ..head });
     assert!(after(0) < 0.015 && after(2) > 0.04 && after(3) > after(2), "{:.3} {:.3}", after(0), after(2));

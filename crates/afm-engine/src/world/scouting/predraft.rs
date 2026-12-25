@@ -48,6 +48,9 @@ pub struct PreDraft {
     /// interviews, private workouts, medical rechecks.
     #[serde(default)]
     pub lists: Vec<(u32, u8)>,
+    /// Clubs' doctors' words on prospects that came out (`med_news`).
+    #[serde(default)]
+    pub medicals: Vec<super::med_news::MedicalWord>,
 }
 
 /// Your war room's lists.

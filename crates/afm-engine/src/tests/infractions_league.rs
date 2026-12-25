@@ -12,7 +12,7 @@ use crate::world::folk::scene::{self, Kind, PickKind};
 use crate::world::infractions::case::{self, Stage};
 use crate::world::infractions::club_seat as seat_;
 use crate::world::infractions::{
-    self as inf, Aide, Channel, Forum, Org, Part, Party, Penalty, Verdict, knowers, league, yours,
+    self as inf, Aide, Channel, Forum, Org, Part, Party, Penalty, Verdict, knowers, league, sitting, yours,
 };
 use crate::world::people::Trouble;
 use crate::world::pro::trades;
@@ -334,6 +334,10 @@ fn a_denial_proven_costs_you_games_and_the_commissioner_hears_your_appeal() {
         assert!(x.penalties.iter().any(|p| matches!(p, Penalty::CoachOut { coach: Party::You, .. })), "{x:?}");
         assert!(w.infractions.held.coach_out(me, w.today) && w.nfl_head(t) != Some(me));
         assert!(w.seat_setup_today().is_none(), "no game is yours to call");
+        let sits = sitting::yours(&w);
+        assert!(sits.len() == 1 && sits[0].case == Some(c) && sits[0].stands == sitting::Stands::Now, "{sits:?}");
+        let Some(sitting::Leads::Coach(man)) = sitting::leads(&w) else { panic!("a coordinator has them") };
+        assert!(man != me && w.nfl_head(t) == Some(man), "the man who coaches is the man on the page");
         let r = *scenes(&w, seat_::RULING).last().expect("the ruling");
         let s = scene::open(&mut w, r).unwrap();
         let said = s.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");

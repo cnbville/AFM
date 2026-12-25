@@ -8,12 +8,18 @@
 //! their season (`schedule::build`). A one-off home game carries the
 //! guarantee its contract names; a neutral-site game pays each side.
 //!
+//! From 2026 the contracts the real schools have published stand first
+//! (`publish`, `future_games.csv`); the athletic directors fill around them.
+//!
 //! Proposed, not confirmed: how full each season is by how far off it is
 //! (`share`), how often each kind of game is booked, and the neutral sites'
 //! payouts by year.
 
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, HashMap};
+
 use super::World;
-use super::data::Division;
+use super::data::{Division, HISTORY_LAST, PUBLISHED_READ, Published, published_from};
 use super::schedule::{Game, GameKind};
 use super::season::key_uniform;
 use crate::calendar::data::RIVALRIES;
@@ -48,6 +54,10 @@ pub struct Deal {
     pub fee: f32,
     /// A neutral site, by index into `SITES`.
     pub site: Option<u8>,
+    /// On the real schools' own published lists (`publish`), not signed in
+    /// the world: the last to go when a season has too many.
+    #[serde(default)]
+    pub published: bool,
 }
 
 /// A neutral site for an opening-weekend game.
@@ -56,13 +66,17 @@ pub struct Site {
     pub town: &'static str,
     pub state: &'static str,
     pub indoor: bool,
-    /// The first season it hosts kickoff games.
+    /// The first season it hosts kickoff games the world signs
+    /// (`PUBLISHED_ONLY`: only games the real schools have published there).
     pub first: i32,
 }
 
+const PUBLISHED_ONLY: i32 = i32::MAX;
+
 /// The kickoff games' stadiums (2025): Atlanta from 2008 (the Georgia Dome
 /// through 2016), Arlington from 2009, Houston from 2013, Charlotte from
-/// 2015, Orlando from 2016, Las Vegas from 2021.
+/// 2015, Orlando from 2016, Las Vegas from 2021. Then the other neutral
+/// sites on the published schedules.
 pub const SITES: &[Site] = &[
     Site { stadium: "Mercedes-Benz Stadium", town: "Atlanta", state: "GA", indoor: true, first: 2008 },
     Site { stadium: "AT&T Stadium", town: "Arlington", state: "TX", indoor: true, first: 2009 },
@@ -70,6 +84,18 @@ pub const SITES: &[Site] = &[
     Site { stadium: "Bank of America Stadium", town: "Charlotte", state: "NC", indoor: false, first: 2015 },
     Site { stadium: "Camping World Stadium", town: "Orlando", state: "FL", indoor: false, first: 2016 },
     Site { stadium: "Allegiant Stadium", town: "Las Vegas", state: "NV", indoor: true, first: 2021 },
+    Site { stadium: "Nissan Stadium", town: "Nashville", state: "TN", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "New Nissan Stadium", town: "Nashville", state: "TN", indoor: true, first: PUBLISHED_ONLY },
+    Site { stadium: "Lambeau Field", town: "Green Bay", state: "WI", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "Gillette Stadium", town: "Foxborough", state: "MA", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "Ford Field", town: "Detroit", state: "MI", indoor: true, first: PUBLISHED_ONLY },
+    Site { stadium: "Raymond James Stadium", town: "Tampa", state: "FL", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "EverBank Stadium", town: "Jacksonville", state: "FL", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "Arrowhead Stadium", town: "Kansas City", state: "MO", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "SoFi Stadium", town: "Inglewood", state: "CA", indoor: true, first: PUBLISHED_ONLY },
+    Site { stadium: "Independence Stadium", town: "Shreveport", state: "LA", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "MetLife Stadium", town: "East Rutherford", state: "NJ", indoor: false, first: PUBLISHED_ONLY },
+    Site { stadium: "Cotton Bowl", town: "Dallas", state: "TX", indoor: false, first: PUBLISHED_ONLY },
 ];
 
 impl Site {
@@ -116,18 +142,59 @@ fn independent(conf: &str) -> bool {
     conf.contains("Independent")
 }
 
+/// A program's division and conference in a season on the books. The moves
+/// the real schools make into 2026 were announced before that season's books
+/// were settled, so 2025 already reads them.
+pub(crate) fn standing(w: &World, p: usize, season: i32) -> (Division, &str) {
+    let prog = &w.programs[p];
+    match &prog.base {
+        Some((d, c)) if w.year == HISTORY_LAST && season > w.year => (*d, c),
+        _ => (prog.division, &prog.conference),
+    }
+}
+
+/// Where a program stands among the levels in a season on the books
+/// (`finance::college::tier`, on `standing`).
+fn tier(w: &World, p: usize, season: i32) -> u8 {
+    let (d, c) = standing(w, p, season);
+    super::finance::college::tier_in(d, c, &w.programs[p].real_name, season)
+}
+
+/// The neutral site a published game is played at. A game abroad reads as
+/// its host's home game: the world has no college stadiums outside the
+/// country yet.
+pub(crate) fn site_of(g: &Published) -> Option<u8> {
+    if g.stadium.is_empty() {
+        return None;
+    }
+    SITES.iter().position(|s| s.stadium == g.stadium).map(|k| k as u8)
+}
+
+/// The league games a program's league has already announced for a season:
+/// the opponent and the game, while both are still in that league.
+pub(crate) fn announced(w: &World, p: usize, season: i32) -> Vec<(usize, &'static Published)> {
+    let (me, league) = (&w.programs[p], standing(w, p, season));
+    super::data::published(season)
+        .iter()
+        .filter(|g| g.league && (g.home == me.real_name || g.away == me.real_name))
+        .filter_map(|g| {
+            let other = if g.home == me.real_name { g.away } else { g.home };
+            let q = w.programs.iter().find(|q| q.real_name == other)?;
+            (standing(w, q.id, season) == league && q.fields_games(season)).then_some((q.id, g))
+        })
+        .collect()
+}
+
 /// A program's conference games in a season, as the schedule builder plays
 /// them: its league's own count that year (`league_rules::games`).
 pub fn conference_games(w: &World, p: usize, season: i32) -> u32 {
-    let prog = &w.programs[p];
-    if independent(&prog.conference) {
+    let me = standing(w, p, season);
+    if independent(me.1) {
         return 0;
     }
-    let member = |q: &&super::program::Program| {
-        q.division == prog.division && q.conference == prog.conference && q.fields_games(season)
-    };
+    let member = |q: &&super::program::Program| standing(w, q.id, season) == me && q.fields_games(season);
     let members: Vec<usize> = w.programs.iter().filter(member).map(|q| q.id).collect();
-    let games = super::league_rules::games(w, &prog.conference, &members, season);
+    let games = super::league_rules::games(w, me.1, &members, season);
     members.iter().zip(games).find(|m| *m.0 == p).map_or(0, |m| m.1)
 }
 
@@ -147,17 +214,17 @@ fn outside_rivalries(w: &World, p: usize, season: i32) -> u32 {
 /// Navy too: their game is never a league game).
 fn outside_rivals(w: &World, p: usize, season: i32) -> Vec<usize> {
     let me = &w.programs[p];
+    let mine = standing(w, p, season);
     RIVALRIES
         .iter()
         .filter(|r| r.a == me.real_name || r.b == me.real_name)
         .filter_map(|r| {
             let other = if r.a == me.real_name { r.b } else { r.a };
             let q = w.programs.iter().find(|q| q.real_name == other)?;
-            (q.division == me.division
+            let his = standing(w, q.id, season);
+            (his.0 == mine.0
                 && q.fields_games(season)
-                && (q.conference != me.conference
-                    || independent(&me.conference)
-                    || r.slot == crate::calendar::data::RivalrySlot::ArmyNavy)
+                && (his.1 != mine.1 || independent(mine.1) || r.slot == crate::calendar::data::RivalrySlot::ArmyNavy)
                 && super::data::rivalry_past(r.a, r.b).is_none_or(|h| h.played(season)))
             .then_some(q.id)
         })
@@ -203,14 +270,14 @@ const MIX_DATES: f64 = 3.56;
 /// four league games at home; the other nine-game leagues' schools went from
 /// 0.7 to 0.94. Notre Dame has hosted one ever (Tennessee State in 2023).
 pub(crate) fn fcs_visits(w: &World, p: usize, y: i32) -> f64 {
-    let prog = &w.programs[p];
-    if super::finance::college::tier(w, p, y) != 0 {
+    let conference = standing(w, p, y).1;
+    if tier(w, p, y) != 0 {
         return if y < 2020 { 0.9 } else { 0.97 };
     }
-    if independent(&prog.conference) {
+    if independent(conference) {
         return if y < 2023 { 0.0 } else { 0.1 };
     }
-    match (conference_games(w, p, y), prog.conference.as_str()) {
+    match (conference_games(w, p, y), conference) {
         (..=8, _) => 0.95,
         (_, "Big Ten") => match y {
             ..2016 => 0.8,
@@ -236,14 +303,14 @@ pub(crate) fn hosts_fcs(w: &World, p: usize, y: i32) -> bool {
 /// home-and-homes signed a decade ahead took every date a nine-game league
 /// leaves.
 fn fcs_kept(w: &World, p: usize, y: i32) -> u32 {
-    let fcs = |q: usize| w.programs[q].division == Division::FCS;
+    let fcs = |q: usize| standing(w, q, y).0 == Division::FCS;
     let has = w.deals.iter().any(|d| d.year == y && d.home == p && fcs(d.away))
         || w.legacy
             .college
             .booked
             .iter()
             .any(|b| b.year == y && ((b.program == p && fcs(b.opp)) || (b.opp == p && fcs(b.program))));
-    (w.programs[p].division == Division::FBS && !has && hosts_fcs(w, p, y)) as u32
+    (standing(w, p, y).0 == Division::FBS && !has && hosts_fcs(w, p, y)) as u32
 }
 
 /// The kind of date a game is for a program of tier `me` (0 Power 4, 1
@@ -273,7 +340,6 @@ fn mix_cat(me: u8, opp: u8, home: bool) -> usize {
 /// A program's non-conference dates in a season by kind (`MIX`): its
 /// contracts, your bookings with it and its rivals outside the conference.
 pub(crate) fn mix_count(w: &World, p: usize, y: i32) -> [f64; 4] {
-    use super::finance::college::tier;
     let me = tier(w, p, y).min(1);
     let mut c = [0.0; 4];
     for d in w.deals.iter().filter(|d| d.year == y && (d.home == p || d.away == p)) {
@@ -300,7 +366,6 @@ pub(crate) fn mix_count(w: &World, p: usize, y: i32) -> [f64; 4] {
 /// from its bought Group of 6 home games first, then its road games at
 /// them, so Power 4 schools buy fewer Group of 6 games.
 fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
-    use super::finance::college::tier;
     let me = tier(w, p, y);
     if me > 1 {
         return 0.0;
@@ -308,7 +373,7 @@ fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
     let dates = (slots(w, p, y) + outside_rivalries(w, p, y)) as f64;
     // An independent of that standing (Notre Dame) plays Power 4 schools on
     // the dates a league would fill for it, not three times the visitors.
-    let own = if me == 0 && independent(&w.programs[p].conference) { dates.min(MIX_DATES) } else { dates };
+    let own = if me == 0 && independent(standing(w, p, y).1) { dates.min(MIX_DATES) } else { dates };
     let fcs = (hosts_fcs(w, p, y) as u32 as f64).min(own);
     let mut want: [f64; 4] = std::array::from_fn(|c| MIX[me as usize][c] * (own - fcs));
     want[0] = fcs;
@@ -333,8 +398,8 @@ fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
 /// independent.
 pub(crate) fn qualifying_need(w: &World, p: usize, y: i32) -> u32 {
     use crate::calendar::rules::{QUALIFYING_GAMES, power_four};
-    let prog = &w.programs[p];
-    if y < 2027 || prog.division != Division::FBS || !power_four(&prog.conference) {
+    let (division, conference) = standing(w, p, y);
+    if y < 2027 || division != Division::FBS || !power_four(conference) {
         return 0;
     }
     QUALIFYING_GAMES.saturating_sub(conference_games(w, p, y))
@@ -342,8 +407,7 @@ pub(crate) fn qualifying_need(w: &World, p: usize, y: i32) -> u32 {
 
 /// The non-conference dates a program has in a season.
 pub fn slots(w: &World, p: usize, season: i32) -> u32 {
-    let prog = &w.programs[p];
-    super::schedule::games_target(prog.division, season)
+    super::schedule::games_target(standing(w, p, season).0, season)
         .saturating_sub(conference_games(w, p, season) + outside_rivalries(w, p, season))
 }
 
@@ -377,7 +441,6 @@ pub enum Money {
 /// contract's, else the guarantee a bigger program pays a smaller one it
 /// hosts outside its conference (a game the schedule builder filled late).
 pub fn money(w: &World, season: i32, g: &Game, k: usize) -> Option<Money> {
-    use super::finance::college::tier;
     if g.kind != GameKind::Regular || g.conference {
         return None;
     }
@@ -453,20 +516,20 @@ fn fbs_trips(w: &World, q: usize, season: i32) -> u32 {
 pub(crate) fn top_up(w: &mut World) {
     let now = w.year;
     w.deals.retain(|d| d.year >= now - 1);
+    if to_publish(w) {
+        publish(w);
+    }
     trim(w);
     for y in now + 1..=now + HORIZON {
         let h = y - now;
-        let mut order: Vec<usize> =
-            w.programs.iter().filter(|p| p.division == Division::FBS && p.fields_games(y)).map(|p| p.id).collect();
+        let fbs = |p: &&super::program::Program| standing(w, p.id, y).0 == Division::FBS && p.fields_games(y);
+        let mut order: Vec<usize> = w.programs.iter().filter(fbs).map(|p| p.id).collect();
         // Power programs set their schedules first; the rest fill around
         // them. Before them all Notre Dame, with no league to fill its fall.
         let key = |p: usize| key_uniform(w.options.seed as u64 ^ 0xDEA1 ^ (y as u64) << 24, p as u64);
         order.sort_by(|&a, &b| {
-            let alone = |p: usize| !independent(&w.programs[p].conference);
-            super::finance::college::tier(w, a, y)
-                .cmp(&super::finance::college::tier(w, b, y))
-                .then(alone(a).cmp(&alone(b)))
-                .then(key(a).total_cmp(&key(b)))
+            let alone = |p: usize| !independent(standing(w, p, y).1);
+            tier(w, a, y).cmp(&tier(w, b, y)).then(alone(a).cmp(&alone(b))).then(key(a).total_cmp(&key(b)))
         });
         for p in order {
             let room = slots(w, p, y).saturating_sub(held(w, p, y));
@@ -506,6 +569,65 @@ pub(crate) fn call_off(w: &mut World, p: usize, season: i32) -> Vec<(i32, usize)
     lost
 }
 
+/// Whether the real schools' published lists are still to go on the books:
+/// from the season before the first they cover, once, up to the season they
+/// were read in. A career further on has made its own books.
+fn to_publish(w: &World) -> bool {
+    (HISTORY_LAST..=PUBLISHED_READ).contains(&w.year) && !w.deals.iter().any(|d| d.published)
+}
+
+/// Puts every contract the real schools have published (`future_games.csv`)
+/// on the books, in place of the ones the world signed for those seasons
+/// itself. Yours stand, and a school you booked in a season meets nobody
+/// twice. A pair that shares a league by then leaves its game to the league,
+/// and a yearly rivalry has a date of its own.
+fn publish(w: &mut World) {
+    let signed = w.year;
+    let mine: Vec<(i32, usize, usize)> =
+        w.legacy.college.booked.iter().map(|b| (b.year, b.program.min(b.opp), b.program.max(b.opp))).collect();
+    w.deals.retain(|d| d.year <= signed || mine.contains(&(d.year, d.home.min(d.away), d.home.max(d.away))));
+    let id: HashMap<&str, usize> = w.programs.iter().map(|p| (p.real_name.as_str(), p.id)).collect();
+    let listed: Vec<(&Published, usize, usize)> = published_from(signed + 1)
+        .filter(|g| !g.league)
+        .filter_map(|g| Some((g, *id.get(g.home)?, *id.get(g.away)?)))
+        .collect();
+    // Pairs who also play at the other's: a series, not a bought game.
+    let sides: BTreeSet<(usize, usize)> = listed.iter().map(|x| (x.1, x.2)).collect();
+    let mut begun: BTreeSet<(usize, usize)> = BTreeSet::new();
+    let mut deals = Vec::new();
+    for (g, home, away) in listed {
+        let (y, pair) = (g.season, (home.min(away), home.max(away)));
+        let (his, theirs) = (standing(w, home, y), standing(w, away, y));
+        let mates = his == theirs && !independent(his.1);
+        let plays = w.programs[home].fields_games(y) && w.programs[away].fields_games(y);
+        if mates || !plays || mine.contains(&(y, pair.0, pair.1)) || outside_rivals(w, home, y).contains(&away) {
+            continue;
+        }
+        let noise = key_uniform(w.options.seed as u64 ^ 0xF07E ^ (y as u64) << 24, (home as u64) << 20 ^ away as u64);
+        let (th, ta) = (tier(w, home, y), tier(w, away, y));
+        let deal = |kind, leg, fee: f64, site| Deal {
+            year: y,
+            home,
+            away,
+            kind,
+            leg,
+            signed,
+            fee: round_fee(fee),
+            site,
+            published: true,
+        };
+        deals.push(match site_of(g) {
+            Some(s) => deal(DealKind::Neutral, 0, neutral_payout(signed) * (0.85 + 0.3 * noise), Some(s)),
+            None if th < ta && !sides.contains(&(away, home)) => {
+                let fee = super::finance::data::guarantee(th, ta, signed) * (0.8 + 0.5 * noise);
+                deal(DealKind::OneOff, 0, fee, None)
+            }
+            None => deal(DealKind::HomeAndHome, if begun.insert(pair) { 1 } else { 2 }, 0.0, None),
+        });
+    }
+    w.deals.extend(deals);
+}
+
 /// Whether a program is in its league for this season only, on the real
 /// record (Notre Dame in the ACC in 2020): the books it signed as the
 /// school it is again next year stand.
@@ -515,39 +637,53 @@ fn guest(w: &World, p: usize) -> bool {
     w.year <= super::data::HISTORY_LAST && was.is_some() && was == next && was != now
 }
 
+/// How firmly a contract stands when a season has too many: the world's own
+/// goes first (0), then one the real schools published (1), yours last (2).
+fn stands(w: &World, d: &Deal) -> u8 {
+    let yours = |b: &super::legacy::college::Booking| {
+        b.year == d.year && ((b.program, b.opp) == (d.home, d.away) || (b.program, b.opp) == (d.away, d.home))
+    };
+    if w.legacy.college.booked.iter().any(yours) { 2 } else { d.published as u8 }
+}
+
 /// A program whose conference changed since it signed (a move to a league
 /// with more games, or an independent joining one) has fewer open dates:
 /// the contracts past them are bought out, both legs of a home-and-home, as
 /// real schools do when they realign: of the kind he now has most too many
 /// of (`MIX`), the newest first. The SEC's ninth league game in 2026 cost
 /// its schools a Power 4 or a Group of 5 game, not the FCS visitor (0.88 a
-/// school that year).
+/// school that year). `stands` says whose goes first.
 fn trim(w: &mut World) {
     let now = w.year;
     for y in now + 1..=now + HORIZON + 1 {
         for p in 0..w.programs.len() {
-            if w.programs[p].division != Division::FBS || guest(w, p) {
+            if standing(w, p, y).0 != Division::FBS || guest(w, p) {
                 continue;
             }
             // From 2027 a Power 4 school that can't meet the qualifying
             // standard with its open dates buys out its newest contract with
-            // a school that doesn't count.
+            // a school that doesn't count; of the published ones a bought
+            // game before a series, and the FCS visitor after the others.
             while qualifying_short(w, p, y) {
                 let Some(k) = (0..w.deals.len())
                     .filter(|&k| {
                         let d = &w.deals[k];
                         d.year == y
                             && (d.home == p || d.away == p)
-                            && super::finance::college::tier(w, if d.home == p { d.away } else { d.home }, y) != 0
+                            && tier(w, if d.home == p { d.away } else { d.home }, y) != 0
                     })
-                    .max_by_key(|&k| (w.deals[k].signed, k))
+                    .max_by_key(|&k| {
+                        let d = &w.deals[k];
+                        let bought = d.published && d.kind == DealKind::OneOff;
+                        let fcs = tier(w, d.away, y) > 1;
+                        (Reverse(stands(w, d)), bought, bought && !fcs, d.signed, k)
+                    })
                 else {
                     break;
                 };
                 drop_deal(w, k);
             }
             while booked(w, p, y) > slots(w, p, y) {
-                use super::finance::college::tier;
                 let me = tier(w, p, y).min(1);
                 let kind = |d: &Deal| {
                     let (q, home) = if d.home == p { (d.away, d.site.is_none()) } else { (d.home, false) };
@@ -558,7 +694,11 @@ fn trim(w: &mut World) {
                     .filter(|&k| w.deals[k].year == y && (w.deals[k].home == p || w.deals[k].away == p))
                     .max_by(|&i, &j| {
                         let (a, b) = (&w.deals[i], &w.deals[j]);
-                        short[kind(b)].total_cmp(&short[kind(a)]).then((a.signed, i).cmp(&(b.signed, j)))
+                        let own = stands(w, b).cmp(&stands(w, a));
+                        let bought = |d: &Deal| d.published && d.kind == DealKind::OneOff;
+                        own.then(bought(a).cmp(&bought(b)))
+                            .then(short[kind(b)].total_cmp(&short[kind(a)]))
+                            .then((a.signed, i).cmp(&(b.signed, j)))
                     })
                 else {
                     break;
@@ -576,7 +716,8 @@ fn trim(w: &mut World) {
                         d.year == y
                             && d.home == p
                             && d.kind == DealKind::OneOff
-                            && super::finance::college::tier(w, d.away, y) == 1
+                            && !d.published
+                            && tier(w, d.away, y) == 1
                     })
                     .max_by_key(|&k| (w.deals[k].signed, k))
                 else {
@@ -600,10 +741,23 @@ fn qualifying_short(w: &World, p: usize, y: i32) -> bool {
     have + open < need
 }
 
-/// Buys a contract out: both legs of a home-and-home.
+/// Whether the dates a Power 4 school has left are all owed to the
+/// qualifying standard. It keeps them for that: with no Power 4 school to
+/// sign, the schedule builder finds one that is short too.
+fn owes(w: &World, p: usize, y: i32) -> bool {
+    let need = qualifying_need(w, p, y);
+    if need == 0 {
+        return false;
+    }
+    let owed = need as f64 - mix_count(w, p, y)[1];
+    owed > 0.0 && owed >= slots(w, p, y).saturating_sub(booked(w, p, y)) as f64
+}
+
+/// Buys a contract out: both legs of a home-and-home the world signed. Of
+/// a published series only this game goes, as real schools put one off.
 fn drop_deal(w: &mut World, k: usize) {
     let d = w.deals.remove(k);
-    if d.kind == DealKind::HomeAndHome {
+    if d.kind == DealKind::HomeAndHome && !d.published {
         let other = if d.leg == 1 { d.year + 1 } else { d.year - 1 };
         w.deals.retain(|x| {
             !(x.kind == DealKind::HomeAndHome
@@ -622,7 +776,6 @@ fn drop_deal(w: &mut World, k: usize) {
 /// a whole game is booked that often (a roll for the season), so the
 /// seasons average the real shares.
 fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
-    use super::finance::college::tier;
     let seed = w.options.seed as u64 ^ 0xB00C ^ (y as u64) << 24 ^ (salt as u64) << 52;
     // A season's own rolls, the same on every try.
     let season = w.options.seed as u64 ^ 0xB00D ^ (y as u64) << 24;
@@ -668,6 +821,9 @@ fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
     if !open(w, p, y) {
         kinds.retain(|k| k.1 == 2);
     }
+    if owes(w, p, y) {
+        kinds.retain(|k| k.2 == 1);
+    }
     // The kinds whose roll he made first, then any he is still short of,
     // so a date the books want filled is filled.
     let mut short: Vec<(bool, f64, DealKind, u8)> = kinds
@@ -708,17 +864,19 @@ const ROAD: u8 = 3;
 const AT_HOME: [f64; 2] = [0.56, 0.495];
 const HOME_FLOOR: [f64; 2] = [0.455, 0.375];
 
-/// The home games an FBS school's season is full at: seven (real 2014-2026,
-/// eight at 3.4% of Power 4 schools and 0.3% of the Group of 5, never nine).
-/// Whoever has five league games at home plays one of the rest away.
-pub(crate) const HOME_FULL: u32 = 7;
+/// The home games an FBS school's season is full at by tier: seven at a
+/// Power 4 school, six in the Group of 5; and how often it takes one more
+/// (real 2014-2025, `data/real-world/schedule_runs.json`: eight at 3.4% of
+/// Power 4 schools, seven at 10% of the Group of 5, hardly ever another).
+const HOME_FULL: [u32; 2] = [7, 6];
+const ONE_MORE: [f64; 2] = [0.05, 0.10];
 
 /// The most home games a program takes in a season: `HOME_FULL`, and now and
-/// then one more at a Power 4 school (`EIGHTH`).
+/// then one more (`ONE_MORE`).
 pub(crate) fn home_most(w: &World, p: usize, y: i32) -> u32 {
-    const EIGHTH: f64 = 0.05;
-    let power = super::finance::college::tier(w, p, y) == 0;
-    HOME_FULL + (power && key_uniform(w.options.seed as u64 ^ 0x8E1 ^ (y as u64) << 24, p as u64) < EIGHTH) as u32
+    let t = tier(w, p, y).min(1) as usize;
+    let roll = key_uniform(w.options.seed as u64 ^ 0x8E1 ^ (y as u64) << 24, p as u64);
+    HOME_FULL[t] + (roll < ONE_MORE[t]) as u32
 }
 
 /// What one more contract does to a program's home games in a season.
@@ -743,7 +901,7 @@ struct HomeGames {
 /// other one.
 fn home_games(w: &World, p: usize, y: i32) -> HomeGames {
     const BOUGHT: [f64; 2] = [0.9, 0.5];
-    let t = super::finance::college::tier(w, p, y).min(1) as usize;
+    let t = tier(w, p, y).min(1) as usize;
     let league = conference_games(w, p, y);
     // An odd league count turns: five at home the season after four.
     let mut home = league as f64 / 2.0;
@@ -770,7 +928,7 @@ fn home_games(w: &World, p: usize, y: i32) -> HomeGames {
     }
     let (sure, most) = (home + fcs_kept(w, p, y) as f64, home_most(w, p, y) as f64);
     home += BOUGHT[t] * slots(w, p, y).saturating_sub(booked(w, p, y)) as f64;
-    let games = super::schedule::games_target(w.programs[p].division, y) as f64;
+    let games = super::schedule::games_target(standing(w, p, y).0, y) as f64;
     let over = home - AT_HOME[t] * games;
     HomeGames {
         room: sure + 0.5 <= most,
@@ -806,26 +964,28 @@ fn first_host(a: [HomeGames; 2], b: [HomeGames; 2], coin: f64) -> Option<bool> {
 /// The partner and the deal (two legs for a home-and-home). A one-off's
 /// `want`: 2 an FCS visitor, 1 a Group of 5 visitor, `ROAD` a Power 4 host.
 fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> Option<Vec<Deal>> {
-    use super::finance::college::tier;
     let me = &w.programs[p];
+    let (division, league) = (|q: usize| standing(w, q, y).0, standing(w, p, y).1);
     let free = |q: usize, s: i32| open(w, q, s);
     let mut cands: Vec<(f64, usize)> = w
         .programs
         .iter()
         .filter(|q| q.id != p && q.fields_games(y))
-        .filter(|q| q.conference != me.conference || independent(&me.conference))
+        .filter(|q| standing(w, q.id, y).1 != league || independent(league))
         .filter(|q| match kind {
             // An FCS school goes to an FBS one once a season, now and then
             // twice; the Ivy League's never.
             DealKind::OneOff if want == 2 => {
-                q.division == Division::FCS && q.conference != "Ivy" && fbs_trips(w, q.id, y) < 2
+                division(q.id) == Division::FCS && standing(w, q.id, y).1 != "Ivy" && fbs_trips(w, q.id, y) < 2
             }
-            DealKind::OneOff if want == ROAD => q.division == Division::FBS && tier(w, q.id, y) == 0 && free(q.id, y),
-            DealKind::OneOff => q.division == Division::FBS && tier(w, q.id, y) == 1 && free(q.id, y),
-            DealKind::Neutral => q.division == Division::FBS && tier(w, q.id, y) == 0 && free(q.id, y),
+            DealKind::OneOff if want == ROAD => {
+                division(q.id) == Division::FBS && tier(w, q.id, y) == 0 && free(q.id, y)
+            }
+            DealKind::OneOff => division(q.id) == Division::FBS && tier(w, q.id, y) == 1 && free(q.id, y),
+            DealKind::Neutral => division(q.id) == Division::FBS && tier(w, q.id, y) == 0 && free(q.id, y),
             // Both legs need both programs' dates (the second a season on).
             DealKind::HomeAndHome => {
-                q.division == Division::FBS
+                division(q.id) == Division::FBS
                     && tier(w, q.id, y) == want
                     && free(q.id, y)
                     && free(q.id, y + 1)
@@ -866,6 +1026,9 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
         // for both, so a partner taken while short by any part of a game
         // overbooks the kind.
         let cat = mix_cat(them, mine, home);
+        if them == 0 && cat != 1 && (owes(w, q, y) || (kind == DealKind::HomeAndHome && owes(w, q, y + 1))) {
+            return false;
+        }
         let mut gap = mix_short(w, q, y, cat);
         if kind == DealKind::HomeAndHome {
             gap = gap.min(mix_short(w, q, y + 1, cat));
@@ -895,7 +1058,7 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
             let (home, away) = if want == ROAD { (q, p) } else { (p, q) };
             let fee = super::finance::data::guarantee(tier(w, home, signed), tier(w, away, signed), signed)
                 * (0.8 + 0.5 * noise);
-            vec![Deal { year: y, home, away, kind, leg: 0, signed, fee: round_fee(fee), site: None }]
+            vec![Deal { year: y, home, away, kind, leg: 0, signed, fee: round_fee(fee), site: None, published: false }]
         }
         DealKind::Neutral => {
             vec![neutral(p, q, y, signed, noise)]
@@ -903,8 +1066,8 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
         DealKind::HomeAndHome => {
             let (a, b) = if first { (p, q) } else { (q, p) };
             vec![
-                Deal { year: y, home: a, away: b, kind, leg: 1, signed, fee: 0.0, site: None },
-                Deal { year: y + 1, home: b, away: a, kind, leg: 2, signed, fee: 0.0, site: None },
+                Deal { year: y, home: a, away: b, kind, leg: 1, signed, fee: 0.0, site: None, published: false },
+                Deal { year: y + 1, home: b, away: a, kind, leg: 2, signed, fee: 0.0, site: None, published: false },
             ]
         }
     })
@@ -917,7 +1080,17 @@ pub(crate) fn neutral(home: usize, away: usize, y: i32, signed: i32, noise: f64)
     let sites: Vec<usize> = (0..SITES.len()).filter(|&k| SITES[k].first <= y).collect();
     let site = sites[(noise * sites.len() as f64) as usize % sites.len()];
     let fee = neutral_payout(signed) * (0.85 + 0.3 * noise);
-    Deal { year: y, home, away, kind: DealKind::Neutral, leg: 0, signed, fee: round_fee(fee), site: Some(site as u8) }
+    Deal {
+        year: y,
+        home,
+        away,
+        kind: DealKind::Neutral,
+        leg: 0,
+        signed,
+        fee: round_fee(fee),
+        site: Some(site as u8),
+        published: false,
+    }
 }
 
 /// Contracts name round sums: to $5,000.
@@ -925,10 +1098,11 @@ fn round_fee(x: f64) -> f32 {
     ((x / 5_000.0).round() * 5_000.0) as f32
 }
 
-/// Fills the books once for a world from before them (a file built before
-/// this build), so a new career sees the seasons ahead.
+/// Fills the books once for a world from before them, or from before the
+/// real schools' published lists (`to_publish`), so a career sees the
+/// seasons ahead.
 pub fn ensure(w: &mut World) {
-    if w.deals.is_empty() && w.programs.iter().any(|p| p.division == Division::FBS) {
+    if (w.deals.is_empty() || to_publish(w)) && w.programs.iter().any(|p| p.division == Division::FBS) {
         top_up(w);
     }
 }

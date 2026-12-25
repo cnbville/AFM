@@ -20,6 +20,7 @@ const RIVALRIES_CSV: &str = include_str!("../../../../data/real-world/rivalries.
 const LEAGUE_SCHEDULES_CSV: &str = include_str!("../../../../data/real-world/league_schedules.csv");
 const LEAGUE_GAMES_CSV: &str = include_str!("../../../../data/real-world/league_games.csv");
 const RIVALRY_HOSTS_CSV: &str = include_str!("../../../../data/real-world/rivalry_hosts.csv");
+const FUTURE_GAMES_CSV: &str = include_str!("../../../../data/real-world/future_games.csv");
 const TALENT_CSV: &str = include_str!("../../../../data/real-world/talent_by_state.csv");
 const NFL_TEAMS_CSV: &str = include_str!("../../../../data/real-world/nfl_teams.csv");
 const STATE_COLLEGES_CSV: &str = include_str!("../../../../data/real-world/state_colleges.csv");
@@ -494,6 +495,54 @@ pub static RIVALRY_PAST: LazyLock<HashMap<(String, String), RivalryPast>> = Lazy
 /// A listed rivalry's real past, by its two names as listed.
 pub fn rivalry_past(a: &str, b: &str) -> Option<&'static RivalryPast> {
     RIVALRY_PAST.get(&(a.to_string(), b.to_string()))
+}
+
+/// A game FBS schools have published for 2026 or later (`future_games.csv`,
+/// written by `scripts/future_games.py`): the whole 2026 season as it was
+/// played, then every contract on the schools' own lists and the league
+/// opponents already announced, as they stood in December 2026.
+pub(crate) struct Published {
+    pub season: i32,
+    pub home: &'static str,
+    pub away: &'static str,
+    /// Two league mates' league game.
+    pub league: bool,
+    /// Its neutral stadium; empty at the host's own.
+    pub stadium: &'static str,
+}
+
+/// The last season the published lists were read in: a career past it has
+/// made its own books.
+pub(crate) const PUBLISHED_READ: i32 = 2026;
+
+static FUTURE_TABLE: LazyLock<Table> = LazyLock::new(|| Table::parse(FUTURE_GAMES_CSV));
+
+static PUBLISHED: LazyLock<std::collections::BTreeMap<i32, Vec<Published>>> = LazyLock::new(|| {
+    let t = &*FUTURE_TABLE;
+    let c = |n: &str| t.col(n);
+    let (season, home, away, league, stadium) = (c("season"), c("home"), c("away"), c("league"), c("stadium"));
+    let mut out: std::collections::BTreeMap<i32, Vec<Published>> = Default::default();
+    for r in &t.rows {
+        let Ok(y) = r[season].parse() else { continue };
+        out.entry(y).or_default().push(Published {
+            season: y,
+            home: &r[home],
+            away: &r[away],
+            league: r[league] == "1",
+            stadium: &r[stadium],
+        });
+    }
+    out
+});
+
+/// The published games of a season.
+pub(crate) fn published(season: i32) -> &'static [Published] {
+    PUBLISHED.get(&season).map_or(&[], |v| v)
+}
+
+/// The published games from a season on.
+pub(crate) fn published_from(season: i32) -> impl Iterator<Item = &'static Published> {
+    PUBLISHED.range(season..).flat_map(|(_, v)| v)
 }
 
 /// Programs that played since 1984 and have since dropped football, with

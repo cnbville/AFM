@@ -248,7 +248,8 @@ pub fn family(w: &World, i: usize) -> Option<Family> {
             // A warning or the council's word is nothing a family calls about.
             Kind::RuleBreak if p.is("ruled", "yes") && penalty.is_some() => Complaint::Punishment,
             Kind::Pay => Complaint::Money,
-            Kind::NewPosition if !p.is("stage", "ready") => Complaint::Position,
+            // A move he said yes to himself is nothing his family calls about.
+            Kind::NewPosition if !p.is("stage", "ready") && !wants_his_move(w, i) => Complaint::Position,
             _ => return None,
         };
         Some((c, Some(p.clone())))
@@ -262,15 +263,23 @@ pub fn family(w: &World, i: usize) -> Option<Family> {
     Some(Family { complaint, point, group: group_of(w, i), games: seen(w, team, i), penalty })
 }
 
+/// Whether the position he is learning on your plan is one he wanted: you
+/// promised or planned it with him, or he said yes to it.
+fn wants_his_move(w: &World, i: usize) -> bool {
+    let id = w.people[i].player.id;
+    w.training.plan_of(id).moving.is_some_and(|m| crate::world::folk::talks::his_move(w, id, m.0))
+}
+
 /// Your last ruling on him that a family would call about, as a noun ("the
 /// fine", "the two-game suspension"): a fine and up, not a dismissal (he
 /// is gone), not a warning or the council's word.
 fn penalty_of(w: &World, id: u32, team: Team) -> Option<String> {
     use crate::world::folk::rules::Response as R;
-    let r = w.folk.rules.rulings.iter().rev().find(|x| x.id == id)?;
+    let answers = w.folk.rules.answers_on(id);
+    let r = answers.last()?;
     let nfl = team.level() == crate::calendar::Level::Nfl;
     Some(match r.response {
-        R::Talk | R::Council | R::Dismiss | R::Wait => return None,
+        R::Talk | R::Council | R::Dismiss | R::Wait | R::Reinstate => return None,
         R::Indefinite => "the indefinite suspension".into(),
         R::Fine => "the fine".into(),
         R::Running => "the early-morning running".into(),
