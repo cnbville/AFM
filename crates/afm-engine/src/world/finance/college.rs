@@ -172,14 +172,18 @@ const DEAL_ENDS: [(&str, i32); 9] = [
 /// FBS, 2 FCS, 3 below.
 pub fn tier(w: &World, p: usize, year: i32) -> u8 {
     let prog = &w.programs[p];
-    match prog.division {
+    tier_in(prog.division, &prog.conference, &prog.real_name, year)
+}
+
+/// `tier` for a school by its division, conference and name.
+pub(crate) fn tier_in(division: Division, conference: &str, real_name: &str, year: i32) -> u8 {
+    match division {
         Division::FBS => {
-            let c = prog.conference.as_str();
-            let power = match c {
+            let power = match conference {
                 "SEC" | "Big Ten" | "Big 12" | "ACC" | "Big Eight" | "SWC" => true,
                 "Pac-12" | "Pac-10" => year <= 2023,
                 "Big East" => year <= 2012,
-                _ => prog.real_name == "Notre Dame",
+                _ => real_name == "Notre Dame",
             };
             if power { 0 } else { 1 }
         }
