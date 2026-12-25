@@ -141,9 +141,10 @@ pub(crate) fn ruled(w: &mut World, team: Team, id: u32, resp: Response, why: Why
     let list = stories_of(w, key, who);
     let Some(i) = super::pi(w, id).filter(|_| !list.is_empty()) else { return false };
     let level = team.level();
-    // The public sees the start, a game or more, and every answer to an
-    // arrest (the press asks); a talk, a fine or the running stay inside.
-    let public = !matches!(why, Why::Rule(_)) || resp.severity() >= 2;
+    // The public sees the start, a game or more, his return from it, and
+    // every answer to an arrest (the press asks); a talk, a fine or the
+    // running stay inside.
+    let public = !matches!(why, Why::Rule(_)) || resp.severity() >= 2 || resp == Response::Reinstate;
     if !public && Team::seat(w) != Some(team) {
         return false;
     }
