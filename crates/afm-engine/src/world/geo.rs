@@ -128,7 +128,10 @@ pub fn campus_at(state: usize, city: &str) -> Option<(f64, f64)> {
 
 /// Great-circle miles between two places (latitude, longitude).
 pub fn miles_between(a: (f64, f64), b: (f64, f64)) -> f64 {
-    let (p1, p2) = (a.0.to_radians(), b.0.to_radians());
+    // `black_box`: worked out where the game runs, never ahead of time by the
+    // compiler. The Mac app is compiled on Linux, whose cosine of the Air
+    // Force Academy's latitude ends in another digit than a Mac's.
+    let (p1, p2) = std::hint::black_box((a.0.to_radians(), b.0.to_radians()));
     let dp = p2 - p1;
     let dl = (b.1 - a.1).to_radians();
     let h = (dp / 2.0).sin().powi(2) + p1.cos() * p2.cos() * (dl / 2.0).sin().powi(2);

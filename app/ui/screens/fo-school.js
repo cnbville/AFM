@@ -301,7 +301,7 @@ screens.market = async () => {
   const offers = x.offers.map((o) => `<div class="fs-offer">
       <div class="fs-who">${mark(o.team, 40)}<div><b>${esc(o.role)}, ${teamLink(o.team)}</b><small>${esc(o.line)} · offered ${esc(o.made)} · answer by ${esc(o.until)}</small></div></div>
       ${ydOffer(o)}
-      <p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
+      <p>${esc(o.why)}</p>${o.starts ? `<p>${esc(o.starts)}</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
       <div class="st-actions"><button class="st-btn primary" data-fs="accept" data-k="${o.k}">Take the job</button>${o.deal && o.deal.talks && !o.deal.agreed ? ydGo("yourdeal", { team: o.team.ref }, "Talk terms") : ""}<button class="st-btn glass" data-fs="decline" data-k="${o.k}">Turn it down</button>${screens.jobpick ? ydGo("jobpick", { index: o.k }, "What you'd walk into") : ""}${x.job && o.deal && !o.deal.shop ? `<button class="st-btn glass" data-act="ydshop" data-k="${o.k}">Take it to your boss</button>` : ""}</div>${x.job && o.deal && o.deal.shop ? `<small class="sub">${esc(o.deal.shop)}</small>` : ""}
     </div>`).join("");
   const q = f.q.trim().toLowerCase();
@@ -323,7 +323,7 @@ screens.market = async () => {
     <div><div class="st-label">${esc(x.title)}${x.teaching_at ? ` · still teaching at ${esc(x.teaching_at)}` : ""}</div><div class="h1">Job market</div>
     <p class="sub">${job ? `You are ${esc(job.role.toLowerCase())} at ${teamLink(job.team)}. ${i.listening ? "You are taking calls about other jobs." : "You aren't taking calls about other jobs: searches pass you by unless you put your name in."}` : x.roads && x.roads.quiet ? "You have no team, and no one calls you about jobs for now." : "You have no team. Searches call the coaches whose names are in and the ones who let it be known they want that kind of job; teams judge you as they judge every candidate, by your record, your reputation and who knows you."} Your reputation: <b>${esc(x.reputation)}</b>.</p>${gotoFor("market")}</div>
     ${x.roads && x.roads.on === "retired" ? roadsPanel(x.roads) : ""}
-    ${x.signed ? `<div class="panel warm"><h2>Your next job</h2><p>You signed as ${esc(x.signed.role.toLowerCase())} at ${teamLink(x.signed.team)}. You finish the school year here and start on ${esc(x.signed.starts)}.</p></div>` : ""}
+    ${x.signed ? `<div class="panel warm"><h2>Your next job</h2><p>You signed as ${esc(x.signed.role.toLowerCase())} at ${teamLink(x.signed.team)}. ${esc(x.signed.wait || "You start in the morning.")}</p></div>` : ""}
     ${offers ? `<div class="panel warm"><h2>Offers <small>the job waits for your answer; turn it down and it goes to the next name</small></h2><div class="fs-offers">${offers}</div></div>` : ""}
     ${x.roads && x.roads.on !== "retired" ? roadsPanel(x.roads) : ""}
     <div class="fs-row">

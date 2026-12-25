@@ -257,8 +257,8 @@ fn cost(w: &World, job: Job) -> f64 {
 /// The recruits committed to a program who haven't signed: a head coach's
 /// leaving can reopen them (`recruiting::decommit_after_firing`).
 pub fn unsigned(w: &World, p: usize) -> usize {
-    let high = |x: &&crate::world::Person| x.stage == crate::world::Stage::HighSchool && x.cal.signed.is_none();
-    w.people.iter().filter(high).filter(|x| x.cal.commit.is_some_and(|c| c.0 == p)).count()
+    let high = |x: &crate::world::Person| x.stage == crate::world::Stage::HighSchool && x.cal.signed.is_none();
+    w.kept_commits(&[p]).into_iter().filter(|&i| high(&w.people[i])).count()
 }
 
 /// Resigns from your job today.

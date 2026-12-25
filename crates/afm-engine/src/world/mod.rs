@@ -1233,6 +1233,10 @@ pub struct World {
     /// (`sports_act::SIGNED` is the game's own). Not saved.
     #[serde(skip)]
     pub act_signed: Option<crate::calendar::Date>,
+    /// What that law keeps: the coaches' deals from before it, and head
+    /// coaches hired who still finish their own team's season.
+    #[serde(default)]
+    pub(crate) act: sports_act::Book,
     /// Players whose head coach left for another college head job and wants
     /// them there (minor bug 86): player id, his new program, the pull.
     #[serde(default)]
@@ -2118,6 +2122,7 @@ impl World {
             late_windows: Vec::new(),
             window_programs: Vec::new(),
             act_signed: None,
+            act: Default::default(),
             coach_follows: Vec::new(),
             recruit_weighs: Vec::new(),
             commit_book: None,

@@ -56,8 +56,9 @@
  *   showLetter(id)              The inbox's full-screen letter (10c).
  *   spark(values) / bars(rows)  Small charts.
  *   posterScene(kind, colors)   The drawn scene on a storyline poster (9c).
- *   face(p, size)               The face slot: Lane 12 sets window.faceFor;
- *                               until then an initials silhouette.
+ *   face(p, size)               The face slot: a silhouette with initials;
+ *                               the player page's gets his picture from
+ *                               screens/faces.js.
  *   showReveals(n)              The big moments (topic 9), from the game.
  *   PLAYER_TAB_GROUPS           The player page's tabs, every one in one
  *                               table: the groups on the top row, each with
@@ -749,12 +750,8 @@ function bars(rows, { max } = {}) {
   return `<div class="bars">${rows.map((r) => `<div class="barrow"><span>${r.label}</span><i style="--w:${Math.round((r.value / m) * 100)}%"></i><b>${esc(r.text ?? r.value)}</b></div>`).join("")}</div>`;
 }
 
-// ---------- the face slot (Lane 12 fills it) ----------
+// ---------- the face slot ----------
 function face(p, size = 96) {
-  if (typeof window.faceFor === "function") {
-    const html = window.faceFor(p, size);
-    if (html) return html;
-  }
   const c = p.colors || (p.team && p.team.colors) || ["#3a3f4a", "#1c1f27"];
   return `<span class="face sil" style="--s:${size}px;--c1:${c[0]};--c2:${c[1] || c[0]}" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="38" r="19"/><path d="M12 100c4-25 19-37 38-37s34 12 38 37z"/></svg><b>${esc(p.initials || initials(p.name))}</b></span>`;
 }
@@ -2401,7 +2398,7 @@ screens.inbox = async (a) => {
 // order. PT[name] draws a tab (below, or a lane's playerTab); a tab drawn
 // but not in the table, or in it and never drawn, fails the screens' test
 // (`player_tabs` in crates/afm-game/src/lib.rs). Links name the tab
-// ({tab: "Development"}). Lane 12's face fills the hero (window.faceFor).
+// ({tab: "Development"}). His picture fills the hero (screens/faces.js).
 const PLAYER_TAB_GROUPS = [
   ["Profile", ["Overview", "Shape", "Attributes", "Worth", "Body and testing", "Tendencies"]],
   ["Reports", ["Reports", "Scouting", "At our place"]],

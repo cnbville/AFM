@@ -316,7 +316,7 @@ pub fn money(w: &World, team: Team, k: AskKind, case: &Case) -> Answer {
     if let Some(d) = granted(w, k) {
         return Answer::no(if k == AskKind::Extension { Why::Extended(d) } else { Why::Stretched(d) });
     }
-    if k == AskKind::Extension && crate::world::front_office::your_deal::kept::unplayed(w) {
+    if k == AskKind::Extension && crate::world::front_office::your_deal::kept::unplayed(w).is_some() {
         return Answer::no(Why::TooSoon);
     }
     let b = boss::boss(w, team);
