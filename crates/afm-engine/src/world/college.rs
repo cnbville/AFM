@@ -3109,8 +3109,8 @@ fn opt_out_era(season: i32) -> f64 {
     }
 }
 
-/// The share of men who skip a bowl by the round they are read in, first to
-/// seventh, and the undrafted within half a draft of it. Real lists run
+/// The share of men who skip a bowl by their round in the class that is
+/// leaving (`leaving_rounds`), first to seventh, and the undrafted within half a draft of it. Real lists run
 /// down the whole board: nearly every first-rounder, half of day two, a
 /// third of the fourth round, and later men with a pro day to train for.
 /// Before 2026-12-25 nobody read past round 3 could sit out, which left 8 to
@@ -3120,15 +3120,44 @@ const OPT_OUT: [f64; 8] = [0.85, 0.62, 0.5, 0.36, 0.28, 0.18, 0.12, 0.05];
 const OPT_OUT_MAJOR: f64 = 0.75;
 
 /// The full-era chance a man read in `round` skips his first postseason
-/// game; `near` is an undrafted read the clubs would still call.
-pub(crate) fn opt_out_base(kind: GameKind, major: bool, round: u32, near: bool) -> f64 {
+/// game; 8 is an undrafted read the clubs would still call.
+pub(crate) fn opt_out_base(kind: GameKind, major: bool, round: u32) -> f64 {
     match (kind, round) {
         (GameKind::Playoff(_) | GameKind::Title, 1) => 0.03,
         (GameKind::Playoff(_) | GameKind::Title, 2 | 3) => 0.005,
         (GameKind::Playoff(_) | GameKind::Title, _) => 0.0,
-        (_, 8..) if !near => 0.0,
         (_, r) => OPT_OUT[(r.clamp(1, 8) - 1) as usize] * if major { OPT_OUT_MAJOR } else { 1.0 },
     }
+}
+
+/// The round each man leaving college is read in among the men who are really
+/// leaving: no season left, or a plan to declare. The December read ranks
+/// everyone who could enter, so juniors who stay in school push the seniors
+/// behind them down a round or two, and nearly half the men it reads in
+/// rounds 4 to 7 are not coming out. His agent counts only the class he will
+/// be drafted in, as the public does once the deadline has passed
+/// (`recruiting::class_is_set`). 8 is an undrafted read within half a draft
+/// of the last pick, the men clubs sign in May; anyone further down is left
+/// out.
+pub(crate) fn leaving_rounds(w: &World, season: i32) -> HashMap<usize, u32> {
+    let mut men: Vec<(f64, u32, usize)> = w
+        .people
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.stage == Stage::College)
+        .filter_map(|(i, p)| {
+            let (c, read) = (p.college?, p.cal.draft_read?);
+            let leaves = p.cal.declare_plan == Some(true) || no_season_left(p, w.programs[c].division, season);
+            leaves.then_some((read.score, p.player.id, i))
+        })
+        .collect();
+    men.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let slots = super::recruiting::read_slots(w);
+    men.into_iter()
+        .take(slots * 3 / 2)
+        .enumerate()
+        .map(|(k, (_, _, i))| (i, if k < slots { crate::career::draft_round(k as u32 + 1, slots as u32) } else { 8 }))
+        .collect()
 }
 
 /// Bowl opt-outs (topic 3.2): players headed to the draft skip bowls, rarely
@@ -3154,17 +3183,7 @@ pub(crate) fn opt_outs(w: &mut World) {
         }
     }
     let seed = w.options.seed as u64 ^ ((season as u64) << 20) ^ 0x0F70;
-    // The read half a draft past the last pick: the men clubs sign in May.
-    let near = {
-        let mut reads: Vec<f64> = w
-            .people
-            .iter()
-            .filter(|p| p.stage == Stage::College)
-            .filter_map(|p| p.cal.draft_read.map(|r| r.score))
-            .collect();
-        reads.sort_by(|a, b| b.total_cmp(a));
-        reads.get(super::recruiting::read_slots(w) * 3 / 2).copied().unwrap_or(f64::NEG_INFINITY)
-    };
+    let rounds = leaving_rounds(w, season);
     let mut outs: Vec<(usize, Date, Date)> = Vec::new();
     for (i, p) in w.people.iter().enumerate() {
         if p.stage != Stage::College {
@@ -3172,14 +3191,10 @@ pub(crate) fn opt_outs(w: &mut World) {
         }
         let Some(c) = p.college else { continue };
         let Some(&(kind, major, game_day)) = first.get(&c) else { continue };
-        let Some(read) = p.cal.draft_read else { continue };
-        // The same answer the December reads go by: a senior who has another
-        // season under the new rules decides like anyone with one left.
-        let senior = no_season_left(p, w.programs[c].division, season);
-        if !senior && p.cal.declare_plan != Some(true) {
-            continue;
-        }
-        let base = opt_out_base(kind, major, read.round, read.score >= near);
+        // Only a man on his way out: a senior who has another season under
+        // the new rules decides like anyone with one left.
+        let Some(&round) = rounds.get(&i) else { continue };
+        let base = opt_out_base(kind, major, round);
         if base == 0.0 {
             continue;
         }

@@ -1637,6 +1637,39 @@ mod tests {
         assert_eq!(w.log.opt_outs as usize, outs.len());
     }
 
+    /// Juniors who stay in school don't push the seniors behind them down
+    /// the board their opt-outs go by.
+    #[test]
+    fn men_who_stay_push_nobody_down_a_round() {
+        let mut w = small();
+        w.add_class_aged(17);
+        w.options.scale = 0.25;
+        let c = w.programs.iter().find(|p| p.division == super::Division::FBS).unwrap().id;
+        let men: Vec<usize> =
+            (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).take(160).collect();
+        // Every other man, from the best read down, is a junior who stays.
+        for (k, &i) in men.iter().enumerate() {
+            let p = &mut w.people[i];
+            p.stage = super::super::Stage::College;
+            p.college = Some(c);
+            p.class_of = if k % 2 == 0 { w.year } else { w.year - 5 };
+            p.college_seasons = if k % 2 == 0 { 1 } else { 9 };
+            p.cal.declare_plan = Some(false);
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score: -(k as f64), round: 8 });
+        }
+        let year = w.year;
+        let rounds = college::leaving_rounds(&w, year);
+        assert_eq!(rounds.len(), 80, "only the seniors leave");
+        let slots = super::super::recruiting::read_slots(&w);
+        for (place, &i) in men.iter().skip(1).step_by(2).enumerate() {
+            let want = if place < slots { crate::career::draft_round(place as u32 + 1, slots as u32) } else { 8 };
+            assert_eq!(rounds.get(&i), Some(&want), "senior {place}");
+        }
+        // One of the juniors plans to go: he takes his place on the board.
+        w.people[men[0]].cal.declare_plan = Some(true);
+        assert_eq!(college::leaving_rounds(&w, year).get(&men[0]), Some(&1));
+    }
+
     /// A seat at `level` whose town is in `zone`.
     fn seat_in(w: &World, level: Level, zone: Zone) -> super::super::Seat {
         let n = match level {
