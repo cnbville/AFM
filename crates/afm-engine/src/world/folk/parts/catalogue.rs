@@ -552,7 +552,7 @@ pub(crate) fn places(w: &World, team: Team, pos: Position) -> crate::league::Dep
 }
 
 /// The same on your own team.
-pub(crate) fn your_places(w: &World, pos: Position) -> crate::league::DepthSlots {
+pub fn your_places(w: &World, pos: Position) -> crate::league::DepthSlots {
     Team::seat(w).map_or_else(|| crate::league::depth_slots(pos), |t| places(w, t, pos))
 }
 

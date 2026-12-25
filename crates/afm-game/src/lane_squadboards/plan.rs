@@ -547,7 +547,7 @@ pub(crate) fn pos_view(w: &World, plan: &Plan, args: &Value) -> Result<Value, St
     let set: Vec<&str> = Position::ALL.iter().map(|p| p.name()).filter(|p| plan.get(fall, p).is_some()).collect();
     Ok(json!({
         "falls": falls, "offset": offset, "fall": fall, "pos": pos.name(),
-        "starters": if here.is_empty() { afm_engine::game::roster::starters(pos) } else { here.len() },
+        "starters": if here.is_empty() { afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters } else { here.len() },
         "slots": here.iter().map(|s| s.slot.clone()).collect::<Vec<_>>(),
         "controls": w.controls(pos),
         "yours": mine.is_some(), "set": set, "rows": rows, "gone": gone,

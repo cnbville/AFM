@@ -1772,7 +1772,7 @@ fn starters(c: &Ctx) -> Vec<usize> {
     let depth = w.seat_game_depth();
     let mut out: Vec<usize> = Vec::new();
     for &pos in Position::ALL.iter() {
-        let n = afm_engine::game::roster::starters(pos).max(1) as usize;
+        let n = afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters.max(1);
         // Last season's starters until this season's games begin, then the depth chart's.
         let mut here: Vec<usize> = if c.in_season() {
             Vec::new()
