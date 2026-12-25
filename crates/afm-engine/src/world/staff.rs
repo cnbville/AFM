@@ -2581,9 +2581,9 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                 s += OWN_TREE;
             }
             // A service academy looks for the men who run the option first,
-            // as an option program does for its offense; other schools
-            // doubt them (option offense OP2).
-            s += super::option_staff::edge(w, c, o.employer, o.role);
+            // as an option program does for its offense and to carry on;
+            // other schools doubt them (option offense OP2).
+            s += super::option_staff::edge(w, c, o.employer, o.role, carry);
             // The committee bias falls hardest on head jobs, offensive
             // coordinators and the quarterback and line rooms, least on the
             // other position coaches (minor bugs 161 and 243). Real FBS staffs
@@ -4555,9 +4555,10 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             // confirmed).
             let out = callable(w, &out_of_work(w, o.role, div, moved), o).0;
             pool.extend(hottest_by(w, &out, 5, reader, head_rung));
-            // A service academy's head search and an option program's search
-            // for its coordinator call the men who run the option by name,
-            // whatever the national list says (option offense OP2).
+            // A service academy's head search, an option program's that
+            // wants to carry on and its search for its coordinator call the
+            // men who run the option by name, whatever the national list
+            // says (option offense OP2).
             if super::option_staff::calls_them(w, o.employer, o.role) {
                 let men: Vec<usize> = super::option_staff::men(w, o.employer, o.role)
                     .into_iter()
