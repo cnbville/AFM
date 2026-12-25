@@ -16,7 +16,9 @@ fn main() {
         Ok("hs") => Level::HS,
         _ => Level::NFL,
     };
-    let mut a = test_team("A", level, 0.0, OffScheme::WestCoast, 11);
+    // AFM_OPTION=1 puts an option staff on A, the only one that cuts.
+    let scheme = if std::env::var("AFM_OPTION").is_ok() { OffScheme::Option } else { OffScheme::WestCoast };
+    let mut a = test_team("A", level, 0.0, scheme, 11);
     // AFM_BOOST=POS:points raises every attribute of that position's starter.
     if let Ok(v) = std::env::var("AFM_BOOST") {
         let parts: Vec<&str> = v.split(':').collect();
@@ -114,6 +116,8 @@ fn main() {
         "qbpower" => PlayKind::Run(RunConcept::QbPower),
         "speed" => PlayKind::Run(RunConcept::SpeedOption),
         "triple" => PlayKind::Run(RunConcept::TripleOption),
+        "midline" => PlayKind::Run(RunConcept::Midline),
+        "rocket" => PlayKind::Run(RunConcept::RocketToss),
         "jet" => PlayKind::Run(RunConcept::JetSweep),
         // AFM_RPO=Power:RPO slant picks the run and the throw (default
         // inside zone with the glance).
@@ -141,7 +145,9 @@ fn main() {
     // (0 none, 1 jet, 2 orbit, 3 across, 4 shift).
     let env_n = |k: &str| std::env::var(k).ok().and_then(|v| v.parse::<usize>().ok());
     let sets = [Set::Doubles, Set::Trips, Set::Bunch, Set::Stack, Set::Empty, Set::Wing];
-    let motions = [Motion::None, Motion::Jet, Motion::Orbit, Motion::Across, Motion::Shift];
+    let motions = [Motion::None, Motion::Jet, Motion::Orbit, Motion::Across, Motion::Shift, Motion::Tail];
+    // AFM_FLEX=1: the flexbone (its option plays, midline and rocket toss).
+    let pers = if std::env::var("AFM_FLEX").is_ok() { Personnel::Flex } else { pers };
     let mut formation = Formation::plain(pers, bf, 1.0);
     formation.set = env_n("AFM_SET").map_or(Set::Doubles, |k| sets[k % sets.len()]);
     formation.motion = env_n("AFM_MOTION")
@@ -224,6 +230,11 @@ fn main() {
         return;
     }
     let los = std::env::var("AFM_LOS").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0);
-    let r = trace_snap(&a, &b, level, call, dcall, los, seed);
-    println!("{:?} {:+.1} yds | {}", r.kind, r.yards, r.why);
+    // AFM_SEEDS=3,14 traces those seeds, one after the other.
+    let seeds = std::env::var("AFM_SEEDS").unwrap_or(seed.to_string());
+    for seed in seeds.split(',').filter_map(|s| s.parse().ok()) {
+        println!("-- seed {seed}");
+        let r = trace_snap(&a, &b, level, call, dcall, los, seed);
+        println!("{:?} {:+.1} yds | {}", r.kind, r.yards, r.why);
+    }
 }
