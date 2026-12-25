@@ -1,8 +1,10 @@
 //! Redshirts on your college team (minor bug 77). The head coach decides
 //! them: your staff makes its pick at fall camp, and you keep it or change
-//! it. From 2018 a redshirt may play four games and keep his year (the
-//! engine's `held_redshirts` lets a camp redshirt play until four and
-//! `settle_eligibility` counts the rest); before 2018 any game costs it.
+//! it. A redshirt may play the games his division gives him and keep his
+//! year (`eligibility::free_games`: four in Division I from 2018 to 2025;
+//! the engine's `held_redshirts` lets a camp redshirt play until then and
+//! `settle_eligibility` counts the rest); where it gives none any game
+//! costs it. No redshirts where every year counts.
 
 use crate::player::PlayingTime;
 use crate::world::{Stage, World, eligibility};
@@ -12,8 +14,9 @@ use crate::world::{Stage, World, eligibility};
 pub struct Read {
     pub redshirt: bool,
     pub games: u32,
-    /// The four-game rule is on this season (2018 on).
-    pub four: bool,
+    /// The games he may play this season and keep the year, 0 where any
+    /// game costs it.
+    pub free: u32,
     pub can: Result<(), String>,
 }
 
@@ -25,7 +28,8 @@ fn sitting(p: &crate::world::Person) -> bool {
 pub fn read(w: &World, id: u32) -> Result<Read, String> {
     let (i, j) = yours(w, id)?;
     let p = &w.people[i];
-    let four = w.rules.four_game_redshirt;
+    let division = w.programs[j].division;
+    let free = eligibility::free_games_of(p, w.year, division);
     let cs = w.college.as_ref();
     let games = cs.and_then(|c| c.snaps.get(&id)).map_or(0, |s| s.1);
     let redshirt = sitting(p);
@@ -39,8 +43,11 @@ pub fn read(w: &World, id: u32) -> Result<Read, String> {
             return Err("Redshirts are set at fall camp, for the season, until its eligibility is settled in January."
                 .to_string());
         }
-        if eligibility::five_in_five(w.year, w.programs[j].division) {
+        if eligibility::five_in_five(w.year, division) {
             return Err("Five years to play five: no redshirts any more.".into());
+        }
+        if eligibility::every_year_counts(w.year, division) {
+            return Err("Division III has no redshirts: a season he practices in counts.".into());
         }
         if p.cal.academic_sit {
             return Err("He sits this year anyway (academics or a transfer year).".into());
@@ -49,18 +56,17 @@ pub fn read(w: &World, id: u32) -> Result<Read, String> {
             if p.redshirt_used {
                 return Err("He used his redshirt year already.".into());
             }
-            let burned = games > 0 && (!four || games > 4);
-            if burned {
+            if games > free {
                 return Err(format!("He's played {games} games: this season counts."));
             }
         }
         Ok(())
     })();
-    Ok(Read { redshirt, games, four, can })
+    Ok(Read { redshirt, games, free, can })
 }
 
-/// Redshirts him (`on`) or plays him. A redshirt who plays past four games
-/// (any game before 2018) loses the year when the season is settled.
+/// Redshirts him (`on`) or plays him. A redshirt who plays past the games
+/// his division gives him loses the year when the season is settled.
 pub fn set(w: &mut World, id: u32, on: bool) -> Result<String, String> {
     let r = read(w, id)?;
     r.can?;
@@ -80,17 +86,14 @@ pub fn set(w: &mut World, id: u32, on: bool) -> Result<String, String> {
         p.redshirt_used = false;
         p.cal.count_pending = true;
     }
-    let text = match (on, r.four) {
-        (true, true) if r.games < 4 => {
-            format!(
-                "{first} redshirts: he can still play {} more game{} and keep the year.",
-                4 - r.games,
-                if 4 - r.games == 1 { "" } else { "s" }
-            )
+    let text = match (on, r.free) {
+        (true, n) if r.games < n => {
+            let left = crate::world::news::count(n - r.games, "more game");
+            format!("{first} redshirts: he can still play {left} and keep the year.")
         }
         (true, _) => format!("{first} redshirts: he sits the rest of the season."),
-        (false, true) => format!("{first} plays: four games or fewer and he still keeps his redshirt year."),
-        (false, false) => format!("{first} plays: his first game costs his redshirt year."),
+        (false, 0) => format!("{first} plays: his first game costs his redshirt year."),
+        (false, n) => format!("{first} plays: {n} games or fewer and he still keeps his redshirt year."),
     };
     super::note(w, text.clone(), Some(id));
     Ok(text)

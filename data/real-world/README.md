@@ -217,6 +217,8 @@ Gaps (exact):
 
 **draft_demand.json** (added 2026-12-22): what clubs draft for, from nflverse's weekly rosters 2013-2025 and draft picks 2000-2025 (`scripts/draft_demand.py`): men carried per position on opening day, the share gone a year later, each position's share of the places that open, the same rate by age, draft shares from every pick, and how much each position group's picks swing from year to year against chance.
 
+**late_picks.json** (added 2026-12-24): what a pick of each round turns into (starts by his second season, plays six games or more as a rookie) beside the undrafted, how much of the snaps each backup place plays, how clubs find their week 1 kickers, punters and long snappers, and picks a draft by position group in rounds 1-3, 4 and 5-7. From nflverse's draft picks, snap counts and weekly rosters, 2013-2025 (`scripts/late_picks.py`). `career::need_in_round` and `career::backup_snaps` take their sizes from it.
+
 **mock_accuracy.json** (added 2026-12-23): how close the public gets before a draft: mock drafts' points, first-rounders named and right clubs, a consensus board's overlap with the picks, the College Advisory Committee's grades against where men went, and early entrants a year. Read from public write-ups (URLs in the file), not from the sites' own tables. `mock_check` sets a world beside it.
 - Gap: no open dataset has arm length and hand size for every player. Their formulas in `body.rs` come from the 2025 combine OL and QB lists (CBS) and are approximate.
 

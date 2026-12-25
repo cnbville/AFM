@@ -76,6 +76,13 @@ pub struct SeatPlans {
     pub levers: Levers,
 }
 
+/// The plan's key among the levers: handing it to your staff also keeps the
+/// plan from stopping Next for you (`for_you::plan_here`).
+pub const PLAN_LEVER: u8 = 2;
+
+/// The parts of a week's draft you look at: six a side (`Draft::status`).
+pub const DRAFT_PARTS: usize = 12;
+
 /// This week's levers on Home (sanity check J23). A lever is one of the
 /// game crate's keys (0 the team talk, 1 film, 2 the plan, 3 game rules,
 /// 4 the wet sheet); its week is the day it is kept for (the Monday for
