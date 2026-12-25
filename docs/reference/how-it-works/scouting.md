@@ -22,7 +22,7 @@ Each staff's days out on its own division's recruiting calendar, and day limits 
 
 A cover man's block after the catch on the tape: his start, the shed, both rushes and the body (`tape.rs`, `cues_of`, the engine's `engage` and `shed_power`), added over main 38bd9f4 on 2026-12-21. A tackle try already reads the fight he was in without the credit (`PlayRecord::fought`, from the high school passing depth lane), which fixed the cover corner's row that the pocket escape and ball speed lanes tipped together; with the block shown, his lower body shows on 91% of the FBS snaps it changes (`tape_check fbs 16 11`), not about half.
 
-The open combine circuit (national recruiting NR11: `scouting/combines.rs`, `Kind::Sheet`) added over main cac2512 on 2026-12-23, before it merged.
+The open combine circuit (national recruiting NR11: `scouting/combines.rs`, `Kind::Sheet`) added over main cac2512 on 2026-12-23, before it merged. AI staffs on the same camps, sheets and film (national recruiting NR15) over main f0ff1b1 on 2026-12-24, before it merged.
 
 Staff film study lands the same day (`dept.rs`, `ask_now`) added over main 748edec on 2026-12-13, before it merged.
 
@@ -225,7 +225,7 @@ Sources: `readers.rs`, `coach_reader`, `scout_reader`, `club_reader`, `staffer_r
 
 ## The kids who reach out (national recruiting NR7)
 
-Your college seat only (every AI staff gets it with NR15). All sizes proposed, not confirmed. Code: `world/scouting/reach.rs`, run from `dept.rs`, `college_day`, each Monday after the film list and the board's film.
+Your college seat; every AI staff in Division I hears from the same kids by the same read (`Shares`, NR15, [ground.md](ground.md)). All sizes proposed, not confirmed. Code: `world/scouting/reach.rs`, run from `dept.rs`, `college_day`, each Monday after the film list and the board's film.
 
 - **Who reaches out** (`chances`, `weekly`): a high school or prep school kid, 15 or older, of the next two classes (class of next season fully, the one after at 0.45, `CLASS`), not signed and with no offer, visit or commitment from you. He hopes to play in college by his film's place in his class (`HOPE`: none below the 30th percentile, fully from the 70th; the class tables are DL1's, `leads::classes`). His week's contacts are `CONTACTS` 0.5 times the era (0.35 before 2008, 1.0 to 2011, 1.4 from 2012, `era`), the month (January and February 1.3, August 0.7, `MONTH`), his drive (0.5 + ambition / 20), his family's means (mail 0.4 + 0.6 × money; online 0.8 + 0.2 × money) and how wanted he is elsewhere (1 / (1 + 0.6 × offers), 0.15 committed): about 50 schools over his last two years at a middle ambition.
 - **Where they go:** by level, where he reads himself: his share of his class over the level's share (`tips::bar`: FBS the top 1.5%, FCS 3%, Division II 4.5%, NAIA and junior college 6%, Division III 8%), read `SELF_READ` 4 times better (`aim`: fully at a level he reads himself at the top of, leaning to the level above, half as hard at 5 times below, `AIM_REACH` 4), times the level's pull (`appeal`: FBS 1.0, FCS 0.9, Division II and III 0.8, NAIA 0.5, junior college 0.4). Inside a level, by each school's name (0.3 + 0.7 × `prestige_rel`) and how near it is to his school (`recruiting::closeness`, the small levels more local: FCS miles × 1.3, Division II 1.6, NAIA and junior college 1.8, Division III 2.0), over his state's sum. A share of his contacts goes to the national names he dreams of (`DREAM` 0.3 at ambition 10, at most 0.5): by the program's standing cubed and its name to the sixth (`dream`), nearer a little more. A keyed draw a kid a week; his film comes by mail before 2008, by email from 2008 and by a social message for 40% of them from 2012 (`channel`).
@@ -236,7 +236,7 @@ Your college seat only (every AI staff gets it with NR15). All sizes proposed, n
 
 ## Your June camp by your name (national recruiting NR9)
 
-Your college seat only: the other schools' camps are `times::camps` ([recruiting.md](recruiting.md), "Camps and showcases"), and AI staffs get this with NR15. All sizes proposed, not confirmed. Code: `world/scouting/camp.rs`, run from `dept.rs`, `college_day`; measured with `camp_check`.
+Your college seat only: the other schools' camps are `times::camps` ([recruiting.md](recruiting.md), "Camps and showcases"), whose kids pick a school by the same read (`June`, NR15). All sizes proposed, not confirmed. Code: `world/scouting/camp.rs`, run from `dept.rs`, `college_day`; measured with `camp_check`.
 
 - **Who may come** (`odds`): every high school kid of the next three classes, not a kicker, punter or snapper unless he is on your board. He has the June camps the world gives him (`times::camps_wanted`: his name, his offers, his stars, his class and his family's money) and spreads them over every FBS and FCS school that holds camps, and yours. Your share of his camps is your weight over the sum. A school's weight in his choice:
   - How near it is to his own town, yours and every rival's alike (`near`: half at `HALF`, 50 to 150 miles, further out the bigger the name), times the trip (`far` by `TRIP`: a day's drive costs nothing, past it money pays for the rest, a flight only money).
@@ -253,7 +253,7 @@ Your college seat only: the other schools' camps are `times::camps` ([recruiting
 
 ## The open combine circuit (national recruiting NR11)
 
-The circuit itself, who goes and what is posted: [recruiting.md](recruiting.md), "Recorded times". What your college staff makes of each stop (`world/scouting/combines.rs`, `day`), your seat only: AI staffs get it with NR15. All sizes proposed, not confirmed.
+The circuit itself, who goes and what is posted: [recruiting.md](recruiting.md), "Recorded times". What your college staff makes of each stop (`world/scouting/combines.rs`, `day`), your seat only: an AI staff in Division I reads the same posted sheet when it builds its board (NR15, [ground.md](ground.md)). All sizes proposed, not confirmed.
 
 - **Who may be there** (`world/combines.rs`, `rule`): football staffs were barred from testing events on 1 August 2006 (NCAA Proposal 2005-151). FBS coaches have stayed out since (2025-26 Manual, 13.1.7.4.2.1). The FCS has its own bylaw that lets it watch nonscholastic events (13.1.7.4.3; read from 2008, proposed, not confirmed), and Division II, III, NAIA and junior college coaches go. An FCS staff also needs a contact or evaluation period, the others only not a dead one (`may_attend`).
 - **A man there** (`goes`, `out`): when the rules allow it and the city is a drive from campus, the coach who works its area goes. It is a day on the road (one of the spring's evaluation days). He sees every kid there, reads each by his own eye and your department's instruction (best now, or projection) and stops for up to five (`camp::watch_groups`, `THERE_FLAGS`); your board and live leads there get a live look ("At a combine").
@@ -263,7 +263,7 @@ The circuit itself, who goes and what is posted: [recruiting.md](recruiting.md),
 
 ## Satellite camps (national recruiting NR10)
 
-Your college seat only: AI staffs work satellite camps with NR15. All sizes proposed, not confirmed. Code: `world/scouting/satellite.rs`, with the crowd read in `camp.rs` (`Site`, `odds_at`, `campers_at`), run from `dept.rs`, `college_day`; measured with `camp_check`.
+Your college seat; AI staffs work theirs by the same rules (NR15, [ground.md](ground.md)). All sizes proposed, not confirmed. Code: `world/scouting/satellite.rs`, with the crowd read in `camp.rs` (`Site`, `odds_at`, `campers_at`), run from `dept.rs`, `college_day`; measured with `camp_check`.
 
 - **The rule book** (`rule`): before June 2016 the SEC and ACC kept their coaches to camps in their own state or within 50 miles of campus, and everyone else could work any camp in two 15-day windows (30 days); the NCAA's ban of 8 April 2016 was rescinded on 28 April, the ACC's own ban went the same day and the SEC's at the end of May, so June 2016 was open to all; from June 2017 a staff works camps on 10 days in June and July, its own camps included, and only on a college's campus (the April 2017 package; its date for camps read as that summer, proposed, not confirmed). The game always puts your satellite camp on a college's campus.
 - **Where** (`candidates`): every Ground area whose center is more than 150 miles from your campus (`SAT_MILES`, past where the biggest name's own camp pull halves), worth the coordinator's map read of it (NR1, `pull::read`: talent at your class's needs times your pull there) times the part your own camp doesn't reach (`1 - camp::near`), kept when that is at least 0.3 of the best area on the map (`WORTH`). Its host (`host_for`) is the nearest college outside the power conferences (FBS, FCS, Division II or III) within 60 miles of the area's center (`HOST_MILES`).
