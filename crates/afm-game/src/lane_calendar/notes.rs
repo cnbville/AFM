@@ -65,11 +65,11 @@ pub(super) struct Hs {
 }
 
 /// Every note of a football year at a level, with its date.
-pub(super) fn all(y: &YearDates, rules: &RuleBook, lv: Lv, hs: Option<&Hs>) -> Vec<Hit> {
+pub(super) fn all(y: &YearDates, rules: &RuleBook, lv: Lv, d: Option<Division>, hs: Option<&Hs>) -> Vec<Hit> {
     let mut out = Vec::new();
     match lv {
         Lv::Nfl => nfl(y, rules, &mut out),
-        Lv::College => college(y, rules, &mut out),
+        Lv::College => college(y, d.unwrap_or(Division::FBS), &mut out),
         Lv::High => high(y, hs, &mut out),
         Lv::Other => {}
     }
@@ -155,14 +155,14 @@ fn nfl(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
     ));
 }
 
-fn college(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
+fn college(y: &YearDates, d: Division, out: &mut Vec<Hit>) {
     if let Some(d) = y.early_signing {
         out.push(Hit::under(
             d,
             "Recruits who sign now count against your roster limit but join the roster only when they enroll.",
         ));
     }
-    out.push(Hit::own(eligibility_day(y.season), CLASS_YEARS, K::World, eligibility_text(rules, y.season)));
+    out.push(Hit::own(eligibility_day(y.season), CLASS_YEARS, K::World, eligibility_text(d, y.season)));
     out.push(Hit::under(
         y.portal_open,
         "Players you cut since the last window enter the portal today. Others enter on their own days until it closes.",
@@ -269,16 +269,23 @@ fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
     out.push(Hit::own(day, "Seniors enroll", K::Rec, who));
 }
 
-/// The eligibility-day sentence, with the rule of the season just played.
-fn eligibility_text(rules: &RuleBook, season: i32) -> String {
+/// The eligibility-day sentence, with your division's rule of the season
+/// just played.
+fn eligibility_text(d: Division, season: i32) -> String {
     let counted = "Each player's season on the roster is counted and his class moves up a year. A team still in its playoff keeps its classes until its last game.";
-    if el::five_in_five(season, Division::FBS) {
-        let n = number_word(el::seasons_allowed(season, Division::FBS));
-        format!("{counted} FBS and FCS: {n} seasons in {n} years, so no redshirt keeps a year.")
-    } else if rules.four_game_redshirt {
-        format!("{counted} A redshirt who plays four games or fewer keeps his year.")
-    } else {
-        format!("{counted} Any game a redshirt plays uses up his year.")
+    if el::five_in_five(season, d) {
+        let n = number_word(el::seasons_allowed(season, d));
+        return format!("{counted} {}: {n} seasons in {n} years, so no redshirt keeps a year.", d.name());
+    }
+    if el::every_year_counts(season, d) {
+        return format!("{counted} Division III has no redshirts: a season he practiced in counts.");
+    }
+    match (el::free_games(season, d, true), el::free_games(season, d, false)) {
+        (0, _) => format!("{counted} Any game a redshirt plays uses up his year."),
+        (n, 0) => {
+            format!("{counted} A first-year redshirt who plays {} games or fewer keeps his year.", number_word(n))
+        }
+        (n, _) => format!("{counted} A redshirt who plays {} games or fewer keeps his year.", number_word(n)),
     }
 }
 
@@ -296,6 +303,7 @@ fn declare_text(y: &YearDates) -> String {
 
 fn number_word(n: u32) -> &'static str {
     match n {
+        2 => "two",
         3 => "three",
         4 => "four",
         5 => "five",
@@ -317,7 +325,7 @@ mod tests {
     fn nfl_notes_read_the_rule_book_and_the_dates() {
         let y = YearDates::new(2026);
         let rules = RuleBook::era(2026);
-        let hits = all(&y, &rules, Lv::Nfl, None);
+        let hits = all(&y, &rules, Lv::Nfl, None, None);
         let cut = on(&hits, y.cutdown.date);
         assert_eq!(cut.len(), 1);
         assert!(
@@ -329,7 +337,7 @@ mod tests {
         // A roster-size vote moves the number with it.
         let mut bigger = rules.clone();
         bigger.nfl_roster += 1;
-        let hits = all(&y, &bigger, Lv::Nfl, None);
+        let hits = all(&y, &bigger, Lv::Nfl, None, None);
         assert!(on(&hits, y.cutdown.date)[0].text.contains(&format!("to {}", rules.nfl_roster + 1)));
         // The league year's own hour comes from the date, and the offseason limit from the rules.
         let ly = on(&hits, y.league_year.date);
@@ -350,7 +358,7 @@ mod tests {
     fn college_notes_follow_the_eligibility_day_and_the_era() {
         let y = YearDates::new(2026);
         let rules = RuleBook::era(2026);
-        let hits = all(&y, &rules, Lv::College, None);
+        let hits = all(&y, &rules, Lv::College, None, None);
         let day = on(&hits, eligibility_day(2026));
         assert_eq!(day.len(), 1);
         assert_eq!(day[0].line.map(|l| l.0), Some("Class years move up"));
@@ -361,12 +369,12 @@ mod tests {
         // The four-game redshirt era and the old era read their own rule.
         let y22 = YearDates::new(2022);
         let r22 = RuleBook::era(2022);
-        let h22 = all(&y22, &r22, Lv::College, None);
+        let h22 = all(&y22, &r22, Lv::College, None, None);
         let t22 = &on(&h22, eligibility_day(2022))[0].text;
         assert!(t22.contains("four games or fewer"), "{t22}");
         let y16 = YearDates::new(2016);
         let r16 = RuleBook::era(2016);
-        let h16 = all(&y16, &r16, Lv::College, None);
+        let h16 = all(&y16, &r16, Lv::College, None, None);
         assert!(on(&h16, eligibility_day(2016))[0].text.contains("uses up his year"));
         // Signing day, portal day and the draft days carry their notes.
         assert!(on(&hits, y.signing_day).iter().any(|h| h.text.contains("Committed recruits sign")));
@@ -393,7 +401,7 @@ mod tests {
             class_day: hs_year::class_day(y.hs_school_start, Date::ymd(2026, 8, 20)),
             year_end: hs_year_end(Some("GA"), 2026),
         };
-        let hits = all(&y, &rules, Lv::High, Some(&hs));
+        let hits = all(&y, &rules, Lv::High, None, Some(&hs));
         assert_eq!(hs.class_day, Date::ymd(2026, 8, 10).min(y.hs_school_start));
         assert!(on(&hits, Date::ymd(2026, 8, 27))[0].text.contains("age a year"));
         assert!(on(&hits, hs_year::transfer_day(2026))[0].text.contains("transfer between schools"));
@@ -402,8 +410,8 @@ mod tests {
         assert!(on(&hits, hs.year_end).iter().any(|h| h.text.contains("grade moves up")));
         assert!(!on(&hits, y.hs_school_start).iter().any(|h| h.text.contains("grade moves up")));
         // Without a state there is no season-eve or class-day note, the rest stay.
-        let bare = all(&y, &rules, Lv::High, None);
+        let bare = all(&y, &rules, Lv::High, None, None);
         assert!(bare.len() < hits.len());
-        assert!(all(&y, &rules, Lv::Other, None).is_empty());
+        assert!(all(&y, &rules, Lv::Other, None, None).is_empty());
     }
 }

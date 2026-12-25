@@ -1,0 +1,43 @@
+/* A pro's money: the Contract, Financials and Career earnings tabs
+   (contract.js). Tabular figures, every dollar. */
+.ctr { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 14px; font-variant-numeric: tabular-nums; container-type: inline-size; }
+.ctr .panel { align-content: start; grid-template-columns: minmax(0, 1fr); }
+.ctr-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.ctr-title h2 { margin: 0; font-size: 18px; font-weight: 800; font-stretch: 112%; }
+.ctr-title h2 small { margin-left: 6px; font-size: 15px; font-stretch: 100%; color: var(--fg2); font-weight: 600; }
+.ctr-title > span, .ctr-note { font-size: 12.5px; line-height: 1.4; color: var(--fg2); margin: 0; }
+.ctr .ctr-facts { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 16px 0; }
+.ctr-facts > div { min-width: 0; display: grid; gap: 5px; align-content: start; padding: 0 18px; }
+.ctr-facts > div + div { border-left: 1px solid var(--hair); }
+.ctr-facts strong { font-size: clamp(24px, 3.1cqw, 39px); font-stretch: 68%; font-weight: 800; letter-spacing: -.014em; line-height: 1; }
+.ctr-facts .st-label { font-size: 10.5px; letter-spacing: .1em; color: var(--fg2); }
+.ctr-facts small { color: var(--fg2); font-size: 12.5px; line-height: 1.28; }
+.ctr-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ctr-list { display: grid; margin: 0; }
+.ctr-list > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; font-size: 13.5px; line-height: 1.32; padding: 5px 0; }
+.ctr-list dt { color: var(--fg2); }
+.ctr-list dd { margin: 0; text-align: right; font-weight: 650; }
+.ctr-list .ctr-total { border-top: 1px solid var(--hair); margin-top: 4px; padding-top: 10px; }
+.ctr-total dt, .ctr-total dd { color: var(--fg); font-weight: 750; }
+.ctr-total dd { font-size: 16px; }
+.ctr-pay { display: flex; justify-content: flex-end; gap: 12px; align-items: center; }
+.ctr-pay i { width: 68px; height: 4px; border-radius: 2px; background: var(--fill-1); margin-right: auto; }
+.ctr-pay i::after { content: ""; display: block; width: var(--share); height: 100%; border-radius: 2px; background: var(--fg2); }
+.ctr .st-table tr.on { --st-mark: var(--gold); }
+.ctr [data-ctr-detail] { display: grid; gap: 14px; min-width: 0; }
+.ctr [data-ctr-detail][hidden] { display: none; }
+.ctr-weeks { display: grid; gap: 8px; color: var(--fg2); font-size: 13px; }
+.ctr-weeks > div { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; }
+.ctr-weeks b { color: var(--fg); font-weight: 700; margin-left: 4px; }
+.ctr-bar { border-radius: 4px; background: var(--fill-2); overflow: hidden; }
+.ctr-bar i { display: block; height: 6px; background: var(--fg); }
+@container (max-width: 865px) {
+  .ctr .ctr-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .ctr-facts > div:nth-child(odd) { border-left: 0; }
+  .ctr-pay i { display: none; }
+}
+@container (max-width: 660px) {
+  .ctr-grid { grid-template-columns: minmax(0, 1fr); }
+  .ctr-title h2 small { display: block; margin: 5px 0 0; }
+  .ctr-facts > div { padding: 0 10px; }
+}

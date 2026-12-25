@@ -490,6 +490,11 @@ pub fn places_used(w: &World, j: usize, season: i32) -> Places {
         planned += usize::from(takes && cut(p));
         aid += usize::from(!p.walk_on);
     }
+    // A career an injury ended once the roster was handed in keeps its place
+    // for the season (`career_end`).
+    if prog.submitted.season == season {
+        used += prog.submitted.held.len();
+    }
     Places {
         season,
         of: PlacesFor::Season,

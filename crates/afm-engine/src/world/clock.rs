@@ -535,6 +535,7 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         w.log.grades_to_juco += juco;
         w.log.grades_left += done;
         timed("college start", || college::start(w));
+        super::grades::nine_hour_games(w);
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
     // The starters each staff expects to lose, for its class plan.
@@ -972,6 +973,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     }
     // Staffs go over the men they offered: injuries and trouble.
     timed("recruit risk", || super::recruit_risk::monday(w, d));
+    // The injuries of the last week that end a college career.
+    timed("career ends", || super::career_end::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {
