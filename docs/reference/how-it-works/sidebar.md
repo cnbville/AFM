@@ -6,11 +6,14 @@ Your life added as Your career's second tab (coach life lane CS1) over main 0813
 
 Leads' and Your men's counts from the status (sanity check L6) over main a5500a1 on 2026-12-20, before it merged.
 
+NFL Ground as one section at an NFL seat, in groups (2026-12-25) over main a013a5f, before it merged.
+
 ## Quick answers
 
 - Where is the sidebar defined? In one table, `app/ui/nav.js`: `NAV_SECTIONS` (the sections in order), `NAV_WHEN` (what a line can ask of your career) and `NAV_SCREENS` (every screen the game has, one row each). No screen file adds to the sidebar; the frame draws the table (`app/ui/app.js`, `frame`, through `navHtml`).
-- What are the sections? On top, with no name, the daily screens. Then Your team; the office (Front office at an NFL club or another league's club, Recruiting office at a college, Your school at a high school); Ground; Scouting; Capital; Data; World (`NAV_SECTIONS`). A section with no line for your seat doesn't show.
+- What are the sections? On top, with no name, the daily screens. Then Your team; the office (Front office at an NFL club or another league's club, Recruiting office at a college, Your school at a high school); Ground; NFL Ground (an NFL club); Scouting; Capital; Data; World (`NAV_SECTIONS`). A section with no line for your seat doesn't show.
 - What is on top? Home, Your desk (a college assistant), Inbox, This week, Calendar, Ground zero (a new team's build year), Squad, Depth chart, Game day, Recruiting board (a college head coach) and My players (`NAV_SCREENS`, the rows with `sec: "daily"`). Out of work: Job market, Inbox, This week, Calendar and My players.
+- Where are an NFL club's scouting and draft pages? All in NFL Ground (Cain, 2026-12-25: "i want everything under NFL ground"), in the mock-ups' three groups: NFL Ground (Find prospects, Draft data, Team needs, My pool, Compare), On the road (Schools & visits, This week, Film room, Evaluation, Department, Pro scouting, The hunt) and Draft (My draft board, Pre-draft, and the Draft room while the draft is live), then the open needs, each opening its job on Team needs (`NAV_GROUPS`, `navGroupsHtml`; the needs and the counts from `nflgSide` in `app/ui/screens/nflground.js`). A row's `sec` may differ by seat: the Scouting pages and Draft data are `{ nfl: "nflground", _: ... }`, so a college or high school seat keeps them in Scouting and Data, and so does out of work. My pool counts the men in your pools, This week your open names from days at schools.
 - Which sections are open? The list on top always. Of the rest, only the section you are in: your screen's own line, or on a page opened from a link (a player, a game) the line you came from since your last click in the sidebar (`navHere`). Every other section is closed.
 - How do I open a closed section? Click its name. It opens to look in, and opening another closes the one you opened before. Click an open section's name to close it, the one you are in included. A click on a screen in the sidebar, or a career opened, starts the sidebar short again (`navToggle`, `navRoot`; `app.js`, `go` with `root`).
 - Can a closed section hide something waiting for me? No. A closed section shows its lines' counts added up, or "Live", and names its lines when you hover its name (`navHtml`).
@@ -33,7 +36,7 @@ Leads' and Your men's counts from the status (sanity check L6) over main a5500a1
 ## The table
 
 - Every row has `help`, the Handbook page its "?" opens ([help.md](help.md); test `nav_table::every_screen_opens_a_handbook_page`).
-- A line is `{go, help, label, icon, sec, seats?, out?, when?, badge?, also?}`. `label`, `icon` and `also` may differ by seat (`{college: "NIL budget", _: "Cap"}`, Home's `{out: "Job market", _: "Home"}`); `label` may be a function (Evaluation's name by seat, `evName`). `out: true` puts the line on out of work's list. Lines show in the table's order inside their section.
+- A line is `{go, help, label, icon, sec, seats?, out?, when?, badge?, also?}`. `sec` may differ by seat as `label` does. A section in `NAV_GROUPS` shows its lines under group headings in the groups' order. `label`, `icon` and `also` may differ by seat (`{college: "NIL budget", _: "Cap"}`, Home's `{out: "Job market", _: "Home"}`); `label` may be a function (Evaluation's name by seat, `evName`). `out: true` puts the line on out of work's list. Lines show in the table's order inside their section.
 - A tab is `{go, tab: true}`: a screen only ever drawn under another screen's line (Media under News, Polls under Standings, Legacy and Office under Your career).
 - A page is `{go, page: true}`: opened from a link or a button (a player, a team, a game, a file, a talk). With a `label` and `find: true` the search finds it, at the seats it lists (out of work with `out: true`).
 - The old sidebar remembered the sections you closed between sessions (`prefs.navShut`); the first load drops it, since the sidebar now opens short.

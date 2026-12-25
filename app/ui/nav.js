@@ -30,6 +30,9 @@ const NAV_SECTIONS = [
   { key: "team", name: "Your team" },
   { key: "office", name: { nfl: "Front office", college: "Recruiting office", hs: "Your school", _: "Front office" } },
   { key: "ground", name: "Ground" },
+  // An NFL club's draft and scouting year, all in one place, in Cain's
+  // order (NFL Ground, docs/design/nfl-ground.md, section 10).
+  { key: "nflground", name: "NFL Ground" },
   { key: "scout", name: "Scouting" },
   { key: "capital", name: "Capital" },
   { key: "data", name: "Data" },
@@ -54,7 +57,9 @@ const NAV_WHEN = {
 
 // Every screen, one row a line, in sidebar order. A row is one of:
 //   a line    {go, label, icon, sec, seats?, out?, when?, badge?, quiet?, also?}:
-//             in the sidebar under its section. `seats` lists the seats
+//             in the sidebar under its section. `sec` may differ by seat
+//             ({seat: section, _: the rest}); a seat it names no section
+//             for opens the screen as a page. `seats` lists the seats
 //             with a team that see it: "college", "nfl", "hs" and "other"
 //             (a club in another league); every one of them when left out.
 //             `out: true`: out of work sees it too, and out of work sees
@@ -124,16 +129,22 @@ const NAV_SCREENS = [
   { go: "groundrival", help: "ground", label: "Rivals", icon: "gdrival", sec: "ground", seats: ["college"] },
   { go: "groundreport", help: "ground", label: "Ground report", icon: "gdreport", sec: "ground", seats: ["college"] },
   { go: "groundstaff", help: "ground", label: "Your men", icon: "gdstaff", sec: "ground", seats: ["college"], when: "head", badge: () => (S.status && S.status.ground_courted) || 0 },
+  // ---------- NFL Ground (an NFL club) ----------
+  // Cain's own screens, in his order (NAV_GROUPS below sets it).
+  { go: "nfl_needs", help: "draft", label: "Team needs", icon: "needs", sec: "nflground", seats: ["nfl"], also: ["Open jobs", "Needs"] },
+  { go: "nfl_pool", help: "draft", label: "My pool", icon: "star", sec: "nflground", seats: ["nfl"], badge: () => (typeof nflgSide === "function" ? nflgSide().men : 0), also: ["Pools", "My pools", "Short list"] },
+  { go: "nfl_schools", help: "draft", label: "Schools & visits", icon: "map", sec: "nflground", seats: ["nfl"], also: ["Schools", "Campus visit", "A day at a school", "The map"] },
+  { go: "nfl_week", help: "draft", label: "This week", icon: "cal", sec: "nflground", seats: ["nfl"], badge: () => (typeof nflgSide === "function" ? nflgSide().leads : 0), also: ["Monday meeting", "The week"] },
   // ---------- scouting ----------
-  { go: "scouting", help: "scouting", label: "Department", icon: "scout", sec: "scout", seats: ["nfl", "college", "other"], when: "drafts", also: ["Scouting", "Scouts"] },
-  { go: "evaluate", help: "scouting", label: () => evName(seatKind()), icon: "eye", sec: "scout", seats: ["nfl", "college", "hs", "other"], when: "drafts" },
-  { go: "film", help: "scouting", label: "Film room", icon: "film", sec: "scout", seats: ["nfl", "college", "hs", "other"], when: "drafts", also: ["Tape"] },
-  { go: "hunt", help: "hunt", label: "The hunt", icon: "hunt", sec: "scout", seats: ["nfl", "college", "hs"] },
-  { go: "draftboard", help: "draft", label: "Draft board", icon: "board", sec: "scout", seats: ["nfl"] },
-  { go: "find_prospects", help: "draft", label: "Find prospects", icon: "find", sec: "scout", seats: ["nfl"] },
-  { go: "predraft", help: "draft", label: "Pre-draft", icon: "clip", sec: "scout", seats: ["nfl"], also: ["Combine", "Pro days"] },
-  { go: "warroom", help: "draft", label: "Draft room", icon: "room", sec: "scout", seats: ["nfl"], when: "draft_live", badge: () => "Live", also: ["War room"] },
-  { go: "proscout", help: "scouting", label: "Pro scouting", icon: "pro", sec: "scout", seats: ["nfl"] },
+  { go: "scouting", help: "scouting", label: "Department", icon: "scout", sec: { nfl: "nflground", _: "scout" }, seats: ["nfl", "college", "other"], when: "drafts", also: ["Scouting", "Scouts"] },
+  { go: "evaluate", help: "scouting", label: () => evName(seatKind()), icon: "eye", sec: { nfl: "nflground", _: "scout" }, seats: ["nfl", "college", "hs", "other"], when: "drafts" },
+  { go: "film", help: "scouting", label: "Film room", icon: "film", sec: { nfl: "nflground", _: "scout" }, seats: ["nfl", "college", "hs", "other"], when: "drafts", also: ["Tape"] },
+  { go: "hunt", help: "hunt", label: "The hunt", icon: "hunt", sec: { nfl: "nflground", _: "scout" }, seats: ["nfl", "college", "hs"] },
+  { go: "draftboard", help: "draft", label: "My draft board", icon: "board", sec: "nflground", seats: ["nfl"], also: ["Draft board", "The board"] },
+  { go: "find_prospects", help: "draft", label: "Find prospects", icon: "find", sec: "nflground", seats: ["nfl"] },
+  { go: "predraft", help: "draft", label: "Pre-draft", icon: "clip", sec: "nflground", seats: ["nfl"], also: ["Combine", "Pro days", "Top-30 visits"] },
+  { go: "warroom", help: "draft", label: "Draft room", icon: "room", sec: "nflground", seats: ["nfl"], when: "draft_live", badge: () => "Live", also: ["War room"] },
+  { go: "proscout", help: "scouting", label: "Pro scouting", icon: "pro", sec: "nflground", seats: ["nfl"] },
   // A high school head coach has it as a tab of School and feeders.
   { go: "draftoutlook", help: "draft", label: "Draft outlook", icon: "board", sec: "scout", seats: ["college", "hs"] },
   { go: "cfldraft", help: "draft", label: "CFL Draft", icon: "board", sec: "scout", seats: ["other"], when: "cfl", badge: () => (S.status && S.status.cfl_live ? "Live" : 0) },
@@ -157,7 +168,7 @@ const NAV_SCREENS = [
   { go: "teamlead", help: "data", label: "Team leaderboards", icon: "teamlead", sec: "data", out: true },
   { go: "trends", help: "data", label: "Trends", icon: "trends", sec: "data", out: true },
   { go: "dcompare", help: "data", label: "Compare", icon: "dcompare", sec: "data", out: true },
-  { go: "draftclass", help: "data", label: "Draft data", icon: "statfind", sec: "data", out: true, also: ["Draft leaders", "Eligible players", "Declared players"] },
+  { go: "draftclass", help: "data", label: "Draft data", icon: "statfind", sec: { nfl: "nflground", _: "data" }, out: true, also: ["Draft leaders", "Eligible players", "Declared players"] },
   { go: "statfind", help: "data", label: "Stat finder", icon: "statfind", sec: "data", out: true },
   { go: "history", help: "data", label: "History", icon: "history", sec: "data", out: true, also: ["Hall of Fame", "Record book", "Champions"] },
   { go: "prospects", help: "data", label: "Prospects", icon: "prospects", sec: "data", out: true },
@@ -219,7 +230,9 @@ const NAV_SCREENS = [
   { go: "studio", help: false, page: true },
   { go: "talk", help: "gametalks", page: true },
   { go: "asking", help: "people", page: true },
-  { go: "compare", help: "ratings", page: true },
+  // Side by side: a page opened from any table's ticks, and at an NFL club
+  // NFL Ground's Compare, with the men you put in it.
+  { go: "compare", help: "ratings", label: "Compare", icon: "dcompare", sec: { nfl: "nflground" }, badge: () => (typeof keep === "function" ? keep("cmp", { ids: [] }).ids.length : 0) },
   { go: "recruiting", help: "recruiting", page: true },
   { go: "recruitboard", help: "recruiting", page: true },
   { go: "recruit_file", help: "recruiting", page: true },
@@ -248,6 +261,26 @@ const NAV_SCREENS = [
 ];
 
 const NAV_SEC = Object.fromEntries(NAV_SECTIONS.map((s) => [s.key, s]));
+// A section drawn in groups, each under its own small heading, in this
+// order; a line of the section the list leaves out comes last. NFL Ground
+// is Cain's own sidebar from his mock-ups: his screens first in each group,
+// then the club's older pages where they belong.
+const NAV_GROUPS = {
+  nflground: [
+    ["NFL Ground", ["find_prospects", "draftclass", "nfl_needs", "nfl_pool", "compare"]],
+    ["On the road", ["nfl_schools", "nfl_week", "film", "evaluate", "scouting", "proscout", "hunt"]],
+    ["Draft", ["draftboard", "predraft", "warroom"]],
+  ],
+};
+// The group a line sits in, and its place in the section.
+function navGroupOf(sec, go) {
+  const gs = NAV_GROUPS[sec] || [];
+  for (let i = 0; i < gs.length; i++) {
+    const at = gs[i][1].indexOf(go);
+    if (at >= 0) return { g: i, at, name: gs[i][0] };
+  }
+  return { g: gs.length, at: 0, name: "" };
+}
 // A name or a label as this seat reads it.
 function navBySeat(v) {
   if (typeof v === "function") return v();
@@ -255,6 +288,8 @@ function navBySeat(v) {
   return v || "";
 }
 const navLabel = (n) => navBySeat(n.label);
+// The section a line sits in at this seat; "" where it is a page.
+const navSec = (n) => navBySeat(n.sec);
 // The Handbook page a screen's "?" opens at this seat, "" for none.
 const navHelp = (go) => {
   const n = NAV_SCREENS.find((r) => r.go === go);
@@ -287,7 +322,7 @@ function navHas(go) {
     if (typeof HOSTS === "undefined") return true;
     return Object.values(HOSTS).some((parts) => parts.some((p) => p.go === go && (!p.seats || p.seats.includes(seat))));
   }
-  if (n.page) return !n.seats || navSeated(n, seat);
+  if (n.page || !navSec(n)) return !n.seats || navSeated(n, seat);
   return navSeated(n, seat) && navWhen(n.when);
 }
 // Is the screen a desk your head coach keeps from you? A row under `when:
@@ -313,10 +348,14 @@ function navVisible() {
   for (const s of NAV_SECTIONS) {
     if (!navWhen(s.when)) continue;
     const items = NAV_SCREENS.filter((n) => {
-      if (n.sec !== s.key || !navSeated(n, seat) || !navWhen(n.when)) return false;
+      if (navSec(n) !== s.key || !navSeated(n, seat) || !navWhen(n.when)) return false;
       const host = hostOf(n.go);
       return !host || host === n.go;
     });
+    if (NAV_GROUPS[s.key]) {
+      const at = (n) => navGroupOf(s.key, n.go);
+      items.sort((a, b) => at(a).g - at(b).g || at(a).at - at(b).at);
+    }
     if (items.length) out.push({ key: s.key, name: navBySeat(s.name), items });
   }
   return out;
@@ -379,8 +418,26 @@ function navHtml() {
     const counts = g.items.map(navBadge).filter(Boolean);
     const sum = counts.some((b) => typeof b !== "number") ? counts.find((b) => typeof b !== "number") : counts.reduce((a, b) => a + b, 0);
     const head = `<button class="sec st-label" data-act="navsec" data-sec="${g.key}" aria-expanded="${open}" title="${esc(g.items.map(navLabel).join(", "))}"><span>${esc(g.name)}</span>${open ? "" : navBadgeHtml(sum)}${icon("fold")}</button>`;
-    return head + `<div class="navgrp" data-sec="${g.key}"${open ? "" : " hidden"}>${g.items.map(line).join("")}</div>`;
+    return head + `<div class="navgrp" data-sec="${g.key}"${open ? "" : " hidden"}>${navGroupsHtml(g, line)}</div>`;
   }).join("");
+}
+// A section's lines, under their groups' small headings where it has them;
+// NFL Ground ends on your club's open needs (nflground.js keeps them).
+function navGroupsHtml(g, line) {
+  if (!NAV_GROUPS[g.key]) return g.items.map(line).join("");
+  let html = "", at = -1;
+  for (const n of g.items) {
+    const grp = navGroupOf(g.key, n.go);
+    // The first group shares the section's name, which its button already says.
+    if (grp.g !== at && grp.name && !(at < 0 && grp.name === g.name)) html += `<div class="navsub">${esc(grp.name)}</div>`;
+    at = grp.g;
+    html += line(n);
+  }
+  const needs = g.key === "nflground" && typeof nflgSide === "function" ? nflgSide().needs : [];
+  if (needs.length) {
+    html += `<div class="navsub">Open needs</div>` + needs.map((j) => `<button class="nav navneed" data-nav="nfl_needs" data-args='${esc(JSON.stringify({ job: j.key }))}' title="${esc(j.words)}"><b>${esc(j.pos)}</b><span>${esc(j.words)}</span></button>`).join("");
+  }
+  return html;
 }
 // A click on a section's name: open it to look in (closing the last one
 // you opened), or close it.

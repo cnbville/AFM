@@ -1526,7 +1526,7 @@ document.addEventListener("click", async (ev) => {
   const d = el.dataset;
   if (d.nav) {
     if (typeof closeBeside === "function") closeBeside();
-    go(d.nav, {}, { root: true });
+    go(d.nav, d.args ? JSON.parse(d.args) : {}, { root: true });
     return;
   }
   if (d.sort) {
