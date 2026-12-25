@@ -2479,10 +2479,10 @@ function truthPanel(p) {
   const links = (list) => (list.length ? list.map((l) => `${esc(l.name)} <small>${esc(l.words)}</small>`).join(", ") : '<span class="muted">none</span>');
   const crafts = f.crafts.length ? grid(f.crafts.map((c) => cell(c.name, `${n(c.games)}`, `${c.flaw ? "flaw" : "tool"}, practice ${n(c.practice)}`))) : '<p class="sub">No flaws or tools.</p>';
   return `<div class="panel truth-only truth-panel"><h2>The truth <small>sandbox · what every read on his pages reads</small></h2>
-    ${grid([cell("Overall now", n(t.ovr), p.pos), cell("Potential", n(t.pot), "every attribute at its ceiling"), cell("Bloom", esc(f.bloom_words), signed(f.bloom)), cell("Aptitude", f.aptitude, "of 20, how fast he learns"), ...best.map(([pos, v]) => cell(`At ${pos}`, `${n(v[0])}→${n(v[1])}`, "now→ceiling"))])}
+    ${grid([cell("Overall now", n(t.ovr), p.pos), cell(f.open ? "Forecast" : "Potential", n(t.pot), f.open ? "what everyone reads, before their errors" : "every attribute at its ceiling"), cell("Bloom", esc(f.bloom_words), signed(f.bloom)), ...(f.aptitude == null ? [] : [cell("Aptitude", f.aptitude, "of 20, how fast he learns")]), ...best.map(([pos, v]) => cell(`At ${pos}`, `${n(v[0])}→${n(v[1])}`, f.open ? "now→forecast" : "now→ceiling"))])}
     <h3 class="st-label">Body</h3>${grid([cell("Height", `${esc(body.ht)} → ${esc(body.grown_ht)}`, "now → grown"), cell("Weight", `${body.weight} → ${body.grown_weight} lb`, "now → grown"), cell("Frame weight", `${body.frame_weight} lb`, "before a weight program"), cell("Arms, hands", `${body.arm}", ${body.hand}"`, "grown"), cell("Wingspan", `${body.wingspan}"`, "grown")])}
-    <h3 class="st-label">How he grows</h3>${grid([...f.knacks.map((k) => cell(`${k.name[0].toUpperCase()}${k.name.slice(1)} knack`, esc(k.words), signed(k.z))), cell("Body knack", esc(f.body_knack.words), signed(f.body_knack.z)), cell("Skill project", proj.skill ? `${esc(proj.skill)}, +${proj.skill_lift}` : "none", proj.skill ? `${proj.skill_years} yr` : ""), cell("Body project", proj.body ? `${esc(proj.body)}, +${proj.body_lbs} lb` : "none", proj.body ? `${proj.body_years} yr` : ""), cell("Clicks", proj.clicks, "over his career")])}
-    <h3 class="st-label">Ceilings and limits</h3>${limits}
+    <h3 class="st-label">How he grows</h3>${grid([...f.knacks.map((k) => cell(`${k.name[0].toUpperCase()}${k.name.slice(1)} knack`, esc(k.words), signed(k.z))), cell("Body knack", esc(f.body_knack.words), signed(f.body_knack.z)), ...(f.open ? [] : [cell("Skill project", proj.skill ? `${esc(proj.skill)}, +${proj.skill_lift}` : "none", proj.skill ? `${proj.skill_years} yr` : "")]), cell("Body project", proj.body ? `${esc(proj.body)}, +${proj.body_lbs} lb` : "none", proj.body ? `${proj.body_years} yr` : ""), ...(f.open ? [] : [cell("Clicks", proj.clicks, "over his career")])])}
+    <h3 class="st-label">Ceilings and limits</h3>${f.open ? '<p class="sub">No skill has a ceiling in this career. His forecast moves with his age, coaches, hours, snaps and how much he improved lately.</p>' : limits}
     <h3 class="st-label">Makeup <small>1 to 20</small></h3>${grid(f.makeup.map(([l, v]) => cell(l, v)))}
     <h3 class="st-label">Game day and his body over time</h3>${grid([cell("Consistency", f.game.consistency), cell("Temperament", f.game.temperament), cell("Recovery", f.game.recovery), cell("Injury proneness", f.injury_proneness, "higher, more injuries"), cell("Longevity", signed(f.longevity), "years on every decline age"), cell("Wear", f.wear)])}
     <h3 class="st-label">Flaws and tools <small>severity in games, 0 to 100</small></h3>${crafts}
@@ -2518,6 +2518,40 @@ function forecastPanel(p) {
   const rows = f.seasons.map((x) => ({ ...x, cls: x.gone ? "muted" : "" }));
   return `<div class="panel truth-only">${head}${table("pfore", cols, rows, { sort: null, tools: false, moves: false })}<p class="sub">Now ${f.now.overall} overall. Each copy grows by the role his own rating would earn, not by real snaps. Weekly practice, real injuries and trouble, a move up a level and the teammates and marks around him aren't played forward.</p></div>`;
 }
+// Why he stands where he does in the coming draft (Cain, 2026-12-24): the
+// four parts of the scouts' grade, each his place among the men at his spot
+// (`draft_case`), beside his place in the class and where film alone would
+// put him.
+function draftCase(p) {
+  const c = p.draft_case;
+  if (!c) return "";
+  const at = (n) => `<b>${TP_ORD(n)}</b>`;
+  const rows = [
+    { part: "Film", what: "What he can do now, against the level he plays at", place: at(c.film) },
+    c.made != null ? { part: "Production", what: c.season ? `What he did there. ${c.season.year}: ${c.season.line}` : "What he did there", place: at(c.made) } : null,
+    { part: "Tests and body", what: "Size, length, speed and burst nobody can teach him", place: c.body != null ? at(c.body) : '<span class="muted">Nothing that stands out</span>' },
+    { part: "Can still learn", what: "How much better the scouts think he gets", place: at(c.room) },
+  ].filter(Boolean);
+  const head = c.place > 300 ? "Not in the picture for the draft today" : `${TP_ORD(c.place)} in the class, ${TP_ORD(c.at_spot)} at ${esc(c.pos)}`;
+  const film = c.place <= 300 && c.on_film !== c.place ? `On film alone he'd be ${TP_ORD(c.on_film)}.` : "";
+  return `<div class="panel"><h2>Where he stands for the ${c.year} draft <small>how the league's scouts see him</small></h2><p class="bigline">${head}</p>${film ? `<p class="sub">${film}</p>` : ""}${table("pdcase", [
+    { k: "part", t: "What they judge", l: true },
+    { k: "what", t: "", l: true, wrap: true },
+    { k: "place", t: `Of ${c.spot} at ${esc(c.pos)}`, f: (r) => r.place },
+  ], rows, { sort: null, tools: false, moves: false })}</div>`;
+}
+// Where he comes from (open careers): what he did before high school, in
+// points beside the typical boy at 14, and what is left of it (`roots`). On
+// a high schooler's first tab, later with his career.
+function rootsPanel(p) {
+  const r = p.roots;
+  if (!r) return "";
+  const pts = (n) => (n === 0 ? "0" : `${n > 0 ? "+" : "\u2212"}${Math.abs(n)}`);
+  const side = (n) => (n === 0 ? "level with the typical boy" : `about ${Math.abs(n)} point${Math.abs(n) === 1 ? "" : "s"} ${n > 0 ? "ahead of" : "behind"} the typical boy`);
+  const then = `At ${r.from} that put him ${side(r.start)} in the skills coaches teach.`;
+  const now = r.start === 0 || r.left === r.start ? "" : r.left === 0 ? " Nothing of it is left today." : ` Today it's about ${Math.abs(r.left)}.`;
+  return `<div class="panel"><h2>Where he comes from <small>points at ${r.from}, beside the typical boy</small></h2><div class="items">${r.rows.map((x) => `<div class="item"><span class="when ${x.points < 0 ? "amber" : ""}">${pts(x.points)}</span><span>${esc(x.text)}</span></div>`).join("")}</div><p class="sub">${then}${now}</p></div>`;
+}
 const PT = {
   Overview: (p) => {
     const last = p.seasons.filter((s) => s.level !== "NFL playoffs").pop();
@@ -2526,6 +2560,8 @@ const PT = {
       : "";
     return `${truthPanel(p)}<div class="grid2"><div class="panel">${readCard(p)}</div>
       <div class="panel"><h2>Five that matter at ${esc(p.pos)} <small>the mental side</small></h2>${p.key_mental.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: p.id, k: a.key })}</div>`).join("") || stEmpty("", "Not seen.")}</div></div>
+      ${draftCase(p)}
+      ${/^(HighSchool|PrepSchool)$/.test(p.stage) ? rootsPanel(p) : ""}
       ${forecastPanel(p)}
       ${p.measurables.length ? `<div class="panel"><h2>Measurables <small>where each was taken</small></h2>${measurablesHtml(p)}</div>` : ""}
       ${linksHtml(p)}
@@ -2550,6 +2586,7 @@ const PT = {
     const honors = [...(hon ? hon.awards.map((a) => `${a.year} ${a.award}`) : []), ...(hon ? hon.all_america.map((a) => `${a.year} All-American (${a.division})`) : []), ...(hon ? hon.teams.map((a) => `${a.year} ${a.what}`) : []), ...(hon && hon.all_conference ? [`All-conference, ${hon.all_conference} season${hon.all_conference === 1 ? "" : "s"}`] : []), ...(p.other_awards || []).map((a) => `${a.year} ${a.award}`), ...p.nfl_awards.map((a) => `${a.year} ${a.award}`), ...(hon && hon.hall ? [`College Football Hall of Fame, ${hon.hall}`] : [])];
     const pos = p.positions_detail && p.positions_detail.length > 1 ? `<div class="panel"><h2>Positions</h2><div class="poshist">${p.positions_detail.map((x) => `<span><b>${esc(x.pos)}</b><small>from age ${x.age}</small></span>`).join('<i>→</i>')}</div></div>` : "";
     return `${honors.length ? `<div class="panel"><h2>Honors</h2><div class="honors">${honors.map((h) => `<span class="tag gold">${esc(h)}</span>`).join("")}</div></div>` : ""}${pos}
+      ${/^(HighSchool|PrepSchool)$/.test(p.stage) ? "" : rootsPanel(p)}
       <div class="panel"><h2>Year by year</h2>${table("pcareer", [
         { k: "age", t: "Age" }, { k: "level", t: "Level", l: true }, { k: "pos", t: "Pos", l: true }, { k: "role", t: "Role", l: true },
         { k: "team", t: "Team", l: true, f: (r) => (r.team ? logoIn({ name: r.team }) + esc(r.team) : "") }, { k: "missed", t: "Missed" }, { k: "events", t: "What happened", l: true, wrap: true, f: (r) => esc((r.events || []).map(words).join(", ")) },

@@ -6,6 +6,8 @@ Checked against main at 6200524 with update 3 lanes 1 (bodies and the speed core
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
 
+This page is the standard career. A career started with Open development teaches 56 skills another way: [open-development.md](open-development.md).
+
 ## Quick answers
 
 - When does a player develop? Once a year, one checkpoint covering the season and the offseason after it, then he is a year older (`development.rs`, `develop_season`). High school players at their state's season start (`world/hs_year.rs`, calls `season::develop`), college players at fall camp (`world/college.rs`, calls `season::develop`), pros at camp (`world/pro/mod.rs`, `camp`).

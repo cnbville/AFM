@@ -1,0 +1,133 @@
+# Open development (Gen 2): how it works today
+
+Written with the lane that built it, over main at 27a0c32ab on 2026-12-25.
+
+Cain's Gen 2 player development. A choice at the start of a career, off by default. Cain's growth decisions of 2026-12-24 (what a year teaches, why two players grow apart), the design and its evidence: `docs/design/gen-2-decisions.md` and `docs/design/gen-2/`. Everything a standard career does is on [development.md](development.md), [progression.md](progression.md) and [training.md](training.md).
+
+## Quick answers
+
+- How do I turn it on? In New career, on Your coaching style: Player development, Open development. It holds for every team in that career and can't be changed later (`app/ui/pregame.js`; `crates/afm-game/src/setup.rs`, `development_choice`, `development_at_start`).
+- Can an old save use it? No. A save keeps the rule it was started with; a career without the field is a standard one (`world/seat.rs`, `Career.open_development`, `World::open_development`).
+- Which worlds can start one? Any world with weekly practice. A trial world built with the yearly step says no (`crates/afm-game/src/setup.rs`, `development_choice`).
+- Which skills are open? 56: every rating that isn't physical, without Arm Strength, Kick Power and Punt Power (`open_learning.rs`, `teachable`). Coaches drill 50 of them (`drilled`).
+- Which can't be drilled? Six: Composure, Toughness, Discipline, Motor, Competitiveness and Physicality. They move with what he goes through, and no focus goes on them (`open_learning.rs`, `lived`; `training/lived.rs`; "The six no drill moves", below).
+- Where does a 14-year-old's skill come from? His past, his body and his own feel for the game, all in his ratings from day one (`roots.rs`; "Where a boy starts", below).
+- Does anybody read a hidden number? No. Draft boards, stars, offers, the portal and every projection read a forecast of what he can become (`outlook.rs`; "What others see in him", below).
+- Do those skills have a ceiling? No personal one. The only bound is the scale's own, and each point costs more work from 70 up: 1.4 times as much at 80, about twice at 90 and 2.6 times at 99, so only a man's life's work gets there (`open_learning.rs`, `cost`, `RATING_BOUND`).
+- What about the body? The 9 physical ratings and the 3 powers keep the body model: ceilings, the weight room, body projects and age (`development.rs`, `develop_season`; `training/instruction.rs`, `physical_focus`).
+- What makes a drilled skill grow? Three things, every Monday: everyday work, his focus and the snaps he plays. Then two things set how fast: his coaches and his own hours. No dice (`training/instruction.rs`, `apply`, `skill_week`; `training/mod.rs`, `reps_land`).
+- What does everyday work teach? Practice, meetings and film teach every drilled skill his position uses: the ones his rating counts, and the few his games ask for beside them (a receiver's Run Blocking, Hand Use and Leg Drive, a quarterback's Ball Carrier Vision and Leg Drive, a tight end's Elusiveness; `open_learning.rs`, `taught_at`, `BESIDES`). That is about 5 points of work a year for a typical college man of 20: most at corner, tight end and edge, least for a kicker or a snapper (`open_learning.rs`, `EVERYDAY_YEAR`, `SPOT_YEAR`). A job is made of few skills or many, and a skill already good costs more to raise, so on the same work the spots drifted apart; now a year adds what it does there in a standard career.
+- What does a focus add? One period of 30 minutes a week, 4.6 points of work a year on one skill, on top of the everyday work; two share it. It takes a skill from 45 to about 70 in four college years, two at once each to about 62 (`open_learning.rs`, `FOCUS_YEAR`, `FOCUS_MINUTES`).
+- What fades? Every drilled skill his position uses loses 2.5 points of work a year, worked on or not. A hurt man keeps the meetings and film; a man on a mission or in the service has nothing against it (`open_learning.rs`, `FADE_YEAR`; `training/instruction.rs`, `classroom`; `training/week.rs`, `Stage::Away`).
+- Does age matter? Full speed through 19, falling fastest from 20 to 24, half of it from 28 (`open_learning.rs`, `PACE`). Each level has its own pace on top, set so that it stands where a standard career puts it: high schools 0.80, small colleges 1.03, the FCS 1.07, the FBS 1.12 and the pros 1.02 (`pace`).
+- Does every skill come at the same age? Through 20, yes. After that reading the game keeps coming for years while hands and feet slow: by 28 everyday work teaches a quarterback's decisions a fifth more than a receiver's routes, and a runner's cuts a fifth less, by how long each one grows in a standard career (`open_learning.rs`, `ripens`, `RIPENS`). So a quarterback is at his best around 30.
+- Do his coaches matter? The best staffs of a level teach 20% more than its typical one, the worst 20% less. Each level is its own yardstick: high schools, the FBS, the FCS, the smaller colleges and the NFL (`open_learning.rs`, `teaching`).
+- Do his snaps matter? Yes: a starter learns about a quarter more from everyday work than a man who never plays (`development.rs`, `GrowthCtx::snaps`; `training/mod.rs`, `reps_land`).
+- Does his level matter? At a small college (Division II and III, NAIA, junior college) a year leaves him as much less as in a standard career: 28% in the skills games teach most, less in the others (`development.rs`, `level_growth`, `GrowthCtx::snaps`).
+- What are his own hours? The film at night and the work after practice, in hours a week, on his Development tab with the reasons. They replace the work ethic number in what he learns: twice the typical hours teach 41% more, half of them 29% less, about 20% between two typical players (`training/hours.rs`, `worth`). Typical is the usual man of his own level, read again every Monday (`usual`).
+- What moves his own hours? His drive, his job, the man pushing him or ahead of him, his home, his mood, his contract, another sport, your talks and the extra sessions in his plan (`training/hours.rs`, `Cause`, `read`; `training/seat.rs`, `own_hours`).
+- Does a slump come back? Yes: what it took from these skills returns over the next year, a little every Monday, whatever he works on (`open_learning.rs`, `Slump`; `player.rs`, `Player.slump`).
+- What else takes from them? Age, injuries, an old position's skills and poor teaching take the same points as in a standard career (`development.rs`, "Ageing", "Old skills fade", "Teaching that costs ability").
+- What doesn't touch them any more? The yearly growth, veteran learning, spring steps, bowl practices and growth from results (`development.rs`, `lesson`, `extra_practices`, `spring_jump`; `training/mod.rs`, `deferred`; `results/mod.rs`, `apply_in`).
+- Do other teams play by it? Yes. Each of their players gets one drill a week: of the skills his position asks for, the one furthest behind, a little sooner the more his job asks of it, never by a hidden ceiling (`training/instruction.rs`, `staff_drill`; `training/week.rs`).
+- Can the old game open such a save? No. It is written as format 3, and an older game says the file is newer (`save.rs`, `OPEN_FORMAT_VERSION`). Standard careers and worlds stay format 2.
+
+## The week
+
+- Each Monday is paid once: the career keeps the last Monday paid and each player his own (`world/seat.rs`, `Career.last_instruction`; `player.rs`, `Player.learning`; `open_learning.rs`, `FocusHistory`).
+- Work is counted in points: one buys a rating point up to 70, less above it, and fading takes work, not rating points, so a star's last points are the slowest to go (`open_learning.rs`, `cost`, `everyday`).
+- A year no calendar plays (a forecast, a class built without weeks) lands its whole teaching and fading at once (`training/instruction.rs`, `usual_work`; `development.rs`, `develop_season`; `training/mod.rs`, `close_year`).
+- A field skill needs a period on the schedule that teaches it: individual work, young players' work, one on ones, ball security, kicking stations or routes on air. A mental skill uses film (`training/instruction.rs`, `Instruction::point`).
+- What he attended is what he is paid. Out hurt: no field minutes, film still counts. Away: nothing (`training/instruction.rs`, `Instruction::restricted`).
+- With one physical priority and one skill, each keeps its half; the order doesn't matter (`training/instruction.rs`, `physical_focus`, `field_minutes`).
+- What he did last week is shown as minutes, never as points (`world/seat.rs`, `Career.open_sessions`; `training/instruction.rs`, `Receipt`; `app/ui/screens/training.js`).
+
+## His own hours
+
+- The typical man: 3 hours a week in high school, 5 in college, 6 as a pro (`training/hours.rs`, `typical`). He is the usual man of that level as it stands today: every Monday the game reads how driven the men at each level are, and everyone's hours count beside theirs (`usual`, `beside`; `world/seat.rs`, `Career.usual_drive`). The hard workers are the ones who reach college and the NFL, more so with every class that grows up this way, so a man of middling drive puts in less than most up there, and a level learns at its own pace whoever makes it there.
+- Each cause is a share, and they multiply: his drive (work ethic, a little professionalism) up to a third either way for most men; a job +10%; an even fight for it +22%, fading as the gap grows; a long line ahead of him up to -22%; mood up to 25% either way; the last year of a deal +10%, a big contract -11%; another sport in season -30%; something at home -14 to -26% the week it happens, gone after 90 days (`training/hours.rs`, `read`, `natural`, `homes`).
+- Your talks: a yes to "more work on your own" adds a third (half for a man who owns it, an eighth for one who goes through the motions); a challenge adds or costs up to a third by how he takes it. It wears off over ten weeks and never goes past half more (`world/folk/persona/asks.rs`, `own_work`; `world/folk/talks.rs`, `CHALLENGE_WORK`; `training/seat.rs`, `URGE_DAYS`, `URGE_MOST`). See [live-talks.md](live-talks.md), "His own hours".
+- Extra film and extra technique in his plan count as an hour each, in the weeks he really does them (`training/seat.rs`, `own_hours`, `does_extra`).
+- Every other team's players have them too, by the same causes without talks and extra sessions (`training/week.rs`, `monday`; `training/hours.rs`, `spots`).
+- The Development tab shows the hours, what most do and every reason with its hours; the Players table has them as a column (`training/hours.rs`, `reasons`; `crates/afm-game/src/lane_training.rs`, `own_json`; `app/ui/screens/training.js`, `dvHisHours`).
+
+## Hurt players
+
+- Your plan for a hurt man: keep the plan, extra film, or film and lifting for the healthy half of his body (`crates/afm-game/src/lane_training.rs`, `practice_plan`, `recovery`). Other teams use film and lifting (`training/week.rs`).
+- The day must free the time: 15 minutes for film, 30 for both, inside the rule book's hours (`training/instruction.rs`, `recovery_slot`).
+- A leg injury allows upper-body work, a shoulder or hand injury lower-body work. A back injury allows film. A concussion, a neck injury or an unknown injury allows neither (`training/instruction.rs`, `RecoverySlot::plan`).
+- The extra lift moves only the one strength rating, and only at a position whose strength lands by the week. Quarterbacks, receivers, corners, safeties, kickers and punters get film (`training/instruction.rs`, `Makeup::additional`).
+
+## Where a boy starts
+
+`roots.rs` (Cain, 2026-12-24, topic 4: "His past sets his start, and his page tells you"). For every new boy of an open career, right after he is made (`World::learn_openly`, `start`).
+
+- His past: the age he began tackle football (10 on average, a football state's boys up to half a year or so earlier), his youth coaches, a father who played and his other sports, one in the winter and one in the spring at most. Those are the one decision kept on him that his training week and the track meets read too ([training.md](training.md), "Other sports"), made before his start is set. A year of youth football is worth 1 point at 14 in every drilled skill, a father who played in college 1 and in the NFL 2; each other sport costs 1 and teaches 2 in the skills it shares (basketball Ball Tracking, Contested Catch, Body Control and Man Coverage; wrestling Hand Use, Tackling, Block Shedding, Leg Drive and Anchor; baseball Catching, Ball Tracking, Quick Release and Touch; track and the throws share none) (`YEAR`, `FATHER`, `SPORT_COSTS`, `SPORT_TEACHES`, `shares`).
+- His body: how grown he is at 14 beside the boys at his spot, 3.4 points a spread. A passer's arm and a kicker's or punter's leg count with it, because the boy who throws or kicks the farthest gets the job and the work (`gifts`). His feel: one simply has better hands, 2.8 points a spread. Of the gap between two boys his body makes about 45%, his feel a third and his past the rest (`BODY`, `FEEL`).
+- The past fades: a boy who begins at 14 is about 7 points behind one who began at 7, and about 2 by 21, because the basics come fast (`FADES`, `Past::catches_up`). His feel and his body's part stay.
+- The best stand further out: a body past 1.5 spreads counts twice, and a boy more than 9 points ahead gets 60% more of what is over it, because he plays up with older boys. That is where the stars come from (`GROWN`, `FAR`, `PLAYS_UP`).
+- The six no drill moves are higher in a boy who is ahead too, Composure least: he has played more and been through more (`follows`).
+- A man who switches from another sport starts with no years of football and catches up the same way (`Road::Other`; `World::add_athlete`).
+- Everyone who already plays when the career starts gets a past that fits how good he is (`recall`; `World::start_open_development`). A grown man's ratings don't move. A boy still in high school gets what a standard career had coming to him: there the better boy pulls away over his four seasons, here he stands that far ahead at 14 already. So the drilled skills of a boy before his first season move by 55% of how far he stands from the usual boy of his spot and age, less for every season he has played, nothing after the last (`keep_promise`, `TO_COME`, `RUNS_OUT`).
+- His page shows it: "Where he comes from", on a high schooler's Overview and later on Career, with the points each part gave him at 14 and what is left (`crates/afm-game/src/lane_core/pages.rs`, `roots`).
+
+## The six no drill moves
+
+`training/lived.rs` (Cain, 2026-12-24, topic 4: "You shape them by what you put him through").
+
+| Rating | What moves it | A typical FBS year through 19 |
+| --- | --- | --- |
+| Composure | Snaps in a one-score fourth quarter and in playoffs and bowls, the first ones most, times how much of such a game comes down to one man at his spot: 3.5 for a kicker, 3.3 a quarterback, 2.5 a corner, 2 a back or a receiver, 0.6 a safety, 0.3 a lineman or linebacker (`COMES_DOWN_TO`) | 1.7 points |
+| Toughness | Practice in pads, games, playing hurt, coming back from four weeks out or more; a second big injury (eight weeks) takes 1.5 | 1.9 |
+| Discipline | Growing up, his head coach's rules, what follows a flag or a broken rule | 3.3 |
+| Motor | Conditioning and hard practices, the strongest voice in his room | 1.9 |
+| Competitiveness | How close the fight for his job is; a younger man with the job | 1.3 |
+| Physicality | Contact in practice and the weight room | 1.9 |
+
+- The higher he plays the more it asks of him: high school 45% of an FBS year, small colleges 79%, FCS 92%, the NFL 2.4 times (`asks`).
+- They settle as he grows up: all of it through 19, less every year, nothing from 30, but the biggest moments still reach a veteran at 30% (`settles`, `reaches`). Nothing fades.
+- From 15 to 22 the typical man gains 5 to 9 points in each, about 15 in Discipline, as in a standard career (`usual_year`).
+- By the week: everybody's on Monday (`week`). By the game: pressure snaps, games played hurt and flags (`game`; `results/mod.rs`, `world_game`, `Man::pressure`). Your ruling on a broken rule (`ruled`; `world/folk/rules.rs`, `carry_out`). The training room every Monday (`training_room`).
+- A flag his staff lets go makes the next one likelier; a firm answer teaches him (`learned`, `answer`, which reads the head coach's rule on conduct).
+- A club's rules are firm or loose against the typical staff's at its level (`firm`).
+- His Development tab shows all six with what moved each this season, and whether it did more or less for him than for most ("What he goes through"; `story`; `app/ui/screens/training.js`, `dvLived`).
+
+## What others see in him
+
+`outlook.rs` (Cain, 2026-12-24, topic 3: "The hidden number goes out of every draft board, star rating, offer and portal read").
+
+- Everything that read a hidden ceiling in a standard career reads a forecast here: his ratings played on with his age, his coaches, his own hours, his snaps and everyday work, for three years at his own pace and at the usual one until 28 (`ratings`, `PRIME`, `HIS_YEARS`). A starter is expected to keep 60% of his edge in snaps each year (`KEEPS`), and a man at a small college learns less from games there (`SMALL_YEAR`). How much he improved last season counts too, a fifth of it (`improved`, `LATELY`).
+- His body still has the room bodies his age have, by his own frame.
+- Scouts misread it: the error is widest for the youngest (`scouting.rs`, `scout_player`).
+- In a draft grade his tests have a part of their own, a quarter point for each point his body stands over the usual drafted man's at the spot: nobody can coach speed or size (`tests`, `TESTS`, `TESTED`).
+- A draft grade shows its four parts on his page ([draft.md](draft.md), "The December read and declaring").
+- Where a staff lines him up reads the same forecast at every spot, each against what a boy of his promise usually shows there: a passer's reads are the furthest from done at 14, a runner's legs already show. That keeps the shares of every position at a standard career's (`athlete.rs`, `fits`, `OPEN_FIT`; held by `tests/open_spots.rs`).
+
+## What it changes elsewhere
+
+- Skill projects end when the career starts, and none can be started: they only raise ceilings. Body projects stay (`progression.rs`; `crates/afm-game/src/setup.rs`, `development_at_start`).
+- Lost sharpness (rust) can be won back past an old ceiling (`training/prep.rs`, `shift`, `payable_rust`).
+- Drafts, recruiting, stars and the portal read the forecast instead of the hidden ceilings ("What others see in him").
+- Nobody on your staff misreads how one of your own men works, since his hours are on his page (`world/scouting/file.rs`, `hints`).
+- The truth switch shows the forecast where a standard career shows ceilings, and the in-game editor gives what coaches teach no ceiling, limit, technique knack or aptitude (`crates/afm-game/src/truth.rs`; `world/editor.rs`, `view`).
+
+## Where the knobs are
+
+- `open_learning.rs`: `EVERYDAY_YEAR` 4.75, `SPOT_YEAR` (-1.2 to +0.40 by position), `FOCUS_YEAR` 4.6, `FADE_YEAR` 2.5, `COACHES` 0.2, `RIPENS` 0.2, `FOCUS_MINUTES` 30, `KNEE` 70, `SCALE` 30, `PACE` (1.06 at 19 to 0.44 at 30), `BESIDES`, `pace`, `teaching`. `athlete.rs`: `OPEN_FIT`.
+- `roots.rs`: `YEAR` 1, `FADES` 0.179, `BODY` 3.4, `FEEL` 2.8, `GROWN` 1.5, `FAR` 9, `PLAYS_UP` 0.6, `TO_COME` 0.55, `RUNS_OUT` 1.8, `follows`. `outlook.rs`: `usual_gain`, `LATELY` 0.2, `KEEPS` 0.6, `SMALL_YEAR` 0.135, `TESTS` 0.25. `training/lived.rs`: `usual_year`, `COMES_DOWN_TO`, `asks`, `settles`, `HURT_GAME` 0.12, `COMEBACK` 0.6, `BROKEN` 1.5.
+- `training/hours.rs`: `typical`, `natural`, `GROWN` (the usual man's drive at each level once everyone grew up this way, for forecasts), `read`, `takes`, `HOME_DAYS` 90, `MOST` 3, `LEAST` 0.1.
+- `training/seat.rs`: `URGE_DAYS` 70, `URGE_MOST` 0.4. `world/folk/persona/asks.rs`: `own_work`. `world/folk/talks.rs`: `CHALLENGE_WORK` 4, `CHALLENGE_MOST` 0.3.
+- `training/instruction.rs`: `DRILLS` (skills with a weight of 0.04 or more at the spot), `STAFF_LEANS` 40.
+- The sizes behind Cain's answers (45 to about 70 in four years, 2.5 points of fading, 20% by coaches, 20% by own hours, 7 points at 14 for seven years of football and 2 left at 21, the feel a third of the gap, 5 to 9 points from 15 to 22 for the six and about 15 for Discipline) are agreed; the rest is proposed, not confirmed.
+
+## Checks
+
+- `open_learning::tests`, `training::instruction::tests`, `training::hours::tests`, `roots::tests`, `training::lived::tests`, `crates/afm-game/src/open_development_tests.rs`; `tools/gen2-career-smoke.py`, `tools/gen2-injury-report.py`, `tools/gen2-ui-smoke.mjs`.
+- `cargo run --release -p afm-game --bin open_check -- <world file> <standard|open> <seasons> [csv]`: the same world played on under each rule, with how good players are by level and age every January, their yearly gains and how far the forecast of each man's prime moved on the year (it should hold).
+- `cargo run --release --bin open_class -- [size] [seed]`: a class of 250,000 grown both ways side by side: how good they are at every age, how many stand out, the six, the skills by the age a boy began, and the draft.
+- `cargo run --release --bin positions -- [size] [seed] open`: the bodies an open career's class sends to the draft beside the real combine.
+- `AFM_OPEN_LEAGUE=1` with `match_check` (or any tool on the test league): the same league with its men taken from an open career's class, as good at every place on the depth chart, to see that their games still look real (`crates/afm-tools/src/league.rs`, `pool`).
+
+## Related pages
+
+- [development.md](development.md), [progression.md](progression.md), [training.md](training.md), [injuries.md](injuries.md), [saves.md](saves.md).

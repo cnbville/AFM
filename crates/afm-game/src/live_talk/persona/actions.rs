@@ -379,6 +379,7 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
             plannable(w, id, i)?;
             let pt = point_of(w, id, p.position, value)
                 .ok_or("That isn't a skill or a piece of technique at his position.")?;
+            crate::lane_training::craft::drillable(w, pt.rating())?;
             let now = w.points_of(id);
             let mut codes = vec![pt.code()];
             // The new focus first; his other one stays beside it (two at most).

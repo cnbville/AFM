@@ -111,6 +111,7 @@ pub fn frame(w: &World, id: u32, coach_lines: Vec<String>) -> Frame {
         names: Vec::new(),
         coach_lines,
         means: None,
+        own_work: mp::owns_his_hours(w, id),
     }
 }
 
@@ -327,6 +328,7 @@ fn frame_for(w: &World, him: Them, coach_lines: Vec<String>) -> Frame {
             names: Vec::new(),
             coach_lines,
             means: None,
+            own_work: false,
         }),
     }
 }
@@ -342,7 +344,7 @@ fn picture_for(w: &World, him: Them, opening: &[String]) -> Picture {
 /// The stand-in mind's reply for the browser build, by kind.
 fn stand_in_for(frame: &Frame, line: &str) -> Value {
     match MindKind::of(frame) {
-        MindKind::Player => stand_in(frame, line),
+        MindKind::Player | MindKind::OpenPlayer => stand_in(frame, line),
         MindKind::Donor => donor::stand_in(frame, line),
     }
 }
@@ -473,6 +475,9 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
         carry_out(w, line.him, d);
     }
     let mut heard = booked_words(w, &turn, ready.not_done.as_deref());
+    if let (Them::Player(id), Some(more)) = (line.him, ready.checked.rec.own_work) {
+        heard.extend(mp::own_work(w, id, more));
+    }
     // His yes or no to another position, before anything you do about him in
     // this line is read against your word.
     let answer = ready.checked.rec.new_position.filter(|_| !turn.stale);
@@ -1046,8 +1051,9 @@ fn wake_land(g: &mut Game, wk: Wake, ready: Ready) -> Step {
 
 /// The browser build's stand-in mind (`AFM_AI_FAKE=1`): a line that says
 /// "stay" while a window is near decides to stay; one that says "promise"
-/// is your word, quoted whole; anything else decides nothing. It lets the
-/// page be checked in the browser with no key.
+/// is your word, quoted whole; one that says "film" in an open career has
+/// him do more on his own; anything else decides nothing. It lets the page
+/// be checked in the browser with no key.
 fn stand_in(frame: &Frame, line: &str) -> Value {
     let low = line.to_lowercase();
     let decision = if low.contains("stay") && frame.moves.contains(&Move::Stay) {
@@ -1056,6 +1062,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
         Value::Null
     };
     let word = if low.contains("promise") { json!({ "quote": line, "terms": "" }) } else { Value::Null };
+    let more = frame.own_work && low.contains("film");
     let v = json!({
         "line": if decision.is_null() { "Yes, Coach. I hear you." } else { "Alright, Coach. I'm staying." },
         "note": "He talked straight with me.",
@@ -1063,6 +1070,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
         "coach_word": word,
         "coach_does": null,
         "coach_plan": null, "new_position": null,
+        "own_work": more.then_some("more"),
         "my_word": null,
         "claims": [],
         "standing": { "trust": "higher", "trust_by": "a little", "mood": "same", "mood_by": "none" },

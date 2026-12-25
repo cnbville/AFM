@@ -981,7 +981,7 @@ pub fn read_in(
     // Where he could get to (topic 7): each reader's read of his ceiling,
     // sharper with his eye for potential, wider for the young.
     let plast = crate::development::potential_plasticity(p.player.age);
-    let truth_pot = overall_for(pos, &p.player.ceilings).max(p.player.overall());
+    let truth_pot = p.player.outlook_at(pos).max(p.player.overall());
     let mut pacc = 0.0;
     let mut pprec = 0.0;
     for (r, rd) in readers.iter().enumerate() {
@@ -1389,9 +1389,12 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
     let hit = clamp(0.6 + (eye - 13.0) * 0.043, 0.6, 0.9);
     let key = readers[ri].key;
     facts.retain(|f| f.0);
+    // In an open career your own men's hours are on their pages, with what
+    // drives them, so nobody misreads how one of them works.
+    let known = |salt| matches!(salt, 5 | 6) && w.open_development() && crate::world::chemistry::yours(w, p);
     for (_, right, wrong, salt) in facts {
         if crate::world::season::key_uniform(key ^ 0x4171 ^ salt, id) < notice {
-            let correct = crate::world::season::key_uniform(key ^ 0x4172 ^ salt, id) < hit;
+            let correct = crate::world::season::key_uniform(key ^ 0x4172 ^ salt, id) < hit || known(salt);
             out.push(((if correct { right } else { wrong }).to_string(), ri));
         }
     }

@@ -115,10 +115,15 @@ fn tag_json(t: &Tag) -> Value {
 
 /// The minutes one point gets: his week's (the film room's for a mental
 /// one), split over his points.
-fn point_minutes(w: &World, id: u32, c: Option<Craft>, n: usize) -> f64 {
+fn point_minutes(w: &World, id: u32, point: Point, n: usize) -> f64 {
     let (field, film) = w.minutes_of(id);
-    let m = if c.is_some_and(|c| c.info().mental) { film } else { field };
-    m / n.max(1) as f64
+    let mental = point.craft().map_or_else(
+        || w.open_development() && point.rating().profile().group == afm_engine::attributes::AttributeGroup::Mental,
+        |c| c.info().mental,
+    );
+    let m = if mental { film } else { field };
+    let usable = if w.open_development() { m.min(afm_engine::open_learning::FOCUS_MINUTES) } else { m };
+    usable / n.max(1) as f64
 }
 
 /// The flaws and tools part of the Development tab.
@@ -140,7 +145,7 @@ pub(super) fn tab(w: &World, t: TeamRef, i: usize, eye: f64) -> Value {
         .enumerate()
         .map(|(k, &pt)| {
             let c = pt.craft();
-            let mins = point_minutes(w, id, c, points.len());
+            let mins = point_minutes(w, id, pt, points.len());
             let mut v = json!({
                 "n": k + 1,
                 "code": pt.code(),
@@ -254,7 +259,7 @@ pub(super) fn tab(w: &World, t: TeamRef, i: usize, eye: f64) -> Value {
         "minutes": { "field": field.round(), "film": film.round() },
         "today": w.today.0,
         "buy_in": buy_in_words(buy),
-        "ratings": super::focus_options(pos),
+        "ratings": super::focus_options(pos, w.open_development()),
     })
 }
 
@@ -275,6 +280,28 @@ pub(super) fn seasons_left(w: &World, i: usize) -> Option<u32> {
     }
 }
 
+// The first manual selection replaces the staff's entire automatic list.
+fn projected_count(points: &[Point], pick: Point, replaces_staff: bool) -> usize {
+    if replaces_staff {
+        1
+    } else if points.contains(&pick) {
+        points.len()
+    } else {
+        (points.len() + 1).min(2)
+    }
+}
+
+#[test]
+fn open_development_first_manual_priority_uses_the_whole_period() {
+    let field = Point::Rating(Attr::FinesseRush);
+    let film = Point::Rating(Attr::PlayRecognition);
+    assert_eq!(projected_count(&[field], film, true), 1);
+    assert_eq!(projected_count(&[field, film], film, true), 1);
+    assert_eq!(projected_count(&[field], film, false), 2);
+    assert_eq!(projected_count(&[field], field, false), 1);
+    assert_eq!(projected_count(&[field, film], film, false), 2);
+}
+
 /// The projection before you pick (topic 9c): what this point gets him and
 /// when, against his clock, through the staff's eye.
 pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, String> {
@@ -291,9 +318,9 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     let rating = pt.rating();
     let attrs = reads::attributes(w, i);
     let read = attrs.iter().find(|x| x.0 == rating).map(|x| x.1).unwrap_or(reads::Read::NotSeen);
-    let (points, _) = points_now(w, id);
-    let n = if points.contains(&pt) { points.len() } else { (points.len() + 1).min(2) };
-    let mins = point_minutes(w, id, pt.craft(), n);
+    let (points, by) = points_now(w, id);
+    let n = projected_count(&points, pt, w.open_development() && by == "staff");
+    let mins = point_minutes(w, id, pt, n);
     let half_eye = 0.15 + (20.0 - eye.clamp(1.0, 20.0)) / 40.0;
     let (teaching, _) = cw::room(w, pos);
     let buy = craft::buy_in(&p.player, p.trust as f64);
@@ -371,7 +398,8 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     }
     // The rating it grows, by the year's end, with it and without (topic
     // 5b.6), and by his last season (9c.5), grown on copies of him.
-    let years = seasons_left(w, i).unwrap_or(2).clamp(1, 4);
+    let open = w.open_development();
+    let years = seasons_left(w, i).unwrap_or(if open { 3 } else { 2 }).clamp(1, 4);
     let grown = cw::focus_projection(w, id, rating, mins, years);
     // Each read moves the staff's own read of him now by what the copies
     // grew, so the projection and today's range never disagree.
@@ -396,9 +424,26 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     if let Some(&(without, with)) = grown.last() {
         v["last_season"] = json!({ "years": years, "without": wide(without, 1.5), "with": wide(with, 1.5) });
     }
+    // Year by year in an open career, where a focus adds up over them.
+    if open {
+        let row = |(k, &(without, with)): (usize, &(f64, f64))| {
+            let guess = 1.0 + 0.25 * k as f64;
+            json!({ "without": wide(without, guess), "with": wide(with, guess), "gap": (with - without).round() })
+        };
+        v["years"] = Value::Array(grown.iter().enumerate().map(row).collect());
+    }
     v["now"] = read.json();
     v["eye"] = json!(eye_words(eye));
     Ok(v)
+}
+
+/// Whether a focus can go on a skill: six of them only move with what he
+/// goes through in an open career.
+pub(crate) fn drillable(w: &World, a: Attr) -> Result<(), String> {
+    if w.open_development() && afm_engine::open_learning::lived(a) {
+        return Err(format!("No drill moves {}. {}", a.label(), crate::lane_help::lives(a)));
+    }
+    Ok(())
 }
 
 /// Sets his points of emphasis from the screen's codes (topic 5): at most
@@ -415,10 +460,11 @@ pub(super) fn set(w: &mut World, id: u32, codes: &[u8]) -> Result<Option<String>
         {
             return Err("That isn't a skill at his position.".into());
         }
-        if let Point::Rating(a) = pt
-            && !Attr::ALL.contains(&a)
-        {
-            return Err("No such skill.".into());
+        if let Point::Rating(a) = pt {
+            if !Attr::ALL.contains(&a) {
+                return Err("No such skill.".into());
+            }
+            drillable(w, a)?;
         }
         pts.push(pt);
     }

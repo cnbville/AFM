@@ -36,8 +36,9 @@ pub struct WorldInfo {
 const STREAM_DEPTH: usize = 2;
 /// Records converted together (the engine's types in parallel).
 const BATCH: usize = 256;
-/// The newest world file format the reader knows.
-const FORMAT: u32 = 2;
+/// The newest world file format the reader knows: 3 is an Open development
+/// career, the same parts as 2 (`save.rs`, `OPEN_FORMAT_VERSION`).
+const FORMAT: u32 = 3;
 
 /// A format 2 file's lists kept as parts of their own: the table each
 /// streams into and where its pieces are, in order (`save.rs`, `Kind`).

@@ -494,6 +494,40 @@ pub(crate) fn class_is_set(w: &mut World) {
     }
 }
 
+/// What the pro scouts together make of a man, `seen` at the position they
+/// list him at: his raw grade and what it is made of. Four things make it
+/// (Cain, 2026-12-24): his film against the level he played it at, his
+/// production (`made`, in grade points), what he can still learn and his
+/// body, which the clubs add on their own boards once he tests
+/// (`pro::scouts::read_src`). A dismissal or a suspension costs him.
+pub(crate) fn public_read(
+    p: &crate::player::Player,
+    seen: &crate::player::Player,
+    division: Division,
+    opts: ScoutOptions,
+    tape_lean: f64,
+    made: f64,
+    rng: &mut Rng,
+) -> (f64, super::DraftParts) {
+    use crate::player::DevelopmentEvent::{Dismissed, Suspended};
+    let rep = scout_player(seen, opts, rng);
+    let youth = clamp((23.0 - p.age as f64) / 3.0, 0.0, 1.0);
+    let flags: f64 = p
+        .history
+        .iter()
+        .map(|s| match &s.events {
+            e if e.has(Dismissed) => PIPELINE.red_flag_discount.dismissed,
+            e if e.has(Suspended) => PIPELINE.red_flag_discount.suspended,
+            _ => 0.0,
+        })
+        .sum();
+    let film = rep.overall + tape_lean - competition_discount(division);
+    let room = (0.25 + 0.2 * youth) * (rep.potential - rep.overall);
+    let tests = crate::outlook::tests(seen, seen.position, 0.0);
+    let parts = super::DraftParts { film: film as f32, made: made as f32, room: room as f32, tests: tests as f32 };
+    (film + room + made + tests - flags, parts)
+}
+
 /// December draft reads (T3.1, T3.2): NFL staffs and the advisory committee
 /// read every draft-eligible player once the regular season ends. The read
 /// drives bowl opt-outs and each underclassman's January choice, which he
@@ -517,6 +551,8 @@ pub(crate) fn draft_reads(w: &mut World) {
     }
     let mut rows: Vec<(usize, Position, f64)> = Vec::new();
     let wr: &World = w;
+    // What everybody did on the field, this season most of all.
+    let production = super::production::Production::new(wr);
     let eligible: Vec<(usize, usize)> =
         wr.people.iter().enumerate().filter(|(_, p)| read(p)).filter_map(|(i, p)| p.college.map(|c| (i, c))).collect();
     // The league's tape leans the same way for everyone (SK2, SK4): every
@@ -584,26 +620,11 @@ pub(crate) fn draft_reads(w: &mut World) {
         }
         let accuracy = if flagged { 18.0 } else { 13.0 };
         let seen = projected.as_ref().unwrap_or(&p.player);
-        let rep = scout_player(seen, ScoutOptions { accuracy, level }, &mut p.rng);
-        let youth = clamp((23.0 - p.player.age as f64) / 3.0, 0.0, 1.0);
-        let flags: f64 = p
-            .player
-            .history
-            .iter()
-            .map(|s| {
-                if s.events.has(crate::player::DevelopmentEvent::Dismissed) {
-                    PIPELINE.red_flag_discount.dismissed
-                } else if s.events.has(crate::player::DevelopmentEvent::Suspended) {
-                    PIPELINE.red_flag_discount.suspended
-                } else {
-                    0.0
-                }
-            })
-            .sum();
-        let grade =
-            rep.overall + (0.25 + 0.2 * youth) * (rep.potential - rep.overall) - competition_discount(division) - flags
-                + tape_lean;
+        let opts = ScoutOptions { accuracy, level };
+        let made = super::production::DRAFT_POINTS * production.made(id);
+        let (grade, parts) = public_read(&p.player, seen, division, opts, tape_lean, made, &mut p.rng);
         rows.push((i, seen.position, grade));
+        p.cal.draft_parts = Some(parts);
     }
     let slots = read_slots(w);
     // The clubs' own scale and position values (`draft_scale`), so a long
@@ -630,6 +651,40 @@ pub(crate) fn draft_reads(w: &mut World) {
         p.cal.declare_plan = Some(p.rng.chance(lean.chance));
         p.cal.declare_why = Some(lean.why.code());
     }
+}
+
+/// The December board read again (`debug::december_board`): every man who
+/// is three years out of high school, or in the draft already, with what his
+/// grade is made of and his place.
+#[cfg(feature = "debug")]
+pub(crate) fn board_again(w: &World, points: f64, seed: u32) -> Vec<(usize, Position, super::DraftParts, usize)> {
+    let production = super::production::Production::new(w);
+    let spring = w.today <= w.dates.draft[2].date;
+    let draft_year = if spring { w.year } else { w.year + 1 };
+    let pool: Vec<(usize, usize)> = (0..w.people.len())
+        .filter_map(|i| {
+            let p = &w.people[i];
+            let c = p.college.filter(|&c| w.programs[c].division != Division::JUCO)?;
+            let in_it = matches!(p.stage, Stage::College | Stage::Declared) && draft_year - p.class_of >= 3;
+            in_it.then_some((i, c))
+        })
+        .collect();
+    let (rows, parts): (Vec<(usize, Position, f64)>, Vec<super::DraftParts>) = pool
+        .par_iter()
+        .map(|&(i, c)| {
+            let p = &w.people[i];
+            let division = w.programs[c].division;
+            let tape = super::scouting::footage::footage(w, i);
+            let lean = super::scouting::footage::scout_tilt(&tape, 12.0, false, false);
+            let opts = ScoutOptions { accuracy: 13.0, level: division_level(division) };
+            let mut rng = Rng::new(seed.wrapping_mul(0x9E37_79B1) ^ p.player.id.wrapping_mul(0x85EB_CA77));
+            let made = points * production.made(p.player.id);
+            let (grade, parts) = public_read(&p.player, &p.player, division, opts, lean, made, &mut rng);
+            ((i, p.player.position, grade), parts)
+        })
+        .unzip();
+    let class = class_reads(w, &rows, read_slots(w));
+    class.into_iter().zip(rows).zip(parts).map(|(((i, _, rank), row), parts)| (i, row.1, parts, rank)).collect()
 }
 
 /// The NFL's College Advisory Committee returns its grades in mid-December
@@ -1253,11 +1308,15 @@ pub(crate) fn all_star_game(w: &mut World, game: &'static str) {
     {
         let level = p.college.map_or(Level::FBS, |_| Level::FBS);
         let rep = scout_player(&p.player, ScoutOptions { accuracy: 16.0, level }, &mut p.rng);
+        // A week of practice says nothing about his numbers.
+        let made = p.cal.draft_parts.map_or(0.0, |x| f64::from(x.made));
         if let Some(r) = p.cal.draft_read.as_mut() {
-            let shift = 0.3 * (rep.overall - (r.grade - 0.0));
-            let shift = clamp(shift, -2.0, 2.0);
+            let shift = clamp(0.3 * (rep.overall - (r.grade - made)), -2.0, 2.0);
             r.grade += shift;
             r.score += shift;
+            if let Some(x) = p.cal.draft_parts.as_mut() {
+                x.film += shift as f32;
+            }
         }
         let age = p.row_age();
         p.note(format!("Played in the {game} at {age}."));
@@ -4810,7 +4869,8 @@ pub(crate) fn film_raw(p: &Person, played: &[f64]) -> f64 {
         return now;
     }
     // Minor bug 20: the season's row is written before its games, so while
-    // they are played his film is last season's, giving way week by week.
+    // they are played his film is last season's, giving way week by week to
+    // this one's as he plays it (`production::settle_state`).
     let rows = &p.player.history;
     let start = rows.last().map_or(now, |h| h.overall_start);
     let before = rows.len().checked_sub(2).and_then(|k| rows[k].performance.get()).unwrap_or(start);

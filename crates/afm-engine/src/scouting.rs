@@ -43,7 +43,7 @@ pub fn scout_player(player: &Player, opts: ScoutOptions, rng: &mut Rng) -> Scout
     let skill = 1.4 - opts.accuracy * 0.04; // 10 -> 1.0, 20 -> 0.6
     let visibility = level_visibility(opts.level);
     let true_overall = player.overall();
-    let true_potential = player.potential();
+    let true_potential = player.outlook();
 
     let overall_sd = 2.5 * skill * visibility;
     // Potential is hardest to read in young players whose ceilings still move.

@@ -1272,11 +1272,11 @@ fn perceived(p: &Player, eye: Eye) -> Attributes {
     // Older players have more film: every staff reads them better.
     let noise = eye.noise * clamp(1.0 - 0.1 * (age - 14.0), 0.5, 1.0);
     let bloom_shows = (1.0 - eye.insight) * clamp((19.0 - age) / 5.0, 0.0, 1.0);
-    let mut out = Attributes::default();
+    let mut out = p.outlook_ratings();
     for a in Attr::ALL {
         let physical = ATTRIBUTE_PROFILES[a.index()].group == crate::attributes::AttributeGroup::Physical;
         let illusion = if physical { -3.0 * p.bloom * bloom_shows } else { 0.0 };
-        out.set(a, p.ceilings.get(a) + illusion + misread.normal(0.0, noise));
+        out.set(a, out.get(a) + illusion + misread.normal(0.0, noise));
     }
     out
 }
@@ -1306,12 +1306,26 @@ pub(crate) fn frame_height_after_load(p: &mut Player) {
     p.body.frame_height = p.body.height - talent_inches(p.original_potential);
 }
 
+/// What a boy of a given promise usually shows at each spot in an open
+/// career, against the average spot, in rating points. A staff there goes by
+/// what he can do today and what he will learn (`outlook::ratings`), and at
+/// 14 that is not the same yardstick everywhere: a passer's reads and touch
+/// are the furthest from done, while a runner's legs already show. Judged on
+/// one yardstick, boys with an arm were lined up at running back and tight
+/// end (4.0 of 100 high school seniors were quarterbacks, 5.8 in a standard
+/// career). Coaches know what a 14-year-old quarterback looks like, so each
+/// spot has its own, as `FIT_SCALE` gives it at creation: set once, on a
+/// class of 250,000, so the spots come out in a standard career's shares.
+/// Proposed, not confirmed.
+const OPEN_FIT: [f64; POSITION_COUNT] = [-1.6, 0.4, -0.2, 0.1, 0.1, 0.0, -0.2, -0.2, -0.5, -0.4, -0.9, 0.0, 0.1, 0.0];
+
 /// How well he fits each position as a staff sees him, in rating points.
 pub fn fits(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
     let seen = perceived(p, eye);
     let mut out = [0.0; POSITION_COUNT];
     for pos in Position::ALL {
-        out[pos.index()] = overall_for(pos, &seen) * (1.0 - player_misfit(p, pos));
+        let usual = if p.learning.is_some() { OPEN_FIT[pos.index()] } else { 0.0 };
+        out[pos.index()] = (overall_for(pos, &seen) - usual) * (1.0 - player_misfit(p, pos));
     }
     out
 }

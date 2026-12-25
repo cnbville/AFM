@@ -1232,6 +1232,9 @@ pub(crate) fn carry_out(
     let dm = -0.05 * sev as f32 / 3.0 - harsh * 0.04 * ego.max(0.0);
     let pp = &mut w.people[i];
     pp.trust = (pp.trust + dt).clamp(0.0, 1.0);
+    if matches!(over, Over::Rule(..)) {
+        crate::training::lived::ruled(&mut pp.player, resp.severity());
+    }
     talks::mood_event(w, id, Reason::Discipline, dm);
     // You stood by him with a fair punishment: the bond's hard moment
     // (coach and player bonds, section 6). A dismissal leaves him.

@@ -114,6 +114,15 @@ impl Sports {
         self.0 & DECIDED != 0
     }
 
+    /// Both in four bits, for a boy's past in football (`roots::Past`).
+    pub(crate) fn packed(self) -> u8 {
+        self.0 >> 1
+    }
+
+    pub(crate) fn unpacked(bits: u8) -> Sports {
+        Sports(DECIDED | (bits & 15) << 1)
+    }
+
     /// Written to a world file only once decided.
     pub(crate) fn blank(&self) -> bool {
         self.0 == 0

@@ -94,6 +94,20 @@ pub const EFFORT_BAR: f64 = 0.15;
 /// skill (as a share), and a mentor tie's strength (points).
 pub const EFFORT_LIFT: f64 = 0.1;
 pub const MENTOR_EFFORT: f64 = 8.0;
+
+/// What a yes to more work on his own adds to his hours in an open career
+/// (`training::hours`, as a logarithm: 0.3 is a third more), by how well he
+/// does it, and what they lose when he lets them go. Proposed, not
+/// confirmed.
+pub fn own_work(more: bool, how: Effort) -> f64 {
+    match how {
+        _ if !more => -0.25,
+        Effort::Owns => 0.4,
+        Effort::Does => 0.3,
+        Effort::Motions => 0.12,
+    }
+}
+
 /// A teammate talk that lands moves the teammate's mood this much (more
 /// with the speaker's leadership); one that fails costs this. Proposed, not
 /// confirmed.
@@ -328,7 +342,7 @@ fn score(w: &World, him: Them, ask: &Request, put_up: f64) -> Option<f64> {
             let tough = (p.player.attributes.get(crate::attributes::Attr::Toughness) - 60.0) / 30.0;
             base + 0.15 * tough + 0.12 * core(per.competitiveness) - 0.1 * z(w, i, Trait::Greed)
         }
-        Request::Weight(_) | Request::Class => base + TRAIT * core(per.work_ethic) + 0.1 * prof,
+        Request::Weight(_) | Request::Class | Request::OwnWork(_) => base + TRAIT * core(per.work_ethic) + 0.1 * prof,
         Request::Report => base + TRAIT * prof - TRAIT * z(w, i, Trait::Greed) - 0.05 * temper,
         Request::PayCut => base - 0.1 + TRAIT * loyal - TRAIT * z(w, i, Trait::Greed),
         Request::Commit | Request::ShutDown | Request::EnrolEarly => base + 0.1 * loyal,
@@ -687,7 +701,7 @@ pub fn request_words(r: &Request) -> String {
         Request::RulesQuestion => "go through the rules with you".into(),
         Request::Waiver(_) => "file a waiver for a player".into(),
         Request::Appeal(_) => "file an appeal for a player".into(),
-        Request::Other(s) => s.clone(),
+        Request::OwnWork(s) | Request::Other(s) => s.clone(),
     }
 }
 
@@ -876,6 +890,12 @@ impl Acting for Asks {
                 }
                 ran.done.push(format!("{name} gave you his word he's staying."));
                 ran.report.push("I'm staying, Coach.".into());
+            }
+            // More work on his own: in an open career a yes moves his hours,
+            // by how well he does it.
+            (Them::Player(id), Request::OwnWork(_)) if w.open_development() && own(w, him) => {
+                ran.done.extend(crate::training::hours::moved_by_talk(w, id, own_work(true, how)));
+                ran.report.push("I'll put the time in.".into());
             }
             (_, Request::KeepQuiet) => {
                 for s in w.folk.live.persona.secrets.iter_mut().filter(|s| s.yours && s.to == him && !s.out) {

@@ -224,6 +224,11 @@ impl HsAcc {
     fn counts(&self) -> [i32; HS_STAT_COUNT] {
         self.s.map(i32::from)
     }
+
+    /// The line as it goes on his record, with his roster listing.
+    fn line(&self, year: i32, listed: u16) -> HsLine {
+        HsLine { year: year as i16, school: self.school, pos: self.pos, games: self.games, s: self.s, listed }
+    }
 }
 
 /// A count as a high school line keeps it.
@@ -1110,6 +1115,7 @@ pub(crate) fn office(w: &mut World, d: Date) {
             poll(w, s, d, "Preseason");
         }
         if st.weeks.iter().any(|&g| g.add(3) == d) {
+            super::clock::timed("hs film", || show(w, s));
             super::clock::timed("hs poll", || poll(w, s, d, "Weekly"));
         }
         if d == st.rounds[0] {
@@ -2374,7 +2380,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
             super::tally::games::part(facts, &r.stats, false, &|_, _| None)
         });
         let results = results_on.then(|| {
-            let ev = crate::results::evidence(crate::player::Level::HS, &r.stats, [&home, &away]);
+            let ev = crate::results::evidence(crate::player::Level::HS, &r.stats, [&home, &away], setup.playoff);
             let key = |x: usize| seat.filter(|&s| s == x).map(|s| super::stories::TeamKey::Hs(s as u32));
             let ids: HashMap<u32, (usize, Option<super::stories::TeamKey>)> = hid
                 .iter()
@@ -2873,6 +2879,7 @@ pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
             }
         }
     }
+    show(w, s);
     poll(w, s, d, "Final");
     all_state(w, s, d);
     file_lines(w, s);
@@ -3067,6 +3074,25 @@ fn keep_reps(w: &mut World, s: usize, filed: &[(usize, HsLine)]) {
     }
 }
 
+/// How well a state's men have played so far, from their own games
+/// (`production::settle_state`): each Monday of its season, so staffs and
+/// the services see it as it happens, and when the season is over.
+fn show(w: &mut World, s: usize) {
+    let Some(hs) = w.hs_season.as_ref().filter(|hs| hs.on_engine) else { return };
+    let st = &hs.states[s];
+    let part = if st.done {
+        1.0
+    } else {
+        st.weeks.iter().filter(|&&g| g < w.today).count() as f64 / st.weeks.len().max(1) as f64
+    };
+    let schools = &w.states[s].schools;
+    let men = schools.iter().flat_map(|&h| &w.high_schools[h].roster);
+    let lines: Vec<(usize, HsLine)> =
+        men.filter_map(|&i| Some((i, hs.book.get(&(i as u32))?.line(w.year, 0)))).collect();
+    let sos = schedule_strength(hs, schools);
+    super::production::settle_state(w, s, &lines, &sos, part);
+}
+
 /// A state's season goes on its players' records: each line to his
 /// record, and into the state's record books (single season and career
 /// in the state, the best ten; section 8, choice 2).
@@ -3089,17 +3115,8 @@ fn file_lines(w: &mut World, s: usize) {
         if e.games == 0 {
             continue;
         }
-        let line = HsLine {
-            year: year as i16,
-            school: e.school,
-            pos: e.pos,
-            games: e.games,
-            s: e.s,
-            listed: {
-                let (ht, wt) = super::scouting::file::listed(&w.people[i].player);
-                super::scouting::file::pack_listing(ht, wt)
-            },
-        };
+        let (ht, wt) = super::scouting::file::listed(&w.people[i].player);
+        let line = e.line(year, super::scouting::file::pack_listing(ht, wt));
         w.people[i].hs_lines.reserve_exact(1);
         w.people[i].hs_lines.push(line);
         filed.push((i, line));
@@ -3339,11 +3356,12 @@ fn spring_mix(w: &World, i: usize, teaching: f64, open: bool) -> f64 {
     let pos = p.player.position;
     let mut room = 0.0;
     let mut n = 0.0;
+    let grown = p.player.outlook_ratings();
     for key in crate::attributes::Attr::ALL {
         if crate::positions::weight(pos, key) == 0.0 {
             continue;
         }
-        room += (p.player.ceilings.get(key) - p.player.attributes.get(key)).max(0.0);
+        room += (grown.get(key) - p.player.attributes.get(key)).max(0.0);
         n += 1.0;
     }
     let room = room / f64::max(n, 1.0);

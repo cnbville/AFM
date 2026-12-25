@@ -1078,6 +1078,10 @@ function stepStyle(st) {
     <aside class="pg-aside">
       <div class="pg-panel"><div class="pg-ph"><span>What the press will call you</span></div><div class="pg-pad" style="gap:6px">
         <span style="font-size:16px;font-weight:700">${esc(pressLabel(p))}</span><span class="pg-note">The media's name for you comes from what you do, not from these settings. This is where your choices point.</span></div></div>
+      <div class="pg-panel"><div class="pg-ph"><span>Player development</span></div>
+        <div class="pg-pad"><div class="pg-clean"><div><b>Open development</b>
+          <small>Skills have no hidden ceiling. They grow from practice, games, good coaches and the hours a player puts in on his own, a focus takes one much further, and what nobody works on fades. Scouts judge him by what he shows. His body keeps its limits, and every team plays by the same rules.${st.openDevelopment ? " This choice lasts for the career. Older versions of AFM cannot open its saves." : ""}</small></div>
+          ${stToggle(`data-pg="development" data-k="${st.openDevelopment ? 0 : 1}" aria-label="Open development"`, !!st.openDevelopment, "")}</div></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Also shaping your team</span></div><div class="pg-kv">
         <span>Your schemes</span><span>Set in your playbook once you have the job. A timing offense or an attacking front pulls habits as much as one of these settings.</span>
         <span>Coordinators</span><span>Each brings his own style to his side of the ball. The unit lands two-thirds of the way toward yours.</span>
@@ -1522,6 +1526,7 @@ function startArgs(st) {
     name: fullName(st), she: st.pro === "she", age: ageOn(st.born, o.today_iso) || 42, home_state: st.state, ethnicity: st.eth, background: st.bg,
     position: rdPick(st, o.backgrounds.find((b) => b.key === st.bg) || o.backgrounds[0]),
     ratings: st.ratings, style, job: st.job, calls: callsOf(st), coach: coachRecord(st),
+    open_development: !!st.openDevelopment,
     profile: {
       born: st.born, hometown: st.hometown, high_school: st.high_school, alma_mater: st.alma_mater, college_years: st.college_years, degree: st.degree,
       status: st.status, spouse: st.status === "Married" ? st.spouse : "", spouse_she: st.status === "Married" ? spouseShe(st) === "she" : null, roots: st.roots, raised: st.raised || "",
@@ -1724,6 +1729,7 @@ document.addEventListener("click", async (ev) => {
       }
       case "pick-job": st.job = { kind: d.kind, id: Number(d.id) }; render(); break;
       case "calls": st.calls = d.k; render(); break;
+      case "development": st.openDevelopment = d.k === "1"; render(); break;
       case "nooffers": st.noOffers = d.k === "1"; render(); break;
       // Lane 10: the seat you start in, and your last stops.
       case "mode": st.mode = d.k; st.sort = { k: null, desc: true }; render(); break;

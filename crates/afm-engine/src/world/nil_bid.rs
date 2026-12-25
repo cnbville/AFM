@@ -1143,7 +1143,7 @@ pub fn tape(w: &World, p: &Person) -> Option<f64> {
 /// item 6): his season's play (`last_performance`) moved by his tape
 /// (`tape`, `TAPE_W` of it, at most `TAPE_CAP` either way), so a season
 /// his games showed below his ratings lowers what other schools would pay.
-/// The stars, the draft and development keep reading `last_performance`.
+/// The stars and the portal keep reading `last_performance`.
 pub fn season_read(w: &World, p: &Person) -> Option<f64> {
     let perf = p.last_performance.get()?;
     Some(perf + TAPE_W * tape(w, p).unwrap_or(0.0).clamp(-TAPE_CAP, TAPE_CAP))

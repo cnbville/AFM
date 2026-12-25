@@ -80,6 +80,8 @@ pub mod lane_views;
 pub mod live_talk;
 pub mod memory;
 pub mod notebook;
+#[cfg(test)]
+mod open_development_tests;
 pub mod papers;
 pub mod quick_filter;
 pub mod reads;

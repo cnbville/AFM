@@ -2307,7 +2307,7 @@ pub fn service_grade(w: &World, s: Service, i: usize) -> Option<f64> {
         _ => 0xB1E5,
     };
     let now = p.player.overall();
-    let ceiling = overall_for(pos, &p.player.ceilings).max(now);
+    let ceiling = p.player.outlook_at(pos).max(now);
     let read = now + 0.3 * (ceiling - now) + 4.0 * key_normal(key ^ w.options.seed as u64, p.player.id as u64);
     let f = super::footage::footage(w, i);
     let read = read + super::footage::scout_tilt(&f, 11.0, false, false);

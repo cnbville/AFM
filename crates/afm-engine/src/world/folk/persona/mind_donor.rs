@@ -196,6 +196,7 @@ pub fn frame(w: &World, him: Them, coach_lines: Vec<String>) -> Option<Frame> {
         names: Vec::new(),
         coach_lines,
         means: Some(m),
+        own_work: false,
     })
 }
 

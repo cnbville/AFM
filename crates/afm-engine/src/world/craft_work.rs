@@ -281,7 +281,16 @@ pub(crate) fn week(w: &mut World, roster: &[usize], minutes: &HashMap<usize, (f6
         if work.is_empty() {
             continue;
         }
-        let share = work.len() as f64;
+        // A paired all-round rating still owns its half even if only
+        // the other point is a tool or flaw. The extra time cannot be
+        // charged twice. Standard careers retain the old split.
+        let (plain, film, share) = if w.open_development() {
+            let cap = crate::open_learning::FOCUS_MINUTES;
+            let count = w.points_of(id).len().max(work.len());
+            (plain.min(cap), film.min(cap), count as f64)
+        } else {
+            (plain, film, work.len() as f64)
+        };
         let trust = w.people[i].trust as f64;
         let buy = crate::craft::buy_in(&w.people[i].player, trust);
         for c in work {
@@ -326,6 +335,9 @@ pub fn focus_projection(
 ) -> Vec<(f64, f64)> {
     use crate::development::{SeasonContext, develop_season};
     let Some(i) = super::folk::person(w, player) else { return Vec::new() };
+    if w.open_development() && crate::open_learning::teachable(rating) {
+        return crate::training::seat::instruction_projection(w, i, rating, minutes, years);
+    }
     let p = &w.people[i];
     let level = match p.stage {
         super::Stage::HighSchool | super::Stage::PrepSchool => crate::player::Level::HS,

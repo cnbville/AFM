@@ -480,17 +480,21 @@ function truthSoon() {
   requestAnimationFrame(() => { truthQueued = false; truthFill(); });
 }
 new MutationObserver(truthSoon).observe(document.documentElement, { childList: true, subtree: true });
+// What the truth shows beside exact ratings, short and in full: in an open
+// career the forecast, since what coaches teach has no ceiling there and no
+// knack or aptitude counts.
+const truthMeans = () => (S.status && S.status.open_development ? [" and his forecast", "his forecast, his bloom and grown size"] : [", ceilings and limits", "his ceilings and limits, his knacks, aptitude, bloom and grown size"]);
 // The Truth switch, on the player page and beside the sidebar's Sandbox
 // badge. The first time, with the sandbox's switch down, it asks, lifts it
 // (marking the career as a sandbox career) and draws the page again; after
 // that a click only flips what shows.
 function truthToggle(cls) {
   const on = truthOn() && truthShown;
-  return stToggle(`class="truth-flip ${cls || ""}" data-act="truthflip" title="Show every player as he really is: true ratings, ceilings and limits (sandbox)"`, on, "Truth");
+  return stToggle(`class="truth-flip ${cls || ""}" data-act="truthflip" title="Show every player as he really is: true ratings${truthMeans()[0]} (sandbox)"`, on, "Truth");
 }
 async function truthFlip() {
   if (!truthOn()) {
-    if (!(await sure("See the truth?", "Every read of a player shows the truth: exact ratings, his ceilings and limits, his knacks, aptitude, bloom and grown size. It lifts the sandbox's See the truth switch, so this career is marked as a sandbox career, on its saves too, even after you turn it off. The world and the AI never see it.", "Show the truth"))) return;
+    if (!(await sure("See the truth?", `Every read of a player shows the truth: exact ratings, ${truthMeans()[1]}. It lifts the sandbox's See the truth switch, so this career is marked as a sandbox career, on its saves too, even after you turn it off. The world and the AI never see it.`, "Show the truth"))) return;
     try {
       const r = await api("sandbox_switch", { key: "truth", on: true });
       if (S.status) { S.status.sandbox = r.on; S.status.truth_switch = r.truth_switch; }

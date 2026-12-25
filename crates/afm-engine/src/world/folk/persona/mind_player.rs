@@ -34,10 +34,11 @@
 //!
 //! Sizes are proposed, not confirmed.
 
-use super::Them;
 use super::mind::{
     BOWL_MOVES, By, Dir, Event, Minds, Move, PLAYER_MOVES, Source, SpotAnswer, Window, WordState, trust_after,
 };
+use super::terms::Request;
+use super::{Them, asks};
 use crate::calendar::Date;
 use crate::calendar::rules::TransferRule;
 use crate::world::folk::parts::{self, Ctx, heard};
@@ -204,6 +205,19 @@ pub fn carry_out(w: &mut World, decision: u32) {
     }
     let enters = w.today.add(1).max(win.opens);
     crate::world::recruiting::mind_go(w, i, enters);
+}
+
+/// Whether how much he works on his own is his to change in a talk with
+/// you: your player in an open career.
+pub fn owns_his_hours(w: &World, id: u32) -> bool {
+    w.person_at(id).is_some_and(|i| crate::training::seat::hours_of(w, i).is_some())
+}
+
+/// He made up his mind to work more on his own, or less: his hours move by
+/// how well he does what he says (`asks::effort`). What happened, in words.
+pub fn own_work(w: &mut World, id: u32, more: bool) -> Option<String> {
+    let how = asks::effort(w, Them::Player(id), &Request::OwnWork(String::new()));
+    crate::training::hours::moved_by_talk(w, id, asks::own_work(more, how))
 }
 
 /// His answer to playing another position, kept where every talk keeps it

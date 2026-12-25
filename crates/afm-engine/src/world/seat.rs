@@ -740,6 +740,11 @@ impl World {
         co.history.iter().fold(now, |a, s| (a.0 + s.wins, a.1 + s.losses))
     }
 
+    /// Stored per career. History generation and older saves stay unchanged.
+    pub fn open_development(&self) -> bool {
+        self.career.as_ref().is_some_and(|career| career.open_development)
+    }
+
     /// Sets (or with None clears) a player's plan focus: his first point
     /// of emphasis as a plain rating, keeping a second point.
     pub fn set_focus(&mut self, player: u32, focus: Option<crate::attributes::Attr>) {
@@ -1371,6 +1376,10 @@ impl World {
         });
         let today = self.today;
         self.career = Some(Career {
+            open_development: false,
+            open_sessions: Vec::new(),
+            last_instruction: None,
+            usual_drive: None,
             you: Me::from(you.clone()),
             coach: id,
             job,
@@ -1538,6 +1547,17 @@ pub(crate) fn job_changed(w: &mut World) {
 /// change nothing in the world and follow the person through his career).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Career {
+    /// Chosen at the start of this career. Earlier saves keep legacy growth.
+    #[serde(default)]
+    pub open_development: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_sessions: Vec<crate::training::instruction::Receipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_instruction: Option<Date>,
+    /// An open career: how hard the usual man of each level works on his own
+    /// as of this week (`training::hours::usual`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usual_drive: Option<crate::training::hours::Usual>,
     /// Who you are. Your ratings are on your coach record (`coach`).
     pub you: Me,
     pub coach: usize,

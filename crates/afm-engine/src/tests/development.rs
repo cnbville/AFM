@@ -469,3 +469,43 @@ fn strength_guard_trims_soft_tissue_only() {
         assert!((chance_after - want).abs() < 1e-12, "{k:?}: {chance_after} against {want}");
     }
 }
+
+#[test]
+fn an_open_careers_slump_is_only_borrowed() {
+    use crate::open_learning::teachable;
+    let mut rng = Rng::new("open-slump");
+    let (mut slumps, mut healed) = (0, 0);
+    let near = |a: f64, b: f64| (a - b).abs() < 0.01;
+    for mut p in prospects(500, "open-slump", 2.0) {
+        p.learning = Some(Default::default());
+        let start = p.attributes;
+        // His weeks teach him later, so only the slump shows here.
+        let mut year = |p: &mut Player| {
+            let mut ctx = context_for(p.age);
+            ctx.defer = true;
+            develop_season(p, &ctx, &mut rng);
+            let row = p.history.last().unwrap().events;
+            (row.has(Ev::Slump), row.has(Ev::PoorCoaching))
+        };
+        let (slump, taught_badly) = year(&mut p);
+        assert_eq!(p.slump.is_some(), slump);
+        if !slump || taught_badly {
+            continue;
+        }
+        slumps += 1;
+        // Every point he lost is booked, from 2 to 6 a skill.
+        let booked = p.slump.as_deref().unwrap().clone();
+        for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
+            assert!(near(p.attributes.get(a) + booked.missing(a), start.get(a)), "{a:?}");
+            assert!(booked.missing(a) <= 6.0, "{a:?}");
+        }
+        // A year on he has all of it back.
+        if year(&mut p) == (false, false) {
+            healed += 1;
+            for a in Attr::ALL.into_iter().filter(|&a| teachable(a)) {
+                assert!(near(p.attributes.get(a), start.get(a)), "{a:?}");
+            }
+        }
+    }
+    assert!(slumps > 10 && healed > 5, "{slumps} slumps, {healed} healed");
+}

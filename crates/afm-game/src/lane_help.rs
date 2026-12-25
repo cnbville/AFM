@@ -26,9 +26,11 @@
 use afm_engine::attributes::{Attr, AttributeGroup};
 use afm_engine::calendar::Date;
 use afm_engine::level_rating::{LevelGroup, among};
+use afm_engine::open_learning;
 use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
 use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
+use afm_engine::training::hours;
 use afm_engine::world::program::GradeCat;
 use afm_engine::world::staff_read::{self as sr, Job};
 use afm_engine::world::{Stage, World, season_group};
@@ -56,7 +58,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 .get("pos")
                 .and_then(Value::as_str)
                 .and_then(|n| Position::ALL.iter().copied().find(|p| p.name() == n));
-            Ok(attr_help(a, pos))
+            let open = game.world.as_ref().is_some_and(World::open_development);
+            Ok(attr_help(a, pos, open))
         })(),
         // The labels the page looks for in its text, with their keys.
         "help_attrs" => {
@@ -302,6 +305,46 @@ fn grows(a: Attr) -> String {
     )
 }
 
+/// What moves a rating no coach drills in an open career
+/// (`open_learning::lived`).
+pub(crate) fn lives(a: Attr) -> &'static str {
+    match a {
+        Attr::Composure => {
+            "Close fourth quarters and playoff snaps build it, most where a game comes down to one man: a quarterback, a kicker, a corner."
+        }
+        Attr::Toughness => {
+            "Practice in pads, playing hurt and coming back from an injury build it. A second big injury takes some."
+        }
+        Attr::Discipline => "Growing up, firm rules and what happens after a flag build it.",
+        Attr::Motor => "His shape, hard practices and the leaders in his room build it.",
+        Attr::Competitiveness => "A fight for his job, or a younger man passing him, builds it.",
+        Attr::Physicality => "Contact in practice and the weight room build it.",
+        _ => "",
+    }
+}
+
+/// The same for a taught skill in an open career: only work grows it, and
+/// nothing hidden stops it.
+fn grows_open(a: Attr) -> String {
+    let pr = a.profile();
+    if open_learning::lived(a) {
+        return format!(
+            "{} No focus moves it. It moves most through 19 and less every year after, until only the biggest moments still count at 30. Age starts to take from it around {:.0}.",
+            lives(a),
+            pr.decline_age
+        );
+    }
+    let how = match pr.group {
+        AttributeGroup::Mental => "Meetings, film and games teach it",
+        _ => "Practice and games teach it",
+    };
+    let injury = if pr.injury_sensitive { " A major injury can take some of it for good." } else { "" };
+    format!(
+        "{how}, and his weekly focus goes well past that. Good coaches and his own hours speed it up. He learns fastest through 19 and at half that speed from 30, and what nobody works on fades a little every year. Age starts to take from it around {:.0}.{injury}",
+        pr.decline_age
+    )
+}
+
 /// The positions where a rating weighs most in the overall, best first.
 fn matters(a: Attr) -> Vec<String> {
     let mut v: Vec<(f64, Position)> =
@@ -363,7 +406,7 @@ pub(crate) fn job_short(a: Attr, pos: Position) -> Option<&'static str> {
     roles::roles(a).into_iter().find(|r| r.at.contains(&pos)).map(|r| r.short)
 }
 
-fn attr_help(a: Attr, pos: Option<Position>) -> Value {
+fn attr_help(a: Attr, pos: Option<Position>, open: bool) -> Value {
     let (what, field) = words(a);
     let m = matters(a);
     json!({
@@ -372,7 +415,7 @@ fn attr_help(a: Attr, pos: Option<Position>) -> Value {
         "what": what,
         "field": field,
         "at": pos.map(|p| at_position(a, p)),
-        "grows": grows(a),
+        "grows": if open && open_learning::teachable(a) { grows_open(a) } else { grows(a) },
         "matters": if m.is_empty() { "Little in anyone's overall: it shows in the moments it decides.".to_string() } else { format!("Weighs most for {}.", join_and(&m)) },
     })
 }
@@ -514,12 +557,36 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
     let pr = a.profile();
     let mut v: Vec<String> = Vec::new();
     let row = p.player.history.last();
+    // In an open career a season's luck and his results move his body and
+    // his form, never a taught skill.
+    let taught = w.open_development() && open_learning::teachable(a);
+    let lived = taught && open_learning::lived(a);
     if let Some(h) = row {
         for e in h.events.iter() {
             let s = match e {
+                E::Breakout
+                | E::SpringBreakout
+                | E::Stagnation
+                | E::LostSeason
+                | E::Complacent
+                | E::BigGame
+                | E::BigSeason
+                | E::RoughSeason
+                    if taught =>
+                {
+                    None
+                }
                 E::Breakout => Some("A breakout season: everything he worked on clicked at once".to_string()),
                 E::SpringBreakout => Some("A spring breakout".to_string()),
-                E::Slump => Some("A slump: his game went backward for a season".to_string()),
+                E::Slump => Some(
+                    match p.player.slump_left(a) {
+                        Some(x) if x > 0.66 => "A slump: his game went backward, and most of it still has to come back",
+                        Some(x) if x > 0.33 => "A slump: his game went backward, and about half of it is back",
+                        Some(_) => "A slump: his game went backward, and nearly all of it is back",
+                        None => "A slump: his game went backward for a season",
+                    }
+                    .to_string(),
+                ),
                 E::Stagnation => Some("A stalled season: he barely moved".to_string()),
                 E::LostSeason => Some("A lost season".to_string()),
                 E::GrowthSpurt if pr.group == AttributeGroup::Physical => Some("A growth spurt".to_string()),
@@ -551,6 +618,15 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
         } else if w.staff_focus(id) == Some(a) {
             v.push("His position coach's plan focuses on it".into());
         }
+        if lived {
+            let story = afm_engine::training::lived::story(w, i);
+            v.extend(story.into_iter().find(|t| t.skill == a).map(|t| t.words));
+        } else if let Some(own) = afm_engine::training::seat::hours_of(w, i).filter(|_| taught) {
+            let (his, most) = (hours::in_words(own.hours()), hours::in_words(own.typical));
+            if his != most {
+                v.push(format!("He puts in about {his} hours a week on his own; most at his level do {most}"));
+            }
+        }
     }
     let wt = afm_engine::body::body_now(&p.player).weight.round();
     let dw = wt - kept_wt as f64;
@@ -558,9 +634,10 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
         v.push(format!("{} {:.0} lb since then ({wt:.0} lb now)", if dw > 0.0 { "Up" } else { "Down" }, dw.abs()));
     }
     let age = p.age_on(w.today);
+    let fastest = if taught { open_learning::pace(age, Level::FCS) >= 1.0 } else { (age as f64) < pr.growth_window.1 };
     if age as f64 >= pr.decline_age {
         v.push(format!("He is {age}: past about {:.0} this rating fades a little each year", pr.decline_age));
-    } else if (age as f64) < pr.growth_window.1 {
+    } else if fastest {
         v.push(format!("He is {age}, still in the years it grows fastest"));
     }
     if let Some(h) = row {
@@ -571,6 +648,7 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
     }
     if let Some(t) = views::team_of(w, p).filter(|&t| views::is_mine(w, t))
         && pr.coachability >= 0.35
+        && !lived
     {
         let tch = crate::lane_training::teacher(w, t, i);
         if let (Some(n), Some(words)) = (tch["name"].as_str(), tch["words"].as_str()) {

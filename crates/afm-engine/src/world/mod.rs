@@ -42,6 +42,7 @@ pub mod decisions;
 pub mod desk;
 pub mod dev_gap;
 pub mod developer;
+pub mod draft_case;
 pub mod draft_scale;
 pub(crate) mod early_entry;
 pub mod editor;
@@ -122,6 +123,7 @@ pub(crate) mod portal_room;
 pub mod postseason;
 pub mod power;
 pub mod pro;
+pub mod production;
 pub mod program;
 pub mod progress;
 pub mod pronoun;
@@ -178,6 +180,7 @@ use rayon::prelude::*;
 use crate::career::{Step, first_year_adjustment};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::{Rng, clamp};
+use crate::roots;
 use background::{Background, BackgroundSeed, Family, apply_background, generate_background, generate_family};
 use coach::Coach;
 use data::Division;
@@ -488,6 +491,17 @@ pub struct DraftRead {
     pub round: u32,
 }
 
+/// What the grade of that read is made of, in its own points (Cain,
+/// 2026-12-24): his film (what he can do now), his production, what he can
+/// still learn and, in an open career, his tests (`outlook::tests`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DraftParts {
+    pub film: f32,
+    pub made: f32,
+    pub room: f32,
+    pub tests: f32,
+}
+
 /// When a recruit makes up his mind (T5.2): a commitment wave before the
 /// early period (0 after junior days in March, 1 late April, 2 mid-June, 3
 /// late August, 4 late October), at the early signing period, or late
@@ -611,6 +625,8 @@ pub struct CalMore {
     /// A whisper about his leaving is out (T3).
     pub whispered: bool,
     pub draft_read: Option<DraftRead>,
+    /// What that read is made of. None in a file from before it was kept.
+    pub draft_parts: Option<DraftParts>,
     /// Where December's pro scouts project him, when it isn't his college
     /// position: he moves there when he leaves for the pros, not before.
     pub pro_position: Option<crate::positions::Position>,
@@ -2502,16 +2518,54 @@ impl World {
         self.people.par_extend(kids.par_iter().enumerate().map(|(k, &(s, hs, seed))| {
             new_kid(seed_world, s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
         }));
+        self.learn_openly(start);
         // The family weighs football at 14 (HS2): a few leave the school
         // they were drawn to for a stronger football school.
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
         // The sports each plays besides football, on the spot his staff gave
-        // him: keyed, so no draw moves.
-        self.people[start..]
-            .par_iter_mut()
-            .for_each(|p| p.sports = crate::training::sports::draw(&p.player, seed_world));
+        // him: keyed, so no draw moves. An open career's boys have theirs:
+        // they set where he starts.
+        self.people[start..].par_iter_mut().filter(|p| !p.sports.decided()).for_each(|p| {
+            p.sports = crate::training::sports::draw(&p.player, seed_world);
+        });
+    }
+
+    /// The boys from `start` on join an open career: his past sets where he
+    /// starts, and from his first day he learns without a ceiling and is
+    /// judged without one.
+    fn learn_openly(&mut self, start: usize) {
+        if self.open_development() {
+            let (states, seed) = (&self.states, self.options.seed);
+            self.people[start..].par_iter_mut().for_each(|p| {
+                p.sports = crate::training::sports::draw(&p.player, seed);
+                let culture = states[p.home_state].culture;
+                roots::start(&mut p.player, culture, p.family.bloodline, p.sports, roots::Road::Football);
+            });
+        }
+    }
+
+    /// Your career starts with Open development (Cain, 2026-12-24): from
+    /// today every player learns without a ceiling. The ratings he has stay
+    /// (a boy in high school gets what his ceiling still had coming, spread
+    /// over his class: `roots::keep_promise`), a past is drawn to fit them,
+    /// and a skill project of the years before ends, so it takes none of his
+    /// coaches' time.
+    pub fn start_open_development(&mut self) {
+        let usual = crate::training::hours::usual(self);
+        let Some(career) = &mut self.career else { return };
+        career.open_development = true;
+        career.usual_drive = Some(usual);
+        for p in &mut self.people {
+            crate::progression::end_project(&mut p.player);
+        }
+        let stands = roots::stand(self.people.iter().map(|p| &p.player));
+        let states = &self.states;
+        self.people.par_iter_mut().zip(stands).for_each(|(p, stands)| {
+            roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, p.sports, stands);
+            roots::keep_promise(&mut p.player, stands);
+        });
     }
 
     /// A boy out of another sport who comes out for football at your
@@ -2553,12 +2607,19 @@ impl World {
         p.name = name.to_string();
         p.ethnicity = ethnicity;
         p.class_of = class_of;
+        let open = self.open_development();
+        if open {
+            // He begins today: his start says what he never learned.
+            let culture = self.states[p.home_state].culture;
+            let keeps = sport.map_or_else(Default::default, |x| crate::training::sports::Sports::default().with(x));
+            roots::start(&mut p.player, culture, p.family.bloodline, keeps, roots::Road::Other);
+        }
         let a = &mut p.player.attributes;
         for x in Attr::ALL {
             let v = a.get(x);
             if built.contains(&x) {
                 a.set(x, (v + 6.0).min(crate::attributes::RATING_BOUND));
-            } else if !matches!(x.category(), Category::Physical | Category::Mental) {
+            } else if !open && !matches!(x.category(), Category::Physical | Category::Mental) {
                 // Football skills he never learned.
                 a.set(x, (v * 0.8).max(1.0));
             }

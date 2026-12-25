@@ -589,11 +589,14 @@ pub struct SeasonRecord {
     pub overall_start: f64,
     /// Rating at the end of the year, after the season and the offseason that follows.
     pub overall: f64,
-    /// True potential at the end of the year. Hidden: see `debug`.
+    /// Where he was headed at the end of the year (`Player::outlook`): his true
+    /// potential in a standard career. Hidden: see `debug`.
     pub(crate) potential: f64,
-    /// On-field level shown that season: his rating during the season plus form,
-    /// slumps and breakouts. None for a season without games (a redshirt year or
-    /// one lost to suspension or dismissal).
+    /// On-field level shown that season. A season on the match engine: his
+    /// rating over the year, moved by what his games showed
+    /// (`world::production::settle`). Any other: his rating plus form, slumps
+    /// and breakouts, drawn before it. None for a season without games (a
+    /// redshirt year or one lost to suspension or dismissal).
     pub performance: OptF64,
     /// 1-99 for the rating he played the season at, placed against his own
     /// position and then ranked nationally: high schoolers against everyone their
@@ -628,6 +631,14 @@ pub struct SeasonRecord {
     /// results); none in a season without engine games.
     #[serde(default)]
     pub results: OptF64,
+}
+
+impl SeasonRecord {
+    /// The rating he played the season at: an early enrollee's row opens
+    /// with his first college spring step (F2), taken before the season.
+    pub fn opened(&self) -> f64 {
+        self.overall_start + self.spring_open.unwrap_or(0.0)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -682,6 +693,14 @@ pub struct Player {
     /// each limit's own part. Hidden: staffs see only words.
     #[serde(default)]
     pub prog: crate::progression::Prog,
+    /// Travels with the athlete across transfers and training-year resets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub learning: Option<crate::open_learning::FocusHistory>,
+    /// What a slump took and hasn't come back yet, in open careers. Keep it
+    /// last and never set it without `learning`: a player who left the game
+    /// is packed by position (`world::stored::KeptPlayer`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) slump: Option<Box<crate::open_learning::Slump>>,
 }
 
 /// Hidden game-day traits on Football Manager's 1-20 scale (section 3). The
@@ -729,12 +748,37 @@ impl Player {
         overall_for(self.position, &self.attributes)
     }
 
+    /// In an open career, the part of his slump still to come back (1 to 0),
+    /// for a skill it hit.
+    pub fn slump_left(&self, a: Attr) -> Option<f64> {
+        self.slump.as_deref().filter(|s| s.missing(a) > 0.0).map(|s| s.left())
+    }
+
     /// True potential: the overall the player would have if every attribute
     /// reached its current ceiling. Hidden from the user, who only sees scouted
     /// estimates; exposed outside the engine only through `debug`.
     #[inline]
     pub(crate) fn potential(&self) -> f64 {
         overall_for(self.position, &self.ceilings)
+    }
+
+    /// Every rating as it should become, the truth behind every draft
+    /// board, star rating, offer, portal read and word about his future:
+    /// each reader adds an error of his own. A standard career's are his
+    /// hidden ceilings. An open career's are a forecast from what anyone can
+    /// see (`outlook`).
+    pub(crate) fn outlook_ratings(&self) -> Attributes {
+        if self.learning.is_some() { crate::outlook::ratings(self) } else { self.ceilings }
+    }
+
+    /// The same as his overall at `position`.
+    pub(crate) fn outlook_at(&self, position: Position) -> f64 {
+        overall_for(position, &self.outlook_ratings())
+    }
+
+    /// And at his own.
+    pub(crate) fn outlook(&self) -> f64 {
+        self.outlook_at(self.position)
     }
 
     pub fn has_had(&self, e: DevelopmentEvent) -> bool {
@@ -873,6 +917,8 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
         game: GameTraits::for_id(id),
         tend,
         train: Default::default(),
+        learning: None,
+        slump: None,
         grow: 0.0,
         craft: Default::default(),
         prog: Default::default(),

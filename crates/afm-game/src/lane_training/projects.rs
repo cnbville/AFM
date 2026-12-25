@@ -358,6 +358,9 @@ fn yours(w: &World, id: u32) -> Result<(usize, TeamRef), String> {
 /// all taken (the one with the fewest weeks in).
 pub(crate) fn skill_check(w: &World, id: u32, key: &str) -> Result<Option<u32>, String> {
     let (i, t) = yours(w, id)?;
+    if w.open_development() {
+        return Err("Choose a weekly priority under Development → Focus in this career.".into());
+    }
     let a = Attr::ALL.iter().copied().find(|a| a.key() == key).ok_or("No such skill.")?;
     let p = &w.people[i].player;
     let room = Room::of(p.position).ok_or("His room has no project slots.")?;

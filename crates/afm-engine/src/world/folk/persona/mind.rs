@@ -224,6 +224,9 @@ pub struct Frame {
     pub coach_lines: Vec<String>,
     /// A donor's means (lane MT1); None for anyone else.
     pub means: Option<Means>,
+    /// How much he works on his own is his to change in this talk: your
+    /// player in an open career (`training::hours`).
+    pub own_work: bool,
 }
 
 impl Frame {
@@ -362,6 +365,10 @@ pub struct Record {
     /// reads them onto the plans he counts on (`folk::plans`). Quoted, or
     /// none.
     pub coach_plan: Option<String>,
+    /// He made up his mind to do more on his own from here (film at night,
+    /// work after practice), or less (false). Only your player in an open
+    /// career has it on his record (`Frame::own_work`).
+    pub own_work: Option<bool>,
     /// His answer to playing another position, when his line gives one: his
     /// yes is his as much as yours, so making the move goes back on nothing
     /// (`talks::agreed_to_move`). None when he hasn't said yes or no.
@@ -551,6 +558,9 @@ pub fn check(frame: &Frame, rec: &Record) -> Checked {
         && !quoted(p, frame.coach_lines.last().map(std::slice::from_ref).unwrap_or_default())
     {
         out.rec.coach_plan = None;
+    }
+    if !frame.own_work {
+        out.rec.own_work = None;
     }
     for n in unknown_names(&rec.line, frame) {
         out.conflicts.push(Conflict::Name(n));

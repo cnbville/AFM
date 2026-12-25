@@ -984,6 +984,26 @@ fn profile(args: &Value) -> Profile {
     }
 }
 
+/// Check before taking the job so an unsupported choice leaves the world fresh.
+pub(crate) fn development_choice(w: &World, args: &Value) -> Result<bool, String> {
+    match args.get("open_development") {
+        None | Some(Value::Bool(false)) => Ok(false),
+        Some(Value::Bool(true)) if w.options.yearly_growth => {
+            Err("Open development needs a world with weekly practice. Choose another world or turn it off.".into())
+        }
+        Some(Value::Bool(true)) => Ok(true),
+        _ => Err("Unknown player development option.".into()),
+    }
+}
+
+pub(crate) fn development_at_start(w: &mut World, open: bool) {
+    if open {
+        w.start_open_development();
+    } else if let Some(career) = &mut w.career {
+        career.open_development = false;
+    }
+}
+
 /// The morning a job with a pro club starts in a summer world: the next
 /// 1 January (summer start question 4, Cain 2026-12-18 and 23: "it was only
 /// meant to have NCAA on summer"). The NFL and the other pro leagues hire
@@ -1012,6 +1032,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
         return Err("This world already has a career. Open a library world to start another.".into());
     }
     starts_today(w, args.get("job").unwrap_or(&Value::Null))?;
+    let open = development_choice(w, args)?;
     let you = you_from(w, args)?;
     let t = crate::views::TeamRef::from_args(w, args.get("job").unwrap_or(&Value::Null))?;
     let job = match t {
@@ -1022,6 +1043,7 @@ pub fn start(w: &mut World, args: &Value) -> Result<(), String> {
     };
     let seed = career_seed(args);
     w.start_career(&you, job, seed);
+    development_at_start(w, open);
     let (own, stops) = crate::lane_frontoffice::setup::own_school_and_stops(w, args);
     road_ties(w, args, own, &stops);
     Ok(())

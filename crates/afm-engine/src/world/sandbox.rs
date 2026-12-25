@@ -15,7 +15,7 @@
 use crate::attributes::Attributes;
 use crate::calendar::Date;
 use crate::player::Player;
-use crate::positions::{Position, overall_for};
+use crate::positions::Position;
 
 use super::World;
 
@@ -266,20 +266,21 @@ impl World {
 pub struct Truth<'a>(&'a Player);
 
 impl Truth<'_> {
-    /// His ceiling in each attribute today: where everyday growth takes it.
-    pub fn ceilings(&self) -> &Attributes {
-        &self.0.ceilings
+    /// Where everyday growth takes each attribute: his ceilings, or in an
+    /// open career the forecast everyone reads with an error (`outlook`).
+    pub fn ceilings(&self) -> Attributes {
+        self.0.outlook_ratings()
     }
 
-    /// His potential at his position: his overall with every attribute at
-    /// its ceiling.
+    /// His potential at his position: his overall with every attribute
+    /// there.
     pub fn potential(&self) -> f64 {
-        self.0.potential()
+        self.0.outlook()
     }
 
     /// His potential at another position.
     pub fn potential_at(&self, pos: Position) -> f64 {
-        overall_for(pos, &self.0.ceilings)
+        self.0.outlook_at(pos)
     }
 }
 

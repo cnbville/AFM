@@ -1,0 +1,469 @@
+//! His own hours (open careers, Cain 2026-12-24): the film at night and the
+//! throws after practice, beside everything his team's week holds. They
+//! take the place of the standard career's fixed work ethic number in what
+//! he learns, because anyone can see them and they change: his drive sets
+//! where they start, then his job, the man pushing him or in his way, his
+//! mood, his contract, another sport and your talks move them.
+//!
+//! Twice the typical man's hours teach him 41% more and half of them 29%
+//! less (`worth`), which puts about 20% between two typical players. The
+//! NCAA's 2025 GOALS study has FBS players at 45 hours a week on their
+//! sport against the 20 a staff may run, most of the rest games, travel and
+//! treatment; Kyler Murray's 2022 contract asked for four hours of film on
+//! his own a week. Every size here is proposed, not confirmed.
+
+#[cfg(test)]
+mod tests;
+
+use super::rules::Tier;
+use super::seat;
+use crate::calendar::Date;
+use crate::calendar::text::date_text;
+use crate::player::{Level, Personality, Trait};
+use crate::positions::{POSITION_COUNT, Position};
+use crate::world::folk::Team;
+use crate::world::folk::life::Event;
+use crate::world::people::Why;
+use crate::world::program::Program;
+use crate::world::{Person, Stage, World};
+use rayon::prelude::*;
+use std::collections::HashMap;
+
+/// A typical man's hours a week by level.
+pub fn typical(tier: Tier) -> f64 {
+    match tier {
+        Tier::High => 3.0,
+        Tier::College => 5.0,
+        Tier::Pro => 6.0,
+    }
+}
+
+/// Nobody works more than three times the typical man's hours on his own,
+/// and nobody less than a tenth of them.
+const MOST: f64 = 3.0;
+const LEAST: f64 = 0.1;
+
+/// Hours beside the typical man's, as a logarithm (0 the typical man's
+/// own), into what they are worth to what he learns.
+pub fn worth(hours: f64) -> f64 {
+    (hours.clamp(LEAST.ln(), MOST.ln()) / 2.0).exp()
+}
+
+/// Where his hours start, beside a man of middling drive: his work ethic,
+/// and a little his professionalism.
+pub fn natural(p: &Personality) -> f64 {
+    let drive = (p.work_ethic - 10.0) / 3.5;
+    let habits = (p.traits.get(Trait::Professionalism) - 10.0) / 3.5;
+    0.3 * drive + 0.1 * habits
+}
+
+/// The usual man's `natural` at each level, by `Level`.
+pub type Usual = [f32; 5];
+
+/// That in a league whose players all grew up in an open career: the ones
+/// who worked are the ones who made it, more so at every step up (a
+/// full-size world played twelve seasons on). A forecast and a year no
+/// calendar plays read it; the world's weeks read its own men (`usual`).
+pub(crate) const GROWN: Usual = [0.0, 0.3, 0.25, 0.23, 0.64];
+
+/// What a man's own hours are worth at a level by his makeup alone, in a
+/// league that grew up this way.
+pub(crate) fn usual_worth(p: &Personality, level: Level) -> f64 {
+    worth(natural(p) - f64::from(GROWN[level as usize]))
+}
+
+/// The usual man's `natural` at each level today. His hours count beside
+/// theirs, so a level learns at its own pace whoever makes it there.
+pub(crate) fn usual(w: &World) -> Usual {
+    let mut sums = [(0.0, 0.0); 5];
+    for p in &w.people {
+        if let Some(level) = level(p, &w.programs) {
+            let (sum, men) = &mut sums[level as usize];
+            *sum += natural(&p.player.personality);
+            *men += 1.0;
+        }
+    }
+    std::array::from_fn(|k| if sums[k].1 > 0.0 { (sums[k].0 / sums[k].1) as f32 } else { GROWN[k] })
+}
+
+/// The usual man's `natural` at this man's level, as of this week.
+pub(super) fn beside(w: &World, p: &Person) -> f64 {
+    let usual = w.career.as_ref().and_then(|c| c.usual_drive).unwrap_or(GROWN);
+    level(p, &w.programs).map_or(0.0, |l| usual[l as usize].into())
+}
+
+/// The level a man plays at, by his team.
+pub(super) fn level(p: &Person, programs: &[Program]) -> Option<Level> {
+    Some(match team(p)? {
+        Team::High(_) => Level::HS,
+        Team::College(c) => crate::world::division_level(programs[c].division),
+        Team::Nfl(_) | Team::Other(_) => Level::NFL,
+    })
+}
+
+/// His place at his spot: whether he has a job, and how far (rating points)
+/// the nearest man is on the other side of the line.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Spot {
+    pub starts: bool,
+    pub gap: f32,
+    /// That man, by his place in `World::people`; none where nobody else
+    /// plays the spot.
+    pub rival: Option<u32>,
+    /// A younger man has the job.
+    pub passed: bool,
+    /// How strong the best voice in his room is beside his own, 0 to 1
+    /// (`VOICE`), and whose it is.
+    pub led: f32,
+    pub leader: Option<u32>,
+}
+
+/// The `Trait::Leadership` a room's best voice speaks with at 0 and at 1.
+/// A man without a job is heard less.
+const VOICE: [f64; 2] = [8.0, 18.0];
+const UNHEARD: f64 = 0.8;
+
+impl Spot {
+    /// How close the fight for the job is: 1 for an even one.
+    pub(super) fn fight(self) -> f64 {
+        if self.rival.is_none() { 0.0 } else { (-f64::from(self.gap) / 4.0).exp() }
+    }
+}
+
+/// What moves a man's hours, in the order his page gives them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Cause {
+    Drive,
+    Job,
+    Fight,
+    Buried,
+    Home,
+    Mood,
+    Contract,
+    Sport,
+    Talk,
+}
+
+pub const CAUSES: usize = 9;
+
+impl Cause {
+    pub const ALL: [Cause; CAUSES] = [
+        Cause::Drive,
+        Cause::Job,
+        Cause::Fight,
+        Cause::Buried,
+        Cause::Home,
+        Cause::Mood,
+        Cause::Contract,
+        Cause::Sport,
+        Cause::Talk,
+    ];
+}
+
+/// A man's own hours this week: the typical man's of his level, what moves
+/// his, and the extra sessions you set that he really does.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Own {
+    pub typical: f64,
+    /// By `Cause`, as logarithms.
+    pub parts: [f64; CAUSES],
+    /// Extra film and technique in his plan, in hours.
+    pub asked: f64,
+    /// His place at his spot, for the words (`reasons`).
+    pub spot: Option<Spot>,
+}
+
+impl Own {
+    fn beside(&self) -> f64 {
+        self.parts.iter().sum::<f64>().clamp(LEAST.ln(), MOST.ln())
+    }
+
+    pub fn hours(&self) -> f64 {
+        (self.typical * self.beside().exp() + self.asked).min(self.typical * MOST)
+    }
+
+    /// What the hours are worth to what he learns, against the typical
+    /// man's.
+    pub fn worth(&self) -> f64 {
+        worth((self.hours() / self.typical).ln())
+    }
+
+    /// The hours a cause adds or costs him: its share of what all of them
+    /// do together, so they add up to his hours beside the typical man's.
+    pub fn moved(&self, cause: Cause) -> f64 {
+        let all = self.parts.iter().sum::<f64>();
+        let per = if all.abs() < 1e-6 { 1.0 } else { (self.beside().exp() - 1.0) / all };
+        self.typical * self.parts[cause as usize] * per
+    }
+}
+
+/// Hours in words, to the half hour: "5", "6.5".
+pub fn in_words(hours: f64) -> String {
+    format!("{}", (hours * 2.0).round() / 2.0)
+}
+
+/// A talk moves one of your players' own hours by `by` (a logarithm, open
+/// careers): what happened, in words. None for a man whose hours aren't
+/// yours to move.
+pub fn moved_by_talk(w: &mut World, id: u32, by: f64) -> Option<String> {
+    let i = w.person_at(id)?;
+    let before = seat::hours_of(w, i)?.hours();
+    let today = w.today;
+    w.training.urge(id, today, by);
+    let after = seat::hours_of(w, i)?.hours();
+    let (name, b, a) = (&w.people[i].name, in_words(before), in_words(after));
+    Some(if a == b {
+        format!("{name}'s own work stays at about {b} hours a week.")
+    } else {
+        let way = if after > before { "up" } else { "down" };
+        format!("{name} will put in about {a} hours a week on his own, {way} from {b}. It wears off over ten weeks.")
+    })
+}
+
+/// One reason behind a man's own hours: the hours it adds or costs him a
+/// week, and what it is.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Reason {
+    pub hours: f64,
+    pub words: String,
+}
+
+/// Why one of your players' own hours stand where they do beside the
+/// typical man's, the biggest reason first. Less than a tenth of an hour
+/// isn't worth a word.
+pub fn reasons(w: &World, i: usize, own: &Own) -> Vec<Reason> {
+    let mut out: Vec<Reason> = Cause::ALL
+        .iter()
+        .map(|&c| Reason { hours: own.moved(c), words: cause_words(w, i, own, c) })
+        .chain([Reason { hours: own.asked, words: "The extra sessions in his plan.".into() }])
+        .filter(|r| r.hours.abs() >= 0.1)
+        .collect();
+    out.sort_by(|a, b| b.hours.abs().total_cmp(&a.hours.abs()));
+    out
+}
+
+fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
+    let p = &w.people[i];
+    let (id, more) = (p.player.id, own.parts[c as usize] > 0.0);
+    let rival =
+        own.spot.and_then(|s| w.people.get(s.rival? as usize)).map_or("the man ahead of him", |r| r.name.as_str());
+    match c {
+        Cause::Drive if more => "He's driven: film and extra work are part of his day.".into(),
+        Cause::Drive => "He does what's asked of him and not much more.".into(),
+        Cause::Job => "The job is his, and the work comes with it.".into(),
+        Cause::Fight if own.spot.is_some_and(|s| s.starts) => format!("{rival} is pushing him for the job."),
+        Cause::Fight => format!("He's close to taking {rival}'s job."),
+        Cause::Buried => format!("He's a long way behind {rival}."),
+        Cause::Home => match home_event(w, id, w.today) {
+            Some((e, true)) => format!("He {}.", e.words()),
+            _ => "Something is going on that he hasn't told you about.".into(),
+        },
+        Cause::Mood => match Why::from_u8(p.mood_why) {
+            Why::Settled if more => "He's in good spirits.".into(),
+            Why::Settled => "His mood is down.".into(),
+            Why::Coach => "He doesn't trust his head coach.".into(),
+            y => format!("He's {}.", y.words()),
+        },
+        Cause::Contract if more => "He's playing for his next contract.".into(),
+        Cause::Contract => "He has his big contract.".into(),
+        Cause::Sport => match p.sports.now(w.today) {
+            Some(s) => format!("It's {} season.", s.name()),
+            None => "His other sport is in season.".into(),
+        },
+        Cause::Talk => {
+            let day = w.training.urged_day(id, w.today).map_or_else(String::new, |d| format!(" on {}", date_text(d)));
+            format!("Your talk with him{day} {}.", if more { "pushed him" } else { "put him off it" })
+        }
+    }
+}
+
+/// What his world brings to a man's own hours this week, beside his drive.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Life {
+    /// The usual man's `natural` at his level (`usual`).
+    pub usual: f64,
+    pub spot: Option<Spot>,
+    /// What goes on at home takes this much (`homes`).
+    pub home: f64,
+    /// He is in another sport's season.
+    pub sport: bool,
+    /// What your last talk about it still does (`SeatTraining::urged`).
+    pub talk: f64,
+    /// The hours of extra film and technique in his plan that he really
+    /// does.
+    pub asked: f64,
+}
+
+/// A man's own hours in a week of the season `year` (for his contract).
+pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
+    let mut parts = [0.0; CAUSES];
+    let mut set = |c: Cause, v: f64| parts[c as usize] = v;
+    set(Cause::Drive, natural(&p.player.personality) - life.usual);
+    if let Some(s) = life.spot {
+        // The job brings the work with it; a man close behind or just ahead
+        // brings more; a man far from the field lets it go.
+        set(Cause::Job, if s.starts { 0.1 } else { 0.0 });
+        set(Cause::Fight, 0.2 * s.fight());
+        if !s.starts {
+            set(Cause::Buried, -0.25 * (1.0 - (-f64::from(s.gap) / 10.0).exp()));
+        }
+    }
+    set(Cause::Home, life.home);
+    set(Cause::Mood, 0.25 * f64::from(p.mood.clamp(-1.0, 1.0)));
+    if let Some(c) = p.pro.as_ref() {
+        let last = c.contract.as_ref().is_some_and(|k| k.signed + k.years.len() as i32 - 1 <= year);
+        set(
+            Cause::Contract,
+            if c.paid {
+                -0.12
+            } else if last {
+                0.1
+            } else {
+                0.0
+            },
+        );
+    }
+    if life.sport {
+        set(Cause::Sport, -0.35);
+    }
+    set(Cause::Talk, life.talk);
+    Own { typical: typical(tier), parts, asked: life.asked, spot: life.spot }
+}
+
+/// Every player's own hours as the world stands today, by `World::people`:
+/// what his makeup, his spot, his home, his mood and his contract bring,
+/// without your talks, his plan or another sport (`open_check` reads it).
+pub fn everyone(w: &World) -> Vec<Option<Own>> {
+    let (spots, homes, usual) = (spots(w), homes(w, w.today), usual(w));
+    let one = |(i, p): (usize, &Person)| {
+        let level = level(p, &w.programs)?;
+        let tier = match level {
+            Level::HS => Tier::High,
+            Level::NFL => Tier::Pro,
+            _ => Tier::College,
+        };
+        let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
+        let life = Life { usual: usual[level as usize].into(), spot: spots[i], home, ..Default::default() };
+        Some(read(p, tier, w.year, life))
+    };
+    w.people.par_iter().enumerate().map(one).collect()
+}
+
+/// How long something at home takes hours from him, in days.
+const HOME_DAYS: f64 = 90.0;
+
+/// What a life event takes from his own hours the week it happens.
+fn takes(e: Event) -> f64 {
+    match e {
+        Event::ParentIll | Event::Death | Event::Divorce => 0.3,
+        Event::Birth => 0.2,
+        Event::Homesick | Event::MoneyTrouble => 0.15,
+        Event::Wedding | Event::Community | Event::Graduation => 0.0,
+    }
+}
+
+/// What goes on at home on day `d`: the event that takes the most from each
+/// man's own hours, less every week, by his id.
+pub(crate) fn homes(w: &World, d: Date) -> HashMap<u32, f64> {
+    let mut out: HashMap<u32, f64> = HashMap::new();
+    for h in &w.folk.life.events {
+        let since = f64::from(h.date.days_to(d));
+        let cost = takes(h.event) * (1.0 - since / HOME_DAYS);
+        if since >= 0.0 && cost > 0.0 {
+            let least = out.entry(h.id).or_default();
+            *least = least.min(-cost);
+        }
+    }
+    out
+}
+
+/// The event `homes` reads for one man, and whether you know of it.
+pub fn home_event(w: &World, id: u32, d: Date) -> Option<(Event, bool)> {
+    let cost =
+        |h: &crate::world::folk::life::Happening| takes(h.event) * (1.0 - f64::from(h.date.days_to(d)) / HOME_DAYS);
+    let mut mine: Vec<_> = w.folk.life.events.iter().filter(|h| h.id == id && h.date <= d && cost(h) > 0.0).collect();
+    mine.sort_by(|a, b| cost(b).total_cmp(&cost(a)));
+    mine.first().map(|h| (h.event, h.told))
+}
+
+/// The team a man plays for.
+pub(super) fn team(p: &Person) -> Option<Team> {
+    match p.stage {
+        Stage::HighSchool | Stage::PrepSchool => Some(Team::High(p.hs)),
+        Stage::College => Some(Team::College(p.college?)),
+        Stage::Pro => Some(Team::Nfl(p.pro.as_ref()?.team?)),
+        _ => None,
+    }
+}
+
+/// A team's kind (0 a high school, 1 a program, 2 a club) and its place in
+/// the world.
+pub(super) fn place(t: Team) -> (u32, usize) {
+    match t {
+        Team::High(k) => (0, k),
+        Team::College(k) => (1, k),
+        Team::Nfl(k) | Team::Other(k) => (2, k),
+    }
+}
+
+/// A man in his team's line at a spot: the team and spot, his rating there
+/// and his place in `World::people`.
+type Row = (u64, f64, u32);
+
+fn row(w: &World, i: usize) -> Option<Row> {
+    let p = &w.people[i];
+    let (kind, unit) = place(team(p)?);
+    let key = (u64::from(kind) << 32 | unit as u64) * POSITION_COUNT as u64 + p.player.position.index() as u64;
+    Some((key, p.player.overall(), i as u32))
+}
+
+/// Lines every spot up as its coaches do, by rating, and gives each man his
+/// place in it.
+fn line_up(w: &World, mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
+    rows.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    let man = |m: &Row| &w.people[m.2 as usize].player;
+    for men in rows.chunk_by(|a, b| a.0 == b.0) {
+        let spot = Position::ALL[(men[0].0 % POSITION_COUNT as u64) as usize];
+        let jobs = crate::league::depth_slots(spot).starters;
+        // The two strongest voices in the room: the first one hears the other.
+        let mut voices = [None::<(f64, u32)>; 2];
+        for (k, m) in men.iter().enumerate() {
+            let voice = man(m).personality.traits.get(Trait::Leadership) * if k < jobs { 1.0 } else { UNHEARD };
+            if voices[0].is_none_or(|v| voice > v.0) {
+                voices = [Some((voice, m.2)), voices[0]];
+            } else if voices[1].is_none_or(|v| voice > v.0) {
+                voices[1] = Some((voice, m.2));
+            }
+        }
+        for (k, m) in men.iter().enumerate() {
+            let starts = k < jobs;
+            let other = if starts { men.get(jobs) } else { men.get(jobs - 1) };
+            let gap = other.map_or(0.0, |o| (m.1 - o.1).abs()) as f32;
+            let passed = !starts && other.is_some_and(|o| man(o).age < man(m).age);
+            let leader = voices.into_iter().flatten().find(|v| v.1 != m.2);
+            let led = leader.map_or(0.5, |v| ((v.0 - VOICE[0]) / (VOICE[1] - VOICE[0])).clamp(0.0, 1.0)) as f32;
+            give(
+                m.2 as usize,
+                Spot { starts, gap, rival: other.map(|o| o.2), passed, led, leader: leader.map(|v| v.1) },
+            );
+        }
+    }
+}
+
+/// Every man's place at his spot, by `World::people`.
+pub(crate) fn spots(w: &World) -> Vec<Option<Spot>> {
+    let rows = (0..w.people.len()).into_par_iter().filter_map(|i| row(w, i)).collect();
+    let mut out = vec![None; w.people.len()];
+    line_up(w, rows, |i, s| out[i] = Some(s));
+    out
+}
+
+/// The same for one team's men.
+pub(crate) fn team_spots(w: &World, roster: &[usize]) -> HashMap<usize, Spot> {
+    let mut out = HashMap::with_capacity(roster.len());
+    line_up(w, roster.iter().filter_map(|&i| row(w, i)).collect(), |i, s| {
+        out.insert(i, s);
+    });
+    out
+}

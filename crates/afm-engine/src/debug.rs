@@ -33,6 +33,13 @@ pub fn original_potential(p: &Player) -> f64 {
     p.original_potential
 }
 
+/// How good he is taken to be in his prime at his own position, before
+/// anybody misreads it: his ceilings in a standard career, the forecast in
+/// an open one (`outlook`).
+pub fn expected(p: &Player) -> f64 {
+    p.outlook()
+}
+
 /// True potential at the end of a season.
 pub fn season_potential(s: &SeasonRecord) -> f64 {
     s.potential
@@ -516,6 +523,86 @@ pub struct ArmPick {
     /// taken: 2 a starter's job, 1 a place in the two-deep, 0 none.
     pub open: u8,
     pub why: String,
+}
+
+/// The public's December board read again from today's players, a spread of
+/// production worth `points` on it (`production_check`; trial tooling only):
+/// each man it reads (his place in the people list), his position, what his
+/// grade is made of and his rank from 1. A new seed is a new set of scouts' errors, and the
+/// world is left as it is.
+pub fn december_board(
+    w: &crate::world::World,
+    points: f64,
+    seed: u32,
+) -> Vec<(usize, crate::positions::Position, crate::world::DraftParts, usize)> {
+    crate::world::recruiting::board_again(w, points, seed)
+}
+
+/// Every college award with its season and its winner's id, the season
+/// still being played with them (`production_check`; trial tooling only).
+pub fn college_awards(w: &crate::world::World) -> Vec<(i32, &'static str, u32)> {
+    let filed = w.stats.honors.iter().flat_map(|(&id, h)| h.awards.iter().map(move |&(y, a)| (y, a, id)));
+    let mut out: Vec<(i32, &'static str, u32)> = filed.collect();
+    if let Some(cs) = &w.college {
+        let filed = out.iter().any(|x| x.0 == cs.year);
+        out.extend(cs.awards.iter().filter(|_| !filed).map(|&(a, id, _)| (cs.year, a, id)));
+    }
+    out
+}
+
+/// A season's totals in one number, by player, in id order: the season being
+/// played, else the stat book's (`production_check`; trial tooling only).
+pub fn season_line(
+    w: &crate::world::World,
+    year: i32,
+    division: crate::world::data::Division,
+    stat: crate::world::records::Stat,
+) -> Vec<(u32, f64)> {
+    let open = w.college.as_ref().filter(|c| c.year == year && c.started && !c.book.is_empty());
+    let mut out: Vec<(u32, f64)> = match open {
+        Some(cs) => cs
+            .book
+            .iter()
+            .filter(|(_, l)| w.programs[l.program].division == division)
+            .map(|(id, l)| (id, f64::from(crate::world::records::from_line(&l.line)[stat as usize])))
+            .collect(),
+        None => w.stats.year(year).iter().filter(|r| r.division == division).map(|r| (r.id, r.get(stat))).collect(),
+    };
+    out.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    out
+}
+
+/// How far each college man's last season stands off his rating over that
+/// year, for whoever reads how he played (`Person::last_performance`): his
+/// id, his division, his position, his role and the points, in roster order
+/// (`production_check`; trial tooling only).
+pub fn season_form(
+    w: &crate::world::World,
+) -> Vec<(u32, crate::world::data::Division, crate::positions::Position, crate::player::PlayingTime, f64)> {
+    let mut out = Vec::new();
+    for prog in &w.programs {
+        for p in prog.roster.iter().map(|&i| &w.people[i]).filter(|p| p.stage == crate::world::Stage::College) {
+            let year = crate::world::production::through(&p.player);
+            if let (Some(play), Some(year), Some(role)) = (p.last_performance.get(), year, p.last_role) {
+                out.push((p.player.id, prog.division, p.player.position, role, play - year));
+            }
+        }
+    }
+    out
+}
+
+/// Reads this season again from everybody's own games, as the end of the
+/// season does (`production::settle`), and how many small college men would
+/// then be good enough for a level up (`production_check`; trial tooling
+/// only).
+pub fn settle_season(w: &mut crate::world::World) -> bool {
+    crate::world::production::settle(w, None).is_some()
+}
+
+/// How many small college men play well enough for a level up today
+/// (`recruiting::moves_up_all`; trial tooling only).
+pub fn good_enough_for_more(w: &crate::world::World) -> usize {
+    crate::world::recruiting::moves_up_all(w, w.year).len()
 }
 
 /// This morning's draft made twice (`draft_ab`).
