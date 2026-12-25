@@ -224,16 +224,25 @@ fn a_season_row_reads_its_own_seasons_rule() {
         row(Level::FBS, PlayingTime::Starter),
     ];
     // 2025 is the old rule's last year: a redshirt is a redshirt.
-    assert_eq!(label_row_role(&p, 0, 2025), PlayingTime::Redshirt);
+    assert_eq!(label_row_role(&p, 0, 2025, None), PlayingTime::Redshirt);
     // From 2026 Division I's redshirt row is a man held off the travel squad.
-    assert_eq!(label_row_role(&p, 1, 2026), PlayingTime::Backup);
-    assert_eq!(label_row_role(&p, 2, 2027), PlayingTime::Backup);
+    assert_eq!(label_row_role(&p, 1, 2026, None), PlayingTime::Backup);
+    assert_eq!(label_row_role(&p, 2, 2027, None), PlayingTime::Backup);
     // Below Division I, and any other role, read as written.
-    assert_eq!(label_row_role(&p, 3, 2027), PlayingTime::Redshirt);
-    assert_eq!(label_row_role(&p, 4, 2027), PlayingTime::Starter);
+    assert_eq!(label_row_role(&p, 3, 2027, None), PlayingTime::Redshirt);
+    // His coaches' book says where: Division III has had no redshirts since
+    // 2004, and Division II's ended with Division I's.
+    assert_eq!(label_row_role(&p, 3, 2015, Some(Division::D3)), PlayingTime::Backup);
+    assert_eq!(label_row_role(&p, 3, 2025, Some(Division::D2)), PlayingTime::Redshirt);
+    assert_eq!(label_row_role(&p, 3, 2026, Some(Division::D2)), PlayingTime::Backup);
+    assert_eq!(label_row_role(&p, 4, 2027, None), PlayingTime::Starter);
     // His latest row keeps the word while a real sit is on his card.
     p.player.history.truncate(2);
     p.cal.academic_sit = true;
-    assert_eq!(label_row_role(&p, 1, 2026), PlayingTime::Redshirt);
-    assert_eq!(label_row_role(&p, 0, 2026), PlayingTime::Backup, "an earlier row can't be told from a held-off man");
+    assert_eq!(label_row_role(&p, 1, 2026, None), PlayingTime::Redshirt);
+    assert_eq!(
+        label_row_role(&p, 0, 2026, None),
+        PlayingTime::Backup,
+        "an earlier row can't be told from a held-off man"
+    );
 }

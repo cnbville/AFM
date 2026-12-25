@@ -19,6 +19,7 @@ pub mod bar;
 pub mod broadcast;
 pub mod buildings;
 pub mod capital;
+pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
@@ -111,8 +112,10 @@ pub mod postseason;
 pub mod power;
 pub mod pro;
 pub mod program;
+pub mod progress;
 pub mod pronoun;
 pub mod qb_job;
+pub(crate) mod qualify;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
@@ -1591,6 +1594,19 @@ pub struct CalendarLog {
     pub grades_to_juco: u32,
     #[serde(default)]
     pub grades_left: u32,
+    /// Signees whose final transcript changed what they signed as
+    /// (`qualify`): couldn't enroll, sat the first year, or cleared after
+    /// all.
+    #[serde(default)]
+    pub signees_not_qualified: u32,
+    #[serde(default)]
+    pub signees_academic_redshirt: u32,
+    #[serde(default)]
+    pub signees_qualified_late: u32,
+    /// Division I players who owed games at the start of the season for
+    /// passing under 9 hours the fall before (`grades::nine_hour_games`).
+    #[serde(default)]
+    pub nine_hour_sits: u32,
     pub combine_invites: u32,
     pub all_star_invites: u32,
     /// College all-star invitations turned down (part C 5).

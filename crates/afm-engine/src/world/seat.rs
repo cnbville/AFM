@@ -2107,6 +2107,7 @@ impl World {
             }
             self.mix_rev = super::MIX_REV;
         }
+        super::program::admissions_after_load(self);
         // A file from when talent at 14 set a boy's pounds: his frame comes
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he
