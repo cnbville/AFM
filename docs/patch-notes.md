@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1393 (25 Dec, shipped): suspensions told to the press are real (PR #1646)
+**TLDR:** When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.
+- Announcing a suspension in any news story about a player's conduct now sits him, goes on your rulings list and counts for how fair your discipline looks. (PR #1646)
+- The answer is only offered when you can really suspend him. In the NFL it is one game, since clubs can't suspend a man without an end date. (PR #1646)
+- Tell a suspended player in a talk that he's back, confirm it, and he plays again. (PR #1646)
+- A player's page now shows that he is held out, for how long and by whom, at every level. (PR #1646)
+- You can take back a player you suspended for something other than an arrest, from his menu or your rules. (PR #1646)
+- Look at: a story about a player in trouble, then his page. (PR #1646)
+
 ## 0.2.1392 (25 Dec, shipped): the college sports law's rules, matched to its own text (PR #1657)
 **TLDR:** The college sports law's rules, matched to its own text
 

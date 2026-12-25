@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1393", date: "25 Dec", title: "Suspensions told to the press are real",
+    notes: [
+      "When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.",
+      "Announcing a suspension in any news story about a player's conduct now sits him, goes on your rulings list and counts for how fair your discipline looks.",
+      "The answer is only offered when you can really suspend him. In the NFL it is one game, since clubs can't suspend a man without an end date.",
+      "Tell a suspended player in a talk that he's back, confirm it, and he plays again.",
+      "A player's page now shows that he is held out, for how long and by whom, at every level.",
+      "You can take back a player you suspended for something other than an arrest, from his menu or your rules.",
+    ],
+  },
+  {
     v: "0.2.1391", date: "25 Dec", title: "Watch tab: no film control cut off",
     notes: [
       "Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows.",
