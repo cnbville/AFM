@@ -13,7 +13,7 @@ use crate::world::{Stage, World};
 
 /// Puts `n` boys of a new class on your college roster, in their `year`th
 /// year in school this academic year, each with a GPA of `gpa`.
-fn fill(w: &mut World, n: usize, year: i32, gpa: f64) -> Vec<usize> {
+pub(super) fn fill(w: &mut World, n: usize, year: i32, gpa: f64) -> Vec<usize> {
     let Some(Team::College(j)) = Team::seat(w) else { panic!("a college seat") };
     let season = grades::academic_season(w);
     let before = w.people.len();

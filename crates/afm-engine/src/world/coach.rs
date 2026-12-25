@@ -513,7 +513,7 @@ impl std::ops::DerefMut for Coach {
 /// dollars of the year it was struck, the share of the unpaid rest he is owed if he's fired, the share of it
 /// he owes if he leaves early for another job, and whether a new job's pay
 /// comes off what he is owed.
-#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Contract {
     pub through: i32,
     pub salary: f64,

@@ -1,6 +1,9 @@
 //! Who has the job when a hurt starter is healthy again (`world::fill_in`).
 
 use crate::game::roster::{depth_chart, starters};
+use crate::game::synthetic::synthetic_team;
+use crate::game::{GameStats, OffScheme};
+use crate::player::Level;
 use crate::positions::{Position, overall_for};
 use crate::world::World;
 use crate::world::fill_in::{self, Case, Look, Seen, chance, goes_back, stands};
@@ -33,6 +36,17 @@ fn the_staff_weighs_what_the_real_ones_do() {
     assert!(goes_back(5.0, -1.0) > goes_back(5.0, 1.0));
     // Two snaps say less than two games.
     assert!(stands(Position::CB, 4.0, 2.0, 0.05) < stands(Position::CB, 120.0, 60.0, 0.05));
+}
+
+#[test]
+fn an_option_teams_third_back_had_a_starting_place() {
+    // The job a hurt man may lose is a start in this team's own offense.
+    for (scheme, starts) in [(OffScheme::Option, (3, 2)), (OffScheme::WestCoast, (1, 3))] {
+        let team = synthetic_team("Team", Level::FBS, 0.0, scheme, 5);
+        let look = fill_in::look(&GameStats::default(), 0, &team, &depth_chart(&team, 99.0));
+        let start = |pos| look.men.iter().filter(|m| m.pos == pos && m.start).count();
+        assert_eq!((start(Position::RB), start(Position::WR)), starts, "{scheme:?}");
+    }
 }
 
 /// A tiny NFL in season, a club, and at a position with a man to spare the

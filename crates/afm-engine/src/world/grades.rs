@@ -189,7 +189,7 @@ pub(crate) fn support_read(room: f64, staff: f64) -> f64 {
 
 /// Each program's academic support for its students at risk (under
 /// `AT_RISK_GPA`), then the rest.
-fn supports(w: &World) -> Vec<[f64; 2]> {
+pub(super) fn supports(w: &World) -> Vec<[f64; 2]> {
     use super::departments::{self as dp, Area};
     use super::people::Who;
     let mut counts = vec![[0usize; 2]; w.programs.len()];
@@ -209,7 +209,7 @@ fn supports(w: &World) -> Vec<[f64; 2]> {
         .collect()
 }
 
-fn support_for(sup: &[[f64; 2]], c: usize, p: &Person) -> f64 {
+pub(super) fn support_for(sup: &[[f64; 2]], c: usize, p: &Person) -> f64 {
     sup.get(c).map_or(0.5, |s| s[usize::from(p.bg.gpa >= AT_RISK_GPA)])
 }
 

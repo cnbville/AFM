@@ -1380,6 +1380,7 @@ fn boss_page(w: &World) -> Value {
                 "trust": { "value": over.trust, "words": over.words },
             },
             "controls": w.your_controls(),
+            "deal": crate::lane_frontoffice::your_deal::door_json(w),
         });
     };
     let t = over.trust;
@@ -1457,6 +1458,7 @@ fn boss_page(w: &World) -> Value {
         "others": others,
         "canRequest": can,
         "stand": holds::you(w),
+        "deal": crate::lane_frontoffice::your_deal::door_json(w),
     })
 }
 

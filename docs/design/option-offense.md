@@ -140,6 +140,8 @@ By this table the FBS had 3 other option teams in 1996, 5 from 1998 to 2000, 2 i
 
 **Who the academies hired.** Of their 16 head coaches hired since 1979, 12 ran the option. Other schools hold it against a coach: BYU's offer to Navy's Ken Niumatalolo in 2015 reportedly [came with strings](https://www.deseret.com/2015/12/18/20579101/navy-s-ken-niumatalolo-was-offered-byu-job-but-with-stipulations-sources-say), and in 2018 he [walked away from Arizona](https://footballscoop.com/news/update-at-arizona-where-a-familiar-name-returns) after its quarterback spoke out against the offense.
 
+**Who keeps it when the head coach goes.** The other schools in the table changed head coaches 22 times from 1997 to 2025 (their coaching lists on Wikipedia). After the 15 who left on their own, for another job or into retirement, 8 schools kept the option: Nebraska in 1998, Georgia Southern in 2002, 2014 and 2016, The Citadel in 2014 and 2016, Cal Poly in 2009 and Harding in 2017. Ohio, Rice, Georgia Tech, Wofford, Western Kentucky, Cal Poly in 2020 and Carson-Newman dropped it. After the 7 who were let go, only Georgia Southern in 2018 kept it.
+
 **What their squads look like.** ESPN's rosters through cfbfastR-data, 2009 to 2025, scaled to 120 men (`docs/research/option/squads.py`).
 
 | | Team seasons | QB | RB | WR | TE | OL | DL | LB | DB | Linemen's weight |
@@ -169,14 +171,45 @@ The depth chart follows the offense: three backs and two receivers start, with a
 
 The quarterback who fits it reads, handles the ball and runs. The slot receiver and the tight end hardly count, because the slotbacks have their places.
 
+**Measured on small worlds (2026-12-25).** Three worlds of 30 years each with these sizes, seeds 863, 877 and 881 (`academy_check option build <seed> 30 0.01`), 1996 to 2025, beside real life. They were played before the last two rules, that an academy doesn't go after a rival's head coach and keeps the option while its coordinator's job is open.
+
+| | Worlds | Real |
+|---|---|---|
+| New academy head coaches who come from the option | 23 of 30 (77%) | 12 of 16 (75%) |
+| Academy seasons on the option | 251 of 270 (93%) | 81 of 90 (90%) |
+| Academies that change head coaches in a year | 12% | 12% |
+| Other FBS schools that run it, a season | 1.2 (0 to 5) | 2.0 (0 to 5) |
+| Those schools that drop it in a year | 18% | 13% |
+| FBS schools that take it up, a year | 0.13 | 0.17 |
+| Kept after the head coach left on his own, every level | 16 of 30 | 8 of 15 |
+| Kept after he was let go, every level | 0 of 29 | 1 of 7 |
+
+- Three of the 30 had led another academy. None of the real 16 had, so the new rule stops it.
+- The other schools follow their coaches. Four got the option through a coordinator and lost it within two years, when he or the head coach left. The other 16 stays last 6.6 years on average. Real life's eight since 1996 last 7.6.
+- The count runs low from 2012 to 2018, 0 to 1 a season against 2 to 3 real ones. Real life had two long stays then, Georgia Tech and New Mexico. At real life's own rate, about one decade in five sees no school take it up at all, so three worlds can't tell this from luck. The sizes stay as they are.
+
+A fourth world with full squads and its last three seasons on the match engine (seed 883, `academy_check option build 883 3 0.05 2023`):
+
+| | 2023 | 2024 | 2025 | Real, 2022-26 |
+|---|---|---|---|---|
+| Air Force, passes | 15.8% | 18.3% | 20.4% | 16% |
+| Army, passes | 17.0% | 16.3% | 15.3% | 18% |
+| Navy, passes | 14.2% | 14.9% | 17.6% | 23% |
+| The three, rushing yards a game | 262 to 323 | 288 to 331 | 238 to 316 | 241 to 328 |
+
+Navy's real 23% holds one season at 30% (2023). Kennesaw State came up to the FBS in 2024 with the offense, passed on 16% of its plays and ran for 318 yards a game, and gave the option up the next spring.
+
+An older save (a world from before this build, seed 827) loads, and at the next spring install all three academies put the option in, knowing 0.40, 0.40 and 0.30 of it. No other FBS school in it does.
+
 **Picks made along the way (proposed, not confirmed).**
 
 - A coach comes from the option when he taught offense at a school that ran it, played offense in it (half of them), started out on such a staff (half), or coached it so long that he knows it best (about seven years).
 - He keeps it only while he uses it. At a school that runs something else that offense becomes his after 3 to 7 years.
 - Elsewhere the school says yes or no once, when he comes: yes 45% of the time at the smallest college, 10% at the biggest.
 - To its own coach the option is worth 6 points a game in the spring install, as much as a firm guideline.
-- An academy's head search gives an option coach 6 points and calls the 12 best-regarded of them; every other school takes 2.5 off him.
-- An academy's head coach from defense or special teams leaves the offense to the option's men, as Navy's did in 2023.
+- An academy's head search gives an option coach 6 points and calls the 12 best-regarded of them, but not a man who led one of the other two academies. None of the 16 since 1979 had.
+- Another school that runs it gives him 4 points and calls the same names when its head coach left on his own, and nothing after a firing. A school that doesn't run it takes 1.5 off him.
+- An academy's head coach from defense or special teams leaves the offense to the option's men, as Navy's did in 2023, also while his coordinator's job is open.
 - The gun came in between 2005 and 2023. A staff today plays 15% to 90% of its snaps from it, by its coach.
 - A fifth of the option coaches mix in the Wing-T, on 20% to 45% of their snaps. Navy's staff since 2024 does on 35%.
 - To a recruit's eye the option shows a back off (+0.5), and hides a receiver (-1.0), a tight end (-0.6), a tackle (-0.5), a quarterback (-0.3) and an inside lineman (-0.2), on the scale the other offenses use.
@@ -188,6 +221,8 @@ The quarterback who fits it reads, handles the ball and runs. The slot receiver 
 - The call sheet and live calls: the option, or an ordered give, keep or pitch.
 - The play log and the 2D view: who was read, what he did, and whether the read was right.
 - The opponent page and your staff's week, when an option team is next.
+- The needs map on your roster boards (`world/needs.rs`, `SPOTS`). It draws one back, a slot receiver and a tight end whatever you run. An option team needs its fullback, two slotbacks and two split ends there.
+- Already in place from OP2: the identity page and the install meeting offer the option at a college and a high school, the depth chart counts three starting backs, and a staff's gun and Wing-T shares are on its coach (`option_staff::mix`).
 
 ## 5. Not part of this
 
