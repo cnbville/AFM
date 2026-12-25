@@ -241,7 +241,7 @@ fn table_json(w: &World, at: Which, t: &Table) -> Value {
             "why": o.why,
             "family": o.family,
             "cases": super::setup::cases(w, e, true),
-            "starts": market::starts_on(w, e, role).map(date_text),
+            "starts": market::start_words(w, e, role),
             "leaving": me.and_then(|me| deals::taking_words(w, me, e, role)),
             "owed": me.map(|me| {
                 deals::still_owed(w, me).map(|s| deals::beside_words(w, s, t.now.salary)).collect::<Vec<_>>()
@@ -329,8 +329,10 @@ fn help(w: &World, t: Term, e: Employer) -> String {
             None => "The same each year of the deal.".into(),
         },
         Term::Years => "The seasons it covers.".into(),
-        Term::Buyout => "The share of the rest they owe you.".into(),
-        Term::Exit => "The share of the rest they are owed. Your next college or NFL team pays it.".into(),
+        Term::Buyout => format!("The share of the rest they owe you.{}", by_law(w, e)),
+        Term::Exit => {
+            format!("The share of the rest they are owed. Your next college or NFL team pays it.{}", by_law(w, e))
+        }
         Term::Offset => "What a new job pays you comes off what they owe you.".into(),
         Term::Bonuses => "Paid the day the season gets there.".into(),
         Term::Roll => "A season with this many wins adds a year.".into(),
@@ -340,6 +342,11 @@ fn help(w: &World, t: Term, e: Employer) -> String {
         Term::Facility => "Started within a year. If it isn't, you owe nothing for leaving.".into(),
         Term::Say => "You decide who makes the team, not the general manager.".into(),
     }
+}
+
+/// The college sports law's cap on a new deal's buyouts, where it reaches.
+fn by_law(w: &World, e: Employer) -> &'static str {
+    if afm_engine::world::sports_act::cap_years(w, e).is_some() { " By law never more than a year's pay." } else { "" }
 }
 
 /// A term in a cell of the table.

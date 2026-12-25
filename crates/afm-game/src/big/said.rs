@@ -1570,8 +1570,8 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
     let others = if w.career.as_ref()?.market.offers.len() > 1 { " Every other offer on the table goes." } else { "" };
     said(
         format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
-        match market::starts_on(w, o.employer, o.role) {
-            Some(d) => format!("You finish the school year first and start on {}.{others}{cases}", date_text(d)),
+        match market::start_words(w, o.employer, o.role) {
+            Some(wait) => format!("{wait}{others}{cases}"),
             None => match market::your_job(w) {
                 Some(j) => format!("You leave {} today.{others}{cases}", market::employer_name(w, j.employer)),
                 None => format!("You start today.{others}{cases}"),

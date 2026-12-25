@@ -141,7 +141,7 @@ pub(crate) fn leaving_before(w: &World, season: i32) -> Vec<u32> {
 /// Your team's games of this football year on the schedule so far. The
 /// season kept in the spring is still last year's, so older games are left
 /// out.
-fn games(w: &World, team: Team) -> Vec<Date> {
+pub(crate) fn games(w: &World, team: Team) -> Vec<Date> {
     let from = Date::ymd(w.dates.season, 7, 1);
     let mut v: Vec<Date> = facts::team_games(w, team).into_iter().map(|g| g.0).filter(|&d| d >= from).collect();
     // The schedules above are the regular season for an NFL club and a high

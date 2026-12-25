@@ -401,6 +401,9 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
         };
         w.coaches[coach].home_state = Some(home);
     }
+    if role == Role::HeadCoach {
+        super::sports_act::filled(w, employer);
+    }
     let since = season_label(w, employer);
     // A coach of color hired away from an NFL coordinator job to be a head
     // coach earns his old team the diversity picks (2020 resolution).
@@ -1668,6 +1671,35 @@ fn departure_news(w: &mut World, c: usize, job: Job, o: Opening, why: &str) {
     }
 }
 
+/// A head job is settled with a man who finishes another team's season
+/// first, as the college sports law has it: news at both schools.
+fn agreed_news(w: &mut World, c: usize, e: Employer) {
+    let Employer::College(p) = e else { return };
+    if !w.recording {
+        return;
+    }
+    let new = w.programs[p].name(w.options.names).to_string();
+    let name = w.coaches[c].name.clone();
+    let old = w.coaches[c].job.map(|j| j.employer).or(w.coaches[c].history.last().map(|s| s.employer));
+    let Some(Employer::College(q)) = old else { return };
+    let at = w.programs[q].name(w.options.names).to_string();
+    let text = if w.coaches[c].job.is_some() {
+        format!("{name} agrees to be {new}'s next head coach. By law he stays at {at} until its season is over.")
+    } else {
+        format!(
+            "{name} agrees to be {new}'s next head coach. By law he starts once {at}'s season is over: he was on its staff this year."
+        )
+    };
+    w.programs[p].story.push((w.year, format!("Agreed with {name} to be head coach once {at}'s season is over.")));
+    college_news(w, p, &[c], NewsKind::CoachHired, text);
+    if let Some(job) = w.coaches[c].job {
+        let what = crate::text::upper_first(job.role.name());
+        let text = format!("{what} {name} leaves {at} for {new} once the season is over. He coaches every game left.");
+        // Not "left" yet: talks read that as a man who is gone.
+        college_news(w, q, &[c], NewsKind::CoachSeat, text);
+    }
+}
+
 /// NFL owners judge the season against the club's bar (lane PB2,
 /// `staff/review.rs`): the heat the coach's goodwill bank doesn't cover,
 /// what he had, his season in the job and his Super Bowls here, on the
@@ -1768,7 +1800,7 @@ pub(crate) fn carousel(w: &mut World, scope: Scope) {
     // The NCAA rules first: a show-cause order opens a job (11.6).
     if scope == Scope::College {
         super::ncaa::enforcement(w);
-        w.moved_cycle.clear();
+        w.moved_cycle = super::sports_act::spoken_for(w).collect();
         ensure_ads(w);
     }
     let mut openings: Vec<Opening> = Vec::new();
@@ -2018,9 +2050,16 @@ pub(crate) fn college_searches_day(w: &mut World, force: bool) {
         let today = w.today;
         // A head search after a summer exit waits for its own day even at
         // fall camp: its interim coaches the games (`summer_exits`).
-        let (mut due, later): (Vec<Search>, Vec<Search>) = std::mem::take(&mut w.searches)
-            .into_iter()
-            .partition(|s| s.decide_on <= today || (force && !interim_search(w, s.opening)));
+        // A head job promised to a man the college sports law holds waits
+        // for his season's end, and is his the next morning.
+        let (mut due, later): (Vec<Search>, Vec<Search>) = std::mem::take(&mut w.searches).into_iter().partition(|s| {
+            let o = s.opening;
+            if super::sports_act::promised(w, o.employer, o.role) {
+                !super::sports_act::waits(w, o.employer, o.role)
+            } else {
+                s.decide_on <= today || (force && !interim_search(w, o))
+            }
+        });
         w.searches = later;
         if due.is_empty() {
             return;
@@ -2327,10 +2366,12 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     if waits_for_head(w, o.employer, o.role) {
         return;
     }
-    // Yours from the day your school year ends (`market::Signed`).
-    if market::held(w, o.employer, o.role) {
+    // Yours from the day your school year or your team's season ends
+    // (`market::Signed`), or promised to a man who finishes his season first.
+    if market::held(w, o.employer, o.role) || super::sports_act::waits(w, o.employer, o.role) {
         return;
     }
+    let agreed = super::sports_act::starts(w, o.employer, o.role);
     // Your head coach promised you the first call on it.
     if super::ground::staff::desk::first_call(w, o.employer, o.role) {
         market::offer(w, o.employer, o.role, o.prestige, 0);
@@ -2366,8 +2407,9 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // director decides on him first, from his games, as he does on yours
     // (`interim::ai_review`). Kept, the tag comes off; passed over, the
     // search goes outside without him.
-    let call = interim::ai_review(w, o, moved);
-    let kept = call.filter(|x| x.1).map(|x| x.0);
+    let call = if agreed.is_some() { None } else { interim::ai_review(w, o, moved) };
+    // A man who agreed weeks ago starts today: nobody else is called.
+    let kept = agreed.as_ref().map(|a| a.coach).or(call.filter(|x| x.1).map(|x| x.0));
     let passed = call.filter(|x| !x.1).map(|x| x.0);
     let fresh = w.coaches.len();
     let mut candidates = if kept.is_some() { Vec::new() } else { candidate_pool(w, o, moved, buzz) };
@@ -2654,11 +2696,15 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     }
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
     let mut hired = kept;
-    let mut why = if kept.is_some() { interim::KEPT.to_string() } else { String::new() };
+    let mut why = match &agreed {
+        Some(a) => a.why.clone(),
+        None if kept.is_some() => interim::KEPT.to_string(),
+        None => String::new(),
+    };
     // A search works down its list: when the first names say no, the
     // school calls the next ones (proposed, not confirmed: 20 calls).
     // Each one weighs the offer his own way (11.13).
-    let mut price = None;
+    let mut price = agreed.as_ref().and_then(|a| a.price);
     for (rank, &(c, _)) in scored.iter().take(20).enumerate() {
         // You are their pick: the job waits for your answer, unless getting
         // you out of your deal leaves too little for your pay.
@@ -2724,6 +2770,17 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             return;
         }
         price = hired.map(|c| pay::offer(w, c, o.employer, o.role, 19));
+    }
+    // The college sports law: he can't be anyone else's head coach before
+    // his own team's season is over. The job is his; he starts then.
+    if let Some(c) = hired
+        && let Some(until) = super::sports_act::coach_held_until(w, c, o.employer, o.role)
+    {
+        moved.insert(c);
+        agreed_news(w, c, o.employer);
+        super::sports_act::agree(w, c, o.employer, price, why);
+        w.searches.push(Search { opening: o, decide_on: until });
+        return;
     }
     let left = hired.and_then(|c| w.coaches[c].job);
     let c = match hired {
@@ -5622,7 +5679,11 @@ pub(crate) fn open_slot(w: &World, e: Employer, r: Role) -> bool {
 
 /// The college searches under way, with the day each decides.
 pub(crate) fn searches(w: &World) -> Vec<(Employer, Role, crate::calendar::Date)> {
-    w.searches.iter().map(|s| (s.opening.employer, s.opening.role, s.decide_on)).collect()
+    w.searches
+        .iter()
+        .filter(|s| !super::sports_act::promised(w, s.opening.employer, s.opening.role))
+        .map(|s| (s.opening.employer, s.opening.role, s.decide_on))
+        .collect()
 }
 
 /// Seats nobody holds outside a search: a high school between carousels,
@@ -5671,7 +5732,7 @@ pub(crate) fn empty_seats(w: &World) -> Vec<(Employer, Role)> {
             }
         }
     }
-    out.retain(|&(e, r)| !market::offered(w, e, r));
+    out.retain(|&(e, r)| !market::offered(w, e, r) && !super::sports_act::promised(w, e, r));
     out
 }
 

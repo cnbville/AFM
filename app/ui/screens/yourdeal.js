@@ -115,7 +115,7 @@ function ydRounds(x) {
 function ydJob(x) {
   const o = x.offer;
   if (!o) return "";
-  return `<section class="panel"><h2>The job</h2><p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}${[o.leaving, ...(o.owed || [])].filter(Boolean).map((t) => `<p class="sub">${esc(t)}</p>`).join("")}
+  return `<section class="panel"><h2>The job</h2><p>${esc(o.why)}</p>${o.starts ? `<p>${esc(o.starts)}</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}${[o.leaving, ...(o.owed || [])].filter(Boolean).map((t) => `<p class="sub">${esc(t)}</p>`).join("")}
     <div class="st-actions">${ydGo("jobpick", { index: x.k }, "What you'd walk into", "small glass")}</div></section>`;
 }
 function ydNoAgent(x) {
