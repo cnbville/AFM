@@ -247,8 +247,10 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
         if let (_, Some(f)) = worth(w, read, p, season + 1)
             && f.far > 0.3
         {
-            parts
-                .push(((CUT_FAR * f.far).exp(), format!("its league mates are {} miles away on average", number(f.miles))));
+            parts.push((
+                (CUT_FAR * f.far).exp(),
+                format!("its league mates are {} miles away on average", number(f.miles)),
+            ));
         }
     }
     let heavy = clamp(lv.heavy(w, p).powf(CUT_COST), 0.5, 2.0);
@@ -283,7 +285,14 @@ pub(crate) fn decide(w: &mut World, season: i32) {
         if why.is_empty() {
             why.push("the board wants the money for the rest of the school".to_string());
         }
-        stops.push(Stop { program: p, division: prog.division, conference: prog.conference.clone(), last: season, closes, why });
+        stops.push(Stop {
+            program: p,
+            division: prog.division,
+            conference: prog.conference.clone(),
+            last: season,
+            closes,
+            why,
+        });
     }
     for s in stops {
         w.programs[s.program].dark.push((s.last + 1, i32::MAX));

@@ -269,7 +269,7 @@ fn the_nil_payday_with_players_on_no_deal_brings_the_holiday_back() {
         let Some(j) = afm_engine::world::front_office::college::paying(w) else {
             panic!("a college head coach's desk pays his program");
         };
-        assert!(afm_engine::world::front_office::college::without_deal(w, j) > 0);
+        assert!(afm_engine::world::front_office::college::without_deal(w, j).0 > 0);
         let d =
             decisions::open(w).into_iter().find(|d| d.source == Source::NilPayday).expect("the payday is on the list");
         assert!(d.costs && d.if_not.contains("paid nothing"), "{d:?}");
@@ -282,6 +282,23 @@ fn the_nil_payday_with_players_on_no_deal_brings_the_holiday_back() {
             let why: Vec<String> =
                 r["why"].as_array().unwrap().iter().map(|x| x["text"].as_str().unwrap_or("").to_string()).collect();
             assert!(why.iter().any(|t| t.contains("NIL payday")), "{why:?}");
+            // Once it is paid, the collective's one letter names every
+            // scholarship player it left with nothing, and the NIL desk
+            // keeps the same list.
+            for _ in 0..12 {
+                if g.world.as_ref().unwrap().today > payday {
+                    break;
+                }
+                ok(&mut g, "continue", json!({ "staff": true }));
+            }
+            let mails = &g.world.as_ref().unwrap().career.as_ref().unwrap().desk.mails;
+            let paid: Vec<_> = mails.iter().filter(|m| m.subject.starts_with("NIL payday:")).collect();
+            assert_eq!(paid.len(), 1, "one letter a payday");
+            let named = paid[0].ids.len();
+            assert!(named > 0 && paid[0].subject.contains("got nothing"), "{}", paid[0].subject);
+            assert!(paid[0].table.len() > named, "a row for each of the {named}");
+            let desk = ok(&mut g, "nil_desk", json!({}));
+            assert_eq!(desk["paid"]["men"].as_array().unwrap().len(), named, "{}", desk["paid"]);
             let _ = std::fs::remove_dir_all(dir);
             return;
         }

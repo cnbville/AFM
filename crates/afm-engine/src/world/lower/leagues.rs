@@ -18,7 +18,9 @@
 //! level below the FBS, half of them because a league folded, split or
 //! began (`data/real-world/small_college_moves.json`).
 
-use super::{Fit, LeagueEvent, Read, closed_league, fit, key, least, members, most, moving, next_home, standing, takes};
+use super::{
+    Fit, LeagueEvent, Read, closed_league, fit, key, least, members, most, moving, next_home, standing, takes,
+};
 use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::world::World;
 use crate::world::data::Division;
@@ -145,9 +147,11 @@ fn lost_one(w: &World, d: Division, name: &str) -> bool {
         if here && p.plays(w.year) {
             return moving(w, p.id) && next_home(w, p.id) != (d, name);
         }
-        p.seasons.iter().rev().take(2).any(|s| {
-            s.year == w.year - 1 && s.division == Some(d) && s.conference.as_deref() == Some(name)
-        })
+        p.seasons
+            .iter()
+            .rev()
+            .take(2)
+            .any(|s| s.year == w.year - 1 && s.division == Some(d) && s.conference.as_deref() == Some(name))
     })
 }
 
@@ -177,8 +181,7 @@ fn shop_chance(w: &World, d: Division, name: &str, n: usize, pass: u64) -> f64 {
 /// the fewest members first. How many said yes.
 fn shop(w: &mut World, read: &Read, d: Division, year: i32, pass: u64, gone: &[String]) -> usize {
     let next = year + 1;
-    let mut leagues: Vec<(usize, String)> =
-        standing(w, d, next).into_iter().map(|(name, m)| (m.len(), name)).collect();
+    let mut leagues: Vec<(usize, String)> = standing(w, d, next).into_iter().map(|(name, m)| (m.len(), name)).collect();
     leagues.sort();
     let mut took = 0;
     for (_, name) in leagues {
@@ -303,7 +306,11 @@ fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit
         }
         (_, 1) => format!("The {from} has too few members for a playoff place; the {} champion has one.", whose(to)),
         (_, 2) => format!("The {to} is the stronger league, with bigger crowds and better teams than the {from}."),
-        (_, 3) => format!("It knows {} of the {} schools from old rivalries and leagues.", count(new.ties as usize), whose(to)),
+        (_, 3) => format!(
+            "It knows {} of the {} schools from old rivalries and leagues.",
+            count(new.ties as usize),
+            whose(to)
+        ),
         (_, 4) => format!("The {} schools are closer to its own size.", whose(to)),
         (_, 5) => format!("The {} schools are closer to its own academics.", whose(to)),
         (_, 7) => format!("The {from} is short of schools and may not last; the {to} has {n}."),
@@ -418,7 +425,13 @@ fn fold(w: &mut World, read: &Read, d: Division, year: i32) -> (Vec<String>, Vec
             match &home {
                 Some((_, other)) => {
                     let other = other.clone();
-                    go(w, p, d, &other, format!("The {} schools join it together: they were too few to go on.", whose(&name)));
+                    go(
+                        w,
+                        p,
+                        d,
+                        &other,
+                        format!("The {} schools join it together: they were too few to go on.", whose(&name)),
+                    );
                 }
                 None => out.push((p, Some(name.clone()))),
             }
@@ -430,15 +443,7 @@ fn fold(w: &mut World, read: &Read, d: Division, year: i32) -> (Vec<String>, Vec
 
 /// A school with no league asks the best one that would have it. A school
 /// whose league folds looks at every one; an independent asks most summers.
-fn ask(
-    w: &mut World,
-    read: &Read,
-    d: Division,
-    p: usize,
-    from: Option<&str>,
-    year: i32,
-    gone: &[String],
-) -> bool {
+fn ask(w: &mut World, read: &Read, d: Division, p: usize, from: Option<&str>, year: i32, gone: &[String]) -> bool {
     if from.is_none() && draw(w, 0x2EBA, p as u64, year) >= ASK {
         return false;
     }
@@ -531,7 +536,8 @@ fn new_name(w: &World, group: &[usize]) -> Option<&'static str> {
         .iter()
         .filter(|(n, _)| !taken(n))
         .map(|(n, states)| {
-            let here = group.iter().filter(|&&p| states.iter().any(|s| *s == w.states[w.programs[p].state].code)).count();
+            let here =
+                group.iter().filter(|&&p| states.iter().any(|s| *s == w.states[w.programs[p].state].code)).count();
             (here, *n)
         })
         .fold(None::<(usize, &'static str)>, |b, x| if b.is_none_or(|b| x.0 > b.0) { Some(x) } else { b })
@@ -542,14 +548,7 @@ fn new_name(w: &World, group: &[usize]) -> Option<&'static str> {
 /// Schools without a league, or in a poor or crowded one, that sit close
 /// enough together start a league of their own when every one of them gains
 /// and none of their old leagues falls short for it.
-fn found(
-    w: &mut World,
-    read: &Read,
-    d: Division,
-    year: i32,
-    gone: &[String],
-    out: &mut Vec<(usize, Option<String>)>,
-) {
+fn found(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String], out: &mut Vec<(usize, Option<String>)>) {
     // The junior colleges' leagues are their regions'.
     if d == Division::JUCO || draw(w, 0x2EBC, d as u64, year) >= FOUND {
         return;

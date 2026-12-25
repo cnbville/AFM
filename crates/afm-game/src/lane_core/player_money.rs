@@ -189,6 +189,7 @@ pub(super) fn profile(w: &World, i: usize, c: &ProCareer, stage: Stage) -> Value
             let row = json!({
                 "year": s.year, "clubs": clubs, "league": "NFL", "games": s.games, "starts": s.starts,
                 "weeks": s.full_pay_weeks, "ps": s.ps_weeks, "ir": s.ir_weeks, "pay": s.pay.round(),
+                "postseason": f64::from(s.postseason).round(),
             });
             (s.year, row, s.pay)
         })
@@ -199,7 +200,7 @@ pub(super) fn profile(w: &World, i: usize, c: &ProCareer, stage: Stage) -> Value
         rows.push((
             y,
             json!({ "year": y, "clubs": c.team.map(team).into_iter().collect::<Vec<_>>(), "league": "NFL",
-                "games": 0, "starts": 0, "weeks": 0, "ps": 0, "ir": 0, "pay": pay.round(), "early": true }),
+                "games": 0, "starts": 0, "weeks": 0, "ps": 0, "ir": 0, "pay": pay.round(), "postseason": 0, "early": true }),
             pay,
         ));
     }
@@ -208,7 +209,7 @@ pub(super) fn profile(w: &World, i: usize, c: &ProCareer, stage: Stage) -> Value
         rows.push((
             s.year,
             json!({ "year": s.year, "clubs": [other::name(s.team as usize, s.year)], "league": other::league_name(s.league, s.year),
-                "games": s.games, "starts": s.starts, "weeks": 0, "ps": 0, "ir": 0, "pay": pay.round() }),
+                "games": s.games, "starts": s.starts, "weeks": 0, "ps": 0, "ir": 0, "pay": pay.round(), "postseason": 0 }),
             pay,
         ));
     }
@@ -271,7 +272,14 @@ mod tests {
         c.status = Status::Roster;
         c.seasons = vec![
             ProSeason { year: year - 4, team: Some(t), ps_weeks: 10, pay: 115_000.0, ..Default::default() },
-            ProSeason { year: year - 3, team: Some(t), games: 4, pay: 870_000.0, ..Default::default() },
+            ProSeason {
+                year: year - 3,
+                team: Some(t),
+                games: 4,
+                pay: 870_000.0,
+                postseason: 58_500.0,
+                ..Default::default()
+            },
         ];
         c.early = None;
         c.other.clear();
@@ -299,6 +307,9 @@ mod tests {
         let f = profile(&w, i, &c, Stage::Pro);
         assert_eq!(f["draft"]["pick"], 45);
         assert_eq!(f["recorded"], 985_000.0);
+        // The playoffs' money is a part of the season's pay.
+        assert_eq!(f["history"][1]["postseason"], 58_500.0);
+        assert_eq!(f["history"][0]["postseason"], 0.0);
         let d = &f["deal"];
         let now = &d["now"]["checks"];
         assert_eq!(now["paid"], 8);

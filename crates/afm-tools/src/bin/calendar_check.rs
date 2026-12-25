@@ -27,6 +27,14 @@ fn main() {
         println!("--- {} ---", log.year);
         print_log(log);
     }
+    // The bowls turned down, each year's, and the committee's quarterback calls.
+    for (year, events) in w.event_history.iter() {
+        for e in
+            events.iter().filter(|e| e.text.contains(" turns down the ") || e.text.contains("the committee weighed"))
+        {
+            println!("{year} bowls: {}", e.text);
+        }
+    }
     for (year, events) in w.event_history.iter().rev().take(1) {
         println!("=== loud events {year} ===");
         for e in events.iter().filter(|e| e.loud >= Loudness::Big) {

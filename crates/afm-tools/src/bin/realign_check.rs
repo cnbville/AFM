@@ -224,7 +224,8 @@ fn below(w: &World) {
     for d in levels {
         let mut leagues: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
         for p in w.programs.iter().filter(|p| p.division == d && p.fields_games(w.year)) {
-            *leagues.entry(if p.conference.contains("Independent") { "alone" } else { &p.conference }).or_insert(0) += 1;
+            *leagues.entry(if p.conference.contains("Independent") { "alone" } else { &p.conference }).or_insert(0) +=
+                1;
         }
         let n: usize = leagues.values().sum();
         let list = leagues.iter().map(|(c, n)| format!("{c} {n}")).collect::<Vec<_>>().join(", ");
@@ -236,9 +237,19 @@ fn below(w: &World) {
             "up" | "down" => format!("{} {:?} to {:?}, {} -> {}", r.kind, r.from, r.to, r.was, r.now),
             "league" | "joins" | "alone" => format!("{:?}, {} -> {}", r.from, r.was, r.now),
             "closes" | "drops" => format!("{} ({:?}, {})", r.kind, r.from, r.was),
-            _ => format!("{} ({:?}{})", r.kind, r.from, if r.now.is_empty() { String::new() } else { format!(", {}", r.now) }),
+            _ => format!(
+                "{} ({:?}{})",
+                r.kind,
+                r.from,
+                if r.now.is_empty() { String::new() } else { format!(", {}", r.now) }
+            ),
         };
-        println!("  {} {}: {what}{}", r.season, r.name, if r.why.is_empty() { String::new() } else { format!(". {}", r.why) });
+        println!(
+            "  {} {}: {what}{}",
+            r.season,
+            r.name,
+            if r.why.is_empty() { String::new() } else { format!(". {}", r.why) }
+        );
     }
     if let Ok(path) = std::env::var("AFM_ROWS") {
         let q = |s: &str| format!("\"{}\"", s.replace('"', "'"));
@@ -555,6 +566,9 @@ fn below_reads(w: &World) {
             );
         };
         mine.iter().take(12).for_each(|r| line(r));
-        println!("    the safest: {}", mine.iter().rev().take(8).map(|r| w.programs[r.program].real_name.as_str()).collect::<Vec<_>>().join(", "));
+        println!(
+            "    the safest: {}",
+            mine.iter().rev().take(8).map(|r| w.programs[r.program].real_name.as_str()).collect::<Vec<_>>().join(", ")
+        );
     }
 }

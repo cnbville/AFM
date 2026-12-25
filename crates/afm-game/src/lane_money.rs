@@ -404,7 +404,10 @@ fn league(w: &World, args: &Value) -> Value {
         let mut moves: Vec<(usize, Value)> = w
             .calendar
             .all()
-            .filter(|e| e.rule == college::MOVE_RULE || college::officially(&e.text).is_some() && e.level == afm_engine::calendar::Level::College)
+            .filter(|e| {
+                e.rule == college::MOVE_RULE
+                    || college::officially(&e.text).is_some() && e.level == afm_engine::calendar::Level::College
+            })
             .map(|e| {
                 let d = e.program.map(|p| w.programs[p].division);
                 let v = json!({ "date": date_text(e.when.date), "text": e.text, "level": d.map(|d| d.name()),

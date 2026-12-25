@@ -594,18 +594,15 @@ pub(crate) fn tell_you(w: &mut World, p: usize, text: &str, wait: Option<(i32, i
     };
     let mut body = vec![text.to_string()];
     if let Some((_, last)) = wait {
-        body.push(format!(
-            "Until {} we play without a postseason, so nobody here will ask you for one.",
-            last + 1
-        ));
+        body.push(format!("Until {} we play without a postseason, so nobody here will ask you for one.", last + 1));
     }
     body.push("Next season's schedule comes out in February with the new league in it.".to_string());
     let key = format!("job:move:{}", w.year);
-    let news = News::new(w, key, Group::Job, line)
-        .note(text)
-        .about(2, p as u32)
-        .weight(Weight::Stop)
-        .letter(Letter { from: From::Boss, subject: String::new(), body });
+    let news = News::new(w, key, Group::Job, line).note(text).about(2, p as u32).weight(Weight::Stop).letter(Letter {
+        from: From::Boss,
+        subject: String::new(),
+        body,
+    });
     yours::tell(w, news);
     // Goals in a postseason that is now closed come off his list.
     crate::world::folk::boss::hold_to_ban(w);

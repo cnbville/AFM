@@ -414,4 +414,3 @@ pub(crate) fn settle(w: &mut World, p: usize, from: Division, to: Division, seas
     crate::world::program::new_level(prog, &overflow, year);
     w.lower.moved.push(super::Moved { program: p, season, from, to });
 }
-

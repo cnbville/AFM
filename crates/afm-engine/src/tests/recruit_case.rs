@@ -11,7 +11,7 @@ use crate::world::data::Division;
 use crate::world::folk::case::{self, CASE_FLOOR, CASE_TOP, Case, SIT_DOWN_EXCHANGES};
 use crate::world::folk::claims::{self, Ear, Group, Kind, Tier};
 use crate::world::folk::scene::{self, Kind as Scenes, PickKind, Scene};
-use crate::world::folk::{dialogue, pitch, pulls};
+use crate::world::folk::{dialogue, pitch, pulls, reach};
 use crate::world::scouting::{self, SeatLook};
 use crate::world::{Stage, World, recruiting};
 
@@ -116,7 +116,7 @@ fn recruits_classes(n: usize, near: bool, classes: usize, fbs: bool) -> (World, 
         let p = &mut w.people[i];
         p.cal.offers = list.clone();
         for j in list {
-            dialogue::ai_home_visit(&mut w, i, j, today);
+            reach::sit_downs(&mut w, &[(i, j, reach::SitDown::Home)], today);
         }
     }
     (w, mine, kids)

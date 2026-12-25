@@ -65,11 +65,18 @@ pub const SHARE_HEAT: f64 = 4.0;
 /// (proposed, not confirmed).
 pub const LEGACY_FADE: f64 = 0.95;
 pub const LEGACY_FLOOR: f64 = 0.5;
-/// The NFL's and high schools' shift on the fit's intercept: sized on a
-/// world so each level forces out as many head coaches a season as it did
-/// before the bar (proposed, not confirmed).
+/// The NFL's shift on the fit's intercept: sized on a world so it forces out
+/// as many head coaches a season as it did before the bar (proposed, not
+/// confirmed).
 pub const NFL_SHIFT: f64 = 0.75;
-pub const HS_SHIFT: f64 = 1.0;
+/// The high schools' shift: sized on the full-size seed 661 world, so about
+/// 8% of the schools let their head coach go a year and, with the men who
+/// retire or move on, about 18% fill the job (real 15% to 23% by state,
+/// `hs_coach_changes.json`; proposed, not confirmed). Never size it on a
+/// small world: at scale 0.02 a state has a school or two a classification,
+/// so most win the state title every year and are never fired (it read 1.0
+/// there, twice the firings).
+pub const HS_SHIFT: f64 = 0.2;
 /// A college level below the FBS on this share of the FBS's readiness to
 /// let a head coach go after the season, fired or not renewed at the end of
 /// his deal (an expiring deal is the same draw): less money rides on the
