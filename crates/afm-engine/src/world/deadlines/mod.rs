@@ -34,6 +34,7 @@
 //! `docs/reference/how-it-works/recruiting.md`, "Exploding offers".
 
 pub(crate) mod staffs;
+pub(crate) mod talk;
 pub mod yours;
 
 use rayon::prelude::*;

@@ -33,19 +33,36 @@ pub(crate) fn day_arg(a: &Value) -> Result<Date, String> {
 }
 
 /// What the day is on: `what` is "place", "money" (`nil`, `coll`: the new
-/// yearly numbers) or "role" (`role`: the promise's key).
+/// yearly numbers, with a `role` beside them when a talk put both on the
+/// day) or "role" (`role`: the promise's key).
 pub(crate) fn ask_arg(a: &Value) -> Result<Ask, String> {
     let money = |k: &str| a.get(k).and_then(Value::as_f64).filter(|x| *x > 0.0);
+    let role = || {
+        let key = a.get("role").and_then(Value::as_str)?;
+        pledge::Kind::ALL.into_iter().find(|k| k.key() == key)
+    };
     match a.get("what").and_then(Value::as_str) {
         None | Some("place") => Ok(Ask::Place),
-        Some("money") => Ok(Ask::More { money: Some((money("nil"), money("coll"))), promise: None }),
-        Some("role") => {
-            let key = a.get("role").and_then(Value::as_str).unwrap_or_default();
-            let kind = pledge::Kind::ALL.into_iter().find(|k| k.key() == key).ok_or("Pick a promise.")?;
-            Ok(Ask::More { money: None, promise: Some(kind) })
-        }
+        Some("money") => Ok(Ask::More { money: Some((money("nil"), money("coll"))), promise: role() }),
+        Some("role") => Ok(Ask::More { money: None, promise: Some(role().ok_or("Pick a promise.")?) }),
         Some(x) => Err(format!("Nothing to put a day on: {x}.")),
     }
+}
+
+/// The arguments that set a day, as the screens send them.
+pub(crate) fn set_args(id: u32, by: Date, ask: &Ask) -> Value {
+    let mut v = json!({ "id": id, "date": by.0, "what": "place" });
+    if let Ask::More { money, promise } = ask {
+        v["what"] = json!(if money.is_some() { "money" } else { "role" });
+        if let Some((nil, coll)) = money {
+            v["nil"] = json!(nil);
+            v["coll"] = json!(coll);
+        }
+        if let Some(k) = promise {
+            v["role"] = json!(k.key());
+        }
+    }
+    v
 }
 
 // --- What the screens show ------------------------------------------------------------------

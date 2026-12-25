@@ -187,6 +187,16 @@ pub fn holder(w: &World, j: usize, pos: Option<Position>) -> Option<(String, Dat
 
 /// Why you can't put a day on his offer, or his place in the world.
 pub fn set_rule(w: &World, id: u32) -> Result<usize, String> {
+    let i = new_rule(w, id)?;
+    if !fo::college::offered_here(w, id) {
+        return Err("He doesn't hold your offer.".into());
+    }
+    Ok(i)
+}
+
+/// The same for an offer you haven't made yet, for one that carries its day
+/// from the start (a talk).
+pub fn new_rule(w: &World, id: u32) -> Result<usize, String> {
     let j = fo::college::board_mine(w)?;
     let i = w.person_at(id).ok_or("No such player.")?;
     let p = &w.people[i];
@@ -201,9 +211,6 @@ pub fn set_rule(w: &World, id: u32) -> Result<usize, String> {
     }
     if p.cal.commit.is_some_and(|c| c.0 == j) {
         return Err("He's committed to you already.".into());
-    }
-    if !fo::college::offered_here(w, id) {
-        return Err("He doesn't hold your offer.".into());
     }
     if let Some(x) = open(w, id) {
         return Err(format!("He has a date from you already: {}.", date_words(x.by)));
@@ -255,13 +262,53 @@ fn notice(w: &World, by: Date) -> Result<i32, String> {
     Ok(n)
 }
 
+/// Everything a date needs before you can set it: the man, your class, the
+/// day and what you add.
+pub fn check(w: &World, id: u32, by: Date, ask: &Ask) -> Result<usize, String> {
+    let i = set_rule(w, id)?;
+    notice(w, by)?;
+    more_rule(w, i, fo::program(w).ok_or("You have no college job.")?, ask)?;
+    Ok(i)
+}
+
+/// The same for the place in an offer you make in the same breath.
+pub fn check_new(w: &World, id: u32, by: Date) -> Result<usize, String> {
+    let i = new_rule(w, id)?;
+    notice(w, by)?;
+    Ok(i)
+}
+
+/// A date of yours as it starts today.
+fn starts(w: &World, i: usize, j: usize, by: Date, ends: Ends) -> Result<Deadline, String> {
+    let (id, pos) = (w.people[i].player.id, w.people[i].player.position);
+    let left = crate::world::counts::places_left(w, j).at[pos.index()].saturating_sub(held(w, j).at[pos.index()]);
+    let today = w.today;
+    let seed = w.options.seed as u64 ^ (j as u64) << 40 ^ (today.0 as u64) << 16;
+    Ok(Deadline {
+        id,
+        prog: j,
+        coach: coach_of(w, j).ok_or("You have no college job.")?,
+        set: today,
+        by,
+        ends,
+        state: State::Open,
+        answers: answer_day(seed, id, today, by),
+        more: 0,
+        asked: None,
+        stands: false,
+        left: left.min(9) as u8,
+        soft: 0.0,
+        known: false,
+        next: None,
+    })
+}
+
 /// Puts a day on an offer of yours (`Ask`). A man who takes the bigger
 /// number at once needs no date: he commits.
 pub fn set(w: &mut World, id: u32, by: Date, ask: Ask) -> Result<String, String> {
-    let i = set_rule(w, id)?;
-    let n = notice(w, by)?;
+    let i = check(w, id, by, &ask)?;
+    let n = w.today.days_to(by);
     let j = fo::program(w).ok_or("You have no college job.")?;
-    more_rule(w, i, j, &ask)?;
     let mine = |w: &World| w.people[i].cal.commit.is_some_and(|c| c.0 == j);
     let ends = match ask {
         Ask::Place => Ends::Place,
@@ -283,28 +330,8 @@ pub fn set(w: &mut World, id: u32, by: Date, ask: Ask) -> Result<String, String>
             Ends::Extra(e)
         }
     };
-    let coach = coach_of(w, j).ok_or("You have no college job.")?;
-    let pos = w.people[i].player.position;
-    let left = crate::world::counts::places_left(w, j).at[pos.index()].saturating_sub(held(w, j).at[pos.index()]);
-    let today = w.today;
-    let seed = w.options.seed as u64 ^ (j as u64) << 40 ^ (today.0 as u64) << 16;
-    w.deadlines.put(Deadline {
-        id,
-        prog: j,
-        coach,
-        set: today,
-        by,
-        ends,
-        state: State::Open,
-        answers: answer_day(seed, id, today, by),
-        more: 0,
-        asked: None,
-        stands: false,
-        left: left.min(9) as u8,
-        soft: 0.0,
-        known: false,
-        next: None,
-    });
+    let x = starts(w, i, j, by, ends)?;
+    w.deadlines.put(x);
     count(w, j, Counted::Set);
     let name = w.people[i].name.clone();
     if n < FAIR_NOTICE {
@@ -603,33 +630,59 @@ pub struct Preview {
     pub cost: Option<String>,
 }
 
+/// A date you haven't set yet, as he would weigh it today.
+pub(super) struct Before {
+    pub x: Deadline,
+    /// Where the offer stands with what you'd add counted.
+    pub r: fo::offer_read::OfferRead,
+    /// What the day weighs with him.
+    pub wg: Weighed,
+}
+
+/// The read of a date before it is set: his race with what you'd add
+/// counted, or, for an offer you make in the same breath, as it would stand
+/// (`fresh`).
+pub(super) fn before(
+    w: &World,
+    i: usize,
+    j: usize,
+    by: Date,
+    ask: Ask,
+    fresh: Option<fo::offer_read::OfferRead>,
+) -> Result<Before, String> {
+    let _paid = rec::PaidScope::open(w);
+    let (money, lift, ends) = match ask {
+        Ask::Place => (None, 0.0, Ends::Place),
+        Ask::More { money, promise } => (
+            money.map(|m| fo::college::money_at(w, i, m)),
+            promise.map_or(0.0, |k| pledge::worth(w, i, j, k, Ear::Decider)),
+            Ends::Extra(Extra { back: money, promise: promise.is_some() }),
+        ),
+    };
+    let r = match fresh {
+        Some(r) => r,
+        None => fo::offer_read::plain(w, i, j, money, lift).ok_or("He isn't in a race of yours.")?,
+    };
+    let extra = matches!(ask, Ask::More { .. })
+        .then(|| lift + money.map_or(0.0, |m| rec::appeal(w, i, j, Some(m)) - rec::appeal(w, i, j, None)));
+    let x = starts(w, i, j, by, ends)?;
+    let wg = weighed(w, i, &x, r.lead, r.next, r.bar, extra);
+    Ok(Before { x, r, wg })
+}
+
 /// How a date on his offer would go, before you set it: the read of a staff
 /// that knows him, never the sums (`offer_read::staff_lead`'s notch off
 /// included).
 pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String> {
-    let i = set_rule(w, id)?;
-    let n = notice(w, by)?;
+    let i = check(w, id, by, &ask)?;
+    let n = w.today.days_to(by);
     let j = fo::program(w).ok_or("You have no college job.")?;
-    more_rule(w, i, j, &ask)?;
     let _paid = rec::PaidScope::open(w);
+    let Before { x, r, wg } = before(w, i, j, by, ask, None)?;
+    let (coach, left, extra, push, q) = (x.coach, x.left, wg.extra, wg.push, wg.belief);
     let pos = w.people[i].player.position;
-    let left = crate::world::counts::places_left(w, j).at[pos.index()].saturating_sub(held(w, j).at[pos.index()]);
-    let (money, lift) = match ask {
-        Ask::Place => (None, 0.0),
-        Ask::More { money, promise } => (
-            money.map(|m| fo::college::money_at(w, i, m)),
-            promise.map_or(0.0, |k| pledge::worth(w, i, j, k, Ear::Decider)),
-        ),
-    };
-    let r = fo::offer_read::plain(w, i, j, money, lift).ok_or("He isn't in a race of yours.")?;
-    let extra = matches!(ask, Ask::More { .. })
-        .then(|| lift + money.map_or(0.0, |m| rec::appeal(w, i, j, Some(m)) - rec::appeal(w, i, j, None)));
-    let coach = coach_of(w, j).ok_or("You have no college job.")?;
-    let push = push_of(&w.people[i], n);
-    let q = belief(w, i, j, coach, left.min(9) as u8, 0, extra.is_some());
-    let need = need(r.bar, push.sum(), q, extra, r.next.is_none());
     let lead = fo::offer_read::staff_lead(w, i, &r);
-    let guess = guess_of(lead, need, r.bar);
+    let guess = guess_of(lead, wg.need, r.bar);
     let p = &w.people[i];
     let next = r.next.map(|k| w.program_name(k).to_string());
     let (mut good, mut bad) = (Vec::new(), Vec::new());
@@ -650,8 +703,10 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
             "You've let dates slide before, and people know it.".to_string()
         } else if rec::recruiting_stars(p) as f64 - usual_stars(w, j) > 0.8 {
             "He knows you'd never walk away from a player like him.".to_string()
-        } else {
+        } else if left >= 3 {
             format!("He can count: you have {left} places left at {}.", pos.name())
+        } else {
+            "He doesn't know yet what your word on a day is worth.".to_string()
         });
     }
     if let Some(e) = extra {

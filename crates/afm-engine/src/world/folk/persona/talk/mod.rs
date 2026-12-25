@@ -48,6 +48,7 @@ pub mod wrap;
 pub mod year;
 
 // Facet lanes (N5a-N5e): each plays its own talks on this conversation.
+pub mod dates;
 pub mod hs_call;
 pub mod recruit;
 pub mod weigh;
@@ -705,7 +706,11 @@ impl Resolving for Conversation<'_> {
                 Act::Offer(o) if super::office::deals::not_a_deal(w, him, o) => {}
                 Act::Offer(o) => {
                     // The points made in this line count for its offer.
-                    let o = &super::terms::Offer { argued: argued.min(1.0) as f32, ..o.clone() };
+                    let mut o = super::terms::Offer { argued: argued.min(1.0) as f32, ..o.clone() };
+                    // A recruit's offer with a day on it is his until then
+                    // (exploding offers).
+                    dates::on_offer(w, s, reading, &mut o);
+                    let o = &o;
                     let wd = self.parts.valuing.weigh(w, him, o);
                     // A deal that asks something back is weighed as one
                     // (talk direction item 18): what he'd do in return is
@@ -723,7 +728,7 @@ impl Resolving for Conversation<'_> {
                         Weighed::Yes => {
                             t.confirm.push(Confirm::Offer(o.clone()));
                             if plain {
-                                t.say.released.push("He'd take that.".into());
+                                t.say.released.push(recruit::TAKES.into());
                             }
                             if let Some(words) = back_yes {
                                 t.say.released.push(words);
@@ -1018,7 +1023,7 @@ impl Resolving for Conversation<'_> {
                             if plain {
                                 t.say
                                     .released
-                                    .push(if room_ask { "They won't do that." } else { "He won't do that." }.into());
+                                    .push(if room_ask { "They won't do that." } else { recruit::WONT }.into());
                             }
                             // Asking a recruit again to commit costs you
                             // nothing (recruit negotiation, item 6): he
@@ -1050,6 +1055,9 @@ impl Resolving for Conversation<'_> {
                         t.say.released.push(crate::world::pronoun::of(w, him).say("You've put it to him: his call."));
                     }
                 }
+                // To a high school recruit a day is the desk's own
+                // (`dates::turn`).
+                Act::Deadline(_) if dates::day(w, s, reading).is_some() => {}
                 Act::Deadline(d) => {
                     if let Some((o, _)) = t.weighed.last_mut() {
                         o.until = Some(*d);
@@ -1627,7 +1635,7 @@ impl Resolving for Conversation<'_> {
             });
         }
         match (facet, s) {
-            (Facet::Recruit, Some(s)) => recruit::turn(w, s, reading, &mut t),
+            (Facet::Recruit, Some(s)) => recruit::turn(w, s, reading, &self.said.promises, &mut t),
             (Facet::HsCall, Some(s)) => hs_call::turn(w, s, reading, &mut t),
             _ => {}
         }
