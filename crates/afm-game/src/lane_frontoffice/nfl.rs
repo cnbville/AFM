@@ -59,6 +59,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let a = if cmd == "fo_trade_eval" { deals::evaluate(w, &p)? } else { deals::propose(w, &p)? };
             Ok(answer_json(w, &a))
         }),
+        // Both clubs' cap panels for a trade as you build it (NFL-003):
+        // this year and next, and what stops it today, without asking.
+        "fo_trade_books" => game.world.as_ref().map(|w| {
+            let p = proposal(w, args)?;
+            let (b, stop) = deals::read(w, &p)?;
+            Ok(json!({ "books": b.iter().map(|x| books_json(w, x)).collect::<Vec<_>>(), "stop": stop }))
+        }),
         "fo_shop" => game.world.as_mut().map(|w| {
             let list = deals::shop(w, id(args)?)?;
             Ok(json!({ "offers": list.iter().map(|(o, picks, v)| json!({
@@ -973,6 +980,9 @@ fn trade_desk(w: &World) -> Reply {
             v["hit"] = json!(
                 w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(w.year)).round()
             );
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            v["through"] = json!(k.map(|k| k.last_year()));
+            v["no_trade"] = json!(k.is_some_and(|k| k.no_trade));
             v["block"] = json!(w.front_office.trades.block.contains(&w.people[i].player.id));
             v["unavailable"] = json!(fo::finder::eligible(w, i).err());
             v
@@ -990,6 +1000,10 @@ fn trade_desk(w: &World) -> Reply {
         "picks": deals::picks_of(w, t).iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
         "roster": mine,
         "classic": w.clubs[t].office.gm.classic_chart,
+        // Both cap panels' empty state before anything is picked.
+        "books": deals::read(w, &deals::Proposal { other: (t + 1) % w.nfl.len(), give: Default::default(), get: Default::default(), conditional: None })
+            .ok()
+            .map(|(b, _)| books_json(w, &b[0])),
         "owner": if w.front_office.owner(Duty::Trades) == Owner::You { "you" } else { "staff" },
     }))
 }
@@ -1090,6 +1104,22 @@ fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, String> {
         Some((pk, cond, pid))
     });
     Ok(deals::Proposal { other, give, get, conditional })
+}
+
+/// One club's cap panel, rounded to dollars.
+fn books_json(w: &World, b: &deals::Books) -> Value {
+    let r = |x: f64| x.round();
+    json!({
+        "team": views::team_brief(w, TeamRef::Nfl(b.team)),
+        "year": w.year, "capped": b.capped, "lifted": b.lifted,
+        "limit": r(b.limit), "carryover": r(b.carryover), "committed": r(b.committed), "room": r(b.room),
+        "kept_paid": r(b.kept_paid), "kept_bonus": r(b.kept_bonus), "taken_on": r(b.taken_on),
+        "committed_after": r(b.committed_after), "change": r(b.change), "room_after": r(b.room_after),
+        "next": {
+            "year": w.year + 1, "limit": r(b.next_limit), "committed": r(b.next_committed),
+            "kept_bonus": r(b.next_kept_bonus), "change": r(b.next_change), "room_after": r(b.next_room_after),
+        },
+    })
 }
 
 fn answer_json(w: &World, a: &deals::Answer) -> Value {

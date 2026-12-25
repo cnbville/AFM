@@ -716,6 +716,16 @@ pub(crate) fn roster_limit(w: &World, d: Date) -> usize {
 /// Without it a club planned its February cuts on books $50-80M lighter
 /// than the ones it opened March with.
 pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
+    payroll_after(w, t, year, &[], &[])
+}
+
+/// A team's cap charges in a league year with the players `out` (people
+/// indices) gone and contracts with the cap hits `inn` come in, read on the
+/// same rule of 51 as `payroll` (the trade screen's books, NFL-003: while
+/// only the 51 biggest count, a man who comes in may push another off the
+/// count, so the room after a trade isn't the room less his hit). The dead
+/// money a trade leaves is the caller's.
+pub fn payroll_after(w: &World, t: usize, year: i32, out: &[usize], inn: &[f64]) -> f64 {
     // The offseason rule of 51 (real): until the first game only a team's
     // 51 biggest cap hits count. A stack buffer: this runs for every offer.
     let top51 = only_51_count(w, year);
@@ -723,7 +733,17 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
     let mut n = 0;
     let mut all = 0.0;
     let mut voided = 0.0;
+    for &hit in inn {
+        all += hit;
+        if n < buf.len() {
+            buf[n] = hit;
+            n += 1;
+        }
+    }
     for &i in &w.clubs[t].roster {
+        if out.contains(&i) {
+            continue;
+        }
         if let Some(c) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref())
             && c.team == t
         {
