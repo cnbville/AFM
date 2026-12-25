@@ -554,6 +554,11 @@ impl Case {
     }
 }
 
+/// What a file without `Infractions::uncleared` reads.
+fn from_before() -> bool {
+    true
+}
+
 /// Every act and every case in the world.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -562,6 +567,10 @@ pub struct Infractions {
     /// The acts let go, counted (`store::sweep`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gone: Vec<store::Gone>,
+    /// A file from before the yearly clearing (or this mark): its old acts
+    /// are let go once, as it loads (`store::after_load`).
+    #[serde(default = "from_before")]
+    pub uncleared: bool,
     pub cases: Vec<Case>,
     /// The pending real changes adopted (calendar topic 11's items 14 and
     /// 15, lane IF2; 13, lane IF5), each with the day it holds from.

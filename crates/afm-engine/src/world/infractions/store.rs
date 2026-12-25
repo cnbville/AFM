@@ -220,6 +220,15 @@ fn place(w: &World, o: Org) -> Place {
 /// `league::LIMIT_YEARS`, and a donor's payments, `booster::PAID_YEARS`).
 const FRESH: i32 = 5;
 
+/// A file from before acts were let go clears its old ones as it loads,
+/// once. Any other waits for its next New Year: a second clearing on another
+/// day would part a world that was saved from one that played on.
+pub(crate) fn after_load(w: &mut World) {
+    if std::mem::take(&mut w.infractions.uncleared) {
+        sweep(w);
+    }
+}
+
 /// Each New Year: lets go of the acts nothing can reach any more. One stays
 /// while a lead, a case or a cover-up names it, while it is yours or you
 /// know of it, while it goes on, and while anyone who knows could still tell

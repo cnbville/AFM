@@ -1984,6 +1984,15 @@ fn seat_arrivals(w: &mut World, fr: usize, d: Date) {
     }
 }
 
+/// A man's row for a season with a team outside the NFL, made if he has none.
+fn season_row(c: &mut super::ProCareer, league: u8, year: i32, team: u16) -> &mut OtherSeason {
+    let j = c.other.iter().position(|s| s.year == year && s.team == team).unwrap_or_else(|| {
+        c.other.push(OtherSeason { year, league, team, ..OtherSeason::default() });
+        c.other.len() - 1
+    });
+    &mut c.other[j]
+}
+
 fn record(w: &mut World, k: u8, teams: [u16; 2], r: &GameResult, who: [&HashMap<u32, usize>; 2]) {
     let year = w.year;
     for side in 0..2 {
@@ -1998,13 +2007,7 @@ fn record(w: &mut World, k: u8, teams: [u16; 2], r: &GameResult, who: [&HashMap<
             }
             let starter = 2 * l.snaps_off >= max_off || 2 * l.snaps_def >= max_def;
             let fr = teams[side];
-            let s = match c.other.iter().position(|s| s.year == year && s.team == fr) {
-                Some(j) => &mut c.other[j],
-                None => {
-                    c.other.push(OtherSeason { year, league: k, team: fr, ..OtherSeason::default() });
-                    c.other.last_mut().unwrap()
-                }
-            };
+            let s = season_row(c, k, year, fr);
             s.games += 1;
             s.starts += starter as u16;
             s.cmp += l.cmp as u16;
@@ -2107,9 +2110,9 @@ fn finish(w: &mut World, d: Date, li: usize, f: &Format, note: &'static str) {
             let money = pay(k, year, star) * if played > 0 { 1.0 } else { 0.5 };
             if let Some(c) = w.people[i].pro.as_mut() {
                 c.earnings += money;
-                if let Some(s) = c.other.iter_mut().find(|s| s.year == year && s.team as usize == fr) {
-                    s.pay += money as f32;
-                }
+                // One who never dressed has no row from the games: he was
+                // here and was paid, so the season is on his page.
+                season_row(c, k, year, fr as u16).pay += money as f32;
                 // A season of real snaps for his development.
                 if played > 0 && k != CFL {
                     c.spring_snaps = c.spring_snaps.max(clamp(played as f64 / 18.0, 0.2, 0.8));
