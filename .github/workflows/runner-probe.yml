@@ -1,0 +1,53 @@
+name: Runner probe
+# Temporary (thread "Stop GitHub's test runs dying"): which machines GitHub
+# gives us, and how much the ones outside Azure can hold on their disk. Runs
+# only on this branch, on a commit that asks for it, and is taken out again
+# before the branch merges.
+on:
+  push:
+    branches: [claude/project-thread-hskruu]
+permissions:
+  contents: read
+jobs:
+  look:
+    if: contains(github.event.head_commit.message, '[probe look]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - name: Which machine
+        run: |
+          echo "vendor: $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) $(cat /sys/class/dmi/id/product_name 2>/dev/null)"
+          lscpu | grep -E 'Model name|Hypervisor|Virtualization|^CPU\(s\)'
+          df -h /
+          free -m
+      - name: Its disk
+        run: |
+          if [[ "$(df --output=source / | tail -1)" != *cow* ]]; then echo "a plain disk: nothing to look at"; exit 0; fi
+          set +e
+          echo "== dmsetup ls"; sudo dmsetup ls --tree -o blkdevname,devno
+          echo "== dmsetup table"; sudo dmsetup table
+          echo "== dmsetup status"; sudo dmsetup status
+          echo "== lsblk"; lsblk -o NAME,KNAME,MAJ:MIN,TYPE,SIZE,FSTYPE,MOUNTPOINTS,DISC-GRAN,DISC-MAX,MODEL
+          echo "== losetup"; sudo losetup -a
+          echo "== partitions"; cat /proc/partitions
+          echo "== mounts"; findmnt -o TARGET,SOURCE,FSTYPE,SIZE,USED,AVAIL,OPTIONS | cut -c1-220
+          echo "== meminfo"; head -60 /proc/meminfo
+          echo "== swaps"; cat /proc/swaps
+          echo "== kernel"; uname -a; cut -c1-400 /proc/cmdline
+          echo "== kernel log"; sudo dmesg | grep -iE 'device-mapper|snapshot|cow|nvme|loop|ext4|firecracker|kvm|balloon|virtio' | head -80
+      - name: What a write costs on it
+        run: |
+          if [[ "$(df --output=source / | tail -1)" != *cow* ]]; then exit 0; fi
+          set +e
+          s() { echo "$1: $(sudo dmsetup status | tr '\n' ';') | $(df -BM --output=used,avail / | tail -1)"; }
+          s start
+          dd if=/dev/urandom of=$HOME/one bs=1M count=1024 conv=fsync status=none; s "1 GB written"
+          rm $HOME/one; sync; s "and deleted"
+          dd if=/dev/urandom of=$HOME/two bs=1M count=1024 conv=fsync status=none; s "another GB written"
+          rm $HOME/two; sync; sudo fstrim -v /; s "deleted and trimmed"
+          sudo fallocate -l 20G /swapfile-probe; sync; s "20 GB fallocated"
+          dd if=/dev/zero of=$HOME/zero bs=1M count=1024 conv=fsync status=none; s "1 GB of zeros"
