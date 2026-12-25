@@ -234,7 +234,7 @@ pub(crate) struct CollegeSeason {
     pub lines: HashMap<u32, Line>,
     /// Every player's summed game lines at every division, for the career
     /// stats record (section 3, topic 8).
-    pub book: HashMap<u32, super::records::BookLine>,
+    pub book: super::idmap::IdMap<super::records::BookLine>,
     /// Players who sit out games from now on, and why.
     #[serde(deserialize_with = "crate::save::leaked")]
     pub out: HashMap<u32, &'static str>,
@@ -324,7 +324,7 @@ pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.banned = Vec::new();
     c.snaps = HashMap::new();
     c.lines = HashMap::new();
-    c.book = HashMap::new();
+    c.book = Default::default();
     c.out = HashMap::new();
     c.polls = Vec::new();
     c.credited = Vec::new();
@@ -389,7 +389,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         snaps: HashMap::new(),
         starts: HashMap::new(),
         lines: HashMap::new(),
-        book: HashMap::new(),
+        book: Default::default(),
         out: HashMap::new(),
         division_polls: Vec::new(),
         polls: Vec::new(),
