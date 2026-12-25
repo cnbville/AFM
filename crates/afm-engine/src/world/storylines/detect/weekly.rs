@@ -2474,7 +2474,14 @@ fn program_news(w: &mut World) {
         let s = team_spot(w, K::Realignment, t, s_team(t))
             .word(conf.clone())
             .due(Date::ymd(year + 1, 7, 1))
-            .fact(format!("{} will join the {conf}.", tname(w, t)), 5.0)
+            .fact(
+                if conf.contains("Independent") {
+                    format!("{} will play as an independent.", tname(w, t))
+                } else {
+                    format!("{} will join the {conf}.", tname(w, t))
+                },
+                5.0,
+            )
             .public();
         tell(w, s);
     }

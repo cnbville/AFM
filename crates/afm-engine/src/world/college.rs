@@ -383,7 +383,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         results: vec![TeamResult::default(); np],
         teams: Vec::new(),
         coaches: Vec::new(),
-        banned: w.programs.iter().map(|p| p.era.banned(w.year)).collect(),
+        banned: w.programs.iter().map(|p| p.shut_out(w.year)).collect(),
         on_engine: w.options.engine_from.is_none_or(|from| w.year >= from),
         started: false,
         snaps: HashMap::new(),

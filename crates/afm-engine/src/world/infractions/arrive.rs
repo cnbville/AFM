@@ -238,14 +238,15 @@ pub fn closed_through(w: &World, team: Team) -> Option<i32> {
     }
 }
 
-/// Whether a ruling closes a season's postseason for a team. A college
+/// Whether a season's postseason is closed to a team, by a ruling or (at a
+/// college) by a move between levels (`Program::in_transition`). A college
 /// season whose postseason is under way or over reads its own list, since a
 /// ruling after it (`case::next_postseason`) closes only the ones to come.
 pub fn closed_in(w: &World, team: Team, season: i32) -> bool {
     match team {
         Team::College(j) => w.programs.get(j).is_some_and(|p| {
             if season >= case::next_postseason(w) {
-                return p.era.banned(season);
+                return p.shut_out(season);
             }
             match [&w.college, &w.college_prev].into_iter().flatten().find(|cs| cs.year == season) {
                 Some(cs) => cs.banned.get(j).copied().unwrap_or(false),

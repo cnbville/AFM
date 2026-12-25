@@ -404,6 +404,10 @@ pub struct Program {
     /// and plays no games.
     #[serde(default)]
     pub build_year: Option<i32>,
+    /// The seasons its level keeps it out of the postseason after a move
+    /// between levels, the first and the last (`lower::levels::wait`).
+    #[serde(default)]
+    pub waiting: Option<(i32, i32)>,
     /// Its real past where it differs from today (1984-2025, college
     /// history): first and last season, division (None: no team) and conference.
     pub history: Vec<(i32, i32, Option<Division>, String)>,
@@ -697,6 +701,13 @@ pub(crate) fn admissions_after_load(w: &mut super::World) {
     }
 }
 
+/// A school at a new level (`lower::levels::settle`): its admissions bar is
+/// the level's, and it recruits as the level does.
+pub(crate) fn new_level(p: &mut Program, overflow: &[f64; 51], year: i32) {
+    (p.admissions_bar, p.special_admits) = admissions(p.division, &p.conference, &p.real_name);
+    rebuild_footprint(p, overflow, year);
+}
+
 impl Program {
     /// Whether the school itself takes a boy with this core GPA, on top of
     /// the NCAA's own line (`recruiting::ncaa_tier`).
@@ -714,6 +725,18 @@ impl Program {
     /// started football yet, or had dropped or suspended it, does not.
     pub fn plays(&self, year: i32) -> bool {
         !self.dark.iter().any(|&(a, b)| (a..=b).contains(&year))
+    }
+
+    /// Whether it plays this season in the years after a move between
+    /// levels, which its new level plays without a postseason.
+    pub fn in_transition(&self, season: i32) -> bool {
+        self.waiting.is_some_and(|(a, b)| (a..=b).contains(&season))
+    }
+
+    /// Whether the postseason is closed to it: a ruling, or the years after
+    /// a move between levels.
+    pub fn shut_out(&self, season: i32) -> bool {
+        self.era.banned(season) || self.in_transition(season)
     }
 
     /// Whether it plays games this season: it fields a team and isn't in
@@ -966,6 +989,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         prestige_start: 0.0,
         prestige_rel: 0.5,
         dark: Vec::new(),
+        waiting: None,
         build_year: None,
         history: Vec::new(),
         base: Some((row.division, row.conference.clone())),
@@ -1440,7 +1464,7 @@ pub fn division_era_name(d: Division, season: i32) -> &'static str {
     }
 }
 
-fn conference_phrase(c: &str) -> String {
+pub(crate) fn conference_phrase(c: &str) -> String {
     if c.contains("Independent") { "as an independent".to_string() } else { format!("in the {c}") }
 }
 
@@ -1452,6 +1476,18 @@ fn conference_phrase(c: &str) -> String {
 pub(crate) fn apply_history(w: &mut super::World) {
     use crate::calendar::{Event, Kind, Level, Loudness};
     let season = w.year;
+    // Dropped or paused after last season, in the real past or the world's
+    // own (`lower::stops`): the staff goes.
+    for i in 0..w.programs.len() {
+        let p = &w.programs[i];
+        if p.plays(season - 1) && !p.plays(season) {
+            let staff: Vec<usize> =
+                [p.head_coach, p.oc, p.dc].into_iter().chain(p.position_coaches.iter().copied()).flatten().collect();
+            for c in staff {
+                super::staff::leave(w, c, "his school dropped football");
+            }
+        }
+    }
     if season > data::HISTORY_LAST + 1 {
         return;
     }
@@ -1467,15 +1503,14 @@ pub(crate) fn apply_history(w: &mut super::World) {
     for i in 0..w.programs.len() {
         let p = &w.programs[i];
         let (was, now) = (p.plays(season - 1), p.plays(season));
-        if was && !now {
-            // Dropped or paused after last season: the staff goes.
-            let staff: Vec<usize> =
-                [p.head_coach, p.oc, p.dc].into_iter().chain(p.position_coaches.iter().copied()).flatten().collect();
-            for c in staff {
-                super::staff::leave(w, c, "his school dropped football");
-            }
+        if !now {
             continue;
         }
+        // The years its new level keeps it out of the postseason.
+        if let Some(wait) = super::lower::levels::real_wait(p, season) {
+            w.programs[i].waiting = Some(wait);
+        }
+        let p = &w.programs[i];
         let Some((d, c)) = p.real_status(season) else { continue };
         let name = p.real_name.clone();
         let (old_d, old_c) = (p.division, p.conference.clone());
@@ -1543,25 +1578,5 @@ pub(crate) fn apply_history(w: &mut super::World) {
         } else {
             w.calendar.post(Event::new(today, Level::College, Kind::RuleChange, loud, text).program(i));
         }
-    }
-}
-
-/// The schools dropping or pausing football after this season announce it
-/// when their regular season ends (college history); every player with
-/// eligibility left is free to transfer in the winter.
-pub(crate) fn announce_drops(w: &mut super::World) {
-    use crate::calendar::{Event, Kind, Level, Loudness};
-    let season = w.year;
-    let today = w.today;
-    for i in 0..w.programs.len() {
-        let p = &w.programs[i];
-        if !p.plays(season) || p.plays(season + 1) || p.roster.is_empty() && p.head_coach.is_none() {
-            continue;
-        }
-        // Nobody knows yet whether it comes back (UAB did, two years later).
-        let text = format!("{} drops football after this season. Its players are free to transfer.", p.real_name);
-        let loud = if p.division == Division::FBS { Loudness::Big } else { Loudness::Medium };
-        w.programs[i].story.push((season, text.clone()));
-        w.calendar.post(Event::new(today, Level::College, Kind::RuleChange, loud, text).program(i));
     }
 }

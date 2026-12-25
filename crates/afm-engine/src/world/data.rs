@@ -22,6 +22,7 @@ const LEAGUE_GAMES_CSV: &str = include_str!("../../../../data/real-world/league_
 const RIVALRY_HOSTS_CSV: &str = include_str!("../../../../data/real-world/rivalry_hosts.csv");
 const TALENT_CSV: &str = include_str!("../../../../data/real-world/talent_by_state.csv");
 const NFL_TEAMS_CSV: &str = include_str!("../../../../data/real-world/nfl_teams.csv");
+const STATE_COLLEGES_CSV: &str = include_str!("../../../../data/real-world/state_colleges.csv");
 
 /// A college's division in the data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
@@ -35,6 +36,16 @@ pub enum Division {
     D3,
     /// Junior colleges (NJCAA and California's CCCAA).
     JUCO,
+}
+
+/// The public four-year colleges below the FBS whose names don't say so.
+static STATE_COLLEGES: LazyLock<std::collections::BTreeSet<&'static str>> =
+    LazyLock::new(|| STATE_COLLEGES_CSV.lines().skip(1).filter_map(|l| l.split(',').next()).collect());
+
+/// Whether a four-year college below the FBS is its state's (or, two
+/// academies, the country's) own.
+pub fn state_college(name: &str) -> bool {
+    name.contains("State") || STATE_COLLEGES.contains(name)
 }
 
 /// The number of college divisions, for arrays indexed by `Division as usize`.

@@ -77,12 +77,24 @@ pub fn generated(seed: u32) -> Vec<CollegeRow> {
     out
 }
 
+/// The fewest seasons a school that dropped football after 2026 stays
+/// without it before it can bring it back (UAB two, Azusa Pacific seven,
+/// most never).
+const AWAY: i32 = 4;
+
 /// A program that has never played or has stopped, free to start: dark
-/// this season and next, not already starting.
+/// this season and next, not already starting. A school that closed never
+/// is, and one that has just dropped football takes its time.
 fn free(w: &World, p: usize) -> bool {
     let prog = &w.programs[p];
     let y = w.year;
-    !prog.plays(y) && !prog.plays(y + 1) && !prog.plays(y + TO_FIRST) && w.new_teams.program(p).is_none()
+    let stopped = w.lower.stop(p);
+    !prog.plays(y)
+        && !prog.plays(y + 1)
+        && !prog.plays(y + TO_FIRST)
+        && w.new_teams.program(p).is_none_or(|n| stopped.is_some_and(|s| s.last >= n.first))
+        && !w.lower.closed(p)
+        && stopped.is_none_or(|s| y - s.last > AWAY)
 }
 
 /// Where a program could start: a Division I school (or a dropped Division

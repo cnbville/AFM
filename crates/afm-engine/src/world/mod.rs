@@ -79,6 +79,7 @@ pub mod led;
 pub mod legacy;
 pub mod live_seat;
 pub mod looks;
+pub mod lower;
 pub mod marks;
 pub mod names;
 pub mod ncaa;
@@ -1390,6 +1391,10 @@ pub struct World {
     /// College programs and high schools that started after 2026 (SK68).
     #[serde(default)]
     pub new_teams: new_teams::NewTeams,
+    /// The colleges below the FBS after 2026: level moves announced, the
+    /// leagues that ended or began, and the programs that stopped.
+    #[serde(default)]
+    pub lower: lower::Lower,
     /// The hunts (SK67): yours, the AI's and the generational prospects.
     #[serde(default)]
     pub hunt: hunt::Hunts,
@@ -2106,6 +2111,7 @@ impl World {
             kept_schedules: Vec::new(),
             expansion: Default::default(),
             new_teams: Default::default(),
+            lower: Default::default(),
             hunt: Default::default(),
             nfl_units: Vec::new(),
             results: crate::results::Book::default(),

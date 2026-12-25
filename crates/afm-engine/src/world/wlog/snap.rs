@@ -142,5 +142,6 @@ pub(super) fn year_end(w: &World, log: &WorldLog) {
     put(log, w, at, "deals", &w.deals);
     put(log, w, at, "searches", &w.searches);
     put(log, w, at, "realign", &w.realign);
+    put(log, w, at, "lower", &w.lower);
     put(log, w, at, "nfl book", &w.nfl_book);
 }

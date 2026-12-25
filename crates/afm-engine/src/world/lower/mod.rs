@@ -1,0 +1,591 @@
+//! Colleges below the FBS after 2026: who changes league (`leagues`), who
+//! changes level (`levels`) and who drops football (`stops`).
+//!
+//! Until 2026-12-25 only FBS leagues shopped for members
+//! (`finance::realign`), a move could only lead up to the FBS, and a
+//! program went dark only in the real history file. So after 2026 nobody
+//! below the FBS changed league or level, a new program stayed an
+//! independent for life, a league that had lost its members went on as
+//! three schools (the Gulf South), and no college ever dropped football
+//! while six a year started it.
+//!
+//! Now every school reads its own case each summer: the miles to its
+//! league mates, its old ties, its size and its results. A league that is
+//! short of members looks for schools that fit it, first at its own level,
+//! then below it, so a move at the top is filled from below as in real
+//! life. When the regular season ends, every program below the FBS is read
+//! for whether its school can go on paying for it (`stops::risk`): its
+//! students, its results, its league and what the school puts in.
+//!
+//! The real moves the sizes were set against (2005-2026, by level) are in
+//! `data/real-world/small_college_moves.csv` and `.json`. Every size here
+//! is proposed, not confirmed.
+
+pub mod leagues;
+pub mod levels;
+pub mod stops;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::rng::clamp;
+use crate::world::World;
+use crate::world::data::{self, Division};
+use crate::world::finance::draw_normal;
+use crate::world::geo;
+use crate::world::program::{Program, season_share};
+
+/// The levels below the FBS, from the top down: a league that loses a
+/// school to the level above looks for the next one the same summer.
+pub const LEVELS: [Division; 5] = [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO];
+
+/// What the world keeps of its colleges below the FBS after 2026.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Lower {
+    /// Schools announced for another level next season, below the FBS (the
+    /// league is in `World::realign`; a move up to the FBS is in
+    /// `Finance::move_up`).
+    pub level: Vec<(usize, Division)>,
+    /// Every move between levels after 2026.
+    pub moved: Vec<Moved>,
+    /// Programs that stopped after 2026.
+    pub stops: Vec<stops::Stop>,
+    /// Leagues that disbanded or were founded after 2026.
+    pub leagues: Vec<LeagueEvent>,
+    /// Leagues that were short of members last summer.
+    pub short: Vec<(Division, String)>,
+    /// Each program's students when 2026 began, to say how far they fell.
+    pub students: Vec<u32>,
+}
+
+/// One move between levels: the season it took effect.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Moved {
+    pub program: usize,
+    pub season: i32,
+    pub from: Division,
+    pub to: Division,
+}
+
+/// A league that disbanded (its last season) or was founded (its first).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct LeagueEvent {
+    pub division: Division,
+    pub name: String,
+    pub season: i32,
+    pub founded: bool,
+}
+
+impl Lower {
+    /// The level a school is announced for next season, below the FBS.
+    pub fn next_level(&self, p: usize) -> Option<Division> {
+        self.level.iter().find(|x| x.0 == p).map(|x| x.1)
+    }
+
+    /// A program's own stop, once it has said it is over.
+    pub fn stop(&self, p: usize) -> Option<&stops::Stop> {
+        self.stops.iter().rev().find(|s| s.program == p)
+    }
+
+    /// Whether the whole school closed: it never plays again.
+    pub fn closed(&self, p: usize) -> bool {
+        self.stops.iter().any(|s| s.program == p && s.closes)
+    }
+}
+
+/// The leagues of the historically Black colleges.
+const BLACK_LEAGUES: [&str; 4] = ["SWAC", "MEAC", "CIAA", "SIAC"];
+
+/// The historically Black colleges that play in other leagues.
+const BLACK_COLLEGES: [&str; 11] = [
+    "Tennessee State",
+    "Hampton",
+    "North Carolina A&T",
+    "West Virginia State",
+    "Lincoln (MO)",
+    "Arkansas Baptist",
+    "Florida Memorial",
+    "Langston",
+    "Texas College",
+    "Xavier (LA)",
+    "Dillard",
+];
+
+/// Leagues that take nobody new and that nobody leaves: the Ivy League (its
+/// eight since 1956), the NESCAC, Wisconsin's state universities' WIAC and
+/// California's junior college leagues, which the state deals out.
+pub(crate) fn closed_league(name: &str) -> bool {
+    matches!(name, "Ivy" | "NESCAC" | "WIAC") || name.starts_with("NCFC") || name.starts_with("SCFA")
+}
+
+/// What the summer reads of every program, worked out once.
+pub(crate) struct Read {
+    at: Vec<(f64, f64)>,
+    form: Vec<f64>,
+    size: Vec<f64>,
+    pub(crate) black: Vec<bool>,
+    /// The league each program played in each season since `data::HISTORY_FIRST`
+    /// (0: none), to find who has shared one.
+    leagues: Vec<Vec<u16>>,
+    rivals: BTreeSet<(usize, usize)>,
+    /// The first season of its present stay in its league and level.
+    since: Vec<i32>,
+}
+
+impl Read {
+    pub(crate) fn new(w: &World) -> Self {
+        let black = |p: &Program| {
+            BLACK_LEAGUES.contains(&p.conference.as_str()) || BLACK_COLLEGES.contains(&p.real_name.as_str())
+        };
+        let mut ids: BTreeMap<String, u16> = BTreeMap::new();
+        let mut leagues = Vec::with_capacity(w.programs.len());
+        let mut since = Vec::with_capacity(w.programs.len());
+        let mut names: BTreeMap<&str, usize> = BTreeMap::new();
+        for p in &w.programs {
+            names.insert(p.real_name.as_str(), p.id);
+            let played: BTreeMap<i32, &str> =
+                p.seasons.iter().filter_map(|s| s.conference.as_deref().map(|c| (s.year, c))).collect();
+            let mut row = Vec::new();
+            let mut from = data::HISTORY_FIRST;
+            for y in data::HISTORY_FIRST..w.year {
+                let league = match played.get(&y) {
+                    Some(c) => Some(c.to_string()),
+                    None if y <= data::HISTORY_LAST + 1 => p.real_status(y).map(|s| s.1),
+                    None => None,
+                };
+                if league.as_deref() != Some(p.conference.as_str()) {
+                    from = y + 1;
+                }
+                let id = league.filter(|c| !c.contains("Independent")).map_or(0, |c| {
+                    let next = ids.len() as u16 + 1;
+                    *ids.entry(c).or_insert(next)
+                });
+                row.push(id);
+            }
+            leagues.push(row);
+            since.push(from);
+        }
+        let mut rivals = BTreeSet::new();
+        for r in crate::calendar::data::RIVALRIES {
+            if let (Some(&a), Some(&b)) = (names.get(r.a), names.get(r.b)) {
+                rivals.insert((a.min(b), a.max(b)));
+            }
+        }
+        Read {
+            at: w.programs.iter().map(|p| geo::campus(p.state, &p.city)).collect(),
+            form: w.programs.iter().map(form).collect(),
+            size: w.programs.iter().map(|p| (p.enrollment.max(200) as f64).ln()).collect(),
+            black: w.programs.iter().map(black).collect(),
+            leagues,
+            rivals,
+            since,
+        }
+    }
+
+    pub(crate) fn miles(&self, a: usize, b: usize) -> f64 {
+        geo::miles_between(self.at[a], self.at[b])
+    }
+
+    /// Its last three seasons against who it played (`form`).
+    pub(crate) fn form(&self, p: usize) -> f64 {
+        self.form[p]
+    }
+
+    /// Its students, as a natural log.
+    pub(crate) fn size(&self, p: usize) -> f64 {
+        self.size[p]
+    }
+
+    /// Seasons it has played in its league, this one with it.
+    pub(crate) fn stay(&self, p: usize, year: i32) -> i32 {
+        year - self.since[p] + 1
+    }
+
+    /// Whether two schools know each other: a rivalry, or a league they
+    /// have shared.
+    pub(crate) fn know(&self, a: usize, b: usize) -> bool {
+        self.rivals.contains(&(a.min(b), a.max(b)))
+            || self.leagues[a].iter().zip(&self.leagues[b]).any(|(x, y)| x == y && *x != 0)
+    }
+}
+
+/// How a program has played its last three seasons against who it played,
+/// at its own level (0.5 an average season; a program with none reads 0.45,
+/// as a new team).
+pub fn form(p: &Program) -> f64 {
+    let s: Vec<f64> = p.seasons.iter().rev().filter(|s| s.wins + s.losses > 0).take(3).map(season_share).collect();
+    if s.is_empty() { 0.45 } else { s.iter().sum::<f64>() / s.len() as f64 }
+}
+
+/// How a league fits a school: the read both sides start from.
+#[derive(Clone, Copy, Debug)]
+pub struct Fit {
+    /// Mean miles to the members.
+    pub miles: f64,
+    /// How hard the trips are at this level, 0 to `FAR_MOST`.
+    pub far: f64,
+    /// Members it has a rivalry with or shared a league with.
+    pub ties: u32,
+    /// Doublings of size apart from the average member, past the first.
+    pub size: f64,
+    /// Its admissions bar apart from the members' (grade points).
+    pub bars: f64,
+    /// Its results against the members' average.
+    pub strong: f64,
+    /// Whether the league's champion has a place in the playoffs with it in.
+    pub bid: bool,
+}
+
+/// Off the read at the most for the miles: every team of the school plays
+/// every member. A league at `far` 1 costs half its worth.
+pub const FAR: f64 = 0.5;
+pub const FAR_MOST: f64 = 1.6;
+/// On the read for each member it knows, up to three.
+pub const TIE: f64 = 0.04;
+/// Off the read for each doubling of size past the first: leagues of small
+/// private colleges and of state universities keep apart.
+pub const SIZE: f64 = 0.1;
+/// Off the read for each grade point its admissions stand apart (the
+/// Centennial and the Landmark against an open-door college).
+pub const BARS: f64 = 0.25;
+/// On the school's side for a league whose champion has a playoff place.
+pub const BID: f64 = 0.12;
+/// On the members' side for its results against theirs, a full share apart.
+pub const STRONG: f64 = 0.5;
+
+/// The miles a league's trips cost nothing at a level, and the miles past
+/// them that make the read's `far` 1: an FCS team flies, a Division III
+/// team rides a bus and is back in class on Monday.
+pub fn reach(d: Division) -> (f64, f64) {
+    match d {
+        Division::FBS => (600.0, 1200.0),
+        Division::FCS => (350.0, 900.0),
+        Division::D2 | Division::NAIA => (220.0, 550.0),
+        Division::D3 | Division::JUCO => (150.0, 400.0),
+    }
+}
+
+impl Fit {
+    fn both(&self) -> f64 {
+        1.0 - FAR * self.far + TIE * self.ties.min(3) as f64 - SIZE * self.size - BARS * self.bars
+    }
+
+    /// What the league is worth to the school, 1 a league of neighbours
+    /// like itself.
+    pub fn school(&self) -> f64 {
+        self.both() + if self.bid { BID } else { 0.0 }
+    }
+
+    /// How the league's members read the school.
+    pub fn members(&self) -> f64 {
+        self.both() + STRONG * self.strong
+    }
+}
+
+/// How a set of members fits a school at a level in a season; None when
+/// nobody else is in it.
+pub(crate) fn fit(
+    w: &World,
+    read: &Read,
+    p: usize,
+    members: &[usize],
+    d: Division,
+    name: &str,
+    season: i32,
+) -> Option<Fit> {
+    let m: Vec<usize> = members.iter().copied().filter(|&q| q != p).collect();
+    if m.is_empty() {
+        return None;
+    }
+    let n = m.len() as f64;
+    let mean = |f: &dyn Fn(usize) -> f64| m.iter().map(|&q| f(q)).sum::<f64>() / n;
+    let miles = mean(&|q| read.miles(p, q));
+    let (free, span) = reach(d);
+    let far = clamp((miles - free) / span, 0.0, FAR_MOST);
+    let me = &w.programs[p];
+    let ties = m.iter().filter(|&&q| read.know(p, q)).count() as u32;
+    let size = ((read.size[p] - mean(&|q| read.size[q])).abs() / std::f64::consts::LN_2 - 1.0).max(0.0);
+    // A school from another level brings its own bar with it only once it
+    // has the new level's (`levels::settle`).
+    let bars =
+        if me.division == d { (me.admissions_bar - mean(&|q| w.programs[q].admissions_bar)).abs() } else { 0.0 };
+    let strong = read.form[p] - mean(&|q| read.form[q]);
+    Some(Fit { miles, far, ties, size, bars, strong, bid: has_bid(d, name, m.len() + 1, season) })
+}
+
+/// Whether a league's champion has a place waiting in its level's playoffs.
+/// The SWAC's plays the MEAC's in the Celebration Bowl, a junior college
+/// league's for the final poll: neither league is short for having none.
+pub(crate) fn has_bid(d: Division, name: &str, members: usize, season: i32) -> bool {
+    match d {
+        Division::JUCO => members >= least(d),
+        Division::FCS if matches!(name, "SWAC" | "MEAC") => members >= least(d),
+        _ => crate::calendar::rules::automatic_bid(d, name, members, season),
+    }
+}
+
+/// The members a league needs: under them its champion loses its place in
+/// the playoffs (six at most levels, seven in Division III) or, among the
+/// junior colleges, there is hardly a league left to win.
+pub fn least(d: Division) -> usize {
+    match d {
+        Division::FBS => 8,
+        Division::D3 => 7,
+        Division::JUCO => 4,
+        _ => 6,
+    }
+}
+
+/// The most members a league holds (2026: the Big Sky and the CAA 13, the
+/// PSAC 15, the Heart 15, the PAC 12, Mississippi's 14).
+pub fn most(d: Division) -> usize {
+    match d {
+        Division::FCS => 13,
+        Division::D2 | Division::NAIA => 15,
+        Division::D3 => 12,
+        _ => 14,
+    }
+}
+
+/// The members past which a league minds one more: a round robin of ten is
+/// a full league season.
+pub const FULL: usize = 10;
+
+/// Whether a league's own kind takes in a school: the Black colleges'
+/// leagues, Mississippi's, the Pioneer League without scholarships.
+pub(crate) fn takes(w: &World, read: &Read, name: &str, d: Division, p: usize) -> bool {
+    if closed_league(name) || name.contains("Independent") {
+        return false;
+    }
+    let me = &w.programs[p];
+    // California's junior colleges play in the state's own leagues.
+    if me.division == Division::JUCO && w.states[me.state].code == "CA" {
+        return false;
+    }
+    match name {
+        "SWAC" | "MEAC" | "CIAA" | "SIAC" => read.black[p],
+        "MACCC" => w.states[me.state].code == "MS",
+        // A team that gives no scholarships: one just starting, or one
+        // that comes from Division III.
+        "PFL" => {
+            me.division == Division::D3
+                || (me.division == Division::FCS
+                    && (me.conference.contains("Independent")
+                        || crate::world::ncaa::aid(me, w.year) == crate::world::ncaa::Aid::None))
+        }
+        // No four-year college joins a junior college league.
+        _ => d != Division::JUCO || me.division == Division::JUCO,
+    }
+}
+
+/// Where a school plays next season: its level and league with the move it
+/// has announced.
+pub(crate) fn next_home(w: &World, p: usize) -> (Division, &str) {
+    let prog = &w.programs[p];
+    match w.realign.iter().find(|r| r.0 == p) {
+        Some(r) => {
+            let d = if w.finance.move_up.contains(&p) {
+                Division::FBS
+            } else {
+                w.lower.next_level(p).unwrap_or(prog.division)
+            };
+            (d, r.1.as_str())
+        }
+        None => (prog.division, prog.conference.as_str()),
+    }
+}
+
+/// Whether a school has announced its next home already.
+pub(crate) fn moving(w: &World, p: usize) -> bool {
+    w.realign.iter().any(|r| r.0 == p)
+}
+
+/// The leagues at a level as they will stand next season, by name: every
+/// program that plays then, with the moves already announced.
+pub(crate) fn standing(w: &World, d: Division, next: i32) -> Vec<(String, Vec<usize>)> {
+    let mut map: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (p, prog) in w.programs.iter().enumerate() {
+        if !prog.plays(next) {
+            continue;
+        }
+        let (at, conf) = next_home(w, p);
+        if at == d && !conf.contains("Independent") {
+            map.entry(conf).or_default().push(p);
+        }
+    }
+    map.into_iter().map(|(k, v)| (k.to_string(), v)).collect()
+}
+
+/// A league's members next season, with the moves already announced.
+pub(crate) fn members(w: &World, d: Division, name: &str, next: i32) -> Vec<usize> {
+    (0..w.programs.len()).filter(|&p| w.programs[p].plays(next) && next_home(w, p) == (d, name)).collect()
+}
+
+/// A stable key for a league's own draws (FNV-1a of its level and name).
+pub(crate) fn key(d: Division, name: &str) -> u64 {
+    let start = 0xcbf2_9ce4_8422_2325u64 ^ d as u64;
+    name.bytes().fold(start, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3))
+}
+
+/// The summer's round below the FBS, on 1 July with the money year and
+/// after the FBS leagues' own (`finance::realign`): from the top level
+/// down, so a league that loses a school looks for the next one now. What
+/// is announced takes effect next season.
+pub(crate) fn summer(w: &mut World, year: i32) {
+    students(w, year);
+    let read = Read::new(w);
+    levels::announced(w, year);
+    if year >= 2027 {
+        levels::to_fbs(w, year);
+    }
+    for d in LEVELS {
+        levels::climb(w, &read, d, year);
+        leagues::round(w, &read, d, year);
+    }
+    levels::step_down(w, &read, year);
+    warn_you(w, &read, year);
+}
+
+/// Your own school's next home, on your desk the day it is announced: the
+/// league and the level are the school's to pick, not its coach's.
+pub(crate) fn tell_you(w: &mut World, p: usize, text: &str, wait: Option<(i32, i32)>) {
+    use crate::world::yours::{self, From, Group, Letter, News, Weight};
+    if !at_yours(w, p) {
+        return;
+    }
+    let (d, conf) = next_home(w, p);
+    let was = w.programs[p].division;
+    let line = match (d == was, conf.contains("Independent")) {
+        (true, true) => "Your school will play as an independent next season".to_string(),
+        (true, false) => format!("Your school joins the {} next season", w.conference_name(conf)),
+        (false, _) => {
+            let way = if d < was { "up" } else { "down" };
+            format!("Your school moves {way} to {} next season", crate::world::program::division_era_name(d, w.year + 1))
+        }
+    };
+    let mut body = vec![text.to_string()];
+    if let Some((_, last)) = wait {
+        body.push(format!(
+            "Until {} we play without a postseason, so nobody here will ask you for one.",
+            last + 1
+        ));
+    }
+    body.push("Next season's schedule comes out in February with the new league in it.".to_string());
+    let key = format!("job:move:{}", w.year);
+    let news = News::new(w, key, Group::Job, line)
+        .note(text)
+        .about(2, p as u32)
+        .weight(Weight::Stop)
+        .letter(Letter { from: From::Boss, subject: String::new(), body });
+    yours::tell(w, news);
+    // Goals in a postseason that is now closed come off his list.
+    crate::world::folk::boss::hold_to_ban(w);
+}
+
+/// Whether you coach at this college today, in any job.
+fn at_yours(w: &World, p: usize) -> bool {
+    matches!(crate::world::folk::Team::seat(w), Some(crate::world::folk::Team::College(j)) if j == p)
+}
+
+/// The day your own school says football is over: the reasons, and what
+/// becomes of everyone. Your deal and your staff's end with the football
+/// year (`program::apply_history`), so you have the winter to find a job.
+pub(crate) fn tell_you_stop(w: &mut World, p: usize, stop: Option<&stops::Stop>) {
+    use crate::world::yours::{self, From, Group, Letter, News, Weight};
+    if !at_yours(w, p) {
+        return;
+    }
+    let closes = stop.is_some_and(|s| s.closes);
+    let line = if closes { "Your school closes after this school year" } else { "Your school drops football" };
+    let why = stop.map(|s| leagues::and_list(&s.why)).filter(|x| !x.is_empty());
+    let mut body = vec![match (closes, why) {
+        (true, Some(why)) => format!("The board has voted to close the school after this school year: {why}."),
+        (true, None) => "The board has voted to close the school after this school year.".to_string(),
+        (false, Some(why)) => format!("The board has voted to end football: {why}. This season was the last."),
+        (false, None) => "The board has voted to end football. This season was the last.".to_string(),
+    }];
+    body.push("Every player with seasons left can transfer now and play at once, and the class you had coming is free to sign elsewhere.".to_string());
+    body.push("You and your staff are paid through the winter. Your jobs end when the next football year begins in February, so look for one now.".to_string());
+    let news = News::new(w, format!("job:stop:{}", w.year), Group::Job, line)
+        .note(body[0].clone())
+        .about(2, p as u32)
+        .weight(Weight::Stop)
+        .letter(Letter { from: From::Boss, subject: String::new(), body });
+    yours::tell(w, news);
+}
+
+/// A game you had under contract is off: the other school dropped football.
+pub(crate) fn tell_you_off(w: &mut World, p: usize, years: &[i32]) {
+    use crate::world::yours::{self, From, Group, Letter, News, Weight};
+    let Some(first) = years.first() else { return };
+    let name = w.program_name(p).to_string();
+    let when = leagues::and_list(&years.iter().map(i32::to_string).collect::<Vec<_>>());
+    let line = format!("Your {first} game with {name} is off");
+    let body = vec![format!(
+        "{name} drops football, so our contract with them for {when} is void. The office fills the date with the rest of that schedule."
+    )];
+    let news = News::new(w, format!("off:{p}:{first}"), Group::Results, line)
+        .note(body[0].clone())
+        .weight(Weight::Letter)
+        .letter(Letter { from: From::Boss, subject: String::new(), body });
+    yours::tell(w, news);
+}
+
+/// The yearly chance from which your school's board has football on its
+/// table: about one program in ten.
+pub const WARN: f64 = 0.03;
+
+/// The summer's warning: when your own school is one of those that could
+/// stop, your boss says so and why, a season ahead.
+fn warn_you(w: &mut World, read: &Read, year: i32) {
+    use crate::world::folk::Team;
+    use crate::world::yours::{self, From, Group, Letter, News, Weight};
+    let Some(Team::College(p)) = Team::seat(w) else { return };
+    let lv = stops::Levels::new(w, year);
+    let Some(r) = stops::risk(w, read, &lv, p, year).filter(|r| r.total() >= WARN) else { return };
+    let why: Vec<String> = r.why.iter().take(2).map(|x| x.1.clone()).collect();
+    if why.is_empty() {
+        return;
+    }
+    let body = vec![
+        format!("The board has asked what football costs the school. What worries it: {}.", leagues::and_list(&why)),
+        "It looks again when the season is over. Most schools in our place play on, and a winning season is the best answer we can give.".to_string(),
+    ];
+    let news = News::new(w, format!("job:board:{year}"), Group::Job, "The board has football on its table")
+        .note(body[0].clone())
+        .about(2, p as u32)
+        .weight(Weight::Letter)
+        .letter(Letter { from: From::Boss, subject: String::new(), body });
+    yours::tell(w, news);
+}
+
+/// How far a college's students move in a year past its state's own young
+/// people: the end of the boom in births (the number of high school
+/// graduates falls 13% from 2025 to 2041; WICHE, "Knocking at the College
+/// Door", 2024), the pull of a big school over a small one for each
+/// doubling, and its own luck.
+pub const CLIFF: f64 = 0.006;
+pub const BIG_PULL: f64 = 0.004;
+pub const OWN_LUCK: f64 = 0.025;
+
+/// A year's change in the students of every college below the FBS: its
+/// state's young people, the end of the boom in births, the pull of bigger
+/// schools and its own luck. A small college whose numbers fall for years
+/// is the one that closes (`stops`).
+fn students(w: &mut World, year: i32) {
+    if w.lower.students.is_empty() {
+        w.lower.students = w.programs.iter().map(|p| p.enrollment).collect();
+    }
+    for p in 0..w.programs.len() {
+        let prog = &w.programs[p];
+        if prog.division == Division::FBS || prog.enrollment == 0 {
+            continue;
+        }
+        let young = crate::world::new_teams::school::young_change(prog.state);
+        let doublings = clamp((prog.enrollment as f64 / 2500.0).log2(), -3.0, 3.0);
+        let own = OWN_LUCK * draw_normal(w, 0x57DE, p as u64, year);
+        let step = young - CLIFF + BIG_PULL * doublings + own;
+        let now = (prog.enrollment as f64 * step.exp()).clamp(120.0, 80_000.0);
+        w.programs[p].enrollment = now.round() as u32;
+    }
+}
