@@ -89,7 +89,7 @@ screens.money = async (a) => {
   const sub = x.seat === "nfl" ? (x.own ? "Your club's published numbers, and the football budgets you spend. The owner keeps the rest of the books." : "What is published about the club: estimates, the stadium and the gate.")
     : x.seat === "college" ? (x.own ? "Football's lines of the athletic department's budget, and the department's report as it is published." : b.private ? "A private school: only the federal totals (EADA) are published." : "The athletic department's published report.")
     : x.own ? "Your program's money in full: the district's budget, the gate, the equipment budget you spend and the fundraisers you run." : "A high school's books aren't published.";
-  const actions = x.seat === "college" && x.own
+  const actions = x.seat === "college" && x.own && foIsHead()
     ? `<button class="st-btn small glass" data-act="mnfacility" ${b.asked || b.under_way ? "disabled" : ""} title="${b.under_way ? "A project is under way" : b.asked ? "You asked this year" : "Ask the athletic director for a new football building"}">${icon("ledger")} Ask for a building</button>`
     : "";
   const kicker = teamA(x.team) + (x.own ? ` · ${esc(x.today)}` : "");

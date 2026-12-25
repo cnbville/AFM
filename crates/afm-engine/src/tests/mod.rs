@@ -144,6 +144,7 @@ mod injury_ruling;
 mod install_meet;
 mod jan1;
 mod job_change;
+mod job_hunt;
 mod job_news;
 mod job_people;
 mod juco_moves;
