@@ -109,6 +109,9 @@ fn a_full_club_makes_a_place_for_a_clear_upgrade() {
     assert_eq!(pro::count(&w, t, Status::Roster), full, "the club is over its limit");
     assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(t));
     assert_ne!(w.people[last].pro.as_ref().unwrap().team, Some(t));
+    // A deal signed in camp stands on the new season's row, as next spring's
+    // extension will, so its note says it was in camp.
+    assert!(w.people[i].notes.last().unwrap().contains("(in camp, a test)"), "{:?}", w.people[i].notes.last());
     // Nobody makes way for a man no better than the last one there.
     let keep = pro::cut_scores(&w, t);
     assert_eq!(late::gives_way(&w, t, last, &keep), None);

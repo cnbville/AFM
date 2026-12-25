@@ -64,8 +64,15 @@ fn the_draft_comes_mostly_from_fbs() {
     // year (32 from 1994, and diversity picks from 2021).
     let drafts: std::collections::BTreeSet<i32> = picks.iter().map(|a| a.year).collect();
     assert_eq!(drafts.len(), 3);
-    let expected: usize =
-        drafts.iter().map(|&y| 7 * 32 + w.market.picks.comp.iter().filter(|c| c.year == y).count()).sum();
+    // Picks given up (a league office ruling, a supplemental draft choice)
+    // are never made.
+    let expected: usize = drafts
+        .iter()
+        .map(|&y| {
+            7 * 32 + w.market.picks.comp.iter().filter(|c| c.year == y).count()
+                - w.market.picks.forfeited.iter().filter(|f| f.0 == y).count()
+        })
+        .sum();
     assert_eq!(picks.len(), expected);
     let share = |d: Division| {
         picks.iter().filter(|a| w.programs[*a.colleges.last().unwrap()].division == d).count() as f64
@@ -537,7 +544,9 @@ fn clubs_scout_and_draft_from_their_own_boards() {
     // tag is replaced only by a long-term deal.
     for p in w.people.iter().filter(|p| p.pro.is_some()) {
         for pair in p.notes.windows(2) {
-            // Spring market deals, so both notes fall in one league year.
+            // Spring market deals, so both notes fall in one league year: a
+            // deal signed from camp on says so ("in camp, after a week to
+            // weigh it") and shares its age with next spring's extension.
             let spring = ["(after a week", "(the offer met", "(before free agency)", "(agreed in the tampering"]
                 .iter()
                 .any(|x| pair[0].contains(x));
