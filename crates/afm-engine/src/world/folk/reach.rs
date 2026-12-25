@@ -241,7 +241,7 @@ fn decision_ahead(w: &World, i: usize) -> Option<Date> {
     let p = &w.people[i];
     let today = w.today;
     if p.cal.commit.is_some() {
-        let season = p.class_of - 1;
+        let season = services::signing_season(w, p);
         let february = Date::nth_weekday(season + 1, 2, Weekday::Wed, 1);
         return crate::calendar::anchors::early_signing(season).into_iter().chain([february]).find(|&d| d >= today);
     }

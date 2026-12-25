@@ -19,7 +19,9 @@ use super::roster_fit;
 use super::rules::{FirstDownStop, Overtime, Rules};
 use super::scrimmage::{self, DSlot, Drill, KeepSnap, Snap, SnapResult};
 use super::sideline;
-use super::sim::{ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes};
+use super::sim::{
+    ClockRun, Conditions, Crew, Foul, FoulKind, Frame, Injury, InjuryKind, LooseEnd, Mood, Notes, TACKLE_DOWN,
+};
 use super::standing::{Excuse, Standing};
 use super::stats::*;
 use super::tables;
@@ -176,6 +178,17 @@ const BALL_SPOTTED: f64 = 7.0;
 /// 64.2 with it) and no snap-to-snap data says otherwise. Proposed, not
 /// confirmed.
 const NFL_WHISTLE: f64 = 1.3;
+/// The same after an NFL kick, on the kicks' own clock: field goals 3.93 s
+/// (real 3.98), returned kickoffs 5.85 (5.97) and punts 9.0 (9.4), nflverse
+/// 2025-26. Proposed, not confirmed.
+const KICK_WHISTLE: f64 = 0.8;
+
+/// A typical man's chance to false start on a snap, before the noise, the
+/// crew, tiredness and the calls (`Game::false_start_chance`). It was
+/// 0.00162 until his typical man was the league's own (`Crew::standard`),
+/// which took NFL false starts from 1.09 to 1.25 a team game (real 1.13).
+/// Proposed, not confirmed.
+const FALSE_START: f64 = 0.00147;
 
 /// A man's game-to-game form, rating points of sd at Consistency 10 (minor
 /// bug 287; proposed, not confirmed).
@@ -2214,7 +2227,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     // The field this game is played on (the other leagues' books, X7).
     let _field = FieldGuard::set(setup.rules.code.field);
     let mut rng = Rng::new(((setup.seed >> 32) as u32) ^ (setup.seed as u32) ^ 0x9E37_79B9);
-    let crew = Crew::draw(&mut rng);
+    let mut crew = Crew::draw(&mut rng);
+    if let [Some(a), Some(b)] = [setup.home, setup.away].map(|t| t.league.as_ref().and_then(|l| l.discipline())) {
+        crew.standard = 0.5 * (a + b);
+    }
     let t = setup.rules.timeouts;
     let mut sides =
         [Side::new(setup.home, setup.two_way_margin[0], t), Side::new(setup.away, setup.two_way_margin[1], t)];
@@ -3043,7 +3059,7 @@ impl<'a> Game<'a> {
             (on.first().copied(), on.into_iter().skip(1).take(5).collect())
         };
         let ret = ret.filter(|&i| i < ps.len()).map_or(MID, |i| ps[i].tend.get(Tend::ReturnRisk));
-        let norm = super::rules::trait_norm(self.s.rules.level, Attr::Discipline);
+        let norm = self.crew.typical(self.s.rules.level);
         let disc = if front.is_empty() {
             norm
         } else {
@@ -3521,6 +3537,19 @@ impl<'a> Game<'a> {
                     s.timeouts = s.timeouts.min(1);
                 }
             }
+        }
+    }
+
+    /// The clock stops on the official's signal, a beat after a dead ball,
+    /// never on a quarter's last second.
+    fn signal(&mut self, secs: f64) {
+        self.tick(secs.min((self.clock - 1.0).max(0.0)));
+    }
+
+    /// The signal that stops the clock after a kick (`KICK_WHISTLE`).
+    fn kick_signal(&mut self) {
+        if self.rules().level == Level::NFL {
+            self.signal(KICK_WHISTLE);
         }
     }
 
@@ -4158,9 +4187,11 @@ impl<'a> Game<'a> {
         r.tend = kr.notes.tend;
         r.tend.start = Some(kr.spot);
         r.call = if onside { "onside kick".into() } else { "kickoff".into() };
-        let elapsed = if kr.returned || onside { kr.duration } else { 0.0 };
         if self.clock > 0.0 && !(self.ot && !self.ot_timed()) {
-            self.tick_play(elapsed);
+            self.tick_play(kr.duration);
+            if kr.returned && !onside {
+                self.kick_signal();
+            }
         }
         self.running = false;
         self.after_turnover = false;
@@ -5122,7 +5153,7 @@ impl<'a> Game<'a> {
             protect_on.iter().map(|&i| ps[i].id).chain([ps[h].id, ps[k].id]).collect(),
             rush_on.iter().chain(&back).map(|&i| opp.team.players[i].id).collect(),
         ];
-        r.duration = 3.0;
+        r.duration = kicking::place_time(dist);
         // A blocked kick is a live ball (engine gaps item 12): everyone
         // where the rush left him, in the kicking team's frame.
         let mut live = None;
@@ -5257,6 +5288,7 @@ impl<'a> Game<'a> {
         let d = 1 - team;
         self.blocked_notes(team, &mut b, &mut r);
         self.tick_play(r.duration);
+        self.kick_signal();
         self.running = false;
         let below = self.below_nfl();
         let over = |me: &mut Self, mut r: PlayRecord, x_r: f64, why: &str| {
@@ -6536,6 +6568,7 @@ impl<'a> Game<'a> {
         }
         let good = fg.made;
         self.tick_play(r.duration);
+        self.kick_signal();
         self.running = false;
         if good {
             // Four points from long range (NFL Europe from 50 yards, the UFL
@@ -6659,8 +6692,9 @@ impl<'a> Game<'a> {
         r.kick_good = fg.made;
         r.kick_pressure = pressure;
         r.why = fg.why;
-        r.duration = 3.0;
+        r.duration = kicking::place_time(dist);
         self.tick_play(r.duration);
+        self.kick_signal();
         self.running = false;
         if fg.made {
             self.add_points(o, 3);
@@ -7213,6 +7247,7 @@ impl<'a> Game<'a> {
             return;
         }
         self.tick_play(kr.duration);
+        self.kick_signal();
         self.running = false;
         let flag = match pre {
             PuntFlag::Ret(flag) => flag,
@@ -7787,8 +7822,8 @@ impl<'a> Game<'a> {
         let level = self.s.rules.level;
         let talk = self.sides[o].pulse[i].focus20();
         let conc = (p.trait20(Attr::Concentration, level) + talk).clamp(1.0, 20.0);
-        let focus = 0.6 * (p.trait20(Attr::Discipline, level) + talk).clamp(1.0, 20.0) + 0.4 * conc;
-        0.00162
+        let focus = 0.6 * (self.crew.discipline(p, level) + talk).clamp(1.0, 20.0) + 0.4 * conc;
+        FALSE_START
             * (1.6 - focus / 15.0).max(0.3)
             * (1.0 + 0.32 * crowd * clamp(1.5 - 0.05 * conc, 0.5, 1.5))
             * crew
@@ -7849,7 +7884,7 @@ impl<'a> Game<'a> {
         // and a hard count now targets them, so 0.00172 kept the league's
         // offside where it was; 0.00172 before EG5, when jumps ran 12% short
         // of real on the first three downs; proposed, not confirmed.)
-        let disc = (p.trait20(Attr::Discipline, level) + self.sides[d].pulse[i].focus20()).clamp(1.0, 20.0);
+        let disc = (self.crew.discipline(p, level) + self.sides[d].pulse[i].focus20()).clamp(1.0, 20.0);
         0.00182 * (1.6 - disc / 15.0).max(0.3) * jump * hard * guess * def_crew
     }
 
@@ -9503,7 +9538,17 @@ impl<'a> Game<'a> {
         // on this play and that ends a half, the play is worth only its
         // points, and a foul's yards are worth something only with the
         // untimed down the book gives for it.
-        let ends = self.ends_period(res.duration);
+        // The ball is live until the man with it is down: a play the whistle
+        // stops the clock on runs until then (`TACKLE_DOWN`). A play that
+        // leaves the clock running has the time in the seconds to the next
+        // snap already.
+        let held = !matches!(res.result, R::Incomplete | R::Spike | R::Kneel)
+            && !res.out_of_bounds
+            && !res.touchdown
+            && !res.defense_td;
+        let down_s = if held { TACKLE_DOWN } else { 0.0 };
+        let whistle = res.turnover || res.safety || !res.notes.fouls.is_empty();
+        let ends = self.ends_period(res.duration + if whistle { down_s } else { 0.0 });
         let half_over = ends == Some(true);
         let book = self.rules().period_end();
         // Each level's book marks the fouls off (engine gaps lane EG5,
@@ -9747,8 +9792,14 @@ impl<'a> Game<'a> {
         // Clock: the play, then whether it keeps running.
         let clock_running_at_snap = self.running;
         let _ = clock_running_at_snap;
-        let dur = res.duration;
-        self.tick_play(dur);
+        // The whistle stops it on a turnover, a safety, a flag taken and a
+        // last down that comes up short.
+        let settled = accepted_pen || turnover || safety;
+        let failed = !settled && !scored_td && self.down >= self.rules().downs() && new_x - los < self.togo;
+        if settled || failed {
+            r.duration += down_s;
+        }
+        self.tick_play(r.duration);
         // An untimed down (engine gaps item 22): an accepted foul on the
         // period's last timed down that the book extends it for, or a
         // double foul, when the down goes on (no score, no change of the
@@ -9786,8 +9837,8 @@ impl<'a> Game<'a> {
         // is dead (minor bug 254). It never takes a quarter's last second:
         // in the final minutes the replay official puts back time the
         // clock ran after a dead ball.
-        if stop && nfl {
-            self.tick(NFL_WHISTLE.min((self.clock - 1.0).max(0.0)));
+        if nfl && (stop || failed) {
+            self.signal(NFL_WHISTLE);
         }
         let play_stops = matches!(res.result, R::Incomplete | R::Spike) || (res.out_of_bounds && !nfl);
         if accepted_pen && !late && !play_stops {
@@ -10068,14 +10119,18 @@ impl<'a> Game<'a> {
         if first_down {
             self.down = 1;
             self.togo = 10.0f64.min(goal() - self.x);
-            // The clock stops to set the chains and starts again on the
-            // ready signal.
+            // The clock stops to set the chains, once he is down, and starts
+            // again on the ready signal (a mercy clock runs on, below).
             let chains = match self.rules().first_down_stop {
                 FirstDownStop::Always => true,
                 FirstDownStop::LastTwoMinutes => self.half_left() <= 120.0,
                 FirstDownStop::Never => false,
             };
             if chains && !stop {
+                if !self.mercy_running() {
+                    r.duration += down_s;
+                    self.tick(down_s);
+                }
                 stop = true;
                 ready = Some(BALL_SPOTTED);
             }
@@ -11678,7 +11733,7 @@ pub(crate) fn one_kickoff(setup: &GameSetup, from: f64) -> PlayRecord {
 #[cfg(test)]
 pub(crate) fn touchdown_try(setup: &GameSetup, two: bool, flags: f64) -> (Vec<PlayRecord>, [i32; 2], f64) {
     let mut g = bare_game(setup, setup.home, setup.away, 98.0, setup.seed);
-    g.crew = Crew { holding: flags, pass_interference: flags, pre_snap: flags, personal: flags };
+    g.crew = Crew { holding: flags, pass_interference: flags, pre_snap: flags, personal: flags, standard: 0.0 };
     g.quarter = 2;
     g.clock = 600.0;
     g.stats.quarters = vec![[0, 0]; 2];
@@ -11707,7 +11762,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         damp: (0.0, 0),
         sides: [Side::new(off, 99.0, 3), Side::new(def, 99.0, 3)],
         rng: Rng::new(seed as u32),
-        crew: Crew { holding: 1.0, pass_interference: 1.0, pre_snap: 0.0, personal: 1.0 },
+        crew: Crew { holding: 1.0, pass_interference: 1.0, pre_snap: 0.0, personal: 1.0, standard: 0.0 },
         stats: GameStats { level: Some(setup.rules.level), ..Default::default() },
         res: GameResult::default(),
         quarter: 1,
