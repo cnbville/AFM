@@ -46,7 +46,7 @@ use crate::world::{Stage, World};
 /// How many days staffs call an entrant on what everyone can see of him.
 /// After them only a staff that has watched him is still after him. The
 /// first men in decide on their third day.
-pub(super) const CALL_DAYS: i32 = 3;
+pub(crate) const CALL_DAYS: i32 = 3;
 
 /// How far a full season as a starter may read from what a man is, in rating
 /// points: half his play in it is his form that year.
@@ -422,4 +422,28 @@ pub(crate) fn men(w: &World) -> Vec<crate::debug::PortalMan> {
                 .collect(),
         })
         .collect()
+}
+
+/// Tests: what program `j`'s staff has on entrant `id`: its grade and who
+/// watched him.
+#[cfg(test)]
+pub(crate) fn watched(w: &World, j: usize, id: u32) -> Option<(f64, Vec<u32>)> {
+    let v = w.portal_market.as_ref()?.files.get(j)?;
+    let f = &v[v.binary_search_by_key(&id, |f| f.id).ok()?];
+    Some((f.grade as f64, [Some(f.first), f.second].into_iter().flatten().map(|x| x.0).collect()))
+}
+
+/// Tests: another grade of entrant `id` at program `j`.
+#[cfg(test)]
+pub(crate) fn regrade(w: &mut World, j: usize, id: u32, grade: f64) {
+    let v = &mut w.portal_market.as_mut().unwrap().files[j];
+    let x = v.binary_search_by_key(&id, |f| f.id).unwrap();
+    v[x].grade = grade as f32;
+}
+
+/// Tests: the market as a save from before this file holds it.
+#[cfg(test)]
+pub(crate) fn forget(w: &mut World) {
+    let mk = w.portal_market.as_mut().unwrap();
+    (mk.files, mk.form) = (Vec::new(), Vec::new());
 }

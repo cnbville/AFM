@@ -239,6 +239,7 @@ mod playing_time_grade;
 mod playoff_pay;
 mod polls;
 mod portal_day;
+mod portal_files;
 mod portal_landings;
 mod portal_recruiting;
 mod portal_talks;
