@@ -255,6 +255,7 @@ pub fn delay_text(minutes: u32, finish: Finish) -> String {
         (m, Finish::SameDay) => format!(", {m} min lightning delay"),
         (_, Finish::NextDay) => ", stopped by lightning and finished the next day".to_string(),
         (_, Finish::Called) => ", ended early by lightning".to_string(),
+        (_, Finish::NoContest) => ", stopped for good by lightning".to_string(),
     }
 }
 
@@ -400,6 +401,16 @@ fn leagues<'a>(w: &World, cs: &'a CollegeSeason) -> Cow<'a, [(Division, String)]
         .collect()
 }
 
+/// What a storm did to a game, for its row.
+fn storm_tag(s: super::storms::Storm, off: bool) -> String {
+    if off { format!("No contest, {}", super::storms::name(s.why)) } else { s.note() }
+}
+
+/// A game lightning stopped for the night.
+fn begun_tag(night: Date, played: bool) -> String {
+    format!("{} from {}, lightning", if played { "Finished" } else { "Resumes" }, crate::calendar::day_text(night))
+}
+
 fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> SeasonPage {
     let year = cs.year;
     let me = &w.programs[p];
@@ -454,6 +465,15 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
         }
         if g.kind == GameKind::ConferenceTitle {
             tags.push("Title game".to_string());
+        }
+        if let Some(s) = g.storm {
+            tags.push(storm_tag(s, g.played.is_some_and(|x| x.cancelled)));
+        }
+        if let Some((night, _)) = g.begun {
+            tags.push(begun_tag(night, g.played.is_some()));
+        }
+        if g.played.is_some_and(|x| x.finish == Finish::NoContest) {
+            tags.push("No contest, lightning".to_string());
         }
         let riv = g.rivalry.and_then(|r| crate::calendar::data::RIVALRIES.get(r));
         let name = super::postseason::billing(w, cs, g).0.or_else(|| riv.map(|r| r.name_in(year).to_string()));
@@ -703,6 +723,12 @@ fn nfl_page(w: &World, s: &NflSeason, t: usize) -> SeasonPage {
         if nfl_prime(window) {
             tags.push("Prime time".to_string());
         }
+        if let Some(x) = sl.storm {
+            tags.push(match &sl.site {
+                Some(town) => format!("Moved to {town}, {}", super::storms::name(x.why)),
+                None => x.note(),
+            });
+        }
         let neutral = sl.site.is_some();
         let weather = sl.played.then(|| {
             let v = super::pro::games::venue(w, h, a, sl.at, neutral, 0.0);
@@ -943,6 +969,8 @@ fn playoff_row(
         _ => 4,
     };
     let (h, a) = if home { (t, opp) } else { (opp, t) };
+    let mut tags = vec!["Playoffs".to_string(), round.to_string()];
+    tags.extend(s.round_storms.iter().find(|x| (x.0, x.1) == (r, h)).map(|x| x.2.note()));
     let tv = super::broadcast::nfl(&super::broadcast::NflGame {
         year,
         date,
@@ -963,7 +991,7 @@ fn playoff_row(
         neutral: r >= 4,
         opp,
         league: false,
-        tags: vec!["Playoffs".to_string(), round.to_string()],
+        tags,
         name: (r >= 4).then(|| "Super Bowl".to_string()),
         trophy: None,
         rivalry: None,
@@ -1196,6 +1224,7 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
                 Some(i) => format!("Round {}", i + 1),
                 None => "Playoffs".to_string(),
             });
+            tags.extend(st.moved.iter().find(|x| Some(x.0 as usize) == r).map(|x| x.1.note()));
         }
         let ki = k.unwrap_or(weeks.len());
         let played = score.is_some() || won.is_some();
@@ -1229,7 +1258,7 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
                     Some(x) => (x.stats.delay(), x.stats.finish()),
                     None => {
                         let away = if home { opp } else { h };
-                        let sky = super::hs_year::hs_sky(w, [host, away], &wx, 0.0, date, neutral);
+                        let sky = super::hs_year::hs_sky(w, [host, away], &wx, 0.0, date, neutral, playoff);
                         // Whether they agreed to end it isn't kept.
                         let next = if sky.suspended() { Finish::NextDay } else { Finish::SameDay };
                         (sky.delay(), next)
@@ -1247,17 +1276,42 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
             why: Vec::new(),
         }
     };
+    let storms = w.hs_storms(h);
     for f in w.hs_fixtures(h) {
-        let k = weeks.iter().position(|&d| d == f.date);
         let home = f.home == h;
         let opp = if home { f.away } else { f.home };
-        games.push(row(f.date, opp, home, k, last));
+        let mut g = row(f.date, opp, home, Some(f.week), last);
+        let its = |x: &super::hs_year::Later| {
+            x.week as usize == f.week && [x.home as usize, x.away as usize] == [f.home, f.away]
+        };
+        if let Some((from, x)) = storms.iter().find(|x| its(&x.1)) {
+            let done = g.score.is_some() || g.won.is_some();
+            g.tags.extend(x.why.map(|why| super::storms::Storm { from: *from, why }.note()));
+            g.tags.extend(x.begun.map(|night| begun_tag(night, done)));
+        }
+        games.push(g);
         last = Some(f.date);
+    }
+    // The games a storm called off, on the day they were due.
+    for &(from, x) in storms.iter().filter(|x| x.1.on.is_none()) {
+        let (host, visitor) = (x.home as usize, x.away as usize);
+        let home = host == h;
+        let k = weeks.iter().position(|&d| d == from);
+        let mut g = row(from, if home { visitor } else { host }, home, k, None);
+        g.tags.push(match x.why {
+            Some(why) => storm_tag(super::storms::Storm { from, why }, true),
+            None => "No contest, lightning".to_string(),
+        });
+        games.push(PageGame { cancelled: true, crowd: 0, weather: None, ..g });
     }
     // The playoffs: your school's games as kept, and every school's games
     // as the brackets played them.
     let reg_end = weeks.last().copied().unwrap_or(st.start);
     for x in seat_games.iter().filter(|x| x.date > reg_end) {
+        // A last regular game a storm moved past the last Friday.
+        if games.iter().any(|g| g.date == x.date) {
+            continue;
+        }
         let home = x.teams[0] == h;
         let opp = if home { x.teams[1] } else { x.teams[0] };
         games.push(row(x.date, opp, home, None, last));

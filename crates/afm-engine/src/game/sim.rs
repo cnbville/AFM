@@ -110,12 +110,30 @@ pub struct Conditions {
     pub cold_unused: f64,
     /// 0-1, on a snap: legs still stiff from a lightning delay
     /// (`flow::STIFF_SNAPS`); they strain more.
-    #[serde(default, skip_serializing_if = "limber")]
+    #[serde(default, skip_serializing_if = "none")]
     pub stiff: f64,
+    /// 0-1: how much of the rain is still in the field, and on the ball,
+    /// once it has stopped (`flow::DAMP_GRASS`); 0 on a dry field and while
+    /// it still falls.
+    #[serde(default, skip_serializing_if = "none")]
+    pub soaked: f64,
 }
 
-fn limber(stiff: &f64) -> bool {
-    *stiff == 0.0
+fn none(x: &f64) -> bool {
+    *x == 0.0
+}
+
+impl Conditions {
+    /// How wet the ball plays, 0-1: all of it in rain or snow, what the
+    /// field still holds after.
+    pub fn wet(&self) -> f64 {
+        if self.rain || self.snow { 1.0 } else { self.soaked }
+    }
+
+    /// `x`, a multiplier for a ball in the rain, on this ball.
+    pub fn wet_times(&self, x: f64) -> f64 {
+        if self.rain || self.snow { x } else { 1.0 + (x - 1.0) * self.soaked }
+    }
 }
 
 impl Default for Conditions {
@@ -131,6 +149,7 @@ impl Default for Conditions {
             crowd: 0.6,
             cold_unused: 0.0,
             stiff: 0.0,
+            soaked: 0.0,
         }
     }
 }
@@ -5212,7 +5231,7 @@ impl<'a> Sim<'a> {
         // catch he hasn't tucked away yet comes out more easily.
         let carry_typ =
             super::synthetic::typical_starter(self.level, crate::positions::Position::RB, Attr::BallSecurity);
-        let rain = (if self.cond.rain || self.cond.snow { 1.35 } else { 1.0 }) * (1.0 + 0.3 * self.cond.cold_unused);
+        let rain = self.cond.wet_times(1.35) * (1.0 + 0.3 * self.cond.cold_unused);
         // Going for the strip (tendencies): the punch-out.
         let strip = (1.0 + 1.15 * self.lean(i, Tend::Strip)).max(0.1);
         // Both men in the hit can be hurt (engine gaps item 1), before the

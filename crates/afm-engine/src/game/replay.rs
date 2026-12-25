@@ -98,6 +98,7 @@ impl ReplaySetup {
             Some(c) => {
                 let mut c = c.clone();
                 c.settings.stop = StopMode::Off;
+                c.through = true;
                 c.take_next = false;
                 c.record_from = 0;
                 c.pending = None;

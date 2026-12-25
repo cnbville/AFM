@@ -22,6 +22,7 @@ Who changes FBS conference after 2026, what the networks pay for a school, and w
 
 - Are the real future schedules in the game? Yes, every opponent the FBS schools had published by 25 December 2026: the whole 2026 season, and from 2027 to 2037 what is out so far ("Published schedules" below). The dates are the world's own.
 - Who does a school play in its league? The opponents its league plays every year, then the ones it has waited longest for, so no pair waits longer than the rotation needs ("League schedules" below). Before 2026-12-23 the open games were drawn at random each year.
+- What if a storm is due? The game moves a day or two, to an open Saturday, or is a no contest ([clock.md](clock.md), "Games the weather moves"; `world/storms.rs`, over main 2bfe026 on 2026-12-25).
 
 ## League rules by year (`world/league_rules.rs`)
 

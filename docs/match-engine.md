@@ -7182,7 +7182,7 @@ Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Fo
 
 **The cause.** A game's weather was one draw at the kickoff, kept for the whole game (`GameSetup::cond`), and nothing in the engine could change it. Lightning only wrote a number of minutes on a college game's record. "About 55% chance of rain in a 3-hour window" was played as rain on every snap.
 
-**What was built** (`calendar/sky.rs`; `game/flow.rs`, `sky_turns`, `lightning_delay`, `agree_to_end`; how it works in `docs/reference/how-it-works/match-engine.md`, "Weather that changes during a game"). Every size is proposed, not confirmed.
+**What was built** (`calendar/sky.rs`; `game/flow.rs`, `sky_turns`, `lightning_delay`, `stopped_for_good`, `field_dries`; how it works in `docs/reference/how-it-works/match-engine.md`, "Weather that changes during a game"). Every size is proposed, not confirmed.
 
 **What it measures** (`sky::tests`: 44,928 games a level in 24 states over 24 seasons, September to November):
 
@@ -7197,3 +7197,5 @@ Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Fo
 Real delays: Holle and Flanagan's count of 136 games changed by lightning in 2010-2015, and their conference poster (about 66 delays during games, 34 late starts, 12 at halftime, 18 never restarted), both read through search results, not in full. The rules: NCAA lightning guideline and rule 3-3-3, NFHS guidelines (October 2024) and rule 3-1-4 as the Ohio and Arizona associations quote it.
 
 **Games whose weather holds play as before.** The turns are drawn from their own keys, and a game without one takes no new path in the engine: weather due after the final whistle leaves every play the same (`tests/game_sky.rs`).
+
+**The wet field, the night and the no contest** (2026-12-25, the weather that moves games): rain leaves the ball wet for about an hour and a half on grass and 20 minutes on turf; a game nobody can come back for stands from halftime on or is a no contest; the early end is yours to say in your own game; the result is filed the day the game ends. Real cases behind the rules: Kentucky and Southern Mississippi 2024 (a final at 31-0 in the third quarter), Guilford and Huntingdon 2018 and the 2018 First Responder Bowl (no contests), Akron at Nebraska 2018 (the visitor couldn't stay). The sizes are proposed, not confirmed.
