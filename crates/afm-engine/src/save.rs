@@ -378,6 +378,10 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     crate::world::staff::deals::into_year_money(&mut w);
     // Ground's areas come from the shared table, never the file.
     crate::world::ground::areas::place_schools(&mut w.high_schools);
+    // The chain reaction (Ground GR21): each school's start and its name at
+    // the build, here and not in the game's own load, so that a world a tool
+    // plays on keeps its names too.
+    crate::world::high_school::chain_after_load(&mut w);
     // A file from before the contract books (update 2, lane 6): fill them.
     crate::world::deals::ensure(&mut w);
     // A file from before lane 18: real junior posts and high school

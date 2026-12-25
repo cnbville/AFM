@@ -208,6 +208,24 @@ fn an_older_save_gets_its_starts_and_loads_without_the_chain() {
     assert!(rule.move_exempt);
 }
 
+/// Every read of a world file fills the names of an older one, a tool's too:
+/// a world played on without them lost every big name in a few Junes.
+#[test]
+fn reading_an_older_world_file_keeps_its_names() {
+    let mut w = world();
+    for h in w.high_schools.iter_mut() {
+        (h.chain.built, h.chain.standing) = (0.0, 0.0);
+    }
+    let f = std::env::temp_dir().join(format!("afm-chain-{}.afmworld", std::process::id()));
+    crate::save::write_world(&w, &f, "test", "", None).unwrap();
+    let r = crate::save::read_world(&f).unwrap();
+    std::fs::remove_file(&f).ok();
+    assert!(r.high_schools.iter().any(|h| h.chain.built >= 0.75), "the state's big names");
+    for h in &r.high_schools {
+        assert_eq!((h.chain.built, h.chain.standing), (h.chain.start, h.chain.start), "{}", h.name);
+    }
+}
+
 /// A season of `wins` in 10 games, with its playoff wins and a title.
 fn season(year: i32, wins: u32, playoff_wins: u8, title: bool) -> HsSeason {
     serde_json::from_value(serde_json::json!({

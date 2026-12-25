@@ -2180,8 +2180,6 @@ impl World {
         super::dev_gap::after_load(self);
         // A file from before the one class rank reads its classes again.
         super::class_rank::after_load(self);
-        // The chain reaction (Ground GR21): each school's start.
-        super::high_school::chain_after_load(self);
         self.fill_final_build_fields();
         // Faces (F3, F4): looks numbers and the Asian groups for an older file.
         self.faces_after_load();
