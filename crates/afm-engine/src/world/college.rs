@@ -447,7 +447,7 @@ pub(crate) fn projected_strength(w: &World, prog: usize) -> f64 {
     let (mut sum, mut n) = (0.0, 0.0);
     for (pos, mut v) in by_pos {
         v.sort_by(|a, b| b.total_cmp(a));
-        for x in v.into_iter().take(crate::league::depth_slots(pos).starters) {
+        for x in v.into_iter().take(p.installed.places(pos).starters) {
             sum += x;
             n += 1.0;
         }
@@ -809,7 +809,7 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             // Then the best of the rest, only while the position is short.
             rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
             for (pos, _, id) in rest {
-                if able[pos.index()] < season::two_deep(pos) {
+                if able[pos.index()] < season::two_deep(pos, prog.installed.places(pos)) {
                     able[pos.index()] += 1;
                 } else {
                     held.push(id);

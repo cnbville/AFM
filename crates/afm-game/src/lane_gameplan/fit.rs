@@ -12,10 +12,11 @@ use afm_engine::world::coach::Role;
 use afm_engine::world::folk::staffing;
 use afm_engine::world::front_office::college::{self as desk, Standing};
 use afm_engine::world::scouting::{self as sc, board};
-use afm_engine::world::systems::{FRONTS, OFFENSES, SHELLS};
+use afm_engine::world::systems::{FRONTS, Kind, OFFENSES, SHELLS};
 use afm_engine::world::{Person, World};
 use serde_json::{Value, json};
 
+use super::identity::{best, best_offense};
 use super::{coach_link, lvl};
 use crate::Reply;
 use crate::reads::{self, Read};
@@ -40,11 +41,6 @@ fn tick(score: f64) -> &'static str {
     } else {
         "no"
     }
-}
-
-fn best(know: &[f64; 11], r: std::ops::Range<usize>) -> usize {
-    let s = r.start;
-    r.max_by(|&a, &b| know[a].total_cmp(&know[b])).unwrap_or(s)
 }
 
 /// Coordinator candidates for a role (`oc` or `dc`) with their fit.
@@ -108,10 +104,10 @@ pub(super) fn staff(w: &World, a: &Value) -> Reply {
                 n += 1.0;
             };
             let calls = if offense {
-                let o = OFFENSES[best(&know, 0..5)];
+                let o = OFFENSES[best_offense(w, Some(c.coach), &know)];
                 if let Some(s) = g.system.to {
                     let i = OFFENSES.iter().position(|&x| x == s).unwrap_or(3);
-                    add("System", know[i], format!("calls the {}", OFFENSES[best(&know, 0..5)].name()));
+                    add("System", know[Kind::Offense.slot(i)], format!("calls the {}", o.name()));
                 }
                 if let Some(r) = g.run.to {
                     // At your level, with his aggressiveness as your staff
@@ -135,11 +131,11 @@ pub(super) fn staff(w: &World, a: &Value) -> Reply {
                 }
                 format!("{} offense", o.name())
             } else {
-                let f = best(&know, 5..7) - 5;
-                let s = best(&know, 7..11) - 7;
+                let f = best(&know, Kind::Front);
+                let s = best(&know, Kind::Shell);
                 if let Some(b) = g.front.to {
                     let i = FRONTS.iter().position(|&x| x == b.front()).unwrap_or(0);
-                    add("Front", know[5 + i], format!("runs a {}", if f == 0 { "4-3" } else { "3-4" }));
+                    add("Front", know[Kind::Front.slot(i)], format!("runs a {}", if f == 0 { "4-3" } else { "3-4" }));
                 }
                 if let Some(m) = g.man.to {
                     let own = guide::habit_man(SHELLS[s]);
