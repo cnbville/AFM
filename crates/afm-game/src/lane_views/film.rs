@@ -23,6 +23,8 @@ use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::geom::WIDTH;
+use afm_engine::game::option::{Duty, OptionRead, ReadMan};
+use afm_engine::game::playbook::{self, RunConcept};
 use afm_engine::game::pose::{Act, BallMode, NONE, Pose};
 use afm_engine::game::sim::Frame;
 use afm_engine::game::stats::{self, GameStats, KICK_PUNT_FLAG, PlayRecord, PlayType};
@@ -397,6 +399,8 @@ impl Film {
                     "why": with_names(&r.why, |id| self.bodies.get(&id).map(|b| b.name.clone())),
                     "call": r.call,
                     "defcall": r.defense_call,
+                    // The option as he read it (option offense lane OP3).
+                    "read": r.option.as_ref().map(|o| o.words(&name)),
                     "personnel": r.personnel,
                     "score": r.score,
                     "film": true,
@@ -1552,6 +1556,34 @@ impl Film {
         out
     }
 
+    /// The option on the field (option offense lane OP3): each man read, what
+    /// he took, what the quarterback did, when, and whether it was right.
+    fn option_json(&self, r: &PlayRecord, o: &OptionRead) -> Value {
+        let man = |m: &ReadMan, k: usize| {
+            json!({
+                "id": self.body_on(m.id, 1 - r.offense.min(1)),
+                "k": k,
+                "took": match m.took {
+                    Duty::Dive if o.play == RunConcept::ZoneRead => "the back",
+                    Duty::Dive => "the dive",
+                    Duty::Keeper => "the quarterback",
+                    Duty::Pitch => "the pitch",
+                },
+                "did": m.did.name(),
+                "right": m.right,
+                "t": r2(m.at as f64),
+            })
+        };
+        let first = o.first.iter().map(|m| man(m, 1));
+        let second = o.second.iter().map(|m| man(m, 2));
+        json!({
+            "order": o.order.map(|x| x.name()),
+            "went": o.went.name(),
+            "right": o.right(),
+            "reads": first.chain(second).collect::<Vec<_>>(),
+        })
+    }
+
     fn clip_json(&self, r: &PlayRecord, mut clip: Clip) -> Value {
         // Which way the clip's team attacks: home goes right in the first
         // and third quarters and in overtime, left in the second and fourth.
@@ -1636,6 +1668,7 @@ impl Film {
             },
             "flags": flags,
             "grades": grades,
+            "option": r.option.as_ref().map(|o| self.option_json(r, o)),
         })
     }
 
@@ -1874,7 +1907,7 @@ fn tags(r: &PlayRecord) -> Value {
     let sets = ["doubles", "trips", "bunch", "empty", "stack", "wing", "twins", "ace", "i-form", "wishbone", "spread"];
     let set = words.iter().find(|w| sets.contains(w)).copied().unwrap_or("");
     let play = match call.split_once(", ") {
-        Some((_, p)) => p.to_string(),
+        Some((_, p)) => playbook::play_in(p).to_string(),
         None => {
             let idx = words.iter().position(|w| sets.contains(w)).map_or(words.len().min(3), |i| i + 1);
             words[idx.min(words.len())..].join(" ")
@@ -1926,6 +1959,12 @@ fn tags(r: &PlayRecord) -> Value {
         "result": result,
         "unit": unit,
         "pa": r.play_action,
+        "read": r.option.as_ref().map_or("", |o| match (o.order, o.right()) {
+            (Some(_), _) => "ordered",
+            (None, Some(true)) => "right read",
+            (None, Some(false)) => "wrong read",
+            (None, None) => "nobody to read",
+        }),
         "blitz": r.blitz,
     })
 }

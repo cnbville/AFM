@@ -71,7 +71,9 @@ fn counts(r: &PlayRecord) -> bool {
 }
 
 fn formation_group(call: &str) -> &'static str {
-    if call.contains(" empty ") {
+    if call.starts_with("flexbone ") {
+        "Flexbone"
+    } else if call.contains(" empty ") {
         "Empty"
     } else if call.contains(" pistol ") {
         "Pistol"
@@ -86,7 +88,8 @@ fn formation_group(call: &str) -> &'static str {
     }
 }
 
-const FORMATIONS: [&str; 6] = ["Pistol", "Gun doubles", "Gun trips", "Gun, other sets", "Under center", "Empty"];
+const FORMATIONS: [&str; 7] =
+    ["Flexbone", "Pistol", "Gun doubles", "Gun trips", "Gun, other sets", "Under center", "Empty"];
 
 /// Which way a snap went as the offense looks: 1 left, 2 right, 0 not
 /// known (a run's call names it; a throw's arrival across the field).

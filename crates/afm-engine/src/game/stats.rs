@@ -339,6 +339,12 @@ pub struct PlayRecord {
     /// before.
     #[serde(default, skip_serializing_if = "super::standing::Excuse::is_none")]
     pub excuse: super::standing::Excuse,
+    /// Who the quarterback read on an option, what each man did and whether
+    /// he was right (option offense lane OP3): on the triple option, the
+    /// midline, the zone read and the speed option. None on every other
+    /// play and on plays kept before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<Box<super::option::OptionRead>>,
 }
 
 /// A designed run this long or longer keeps the block that sprang it
@@ -473,6 +479,7 @@ impl PlayRecord {
             doubles: 0,
             chips: 0,
             excuse: super::standing::Excuse::None,
+            option: None,
         }
     }
 

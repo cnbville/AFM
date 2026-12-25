@@ -239,6 +239,36 @@
     return `<div class="ma">${top}<div class="ma-grid"><div class="ma-col">${keys}${calls}${changes}${fourth}</div><div class="ma-col">${talk}${trainers}${open}${kept}</div></div></div>`;
   }
 
+  // A run and a group that go together (lane OP3): the group picked keeps
+  // (`byGroup`) and a run it has nobody for gives way, or the other way
+  // round.
+  window.optionFit = (options, runs, pick, byGroup) => {
+    const fits = (r) => !options || !options[r] || options[r].groups.includes(pick.personnel);
+    const { play, personnel } = pick;
+    if (fits(play)) return { play, personnel };
+    return byGroup ? { play: runs.find(fits), personnel } : { play, personnel: options[play].groups.slice(-1)[0] };
+  };
+  // The menu of what you can order on an option, empty for any other run.
+  window.optionOrders = (options, play) => {
+    const o = options && options[play];
+    return o && o.orders.length ? [["", "He reads it"], ...o.orders.map((k) => [k, `Order the ${k}`])] : null;
+  };
+
+  // An option team is next (lane OP3): who of your men has the dive, the
+  // quarterback and the pitch, and who your staff expects to leave his part.
+  // On the opponent page and in the week's plan.
+  window.optionNext = (o) => {
+    if (!o) return "";
+    const man = (m) => {
+      const n = m.leaves != null ? Math.max(2, Math.round(100 / m.leaves)) : 0;
+      const word = m.word === "worry" ? '<b class="amber">a worry</b>' : m.word === "steady" ? '<b class="up">steady</b>' : m.word;
+      return `<div class="gd-line"><span>${playerLink(m.id, m.name)} <span class="muted">${esc(m.pos)}</span></span><small>${word}${n ? ` · leaves it about 1 snap in ${n}` : ""}${m.why ? `: ${esc(m.why)}` : ""}</small></div>`;
+    };
+    return `<div class="panel warm gd-option"><h2>An option team is next <small>${esc(o.why)}${o.share != null ? `: ${o.share}% of ${o.snaps} snaps on film` : ""}</small></h2>
+      <div class="sub">${esc(o.says)}</div>
+      <div class="gd-optjobs">${o.jobs.map((j) => `<div><div class="st-label">${esc(j.title)}</div><div class="sub">${esc(j.what)}</div><div class="gd-lines">${j.men.map(man).join("") || '<div class="sub">Nobody healthy at the spot.</div>'}</div></div>`).join("")}</div></div>`;
+  };
+
   function reportTab(h) {
     const r = h.report;
     const finds = h.finds.length
@@ -261,7 +291,7 @@
     return `<div class="gd-staff"><div><div class="st-label">Your staff's report on ${esc(h.opp.name)}</div>
         <div class="sub">${r.games ? `From ${r.games} game${r.games === 1 ? "" : "s"} of film, ${r.snaps} snaps tagged by ${esc(r.staff)}.${r.thin ? " Early in the season the report is thin: read every line as a small sample." : ""}` : `No film of ${esc(h.opp.name)} this season yet: they haven't played. The report fills in from their games, tagged by ${esc(r.staff)}.`}</div></div>
         <a class="link gd-side-link" data-act="gd-tab" data-t="Film room">Study their tapes yourself →</a></div>
-      ${finds}
+      ${finds}${window.optionNext(h.option)}
       <div class="gd-report">${sections || ('<div class="panel warm">' + stEmpty("", "No film of them yet this season.", "The report fills in once they play.") + '</div>')}${mine}${prep}</div>`;
   }
   // A line whose subject is a player: his name (the text's start) links.
@@ -532,6 +562,7 @@
     const yours = p.yours && ((p.ours && p.yours & 1) || (!p.ours && p.yours & 2));
     const cls = [p.key ? "key" : "", p.td ? "td" : "", p.turnover ? "to" : "", p.ours ? "ours" : "theirs", fresh ? "fresh" : ""].join(" ");
     const extra = [
+      p.read ? `<div class="lv-cmp">${linkNames(p.read, p.who)}</div>` : "",
       p.officiating ? `<div class="lv-ref">${esc(p.officiating)}</div>` : "",
       p.crowd ? `<div class="lv-crowd">${rich(p.crowd)}</div>` : "",
       ...(p.injuries || []).map((i) => `<div class="lv-hurt">${esc(i)}</div>`),
@@ -571,11 +602,21 @@
   }
 
   // ---------- the decision panel ----------
+  // What an order on an option tells the quarterback (lane OP3).
+  const ORDER_SAYS = {
+    give: "The ball goes to the back whatever the end does",
+    keep: "He pulls it and runs whatever the end does, and never pitches",
+    pitch: "He gets it to the pitch man as soon as the pitch is there",
+  };
   function callCard(c, i, kind) {
     const today = c.today ? `<small class="lv-today">${c.today.n} today, ${c.today.yds.toFixed(1)} yds a play</small>` : "";
     const key = i < 9 ? `<kbd>${i + 1}</kbd>` : "";
     if (kind === "off") {
-      return `<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-call" data-i="${i}">${key}<span><b>${esc(c.play)}</b><small>${esc(c.look)} · ${esc(c.family)}</small>${c.staff && c.why ? `<em>${esc(c.why)}</em>` : ""}${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>`;
+      // An option: he reads it, or you order the give, the keep or the pitch.
+      const orders = (c.orders || []).length
+        ? `<div class="lv-orders" role="group" aria-label="${esc(`Order it: ${c.play}`)}"><small>He reads it, or you order:</small>${c.orders.map((o) => `<button class="st-btn small glass" data-act="lv-call" data-i="${i}" data-order="${o}" title="${ORDER_SAYS[o]}">${upper(o)}</button>`).join("")}</div>`
+        : "";
+      return `${orders ? '<div class="lv-callw">' : ""}<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-call" data-i="${i}">${key}<span><b>${esc(c.play)}</b><small>${esc(c.look)} · ${esc(c.family)}</small>${c.staff && c.why ? `<em>${esc(c.why)}</em>` : ""}${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>${orders ? `${orders}</div>` : ""}`;
     }
     return `<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-def" data-i="${i}">${key}<span><b>${esc(c.coverage)}, ${esc(c.pressure)}</b><small>${esc(c.personnel)} · ${esc(c.front)} front${c.stunt && c.stunt !== "none" ? " · " + esc(c.stunt) : ""}${c.spy ? " · QB spy" : ""}${c.disguise ? " · disguised" : ""}</small>${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>`;
   }
@@ -751,12 +792,14 @@
         <label>QB spy</label>${stMenu('data-act="lv-sheetv" data-k="spy"', [["", "No"], ["1", "Yes"]], s.spy ? "1" : "")}</div>
         <div class="ask-actions"><button class="st-btn glass" data-act="lv-sheet-x">Cancel</button><button class="st-btn primary" data-act="lv-sheet-go">Call it</button></div></div></div>`;
     }
+    const orders = s.kind === "run" && window.optionOrders(sh.options, s.play);
     const plays = s.kind === "run" ? sh.runs : s.kind === "rpo" ? sh.rpos : sh.passes;
     return `<div class="overlay lv-sheet-o"><div class="box lv-sheet"><b>Your call from the full sheet</b><small class="sub">A play off the week's sheet is less practiced: a few more busts.</small>
       <div class="gd-form small">${sel("personnel", sh.personnel, "Personnel")}${sel("backfield", sh.backfield, "Backfield")}${sel("set", sh.set, "Set")}${sel("motion", sh.motion, "Motion")}
       <label>Strength</label>${stMenu('data-act="lv-sheetv" data-k="strength"', [["left", "Left"], ["right", "Right"]], s.strength)}
       <label>Kind</label>${stMenu('data-act="lv-sheetv" data-k="kind"', [["pass", "Pass"], ["run", "Run"], ["rpo", "RPO"]], s.kind)}
       ${sel("play", plays, "Play")}
+      ${orders ? `<label>The read</label>${stMenu('data-act="lv-sheetv" data-k="order"', orders, s.order || "")}` : ""}
       ${s.kind === "rpo" ? sel("run", sh.runs, "The run") : ""}
       ${s.kind !== "pass" ? `<label>Direction</label>${stMenu('data-act="lv-sheetv" data-k="dir"', [["left", "Left"], ["right", "Right"]], s.dir)}` : ""}</div>
       <div class="ask-actions"><button class="st-btn glass" data-act="lv-sheet-x">Cancel</button><button class="st-btn primary" data-act="lv-sheet-go">Call it</button></div></div></div>`;
@@ -889,8 +932,9 @@
     },
     "lv-call": (d) => {
       const p = LV.state.pending;
-      if (p.ask === "pat") return send({ kind: "pat", two: true, option: Number(d.i) });
-      return send({ kind: "call", option: Number(d.i), ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
+      const order = d.order ? { order: d.order } : {};
+      if (p.ask === "pat") return send({ kind: "pat", two: true, option: Number(d.i), ...order });
+      return send({ kind: "call", option: Number(d.i), ...order, ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
     },
     "lv-def": (d) => send({ kind: "defense", option: Number(d.i) }),
     "lv-staff": () => {
@@ -1036,6 +1080,13 @@
       if (d.k === "kind") {
         const sh = LV.state.sheet;
         LV.sheet.play = ev.target.value === "run" ? sh.runs[0] : ev.target.value === "rpo" ? sh.rpos[0].name : sh.passes[0].name;
+      }
+      // The option needs its men: picking the play brings its group on, and
+      // a group without them takes the play off (lane OP3).
+      if (["kind", "play", "personnel"].includes(d.k)) {
+        const sheet = LV.state.sheet;
+        if (LV.sheet.kind === "run") Object.assign(LV.sheet, optionFit(sheet.options, sheet.runs, LV.sheet, d.k === "personnel"));
+        LV.sheet.order = "";
         render($(".view").scrollTop);
       }
     }
@@ -1173,7 +1224,7 @@
         const ofs = p.officiating ? `<div class="gp-ref">${esc(p.officiating.note)}${p.officiating.reviewed ? (p.officiating.overturned ? " · overturned on review" : " · stood after review") : ""}</div>` : "";
         return `${sep}<tr id="gp-p${p.n}" class="${p.td ? "td" : ""} ${p.turnover ? "to" : ""}"><td class="l q"><a class="vw-pbp" data-vwgo="${p.n}" title="Watch this snap" aria-label="Watch this snap">▶</a>${esc(p.q)} ${esc(p.clock)}</td><td class="l q"><span class="gp-off" style="--c:${colorsOf(p.team === 0 ? g.home : g.away)[0]}"></span>${esc(initials(p.off))}</td><td class="l q">${esc(p.dd)}</td>
           <td class="l wrap gp-text">${linkNames(p.text, p.who)}${you ? ' <span class="lv-yours">Your call</span>' : ""}${ofs}</td>
-          <td class="l wrap gp-why">${p.call ? `<b>${esc(p.call)}</b>` : ""}${p.defense ? `<span>vs ${esc(p.defense)}</span>` : ""}${p.look ? `<span>${esc(p.look)}</span>` : ""}${p.why ? `<em>${esc(p.why)}</em>` : ""}${you && p.staff_call ? `<span>Your staff's call: ${esc(p.staff_call)}</span>` : ""}</td>
+          <td class="l wrap gp-why">${p.call ? `<b>${esc(p.call)}</b>` : ""}${p.defense ? `<span>vs ${esc(p.defense)}</span>` : ""}${p.look ? `<span>${esc(p.look)}</span>` : ""}${p.read ? `<em>${linkNames(p.read, p.who)}</em>` : ""}${p.why ? `<em>${esc(p.why)}</em>` : ""}${you && p.staff_call ? `<span>Your staff's call: ${esc(p.staff_call)}</span>` : ""}</td>
           <td class="${p.epa > 0 ? "up" : p.epa < 0 ? "down" : ""}">${p.kind === "Kickoff" || p.kind === "ExtraPoint" ? "" : sign(p.epa)}</td><td>${pct(p.wp_home + (p.swing || 0))}</td></tr>`;
       })
       .join("");
@@ -1187,7 +1238,7 @@
           const swing = (g.mine === 1 ? -1 : 1) * p.swing;
           return `<div class="gp-kp ${p.td ? "td" : ""} ${p.turnover ? "to" : ""}"><span class="gp-kp-q">${esc(p.q)}<small>${esc(p.clock)}</small></span>
             <span class="gp-off big" style="--c:${colorsOf(p.team === 0 ? g.home : g.away)[0]}"></span>
-            <div><div class="gp-kp-text">${linkNames(p.text, p.who)}</div><div class="gp-kp-why">${p.dd ? esc(p.dd) + " · " : ""}${esc(p.call || p.kind)}${p.defense ? " vs " + esc(p.defense) : ""}${p.why ? " · " + esc(p.why) : ""}</div></div>
+            <div><div class="gp-kp-text">${linkNames(p.text, p.who)}</div><div class="gp-kp-why">${p.dd ? esc(p.dd) + " · " : ""}${esc(p.call || p.kind)}${p.defense ? " vs " + esc(p.defense) : ""}${p.why ? " · " + esc(p.why) : ""}</div>${p.read ? `<div class="gp-kp-why">${linkNames(p.read, p.who)}</div>` : ""}</div>
             <div class="gp-kp-n"><b class="${swing > 0 ? "up" : "down"}">${sign(100 * swing, 0)}%</b><small>${esc(g.mine != null ? "your" : g.home.name)} win chance</small></div>
             <span class="gp-kp-links"><a class="link gp-kp-go" data-vwgo="${p.n}" title="Watch this snap">Watch ›</a><a class="link gp-kp-go" data-act="gp-play" data-n="${p.n}" title="This snap in the play by play">Snap ›</a></span></div>`;
         })

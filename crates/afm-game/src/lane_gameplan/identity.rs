@@ -20,6 +20,19 @@ use crate::views::{date_text, reader_key, roster_people, team_brief};
 
 const SHELL_NAMES: [&str; 4] = ["Cover 3", "quarters", "man and pressure", "Cover 2"];
 const PERSONNEL: [Personnel; 4] = [Personnel::P10, Personnel::P11, Personnel::P12, Personnel::P21];
+/// The flexbone is the option's: with another offense in and none asked
+/// for, a wish for it is over.
+fn flexbone_wish(mut g: Guidelines, installed: OffScheme) -> Guidelines {
+    if g.personnel.to == Some(Personnel::Flex) && g.system.to.unwrap_or(installed) != OffScheme::Option {
+        g.personnel = Want::default();
+    }
+    g
+}
+/// The groups you can ask for: an option offense has its flexbone too
+/// (option offense lane OP3).
+fn personnel_groups(option: bool) -> Vec<Personnel> {
+    option.then_some(Personnel::Flex).into_iter().chain(PERSONNEL).collect()
+}
 pub(crate) const FIT_WORDS: [&str; 4] = ["Poor", "Thin", "Good", "Strong"];
 
 /// The offenses you can ask for at your level: the wing-T at high school,
@@ -211,6 +224,7 @@ pub(super) fn view(w: &World) -> Reply {
     let is_head = w.seat_head();
     let g = if is_head { w.plans.guide } else { s.team.staff.guide };
     let st = &s.team.staff;
+    let g = flexbone_wish(g, st.off_scheme);
     let college = !matches!(s.level, Cal::Nfl | Cal::Other);
     // When a system change goes in: a high school's at summer camp.
     let install_at = if s.level == Cal::HighSchool { "summer camp" } else { "the spring install" };
@@ -481,7 +495,8 @@ pub(super) fn view(w: &World) -> Reply {
             }
             (d >= 60).then_some(n as f64 / d as f64)
         };
-        let own_p = PERSONNEL
+        let groups = personnel_groups(st.off_scheme == OffScheme::Option || g.system.to == Some(OffScheme::Option));
+        let own_p = groups
             .iter()
             .copied()
             .max_by(|a, b| season_share(*a).unwrap_or(0.0).total_cmp(&season_share(*b).unwrap_or(0.0)))
@@ -506,6 +521,7 @@ pub(super) fn view(w: &World) -> Reply {
         let pfit = |p: Personnel| match p {
             Personnel::P10 => fits[1] + 0.2 * (wrs as f64 - 7.0).clamp(-2.0, 2.0),
             Personnel::P12 => fits[2] + 0.3 * (tes as f64 - 3.0).clamp(-2.0, 2.0),
+            Personnel::Flex => fits[OPTION_SLOT],
             Personnel::P21 => fits[3] + 0.3 * (rbs as f64 - 4.0).clamp(-2.0, 2.0),
             _ => fits[0],
         };
@@ -514,7 +530,7 @@ pub(super) fn view(w: &World) -> Reply {
             "key": "personnel", "group": "Offense", "name": "Personnel",
             "sub": own_sub(&oname, g.personnel.to.is_some(), pick == own_p, own_p.name()),
             "kind": "options",
-            "options": PERSONNEL.iter().map(|&p| json!({ "v": p.name(), "label": p.name(), "own": p == own_p, "fit": FIT_WORDS[fit_level(pfit(p))] })).collect::<Vec<_>>(),
+            "options": groups.iter().map(|&p| json!({ "v": p.name(), "label": p.name(), "own": p == own_p, "fit": FIT_WORDS[fit_level(pfit(p))] })).collect::<Vec<_>>(),
             "value": g.personnel.to.map(|p| p.name()), "own": own_p.name(),
             "firm": firm_of(g.personnel.firm, g.personnel.to.is_some()), "firm_labels": ["Firm", "Lean", off_label],
             "fit": fit_json(pfit(pick)),
@@ -833,7 +849,9 @@ fn apply_one(g: &mut Guidelines, c: &Value) -> Result<(), String> {
             .into_iter()
             .find(|&o| scheme_key(o) == s))
         ),
-        "personnel" => upd!(personnel, to.as_str().and_then(|s| PERSONNEL.into_iter().find(|p| p.name() == s))),
+        "personnel" => {
+            upd!(personnel, to.as_str().and_then(|s| personnel_groups(true).into_iter().find(|p| p.name() == s)))
+        }
         "pace" => upd!(pace, to.as_str().and_then(|s| Pace::ALL.into_iter().find(|&p| pace_key(p) == s))),
         "run" => upd!(run, share_arg(&to, 0.2, 0.9)?),
         "stick" => upd!(stick, share_arg(&to, 0.4, 1.0)?),
@@ -864,6 +882,9 @@ pub(super) fn set(w: &mut World, args: &Value) -> Result<(), String> {
     }
     if matches!(level, Cal::Nfl | Cal::Other) && g.system.to == Some(OffScheme::Option) {
         return Err("No pro staff runs the triple option.".into());
+    }
+    if g.personnel.to == Some(Personnel::Flex) {
+        g = flexbone_wish(g, seat(w)?.team.staff.off_scheme);
     }
     if matches!(level, Cal::Nfl | Cal::Other) && g.front.to.is_some_and(|b| b.nickel_base()) {
         return Err("NFL staffs list a 4-3 or a 3-4 base; nickel is a package for the depth chart.".into());

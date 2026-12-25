@@ -4,7 +4,7 @@
 //! against them, what changed after halftime, and your coordinator's
 //! suggestion for the sheet.
 
-use afm_engine::game::playbook::{Coverage, Motion, PASS_CONCEPTS, RUN_CONCEPTS, takes_fake};
+use afm_engine::game::playbook::{Coverage, PASS_CONCEPTS, RUN_CONCEPTS, play_in, takes_fake};
 use afm_engine::game::sheet;
 use afm_engine::training::seat::{SheetKind, SheetPlay};
 use afm_engine::world::World;
@@ -317,10 +317,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
 /// caller decides the fake), so a play's faked and straight snaps count as
 /// one. The play-action concepts keep their names.
 fn sheet_name(play: &str) -> &str {
-    let moved = [Motion::Jet, Motion::Orbit, Motion::Across, Motion::Shift]
-        .iter()
-        .find_map(|m| play.strip_prefix(m.name()).and_then(|r| r.strip_prefix(", ")));
-    let play = moved.unwrap_or(play).trim_end_matches(" left").trim_end_matches(" right");
+    let play = play_in(play).trim_end_matches(" left").trim_end_matches(" right");
     match play.strip_prefix("play-action ") {
         Some(rest)
             if !PASS_CONCEPTS.iter().any(|c| c.name == play)
@@ -354,7 +351,7 @@ fn sheet_play_of(name: &str, look: &str) -> Option<SheetPlay> {
         .find(|x| matches!(**x, "doubles" | "trips" | "bunch" | "stack" | "empty" | "wing"))
         .copied()
         .unwrap_or("doubles");
-    Some(SheetPlay { personnel, backfield: backfield_of(back), set: set_of(set), play, hash: 0 })
+    Some(SheetPlay { personnel, backfield: backfield_of(back), set: set_of(set), play, hash: 0, order: None })
 }
 
 /// Your coordinator's suggestion taken: the play goes on the first-down
@@ -380,6 +377,7 @@ mod tests {
         assert_eq!(sheet_name("play-action dig"), "play-action dig");
         assert_eq!(sheet_name("shift, play-action boot"), "play-action boot");
         assert_eq!(sheet_name("orbit motion, inside zone left"), "inside zone");
+        assert_eq!(sheet_name("tail motion, ordered keep, triple option left"), "triple option");
         assert_eq!(sheet_name("inside zone with RPO slant"), "inside zone with RPO slant");
     }
 }

@@ -630,8 +630,17 @@ pub struct GameTeam {
     pub medical: f32,
 }
 
-/// A call sheet play: the formation's personnel, backfield and set, and the play.
-pub type SheetCall = (Personnel, Backfield, Set, PlayKind);
+/// A call sheet play: the formation's personnel, backfield and set, the
+/// play, and your order on an option (`OffCall::order`, lane OP3; a sheet
+/// written before has none).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct SheetCall(
+    pub Personnel,
+    pub Backfield,
+    pub Set,
+    pub PlayKind,
+    #[serde(default)] pub Option<super::option::Order>,
+);
 
 /// A defensive call sheet play (update 2, G8): the coverage and the
 /// pressure; the front follows the offense's set as the coordinator reads it.
@@ -685,7 +694,8 @@ pub struct Prep {
     /// Our answer to each of their personnel groups this week (G16): 11,
     /// 12, 10 and 21 personnel.
     #[serde(default)]
-    pub answers: [super::calling::Answer; 4],
+    #[serde(deserialize_with = "super::calling::padded")]
+    pub answers: [super::calling::Answer; super::calling::ANSWERS],
     /// Special teams this week (G18).
     #[serde(default)]
     pub teams: Teams,
