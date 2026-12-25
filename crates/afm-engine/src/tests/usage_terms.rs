@@ -219,6 +219,7 @@ fn a_plan_naming_nobody_changes_no_game() {
     k.post = vec![nobody];
     k.robber = vec![nobody];
     k.returner = vec![nobody];
+    k.counts = vec![crate::game::roster::Quota { id: nobody, n: 30.0, ..Default::default() }];
     let same = games(&home, &t[1], 6, 5_000);
     for (a, b) in base.iter().zip(&same) {
         assert_eq!(shape(a), shape(b));
@@ -441,4 +442,64 @@ fn season_terms_read_the_record() {
     assert!((deal.cap_hit(w.year) - before - 500_000.0).abs() < 1.0);
     deal.add_incentive(Incentive { year: w.year, term: sacks, pays: 500_000.0, likely: false, earned: None });
     assert!((deal.cap_hit(w.year) - before - 500_000.0).abs() < 1.0, "an unlikely one waits until earned");
+}
+
+// ---------------------------------------------------------------------------
+// The numbers you give a man for a game (`Keep::counts`).
+
+/// The home team's `k`th man at a position by its depth chart.
+fn nth(t: &GameTeam, pos: Position, k: usize) -> u32 {
+    t.players[crate::game::roster::depth_chart(t, 99.0).list(pos)[k]].id
+}
+
+/// How often the term is kept over the games, as his promise judges it.
+fn kept(rs: &[GameResult], u: &Usage, id: u32) -> f64 {
+    let seen: Vec<bool> = rs.iter().filter_map(|r| u.game(&r.stats.plays, 0, id, true)).collect();
+    seen.iter().filter(|x| **x).count() as f64 / seen.len().max(1) as f64
+}
+
+/// Your staff keeps the number you gave him, starter or backup, at every
+/// spot, and a ceiling: before this a backup's 30 snaps were kept in none
+/// of these games.
+#[test]
+fn your_staff_keeps_the_number_you_gave_him() {
+    use crate::game::roster::Quota;
+    use Position as P;
+    let t = synthetic_league(Level::NFL, 4, 81);
+    let snaps = Usage { what: What::Snaps, n: 30.0, ..Usage::default() };
+    let most = |n: f32| Usage { n, most: true, ..snaps };
+    let rows: [(&str, P, usize, Usage); 13] = [
+        ("backup receiver 30", P::WR, 4, snaps),
+        ("second back 30", P::RB, 1, snaps),
+        ("second back 12 carries", P::RB, 1, Usage { what: What::Carries, n: 12.0, ..snaps }),
+        ("second tight end 30", P::TE, 1, snaps),
+        ("backup tackle 25", P::OT, 2, Usage { n: 25.0, ..snaps }),
+        ("backup corner half", P::CB, 4, Usage { n: 0.5, share: true, ..snaps }),
+        ("backup linebacker 30", P::LB, 3, snaps),
+        ("third safety 30", P::S, 2, snaps),
+        ("third edge 30", P::EDGE, 2, snaps),
+        ("third tackle 30", P::DT, 2, snaps),
+        ("backup quarterback 20", P::QB, 1, Usage { n: 20.0, ..snaps }),
+        ("first receiver at most 35", P::WR, 0, most(35.0)),
+        ("first corner at most half", P::CB, 0, Usage { share: true, ..most(0.5) }),
+    ];
+    let base = games(&t[0], &t[1], 16, 6_000);
+    for (name, pos, k, u) in rows {
+        let id = nth(&t[0], pos, k);
+        let mut home = t[0].clone();
+        let what = u.quota(Some(pos)).expect(name);
+        home.prep.keep.counts = vec![Quota { id, what, n: u.n, share: u.share, most: u.most }];
+        let now = games(&home, &t[1], 16, 6_000);
+        let mean = |rs: &[GameResult]| {
+            let (n, of) = pooled(rs, &u, id, 0);
+            if u.share { n / of.max(1.0) } else { n / rs.len() as f64 }
+        };
+        let (was, is) = (kept(&base, &u, id), kept(&now, &u, id));
+        println!("{name}: kept {was:.2} to {is:.2}, a game {:.2} to {:.2}", mean(&base), mean(&now));
+        assert!(is >= 0.85, "{name}: {was:.2} to {is:.2}");
+        // His number, not every snap.
+        if !u.share && !u.most {
+            assert!(mean(&now) < u.n as f64 * 1.5, "{name}: {:.1} a game", mean(&now));
+        }
+    }
 }

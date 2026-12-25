@@ -349,3 +349,50 @@ fn hopes_and_promises_are_no_plan_he_counts_on() {
     assert_eq!(heard("", "I won't move you to safety").0, None, "no new spot");
     assert_eq!(heard("once you gain ten pounds", "you'll play DT").1, "body");
 }
+
+/// A plan that gives him a number is one he holds you to, whether or not
+/// the ear named its kind (it left it empty on one snap count in two).
+#[test]
+fn a_snap_count_is_a_plan_whatever_the_ear_calls_it() {
+    use super::super::ear::{Tags, count_said, reply};
+    use afm_engine::positions::Position;
+    use afm_engine::world::folk::usage::What;
+    let said = |x: &str| count_said(x).map(|(k, n, share, most)| (k, (n * 100.0).round() / 100.0, share, most));
+    for (words, want) in [
+        ("30 snaps a game", ("snaps", 30.0, false, false)),
+        ("I've got you down for about thirty-five snaps", ("snaps", 35.0, false, false)),
+        ("25-30 snaps a game", ("snaps", 25.0, false, false)),
+        ("somewhere between 25 and 30 snaps", ("snaps", 25.0, false, false)),
+        ("half the snaps", ("snaps", 0.5, true, false)),
+        ("half of our defensive snaps", ("snaps", 0.5, true, false)),
+        ("60% of the snaps", ("snaps", 0.6, true, false)),
+        ("two thirds of the snaps", ("snaps", 0.67, true, false)),
+        ("no more than 40 snaps a game", ("snaps", 40.0, false, true)),
+        ("get you 15 carries a game", ("carries", 15.0, false, false)),
+        ("eight targets a game", ("targets", 8.0, false, false)),
+    ] {
+        assert_eq!(said(words), Some(want), "{words}");
+    }
+    for words in
+        ["more snaps", "400 snaps this season", "30 snaps in practice", "250 carries", "you're the one with snaps"]
+    {
+        assert_eq!(said(words), None, "{words}");
+    }
+    let plans = |what: &str, words: &str, line: &str, pos: Position| {
+        let mut x = act("plan", what, "", "");
+        x["words"] = words.into();
+        let v = serde_json::json!({ "acts": [x], "hits": [], "dodged": false, "not_talk": false });
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(pos) };
+        tags.plans(&reply(&v).unwrap(), &Default::default(), line, false)
+    };
+    let line = "My plan is to get you on the field for about 30 snaps a game this year.";
+    for (what, words) in [("", "30 snaps a game"), ("", "get you on the field more"), ("role", "30 snaps a game")] {
+        let p = plans(what, words, line, Position::LB);
+        let u = p[0].read.usage.expect("the number");
+        assert!(u.what == What::Snaps && u.n == 30.0 && !u.share && !u.most, "{what} {words}: {u:?}");
+    }
+    assert_eq!(plans("", "30 snaps a game", line, Position::LB)[0].read.kind, "usage");
+    // A hope is still a hope, and a number not for his spot is nothing.
+    assert!(plans("", "30 snaps", "I'm hoping to get you 30 snaps a game", Position::LB).is_empty());
+    assert!(plans("", "15 carries", "I plan on 15 carries a game", Position::LB).is_empty());
+}

@@ -28,7 +28,7 @@
 use crate::attributes::Attr;
 use crate::game::chart::Protection;
 use crate::game::playbook::{Coverage, PASS_CONCEPTS, PassConcept, PassDepth, RUN_CONCEPTS, RunConcept};
-use crate::game::roster::Keep;
+use crate::game::roster::{Counted, Keep, Quota};
 use crate::game::stats::{PlayRecord, PlayType, StatLine};
 use crate::player::Trait;
 use crate::positions::Position;
@@ -387,6 +387,24 @@ impl Usage {
         let side = self.spot == Spot::Any || on_side(pos) == Some(self.spot.offense());
         let mut same = MEASURES.iter().filter(|m| m.what == self.what).peekable();
         self.team() || self.most || side && (same.peek().is_none() || same.any(|m| m.spots.contains(&pos)))
+    }
+
+    /// The number your game plan keeps by when he goes in and comes out
+    /// (`game::roster::Quota`): his snaps, with no down, spot, package or
+    /// look on them, and a back's carries or touches (at least). None for
+    /// any other term.
+    pub fn quota(&self, pos: Option<Position>) -> Option<Counted> {
+        let plain = Usage { what: self.what, n: self.n, share: self.share, most: self.most, ..Usage::default() };
+        if *self != plain || self.n <= 0.0 {
+            return None;
+        }
+        let back = pos == Some(Position::RB) && !self.share && !self.most;
+        match self.what {
+            What::Snaps => Some(Counted::Snaps),
+            What::Carries if back => Some(Counted::Carries),
+            What::Touches if back => Some(Counted::Touches),
+            _ => None,
+        }
     }
 
     /// About his team, not him (judged even in a game he sat out).
@@ -1548,14 +1566,27 @@ pub fn likely(w: &World, i: usize, u: &Usage) -> f64 {
 // ---------------------------------------------------------------------------
 // The plan that keeps them.
 
-/// Every open usage promise to a man on your team, and the recruits you
-/// signed with one: (his id, the term).
+/// Every open usage promise to a man on your team, the recruits you signed
+/// with one, and each plan on usage you told your player (`plans`: he holds
+/// you to it, so your staff keeps it too): (his id, the term). Nothing
+/// before the day it starts ("next season"), nor for a man short of what it
+/// hangs on.
 pub fn open(w: &World) -> Vec<(u32, Usage)> {
-    use super::talks::{PromiseKind, PromiseTo};
+    use super::parts::Fact;
+    use super::promise::{cond_now, opens};
+    use super::talks::{Promise, PromiseKind, PromiseTo};
+    let started = |p: &&Promise| {
+        let PromiseTo::Player(id) = p.to else { return false };
+        opens(w, p.made, p.terms.by) <= w.today && super::person(w, id).is_none_or(|i| cond_now(w, i, p) != Some(false))
+    };
+    let team = super::Team::seat(w);
+    let plans = w.folk.plans.iter().filter(|x| x.end.is_none() && Some(x.team) == team);
     w.folk
         .promises
         .iter()
         .filter(|p| p.kept.is_none() && !p.terms.off)
+        .chain(plans.filter_map(|x| x.what.as_deref()))
+        .filter(started)
         .flat_map(|p| -> Vec<(u32, Usage)> {
             let PromiseTo::Player(id) = p.to else { return Vec::new() };
             // A promise of parts: each open usage part (custom promises).
@@ -1563,11 +1594,19 @@ pub fn open(w: &World) -> Vec<(u32, Usage)> {
                 return s
                     .parts
                     .iter()
-                    .filter(|x| x.done.is_none() && x.fact == super::parts::Fact::Usage)
-                    .filter_map(|x| x.usage.map(|u| (id, u)))
+                    .filter(|x| x.done.is_none() && x.from <= w.today)
+                    .filter_map(|x| match x.fact {
+                        Fact::Usage => x.usage,
+                        Fact::Snaps => Some(snap_share(x.n)),
+                        _ => None,
+                    })
+                    .map(|u| (id, u))
                     .collect();
             }
             match p.terms.usage {
+                None if p.kind == PromiseKind::Snaps => {
+                    vec![(id, snap_share(super::promise::snaps_bar(&p.terms) as f32))]
+                }
                 Some(u) if matches!(p.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
                     vec![(id, u)]
                 }
@@ -1577,8 +1616,13 @@ pub fn open(w: &World) -> Vec<(u32, Usage)> {
         .collect()
 }
 
-/// The plan settings your staff sets from your open promises on usage,
-/// before each game your team plays (`plans::prepare`). A promise whose
+/// At least this share of his side's snaps.
+fn snap_share(n: f32) -> Usage {
+    Usage { what: What::Snaps, n, share: true, ..Usage::default() }
+}
+
+/// The plan settings your staff sets from your open promises and plans on
+/// usage (`open`), before each game your team plays (`plans::prepare`). A promise whose
 /// setting you turned off (`Terms::off`) sets nothing.
 pub fn keep(w: &World) -> Keep {
     let mut k = Keep::default();
@@ -1593,6 +1637,13 @@ pub fn keep(w: &World) -> Keep {
         if u.what == What::Designed && u.never() {
             k.qb_runs = -1;
             continue;
+        }
+        if let Some(what) = u.quota(pos) {
+            k.counts.retain(|q| (q.id, q.what, q.most) != (id, what, u.most));
+            k.counts.push(Quota { id, what, n: u.n, share: u.share, most: u.most });
+            if what == Counted::Snaps {
+                continue;
+            }
         }
         if u.most && u.what != What::TeamPunts {
             continue;
@@ -1661,6 +1712,12 @@ pub fn keep(w: &World) -> Keep {
 /// or your depth chart and your calls.
 pub fn kept_by(u: &Usage) -> &'static str {
     match u.what {
+        What::Snaps if u.quota(None).is_some() && u.most => {
+            "His snap count on the game plan: he comes out as he reaches it."
+        }
+        What::Snaps if u.quota(None).is_some() => {
+            "His snap count on the game plan: he goes in when he falls behind it, starter or not."
+        }
         What::TeamPunts if u.never() => "The field goal line on the game plan: inside it, the staff kicks.",
         What::Designed if u.never() => "No designed runs on the game plan: the staff takes his runs off the sheet.",
         _ if u.most => "Your depth chart and your calls keep it: the game plan has no setting for it.",
@@ -1734,7 +1791,12 @@ pub fn warnings(w: &World) -> Vec<String> {
     use super::promise::State;
     use super::talks::{PromiseKind, PromiseTo};
     let mut out = Vec::new();
-    for p in w.folk.promises.iter().filter(|p| p.kept.is_none()) {
+    let team = super::Team::seat(w);
+    let plans = w.folk.plans.iter().filter(|x| x.end.is_none() && Some(x.team) == team);
+    let plans =
+        plans.filter_map(|x| x.what.as_deref()).filter(|p| super::promise::opens(w, p.made, p.terms.by) <= w.today);
+    let promised = w.folk.promises.iter().filter(|p| p.kept.is_none());
+    for (p, plan) in promised.map(|p| (p, false)).chain(plans.map(|p| (p, true))) {
         if !matches!(p.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) {
             continue;
         }
@@ -1748,6 +1810,7 @@ pub fn warnings(w: &World) -> Vec<String> {
         let specialist = w.people[i].player.position.is_specialist();
         let field = !u.team()
             && !u.most
+            && u.quota(None).is_none()
             && !specialist
             && !matches!(u.what, What::Returns | What::Teams | What::PlaceKicks | What::Kickoffs | What::Punts);
         let line = if p.terms.off {
@@ -1760,7 +1823,7 @@ pub fn warnings(w: &World) -> Vec<String> {
             Some(format!(
                 "The field goal line for {who} ({said}) is past his range: we'll kick from there, and he may miss."
             ))
-        } else if super::promise::State::of(p.state) == State::Behind {
+        } else if (if plan { super::promise::state(w, p) } else { State::of(p.state) }) == State::Behind {
             Some(format!(
                 "{who} is behind on {said}. {}",
                 if kept_by(&u).starts_with("Your depth chart") {
@@ -1780,7 +1843,9 @@ pub fn warnings(w: &World) -> Vec<String> {
 /// The day before each of your games, your staff's warnings land in your
 /// inbox (lane N2).
 pub(crate) fn warn(w: &mut World, d: crate::calendar::Date) {
-    if w.seat.is_none() || !w.folk.promises.iter().any(|p| p.kept.is_none() && p.terms.usage.is_some()) {
+    let on = |p: &super::talks::Promise| p.kept.is_none() && p.terms.usage.is_some();
+    let plan = |x: &super::plans::Plan| x.end.is_none() && x.what.as_deref().is_some_and(on);
+    if w.seat.is_none() || !w.folk.promises.iter().any(on) && !w.folk.plans.iter().any(plan) {
         return;
     }
     if crate::world::plans::next_game(w).is_none_or(|g| g.date != d.add(1)) {

@@ -282,3 +282,40 @@ fn a_plan_stays_with_the_job_you_told_it_at_and_in_the_save() {
     plans::job_lost(&mut w);
     assert_eq!((end(&w, k), w.people[i].trust), (Some(End::Closed), 0.6));
 }
+
+/// A number you planned for him goes on your game plan like a promised one
+/// (`usage::keep` read the promises only, so your staff broke your plan and
+/// he blamed you), from the day it starts until it ends.
+#[test]
+fn your_staff_keeps_the_snaps_you_planned() {
+    use crate::game::roster::{Counted, Quota};
+    use crate::world::folk::usage::{self, Usage, What};
+    let term = Usage { what: What::Snaps, n: 30.0, ..Usage::default() };
+    let x = |by: &str| {
+        let mut x = plan("usage", by);
+        x.read.usage = Some(term);
+        x
+    };
+    let (mut w, p, _, him, other, k) = told(&x(""));
+    let his = Quota { id: him, what: Counted::Snaps, n: 30.0, share: false, most: false };
+    assert_eq!(usage::keep(&w).counts, vec![his]);
+    // Behind on it, your staff says so before the next game, and not that
+    // he has to be with the ones.
+    let day = w.today;
+    game(&mut w, p, day.add(5), &[(him, 6), (other, 64)], &[]);
+    w.today = day.add(9);
+    let said = usage::warnings(&w);
+    assert!(said.iter().any(|x| x.contains("behind on")) && !said.iter().any(|x| x.contains("the ones")), "{said:?}");
+    // Over, it sets nothing.
+    w.folk.plans[k].end = Some((End::Closed, w.today));
+    assert!(usage::keep(&w).counts.is_empty());
+    // Next season's isn't this season's.
+    let (w, ..) = told(&x("next_season"));
+    assert!(usage::keep(&w).counts.is_empty());
+    // More of the snaps, with no number: the share it is judged on.
+    let (mut w, _, _, him, _) = room();
+    if plans::tell(&mut w, him, Some(&plan("snaps", "")), "you'll see more snaps").is_some() {
+        let k = usage::keep(&w).counts;
+        assert!(k.len() == 1 && k[0].share && k[0].n >= 0.25, "{k:?}");
+    }
+}

@@ -1419,9 +1419,19 @@ impl Tags {
             // In a room, who it's made to (group talks, item 3).
             to: self.who(keys, a.about.as_deref()),
             claim: None,
-            // A season term is never a promise (it pays or moves a pick).
-            usage: self.terms(a, keys).into_iter().find(|u| !u.season),
+            // A season term is never a promise (it pays or moves a pick). A
+            // number the ear left in the words alone is read from them.
+            usage: self.terms(a, keys).into_iter().find(|u| !u.season).or_else(|| {
+                ["usage", "role", "touches"].contains(&a.what.as_str()).then(|| self.number(&[&a.words, &a.value]))?
+            }),
         }
+    }
+
+    /// The snaps, carries, touches or targets a game these words name
+    /// (`count_said`), as a term on him: the first of them that names one.
+    fn number(&self, words: &[&str]) -> Option<Usage> {
+        let (key, n, share, most) = words.iter().find_map(|x| count_said(x))?;
+        usage::read(self.pos?, key, Some(n), Some(share), most, "any", 0, 0, 0, 0, 0)
     }
 
     /// The plans of a line that are about something a promise can be about,
@@ -1430,7 +1440,11 @@ impl Tags {
     /// kind, and what the ear heard as a promise and the game took for a
     /// plan (`plan_holds`). With `quoted`, the line is words he took for
     /// your plan himself (the mind's `coach_plan`), so every commitment in
-    /// it is one. Hopes and maybes are left out. One a kind.
+    /// it is one. Hopes and maybes are left out. One a kind. A plan that
+    /// gives him a number ("I've got you down for 30 snaps a game") is a
+    /// plan on his usage whether or not the ear named its kind: it left the
+    /// kind empty on one snap count in two, so he remembered the words and
+    /// nothing kept or judged them.
     pub fn plans(&self, reply: &EarReply, keys: &EarKeys, line: &str, quoted: bool) -> Vec<PlanRead> {
         use afm_engine::world::folk::persona::ear::ActKind as K;
         if reply.not_talk {
@@ -1438,21 +1452,29 @@ impl Tags {
         }
         let word = afm_engine::world::folk::persona::purpose::word_given(line);
         let mut out: Vec<PlanRead> = Vec::new();
+        let one = reply.acts.iter().filter(|a| matches!(a.act, K::Plan | K::Promise)).count() == 1;
         for a in &reply.acts {
             let plan = match a.act {
                 K::Plan => true,
                 K::Promise => quoted || (!word && intended(&a.words, line)),
                 _ => false,
             };
+            let nameless =
+                !promise_name(&a.what) || a.what == FACT_KIND && a.fact.as_ref().is_none_or(|f| f.key == "no_fact");
+            let counted = nameless
+                .then(|| self.number(&[&a.words, &a.value, if one { line } else { "" }]))
+                .flatten()
+                .map(|u| PromiseRead { usage: Some(u), fact: None, kind: "usage".into(), ..self.promise(a, keys) });
+            let kind = if counted.is_some() { "usage" } else { a.what.as_str() };
             if !plan
-                || !promise_name(&a.what)
+                || !promise_name(kind)
                 || said_under(&a.words, line, &HOPED)
                 || (a.about.is_some() && self.who(keys, a.about.as_deref()).is_none())
-                || out.iter().any(|p| p.read.kind == a.what)
+                || out.iter().any(|p| p.read.kind == kind)
             {
                 continue;
             }
-            let mut read = self.promise(a, keys);
+            let mut read = counted.unwrap_or_else(|| self.promise(a, keys));
             // The ear often puts the plan's own words in the value ("15
             // carries a game", "once camp starts"): it is a condition only
             // when the line sets one.
@@ -1464,6 +1486,120 @@ impl Tags {
         }
         out
     }
+}
+
+/// The number a game these words give him: the measure's key, the number,
+/// whether it is a share, and whether it is a ceiling. "30 snaps a game",
+/// "about half the snaps", "60% of the snaps", "twenty-five to thirty
+/// snaps" (he can count on the least), "no more than 40 snaps", "15
+/// carries". None for a number too big for one game (a season's) and for
+/// work in practice.
+pub(crate) fn count_said(words: &str) -> Option<(&'static str, f32, bool, bool)> {
+    const KEYS: [(&str, &str, f32); 4] = [
+        ("snaps", "snaps", 90.0),
+        ("carries", "carries", 40.0),
+        ("touches", "touches", 40.0),
+        ("targets", "targets", 20.0),
+    ];
+    const CEILING: [&str; 10] = [
+        "no more than",
+        "not more than",
+        "never more than",
+        "at most",
+        "maximum",
+        "max",
+        "cap",
+        "capped",
+        "limit",
+        "limited",
+    ];
+    let said = spaced(&words.replace('%', " percent ").replace("per cent", "percent"));
+    if has(&said, &["practice", "practices", "camp", "scout team"]) {
+        return None;
+    }
+    let w: Vec<&str> = said.split_whitespace().collect();
+    let (at, (_, key, top)) = w.iter().enumerate().find_map(|(k, x)| Some((k, *KEYS.iter().find(|y| y.0 == *x)?)))?;
+    // The number stands before what it counts, in the last few words.
+    let near = &w[at.saturating_sub(9)..at];
+    let most = has(&format!(" {} ", near.join(" ")), &CEILING);
+    let share = |x: &[&str]| -> Option<f32> {
+        Some(match x {
+            [.., "two", "thirds"] => 2.0 / 3.0,
+            [.., "three", "quarters" | "fourths"] => 0.75,
+            [.., "half"] => 0.5,
+            [.., "a" | "one", "third"] => 1.0 / 3.0,
+            [.., "a" | "one", "quarter" | "fourth"] => 0.25,
+            _ => return None,
+        })
+    };
+    let link =
+        |x: &&str| matches!(*x, "of" | "the" | "our" | "your" | "his" | "all" | "defensive" | "offensive" | "those");
+    let head = near.len() - near.iter().rev().take_while(|x| link(x)).count();
+    if let Some(n) = share(&near[..head]) {
+        return Some((key, n, true, most));
+    }
+    let percent = near.iter().rposition(|x| *x == "percent");
+    let mut nums: Vec<(usize, usize, f32)> = Vec::new();
+    let end = percent.unwrap_or(near.len());
+    let mut k = 0;
+    while k < end {
+        match number_at(&near[k..end]) {
+            Some((n, len)) => {
+                nums.push((k, k + len, n));
+                k += len;
+            }
+            None => k += 1,
+        }
+    }
+    // "25 to 30", "25-30", "25 or 30": the least he can count on (the most,
+    // for a ceiling).
+    let last = *nums.last()?;
+    let first = nums.len().checked_sub(2).map(|x| nums[x]).filter(|x| {
+        x.2 < last.2 && (x.1 == last.0 || x.1 + 1 == last.0 && matches!(near[x.1], "to" | "or" | "and" | "maybe"))
+    });
+    let n = first.filter(|_| !most).map_or(last.2, |x| x.2);
+    match percent {
+        Some(_) => (n > 0.0 && n <= 100.0).then_some((key, n / 100.0, true, most)),
+        None => (n > 0.0 && n <= top).then_some((key, n, false, most)),
+    }
+}
+
+/// A number at the start of these words and how many of them it takes, in
+/// figures or in words up to ninety-nine.
+fn number_at(w: &[&str]) -> Option<(f32, usize)> {
+    const ONES: [&str; 20] = [
+        "zero",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
+        "nineteen",
+    ];
+    const TENS: [&str; 8] = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    let first = *w.first()?;
+    if let Ok(n) = first.parse::<u16>() {
+        return Some((n as f32, 1));
+    }
+    if let Some(t) = TENS.iter().position(|x| *x == first) {
+        let one = w.get(1).and_then(|x| ONES[1..10].iter().position(|y| y == x));
+        return Some((20.0 + 10.0 * t as f32 + one.map_or(0.0, |x| x as f32 + 1.0), 1 + one.is_some() as usize));
+    }
+    // "one" is mostly not a count ("the one who gets the snaps").
+    ONES.iter().position(|x| *x == first).filter(|n| *n >= 2).map(|n| (n as f32, 1))
 }
 
 /// Where a promise or a plan on his position has him play, and the

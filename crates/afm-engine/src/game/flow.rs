@@ -772,6 +772,15 @@ struct Side<'a> {
     /// Each "every other series" man's turn (G15): they split the series
     /// by their order on the board, the first playing the first series.
     turn: Vec<u8>,
+    /// The men with a number from you this game (`Keep::counts`), each with
+    /// what `pace` last read (behind it, or at his ceiling), and so who goes
+    /// in and who sits. Nobody for a team without one.
+    counts: Vec<(usize, Quota, bool)>,
+    owed: Vec<bool>,
+    capped: Vec<bool>,
+    /// The drive the quarterbacks' numbers were last read on: a passer
+    /// comes in for a series, not for a snap.
+    qb_drive: Option<u32>,
     /// The scrimmage lineup is being picked (the week's plan sits men only
     /// there, never on a kick unit), and this side is on defense (the line
     /// rotation is a defense's).
@@ -820,6 +829,19 @@ fn on_offense(pos: Position) -> bool {
 /// of corner; with the blitzer choice reading weight too, the engine lands
 /// at +1.0 a 10 lb of linebacker). Capped at 6 pts; proposed, not confirmed.
 const BLITZ_LEAN: f64 = 0.02;
+
+/// A number you gave a man is reached by this much of the game, which
+/// leaves the end of a close one to your best men. Proposed, not confirmed.
+const COUNT_BY: f64 = 0.88;
+/// How many snaps past his pace he stays on before he comes out again.
+/// Proposed, not confirmed.
+const COUNT_STAY: f64 = 3.0;
+/// How far a ceiling may run ahead of its pace early in the game, falling to
+/// nothing by the end. Proposed, not confirmed.
+const COUNT_SLACK: f64 = 6.0;
+/// Snaps a share is kept ahead of, so the last drive can't put him under it.
+/// Proposed, not confirmed.
+const COUNT_EDGE: f64 = 1.5;
 
 impl<'a> Side<'a> {
     fn new(team: &'a GameTeam, margin: f64, timeouts: u8) -> Side<'a> {
@@ -997,6 +1019,12 @@ impl<'a> Side<'a> {
                     order.map_or(0, |k| (k % 2) as u8)
                 })
                 .collect(),
+            counts: (team.prep.keep.counts.iter())
+                .filter_map(|q| Some((team.players.iter().position(|p| p.id == q.id)?, *q, false)))
+                .collect(),
+            owed: vec![false; n],
+            capped: vec![false; n],
+            qb_drive: None,
             scrimmage: false,
             defending: false,
             pulse: vec![super::talk::Pulse::default(); n],
@@ -1090,8 +1118,11 @@ impl<'a> Side<'a> {
         if self.spent(i) {
             return true;
         }
-        if !self.scrimmage {
+        if !self.scrimmage || self.owed[i] {
             return false;
+        }
+        if self.capped[i] {
+            return true;
         }
         (self.base_only[i] && self.passing)
             || (self.defending
@@ -1100,6 +1131,66 @@ impl<'a> Side<'a> {
                     3 => !self.passing,
                     _ => false,
                 })
+    }
+
+    /// Reads each man's number from you before a snap (`Keep::counts`):
+    /// `book` his team's lines so far, `gone` the share of the game played,
+    /// `drive` the offense's drives so far. A count is spread over the game
+    /// and reached by `COUNT_BY` of it, a share follows his side's snaps.
+    /// He goes in once he is a snap behind and stays in until he is
+    /// `COUNT_STAY` ahead, so nobody runs on and off every down; a ceiling
+    /// is spread the same way and is never passed. Against a no-huddle
+    /// nobody changes, and a quarterback changes only between drives.
+    fn pace(&mut self, book: &std::collections::BTreeMap<u32, StatLine>, gone: f64, drive: u32) {
+        let off = !self.defending;
+        let snaps = |l: &StatLine| if off { l.snaps_off } else { l.snaps_def };
+        let of = book.values().map(snaps).max().unwrap_or(0) as f64;
+        let new_drive = self.qb_drive != Some(drive);
+        if off {
+            self.qb_drive = Some(drive);
+        }
+        for k in 0..self.counts.len() {
+            let (i, q, was) = self.counts[k];
+            let p = &self.team.players[i];
+            if on_offense(p.position) != off {
+                continue;
+            }
+            if self.frozen || p.position == Position::QB && !new_drive {
+                continue;
+            }
+            let had = book.get(&p.id).map_or(0, |l| match q.what {
+                Counted::Snaps => snaps(l),
+                Counted::Carries => l.rush,
+                Counted::Touches => l.rush + l.targets,
+            }) as f64;
+            let n = q.n as f64;
+            let over = if q.what == Counted::Snaps { COUNT_STAY } else { 0.0 };
+            if q.most {
+                let due = if q.share { n * (of + 1.0) } else { n * (gone / COUNT_BY).min(1.0) };
+                let slack = COUNT_SLACK * (1.0 - gone);
+                let room = if was { slack - over } else { slack };
+                self.counts[k].2 = had + 1.0 > due + room.max(0.0) || !q.share && had >= n;
+            } else {
+                let due = if q.share { n * (of + 1.0) + COUNT_EDGE } else { n * (gone / COUNT_BY).min(1.0) };
+                let behind = if was { had < due + over } else { had + 1.0 <= due };
+                self.counts[k].2 = behind && (q.share || had < n);
+            }
+        }
+        for &(i, ..) in &self.counts {
+            let on = |most: bool| self.counts.iter().any(|x| x.0 == i && x.1.most == most && x.2);
+            self.owed[i] = on(false);
+            self.capped[i] = on(true);
+        }
+    }
+
+    /// The men behind their number at a position, in the chart's order, who
+    /// can go this snap and aren't on yet.
+    fn owed_at(&self, pos: Position, on: &[usize]) -> Vec<usize> {
+        if self.counts.is_empty() || !self.scrimmage {
+            return Vec::new();
+        }
+        let ok = |&i: &usize| self.owed[i] && !self.out[i] && !self.benched[i] && !self.held(i) && !on.contains(&i);
+        self.depth.list(pos).iter().copied().filter(ok).collect()
     }
 
     /// The man back for a punt: the chart's, or once he is hurt, sat down or at
@@ -1422,6 +1513,21 @@ impl<'a> Side<'a> {
             match (0..want.len()).find(|&k| at[k].is_none() && board_slot(label, want[k])) {
                 Some(k) => at[k] = Some(i),
                 None => loose.push(i),
+            }
+        }
+        // A man behind the number you gave him takes the job he plays best
+        // against the man named to it (his own, if he is named).
+        for i in self.owed_at(pos, used) {
+            let gives = |k: usize| {
+                let sp = dslot_spot(want[k]);
+                let named = (0..self.job.len()).find(|&j| self.job[j] == Some(sp));
+                self.at_spot(i, sp) - named.map_or(0.0, |j| self.at_spot(j, sp))
+            };
+            let mine = (0..want.len()).find(|&k| at[k].is_none() && self.job[i] == Some(dslot_spot(want[k])));
+            let open = (0..want.len()).filter(|&k| at[k].is_none());
+            if let Some(k) = mine.or_else(|| open.max_by(|&a, &b| gives(a).total_cmp(&gives(b)))) {
+                at[k] = Some(i);
+                used.push(i);
             }
         }
         // The named men, the jobs the defense can't do without first.
@@ -1776,7 +1882,7 @@ impl<'a> Side<'a> {
                 break;
             }
             // The rotation's whole-series men stay on (G15).
-            if self.energy[i] < th && self.rot[i] != 1 {
+            if self.energy[i] < th && self.rot[i] != 1 && !(self.scrimmage && self.owed[i]) {
                 // The more worn he is, the bigger the drop a coach accepts to
                 // spell him, so a star back or rusher still comes out for a
                 // breather. It used to be a flat 9 points: a star never came
@@ -1840,6 +1946,15 @@ impl<'a> Side<'a> {
                 .or_else(|| best(&|_| true));
             match any {
                 Some(i) => out.push(i),
+                None => break,
+            }
+        }
+        // A man behind the number you gave him goes in for the last man on
+        // who isn't (`pace`).
+        let on: Vec<usize> = used.iter().chain(&out).copied().collect();
+        for i in self.owed_at(pos, &on) {
+            match out.iter_mut().rev().find(|j| !self.owed[**j]) {
+                Some(j) => *j = i,
                 None => break,
             }
         }
@@ -7553,13 +7668,14 @@ impl<'a> Game<'a> {
                     |i: usize| w * d.at_spot(i, Spot::NB) + (1.0 - w) * d.team.players[i].spot_r[Spot::SS.index()];
                 if let Some(c) = spare.take()
                     && value(c) > value(def[k].1)
+                    && !d.owed[def[k].1]
                 {
                     def[k].1 = c;
                 }
                 let mut on: Vec<usize> = def.iter().map(|x| x.1).collect();
                 let other = if d.team.players[def[k].1].position == Position::S { Position::CB } else { Position::S };
                 let Some(&s) = d.pick(other, 1, &mut on).first() else { continue };
-                if d.new_to_job(s, Spot::NB) == 0.0 && value(s) > value(def[k].1) {
+                if d.new_to_job(s, Spot::NB) == 0.0 && value(s) > value(def[k].1) && !d.owed[def[k].1] {
                     spare = Some(def[k].1);
                     def[k].1 = s;
                 }
@@ -8256,11 +8372,15 @@ impl<'a> Game<'a> {
         self.sides[d].frozen = self.no_huddle;
         // Who sits by the week's plan this snap (G14, G15).
         let passing = passing_down(&sit);
+        let gone = if self.ot { 1.0 } else { 1.0 - self.game_left() / (4.0 * self.rules().quarter) };
         for k in 0..2 {
             self.sides[k].passing = passing;
             self.sides[k].series = self.stats.team[1 - k].drives as u16;
             self.sides[k].scrimmage = true;
             self.sides[k].defending = k == d;
+            if !self.sides[k].counts.is_empty() {
+                self.sides[k].pace(&self.stats.players[k], gone, self.stats.team[o].drives);
+            }
         }
         let (off, def) = match &fake {
             Some((off, def, _)) => (off.clone(), def.clone()),
@@ -10636,6 +10756,10 @@ impl<'a> Game<'a> {
             return None;
         }
         let side = &self.sides[o];
+        // A back behind the number you gave him has the snap.
+        if !side.owed_at(Position::RB, &[]).is_empty() {
+            return None;
+        }
         let level = self.rules().level;
         let th = if side.frozen { 0.0 } else { side.threshold(Position::RB) };
         let list = side.depth.list(Position::RB);
@@ -12536,6 +12660,7 @@ impl Game<'_> {
                 || pos.is_specialist()
                 || !side.can_go(i)
                 || side.team.prep.keep.on.contains(&p.id)
+                || side.counts.iter().any(|(j, q, _)| *j == i && !q.most)
             {
                 continue;
             }

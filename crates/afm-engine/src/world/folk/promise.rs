@@ -1193,6 +1193,12 @@ pub fn spread(w: &mut World, k: usize) -> Vec<String> {
 // ---------------------------------------------------------------------------
 // What a game showed him.
 
+/// The share of the snaps a promise of more of them asks for: a real role,
+/// and a tenth more than he had.
+pub(super) fn snaps_bar(t: &Terms) -> f64 {
+    ROLE_SHARE.max(t.base as f64 + 0.1).min(0.6)
+}
+
 /// He got what you promised in a game: 1, half (the man ahead was hurt),
 /// or nothing.
 fn got(kind: PromiseKind, t: &Terms, g: &seen::Game) -> f64 {
@@ -1201,7 +1207,7 @@ fn got(kind: PromiseKind, t: &Terms, g: &seen::Game) -> f64 {
         PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0) | PromiseKind::Recruit(0, _) => {
             g.started() && g.mate.is_none_or(|m| g.snaps() >= m.0)
         }
-        PromiseKind::Snaps => share >= ROLE_SHARE.max(t.base as f64 + 0.1).min(0.6),
+        PromiseKind::Snaps => share >= snaps_bar(t),
         PromiseKind::Join(_) | PromiseKind::Recruit(1, _) | PromiseKind::Place(1) => share >= ROLE_SHARE,
         PromiseKind::Touches => g.touches() as f64 >= (1.25 * t.base as f64).max(4.0),
         _ => share > 0.0,
