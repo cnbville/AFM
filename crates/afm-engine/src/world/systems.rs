@@ -1003,7 +1003,8 @@ pub(crate) struct Weighed {
 /// add. A new caller installs what he likes best with the learning cost
 /// weighed in; a caller who stays switches only for a clear gain (more
 /// than a point a game after the learning cost). None when he knows no
-/// system of the kind well enough to run and nothing is asked for.
+/// system of the kind well enough to run, or the offense isn't his to pick
+/// (`option_staff::leaves_it`), and nothing is asked for.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn weigh(
     w: &World,
@@ -1033,11 +1034,17 @@ pub(crate) fn weigh(
             + super::guide::install_bonus(guide, kind, i)
             + if kind == Kind::Offense && i == OPTION { own } else { 0.0 }
     };
+    // An academy's head coach who leaves the offense to the option's men has
+    // none of his own to put in while his coordinator's job is open; you
+    // pick from what you know.
+    let theirs = kind == Kind::Offense && coach.yours.is_none() && super::option_staff::leaves_it(w, c);
     // What he knows well enough to run, and what the head coach asks for
     // (he runs it as well as he knows it).
     let options: Vec<usize> = (0..n)
         .filter(|&i| {
-            let knows = if kind == Kind::Offense && i == OPTION {
+            let knows = if theirs {
+                false
+            } else if kind == Kind::Offense && i == OPTION {
                 own > 0.0 || cur == OPTION && coach.systems.know[OPTION_SLOT] >= 0.5
             } else {
                 coach.systems.know[kind.slot(i)] >= 0.5

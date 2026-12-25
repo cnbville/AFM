@@ -110,7 +110,7 @@ pub fn milestones(worths: &[Option<f64>; RUNG_COUNT], bar: f64, open: impl Fn(Ru
 /// has no conference to win, some leagues play no title game, only the FBS
 /// plays bowls, and a ruling that closes the postseason closes what is won
 /// there (`played_after`).
-fn open_to(w: &World, team: Team, r: Rung, season: i32) -> bool {
+pub(crate) fn open_to(w: &World, team: Team, r: Rung, season: i32) -> bool {
     if played_after(team, r) && crate::world::infractions::arrive::closed_in(w, team, season) {
         return false;
     }

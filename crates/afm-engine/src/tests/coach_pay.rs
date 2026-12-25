@@ -105,6 +105,13 @@ fn a_fired_coach_is_paid_by_the_month_and_a_new_job_comes_off_it() {
     first_of(&mut w, y + 1, 1);
     let month = line(&w, p, college::BUYOUTS);
     assert!(near(month, 3.0e6 / 12.0), "{month}");
+    // He reads what's left of it, and what a job at a pay would do to it.
+    let s = *deals::still_owed(&w, c).next().unwrap();
+    let says = |x: String, part: &str| assert!(x.contains(part), "{x}");
+    says(deals::owed_words(&w, &s), "$3 million a year until");
+    says(deals::owed_words(&w, &s), "less what your next job pays you");
+    says(deals::beside_words(&w, &s, 1.0e6), "they'd still pay you $2 million a year");
+    says(deals::beside_words(&w, &s, 4.0e6), "they'd pay nothing");
     // A coordinator's job at $1 million takes a third off it.
     let old = w.programs[q].oc.unwrap();
     leave(&mut w, old, "retired");
@@ -112,9 +119,13 @@ fn a_fired_coach_is_paid_by_the_month_and_a_new_job_comes_off_it() {
     pay::set(&mut w, c, 1.0e6);
     first_of(&mut w, y + 1, 2);
     assert!(near(line(&w, p, college::BUYOUTS) - month, 2.0e6 / 12.0));
+    says(deals::owed_words(&w, &s), "you $2 million a year");
     // Without an offset it wouldn't have.
     w.finance.severance[0].offset = false;
     assert_eq!(deals::yearly_now(&w, &w.finance.severance[0]), 3.0e6);
+    let s = w.finance.severance[0];
+    says(deals::owed_words(&w, &s), "you $3 million a year");
+    says(deals::beside_words(&w, &s, 4.0e6), "you $3 million a year");
     // Next year's budget already holds it, and it ends with the deal.
     assert!(near(deals::scheduled(&w, Employer::College(p), w.today), 3.0e6));
     first_of(&mut w, y + 4, 2);

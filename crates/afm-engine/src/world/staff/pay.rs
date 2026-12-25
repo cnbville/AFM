@@ -477,11 +477,18 @@ pub(crate) fn nfl_kept(w: &mut World, c: usize, last_share: f64, over: Option<f6
     let Some(k) = w.coaches[c].contract else { return };
     let good = over.map_or(last_share >= 0.6, |x| x >= REWARD_OVER) || w.coaches[c].titles > 0;
     let leap = over.is_some_and(|x| x >= BREAKTHROUGH);
-    if good && (k.through - year <= 1 || leap || underpaid(w, c, k.salary)) {
-        let salary = renewed(w, c, k.salary, 1.05);
-        w.coaches[c].contract = Some(Contract { through: k.through.max(year + 3), salary, ..k });
+    let new = if good && (k.through - year <= 1 || leap || underpaid(w, c, k.salary)) {
+        Contract { through: k.through.max(year + 3), salary: renewed(w, c, k.salary, 1.05), ..k }
     } else if k.through < year {
-        w.coaches[c].contract = Some(Contract { through: year + 2, ..k });
+        Contract { through: year + 2, ..k }
+    } else {
+        return;
+    };
+    // Yours lies on a table first: you sign it or talk about it.
+    use crate::world::front_office::your_deal;
+    if your_deal::home::offered(w, c, your_deal::why_kept(k.through <= year), new) {
+        return;
     }
+    w.coaches[c].contract = Some(new);
     crate::world::folk::boss_moments::deal_moved(w, c, k);
 }

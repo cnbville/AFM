@@ -1,6 +1,6 @@
 # The coordinator's desk
 
-Design round 2026-12-24 (thread "Design the coordinator's desk"; items M35 and M37 of the last college pass). Cain said yes to the design's four questions the same day ("yes"; section 7). Not built.
+Design round 2026-12-24 (thread "Design the coordinator's desk"; items M35 and M37 of the last college pass). Cain said yes to the design's four questions the same day ("yes"; section 7). DK1 built 2026-12-25 (section 10); DK2 to DK5 not built.
 
 Every size here (what a refusal costs in trust, how goals are sized) is proposed, not confirmed, until the build measures it. The picks in section 9 are Claude's, Cain's to change.
 
@@ -87,3 +87,20 @@ Each in its own thread, one after the other.
 ## 9. Claude's picks, Cain's to change
 
 The plan's days; Home staying first; showing only men who need something; two or three season goals.
+
+## 10. DK1 as built (2026-12-25)
+
+How it works, with every number: `docs/reference/how-it-works/play-calling.md`, "A coordinator's own side of the plan". Code: `world/side_plan.rs`, `World::plan_sides`, `lane_gameplan/side.rs`, `dpSideCard` in `gameplan.js`.
+
+- **The cause.** Every command of the plan asked one question, "are you the head coach?", and had no idea that a side of it has its own coordinator. Game day already knew (`World::game_job`). The plan now asks whose side it is.
+- **The same cause elsewhere.** Next for you's stops for the plan, Home's plan and wet sheet levers and the game's look back all left a coordinator out; each now reads his own side. The Playbook's own plays going in had no check at all; they are the offense's now.
+- **A second cause.** When a coordinator's head coach was fired or suspended in season, the game read the coordinator as a man hired that week and his plan, guidelines and stops switched off. Fixed (`seat_interim`).
+
+Claude's picks under Cain's proxy, his to change; all sizes proposed, not confirmed:
+
+- The mornings: first and second down with the script, third down, then the red zone, the clock and the shots, and he reads it all on the fourth. Monday to Thursday for a Saturday game, Wednesday to Saturday for a Sunday one. A short week puts two on one morning.
+- He asks only for things the plan can show and the play log can count: two tight ends, the gun, motion, man coverage, the blitz. So a wish always changes what your team does, and his word after the game is read off the snaps.
+- Two wishes at most, by a letter at 7:10 the first morning. What you leave alone goes in his way and costs nothing.
+- Your case is heard once a wish and answered on the spot. It rests on your men's numbers, last season, his trust and how much he keeps to himself, never on your ratings.
+- Trust: 0.02 a step for keeping your own without a word, 0.035 against his answer, 0.08 for a change behind his back once he has signed. A plan that works your way gives back 0.02 to 0.03.
+- How often he asks, measured on 878 college head coaches over 12 weeks: a typical one in 43% of weeks, the lightest hands in 23%, the heaviest in about 66%.

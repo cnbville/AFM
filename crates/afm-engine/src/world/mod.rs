@@ -12,6 +12,7 @@
 //! game is decided from the two teams' starters, with home field and luck.
 
 pub mod analytics;
+pub mod apr;
 pub mod availability;
 pub mod award_vote;
 pub mod background;
@@ -76,6 +77,7 @@ pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
+pub(crate) mod juco_road;
 pub mod kept;
 pub(crate) mod league_rota;
 pub mod league_rules;
@@ -139,6 +141,8 @@ pub mod season_page;
 pub mod seat;
 pub mod seat_names;
 pub mod sections;
+pub mod side_plan;
+pub mod small_college;
 pub mod sports_act;
 pub mod staff;
 pub mod staff_read;
@@ -679,6 +683,13 @@ pub struct CalMore {
     pub term: Option<grades::Term>,
 }
 crate::world::stored::blank!(CalMore);
+
+/// Makes every blank part's one value (`stored`): `save::ready`.
+pub(crate) fn ready_blanks() {
+    <Later as stored::Blank>::blank();
+    <CalMore as stored::Blank>::blank();
+    coach::blank_work();
+}
 
 impl std::ops::Deref for PersonCal {
     type Target = CalMore;
@@ -1433,6 +1444,10 @@ pub struct World {
     /// ladder of milestones (the program's bar, lane PB1, `bar`).
     #[serde(default)]
     pub bars: bar::Bars,
+    /// Division I's Academic Progress Rate: each program's points by year,
+    /// the terms being counted and the NCAA's rulings (`apr`).
+    #[serde(default)]
+    pub apr: apr::Apr,
     /// The games this season and last that a stand-in led, or a man who left
     /// his job in season (`led`).
     #[serde(default)]
@@ -2139,6 +2154,7 @@ impl World {
             capital: Default::default(),
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
+            apr: Default::default(),
             led: Vec::new(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),

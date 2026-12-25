@@ -141,7 +141,10 @@ impl World {
     /// here prepares and calls them, the results go on his record, and you
     /// run everything else from day one. At a college he is the coach on
     /// the sideline (`Program::sideline`, set the day the man you replaced
-    /// left); at an NFL club the coordinator the takeover named.
+    /// left); at an NFL club the coordinator the takeover named. An
+    /// assistant who was on the staff when its games began is one of the men
+    /// who got the team here: he keeps his part of them whoever has the
+    /// sideline (`seat_leader`).
     pub fn seat_interim(&self) -> Option<usize> {
         let (level, t) = self.seat_team()?;
         let you = self.career.as_ref()?.coach;
@@ -149,6 +152,11 @@ impl World {
             Level::College => {
                 let cs = self.college.as_ref()?;
                 if !cs.started || cs.finished || !cs.games.iter().any(|g| g.involves(t) && g.played.is_none()) {
+                    return None;
+                }
+                let kickoff = cs.games.iter().filter(|g| g.involves(t)).map(|g| g.date).min();
+                let since = super::scouting::dept::job_start(self);
+                if !self.seat_head() && since.zip(kickoff).is_some_and(|(since, d)| since <= d) {
                     return None;
                 }
                 self.programs[t].sideline.filter(|&c| c != you)
@@ -167,6 +175,20 @@ impl World {
             }
             _ => None,
         }
+    }
+
+    /// The man who leads your team on game day: its head coach, his stand-in
+    /// while he is suspended or out, the interim once he is gone.
+    pub(crate) fn seat_leader(&self) -> Option<usize> {
+        use super::coach::Employer;
+        let (level, t) = self.seat_team()?;
+        let (e, head) = match level {
+            Level::Nfl => return self.nfl_head(t),
+            Level::College => (Employer::College(t), self.programs[t].sideline.or(self.programs[t].head_coach)),
+            Level::Other => (Employer::Other(t), super::pro::other::head_coach(self, t)),
+            _ => (Employer::HighSchool(t), self.high_schools[t].coach),
+        };
+        super::folk::you::head_for(self, e, head)
     }
 
     /// Your NFL club taken in season this football year (the Jan 1 start):
