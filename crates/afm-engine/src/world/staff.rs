@@ -328,6 +328,7 @@ fn new_coach_for(w: &mut World, tier: CoachTier, age: u32, pool: CoachPool, want
     c.sportsmanship =
         clamp(10.0 + 3.5 * super::season::key_normal(w.options.seed as u64 ^ 0x5B0C, id as u64), 1.0, 20.0);
     c.systems = super::systems::draw(id, c.came_up, c.ability.scheme, w.options.seed as u64);
+    super::option_staff::grew_up(w, id, want);
     id
 }
 
@@ -2621,6 +2622,10 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             if hiring_hc.is_some() && w.coaches[c].mentor == hiring_hc {
                 s += OWN_TREE;
             }
+            // A service academy looks for the men who run the option first,
+            // as an option program does for its offense; other schools
+            // doubt them (option offense OP2).
+            s += super::option_staff::edge(w, c, o.employer, o.role);
             // The committee bias falls hardest on head jobs, offensive
             // coordinators and the quarterback and line rooms, least on the
             // other position coaches (minor bugs 161 and 243). Real FBS staffs
@@ -2975,7 +2980,10 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                 let chance = base.max(market::known_by(w, c).map_or(0.0, |k| 0.45 + 0.5 * k));
                 w.rng.chance(chance)
             } else {
-                let read = staff_worth(&w.coaches[a], role) + known + w.rng.normal(0.0, sd);
+                let read = staff_worth(&w.coaches[a], role)
+                    + known
+                    + super::option_staff::keeps(w, c, a, role)
+                    + w.rng.normal(0.0, sd);
                 read > could_bring(w, p, role)
             };
             if !keep && !market::spared(w, a, "let go by the new staff") {
@@ -4176,6 +4184,7 @@ pub(crate) fn age_coaches(w: &mut World) {
             let hs = w.coaches[h].systems;
             super::systems::learn_from(&mut w.coaches[c].systems, &hs);
         }
+        super::option_staff::a_year_on(w, c, head);
         // Schools remember recent work best.
         for u in w.coaches[c].units.iter_mut() {
             u.fade(0.85);
@@ -4579,6 +4588,17 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
             // confirmed).
             let out = callable(w, &out_of_work(w, o.role, div, moved), o).0;
             pool.extend(hottest_by(w, &out, 5, reader, head_rung));
+            // A service academy's head search and an option program's search
+            // for its coordinator call the men who run the option by name,
+            // whatever the national list says (option offense OP2).
+            if super::option_staff::calls_them(w, o.employer, o.role) {
+                let men: Vec<usize> = super::option_staff::men(w, o.employer, o.role)
+                    .into_iter()
+                    .filter(|&c| !moved.contains(&c) && !barred(w, c))
+                    .collect();
+                let men = callable(w, &men, o).0;
+                pool.extend(hottest_by(w, &men, super::option_staff::NAMES, reader, head_rung));
+            }
             // The school's own coordinators: every real head search looks at
             // its own men (Lincoln Riley at Oklahoma in 2017, Ryan Day at
             // Ohio State in 2018, Marcus Freeman at Notre Dame in 2021), and
@@ -4963,13 +4983,17 @@ pub(crate) const HOLD_SPREAD: f64 = 4.0;
 /// the level's typical starter at that position (`norm`). A spot with no
 /// returner is open; a holder at the typical starter's level leaves it
 /// half open; a better one shuts it, a weaker one opens it. The mean over
-/// the starting spots, kickers aside. `rooms` holds each position's
-/// returners' overalls, best first.
-pub(crate) fn open_spots(rooms: &[Vec<f64>; POSITION_COUNT], norm: &[f64; POSITION_COUNT]) -> f64 {
+/// the starting spots its offense and defense play (`places`), kickers
+/// aside. `rooms` holds each position's returners' overalls, best first.
+pub(crate) fn open_spots(
+    rooms: &[Vec<f64>; POSITION_COUNT],
+    norm: &[f64; POSITION_COUNT],
+    places: impl Fn(Position) -> crate::league::DepthSlots,
+) -> f64 {
     let (mut sum, mut spots) = (0.0f64, 0.0f64);
     for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
         let k = pos.index();
-        for slot in 0..crate::game::roster::starters(pos) {
+        for slot in 0..places(pos).starters {
             sum += rooms[k].get(slot).map_or(1.0, |&o| 1.0 / (1.0 + ((o - norm[k]) / HOLD_SPREAD).exp()));
             spots += 1.0;
         }
@@ -5018,7 +5042,12 @@ fn openings(w: &World, season: i32) -> Vec<f64> {
         }
     }
     let norm = sums.map(|d| d.map(|(t, c)| if c > 0.0 { t / c } else { 0.0 }));
-    (0..n).map(|j| open_spots(&back[j], &norm[w.programs[j].division as usize])).collect()
+    (0..n)
+        .map(|j| {
+            let prog = &w.programs[j];
+            open_spots(&back[j], &norm[prog.division as usize], |pos| prog.installed.places(pos))
+        })
+        .collect()
 }
 
 /// Prestige, grades, NIL and footprints after the season (topic 7, 8, 4).

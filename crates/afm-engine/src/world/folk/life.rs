@@ -747,7 +747,7 @@ fn in_his_place(w: &World, i: usize) -> Option<String> {
     }
     let depth = w.seat_game_depth()?;
     let ids = &depth.iter().find(|(q, _)| *q == pos)?.1;
-    let n = crate::game::roster::starters(pos).min(ids.len());
+    let n = super::parts::catalogue::your_places(w, pos).starters.min(ids.len());
     let top: Vec<usize> = ids[..n].iter().filter(|&&x| x != p.player.id).filter_map(|&x| super::person(w, x)).collect();
     let next =
         top.iter().copied().find(|&j| w.people[j].last_role != Some(PlayingTime::Starter)).or(top.last().copied())?;

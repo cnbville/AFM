@@ -36,7 +36,17 @@ fn a_coach_of_yours_tells_his_scheme_straight() {
     let known = People.knows(&w, him, Topic::Scheme, None);
     assert!(!known.is_empty(), "his scheme is the world's");
     let all = known.iter().map(|k| k.words.as_str()).collect::<Vec<_>>().join(" | ");
-    let names = ["West Coast", "air raid", "wide zone", "power gap", "spread option", "4-3", "3-4", "kicking game"];
+    let names = [
+        "West Coast",
+        "air raid",
+        "wide zone",
+        "power gap",
+        "spread option",
+        "triple option",
+        "4-3",
+        "3-4",
+        "kicking game",
+    ];
     assert!(names.iter().any(|n| all.contains(n)), "names his system: {all}");
     // However little he trusts you, he tells his head coach his scheme.
     let cold = TellParts { trust: 0.0, professionalism: 1.0, ..Default::default() };

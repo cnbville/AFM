@@ -65,6 +65,9 @@ fn recruit(pos: Position, stars: u8, film: f64) -> (World, usize, Vec<usize>, us
     p.last_performance = Some(film).into();
     p.cal.offers = others.clone();
     w.programs[mine].roster.clear();
+    // A usual offense: Air Force's own starts three backs and two receivers
+    // (`tests::option_staff`).
+    w.programs[mine].installed.off = 0;
     (w, mine, others, i)
 }
 

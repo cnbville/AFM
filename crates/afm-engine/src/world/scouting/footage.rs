@@ -192,6 +192,10 @@ fn context(w: &World, i: usize, pos: Position) -> f64 {
         (O::SpreadOption, Position::QB) => 0.3,
         (O::SpreadOption | O::WideZone | O::PowerGap, Position::RB) => 0.4,
         (O::PowerGap, Position::QB | Position::WR) => -0.4,
+        // The option: its backs' yards a carry come from the read and the
+        // cut blocks, and nobody who throws or catches there has numbers.
+        (O::Option, Position::RB) => 0.6,
+        (O::Option, Position::QB | Position::WR | Position::TE) => -0.6,
         (O::WideZone, Position::QB) => -0.1,
         _ => 0.0,
     };
