@@ -224,6 +224,18 @@ fn a_season_pays_what_it_reached_once() {
     w.programs[p].seasons.last_mut().unwrap().post.playoff = Some(3);
     next(&mut w);
     assert_eq!(paid(&w), pays(Rung::Playoffs), "the deeper step pays what the bowl hadn't");
+    // On to the title game before the deal is read again: that step is on
+    // its way, and the semifinal under it pays nothing of its own.
+    w.programs[p].seasons.last_mut().unwrap().post.playoff = Some(0);
+    let at = |w: &World, r: Rung| {
+        let rows = kept::status(w, &kept::of(w).unwrap(), y);
+        rows.into_iter().find(|s| bar_goals::rung(team, s.mark) == Some(r)).map(|s| s.state)
+    };
+    assert_eq!((at(&w, Rung::Round(0)), at(&w, Rung::Round(1))), (Some("due"), Some("reached")));
+    next(&mut w);
+    assert_eq!(paid(&w), pays(Rung::Round(0)));
+    assert_eq!((at(&w, Rung::Round(0)), at(&w, Rung::Round(1))), (Some("paid"), Some("reached")));
+    assert_eq!((at(&w, Rung::Bowl), at(&w, Rung::Title)), (Some("paid"), Some("gone")), "the title itself got away");
 }
 
 /// A deal at home: nothing is yours until you sign it. One he offered on

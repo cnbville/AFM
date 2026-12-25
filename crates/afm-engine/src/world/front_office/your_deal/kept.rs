@@ -473,7 +473,9 @@ pub struct Status {
     pub mark: GoalKind,
     pub pays: f64,
     pub name: String,
-    /// "paid", "open" or "gone".
+    /// "paid", "due" (there, and paid when the deal is next read), "reached"
+    /// (there, and a bigger step of its ladder pays instead), "open" or
+    /// "gone".
     pub state: &'static str,
     /// What it brought, and when.
     pub paid: Option<(f64, Date)>,
@@ -498,6 +500,7 @@ pub fn status(w: &World, live: &Live, season: i32) -> Vec<Status> {
         let (a, b) = standing::record(w, team, season);
         a + b > 0
     };
+    let coming = due(w, live, team, season);
     live.bonuses(season)
         .iter()
         .filter(|b| b.pays > 0.0)
@@ -511,8 +514,12 @@ pub fn status(w: &World, live: &Live, season: i32) -> Vec<Status> {
                 mark: b.mark,
                 pays: b.pays,
                 name: words::mark_name(team, b.mark),
-                state: if paid.is_some() || hit {
+                state: if paid.is_some() {
                     "paid"
+                } else if hit && coming.iter().any(|x| x.0 == b.mark) {
+                    "due"
+                } else if hit {
+                    "reached"
                 } else if over && !graded {
                     "gone"
                 } else {
