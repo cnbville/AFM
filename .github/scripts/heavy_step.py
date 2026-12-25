@@ -2,7 +2,7 @@
 """Runs one heavy cargo command of CI's test job (ci.yml) or a Full tests shard
 (full-tests.yml) with the machine's memory in its log:
 
-    python3 .github/scripts/heavy_step.py [--fence] [--engine-built] -- cargo ...
+    python3 .github/scripts/heavy_step.py [--engine-built] -- cargo ...
 
 Every 30 seconds (MEMORY_EVERY) a line says how much memory is in use (swap
 included), the most so far, and every process over 300 MB, a compiler by its
@@ -18,17 +18,21 @@ cargo starts compiling afm-engine anyway, the command is stopped at once with
 an error that says why, instead of compiling the engine beside everything
 else and running the runner out of memory.
 
-With --fence the command runs in a systemd scope whose memory.high leaves
-FENCE_ROOM_GB of the machine's memory to everything else (2026-12-23). The
-engine's unit-test build peaks at about 17 GB of a 15.6 GB machine whatever
-its codegen units or opt-level (18.2 GB at 16, 256 and opt-level 1 alike: it
-is the compiler's own picture of the crate), so without a fence the kernel
-takes pages from the runner's own programs as readily as from the compiler,
-and a machine starved that way stops answering GitHub ("lost communication":
-2 of 10 quick checks on 2026-12-23, both in that build). Inside the fence the
-compiler's oldest pages go to swap and the runner keeps its memory. Above
+Every command runs in a systemd scope whose memory.high leaves FENCE_ROOM_GB
+of the machine's memory to everything else, the fence. The engine's unit-test
+build peaks at about 17 GB of a 15.6 GB machine whatever its codegen units or
+opt-level (18.2 GB at 16, 256 and opt-level 1 alike: it is the compiler's own
+picture of the crate), so without a fence the kernel takes pages from the
+runner's own programs as readily as from the compiler, and a machine starved
+that way stops answering GitHub ("lost communication"). Inside the fence the
+command's oldest pages go to swap and the runner keeps its memory. Above
 memory.high the kernel slows and reclaims; it never kills. Where systemd-run
 can't make a scope, the command runs without one and the log says so.
+
+The fence was only on the builds at first (2026-12-23), and the machines went
+on dying in the one heavy step left without it, "Quick tests" (13 by
+2026-12-25), so no step chooses any more. --fence, which the workflows still
+pass, changes nothing.
 """
 
 import os
@@ -40,7 +44,7 @@ import threading
 import time
 
 EVERY = float(os.environ.get("MEMORY_EVERY", "30"))  # seconds between memory lines
-FENCE_ROOM_GB = 2.5  # memory --fence keeps for the runner and the system
+FENCE_ROOM_GB = 2.5  # memory the fence keeps for the runner and the system
 SMALLEST_MB = 300  # processes below this are left out of the line
 COLOUR = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 ENGINE_COMPILE = re.compile(r"^\s*Compiling afm-engine v")
@@ -151,8 +155,7 @@ def memory_lines(stop):
 
 def main():
     args = sys.argv[1:]
-    fence = bool(args) and args[0] == "--fence"
-    if fence:
+    if args and args[0] == "--fence":
         args = args[1:]
     engine_built = bool(args) and args[0] == "--engine-built"
     if engine_built:
@@ -162,8 +165,7 @@ def main():
     if not args:
         sys.exit(__doc__)
 
-    if fence:
-        args = fenced(args)
+    args = fenced(args)
     memory_line()
     stop = threading.Event()
     threading.Thread(target=memory_lines, args=(stop,), daemon=True).start()
