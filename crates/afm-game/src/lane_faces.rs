@@ -9,6 +9,7 @@
 //!   is saved, and the ready AI prompt (F9);
 //! - `faces`: the small round faces for a list (squad, depth chart,
 //!   recruiting), with initials and team colours for the silhouette (S4);
+//! - `faces_squad`: your own men's ids, for the tables that list only them;
 //! - your photos (F7, F8): set, clear, and the "new team photo" switch;
 //! - the folder import (X4): match file names to players, apply a batch,
 //!   undo it; and "Export AI prompts", one text file per player;
@@ -31,7 +32,7 @@ use afm_engine::world::looks::{Beard, Face, PhotoTeam};
 use afm_engine::world::{Person, Stage, World, names};
 use serde_json::{Value, json};
 
-use crate::views::{TeamRef, team_colors, team_name};
+use crate::views::{self, TeamRef, team_colors, team_name};
 use crate::{Game, Reply};
 
 mod keep;
@@ -50,6 +51,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     Some(match cmd {
         "face" => face(game, args),
         "faces" => faces(game, args),
+        "faces_squad" => squad(game),
         "face_photo_set" => photo_set(game, args),
         "face_photo_clear" => photo_clear(game, args),
         "face_photo_mode" => photo_mode(game, args),
@@ -718,6 +720,15 @@ fn faces(g: &mut Game, args: &Value) -> Reply {
         })
         .collect();
     Ok(json!({ "faces": out, "drawn_on": drawn }))
+}
+
+/// The ids of everyone on your roster (none without a job).
+fn squad(g: &Game) -> Reply {
+    let w = g.world.as_ref().ok_or("No world is loaded.")?;
+    let ids: Vec<u32> = views::mine(w)
+        .map(|t| views::roster_people(w, t).into_iter().map(|i| w.people[i].player.id).collect())
+        .unwrap_or_default();
+    Ok(json!({ "ids": ids }))
 }
 
 fn prompt_cmd(g: &mut Game, args: &Value) -> Reply {

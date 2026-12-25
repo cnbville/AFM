@@ -55,6 +55,13 @@ impl Ask<'_> {
             Ask::Call(s) => s.a as u32,
         }
     }
+    /// The player himself, when he is the one asking: his face goes with it.
+    fn man(&self) -> Option<u32> {
+        match self {
+            Ask::Coming(Approach { who: Them::Player(_), about, .. }, _) => Some(*about),
+            _ => None,
+        }
+    }
     /// The open meeting that answers it, to hand on or take now.
     fn meeting(&self, w: &World) -> Option<u32> {
         match self {
@@ -418,7 +425,7 @@ pub fn page(w: &World, args: &Value) -> Value {
                 }
             };
             json!({
-                "id": x.key(), "ini": ini(&n), "name": n, "sub": sub(x), "text": text,
+                "id": x.key(), "ini": ini(&n), "man": x.man(), "name": n, "sub": sub(x), "text": text,
                 "who": r.who, "read": r.read.as_ref().map(|t| &t.0), "tone": r.read.as_ref().map_or("", |t| t.1),
                 "tag": tag, "urgent": now, "wait": wait, "small": r.small,
             })
@@ -520,7 +527,7 @@ fn card(w: &World, x: &Ask, r: &Read) -> Value {
     }
     know.push(json!({ "head": "If your staff takes it", "text": if_staff(w, x) }));
     json!({
-        "tag": tag, "kind": sub(x), "name": n, "ini": ini(&n), "sub": sub(x), "text": text,
+        "tag": tag, "kind": sub(x), "name": n, "ini": ini(&n), "man": x.man(), "sub": sub(x), "text": text,
         "know": know, "options": options, "why": wait,
     })
 }

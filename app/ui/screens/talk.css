@@ -165,6 +165,7 @@
 
 .tk-fface { grid-column: 2; grid-row: 2 / 4; position: relative; display: flex; justify-content: center; align-items: flex-end; min-height: 320px; }
 .tk-fhead { height: min(46vh, 500px); width: auto; max-width: 100%; object-fit: contain; object-position: bottom; transition: opacity .35s; }
+.tk-fhead.photo { border-radius: 22px; }
 .tk-fhead[data-tkhead]:not(.on) { opacity: .55; filter: blur(2px); }
 .tk-fhead:not([src]) { visibility: hidden; }
 .tk-fsil { align-self: center; opacity: .8; }
