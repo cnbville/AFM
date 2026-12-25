@@ -8,6 +8,7 @@
 mod common;
 
 use afm_engine::game::play_game;
+use afm_engine::world::plans;
 use afm_game::Game;
 use serde_json::{Value, json};
 
@@ -130,6 +131,56 @@ fn check_morning_after(g: &mut Game, score: &[i64], ran: &str) -> Value {
         assert_eq!(slide["go"]["args"]["tab"], "The morning after", "{slide}");
     }
     x
+}
+
+/// From the dawn after a game (final list, piece 38): plain Continue opens
+/// the morning after at 8 AM, and Next for you, watched as the screen
+/// watches it, stops for the week's plan when it is in and again the day
+/// before the game, each with its line on the card. Leaves you the day
+/// before the game.
+fn check_the_week_stops(g: &mut Game) {
+    // Plain Continue on to 8 AM: only that stop opens the page.
+    loop {
+        let r = ok(g, "continue", json!({ "staff": true }));
+        let w = g.world.as_ref().unwrap();
+        if w.section() == 1 {
+            assert_eq!(r["after"]["tab"], "The morning after", "8 AM opens it: {}", r["after"]);
+            break;
+        }
+        assert!(r["after"].is_null(), "not before 8 AM: {}", r["after"]);
+    }
+    let game = plans::next_game(g.world.as_ref().unwrap()).expect("the next game").date;
+    let (mut plan, mut stopped) = (Vec::new(), false);
+    for _ in 0..80 {
+        let mut r = ok(g, "continue", json!({ "until": "yours", "run": "start", "staff": true }));
+        while r["going"] == json!(true) {
+            assert!(r["clock"].is_string() && r["passed"].as_u64().unwrap() > 0, "{r}");
+            // Once, end it where it is.
+            let run = if stopped { "on" } else { "stop" };
+            r = ok(g, "continue", json!({ "until": "yours", "run": run }));
+            if !stopped {
+                stopped = true;
+                assert_eq!(r["card"]["gear"]["why"][0], "You stopped it here.", "{}", r["card"]["gear"]);
+            }
+        }
+        // Nothing is left to play on once it stands.
+        let end = ok(g, "continue", json!({ "until": "yours", "run": "on" }));
+        assert_eq!(end["ended"], true, "{end}");
+        let today = g.world.as_ref().unwrap().today;
+        assert!(today < game, "Next for you ran past the plan to game day: {plan:?}");
+        if let Some(t) = r["card"]["plan"]["text"].as_str() {
+            assert!(r["card"]["gear"]["why"].as_array().unwrap().iter().any(|x| x == t), "{}", r["card"]["gear"]);
+            plan.push(t.to_string());
+        }
+        if today == game.add(-1) && g.world.as_ref().unwrap().section() >= 1 {
+            break;
+        }
+    }
+    assert!(plan.first().is_some_and(|t| t.contains(" is in: 12 parts to check")), "{plan:?}");
+    assert!(plan.last().is_some_and(|t| t.contains(" is tomorrow: 12 parts of the plan still to check")), "{plan:?}");
+    assert_eq!(plan.len(), 2, "one stop when it is in, one the day before: {plan:?}");
+    let hub = ok(g, "gameday", json!({}));
+    assert_eq!(hub["unchecked"], 12, "the hand-over says so");
 }
 
 /// Play the live game to the end: your calls on every snap, the toss, a
@@ -287,6 +338,7 @@ fn game_day_from_the_morning_to_the_game_page() {
     assert_eq!(page["plays"].as_array().unwrap().len(), plays);
     // A game your staff ran: its morning after says so.
     check_morning_after(&mut g, &kept, "staff");
+    check_the_week_stops(&mut g);
     println!("game 2 identity in {:.0}s", t.elapsed().as_secs_f64());
 
     // Game 3: film study, a hint in the plan, saved mid-game and loaded.

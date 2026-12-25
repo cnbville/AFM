@@ -3134,7 +3134,8 @@ pub fn budget(w: &World, j: usize) -> Budget {
         (
             live().filter_map(|t| t.nil).sum::<f64>() + waiting().map(|x| x.1).sum::<f64>(),
             live().filter_map(|t| t.nil_coll).sum::<f64>() + waiting().map(|x| x.2).sum::<f64>(),
-            out().filter_map(|t| t.nil).sum::<f64>(),
+            // With the buyouts you agreed to and he hasn't answered (C15).
+            out().filter_map(|t| t.nil).sum::<f64>() + crate::world::folk::backchannel::held_buyouts(w, j),
             out().filter_map(|t| t.nil_coll).sum::<f64>(),
         )
     } else {

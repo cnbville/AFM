@@ -571,8 +571,7 @@ fn intake(w: &mut World, n: usize) {
     // A collective is many men: its thread is the staff member who set the
     // deal up, not every deal it ever paid.
     let (by, staff, today) = (a.by, a.staff, w.today);
-    for (k, x) in w.infractions.acts.iter().enumerate() {
-        let k = k as u32;
+    for (k, x) in w.infractions.acts.numbered() {
         if x.by == by
             && (!matches!(by, Party::Collective(_)) || x.staff == staff)
             && x.at == Org::Program(j)

@@ -937,8 +937,8 @@ pub fn order(w: &World, year: i32, global: bool) -> Vec<u16> {
     (0..n).flat_map(|_| by.iter().map(|&f| f as u16)).collect()
 }
 
-/// A draft opens: with your club in it, your room holds the clock at your
-/// turn; else the clubs pick it through.
+/// A draft opens: with a club you run in it, your room holds the clock at
+/// your turn; else the clubs pick it through (an assistant's with them).
 fn draft(w: &mut World, d: Date, global: bool) {
     let year = d.year();
     report(w, year, global);
@@ -947,7 +947,7 @@ fn draft(w: &mut World, d: Date, global: bool) {
     if order.is_empty() || class.is_empty() {
         return;
     }
-    let mine = seat_club(w);
+    let mine = seat_club(w).filter(|_| w.your_role().is_none());
     let room = Room {
         year,
         global,
