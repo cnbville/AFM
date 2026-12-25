@@ -10,7 +10,7 @@
 
 use afm_engine::calendar::infractions::Body;
 use afm_engine::calendar::{iso, short_text_from, short_text_year};
-use afm_engine::text::upper_first;
+use afm_engine::text::{lower_first, upper_first};
 use afm_engine::training::rules::Block;
 use afm_engine::world::World;
 use afm_engine::world::data::{HsBan, HsForfeits, HsOut, hs_penalties};
@@ -308,7 +308,14 @@ fn state_penalties(w: &World, at: Org) -> Value {
                 HsBan::None => "Not one of its penalties".into(),
             },
         ),
-        ("The school", span(p.fine, |x| format!("{} fine", dollars(x)), "No fine")),
+        (
+            "The school",
+            if p.fine.1 <= 0.0 {
+                "No fine".to_string()
+            } else {
+                format!("A fine of {}", lower_first(&span(p.fine, dollars, "")))
+            },
+        ),
         (
             "Probation",
             if p.probation == 0 { "None".into() } else { upper_first(&noun(p.probation as usize, "year", "years")) },
