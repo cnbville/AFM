@@ -67,7 +67,9 @@ fn a_side_in_range_plays_for_the_winning_kick() {
 /// From its own 30 the same side has to throw until it is in range (real
 /// tied sides there with 0:20 to 1:20 left: 92% dropbacks in the NFL, 67%
 /// in the FBS), and down four, where a field goal is no use, it throws in
-/// range too (88% and 66%).
+/// range too (88% and 66%) and hardly ever kicks: the fourth-down call leaves
+/// the real coaches' one in fifty (`tables::real_fourth_go`, fourth and 10
+/// from the 24 in the last minute).
 #[test]
 fn a_side_that_needs_yards_or_a_touchdown_throws() {
     for (level, bar) in [(Level::NFL, 0.75), (Level::FBS, 0.5)] {
@@ -75,7 +77,7 @@ fn a_side_that_needs_yards_or_a_touchdown_throws() {
         assert!(own > bar, "{level:?}: tied on its own 30 it throws {own:.2}");
         let (four, kicks) = read(&drives(level, 76.0, 70.0, [20, 24], [2, 0]), 0.0);
         assert!(four > bar, "{level:?}: down four it throws {four:.2}");
-        assert!(kicks.is_empty(), "{level:?}: down four it never kicks: {}", kicks.len());
+        assert!(kicks.len() * 25 < DRIVES, "{level:?}: down four it kicks {} times in {DRIVES} drives", kicks.len());
     }
 }
 
