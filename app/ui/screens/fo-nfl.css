@@ -189,7 +189,7 @@
 /* Players as cards. */
 .fo-tplayers { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--hair); min-width: 0; }
 .fo-tsearch { flex: 1; min-width: 120px; height: 32px; padding: 0 12px; border: 0; border-radius: 10px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); color: var(--fg); font: inherit; font-size: 12.5px; }
-.fo-tgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 7px; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
+.fo-tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); grid-auto-rows: minmax(64px, auto); gap: 7px; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
 .fo-tgrid > .st-empty { grid-column: 1 / -1; }
 .fo-tcard { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px 0 2px; border-radius: 11px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; cursor: pointer; }
 .fo-tcard[hidden] { display: none; }
@@ -250,6 +250,5 @@
 .fo-tmoney.sub b { font-weight: 600; }
 .fo-tmoney.total { color: var(--fg); font-weight: 700; }
 
-@media (max-width: 1500px) { .fo-tgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1150px) { .fo-tpair, .fo-ttwo { grid-template-columns: 1fr; } .fo-tcall { grid-template-columns: auto 1fr; } }
 

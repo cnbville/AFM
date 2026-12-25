@@ -322,7 +322,10 @@ function foRequest(x, tr, give) {
     </div></div>`;
 }
 const foPickKey = (p) => `${p.year}:${p.round}:${p.orig}:${p.comp ? 1 : 0}`;
+const foUp = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
 const foPickOf = (k) => { const [year, round, orig, comp] = k.split(":").map(Number); return { year, round, orig, comp: comp === 1 }; };
+// A pick a condition can sit on: after round one, in a later draft than this season (`deals::check`).
+const foCondPick = (k) => { const p = foPickOf(k), yr = foBooksLast?.[0]?.year; return p.round > 1 && (!yr || p.year > yr); };
 // The package as the game reads it, for its books, the GM's answer and the trade.
 function foTradeArgs(tr) {
   return {
@@ -390,7 +393,7 @@ function foStubs(side, list, sel, tr) {
 // A club's players as cards, filtered by name and position where you are.
 function foCards(side, rows, sel, tr) {
   const pos = [...new Set(rows.map((r) => r.pos))].sort();
-  const list = rows.slice().sort((a, b) => mid(b.ovr) - mid(a.ovr) || b.points - a.points);
+  const list = rows.slice().sort((a, b) => b.points - a.points || mid(b.ovr) - mid(a.ovr));
   const q = (tr.q[side] || "").toLowerCase();
   const cards = list.map((r) => {
     const on = sel.includes(r.id);
@@ -424,20 +427,20 @@ function foAnswer(ans, other) {
 // A condition on one of your picks: it moves up a round on what a man you get does.
 function foCondRow(tr, x, getP) {
   if (!tr.cond) return "";
-  const picks = x.picks.filter((p) => tr.givePicks.includes(foPickKey(p)) && p.round > 1);
+  const picks = x.picks.filter((p) => tr.givePicks.includes(foPickKey(p)) && foCondPick(foPickKey(p)));
   const kinds = [["games", "plays in"], ["starts", "starts"], ["pro_bowl", "makes the Pro Bowl"], ["snaps", "plays"]];
   const n = tr.cond.kind === "pro_bowl" ? "" : `<input type="number" min="1" max="${tr.cond.kind === "snaps" ? 100 : 17}" data-fo-cond="n" value="${tr.cond.n || 8}" aria-label="How many"> ${tr.cond.kind === "snaps" ? "% of the snaps" : "games"}`;
-  return `<div class="panel fo-tcond"><b>Condition</b>${stMenu('data-fo-cond="pick" aria-label="The pick"', picks.map((p) => [foPickKey(p), p.text]), tr.cond.pick)} moves up a round if ${stMenu('data-fo-cond="player" aria-label="Who"', getP.map((r) => [r.id, r.name]), tr.cond.player)} ${stMenu('data-fo-cond="kind" aria-label="On what"', kinds, tr.cond.kind)} ${n}<span class="fo-tfill"></span><button class="fo-tquiet" data-act="fo" data-fo="tuncond">Remove condition</button></div>`;
+  return `<div class="panel fo-tcond"><b>Condition</b>${stMenu('data-fo-cond="pick" aria-label="The pick"', picks.map((p) => [foPickKey(p), foUp(p.text)]), tr.cond.pick)} moves up a round if ${stMenu('data-fo-cond="player" aria-label="Who"', getP.map((r) => [r.id, r.name]), tr.cond.player)} ${stMenu('data-fo-cond="kind" aria-label="On what"', kinds, tr.cond.kind)} ${n}<span class="fo-tfill"></span><button class="fo-tquiet" data-act="fo" data-fo="tuncond">Remove condition</button></div>`;
 }
 function foTray(x, tr, other, givePts, getPts, stop, giveP, getP) {
   const empty = !(tr.give.length || tr.givePicks.length) || !(tr.get.length || tr.getPicks.length);
   const why = !x.open ? x.shut : empty ? "Put something on each side first." : "";
-  const canCond = tr.givePicks.some((k) => foPickOf(k).round > 1) && getP.length;
+  const canCond = tr.givePicks.some(foCondPick) && getP.length;
   const dis = (w) => (w ? ` disabled title="${esc(w)}"` : "");
   return `<div class="panel fo-ttray"><div class="fo-tbal"><span class="st-label">Your chart</span><b>${Math.round(givePts)} given</b><span aria-hidden="true">⇄</span><b>${Math.round(getPts)} received</b></div>
     <button class="fo-tquiet fo-tsep" data-act="fo" data-fo="tbooks">Cap breakdown</button>
     ${stop ? `<span class="fo-tstop">${esc(stop)}</span>` : ""}<span class="fo-tfill"></span>
-    ${tr.cond ? "" : `<button class="fo-tquiet" data-act="fo" data-fo="tcond"${dis(canCond ? "" : "Give a pick after round one and get a player first.")}>+ Set condition</button>`}
+    ${tr.cond ? "" : `<button class="fo-tquiet" data-act="fo" data-fo="tcond"${dis(canCond ? "" : "Give a pick after round one in a later draft, and get a player first.")}>+ Set condition</button>`}
     <button class="fo-tquiet" data-act="fo" data-fo="tclear">Clear</button>
     ${other ? aiCallBtn(other, "Call their GM", tr.get.length ? { id: tr.get[0] } : {}) : ""}
     <button class="st-btn small glass" data-act="fo" data-fo="teval"${dis(why)}>Ask their GM</button>
@@ -466,7 +469,7 @@ function foBlock(x, tr, giveP) {
 }
 function foHistory(x) {
   const made = x.made.map((m) => `<div class="fo-thist"><span>${esc(m.date)}</span><span>${esc(m.text)}</span></div>`).join("");
-  const conds = x.conditionals.map((c) => `<div class="fo-tconds">${foPick(c.pick)}<div><b>${esc(c.pick.text)}</b><small>${esc(c.cond)}${c.player ? ` (${esc(c.player)})` : ""}</small></div><span class="fo-ttag${c.from_me ? "" : " gold"}">${c.from_me ? "Yours" : "Theirs"}</span></div>`).join("");
+  const conds = x.conditionals.map((c) => `<div class="fo-tconds">${foPick(c.pick)}<div><b>${esc(foUp(c.pick.text))}</b><small>${esc(c.cond)}${c.player ? ` (${esc(c.player)})` : ""}</small></div><span class="fo-ttag${c.from_me ? "" : " gold"}">${c.from_me ? "Yours" : "Theirs"}</span></div>`).join("");
   return `<div class="fo-ttwo"><div class="panel fo-tlist"><h2>Trades you made</h2>${made || stEmpty("", "No trades yet.", "Trades your club makes, by you or your staff, are written here.")}</div>
     <div class="panel fo-tlist"><h2>Conditional picks on the books</h2>${conds || stEmpty("", "None on the books.", "A pick with a condition shows here until it is settled after the season.")}${conds ? '<small class="muted">Settled after the season. A met condition moves the pick up a round.</small>' : ""}</div></div>`;
 }
@@ -838,7 +841,7 @@ document.addEventListener("click", async (ev) => {
       }
       case "tcond": {
         const tr = foTrade();
-        const pick = tr.givePicks.find((k) => foPickOf(k).round > 1);
+        const pick = tr.givePicks.find(foCondPick);
         if (pick && tr.get.length) tr.cond = { kind: "games", n: 8, pick, player: tr.get[0] };
         tr.answer = null;
         foRedraw();
