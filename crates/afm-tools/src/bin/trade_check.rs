@@ -130,6 +130,7 @@ fn main() {
     let mut seasons: BTreeMap<i32, Season> = BTreeMap::new();
     let mut inseason: Vec<String> = Vec::new();
     let mut paid_by: [Vec<f64>; 3] = Default::default();
+    let mut forms: [Form; 3] = Default::default();
     for d in 0..days {
         if let Some(dir) = std::env::var_os("AFM_SNAP") {
             // The trade windows' mornings, to open the same window again
@@ -189,19 +190,9 @@ fn main() {
                 continue;
             }
             y.trades += 1;
-            // What went for him in picks, on the classic chart at mid-round,
-            // a round later for each draft past the next, as the real trades
-            // in the file's head are priced.
-            let paid: f64 = x
-                .picks
-                .iter()
-                .map(|q| {
-                    let late = (q.0 - next).max(0) as f64;
-                    trades::chart(true, (q.1 as f64 - 0.5 + late) * 32.0)
-                })
-                .sum();
             let part = if !kicked && x.date < w.dates.draft[0].date { 0 } else { 1 + kicked as usize };
-            paid_by[part].push(paid);
+            paid_by[part].push(net(&x, next));
+            forms[part].count(&x, next);
             let Some(i) = w.people.iter().position(|p| p.player.id == x.player) else { continue };
             let p = &w.people[i];
             let c = p.pro.as_ref().unwrap();
@@ -286,7 +277,7 @@ fn main() {
     println!(
         "\nPicks paid for a man, in classic chart points (10th, 25th, 50th, 75th, 90th percentile; 100+, 300+, 590+):"
     );
-    for (name, v) in ["spring", "draft to kickoff", "season"].iter().zip(paid_by.iter_mut()) {
+    for ((name, v), form) in ["spring", "draft to kickoff", "season"].iter().zip(paid_by.iter_mut()).zip(&forms) {
         v.sort_by(f64::total_cmp);
         let at = |q: f64| v.get((v.len() as f64 * q) as usize).copied().unwrap_or(0.0).round();
         let over = |x: f64| v.iter().filter(|&&p| p >= x).count();
@@ -298,6 +289,7 @@ fn main() {
             over(300.0),
             over(590.0)
         );
+        form.print();
     }
     for b in &inseason {
         println!("{b}");
@@ -356,7 +348,7 @@ fn probe(w: &World) {
                 cleared[g] += 1;
                 // The package at the middle of the gap, as the window builds
                 // it, must be worth 95% of the ask on the seller's chart.
-                let lim = bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
+                let lim = bargain::Limits { back: true, cond: true, change: true, ..Default::default() };
                 let read = |c: usize, price: f64| trades::on_chart(w.clubs[c].office.gm.classic_chart, price);
                 let price = ask + (best - ask) * 0.5;
                 let Some(pk) = bargain::build(w, o, t, i, read(o, price), lim) else { continue };
@@ -421,6 +413,51 @@ fn market(w: &World) {
     }
 }
 
+/// What went for a man in picks, less the pick that went with him, on the
+/// classic chart at mid-round, a round later for each draft past the next, as
+/// the real trades in the file's head are priced.
+fn net(x: &trades::Trade, next: i32) -> f64 {
+    let points = |q: &(i32, u32, usize)| trades::chart(true, (q.1 as f64 - 0.5 + (q.0 - next).max(0) as f64) * 32.0);
+    x.picks.iter().map(points).sum::<f64>() - x.change.as_ref().map_or(0.0, points)
+}
+
+/// How many picks a man costs: (for him, with him) and the drafts they are
+/// in, next, the one after, later. Real, July to the deadline, 2016-2025
+/// (277 trades): 1-0 57%, 1-1 28%, 2-0 7%, 2-1 4%; 1.17 a man; 63% / 33% /
+/// 4%. A trade for a man alone is left out, as there.
+#[derive(Default)]
+struct Form {
+    kinds: BTreeMap<(usize, usize), u32>,
+    ahead: [u32; 3],
+}
+
+impl Form {
+    fn count(&mut self, x: &trades::Trade, next: i32) {
+        if x.picks.is_empty() {
+            return;
+        }
+        *self.kinds.entry((x.picks.len(), x.change.is_some() as usize)).or_default() += 1;
+        for q in &x.picks {
+            self.ahead[((q.0 - next).max(0) as usize).min(2)] += 1;
+        }
+    }
+
+    fn print(&self) {
+        let n = self.kinds.values().sum::<u32>().max(1) as f64;
+        let of = |f: &dyn Fn(&(usize, usize)) -> usize| {
+            self.kinds.iter().map(|(k, c)| f(k) as f64 * *c as f64).sum::<f64>() / n
+        };
+        let kinds: Vec<String> = self.kinds.iter().map(|((a, b), c)| format!("{a}-{b} {c}")).collect();
+        println!(
+            "\tpicks for him - with him: {}; {:.2} a man, {:.2} back; next/+1/+2 {:?}",
+            kinds.join(", "),
+            of(&|k| k.0),
+            of(&|k| k.1),
+            self.ahead
+        );
+    }
+}
+
 /// One of today's windows opened `n` times over, the calls drawn again each
 /// time, and what the men went for.
 fn window(w: &mut World, n: u32, kind: &str) {
@@ -434,17 +471,16 @@ fn window(w: &mut World, n: u32, kind: &str) {
     w.options.seed = own;
     let all = w.market.picks.trades[from..].to_vec();
     let mut paid: Vec<f64> = Vec::new();
-    let mut picks = [0u32; 6];
+    let mut form = Form::default();
     let mut back = 0;
     for x in &all {
-        let v: f64 =
-            x.picks.iter().map(|q| trades::chart(true, (q.1 as f64 - 0.5 + (q.0 - next).max(0) as f64) * 32.0)).sum();
+        let v = net(x, next);
         let men = x.text.split(" for ").skip(1).collect::<String>().contains("(");
         if men && !x.text.contains("a round higher") {
             back += 1;
         } else {
             paid.push(v);
-            picks[x.picks.len().min(5)] += 1;
+            form.count(x, next);
         }
         let (rs, rb) = (w.nfl_record(x.seller), w.nfl_record(x.buyer));
         let i = w.people.iter().position(|p| p.player.id == x.player).unwrap();
@@ -453,9 +489,10 @@ fn window(w: &mut World, n: u32, kind: &str) {
     paid.sort_by(f64::total_cmp);
     let at = |q: f64| paid.get((paid.len() as f64 * q) as usize).copied().unwrap_or(0.0).round();
     println!(
-        "{} trades, {back} with a man back; picks alone {:?}, 100+/300+/590+ {:?}, picks a trade 0-5 {picks:?}",
+        "{} trades, {back} with a man back; picks alone {:?}, 100+/300+/590+ {:?}",
         all.len(),
         [0.1, 0.25, 0.5, 0.75, 0.9].map(at),
         [100.0, 300.0, 590.0].map(|x| paid.iter().filter(|&&p| p >= x).count())
     );
+    form.print();
 }

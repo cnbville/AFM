@@ -75,7 +75,7 @@ fn the_builder_pays_with_what_the_buyer_owns_and_leverage_lowers_the_price() {
         .max_by(|&a, &b| trades::player_points(&w, a, i).total_cmp(&trades::player_points(&w, b, i)))
         .unwrap();
     let value = trades::player_points(&w, buyer, i).max(200.0);
-    let lim = bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
+    let lim = bargain::Limits { back: true, cond: true, change: true, ..Default::default() };
     let pk = bargain::build(&w, buyer, t, i, value, lim).expect("a package");
     assert!(pk.picks.len() <= 5);
     for p in &pk.picks {

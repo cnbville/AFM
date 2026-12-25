@@ -295,7 +295,7 @@ pub fn reads(w: &World, id: u32, ask: Ask, paydown: f64, agent: bool) -> Result<
         let aim = bargain::aim(w, t, me, i, top.max(0.0));
         let open = bargain::opener(w, t, aim);
         // He pays in picks priced on his chart: what they come to on yours.
-        let yours = |v: f64| match package(w, me, t, i, v, paydown) {
+        let yours = |v: f64| match package(w, me, t, i, v, paydown, 0.0) {
             Some(pk) if pass.is_none() => pk.worth,
             _ => v,
         };
@@ -472,16 +472,29 @@ pub fn start(
     Ok(())
 }
 
-/// A club's package for him at `value` on its chart. A player back is only
-/// offered while both caps can take him; without that room it is picks.
-fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64) -> Option<Package> {
-    let lim = Limits { back: true, draft_only: None, cond: true, swap: true };
-    let pk = bargain::build(w, club, me, i, value, lim)?;
+/// A club's package for him at `value` on its chart, worth `least` or more
+/// on yours. A player back is only offered while both caps can take him;
+/// without that room it is picks.
+fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64, least: f64) -> Option<Package> {
+    let lim = Limits { back: true, draft_only: None, cond: true, change: true, least };
+    let made = |lim: Limits| bargain::build(w, club, me, i, value, lim).filter(|pk| pk.worth >= least);
+    let pk = made(lim)?;
     if pk.back.is_empty() || league_ok(w, me, club, i, &pk, paydown).is_ok() {
         return Some(pk);
     }
-    bargain::build(w, club, me, i, value, Limits { back: false, ..lim })
+    made(Limits { back: false, ..lim })
 }
+
+/// What a club offers once it moves up from the bid `was` to `value` on its
+/// chart: a package worth more to you than the one before, `None` when it
+/// can't put one together.
+fn raised(w: &World, me: usize, i: usize, value: f64, paydown: f64, was: &Bid) -> Option<Package> {
+    let least = was.package.as_ref().map_or(0.0, |p| p.worth + 1.0);
+    package(w, me, was.club, i, value, paydown, least)
+}
+
+/// A club asked for more that has nothing better to give.
+const STANDS: &str = "\"That's the best we can put together. Our offer stands.\"";
 
 /// The league's check of a package, with your pay-down off his salary.
 fn league_ok(w: &World, me: usize, club: usize, i: usize, pk: &Package, paydown: f64) -> Result<(), String> {
@@ -491,11 +504,12 @@ fn league_ok(w: &World, me: usize, club: usize, i: usize, pk: &Package, paydown:
 }
 
 /// Whether a club can still make the offer it made: it owns the picks, the
-/// man it sends is still there and healthy, and you own your side of a swap.
+/// man it sends is still there and healthy, and you own the pick of yours it
+/// asks for.
 fn stands(w: &World, me: usize, club: usize, pk: &Package) -> bool {
     let up = pk.cond.map(|(p, _)| Pick { round: p.round - 1, ..p });
     pk.picks.iter().chain(up.iter()).all(|p| deals::owns(w, club, p))
-        && pk.swap.is_none_or(|(mine, theirs)| deals::owns(w, me, &mine) && deals::owns(w, club, &theirs))
+        && pk.change.is_none_or(|p| deals::owns(w, me, &p))
         && pk.back.iter().all(|&id| super::index_of(w, id).is_some_and(|j| bargain::movable(w, club, j)))
 }
 
@@ -555,7 +569,7 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
             State::Waiting if b.due <= d => {
                 replies += 1;
                 let t = b.club;
-                match package(w, me, t, i, b.bid, s.paydown) {
+                match package(w, me, t, i, b.bid, s.paydown, 0.0) {
                     Some(pk) => {
                         let hold = if d >= deadline {
                             0
@@ -589,7 +603,7 @@ fn update(w: &mut World, d: Date, batch: bool, now: u16) {
                     s.bids[k].state = State::Ended(why);
                 } else if b.package.as_ref().is_some_and(|pk| !stands(w, me, b.club, pk)) {
                     changed += 1;
-                    let pk = package(w, me, b.club, i, b.bid, s.paydown);
+                    let pk = package(w, me, b.club, i, b.bid, s.paydown, 0.0);
                     if let Some(pk) = &pk {
                         let words = package_words(w, pk, b.club);
                         news.push((
@@ -646,17 +660,23 @@ pub fn package_words(w: &World, pk: &Package, from: usize) -> String {
         };
         v.push(format!("{pick}{c}"));
     }
-    if let Some((_, theirs)) = pk.swap {
-        v.push(format!("a swap of {} {}-round picks", theirs.year, deals::round_word(theirs.round)));
-    }
-    match v.len() {
+    let list = match v.len() {
         0 => "nothing".into(),
         1 => v[0].clone(),
         _ => {
             let last = v.pop().unwrap();
             format!("{} and {last}", v.join(", "))
         }
-    }
+    };
+    // Your later pick that goes with him.
+    pk.change.map_or(list.clone(), |p| {
+        let mine = if super::club(w) == Some(p.orig) && !p.comp {
+            format!("your {} {}-round pick", p.year, deals::round_word(p.round))
+        } else {
+            deals::pick_words(w, &p)
+        };
+        format!("{list} for him and {mine}")
+    })
 }
 
 fn bid_at(s: &Shop, club: usize) -> Result<usize, String> {
@@ -699,11 +719,13 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
     let haggle = bargain::style(w, club).haggle;
     let reply;
     if asked <= b.aim {
-        let mut pk = b.package.clone().unwrap_or_default();
-        if !picks.is_empty() {
+        let better = if picks.is_empty() {
+            raised(w, me, i, asked, s.paydown, &b)
+        } else {
+            let mut pk = b.package.clone().unwrap_or_default();
             pk.picks = picks.clone();
             pk.cond = None;
-            pk.swap = None;
+            pk.change = None;
             pk.cost = asked;
             pk.worth = picks.iter().map(|p| deals::pick_points(w, me, p)).sum::<f64>()
                 + pk.back
@@ -711,14 +733,16 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
                     .filter_map(|&id| super::index_of(w, id))
                     .map(|j| trades::player_points(w, me, j))
                     .sum::<f64>();
-        } else if let Some(p) = package(w, me, club, i, asked, s.paydown) {
-            pk = p;
-        }
-        reply = format!("\"We can do that: {}.\"", package_words(w, &pk, club));
+            Some(pk)
+        };
         let bb = &mut s.bids[k];
-        bb.bid = asked;
-        bb.package = Some(pk);
         bb.counters += 1;
+        reply = better.map_or(STANDS.into(), |pk| {
+            let words = package_words(w, &pk, club);
+            bb.bid = asked;
+            bb.package = Some(pk);
+            format!("\"We can do that: {words}.\"")
+        });
     } else {
         let gap = clamp((asked - b.aim) / b.aim.max(1.0), 0.0, 1.0);
         let end = 0.10 + 0.25 * clamp(0.5 * haggle + 0.5 * gap, 0.0, 1.0);
@@ -728,7 +752,7 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
             reply = "\"We're too far apart. We'll pass.\"".into();
         } else {
             let bid = b.bid + (b.aim - b.bid) * 0.6;
-            let pk = package(w, me, club, i, bid, s.paydown).or(b.package.clone());
+            let pk = raised(w, me, i, bid, s.paydown, &b).or(b.package.clone());
             reply = format!(
                 "\"The best we can do is {}.\"",
                 pk.as_ref().map_or("what we said".into(), |p| package_words(w, p, club))
@@ -820,14 +844,16 @@ pub fn rival(w: &mut World, club: usize, rival: usize, bluff: bool) -> Result<St
         "\"Then take theirs. We won't go that high.\"".to_string()
     } else {
         let aim = b.aim.max((claim * 1.03).min(b.top));
-        let pk = package(w, me, club, i, aim, s.paydown).or(b.package.clone());
-        let words = pk.as_ref().map_or("more".to_string(), |p| package_words(w, p, club));
+        let pk = raised(w, me, i, aim, s.paydown, &b);
         let bb = &mut s.bids[k];
         bb.aim = aim;
-        bb.bid = aim;
-        bb.package = pk;
         bb.until = bargain::days_on(w, d, 1).max(bb.until);
-        format!("\"All right. We'll go to {words}.\"")
+        pk.map_or(STANDS.into(), |pk| {
+            let words = package_words(w, &pk, club);
+            bb.bid = aim;
+            bb.package = Some(pk);
+            format!("\"All right. We'll go to {words}.\"")
+        })
     };
     line(&mut s, d, Some(club), false, reply.clone());
     w.front_office.trades.shop = Some(s);
@@ -931,25 +957,24 @@ fn closing_day(w: &mut World, d: Date) {
     }
     let ready = c.owners.iter().all(|x| x.1.done == Some(true)) && c.deal.as_ref().is_none_or(|x| x.done == Some(true));
     if fail.is_none() && ready && c.physical.done.is_none() && c.physical.due <= d {
-        match bargain::exam(w, c.club, i, d.0 as u64 ^ 0x7F40).0 {
-            Exam::Passed => c.physical.done = Some(true),
-            Exam::Failed => {
+        let (verdict, now) = bargain::exam(w, c.club, i, d.0 as u64 ^ 0x7F40);
+        // A man back for him and no pick: nothing they could take off.
+        let less = (verdict == Exam::Revised && !c.package.picks.is_empty()).then(|| {
+            let lim = Limits { change: true, ..Default::default() };
+            bargain::reread(w, (c.club, me), i, &c.package, now, &lim)
+        });
+        match (verdict, less) {
+            (Exam::Failed, _) => {
                 c.physical.done = Some(false);
                 fail = Some("He failed the physical: the trade is off.".into());
             }
-            Exam::Revised => {
+            (_, None) => c.physical.done = Some(true),
+            (_, Some(None)) => {
                 c.physical.done = Some(false);
-                let mut pk = c.package.clone();
-                if let Some(k) = (0..pk.picks.len()).min_by(|&a, &b| {
-                    deals::pick_points(w, c.club, &pk.picks[a]).total_cmp(&deals::pick_points(w, c.club, &pk.picks[b]))
-                }) {
-                    let p = pk.picks.remove(k);
-                    pk.cost -= deals::pick_points(w, c.club, &p);
-                    pk.worth -= deals::pick_points(w, me, &p);
-                    if pk.cond.is_some_and(|x| x.0 == p) {
-                        pk.cond = None;
-                    }
-                }
+                fail = Some("Their doctors found something and they're out: the trade is off.".into());
+            }
+            (_, Some(Some(pk))) => {
+                c.physical.done = Some(false);
                 let words = package_words(w, &pk, c.club);
                 line(&mut s, d, Some(c.club), false, format!("Their doctors found something. They now offer {words}."));
                 c.revised = Some(pk);
@@ -1082,12 +1107,8 @@ pub fn cap_effect(w: &World, i: usize, pk: &Package, paydown: f64) -> CapEffect 
 }
 
 fn proposal(club: usize, id: u32, pk: &Package) -> Proposal {
-    let mut give = Side { players: vec![id], picks: vec![] };
-    let mut get = Side { players: pk.back.clone(), picks: pk.picks.clone() };
-    if let Some((mine, theirs)) = pk.swap {
-        give.picks.push(mine);
-        get.picks.push(theirs);
-    }
+    let give = Side { players: vec![id], picks: pk.change.into_iter().collect() };
+    let get = Side { players: pk.back.clone(), picks: pk.picks.clone() };
     Proposal { other: club, give, get, conditional: None }
 }
 
@@ -1338,6 +1359,7 @@ pub fn dump(w: &mut World, id: u32, club: usize) -> Result<String, String> {
             seller: me,
             player: id,
             picks: vec![],
+            change: None,
             text: text.clone(),
         });
         w.front_office.trades.made.push((d, text.clone()));
@@ -1454,6 +1476,7 @@ pub fn night_accept(w: &mut World, id: u32, club: usize) -> Result<String, Strin
         seller: me,
         player: id,
         picks: vec![],
+        change: None,
         text: text.clone(),
     });
     w.front_office.trades.made.push((d, text.clone()));
