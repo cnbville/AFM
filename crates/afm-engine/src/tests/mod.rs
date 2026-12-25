@@ -248,6 +248,7 @@ mod postseason;
 mod praise;
 mod press_leverage;
 mod private_talk;
+mod prizes;
 mod pro_pay;
 mod pro_role;
 mod pro_street;

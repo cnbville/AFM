@@ -25,6 +25,7 @@ pub mod needs;
 pub mod pages;
 pub mod people;
 mod player_money;
+pub(crate) mod prizes;
 pub mod sky;
 pub mod tables;
 pub mod team_page;

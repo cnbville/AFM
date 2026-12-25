@@ -683,7 +683,11 @@ fn award(r: &Reader, m: &Man) -> Option<Point> {
     }
     let h = w.stats.honors.get(&m.id)?;
     if let Some(&(_, name)) = h.awards.iter().rev().find(|a| a.0 == season) {
-        let day = if name.contains("Heisman") { w.dates.heisman } else { w.dates.awards_show };
+        let day = if name.contains("Heisman") {
+            w.dates.heisman
+        } else {
+            crate::world::prizes::trophy_day(&w.dates, name).unwrap_or(w.dates.awards_show)
+        };
         return named(name, day);
     }
     // The best team he made this season: any of the nation's, or his

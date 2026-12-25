@@ -215,6 +215,98 @@ pub(crate) fn hs_counts(l: &crate::game::stats::StatLine) -> [i32; HS_STAT_COUNT
     s
 }
 
+/// One man's season as an award vote reads it (`prizes`, `all_state`).
+pub(crate) struct SeasonMan {
+    pub i: usize,
+    pub school: usize,
+    pub pos: Position,
+    pub games: u8,
+    pub line: crate::game::stats::StatLine,
+    /// How he played in the games the stand-in decided, which keeps no
+    /// line; 0 on the engine.
+    pub level: f64,
+}
+
+/// A season's counts as a stat line again, for the reads every level's
+/// awards share.
+fn stat_line(s: impl Fn(HsStat) -> f64) -> crate::game::stats::StatLine {
+    use HsStat::*;
+    let n = |k| s(k).max(0.0) as u32;
+    let mut l = crate::game::stats::StatLine {
+        snaps_off: n(SnapsOff),
+        snaps_def: n(SnapsDef),
+        att: n(Att),
+        cmp: n(Cmp),
+        pass_yds: s(PassYds),
+        pass_td: n(PassTd),
+        int: n(Int),
+        rush: n(Rush),
+        rush_yds: s(RushYds),
+        rush_td: n(RushTd),
+        rec: n(Rec),
+        rec_yds: s(RecYds),
+        rec_td: n(RecTd),
+        tackles: n(Tackles),
+        tfl: s(Tfl),
+        sacks: s(Sacks),
+        ints: n(Ints),
+        pbus: n(Pbus),
+        xp_made: n(XpMade),
+        ..Default::default()
+    };
+    // The distances aren't kept: every kick counts as one of middle length.
+    l.fg_made[1] = n(FgMade);
+    l.fg_att[1] = n(FgAtt);
+    l
+}
+
+/// The seasons of a state's high schoolers this year: the lines still
+/// being played and those a finished state has filed, or without the engine
+/// how each starter played.
+pub(crate) fn season_men(w: &World, s: usize) -> Vec<SeasonMan> {
+    let Some(hs) = w.hs_season.as_ref() else { return Vec::new() };
+    let mut out: Vec<SeasonMan> = Vec::new();
+    let mut roster: Vec<usize> =
+        w.states[s].schools.iter().flat_map(|&h| w.high_schools[h].roster.iter().copied()).collect();
+    roster.sort_unstable();
+    roster.dedup();
+    for i in roster {
+        let p = &w.people[i];
+        if p.stage != Stage::HighSchool {
+            continue;
+        }
+        if !hs.on_engine {
+            if p.last_role == Some(PlayingTime::Starter)
+                && let Some(level) = p.last_performance.get()
+            {
+                let (school, pos) = (p.hs, p.player.position);
+                let games = hs.results[school].games().min(255) as u8;
+                out.push(SeasonMan { i, school, pos, games, line: Default::default(), level });
+            }
+            continue;
+        }
+        if let Some(e) = hs.book.get(&i) {
+            let half = |k: HsStat| {
+                let v = e.s[k as usize] as f64;
+                if matches!(k, HsStat::Tfl | HsStat::Sacks) { v / 2.0 } else { v }
+            };
+            let (school, pos, games) = (e.school as usize, e.pos, e.games);
+            out.push(SeasonMan { i, school, pos, games, line: stat_line(half), level: 0.0 });
+        } else if let Some(l) = p.hs_lines.last().filter(|l| l.year as i32 == w.year) {
+            let (school, pos, games) = (l.school as usize, l.pos, l.games);
+            out.push(SeasonMan { i, school, pos, games, line: stat_line(|k| l.get(k)), level: 0.0 });
+        }
+    }
+    out
+}
+
+impl HsSeasonState {
+    /// A state's classifications and their schools.
+    pub(crate) fn classes(&self, s: usize) -> Vec<(u32, Vec<usize>)> {
+        self.groups.iter().filter(|g| g.state == s).map(|g| (g.class, g.schools.clone())).collect()
+    }
+}
+
 /// One engine game, kept small: the score, each side's team totals and
 /// each player's counts (person index, counts, whether he played).
 struct HsPlayed {
@@ -2687,6 +2779,7 @@ pub(crate) fn finish_state(w: &mut World, s: usize, d: Date) {
             );
         }
     }
+    super::prizes::state_coaches(w, s, d);
     // Each school's season against its bar (lane PB1).
     super::bar::book_hs(w, s, year);
 }
@@ -2866,8 +2959,18 @@ fn file_lines(w: &mut World, s: usize) {
     super::marks::hs_close(w, s, &filed);
 }
 
-/// All-state teams (A32): in each classification, the best starter at each
-/// spot on the first team, the next on the second.
+/// What playing for an unbeaten team is worth beside a winless one to an
+/// all-state voter, in spreads of a position's starters: a league voter's
+/// share (`honor_teams`; proposed, not confirmed).
+const ALL_STATE_TEAM: f64 = 0.4;
+
+/// All-state teams (A32): in each classification, the best season at each
+/// spot on the first team, the next on the second. A season is read as the
+/// college teams read one: his numbers against the typical starter's at his
+/// spot in his classification, and a little for his team's wins. Blockers,
+/// punters and snappers have no line at this level, so the coaches who vote
+/// go by how good they are. Before, every spot was picked on last camp's
+/// draw, whatever he did on Friday nights.
 fn all_state(w: &mut World, s: usize, d: Date) {
     let groups: Vec<(u32, Vec<usize>)> = w
         .hs_season
@@ -2880,9 +2983,33 @@ fn all_state(w: &mut World, s: usize, d: Date) {
         .collect();
     let code = w.states[s].code.clone();
     let mut named = 0;
+    let men = season_men(w, s);
+    let on_engine = w.hs_season.as_ref().unwrap().on_engine;
     for (class, schools) in groups {
         let mut by_pos: [Vec<(f64, usize)>; POSITION_COUNT] = Default::default();
-        for &h in &schools {
+        let mine: HashSet<usize> = schools.iter().copied().collect();
+        if on_engine {
+            use crate::world::pro::honors::stats_value;
+            let hs = w.hs_season.as_ref().unwrap();
+            let men: Vec<&SeasonMan> = men
+                .iter()
+                .filter(|m| mine.contains(&m.school) && m.games as u32 * 2 >= hs.results[m.school].games().max(1))
+                .collect();
+            let watched = |pos| matches!(pos, Position::OT | Position::IOL | Position::P | Position::LS);
+            let seasons: Vec<super::award_vote::SpotSeason> = men
+                .iter()
+                .map(|m| {
+                    let film = w.people[m.i].player.overall();
+                    (m.pos, stats_value(&m.line, m.pos), film, if watched(m.pos) { 1.0 } else { 0.0 })
+                })
+                .collect();
+            let reads = super::award_vote::against_spot(&seasons, schools.len());
+            for (m, read) in men.iter().zip(reads) {
+                let team = ALL_STATE_TEAM * hs.results[m.school].win_pct();
+                by_pos[m.pos.index()].push((read + team, m.i));
+            }
+        }
+        for &h in schools.iter().filter(|_| !on_engine) {
             for &i in &w.high_schools[h].roster {
                 let p = &w.people[i];
                 if p.stage != Stage::HighSchool || p.last_role != Some(PlayingTime::Starter) {
@@ -2895,7 +3022,7 @@ fn all_state(w: &mut World, s: usize, d: Date) {
         }
         for pos in Position::ALL {
             let list = &mut by_pos[pos.index()];
-            list.sort_by(|a, b| b.0.total_cmp(&a.0));
+            list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
             // A first and a second team per classification, as many at each
             // spot as start; a smaller world names fewer, rounded by a keyed
             // draw so the count is right on average.
