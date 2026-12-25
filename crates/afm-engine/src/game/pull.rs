@@ -202,12 +202,11 @@ pub fn read(r: &PlayRecord, man: &mut dyn FnMut(u32, Adds)) {
     for &(id, _) in &r.missed_tackles {
         man(id, &|t| t.missed_tackles += 1);
     }
-    for &(b, d, pass, won, ..) in &r.blocks {
-        if !pass || won {
-            continue;
-        }
+    // A lost pass block on a man first near the passer or home: the price
+    // (`harm`) was sized on these, not on every hurry and hit.
+    for &(b, d, .., gave) in &r.blocks {
         let sack = r.sackers.contains(&d);
-        if sack || r.pressures.contains(&d) {
+        if gave && (sack || r.pressures.contains(&d)) {
             man(b, &|t| {
                 t.sacks_allowed += sack as u8;
                 t.pressures_allowed += 1;
