@@ -56,6 +56,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "visit_cancel"
         | "portal_offer"
         | "portal_pull"
+        | "portal_force"
         | "portal_forget"
         | "portal_contact"
         | "portal_visit_set"
@@ -243,6 +244,7 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
                 }
             }
         }
+        "portal_force" => portal::take_yes(w, id_arg(args)?)?,
         "portal_offer" => desk::portal_offer(w, id_arg(args)?, money_arg(args, "nil"), money_arg(args, "coll"))?,
         // A multi-year NIL deal (the new NIL scheme, item 12): the years on
         // a recruit's promise, a transfer's offer, or one of your players'.
@@ -1931,7 +1933,7 @@ fn portal_words(w: &World, j: usize, i: usize, t: &desk::PortalTarget, race: &[(
             "Your offer doesn't count yet",
             "bad",
             format!(
-                "Your roster for next season is full ({n} of {limit}, your unsigned commitments in), so {first} can't weigh a place you don't have. Free a spot, or pull a commitment's offer, and he will."
+                "Your roster for next season is full ({n} of {limit}, your unsigned commitments in), so {first} can't weigh a place you don't have. Free a spot, or pull a commitment's offer, and he will. If he is ready to say yes, Force Sign takes him past the limit."
             ),
             best.map(|b| b.0),
         );
@@ -2134,6 +2136,8 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
     if let (Value::Object(v), Value::Object(more)) = (&mut v, more) {
         v.extend(more);
     }
+    // He'd say yes today: Force Sign takes it.
+    v["force"] = json!(shopping && portal::force_block(w, id).is_none());
     Ok(v)
 }
 

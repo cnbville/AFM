@@ -734,6 +734,9 @@ pub(crate) fn no_place(w: &mut World, i: usize, j: usize, d: Date, told: Told) {
             .person(id, &name),
         );
     }
+    if super::program(w) == Some(j) {
+        super::signing_day::told(w, id, d);
+    }
     if standing::seat_program(w) == Some(j) {
         let (by, words) = match told {
             Told::You | Told::InTime => {

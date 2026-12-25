@@ -188,6 +188,10 @@ pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
                 crate::world::recruiting::commit_now(w, i, q, day, false);
                 followed.push(x.kid);
                 let to_name = w.programs[q].real_name.clone();
+                if seat == Some(from) {
+                    let why = format!("He followed {man}, who recruited him to you, to {to_name}.");
+                    crate::world::front_office::signing_day::because(w, x.kid, why);
+                }
                 w.people[i].note(format!("At {age} he followed {man}, who recruited him to {school}, to {to_name}."));
                 if seat == Some(q) {
                     came.push(format!(
