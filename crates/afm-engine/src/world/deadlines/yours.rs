@@ -228,8 +228,12 @@ pub fn new_rule(w: &World, id: u32) -> Result<usize, String> {
     if p.cal.signed.is_some() {
         return Err("He has signed.".into());
     }
-    if p.class_of != rec::next_class(w) {
-        return Err(format!("He can't commit to a date yet: only the class of {} can.", rec::next_class(w)));
+    let class = rec::next_class(w);
+    if p.class_of < class {
+        return Err("His class has had its signing day: he answers on one of the late ones this spring.".into());
+    }
+    if p.class_of > class {
+        return Err(format!("He can't commit to a date yet: only the class of {class} can."));
     }
     if p.cal.commit.is_some_and(|c| c.0 == j) {
         return Err("He's committed to you already.".into());
