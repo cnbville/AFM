@@ -220,6 +220,24 @@ pub fn own_work(w: &mut World, id: u32, more: bool) -> Option<String> {
     crate::training::hours::moved_by_talk(w, id, asks::own_work(more, how))
 }
 
+/// He gave you his word on work of his own ("your upper body"): it is kept
+/// and he does the sessions or skips them (`training::word`). What
+/// happened, in words.
+pub fn work_word(w: &mut World, id: u32, on: &str) -> Option<String> {
+    his_word(w, id, &Request::OwnWork(on.to_string()))
+}
+
+/// He said yes to making a weight: his word too.
+pub fn weight_word(w: &mut World, id: u32, lbs: f32) -> Option<String> {
+    his_word(w, id, &Request::Weight(lbs))
+}
+
+fn his_word(w: &mut World, id: u32, ask: &Request) -> Option<String> {
+    let on = crate::training::word::on(&w.people[w.person_at(id)?].player, ask)?;
+    let how = asks::effort(w, Them::Player(id), ask);
+    crate::training::word::give(w, id, on, how)
+}
+
 /// His answer to playing another position, kept where every talk keeps it
 /// (`Folk.moves_agreed`): a yes stands until the move is made, he takes it
 /// back, or you tell him he stays. Returns what "Heard as" says of it.

@@ -182,7 +182,7 @@ CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him
 DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), own_work (put in more hours on his own: film at night, work after practice, an earlier start), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
 - a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
@@ -476,7 +476,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("special_teams", "a player: play special teams"),
     ("weight", "a player: make a weight (value)"),
     ("class", "a player: go to class, summer school"),
-    ("own_work", "a player: put in more hours on his own (film at night, work after practice)"),
+    ("own_work", "a player: work on something himself: his upper body, a skill, film at night, work after practice"),
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury"),
     ("report", "a pro: report to camp or workouts"),
@@ -2027,14 +2027,39 @@ fn steer(d: &super::EarDirection) -> afm_engine::world::folk::persona::talk::dir
     out
 }
 
+/// Whether the coach's condition is the man's own work: his upper body, the
+/// weight room, the hours he puts in by himself ("if you work on that
+/// tirelessly and I see the progress"). Your staff keeps count of it
+/// (`training::word`). Work in practice is seen in practice.
+fn his_work(low: &str) -> bool {
+    let has = |xs: &[&str]| xs.iter().any(|x| low.contains(x));
+    let on =
+        |xs: &[&str]| xs.iter().any(|x| low.contains(&format!("work on {x}")) || low.contains(&format!("work at {x}")));
+    let body = ["upper body", "lower body", "weight room", "lift", "strength", "stronger", "conditioning", "in shape"];
+    let alone = [
+        "on your own",
+        "on his own",
+        "extra work",
+        "put in the work",
+        "put the work in",
+        "extra film",
+        "hold up your end",
+    ];
+    !has(&["practice"])
+        && !low.chars().any(|c| c.is_ascii_digit())
+        && (has(&body) || has(&alone) || on(&["that", "it", "your", "his", "this"]))
+}
+
 /// A condition's kind from the coach's words (lane 9's list).
-fn condition(words: &str) -> &'static str {
+pub(super) fn condition(words: &str) -> &'static str {
     let w = words.to_lowercase();
     let has = |xs: &[&str]| xs.iter().any(|x| w.contains(x));
     let k = if w.trim().is_empty() {
         "none"
     } else if has(&["grade", "class", "gpa", "eligib"]) {
         "grades"
+    } else if his_work(&w) {
+        "work"
     } else if has(&["weight", "pounds", "lbs", "body"]) {
         "body"
     } else if has(&["healthy", "health", "injur", "cleared"]) {

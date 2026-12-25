@@ -230,6 +230,24 @@ fn he_makes_up_his_mind_to_work_more_on_his_own() {
     }
 }
 
+/// His word on work of his own, in either kind of career, is kept and his
+/// sessions counted from then on; his mind is told he can give it.
+#[test]
+fn his_word_on_his_own_work_is_kept() {
+    let (mut g, f, him) = game("work-word");
+    let id = talk(&mut g, him);
+    let mut rec = record("Yes sir. I'll be in there every day.", Value::Null, Value::Null, ("same", "none"));
+    rec["work_word"] = json!("lifting for my upper body");
+    push(&f, &rec);
+    let v = say(&mut g, id, "Your upper body still has work to do. Promise me you'll work on it.");
+    let sent = format!("{:?}", f.asked()[0]);
+    assert!(sent.contains("work_word") && sent.contains("Work_word is null unless"));
+    assert!(v["heard"].as_str().unwrap_or_default().contains("He gave you his word to lift for his upper body"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.len(), 1);
+    assert_eq!(w.training.words[0].id, him);
+}
+
 #[test]
 fn the_talk_is_sent_again_from_the_book_with_his_answers() {
     let (mut g, f, him) = game("history");

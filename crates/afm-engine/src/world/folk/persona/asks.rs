@@ -701,7 +701,7 @@ pub fn request_words(r: &Request) -> String {
         Request::RulesQuestion => "go through the rules with you".into(),
         Request::Waiver(_) => "file a waiver for a player".into(),
         Request::Appeal(_) => "file an appeal for a player".into(),
-        Request::OwnWork(s) | Request::Other(s) => s.clone(),
+        Request::OwnWork(s) | Request::Other(s) => of_him(s),
     }
 }
 
@@ -891,10 +891,16 @@ impl Acting for Asks {
                 ran.done.push(format!("{name} gave you his word he's staying."));
                 ran.report.push("I'm staying, Coach.".into());
             }
-            // More work on his own: in an open career a yes moves his hours,
-            // by how well he does it.
-            (Them::Player(id), Request::OwnWork(_)) if w.open_development() && own(w, him) => {
-                ran.done.extend(crate::training::hours::moved_by_talk(w, id, own_work(true, how)));
+            // "Promise me one thing": he said yes before you said what.
+            (_, Request::Other(s) | Request::OwnWork(s)) if says_nothing(s) => {
+                ran.done.push("He said yes, but you haven't told him to what yet.".into());
+            }
+            // His word on his own work: real sessions every week, done or
+            // skipped by who he is, and your staff keeps count
+            // (`training::word`).
+            (Them::Player(id), ask) if work_word(w, id, ask).is_some() => {
+                let on = work_word(w, id, ask).expect("just read");
+                ran.done.extend(crate::training::word::give(w, id, on, how));
                 ran.report.push("I'll put the time in.".into());
             }
             (_, Request::KeepQuiet) => {
@@ -954,6 +960,72 @@ impl Acting for Asks {
         }
         ran
     }
+}
+
+/// What your player gave you his word to work on, when the ask is work of
+/// his own (`training::word::on`).
+fn work_word(w: &World, id: u32, ask: &Request) -> Option<crate::training::word::On> {
+    let i = person(w, id).filter(|_| own(w, Them::Player(id)))?;
+    crate::training::word::on(&w.people[i].player, ask)
+}
+
+/// An ask with nothing in it yet: "promise me one thing", "do me a favor".
+fn says_nothing(ask: &str) -> bool {
+    const FILLER: [&str; 24] = [
+        "promise",
+        "me",
+        "you",
+        "one",
+        "a",
+        "thing",
+        "something",
+        "do",
+        "favor",
+        "favour",
+        "give",
+        "your",
+        "word",
+        "just",
+        "this",
+        "that",
+        "for",
+        "only",
+        "if",
+        "can",
+        "need",
+        "i",
+        "on",
+        "it",
+    ];
+    // Lowered only to match words.
+    let low = ask.to_lowercase();
+    let mut words = low.split(|c: char| !c.is_alphanumeric()).filter(|x| !x.is_empty()).peekable();
+    words.peek().is_some() && words.all(|x| FILLER.contains(&x))
+}
+
+/// What you asked him in your own words, told of him: "work on your hands"
+/// is "work on his hands", and you ("me", "my") are "you".
+fn of_him(ask: &str) -> String {
+    let turned = |x: &str| {
+        Some(match x {
+            "your" => "his",
+            "yours" => "his",
+            "yourself" => "himself",
+            "you're" => "he's",
+            "you'll" => "he'll",
+            "you've" => "he's",
+            "my" => "your",
+            "me" => "you",
+            _ => return None,
+        })
+    };
+    let mut out = String::with_capacity(ask.len());
+    for part in ask.split_inclusive(|c: char| !(c.is_alphanumeric() || c == '\'')) {
+        let word = part.trim_end_matches(|c: char| !(c.is_alphanumeric() || c == '\''));
+        out.push_str(turned(word).unwrap_or(word));
+        out.push_str(&part[word.len()..]);
+    }
+    out
 }
 
 /// Whether what he'd want for an ask is already among what you put up in

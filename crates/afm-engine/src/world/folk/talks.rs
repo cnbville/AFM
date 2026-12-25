@@ -3577,6 +3577,7 @@ pub(crate) fn read_terms(
         "grades" => Cond::Grades,
         "body" => Cond::Weight,
         "health" => Cond::Health,
+        "work" => Cond::Work,
         _ => Cond::None,
     };
     let mut t = Terms { by, dated: !p.by.is_empty(), cond, ahead: p.against, ..Terms::default() };
@@ -4214,12 +4215,14 @@ pub enum PAct {
     Help,
     /// Section 6: dodge.
     Dodge,
+    /// If he keeps his word on his own work (`training::word`): typed only.
+    Work,
 }
 
 const PACT_FIRST: u32 = 1100;
 
 impl PAct {
-    const ALL: [PAct; 24] = [
+    const ALL: [PAct; 25] = [
         PAct::Name,
         PAct::Straight,
         PAct::TakeBack,
@@ -4244,6 +4247,7 @@ impl PAct {
         PAct::NewCond,
         PAct::Help,
         PAct::Dodge,
+        PAct::Work,
     ];
     pub fn code(self) -> u32 {
         PACT_FIRST + PAct::ALL.iter().position(|x| *x == self).unwrap_or(0) as u32
@@ -4257,7 +4261,7 @@ impl PAct {
             PAct::Straight => "straight",
             PAct::TakeBack => "take_back",
             PAct::BarFair | PAct::BarHigh => "stat",
-            PAct::Practice => "practice",
+            PAct::Practice | PAct::Work => "practice",
             PAct::Conduct => "conduct",
             PAct::Grades => "grades",
             PAct::Weight => "weight",
@@ -4611,6 +4615,7 @@ pub fn rework(w: &mut World, i: usize, k: usize, a: PAct, bar: Option<f32>) -> R
             }
         }
         PAct::Practice => t.cond = Cond::Practice,
+        PAct::Work => t.cond = Cond::Work,
         PAct::Conduct => t.cond = Cond::Conduct,
         PAct::Grades => t.cond = Cond::Grades,
         PAct::Weight => t.cond = Cond::Weight,
@@ -4771,6 +4776,7 @@ pub fn amend_act(w: &World, i: usize, k: usize, a: &super::persona::ear::Amend) 
         H::Condition => match a.condition.as_str() {
             "stat" => (PAct::BarFair, a.bar),
             "practice" => (PAct::Practice, None),
+            "work" => (PAct::Work, None),
             "conduct" => (PAct::Conduct, None),
             "grades" => (PAct::Grades, None),
             "body" => (PAct::Weight, None),

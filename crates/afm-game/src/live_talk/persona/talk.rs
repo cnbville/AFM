@@ -1017,6 +1017,13 @@ fn run(w: &mut World, scene: u32, him: Them, c: &Confirm) -> Vec<String> {
             let a = deals::agree(w, &talk::DEALS, him, o);
             let mut out = vec![format!("Agreed: {}.", folk::plain(&o.words))];
             out.extend(a.done);
+            // What your player gives back for it is his side of the same
+            // deal, and starts with yours.
+            if asks::own(w, him) && matches!(him, Them::Player(_)) {
+                for r in o.back.iter().filter(|r| !asks::costs_you(r)) {
+                    out.extend(parts_for_kind(kind, &played).acting.run(w, him, r).done);
+                }
+            }
             out
         }
         Confirm::Decision(d) => decide::run(w, him, *d)
@@ -1221,6 +1228,9 @@ mod direction_tests;
 #[cfg(test)]
 #[path = "plan_tests.rs"]
 mod plan_tests;
+#[cfg(test)]
+#[path = "word_tests.rs"]
+mod word_tests;
 
 #[cfg(test)]
 #[path = "staff_nil_tests.rs"]

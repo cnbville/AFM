@@ -148,13 +148,12 @@ pub fn between(w: &World, who: Them) -> Vec<Mark> {
             out.push(Mark { date: None, words: a.words, good: None });
         }
     }
-    if let Them::Coach(c) = who {
-        out.extend(his_word::to_you(w, c).into_iter().map(|(d, words, kept)| Mark {
-            date: Some(d),
-            words,
-            good: kept,
-        }));
-    }
+    let his_words = match who {
+        Them::Coach(c) => his_word::to_you(w, c),
+        Them::Player(id) => crate::training::word::to_you(w, id),
+        _ => Vec::new(),
+    };
+    out.extend(his_words.into_iter().map(|(d, words, kept)| Mark { date: Some(d), words, good: kept }));
     // The last of each kind is what he brings up.
     let mut seen: Vec<Treated> = Vec::new();
     for t in w.folk.live.persona.treated.iter().rev() {

@@ -337,6 +337,11 @@ fn case(w: &World, i: usize, team: Team, sheet: &Sheet, f: &mut Vec<Factor>) -> 
         let prep = pt.check("prep").unwrap_or("unprepared");
         push(f, Part::Case, -EFFORT_BY, format!("your position coach has had you down as {prep} two weeks running"));
     }
+    // His word to you on his own work: kept, he can point at it; not kept,
+    // you can.
+    if let Some((words, kept)) = crate::training::word::on_the_table(w, p.player.id) {
+        push(f, Part::Case, if kept { EFFORT_BY } else { -EFFORT_BY }, words);
+    }
     if let Some(pt) = sheet.get(K::Award) {
         let award = pt.get("award").unwrap_or("an award");
         let got = if award.contains("-team ") { "made" } else { "won" };

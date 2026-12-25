@@ -1,5 +1,7 @@
 # Live talks: how it works today
 
+A player's word on his own work, kept and judged (`training/word.rs`, `asks::Asks::run`, the ear's "work" condition, `Record::work_word`) over main 5207113c on 2026-12-25, before it merged.
+
 What your staff has on record about him, never flatly denied (`folk/noticed.rs`, `between::discipline`, `telling::tell`) over main b0603799 on 2026-12-25, before it merged.
 
 Every fact tied to the want it argues for, the numbers on the ear's card (`cards::numbers`, `review::standing`), and wins, places, sacks, turnovers, single games and polls checked (`claims/check/roster.rs`, `team.rs`, `results.rs`) over main e80a8bc on 2026-12-24, before it merged.
@@ -1813,12 +1815,24 @@ Items 15 and 25 of `docs/design/talk-direction.md` (Cain confirmed 2026-12-11). 
 In a career with [Open development](open-development.md) a player learns from the hours he puts in on his own (`training/hours.rs`), and a talk moves them. A standard career keeps his fixed work ethic, and every talk there plays as before. Every size is proposed, not confirmed.
 
 - **What he knows**: his card, and his own mind's picture, say how many hours a week he puts in on his own and what most at his level do (`talk/standing.rs`, `own_hours`).
-- **You ask** (the ear's `own_work` request, `Request::OwnWork`): weighed like an ask to go to class. A yes adds a third to his hours, half for a man who owns what you ask, an eighth for one who goes through the motions (`asks::own_work`, `asks::effort`), and "Heard as" says what they went from and to.
+- **You ask** (the ear's `own_work` request, `Request::OwnWork`): weighed like an ask to go to class. A yes is his word, as in every career since 2026-12-25 ("His word on his own work", below), and the film and extra work he really does are hours of his own.
 - **Your college player, on the mind** (`Record::own_work`, `Kind::OpenPlayer`): nobody weighs it for him. He makes up his mind himself to do more or less; a yes sir alone is no decision. The size follows how well he does what he says (`mind_player::own_work`). The rule and the field are only on an open career's request, so a standard talk's stays the same.
 - **The challenge chip** (`talks.rs`, `one_on_one_answer`, `CHALLENGE_WORK`): moves his hours by what it did to his mood, up to a third either way.
 - **It wears off** over ten weeks, a new talk comes on top of what is left, half more or a third less at most, and the same thing said twice in a day counts once (`training/seat.rs`, `SeatTraining::urge`, `URGE_DAYS`, `URGE_MOST`).
 - An idea under the box ("I need more from you on your own") for a man under 85% of the typical hours (`live_talk/persona/view.rs`, `ideas`).
 - Tests: `tests/what_he_does.rs`, `tests/mind_player.rs`, `training/hours/tests.rs`; `live_talk/mind/player_tests.rs`.
+
+## His word on his own work (every career, 2026-12-25)
+
+Cain, 2026-12-25, after a running back said yes to "work on that tirelessly" and the card read "Nothing in the game holds him to it": "so how can i trust that he actually does it". The root: a yes to work of his own fell into the last arm of `asks::Asks::run`, which only wrote the line, and "if I see that progress" was read as a condition on his weight with no number. Every size is Claude's, proposed, not confirmed.
+
+- **A yes is his word** (`asks::work_word`, `training::word::on`): work on a rating ("your upper body" is Strength, "your hands", "your speed"), film, extra work with nothing named, or a weight. "Heard as" says "He gave you his word to lift for his upper body on his own, 3 times a week until ...", with how he meant it (`asks::effort`). What he does with it is on [training.md](training.md), "His word to you on his own work". A yes to "promise me one thing" before you said what is no word: the card says you haven't told him to what yet (`says_nothing`).
+- **Your college player, on the mind** (`Record::work_word`, `WORK_WORD_RULE`, both kinds of career): when his line gives his word on work of his own, he names it, and it is kept the same way (`mind_player::work_word`). In an open career `own_work` still moves his hours when he gives no word.
+- **Your side hangs on it**: the ear reads "if you work on that and I see the progress" as the condition "work" (`ear::condition`, `his_work`; `promise::Cond::Work`), and an offer that asks for his work in return gives its promises that condition (`deals::agree`). It is met when his word is kept, not when it is half kept or broken, and open until then (`training::word::held`). With no word behind it, it is read as "if he earns it in practice". Something put up for it also makes him likelier to do the work.
+- **An offer's ask back runs** when you confirm the offer (`persona/talk.rs`, `run`): before, what your player agreed to give back was only words.
+- **It comes back**: his card has his last three words and whether he is keeping them, with what you put up (`between.rs`, `word::to_him`); "Between you" and his page show them (`folk/holds.rs`); and the leverage read has the one that counts most, so "you gave me your word and you skipped it" is a fair challenge (`leverage/player.rs`, `word::on_the_table`).
+- An ask in your words is told of him: "work on his upper body", not "your" (`asks::of_him`).
+- Tests: `training/word/tests.rs`, `tests/what_he_does.rs`, `live_talk/persona/word_tests.rs`, `live_talk/mind/player_tests.rs`.
 
 ## Plans he counts on (2026-12-22)
 
