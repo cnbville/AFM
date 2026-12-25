@@ -352,6 +352,10 @@ pub(crate) fn candidate(w: &World, e: Employer, r: Role) -> bool {
     if job.is_some_and(|j| j.employer == e && j.role == r) {
         return false;
     }
+    // The place that let you go, or that you walked out on, doesn't call.
+    if super::super::staff::parted(w, c.coach, e) {
+        return false;
+    }
     let m = &c.market;
     // Signed for the next job already.
     if m.signed.is_some() {
@@ -423,9 +427,11 @@ pub fn starts_on(w: &World, e: Employer, r: Role) -> Option<Date> {
 /// Each morning before you're up: offers that ran out leave your table, and
 /// a job you signed for starts the day your school year is over (or at once
 /// when the high school job ended first). Filled some other way since, it's
-/// gone and you hear it.
+/// gone and you hear it. A job you put your name in for that went to someone
+/// else answers you (`answers`).
 pub(crate) fn morning(w: &mut World, d: Date) {
     lapse(w, d);
+    super::answers::morning(w);
     let Some(s) = w.career.as_ref().and_then(|c| c.market.signed.clone()) else { return };
     let (e, r) = (s.offer.employer, s.offer.role);
     let name = employer_name(w, e);
@@ -728,9 +734,13 @@ pub fn accept(w: &mut World, k: usize) -> Result<String, String> {
     if let Some(c) = w.career.as_mut() {
         c.market.signed = starts.map(|starts| Signed { offer: o.clone(), starts });
     }
-    if starts.is_none() {
-        super::super::staff::take_job(w, o.employer, o.role);
-        super::your_deal::signed_new(w, &o);
+    match starts {
+        None => {
+            super::super::staff::take_job(w, o.employer, o.role);
+            // What you agreed on is what you sign.
+            super::your_deal::signed_new(w, &o);
+        }
+        Some(_) => super::answers::withdraw(w, "You signed for another job."),
     }
     // Every other offer is turned down, and its job goes to the next name.
     for x in rest.into_iter().filter(|x| !(x.employer == o.employer && x.role == o.role)) {
@@ -806,8 +816,9 @@ pub struct OpenJob {
     pub waits: bool,
 }
 
-/// Every job open today (people topic 14: openings come from the built
-/// carousel): college searches under way and seats nobody holds.
+/// Every job open to you today (people topic 14: openings come from the
+/// built carousel): college searches under way and seats nobody holds, but
+/// none at a place you just parted with (`staff::parted`).
 pub fn openings(w: &World) -> Vec<OpenJob> {
     let applied =
         |e: Employer, r: Role| w.career.as_ref().is_some_and(|c| c.market.applied.iter().any(|x| x.0 == e && x.1 == r));
@@ -820,6 +831,9 @@ pub fn openings(w: &World) -> Vec<OpenJob> {
             let waits = super::super::staff::waits_for_head(w, e, r);
             out.push(OpenJob { employer: e, role: r, decides: None, applied: applied(e, r), waits });
         }
+    }
+    if let Some(c) = me(w) {
+        out.retain(|x| !super::super::staff::parted(w, c, x.employer));
     }
     out
 }
@@ -834,6 +848,9 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
     }
     if crate::world::staff::roads::sitting_out(w, c.coach) {
         return Err("You aren't taking a job now. Start looking again first.".into());
+    }
+    if super::super::staff::parted(w, c.coach, e) {
+        return Err(format!("You and {} just parted ways. They won't bring you back this soon.", employer_name(w, e)));
     }
     if c.market.passed.iter().any(|x| x.0 == e && x.1 == r && x.2.days_to(today) < 60) {
         return Err("You turned that job down. They won't call again this year.".into());
@@ -874,6 +891,9 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
         return Ok(format!("{name} wants you. Their offer is on your job market page."));
     }
     let who = super::super::staff::holder(w, e, r).map(|h| w.coaches[h].name.clone());
+    if who.is_some() {
+        super::answers::answered(w, e, r);
+    }
     Ok(match who {
         Some(n) => format!("{name} went with {n}."),
         None => format!("{name} didn't find its man yet."),
@@ -925,8 +945,8 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
         c.market.out_since = None;
         c.market.job_since = Some(today);
         c.market.teaching_at = None;
-        c.market.applied.clear();
     }
+    super::answers::withdraw(w, "You took another job.");
     if let (Employer::HighSchool(s), Role::HeadCoach) = (e, r) {
         super::school::open(w, s);
     }
@@ -1043,6 +1063,11 @@ pub(crate) fn left(w: &mut World, why: &str, job: Option<crate::world::coach::Jo
     // another job, or a promotion, is followed by its hire, which closes it
     // there if the team changed.
     if !matches!(why, "left for another job" | "promoted") {
+        // The stories of the job end on how you went before your desk lets
+        // go of what is left.
+        if let Some(j) = job {
+            crate::world::storylines::decided::staff(w, j.employer);
+        }
         crate::world::seat::job_changed(w);
     }
 }
@@ -1175,8 +1200,8 @@ pub(crate) fn meet(w: &mut World, coach: usize, how: String, strength: f32) {
 
 /// Every offer and application of yours ends: you're taking no job now.
 pub(crate) fn drop_offers(w: &mut World) {
+    super::answers::withdraw(w, "You stopped looking for a job.");
     let Some(c) = w.career.as_mut() else { return };
-    c.market.applied.clear();
     // The seat you signed for goes back on the market.
     if let Some(s) = c.market.signed.take() {
         c.market.offers.push(s.offer);
