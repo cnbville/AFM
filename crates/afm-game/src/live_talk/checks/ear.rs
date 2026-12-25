@@ -132,6 +132,9 @@ pub struct SetCard {
     /// How the coach talks, as they know him (`cards::coach_style`), where
     /// the set gives it.
     pub coach_style: String,
+    /// The numbers as they stand (`cards::numbers`), where the set gives
+    /// them.
+    pub numbers: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -254,6 +257,7 @@ impl EarSet {
             coach: self.card.coach.clone(),
             coach_style: self.card.coach_style.clone(),
             them: self.card.them.clone(),
+            numbers: self.card.numbers.clone(),
             people: tags(&self.card.people),
             items: tags(&self.card.items),
             measures: Vec::new(),
@@ -987,7 +991,8 @@ mod tests {
         let unseen = all_unseen();
         let lines: usize = unseen.iter().map(|s| s.lines.len()).sum();
         let exploits: usize = unseen.iter().map(|s| s.exploits.len()).sum();
-        assert_eq!((lines, exploits), (69, 7), "the audit's 69 lines and 7 exploits");
+        // The audit's 69, and 14 on facts tied to a want (2026-12-24).
+        assert_eq!((lines, exploits), (69 + 14, 7), "the audit's 69 lines and the 14 on arguments, 7 exploits");
         for u in &unseen {
             let set = sets.iter().find(|s| s.name == u.name).unwrap();
             assert_eq!(
