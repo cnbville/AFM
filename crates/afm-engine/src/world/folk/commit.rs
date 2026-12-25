@@ -75,7 +75,7 @@ pub fn goal_of(w: &World, team: Team, c: &Commitment) -> Result<GoalKind, Took> 
             Some(n) if (2..=17).contains(&n) => GoalKind::Wins(n as u8),
             _ => return Err(Took::Vague),
         },
-        "postseason" => GoalKind::Postseason,
+        "postseason" => super::bar_goals::at_level(w, team, GoalKind::Postseason),
         "title" => GoalKind::Title,
         "beat_rival" => GoalKind::BeatRival,
         "clean" => GoalKind::Clean,

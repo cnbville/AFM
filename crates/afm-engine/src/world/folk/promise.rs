@@ -711,6 +711,17 @@ pub(super) fn needs_passing(kind: PromiseKind) -> bool {
         || matches!(kind, PromiseKind::Recruit(0, _))
 }
 
+/// Whether an open promise of yours has him starting: your staff doesn't
+/// sit him behind your back.
+pub(crate) fn starts(w: &World, id: u32) -> bool {
+    use super::usage::What;
+    let mine = |p: &&super::talks::Promise| p.kept.is_none() && !p.terms.off && p.to == PromiseTo::Player(id);
+    w.folk.promises.iter().filter(mine).any(|p| needs_passing(p.kind))
+        || super::usage::open(w).iter().any(|(who, u)| {
+            *who == id && !u.most && !u.never() && matches!(u.what, What::Starts | What::Snaps | What::Throws)
+        })
+}
+
 /// How good another man looks to him: his play from practice every day,
 /// his starts, his class.
 fn looks(w: &World, j: usize) -> f64 {
@@ -2030,6 +2041,13 @@ fn broken_words(w: &World, p: &Promise) -> String {
     }
 }
 
+/// The games a first-year redshirt of yours may play this season and keep
+/// his year (`eligibility::free_games`).
+fn seat_free_games(w: &World) -> u32 {
+    let division = crate::world::front_office::program(w).map(|j| w.programs[j].division);
+    division.map_or(0, |d| crate::world::eligibility::free_games(w.dates.season, d, true))
+}
+
 /// The test a promise is judged by, in words: what its day reads (`judge`,
 /// `talks::kept`). The day itself is on the row beside it.
 pub fn test_words(w: &World, p: &Promise) -> String {
@@ -2060,10 +2078,10 @@ pub fn test_words(w: &World, p: &Promise) -> String {
         PromiseKind::Recruit(k, pos) => match R::of(k) {
             Some(R::Position) => format!("He plays {} at the end of his first season.", spot(pos)),
             Some(R::Early) => "He plays in a game for you by his fourth.".into(),
-            Some(R::NoRedshirt) if w.changes.rules(w.dates.season).four_game_redshirt => {
-                "He plays in more than four games for you in his first season.".into()
-            }
-            Some(R::NoRedshirt) => "He plays in a game for you in his first season.".into(),
+            Some(R::NoRedshirt) => match seat_free_games(w) {
+                0 => "He plays in a game for you in his first season.".into(),
+                n => format!("He plays in more than {n} games for you in his first season."),
+            },
             _ => String::new(),
         },
         PromiseKind::Booster(want) => match want {

@@ -367,9 +367,14 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     crate::world::infractions::arrive::after_load(&mut w);
     // A suspension from before its games were counted.
     crate::world::infractions::suspension::after_load(&mut w);
+    // A file from before the acts nothing can reach were let go.
+    crate::world::infractions::store::sweep(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);
+    // A file from before its boss's goals followed the level: no bowl goal
+    // below the FBS.
+    crate::world::folk::bar_goals::after_load(&mut w);
     // A file from before pay went out week by week.
     crate::world::pro::pay::after_load(&mut w);
     // A file from before families had wishes of their own.
@@ -391,6 +396,63 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     Ok(w)
 }
 
+/// Whether `read_world` can read a file, without keeping a second world: every
+/// part is read as what it holds and dropped, a list's items one at a time.
+/// About as long as a load; what `read_world` does past reading isn't run.
+pub fn check(path: &Path) -> std::io::Result<()> {
+    let mut f = BufReader::new(std::fs::File::open(path)?);
+    let (_, version) = header(&mut f)?;
+    if version == 1 {
+        // One stream: whole and well formed, as far as it can be told
+        // without the world.
+        let z = BufReader::with_capacity(BUFFER, zstd::Decoder::new(f)?);
+        return rmp_serde::decode::from_read::<_, serde::de::IgnoredAny>(z).map(|_| ()).map_err(std::io::Error::other);
+    }
+    let parts = table(&mut f)?;
+    let mut order: Vec<usize> = (0..parts.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(parts[i].len));
+    on_every_core(&order, |i| {
+        let p = &parts[i];
+        if p.kind == Kind::Rest {
+            return unpack::<World>(path, p).map(drop);
+        }
+        let r = open_part(path, p)?;
+        match p.kind {
+            Kind::Rest => Ok(()),
+            Kind::Alumni => tried(r, p.count, |w| &w.alumni),
+            Kind::News => tried(r, p.count, |w| &w.news),
+            Kind::People => tried(r, p.count, |w| &w.people[..]),
+            Kind::Seasons => tried(r, p.count, |w| &w.stats.seasons),
+        }
+    })
+}
+
+/// One list read item by item, each dropped at once: every one reads and
+/// there are `count` of them. `_list` only names the list's type.
+fn tried<T: DeserializeOwned, L: AsRef<[T]> + ?Sized>(
+    r: impl Read,
+    count: u64,
+    _list: fn(&World) -> &L,
+) -> std::io::Result<()> {
+    struct Each<T>(std::marker::PhantomData<T>);
+    impl<'de, T: DeserializeOwned> Visitor<'de> for Each<T> {
+        type Value = u64;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("a list")
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<u64, A::Error> {
+            let mut n = 0;
+            while seq.next_element::<T>()?.is_some() {
+                n += 1;
+            }
+            Ok(n)
+        }
+    }
+    let mut de = rmp_serde::Deserializer::new(r);
+    let n = de.deserialize_seq(Each::<T>(std::marker::PhantomData)).map_err(std::io::Error::other)?;
+    if n == count { Ok(()) } else { Err(bad("a list's length")) }
+}
+
 fn bad(why: &str) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, format!("damaged world file: {why}"))
 }
@@ -407,8 +469,9 @@ fn unpack<T: DeserializeOwned>(path: &Path, p: &Part) -> std::io::Result<T> {
     rmp_serde::decode::from_read(open_part(path, p)?).map_err(std::io::Error::other)
 }
 
-/// A format 2 world: the table, then every part on every core.
-fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
+/// Where every part of a format 2 file is, with one each of the parts there
+/// is only one of.
+fn table(f: &mut impl Read) -> std::io::Result<Vec<Part>> {
     let mut n = [0u8; 4];
     f.read_exact(&mut n)?;
     let mut table = vec![0u8; u32::from_le_bytes(n) as usize * ENTRY];
@@ -421,13 +484,16 @@ fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
         })?;
         parts.push(Part { kind, count: word(0), offset: word(1), len: word(2) });
     }
-    let one = |k: Kind| -> std::io::Result<Part> {
-        let mut it = parts.iter().filter(|p| p.kind == k);
-        match (it.next(), it.next()) {
-            (Some(p), None) => Ok(*p),
-            _ => Err(bad("the table of parts")),
-        }
-    };
+    if [Kind::Rest, Kind::Alumni, Kind::News].iter().any(|k| parts.iter().filter(|p| p.kind == *k).count() != 1) {
+        return Err(bad("the table of parts"));
+    }
+    Ok(parts)
+}
+
+/// A format 2 world: the table, then every part on every core.
+fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
+    let parts = table(f)?;
+    let one = |k: Kind| parts.iter().find(|p| p.kind == k).copied().ok_or_else(|| bad("the table of parts"));
     let (rest, alumni, news) = (one(Kind::Rest)?, one(Kind::Alumni)?, one(Kind::News)?);
     let pieces = |k: Kind| -> Vec<usize> { parts.iter().filter(|p| p.kind == k).map(|p| p.count as usize).collect() };
     let (n_people, n_seasons) = (pieces(Kind::People).iter().sum(), pieces(Kind::Seasons).iter().sum());

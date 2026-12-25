@@ -764,12 +764,13 @@ impl YearDates {
             army_navy,
             selection_day: selection,
             first_cfp_ranking: first_cfp_ranking(s),
-            // Heisman week: the finalists on Tuesday (Monday from 2027),
-            // the All-Americans on Thursday, the awards show on Friday.
+            // Heisman week: the finalists on Tuesday (Monday from 2027), the
+            // awards show on Friday; the AP's All-Americans the Monday after
+            // the ceremony (December 15, 2025).
             heisman_finalists: if twenty_four { heisman.add(-5) } else { ccg.add(3) },
             awards_show: heisman.add(-1),
             heisman,
-            all_america: heisman.add(-2),
+            all_america: heisman.add(2),
             finals_week: (Date::nth_weekday(s, 12, Weekday::Mon, 2), Date::nth_weekday(s, 12, Weekday::Mon, 2).add(4)),
             december_graduation: Date::nth_weekday(s, 12, Weekday::Sat, 2).add(7),
             bowl_season: (if twenty_four { after.add(7) } else { ccg.add(7) }, Date::ymd(s + 1, 1, 3)),
@@ -816,6 +817,12 @@ impl YearDates {
             nflpa_bowl: Date::last_weekday(s + 1, 1, Weekday::Sat).add(-7).max(title.add(5)),
             senior_bowl: senior_bowl(sb),
         }
+    }
+
+    /// The Tuesday before rivalry week's games: the position awards name
+    /// their finalists (November 25, 2025).
+    pub fn award_finalists(&self) -> Date {
+        self.rivalry_week.add(-4)
     }
 
     /// Whether `d` falls inside this football year.

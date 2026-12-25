@@ -36,6 +36,7 @@ fn main() {
         w.today
     );
     college(&w);
+    signing(&w);
     terms(&w);
     rosters(&w);
     yearly(&w);
@@ -188,6 +189,49 @@ fn college(w: &World) {
     );
 }
 
+/// Where each division's grades start and what moves them: the core GPA its
+/// rostered men signed with, the shares under 2.0 and 2.5, their academic
+/// level now against it, their work ethic, and the men who signed from
+/// high school this last year on their own.
+fn signing(w: &World) {
+    println!("\n## Core GPA at signing, by division (every rostered player who signed out of high school)");
+    println!(
+        "{:<6} {:>6} {:>5} {:>5} | {:>5} {:>5} {:>5} | {:>6} {:>5} | {:>6} {:>5} {:>5}",
+        "div", "men", "GPA", "sd", "<2.0", "<2.3", "<2.5", "level+", "work", "class", "GPA", "<2.0"
+    );
+    let last = w.people.iter().filter(|p| p.stage == Stage::College).map(|p| p.class_of).max().unwrap_or(0);
+    for d in Division::ALL {
+        let (mut g, mut moved, mut work, mut fresh) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for j in (0..w.programs.len()).filter(|&j| w.programs[j].division == d) {
+            for i in on_roster(w, j) {
+                let p = &w.people[i];
+                let Some(s) = p.gpa_at_signing else { continue };
+                g.push(s);
+                moved.push(afm_engine::debug::person_background(p).0.gpa - s);
+                work.push(p.player.personality.work_ethic);
+                if p.class_of == last {
+                    fresh.push(s);
+                }
+            }
+        }
+        println!(
+            "{:<6} {:>6} {:>5.2} {:>5.2} | {:>5.1} {:>5.1} {:>5.1} | {:>+6.2} {:>5.1} | {:>6} {:>5.2} {:>5.1}",
+            format!("{d:?}"),
+            g.len(),
+            mean(&g),
+            sd(&g),
+            share(&g, |x| x < 2.0),
+            share(&g, |x| x < 2.3),
+            share(&g, |x| x < 2.5),
+            mean(&moved),
+            mean(&work),
+            fresh.len(),
+            mean(&fresh),
+            share(&fresh, |x| x < 2.0),
+        );
+    }
+}
+
 /// Every college division's last term on the record (`grades`): who has
 /// one, its GPA, the shares under 2.0, with a failed class and under the
 /// term's 6 hours, and the hours toward a degree by year in school.
@@ -246,7 +290,9 @@ fn terms(w: &World) {
             let e = by.entry(y).or_default();
             let gpa = afm_engine::world::scouting::file::gpa(p);
             e.0.push(gpa);
-            e.1 += (y >= 1 && !p.cal.graduated && gpa < afm_engine::world::grades::line_after(y)) as usize;
+            e.1 += (y >= 1
+                && !p.cal.graduated
+                && gpa < afm_engine::world::progress::line_after(Division::FBS, season, y)) as usize;
             if let Some(t) = p.cal.term {
                 e.2.push(t.total as f64);
             }
@@ -350,6 +396,16 @@ fn yearly(w: &World) {
             100.0 * h.spring_ineligible as f64 / judged.max(1) as f64,
             100.0 * h.fall_ineligible as f64 / judged.max(1) as f64,
             h.hs_grade_outs
+        );
+    }
+    println!(
+        "\n{:<6} {:>14} {:>14} {:>14} {:>14}",
+        "year", "not qualified", "ac. redshirt", "late qualifier", "9-hour games"
+    );
+    for h in w.log_history.iter().chain(std::iter::once(&w.log)) {
+        println!(
+            "{:<6} {:>14} {:>14} {:>14} {:>14}",
+            h.year, h.signees_not_qualified, h.signees_academic_redshirt, h.signees_qualified_late, h.nine_hour_sits
         );
     }
     println!(

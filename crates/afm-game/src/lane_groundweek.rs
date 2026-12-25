@@ -8,7 +8,8 @@
 //!   queue and your assignments.
 //! - `ground_road_set` {man, area (code "GA-404" or index), days [0-6]},
 //!   `ground_road_clear` {man}, `ground_hand` {on}.
-//! - `ground_call` {who}, `ground_take` {id}, `ground_hear` {id}.
+//! - `ground_call` {who}, `ground_take` {id} (a call back while he's on the
+//!   line: its `scene` when it plays as a talk), `ground_hear` {id}.
 //! - `ground_day`: the morning map's overnight list, the in-flight list,
 //!   the night calls and the calls waiting.
 //! - `ground_week_off` {from "YYYY-MM-DD", weeks}, `ground_may`,
@@ -73,8 +74,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         "ground_take" => game.wm().and_then(|w| {
             let id = args.get("id").and_then(Value::as_u64).ok_or("Missing the call.")? as u32;
-            let said = phone::take(w, id)?;
-            Ok(json!({ "said": said, "day": day_view(w) }))
+            let (said, scene) = scenes::take_call(w, id)?;
+            Ok(json!({ "said": said, "scene": scene, "day": day_view(w) }))
         }),
         "ground_hear" => game.wm().and_then(|w| {
             let id = args.get("id").and_then(Value::as_u64).ok_or("Missing the call.")? as u32;
@@ -179,6 +180,36 @@ fn person_json(w: &World, prog: usize, who: Who) -> Value {
     })
 }
 
+/// The calls back you're waiting on, the first to ring first: who, where
+/// you stand, his hour, whether he's on the line now (take it with
+/// `ground_take`) and what missing him means.
+pub(crate) fn waiting_json(w: &World) -> Vec<Value> {
+    let Some(prog) = week::seat_program(w) else { return Vec::new() };
+    phone::waiting(w)
+        .into_iter()
+        .map(|c| {
+            let line = phone::line(w, c);
+            let mut v = person_json(w, prog, c.who);
+            v["id"] = json!(c.id);
+            v["date"] = json!(iso(c.date));
+            v["day"] = json!(phone::day_words(w, c));
+            v["time"] = json!(phone::clock(c.minute));
+            v["matters"] = json!(c.matters);
+            v["on"] = json!(line == phone::Line::On && !week::off_now(w));
+            v["gone"] = json!(line == phone::Line::Gone);
+            v["again"] = json!(phone::tries_again(w, prog, c));
+            v["hours"] = json!(phone::CALL_HOURS);
+            v
+        })
+        .collect()
+}
+
+/// The coach on the line at this very stop, if one is (the stop card's
+/// "Take the call").
+pub(crate) fn on_line(w: &World) -> Value {
+    waiting_json(w).into_iter().find(|v| v["on"] == json!(true)).unwrap_or(Value::Null)
+}
+
 fn week_view(w: &mut World) -> Reply {
     let prog = week::seat_program(w).ok_or("Ground's week is for a college head coach's seat.")?;
     plan::ensure_now(w, prog);
@@ -221,7 +252,7 @@ fn week_view(w: &mut World) -> Reply {
     let open: Vec<(u32, road::Window)> = (0..7)
         .filter_map(|k| {
             let d = monday.add(k);
-            road::window(w, d).filter(|win| road::day_kind(*win, d)).map(|win| (k as u32, win))
+            road::window(w, prog, d).filter(|win| road::day_kind(*win, d)).map(|win| (k as u32, win))
         })
         .collect();
     let road_json = match open.first() {
@@ -233,9 +264,9 @@ fn week_view(w: &mut World) -> Reply {
                 "pool": pool.map(|p| p.0),
                 "used": pool.map(|p| p.1),
                 "left": road::left(w, prog, win),
-                "days_ahead": road::open_days_from(w, win, monday.add(k as i32)),
-                "closes": iso(window_ends(w, win, monday.add(k as i32))),
-                "men_at_once": afm_engine::world::scouting::dept::off_campus_recruiters(&w.programs[prog], monday.add(k as i32)),
+                "days_ahead": road::open_days_from(w, prog, win, monday.add(k as i32)),
+                "closes": iso(window_ends(w, prog, win, monday.add(k as i32))),
+                "men_at_once": road::men_at_once(w, prog, monday.add(k as i32)),
             })
         }
         None => Value::Null,
@@ -335,16 +366,17 @@ fn week_view(w: &mut World) -> Reply {
         "film_queue": film_q,
         "assignments": assignments,
         "off": wk.off.map(|(a, b)| json!([iso(a), iso(b)])),
+        "waiting": waiting_json(w),
     }))
 }
 
 /// The last day of the window's run that holds `from` (the day the road
 /// closes), looking up to 120 days ahead.
-fn window_ends(w: &World, win: road::Window, from: Date) -> Date {
+fn window_ends(w: &World, prog: usize, win: road::Window, from: Date) -> Date {
     let mut last = from;
     for k in 0..120 {
         let d = from.add(k);
-        if road::window(w, d) == Some(win) {
+        if road::window(w, prog, d) == Some(win) {
             last = d;
         } else if k > 3 {
             break;
@@ -444,7 +476,9 @@ fn slot_line(w: &World, s: &week::Slot) -> Option<String> {
 }
 
 fn day_view(w: &World) -> Value {
-    let Some(prog) = week::seat_program(w) else { return Value::Null };
+    if week::seat_program(w).is_none() {
+        return Value::Null;
+    }
     let d = w.today;
     let nights: Vec<Value> = w
         .ground
@@ -467,21 +501,6 @@ fn day_view(w: &World) -> Value {
             })
         })
         .collect();
-    let waiting: Vec<Value> = w
-        .ground
-        .week
-        .phone
-        .iter()
-        .filter(|c| c.state == 0)
-        .map(|c| {
-            let mut v = person_json(w, prog, c.who);
-            v["id"] = json!(c.id);
-            v["date"] = json!(iso(c.date));
-            v["time"] = json!(phone::clock(c.minute));
-            v["matters"] = json!(c.matters);
-            v
-        })
-        .collect();
     let flights: Vec<Value> = phone::in_flight(w)
         .into_iter()
         .map(|f| json!({ "what": f.what, "lands": f.lands, "date": iso(f.date), "time": f.minute.map(phone::clock) }))
@@ -499,7 +518,7 @@ fn day_view(w: &World) -> Value {
         "overnight": if w.ground.week.overnight_day == Some(d) { w.ground.week.overnight.clone() } else { Vec::new() },
         "in_flight": flights,
         "night_calls": nights,
-        "waiting": waiting,
+        "waiting": waiting_json(w),
         "today": today,
         "off": week::off_now(w),
     })

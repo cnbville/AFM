@@ -2070,6 +2070,8 @@ pub fn punt(
             let muffed = muff(returner, punter, cond, rng).then_some(false);
             res.muffed = muffed.is_some();
             let catch = v2(end, y1.clamp(2.0, width() - 2.0));
+            // The punt goes in the book to where he got it, its bounce with it.
+            res.distance = from - end;
             run_return(
                 k,
                 catch,
@@ -2238,7 +2240,7 @@ const RUSH_TURN: f64 = 0.8;
 /// past the returner, and the blocker goes back to walling off.
 fn block_man(sim: &mut Sim, i: usize, d: usize, cp: V2) -> bool {
     let (me, dp) = (sim.agents[i].pos, sim.agents[d].pos);
-    if !sim.agents[d].up(sim.t) || sim.agents[d].engaged.is_some() || dp.x < cp.x - 1.0 {
+    if !sim.blockable(d) || sim.agents[d].engaged.is_some() || dp.x < cp.x - 1.0 {
         return false;
     }
     if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) {
@@ -2339,6 +2341,8 @@ fn kick_sim<'a>(
         gap_run: None,
         fake: None,
         read_key: None,
+        opt: None,
+        cuts: None,
         read_sit: false,
         rpo_key: None,
         rpo_fit: false,
@@ -2358,6 +2362,8 @@ fn kick_sim<'a>(
         caught: -9.0,
         tend_memo: super::sim::tend_memo(),
         reach_memo: super::sim::reach_memo(),
+        ways: Default::default(),
+        ways_of: None,
     }
 }
 

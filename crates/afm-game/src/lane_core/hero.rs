@@ -387,7 +387,10 @@ fn story(c: &Ctx) -> (String, String) {
     {
         let (a, one, _, _) = t.big(c.lv);
         return (
-            format!("{} years from {a} {one}.", word((last.year - t.year) as usize)),
+            {
+                let n = (last.year - t.year) as usize;
+                format!("{} {} from {a} {one}.", word(n), if n == 1 { "year" } else { "years" })
+            },
             format!("{lead} The {one} came in {}, {}, under {}.", t.year, t.rec(), c.coach_name(t.coach)),
         );
     }
@@ -1466,7 +1469,7 @@ fn wall(c: &Ctx) -> (String, String, Vec<Value>, String) {
                 let score = hall.map_or(0.0, |_| 100.0)
                     + 30.0 * hn.awards.len() as f64
                     + 12.0 * hn.all_america.len() as f64
-                    + 2.0 * hn.all_conference as f64
+                    + 2.0 * hn.conference_worth()
                     + 20.0 * pro.len() as f64;
                 if score < 10.0 {
                     continue;

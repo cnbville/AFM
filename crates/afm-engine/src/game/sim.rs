@@ -760,6 +760,10 @@ pub enum FoulKind {
     /// the snapper in any kick formation; 15 yards and an automatic first
     /// down.
     RoughingSnapper,
+    /// A low block the season's rules don't allow (option offense OP1,
+    /// `option::low_block_ok`): 15 yards at every level, marked off as an
+    /// illegal block.
+    BelowWaist,
 }
 
 impl FoulKind {
@@ -790,6 +794,7 @@ impl FoulKind {
             FoulKind::RunningIntoKicker => "running into the kicker",
             FoulKind::RoughingKicker => "roughing the kicker",
             FoulKind::RoughingSnapper => "roughing the snapper",
+            FoulKind::BelowWaist => "illegal block below the waist",
         }
     }
     /// A personal foul: a hit the league office reviews for a fine, and
@@ -1107,6 +1112,8 @@ pub const PLANT_INJURIES: [(InjuryKind, f64); 19] = game_part(2);
 /// A collision's injury chance at a force of 1,700 and a share of 1
 /// (`Sim::injury_check`): the rate trial 9 finding 13 set for tackles alone.
 pub const HIT_RATE: f64 = 0.022;
+/// Seconds between a defender's tries at the carrier.
+pub const TRY_GAP: f64 = 0.7;
 /// Each collision's part in the game's injuries (engine gaps item 1), on
 /// its force. Tackles alone carried every one before, so backs took 35% of
 /// the injuries and offensive linemen 0.2% (real about 8% and 18%,
@@ -1383,6 +1390,12 @@ pub struct Notes {
     /// Laterals thrown on the play (engine gaps item 16).
     #[serde(default)]
     pub laterals: u8,
+    /// Low blocks thrown on the play and the men they put down
+    /// (`option::cut`).
+    #[serde(default)]
+    pub cuts: u8,
+    #[serde(default)]
+    pub cut_down: u8,
     /// Each pass rusher's first contact with a blocker (id, seconds after
     /// the snap): what the Data section reads as his get-off.
     #[serde(default)]
@@ -1879,6 +1892,10 @@ pub struct Sim<'a> {
     pub read_key: Option<usize>,
     pub read_sit: bool,
     pub read_at: f64,
+    /// The triple option or the midline as it runs (`option`).
+    pub opt: Option<super::option::OptionPlay>,
+    /// The low blocks open to this snap's offense (`option::cut`).
+    pub cuts: Option<super::option::Cuts>,
     /// On an RPO: the defender in conflict the quarterback reads
     /// (`scrimmage::rpo_plan`), whom the blocking leaves to the read, and
     /// whether his plan is to fit the run rather than stay under the throw.
@@ -1922,6 +1939,10 @@ pub struct Sim<'a> {
     /// (`Sim::reach_extra`), worked out on first use: they read only his
     /// player, the same all play. None until then.
     pub(crate) reach_memo: [std::cell::Cell<Option<(f64, f64, f64)>>; MAX_AGENTS],
+    /// The way the man with the ball has been running, this tick's first
+    /// (`Sim::sees_way`), and whose it is.
+    pub(crate) ways: [V2; WAYS],
+    pub(crate) ways_of: Option<usize>,
 }
 
 /// A new play's empty tendency memo (`Sim::tend_memo`).
@@ -2179,6 +2200,32 @@ const SHUFFLE_CUT: f64 = 0.005;
 /// Proposed, not confirmed.
 const SQUARE_UP: f64 = 0.7;
 
+/// How long a defender takes to see the runner's cut and go with it, in
+/// seconds (college long runs, 2026-12-24): `REACT` at a 75 in his read
+/// (half Play Recognition, half Pursuit), `REACT_READ` a point under it more
+/// and over it less, never under `REACT_MIN` nor over `REACT_MAX`. A
+/// defender's angle, and the shuffle that keeps him in front of the man, go
+/// to where the runner was heading that long ago (`Sim::sees_way`). A person
+/// needs a fifth to two fifths of a second for it, and the better he reads
+/// the game the less. He used to know the cut on the tick it was made,
+/// whatever his read, so no defender ever took a false step or a bad angle
+/// in the open field: of the college backs' runs that reached 10 yards 35%
+/// went on to 15 (real 50%, cfbfastR 2024) and 2.7% of all runs went 20 or
+/// more (real 3.8%), hardly more than the pros' 2.5% (real 2.3%). The
+/// college starter reads about 61 and the NFL's 83, so the college man goes
+/// with the cut 0.32 s after it and the pro 0.12 s. A kick's cover men are
+/// left out: each has his lane, which the pursuit doesn't keep, so with it
+/// one cut beat the whole unit (punt return touchdowns 2.4 times as often).
+/// Sized with the alley safety's fit (`scrimmage.rs`, `FIT_ALLEY`) on the
+/// FBS teams and NFL clubs of a world in October. Proposed, not confirmed.
+const REACT: f64 = 0.2;
+const REACT_READ: f64 = 0.01;
+const REACT_MIN: f64 = 0.06;
+const REACT_MAX: f64 = 0.5;
+/// How many ticks of the runner's way are kept: the longest reaction, and
+/// one more to read between two.
+const WAYS: usize = 7;
+
 /// The ball carrier's pace, a share of his top speed: one arm on the ball
 /// costs a sprinter 1-2% (Barr et al. 2015, international rugby players
 /// over 40 m). It was 0.95, so linebackers, who run about 2.5% under the
@@ -2354,7 +2401,7 @@ const SPACE_SHUFFLE: (f64, f64) = (3.0, 0.5);
 const SPACE_BEHIND: f64 = 0.5;
 
 /// From 0 at `lo` to 1 at `hi`, flat past either end.
-fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
+pub(super) fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
     clamp((v - lo) / (hi - lo), 0.0, 1.0)
 }
 
@@ -2421,6 +2468,15 @@ const FUMBLE_BS: f64 = 0.025;
 /// (1.13% and 0.75%). Proposed, not confirmed.
 const FRESH_CATCH: f64 = 0.5;
 const FRESH_CATCH_FUMBLE: f64 = 2.6;
+/// Hit that soon after the catch he hasn't turned upfield or got his feet
+/// under him (college long runs, 2026-12-24): he goes down this many times
+/// as readily once wrapped up, and his move to make a tackler miss is this
+/// many points short. He fought and dodged from the first tick like a
+/// runner with a head of steam, so 20% of catches gained nothing after the
+/// catch at either level (real NFL 25%) and too many went 1 to 4 (44%, real
+/// 34%). Proposed, not confirmed.
+const FRESH_CATCH_DOWN: f64 = 2.5;
+const FRESH_CATCH_MOVE: f64 = 20.0;
 
 /// The loose ball (engine gaps item 4), fitted on the NFL's real fumbles
 /// (nflverse 2021-25: the defense recovers 45%, advances 28% of its
@@ -2542,8 +2598,8 @@ pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// tackler's block at that moment: free, on a block he isn't winning (w at
 /// 0 or below), and winning it at w up to 0.3, up to 0.6 and past it (read
 /// by `match_check` with `AFM_RUNDIAG`; lane SF3). A play a flag later wipes
-/// out counts too. The play log's blocks can't tell this: a block on record
-/// may have been picked up after the hit.
+/// out counts too. The play log's blocks can't tell this: the man on record
+/// in a block may have been put down in it before he got up for the hit.
 pub static FIRST_TACKLE_BLOCK: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
 
 /// Turns on the tackle debug counts (`FALL_NEAR`, `FIGHT_LEN`); `match_check`
@@ -2966,6 +3022,7 @@ impl<'a> Sim<'a> {
         // Moving players never moves the ball: the carrier is the same
         // before and after.
         let carrier = self.carrier();
+        self.keep_way(carrier);
         if n > MAX_AGENTS {
             for a in self.agents.iter_mut() {
                 step(a, t);
@@ -3186,7 +3243,18 @@ impl<'a> Sim<'a> {
         true
     }
 
+    /// Whether a blocker can still take `d`: on his feet, and not in on the
+    /// tackle already (minor bug 404). A man with his arms round the runner
+    /// is past blocking. Only `engaged` was asked, which a free tackler never
+    /// is, so a blocker went to him on one run in six and left the next man
+    /// coming alone. Whether he is in a block already is the caller's test: a
+    /// double team goes to a man who is.
+    pub fn blockable(&self, d: usize) -> bool {
+        self.agents[d].up(self.t) && !self.fight.contains(&d)
+    }
+
     pub fn engage(&mut self, b: usize, d: usize, pass: bool) {
+        debug_assert!(!self.fight.contains(&d), "a block on a man already making the tackle");
         if self.agents[d].engaged.is_some() {
             // Help on a block already going: a double team.
             let k = self.agents[d].engaged.unwrap();
@@ -4640,6 +4708,37 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Keeps the way the man with the ball is running, a tick at a time. A
+    /// man who has just got it is expected to turn upfield, as everybody
+    /// going to him knows he will.
+    fn keep_way(&mut self, carrier: Option<usize>) {
+        if let Some(c) = carrier {
+            if self.ways_of != Some(c) {
+                let pace = self.agents[c].vel.len().max(1.0);
+                self.ways = [v2(self.goal * pace, 0.0); WAYS];
+            }
+            self.ways.rotate_right(1);
+            self.ways[0] = self.agents[c].vel;
+        }
+        self.ways_of = carrier;
+    }
+
+    /// The runner's velocity as defender `i` sees it: his speed now, on the
+    /// way he was heading when the defender last read him (`REACT`).
+    fn sees_way(&self, i: usize, c: usize) -> V2 {
+        let now = self.agents[c].vel;
+        let a = &self.agents[i];
+        if self.ways_of != Some(c) || a.label == "ST" {
+            return now;
+        }
+        let read = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit);
+        let ticks = clamp(REACT - REACT_READ * (read - 75.0), REACT_MIN, REACT_MAX) / DT;
+        let (k, part) = (ticks as usize, ticks.fract());
+        let then = self.ways[k].scale(1.0 - part) + self.ways[k + 1].scale(part);
+        // Standing still he has no way to read.
+        if then.len() <= 0.5 { now } else { then.norm().scale(now.len()) }
+    }
+
     /// Defenders take angles to the ball carrier (topic 2). Smart ones aim
     /// where he is going, the rest chase where he is; lazy ones ease off.
     pub fn pursue(&mut self, i: usize, c: usize) {
@@ -4668,6 +4767,8 @@ impl<'a> Sim<'a> {
             && cap >= 1.0
             && (cv.len() <= 0.5 || dist <= 0.1 || cv.norm().dot((a.pos - cp).scale(1.0 / dist)) > SQUARE_UP)
         {
+            // He mirrors the way he sees the runner going (`REACT`).
+            let cv = self.sees_way(i, c);
             // Breaking down is footwork and feel, not the tackle itself
             // (dynasty item 1: tackling now decides only the finish).
             let feet = 0.5 * a.a(Attr::Agility) + 0.3 * a.a(Attr::Tackling) + 0.2 * a.a(Attr::Pursuit);
@@ -4712,6 +4813,9 @@ impl<'a> Sim<'a> {
         }
         // The intercept point: where he can meet the runner at full speed.
         // Smart pursuers take most of that angle, others aim short of it.
+        // He runs at where the runner was heading when he last read him, so
+        // a cut leaves him on the old angle until he has seen it (`REACT`).
+        let cv = self.sees_way(i, c);
         let rel = cp - a.pos;
         let s = a.vmax.max(1.0);
         let (qa, qb, qc) = (cv.dot(cv) - s * s, 2.0 * rel.dot(cv), rel.dot(rel));
@@ -4785,7 +4889,7 @@ impl<'a> Sim<'a> {
             let d = &self.agents[i];
             // His last try is tested first: every test before a draw is
             // pure, so their order changes nothing.
-            if d.side == c_side || !d.up(t) || self.fight.contains(&i) || t - d.last_try < 0.7 {
+            if d.side == c_side || !d.up(t) || self.fight.contains(&i) || t - d.last_try < TRY_GAP {
                 continue;
             }
             let free_reach = if d.engaged.is_none() && in_space { self.open_reach } else { 1.6 };
@@ -4966,7 +5070,8 @@ impl<'a> Sim<'a> {
         } else {
             0.0
         };
-        let evade = own + was + self.link(c, &[Link::Sudden]) + cut;
+        let fresh = if t - self.caught < FRESH_CATCH { FRESH_CATCH_MOVE } else { 0.0 };
+        let evade = own + was + self.link(c, &[Link::Sudden]) + cut - fresh;
         let tackle = 0.6 * d.a(Attr::Tackling)
             + 0.2 * d.a(Attr::Agility)
             + 0.2 * d.a(Attr::Pursuit)
@@ -5234,6 +5339,9 @@ impl<'a> Sim<'a> {
             hold += d.mass * f.max(0.3);
         }
         hazard /= resist.max(0.4);
+        if t - self.caught < FRESH_CATCH {
+            hazard *= FRESH_CATCH_DOWN;
+        }
         let n = self.fight.len();
         // One man alone may lose his grip: a broken tackle.
         if n == 1 && t - self.fight_since > 0.15 {

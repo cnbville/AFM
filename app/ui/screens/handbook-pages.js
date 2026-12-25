@@ -265,7 +265,7 @@ hbAdd({
   id: "calendar", group: "Running the team", title: "The calendar",
   lede: "The world runs on a daily clock with each level's real dates: games, signing days, the portal, the combine, the draft. Continue stops at each part of your day; Next for you plays on to the next thing that is yours.",
   how: [
-    ["Two gears", "Continue plays to your next stop: six a day (5 AM, 8 AM, 1 PM, 4 PM, 7 PM and 10 PM on your clock) and every live moment, such as your kickoff. Next for you (Shift+Space) plays the stops with nothing of yours through to the next one that has something: your game, a meeting or call at its hour, a new decision or one coming due, an answer you were waiting for. Letters and news wait in your inbox and on the stop's card. Nothing pops up: it lands in your inbox and under Continue."],
+    ["Two gears", "Continue plays to your next stop: six a day (5 AM, 8 AM, 1 PM, 4 PM, 7 PM and 10 PM on your clock) and every live moment, such as your kickoff. Next for you (Shift+Space) plays the stops with nothing of yours through to the next one that has something: your game and the morning after it, the week's plan when it is in (and the day before the game while parts of it still wait), a meeting or call at its hour, a new decision or one coming due, an answer you were waiting for, a target of your own who picks another school. A long press shows the day it is on, and Stop here ends it. Letters and news wait in your inbox and on the stop's card. Nothing pops up: it lands in your inbox and under Continue."],
     ["Each level's year", "High school runs from summer workouts to the state final; college adds recruiting periods, signing days and the portal; the NFL runs from the combine to the Super Bowl."],
     ["Periods decide contact", "Recruiting has contact, evaluation, quiet and dead periods; the NFL has its own scouting calendar."],
     ["What's coming", "The year strip and Ahead show the next dates that matter, with what each one asks of you."],
@@ -290,7 +290,7 @@ hbAdd({
   ],
   lv: {
     hs: "Your state association rules with its own penalties: the boy sits, games are forfeited, coaches sit, fines, probation, sometimes no playoffs. Your principal brings you what the school found, and you can appeal.",
-    college: "Your compliance office reports small slips. As head coach you hear the rest: report it, act on the man, handle it inside or sit on it. The NCAA answers with probation, fines, scholarships, bowl bans, recruiting limits, show-cause orders, suspensions and vacated wins. A suspension is served game by game, by the coach himself, at his next school if he moves. When the College Sports Commission asks about a deal, you say what the staff tells it and whether the player gives the money back, sits or plays, then accept its finding or take it to a neutral arbiter.",
+    college: "Your compliance office reports small slips. As head coach you hear the rest: report it, act on the man, handle it inside or sit on it. The NCAA answers with probation, fines, scholarships, bowl bans, recruiting limits, show-cause orders, suspensions and vacated wins. A suspension is served game by game, by the coach himself, at his next school if he moves. When the College Sports Commission asks about a deal, you say what the staff tells it and whether the player gives the money back, sits or plays, then accept its finding or take it to a neutral arbiter. In July it's also your call what happens with deals NIL Go refused.",
     nfl: "The league office fines clubs, takes draft picks and puts coaches off their sideline. Players' bets and conduct bring suspensions. Your owner sits down with you, and the commissioner hears appeals.",
   },
   where: [["Compliance", "compliance", {}, ["college"]], ["Cases", "compliance_case", {}, ["college", "hs"]], ["Infractions, in Data", "infractions"]],
@@ -427,7 +427,7 @@ hbAdd({
   how: [
     ["The job market", "Open jobs, who has called and what you've applied for. A head job means an interview with the people who'd hire you."],
     ["Job security", "Your boss reads your games against what the program is used to. A hot seat is public before anyone is fired during a season."],
-    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call."],
+    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call. Coach at another college or in the NFL within a year and your new team buys out the deal you left."],
     ["What you leave behind", "Your career's tabs keep your profile, the story, each season's chapters, your legacy and your office."],
   ],
   lv: {
@@ -478,12 +478,13 @@ hbAdd({
   how: [
     ["The table", "Records by conference, division or district. Ties are broken by the league's own published steps."],
     ["College's field", "Polls only to 1997, the BCS to 2013, then a playoff of four teams, twelve from 2024 and twenty-four from 2027. Bowls take many of the rest."],
+    ["Below the FBS", "No bowls: each division has its own ranking every Sunday from October and its own playoff field, picked the day after its regular season. League champions get their places first, the ranking fills the rest."],
     ["The NFL's seeds", "Division winners and wild cards, ties broken head to head, then by division, common games, conference and strength of schedule."],
     ["Other leagues", "Every other league in the world keeps its own table, a tab beside yours."],
   ],
   lv: {
     hs: "State rankings, then the state playoffs: one loss ends the season.",
-    college: "Conference title games, Selection Day, the playoff and the bowls.",
+    college: "The FBS plays conference title games, the playoff and the bowls. Every division below it plays its own playoff.",
     nfl: "Seven seeds in each conference today, and the playoff picture as it stands.",
   },
   where: [["Standings", "standings"], ["Schedule", "schedule"], ["History", "history"]],

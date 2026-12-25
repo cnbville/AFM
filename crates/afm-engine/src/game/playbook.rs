@@ -62,6 +62,10 @@ pub enum Personnel {
     /// fullback, an end on the line and two receivers.
     Arena,
     ArenaTe,
+    /// The flexbone (option offense lane OP1): a fullback behind the
+    /// quarterback (the `RB` spot, the dive), two slotbacks off the tackles
+    /// (`Slot` on the strong side, `Slot2` on the weak) and two split ends.
+    Flex,
 }
 
 impl Personnel {
@@ -79,6 +83,7 @@ impl Personnel {
             Personnel::Cfl21 => &[RB, FB, X, Z, Slot, Slot2],
             Personnel::Arena => &[RB, X, Z, Slot],
             Personnel::ArenaTe => &[RB, X, Z, TE],
+            Personnel::Flex => &[RB, X, Z, Slot, Slot2],
         }
     }
     pub fn name(self) -> &'static str {
@@ -94,7 +99,13 @@ impl Personnel {
             "two backs",
             "3 receivers",
             "end and 2 receivers",
+            "flexbone",
         ][self as usize]
+    }
+    /// The American group a name on the play log stands for.
+    pub fn of_name(name: &str) -> Option<Personnel> {
+        use Personnel::*;
+        [P11, P12, P21, P10, P22, P13].into_iter().find(|p| p.name() == name)
     }
     /// The American grouping a set reads as on film and in the tables: the
     /// looks a defense keys on are the same (one back and spread sets, a
@@ -128,6 +139,11 @@ impl Personnel {
         }
     }
     pub fn wide_receivers(self) -> usize {
+        // The flexbone's slotbacks are backs: a defense answers its two
+        // split ends.
+        if self == Personnel::Flex {
+            return 2;
+        }
         self.roles().iter().filter(|r| matches!(r, ORole::X | ORole::Z | ORole::Slot | ORole::Slot2)).count()
     }
     /// The group's fit to a call that leans `h` toward the run's looks
@@ -194,11 +210,15 @@ pub enum Motion {
     Orbit,
     Across,
     Shift,
+    /// The option's tail motion (lane OP1): the slotback away from the play
+    /// comes back behind the quarterback at the snap, the pitch man on the
+    /// triple option and the runner on the rocket toss.
+    Tail,
 }
 
 impl Motion {
     pub fn name(self) -> &'static str {
-        ["", "jet motion", "orbit motion", "motion across", "shift"][self as usize]
+        ["", "jet motion", "orbit motion", "motion across", "shift", "tail motion"][self as usize]
     }
 }
 
@@ -227,6 +247,9 @@ impl Formation {
             return None;
         }
         let roles = self.personnel.roles();
+        if self.motion == Motion::Tail {
+            return Some(if roles.contains(&ORole::Slot2) { ORole::Slot2 } else { ORole::Slot });
+        }
         if self.motion == Motion::Orbit || self.motion == Motion::Shift {
             return roles.iter().copied().find(|r| matches!(r, ORole::TE)).or(Some(ORole::Z));
         }
@@ -235,11 +258,19 @@ impl Formation {
     /// A key for the look the defense sees (tendencies, topic 7): personnel,
     /// backfield and set.
     pub fn look(&self) -> usize {
-        (self.personnel.base() as usize * 3 + self.backfield as usize) * SET_COUNT + self.set as usize
+        // The flexbone's looks come after the American groups', so a season's
+        // film from before it keeps its places.
+        let row = if self.personnel == Personnel::Flex { 6 } else { self.personnel.base() as usize };
+        (row * 3 + self.backfield as usize) * SET_COUNT + self.set as usize
+    }
+    /// The side the tail man comes from (`Motion::Tail`), +1 the offense's
+    /// left: the option goes the other way.
+    pub fn tail_side(&self) -> f64 {
+        if self.personnel.roles().contains(&ORole::Slot2) { -self.strength } else { self.strength }
     }
 }
 
-pub const LOOK_COUNT: usize = 6 * 3 * SET_COUNT;
+pub const LOOK_COUNT: usize = 7 * 3 * SET_COUNT;
 
 /// Where a receiver lines up wide on a side, from the sideline in.
 fn wide_y(side: f64, ball_y: f64, from_sideline: f64) -> f64 {
@@ -264,6 +295,23 @@ pub fn align(f: &Formation, role: ORole, los: f64, ball_y: f64) -> V2 {
         match f.motion {
             Motion::Jet => return at(-1.6, 2.2 * s),
             Motion::Orbit if role != ORole::TE => return at(-6.5, -1.5 * s),
+            // The tail man at the snap: behind the tackle he came from, on
+            // his way across behind the quarterback.
+            Motion::Tail => {
+                return at(if f.backfield == Backfield::UnderCenter { -5.0 } else { -6.2 }, 2.4 * f.tail_side());
+            }
+            _ => {}
+        }
+    }
+    // The flexbone: the fullback four and a half yards behind the ball, the
+    // slotbacks a step outside and behind the tackles.
+    if f.personnel == Personnel::Flex {
+        match role {
+            ORole::RB if f.backfield != Backfield::Shotgun => {
+                return at(if f.backfield == Backfield::Pistol { -6.4 } else { -4.6 }, 0.0);
+            }
+            ORole::Slot => return at(-1.6, 4.3 * s),
+            ORole::Slot2 => return at(-1.6, -4.3 * s),
             _ => {}
         }
     }
@@ -1194,9 +1242,14 @@ pub enum RunConcept {
     SpeedOption,
     /// Dive, keep or pitch off two defenders (wing-T, flexbone).
     TripleOption,
+    /// The fullback's dive read off the first lineman past the center, the
+    /// quarterback keeping it inside behind the playside slotback (lane OP1).
+    Midline,
+    /// The tail motion man takes a pitch on the run to the edge (lane OP1).
+    RocketToss,
 }
 
-pub const RUN_CONCEPTS: [RunConcept; 16] = [
+pub const RUN_CONCEPTS: [RunConcept; 18] = [
     RunConcept::InsideZone,
     RunConcept::OutsideZone,
     RunConcept::Power,
@@ -1213,9 +1266,20 @@ pub const RUN_CONCEPTS: [RunConcept; 16] = [
     RunConcept::QbPower,
     RunConcept::SpeedOption,
     RunConcept::TripleOption,
+    RunConcept::Midline,
+    RunConcept::RocketToss,
 ];
 
+/// Where the triple option's dive aims, in yards from the center toward the
+/// play: the outside hip of the playside guard (the inside veer).
+pub const DIVE_AIM: f64 = 2.0;
+
 impl RunConcept {
+    /// The option's reads leave men unblocked on the playside for the
+    /// quarterback (lane OP1): the triple option and the midline.
+    pub fn read_front(self) -> bool {
+        matches!(self, RunConcept::TripleOption | RunConcept::Midline)
+    }
     pub fn name(self) -> &'static str {
         match self {
             RunConcept::InsideZone => "inside zone",
@@ -1234,6 +1298,8 @@ impl RunConcept {
             RunConcept::QbPower => "QB power",
             RunConcept::SpeedOption => "speed option",
             RunConcept::TripleOption => "triple option",
+            RunConcept::Midline => "midline option",
+            RunConcept::RocketToss => "rocket toss",
         }
     }
     /// The quarterback carries (or may).
@@ -1273,8 +1339,10 @@ impl RunConcept {
             // carry on the test teams).
             RunConcept::QbPower => 7.0,
             RunConcept::Draw => 3.9,
-            RunConcept::Sneak | RunConcept::Toss | RunConcept::JetSweep => 0.0,
-            RunConcept::SpeedOption | RunConcept::TripleOption => 0.0,
+            RunConcept::Sneak | RunConcept::Toss | RunConcept::JetSweep | RunConcept::RocketToss => 0.0,
+            RunConcept::SpeedOption => 0.0,
+            // The dive hits at full speed off the quarterback's ride.
+            RunConcept::TripleOption | RunConcept::Midline => 0.0,
         }
     }
 
@@ -1294,7 +1362,9 @@ impl RunConcept {
             RunConcept::JetSweep => (11.0, 0),
             RunConcept::QbPower => (2.6, 1),
             RunConcept::SpeedOption => (7.5, 0),
-            RunConcept::TripleOption => (1.5, 0),
+            RunConcept::TripleOption => (DIVE_AIM, 0),
+            RunConcept::Midline => (0.3, 0),
+            RunConcept::RocketToss => (9.5, 0),
         }
     }
 
@@ -1302,14 +1372,18 @@ impl RunConcept {
     pub fn family(self) -> Family {
         match self {
             RunConcept::InsideZone | RunConcept::Duo | RunConcept::Draw | RunConcept::Sneak => Family::InsideZone,
-            RunConcept::OutsideZone | RunConcept::Toss | RunConcept::JetSweep => Family::OutsideZone,
+            RunConcept::OutsideZone | RunConcept::Toss | RunConcept::JetSweep | RunConcept::RocketToss => {
+                Family::OutsideZone
+            }
             RunConcept::Power
             | RunConcept::Counter
             | RunConcept::BuckSweep
             | RunConcept::Trap
             | RunConcept::Iso
             | RunConcept::QbPower => Family::Gap,
-            RunConcept::ZoneRead | RunConcept::SpeedOption | RunConcept::TripleOption => Family::Option,
+            RunConcept::ZoneRead | RunConcept::SpeedOption | RunConcept::TripleOption | RunConcept::Midline => {
+                Family::Option
+            }
         }
     }
 }

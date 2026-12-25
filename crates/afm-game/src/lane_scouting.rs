@@ -11,6 +11,7 @@ use afm_engine::attributes::{Attr, Category};
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::positions::Position;
 use afm_engine::world::coach::Group;
+use afm_engine::world::folk::Team;
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{
     self as sc, Kind, board, dept, file, hs, lines, live, lookback, predraft, public, readers, social,
@@ -208,6 +209,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "supp_bid" => (|| {
             let pid = id()?;
             let w = game.wm()?;
+            Team::to_run(w, "A bid in the supplemental draft")?;
             let round = num("round").unwrap_or(0) as u32;
             // A bid lands on the draft's day (`sc::supp::day`): none after
             // 2019, and none once this year's has been held.
@@ -740,7 +742,11 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
         .collect();
     // Board flags.
     let b = &w.scouting.board;
-    let our_rank = b.order.iter().position(|&x| x == id);
+    let our_rank = if matches!(p.stage, Stage::Declared | Stage::College) {
+        board::yours(w).iter().position(|&x| x == id)
+    } else {
+        None
+    };
     let public_rank = if matches!(p.stage, Stage::Declared | Stage::College) {
         board::public_ranks(w).get(&id).copied()
     } else {
@@ -852,6 +858,11 @@ pub(crate) fn ask_kinds(w: &World, p: &Person) -> Vec<&'static str> {
         CalLevel::College if p.stage == Stage::College => vec!["Film study", "Call his old staff", "Transcript"],
         _ => Vec::new(),
     };
+    // A tryout and the pre-draft lists are the head coach's
+    // (`Team::to_run`).
+    if w.your_role().is_some() {
+        v.retain(|k| !matches!(*k, "Tryout" | "Private workout" | "Medical recheck"));
+    }
     // Bug 82: you watch his film yourself, today, on your own hours.
     if sc::own::film_cost(w, p.player.id).is_ok() {
         v.insert(0, "Watch his film now");
@@ -893,7 +904,7 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
         _ => None,
     };
     if let Some(list) = list
-        && prospect(w, person(w, id)?.1)
+        && public::is_prospect(w, person(w, id)?.0)
     {
         board_list(w, id, list, true)?;
         return Ok(format!(
@@ -1199,8 +1210,11 @@ pub fn department(w: &World) -> Value {
         .into_iter()
         .map(|(k, i)| json!({ "key": k, "words": i.words(), "on": d.instructions.contains(&i) }))
         .collect();
-    let academy = matches!(staff, readers::Staff::Program(j) if dept::service_academy(&w.programs[j]));
-    let (fall, spring) = dept::eval_limits(season, academy);
+    // Only Division I counts its days on the road.
+    let (fall, spring) = match staff {
+        readers::Staff::Program(j) => road_days(w, j, season),
+        _ => (0, 0),
+    };
     let days: Vec<Value> = d
         .days_log
         .iter()
@@ -1339,8 +1353,19 @@ fn reach_look(w: &mut World, look: &str) -> Result<(), String> {
     if !matches!(readers::seat_staff(w), Some(readers::Staff::Program(_))) {
         return Err("Only a college staff sorts the kids who reach out.".into());
     }
+    Team::to_run(w, "What the staff looks for")?;
     w.scouting.dept.reach_look = if look == "projection" { dept::Look::Projection } else { dept::Look::Now };
     Ok(())
+}
+
+/// Division I's days on the road in a season, fall and spring; none below.
+fn road_days(w: &World, prog: usize, season: i32) -> (u16, u16) {
+    let p = &w.programs[prog];
+    if afm_engine::calendar::counts_road_days(p.division) {
+        dept::eval_limits(season, dept::service_academy(p))
+    } else {
+        (0, 0)
+    }
 }
 
 fn staff_people_name(w: &World, staff: readers::Staff, who: u32) -> String {
@@ -1408,6 +1433,7 @@ fn assign_targets(w: &World, staff: readers::Staff) -> Vec<Value> {
 }
 
 fn assign(w: &mut World, args: &Value) -> Result<(), String> {
+    Team::to_run(w, "Where the staff works")?;
     let who = args.get("who").and_then(Value::as_u64).ok_or("Missing who.")? as u32;
     let key = args.get("target").and_then(Value::as_str).unwrap_or("");
     // What a state or a group assignment looks for at a college (NR14).
@@ -1437,6 +1463,7 @@ fn assign(w: &mut World, args: &Value) -> Result<(), String> {
 }
 
 fn instruct(w: &mut World, args: &Value) -> Result<(), String> {
+    Team::to_run(w, "What the staff looks for")?;
     let key = args.get("key").and_then(Value::as_str).ok_or("Missing key.")?;
     let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
     let (_, i) = instruction_choices().into_iter().find(|x| x.0 == key).ok_or("Unknown instruction.")?;
@@ -1529,6 +1556,9 @@ pub fn draft_board(w: &World) -> Reply {
     let t = my_club(w)?;
     let grades = board::seat_grades(w);
     let order = board::ordered(w, &grades);
+    // Where your staff has each man, for the ones you moved.
+    let staff: HashMap<u32, usize> =
+        board::staff_order(&grades).into_iter().enumerate().map(|(k, id)| (id, k + 1)).collect();
     let public = board::public_ranks(w);
     let teams = afm_engine::world::franchise::active_teams_in(w, w.year).len().max(1);
     let b = &w.scouting.board;
@@ -1540,7 +1570,7 @@ pub fn draft_board(w: &World) -> Reply {
     let best_mock = &w.scouting.public.best_mock;
     let rows: Vec<Value> = order
         .iter()
-        .take(400)
+        .take(board::DEPTH)
         .enumerate()
         .filter_map(|(k, &id)| {
             let i = sc::place(w, id)?;
@@ -1553,6 +1583,8 @@ pub fn draft_board(w: &World) -> Reply {
             r["grade_words"] = json!(board::round_words(tier));
             r["public"] = json!(pub_rank.map(|x| x + 1));
             r["limb"] = json!(board::limb(k, pub_rank));
+            r["moved"] = json!(b.place_of(id).is_some());
+            r["staff_rank"] = json!(staff.get(&id));
             r["dnd"] = json!(b.dnd.iter().find(|x| x.0 == id).map(|x| x.1.clone()));
             r["pfa"] = json!(b.pfa.iter().any(|x| x.0 == id));
             r["lists"] = json!(w.scouting.predraft.lists.iter().filter(|x| x.0 == id).map(|x| x.1).collect::<Vec<_>>());
@@ -1604,12 +1636,12 @@ fn undrafted_pool(w: &World) -> f64 {
 
 fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     let grades = board::seat_grades(w);
     if !grades.contains_key(&id) {
         return Err("He isn't on your board.".into());
     }
-    let mut order = board::ordered(w, &grades);
     w.scouting.board.for_year(year);
     if let Some(tier) = args.get("tier").and_then(Value::as_u64) {
         let b = &mut w.scouting.board;
@@ -1617,18 +1649,18 @@ fn board_move(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
         b.tiers.push((id, (tier as u8).clamp(1, 8)));
     }
     if let Some(to) = args.get("to").and_then(Value::as_u64) {
-        order.retain(|&x| x != id);
-        let to = (to as usize).saturating_sub(1).min(order.len());
-        order.insert(to, id);
-        // Your order is kept for the top 400.
-        order.truncate(400);
-        w.scouting.board.order = order;
+        board::place(w, id, Some((to as usize).saturating_sub(1)))?;
+    }
+    // Back to where your staff's reports have him.
+    if args.get("back").and_then(Value::as_bool) == Some(true) {
+        board::place(w, id, None)?;
     }
     Ok(())
 }
 
 fn board_dnd(w: &mut World, id: u32, on: bool, why: &str) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     w.scouting.board.for_year(year);
     let b = &mut w.scouting.board;
@@ -1643,6 +1675,7 @@ fn board_dnd(w: &mut World, id: u32, on: bool, why: &str) -> Result<(), String> 
 
 fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let year = public::draft_year(w);
     w.scouting.board.for_year(year);
     let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
@@ -1661,13 +1694,6 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
         b.pfa.push((id, bonus, guarantee));
     }
     Ok(())
-}
-
-/// A prospect of the coming draft, who can go on your pre-draft lists.
-pub(crate) fn prospect(w: &World, p: &Person) -> bool {
-    p.cal.draft_read.is_some()
-        && (p.stage == Stage::Declared
-            || (p.stage == Stage::College && public::draft_year(w) - p.class_of >= 4 && w.today.parts().1 >= 8))
 }
 
 /// The day your staff fills the places you left open on a list, while it's
@@ -1697,6 +1723,7 @@ fn list_lifted(w: &World, list: u8) -> bool {
 
 fn board_list(w: &mut World, id: u32, list: u8, on: bool) -> Result<(), String> {
     my_club(w)?;
+    Team::to_run(w, "The draft board")?;
     let list = list.min(3);
     let cap = predraft::list_cap(list, w.year);
     let lifted = list_lifted(w, list);
@@ -2192,12 +2219,12 @@ pub fn recruit_scouting(w: &World, args: &Value) -> Reply {
     })
     .collect();
     let d = &w.scouting.dept;
-    let (fall, spring) = dept::eval_limits(season, dept::service_academy(&w.programs[prog]));
+    let (fall, spring) = road_days(w, prog, season);
     Ok(json!({
         "list": what,
         "rows": rows,
         "eval": { "fall": [d.eval_days.1, fall], "spring": [d.eval_days.2, spring] },
-        "period": format!("{:?}", afm_engine::calendar::recruiting_period(&w.dates, w.today)),
+        "period": w.your_calendar(w.today).map(|p| format!("{p:?}")),
     }))
 }
 

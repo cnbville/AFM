@@ -392,15 +392,12 @@ fn first_of(n: &str) -> &str {
 // ---------------------------------------------------------------------------
 // D9: a college staff calls the high school coach.
 
-/// Mondays in the recruiting year: now and then a college staff that wants
-/// one of your players calls you about him.
+/// Wednesdays in the recruiting year: now and then a college staff that
+/// wants one of your players calls you about him. A call to his coach is
+/// allowed in any recruiting period.
 pub(crate) fn college_calls(w: &mut World, d: Date) {
     let Some(h) = crate::world::scouting::hs::school(w) else { return };
     if d.weekday() != Weekday::Wed {
-        return;
-    }
-    let period = crate::calendar::recruiting_period(&w.dates, d);
-    if matches!(period, crate::calendar::Period::Dead) {
         return;
     }
     if w.folk.dialogue.called.is_some_and(|c| c.days_to(d) < 13) {
@@ -1134,10 +1131,15 @@ fn fill_after(w: &mut World, s: &mut Scene, e: Employer) {
     let name = market::employer_name(w, e);
     let offered =
         w.career.as_ref().is_some_and(|c| c.market.offers.iter().any(|o| o.employer == e && o.role == Role::HeadCoach));
+    let got = crate::world::staff::holder(w, e, Role::HeadCoach);
+    // Told to your face; one you missed answers by letter.
+    if got.is_some() && s.handed.is_none() {
+        crate::world::front_office::answers::answered(w, e, Role::HeadCoach);
+    }
     s.outcome.push(if offered {
         format!("{name} wants you. Their offer is on your job market page.")
     } else {
-        match crate::world::staff::holder(w, e, Role::HeadCoach) {
+        match got {
             Some(h) => format!("{name} went with {}.", w.coaches[h].name),
             None => format!("{name} didn't find its man yet."),
         }

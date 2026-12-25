@@ -528,7 +528,7 @@ fn ncaa_eligible(w: &World, p: &crate::world::Person, draft: i32, seed: u32) -> 
             let div = crate::world::eligibility::division_of(p, &w.programs);
             crate::world::eligibility::exhausted_after(p, div, draft - 1)
         }
-        Stage::Declared => p.class_of <= draft - 3,
+        Stage::Declared => crate::world::scouting::public::old_enough(p, draft),
         Stage::Pro => p.pro.as_ref().is_some_and(|c| c.first_year == draft && c.seasons.is_empty()),
         _ => false,
     }
@@ -937,8 +937,8 @@ pub fn order(w: &World, year: i32, global: bool) -> Vec<u16> {
     (0..n).flat_map(|_| by.iter().map(|&f| f as u16)).collect()
 }
 
-/// A draft opens: with your club in it, your room holds the clock at your
-/// turn; else the clubs pick it through.
+/// A draft opens: with a club you run in it, your room holds the clock at
+/// your turn; else the clubs pick it through (an assistant's with them).
 fn draft(w: &mut World, d: Date, global: bool) {
     let year = d.year();
     report(w, year, global);
@@ -947,7 +947,7 @@ fn draft(w: &mut World, d: Date, global: bool) {
     if order.is_empty() || class.is_empty() {
         return;
     }
-    let mine = seat_club(w);
+    let mine = seat_club(w).filter(|_| w.your_role().is_none());
     let room = Room {
         year,
         global,

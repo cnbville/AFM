@@ -128,19 +128,19 @@ pub fn call_rule(w: &World, id: u32) -> Result<CallLimit, String> {
         return Err("You've called him today. Give him a day.".into());
     }
     let p = &w.people[i];
-    contact::call_rule(&w.dates, w.today, p.class_of, in_high_school(w, i), &calls)
+    contact::call_rule(w.programs[j].division, &w.dates, w.today, p.class_of, in_high_school(w, i), &calls)
 }
 
 /// Whether you may message him today: Ok with what a message is in the era.
 pub fn message_rule(w: &World, id: u32) -> Result<Medium, String> {
-    you(w)?;
+    let j = you(w)?;
     let i = super::person(w, id).ok_or("No such player.")?;
     reachable(w, i)?;
     if yours(w, id, MESSAGE).contains(&w.today) {
         return Err("You've written to him today.".into());
     }
     let p = &w.people[i];
-    contact::message_rule(w.today, p.class_of, in_high_school(w, i))
+    contact::message_rule(w.programs[j].division, w.today, p.class_of, in_high_school(w, i))
 }
 
 fn log(w: &mut World, id: u32, kind: u8) {
@@ -394,8 +394,14 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
         if gap || w.folk.scenes.iter().any(|s| s.a == id as u64 && s.kind.is_pitch() && !s.done) {
             continue;
         }
-        let Some((ev, g)) = family_reason(w, i, j) else { continue };
-        let pressing = urgent(w, i, j);
+        let (Some((ev, g)), pressing) = ({
+            // His race is read for both (`PaidScope`).
+            let _paid = crate::world::recruiting::PaidScope::open(w);
+            let reason = family_reason(w, i, j);
+            (reason, reason.is_some() && urgent(w, i, j))
+        }) else {
+            continue;
+        };
         log(w, id, FAMILY);
         let name = w.people[i].name.clone();
         let who = super::dialogue::decider_words(w, i).to_string();
@@ -553,7 +559,6 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
                 || p.cal.signed.is_some()
                 || p.class_of > sign_year + 1
                 || p.class_of < sign_year
-                || contact::call_rule(&world.dates, d, p.class_of, true, &[]).is_err()
             {
                 Vec::new()
             } else {
@@ -565,6 +570,9 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
                 schools
                     .into_iter()
                     .filter(|&j| Some(j) != mine && j < world.programs.len() && !banned[j])
+                    .filter(|&j| {
+                        contact::call_rule(world.programs[j].division, &world.dates, d, p.class_of, true, &[]).is_ok()
+                    })
                     .filter(|&j| {
                         key_uniform(world.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ 0xCA11, id)
                             < AI_CALL_WEEK

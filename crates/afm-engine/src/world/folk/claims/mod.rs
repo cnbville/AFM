@@ -101,7 +101,7 @@ pub(crate) struct Reader<'a> {
     pub today: Date,
     games: OnceCell<(Team, Games)>,
     rates: OnceCell<HashMap<u32, f64>>,
-    joined: OnceCell<(usize, Joined)>,
+    joined: OnceCell<HashMap<usize, Joined>>,
     mates: OnceCell<HashMap<usize, mate_pay::Heard>>,
     // The NIL medians worked out once for the whole sheet (SP7): the
     // going rates and the money points read them many times.
@@ -167,27 +167,37 @@ impl<'a> Reader<'a> {
 
     /// Who committed to a program or signed with it in the last month:
     /// (his place in the people, the day, whether he signed), in the
-    /// people list's order, kept for the program asked first. It asks the
-    /// men with a move dated in that month (`World::kept_days`), or
-    /// everyone when that list isn't ready.
-    pub fn joined(&self, prog: usize) -> Vec<(usize, Date, bool)> {
-        let one = |i: usize| -> Option<(usize, Date, bool)> {
-            let p = &self.w.people[i];
-            let fresh = |d: Date| (0..=kinds::NEWS_DAYS).contains(&d.days_to(self.today));
-            if let Some(s) = p.cal.signed.filter(|s| s.program == prog && !s.walk_on) {
-                return fresh(s.date).then_some((i, s.date, true));
-            }
-            let (j, day, walk_on) = p.cal.commit?;
-            (j == prog && !walk_on && fresh(day)).then_some((i, day, false))
-        };
-        let scan = || -> Joined {
+    /// people list's order. Every program's are read in one pass the first
+    /// time one is asked for: a recruit's sheet asks each school on his
+    /// list. It asks the men with a move dated in that month
+    /// (`World::kept_days`), or everyone when that list isn't ready.
+    pub fn joined(&self, prog: usize) -> &[(usize, Date, bool)] {
+        let read = || {
+            let mut all: HashMap<usize, Joined> = HashMap::new();
+            let mut ask = |i: usize| {
+                let p = &self.w.people[i];
+                let fresh = |d: Date| (0..=kinds::NEWS_DAYS).contains(&d.days_to(self.today));
+                let signed = p.cal.signed.filter(|s| !s.walk_on);
+                if let Some(s) = signed.filter(|s| fresh(s.date)) {
+                    all.entry(s.program).or_default().push((i, s.date, true));
+                }
+                // A signee's commitment to the school he signed with is
+                // his signing.
+                if let Some((j, day, walk_on)) = p.cal.commit
+                    && !walk_on
+                    && fresh(day)
+                    && signed.is_none_or(|s| s.program != j)
+                {
+                    all.entry(j).or_default().push((i, day, false));
+                }
+            };
             match self.w.kept_days(self.today.add(-kinds::NEWS_DAYS), self.today) {
-                Some(men) => men.into_iter().filter_map(one).collect(),
-                None => (0..self.w.people.len()).filter_map(one).collect(),
+                Some(men) => men.into_iter().for_each(&mut ask),
+                None => (0..self.w.people.len()).for_each(&mut ask),
             }
+            all
         };
-        let (p, v) = self.joined.get_or_init(|| (prog, scan()));
-        if *p == prog { v.clone() } else { scan() }
+        self.joined.get_or_init(read).get(&prog).map_or(&[], Vec::as_slice)
     }
 
     /// What one of your college players is paid as he knows it: your deals

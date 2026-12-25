@@ -123,6 +123,10 @@ stats!(
     TttSum,
     // Lane NB1 (minor bug 183): a scramble's EPA, which EPA a dropback counts.
     ScrambleEpa,
+    // The counts a money talk names (`negotiate::points`): every fumble,
+    // lost or not, and the catches a defender gave up.
+    Fumbles,
+    CmpAllowed,
 );
 
 pub const STAT_COUNT: usize = Stat::ALL.len();
@@ -286,7 +290,81 @@ pub fn from_line(l: &StatLine) -> [f32; STAT_COUNT] {
     set(FinesseWins, l.finesse_wins as f64);
     set(TttSum, l.ttt);
     set(ScrambleEpa, l.scramble_epa);
+    set(Fumbles, l.fumbles as f64);
+    set(CmpAllowed, l.cmp_allowed as f64);
     s
+}
+
+/// A kept season's numbers as a game line again (`from_line` the other way),
+/// for a reader that works on lines. Tackles hold the assists too and the
+/// returns are all kickoffs', as the row keeps only their sums; what no row
+/// keeps reads zero.
+pub fn to_line(s: &[f32; STAT_COUNT]) -> StatLine {
+    use Stat::*;
+    let f = |k: Stat| s[k as usize] as f64;
+    let n = |k: Stat| s[k as usize].round() as u32;
+    StatLine {
+        snaps_off: n(SnapsOff),
+        snaps_def: n(SnapsDef),
+        snaps_st: n(SnapsSt),
+        att: n(Att),
+        cmp: n(Cmp),
+        pass_yds: f(PassYds),
+        pass_td: n(PassTd),
+        int: n(Int),
+        sacked: n(Sacked),
+        dropbacks: n(Dropbacks),
+        pressured: n(Pressured),
+        air_yds_att: f(AirYds),
+        x_cmp: f(XCmp),
+        pass_epa: f(PassEpa),
+        big_time: n(BigTime),
+        turnover_worthy: n(TurnoverWorthy),
+        rush: n(Rush),
+        rush_yds: f(RushYds),
+        rush_td: n(RushTd),
+        rush_long: f(RushLong),
+        fumbles: n(Fumbles),
+        fumbles_lost: n(FumblesLost),
+        targets: n(Targets),
+        rec: n(Rec),
+        rec_yds: f(RecYds),
+        rec_td: n(RecTd),
+        rec_long: f(RecLong),
+        drops: n(Drops),
+        yac: f(Yac),
+        routes: n(Routes),
+        pb_snaps: n(PbSnaps),
+        pressures_allowed: n(PressuresAllowed),
+        sacks_allowed: f(SacksAllowed),
+        rush_snaps: n(RushSnaps),
+        sacks: f(Sacks),
+        pressures: n(Pressures),
+        tackles: n(Tackles),
+        tfl: f(Tfl),
+        stops: n(Stops),
+        missed: n(Missed),
+        forced_fumbles: n(ForcedFumbles),
+        cov_snaps: n(CovSnaps),
+        tgt_allowed: n(TgtAllowed),
+        cmp_allowed: n(CmpAllowed),
+        yds_allowed: f(YdsAllowed),
+        ints: n(Ints),
+        pbus: n(Pbus),
+        fg_att: [n(FgAttU30), n(FgAtt30s), n(FgAtt40s), n(FgAtt50)],
+        fg_made: [n(FgMadeU30), n(FgMade30s), n(FgMade40s), n(Fg50Made)],
+        fg_long: f(FgLong),
+        xp_att: n(XpAtt),
+        xp_made: n(XpMade),
+        punts: n(Punts),
+        punt_net: f(PuntNet),
+        kr: n(Returns),
+        kr_yds: f(ReturnYds),
+        kr_td: n(ReturnTd),
+        grade_sum: f(GradeSum),
+        graded: n(Graded),
+        ..Default::default()
+    }
 }
 
 /// One player's season at one program.
@@ -640,12 +718,30 @@ pub struct GameRef {
 pub struct Honors {
     pub name: String,
     pub pos: Option<Position>,
-    /// First-team All-America seasons and the division.
+    /// First-team All-America seasons and the division (the four-year
+    /// schools'; a junior college's are in `named`).
     pub all_america: Vec<(i32, Division)>,
+    /// Seasons on one of his league's teams, first to third (the four-year
+    /// schools').
     pub all_conference: u32,
+    /// Every honor team he made, first to third (`honor_teams`); none for
+    /// honors from before a team was kept with them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub named: Vec<super::honor_teams::Named>,
     #[serde(deserialize_with = "crate::save::leaked")]
     pub awards: Vec<(i32, &'static str)>,
     pub inducted: Option<i32>,
+}
+
+impl Honors {
+    /// His all-conference seasons as those who look back on a career count
+    /// them: a first team 1, a second 0.75, a third 0.5 (proposed, not
+    /// confirmed). A season from before the team was kept counts 1.
+    pub fn conference_worth(&self) -> f64 {
+        let named = || self.named.iter().filter(|n| !n.nation && n.division != Division::JUCO);
+        let missed: f64 = named().map(|n| 0.25 * (n.team - 1) as f64).sum();
+        self.all_conference as f64 - missed
+    }
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -1314,17 +1410,32 @@ fn hs_entry(h: &super::high_school::HighSchool, len: u32, year: i32, from: i32, 
     }
 }
 
-/// Records an honor (the All-America and all-conference teams, the
-/// season's awards).
-pub(crate) fn honor(w: &mut World, i: usize, year: i32, all_america: Option<Division>, award: Option<&'static str>) {
+/// A player's page in the honors book, his name and position brought up to
+/// date.
+fn honors_of(w: &mut World, i: usize) -> &mut Honors {
     let p = &w.people[i];
     let h = w.stats.honors.entry(p.player.id).or_default();
     h.name = p.name.clone();
     h.pos = Some(p.player.position);
-    match (all_america, award) {
-        (Some(d), _) => h.all_america.push((year, d)),
-        (None, Some(a)) => h.awards.push((year, a)),
-        (None, None) => h.all_conference += 1,
+    h
+}
+
+/// Records one of the season's awards.
+pub(crate) fn honor(w: &mut World, i: usize, year: i32, award: &'static str) {
+    honors_of(w, i).awards.push((year, award));
+}
+
+/// Records an All-America or all-conference team. A junior college's teams
+/// stay out of the counts the Hall of Fame, fame and the recruiting
+/// look-backs read, as its men are still on their way to a four-year school.
+pub(crate) fn honor_team(w: &mut World, i: usize, named: super::honor_teams::Named) {
+    let h = honors_of(w, i);
+    h.named.push(named);
+    match named.division {
+        Division::JUCO => {}
+        d if named.nation && named.team == 1 => h.all_america.push((named.year as i32, d)),
+        _ if named.nation => {}
+        _ => h.all_conference += 1,
     }
 }
 
@@ -1356,7 +1467,7 @@ fn hall_of_fame(w: &mut World, year: i32) {
             if graded > 0.0 { seasons.iter().map(|s| s.get(Stat::GradeSum)).sum::<f64>() / graded } else { 0.0 };
         let score = 3.0 * aa
             + awards
-            + 0.4 * h.all_conference as f64
+            + 0.4 * h.conference_worth()
             + 8.0 * grade
             + 1.5 * super::season::key_normal(0x4A11 ^ year as u64, id as u64);
         let d = h.all_america.iter().map(|x| x.1).min().unwrap_or(Division::FBS);
