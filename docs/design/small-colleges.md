@@ -56,6 +56,29 @@ What the real stops say:
 
 **Who stays put:** the Ivy League, the NESCAC, the WIAC and California's junior college leagues take nobody and lose nobody.
 
+## Measured
+
+Four times 20 summers from one world (seed 853) with the colleges' own years: their summers, boards and new programs, with made-up results in place of games (`realign_check`, `AFM_QUICK=1 AFM_DRAWS=1..4`). A year:
+
+| Below the FBS | Game | Real |
+|---|---|---|
+| League moves, FCS | 4.1 | 3.9 |
+| League moves, Division II | 4.3 | 3.8 to 5.9 |
+| League moves, NAIA | 2.6 | 2.0 to 4.6 |
+| League moves, Division III | 6.4 | 5.5 to 6.7 |
+| Leagues that begin, and that end | 0.7 and 0.6 | about 0.5 each |
+| FCS to the FBS | 0.5 | 1.0 (1.6 since 2022) |
+| Division II to FCS | 1.1 | 0.95 (1.2 since 2018) |
+| NAIA to Division II | 0.8 | 1.3 (0.65 since 2016) |
+| Division III to Division II | 0.5 | 0.3 to 0.45 |
+| Division III to the NAIA, and back | 0.4 and 0.3 | 0.4 and 0.2 to 0.3 |
+| Junior colleges to a four-year level | 0.2 | 0.3 to 0.5 |
+| Down from the FCS and Division II | 0.4 | 0.4 |
+| Programs that stop | 5.5: FCS 0.2, Division II 1.4, NAIA 1.2, Division III 1.3, junior colleges 1.5 | 5.4 to 5.9: 0.1, 1.5, 0.8 to 1.0, 1.3, 1.7 |
+| Of them whole schools that close | 2.0 | 1.9 |
+
+Short of real: the climb to the FBS. A Group of 6 league stops at 14 members and the FBS leagues' own summer (`finance/realign.rs`) seldom leaves one short, so there are fewer seats than schools that could fill them.
+
 ## Picks and why
 
 - Every stop has two reasons from the school's own numbers, never a yearly quota.

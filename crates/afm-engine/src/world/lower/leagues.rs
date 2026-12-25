@@ -352,7 +352,7 @@ fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit
         // What the game doesn't play (`super::rest`), said one of three ways.
         _ => match (p + to.len()) % 3 {
             0 => format!("Its other teams gain the most: the {to} is the better home for them."),
-            1 => format!("Its basketball teams get the better league out of it, and football goes along."),
+            1 => "Its basketball teams get the better league out of it, and football goes along.".to_string(),
             _ => format!("Its alumni and its new students come from where the {to} plays."),
         },
     }
@@ -665,7 +665,7 @@ fn found(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String], ou
         let others: Vec<usize> = group.iter().copied().filter(|&q| q != p).collect();
         let miles = others.iter().map(|&q| read.miles(p, q)).sum::<f64>() / others.len().max(1) as f64;
         let why = format!(
-            "It starts the league with {} others, {} miles away on average.",
+            "Its {} partners are {} miles away on average.",
             count(others.len()),
             num(((miles / 10.0).round() * 10.0).max(10.0) as i64)
         );
@@ -745,10 +745,24 @@ pub(crate) fn go(w: &mut World, p: usize, d: Division, conf: &str, why: String) 
         format!("{name} leaves the {from} to play as an independent, from next season.")
     } else if was_alone && !prog.fields_games(year) {
         format!("{name} joins the {conf} for its first season of games.")
-    } else if was_alone {
-        format!("{name} ends its years as an independent and joins the {conf}, from next season.")
     } else {
-        format!("{name} accepts an invitation to leave the {from} for the {conf}, from next season.")
+        // Its new league starts with it, or its old one has just ended: then
+        // nobody asked it.
+        let event = |founded: bool, league: &str, season: i32| {
+            let same = |l: &LeagueEvent| l.founded == founded && l.division == d && l.name == league;
+            w.lower.leagues.iter().any(|l| same(l) && l.season == season)
+        };
+        match (was_alone, event(true, conf, next)) {
+            (true, true) => format!("{name} ends its years as an independent to start the {conf}, from next season."),
+            (true, false) => {
+                format!("{name} ends its years as an independent and joins the {conf}, from next season.")
+            }
+            (false, true) => format!("{name} leaves the {from} to start the {conf}, from next season."),
+            _ if event(false, &from, year) => {
+                format!("{name} moves from the {from} to the {conf}, from next season.")
+            }
+            _ => format!("{name} accepts an invitation to leave the {from} for the {conf}, from next season."),
+        }
     };
     let mut wait = None;
     if d != old {
