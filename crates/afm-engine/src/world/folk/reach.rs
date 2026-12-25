@@ -523,17 +523,49 @@ pub(crate) fn family_about(s: &Scene) -> Option<(Point, Group)> {
 // ---------------------------------------------------------------------------
 // AI staffs: the same talks in one step.
 
-/// An AI head coach's sit-down at the end of a recruit's official visit:
-/// his case in one step, a sit-down's points, folded into the school's
-/// case (each group at its best, under the one cap).
-pub(crate) fn ai_official_talk(w: &mut World, i: usize, j: usize, d: Date) {
-    let hc = w.programs[j].head_coach;
-    let seed = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ w.people[i].player.id as u64 ^ 0x0FF1;
-    let back = case::backing(w, i, j);
-    let c = case::one_step(w, i, j, hc, Ear::Decider, back, SIT_DOWN_EXCHANGES, 1.0, seed);
-    case::case_mut(w, i, j).merge(&c);
-    // His word, when his room allows it (promises lane P2).
-    super::ai_promise::recruit(w, i, j, Ear::Decider, seed);
+/// Where an AI head coach sits down with a recruit and whoever decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SitDown {
+    /// The family's living room, in the contact periods.
+    Home,
+    /// His own office, at the end of an official visit.
+    Official,
+}
+
+/// The day's sit-downs, (recruit, program, where), in order: each head
+/// coach's case in one step, a sit-down's points read by his own recruiting,
+/// folded into the school's case (each group at its best, under the one
+/// cap), then his word, when his room allows it (promises lane P2).
+///
+/// What a school can back up reads its money against every rival's, so a
+/// Friday's visits read nearly every college roster. Every case and room is
+/// read before any is booked, on all cores and one read of the schools
+/// (`recruiting::PaidScope`): a booking writes the recruit's own cases and
+/// the promise book, which none of those reads looks at.
+pub(crate) fn sit_downs(w: &mut World, talks: &[(usize, usize, SitDown)], d: Date) {
+    if talks.is_empty() {
+        return;
+    }
+    let read = |w: &World, &(i, j, at): &(usize, usize, SitDown)| {
+        let salt = if at == SitDown::Official { 0x0FF1 } else { 0 };
+        let id = w.people[i].player.id as u64;
+        let seed = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ id ^ salt;
+        let back = case::backing(w, i, j);
+        let hc = w.programs[j].head_coach;
+        let c = case::one_step(w, i, j, hc, Ear::Decider, back, SIT_DOWN_EXCHANGES, 1.0, seed);
+        let room = super::ai_promise::may(w, i, j).then(|| crate::world::spot_room::room(w, i, j));
+        (i, j, seed, c, room)
+    };
+    let world: &World = w;
+    let paid = crate::world::recruiting::PaidScope::open(world);
+    let made: Vec<_> = talks.par_iter().map(|t| read(world, t)).collect();
+    drop(paid);
+    for (i, j, seed, c, room) in made {
+        case::case_mut(w, i, j).merge(&c);
+        if let Some(room) = room {
+            super::ai_promise::recruit_in(w, i, j, Ear::Decider, seed, room);
+        }
+    }
 }
 
 /// Each week, every staff's calls to the recruits it offered in the

@@ -108,7 +108,10 @@ fn nfl(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
         )
         .at(y.udfa_rush),
     );
-    out.push(Hit::under(y.veterans_report, "Every club is topped up to full depth with minimum-salary signings."));
+    out.push(Hit::under(
+        y.veterans_report,
+        "Every club fills its thin spots off the street, and the market runs on Tuesdays and Fridays through camp.",
+    ));
     out.push(
         Hit::under(
             y.cutdown.date,
@@ -272,7 +275,7 @@ fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
 /// The eligibility-day sentence, with your division's rule of the season
 /// just played.
 fn eligibility_text(d: Division, season: i32) -> String {
-    let counted = "Each player's season on the roster is counted and his class moves up a year.";
+    let counted = "Each player's season on the roster is counted and his class moves up a year. A team still in its playoff keeps its classes until its last game.";
     if el::five_in_five(season, d) {
         let n = number_word(el::seasons_allowed(season, d));
         return format!("{counted} {}: {n} seasons in {n} years, so no redshirt keeps a year.", d.name());

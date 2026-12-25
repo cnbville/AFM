@@ -370,6 +370,60 @@ impl Window {
     }
 }
 
+/// The underclassmen an FBS school may name for the clubs' scouts, from the
+/// 2018 draft's class on (real: since February 2017 up to five a school).
+pub const NAMED: usize = 5;
+
+/// Whether NFL scouts may speak to him or his people: a declared man, a
+/// senior, or one of the underclassmen his school has named (its five best
+/// by the last read). Any other underclassman is film only.
+pub fn may_speak(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    let draft = draft_year(w);
+    if p.stage != Stage::College || senior(p, draft) {
+        return true;
+    }
+    let Some(c) = p.college.filter(|&c| w.programs[c].division == crate::world::data::Division::FBS) else {
+        return false;
+    };
+    if draft < 2018 || !old_enough(p, draft) {
+        return false;
+    }
+    let Some(score) = p.cal.draft_read.map(|r| r.score) else { return false };
+    let better = w.programs[c]
+        .roster
+        .iter()
+        .filter(|&&j| {
+            let q = &w.people[j];
+            j != i
+                && q.stage == Stage::College
+                && old_enough(q, draft)
+                && !senior(q, draft)
+                && q.cal.draft_read.is_some_and(|r| (r.score, i) > (score, j))
+        })
+        .count();
+    better < NAMED
+}
+
+/// The men on a club's own board: the public's class, and from the spring
+/// meetings on the rising seniors its scouts already work, whom the public
+/// boards rank only in August.
+pub fn club_pool(w: &World) -> Vec<usize> {
+    use rayon::prelude::*;
+    let window = Window::of(w);
+    let open = crate::world::pro::scout_year::open(w);
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| on_club_board(w, &window, open, i)).collect()
+}
+
+fn on_club_board(w: &World, window: &Window, open: bool, i: usize) -> bool {
+    window.ranks(w, i) || (open && w.people[i].cal.draft_read.is_some() && window.listed(w, i))
+}
+
+/// Whether he can go on a club's board and its pre-draft lists.
+pub fn on_board(w: &World, i: usize) -> bool {
+    on_club_board(w, &Window::of(w), crate::world::pro::scout_year::open(w), i)
+}
+
 /// The prospects of the coming draft the public ranks: everyone in its
 /// class with a read, the undeclared too until their time runs out.
 pub fn prospects(w: &World) -> Vec<usize> {

@@ -488,8 +488,8 @@ fn clubs_scout_and_draft_from_their_own_boards() {
     use afm_engine::world::pro::scouts::Role;
     let w = &*WORLD;
     // Section 7: every club has a director, national and area scouts, and
-    // its files hold only the coming draft class: none on a pro (the last
-    // rush cleared them; the world ends in February, after the fall's
+    // its files hold no pro (the last rush cleared them, all but the men
+    // who went back to school; the world ends in February, after the fall's
     // school calls, and seniors who have left football since keep a file
     // until the rush).
     let pros: std::collections::HashSet<u32> =
@@ -668,7 +668,7 @@ fn a_history_through_the_expansion_years_runs() {
         assert!(c.scouts.iter().any(|s| s.role == Role::Director), "{name} have no scouting director");
         for (id, looks) in &c.files {
             for l in looks {
-                assert!(l.who >= GM || (l.who as usize) < c.scouts.len(), "{name}: a look at {id} by scout {}", l.who);
+                assert!(l.who >= GM || c.scout(l.who).is_some(), "{name}: a look at {id} by scout {}", l.who);
             }
         }
     }
