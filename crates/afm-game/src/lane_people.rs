@@ -901,7 +901,8 @@ fn plans(w: &World, him: Option<u32>) -> Vec<Value> {
     };
     let mut rows: Vec<(&Plan, usize)> = Vec::new();
     for x in w.folk.plans.iter().rev().filter(shown) {
-        let same = |y: &&mut (&Plan, usize)| him.is_none() && x.room && y.0.room && y.0.day == x.day && y.0.words == x.words;
+        let same =
+            |y: &&mut (&Plan, usize)| him.is_none() && x.room && y.0.room && y.0.day == x.day && y.0.words == x.words;
         match rows.iter_mut().find(same) {
             Some(r) => r.1 += 1,
             None => rows.push((x, 1)),

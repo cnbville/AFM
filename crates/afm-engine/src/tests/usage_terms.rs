@@ -452,9 +452,11 @@ fn nth(t: &GameTeam, pos: Position, k: usize) -> u32 {
     t.players[crate::game::roster::depth_chart(t, 99.0).list(pos)[k]].id
 }
 
-/// How often the term is kept over the games, as his promise judges it.
+/// How often the term is kept over the games he wasn't hurt in, as his
+/// promise judges it.
 fn kept(rs: &[GameResult], u: &Usage, id: u32) -> f64 {
-    let seen: Vec<bool> = rs.iter().filter_map(|r| u.game(&r.stats.plays, 0, id, true)).collect();
+    let whole = |r: &&GameResult| !r.injuries.iter().any(|(_, x)| x.id == id && !x.plays_on);
+    let seen: Vec<bool> = rs.iter().filter(whole).filter_map(|r| u.game(&r.stats.plays, 0, id, true)).collect();
     seen.iter().filter(|x| **x).count() as f64 / seen.len().max(1) as f64
 }
 
@@ -473,7 +475,7 @@ fn your_staff_keeps_the_number_you_gave_him() {
         ("second back 30", P::RB, 1, snaps),
         ("second back 12 carries", P::RB, 1, Usage { what: What::Carries, n: 12.0, ..snaps }),
         ("second tight end 30", P::TE, 1, snaps),
-        ("backup tackle 25", P::OT, 2, Usage { n: 25.0, ..snaps }),
+        ("backup tackle 25", P::OT, 3, Usage { n: 25.0, ..snaps }),
         ("backup corner half", P::CB, 4, Usage { n: 0.5, share: true, ..snaps }),
         ("backup linebacker 30", P::LB, 3, snaps),
         ("third safety 30", P::S, 2, snaps),
@@ -498,8 +500,11 @@ fn your_staff_keeps_the_number_you_gave_him() {
         let (was, is) = (kept(&base, &u, id), kept(&now, &u, id));
         let each: Vec<String> = now
             .iter()
-            .map(|r| pooled(std::slice::from_ref(r), &u, id, 0))
-            .map(|x| if u.share { format!("{:.2}", x.0 / x.1.max(1.0)) } else { format!("{:.0}", x.0) })
+            .map(|r| (pooled(std::slice::from_ref(r), &u, id, 0), r.injuries.iter().any(|(_, x)| x.id == id)))
+            .map(|(x, hurt)| {
+                let hurt = if hurt { "h" } else { "" };
+                if u.share { format!("{:.2}{hurt}", x.0 / x.1.max(1.0)) } else { format!("{:.0}{hurt}", x.0) }
+            })
             .collect();
         println!(
             "{name}: kept {was:.2} to {is:.2}, a game {:.2} to {:.2}: {}",
@@ -511,8 +516,8 @@ fn your_staff_keeps_the_number_you_gave_him() {
             short.push(format!("{name}: {was:.2} to {is:.2}"));
         }
         // His number, not every snap.
-        if !u.share && !u.most {
-            assert!(mean(&now) < u.n as f64 * 1.5, "{name}: {:.1} a game", mean(&now));
+        if !u.share && !u.most && mean(&now) > u.n as f64 * 1.5 {
+            short.push(format!("{name}: {:.1} a game", mean(&now)));
         }
     }
     assert!(short.is_empty(), "{short:?}");
@@ -561,7 +566,9 @@ fn your_coordinators_play_the_football_you_said() {
             };
             let (was, is) = (share(&base), share(&now));
             println!("{}: {was:.3} to {is:.3}", Usage::style(kind, more).words());
-            if way * (is - was) < 0.5 * s.step as f64 {
+            // A team that hardly plays it has nothing left to cut.
+            let none_left = !more && is <= 0.5 * s.step as f64;
+            if !none_left && way * (is - was) < 0.5 * s.step as f64 {
                 short.push(format!("style {kind} {more}: {was:.3} to {is:.3}"));
             }
         }

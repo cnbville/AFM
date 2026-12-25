@@ -504,13 +504,18 @@ impl Usage {
     /// What one game showed: `side` his team's index in the game (0 home).
     pub fn count(&self, plays: &[PlayRecord], side: usize, id: u32) -> Count {
         let mut c = Count::default();
-        let live = |r: &&PlayRecord| !r.nullified && r.kind != PlayType::NoPlay;
+        // A snap called back is still a snap he played, as his box score
+        // counts it (`GameStats::book`); nothing else of it counts.
+        let live = |r: &&PlayRecord| (!r.nullified || self.what == What::Snaps) && r.kind != PlayType::NoPlay;
         let ours = |r: &PlayRecord| r.offense == side;
         let on = |r: &PlayRecord, k: usize| r.on_field[k].contains(&id);
         let dropback = |r: &PlayRecord| matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
         let scrimmage = |r: &PlayRecord| {
             matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble | PlayType::TwoPoint)
         };
+        // The clock hurries every team at the end of a half and in the fourth
+        // quarter; before that a no-huddle is how it wants to play.
+        let by_choice = |r: &PlayRecord| r.quarter < 4 && !(r.quarter == 2 && r.clock <= 120.0);
         let kick = |r: &PlayRecord| {
             matches!(r.kind, PlayType::Punt | PlayType::FieldGoal | PlayType::ExtraPoint | PlayType::Kickoff)
         };
@@ -552,11 +557,11 @@ impl Usage {
                             BLITZ => add(r.blitz, !off && dropback(r)),
                             MAN => add(r.coverage_man, !off && dropback(r)),
                             RUN => add(r.kind == PlayType::Run, off && (r.kind == PlayType::Run || dropback(r))),
-                            NO_HUDDLE => add(r.hurry, off && scrimmage(r)),
+                            NO_HUDDLE => add(r.hurry, off && scrimmage(r) && by_choice(r)),
                             _ => add(r.play_action, off && dropback(r)),
                         },
                         What::Snaps => {
-                            if scrimmage(r) {
+                            if scrimmage(r) && r.kind != PlayType::TwoPoint {
                                 let me_off = offense_side(plays, side, id);
                                 if off == me_off {
                                     let k = if off { 0 } else { 1 };
@@ -1615,13 +1620,13 @@ pub const PLAY_ACTIONS: u8 = 5;
 pub const STYLES: [Style; 5] = [
     Style {
         step: 0.05,
-        typical: [0.25, 0.25, 0.25],
+        typical: [0.25, 0.24, 0.22],
         offense: false,
         words: ("the team blitzes more", "the team blitzes less", "their dropbacks"),
     },
     Style {
         step: 0.08,
-        typical: [0.3, 0.3, 0.3],
+        typical: [0.24, 0.35, 0.32],
         offense: false,
         words: (
             "the team plays more man coverage",
@@ -1631,7 +1636,7 @@ pub const STYLES: [Style; 5] = [
     },
     Style {
         step: 0.05,
-        typical: [0.55, 0.48, 0.42],
+        typical: [0.56, 0.45, 0.43],
         offense: true,
         words: ("the team runs the ball more", "the team throws the ball more", "its plays on the ground"),
     },
@@ -1643,7 +1648,7 @@ pub const STYLES: [Style; 5] = [
     },
     Style {
         step: 0.08,
-        typical: [0.25, 0.25, 0.25],
+        typical: [0.23, 0.18, 0.31],
         offense: true,
         words: ("the team calls more play action", "the team calls less play action", "its dropbacks off play action"),
     },
@@ -1700,7 +1705,8 @@ pub fn styled(w: &World, i: usize, u: &Usage) -> Option<Usage> {
     let (c, games) = style_played(w, u, w.today.add(-STYLE_BACK), w.today);
     let base = if games >= STYLE_GAMES && c.of > 0.0 { (c.n / c.of) as f32 } else { s.typical[level] };
     let half = if u.most { -0.5 } else { 0.5 } * s.step;
-    Some(Usage { n: (base + half).clamp(0.01, 0.99), ..*u })
+    // A team that hardly plays it has nothing left to cut.
+    Some(Usage { n: (base + half).clamp(0.5 * s.step, 0.99), ..*u })
 }
 
 /// Whether your team has played it since you said it, over all its games
