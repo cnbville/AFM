@@ -208,9 +208,12 @@ function ppTrust(t) {
 async function ppRules() {
   const r = await api("people_rules");
   if (r.none) return "";
+  // Who sits: a date where there is one, else what ends it, and the way to
+  // end it where the call is yours.
+  const outRow = (o) => `<div class="item"><span class="when">${o.through ? `to ${esc(o.through)}` : "No end date"}</span><span>${rich(o.link)}: ${esc(o.why)}${o.until ? `, ${esc(o.until)}` : ""}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}${o.back ? ` <a class="link small" data-act="ppreinstate" data-id="${o.id}">Reinstate&nbsp;him</a>` : ""}${r.run && o.scene != null ? ` <a class="link small" data-act="ppopen" data-id="${o.scene}">Rule&nbsp;on&nbsp;it</a>` : ""}</span></div>`;
+  const out = r.out.length ? `<div class="items">${r.out.map(outRow).join("")}</div>` : stEmpty("", "Nobody is sitting.");
   if (!r.run) {
-    const sit = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
-    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button></div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${sit}</section></div></div>`;
+    return `<div class="grid2"><div class="col"><section class="panel"><h2>The team’s rules</h2><p>${esc(r.headCoach)} sets the rules, runs the council and rules on every case. Your men live by them.</p><div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask him for a word</button></div></section></div><div class="col"><section class="panel"><h2>Sitting now</h2>${out}</section></div></div>`;
   }
   const levels = [[0, "Off"], [1, "Lenient"], [2, "Firm"], [3, "Strict"]];
   // The grades rule has its own settings (talk direction TD13).
@@ -228,14 +231,15 @@ async function ppRules() {
     : "";
   const rit = r.ritualsOn ? `<section class="panel"><h2>Rookie rituals</h2><p class="muted small">Carrying pads, the haircut, the rookie dinner. Within limits keeps it a rite of passage; the veterans' call risks a bill or a story.</p>${stSwitch('aria-label="Rookie rituals"', [[0, "Banned"], [1, "Within limits"], [2, "The veterans' call"]], r.rituals, { act: "pprituals" })}</section>` : "";
   const council = r.council.length ? `<div class="items">${r.council.map((c) => `<div class="item"><span class="when">Council</span><span>${rich(c.link)} <a class="link small" data-act="ppcouncil" data-id="${c.id}" data-off="1">Remove</a></span></div>`).join("")}</div>` : stEmpty("", "No council.", "Name players from the Room tab or in a one-on-one; the council can decide cases you hand it.");
-  const out = r.out.length ? `<div class="items">${r.out.map((o) => `<div class="item"><span class="when">to ${esc(o.through)}</span><span>${rich(o.link)}: ${esc(o.why)}${o.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}</span></div>`).join("")}</div>` : stEmpty("", "Nobody is sitting.");
+  // A case still waiting for your ruling stands over the ones you made.
+  const waiting = r.waiting.length ? `<div class="pp-cards slim">${r.waiting.map((s) => ppSceneCard(s)).join("")}</div>` : "";
   const rulings = r.rulings.length
-    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "Rule", l: true }, { k: "response", t: "What you did", l: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
-    : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
+    ? table("pp-rulings", [{ k: "date", t: "Date", l: true }, { k: "who", t: "Player", l: true, f: (x) => rich(x.who), v: (x) => plainText(x.who) }, { k: "rule", t: "What for", l: true, wrap: true }, { k: "response", t: "What you did", l: true, wrap: true }, { k: "star", t: "Starter", f: (x) => (x.star ? "Yes" : "") }], r.rulings, { tools: false, pin: 2 })
+    : waiting ? "" : stEmpty("", "No rulings yet.", "The room watches the first few closely: a star treated softer than a walk-on is noticed.");
   const t = r.trouble;
   const tw = t < 0.92 ? "Your book keeps trouble down" : t > 1.08 ? "A loose book: more trouble than usual" : "About the usual trouble";
   return `<div class="grid2"><div class="col"><section class="panel"><h2>Your rules <small>${esc(tw)}</small></h2><div class="pp-rules">${cards}</div></section></div>
-    <div class="col">${rit}${gradesPanel}<section class="panel"><h2>Leadership council <a class="link small" data-act="ppcouncilmeet">Meet them</a></h2>${council}</section><section class="panel"><h2>Sitting now</h2>${out}</section><section class="panel"><h2>Your rulings <small>for consistency</small></h2>${rulings}</section></div></div>`;
+    <div class="col">${rit}${gradesPanel}<section class="panel"><h2>Leadership council <a class="link small" data-act="ppcouncilmeet">Meet them</a></h2>${council}</section><section class="panel"><h2>Sitting now</h2>${out}</section><section class="panel"><h2>Your rulings <small>${r.waiting.length ? `${r.waiting.length} to make` : "for consistency"}</small></h2>${waiting}${rulings}</section></div></div>`;
 }
 
 async function ppBoss() {
@@ -613,6 +617,7 @@ Object.assign(CORE_MORE, {
   pprule: async (el) => { try { await api("people_rules_set", { key: el.dataset.k, strict: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradesyou: async (el) => { try { await api("people_rules_set", { gradesYou: el.dataset.v === "1" }); refresh(el); } catch (e) { toast(e.message); } },
   ppgradepull: async (el) => { try { await api("people_rules_set", { pull: Number(el.dataset.id), sit: el.dataset.sit === "1" }); refresh(el); } catch (e) { toast(e.message); } },
+  ppreinstate: async (el) => { try { const r = await api("people_reinstate", { id: Number(el.dataset.id) }); toast(r.said); refresh(el); } catch (e) { toast(e.message); } },
   pprituals: async (el) => { try { await api("people_rules_set", { rituals: Number(el.dataset.v) }); refresh(el); } catch (e) { toast(e.message); } },
   ppcouncil: async (el) => {
     try {
