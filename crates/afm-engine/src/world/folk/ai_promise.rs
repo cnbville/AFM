@@ -352,8 +352,12 @@ fn spot_key(j: usize, pos: u8) -> u32 {
 /// of this kid) plus a man for each start he already promised there this
 /// cycle (`PENDING`).
 pub fn room(w: &World, i: usize, j: usize) -> Room {
+    with_pending(w, i, j, spot_room::room(w, i, j))
+}
+
+/// [`room`] from the public's read of the room.
+fn with_pending(w: &World, i: usize, j: usize, mut r: Room) -> Room {
     let pos = w.people[i].player.position;
-    let mut r = spot_room::room(w, i, j);
     let b = &w.folk.ai_promises;
     let mut pending = if b.pending_season == w.dates.season {
         b.pending.get(&spot_key(j, pos as u8)).copied().unwrap_or(0.0) as f64
@@ -367,21 +371,27 @@ pub fn room(w: &World, i: usize, j: usize) -> Room {
     r
 }
 
+/// Whether the head coach of program `j` may promise recruit `i` something:
+/// an AI staff's man, and nothing promised yet (one a school).
+pub(crate) fn may(w: &World, i: usize, j: usize) -> bool {
+    ai_coach(w, j).is_some() && case::of(&w.people[i], j).is_none_or(|x| x.promise == 0)
+}
+
 /// The head coach of AI program `j` at a sit-down with recruit `i` (said to
 /// `ear`): he sells what the kid wants most. A kid who weighs his
 /// development over his snaps hears first that his position coach stays
 /// through his first season, when the head coach reads that man staying as
 /// sure, or a stretch he takes (lane PW4); then, as before, a start, a real
 /// role or an early chance by the room he reads. One a school, on its
-/// case. Returns what he sold.
-pub(crate) fn recruit(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64) -> Option<Sold> {
-    let c = ai_coach(w, j)?;
-    if case::of(&w.people[i], j).is_some_and(|x| x.promise != 0) {
-        return None;
-    }
+/// case. Returns what he sold. `seen` is the public's read of the room
+/// (`spot_room::room`), which no promise changes, so a day's sit-downs read
+/// theirs together (`reach::sit_downs`); what he already promised at the
+/// spot is counted here.
+pub(crate) fn recruit_in(w: &mut World, i: usize, j: usize, ear: Ear, seed: u64, seen: Room) -> Option<Sold> {
+    let c = ai_coach(w, j).filter(|_| may(w, i, j))?;
     let p = &w.people[i];
     let (stars, id, pos) = (p.stars, p.player.id as u64, p.player.position as u8);
-    let truth = room(w, i, j).odds();
+    let truth = with_pending(w, i, j, seen).odds();
     let noise = case::read_noise(w, Some(c));
     let read = truth.stray(ROOM_NOISE * noise * normal(seed ^ 0x9A00, id));
     let mut reads: Vec<(Sold, f64, usize)> = Vec::new();

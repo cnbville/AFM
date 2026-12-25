@@ -68,7 +68,10 @@
  */
 
 // ---------- links (L1) ----------
+// To a desk that is the head coach's (nav.js, `navShut`) an assistant gets
+// the words alone; a button, a chip or a signpost ("Cap sheet ›") goes.
 function linkTo(screen, args, html, cls = "link") {
+  if (navShut(screen)) return cls !== "link" || /›\s*$/.test(html) ? "" : html;
   return `<a class="${cls}" data-go="${esc(screen)}" data-args='${esc(JSON.stringify(args || {}))}'>${html}</a>`;
 }
 function rich(text) {
@@ -1863,6 +1866,7 @@ async function coreAct(act, el, ev) {
     case "mshow": keep("mail", {}).show = d.v; refresh(el); return true;
     case "mchip": keep("mail", {}).key = d.v; refresh(el); return true;
     case "msaved": { const m = keep("mail", {}); m.saved = !m.saved; refresh(el); return true; }
+    case "mpast": { Object.assign(keep("mail", {}), { past: !keep("mail", {}).past, show: "all", key: "" }); refresh(el); return true; }
     case "mallread": mailCounts(await api("mail_set", { all: true, read: true })); refresh(el); return true;
     case "mrow": await showLetter(d.id, [...document.querySelectorAll(".mrow[data-id]")].map((r) => r.dataset.id)); return true;
     case "mstar": {
@@ -2305,10 +2309,15 @@ function ibRow(m) {
     <span class="iside"><span class="itime">${esc(m.time)}</span>${count}${need}${clears}<button class="mstar ${m.saved ? "on" : ""}" data-act="mstar" data-id="${m.id}" title="${m.saved ? "Saved" : "Save"}">${icon("star")}</button></span></div>`;
 }
 screens.inbox = async (a) => {
-  const M = keep("mail", { show: "all", key: "", q: "", saved: false });
+  const M = keep("mail", { show: "all", key: "", q: "", saved: false, past: false });
   if (a.key) { M.key = a.key; delete a.key; }
-  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; delete a.show; }
-  const x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
+  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; M.past = false; delete a.show; }
+  let x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved, past: M.past });
+  // The last letter from a job you left has cleared: back to the inbox.
+  if (M.past && !x.past) {
+    M.past = false;
+    x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
+  }
   mailCounts(x);
   title("Inbox");
   let day = null;
@@ -2322,12 +2331,12 @@ screens.inbox = async (a) => {
   }).join("");
   const seg = stSwitch('aria-label="Show"', [["all", "All", x.total], ["need", "Needs you", x.need], ["unread", "Unread", x.unread], ["read", "Read", x.total - x.unread]].map(([v, t, n]) => [v, t, { badge: n }]), M.show, { act: "mshow" });
   const chips = [["", "All", x.total], ...x.keywords.filter((k) => k.count > 0 || k.name === M.key).map((k) => [k.name, k.name, k.count])].map(([v, t, n]) => `<button class="chip" data-act="mchip" data-v="${esc(v)}" aria-pressed="${M.key === v}">${esc(t)}<small>${n}</small></button>`).join("");
-  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.q && `the search "${esc(M.q)}"`];
-  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false })))
+  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.past && "From past jobs", M.q && `the search "${esc(M.q)}"`];
+  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false, past: false })))
     || stEmpty("", x.total ? "No mail matches." : "No mail yet. It arrives each morning as the days play.");
   return `<div class="pad inbox ib">
     <header class="phead"><div class="phead-copy"><div class="st-label">${x.need} need you · ${x.quiet} other unread · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
-    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
+    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.past ? `<button class="tbtn ${M.past ? "on" : ""}" data-act="mpast" title="Mail from the jobs you left">From past jobs <small>${x.past}</small></button>` : ""}${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
     <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || none}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;
 };
@@ -2782,10 +2791,10 @@ screens.coach = async (a) => {
   } else {
     body = `<div class="panel"><h2>Your notes on ${esc(c.name)}</h2>${(c.notes || []).length ? `<div class="items">${c.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span>${esc(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No notes yet.")}<button class="st-btn small primary" data-act="cnote" data-id="${c.id ?? a.id}" data-name="${esc(c.name)}">Add a note</button></div>`;
   }
-  return `<div class="pad">${pageHead({ kicker: c.job || !c.now ? jobLine(c.job) : esc(c.now), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && S.status && S.status.seat ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad">${pageHead({ kicker: c.job || !c.now ? jobLine(c.job) : esc(c.now), title: `${esc(c.name)}${c.you ? ' <span class="st-pill gold">You</span>' : ""}`, actions: `${!c.you && !c.your_staff && foIsHead() ? `<button class="st-btn small primary" data-act="hrhire" data-id="${a.id}" title="Interview him or make an offer for a job you have open">Hire</button>` : ""}<button class="st-btn small glass" data-act="cnote" data-id="${a.id}" data-name="${esc(c.name)}">${icon("note")} Add a note</button>${!c.you && S.status && S.status.mine ? `<button class="st-btn small glass" data-act="cmore" data-id="${a.id}" data-name="${esc(c.name)}">More ▾</button>` : ""}` })}${gotoFor("coach", a, c)}${tabs("ctab", tab === "Notes" ? names : [...names.slice(0, -1), { name: "Notes", badge: (c.notes || []).length || "" }], tab)}<div class="tabbody">${body}</div></div>`;
 };
 // Hiring is your staff screen's tab (people.js): only a career with a job has one.
-GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
+GOTO.coach = (a, c) => [c.job && c.job.team ? ["His team", "team", c.job.team] : null, c.job && c.job.team ? ["His staff", "staff", c.job.team] : null, S.status && S.status.mine && foIsHead() && screens.people_staff ? ["Hiring", "people_staff", { tab: "Hiring" }] : null, ["Coaching carousel", "history", { tab: "Coaching carousel" }]];
 
 const STYLE = [["risk", "Risk", "Conservative", "Aggressive"], ["freedom", "Structure or freedom", "Do your job", "Freelance"], ["physical", "Physical", "Protective", "Physical"], ["ball_hunting", "Ball hunting", "Sound", "Ball hunting"], ["mould", "Mould or adapt", "Adapt to him", "Mould him"]];
 // Your profile's own tabs, the second row under "Profile" on Your career

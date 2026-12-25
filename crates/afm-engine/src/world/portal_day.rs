@@ -73,10 +73,38 @@ pub fn opening(w: &World, d: Date) -> Option<Opening> {
     on(w.year, PortalWindow::Winter).or_else(|| on(w.year - 1, PortalWindow::Spring))
 }
 
-/// The next opening day after today (or today's own), up to a year ahead:
-/// its date and the window's name.
+/// The windows of the season just played and the seasons around it at your
+/// college program: each one's first and last day and its name, in the eras
+/// with windows.
+fn windows(w: &World) -> Vec<(Date, Date, &'static str)> {
+    if super::front_office::program(w).is_none() {
+        return Vec::new();
+    }
+    let mut v: Vec<(Date, Date, &'static str)> = (w.year - 1..=w.year + 1)
+        .map(|s| (s, clock::transfer_rule_of(w, s)))
+        .filter(|(_, rule)| matches!(rule, TransferRule::Windows | TransferRule::January))
+        .flat_map(|(s, rule)| clock::portal_windows(s, rule))
+        .filter_map(|(open, close, which)| match which {
+            PortalWindow::Winter => Some((open, close, "winter window")),
+            PortalWindow::Spring => Some((open, close, "spring window")),
+            _ => None,
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// The next opening day after today (or today's own), up to a year or so
+/// ahead: its date and the window's name.
 pub fn next_opening(w: &World) -> Option<(Date, &'static str)> {
-    (0..400).map(|k| w.today.add(k)).find_map(|d| opening(w, d).map(|o| (d, o.name)))
+    windows(w).into_iter().find(|x| x.0 >= w.today && x.0 < w.today.add(400)).map(|x| (x.0, x.2))
+}
+
+/// The window open today past its opening day: the day it opened, its last
+/// day and its name. The opening day itself has the board (`opening`).
+pub fn open_now(w: &World) -> Option<(Date, Opening)> {
+    let x = windows(w).into_iter().find(|x| x.0 < w.today && w.today <= x.1)?;
+    Some((x.0, Opening { name: x.2, close: x.1 }))
 }
 
 /// The men of yours who asked to see you about leaving and have not

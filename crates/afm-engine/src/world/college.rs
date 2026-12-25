@@ -252,6 +252,11 @@ pub(crate) struct CollegeSeason {
     /// morning of a career that starts before it (minor bug 426).
     #[serde(default)]
     pub settled: Option<Date>,
+    /// The men of the teams still playing whom that count left without a
+    /// season (a redshirt kept, a hardship): their rosters list them as
+    /// before it until the team is done (`eligibility::class_now`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sat: Vec<u32>,
     /// Regular-season wins and losses already credited to head coaches.
     pub credited: Vec<(u32, u32)>,
     /// Titles already credited to a head coach who left before the season
@@ -397,6 +402,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         champions: [None; DIVISION_COUNT],
         finished: false,
         settled: None,
+        sat: Vec::new(),
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
@@ -4300,6 +4306,15 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     // The team he played his games for: a December transfer has moved on by now.
     let prog_of: HashMap<u32, usize> = cs.lines.iter().map(|(&id, l)| (id, l.program)).collect();
     let seed = w.options.seed as u64 ^ ((cs.year as u64) << 24) ^ 0x5E77;
+    // The men of the teams still playing, with the seasons they had used.
+    let on: Vec<bool> = (0..w.programs.len()).map(|t| playing_on(cs, t)).collect();
+    let before: Vec<(usize, u32)> = (season != el::COVID_SEASON)
+        .then(|| w.programs.iter().enumerate().filter(|(t, _)| on[*t]).flat_map(|(_, x)| x.roster.iter().copied()))
+        .into_iter()
+        .flatten()
+        .filter(|&i| w.people[i].stage == Stage::College)
+        .map(|i| (i, w.people[i].college_seasons))
+        .collect();
     let programs = &w.programs;
     let mut kept = 0u32;
     let mut hardships = 0u32;
@@ -4425,8 +4440,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     w.log.medical_hardships += hardships;
     w.log.sixth_years += sixth;
     let today = w.today;
+    let sat = before.into_iter().filter(|&(i, had)| w.people[i].college_seasons == had);
+    let sat: Vec<u32> = sat.map(|(i, _)| w.people[i].player.id).collect();
     if let Some(cs) = w.college.as_mut() {
         cs.settled = Some(today);
+        cs.sat = sat;
     }
 }
 
@@ -4556,6 +4574,15 @@ pub(crate) fn redshirt_trick(w: &mut World) {
 pub(crate) fn still_playing(cs: &CollegeSeason, t: usize) -> bool {
     cs.games.iter().any(|g| g.played.is_none() && g.involves(t))
         || cs.brackets.iter().any(|b| b.champion.is_none() && b.slots.contains(&Some(t)))
+}
+
+/// Whether a team is still playing in January (`still_playing`, but not
+/// once it is knocked out), read from the end of the schedule, where the
+/// postseason's games are: every row of a roster asks it.
+pub(crate) fn playing_on(cs: &CollegeSeason, t: usize) -> bool {
+    use super::schedule::GameKind;
+    cs.games.iter().rev().take_while(|g| g.kind != GameKind::Regular).any(|g| g.played.is_none() && g.involves(t))
+        || super::postseason::alive(cs, t).is_some()
 }
 
 /// Whether an FBS team is still alive for the national title: a playoff or

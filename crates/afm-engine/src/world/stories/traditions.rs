@@ -840,7 +840,11 @@ fn yearly_honors(w: &mut World) {
             HonorKind::RetiredJersey
         };
         let first = w.stats.by_player.get(&id).and_then(|v| v.first()).map(|&k| w.stats.seasons[k as usize].year);
-        let number = super::numbers::numbers(w, t).get(&id).copied().or_else(|| Some(number_guess(id, h.pos)));
+        let number = super::numbers::numbers(w, t)
+            .get(&id)
+            .copied()
+            .or_else(|| super::numbers::last_worn(w, t, id))
+            .or_else(|| Some(number_guess(id, h.pos)));
         add.push(TeamHonor {
             team: t,
             kind,
@@ -880,7 +884,7 @@ fn yearly_honors(w: &mut World) {
         }
         let pol = policy(w, t);
         let years = club_years(w, id, club).unwrap_or_default();
-        let number = Some(number_guess(id, Some(pos)));
+        let number = super::numbers::last_worn(w, t, id).or_else(|| Some(number_guess(id, Some(pos))));
         if pol.ring {
             add.push(honor(t, HonorKind::RingOfHonor, id, &name, pos, number, year, &years));
         }
@@ -920,7 +924,8 @@ fn yearly_honors(w: &mut World) {
         let pos = a.position;
         let name = a.name.clone();
         let years = club_years(w, id, team).unwrap_or_default();
-        add.push(honor(t, HonorKind::RingOfHonor, id, &name, pos, Some(number_guess(id, Some(pos))), year, &years));
+        let number = super::numbers::last_worn(w, t, id).or_else(|| Some(number_guess(id, Some(pos))));
+        add.push(honor(t, HonorKind::RingOfHonor, id, &name, pos, number, year, &years));
     }
     // A player you coached honored: a line on your career's story.
     for h in &add {

@@ -45,7 +45,7 @@ screens.groundrival = async (args) => {
   const top = `<div class="grd-top"><div><h1>${esc(x.today)}</h1><small>Rivals · ${esc(x.name)}, ${esc(x.school)}</small></div><div class="grd-sp"></div>
     <div class="gpe-stat"><span>On your ground</span><b>${rvPlural(t.men, "rival man", "rival men")}, ${rvPlural(t.staffs, "staff")}</b></div>
     <div class="gpe-stat"><span>Races with him</span><b>${rvPlural(x.races.length, "kid")}, ${rvPlural(x.claims_his.length + x.claims_yours.length, "claim")}</b></div>
-    <button class="st-btn primary" data-go="groundstaff">Plan an answer</button></div>`;
+    ${linkTo("groundstaff", {}, "Plan an answer", "st-btn primary")}</div>`;
 
   // ---- the left column: his face and what you know of him ----
   const f = x.face;
