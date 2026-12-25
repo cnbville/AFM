@@ -317,19 +317,21 @@ pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
 }
 
 /// The public's rank of each prospect (player id to rank from 0): the
-/// latest consensus board, else the services' grade order.
+/// latest consensus as deep as the analysts' boards go
+/// (`public::deep_consensus`), then the public's score.
 pub fn public_ranks(w: &World) -> HashMap<u32, usize> {
     if let Some(l) = &w.scouting.live {
         return l.run.public_rank.iter().map(|(&i, &r)| (w.people[i].player.id, r)).collect();
     }
-    let top = super::public::consensus(w).unwrap_or_default();
+    let top = super::public::deep_consensus(w);
+    let on: std::collections::HashSet<u32> = top.iter().copied().collect();
     let mut v: Vec<(f64, u32)> = super::public::prospects(w)
         .into_iter()
         .filter_map(|i| super::public::public_score(w, i).map(|s| (s, w.people[i].player.id)))
         .collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let mut order = top.clone();
-    order.extend(v.into_iter().map(|x| x.1).filter(|id| !top.contains(id)));
+    let mut order = top;
+    order.extend(v.into_iter().map(|x| x.1).filter(|id| !on.contains(id)));
     order.into_iter().enumerate().map(|(k, id)| (id, k)).collect()
 }
 

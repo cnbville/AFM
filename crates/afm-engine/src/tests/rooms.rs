@@ -163,9 +163,10 @@ fn the_committee_reads_your_seasons_in_the_world() {
     assert_eq!(p.failure().as_deref(), Some("the 3-9 season in 2024"));
 }
 
-/// Opens an interview for another program's head job and answers its first
-/// two questions: what is left on the table is the third.
-fn third_question(w: &mut World) -> (u32, Scene) {
+/// Opens an interview for another program's head job and answers what the
+/// committee asks before it gets to your record: that question is what is
+/// left on the table.
+fn your_record(w: &mut World) -> (u32, Scene) {
     let p = w.seat.and_then(|s| s.program).unwrap();
     let other = (0..w.programs.len()).find(|&j| j != p && w.programs[j].division == Division::FBS).unwrap();
     let on = w.today.add(10);
@@ -173,10 +174,21 @@ fn third_question(w: &mut World) -> (u32, Scene) {
     let id = w.folk.scenes.last().unwrap().id;
     let s = scene::open(w, id).unwrap();
     assert!(!s.done, "the panel sat down");
-    let codes: Vec<u32> = s.picks.iter().map(|x| x.code).collect();
-    assert_eq!(codes, [931, 932, 933], "the first question keeps its three answers");
-    scene::answer(w, id, 931).unwrap();
-    (id, scene::answer(w, id, 934).unwrap())
+    let mut s = s;
+    while s.picks.iter().all(|x| x.code != 938) {
+        assert!(!s.done && s.picks.len() == 3, "three answers to every question");
+        s = scene::answer(w, id, s.picks[0].code).unwrap();
+    }
+    (id, s)
+}
+
+/// Answers what is left of the interview after your record.
+fn finish(w: &mut World, id: u32, code: u32) -> Scene {
+    let mut s = scene::answer(w, id, code).unwrap();
+    while !s.done {
+        s = scene::answer(w, id, s.picks[0].code).unwrap();
+    }
+    s
 }
 
 /// The answers on the table whose hint says the record contradicts them.
@@ -187,7 +199,7 @@ fn contradicted(s: &Scene) -> Vec<u32> {
 #[test]
 fn a_first_time_coach_has_a_plain_answer_for_his_past() {
     let mut w = seat("college");
-    let (id, s) = third_question(&mut w);
+    let (id, s) = your_record(&mut w);
     let codes: Vec<u32> = s.picks.iter().map(|x| x.code).collect();
     assert_eq!(codes, [937, 938, 939, dialogue::PLAIN_ANSWER], "the three in plain words, and one plain answer");
     assert_eq!(contradicted(&s), [937, 938, 939], "no results, no failure, no one drafted: all three are marked");
@@ -195,7 +207,7 @@ fn a_first_time_coach_has_a_plain_answer_for_his_past() {
     assert!(plain.hint.is_empty(), "the plain answer costs nothing");
     let results = s.picks.iter().find(|x| x.code == 938).unwrap();
     assert!(results.hint.starts_with("You have no record of your own yet."), "{}", results.hint);
-    let s = scene::answer(&mut w, id, dialogue::PLAIN_ANSWER).unwrap();
+    let s = finish(&mut w, id, dialogue::PLAIN_ANSWER);
     assert!(s.done && !s.outcome.is_empty(), "the interview ends with a verdict");
     assert!(!s.outcome.iter().any(|o| o.contains("didn't back")), "the plain answer is honest: {:?}", s.outcome);
 }
@@ -204,7 +216,7 @@ fn a_first_time_coach_has_a_plain_answer_for_his_past() {
 fn an_even_record_is_neither_results_nor_a_failure_and_does_not_say_no_record() {
     let mut w = seat("college");
     coached(&mut w, &[(2024, 6, 6)]);
-    let (_, s) = third_question(&mut w);
+    let (_, s) = your_record(&mut w);
     let codes: Vec<u32> = s.picks.iter().map(|x| x.code).collect();
     assert_eq!(codes, [937, 938, 939, dialogue::PLAIN_ANSWER]);
     assert_eq!(contradicted(&s), [937, 938, 939]);
@@ -219,7 +231,7 @@ fn an_even_record_is_neither_results_nor_a_failure_and_does_not_say_no_record() 
 fn the_interview_offers_the_answers_your_record_backs_and_names_it() {
     let mut w = seat("college");
     coached(&mut w, &[(2022, 10, 2), (2023, 9, 3), (2024, 3, 9)]);
-    let (_, s) = third_question(&mut w);
+    let (_, s) = your_record(&mut w);
     let codes: Vec<u32> = s.picks.iter().map(|x| x.code).collect();
     assert_eq!(codes, [937, 938, 939], "the three answers; the record backs two of them");
     assert_eq!(contradicted(&s), [939], "no one drafted: the people are marked");
@@ -235,10 +247,9 @@ fn the_interview_offers_the_answers_your_record_backs_and_names_it() {
     assert!(ask.contains("22-14"), "the question about your past carries your record: {ask}");
 }
 
-/// Your interview's score once the third answer is given.
+/// Your interview's score once the last answer is given.
 fn scored(w: &mut World, id: u32, code: u32) -> (f32, Scene) {
-    let s = scene::answer(w, id, code).unwrap();
-    assert!(s.done, "the third answer ends the interview");
+    let s = finish(w, id, code);
     (w.folk.dialogue.interviews.last().unwrap().2, s)
 }
 
@@ -248,11 +259,11 @@ fn an_answer_your_record_contradicts_costs_the_panels_trust() {
     // with a winning record, then with a losing one.
     let mut good = seat("college");
     coached(&mut good, &[(2022, 10, 2), (2023, 9, 3), (2024, 11, 1)]);
-    let (id, _) = third_question(&mut good);
+    let (id, _) = your_record(&mut good);
     let (backed, _) = scored(&mut good, id, 938);
     let mut bad = seat("college");
     coached(&mut bad, &[(2022, 3, 9), (2023, 4, 8), (2024, 5, 7)]);
-    let (id, s) = third_question(&mut bad);
+    let (id, s) = your_record(&mut bad);
     assert!(contradicted(&s).contains(&938), "a losing record marks results");
     let before = said(&s, 2).len();
     let (against, s) = scored(&mut bad, id, 938);
@@ -267,7 +278,7 @@ fn an_answer_your_record_contradicts_costs_the_panels_trust() {
     // Owning the failure that is on the record costs nothing of the kind.
     let mut honest = seat("college");
     coached(&mut honest, &[(2022, 3, 9), (2023, 4, 8), (2024, 5, 7)]);
-    let (id, _) = third_question(&mut honest);
+    let (id, _) = your_record(&mut honest);
     let (_, s) = scored(&mut honest, id, 937);
     assert!(!s.outcome.iter().any(|o| o.contains("didn't back")), "{:?}", s.outcome);
 }
@@ -276,7 +287,7 @@ fn an_answer_your_record_contradicts_costs_the_panels_trust() {
 fn a_short_winning_record_is_thin_not_contradicted() {
     let mut w = seat("college");
     coached(&mut w, &[(2024, 5, 0)]);
-    let (id, s) = third_question(&mut w);
+    let (id, s) = your_record(&mut w);
     let codes: Vec<u32> = s.picks.iter().map(|x| x.code).collect();
     assert_eq!(codes, [937, 938, 939, dialogue::PLAIN_ANSWER], "none names the record: the plain one stands beside");
     assert_eq!(contradicted(&s), [937, 939], "5-0 is too short to name, but nothing contradicts it");
@@ -290,7 +301,7 @@ fn a_short_winning_record_is_thin_not_contradicted() {
 fn a_losing_record_cannot_point_to_results_and_the_panel_answers_a_failure_by_name() {
     let mut w = seat("college");
     coached(&mut w, &[(2024, 3, 9)]);
-    let (id, s) = third_question(&mut w);
+    let (id, s) = your_record(&mut w);
     let codes: Vec<u32> = s.picks.iter().map(|x| x.code).collect();
     assert_eq!(codes, [937, 938, 939], "the three answers are on the table");
     assert_eq!(contradicted(&s), [938, 939], "12 games and a losing record: only the failure is true");
@@ -330,9 +341,14 @@ fn the_chair_you_apply_for_is_named_with_its_last_season() {
     let on = w.today.add(10);
     dialogue::interview_set(&mut w, Employer::College(other), Role::HeadCoach, Some(on)).unwrap();
     let id = w.folk.scenes.last().unwrap().id;
-    let s = scene::open(&mut w, id).unwrap();
+    let mut s = scene::open(&mut w, id).unwrap();
+    // A losing season puts the plan among the questions.
+    while s.picks.iter().all(|x| x.code != 931) {
+        assert!(!s.done, "a losing team asks for your plan");
+        s = scene::answer(&mut w, id, s.picks[0].code).unwrap();
+    }
     let ask = said(&s, 2).pop().unwrap();
-    assert!(ask.contains("4-8"), "the first question names their last record: {ask}");
+    assert!(ask.contains("4-8"), "the question about your plan names their last record: {ask}");
 }
 
 // ---------------------------------------------------------------------------

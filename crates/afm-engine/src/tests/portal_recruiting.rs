@@ -360,6 +360,7 @@ fn the_days_close_keeps_your_place_in_his_race() {
 #[test]
 fn commitments_hold_their_places_against_transfers() {
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let season = w.portal_market.as_ref().unwrap().season;
     let before = recruiting::counted_rosters(&w, season);
     let today = w.today;
@@ -400,6 +401,38 @@ fn commitments_hold_their_places_against_transfers() {
     let (n, cap) = portal::your_room(&w).expect("a window is open");
     assert!(n >= cap, "your commitments fill your roster: {n} of {cap}");
     assert!(!recruiting::portal_race(&w, i).iter().any(|r| r.0 == mine), "no place for him at your school");
+    // Force Sign: no other school calls him and your overpay would win him,
+    // so the full roster is all that stands between you. You take him past it, and he signs tonight.
+    let id = w.people[i].player.id;
+    let left = desk::budget(&w, mine).left.max(0.0);
+    desk::portal_offer(&mut w, id, Some(left.min(4.0e6)), None).unwrap();
+    let yes = |w: &World| w.front_office.college.portal.iter().any(|t| t.id == id && t.committed.is_some());
+    assert!(!yes(&w), "he can't say yes to a place you don't have");
+    assert_eq!(portal::force_block(&w, id), None);
+    portal::take_yes(&mut w, id).unwrap();
+    assert!(yes(&w), "he said yes");
+    assert!(portal::force_block(&w, id).is_some(), "nothing left to force");
+    recruiting::portal_day(&mut w, false);
+    assert_eq!(w.people[i].college, Some(mine), "he signs with you that night");
+}
+
+/// Force Sign never makes a man say yes: one your offer doesn't win stays
+/// open, and the command says so.
+#[test]
+fn force_sign_takes_no_transfer_who_isnt_ready() {
+    let (mut w, _mine, i) = entrant();
+    let id = w.people[i].player.id;
+    assert!(portal::take_yes(&mut w, id).is_err(), "he doesn't hold your offer");
+    // A bar nobody's plain offer clears.
+    let t = &mut w.people[i].player.personality.traits;
+    (t.ego, t.ambition, t.loyalty) = (20, 20, 1);
+    desk::portal_offer(&mut w, id, None, None).unwrap();
+    let t = w.front_office.college.portal.iter().find(|t| t.id == id).unwrap();
+    if t.committed.is_none() {
+        assert!(portal::take_yes(&mut w, id).is_err(), "he isn't ready");
+        let t = w.front_office.college.portal.iter().find(|t| t.id == id).unwrap();
+        assert!(!t.forced && t.committed.is_none());
+    }
 }
 
 /// An AI staff whose commitments fill its roster can push its weakest one

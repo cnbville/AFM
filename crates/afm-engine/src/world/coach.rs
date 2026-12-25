@@ -290,6 +290,9 @@ pub enum Road {
     /// Yours only: an AI coach who retires leaves the game's working coaches
     /// for good (`Coach::retired`), you can come back.
     Retired,
+    /// A high school coach who gave up the football part of his job and
+    /// teaches on (`staff::teachers`).
+    Teaching,
 }
 
 /// The road a coach out of work is on.

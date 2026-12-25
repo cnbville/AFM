@@ -33,8 +33,7 @@ use afm_engine::world::{Stage, World};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Enrollment bands at Texas's UIL 2024-26 cutoffs for its 11-player
-/// public schools (2A to 6A; `GAPS.md`, "Each state's schools are drawn
-/// the same sizes"): 18.7%, 18.2%, 18.1%, 22.6% and 22.4% of them.
+/// public schools (2A to 6A): 18.7%, 18.2%, 18.1%, 22.6% and 22.4% of them.
 const BANDS: [(u32, &str, f64); 5] = [
     (254, "105-253", 0.187),
     (545, "254-544", 0.182),

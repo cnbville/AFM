@@ -92,6 +92,7 @@ pub const TABLE: &[Big] = &[
     big("chain_sign_all", Kind::Offer, said::chain_sign_all),
     big("visit_cancel", Kind::Offer, said::visit_cancel),
     big("portal_offer", Kind::Offer, said::portal_offer),
+    big("portal_force", Kind::Offer, said::portal_force),
     big("portal_pull", Kind::Offer, said::portal_pull),
     big("portal_visit_cancel", Kind::Offer, said::portal_visit_cancel),
     big("college_cut", Kind::Roster, said::college_cut),
@@ -169,6 +170,10 @@ pub const TABLE: &[Big] = &[
     big("plan_release", Kind::Staff, said::plan_release),
     big("supp_bid", Kind::Roster, said::supp_bid),
     big("recruit_promise", Kind::Offer, said::recruit_promise),
+    // A day on his offer: set, moved back unasked, taken off.
+    big("recruit_date_set", Kind::Offer, said::recruit_date_set),
+    big("recruit_date_more", Kind::Offer, said::recruit_date_more),
+    big("recruit_date_off", Kind::Offer, said::recruit_date_off),
     big("nil_set", Kind::Contract, said::nil_set),
     big("nil_quiet", Kind::Contract, said::nil_quiet),
     big("nil_usual", Kind::Contract, said::nil_usual),
@@ -294,8 +299,8 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         "tf_accept" | "tf_revised" => {
             w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect()
         }
-        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad"
-        | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
+        "recruit_offer" | "recruit_force" | "camp_offer" | "portal_offer" | "portal_force" | "fo_offer"
+        | "fo_sign_squad" | "draft_pick" | "cfl_pick" | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
         "chain_sign" => id
             .filter(|i| w.front_office.chain.recs.iter().any(|r| r.id == *i && !r.pull))
             .map(Act::Sign)

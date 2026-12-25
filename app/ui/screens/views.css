@@ -93,6 +93,7 @@
 .vw-mks { position: absolute; inset: 0; pointer-events: none; }
 .vw-mk { position: absolute; top: 5px; width: 2px; height: 8px; margin-left: -1px; border-radius: 1px; background: rgba(255, 255, 255, .7); }
 .vw-mk.throw { background: #ffd60a; } .vw-mk.catch { background: #30d158; }
+.vw-mk.read { background: #ffffff; top: 3px; height: 12px; }
 .vw-mk.flag { top: 4px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 1px; background: #ffd60a; transform: rotate(45deg); }
 .vw-mk.mark { top: 23px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #0a84ff; }
 .vw-time { width: 64px; flex: none; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, .7); text-align: right; }

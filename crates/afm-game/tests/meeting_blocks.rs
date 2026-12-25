@@ -419,7 +419,13 @@ fn a_holiday_passes_other_big_days_and_names_every_return() {
     };
     // The dialog lists it, and it is not switched on for you.
     let p = ok(&mut g, "people_holiday_preview", json!({ "days": 7 }));
-    let row = p["big"].as_array().unwrap().iter().find(|b| b["text"] == json!(line)).expect("listed").clone();
+    let row = p["big"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["text"].as_str().is_some_and(|t| t.contains(line)))
+        .expect("listed")
+        .clone();
     assert_eq!(row["mine"], json!(false), "another level's day is not yours");
     assert_eq!(row["date"], json!(start.add(2).0));
     assert!(p["decisions"].is_array(), "the open decisions that fall due are listed too");
@@ -452,6 +458,48 @@ fn a_holiday_passes_other_big_days_and_names_every_return() {
     assert!(w.today <= day, "it ran past the day you switched on");
     if w.today == day {
         assert!(why.iter().any(|t| t.contains("a day you picked") && t.contains("Another league day.")), "{why:?}");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A holiday the screen watches shows each day it reaches and plays on a
+/// slice at a time; it ends where it stands when you say, with the days that
+/// played in the recap's answer, and anything else that moves the clock ends
+/// it too.
+#[test]
+fn a_holiday_shows_its_days_and_ends_when_you_say() {
+    let (mut g, dir) = college_career("away");
+    let start = g.world.as_ref().unwrap().today;
+    let mut r = ok(&mut g, "holiday", json!({ "days": 90, "run": "start" }));
+    let mut last = 0;
+    while r["going"] == json!(true) && last < 2 {
+        let w = g.world.as_ref().unwrap();
+        let day = r["day"].as_i64().unwrap();
+        assert_eq!(day, start.days_to(w.today) as i64, "the day it is on: {r}");
+        assert!(day >= last && r["days"].as_i64() == Some(90) && r["clock"].is_string(), "{r}");
+        last = day;
+        if last < 2 {
+            r = ok(&mut g, "holiday", json!({ "run": "on" }));
+        }
+    }
+    // A decision or news of the first days can bring it back sooner; then it
+    // says so, as ever. Watched on, it ends at your word.
+    if r["going"] == json!(true) {
+        let at = g.world.as_ref().unwrap().now();
+        r = ok(&mut g, "holiday", json!({ "run": "stop" }));
+        assert_eq!(g.world.as_ref().unwrap().now(), at, "back at the stop it had reached");
+        assert_eq!(r["why"][0]["text"], json!(format!("You came back early, after {last} of 90 days.")), "{r}");
+        assert_eq!(r["days"].as_i64(), Some(last), "{r}");
+    }
+    assert!(r["status"].is_object() && !r["why"].as_array().unwrap().is_empty(), "{r}");
+    // Over: nothing to play on.
+    let r = ok(&mut g, "holiday", json!({ "run": "on" }));
+    assert_eq!(r["ended"], json!(true), "{r}");
+    // A day played by something else ends a holiday under way.
+    let r = ok(&mut g, "holiday", json!({ "days": 90, "run": "start" }));
+    if r["going"] == json!(true) {
+        ok(&mut g, "day", json!({}));
+        assert_eq!(ok(&mut g, "holiday", json!({ "run": "on" }))["ended"], json!(true));
     }
     let _ = std::fs::remove_dir_all(dir);
 }

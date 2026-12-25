@@ -8,6 +8,61 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1349 (25 Dec, shipped): his yes to a new position counts (PR #1542), make your boss's grades goal fair (PR #1600), show arrest rulings with your other rulings, and reinstate a suspended man before his court day (PR #1584), and 8 more
+**TLDR:** 11 changes ship together. When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot. Your boss now asks for a fair number of eligible players, based on your level and the size of your roster. Plus 9 more below.
+- His yes to a new position counts (PR #1542): When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot.
+- A yes to a new position now counts in every one-on-one, in high school, college and the NFL. (PR #1542)
+- Once he agrees, you can put the move on his practice plan right from the talk. (PR #1542)
+- If he says no later, or you promise him he stays, his yes is gone and you need to ask again. (PR #1542)
+- The practice plan now warns you before a new position breaks a promise you made him. (PR #1542)
+- Make your boss's grades goal fair (PR #1600): Your boss now asks for a fair number of eligible players, based on your level and the size of your roster.
+- The grades goal allows more players ruled out on big college rosters than before. (PR #1600)
+- Transfers sitting out their year no longer count against you. (PR #1600)
+- Your boss says the number in the goals meeting. (PR #1600)
+- Show arrest rulings with your other rulings, and reinstate a suspended man before his court day (PR #1584): You decide when a man you suspended indefinitely comes back, and every arrest ruling now stands beside your other rulings.
+- Reinstate a suspended player on the Rules tab any day while his case runs. (PR #1584)
+- You see how many games he has sat and how that fits the charge before you decide. (PR #1584)
+- Bring him back too soon and the room notices; his court day still counts the games he missed. (PR #1584)
+- Arrests waiting for your ruling sit at the top of "Your rulings". (PR #1584)
+- Tell the press he's suspended indefinitely and it now holds until you say otherwise. (PR #1584)
+- Fewer letters, same news (PR #1588): The week's calls about recruits arrive as one list, and a big commitment day is one letter.
+- The coaches who ring you about kids are gathered into one list each Monday. (PR #1588)
+- Several commitments on the same day come in one letter, with a row for each recruit. (PR #1588)
+- From that letter you can call every one of them, send each a note, or leave it to your staff. (PR #1588)
+- Your day on the Ground map (PR #1590): Every morning the Ground map now tells you who warmed to you, who slipped and why. When a coach picks up your call, you get the full talk.
+- The map has a new Your day tab: who moved overnight and why, the calls you missed, and what is still to come. (PR #1590)
+- Your men's road is there too, man by man, with what each said on his night call. (PR #1590)
+- The morning stop card names who moved and whose call you missed, with a way to see why. (PR #1590)
+- A head coach who picks up your call now opens the same talk as when he calls you back. One full talk a week each. (PR #1590)
+- Missed a call? Call him back from the same list. (PR #1590)
+- Make Mac builds publish every time (PR #1574): no summary in the PR
+- Write the extra swap file once, so GitHub's test machines stop freezing (PR #1598): no summary in the PR
+- A hurt starter has to win his job back (PR #1595): An injury can now open a door: the man who fills in can play well enough to keep the job. Your staff makes the case, and your depth chart has the last word.
+- When a starter is healthy again, his staff weighs both men instead of handing the job straight back. (PR #1595)
+- A long absence, a new starter who plays well and a winning team all help the man who filled in. A settled star is still very safe. (PR #1595)
+- It counts at every position, in high school, college and the pros. (PR #1595)
+- Your staff tells you the day he is healthy when it wants to stay with the new man. An order you set yourself always stands. (PR #1595)
+- He can win the job back later when the new man slips. (PR #1595)
+- Weather that changes during games (PR #1607): The weather can now change in the middle of a game. Rain starts and stops, the wind turns, and lightning can clear the field at every level.
+- Rain and snow come and go during a game, and your play calls, throws and kicks change with them. (PR #1607)
+- Lightning stops play in college, the NFL and high school until 30 minutes after the last strike. (PR #1607)
+- After a delay both teams are fresh, but legs are stiff for the first snaps and some fans have gone home. (PR #1607)
+- A college or high school game that runs too late is finished the next day, or ends there if the lead is safe. (PR #1607)
+- The schedule, the live game and the film view show when the weather turned. (PR #1607)
+- The real future schedules (PR #1601): Your school's real future opponents are on its schedule. The 2026 season is the real one, and the years after it start from the games the schools have already announced.
+- All of 2026's opponents are the real ones, at the real stadiums. (PR #1601)
+- From 2027 to 2037 the games schools have already signed and announced are on the books, and your athletic director fills the rest. (PR #1601)
+- League opponents the SEC, Big Ten, Big 12 and ACC have announced are played as announced. (PR #1601)
+- USC and Notre Dame get their game again once the series is back. (PR #1601)
+- Smaller schools play seven home games about as often as they really do. (PR #1601)
+- A career still in its 2025 or 2026 season gets the announced games when you load it. The games you booked yourself stay. (PR #1601)
+- Army, Navy and Air Force run the option (PR #1594): The service academies now play the triple option every week, the way they do in real life. In your current save they switch next spring.
+- Army, Navy and Air Force run the ball on about four plays in five, and each staff has its own mix of under center and shotgun. Navy adds the Wing-T. (PR #1594)
+- The offense follows its coaches. A school that hires an option coach may start running it, and one that loses him may drop it. (PR #1594)
+- Option schools carry more running backs and linemen and fewer receivers, and they look for quarterbacks who can run. (PR #1594)
+- Coaching an academy? Your staff offers you the option at the spring install meeting. It goes in only if you say yes. (PR #1594)
+- Look at: a player's Development tab, "Learn a new position". (PR #1542) the grades goal on your scoreboard. (PR #1600) People, the Rules tab, "Sitting now" and "Your rulings". (PR #1584)
+
 ## 0.2.1338 (25 Dec, shipped): pay cut NFL veterans what they're owed (PR #1532), your saves and your notes are safer (PR #1547), refused NIL deals don't just disappear (PR #1523), and 38 more
 **TLDR:** 41 changes ship together. Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide. Your notebook and depth chart plans now stay with your career, whichever save you open. AFM also asks before anything could cost you a career. Plus 39 more below.
 - Pay cut NFL veterans what they're owed (PR #1532): Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide.

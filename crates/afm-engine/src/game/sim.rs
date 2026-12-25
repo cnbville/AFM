@@ -110,12 +110,30 @@ pub struct Conditions {
     pub cold_unused: f64,
     /// 0-1, on a snap: legs still stiff from a lightning delay
     /// (`flow::STIFF_SNAPS`); they strain more.
-    #[serde(default, skip_serializing_if = "limber")]
+    #[serde(default, skip_serializing_if = "none")]
     pub stiff: f64,
+    /// 0-1: how much of the rain is still in the field, and on the ball,
+    /// once it has stopped (`flow::DAMP_GRASS`); 0 on a dry field and while
+    /// it still falls.
+    #[serde(default, skip_serializing_if = "none")]
+    pub soaked: f64,
 }
 
-fn limber(stiff: &f64) -> bool {
-    *stiff == 0.0
+fn none(x: &f64) -> bool {
+    *x == 0.0
+}
+
+impl Conditions {
+    /// How wet the ball plays, 0-1: all of it in rain or snow, what the
+    /// field still holds after.
+    pub fn wet(&self) -> f64 {
+        if self.rain || self.snow { 1.0 } else { self.soaked }
+    }
+
+    /// `x`, a multiplier for a ball in the rain, on this ball.
+    pub fn wet_times(&self, x: f64) -> f64 {
+        if self.rain || self.snow { x } else { 1.0 + (x - 1.0) * self.soaked }
+    }
 }
 
 impl Default for Conditions {
@@ -131,6 +149,7 @@ impl Default for Conditions {
             crowd: 0.6,
             cold_unused: 0.0,
             stiff: 0.0,
+            soaked: 0.0,
         }
     }
 }
@@ -317,6 +336,15 @@ pub struct Agent {
     /// he runs to it, where a man watching his receiver has to find it late.
     #[serde(default)]
     pub saw_throw: bool,
+    /// How far off he reads where the ball in the air will come down, as it
+    /// leaves the passer's hand (`scrimmage::judged`).
+    #[serde(default)]
+    pub misjudge: V2,
+    /// Whether he ran with the receiver as the ball was thrown to him
+    /// (`scrimmage::on_his_hip`), so he looks back for it when the receiver
+    /// does.
+    #[serde(default)]
+    pub in_phase: bool,
     /// A rusher on a stunt waits until this time before he loops; a press
     /// corner beaten clean at the line is off balance until it once his man
     /// is off his release (`scrimmage::jam_at_line`).
@@ -461,6 +489,8 @@ impl Agent {
             top: 0.0,
             smell: false,
             saw_throw: false,
+            misjudge: V2::default(),
+            in_phase: false,
             hold_until: 0.0,
             fit: 0,
             gap_y: 0.0,
@@ -550,6 +580,8 @@ impl Agent {
             top: self.top,
             smell: self.smell,
             saw_throw: self.saw_throw,
+            misjudge: self.misjudge,
+            in_phase: self.in_phase,
             hold_until: self.hold_until,
             fit: self.fit,
             gap_y: self.gap_y,
@@ -1504,6 +1536,11 @@ pub struct Notes {
     /// running from it.
     #[serde(skip)]
     pub manned: Vec<u32>,
+    /// Every defender who went after a thrown ball on his own read of where
+    /// it comes down (`scrimmage::judged`), on plays that keep frames only
+    /// (film tapes): the tape shows how he tracks the ball from it.
+    #[serde(skip)]
+    pub tracked: Vec<u32>,
     /// Every pass blocker with each rush move his block was weighed
     /// against (`block_base`), on plays that keep frames only (film tapes):
     /// every move for the man a rusher picked his move against
@@ -1562,6 +1599,9 @@ pub struct Notes {
     /// An RPO the quarterback pulled and threw; an option pitched.
     pub rpo_pulled: bool,
     pub pitched: bool,
+    /// Who the quarterback read on an option and what he did (lane OP3).
+    #[serde(default)]
+    pub option: Option<Box<super::option::OptionRead>>,
     /// Run fits missed this snap (plays and tactics topic 1).
     pub misfits: Vec<u32>,
     /// A stunt the line passed off or didn't (topic 4.9).
@@ -5374,7 +5414,7 @@ impl<'a> Sim<'a> {
         // catch he hasn't tucked away yet comes out more easily.
         let carry_typ =
             super::synthetic::typical_starter(self.level, crate::positions::Position::RB, Attr::BallSecurity);
-        let rain = (if self.cond.rain || self.cond.snow { 1.35 } else { 1.0 }) * (1.0 + 0.3 * self.cond.cold_unused);
+        let rain = self.cond.wet_times(1.35) * (1.0 + 0.3 * self.cond.cold_unused);
         // Going for the strip (tendencies): the punch-out.
         let strip = (1.0 + 1.15 * self.lean(i, Tend::Strip)).max(0.1);
         // Both men in the hit can be hurt (engine gaps item 1), before the

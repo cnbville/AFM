@@ -1558,6 +1558,50 @@ pub fn seat_fixtures(w: &World) -> Vec<(Date, usize, usize)> {
     out
 }
 
+/// One playoff round your club in another league still has ahead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatRound {
+    pub date: Date,
+    /// The title game by its own name, else the round's.
+    pub name: String,
+    /// The other club, once your game is set.
+    pub opp: Option<usize>,
+}
+
+/// The playoff rounds your club can still play this season, the round it is
+/// in first: with the club it meets once that is set, without one while it
+/// still has to get there. Empty once it is out of them, and in a league
+/// without playoffs.
+pub fn seat_rounds(w: &World) -> Vec<SeatRound> {
+    let Some((fr, li, f)) = seat_league(w) else { return Vec::new() };
+    let live = &w.others.live[li];
+    let total = match f.playoff {
+        Playoff::None => 0,
+        Playoff::Cfl => 3,
+        Playoff::PerDiv => 2,
+        Playoff::Top(n) => (n as usize).next_power_of_two().trailing_zeros() as usize,
+    };
+    if total == 0 || f.stop_after.is_some() || !plays_on(w, fr) {
+        return Vec::new();
+    }
+    let (reg, wk) = (live.weeks.len(), live.week as usize);
+    let me = fr as u16;
+    let set = if wk >= reg { next_pairs(live, &f) } else { Vec::new() };
+    (wk.max(reg)..reg + total)
+        .map(|k| {
+            let left = reg + total - k;
+            let name = if left == 1 {
+                f.title.to_string()
+            } else {
+                format!("the playoffs' {}", crate::world::postseason::round_word(left, total))
+            };
+            let game = set.iter().find(|&&(h, a)| k == wk && (h == me || a == me));
+            let opp = game.map(|&(h, a)| if h == me { a as usize } else { h as usize });
+            SeatRound { date: f.start.add(7 * k as i32), name, opp }
+        })
+        .collect()
+}
+
 /// The teams your club may still meet: the rest of its schedule, and in
 /// the playoffs every team still alive.
 pub fn seat_opponents(w: &World) -> Vec<usize> {
@@ -1618,6 +1662,7 @@ pub(crate) fn seat_setup(w: &World) -> Option<crate::world::live_seat::SeatSetup
     setup.cold_unused = v.cold_unused;
     let params = crate::game::live::Params::of(&setup);
     Some(crate::world::live_seat::SeatSetup {
+        begun: None,
         level: crate::calendar::Level::Other,
         teams: [h as usize, a as usize],
         names: [name(h as usize, year).to_string(), name(a as usize, year).to_string()],

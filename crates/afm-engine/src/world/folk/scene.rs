@@ -366,7 +366,8 @@ pub const LIMIT: usize = 400;
 /// (the promise design's section 3, proposed, not confirmed): what he gets,
 /// by when, on what condition and against whom. Labels, not sizes: the game
 /// decides what each means and what keeping it takes.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct PromiseRead {
     /// "start", "role", "touches", "ahead_of", "position", "place",
     /// "contract", "stay".
@@ -1111,16 +1112,23 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
     Ok(s)
 }
 
+/// Takes a meeting's line off the calendar: it moved, or it won't be held.
+pub(crate) fn off_calendar(w: &mut World, s: &Scene) {
+    let text = cal_text(s);
+    // A line posted after midnight Eastern is filed under the next date.
+    for (_, list) in w.calendar.events.range_mut(s.date..=s.date.add(1)) {
+        list.retain(|e| !(e.rule == CAL_RULE && e.text == text));
+    }
+}
+
 /// Moves a meeting that waits to another day and hour, its calendar line
 /// with it (the portal's opening day, `portal_day`). Its letter keeps the
 /// day it was written for.
 pub(crate) fn reschedule(w: &mut World, id: u32, date: Date, minute: Option<u16>) {
     let Some(k) = w.folk.scenes.iter().position(|s| s.id == id && !s.done) else { return };
-    let text = cal_text(&w.folk.scenes[k]);
-    let from = w.folk.scenes[k].date;
-    for (_, list) in w.calendar.events.range_mut(from..=from.add(1)) {
-        list.retain(|e| !(e.rule == CAL_RULE && e.text == text));
-    }
+    let was = w.folk.scenes[k].clone();
+    let text = cal_text(&was);
+    off_calendar(w, &was);
     let s = &mut w.folk.scenes[k];
     s.date = date;
     s.minute = minute;

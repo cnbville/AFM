@@ -12,7 +12,9 @@ use super::groups;
 use super::guess::{self, Guess};
 use super::option::Mix;
 use super::playbook::*;
-use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
+use super::roster::{
+    Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Prep, SheetCall, Shell, Staff,
+};
 use super::standing::Standing;
 use super::tables::{self, Clock};
 use super::win_chance::{Params, State, fourth_ends};
@@ -46,7 +48,7 @@ pub struct Film {
 
 /// An array saved before its list grew (run concepts, lane OP1) reads as it
 /// was, with nothing yet at the new places.
-fn padded<'de, D, T, const N: usize>(d: D) -> Result<[T; N], D::Error>
+pub(crate) fn padded<'de, D, T, const N: usize>(d: D) -> Result<[T; N], D::Error>
 where
     D: serde::Deserializer<'de>,
     T: serde::Deserialize<'de> + Copy + Default,
@@ -213,9 +215,9 @@ pub struct Plan {
     /// each 0-1 by how sure the staff is.
     pub vs: VsHabits,
     /// Your answer to each of their personnel groups (update 2, G16): 11,
-    /// 12, 10 and 21.
-    #[serde(default)]
-    pub answers: [Answer; 4],
+    /// 12, 10, 21 and the flexbone (option offense lane OP3).
+    #[serde(default, deserialize_with = "padded")]
+    pub answers: [Answer; ANSWERS],
     /// Moves an "if this, then that" line made during the game (G20): a
     /// safety down in the box, and how much more to run.
     #[serde(default)]
@@ -267,6 +269,9 @@ pub struct Answer {
     pub rush: Option<f32>,
 }
 
+/// The personnel groups you can answer.
+pub const ANSWERS: usize = 5;
+
 /// The slot of a personnel group among the answers.
 pub fn answer_slot(p: Personnel) -> Option<usize> {
     match p {
@@ -274,6 +279,7 @@ pub fn answer_slot(p: Personnel) -> Option<usize> {
         Personnel::P12 => Some(1),
         Personnel::P10 => Some(2),
         Personnel::P21 => Some(3),
+        Personnel::Flex => Some(4),
         _ => None,
     }
 }
@@ -594,6 +600,15 @@ pub struct Situation {
     /// lean by down (`RED_ZONE_PASS`) passes it by (lane EG6).
     #[serde(default)]
     pub trying: bool,
+    /// How many yards farther than the level's typical kicker his own kicks
+    /// from today (`Game::kick_reach`), for a one-score game's last drive.
+    #[serde(default)]
+    pub kick_reach: f64,
+    /// A field goal wins the game, the ball is in his kicker's range and
+    /// the offense plays for the kick (`Game::plays_for_kick`): it runs the
+    /// clock down instead of hurrying.
+    #[serde(default)]
+    pub for_kick: bool,
 }
 
 /// The two teams and the level in a fourth-down sum (engine gaps item 20):
@@ -726,13 +741,18 @@ impl Situation {
     /// 3:00 and go no-huddle about one snap in ten, and down two scores
     /// 82-90% and 40% from 5:00 (nflverse 2021-25).
     pub fn hurry(&self) -> bool {
-        if self.ease >= 0.5 || self.concede {
+        if self.ease >= 0.5 || self.concede || self.for_kick {
             return false;
         }
         let scores = (-self.score_diff + 7).div_euclid(8);
         (self.half_left <= 120.0 && self.score_diff <= 0 && self.quarter >= 4)
             || (self.quarter >= 4 && self.score_diff < 0 && self.half_left <= 120.0 + HURRY_SCORE * (scores - 1) as f64)
             || (self.quarter == 2 && self.half_left <= 120.0 && self.half_go)
+    }
+    /// Where the ball is for a last drive's calls: the yards to go to the end
+    /// zone less what his kicker's leg has on the level's typical one.
+    pub fn kick_spot(&self) -> f64 {
+        self.yardline_100 - self.kick_reach
     }
     /// The pressure a caller feels (topic 6.5): behind in the second half.
     pub fn pressure(&self) -> f64 {
@@ -876,10 +896,10 @@ pub fn qb_designed(rc: RunConcept) -> bool {
 pub const PERSONNEL_LEAN: f64 = 0.8;
 
 /// The designed plays on a team's sheets, dry and wet, first eight.
-pub fn sheet_designs(prep: &super::roster::Prep) -> [Option<(u16, Personnel, Backfield, Set)>; 8] {
+pub fn sheet_designs(prep: &Prep) -> [Option<(u16, Personnel, Backfield, Set)>; 8] {
     let mut out: [Option<(u16, Personnel, Backfield, Set)>; 8] = [None; 8];
     let mut n = 0;
-    for &(p, b, set, kind) in prep.sheet.iter().chain(&prep.wet).flat_map(|x| &x.1) {
+    for &SheetCall(p, b, set, kind, _) in prep.sheet.iter().chain(&prep.wet).flat_map(|x| &x.1) {
         if let PlayKind::Pass(i) = kind
             && i >= PASS_CONCEPTS.len()
             && n < out.len()
@@ -1209,6 +1229,13 @@ pub(super) fn league_pass(sit: &Situation) -> f64 {
         return TRY_PASS;
     }
     let p = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, sit.college);
+    // A one-score game's last five minutes: what a field goal does and where
+    // the ball is decide it as much as the clock (the red zone's lean is in
+    // the same fit).
+    if sit.quarter == 4 && (-8..=0).contains(&sit.score_diff) && sit.game_left <= 300.0 {
+        let lean = tables::last_drive_pass(sit.score_diff, sit.game_left, sit.kick_spot(), sit.college);
+        return lean_odds(clamp(p, 0.01, 0.99), lean);
+    }
     // The short field (lane EG6): inside the 20 real offenses run more than
     // the table's down, distance, score and clock say, most on first down.
     if sit.yardline_100 > 20.0 {
@@ -1289,9 +1316,13 @@ fn tell_of(c: &Caller) -> f64 {
 }
 
 /// The group the call leans to: the head coach's personnel identity
-/// (update 2, G2), else the one your word needs.
+/// (update 2, G2), else the one your word needs. The flexbone is the
+/// option's: asked for of another offense, it waits until the option is in.
 fn wanted(staff: &Staff, ctx: &OffCtx) -> Option<(Personnel, f64)> {
-    staff.guide.personnel.pull().or(ctx.lean.personnel.map(|p| (p, PERSONNEL_LEAN)))
+    let asked = staff.guide.personnel.pull();
+    asked
+        .filter(|x| x.0 != Personnel::Flex || staff.off_scheme == OffScheme::Option)
+        .or(ctx.lean.personnel.map(|p| (p, PERSONNEL_LEAN)))
 }
 
 /// His chance of lining up in the gun or the pistol from it: the scheme's
@@ -1467,6 +1498,7 @@ fn call_why(staff: &Staff, mem: &Memory, sit: &Situation, call: &OffCall) -> &'s
     let cover_two = mem.two_high();
     let blitz = mem.rate(mem.blitzes);
     match call.kind {
+        PlayKind::Run(_) if sit.for_kick => "a field goal wins it from here: keep the ball safe and the clock moving",
         PlayKind::Run(_) if cover_two > 0.55 => "they keep two safeties deep, so the box is light",
         PlayKind::Run(_) if sit.down == 1 => "first down: stay ahead of the chains",
         PlayKind::Run(_) => "our run game is the call here",
@@ -1887,6 +1919,17 @@ fn option_set(p: Personnel) -> u8 {
         Personnel::Flex => 2,
         p if p.roles().iter().any(|r| matches!(r, ORole::FB | ORole::Slot)) => 1,
         _ => 0,
+    }
+}
+
+/// Whether a group can run it: the triple option needs a pitch man beside
+/// the diving back, the rocket toss a slotback to run it. Every other run
+/// goes from any group.
+pub fn run_fits(p: Personnel, rc: RunConcept) -> bool {
+    match rc {
+        RunConcept::TripleOption => option_set(p) > 0,
+        RunConcept::RocketToss => p.roles().contains(&ORole::Slot),
+        _ => true,
     }
 }
 

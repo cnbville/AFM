@@ -453,7 +453,7 @@ pub(crate) fn free_night(w: &World, d: Date) -> bool {
 }
 
 /// A night on the road: your recruiting day that goes on to the next day or
-/// flies, a trip of yours to a game, a pro day or a workout, the combine
+/// flies, a trip of yours to a game, a pro day, a workout or a college, the combine
 /// week, the team camp you took your high school to.
 fn road(w: &World, d: Date, level: Level, me: usize) -> bool {
     let wk = &w.ground.week;
@@ -476,7 +476,7 @@ fn road(w: &World, d: Date, level: Level, me: usize) -> bool {
     });
     let combine = level == Level::Nfl && d >= w.dates.combine_start && d < w.dates.combine_end;
     let camp = w.scouting.film.there.team_camps.iter().any(|x| x.0 == d);
-    trip || combine || camp
+    trip || combine || camp || level == Level::Nfl && crate::world::scouting::schools::away(w, d)
 }
 
 /// The week's hours in the building as you work it: your work level, the
@@ -721,6 +721,14 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
     let plan = night_of(w, d, &Days::of(w));
     if let Some(c) = w.career.as_mut() {
         c.life.plan = Some((d, plan.0, plan.1));
+    }
+}
+
+/// Your job changed today: the night the morning planned was the old job's
+/// (or a man's between jobs), so tonight is read again.
+pub(crate) fn job_changed(w: &mut World) {
+    if let Some(c) = w.career.as_mut() {
+        c.life.plan = None;
     }
 }
 

@@ -35,6 +35,7 @@ pub mod place;
 pub(crate) mod review;
 pub mod roads;
 pub mod side_read;
+pub mod teachers;
 pub(crate) mod trees;
 pub(crate) mod trust;
 
@@ -672,6 +673,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     super::folk::bonds::coach_left(w, coach, job.employer);
     if market::is_you(w, coach) {
         market::left(w, why, Some(job));
+    } else {
+        market::mate_left(w, coach, job);
     }
     // A fired head coach of the world's weighs a year off (`roads`).
     if why.starts_with("fired") && job.role == Role::HeadCoach {
@@ -3044,6 +3047,17 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
     if interim::hs_call(w, c, s, openings) {
         return;
     }
+    // He decides first: a teacher can retire on his pension, move into
+    // administration or go back to teaching (`staff/teachers.rs`).
+    if let Some(job) = w.coaches[c].job
+        && let Some(why) = teachers::leaves(w, c, s, job)
+    {
+        leave(w, c, why);
+        teachers::after(w, c, why);
+        let prestige = employer_prestige(w, Employer::HighSchool(s));
+        openings.push(Opening { employer: Employer::HighSchool(s), role: Role::HeadCoach, prestige });
+        return;
+    }
     // The season against the school's bar (lane PB2, `staff/review.rs`),
     // with the stories around him in season shares.
     let Some(job) = w.coaches[c].job else { return };
@@ -4918,6 +4932,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
     };
     let free: Vec<usize> = live(w)
         .filter(|c| c.job.is_none() && !c.retired && c.age < 66 && !c.history.is_empty())
+        .filter(|c| !roads::sitting_out(w, c.id))
         .filter(|c| {
             hs_state.is_none()
                 || (!c.history.iter().any(|s| {
@@ -5100,9 +5115,7 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
                 0.0,
                 1.0,
             );
-            let fan_target =
-                clamp(0.4 * p.tradition + 0.4 * p.recent + 0.2 * (p.crowd_seats() as f64 / 110_000.0).sqrt(), 0.0, 1.0);
-            p.fans = 0.93 * p.fans + 0.07 * fan_target;
+            p.fans = 0.93 * p.fans + 0.07 * program::crowd_drawn(p);
             let nil_share = clamp((p.collective.boosters() / 25.0e6).sqrt(), 0.0, 1.0);
             let fac_target = clamp(scale * (0.3 + 0.4 * p.fans) + 0.3 * nil_share, 0.0, 1.0);
             // Facilities move in steps (note 15C): buildings age a little each
@@ -6154,13 +6167,16 @@ pub(crate) fn hs_staff_year(w: &mut World) {
             if new_head && u < 0.5 {
                 leave(w, slot, "let go by the new head coach");
             } else if u > 1.0 - 1.0 / 12.0 {
+                // He teaches; he isn't another school's man this spring.
                 leave(w, slot, "stepped away");
+                teachers::after(w, slot, "stepped away");
             }
         }
     }
     // Who's out of work, by state, for the head coaches to call.
     let mut free: HashMap<usize, Vec<usize>> = HashMap::new();
-    for c in live(w).filter(|c| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62) {
+    let looking = |c: &&Coach| c.job.is_none() && c.junior_now().is_none() && !c.retired && c.age < 62;
+    for c in live(w).filter(looking).filter(|c| !roads::sitting_out(w, c.id)) {
         let last = c.history.last();
         let fits = last.is_some_and(|l| match l.employer {
             Employer::HighSchool(_) => true,

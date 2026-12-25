@@ -218,7 +218,7 @@ pub fn case(w: &World, p: usize, c: &str, year: i32) -> Option<Case> {
 }
 
 /// Whether a league is a power league this season.
-fn power(c: &str, year: i32) -> bool {
+pub(crate) fn power(c: &str, year: i32) -> bool {
     tier_name_power(c) || (matches!(c, "Pac-12" | "Pac-10") && year <= 2023)
 }
 
@@ -269,6 +269,16 @@ fn yes_chance(w: &World, p: usize, c: &str, year: i32) -> f64 {
     0.0
 }
 
+/// Whether a league has lost a member: one that left with this football
+/// year, or one that has said it will leave with the next.
+pub(crate) fn lost_one(w: &World, c: &str, year: i32) -> bool {
+    let leaving = w.realign.iter().any(|r| r.1 != c && w.programs[r.0].conference == c);
+    let left = w.programs.iter().any(|p| {
+        p.conference != c && p.seasons.last().is_some_and(|s| s.year == year - 1 && s.conference.as_deref() == Some(c))
+    });
+    leaving || left
+}
+
 /// Why a league shops this summer, as its chance: under eight, a member
 /// lost, its deal up soon, or none.
 fn shop_chance(w: &World, c: &str, year: i32, until: i32) -> f64 {
@@ -276,11 +286,7 @@ fn shop_chance(w: &World, c: &str, year: i32, until: i32) -> f64 {
     if n < 8 {
         return SHOP_REBUILD;
     }
-    let leaving = w.realign.iter().any(|r| r.1 != c && w.programs[r.0].conference == c);
-    let left = w.programs.iter().any(|p| {
-        p.conference != c && p.seasons.last().is_some_and(|s| s.year == year - 1 && s.conference.as_deref() == Some(c))
-    });
-    if leaving || left {
+    if lost_one(w, c, year) {
         SHOP_LOST
     } else if until - year <= 2 {
         SHOP_DEAL
@@ -371,7 +377,14 @@ fn name_key(c: &str) -> u64 {
 }
 
 /// Whether a league's members would vote a school in if it shopped now
-/// (the brand page's read).
+/// (the brand page's read). A league outside the power four that has its
+/// eight members reads an FCS school as `lower::levels::to_fbs` does.
 pub fn would_invite(w: &World, p: usize, c: &str) -> bool {
+    use crate::world::lower::levels;
+    let full = !power(c, w.year) && roster(w, c, w.year).len() >= 8;
+    if full && w.programs[p].division == Division::FCS {
+        return levels::could_step(&w.programs[p], w.year)
+            && case(w, p, c, w.year).is_some_and(|x| x.read >= levels::STEP_BAR);
+    }
     case(w, p, c, w.year).is_some_and(|x| x.invited())
 }

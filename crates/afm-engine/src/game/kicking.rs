@@ -179,7 +179,8 @@ const MISHIT: f64 = 0.039;
 /// High snaps in the wet (individual practice): in rain or snow the
 /// snapper's skill reads the flaw lower (five rating points a step).
 fn wet_snaps(snapper: &GamePlayer, cond: &Conditions, level: Level) -> f64 {
-    if cond.rain || cond.snow { snapper.craft_vs(crate::craft::Craft::WetSnaps, level, 0.0) / 5.0 } else { 0.0 }
+    let wet = cond.wet();
+    if wet > 0.0 { wet * snapper.craft_vs(crate::craft::Craft::WetSnaps, level, 0.0) / 5.0 } else { 0.0 }
 }
 
 /// A kicker's accuracy on a field goal of this distance: short kick
@@ -197,7 +198,15 @@ pub fn fg_accuracy(kicker: &GamePlayer, distance: f64) -> f64 {
 /// kick rolls about it (3 yards either way at one standard deviation), and
 /// his staff reads his range from it (engine gaps item 14).
 pub fn fg_reach(kicker: &GamePlayer, cond: &Conditions, along: f64) -> f64 {
-    leg(kicker, Attr::KickPower, 40.0, 0.3, cond, along)
+    leg(kicker, Attr::KickPower, PLACE_REACH.0, PLACE_REACH.1, cond, along)
+}
+
+/// A place kick's reach: yards without a leg, and a point of Kick Power.
+const PLACE_REACH: (f64, f64) = (40.0, 0.3);
+
+/// The reach of a leg of this Kick Power on a plain day.
+pub fn plain_reach(power: f64) -> f64 {
+    PLACE_REACH.0 + PLACE_REACH.1 * power
 }
 
 /// A place kick's miss spread in degrees before the snap (engine gaps
@@ -263,10 +272,7 @@ fn leg(kicker: &GamePlayer, power: Attr, base: f64, per: f64, cond: &Conditions,
     d *= 1.0 + 0.000015 * cond.altitude;
     d *= 1.0 - 0.0018 * (55.0 - cond.temperature).max(0.0);
     d += 0.35 * cond.wind * along;
-    if cond.rain || cond.snow {
-        d *= 0.96;
-    }
-    d
+    d * cond.wet_times(0.96)
 }
 
 /// A kickoff's carry for his leg (yards in the air with the weather,

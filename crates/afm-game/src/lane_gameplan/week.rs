@@ -7,10 +7,10 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::Film;
-use afm_engine::game::calling::Answer;
+use afm_engine::game::calling::{ANSWERS, Answer};
 use afm_engine::game::flow::fg_make;
 use afm_engine::game::guide;
-use afm_engine::game::playbook::{Personnel, SET_COUNT};
+use afm_engine::game::playbook::{LOOK_GROUPS, Personnel, SET_COUNT};
 use afm_engine::game::roster::{CHECKS, IFS};
 use afm_engine::game::week::Part;
 use afm_engine::positions::Position;
@@ -29,14 +29,13 @@ use crate::views::{date_text, person_index};
 /// The snap-limit rows shown before "more on load management" (proposed,
 /// not confirmed).
 const LIMIT_ROWS: usize = 8;
-const GROUPS: [Personnel; 4] = [Personnel::P11, Personnel::P12, Personnel::P10, Personnel::P21];
-const BASE_ORDER: [Personnel; 6] =
-    [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13];
+/// The groups you answer, in `answer_slot`'s order.
+const GROUPS: [Personnel; ANSWERS] = [Personnel::P11, Personnel::P12, Personnel::P10, Personnel::P21, Personnel::Flex];
 const PKG: [&str; 4] = ["staff", "base", "nickel", "dime"];
 
 /// Their offense's snaps by personnel group from the film: (snaps, runs).
 fn by_group(f: &Film, p: Personnel) -> (f64, f64) {
-    let k = BASE_ORDER.iter().position(|&x| x == p).unwrap_or(0);
+    let k = LOOK_GROUPS.iter().position(|&x| x == p).unwrap_or(0);
     let (mut n, mut r) = (0.0, 0.0);
     for (look, v) in f.look.iter().enumerate() {
         if look / (3 * SET_COUNT) == k {
@@ -97,9 +96,12 @@ pub(super) fn view(w: &World) -> Reply {
     });
     let total: f64 = GROUPS.iter().map(|&p| by_group(&film, p).0).sum::<f64>().max(1.0);
     let all: f64 = film.look.iter().map(|v| (v[0] + v[1]) as f64).sum::<f64>().max(1.0);
+    let option = crate::lane_gameday::option_week::next(w);
     let answers: Vec<Value> = GROUPS
         .iter()
         .enumerate()
+        // The flexbone only against a team that runs the option.
+        .filter(|&(_, &p)| p != Personnel::Flex || !option.is_null())
         .map(|(k, &p)| {
             let (n, r) = by_group(&film, p);
             let a: Answer = if this { wk.answers[k] } else { Answer::default() };
@@ -293,6 +295,7 @@ pub(super) fn view(w: &World) -> Reply {
         "week_rules": rules_json(&w.gameday.rules_for(next.date)),
         "rules_changed": matches!(w.gameday.week_rules, Some((dd, _)) if dd == next.date),
         "sheet": { "drafted": d.is_some(), "waiting": waiting },
+        "option": option,
     }))
 }
 

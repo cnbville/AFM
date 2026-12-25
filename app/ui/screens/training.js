@@ -1140,11 +1140,12 @@ function sheetTabHtml(x) {
   const sit = x.sheet[k.sit] || x.sheet[0];
   const add = keep("tradd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", play: x.passes[0].name });
   const playOpts = add.kind === "run" ? x.runs.map((r) => [r.name, `${trCap(r.name)} · ${r.family}`]) : add.kind === "design" ? x.designs.map((d) => [d.k, d.design.name]) : x.passes.map((p) => [p.name, `${trCap(p.name)} · ${p.family}`]);
-  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
+  const orders = add.kind === "run" && window.optionOrders(x.options, add.play);
+  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
       ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || ('<tr><td class="l" colspan="5">' + stEmpty("", "No plays on the card for this situation.") + '</td></tr>')}`, { pin: 2 })}
-      <div class="tr-addrow">${trSel("tr-add", x.personnels.map((p) => [p, p + " personnel"]), add.personnel, 'class="small" data-f="personnel"')}${trSel("tr-add", x.backfields.map((b) => [b, trCap(b)]), add.backfield, 'class="small" data-f="backfield"')}${trSel("tr-add", x.sets.map((s) => [s, trCap(s)]), add.set, 'class="small" data-f="set"')}${trSel("tr-add", [["pass", "Pass"], ["run", "Run"], ...(x.designs.length ? [["design", "Your design"]] : [])], add.kind, 'class="small" data-f="kind"')}${trSel("tr-add", playOpts, add.play, 'class="small" data-f="play"')}<button class="st-btn small primary" data-act="tr-sadd" ${sit.plays.length >= 12 ? "disabled" : ""}>Add to the card</button></div>
+      <div class="tr-addrow">${trSel("tr-add", x.personnels.map((p) => [p, p + " personnel"]), add.personnel, 'class="small" data-f="personnel"')}${trSel("tr-add", x.backfields.map((b) => [b, trCap(b)]), add.backfield, 'class="small" data-f="backfield"')}${trSel("tr-add", x.sets.map((s) => [s, trCap(s)]), add.set, 'class="small" data-f="set"')}${trSel("tr-add", [["pass", "Pass"], ["run", "Run"], ...(x.designs.length ? [["design", "Your design"]] : [])], add.kind, 'class="small" data-f="kind"')}${trSel("tr-add", playOpts, add.play, 'class="small" data-f="play"')}${orders ? trSel("tr-add", orders, add.order || "", 'class="small" data-f="order"') : ""}<button class="st-btn small primary" data-act="tr-sadd" ${sit.plays.length >= 12 ? "disabled" : ""}>Add to the card</button></div>
       <p class="sub">${trPlural(x.on_sheet, "play")} on the card. Plays from the playbook are known; reps on the card sharpen them. A play you drew stays off the card in games until your players know it about a third of the way.</p></div></div></div>`;
 }
 function bookTabHtml(x) {
@@ -1267,7 +1268,7 @@ async function squadDraft(x) {
   x.draft = { committee: adv.committee, limit: adv.limit, sent: adv.sent, deadline: o.deadline };
   x.rows = x.rows.map((r) => {
     const d = out.get(r.id) || {}, j = jr.get(r.id);
-    return { ...r, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", advisory: d.advisory || (j && j.grade) || null, invites: d.invites || [], junior: !!j, sent: !!(j && j.sent), talk: j ? j.talk : null };
+    return { ...r, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", workout: d.workout || null, advisory: d.advisory || (j && j.grade) || null, invites: d.invites || [], junior: !!j, sent: !!(j && j.sent), talk: j ? j.talk : null };
   });
   // Declared, drafted and undrafted players have left the roster: the
   // outlook still lists them, after the squad.
@@ -1276,7 +1277,7 @@ async function squadDraft(x) {
   const unit = (p) => (/^(K|P|LS)$/.test(p) ? "ST" : /^(QB|RB|WR|TE|OT|IOL)$/.test(p) ? "OFF" : "DEF");
   for (const d of o.rows) {
     if (have.has(d.id)) continue;
-    x.rows.push({ id: d.id, name: d.name, pos: d.pos, class: d.class || "", group: unit(d.pos), ovr: d.read, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", advisory: d.advisory || null, invites: d.invites || [], junior: false, sent: false, talk: null });
+    x.rows.push({ id: d.id, name: d.name, pos: d.pos, class: d.class || "", group: unit(d.pos), ovr: d.read, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", workout: d.workout || null, advisory: d.advisory || null, invites: d.invites || [], junior: false, sent: false, talk: null });
   }
 }
 function squadCalls(r, x) {
@@ -1326,7 +1327,7 @@ function squadCols(view, x) {
     Draft: x.draft
       ? [name, pos, cls,
           { k: "d_status", t: "Draft status", l: true, v: (r) => r.d_group, f: (r) => (r.d_status ? esc(r.d_status) : '<span class="muted">Not eligible yet</span>') },
-          { k: "outlook", t: "Outlook", l: true, tip: "Where he'd go, in the committee's or the scouts' words", f: (r) => (r.outlook ? `<b class="${/Round 1/.test(r.outlook) ? "gold" : ""}">${esc(r.outlook)}</b>${r.medical ? ` <small class="muted" title="${esc(r.medical)}">Medical worry</small>` : ""}` : '<span class="muted">-</span>') },
+          { k: "outlook", t: "Outlook", l: true, tip: "Where he'd go, in the committee's or the scouts' words", f: (r) => (r.outlook ? `<b class="${/Round 1/.test(r.outlook) ? "gold" : ""}">${esc(r.outlook)}</b>${r.workout ? ` <small class="muted" title="${esc(r.workout.said)}">${r.workout.up ? "Up" : "Down"} after his workout</small>` : ""}${r.medical ? ` <small class="muted" title="${esc(r.medical)}">Medical worry</small>` : ""}` : '<span class="muted">-</span>') },
           { k: "scouts", t: "NFL scouts", l: true, tip: "What the NFL scouts who came through say", f: (r) => (r.scouts ? esc(r.scouts) : '<span class="muted">-</span>') },
           { k: "advisory", t: "Advisory", l: true, tip: "The NFL's advisory committee grade, sent to your school", f: (r) => (r.advisory ? `<b>${esc(r.advisory)}</b>` : '<span class="muted">-</span>') },
           { k: "invites", t: "Invites", l: true, wrap: true, tip: "All-star games and the combine", v: (r) => r.invites.join(", "), f: (r) => (r.invites.length ? r.invites.map((i) => `<span class="tag ${/^Turned/.test(i) ? "soft" : "gold"}">${esc(i)}</span>`).join(" ") : '<span class="muted">-</span>') },
@@ -1494,7 +1495,7 @@ function trDays() {
   return { draft: TR.week, tpl: null };
 }
 async function trSaveSheet(k, plays) {
-  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play })) });
+  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "" })) });
   if (r) trRedraw();
 }
 const trDesignRedraw = trRedraw;
@@ -1821,6 +1822,12 @@ document.addEventListener("change", async (ev) => {
       if (d.f === "kind") {
         const x = TR.plans;
         add.play = el.value === "run" ? x.runs[0].name : el.value === "design" ? (x.designs[0] ? x.designs[0].k : "") : x.passes[0].name;
+      }
+      // The option needs its men, and a new play starts on his own read.
+      if (["kind", "play", "personnel"].includes(d.f)) {
+        const x = TR.plans;
+        if (add.kind === "run") Object.assign(add, window.optionFit(x.options, x.runs.map((r) => r.name), add, d.f === "personnel"));
+        add.order = "";
         trRedraw();
       }
       break;

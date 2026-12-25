@@ -3053,7 +3053,8 @@ pub fn promise_parts(w: &World, s: &Scene, kind: &str) -> Option<(pledge::Kind, 
     Some((k, pledge::parts(w, k, t.i, t.j, t.ear)))
 }
 
-fn hs_kind(kind: &str) -> Option<pledge::Kind> {
+/// The high school promise a typed kind is, if it is one.
+pub(crate) fn hs_kind(kind: &str) -> Option<pledge::Kind> {
     Some(match kind {
         "start" | "ahead_of" => pledge::Kind::Start,
         "role" | "touches" | "place" => pledge::Kind::Role,

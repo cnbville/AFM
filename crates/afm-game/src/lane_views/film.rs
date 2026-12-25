@@ -23,6 +23,8 @@ use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::geom::WIDTH;
+use afm_engine::game::option::{Duty, OptionRead, ReadMan};
+use afm_engine::game::playbook::{self, RunConcept};
 use afm_engine::game::pose::{Act, BallMode, NONE, Pose};
 use afm_engine::game::sim::Frame;
 use afm_engine::game::stats::{self, GameStats, KICK_PUNT_FLAG, PlayRecord, PlayType};
@@ -397,6 +399,8 @@ impl Film {
                     "why": with_names(&r.why, |id| self.bodies.get(&id).map(|b| b.name.clone())),
                     "call": r.call,
                     "defcall": r.defense_call,
+                    // The option as he read it (option offense lane OP3).
+                    "read": r.option.as_ref().map(|o| o.words(name)),
                     "personnel": r.personnel,
                     "score": r.score,
                     "film": true,
@@ -523,7 +527,8 @@ impl Film {
         } else {
             &[RB, WR, WR, TE, TE, LB, LB, S, CB, RB, LB]
         };
-        let cover = unit(kt, &r.on_field[0], cover_want);
+        let cover: Vec<(u32, Position)> =
+            unit(kt, &r.on_field[0], cover_want).into_iter().map(|(id, pos)| (id, kick_job(r, id, pos))).collect();
         let ret = unit(1 - kt, &r.on_field[1], ret_want);
         let is = |p: Position, list: &[Position]| list.contains(&p);
         // Where the kick goes and how long it hangs.
@@ -1061,11 +1066,9 @@ impl Film {
         cover.sort_by(|&a, &b| first.players[a].2.total_cmp(&first.players[b].2));
         ret.sort_by(|&a, &b| first.players[a].2.total_cmp(&first.players[b].2));
         let mut start = vec![(0.0f64, 0.0f64); n];
-        let kicker = cover
-            .iter()
-            .copied()
-            .find(|&i| self.bodies.get(&ids[i]).is_some_and(|b| matches!(b.pos, Position::K | Position::P)));
-        let snapper = cover.iter().copied().find(|&i| self.bodies.get(&ids[i]).is_some_and(|b| b.pos == Position::LS));
+        let on = |i: usize| self.bodies.get(&ids[i]).map(|b| kick_job(r, ids[i], b.pos));
+        let kicker = cover.iter().copied().find(|&i| matches!(on(i), Some(Position::K | Position::P)));
+        let snapper = cover.iter().copied().find(|&i| on(i) == Some(Position::LS));
         let line_x = if nfl_kick {
             40.0
         } else if punt {
@@ -1246,7 +1249,10 @@ impl Film {
         } else {
             &[DT, DT, EDGE, EDGE, LB, LB, LB, CB, CB, S, S]
         };
-        let o = pick(off, &r.on_field[0], o_want);
+        let mut o = pick(off, &r.on_field[0], o_want);
+        if kick {
+            o.iter_mut().for_each(|x| x.1 = kick_job(r, x.0, x.1));
+        }
         let d = pick(def, &r.on_field[1], d_want);
         let los =
             if r.kind == PlayType::ExtraPoint { 100.0 - self.setup.rules.xp_from } else { 100.0 - r.yardline_100 };
@@ -1552,6 +1558,34 @@ impl Film {
         out
     }
 
+    /// The option on the field (option offense lane OP3): each man read, what
+    /// he took, what the quarterback did, when, and whether it was right.
+    fn option_json(&self, r: &PlayRecord, o: &OptionRead) -> Value {
+        let man = |m: &ReadMan, k: usize| {
+            json!({
+                "id": self.body_on(m.id, 1 - r.offense.min(1)),
+                "k": k,
+                "took": match m.took {
+                    Duty::Dive if o.play == RunConcept::ZoneRead => "the back",
+                    Duty::Dive => "the dive",
+                    Duty::Keeper => "the quarterback",
+                    Duty::Pitch => "the pitch",
+                },
+                "did": m.did.name(),
+                "right": m.right,
+                "t": r2(m.at as f64),
+            })
+        };
+        let first = o.first.iter().map(|m| man(m, 1));
+        let second = o.second.iter().map(|m| man(m, 2));
+        json!({
+            "order": o.order.map(|x| x.name()),
+            "went": o.went.name(),
+            "right": o.right(),
+            "reads": first.chain(second).collect::<Vec<_>>(),
+        })
+    }
+
     fn clip_json(&self, r: &PlayRecord, mut clip: Clip) -> Value {
         // Which way the clip's team attacks: home goes right in the first
         // and third quarters and in overtime, left in the second and fourth.
@@ -1636,6 +1670,7 @@ impl Film {
             },
             "flags": flags,
             "grades": grades,
+            "option": r.option.as_ref().map(|o| self.option_json(r, o)),
         })
     }
 
@@ -1823,6 +1858,27 @@ fn short(name: &str) -> String {
     words.first().map_or(String::new(), |w| w.to_uppercase())
 }
 
+/// What a man of the kicking team does on a kick: the record names who
+/// kicked, snapped and held, whatever they are listed at (most high schools
+/// have no long snapper, so a lineman does it). Another kicker, snapper or
+/// quarterback out there is one more man on the line. A record without the
+/// names keeps the listed jobs.
+fn kick_job(r: &PlayRecord, id: u32, pos: Position) -> Position {
+    let is = |who: Option<u32>| who == Some(id & !OTHER_SIDE);
+    if is(r.kicker) {
+        if r.kind == PlayType::Punt { Position::P } else { Position::K }
+    } else if is(r.snapper) {
+        Position::LS
+    } else if is(r.holder) {
+        // The holder's spot on the drawing, a punter's or a quarterback's.
+        Position::P
+    } else if r.snapper.is_some() && matches!(pos, Position::K | Position::P | Position::LS | Position::QB) {
+        Position::IOL
+    } else {
+        pos
+    }
+}
+
 /// The plays that decided the game: scores, turnovers, fourth downs, big
 /// swings in the win probability and explosive plays.
 fn key_play(r: &PlayRecord, swing: f64) -> bool {
@@ -1880,7 +1936,7 @@ fn tags(r: &PlayRecord) -> Value {
     let sets = ["doubles", "trips", "bunch", "empty", "stack", "wing", "twins", "ace", "i-form", "wishbone", "spread"];
     let set = words.iter().find(|w| sets.contains(w)).copied().unwrap_or("");
     let play = match call.split_once(", ") {
-        Some((_, p)) => p.to_string(),
+        Some((_, p)) => playbook::play_in(p).to_string(),
         None => {
             let idx = words.iter().position(|w| sets.contains(w)).map_or(words.len().min(3), |i| i + 1);
             words[idx.min(words.len())..].join(" ")
@@ -1932,6 +1988,12 @@ fn tags(r: &PlayRecord) -> Value {
         "result": result,
         "unit": unit,
         "pa": r.play_action,
+        "read": r.option.as_ref().map_or("", |o| match (o.order, o.right()) {
+            (Some(_), _) => "ordered",
+            (None, Some(true)) => "right read",
+            (None, Some(false)) => "wrong read",
+            (None, None) => "nobody to read",
+        }),
         "blitz": r.blitz,
     })
 }
@@ -2060,5 +2122,72 @@ impl Clip {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use afm_engine::game::synthetic::synthetic_league;
+    use afm_engine::player::Level;
+
+    /// Most high schools have no long snapper, so a lineman snaps for kicks.
+    /// The film used to look for a man listed at the job, and a high school
+    /// field goal started with nobody over the ball.
+    #[test]
+    fn a_high_school_kick_has_its_snapper_and_its_holder() {
+        let t = synthetic_league(Level::HS, 4, 5);
+        assert!(t.iter().flat_map(|t| &t.players).all(|p| p.position != Position::LS), "no school lists a snapper");
+        let (mut places, mut punts) = (0, 0);
+        for (h, a, seed) in [(0, 1, 5), (2, 3, 6), (0, 2, 7), (1, 3, 8)] {
+            let setup = ReplaySetup::of(&GameSetup::new(&t[h], &t[a], Level::HS, seed), None);
+            let res = setup.play(true);
+            let mut bodies = HashMap::new();
+            for (side, team) in [&setup.home, &setup.away].into_iter().enumerate() {
+                for p in &team.players {
+                    let (height, weight, arm) = (p.height, p.weight, p.arm);
+                    let (name, skin) = (format!("#{}", p.id), skin(None, p.id));
+                    bodies.insert(p.id, Body { side, num: 0, pos: p.position, name, height, weight, arm, skin });
+                }
+            }
+            let frames = res.frames.iter().enumerate().map(|(k, (n, _))| (*n, k)).collect();
+            let film = Film {
+                key: (0, [0, 1]),
+                res,
+                setup,
+                bodies,
+                mine: None,
+                level: Level::HS,
+                year: 2026,
+                frames,
+                date: Date::ymd(2026, 9, 4),
+                cal: CalLevel::HighSchool,
+                teams: [0, 1],
+                names: ["Home".into(), "Away".into()],
+                live: false,
+                practice: None,
+            };
+            let mid = WIDTH / 2.0;
+            for r in film.res.stats.plays.iter().filter(|r| !film.frames.contains_key(&r.n)) {
+                let c = film.clip_of(r);
+                let slot = |id: Option<u32>| c.ids.iter().position(|&x| Some(x) == id).expect("he is on the film");
+                match r.kind {
+                    PlayType::FieldGoal | PlayType::ExtraPoint => {
+                        places += 1;
+                        let snapper = slot(r.snapper);
+                        assert_eq!(c.frames[0].holder as usize, snapper, "the ball starts under its snapper");
+                        assert!((c.frames[0].p[snapper].1 - mid).abs() < 0.01, "over the ball");
+                        let holder = slot(r.holder) as u8;
+                        assert!(c.frames.iter().any(|f| f.holder == holder), "his holder catches the snap");
+                    }
+                    PlayType::Punt => {
+                        punts += 1;
+                        assert!((c.frames[0].p[slot(r.snapper)].1 - mid).abs() < 0.01, "over the ball");
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert!(places >= 10 && punts >= 4, "{places} place kicks and {punts} punts");
     }
 }

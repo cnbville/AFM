@@ -690,7 +690,7 @@ pub(crate) fn climb_to_gm(
 }
 
 /// The area scout who covers a region at a club.
-pub(super) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
+pub(crate) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
     let areas = scouts.iter().filter(|s| s.role == Role::Area).count().max(1) as u8;
     scouts.iter().position(|s| s.role == Role::Area && s.region == region % areas).map(|k| k as u8)
 }

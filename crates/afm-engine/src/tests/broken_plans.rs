@@ -200,7 +200,10 @@ fn what_isnt_yours_to_do_is_only_remembered() {
     assert!(w.folk.plans.iter().all(|x| x.what.is_none()));
     w.today = w.today.add(30);
     morning(&mut w);
-    assert!(plans::on_his_mind(&w, him).iter().any(|x| x.words == "blitz a lot more"), "he remembers it");
+    assert!(
+        plans::on_his_mind(&w, PromiseTo::Player(him)).iter().any(|x| x.words == "blitz a lot more"),
+        "he remembers it"
+    );
     assert_eq!(w.people[i].trust, 0.6);
     // A year on, it's gone.
     w.today = w.today.add(400);
@@ -281,4 +284,204 @@ fn a_plan_stays_with_the_job_you_told_it_at_and_in_the_save() {
     assert_eq!(format!("{back:?}"), format!("{:?}", w.folk.plans));
     plans::job_lost(&mut w);
     assert_eq!((end(&w, k), w.people[i].trust), (Some(End::Closed), 0.6));
+}
+
+/// A number you planned for him goes on your game plan like a promised one
+/// (`usage::keep` read the promises only, so your staff broke your plan and
+/// he blamed you), from the day it starts until it ends.
+#[test]
+fn your_staff_keeps_the_snaps_you_planned() {
+    use crate::game::roster::{Counted, Quota};
+    use crate::world::folk::usage::{self, Usage, What};
+    let term = Usage { what: What::Snaps, n: 30.0, ..Usage::default() };
+    let x = |by: &str| {
+        let mut x = plan("usage", by);
+        x.read.usage = Some(term);
+        x
+    };
+    let (mut w, p, _, him, other, k) = told(&x(""));
+    let his = Quota { id: him, what: Counted::Snaps, n: 30.0, share: false, most: false };
+    assert_eq!(usage::keep(&w).counts, vec![his]);
+    // Behind on it, your staff says so before the next game, and not that
+    // he has to be with the ones.
+    let day = w.today;
+    game(&mut w, p, day.add(5), &[(him, 6), (other, 64)], &[]);
+    w.today = day.add(9);
+    let said = usage::warnings(&w);
+    assert!(said.iter().any(|x| x.contains("behind on")) && !said.iter().any(|x| x.contains("the ones")), "{said:?}");
+    // Over, it sets nothing.
+    w.folk.plans[k].end = Some((End::Closed, w.today));
+    assert!(usage::keep(&w).counts.is_empty());
+    // Next season's isn't this season's.
+    let (w, ..) = told(&x("next_season"));
+    assert!(usage::keep(&w).counts.is_empty());
+    // More of the snaps, with no number: the share it is judged on.
+    let (mut w, _, _, him, _) = room();
+    if plans::tell(&mut w, him, Some(&plan("snaps", "")), "you'll see more snaps").is_some() {
+        let k = usage::keep(&w).counts;
+        assert!(k.len() == 1 && k[0].share && k[0].n >= 0.25, "{k:?}");
+    }
+}
+
+/// Your program's game with `of` of their dropbacks, `n` of them blitzed.
+fn blitzed(w: &mut World, p: usize, d: Date, n: usize, of: usize) {
+    use crate::game::stats::{PlayRecord, PlayType};
+    game(w, p, d, &[], &[]);
+    let plays = (0..of).map(|k| {
+        let mut r = PlayRecord::new(1, 1, 600.0, 1, PlayType::Pass);
+        r.blitz = k < n;
+        r
+    });
+    w.seat_games.last_mut().unwrap().stats.plays = plays.collect();
+}
+
+fn more_blitz() -> PlanRead {
+    use crate::world::folk::usage::{BLITZ, Usage};
+    let mut x = plan("usage", "");
+    x.read.usage = Some(Usage::style(BLITZ, true));
+    x.words = "we're going to blitz a lot more".into();
+    x
+}
+
+/// "We'll blitz more" (gap found with PR 1393: a plan for the team's
+/// football was only remembered): held against what your team had been
+/// playing, leaned on by your staff, and judged on the season's plays.
+#[test]
+fn the_football_you_planned_is_played_and_judged() {
+    use crate::world::folk::usage;
+    let before = |w: &mut World, p: usize| {
+        for n in 0..4 {
+            blitzed(w, p, w.today.add(-60 + 7 * n), 8, 40);
+        }
+    };
+    let (mut w, p, _, him, _) = room();
+    before(&mut w, p);
+    let k = plans::tell(&mut w, him, Some(&more_blitz()), "we're going to blitz a lot more").expect("he counts on it");
+    let u = w.folk.plans[k].what.as_ref().unwrap().terms.usage.unwrap();
+    assert!((u.n - 0.225).abs() < 1e-3, "half a step past the 20% they played: {}", u.n);
+    let push = usage::styles(&w)[0];
+    assert!(push > 0.05, "{push}");
+    // A linebacker holds you to the defense, not to the offense's football.
+    let mut run = more_blitz();
+    run.read.usage = Some(usage::Usage::style(usage::RUN, true));
+    assert!(!plans::counts(&w, him, &run));
+    // The games fall short: your staff pushes harder, and he sees it.
+    let made = w.today;
+    blitzed(&mut w, p, made.add(5), 8, 40);
+    w.today = made.add(6);
+    assert!(usage::styles(&w)[0] > push);
+    assert_eq!(plans::state(&w, &w.folk.plans[k]), Some(crate::world::folk::promise::State::Behind));
+    // Over the season: never done, and done.
+    let season = |n: usize| {
+        let (mut w, p, i, him, _) = room();
+        before(&mut w, p);
+        let k = plans::tell(&mut w, him, Some(&more_blitz()), "we're going to blitz a lot more").unwrap();
+        let made = w.today;
+        blitzed(&mut w, p, made.add(5), 8, 40);
+        for g in 1..5 {
+            blitzed(&mut w, p, made.add(5 + 7 * g), n, 40);
+        }
+        judge(&mut w, k);
+        (end(&w, k), w.people[i].trust)
+    };
+    let (short, done) = (season(8), season(13));
+    assert_eq!((short.0, done.0), (Some(End::Broken), Some(End::Done)));
+    assert!(short.1 < 0.6 && done.1 == 0.6, "{short:?} {done:?}");
+    // No game since: nothing to judge.
+    let (mut none, p, i, him, _) = room();
+    before(&mut none, p);
+    let k = plans::tell(&mut none, him, Some(&more_blitz()), "we'll blitz more").unwrap();
+    judge(&mut none, k);
+    assert_eq!((end(&none, k), none.people[i].trust), (Some(End::Closed), 0.6));
+}
+
+/// Told to a room, each man it is about counts on it, for less, and you
+/// hear of it once.
+#[test]
+fn a_plan_told_to_a_room_is_every_mans_in_it() {
+    use crate::world::folk::persona::Them;
+    let fail = |w: &mut World, p: usize, k: usize| {
+        let made = w.today;
+        for n in 0..4 {
+            blitzed(w, p, made.add(5 + 7 * n), 2, 40);
+        }
+        judge(w, k);
+    };
+    let (mut w, p, i, him, other) = room();
+    let men = [Them::Player(him), Them::Player(other)];
+    assert_eq!(plans::tell_room(&mut w, &men, &more_blitz()), 2);
+    // Nobody's in particular is nobody's.
+    assert_eq!(plans::tell_room(&mut w, &men, &plan("start", "")), 0);
+    let notes = w.folk.log.len();
+    fail(&mut w, p, 0);
+    assert!(blamed(&w, him) && blamed(&w, other));
+    let said: Vec<&str> = w.folk.log[notes..].iter().map(|x| x.text.as_str()).filter(|x| x.contains("plan")).collect();
+    assert!(said.len() == 1 && said[0].contains("2 of your men"), "{said:?}");
+    let (mut alone, p, j, him, _) = room();
+    plans::tell(&mut alone, him, Some(&more_blitz()), "we'll blitz more").unwrap();
+    fail(&mut alone, p, 0);
+    assert!(0.6 - alone.people[j].trust > 0.6 - w.people[i].trust, "said to him alone, it costs more");
+    // One man named in front of the rest: his own.
+    let (mut one, ..) = room();
+    assert_eq!(plans::tell_room(&mut one, &men[..1], &plan("start", "")), 1);
+    assert!(!one.folk.plans[0].room);
+}
+
+/// What you tell a recruit is held from the day he is on your team.
+#[test]
+fn a_recruit_holds_you_to_your_plan_once_he_is_here() {
+    let away = || {
+        let (mut w, p, i, him, other) = room();
+        w.programs[p].roster.retain(|&j| j != i);
+        w.people[i].stage = Stage::HighSchool;
+        w.people[i].college = None;
+        (w, p, i, him, other)
+    };
+    let (mut w, p, i, him, other) = away();
+    let x = plan("start", "next_season");
+    let k = plans::tell_ahead(&mut w, him, &x).expect("kept");
+    assert!(plans::counts(&w, him, &x));
+    assert!(w.folk.plans[k].what.is_none());
+    // Told again it takes the older one's place.
+    let k2 = plans::tell_ahead(&mut w, him, &x).expect("kept");
+    assert_eq!((end(&w, k), end(&w, k2)), (Some(End::Closed), None));
+    w.today = w.today.add(200);
+    morning(&mut w);
+    let k = w.folk.plans.iter().position(|x| x.end.is_none()).unwrap();
+    assert!(w.folk.plans[k].what.is_none(), "not here yet");
+    w.people[i].stage = Stage::College;
+    w.people[i].college = Some(p);
+    w.programs[p].roster.push(i);
+    morning(&mut w);
+    let due = w.folk.plans[k].what.as_ref().expect("held from today").due;
+    assert!(w.today.days_to(due) <= 400, "his first season with you, not the one after");
+    season(&mut w, p, k, him, other, false);
+    assert_eq!(end(&w, k), Some(End::Broken));
+    assert!(blamed(&w, him));
+    // He signed elsewhere: past it.
+    let (mut gone, p, i, him, _) = away();
+    plans::tell_ahead(&mut gone, him, &x).expect("kept");
+    gone.people[i].stage = Stage::College;
+    gone.people[i].college = Some((p + 1) % gone.programs.len());
+    gone.today = gone.today.add(300);
+    morning(&mut gone);
+    assert!(gone.folk.plans.iter().all(|x| x.end.is_some()));
+    assert!(!blamed(&gone, him));
+}
+
+/// A coach on your staff holds you to what you told him about his job.
+#[test]
+fn a_coach_holds_you_to_your_plan() {
+    let (mut w, p, ..) = room();
+    let c = w.programs[p].dc.or(w.programs[p].oc).expect("a coordinator");
+    let words = "I see myself here for the long haul";
+    assert!(plans::coach_counts(&w, c, &plan("contract", "")));
+    assert!(!plans::coach_counts(&w, c, &plan("start", "")));
+    let k = plans::tell_coach(&mut w, c, Some(&plan("contract", "")), words).expect("he counts on it");
+    let key = crate::world::folk::coach_key(c);
+    let was = w.folk.mine.trust_of(key).unwrap_or(0.5);
+    judge(&mut w, k);
+    assert_eq!(end(&w, k), Some(End::Broken), "no raise came");
+    let cost = was - w.folk.mine.trust_of(key).unwrap();
+    assert!(cost > 0.01 && cost < 0.2, "less than a promise: {cost}");
 }

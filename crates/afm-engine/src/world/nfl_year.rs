@@ -106,6 +106,9 @@ pub(crate) struct NflSeason {
     /// the young quarterbacks tried (`rest`).
     #[serde(default)]
     pub stretch: super::rest::Stretch,
+    /// The playoff games a storm moved (`storms`): the round, the host.
+    #[serde(default)]
+    pub round_storms: Vec<(u32, usize, super::storms::Storm)>,
 }
 
 /// A playoff game once played: its round (1 wild card .. 4 the Super
@@ -163,6 +166,9 @@ pub(crate) struct Slot {
     /// The crowd (later extras topic 1).
     #[serde(default)]
     pub attendance: u32,
+    /// The storm that moved it (`storms`).
+    #[serde(default)]
+    pub storm: Option<super::storms::Storm>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1356,6 +1362,7 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
     let todays: Vec<usize> = w.nfl_season.as_ref().unwrap().pro_days.iter().filter(|x| x.1 == d).map(|x| x.0).collect();
     for p in todays {
         super::pro::scouts::pro_day(w, p, d);
+        super::scouting::workouts::pro_day(w, p, d);
         let text = format!("{} pro day.", w.program_name(p));
         w.calendar
             .post(Event::new(d, Level::College, Kind::Date, Loudness::Small, text).program(p).rule("NFL: pro day"));
@@ -1829,7 +1836,7 @@ fn real_schedule(w: &World, season: i32, n_weeks: usize) -> Option<WeekSlots> {
             }
         };
         weeks.get_mut(k)?.push((home, away));
-        slots[k].push(Slot { at, window, site, played: false, score: None, line: None, attendance: 0 });
+        slots[k].push(Slot { at, window, site, played: false, score: None, line: None, attendance: 0, storm: None });
     }
     (weeks.iter().map(|v| v.len()).sum::<usize>() > 0).then_some((weeks, slots))
 }
@@ -2009,7 +2016,8 @@ fn formula_slots(w: &mut World, season: i32, seed: u64) {
         let mut slot: Vec<Option<Slot>> = vec![None; games.len()];
         let mut set = |taken: &mut Vec<bool>, g: usize, at: Moment, window: Window, site: Option<String>| {
             taken[g] = true;
-            slot[g] = Some(Slot { at, window, site, played: false, score: None, line: None, attendance: 0 });
+            slot[g] =
+                Some(Slot { at, window, site, played: false, score: None, line: None, attendance: 0, storm: None });
         };
         // The best game still open, by appeal; `pred` limits the choice.
         let best = |taken: &Vec<bool>, pred: &dyn Fn(&(usize, usize)) -> bool| -> Option<usize> {
@@ -2410,7 +2418,7 @@ fn preseason_gates(w: &mut World, k: usize, d: Date) {
 
 /// A week's lines (C8): a spread and a total on every game, from the win
 /// chance the world reads off both rosters and staffs, and home field.
-fn hang_lines(w: &mut World, k: usize) {
+pub(crate) fn hang_lines(w: &mut World, k: usize) {
     let Some(s) = w.nfl_season.as_ref() else { return };
     let Some(week) = s.weeks.get(k) else { return };
     let lines: Vec<(usize, [f32; 2])> = week
@@ -2968,23 +2976,20 @@ fn play_round(w: &mut World, round: u32, d: Date) {
     super_bowl_book(w, champ, loser, d);
 }
 
-/// A playoff round's games and their days (T1.2): wild card weekend runs
-/// Saturday to Monday (six games from 2020), the divisional round Saturday
-/// and Sunday, the conference title games on Sunday. The top seeds rest
-/// when the field isn't a power of two.
-fn start_round(w: &mut World, round: u32, d: Date) {
-    let Some(s) = w.nfl_season.as_mut() else { return };
-    if !s.booked {
-        return;
-    }
+/// A playoff round's games as the field stands, the best seed left against
+/// the lowest: (round, conference, higher seed, lower seed, kickoff), and
+/// the clubs with a first-round bye in each conference.
+#[allow(clippy::type_complexity)]
+fn round_pairs(s: &NflSeason, round: u32, d: Date) -> ([Vec<usize>; 2], Vec<(u32, usize, usize, usize, Moment)>) {
+    let mut stays = [Vec::new(), Vec::new()];
     let mut pairs: Vec<(usize, usize, usize)> = Vec::new();
     for c in 0..2 {
-        let field = s.alive[c].clone();
+        let field = &s.alive[c];
         let n = field.len();
         let byes = if round == 1 { n.next_power_of_two() - n } else { 0 };
         let byes = if round == 1 && n == 8 { 0 } else { byes.min(n) };
         let (stay, play) = field.split_at(byes);
-        s.round_next[c] = stay.to_vec();
+        stays[c] = stay.to_vec();
         let m = play.len();
         for k in 0..m / 2 {
             pairs.push((c, play[k], play[m - 1 - k]));
@@ -3020,8 +3025,66 @@ fn start_round(w: &mut World, round: u32, d: Date) {
             })
             .collect(),
     };
-    s.round_games =
+    let games =
         pairs.iter().enumerate().map(|(k, &(c, hi, lo))| (round, c, hi, lo, times[k.min(times.len() - 1)])).collect();
+    (stays, games)
+}
+
+/// A club's next playoff round.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct NextRound {
+    /// 1 wild card weekend, 2 the divisional round, 3 the conference title
+    /// games, 4 the Super Bowl.
+    pub round: u32,
+    /// Its game: the day and the other club. None with the first round off.
+    pub game: Option<(Date, usize)>,
+}
+
+/// The playoff round a club still alive plays or sits out next, as the field
+/// stands: a round is written down (`round_games`) on its first morning, but
+/// who meets whom is settled the night the round before it ends. None before
+/// the field is set, and for a club that is out.
+pub(crate) fn next_round(w: &World, t: usize) -> Option<NextRound> {
+    let s = w.nfl_season.as_ref().filter(|s| s.booked && s.champion.is_none())?;
+    let y = w.season_dates(s.year);
+    let versus = |hi: usize, lo: usize| if hi == t { Some(lo) } else { (lo == t).then_some(hi) };
+    let find =
+        |games: &[(u32, usize, usize, usize, Moment)]| games.iter().find_map(|g| Some((g.4.date, versus(g.2, g.3)?)));
+    // A round under way: its games left, then the clubs through it.
+    if let Some(g) = s.round_games.first() {
+        if let Some(game) = find(&s.round_games) {
+            return Some(NextRound { round: g.0, game: Some(game) });
+        }
+        let through = s.round_next.iter().any(|c| c.contains(&t));
+        return through.then_some(NextRound { round: g.0 + 1, game: None });
+    }
+    if !s.alive.iter().any(|c| c.contains(&t)) {
+        return None;
+    }
+    let (round, d) = match s.alive[0].len().max(s.alive[1].len()) {
+        1 => {
+            let o = versus(*s.alive[0].first()?, *s.alive[1].first()?)?;
+            return Some(NextRound { round: 4, game: Some((y.super_bowl, o)) });
+        }
+        2 => (3, y.conference_title_games),
+        3 | 4 => (2, y.divisional),
+        _ => (1, y.wild_card),
+    };
+    Some(NextRound { round, game: find(&round_pairs(s, round, d).1) })
+}
+
+/// A playoff round's games and their days (T1.2): wild card weekend runs
+/// Saturday to Monday (six games from 2020), the divisional round Saturday
+/// and Sunday, the conference title games on Sunday. The top seeds rest
+/// when the field isn't a power of two.
+fn start_round(w: &mut World, round: u32, d: Date) {
+    let Some(s) = w.nfl_season.as_mut() else { return };
+    if !s.booked {
+        return;
+    }
+    let (stay, games) = round_pairs(s, round, d);
+    s.round_next = stay;
+    s.round_games = games;
     let names = ["", "Wild card weekend begins", "The divisional round begins", "The conference title games begin"];
     let text = format!("{}.", names[round as usize]);
     post(w, d, Kind::Game, Loudness::Huge, "", text);

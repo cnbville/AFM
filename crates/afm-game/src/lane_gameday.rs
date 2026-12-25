@@ -10,19 +10,21 @@ pub(crate) mod after;
 pub(crate) mod fans;
 pub(crate) mod film;
 pub(crate) mod lineup;
+pub(crate) mod option_week;
 pub(crate) mod page;
 pub(crate) mod talk;
 
 use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, Level as CalLevel};
-use afm_engine::game::calling::FourthDown;
+use afm_engine::game::calling::{self, FourthDown};
 use afm_engine::game::live::{
     self, Ask, CallClock, Input, Pending, PlanChange, Settings, StopMode, Tempo, TossChoice, View,
 };
+use afm_engine::game::option;
 use afm_engine::game::playbook::{
-    Backfield, Coverage, DefCall, DefPersonnel, Formation, FrontLook, Motion, OffCall, PASS_CONCEPTS, Personnel,
-    PlayKind, Pressure, RUN_CONCEPTS, Set, Stunt, call_family,
+    Backfield, Coverage, DefCall, DefPersonnel, Formation, FrontLook, Motion, OffCall, PASS_CONCEPTS, PlayKind,
+    Pressure, RUN_CONCEPTS, RunConcept, Set, Stunt, call_family,
 };
 use afm_engine::game::sim::out_for;
 use afm_engine::game::stats::{self, GameStats, PlayRecord, PlayType};
@@ -60,9 +62,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             live_state(w)
         }),
         "live_staff" => game.wm().and_then(|w| {
-            let l = w.live.as_mut().ok_or("No game is being played.")?;
-            l.game.ctl.settings.stop = StopMode::Off;
-            l.game.ctl.take_next = false;
+            // A game stopped for the night waits for its other day.
+            if !asleep(w) {
+                w.live.as_mut().ok_or("No game is being played.")?.staff_to_the_end();
+            }
             live_state(w)
         }),
         "live_frames" => game.wm().and_then(|w| frames(w, args)),
@@ -311,7 +314,12 @@ fn film_budget(w: &World, _game: Date) -> (f64, f64) {
 fn now(w: &World) -> Value {
     let live = w.live.as_ref().filter(|l| l.date == w.today).map(|l| {
         let mut g = l.game.clone();
-        if g.run().pending.is_some() { "live" } else { "final" }
+        match g.run().pending {
+            // Lightning stopped it for the night: Continue plays the day on.
+            p if w.live_sleeps(p.as_ref()) => "asleep",
+            Some(_) => "live",
+            None => "final",
+        }
     });
     let today = live.is_some() || w.seat_setup_today().is_some();
     let stop = match w.gameday.settings.stop {
@@ -543,7 +551,7 @@ fn hub(w: &World) -> Value {
     let live = w.live.as_ref().filter(|l| l.date == w.today).map(|l| {
         let mut g = l.game.clone();
         let step = g.run();
-        json!({ "over": step.pending.is_none(), "score": step.view.score, "quarter": quarter_text(step.view.quarter, step.view.overtime), "clock": clock_text(step.view.clock) })
+        json!({ "over": step.pending.is_none(), "asleep": w.live_sleeps(step.pending.as_ref()), "score": step.view.score, "quarter": quarter_text(step.view.quarter, step.view.overtime), "clock": clock_text(step.view.clock) })
     });
     // Before a team's first game its record is last season's: say so.
     let records = [me, opp].map(|t| {
@@ -590,6 +598,7 @@ fn hub(w: &World) -> Value {
             "hints": if plan_now { plan.hints.len() } else { 0 },
         },
         "report": report,
+        "option": option_week::next(w),
         "tapes": tape_rows,
         "finds": finds,
         "film": { "used": used, "budget": budget, "per_tape": per, "staff_eye": report["staff"] },
@@ -993,6 +1002,24 @@ pub(crate) fn hint(w: &mut World, a: &Value) -> Reply {
 
 // ------------------------------------------------------------ the live game
 
+/// What you can order on an option, empty on any other play.
+fn orders_json(c: &OffCall) -> Vec<&'static str> {
+    match c.kind {
+        PlayKind::Run(rc) => option::orders(rc).iter().map(|o| o.name()).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Your order on the call, "read" or nothing for his own read.
+fn with_order(mut c: OffCall, a: &Value) -> Result<OffCall, String> {
+    let Some(o) = a.get("order").and_then(Value::as_str).filter(|o| !matches!(*o, "" | "read")) else { return Ok(c) };
+    c.order = option::Order::of(o);
+    if c.ordered().is_none() {
+        return Err(format!("He can't {o} it on that play."));
+    }
+    Ok(c)
+}
+
 fn off_json(c: &OffCall, today: &[&PlayRecord]) -> Value {
     let f = c.formation;
     let back = match f.backfield {
@@ -1011,6 +1038,8 @@ fn off_json(c: &OffCall, today: &[&PlayRecord]) -> Value {
         "why": c.why,
         "family": call_family(c.kind).name(),
         "run": run,
+        // On an option: what you can order instead of his read.
+        "orders": orders_json(c),
         "kind": match c.kind { PlayKind::Run(_) => "run", PlayKind::Pass(_) => "pass", PlayKind::Rpo(..) => "RPO", PlayKind::Kneel => "kneel", PlayKind::Spike => "spike" },
         "today": if same.is_empty() { Value::Null } else { json!({ "n": same.len(), "yds": yds / same.len() as f64 }) },
     })
@@ -1133,6 +1162,8 @@ fn pending_json(
         Ask::Toss => "toss",
         Ask::Challenge => "challenge",
         Ask::Halftime => "halftime",
+        Ask::EndEarly => "end_early",
+        Ask::Overnight => "overnight",
     };
     let mut offense: Vec<Value> = Vec::new();
     if let Some(c) = &p.staff_off {
@@ -1200,6 +1231,7 @@ fn pending_json(
             "staff_keep": f.staff_keep,
         })),
         "staff_onside": p.staff_onside,
+        "staff_end": p.staff_end,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
         "free_kick": p.free_kick,
@@ -1241,6 +1273,7 @@ fn play_row(r: &PlayRecord, names: &film::Names, sides: &[String; 2], mine: usiz
         "call": r.call,
         "defense": r.defense_call,
         "why": r.call_why,
+        "read": page::read_words(r, names),
         "yours": r.yours,
         "off_sheet": r.off_sheet,
         "staff_call": r.staff_call,
@@ -1259,6 +1292,12 @@ fn play_row(r: &PlayRecord, names: &film::Names, sides: &[String; 2], mine: usiz
     })
 }
 
+/// Whether your live game is stopped for the night, its rest not begun.
+fn asleep(w: &mut World) -> bool {
+    let step = w.live.as_mut().map(|l| l.game.run());
+    w.live_sleeps(step.and_then(|s| s.pending).as_ref())
+}
+
 fn live_state(w: &mut World) -> Reply {
     let Some(l) = w.live.as_mut() else {
         return Ok(json!({ "status": "none" }));
@@ -1271,9 +1310,12 @@ fn live_state(w: &mut World) -> Reply {
     let neutral = l.game.params.neutral;
     let take_next = l.game.ctl.take_next;
     let job = l.game.ctl.job.clone();
+    // Lightning stopped it tonight, and the rest is played another day.
+    let begun = l.begun;
     // An NFL toss winner may defer only from 2008.
     let can_defer = level != CalLevel::Nfl || l.game.home.staff.year >= 2008;
     let w: &World = w;
+    let asleep = w.live_sleeps(step.pending.as_ref());
     let refs = [team_ref(level, teams[0]), team_ref(level, teams[1])];
     let names = names(w, &refs);
     let r = &step.result;
@@ -1339,6 +1381,9 @@ fn live_state(w: &mut World) -> Reply {
     Ok(json!({
         "status": if over { "final" } else { "live" },
         "date": views::date_text(date),
+        "asleep": asleep,
+        "void": over && r.stats.finish() == stats::Finish::NoContest,
+        "begun": begun.map(views::date_text),
         "home": views::team_brief(w, refs[0]),
         "away": views::team_brief(w, refs[1]),
         "names": sides_names,
@@ -1365,7 +1410,7 @@ fn live_state(w: &mut World) -> Reply {
         "signs": signs,
         "crowd": crowd.iter().rev().take(4).map(|c| c.1.clone()).collect::<Vec<_>>(),
         "toss": r.toss.map(|(t, c)| json!({ "winner": sides_names[t], "choice": toss_name(c), "mine": t == mine })),
-        "sheet": sheet(),
+        "sheet": sheet(matches!(level, CalLevel::Nfl | CalLevel::Other)),
     }))
 }
 
@@ -1377,8 +1422,34 @@ fn level_of(l: CalLevel) -> afm_engine::player::Level {
     }
 }
 
+/// The option's plays for the pickers (option offense lane OP3): the orders
+/// each takes and the groups that can run it, among the ones on the menu.
+pub(crate) fn option_plays(groups: &[&str]) -> Value {
+    let mut m = serde_json::Map::new();
+    for rc in RUN_CONCEPTS {
+        let orders: Vec<&str> = option::orders(rc).iter().map(|o| o.name()).collect();
+        let fits: Vec<&str> =
+            groups.iter().copied().filter(|g| calling::run_fits(crate::lane_training::personnel_of(g), rc)).collect();
+        if !orders.is_empty() || fits.len() < groups.len() {
+            m.insert(rc.name().into(), json!({ "orders": orders, "groups": fits }));
+        }
+    }
+    Value::Object(m)
+}
+
+/// The groups on a menu: the flexbone below the NFL, whose clubs run no
+/// option offense.
+pub(crate) fn groups(nfl: bool) -> Vec<&'static str> {
+    let mut v = vec!["11", "12", "21", "10", "22", "13"];
+    if !nfl {
+        v.push("flexbone");
+    }
+    v
+}
+
 /// The whole play sheet for the picker: every formation piece and play.
-fn sheet() -> Value {
+fn sheet(nfl: bool) -> Value {
+    let groups = groups(nfl);
     let runs: Vec<&str> = RUN_CONCEPTS.iter().map(|r| r.name()).collect();
     let passes: Vec<Value> = PASS_CONCEPTS
         .iter()
@@ -1393,7 +1464,8 @@ fn sheet() -> Value {
         .map(|(i, c)| json!({ "i": i, "name": c.name }))
         .collect();
     json!({
-        "personnel": ["11", "12", "21", "10", "22", "13"],
+        "personnel": groups,
+        "options": option_plays(&groups),
         "backfield": ["under center", "shotgun", "pistol"],
         "set": ["doubles", "trips", "bunch", "stack", "empty", "wing"],
         "motion": ["none", "jet", "orbit", "across", "shift"],
@@ -1411,14 +1483,7 @@ fn sheet() -> Value {
 /// A call you built on the full sheet.
 fn custom_off(a: &Value) -> Result<OffCall, String> {
     let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("");
-    let personnel = match s("personnel") {
-        "12" => Personnel::P12,
-        "21" => Personnel::P21,
-        "10" => Personnel::P10,
-        "22" => Personnel::P22,
-        "13" => Personnel::P13,
-        _ => Personnel::P11,
-    };
+    let personnel = crate::lane_training::personnel_of(s("personnel"));
     let backfield = match s("backfield") {
         "under center" => Backfield::UnderCenter,
         "pistol" => Backfield::Pistol,
@@ -1455,8 +1520,22 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
         _ => PlayKind::Pass(pass(play).ok_or("Pick a pass concept.")?),
     };
     let strength = if s("strength") == "right" { -1.0 } else { 1.0 };
+    if let PlayKind::Run(rc) = kind
+        && !calling::run_fits(personnel, rc)
+    {
+        let why = if rc == RunConcept::RocketToss { "a slotback to run it" } else { "a man to pitch to" };
+        return Err(format!("The {} needs {why}: {} personnel has none.", rc.name(), personnel.name()));
+    }
     let f = Formation { personnel, backfield, set, strength, motion };
-    Ok(OffCall::new(f, kind, dir, false))
+    let mut c = OffCall::new(f, kind, dir, false);
+    calling::option_look(&mut c);
+    if c.dir != dir {
+        // The option goes away from its tail man, so your side of the field
+        // decides where the strength is.
+        c.formation.strength = -strength;
+        calling::option_look(&mut c);
+    }
+    Ok(c)
 }
 
 fn custom_def(a: &Value) -> Result<DefCall, String> {
@@ -1512,10 +1591,20 @@ fn plan_change(a: &Value, them: &GameTeam) -> PlanChange {
 }
 
 fn answer(w: &mut World, a: &Value) -> Reply {
+    let waits = asleep(w);
     let l = w.live.as_mut().ok_or("No game is being played.")?;
     let step = l.game.run();
     let p = step.pending.ok_or("The game is over.")?;
     let kind = a.get("kind").and_then(Value::as_str).unwrap_or("staff");
+    if p.ask == Ask::Overnight {
+        if waits {
+            return Err(
+                "Lightning stopped this one for the night. The rest is played another day: press Continue.".into()
+            );
+        }
+        l.game.answer(Input::Resume);
+        return live_state(w);
+    }
     let opt = a.get("option").and_then(Value::as_u64).map(|x| x as usize);
     // An assistant answers for his own job: his side's play and his side's
     // part of the plan, a word with his men, or the staff's call.
@@ -1546,16 +1635,17 @@ fn answer(w: &mut World, a: &Value) -> Reply {
     }
     let offense = |p: &Pending| -> Result<Option<OffCall>, String> {
         if let Some(c) = a.get("custom") {
-            return custom_off(c).map(Some);
+            return with_order(custom_off(c)?, c).map(Some);
         }
-        Ok(match opt {
+        let call = match opt {
             None => None,
             Some(0) if p.staff_off.is_some() => p.staff_off,
             Some(k) => {
                 let k = if p.staff_off.is_some() { k - 1 } else { k };
                 Some(*p.off_options.get(k).ok_or("No such call.")?)
             }
-        })
+        };
+        call.map(|c| with_order(c, a)).transpose()
     };
     let input = match kind {
         "timeout" => {
@@ -1606,6 +1696,7 @@ fn answer(w: &mut World, a: &Value) -> Reply {
             _ => TossChoice::Defer,
         }),
         "challenge" => Input::Challenge(a.get("throw").and_then(Value::as_bool).unwrap_or(false)),
+        "end_early" => Input::EndEarly(a.get("end").and_then(Value::as_bool).unwrap_or(false)),
         "talk" => {
             if p.ask != Ask::Halftime || p.talked.is_some() {
                 return Err("The talk is for halftime, once.".into());
