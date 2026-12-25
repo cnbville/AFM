@@ -1145,6 +1145,165 @@ fn conference_name(conf: &str) -> String {
     }
 }
 
+/// Your commitments of the stretch. A day with one is his own letter; a day
+/// with more is one list (a junior day Saturday brought 41 letters before
+/// 2026-12-24). A man already told in his own letter keeps it, so a second
+/// stop on the same day never writes him twice.
+fn commit_mail(pen: &mut Pen, pi: usize, commits: &[(Date, usize, bool)], reveals: &mut Vec<Reveal>) {
+    let w = pen.w;
+    let Some(c) = &w.career else { return };
+    let mut days: std::collections::BTreeMap<Date, Vec<(usize, bool)>> = std::collections::BTreeMap::new();
+    for &(d, k, walk) in commits {
+        days.entry(d).or_default().push((k, walk));
+    }
+    for (d, list) in days {
+        let solo_tag = |k: usize| format!("commit|{}", w.people[k].player.id);
+        let (alone, fresh): (Vec<_>, Vec<_>) =
+            list.into_iter().partition(|&(k, _)| c.desk.has(fnv(&format!("{}|{}", solo_tag(k), d.0))));
+        // A list you have answered takes no more names: the later ones
+        // open their own.
+        let mut tag = format!("commits|{}", d.0);
+        let mut fresh = fresh;
+        let filed = c.desk.mails.iter().find(|m| m.id == fnv(&format!("{tag}|{}", d.0)));
+        if let Some(old) = filed.filter(|m| m.answered.is_some()) {
+            fresh.retain(|&(k, _)| !old.ids.contains(&w.people[k].player.id));
+            if let Some(&(k, _)) = fresh.first() {
+                tag = format!("{tag}|{}", w.people[k].player.id);
+            }
+        }
+        let grouped = fresh.len() > 1;
+        let singles = alone.iter().chain(fresh.iter().filter(|_| !grouped));
+        for &(k, walk) in singles {
+            let m = commit_one(pen, pi, d, k, walk);
+            commit_reveal(pen, pi, d, k, walk, m.minute, reveals);
+            pen.out.push(m);
+        }
+        if grouped {
+            fresh.sort_by_key(|&(k, _)| (std::cmp::Reverse(w.people[k].stars), w.people[k].name.clone()));
+            let m = commit_list(pen, pi, d, &tag, &fresh);
+            for &(k, walk) in &fresh {
+                commit_reveal(pen, pi, d, k, walk, m.minute, reveals);
+            }
+            pen.out.push(m);
+        }
+    }
+}
+
+/// The big moment comes with the letter, never ahead of it: every
+/// commitment of a recruit you offered (a walk-on had no offer, so he has
+/// none), with his finalists' caps on the table.
+fn commit_reveal(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool, minute: u16, reveals: &mut Vec<Reveal>) {
+    if !walk && pen.filed_at(d, minute) {
+        let mut r = moments::commit(pen.w, pen.me, k, pi, d, false);
+        r.at = Some(pen.at(d, minute));
+        reveals.push(r);
+    }
+}
+
+/// The schools he turned down for us, linked.
+fn turned_down(w: &World, pi: usize, k: usize) -> Vec<String> {
+    views::offers_of(&w.people[k])
+        .into_iter()
+        .filter(|&o| o != pi)
+        .take(3)
+        .map(|o| links::team(w, TeamRef::College(o)))
+        .collect()
+}
+
+fn commit_one(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool) -> Mail {
+    let w = pen.w;
+    let p = &w.people[k];
+    let name = links::player(p.player.id, &p.name);
+    let what = pos_line(w, k);
+    let mut m = pen.memo(
+        &format!("commit|{}", p.player.id),
+        d,
+        pen.stamp(d, 21 * 60),
+        Job::Personnel,
+        format!("Commitment: {what} {}", p.name),
+    );
+    let others = turned_down(w, pi, k);
+    m.body = vec![
+        format!(
+            "{}, {name} just called: he is committed to us{}.",
+            pen.dear,
+            if walk { " as a preferred walk-on" } else { "" }
+        ),
+        format!(
+            "He is a {what} from {} ({}), class of {}.{}",
+            views::hometown(w, p),
+            links::team(w, TeamRef::HighSchool(p.hs)),
+            p.class_of,
+            if others.is_empty() { String::new() } else { format!(" He turned down {}.", others.join(", ")) }
+        ),
+        "It is a verbal: nothing is binding until he signs, so the staff keeps recruiting him like he hasn't.".into(),
+    ];
+    m.keys = RECRUITING | PLAYERS;
+    m.about = Some((ABOUT_PLAYER, p.player.id));
+    m.ids = vec![p.player.id];
+    m.why = lane_help::pick_why(w, k, pi, None);
+    m.answers = vec![
+        answer(
+            "Call him and his family tonight",
+            "You call him tonight. His mood rises and he trusts you a little more.",
+            act::CALL,
+            p.player.id,
+        ),
+        answer("Send a handwritten note", "A note goes out tomorrow. His mood rises a little.", act::NOTE, p.player.id),
+        answer("Leave it to the recruiting staff", "The staff's welcome stands; nothing more is sent.", act::ACK, 0),
+    ];
+    m.loud = if p.stars >= 4 { 2 } else { 1 };
+    m
+}
+
+/// Several commitments of one day as one letter, the highest rated first.
+fn commit_list(pen: &Pen, pi: usize, d: Date, tag: &str, list: &[(usize, bool)]) -> Mail {
+    let w = pen.w;
+    let n = list.len();
+    let mut m = pen.memo(tag, d, pen.stamp(d, 21 * 60), Job::Personnel, format!("Commitments: {n} players"));
+    m.body = vec![
+        format!("{}, {n} recruits just called: they are committed to us.", pen.dear),
+        "They are verbals: nothing is binding until they sign, so the staff keeps recruiting them like they haven't."
+            .into(),
+    ];
+    m.table = vec![
+        ["Player", "Pos", "Stars", "Hometown", "High school", "Why us", "Turned down"]
+            .iter()
+            .map(|x| x.to_string())
+            .collect(),
+    ];
+    for &(k, walk) in list {
+        let p = &w.people[k];
+        let why = lane_help::pick_why(w, k, pi, None);
+        let others = turned_down(w, pi, k);
+        let dash = || "\u{2013}".to_string();
+        m.table.push(vec![
+            format!("{}{}", links::player(p.player.id, &p.name), if walk { " (walk-on)" } else { "" }),
+            p.player.position.name().into(),
+            if p.stars > 0 { format!("{}★", p.stars) } else { dash() },
+            views::hometown(w, p),
+            links::team(w, TeamRef::HighSchool(p.hs)),
+            if why.is_empty() { dash() } else { why.join(" ") },
+            if others.is_empty() { dash() } else { others.join(", ") },
+        ]);
+    }
+    m.ids = list.iter().map(|&(k, _)| w.people[k].player.id).collect();
+    m.count = n as u32;
+    m.keys = RECRUITING | PLAYERS;
+    m.answers = vec![
+        answer(
+            "Call every one of them tonight",
+            "You call each. Each one's mood rises and the calls are logged.",
+            act::CALL_ALL,
+            0,
+        ),
+        answer("Send each of them a note", "A note goes to each. Each one's mood rises a little.", act::CHEER_ALL, 0),
+        answer("Leave it to the recruiting staff", "The staff's welcome stands; nothing more is sent.", act::ACK, 0),
+    ];
+    m.loud = if list.iter().any(|&(k, _)| w.people[k].stars >= 4) { 2 } else { 1 };
+    m
+}
+
 /// Recruiting, signings and the portal from the people themselves: the
 /// calendar posts only the loud ones, your staff tells you every one.
 fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
@@ -1223,70 +1382,7 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
             around.retain(|&(d, k, s)| {
                 !matches!(s, trail::Step::Commit(_)) || !lost.iter().any(|x| x.0 == d && x.1 == k)
             });
-            for (d, k, walk) in commits {
-                let p = &w.people[k];
-                let name = links::player(p.player.id, &p.name);
-                let what = pos_line(w, k);
-                let mut m = pen.memo(
-                    &format!("commit|{}", p.player.id),
-                    d,
-                    pen.stamp(d, 21 * 60),
-                    Job::Personnel,
-                    format!("Commitment: {what} {}", p.name),
-                );
-                let others: Vec<String> = views::offers_of(p)
-                    .into_iter()
-                    .filter(|&o| o != pi)
-                    .take(3)
-                    .map(|o| links::team(w, TeamRef::College(o)))
-                    .collect();
-                m.body = vec![
-                    format!("{}, {name} just called: he is committed to us{}.", pen.dear, if walk { " as a preferred walk-on" } else { "" }),
-                    format!(
-                        "He is a {what} from {} ({}), class of {}.{}",
-                        views::hometown(w, p),
-                        links::team(w, TeamRef::HighSchool(p.hs)),
-                        p.class_of,
-                        if others.is_empty() { String::new() } else { format!(" He turned down {}.", others.join(", ")) }
-                    ),
-                    "It is a verbal: nothing is binding until he signs, so the staff keeps recruiting him like he hasn't.".into(),
-                ];
-                m.keys = RECRUITING | PLAYERS;
-                m.about = Some((ABOUT_PLAYER, p.player.id));
-                m.ids = vec![p.player.id];
-                m.why = lane_help::pick_why(w, k, pi, None);
-                m.answers = vec![
-                    answer(
-                        "Call him and his family tonight",
-                        "You call him tonight. His mood rises and he trusts you a little more.",
-                        act::CALL,
-                        p.player.id,
-                    ),
-                    answer(
-                        "Send a handwritten note",
-                        "A note goes out tomorrow. His mood rises a little.",
-                        act::NOTE,
-                        p.player.id,
-                    ),
-                    answer(
-                        "Leave it to the recruiting staff",
-                        "The staff's welcome stands; nothing more is sent.",
-                        act::ACK,
-                        0,
-                    ),
-                ];
-                m.loud = if p.stars >= 4 { 2 } else { 1 };
-                // The big moment comes with the letter, never ahead of it:
-                // every commitment of a recruit you offered (a walk-on
-                // had no offer, so he has none), with his finalists' caps
-                // on the table.
-                if !walk && pen.filed_at(d, m.minute) {
-                    let mut r = moments::commit(pen.w, pen.me, k, pi, d, false);
-                    r.at = Some(pen.at(d, m.minute));
-                    reveals.push(r);
-                }
-                pen.out.push(m);
-            }
+            commit_mail(pen, pi, &commits, reveals);
             // H6: a recruit we offered picks another school, and why.
             for (d, k, j) in lost {
                 let p = &w.people[k];

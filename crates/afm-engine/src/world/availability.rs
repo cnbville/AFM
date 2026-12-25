@@ -162,7 +162,13 @@ fn sitting(w: &World, id: u32, d: Date) -> Option<Out> {
     }
     if let Some(x) = w.folk.out.iter().filter(|x| x.0 == id && x.1 >= d).max_by_key(|x| x.1) {
         let why = if x.2.is_empty() { "sitting by a team rule".to_string() } else { x.2.clone() };
-        return Some(Out::new(Bar::TeamRule, format!("{why}, through {}", date_text(x.1))));
+        let ends = match folk::arrests::open_ended(w, &why) {
+            // "held out by your staff until you rule on his arrest" says it.
+            Some(_) if why == folk::arrests::HELD => String::new(),
+            Some(until) => format!(", {until}"),
+            None => format!(", through {}", date_text(x.1)),
+        };
+        return Some(Out::new(Bar::TeamRule, format!("{why}{ends}")));
     }
     if let Some(&until) = w.folk.ai_out.get(&id).filter(|&&u| u >= d) {
         return Some(Out::new(Bar::Suspended, format!("suspended by his team through {}", date_text(until))));

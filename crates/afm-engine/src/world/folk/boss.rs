@@ -104,7 +104,7 @@ impl GoalKind {
             GoalKind::Clean => "keep the program out of trouble".into(),
             GoalKind::Grades => match level {
                 Level::College => "keep the academic progress rate up".into(),
-                _ => "keep the players eligible: two at most ruled out for grades".into(),
+                _ => "keep the players eligible for grades".into(),
             },
             GoalKind::Develop => "develop the young players".into(),
             GoalKind::Crowds => "fill the stadium".into(),
@@ -1067,7 +1067,10 @@ fn why_goal_words(w: &World, team: Team, g: GoalKind, tier: u8) -> String {
         }
         GoalKind::Recruiting(_) => "The rankings are how the boosters judge a staff in February.".into(),
         GoalKind::Clean => "One arrest in the paper is a week of phone calls for him.".into(),
-        GoalKind::Grades => "The academic people report to the board.".into(),
+        GoalKind::Grades => format!(
+            "The academic people report to the board: {} at most ruled out.",
+            super::standing::grades_most(w, team)
+        ),
         GoalKind::Develop => {
             "A rebuild: he wants the young players he gave you to grow faster than young players do elsewhere.".into()
         }

@@ -3,7 +3,7 @@
 
 /// A count with its noun in plain English: "1 four-star", "3 four-stars"
 /// (trial 7 finding 17).
-pub(crate) fn count<N: Into<u64>>(n: N, noun: &str) -> String {
+pub fn count<N: Into<u64>>(n: N, noun: &str) -> String {
     let n = n.into();
     if n == 1 { format!("1 {noun}") } else { format!("{n} {noun}s") }
 }
