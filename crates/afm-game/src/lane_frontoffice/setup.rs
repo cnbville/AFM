@@ -39,7 +39,12 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         "market_accept" => game.wm().and_then(|w| {
             let k = args.get("k").and_then(Value::as_u64).ok_or("Missing k.")? as usize;
-            let text = market::accept(w, k)?;
+            let zone = w.seat_zone();
+            let mut text = market::accept(w, k)?;
+            // The new team's time zone moves the clock on screen.
+            if w.seat_zone() != zone {
+                text.push_str(&format!(" Your clock runs on {} time from here.", w.seat_zone().name()));
+            }
             Ok(json!({ "text": text, "status": crate::views::status(w) }))
         }),
         "market_decline" => game.wm().and_then(|w| {
@@ -298,7 +303,9 @@ fn known_row(w: &World, k: &market::Known) -> Value {
 /// The people who know you, closest first.
 pub(crate) fn known_json(w: &World, n: usize) -> Value {
     let Some(c) = &w.career else { return json!([]) };
-    json!(c.known.iter().take(n).map(|k| known_row(w, k)).collect::<Vec<_>>())
+    let mut all: Vec<&market::Known> = c.known.iter().collect();
+    all.sort_by(|a, b| b.strength.total_cmp(&a.strength).then(b.to.cmp(&a.to)).then(a.coach.cmp(&b.coach)));
+    json!(all.into_iter().take(n).map(|k| known_row(w, k)).collect::<Vec<_>>())
 }
 
 /// Every assistant's job at a level (first-playable topic 2): each team
@@ -651,6 +658,9 @@ pub(crate) fn market_view(w: &World) -> Value {
         "reputation": crate::views::coach_standing_words(w, c.coach),
         "family": family_json(w),
         "known": known_json(w, 12),
+        // What the man who let you go says when a search calls him.
+        "boss_word": afm_engine::world::folk::farewell::word_said(w)
+            .map(|(good, text)| json!({ "good": good, "text": text })),
     })
 }
 

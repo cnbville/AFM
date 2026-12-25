@@ -1029,6 +1029,15 @@ pub(crate) fn your_date(w: &World, e: &afm_engine::calendar::Event) -> bool {
 /// card's next date): your next game or the playoff round you wait for, the
 /// big ones that matter to you and the days at your level Continue stops on.
 pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
+    let row = |(d, text): (Date, String)| json!({ "date": date_text(d), "in": w.today.days_to(d), "text": text });
+    // Out of work, the days that count are your job hunt's; with none of
+    // them set, football's big days.
+    if w.career.is_some() && w.seat_team().is_none() {
+        let hunt = afm_engine::world::front_office::market::hunt_days(w);
+        if !hunt.is_empty() {
+            return hunt.into_iter().take(n).map(row).collect();
+        }
+    }
     let mut v: Vec<(Date, String)> = w
         .calendar
         .events
@@ -1045,10 +1054,7 @@ pub(crate) fn next_dates(w: &World, n: usize) -> Vec<Value> {
         }
     }
     v.sort_by_key(|x| x.0);
-    let mut v: Vec<Value> = v
-        .into_iter()
-        .map(|(d, text)| json!({ "date": date_text(d), "in": w.today.days_to(d), "text": text }))
-        .collect();
+    let mut v: Vec<Value> = v.into_iter().map(row).collect();
     if let Some((date, days, text)) = mine(w).and_then(|t| next_up(w, t)) {
         let at = v.iter().position(|e| e["in"].as_i64().is_some_and(|d| d > days)).unwrap_or(v.len());
         v.insert(at, json!({ "date": date, "in": days, "text": text }));

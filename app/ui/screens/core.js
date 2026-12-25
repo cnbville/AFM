@@ -834,7 +834,7 @@ function peekHtml(x) {
   }
   if (x.kind === "coach") {
     const j = x.job;
-    return `<div class="pk-head">${face({ name: x.name }, 52)}<div><b>${esc(x.name)}</b><small>${j ? `${esc(j.role)}, ${esc(j.name)} since ${j.since}` : "Out of coaching"}</small><small>Age ${x.age} · ${esc(x.reputation)}</small></div></div>
+    return `<div class="pk-head">${face({ name: x.name }, 52)}<div><b>${esc(x.name)}</b><small>${j ? `${esc(j.role)}, ${esc(j.name)} ${sinceYear(j.since)}` : "Out of coaching"}</small><small>Age ${x.age} · ${esc(x.reputation)}</small></div></div>
       <div class="pk-body">${j && j.record ? `<div class="kvline"><span>Record</span><b>${esc(j.record)}</b></div>` : ""}<div class="kvline"><span>Came up as</span><b>${esc(x.came_up)}</b></div>${x.calls ? `<div class="kvline"><span>Calls plays</span><b>${esc(x.calls)}</b></div>` : ""}${x.titles ? `<div class="kvline"><span>Titles</span><b>${x.titles}</b></div>` : ""}</div>`;
   }
   if (x.kind === "team") {
@@ -2751,7 +2751,10 @@ screens.compare = async (a) => {
 
 // ---------- the coach page and your own (section 6 on screen) ----------
 const cap = (t) => String(t || "").replace(/^./, (c) => c.toUpperCase());
-const jobLine = (j) => (j ? `${esc(cap(j.role))} · ${j.team ? teamA({ ref: j.team, name: j.name }) : esc(j.name)} since ${j.since}${j.record ? ` · ${esc(j.record)}` : ""}` : "Out of work");
+// A coach's first season in his job, in words: a man hired in December for
+// next season hasn't been there "since" a year that hasn't come.
+const sinceYear = (y) => (S.status && Number(y) > S.status.season ? `hired for ${esc(y)}` : `since ${esc(y)}`);
+const jobLine = (j) => (j ? `${esc(cap(j.role))} · ${j.team ? teamA({ ref: j.team, name: j.name }) : esc(j.name)} ${sinceYear(j.since)}${j.record ? ` · ${esc(j.record)}` : ""}` : "Out of work");
 function treeHtml(list, empty) {
   return list.length ? `<div class="tree">${list.map((t) => `<div class="tree-node">${face({ name: t.name }, 34)}<span>${coachLink(t.id, t.name)}<small>${t.job ? esc(`${t.job.role}, ${t.job.name}`) : "Out of work"}${t.reputation ? " · " + esc(t.reputation) : ""}</small></span></div>`).join("")}</div>` : stEmpty("", empty);
 }
@@ -3000,7 +3003,7 @@ function tpHsCoach(t) {
   const c = t.hs && t.hs.coach;
   if (!c) return "";
   const b = c.before;
-  return `<div class="panel"><h2>Head coach</h2><div class="kv"><dt>Coach</dt><dd><b>${coachLink(c.id, c.name)}</b>${c.since ? ` · since ${c.since}` : ""}${c.years && c.record ? ` · ${c.record} in ${c.years} season${c.years === 1 ? "" : "s"}` : ""}</dd>${b ? `<dt>Before</dt><dd>${coachLink(b.id, b.name)}, ${b.from === b.to ? b.from : `${b.from}–${b.to}`} · ${esc(b.record)}</dd>` : ""}</div></div>`;
+  return `<div class="panel"><h2>Head coach</h2><div class="kv"><dt>Coach</dt><dd><b>${coachLink(c.id, c.name)}</b>${c.since ? ` · ${sinceYear(c.since)}` : ""}${c.years && c.record ? ` · ${c.record} in ${c.years} season${c.years === 1 ? "" : "s"}` : ""}</dd>${b ? `<dt>Before</dt><dd>${coachLink(b.id, b.name)}, ${b.from === b.to ? b.from : `${b.from}–${b.to}`} · ${esc(b.record)}</dd>` : ""}</div></div>`;
 }
 screens.team = async (a) => {
   const t = await api("team_page", a.kind ? { kind: a.kind, id: a.id } : {});

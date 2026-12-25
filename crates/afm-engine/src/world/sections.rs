@@ -187,7 +187,11 @@ impl World {
             add(k, "Kickoff");
             add(f, "Final whistle");
         }
+        // Out of work, your level's days are other teams' business: no class
+        // to sign, no roster to cut (your job hunt has its own days,
+        // `market::hunt_days`).
         match s.level {
+            _ if self.seat_team().is_none() => {}
             Level::Nfl => {
                 for (k, at) in y.draft.iter().enumerate() {
                     add(*at, ["The draft: round 1", "The draft: rounds 2 and 3", "The draft: rounds 4 to 7"][k.min(2)]);

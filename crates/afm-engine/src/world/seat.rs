@@ -382,6 +382,11 @@ impl World {
         lines.extend(super::folk::scene::due(self, d));
         let frame = self.stop_frame();
         lines.extend(self.your_days_on(d, frame.as_ref()).into_iter().map(|x| x.1));
+        // Fragments of one line: some of the days' texts are whole
+        // sentences, and the reader of this line ends it.
+        for l in &mut lines {
+            l.truncate(l.trim_end_matches('.').len());
+        }
         (!lines.is_empty()).then(|| lines.join(" · "))
     }
 
@@ -417,7 +422,8 @@ impl World {
     /// you can do at your seat. A condition is read only on its own day.
     fn your_days_on(&self, d: Date, frame: Option<&crate::training::rules::Frame>) -> Vec<(String, String)> {
         use crate::calendar::Level;
-        let Some(s) = self.seat else { return Vec::new() };
+        // Out of work there is no team to decide for.
+        let Some(s) = self.seat.filter(|_| self.seat_team().is_some()) else { return Vec::new() };
         let y = &self.dates;
         let mut v: Vec<(String, String)> = Vec::new();
         let mut add = |on: bool, name: &str, line: String| {
@@ -1508,6 +1514,7 @@ pub(crate) fn job_changed(w: &mut World) {
         }
         super::scouting::jobs::left(w);
         super::storylines::seat_changed(w);
+        super::folk::you::job_changed(w);
     }
     // The people side keeps its own owner (`Mine.team`), so it changes
     // hands here too when only it still held the old job.
@@ -2303,6 +2310,9 @@ impl World {
         // A save past a job change from before the people side had its
         // hook: what it still held of the job you left goes (`folk::job`).
         super::folk::job::after_load(self);
+        // A save from before the coaches on your own staffs were kept among
+        // the people who know you.
+        super::front_office::market::known_after_load(self);
     }
 
     /// Dates and rules fixed in minor bugs batch 6 reach a saved year: the

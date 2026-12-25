@@ -405,7 +405,9 @@ pub fn here(w: &World, start: &Start, from: Moment) -> Vec<String> {
     for d in &open {
         let has_hour = matches!(d.source, Source::Meeting(id)
             if w.folk.scenes.iter().any(|s| s.id == id && s.stops));
-        if has_hour || start.open.contains(&d.source) {
+        // A job offer is told by its own news, when it is the best on the
+        // table (`market::tell_offer`).
+        if has_hour || matches!(d.source, Source::JobOffer(_)) || start.open.contains(&d.source) {
             continue;
         }
         told.push(d.source);

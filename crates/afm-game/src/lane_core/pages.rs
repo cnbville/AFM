@@ -147,7 +147,10 @@ pub fn dashboard(w: &World) -> Value {
             "stat_label": views::record_note(w, me),
         }));
     }
-    let last_game = w.seat_games().iter().enumerate().next_back();
+    // The last game of the job you have: a game you coached somewhere else
+    // is no news here, and its film isn't yours any more.
+    let since = w.career.as_ref().and_then(|c| c.desk.of_since.or(Some(c.started)));
+    let last_game = w.seat_games().iter().enumerate().next_back().filter(|(_, g)| since.is_none_or(|s| g.date >= s));
     if let Some((k, g)) = last_game {
         let side = usize::from(match me {
             TeamRef::College(i) | TeamRef::Nfl(i) | TeamRef::HighSchool(i) | TeamRef::Other(i) => g.teams[0] != i,

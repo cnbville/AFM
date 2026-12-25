@@ -73,6 +73,7 @@ mod faces;
 mod facilities;
 mod family_say;
 mod fans;
+mod farewell;
 mod feet_size;
 mod fill_in;
 mod finder;

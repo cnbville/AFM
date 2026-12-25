@@ -673,6 +673,8 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     super::folk::bonds::coach_left(w, coach, job.employer);
     if market::is_you(w, coach) {
         market::left(w, why, Some(job));
+    } else {
+        market::mate_left(w, coach, job);
     }
     // A fired head coach of the world's weighs a year off (`roads`).
     if why.starts_with("fired") && job.role == Role::HeadCoach {
