@@ -146,7 +146,7 @@ pub fn mark(w: &mut World, id: u32, a: Ask) {
 
 /// A coach's last name.
 fn last(w: &World, k: usize) -> String {
-    w.coaches.get(k).map_or_else(String::new, |c| c.name.split_whitespace().last().unwrap_or(&c.name).to_string())
+    w.coaches.get(k).map_or_else(String::new, |c| crate::world::names::surname_of(&c.name).to_string())
 }
 
 /// His question and your four answers.

@@ -57,6 +57,7 @@ fn main() {
     careers(&w);
     progress(&w);
     high_school(&w);
+    goal(&w);
 }
 
 /// The Academic Progress Rate (`world::apr`): each closed year's points by
@@ -531,4 +532,62 @@ fn high_school(w: &World) {
     println!(
         "(trend%: the old report's \"failing a class\" line, a grades trend under -0.15 a year; out%: missed a game for grades this past season)"
     );
+}
+
+/// The boss's grades goal: the men each team has ruled out for grades as he
+/// counts them (`standing::ruled_out_for_grades`), by level, and the share
+/// of teams that meet the goal (`standing::grades_most`).
+fn goal(w: &World) {
+    use afm_engine::world::folk::{Team, standing};
+    println!("\n## The boss's grades goal: men counted on each team");
+    println!(
+        "{:<6} {:>5} {:>6} {:>5} {:>4} {:>4} {:>4} {:>4} {:>5} | share of teams with at most 0..=12",
+        "level", "teams", "roster", "mean", "p50", "p66", "p75", "p90", "met%"
+    );
+    let mut rows: Vec<(String, Vec<Team>)> = Division::ALL
+        .into_iter()
+        .map(|d| {
+            let t = (0..w.programs.len()).filter(|&j| w.programs[j].division == d).map(Team::College).collect();
+            (format!("{d:?}"), t)
+        })
+        .collect();
+    rows.push(("HS".into(), (0..w.high_schools.len()).map(Team::High).collect()));
+    for (name, teams) in rows {
+        let mut n: Vec<u32> = Vec::new();
+        let (mut men, mut met) = (0usize, 0usize);
+        for &t in &teams {
+            let r = match t {
+                Team::College(j) => w.programs[j].roster.len(),
+                Team::High(h) => w.high_schools[h].roster.len(),
+                _ => 0,
+            };
+            if r < 20 {
+                continue;
+            }
+            men += r;
+            let out = standing::ruled_out_for_grades(w, t);
+            met += (out <= standing::grades_most(w, t)) as usize;
+            n.push(out);
+        }
+        if n.is_empty() {
+            continue;
+        }
+        n.sort_unstable();
+        let q = |f: f64| n[((n.len() - 1) as f64 * f).round() as usize];
+        let mean = n.iter().sum::<u32>() as f64 / n.len() as f64;
+        let within: Vec<String> = (0..=12u32)
+            .map(|m| format!("{:.0}", 100.0 * n.iter().filter(|&&x| x <= m).count() as f64 / n.len() as f64))
+            .collect();
+        println!(
+            "{name:<6} {:>5} {:>6.1} {mean:>5.2} {:>4} {:>4} {:>4} {:>4} {:>5.0} | {}",
+            n.len(),
+            men as f64 / n.len() as f64,
+            q(0.5),
+            q(0.66),
+            q(0.75),
+            q(0.9),
+            100.0 * met as f64 / n.len() as f64,
+            within.join(" ")
+        );
+    }
 }

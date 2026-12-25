@@ -26,8 +26,9 @@ use super::super::Them;
 use super::super::crowd;
 use super::super::ear::{Act, Argued, Hit, How, Item, Moved, Sized, Turn, Verdict};
 use super::super::gameday::group::ROOM_WEIGHT;
+use super::super::makeup;
 use super::super::room::Room;
-use super::super::wants::{Want, WantKind, Wanting};
+use super::super::wants::{Kind, Want, WantKind, Wanting};
 use super::hits::{self, PLAYER_BARS, SMALL};
 use super::recruit;
 use super::store::Open;
@@ -431,6 +432,9 @@ fn drop_marked(t: &mut Turn, gone: &[usize], reached: &mut [Vec<usize>]) {
 /// it costs is the claim's (`talk::turn`). A fact said against a want (the
 /// ear heard a sting or a challenge on it) is a claim beside that
 /// challenge, which leverage weighs on his numbers (`leverage::judge`).
+/// Except across a negotiating table, from an agent or a GM: there a hard
+/// fact is how you argue, so a true one counts and the sting on that want
+/// was its wording.
 ///
 /// Someone on your staff, your boss, an agent can't check everything you
 /// say (`Turn::unseen`): that point counts times his trust in you, and it
@@ -453,6 +457,7 @@ pub fn one_on_one(
     t: &mut Turn,
 ) {
     let yours = matches!(him, Them::Player(_));
+    let table = matches!(makeup::kind(w, him), Kind::Agent | Kind::Gm);
     let trust = super::trust_of(w, him).clamp(0.0, 1.0);
     let ear_end = t.hits.len();
     let mut gone: Vec<usize> = Vec::new();
@@ -464,11 +469,30 @@ pub fn one_on_one(
             continue;
         }
         let on = |h: &Sized| h.hit.on == him && h.hit.item == Item::Want(k);
-        if t.hits[from..ear_end].iter().any(|h| on(h) && !wording(h.hit.how) && h.hit.how != How::Staked) {
+        // The line only stung or doubted him, on his pride or any want: the
+        // fact was said against him, whatever want it is about. At a
+        // negotiating table that is how a fact is argued.
+        let his = |h: &&Sized| h.hit.on == him;
+        let mut heard = t.hits[from..ear_end].iter().filter(his).peekable();
+        if !table && heard.peek().is_some() && heard.all(|h| !warm(h.hit.how)) {
             continue;
         }
         let at = t.claims.iter().position(|(f, _)| f == st);
         let truth = at.map_or(Truth::Unknown, |n| t.claims[n].1);
+        let cold: Vec<usize> = (from..ear_end).filter(|&j| on(&t.hits[j]) && !warm(t.hits[j].hit.how)).collect();
+        // Across a negotiating table a hard fact is the argument: "you went
+        // 5-12", "nobody else has called on him". True, it presses the want
+        // it is about, and the sting the ear heard there was the fact's.
+        if !cold.is_empty() {
+            // The ear's sting on a line that levels with him reaches here as
+            // candor (`purpose::recast`).
+            let pressure =
+                |j: &usize| matches!(t.hits[*j].hit.how, How::Stung | How::Doubted | How::Pressed | How::Candid);
+            if !(table && truth == Truth::True && cold.iter().all(pressure)) {
+                continue;
+            }
+            gone.extend(cold.iter().copied().filter(|j| !gone.contains(j)).collect::<Vec<_>>());
+        }
         let mut verdict = match truth {
             Truth::True | Truth::False if at.is_some_and(|n| t.unseen.contains(&n)) => Verdict::Trust,
             Truth::True => Verdict::Known,

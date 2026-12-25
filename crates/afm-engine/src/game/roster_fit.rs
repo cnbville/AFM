@@ -417,6 +417,15 @@ impl LeagueMen {
         let c = if f == WEIGHT { ROW - 1 } else { f as usize };
         self.men.get(slot as usize * ROW + c).map(|&v| v as f64)
     }
+
+    /// The Discipline of the league's typical starter: the mean over the men
+    /// who play most snaps, without the fullback and the second and third
+    /// tight ends (`Crew::standard`).
+    pub fn discipline(&self) -> Option<f64> {
+        let on = Slot::ALL.into_iter().filter(|s| !matches!(s, Slot::Fb | Slot::Te2 | Slot::Te3));
+        let men: Option<Vec<f64>> = on.map(|s| self.get(s, Attr::Discipline.index() as u8)).collect();
+        men.map(|m| m.iter().sum::<f64>() / m.len() as f64)
+    }
 }
 
 // ------------------------------------------------------------------ cells

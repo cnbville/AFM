@@ -20,7 +20,6 @@ const trCap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 // A level's name in a page's kicker: "High school", "College", "NFL".
 const trTier = (t) => ({ hs: "High school", college: "College", nfl: "NFL" })[t] || trCap(t);
 const trMine = (a) => !a || !a.kind || (S.status && S.status.mine && S.status.mine.ref.kind === a.kind && S.status.mine.ref.id === Number(a.id));
-const trLast = (n) => { const w = String(n || "").split(" ").filter((x) => !/^(Jr\.?|Sr\.?|II|III|IV|V)$/.test(x)); return w[w.length - 1] || n; };
 const trPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 async function trDo(cmd, args, said) {
   try {
@@ -950,7 +949,7 @@ async function dvFocus(d) {
   const codes = cr.points.map((x) => x.code);
   const pk = keep("devpick:" + d.id, { code: codes[0] != null ? codes[0] : cr.seen.length ? cr.seen[0].code : cr.tools.length ? cr.tools[0].code : null });
   const onOf = (code) => (cr.by === "you" ? codes.indexOf(code) + 1 : 0);
-  const coach = cr.teacher.name ? trLast(cr.teacher.name) : "His coach";
+  const coach = cr.teacher.name ? surname(cr.teacher.name) : "His coach";
   const flaws = cr.seen.filter((x) => x.kind === "flaw");
   const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : stEmpty("", "Nothing named yet.", "His coaches name a flaw once the tape or practice shows it.")}
     ${cr.unexplained ? `<div class="dv-unx"><span class="muted">${trPlural(cr.unexplained, "loss", "losses")} on tape lately the staff can't explain yet.</span></div>` : ""}
@@ -975,7 +974,7 @@ function dvProjects(d) {
   if (pj.none) return `<div class="panel warm dv-pj"><h2>Development projects</h2>${stEmpty("", esc(pj.none))}</div>`;
   const st = keep("devproj:" + d.id, { open: null, pick: null });
   const dis = pj.may_plan ? "" : 'disabled title="The head coach plans him"';
-  const coach = d.craft.teacher.name ? trLast(d.craft.teacher.name) : "His coach";
+  const coach = d.craft.teacher.name ? surname(d.craft.teacher.name) : "His coach";
   return `<div class="panel warm dv-pj"><h2>Development projects <small>a bet on more than he shows today, on your staff's read</small></h2><div class="dv-two">${dvSkillProj(d, pj.skill, st, dis, coach, pj.eye)}${dvBodyProj(d, pj.body, st, dis)}</div></div>`;
 }
 function dvSlots(used, on, slots, others, label) {
@@ -1407,10 +1406,10 @@ function bdFrame(slots) {
 }
 function slotCard(s, k, b, sel, fr) {
   const p = s.player;
-  const prop = s.fill ? `<em title="Nobody is listed for this spot; the engine sends the best man left in the room">next man up</em>` : s.proposal && (!p || s.proposal.id !== p.id) ? `<em title="Your position coach would put ${esc(s.proposal.name)} here">Coach: ${esc(trLast(s.proposal.name))}</em>` : "";
+  const prop = s.fill ? `<em title="Nobody is listed for this spot; the engine sends the best man left in the room">next man up</em>` : s.proposal && (!p || s.proposal.id !== p.id) ? `<em title="Your position coach would put ${esc(s.proposal.name)} here">Coach: ${esc(surname(s.proposal.name))}</em>` : "";
   const drag = s.controls && p ? `data-drag="1" data-name="${esc(p.name)}"` : "";
   return `<div class="tr-slot ${sel ? "sel" : ""} ${p ? "" : "empty"} ${s.controls ? "" : "locked"} ${p && p.practice !== "full" ? "tr-p-" + p.practice : ""}" style="left:${bdX(s.y)}%;top:${fr.y(s.x)}%" data-act="tr-slot" data-k="${k}" data-board="${esc(b.key)}" ${drag} ${p ? `data-pid="${p.id}"` : ""}>
-    <small>${esc(s.slot)}</small><b>${p ? esc(trLast(p.name)) : "Open"}</b>${p ? `<span class="tr-sr">${p.ovr ? rpair(p.ovr) : "?"}${p.pos !== s.pos ? ` · ${esc(p.pos)}` : ""}</span>` : ""}${prop}</div>`;
+    <small>${esc(s.slot)}</small><b>${p ? esc(surname(p.name)) : "Open"}</b>${p ? `<span class="tr-sr">${p.ovr ? rpair(p.ovr) : "?"}${p.pos !== s.pos ? ` · ${esc(p.pos)}` : ""}</span>` : ""}${prop}</div>`;
 }
 screens.depth = async (a) => {
   if (a.kind && !trMine(a)) return depthBase(a);
@@ -1810,7 +1809,8 @@ document.addEventListener("change", async (ev) => {
         const bits = (pl.extra.film ? 1 : 0) | (pl.extra.work ? 2 : 0) | (pl.extra.lift ? 4 : 0);
         args.extra = el.checked ? bits | Number(d.bit) : bits & ~Number(d.bit);
       }
-      if (await trDo("practice_plan", args, "Plan saved.")) trRedraw();
+      // A No to a move that breaks your word puts the menu back.
+      if ((await trDo("practice_plan", args, "Plan saved.")) || d.f === "moving") trRedraw();
       break;
     }
     case "tr-lean": await trDo("plans_set", { lean: Number(el.value) / 100 }, "The lean is set."); trRedraw(); break;

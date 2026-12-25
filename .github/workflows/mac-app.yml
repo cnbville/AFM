@@ -184,6 +184,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           tag="app-${{ github.run_number }}"
           b=app/src-tauri/target/universal-apple-darwin/release/bundle
@@ -196,12 +197,10 @@ jobs:
               '{version: $v, notes: $n, pub_date: $d, platforms: {"darwin-aarch64": {signature: $s, url: $u}, "darwin-x86_64": {signature: $s, url: $u}}}' > latest.json
             files="$files $b/macos/AFM.app.tar.gz latest.json"
           fi
-          # Running this build's jobs again starts from a clean release.
-          gh release delete "$tag" --repo "${{ github.repository }}" --cleanup-tag --yes 2>/dev/null || true
-          gh release create "$tag" $files \
-            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
-            --title "AFM for Mac (build ${{ github.run_number }})" \
-            --notes "The game for macOS, one app for Apple silicon and Intel. Unsigned: the first time, right-click AFM and choose Open."
+          bash .github/scripts/build-release.sh "$tag" "${{ github.sha }}" \
+            "AFM for Mac (build ${{ github.run_number }})" \
+            "The game for macOS, one app for Apple silicon and Intel. Unsigned: the first time, right-click AFM and choose Open." \
+            $files
   # Moves "latest" (github.com/cnbville/AFM/releases/latest) and the public
   # downloads page (cnbville/afm-worlds, release "app-latest": the dmg and
   # latest.json, where the installed app looks for its updates; needs the
@@ -217,7 +216,11 @@ jobs:
       group: mac-app-publish
       cancel-in-progress: false
     steps:
+      # main, not this run's own commit: a build takes hours, and a hold put in
+      # .github/app-hold while it compiled must count when it publishes.
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Move latest and the downloads page forward
         env:
           REPO: ${{ github.repository }}

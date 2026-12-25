@@ -108,6 +108,14 @@ pub struct Conditions {
     /// 0-1, on a snap: how unused the offense is to this cold (a warm
     /// climate or dome team in a freezing game); grip and throws suffer.
     pub cold_unused: f64,
+    /// 0-1, on a snap: legs still stiff from a lightning delay
+    /// (`flow::STIFF_SNAPS`); they strain more.
+    #[serde(default, skip_serializing_if = "limber")]
+    pub stiff: f64,
+}
+
+fn limber(stiff: &f64) -> bool {
+    *stiff == 0.0
 }
 
 impl Default for Conditions {
@@ -122,6 +130,7 @@ impl Default for Conditions {
             turf: false,
             crowd: 0.6,
             cold_unused: 0.0,
+            stiff: 0.0,
         }
     }
 }
@@ -134,12 +143,32 @@ pub struct Crew {
     pub pass_interference: f64,
     pub pre_snap: f64,
     pub personal: f64,
+    /// The Discipline of a typical man on the field, which the flags and
+    /// everything else that reads his discipline sit about: the mean of the
+    /// two teams' leagues' own typical starters
+    /// (`roster_fit::LeagueMen::discipline`). 0 without their tables: the
+    /// level's number (`rules::trait_norm`).
+    #[serde(default)]
+    pub standard: f64,
 }
 
 impl Crew {
     pub fn draw(rng: &mut Rng) -> Crew {
         let mut m = || clamp(rng.normal(1.0, 0.15), 0.6, 1.5);
-        Crew { holding: m(), pass_interference: m(), pre_snap: m(), personal: m() }
+        Crew { holding: m(), pass_interference: m(), pre_snap: m(), personal: m(), standard: 0.0 }
+    }
+
+    /// The Discipline of a typical man on this field (`standard`).
+    pub fn typical(&self, level: Level) -> f64 {
+        if self.standard > 0.0 { self.standard } else { super::rules::trait_norm(level, Attr::Discipline) }
+    }
+
+    /// A man's discipline on the 1-20 scale: 10 is a typical man on this
+    /// field.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
+    #[inline]
+    pub fn discipline(&self, p: &GamePlayer, level: Level) -> f64 {
+        clamp(10.0 + (p.a(Attr::Discipline) - self.typical(level)) / super::rules::TRAIT_STEP, 1.0, 20.0)
     }
 }
 
@@ -1272,6 +1301,9 @@ fn strain_sums() -> [MixSums; 2] {
     *SUMS.get_or_init(|| [mix_sums(&SPRINT_INJURIES), mix_sums(&PLANT_INJURIES)])
 }
 
+/// Legs gone cold in a lightning delay strain half again as often on the
+/// first snap back, fading over the next dozen (proposed, not confirmed).
+const STIFF_STRAIN: f64 = 0.5;
 /// Tired legs strain more than tired men get hurt in a collision (up to
 /// 90% more at the 0.25 energy floor, against 60%), as strains come late
 /// in halves. Proposed, not confirmed.
@@ -2572,6 +2604,18 @@ const FIRE_HIT: f64 = 0.01;
 /// 400 games: small counts).
 const FLAGRANT: f64 = 0.02;
 
+/// Seconds from the tick a tackle holds the man with the ball until he is
+/// down and the whistle goes. The ball is live all that time, so a play the
+/// whistle stops the clock on runs until then (a turnover, a last down that
+/// comes up short, a safety, a flag taken, a kick, a first down where the
+/// chains stop it); after any other play the clock runs on and the time is
+/// in the seconds to the next snap. The clock used to stop with the hold:
+/// NFL runs short on fourth down took 2.5 s of it (real 5.3, with the
+/// signal, `flow::NFL_WHISTLE`), sacks there 2.6 (5.7) and interceptions 6.4
+/// (8.3; nflverse 2025-26), and FBS's 2.5, 2.4 and 6.0 (4.4, 4.3 and 7.3;
+/// cfbfastR 2024-25). The one size fits both. Proposed, not confirmed.
+pub const TACKLE_DOWN: f64 = 1.6;
+
 /// The share of late and extra hits on a tackle that lead with the crown of
 /// the helmet: targeting under the college and high school rules (coach
 /// fire, item 4). Proposed, not confirmed: with the hits at the catch point
@@ -2585,8 +2629,9 @@ const FLAGRANT: f64 = 0.02;
 pub const HIGH_ON_TACKLE: f64 = 0.09;
 /// A face mask's and a late hit's chance on a tackle, before his technique
 /// or temper, the crew and the league's restraint (EG5: 0.0087 and 0.023
-/// before; proposed, not confirmed).
-pub const FACE_MASK: f64 = 0.0122;
+/// before; the face mask 0.0122 until its typical man was the league's own,
+/// `Crew::standard`; proposed, not confirmed).
+pub const FACE_MASK: f64 = 0.0091;
 pub const LATE_HIT: f64 = 0.0196;
 
 /// Print plays as they run (debug tooling only).
@@ -2859,7 +2904,10 @@ impl<'a> Sim<'a> {
     /// (see `GamePlayer::trait20`).
     #[inline]
     pub fn trait20(&self, i: usize, a: Attr) -> f64 {
-        let base = self.player(i).trait20(a, self.level);
+        let base = match a {
+            Attr::Discipline => self.crew.discipline(self.player(i), self.level),
+            _ => self.player(i).trait20(a, self.level),
+        };
         // The day's talks (dialogue D4-D6): focus on discipline and
         // concentration, poise on composure.
         let ag = &self.agents[i];
@@ -3604,7 +3652,7 @@ impl<'a> Sim<'a> {
     /// A pass rusher's flaws and tools against this set, on the rush's
     /// scale (individual practice topic 2): Long arm on the power rush
     /// (in full against a shorter-armed blocker), Spin on the finesse move
-    /// (in full against a tackle who oversets), and No plan or a Real
+    /// (in full against a tackle who oversets), and Rushes without a plan or a Real
     /// counter on his counter move. In the run game: Lets the blocker into
     /// his chest on the shed.
     fn rush_craft(&self, d: usize, b: usize, mv: Move, pass: bool, countered: bool) -> f64 {
@@ -6333,7 +6381,7 @@ impl<'a> Sim<'a> {
     fn hurt_as(&mut self, i: usize, kind: InjuryKind, cause: Cause) {
         let recovery = self.player(i).traits.recovery;
         // Some bodies heal faster (hidden recovery; proposed, not confirmed).
-        let mut weeks = injury_weeks_in(kind, injury_severe_level(self.level), self.rng) * (1.3 - 0.03 * recovery);
+        let mut weeks = injury_weeks_at(kind, self.level, self.rng) * (1.3 - 0.03 * recovery);
         if kind == InjuryKind::Concussion {
             weeks *= self.concussion.length;
         }
@@ -6410,6 +6458,7 @@ impl<'a> Sim<'a> {
     /// his proneness and the strength staff's guard. One draw a man.
     pub fn wear(&mut self) {
         let turf = if self.cond.turf { TURF_NON_CONTACT } else { 1.0 };
+        let stiff = 1.0 + STIFF_STRAIN * self.cond.stiff;
         let [sprint_sums, plant_sums] = strain_sums();
         let (sprint_total, plant_total) = (sprint_sums.total, plant_sums.total);
         let sev = injury_severe_level(self.level);
@@ -6440,7 +6489,7 @@ impl<'a> Sim<'a> {
                 (0.0, 0.0)
             };
             // The strength staff's guard on the strains, as in `guarded_mix`.
-            let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft;
+            let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft * stiff;
             let ps = base * SPRINT_RATE * sprint * sprint_sums.factor(soft, sev);
             let pp = base * PLANT_RATE * plant * plant_sums.factor(soft, sev);
             // The part he is playing hurt on, or came back from, goes again
@@ -6697,10 +6746,9 @@ pub fn complication(kind: InjuryKind, u: f64) -> f64 {
 /// aren't the ones a club leaves there but the ones who had surgery (one
 /// range of 6 to 32 weeks brought two thirds back). A torn ACL or
 /// Achilles, ribs, a bruise and a concussion have none (their own ranges
-/// are the whole of it; a concussion's long tail is its complication). The
-/// NFL only: college and high school injuries were sized on surveillance
-/// that counts every injury that cost a day, and their week-plus spread
-/// reads at real (`injury_severe_level`). Proposed, not confirmed: every
+/// are the whole of it; a concussion's long tail is its complication). In
+/// college and high school the same two grades are a share of the kind's
+/// injuries, not on top of them (`school_severe`). Proposed, not confirmed: every
 /// share and range, set so a world's reserve lists come to real by the week
 /// and by who comes back (`data/real-world/nfl_injured_lists.json`).
 pub const fn severe(k: InjuryKind) -> [(f64, f64, f64); 2] {
@@ -6728,8 +6776,82 @@ pub const fn severe_share(k: InjuryKind) -> f64 {
     partial.0 + surgery.0
 }
 
-/// How much of `severe` a level's games and practices carry: all of it in
-/// the pros, none below (see `severe`).
+/// The share of a kind's injuries that are each serious grade at a college,
+/// and at a high school: a partial tear, and one that needs an operation
+/// and months (their weeks are `severe`'s; the operation is the same).
+/// College and high school injuries were sized on surveillance that counts
+/// every injury that cost a day, the men who had surgery among them
+/// (`injury_severe_level`), so these come out of the kind's injuries and
+/// add none. Without them every shoulder, foot, neck and knee but a torn
+/// ACL ran its mild range, and nobody below the NFL had an operation on
+/// one. Proposed, not confirmed, every share. What they are set on:
+/// - College: the NCAA's knees that aren't an ACL are 72% MCLs, 22%
+///   meniscus tears and 6% PCLs (Loughran et al. 2019), most of the menisci
+///   trimmed and back in weeks, the rest repaired. One Division I team's 10
+///   seasons had 3.1 labral repairs, 3.0 meniscus trims, 2.4 ACLs and 1.5
+///   hip labral repairs a year among 25.4 operations (Mehran et al. 2016).
+///   9.9% of the NCAA's football shoulder injuries were operated on as they
+///   were reported (Gil et al. 2018), and 10.1% of the combine's men had
+///   had a labrum repaired. Fewer than 3% of the NCAA's high ankle sprains
+///   were operated on. About a third of its broken bones were (Cairns et
+///   al. 2018, from the shares over 21 days), a third of all of them hands,
+///   back soon after a plate. 22% of one team's hand injuries were.
+/// - High school: 6.5% of football's injuries need surgery (High School
+///   RIO 2025-26), 6% of shoulders and 16.1% of broken bones; half of the
+///   operations are knees, most of them ACLs (Rechel et al. 2011).
+pub const fn school_severe(k: InjuryKind, high: bool) -> [f64; 2] {
+    let [college, school] = match k {
+        InjuryKind::Knee => [[0.14, 0.08], [0.06, 0.04]],
+        InjuryKind::Shoulder => [[0.08, 0.20], [0.05, 0.06]],
+        InjuryKind::Foot => [[0.08, 0.16], [0.05, 0.06]],
+        InjuryKind::Hip => [[0.08, 0.15], [0.05, 0.03]],
+        InjuryKind::Neck => [[0.05, 0.05], [0.03, 0.02]],
+        InjuryKind::Back => [[0.04, 0.03], [0.03, 0.01]],
+        InjuryKind::HighAnkleSprain => [[0.08, 0.03], [0.05, 0.02]],
+        InjuryKind::AnkleSprain => [[0.02, 0.01], [0.01, 0.005]],
+        InjuryKind::Hand => [[0.08, 0.01], [0.04, 0.005]],
+        InjuryKind::Groin => [[0.04, 0.03], [0.02, 0.01]],
+        InjuryKind::Quad => [[0.04, 0.02], [0.02, 0.005]],
+        InjuryKind::Hamstring | InjuryKind::Calf => [[0.02, 0.01], [0.01, 0.003]],
+        InjuryKind::Fracture => [[0.0, 0.17], [0.0, 0.10]],
+        _ => [[0.0; 2]; 2],
+    };
+    if high { school } else { college }
+}
+
+/// Weeks out for an injury of `kind` at a level: a pro's reported injuries
+/// with the serious grades on top (`injury_weeks_in`), a college or high
+/// school player's with the serious grades among them (`school_severe`).
+pub fn injury_weeks_at(kind: InjuryKind, level: Level, rng: &mut Rng) -> f64 {
+    if level == Level::NFL {
+        return injury_weeks_in(kind, 1.0, rng);
+    }
+    let [partial, surgery] = school_severe(kind, level == Level::HS);
+    let r = rng.next();
+    if r >= partial + surgery {
+        return injury_weeks(kind, rng);
+    }
+    let grades = severe(kind);
+    graded_weeks(kind, if r < partial { grades[0] } else { grades[1] }, rng)
+}
+
+/// Whether an injury this long is one the surgeon sees (words only): a torn
+/// ACL or Achilles, or another kind out past its mild and partial grades
+/// (`severe`).
+pub fn needs_surgery(kind: InjuryKind, weeks: f64) -> bool {
+    matches!(kind, InjuryKind::Acl | InjuryKind::Achilles) || (severe(kind)[1].0 > 0.0 && weeks >= 13.0)
+}
+
+/// A serious grade's weeks, drawn low-heavy with its complication.
+fn graded_weeks(kind: InjuryKind, (_, lo, hi): (f64, f64, f64), rng: &mut Rng) -> f64 {
+    let u = rng.next();
+    (lo + (hi - lo) * u * u) * complication(kind, u)
+}
+
+/// How much of `severe` a level's games and practices carry on top of its
+/// other injuries: all of it in the pros, whose mild grades were sized on
+/// reports that leave these men out; none below, where they are among the
+/// injuries counted (`school_severe`).
 pub fn injury_severe_level(level: Level) -> f64 {
     if level == Level::NFL { 1.0 } else { 0.0 }
 }
@@ -6754,9 +6876,7 @@ pub fn injury_weeks_in(kind: InjuryKind, sev: f64, rng: &mut Rng) -> f64 {
         let grades = severe(kind);
         let r = rng.next() * (1.0 + share);
         if r < share {
-            let (_, lo, hi) = if r < sev * grades[0].0 { grades[0] } else { grades[1] };
-            let u = rng.next();
-            return (lo + (hi - lo) * u * u) * complication(kind, u);
+            return graded_weeks(kind, if r < sev * grades[0].0 { grades[0] } else { grades[1] }, rng);
         }
     }
     injury_weeks(kind, rng)

@@ -968,12 +968,12 @@ pub(super) fn town_in(w: &World, state: usize, r: &mut Rng) -> String {
     towns.last().map_or(String::new(), |t| t.town.clone())
 }
 
-/// A state by where the country's kids grow up (`StateInfo::class_share`).
-pub(super) fn any_state(w: &World, r: &mut Rng) -> usize {
-    let total: f64 = w.states.iter().map(|s| s.class_share.max(0.0)).sum();
-    let mut x = r.next() * total;
-    for (k, s) in w.states.iter().enumerate() {
-        x -= s.class_share.max(0.0);
+/// A state by where the country's people live (`state_share`): she, your
+/// parents and a friend needn't have played football.
+pub(super) fn any_state(r: &mut Rng) -> usize {
+    let mut x = r.next();
+    for (k, s) in crate::world::state_share::all().iter().enumerate() {
+        x -= s.people;
         if x < 0.0 {
             return k;
         }
@@ -1351,7 +1351,7 @@ fn draw_partner(w: &World, me: &Me, typed: &str, she: bool, oldest: Option<i32>,
         Met::School | Met::Family | Met::Neighbors => me.home.state,
         Met::College => me.college.as_ref().map_or(me.home.state, |c| c.state),
         _ if r.chance(0.5) => me.home.state,
-        _ => any_state(w, r),
+        _ => any_state(r),
     };
     let from = if matches!(how, Met::School | Met::Neighbors) || (from_state == me.home.state && r.chance(0.4)) {
         Place { town: me.home.town.clone(), state: me.home.state }
@@ -1706,7 +1706,7 @@ fn drawn_teammate(w: &World, me: &Me, c: &Career, r: &mut Rng) -> Friend {
     let place = match college {
         Some(p) if r.chance(0.4) => p.clone(),
         _ if r.chance(0.5) => me.home.clone(),
-        _ => place_in(w, any_state(w, r), r),
+        _ => place_in(w, any_state(r), r),
     };
     Friend {
         tie: Tie::Teammate,

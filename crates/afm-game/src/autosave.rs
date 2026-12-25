@@ -35,6 +35,15 @@
 //!   the game into swap and froze the app for minutes. Screens that only read
 //!   change next to nothing and go on as before.
 //!
+//! - Waits for nobody: a fork copies only the thread that called it, so a
+//!   lock some other thread of the game held at that instant stays shut in
+//!   the copy for good, and so does anything another thread was still
+//!   making. So the copy takes no lock and makes nothing that is shared
+//!   with the game's other threads: its threads are a crew (`crew.rs` in
+//!   the engine, which says how the copy once hung), the file's card and
+//!   the values made once are made before the fork (`start`), and a bug's
+//!   message is silenced without touching the hook (`quiet_in_copy`).
+//!   Whatever `write_world` comes to read must keep to this.
 //! - Says why: a failed autosave answers why and what to do, in plain words
 //!   (sanity check seed 402, K5: the sidebar said "Autosave failed" and no
 //!   more). The child sends its reason back on a socket before it leaves,
@@ -47,6 +56,11 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+#[cfg(unix)]
+use std::sync::{
+    Once,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, Instant};
 #[cfg(unix)]
 use std::{io::Read, io::Write, os::unix::net::UnixStream};
@@ -87,6 +101,23 @@ mod sys {
     }
     pub const SIGKILL: i32 = 9;
     pub const EINTR: i32 = 4;
+}
+
+/// Whether a process number names one process. `kill` reads 0 as "my whole
+/// group", -1 as "everything this user runs" and any other negative number
+/// as another whole group, so only a number above 0 is ever sent to it.
+#[cfg(unix)]
+fn one_process(pid: i32) -> bool {
+    pid > 0
+}
+
+/// Ends one process at once; a number that names more than one is left alone.
+#[cfg(unix)]
+fn end_process(pid: i32) {
+    if one_process(pid) {
+        // SAFETY: SIGKILL to the one process with this number.
+        unsafe { sys::kill(pid, sys::SIGKILL) };
+    }
 }
 
 /// Where the last autosave stands.
@@ -220,11 +251,9 @@ impl Autosave {
     pub fn cancel(&mut self) {
         let Ok(mut s) = self.shared.lock() else { return };
         if let Phase::Saving { pid, partial, .. } = s.phase.clone() {
+            // The child this game forked.
             #[cfg(unix)]
-            {
-                // SAFETY: SIGKILL to the child this game forked.
-                unsafe { sys::kill(pid, sys::SIGKILL) };
-            }
+            end_process(pid);
             let _ = pid;
             let _ = std::fs::remove_file(partial);
             s.token += 1;
@@ -339,7 +368,10 @@ fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     papers::on_autosave(g, path);
 
     let w = g.world.as_ref().ok_or("No world is loaded.")?;
-    fork_writer(&g.autosave.shared, path, || crate::files::write_world(w, path))
+    // Made here, not in the copy, which must wait for nobody (module notes).
+    let card = crate::cards::card(w);
+    afm_engine::save::ready();
+    fork_writer(&g.autosave.shared, path, || crate::files::write_world_with(w, path, card))
 }
 
 /// Forks; the child runs `write` and leaves, the parent returns at once and
@@ -355,12 +387,13 @@ fn fork_writer(
         std::io::ErrorKind::OutOfMemory => "It couldn't start: there wasn't enough free memory.".to_string(),
         _ => format!("It couldn't start. The system said: {e}."),
     };
+    quiet_in_copy();
     // The child's words come back on a socket: its exit code can't say why.
     let (tell, hear) = UnixStream::pair().map_err(could_not)?;
     // SAFETY: the child only writes the world to a file and its words to
     // the socket and leaves with `_exit`, touching no lock another thread
-    // of the game could hold (the allocator is fork-safe on Linux and on a
-    // Mac). A child that stuck anyway is ended by the 20 minute limit.
+    // of the game could hold (module notes; the system's allocator and its
+    // threads are fork-safe on Linux and on a Mac).
     let pid = unsafe { sys::fork() };
     if pid < 0 {
         return Err(could_not(std::io::Error::last_os_error()));
@@ -432,6 +465,26 @@ fn ended(status: Option<i32>, said: &str, kept: bool) -> Phase {
     }
 }
 
+/// Whether this process is an autosave's copy of the game.
+#[cfg(unix)]
+static IN_COPY: AtomicBool = AtomicBool::new(false);
+
+/// Makes a bug's message silent in the copy: writing it takes locks the
+/// game's other threads use, and so does setting a hook there, so the hook
+/// is set once, in the game, and only asks where it runs.
+#[cfg(unix)]
+fn quiet_in_copy() {
+    static SET: Once = Once::new();
+    SET.call_once(|| {
+        let before = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if !IN_COPY.load(Ordering::Relaxed) {
+                before(info);
+            }
+        }));
+    });
+}
+
 /// The forked copy: writes the world as it stands, tells the game why if
 /// it couldn't, and leaves.
 #[cfg(unix)]
@@ -439,8 +492,7 @@ fn child(write: impl FnOnce() -> std::io::Result<()>, mut tell: UnixStream) -> !
     // The game's answer pipe is not this copy's to hold open: the host must
     // see the game end even while a copy still writes (fresh load).
     crate::host::close_answer_in_copy();
-    // No sound: a message here could wait on a lock the game held.
-    std::panic::set_hook(Box::new(|_| {}));
+    IN_COPY.store(true, Ordering::Relaxed);
     // SAFETY: lowers this process's own priority.
     unsafe { sys::setpriority(0, 0, NICE) };
     let (code, said) = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(write)) {
@@ -476,13 +528,25 @@ mod tests {
         assert_eq!(a.activity, a.saved_at);
     }
 
+    /// A process number nothing has: a test's save that no child writes.
+    const NOBODY: i32 = i32::MAX;
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_number_of_one_process_is_ever_ended() {
+        for whole_groups in [0, -1, -4242, i32::MIN] {
+            assert!(!one_process(whole_groups), "{whole_groups}");
+        }
+        assert!(one_process(4242) && one_process(NOBODY));
+    }
+
     #[test]
     fn days_wait_for_a_running_autosave() {
         let mut a = Autosave::default();
         // Nothing running: no wait.
         assert!(a.finish_first() < Duration::from_millis(20));
         // Running: the wait lasts until the waiter marks it written.
-        a.set(Phase::Saving { pid: -1, since: Instant::now(), partial: PathBuf::new() });
+        a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
         let shared = a.shared.clone();
         let done = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(200));
@@ -506,7 +570,7 @@ mod tests {
         assert_eq!(a.status()["todo"], "Save by hand.");
         a.set(Phase::failed("It didn't finish.", BY_HAND, true));
         assert_eq!(a.status()["todo"], "Your last autosave is still there. Save by hand.");
-        a.set(Phase::Saving { pid: 1, since: Instant::now(), partial: PathBuf::new() });
+        a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
         assert_eq!(a.status()["state"], "saving");
     }
 
@@ -522,8 +586,7 @@ mod tests {
         if kill && let Phase::Saving { pid, .. } = a.phase() {
             // The system, not the game: the token stays, so it is told.
             std::thread::sleep(Duration::from_millis(100));
-            // SAFETY: SIGKILL to the child this test forked.
-            unsafe { sys::kill(pid, sys::SIGKILL) };
+            end_process(pid);
         }
         for _ in 0..400 {
             if !matches!(a.phase(), Phase::Saving { .. }) {

@@ -231,6 +231,17 @@ pub struct MayList {
     pub invited: Vec<u32>,
 }
 
+/// Someone whose level with your staff changed between two mornings.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Moved {
+    pub who: Who,
+    /// His level yesterday morning and this morning (`Level as u8`).
+    pub from: u8,
+    pub to: u8,
+    /// Why he stands where he does ("four visits this year").
+    pub why: String,
+}
+
 /// Your week's store, on `Ground.week`.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -253,8 +264,9 @@ pub struct Week {
     pub board: Vec<u32>,
     /// Each person's level this morning (the morning map).
     pub levels: Vec<(Who, u8)>,
-    /// The morning map's overnight lines and their day.
-    pub overnight: Vec<String>,
+    /// Who warmed or cooled to your staff overnight (the morning map), and
+    /// the morning it was read.
+    pub moved: Vec<Moved>,
     pub overnight_day: Option<Date>,
     pub may: MayList,
     pub(crate) next_id: u32,
@@ -289,7 +301,7 @@ pub fn man_words(w: &World, c: u32) -> String {
 /// A man's last name ("Davis").
 pub fn last_name(w: &World, c: u32) -> String {
     let n = w.coaches.get(c as usize).map_or_else(|| "Coach".into(), |x| x.name.clone());
-    n.rsplit(' ').next().unwrap_or(&n).to_string()
+    crate::world::names::surname_of(&n).to_string()
 }
 
 /// Your recruiting coordinator (the best recruiter on your staff).

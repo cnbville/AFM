@@ -302,13 +302,17 @@ fn came(w: &World, t: usize) -> std::collections::BTreeSet<u32> {
 
 #[test]
 fn your_staff_fills_the_visits_you_leave_open() {
-    // The staff's own visits, with nobody on your list.
+    use crate::world::pro::scout_year::invited;
+    // The staff's own thirty, with nobody on your list.
     let (mut w, t, ids) = class(60);
     spring(&mut w);
+    assert_eq!(invited(&w, t).len(), 30, "the staff fills its places");
     let staff = came(&w, t);
     assert!(staff.len() >= 20, "{} visits", staff.len());
-    // A man they would not have brought in, on your list: he comes, and one
-    // of theirs gives up his place, not all of them.
+    // A man they would not have brought in, on your list: he comes, on one
+    // of the thirty places, and your staff still fills the other 29. It
+    // counts places, not names: every week's looks move the board the next
+    // week calls from, so two springs may differ by a man near its end.
     let yours = *ids
         .iter()
         .find(|&&id| !staff.contains(&id) && !predraft::declines(&w, sc::place(&w, id).unwrap(), t))
@@ -316,14 +320,22 @@ fn your_staff_fills_the_visits_you_leave_open() {
     let (mut w, t, _) = class(60);
     predraft::set_list(&mut w, yours, predraft::LIST_VISIT, true);
     spring(&mut w);
-    let both = came(&w, t);
-    assert!(both.contains(&yours));
-    assert!(
-        staff.difference(&both).count() <= 1,
-        "{} of {} staff visits lost",
-        staff.difference(&both).count(),
-        staff.len()
-    );
+    assert!(came(&w, t).contains(&yours));
+    assert_eq!(invited(&w, t).len(), 30, "your staff left a place empty");
+    // On a board that stands still he takes the place of the last man on
+    // it, and every other man your staff wants still comes.
+    let (mut w, t, ids) = class(60);
+    let season = |w: &World| {
+        let mut had: Vec<u32> = Vec::new();
+        for k in 0..6 {
+            let v = predraft::visits(w, t, &had, ids.iter().copied(), (k, 6));
+            had.extend(v);
+        }
+        had
+    };
+    assert_eq!(season(&w), ids[..30].to_vec());
+    predraft::set_list(&mut w, ids[59], predraft::LIST_VISIT, true);
+    assert_eq!(season(&w), [&ids[59..], &ids[..29]].concat());
     // Thirty places in all, however many you choose; a man who isn't in
     // this draft takes none of them.
     let (mut w, t, ids) = class(60);
