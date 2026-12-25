@@ -515,8 +515,9 @@ fn your_staff_keeps_the_number_you_gave_him() {
         if is < 0.85 {
             short.push(format!("{name}: {was:.2} to {is:.2}"));
         }
-        // His number, not every snap.
-        if !u.share && !u.most && mean(&now) > u.n as f64 * 1.5 {
+        // His number, not every snap (a man already past it on most Sundays
+        // stays about where he was).
+        if !u.share && !u.most && mean(&now) > (u.n as f64 * 1.5).max(mean(&base) * 1.25) {
             short.push(format!("{name}: {:.1} a game", mean(&now)));
         }
     }

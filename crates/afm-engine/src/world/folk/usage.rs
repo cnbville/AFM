@@ -1642,7 +1642,7 @@ pub const STYLES: [Style; 5] = [
     },
     Style {
         step: 0.15,
-        typical: [0.15, 0.15, 0.1],
+        typical: [0.05, 0.2, 0.07],
         offense: true,
         words: ("the team goes no-huddle more", "the team huddles more", "its snaps without a huddle"),
     },
