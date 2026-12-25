@@ -7,6 +7,10 @@
 //! (every test), or `summary` (merge a level's group files into its
 //! summary).
 //!
+//! Two men head to head (`ab/duo.rs`):
+//! `ab_check vs <nfl|fbs|hs> <position> <A> <B> [games] [seed]`, where A and B
+//! are comma lists such as `weight=240,speed=85,strength-5,tend:scramble=16`.
+//!
 //! AFM_AB_OUT: the output folder (default `ab-out`); each level writes
 //! `<out>/<level>/<group>.md` and `.json`. AFM_AB_WORLD: a world file whose
 //! NFL rosters also play each headline row (NFL only). AFM_AB_MAX: the most
@@ -20,6 +24,7 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use afm_engine::player::Level;
+use afm_tools::ab::duo;
 use afm_tools::ab::run::{Ctx, Real, base_rows, group_md, report, run_test};
 use afm_tools::ab::table::{self, GROUPS, Test};
 use afm_tools::ab::{stats, synthetic, world_nfl};
@@ -39,6 +44,10 @@ fn main() {
     let what = args.get(1).cloned().unwrap_or_else(|| "headline".into());
     let lv = args.get(2).cloned().unwrap_or_else(|| "nfl".into());
     let level = level_of(&lv);
+    if what == "vs" {
+        vs(&args, level);
+        return;
+    }
     let games: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(4000);
     let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(1);
     let out = std::env::var("AFM_AB_OUT").unwrap_or_else(|_| "ab-out".into());
@@ -139,6 +148,24 @@ fn main() {
     }
     summary(&dir, level);
     eprintln!("done in {:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Player A against player B.
+fn vs(args: &[String], level: Level) {
+    let pos = args.get(3).and_then(|s| duo::position(s)).expect("a position, such as edge or cb");
+    let (a, b) = (args.get(4).expect("player A"), args.get(5).expect("player B"));
+    let games: usize = args.get(6).and_then(|s| s.parse().ok()).unwrap_or(4000);
+    let seed: u32 = args.get(7).and_then(|s| s.parse().ok()).unwrap_or(1);
+    let base = synthetic(level, seed);
+    let st = stats();
+    let cx = Ctx::new(level, seed, &base, &st);
+    match duo::run(&cx, pos, a, b, games) {
+        Ok(md) => println!("{md}"),
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    }
 }
 
 /// Every miss of a level in one list.
