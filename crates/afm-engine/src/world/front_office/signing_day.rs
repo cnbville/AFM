@@ -55,6 +55,17 @@ pub struct Loss {
     pub kind: Kind,
     /// Why, in a sentence, as he chose.
     pub why: String,
+    /// The first signing day on which his word to `to` no longer stood: he
+    /// is open again, so from then on you haven't lost him.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub open: Option<Date>,
+}
+
+impl Loss {
+    /// Whether this choice stood once the letters of day `d` were in.
+    pub fn stood(&self, d: Date) -> bool {
+        self.date <= d && self.open.is_none_or(|o| o > d)
+    }
 }
 
 /// A letter of the day.
@@ -238,7 +249,7 @@ fn read(w: &World, j: usize, i: usize, to: usize) -> Option<Loss> {
             },
         )
     };
-    Some(Loss { id, date: w.today, to, kind, why })
+    Some(Loss { id, date: w.today, to, kind, why, open: None })
 }
 
 /// A recruit gives his word or his letter to program `to`: your desk keeps
@@ -311,7 +322,23 @@ pub(crate) fn close(w: &mut World, class: i32, held: &[(usize, Wait, Option<usiz
     let at = class_rank::place(w, &class_rank::scores(w, class), j);
     let day =
         Day { date: w.today, class, letters, held, told, rank: (at.rank, at.of), conf: (at.conf_rank, at.conf_of) };
+    // The choices whose man is with that school no longer.
+    let again: Vec<(u32, usize)> = losses(w)
+        .filter(|l| l.open.is_none())
+        .filter(|l| {
+            w.person_at(l.id).is_some_and(|i| {
+                let cal = &w.people[i].cal;
+                let with = cal.signed.as_ref().map(|s| s.program).or(cal.commit.map(|c| c.0));
+                with != Some(l.to)
+            })
+        })
+        .map(|l| (l.id, l.to))
+        .collect();
+    let today = w.today;
     let book = &mut w.front_office.college.sign_days;
+    for l in book.losses.iter_mut().filter(|l| l.open.is_none() && again.contains(&(l.id, l.to))) {
+        l.open = Some(today);
+    }
     book.days.retain(|d| d.class == class && d.date != day.date);
     book.days.push(day);
     let over = book.days.len().saturating_sub(KEEP_DAYS);

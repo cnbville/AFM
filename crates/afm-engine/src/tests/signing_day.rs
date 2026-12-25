@@ -108,6 +108,31 @@ fn a_lost_recruit_reads_the_thing_that_decided_it() {
     assert!(sd::loss(&w, id).is_none());
 }
 
+/// A man who left you and then left that school too is open again: the
+/// signing day that finds him so no longer counts him as lost, and an
+/// earlier day still does.
+#[test]
+fn a_man_who_is_open_again_is_no_longer_lost() {
+    let (mut w, mine, ids) = over_by(0);
+    let to = other(&w, mine);
+    let d = w.today;
+    let (gone, back) = (ids[0], ids[1]);
+    for id in [gone, back] {
+        let i = w.person_at(id).unwrap();
+        recruiting::commit_now(&mut w, i, to, d, false);
+    }
+    let stood = |w: &World, id: u32, d| sd::loss(w, id).unwrap().stood(d);
+    assert!(stood(&w, gone, d) && stood(&w, back, d));
+    let i = w.person_at(back).unwrap();
+    w.people[i].cal.commit = None;
+    w.today = d.add(3);
+    let class = next_class(&w);
+    sd::close(&mut w, class, &[], &[]);
+    assert!(stood(&w, gone, w.today), "he is still with them");
+    assert!(!stood(&w, back, w.today), "he is open again");
+    assert!(stood(&w, back, d), "he was theirs on the earlier day");
+}
+
 /// Your coordinator, filling the board on signing morning, offers new men
 /// and signs none of them that day; and the class never goes past its
 /// total.

@@ -178,12 +178,10 @@ fn result(w: &World, j: usize, day: &signing_day::Day) -> Value {
         })
         .collect();
     lost.sort_by_key(best);
-    // Each man's last choice by that day.
+    // Each man's last choice by that day, if his word still stood then.
     let mut last: std::collections::BTreeMap<u32, &signing_day::Loss> = Default::default();
-    last.extend(signing_day::losses(w).filter(|l| l.date <= day.date).map(|l| (l.id, l)));
-    last.retain(|&id, _| {
-        who(id).is_some_and(|p| p.class_of == day.class && p.cal.signed.is_none_or(|s| s.program != j))
-    });
+    last.extend(signing_day::losses(w).filter(|l| l.stood(day.date)).map(|l| (l.id, l)));
+    last.retain(|&id, _| who(id).is_some_and(|p| p.class_of == day.class));
     let flipped = last.values().filter(|l| l.kind == signing_day::Kind::Flipped).count();
     let mut earlier: Vec<&signing_day::Loss> =
         last.into_values().filter(|l| !day.letters.iter().any(|x| x.id == l.id)).collect();
