@@ -18,21 +18,18 @@ cargo starts compiling afm-engine anyway, the command is stopped at once with
 an error that says why, instead of compiling the engine beside everything
 else and running the runner out of memory.
 
-Every command runs in a systemd scope whose memory.high leaves FENCE_ROOM_GB
-of the machine's memory to everything else, the fence. The engine's unit-test
-build peaks at about 17 GB of a 15.6 GB machine whatever its codegen units or
-opt-level (18.2 GB at 16, 256 and opt-level 1 alike: it is the compiler's own
-picture of the crate), so without a fence the kernel takes pages from the
-runner's own programs as readily as from the compiler, and a machine starved
-that way stops answering GitHub ("lost communication"). Inside the fence the
-command's oldest pages go to swap and the runner keeps its memory. Above
-memory.high the kernel slows and reclaims; it never kills. Where systemd-run
-can't make a scope, the command runs without one and the log says so.
-
-The fence was only on the builds at first (2026-12-23), and the machines went
-on dying in the one heavy step left without it, "Quick tests" (13 by
-2026-12-25), so no step chooses any more. --fence, which the workflows still
-pass, changes nothing.
+Every command runs inside the memory fence: a systemd scope whose memory.high
+leaves FENCE_ROOM_GB of the machine's memory to everything else. The engine's
+unit-test build peaks at about 17 GB of a 15.6 GB machine whatever its codegen
+units or opt-level (18.2 GB at 16, 256 and opt-level 1 alike: it is the
+compiler's own picture of the crate), so without a fence the kernel takes
+pages from the runner's own programs as readily as from the compiler. Inside
+it the command's oldest pages go to swap, and the runner and the machine's
+disk keep memory to work with (more_swap.sh has what happens when the disk
+doesn't). Above memory.high the kernel slows and reclaims; it never kills.
+Where systemd-run can't make a scope, the command runs without one and the
+log says so. No step chooses: the fence was only on the builds at first
+(2026-12-23), and the machines went on dying in "Quick tests", which had none.
 """
 
 import os
@@ -155,8 +152,6 @@ def memory_lines(stop):
 
 def main():
     args = sys.argv[1:]
-    if args and args[0] == "--fence":
-        args = args[1:]
     engine_built = bool(args) and args[0] == "--engine-built"
     if engine_built:
         args = args[1:]
