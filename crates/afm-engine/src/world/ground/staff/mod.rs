@@ -298,6 +298,21 @@ pub(crate) fn offer_pull(w: &World, c: usize) -> Option<(f64, String)> {
 
 /// A memo to your inbox from a person on your staff (or your boss).
 pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: String, body: Vec<String>, loud: u8) {
+    let m = memo_mail(w, d, minute, from, subject, body, loud);
+    post(w, m);
+}
+
+/// The memo itself, for a sender who adds answers to it before it goes
+/// (`post`).
+pub(crate) fn memo_mail(
+    w: &World,
+    d: Date,
+    minute: u16,
+    from: usize,
+    subject: String,
+    body: Vec<String>,
+    loud: u8,
+) -> crate::world::desk::Mail {
     use crate::world::desk::{Head, Mail};
     let you = crate::world::folk::scene::your_name(w);
     let title = match w.career.as_ref().and_then(|c| c.role) {
@@ -309,11 +324,7 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: St
     let name = w.coaches.get(from).map_or_else(|| "Your staff".to_string(), |c| c.name.clone());
     let role = crate::world::folk::facts::coach_role(w, from);
     let role = crate::text::upper_first(&role);
-    let Some(c) = w.career.as_mut() else { return };
-    if c.desk.has(id) {
-        return;
-    }
-    c.desk.mails.push(Mail {
+    Mail {
         id,
         date: d,
         minute,
@@ -343,7 +354,16 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: St
         leads: 0,
         if_not: String::new(),
         job: None,
-    });
+    }
+}
+
+/// Puts a letter on your desk, once.
+pub(crate) fn post(w: &mut World, m: crate::world::desk::Mail) {
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(m.id) {
+        return;
+    }
+    c.desk.mails.push(m);
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }
 

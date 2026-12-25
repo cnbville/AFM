@@ -1549,6 +1549,22 @@ impl World {
         }
     }
 
+    /// The sides whose plan is yours to make (offense, defense): the call
+    /// sheet, the week's plan against the opponent, the packages, the
+    /// rotation and the self-scout (the coordinator's desk, lane DK1). Both
+    /// for a head coach, a coordinator's own, and neither for a position
+    /// coach, who coaches his room to it. Kicks, the game rules, the
+    /// identity, the call words and who rests stay the head coach's
+    /// (`seat_head`).
+    pub fn plan_sides(&self) -> [bool; 2] {
+        match self.your_role() {
+            None | Some(Role::HeadCoach) => [self.seat_head(); 2],
+            Some(Role::OffensiveCoordinator) => [true, false],
+            Some(Role::DefensiveCoordinator) => [false, true],
+            Some(Role::PositionCoach(_)) => [false; 2],
+        }
+    }
+
     /// The order the engine plays for your team: yours where your job
     /// controls it.
     pub(crate) fn seat_order(&self) -> Vec<(Position, Vec<u32>)> {

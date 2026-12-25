@@ -705,6 +705,35 @@ pub fn depth_men(team: &super::roster::GameTeam, depth: &super::roster::Depth) -
     m
 }
 
+/// The defense's men the same way: the line by the depth chart, the
+/// linebackers, corners and safeties by the jobs the game names them to
+/// with everyone fresh (`flow::seating`).
+pub fn depth_men_def(team: &super::roster::GameTeam, depth: &super::roster::Depth, level: Level) -> Men {
+    use Slot as S;
+    let mut m: Men = [None; SLOTS];
+    for (pos, slots) in [(Position::EDGE, [S::Edge1, S::Edge2]), (Position::DT, [S::Dt1, S::Dt2])] {
+        for (k, s) in slots.into_iter().enumerate() {
+            m[s as usize] = depth.list(pos).get(k).copied();
+        }
+    }
+    let named = super::flow::seating(team, level);
+    let jobs = [
+        (S::Sam, "SAM", 0),
+        (S::Mike, "MIKE", 0),
+        (S::Will, "WILL", 0),
+        (S::Cb1, "CB", 0),
+        (S::Cb2, "CB", 1),
+        (S::Nb, "NICKEL", 0),
+        (S::Fs, "FS", 0),
+        (S::Ss, "SS", 0),
+    ];
+    for (s, job, nth) in jobs {
+        let id = named.at(job, nth);
+        m[s as usize] = team.players.iter().position(|p| Some(p.id) == id);
+    }
+    m
+}
+
 /// How much more often a down's snaps must convert with another back for an
 /// AI staff to put him on for it (item 11): one point of the chance, so a
 /// back only a shade better stays on the bench, as a staff keeps its

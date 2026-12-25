@@ -138,6 +138,32 @@
 .dp-chipbtn.on { background: var(--dp-gold-bg); color: var(--dp-gold); }
 .dp-chipbtn:disabled { opacity: .5; cursor: default; }
 
+/* ---------- your own side's plan (a coordinator's card) ---------- */
+.dp .dp-side { margin-bottom: 16px; box-shadow: inset 0 0 0 1px var(--dp-gold-ring); }
+.dp-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1100px) { .dp-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dp-day { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--dp-card); box-shadow: inset 0 0 0 1px var(--dp-line); min-width: 0; }
+.dp-day > b, .dp-dayn { font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--dp-text); }
+.dp-dayn { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.dp-dayn:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dp-day > small { font-size: 12px; color: var(--dp-dim); }
+.dp-dst { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-top: auto; padding-top: 2px; font-size: 12px; font-weight: 600; color: var(--dp-text3); }
+.dp-dst > span { display: inline-flex; align-items: center; gap: 7px; }
+.dp-dst i { width: 7px; height: 7px; border-radius: 4px; background: var(--dp-off); }
+.dp-day.on .dp-dst i { background: var(--dp-gold); }
+.dp-day.now .dp-dst i { background: var(--dp-bad); }
+.dp-warn { padding: 10px 14px; border-radius: 12px; background: var(--dp-bad-bg); font-size: 12.5px; line-height: 1.45; color: var(--dp-text2); }
+.dp-wishes { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dp-wish { gap: 9px; }
+.dp-quote { font-size: 12.5px; line-height: 1.5; color: var(--dp-text2); }
+.dp-wgh { display: grid; grid-template-columns: 14px 86px minmax(0, 1fr); column-gap: 8px; align-items: baseline; padding: 5px 0; box-shadow: inset 0 -1px 0 var(--dp-row); font-size: 12.5px; line-height: 1.4; color: var(--dp-text2); }
+.dp-wgh > b { font-weight: 800; color: var(--dp-faint); }
+.dp-wgh.for > b { color: var(--dp-gold); }
+.dp-wgh.no > b { color: var(--dp-bad); }
+.dp-wgh > span:nth-child(2) { color: var(--dp-dim); }
+.dp-wopt { display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.dp-wopt > small { font-size: 12px; line-height: 1.4; color: var(--dp-dim); }
+
 /* bars game by game, with a dashed target line */
 .dp-bars { position: relative; height: 112px; margin-top: 4px; }
 .dp-bars .cols { position: absolute; left: 0; right: 72px; top: 0; bottom: 0; display: flex; gap: 6px; align-items: flex-end; }

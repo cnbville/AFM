@@ -135,6 +135,7 @@ pub mod season_page;
 pub mod seat;
 pub mod seat_names;
 pub mod sections;
+pub mod side_plan;
 pub mod sports_act;
 pub mod staff;
 pub mod staff_read;

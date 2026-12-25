@@ -305,6 +305,7 @@ mod season_mood;
 mod second_long;
 mod senior_enrollment;
 mod service_academies;
+mod side_plan;
 mod side_read;
 mod speed_size;
 mod split_build;

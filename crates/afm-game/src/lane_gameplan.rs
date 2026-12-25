@@ -6,6 +6,8 @@
 //! its packages and the line rotation (G15). Game day's Game plan and
 //! Report tabs hold the week against one opponent (G16-G22), and hiring,
 //! recruiting and the draft board read fit against your guidelines (G23).
+//! A coordinator plans his own side of it for his head coach (`side`, the
+//! coordinator's desk, lane DK1).
 //!
 //! Every rating here is your staff's read (a range or words), never a true
 //! number. Everything works at every seat, high school, college and the
@@ -17,7 +19,7 @@ use afm_engine::game::{GameTeam, PlayType};
 use afm_engine::world::World;
 use afm_engine::world::plans;
 use afm_engine::world::seat::SeatGame;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::views::{TeamRef, mine};
 use crate::{Game, Reply};
@@ -30,6 +32,7 @@ pub mod likeus;
 pub mod rules;
 pub mod scout;
 pub mod sheet;
+pub mod side;
 pub mod week;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
@@ -59,7 +62,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "dp_scout" => (|| scout::view(game.w()?, args))(),
         "dp_study" => (|| {
             let w = game.wm()?;
-            head(w)?;
+            may(w, side_arg(w, args))?;
             plans::study(w)?;
             scout::view(w, args)
         })(),
@@ -105,6 +108,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             week::set(w, args)?;
             week::view(w)
         })(),
+        "dp_side_wish" => (|| {
+            let w = game.wm()?;
+            let said = side::wish(w, args)?;
+            Ok(json!({ "side": side::view(w), "said": said }))
+        })(),
         "dp_like_us" => (|| likeus::view(game.w()?, args))(),
         "dp_like_us_add" => (|| {
             let w = game.wm()?;
@@ -146,6 +154,43 @@ pub(crate) fn head(w: &World) -> Result<(), String> {
         return Err("That's the head coach's call. You see his plan and coach to it.".into());
     }
     Ok(())
+}
+
+/// One side of the week's plan is its coordinator's as well as the head
+/// coach's (`World::plan_sides`): the call sheet, the week's plan, the
+/// packages, the rotation and the self-scout. A position coach sees it.
+pub(crate) fn may(w: &World, side: usize) -> Result<(), String> {
+    if w.seat.is_none() {
+        return Err("You have no team.".into());
+    }
+    let yours = w.plan_sides();
+    if yours[side] {
+        return Ok(());
+    }
+    Err(if yours[1 - side] {
+        format!("The {} isn't your side: its coordinator plans it. You see it.", SIDES[side])
+    } else {
+        "Your coordinator plans it. You see it and coach your room to it.".into()
+    })
+}
+
+/// The two sides as the screens name them, by the engine's index.
+pub(crate) const SIDES: [&str; 2] = ["offense", "defense"];
+
+/// Which sides of the plan are yours, for the screens' buttons.
+pub(crate) fn may_json(w: &World) -> Value {
+    let yours = w.plan_sides();
+    json!({ SIDES[0]: yours[0], SIDES[1]: yours[1] })
+}
+
+/// The side a screen asks for. Where it doesn't say, a coordinator's own,
+/// and the offense for everyone else.
+pub(crate) fn side_arg(w: &World, a: &Value) -> usize {
+    match a.get("side") {
+        Some(Value::String(s)) => usize::from(s == SIDES[1]),
+        Some(Value::Number(n)) => n.as_u64().unwrap_or(0).min(1) as usize,
+        _ => usize::from(w.plan_sides() == [false, true]),
+    }
 }
 
 /// The level's key for the screens and its baselines.

@@ -71,6 +71,14 @@ pub struct SeatPlans {
     /// The day of the last full self-scout (a bye week's study, G6): the
     /// tells read from fewer snaps for the rest of the season.
     pub study: Option<Date>,
+    /// The side it read (0 offense, 1 defense): a coordinator's staff
+    /// studies its own. None: both, as a head coach's does.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub study_of: Option<u8>,
+    /// What your head coach wanted in each of the last games' plans while
+    /// you ran one side of the ball for him (`side_plan`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub asks: Vec<super::side_plan::Asked>,
     /// This week's levers on Home (sanity check J23): what you opened,
     /// handed to your staff for one week and left to them for a season.
     pub levers: Levers,
@@ -79,9 +87,6 @@ pub struct SeatPlans {
 /// The plan's key among the levers: handing it to your staff also keeps the
 /// plan from stopping Next for you (`for_you::plan_here`).
 pub const PLAN_LEVER: u8 = 2;
-
-/// The parts of a week's draft you look at: six a side (`Draft::status`).
-pub const DRAFT_PARTS: usize = 12;
 
 /// This week's levers on Home (sanity check J23). A lever is one of the
 /// game crate's keys (0 the team talk, 1 film, 2 the plan, 3 game rules,
@@ -418,6 +423,13 @@ pub fn plan_day(level: Level, game: Date) -> Date {
     game.add(if pro(level) { -5 } else { -6 })
 }
 
+/// The first morning a game's drafted plan is on your desk: the draft is
+/// made in plan day's night, or in the last game's when that comes later.
+pub fn ready_day(w: &World, n: &Next) -> Date {
+    let plan = plan_day(n.level, n.date);
+    w.seat_games().last().map_or(plan, |g| plan.max(g.date)).add(1)
+}
+
 /// A pro league's level: the NFL, or another league's (its book's rules
 /// on an NFL roster's football).
 pub fn pro(level: Level) -> bool {
@@ -478,7 +490,7 @@ pub fn opp_film(w: &World, level: Level, opp: usize) -> Film {
     f
 }
 
-fn key_of(w: &World, game: Date, opp: usize, round: u8) -> u32 {
+pub(super) fn key_of(w: &World, game: Date, opp: usize, round: u8) -> u32 {
     w.options.seed ^ (game.0 as u32).wrapping_mul(2_654_435_761) ^ (opp as u32).rotate_left(13) ^ round as u32
 }
 
@@ -832,7 +844,7 @@ pub fn look_words(look: usize) -> String {
 /// reads them from 6 snaps and 70%). One game's habit isn't a tell a
 /// defense trusts.
 pub fn tells(w: &World, full: bool) -> Vec<Tell> {
-    let full = full || studied(w);
+    let full = full || studied(w, 0);
     let (n, edge) = if full { (6, 0.7) } else { (8, 0.75) };
     own_looks(w)
         .into_iter()
@@ -840,17 +852,24 @@ pub fn tells(w: &World, full: bool) -> Vec<Tell> {
         .collect()
 }
 
-/// Whether your staff did a full self-scout this season (a bye week's
-/// study, G6): it holds to the season's end.
-pub fn studied(w: &World) -> bool {
+/// Whether your staff did a full self-scout of a side (0 offense, 1
+/// defense) this season (a bye week's study, G6): it holds to the season's
+/// end.
+pub fn studied(w: &World, side: usize) -> bool {
     w.plans.study.is_some_and(|d| d.0 <= w.today.0 && w.season_of(d) == w.season_now())
+        && w.plans.study_of.is_none_or(|s| s as usize == side)
 }
 
 /// A full self-scout: the staff spends an in-season bye week on its own
 /// film (G6: "best on a bye"): a game played this season, the next one
-/// more than eight days off.
+/// more than eight days off. A coordinator's staff reads its own side.
 pub fn study(w: &mut World) -> Result<(), String> {
     can_study(w)?;
+    w.plans.study_of = match w.plan_sides() {
+        [true, false] => Some(0),
+        [false, true] => Some(1),
+        _ => None,
+    };
     w.plans.study = Some(w.today);
     Ok(())
 }
@@ -1164,23 +1183,68 @@ pub struct WeekMade {
 /// idea all week, new for each game. And your say on it, which is for this
 /// game alone.
 pub fn week_made(w: &World, team: &GameTeam, next: &Next) -> WeekMade {
-    use crate::game::roster_fit::{DefFit, depth_men};
-    let level = level_of(next.level);
-    let them = opp_team(w, next).map_or_else(DefFit::default, |t| {
-        let margin = if level == crate::player::Level::HS { 4.0 } else { 99.0 };
-        let men = depth_men(&t, &crate::game::roster::depth_chart(&t, margin));
-        DefFit::of(&t.players, &men, level, t.league.as_deref())
-    });
-    let mut rng = Rng::new(key_of(w, next.date, next.opp, 0) ^ 0x5BE0_CD19);
-    let film = opp_film(w, next.level, next.opp);
-    let nfl = level == crate::player::Level::NFL;
-    // Your promises, whether or not this team has your week on it yet.
-    let prep = crate::game::roster::Prep { keep: super::folk::usage::keep(w), ..team.prep.clone() };
-    let lean = crate::game::flow::plan_lean(&prep, |_| true);
-    let (made, why) = WeekPlan::reasoned(&team.staff, &film, &them, nfl, &mut rng);
-    let staff = made.held(&team.staff, &lean);
+    let r = WeekReads::of(w, team, next);
+    let mut rng = Rng::new(key_of(w, next.date, next.opp, 0) ^ WEEK_IDEA);
+    let (made, why) = WeekPlan::reasoned(&team.staff, &r.film, &r.them, r.nfl, &mut rng);
+    let staff = made.held(&team.staff, &r.lean);
     let yours: &[Show] = if w.plans.week.game == Some(next.date) { &w.plans.week.shows } else { &[] };
-    WeekMade { made, why, staff, plan: staff.with(yours, &lean), promised: Part::ALL.map(|p| p.promised(&lean)) }
+    WeekMade { made, why, staff, plan: staff.with(yours, &r.lean), promised: Part::ALL.map(|p| p.promised(&r.lean)) }
+}
+
+/// The week's idea in the game's stream (`key_of`).
+const WEEK_IDEA: u32 = 0x5BE0_CD19;
+
+/// What a week's plan is read from: the opponent's film, his defense's men
+/// and what your promises already speak for.
+struct WeekReads {
+    film: Film,
+    them: crate::game::roster_fit::DefFit,
+    nfl: bool,
+    lean: crate::game::calling::Lean,
+}
+
+impl WeekReads {
+    fn of(w: &World, team: &GameTeam, next: &Next) -> WeekReads {
+        use crate::game::roster_fit::{DefFit, depth_men};
+        let level = level_of(next.level);
+        let them = opp_team(w, next).map_or_else(DefFit::default, |t| {
+            let margin = if level == crate::player::Level::HS { 4.0 } else { 99.0 };
+            let men = depth_men(&t, &crate::game::roster::depth_chart(&t, margin));
+            DefFit::of(&t.players, &men, level, t.league.as_deref())
+        });
+        // Your promises, whether or not this team has your week on it yet.
+        let prep = crate::game::roster::Prep { keep: super::folk::usage::keep(w), ..team.prep.clone() };
+        WeekReads {
+            film: opp_film(w, next.level, next.opp),
+            them,
+            nfl: level == crate::player::Level::NFL,
+            lean: crate::game::flow::plan_lean(&prep, |_| true),
+        }
+    }
+}
+
+/// The plan another coach on the staff would make for this game: the same
+/// film and men, with an idea of his own as wide as his own creativity and
+/// `own` steps on each part that are his before any film (`Part::ALL`'s
+/// order), inside the team's identity and your promises. And where the rest
+/// of it comes from.
+pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f64; 5]) -> (WeekPlan, Why) {
+    let r = WeekReads::of(w, team, next);
+    let mut staff = team.staff.clone();
+    let knows = |from: usize, n: usize| {
+        let know = &w.coaches[c].systems.know[from..from + n];
+        from + (0..n).max_by(|&a, &b| know[a].total_cmp(&know[b]).then(b.cmp(&a))).unwrap_or(0)
+    };
+    staff.offense.creativity =
+        super::season::coach_caller(w, Some(c), knows(0, super::systems::OFFENSES.len())).creativity;
+    staff.defense.creativity =
+        super::season::coach_caller(w, Some(c), knows(7, super::systems::SHELLS.len())).creativity;
+    let mut rng = Rng::new(key_of(w, next.date, next.opp, 0) ^ WEEK_IDEA ^ (c as u32 + 1).wrapping_mul(0x9E37_79B1));
+    let (mut made, why) = WeekPlan::reasoned(&staff, &r.film, &r.them, r.nfl, &mut rng);
+    for (p, steps) in Part::ALL.into_iter().zip(own) {
+        made.push(p, steps);
+    }
+    (made.held(&team.staff, &r.lean), why)
 }
 
 /// Your say on one of the week's changes: `to` steps (`Part::says`), 0 to
@@ -1212,6 +1276,8 @@ pub fn set_show(w: &mut World, part: Part, to: Option<i8>) -> Result<(), String>
         sync(w);
     }
     w.refresh_seat_team();
+    // Your head coach's own wish on it, met or not by what you set.
+    super::side_plan::moved(w, part);
     Ok(())
 }
 
