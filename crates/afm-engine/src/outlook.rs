@@ -15,17 +15,17 @@
 #[cfg(test)]
 mod tests;
 
-use crate::attributes::{ATTRIBUTE_COUNT, Attr, Attributes, RATING_BOUND};
-use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace};
+use crate::attributes::{Attr, Attributes, RATING_BOUND};
+use crate::development::{level_growth, playing_time_growth};
+use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens};
 use crate::player::{Level, Player};
-use crate::positions::{POSITION_COUNT, Position, weight};
+use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::training::Family;
-use crate::training::hours::{natural, worth};
-use crate::training::instruction::lesson_family;
+use crate::training::hours::{PRO_DRIVE, natural, worth};
+use crate::training::instruction::{drill_at, lesson_family};
 use crate::training::lived::{asks, settles, usual_year};
 use crate::training::rules::Tier;
-use std::sync::LazyLock;
 
 /// The age his work has stopped gaining on what time takes.
 const PRIME: u32 = 28;
@@ -90,26 +90,28 @@ pub(crate) fn tests(p: &Player, pos: Position, misread: f64) -> f64 {
     TESTS * (body(pos, &p.attributes) + misread - TESTED[pos.index()])
 }
 
-/// How a position's coaching periods spread over its skills: by how much
-/// each one counts there, among those a staff would drill
-/// (`instruction::staff_drill`).
-static PERIODS: LazyLock<[[f64; ATTRIBUTE_COUNT]; POSITION_COUNT]> = LazyLock::new(|| {
-    std::array::from_fn(|p| {
-        let share = |a: Attr| {
-            let w = weight(Position::ALL[p], a);
-            if drilled(a) && w >= 0.04 { w } else { 0.0 }
-        };
-        let all: f64 = Attr::ALL.into_iter().map(share).sum();
-        std::array::from_fn(|i| share(Attr::ALL[i]) / all.max(1e-9))
-    })
-});
+/// How many steps his coaching periods to come are dealt out in, each to
+/// the skill his staff would drill by then (`instruction::drill_at`).
+const PERIODS: u32 = 16;
+
+/// How much of his place this year he still has a year later: most starters
+/// keep the job, and a man who sits gets his turn in time (`open_class`).
+const KEEPS: f64 = 0.6;
+/// What a year at a small college leaves of what experience teaches, less
+/// than at a major one (`GrowthCtx::snaps`).
+const SMALL_YEAR: f64 = 0.135;
 
 /// The work still ahead of him, in years of a college man of 19.
 struct Ahead {
     /// What is left of this year, at his coaches, hours and mood today.
     now: f64,
-    /// The years after it.
+    /// The years after it, at a rotation man's snaps.
     later: f64,
+    /// What more or fewer snaps make of those years, for a skill that only
+    /// playing teaches.
+    snaps: f64,
+    /// What they add for a skill that comes late (`open_learning::ripens`).
+    ripe: f64,
     /// How many of all these keep his own pace.
     his: f64,
     /// All of it as time, which is what fades run on.
@@ -120,6 +122,14 @@ struct Ahead {
     /// The years his makeup still moves, against a full one at 19 in major
     /// college football.
     settles: f64,
+}
+
+fn tier_of(level: Level) -> Tier {
+    match level {
+        Level::HS => Tier::High,
+        Level::NFL => Tier::Pro,
+        _ => Tier::College,
+    }
 }
 
 /// Where he plays at an age, for a man at `now` today: four college years
@@ -135,8 +145,14 @@ fn tier_at(now: Tier, age: u32) -> Tier {
 
 fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     let g = p.train.ctx(&p.personality, None, None);
+    // Where he plays and how much: between two football years, last year's.
+    let (level, place) = match p.history.last() {
+        Some(last) if !open => (last.level, playing_time_growth(last.playing_time)),
+        None if !open => (Level::HS, 1.0),
+        _ => (g.level, g.snaps_mult / level_growth(g.level)),
+    };
     let now = match age {
-        _ if open => g.tier(),
+        _ if open => tier_of(level),
         0..=17 => Tier::High,
         18..=21 => Tier::College,
         _ => Tier::Pro,
@@ -144,14 +160,17 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     let own = |tier| worth(natural(&p.personality, tier));
     // What moves his hours today, past where his makeup puts them.
     let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
+    // The usual man of his level puts in fewer hours than the usual pro.
+    let usual = |tier| if tier == Tier::Pro && now != Tier::Pro { (-PRO_DRIVE / 2.0).exp() } else { 1.0 };
     let level_at = |tier| match tier {
         Tier::High => Level::HS,
-        Tier::College if g.level.is_college() => g.level,
+        Tier::College if level.is_college() => level,
         Tier::College => Level::FBS,
         Tier::Pro => Level::NFL,
     };
     let past = p.learning.map_or_else(Default::default, |l| l.past());
-    let mut a = Ahead { now: 0.0, later: 0.0, his: 0.0, time: 0.0, catches_up: 0.0, settles: 0.0 };
+    let mut a =
+        Ahead { now: 0.0, later: 0.0, snaps: 0.0, ripe: 0.0, his: 0.0, time: 0.0, catches_up: 0.0, settles: 0.0 };
     // His coaches and his snaps, as this year opened on them.
     let staff = if open { g.learning(age) / (pace(age, g.level) * g.morale_mult).max(1e-9) } else { 1.0 };
     if open {
@@ -161,6 +180,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         a.catches_up = a.time * past.catches_up(age);
         a.settles = a.time * settles(age) * asks(g.level);
     }
+    let mut place = if tier_of(level) == now { (place - 1.0) * KEEPS } else { 0.0 };
     for k in u32::from(open).. {
         let year = age + k;
         if year >= PRIME {
@@ -172,8 +192,14 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         if k < HIS_YEARS {
             units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
+        } else {
+            units *= usual(tier);
         }
         a.later += units;
+        a.ripe += units * ripe_at(year);
+        let small = if level == Level::SmallCollege { SMALL_YEAR } else { 0.0 };
+        a.snaps += units * (if tier == now { place } else { 0.0 } - small);
+        place *= KEEPS;
         a.time += 1.0;
         a.catches_up += past.catches_up(year);
         a.settles += settles(year) * asks(level);
@@ -217,7 +243,6 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     let a = ahead(p, open, age);
     let g = p.train.ctx(&p.personality, None, None);
     let again = LATELY * improved(p) * a.his;
-    let periods = &PERIODS[p.position.index()];
     // Half of how early or late his body runs shows in his growth.
     let legs = if open { p.train.landed(Family::Speed) } else { 0.0 };
     let clock = f64::from(age) + legs - FEBRUARY - 0.5 * p.bloom;
@@ -228,15 +253,21 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let slump = p.slump.as_deref().map_or(0.0, |s| s.missing(key));
         let then = if drilled(key) {
             let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
-            let work = everyday_year(p.position) * (a.now * reps + a.later);
-            let period = FOCUS_YEAR * (a.now + a.later) * periods[key.index()];
-            everyday(now + slump, work + period + a.catches_up + again, a.time)
+            let years = a.now * reps * ripens(key, age) + a.later;
+            let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
+            let work = everyday_year(p.position) * work;
+            everyday(now + slump, work + a.catches_up + again, a.time)
         } else if lived(key) {
-            everyday(now + slump, usual_year(key) * a.settles, 0.0)
+            everyday(now + slump, usual_year(key, p.position) * a.settles, 0.0)
         } else {
             now + room(key, now, clock)
         };
         out.set(key, then.min(RATING_BOUND));
+    }
+    let period = FOCUS_YEAR * (a.now + a.later) / f64::from(PERIODS);
+    for _ in 0..PERIODS {
+        let key = drill_at(p.position, &out);
+        out.set(key, everyday(out.get(key), period, 0.0).min(RATING_BOUND));
     }
     out
 }

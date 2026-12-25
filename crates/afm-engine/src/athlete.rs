@@ -1238,7 +1238,7 @@ pub(crate) fn frame_height_after_load(p: &mut Player) {
 /// spot has its own, as `FIT_SCALE` gives it at creation: set once, on a
 /// class of 250,000, so the spots come out in a standard career's shares.
 /// Proposed, not confirmed.
-const OPEN_FIT: [f64; POSITION_COUNT] = [-3.0, 1.4, 0.5, 0.7, 0.1, 0.0, -0.2, -0.2, -0.9, -0.2, -0.8, 0.0, 0.1, 0.0];
+const OPEN_FIT: [f64; POSITION_COUNT] = [-1.6, 0.4, -0.2, 0.1, 0.1, 0.0, -0.2, -0.2, -0.5, -0.4, -0.9, 0.0, 0.1, 0.0];
 
 /// How well he fits each position as a staff sees him, in rating points.
 pub fn fits(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {

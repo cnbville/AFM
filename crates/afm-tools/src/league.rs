@@ -87,13 +87,14 @@ fn pool(level: Level) -> Pool {
             }
         });
     }
-    // The class sim makes no long snappers past high school: the engine's
-    // own stand in.
-    if out[Position::LS.index()].is_empty() {
+    // Where the class sim made nobody (no long snappers past high school,
+    // some years no kicker in the pros) the engine's own stand in.
+    let empty: Vec<Position> = Position::ALL.into_iter().filter(|p| out[p.index()].is_empty()).collect();
+    if !empty.is_empty() {
         for (_, people) in synthetic_league_people(level, 64, 0x15) {
-            for p in people.into_iter().filter(|p| p.position == Position::LS) {
-                let overall = p.overall();
-                out[Position::LS.index()].push(Man { player: p, overall, seasons: 2 });
+            for p in people.into_iter().filter(|p| empty.contains(&p.position)) {
+                let (at, overall) = (p.position.index(), p.overall());
+                out[at].push(Man { player: p, overall, seasons: 2 });
             }
         }
     }

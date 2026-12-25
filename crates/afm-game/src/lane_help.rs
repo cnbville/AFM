@@ -309,7 +309,9 @@ fn grows(a: Attr) -> String {
 /// (`open_learning::lived`).
 pub(crate) fn lives(a: Attr) -> &'static str {
     match a {
-        Attr::Composure => "Close fourth quarters and playoff snaps build it.",
+        Attr::Composure => {
+            "Close fourth quarters and playoff snaps build it, most where a game comes down to one man: a quarterback, a kicker, a corner."
+        }
         Attr::Toughness => {
             "Practice in pads, playing hurt and coming back from an injury build it. A second big injury takes some."
         }

@@ -17,12 +17,13 @@ use crate::attributes::{Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, teachable,
+    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, ripens, teachable,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::Player;
-use crate::positions::Position;
+use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::Past;
+use std::sync::LazyLock;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Instruction {
@@ -255,16 +256,31 @@ impl Makeup {
     }
 }
 
+/// The skills a staff drills at each spot, with what each one counts there.
+static DRILLS: LazyLock<[Vec<(Attr, f64)>; POSITION_COUNT]> = LazyLock::new(|| {
+    Position::ALL.map(|pos| {
+        let asked = |a| (a, crate::positions::weight(pos, a));
+        Attr::ALL.into_iter().filter(|&a| drilled(a)).map(asked).filter(|x| x.1 >= 0.04).collect()
+    })
+});
+
+/// How far a staff lets a skill get ahead before it drills another, in
+/// rating points for a whole job: a skill that is a fifth of the job may be 6
+/// points better than one that is a twentieth.
+const STAFF_LEANS: f64 = 40.0;
+
 /// A player without a manual plan still receives one explicit coaching
-/// assignment. Never select a task by its distance from a hidden ceiling.
+/// assignment: the skill furthest behind, a little sooner the more his job
+/// asks of it. Never select a task by its distance from a hidden ceiling.
 pub fn staff_drill(p: &Player) -> Attr {
+    drill_at(p.position, &p.attributes)
+}
+
+/// The same for these ratings at a spot.
+pub(crate) fn drill_at(pos: Position, ratings: &Attributes) -> Attr {
     let mut choice = None;
-    for a in Attr::ALL {
-        let w = crate::positions::weight(p.position, a);
-        if w < 0.04 || !drilled(a) {
-            continue;
-        }
-        let score = 200.0 * w - p.attributes.get(a);
+    for &(a, w) in &DRILLS[pos.index()] {
+        let score = STAFF_LEANS * w - ratings.get(a);
         if choice.is_none_or(|(_, best)| score > best) {
             choice = Some((a, score));
         }
@@ -339,7 +355,7 @@ pub(crate) fn skill_week(
 ) {
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && drilled(a) && defers(pos, a) {
-        let year = everyday_year(pos) * g.learning(age) * g.snaps(a);
+        let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
         let units = year * (days.worked[f] * days.own + games) + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }

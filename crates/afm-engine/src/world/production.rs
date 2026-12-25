@@ -276,9 +276,11 @@ pub fn year(w: &World, year: i32) -> Vec<(u32, Season)> {
 }
 
 /// What a season one spread better than men of his rating usually have is
-/// worth in how he played, in rating points: the spread of the form fall camp
-/// used to draw, so whatever reads the number (the portal, the stars, the
-/// NIL market) keeps its scale. What changes is who had the great season.
+/// worth in how he played, in rating points. Sized so as many small college
+/// men play well enough for a level up as when fall camp drew the number
+/// (588 and 607 in one world, `production_check`), so the portal, the stars
+/// and the NIL market keep their scale. What changes is who had the great
+/// season. Proposed, not confirmed.
 const FORM: f64 = 2.6;
 /// The most spreads of form that count, either way.
 const FORM_MOST: f64 = 4.0;

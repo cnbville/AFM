@@ -161,11 +161,15 @@ fn past(w: &World, awards: &[(i32, &'static str, u32)], last: i32) {
     }
 }
 
+/// A man's season as `season_form` gives it: his id, level, spot, role and
+/// how far he played off his rating.
+type Form = (u32, Division, Position, PlayingTime, f64);
+
 /// How far a season stands off a man's rating, for the starters and for the
 /// rest who play, level by level and spot by spot.
 fn form(w: &World) {
     let all = season_form(w);
-    let line = |of: &dyn Fn(&(u32, Division, Position, PlayingTime, f64)) -> bool| {
+    let line = |of: &dyn Fn(&Form) -> bool| {
         let v: Vec<f64> = all.iter().filter(|x| of(x)).map(|x| x.4).collect();
         let n = v.len().max(1) as f64;
         let mean = v.iter().sum::<f64>() / n;

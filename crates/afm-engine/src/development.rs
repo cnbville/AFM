@@ -743,11 +743,11 @@ const STALL_CHANCE: f64 = 0.025;
 /// pushed, so what he learns from games (reading defenses, technique) grows
 /// more slowly. This barely touches physical growth: weight rooms and strength
 /// staffs come through the coaching rating, which averages lower at D2.
-fn level_growth(level: Level) -> f64 {
+pub(crate) fn level_growth(level: Level) -> f64 {
     if level == Level::SmallCollege { 0.72 } else { 1.0 }
 }
 
-fn playing_time_growth(pt: PlayingTime) -> f64 {
+pub(crate) fn playing_time_growth(pt: PlayingTime) -> f64 {
     match pt {
         PlayingTime::Starter => 1.15,
         PlayingTime::Rotation => 1.0,

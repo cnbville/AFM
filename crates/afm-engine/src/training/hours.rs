@@ -52,7 +52,7 @@ pub fn worth(hours: f64) -> f64 {
 /// How far past a high school's or college's typical man the typical pro's
 /// drive stands: the ones who worked are the ones who made it (read on two
 /// worlds' NFL rosters).
-const PRO_DRIVE: f64 = 0.26;
+pub(crate) const PRO_DRIVE: f64 = 0.26;
 
 /// Where his hours start: his work ethic, and a little his
 /// professionalism, beside the typical man's of his level.

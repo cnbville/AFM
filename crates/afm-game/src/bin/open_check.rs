@@ -5,11 +5,14 @@
 //! and a high school desk is the quickest to play a day on. Every January 1
 //! it prints how good players are by level and age, how far the men who were
 //! there a year before have come, the same for each position, and how good the
-//! last draft's picks are, so the two rules can be read side by side. It counts each level's stars too:
-//! the men at or above the mark its best 1% reach on the first day, which is
-//! the same day in both arms. The open arm also prints the hours men put in
-//! on their own, what they are worth to what they learn and what moves them
-//! (`training::hours`).
+//! last draft's picks are, so the two rules can be read side by side. Beside
+//! it stands how good everybody takes them to be in their prime (ceilings, or
+//! an open career's forecast) and how that moved on the year: people keep a
+//! fair picture of a man as long as it holds on average. It counts each
+//! level's stars too: the men at or above the mark its best 1% reach on the
+//! first day, which is the same day in both arms. The open arm also prints the
+//! hours men put in on their own, what they are worth to what they learn and
+//! what moves them (`training::hours`).
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv]`: one
 //! arm; run both, side by side, on the same file. `men.csv` gets every man of
@@ -26,6 +29,7 @@ use afm_engine::open_learning::teachable;
 use afm_engine::positions::Position;
 use afm_engine::training::hours::{self, Cause, Own};
 use afm_engine::world::data::Division;
+use afm_engine::world::sandbox::Switch;
 use afm_engine::world::{Person, Stage, World};
 use afm_game::Game;
 use serde_json::json;
@@ -34,13 +38,15 @@ use serde_json::json;
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 /// One player on January 1: his position, overall, his taught skills' mean
-/// and his body's.
+/// and his body's, and how good everybody takes him to be in his prime
+/// before they misread it.
 #[derive(Clone, Copy)]
 struct Now {
     pos: Position,
     overall: f64,
     skills: f64,
     body: f64,
+    prime: f64,
 }
 
 /// A level and age's men: each as he is, and as he was a year before if he
@@ -125,7 +131,13 @@ fn read(w: &World) -> Men {
         .filter_map(|p| {
             let level = level(w, p)?;
             let q = &p.player;
-            let now = Now { pos: q.position, overall: q.overall(), skills: mean(q, true), body: mean(q, false) };
+            let now = Now {
+                pos: q.position,
+                overall: q.overall(),
+                skills: mean(q, true),
+                body: mean(q, false),
+                prime: w.truth(q).expect("the truth switch is on").potential(),
+            };
             Some((q.id, (level, q.age, now)))
         })
         .collect()
@@ -210,7 +222,11 @@ fn main() {
     let seasons: usize = a.get(3).and_then(|s| s.parse().ok()).expect(usage);
     let mut csv = a.get(4).map(|to| std::fs::File::create(to).expect("the csv"));
     if let Some(f) = &mut csv {
-        writeln!(f, "arm,date,level,age,n,overall,p90,p99,skills,body,stayed,up_overall,up_skills,up_body").unwrap();
+        writeln!(
+            f,
+            "arm,date,level,age,n,overall,p90,p99,skills,body,stayed,up_overall,up_skills,up_body,ahead,up_prime"
+        )
+        .unwrap();
     }
     let mut each = a.get(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
     if let Some(f) = &mut each {
@@ -230,6 +246,7 @@ fn main() {
     .expect("start");
     let w = g.world.as_mut().unwrap();
     assert_eq!(w.open_development(), open);
+    w.set_sandbox_switch(Switch::Truth, true);
     w.options.engine_from = Some(2100);
     let year0 = w.today.year();
     let mut before = read(w);
@@ -251,7 +268,10 @@ fn main() {
         let now = read(w);
         println!("== {arm}, {}", w.today);
         println!("(Small: D2, NAIA, D3 and the junior colleges)");
-        println!("level age     n  overall   p90   p99 skills  body | stayed  overall skills  body, up on the year");
+        println!(
+            "level age     n  overall   p90   p99 skills  body | stayed  overall skills  body, up on the year | \
+             his prime: points ahead, moved on the year"
+        );
         let mut groups: BTreeMap<(&str, u32), Group> = BTreeMap::new();
         for (id, &(level, age, v)) in &now {
             let was = before.get(id).map(|x| x.2);
@@ -272,9 +292,11 @@ fn main() {
             let best = |per_cent: usize| top[(top.len() - 1) * per_cent / 100];
             let r = [of(|x| x.overall), best(90), best(99), of(|x| x.skills), of(|x| x.body)];
             let u = [up(|x| x.overall), up(|x| x.skills), up(|x| x.body)];
+            let prime = [of(|x| x.prime) - r[0], up(|x| x.prime)];
             let who = if *age == 0 { "all".to_string() } else { age.to_string() };
             println!(
-                "{level:<7} {who:>3} {:>5} {:>7.2} {:>5.1} {:>5.1} {:>6.2} {:>5.2} | {:>5} {:>+7.2} {:>+6.2} {:>+5.2}",
+                "{level:<7} {who:>3} {:>5} {:>7.2} {:>5.1} {:>5.1} {:>6.2} {:>5.2} | {:>5} {:>+7.2} {:>+6.2} {:>+5.2} \
+                 | {:>5.2} {:>+5.2}",
                 v.len(),
                 r[0],
                 r[1],
@@ -284,12 +306,14 @@ fn main() {
                 stayed.len(),
                 u[0],
                 u[1],
-                u[2]
+                u[2],
+                prime[0],
+                prime[1]
             );
             if let Some(f) = &mut csv {
                 writeln!(
                     f,
-                    "{arm},{},{level},{who},{},{:.3},{:.2},{:.2},{:.3},{:.3},{},{:.3},{:.3},{:.3}",
+                    "{arm},{},{level},{who},{},{:.3},{:.2},{:.2},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3}",
                     w.today,
                     v.len(),
                     r[0],
@@ -300,7 +324,9 @@ fn main() {
                     stayed.len(),
                     u[0],
                     u[1],
-                    u[2]
+                    u[2],
+                    prime[0],
+                    prime[1]
                 )
                 .unwrap();
             }

@@ -27,17 +27,25 @@ use crate::calendar::Date;
 use crate::development::GrowthCtx;
 use crate::open_learning::everyday;
 use crate::player::{DevelopmentEvent, Level, Player};
+use crate::positions::{POSITION_COUNT, Position};
 use crate::world::folk::{Team, offfield::rules_factor, rules::RuleKind};
 use crate::world::{Person, World};
 use rayon::prelude::*;
 
+/// How much of a close game comes down to one man at each spot, by
+/// `Position::index`: the passer has every snap, the kick is one man's alone,
+/// a corner is by himself with his receiver, and a lineman is one of five.
+/// So the same games settle a quarterback more than a guard. The typical man
+/// of a roster stands near 1. Proposed, not confirmed.
+const COMES_DOWN_TO: [f64; POSITION_COUNT] = [3.3, 2.0, 2.0, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 2.5, 0.6, 3.5, 3.5, 0.3];
+
 /// What a year of major college football adds to each for a typical man of
 /// 19, in points of work.
-pub fn usual_year(a: Attr) -> f64 {
+pub fn usual_year(a: Attr, pos: Position) -> f64 {
     match a {
         Attr::Discipline => 3.3,
         Attr::Motor | Attr::Toughness | Attr::Physicality => 1.9,
-        Attr::Composure => 1.7,
+        Attr::Composure => 1.7 * COMES_DOWN_TO[pos.index()],
         Attr::Competitiveness => 1.3,
         _ => 0.0,
     }
@@ -152,7 +160,7 @@ pub(crate) fn week(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
         (Attr::Composure, part * (GROWING_UP + PRESSURE * poise(played))),
     ];
     for (skill, share) in year {
-        moves(p, skill, usual_year(skill) * asks * share * settles(age));
+        moves(p, skill, usual_year(skill, p.position) * asks * share * settles(age));
     }
 }
 
@@ -195,9 +203,10 @@ pub(crate) fn game(p: &mut Player, g: Played) {
     let age = p.train.age_now();
     let asks = asks(p.train.ctx(&p.personality, None, None).level);
     let season = |n: f64| poise(n / PRESSURE_SNAPS);
-    let close = usual_year(Attr::Composure) * asks * PRESSURE * (season(g.before + g.pressure) - season(g.before));
+    let close =
+        usual_year(Attr::Composure, p.position) * asks * PRESSURE * (season(g.before + g.pressure) - season(g.before));
     moves(p, Attr::Composure, close * reaches(age));
-    let tough = usual_year(Attr::Toughness) * asks * GAMES * g.share / TYPICAL_SNAPS * settles(age);
+    let tough = usual_year(Attr::Toughness, p.position) * asks * GAMES * g.share / TYPICAL_SNAPS * settles(age);
     moves(p, Attr::Toughness, tough + if g.hurt { HURT_GAME * reaches(age) } else { 0.0 });
     moves(p, Attr::Discipline, f64::from(g.flags.min(3)) * learned(g.answer) * reaches(age));
 }

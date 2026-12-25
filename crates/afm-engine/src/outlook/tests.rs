@@ -19,8 +19,12 @@ fn senior(id: u32) -> Player {
 }
 
 /// His first college year opened under a teacher and in a role.
-fn opened(mut p: Player, coaching: f64, role: PlayingTime) -> Player {
-    let mut ctx = SeasonContext::new(Level::FBS, coaching, role);
+fn opened(p: Player, coaching: f64, role: PlayingTime) -> Player {
+    opened_at(p, Level::FBS, coaching, role)
+}
+
+fn opened_at(mut p: Player, level: Level, coaching: f64, role: PlayingTime) -> Player {
+    let mut ctx = SeasonContext::new(level, coaching, role);
     ctx.defer = true;
     let id = p.id;
     develop_season(&mut p, &ctx, &mut Rng::new(format!("outlook-year-{id}")));
@@ -140,18 +144,47 @@ fn a_slump_is_read_as_passing() {
     assert!(hurt.outlook() > before - 0.2 && without < before - 1.0, "{before} {without} {}", hurt.outlook());
 }
 
-/// The typical man's stays put while he goes through the year it reads.
+/// A level's typical coaches (`open_learning::teaching`).
+fn usual_coaches(level: Level) -> f64 {
+    match level {
+        Level::HS => 10.4,
+        Level::FBS => 15.0,
+        Level::FCS => 13.6,
+        Level::SmallCollege => 12.8,
+        Level::NFL => 16.4,
+    }
+}
+
+/// The typical man's stays put while he goes through the year it reads: a
+/// freshman who sits, a man at a small college, a young pro.
 #[test]
 fn it_holds_steady_through_a_year() {
-    let men: Vec<Player> = (0..300).map(senior).collect();
+    use Level::{FBS, NFL, SmallCollege};
     let read = |men: &[Player]| mean(men.iter().map(|p| p.outlook()));
-    let before = read(&men);
-    // The typical freshman sits.
-    let mut men: Vec<Player> = men.into_iter().map(|p| opened(p, 14.0, PlayingTime::Backup)).collect();
-    let open = read(&men);
-    for p in &mut men {
-        close_year(p, None);
+    let cases: [(&[Level], Level, PlayingTime); 3] = [
+        (&[], FBS, PlayingTime::Backup),
+        (&[SmallCollege; 2], SmallCollege, PlayingTime::Rotation),
+        (&[FBS, FBS, FBS, FBS, NFL], NFL, PlayingTime::Rotation),
+    ];
+    for (been, level, role) in cases {
+        let mut men: Vec<Player> = (0..300).map(senior).collect();
+        for (k, &at) in been.iter().enumerate() {
+            let ctx = SeasonContext::new(at, usual_coaches(at), PlayingTime::Rotation);
+            for p in &mut men {
+                let id = p.id;
+                develop_season(p, &ctx, &mut Rng::new(format!("outlook-been-{id}-{k}")));
+                p.slump = None;
+            }
+        }
+        let before = read(&men);
+        let mut men: Vec<Player> = men.into_iter().map(|p| opened_at(p, level, usual_coaches(level), role)).collect();
+        let open = read(&men);
+        for p in &mut men {
+            close_year(p, None);
+        }
+        let after = read(&men);
+        let told = format!("{level:?} {role:?}: {before:.2}, {open:.2}, {after:.2}");
+        println!("{told}");
+        assert!((open - before).abs() < 1.0 && (after - before).abs() < 1.2, "{told}");
     }
-    let after = read(&men);
-    assert!((open - before).abs() < 1.0 && (after - before).abs() < 1.2, "{before:.2}, {open:.2}, {after:.2}");
 }

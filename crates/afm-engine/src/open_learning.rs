@@ -37,21 +37,19 @@ pub fn drilled(a: Attr) -> bool {
 
 /// One focus's year with every session attended, for a college man of 20
 /// with typical coaches and hours of his own.
-pub const FOCUS_YEAR: f64 = 4.45;
+pub const FOCUS_YEAR: f64 = 3.5;
 /// What practice, meetings and film teach the same man in a year, in every
 /// skill his job uses. The snaps he starts add about a quarter to it.
 pub const EVERYDAY_YEAR: f64 = 4.75;
 /// What a spot's everyday year adds to `EVERYDAY_YEAR`, by
-/// `Position::index`. The staff's weekly period goes on one skill, and one
-/// skill is a tenth of a quarterback's game but a fifth of a tackle's and
-/// most of a long snapper's. On the same everyday work quarterbacks,
-/// linebackers and safeties fell behind and backs, linemen and kickers ran
-/// ahead, so each spot's work is set to where a year adds what it does in a
-/// standard career: two seasons of one world under both rules
-/// (`open_check`) and a class of 250,000 (`open_class`). Proposed, not
-/// confirmed.
+/// `Position::index`. A job is made of few skills or many, and each skill
+/// already good costs more to raise, so the same work would leave tight ends
+/// and corners behind and send kickers and long snappers ahead. Each spot's
+/// work is set to where a year adds what it does in a standard career: a
+/// world's three seasons under both rules (`open_check`) and two classes of
+/// 250,000 (`open_class`). Proposed, not confirmed.
 const SPOT_YEAR: [f64; POSITION_COUNT] =
-    [0.40, -0.47, -0.29, 0.11, -0.25, -0.20, 0.13, 0.0, 0.19, 0.10, 0.10, -0.58, -1.44, -2.0];
+    [0.40, 0.0, 0.12, 0.55, 0.30, 0.12, 0.50, 0.20, 0.48, 0.60, 0.45, -0.20, -0.55, -2.0];
 
 /// What practice, meetings and film teach in a year at a spot
 /// (`EVERYDAY_YEAR`).
@@ -73,19 +71,43 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.91, 0.83, 0.76, 0.72, 0.67, 0.63, 0.58, 0
 
 /// How fast he learns at his age and level, the same for everybody: full
 /// speed through 19, falling fastest from 20 to 23, half of it from 29. A
-/// high school's practices are shorter than a college's, a major college
-/// program has the bigger staff and the summer besides, and the pros have
-/// no spring ball and few practices in pads, but nothing else to do. Read
-/// on a full-size world under both rules, three seasons (seed 421): a year
-/// adds what it does in a standard career at every level.
+/// high school's practices are shorter than a college's. The college levels
+/// are about even, since each one's coaches count against its own usual
+/// staff (`teaching`), and the pros have few practices in pads but nothing
+/// else to do. Read on full-size worlds under both rules, three seasons
+/// each: a year adds what it does in a standard career at every level.
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
         Level::HS => 0.82,
-        Level::FBS => 1.07,
-        Level::FCS | Level::SmallCollege | Level::NFL => 1.0,
+        Level::FBS => 1.02,
+        Level::FCS => 1.03,
+        Level::SmallCollege => 1.0,
+        Level::NFL => 0.98,
     };
     let at = (age.clamp(19, 30) - 19) as usize;
     PACE[at] * level
+}
+
+/// Reading the game keeps coming to a man for years after his hands and
+/// feet have it, so a quarterback is at his best around 30 and a runner
+/// years before: what everyday work teaches a grown man of each skill
+/// against the usual one, from how long a standard career lets it grow
+/// (`AttributeProfile::growth_window`).
+const RIPENS: f64 = 0.2;
+
+/// How much later than the usual skill's its years come, -1 to 1.
+pub(crate) fn ripe_late(a: Attr) -> f64 {
+    RIPENS * (a.profile().growth_window.1 - 26.0) / 4.0
+}
+
+/// How far that shows at an age: not at all through 20, in full from 28.
+pub(crate) fn ripe_at(age: u32) -> f64 {
+    ((f64::from(age) - 20.0) / 8.0).clamp(0.0, 1.0)
+}
+
+/// What everyday work teaches of a skill at his age beside the usual one.
+pub(crate) fn ripens(a: Attr, age: u32) -> f64 {
+    1.0 + ripe_late(a) * ripe_at(age)
 }
 
 /// What his coaches are worth against the typical staff of his level: 1.2
@@ -635,6 +657,15 @@ mod tests {
         }
         assert!(pace(17, Level::HS) < pace(17, Level::FCS));
         assert!(pace(24, Level::NFL) < pace(24, Level::FBS));
+    }
+
+    #[test]
+    fn reading_the_game_comes_to_a_man_late() {
+        for a in Attr::ALL.into_iter().filter(|&a| drilled(a)) {
+            assert_eq!([14, 20, 40].map(|age| ripens(a, age)), [1.0, 1.0, ripens(a, 28)], "{a:?}");
+        }
+        let [reads, routes, cuts] = [Decisions, RouteRunning, Elusiveness].map(|a| ripens(a, 28));
+        assert!(reads > 1.1 && reads > routes && routes > cuts && cuts < 0.9, "{reads} {routes} {cuts}");
     }
 
     #[test]

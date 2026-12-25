@@ -300,11 +300,9 @@ fn open_development_four_college_years_of_focus() {
     assert!(ends(&more).1 > ends(&one).1 + 2.0 && ends(&more).0 > ends(&one).0);
 }
 
-/// A man on a mission or in the service learns nothing, and what he learned
-/// fades on the same calendar; a hurt man keeps the meetings.
 /// Cain, 2026-12-24, topic 1: everyday work teaches at today's average pace.
-/// So a small college gives the share of an FBS year that it gives in a
-/// standard career.
+/// So a small college with its usual coaches gives the share of an FBS year
+/// that it gives in a standard career.
 #[test]
 fn open_development_small_college_keeps_its_share_of_a_year() {
     let share = |open: bool| {
@@ -324,7 +322,9 @@ fn open_development_small_college_keeps_its_share_of_a_year() {
                     p.learning = open.then(Default::default);
                     let before = skills(&p);
                     for year in 0..3 {
-                        let ctx = SeasonContext::new(level, 12.0, PlayingTime::Rotation);
+                        // Each level's typical coaches (`open_learning::teaching`).
+                        let coaching = if level == Level::FBS { 15.0 } else { 12.8 };
+                        let ctx = SeasonContext::new(level, coaching, PlayingTime::Rotation);
                         develop_season(&mut p, &ctx, &mut Rng::new(format!("share-{id}-{year}")));
                     }
                     skills(&p) - before
@@ -338,6 +338,8 @@ fn open_development_small_college_keeps_its_share_of_a_year() {
     assert!((here - standard).abs() < 0.08, "{standard:.2} in a standard career, {here:.2} in an open one");
 }
 
+/// A man on a mission or in the service learns nothing, and what he learned
+/// fades on the same calendar; a hurt man keeps the meetings.
 #[test]
 fn open_development_away_and_hurt_men_fade() {
     let year = |worked: fn(&[f64; FAMILIES]) -> [f64; FAMILIES]| {

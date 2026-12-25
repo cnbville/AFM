@@ -440,7 +440,8 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
             continue;
         }
         if let Some(year) = lesson {
-            attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * g.snaps(a) * extra, 0.0));
+            let year = year * crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
+            attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * extra, 0.0));
             continue;
         }
         let af = growth_age_factor(dev_age, a.profile().growth_window);
