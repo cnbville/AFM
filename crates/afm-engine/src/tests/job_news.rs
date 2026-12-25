@@ -11,7 +11,7 @@ use crate::world::data::Division;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::boss_moments as moments;
 use crate::world::folk::{Team, scene};
-use crate::world::front_office::your_deal::{self, Which, Why, talk};
+use crate::world::front_office::your_deal::{self, Which, Why, home, kept, talk};
 use crate::world::front_office::{market, parting};
 use crate::world::seat::Job;
 use crate::world::staff::{deals, interim, leave, roads};
@@ -92,6 +92,7 @@ fn the_interim_answers_his_offer() {
     assert!(s.done && interim::is_interim(&w, c), "the whole deal is on your table, the tag still on");
     let t = your_deal::table(&w, Which::Home).unwrap();
     assert!(t.why == Why::Tag && t.now.salary >= first.salary.floor(), "{t:?}");
+    let put = t.now.clone();
     let raised = |w: &mut World| {
         let mut ask = your_deal::table(w, Which::Home).unwrap().now;
         ask.salary *= 1.1;
@@ -120,13 +121,31 @@ fn the_interim_answers_his_offer() {
     scene::answer(&mut w, id, 97).unwrap();
     assert!(w.coaches[c].job.is_none() && moments::offer(&w).is_none());
 
-    // Skipped: it is signed as it stands, and a letter says so.
-    let (mut w, c, id) = offered(0.8);
-    let first = moments::offer(&w).unwrap().0;
-    scene::hand(&mut w, id).unwrap();
-    assert_eq!(w.coaches[c].contract.unwrap().through, first.through);
-    assert!(!interim::is_interim(&w, c));
-    assert!(news(&w, "job:interim:").unwrap().letter.is_some());
+    // Signed in his office, or skipped and signed as it stands (a letter
+    // says so): the deal his table opens with, too new to be redone, and
+    // told once.
+    for skipped in [false, true] {
+        let (mut w, c, id) = offered(0.8);
+        w.career.as_mut().unwrap().market.job_since = Some(w.dates.fall_camp.add(-21));
+        let today = w.today;
+        kept::day(&mut w, today);
+        assert!(home::cant_ask(&w).unwrap().contains("offered you the job"));
+        if skipped {
+            scene::hand(&mut w, id).unwrap();
+        } else {
+            scene::open(&mut w, id).unwrap();
+            scene::answer(&mut w, id, 95).unwrap();
+        }
+        assert_eq!(w.coaches[c].contract.unwrap().through, first.through);
+        assert!(!interim::is_interim(&w, c));
+        let live = kept::of(&w).unwrap();
+        assert!(!live.usual && live.package == put, "{live:?} against {put:?}");
+        let past = w.career.as_ref().unwrap().deal.past.last().unwrap();
+        assert_eq!((past.title.as_str(), live.title.as_str()), ("Interim head coach", "Head coach"));
+        assert!(home::cant_ask(&w).unwrap().contains("haven't coached a game"));
+        assert_eq!(news(&w, "job:interim:").unwrap().letter.is_some(), skipped);
+        assert!(news(&w, "job:deal:").is_none());
+    }
 }
 
 /// A new athletic director is a stop and a first meeting, where a patient

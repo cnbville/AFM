@@ -20,9 +20,9 @@ use super::{Package, Table, Which, Why, across, draw, kept, longest, words, your
 use crate::calendar::{Date, date_text};
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Role};
-use crate::world::folk::Team;
 use crate::world::folk::boss::{self, AskKind};
 use crate::world::folk::persona::talk::leverage::{self, Hand};
+use crate::world::folk::{Team, boss_moments};
 use crate::world::front_office::market;
 use crate::world::staff::{deals, interim, pay};
 use crate::world::yours::{self, From, Group, Letter, News, Weight};
@@ -275,7 +275,10 @@ pub fn cant_ask(w: &World) -> Option<String> {
     }
     let who = across(w, e, role).pro().he_cap();
     if interim::is_interim(w, me) {
-        return Some(format!("You're the interim. {who} decides about you after the season."));
+        return Some(match boss_moments::offer(w) {
+            Some(_) => format!("{who} has offered you the job for good. Give your answer at the meeting."),
+            None => format!("You're the interim. {who} decides about you after the season."),
+        });
     }
     if w.coaches[me].contract.is_none() {
         return Some("You work without a contract here.".into());
@@ -425,7 +428,7 @@ pub(crate) fn sign(w: &mut World) -> Result<String, String> {
     let k = t.now.contract(through);
     set(w, None);
     if t.why == Why::Tag {
-        crate::world::folk::boss_moments::tag_signed(w, k);
+        boss_moments::tag_signed(w, k);
     } else {
         deals::write(w, me, k);
     }
@@ -435,13 +438,19 @@ pub(crate) fn sign(w: &mut World) -> Result<String, String> {
     kept::start(w, e, role, t.now, first);
     let name = market::employer_name(w, e);
     market::note(w, format!("Signed a new deal at {name}: {deal}."));
-    let n = News::new(w, format!("job:deal:{through}"), Group::Job, format!("Your deal now runs through {through}"))
+    let n = News::new(w, told_as(w, &t.why, through), Group::Job, format!("Your deal now runs through {through}"))
         .note(format!("{}.", crate::text::upper_first(&deal)));
     yours::tell(w, n);
     if t.why != Why::Tag {
         crate::world::staff::extended_news(w, me, through);
     }
     Ok(format!("You signed: {deal}. Your deal runs through the {through} season."))
+}
+
+/// The key a signed deal is told under: the tag's own when it comes off
+/// with it, so the day has one line about it (`yours::watch`).
+fn told_as(w: &World, why: &Why, through: i32) -> String {
+    if *why == Why::Tag { boss_moments::key(w) } else { format!("job:deal:{through}") }
 }
 
 /// You leave the table: your old deal runs on, where there is one left.
@@ -453,7 +462,7 @@ pub(crate) fn leave(w: &mut World) -> Result<String, String> {
         }
         Why::Tag => {
             set(w, None);
-            return Ok(crate::world::folk::boss_moments::tag_declined(w));
+            return Ok(boss_moments::tag_declined(w));
         }
         _ => {}
     }
@@ -466,51 +475,50 @@ pub(crate) fn leave(w: &mut World) -> Result<String, String> {
     Ok(format!("You left it unsigned. Your deal runs on as it was, through the {through} season."))
 }
 
-/// The table's morning: one that ran out is signed as it lies or gone, one
-/// for a job you no longer have is gone, and a deal that ran out with
-/// nothing on the table gets one.
-pub(crate) fn day(w: &mut World, d: Date) {
-    let job = your_job(w);
-    if let Some(t) = super::table(w, Which::Home) {
-        if job.is_none_or(|j| j.1 != t.employer || j.2 != t.role) {
-            set(w, None);
-            return;
-        }
-        if t.until >= d {
-            return;
-        }
-        if signs_itself(&t.why) {
-            let deal = words::line(&t.now, t.employer);
-            let through = super::through(w, &t, t.now.years);
-            if sign(w).is_ok() {
-                let n = News::new(w, format!("job:deal:{through}"), Group::Job, format!("Your new deal is signed: it runs through {through}"))
-                    .note(format!("{}. You didn't answer, so it was signed as it lay.", crate::text::upper_first(&deal)))
-                    .weight(Weight::Letter)
-                    .letter(Letter {
-                        from: From::Boss,
-                        subject: "Your new deal is signed".into(),
-                        body: vec![format!(
-                            "Coach, I didn't hear from you, so I take it you're happy with it. It's signed as it was: {deal}."
-                        )],
-                    });
-                yours::tell(w, n);
-            }
-        } else {
-            set(w, None);
-            market::note(w, "Let the new deal on the table run out.".into());
-            let n = News::new(w, format!("job:table:{}", t.opened.0), Group::Job, "The deal on your table ran out")
-                .note("Your old one runs on.");
-            yours::tell(w, n);
-        }
+/// The table's morning, before you're up: one whose last day has passed is
+/// signed as it lies or gone, and one for a job you no longer have is gone.
+pub(crate) fn morning(w: &mut World, d: Date) {
+    let Some(t) = super::table(w, Which::Home) else { return };
+    if your_job(w).is_none_or(|j| j.1 != t.employer || j.2 != t.role) {
+        set(w, None);
         return;
     }
-    run_out(w, d);
+    if t.until >= d {
+        return;
+    }
+    if signs_itself(&t.why) {
+        let deal = words::line(&t.now, t.employer);
+        let through = super::through(w, &t, t.now.years);
+        let key = told_as(w, &t.why, through);
+        if sign(w).is_ok() {
+            let n = News::new(w, key, Group::Job, format!("Your new deal is signed: it runs through {through}"))
+                .note(format!("{}. You didn't answer, so it was signed as it lay.", crate::text::upper_first(&deal)))
+                .weight(Weight::Letter)
+                .letter(Letter {
+                    from: From::Boss,
+                    subject: "Your new deal is signed".into(),
+                    body: vec![format!(
+                        "Coach, I didn't hear from you, so I take it you're happy with it. It's signed as it was: {deal}."
+                    )],
+                });
+            yours::tell(w, n);
+        }
+    } else {
+        set(w, None);
+        market::note(w, "Let the new deal on the table run out.".into());
+        let n = News::new(w, format!("job:table:{}", t.opened.0), Group::Job, "The deal on your table ran out")
+            .note("Your old one runs on.");
+        yours::tell(w, n);
+    }
 }
 
 /// Your deal ran out and nobody has said a word (an assistant's at signing
 /// day, another league's head coach): the job's usual deal at a fair raise
 /// goes on the table.
-fn run_out(w: &mut World, d: Date) {
+pub(crate) fn run_out(w: &mut World, d: Date) {
+    if super::table(w, Which::Home).is_some() {
+        return;
+    }
     let Some((me, e, role)) = your_job(w) else { return };
     let Some(k) = w.coaches[me].contract else { return };
     let b = base(w, e);

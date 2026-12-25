@@ -8,6 +8,7 @@
 //! The page shows what he offers, what he says, what you see and your read
 //! of him, in words. How far he would go never leaves the engine.
 
+use afm_engine::calendar::Date;
 use afm_engine::numbers::money_full;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
@@ -348,6 +349,7 @@ fn cell(t: Term, p: &Package, e: Employer, through: i32) -> String {
     match t {
         Term::Salary => format!("{} a year", money_full(p.salary, 0)),
         Term::Years if school => "A year at a time".into(),
+        Term::Years if p.years == 0 => format!("Ends with the {through} season"),
         Term::Years => format!("{} year{}, through {through}", p.years, if p.years == 1 { "" } else { "s" }),
         Term::Buyout | Term::Exit => {
             let x = if t == Term::Buyout { p.buyout } else { p.exit };
@@ -651,7 +653,10 @@ fn facts_json(w: &World, me: usize, live: Option<&Live>) -> Vec<Value> {
     let fact = |label: &str, value: String, note: String| json!({ "label": label, "value": value, "note": note });
     let mut out = Vec::new();
     if let Some(k) = w.coaches[me].contract.filter(|_| !school) {
-        out.push(fact(label(Term::Salary), money_full(k.salary, 0), format!("A year. {}", help(w, Term::Salary, e))));
+        // The next raise comes on a 1 July: a deal that ends before it has none.
+        let raise = w.today < Date::ymd(k.through, 7, 1);
+        let note = if raise { format!("A year. {}", help(w, Term::Salary, e)) } else { "A year.".into() };
+        out.push(fact(label(Term::Salary), money_full(k.salary, 0), note));
         let left = k.through - w.year;
         out.push(fact(
             "Runs through",

@@ -96,7 +96,7 @@ pub(crate) fn offer_job(w: &mut World, deal: Contract, keep: f64, record: &str) 
 }
 
 /// The key the watcher tells the tag's end under, so it is told once.
-fn key(w: &World) -> String {
+pub(crate) fn key(w: &World) -> String {
     format!("job:interim:{}", w.season_of(w.today))
 }
 
@@ -178,10 +178,14 @@ fn tag_picks(s: &mut Scene, more: bool) {
     );
 }
 
-/// Signs what he offered: the tag is off and the news runs.
+/// Signs what he offered: the deal his table opens with, so one signed in
+/// his office holds all that one signed at the table does.
 fn sign(w: &mut World) -> Option<Contract> {
-    let (k, _) = offer(w)?;
-    tag_signed(w, k);
+    let (k, keep) = offer(w)?;
+    if !your_deal::home::tag(w, k, keep) {
+        return None;
+    }
+    your_deal::home::sign(w).ok()?;
     Some(k)
 }
 

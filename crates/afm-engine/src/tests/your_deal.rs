@@ -241,10 +241,10 @@ fn a_new_deal_at_home_waits_for_you() {
     let t = your_deal::table(&w, Which::Home).unwrap();
     assert!(t.now.salary >= old.salary && your_deal::through(&w, &t, t.now.years) == better.through, "{t:?}");
     w.today = t.until;
-    home::day(&mut w, t.until);
+    home::morning(&mut w, t.until);
     assert_eq!(contract(&w), old, "its last day is yours");
     w.today = t.until.add(1);
-    home::day(&mut w, t.until.add(1));
+    home::morning(&mut w, t.until.add(1));
     assert_eq!(contract(&w).through, better.through, "signed as it lay");
     let n = news(&w, "job:deal:").unwrap();
     assert!(n.weight == Weight::Letter && n.letter.is_some(), "he writes that it's signed");
@@ -256,7 +256,7 @@ fn a_new_deal_at_home_waits_for_you() {
     let t = your_deal::table(&w, Which::Home).unwrap();
     assert!(t.why == Why::Asked && !home::signs_itself(&t.why));
     w.today = t.until.add(1);
-    home::day(&mut w, t.until.add(1));
+    home::morning(&mut w, t.until.add(1));
     assert_eq!(contract(&w), signed, "you never signed it");
     assert!(home::granted(&mut w));
     your_deal::leave(&mut w, Which::Home).unwrap();
@@ -444,10 +444,10 @@ fn an_assistant_talks_with_his_head_coach() {
     w.coaches[c].contract = Some(k);
     let day = w.dates.signing_day;
     w.today = day.add(-1);
-    home::day(&mut w, day.add(-1));
+    home::run_out(&mut w, day.add(-1));
     assert!(deal(&w).home.is_none(), "it still runs");
     w.today = day;
-    home::day(&mut w, day);
+    home::run_out(&mut w, day);
     let t = your_deal::table(&w, Which::Home).unwrap();
     assert!(t.why == Why::Expired && your_deal::through(&w, &t, t.now.years) > w.year, "{t:?}");
 }
