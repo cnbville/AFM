@@ -16,6 +16,8 @@
 //! `docs/reference/how-it-works/recruiting.md`, "Signing day's board".
 
 use crate::calendar::Date;
+use crate::calendar::text::date_words;
+use crate::world::deadlines::{self, Ends, State};
 use crate::world::{World, class_rank};
 
 use super::college;
@@ -38,6 +40,8 @@ pub enum Kind {
     Flipped,
     /// You had pulled your offer.
     Pulled,
+    /// Your offer had ended with the date you put on it (`deadlines`).
+    Dated,
     /// You were in his race, and they were ahead.
     #[default]
     Race,
@@ -217,10 +221,23 @@ fn read(w: &World, j: usize, i: usize, to: usize) -> Option<Loss> {
     let offered = p.cal.offers.contains(&j)
         || p.cal.early_offers.iter().any(|o| o.0 == j)
         || target.is_some_and(|t| t.offered.is_some());
-    if !(mine || told || offered) {
+    // Your offer ended with your date, and none has followed it: the day it
+    // named, and the evening he let it pass.
+    let ran_out =
+        deadlines::last_on(w, id, j).filter(|x| x.ends == Ends::Place && !offered).and_then(|x| match x.state {
+            State::Gone(d) => Some((x.by, d)),
+            _ => None,
+        });
+    if !(mine || told || offered || ran_out.is_some()) {
         return None;
     }
     let school = w.program_name(to);
+    // A date of theirs that made him choose before he was ready.
+    let hurried = deadlines::last_on(w, id, to).filter(|x| x.state == State::Yes(w.today) && x.was_pressed());
+    let hurry = |s: String| match hurried {
+        Some(x) => format!("{s} Its date of {} hurried his choice.", date_words(x.by)),
+        None => s,
+    };
     let race = || {
         let e = edges(w, i, to, j);
         (0..e.len()).max_by(|&a, &b| e[a].total_cmp(&e[b]).then(b.cmp(&a))).filter(|&k| e[k] > 0.004)
@@ -234,22 +251,25 @@ fn read(w: &World, j: usize, i: usize, to: usize) -> Option<Loss> {
     } else if mine {
         (
             Kind::Flipped,
-            match race() {
+            hurry(match race() {
                 Some(k) => format!("He was committed to you and flipped to {school}, ahead on {}.", REASONS[k]),
                 None => format!("He was committed to you and flipped to {school}."),
-            },
+            }),
         )
     } else if desk.class_places.waiting.iter().any(|x| x.0 == id) {
         (Kind::NoPlace, "He was ready to say yes to you, and your class had no place for him.".to_string())
     } else if pulled {
         (Kind::Pulled, "You had pulled your offer when he chose.".to_string())
+    } else if let Some((by, d)) = ran_out {
+        let why = w.deadlines.told(id, d).map_or(String::new(), |s| format!(": {s}"));
+        (Kind::Dated, format!("Your offer had run out on {} without his word{why}.", date_words(by)))
     } else {
         (
             Kind::Race,
-            match race() {
+            hurry(match race() {
                 Some(k) => format!("{school} was ahead of you on {}.", REASONS[k]),
                 None => format!("No single edge: {school} was the better fit to his family."),
-            },
+            }),
         )
     };
     Some(Loss { id, date: w.today, to, kind, why, open: None })

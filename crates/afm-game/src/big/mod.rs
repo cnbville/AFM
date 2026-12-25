@@ -170,6 +170,10 @@ pub const TABLE: &[Big] = &[
     big("plan_release", Kind::Staff, said::plan_release),
     big("supp_bid", Kind::Roster, said::supp_bid),
     big("recruit_promise", Kind::Offer, said::recruit_promise),
+    // A day on his offer: set, moved back unasked, taken off.
+    big("recruit_date_set", Kind::Offer, said::recruit_date_set),
+    big("recruit_date_more", Kind::Offer, said::recruit_date_more),
+    big("recruit_date_off", Kind::Offer, said::recruit_date_off),
     big("nil_set", Kind::Contract, said::nil_set),
     big("nil_quiet", Kind::Contract, said::nil_quiet),
     big("nil_usual", Kind::Contract, said::nil_usual),

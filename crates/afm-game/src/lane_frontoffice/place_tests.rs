@@ -41,7 +41,7 @@ fn home(name: &str) -> PathBuf {
 /// is Air Force; when `takes`, the first that takes transfers and offers
 /// anyone instead (the service academies take none and offer only boys
 /// who apply: `ncaa::takes_transfers`, `recruiting::academy_applicant`).
-fn college_at(takes: bool) -> (World, usize) {
+pub(super) fn college_at(takes: bool) -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let mine = w
         .programs
