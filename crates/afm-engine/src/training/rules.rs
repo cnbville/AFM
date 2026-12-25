@@ -121,9 +121,47 @@ pub struct Frame {
     /// tools (VR, vision boards, a sports psychologist; `plan::available`).
     #[serde(default)]
     pub big: bool,
+    /// The practice penalty for a low Academic Progress Rate (`world::apr`):
+    /// its level from the winter to the summer, and from the season on.
+    #[serde(default)]
+    pub cut_spring: u8,
+    #[serde(default)]
+    pub cut_season: u8,
+    /// The spring practice a Level Two penalty took away.
+    #[serde(default)]
+    pub lost_spring: Option<(Date, Date)>,
 }
 
 impl Frame {
+    /// The year under a practice penalty: `spring` the level until summer,
+    /// `season` the level from the season on. Level Two takes spring
+    /// practice away, and its weeks stay winter's.
+    pub fn cut(mut self, (spring, season): (u8, u8)) -> Frame {
+        self.cut_spring = spring;
+        self.cut_season = season;
+        if spring >= 2 {
+            self.lost_spring = self.spring.take();
+        }
+        self
+    }
+
+    /// The year without a penalty: what the growth to be earned and the
+    /// neutral weeks are read on, so the work a penalty takes away is work
+    /// his body and his technique never got.
+    pub fn whole(&self) -> Frame {
+        Frame { spring: self.spring.or(self.lost_spring), lost_spring: None, cut_spring: 0, cut_season: 0, ..*self }
+    }
+
+    /// The practice penalty in force in a block on a day.
+    pub fn cut_on(&self, b: Block, d: Date) -> u8 {
+        match b {
+            Block::Season | Block::Postseason => self.cut_season,
+            Block::Winter if d >= self.winter => self.cut_season,
+            Block::Winter => self.cut_spring,
+            _ => 0,
+        }
+    }
+
     /// A college team's year. `division_end` is its last regular-season
     /// Saturday; `spring` false at Division III, which has no spring
     /// practice.
@@ -145,6 +183,9 @@ impl Frame {
             minicamp_end: y.start,
             report: y.fall_camp,
             big: false,
+            cut_spring: 0,
+            cut_season: 0,
+            lost_spring: None,
         }
     }
 
@@ -168,6 +209,9 @@ impl Frame {
             minicamp_end: y.minicamp.1,
             report: y.veterans_report,
             big: true,
+            cut_spring: 0,
+            cut_season: 0,
+            lost_spring: None,
         }
     }
 
@@ -192,6 +236,9 @@ impl Frame {
             minicamp_end: y.start,
             report: first_game.add(-21),
             big: false,
+            cut_spring: 0,
+            cut_season: 0,
+            lost_spring: None,
         }
     }
 
@@ -228,6 +275,9 @@ impl Frame {
                     }
                 }
                 if d < self.summer {
+                    if let Some((_, b)) = self.lost_spring {
+                        return if d > b { Block::Quiet } else { Block::Winter };
+                    }
                     if self.spring.is_none() && d >= Date::ymd(self.season, 5, 1) {
                         return Block::Quiet;
                     }
@@ -695,6 +745,28 @@ pub fn book(tier: Tier, b: Block, season: i32, day: i32, state: &str, heat_rule:
         }
     }
     k
+}
+
+impl Book {
+    /// The book under a practice penalty for a low Academic Progress Rate
+    /// (`world::apr`): in season 16 hours a week and two days off, and at
+    /// Level Two 4 hours a week out of season.
+    pub fn cut(mut self, level: u8) -> Book {
+        match self.block {
+            Block::Season | Block::Postseason if level >= 1 => {
+                self.week_min = Some(16 * 60);
+                self.days_off = 2;
+                self.rule = "NCAA penalty for our Academic Progress Rate: 16 countable hours a week, two days off";
+            }
+            Block::Winter if level >= 2 => {
+                self.week_min = Some(4 * 60);
+                self.rule =
+                    "NCAA penalty for our Academic Progress Rate: 4 hours a week out of season, no spring practice";
+            }
+            _ => {}
+        }
+        self
+    }
 }
 
 /// What breaks a rule, with the rule's words.

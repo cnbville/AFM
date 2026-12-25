@@ -167,14 +167,27 @@ pub fn talked(w: &World, c: usize) -> bool {
 }
 
 /// Whether head coach `c`'s job past this season is in doubt: his seat is
-/// hot, people talk about his job (`talked`), or he is your interim head
+/// hot, people talk about his job (`talked`), he is your interim head
 /// coach before the athletic director's call (summer start, question 2;
-/// `interim::is_interim`). What a coach's security reads (a recruit's "your
+/// `interim::is_interim`), or he is you in the last season of your deal
+/// (`your_deal::kept::last_season`). What a coach's security reads (a recruit's "your
 /// job" and years here, a player's question about next year, a long
 /// promise's doubt, the staff's win-now lean, the press's question), where
 /// the boss's firings read `on`.
 pub fn unsure(w: &World, c: usize) -> bool {
-    on(w, c) || super::interim::is_interim(w, c) || talked(w, c)
+    on(w, c)
+        || super::interim::is_interim(w, c)
+        || talked(w, c)
+        || crate::world::front_office::your_deal::kept::last_season(w, c)
+}
+
+/// Whether the end of your own deal is all that puts your job in doubt: the
+/// words people use for it aren't a hot seat's.
+pub(crate) fn deal_ending(w: &World, c: usize) -> bool {
+    crate::world::front_office::your_deal::kept::last_season(w, c)
+        && !on(w, c)
+        && !super::interim::is_interim(w, c)
+        && !talked(w, c)
 }
 
 /// Whether program `p`'s head coach's job past this season is in doubt.

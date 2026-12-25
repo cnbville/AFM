@@ -794,6 +794,14 @@ pub(crate) fn raise_recruiting(w: &mut World, p: usize, share: f64) {
     }
 }
 
+/// What a school spends on its support staff this money year, before any
+/// raise its head coach got for it; none where the books aren't open yet.
+pub(crate) fn staff_line(w: &World, p: usize) -> Option<f64> {
+    let d = w.finance.college.get(p).filter(|d| d.budget.year != 0)?;
+    let raised = 1.0 + crate::world::folk::staffing::staff_bonus(w, Team::College(p));
+    Some(d.budget.l[STAFF] as f64 / raised).filter(|x| *x > 0.0)
+}
+
 /// Your athletic director says yes to more money for the staff pool (people
 /// topic 12): this money year's support staff line grows by `share` of its
 /// usual size from today, and the spending level the support heads are hired
