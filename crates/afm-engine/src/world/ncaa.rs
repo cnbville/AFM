@@ -758,6 +758,9 @@ pub struct ProgramEra {
     pub cut_until: i32,
     /// The last season with no postseason: no conference title, no playoff.
     pub ban_until: i32,
+    /// Penalties for a low Academic Progress Rate, a season each (`apr`).
+    #[serde(default)]
+    pub apr: Vec<super::apr::Ruling>,
     /// Roster size when signing day began.
     pub(crate) roster_before: usize,
     /// Season by season: limit, roster, signees and money (trial tooling).
@@ -769,12 +772,24 @@ pub struct ProgramEra {
 impl ProgramEra {
     /// Scholarships taken away for a season.
     pub fn cut_in(&self, season: i32) -> u32 {
-        if season <= self.cut_until { self.cut } else { 0 }
+        let case = if season <= self.cut_until { self.cut } else { 0 };
+        case + self.progress(season).map_or(0, |r| r.cut)
     }
 
     /// Whether a season's postseason is off limits.
     pub fn banned(&self, season: i32) -> bool {
-        season <= self.ban_until
+        season <= self.ban_until || self.progress(season).is_some_and(|r| r.ban)
+    }
+
+    /// The penalty for a low Academic Progress Rate in a season.
+    pub fn progress(&self, season: i32) -> Option<&super::apr::Ruling> {
+        self.apr.iter().find(|r| r.season == season)
+    }
+
+    /// The practice penalty in a season: 0 none, 1 less time in season, 2
+    /// out of season too and no spring practice.
+    pub fn practice_cut(&self, season: i32) -> u8 {
+        self.progress(season).map_or(0, |r| r.level)
     }
 }
 

@@ -11,7 +11,7 @@ use crate::player::PlayingTime;
 use crate::world::coach::{Contract, Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::persona::{Them, manner};
-use crate::world::front_office::{college as desk, market};
+use crate::world::front_office::{college as desk, market, your_deal};
 use crate::world::schedule::GameKind;
 use crate::world::staff::deals;
 use crate::world::{Stage, World, early_entry, ncaa, nil_bid, recruiting, sports_act, staff, stay_read};
@@ -362,7 +362,7 @@ fn a_search_waits_for_the_man_the_law_holds() {
 fn you_finish_your_season_before_the_next_head_job() {
     let (mut w, fbs) = december();
     let mine = w.seat.and_then(|s| s.program).unwrap();
-    let q = fbs.iter().copied().find(|&p| p != mine).unwrap();
+    let q = fbs.iter().copied().find(|&p| p != mine && staff::program_earned(&w, p) > 80.0e6).unwrap();
     let (e, r) = (Employer::College(q), Role::HeadCoach);
     let old = w.programs[q].head_coach.unwrap();
     staff::leave(&mut w, old, "retired");
@@ -371,7 +371,18 @@ fn you_finish_your_season_before_the_next_head_job() {
     let after = Date::ymd(w.dates.season, 12, 29);
     assert_eq!(market::starts_on(&w, e, r), Some(after));
     assert!(market::start_words(&w, e, r).unwrap().contains("By law"));
-    market::offer(&mut w, e, r, 0.5);
+    market::offer(&mut w, e, r, 0.5, 0);
+    // Your table counts no buyout past the law's year of pay, and a bigger
+    // share of the rest costs him nothing more.
+    let table = your_deal::table(&w, your_deal::Which::Offer(0)).unwrap();
+    let all = your_deal::Package { years: 6, buyout: 1.0, exit: 0.5, ..table.now.clone() };
+    let x = your_deal::home::worth(&w, &table, &all);
+    assert_eq!(x.sure, all.salary);
+    assert_eq!(x.fired, x.leave);
+    assert!(x.fired < 1.1 * all.salary, "{} on {}", x.fired, all.salary);
+    let price = your_deal::price::Price::of(&w, e, r);
+    let less = your_deal::Package { buyout: 0.9, ..all.clone() };
+    assert!(price.cost(&all) - price.cost(&less) < 0.02 * all.salary);
     let said = market::accept(&mut w, 0).unwrap();
     assert!(said.contains("By law"), "{said}");
     let me = market::me(&w).unwrap();

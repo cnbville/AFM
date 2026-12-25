@@ -84,6 +84,10 @@ pub struct Offer {
     pub why: String,
     /// What it means for your family, in words.
     pub family: String,
+    /// The whole deal as it lies on the table, and the talk about it
+    /// (`your_deal`; none in a save from before you could talk terms).
+    #[serde(default)]
+    pub table: Option<super::your_deal::Table>,
 }
 
 /// Your market: what you want, your applications, offers, the jobs you
@@ -476,6 +480,7 @@ pub(crate) fn morning(w: &mut World, d: Date) {
         c.market.signed = None;
     }
     super::super::staff::take_job(w, e, r);
+    super::your_deal::signed_new(w, &s.offer);
     log(w, format!("Started as {} at {name}.", r.name()));
     let n = News::new(
         w,
@@ -647,26 +652,52 @@ pub fn family_words(w: &World, e: Employer) -> String {
     }
 }
 
-/// You are the search's pick: the job waits for your answer (three days,
-/// five for a high school, whose board meets weekly).
-pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
+/// The least of a job's pay line a search still offers you once your exit
+/// money is on its books. Proposed, not confirmed.
+const WORTH_OFFERING: f64 = 0.6;
+
+/// Whether getting you out of your deal costs a college or a club so much
+/// that there is no pay left worth offering (`staff::deals::moving_cost`):
+/// it calls the next name, and you hear why.
+pub(crate) fn too_dear(w: &mut World, e: Employer, r: Role, rank: usize) -> bool {
+    let Some(c) = me(w) else { return false };
+    let out = super::super::staff::deals::exit_for(w, c, e, r);
+    if out <= 0.0
+        || super::super::staff::pay::offer(w, c, e, r, rank) >= WORTH_OFFERING * super::super::staff::pay_for(w, e, r)
+    {
+        return false;
+    }
+    let name = employer_name(w, e);
+    log(
+        w,
+        format!(
+            "{name} wanted you as {}, but getting you out of your deal costs {}: they called the next name.",
+            crate::text::with_article(&crate::text::lower(&role_title(r))),
+            crate::numbers::money_said(out)
+        ),
+    );
+    true
+}
+
+/// You are the search's pick, at this place on its list (0 its first name):
+/// the job waits for your answer (three days, five for a high school, whose
+/// board meets weekly), and its whole deal lies on a table you can talk
+/// about (`your_deal`). A college or a club prices you as it prices any
+/// coach it wants (`pay::offer`).
+pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64, rank: usize) {
     let today = w.today;
     let until = today.add(if matches!(e, Employer::HighSchool(_)) { 5 } else { 3 });
-    let pay = super::super::staff::pay_for(w, e, r);
-    let years = match (e, r) {
-        (Employer::HighSchool(_), _) => 1,
-        (Employer::College(_), Role::HeadCoach) => 5,
-        (Employer::College(_), Role::OffensiveCoordinator | Role::DefensiveCoordinator) => 3,
-        (Employer::College(_), _) => 2,
-        (Employer::Nfl(_), Role::HeadCoach) => 5,
-        (Employer::Nfl(_), _) => 3,
-        (Employer::Other(_), Role::HeadCoach) => 3,
-        (Employer::Other(_), _) => 2,
+    let line = super::super::staff::pay_for(w, e, r);
+    let pay = match (e, me(w)) {
+        (Employer::College(_) | Employer::Nfl(_), Some(c)) => super::super::staff::pay::offer(w, c, e, r, rank),
+        _ => line,
     };
     // A head job that is volatile now pays for it (update 2, S10): a
-    // guaranteed year more, and a bigger buyout when you sign.
+    // guaranteed year more and a bigger buyout are in the opening deal.
     let hazard = if r == Role::HeadCoach { crate::world::storylines::credit::hazard(w, e) } else { None };
-    let years = years + hazard.map_or(0, |h| h.0);
+    let first = super::your_deal::price::opening(w, e, r, pay, None);
+    let (pay, years) = (first.salary, first.years);
+    let table = super::your_deal::table_for(w, e, r, first, rank, today, until);
     let Some(c) = w.career.as_ref() else { return };
     let hc = match e {
         Employer::College(p) => w.programs[p].head_coach,
@@ -687,16 +718,18 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
     // What the staff says it wants from you, from the job and your ratings
     // as people around football see them (your strongest side for the job).
     let Some(y) = w.your_ability() else { return };
+    let need = || format!("they need {} and your name came up", crate::text::with_article(r.name()));
     why.push(match r {
         Role::HeadCoach => "they want your plan for the program".into(),
         Role::PositionCoach(g) if y.teaching[g as usize] >= 13.0 => {
-            format!("they like how you teach {}", g.name())
+            let name = g.name();
+            format!("they like how you teach {}{name}", if name.ends_with(" line") { "the " } else { "" })
         }
         Role::PositionCoach(_) if y.recruiting >= 13.0 => "they want a position coach who recruits".into(),
-        Role::PositionCoach(g) => format!("they need a {} and your name came up", g.coach_title()),
+        Role::PositionCoach(_) => need(),
         _ if y.scheme >= 13.0 => "they want your scheme".into(),
         _ if y.recruiting >= 13.0 => "they want a coordinator who recruits".into(),
-        _ => format!("they need an {} and your name came up", r.name()),
+        _ => need(),
     });
     if let Some((_, share)) = hazard {
         why.push(format!(
@@ -718,6 +751,7 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
             years,
             why: { crate::text::upper_first(&why.join("; ")) + "." },
             family,
+            table: Some(table),
         });
         k.market.applied.retain(|x| !(x.0 == e && x.1 == r));
     }
@@ -755,7 +789,11 @@ pub fn accept(w: &mut World, k: usize) -> Result<String, String> {
         c.market.signed = starts.map(|starts| Signed { offer: o.clone(), starts });
     }
     match starts {
-        None => super::super::staff::take_job(w, o.employer, o.role),
+        None => {
+            super::super::staff::take_job(w, o.employer, o.role);
+            // What you agreed on is what you sign.
+            super::your_deal::signed_new(w, &o);
+        }
         Some(_) => super::answers::withdraw(w, "You signed for another job."),
     }
     // Every other offer is turned down, and its job goes to the next name.
@@ -807,6 +845,16 @@ pub fn decline(w: &mut World, k: usize) -> Result<String, String> {
         Some(n) => format!("You turned it down. {name} hired {n} instead."),
         None => format!("You turned it down. {name} keeps looking."),
     })
+}
+
+/// They took the offer back: you pushed past their last number, and the job
+/// goes to the next name on the list.
+pub(crate) fn withdrawn(w: &mut World, k: usize) {
+    let Some(c) = w.career.as_mut().filter(|c| k < c.market.offers.len()) else { return };
+    let o = c.market.offers.remove(k);
+    let name = employer_name(w, o.employer);
+    log(w, format!("{name} took back the {} offer and called the next name.", o.role.name()));
+    pass(w, &o);
 }
 
 /// A job open now: a college search under way, or a seat nobody holds.
@@ -1571,6 +1619,22 @@ impl World {
             Some(Role::OffensiveCoordinator) => g.offense() && g != Group::Specialists,
             Some(Role::DefensiveCoordinator) => !g.offense() && g != Group::Specialists,
             Some(Role::PositionCoach(x)) => g == x,
+        }
+    }
+
+    /// The sides whose plan is yours to make (offense, defense): the call
+    /// sheet, the week's plan against the opponent, the packages, the
+    /// rotation and the self-scout (the coordinator's desk, lane DK1). Both
+    /// for a head coach, a coordinator's own, and neither for a position
+    /// coach, who coaches his room to it. Kicks, the game rules, the
+    /// identity, the call words and who rests stay the head coach's
+    /// (`seat_head`).
+    pub fn plan_sides(&self) -> [bool; 2] {
+        match self.your_role() {
+            None | Some(Role::HeadCoach) => [self.seat_head(); 2],
+            Some(Role::OffensiveCoordinator) => [true, false],
+            Some(Role::DefensiveCoordinator) => [false, true],
+            Some(Role::PositionCoach(_)) => [false; 2],
         }
     }
 

@@ -415,15 +415,21 @@ fn note_deals(w: &mut World) {
 /// that shares revenue and takes in over $80M. None where the law doesn't
 /// reach.
 pub(crate) fn buyout_cap(w: &World, c: usize, at: Employer, role: Role, k: &Contract) -> Option<f64> {
+    let years = cap_years(w, at)?;
+    let old = OldDeal { coach: c as u32, at, role, through: k.through };
+    w.act.before.as_ref().is_none_or(|v| !v.contains(&old)).then_some(years * k.salary)
+}
+
+/// The most a buyout on a deal signed today at `at` can come to, in years of
+/// its pay. None where the law doesn't reach.
+pub fn cap_years(w: &World, at: Employer) -> Option<f64> {
     if !in_force(w) {
         return None;
     }
     let Employer::College(p) = at else { return None };
-    let old = OldDeal { coach: c as u32, at, role, through: k.through };
-    let reached = ncaa::shares_revenue(&w.programs[p], w.dates.season)
-        && w.act.before.as_ref().is_none_or(|v| !v.contains(&old))
-        && super::staff::program_earned(w, p) > CAP_EARNED;
-    reached.then_some(CAP_YEARS * k.salary)
+    let reached =
+        ncaa::shares_revenue(&w.programs[p], w.dates.season) && super::staff::program_earned(w, p) > CAP_EARNED;
+    reached.then_some(CAP_YEARS)
 }
 
 // --- Players' scholarships, agents and tampering -------------------------------------------

@@ -35,7 +35,9 @@
 //!   after your game, on its page (`morning_after`); 8 AM the morning the
 //!   week's plan is in, and once more the day before the game while parts of
 //!   it still wait for your look (`plan_line`), unless you handed the plan to
-//!   your staff for the week or the season;
+//!   your staff for the week or the season; a coordinator's plan is his own
+//!   side, and its last day is the one before his head coach signs it off
+//!   (`side_plan`);
 //! - a close man's hard moment where you are (mentoring day lane CD3,
 //!   `docs/design/coach-day.md`): a death, a sick parent or an injury of
 //!   four weeks or more of a man who trusts you or is closer, that someone
@@ -61,7 +63,7 @@ use super::decisions::{self, Decision, Source};
 use super::folk::persona::draft::scouts::Question;
 use super::folk::scene;
 use super::front_office::finder::State;
-use super::plans;
+use super::{plans, side_plan};
 use crate::calendar::{Date, Level, Moment, Zone, zone};
 
 /// The longest the gear runs with nothing of yours: a month, holiday
@@ -178,14 +180,20 @@ struct PlanWeek {
     /// The morning it is in: after plan day's night and after your last
     /// game, or the morning after a new team's first draft.
     ready: Date,
+    /// The last day to check it: the day before the game, or before your
+    /// head coach signs off the side you run for him, and his last name.
+    last: Date,
+    signs: Option<String>,
 }
 
-/// The plan for your next game, while parts of it wait for you: None for an
-/// assistant, while an interim calls the games, once you locked it, and when
-/// you handed it to your staff for the week or the season.
+/// The plan for your next game, while parts of it wait for you: a
+/// coordinator's are his own side's (`World::plan_sides`). None for a
+/// position coach, while an interim calls the games, once you locked it, and
+/// when you handed it to your staff for the week or the season.
 fn plan_week(w: &World) -> Option<PlanWeek> {
     w.career.as_ref()?;
-    if !w.seat_head() || w.seat_interim().is_some() {
+    let sides = w.plan_sides();
+    if sides == [false; 2] || w.seat_interim().is_some() {
         return None;
     }
     let n = plans::next_game(w)?;
@@ -211,13 +219,23 @@ fn plan_week(w: &World) -> Option<PlanWeek> {
         Some(_) => night,
         None => night.max(w.today),
     };
-    let waiting = draft.map_or(plans::DRAFT_PARTS, |d| d.status.iter().flatten().filter(|&&s| s == 0).count());
+    let mine = [0, 1].into_iter().filter(|&s| sides[s]);
+    let waiting = match draft {
+        Some(d) => mine.map(|s| d.status[s].iter().filter(|&&x| x == 0).count()).sum(),
+        None => mine.count() * plans::PARTS.len(),
+    };
+    let (last, signs) = match side_plan::yours(w) {
+        Some((_, hc)) => (side_plan::days(w, &n).sign.add(-1), Some(super::ground::staff::last(w, hc))),
+        None => (n.date.add(-1), None),
+    };
     (waiting > 0).then(|| PlanWeek {
         game: n.date,
         opp: plans::team_name(w, n.level, n.opp),
         waiting,
         drafted: draft.is_some(),
         ready: night.add(1),
+        last,
+        signs,
     })
 }
 
@@ -232,21 +250,25 @@ fn parts(n: usize) -> String {
     format!("{n} {}", if n == 1 { "part" } else { "parts" })
 }
 
-/// What the week's plan has for you at 8 AM on `d`: that it is in, then,
-/// the day before the game, what still waits.
+/// What the week's plan has for you at 8 AM on `d`: that it is in, then, on
+/// the last day to check it, what still waits.
 fn plan_line(p: &PlanWeek, d: Date) -> Option<String> {
-    let eve = p.game.add(-1);
+    let waits = parts(p.waiting);
     if d == p.ready && d < p.game {
-        Some(format!("The plan for {} is in: {} to check", p.opp, parts(p.waiting)))
-    } else if d == eve && p.ready < eve {
-        Some(format!("{} is tomorrow: {} of the plan still to check", p.opp, parts(p.waiting)))
+        let plan = if p.signs.is_some() { "Your side of the plan" } else { "The plan" };
+        Some(format!("{plan} for {} is in: {waits} to check", p.opp))
+    } else if d == p.last && p.ready < d {
+        Some(match &p.signs {
+            Some(hc) => format!("{hc} signs off the plan for {} tomorrow: {waits} of your side still to check", p.opp),
+            None => format!("{} is tomorrow: {waits} of the plan still to check", p.opp),
+        })
     } else {
         None
     }
 }
 
 /// What of the week's plan stands at this stop, in words: at 8 AM the day it
-/// is in and the day before the game (`plan_line`), and on game day's first
+/// is in and the last day to check it (`plan_line`), and on game day's first
 /// stop the parts that go in as your staff drew them.
 pub fn plan_here(w: &World) -> Option<String> {
     let at_work = w.now() == work_stop(w, w.today);
@@ -258,9 +280,10 @@ pub fn plan_here(w: &World) -> Option<String> {
         return plan_line(&p, w.today).map(|l| format!("{l}."));
     }
     (p.game == w.today).then(|| {
-        let rest =
-            if p.waiting == 1 { "it goes in as your staff drew it" } else { "they go in as your staff drew them" };
-        format!("{} of the plan unchecked: {rest}.", parts(p.waiting))
+        let who = if p.signs.is_some() { "your position coaches" } else { "your staff" };
+        let rest = if p.waiting == 1 { "it goes in as" } else { "they go in as" };
+        let it = if p.waiting == 1 { "it" } else { "them" };
+        format!("{} of the plan unchecked: {rest} {who} drew {it}.", parts(p.waiting))
     })
 }
 
@@ -547,7 +570,7 @@ pub fn next(w: &World) -> Option<Next> {
         }
     }
     if let Some(p) = plan_week(w) {
-        for d in [p.ready, p.game.add(-1)] {
+        for d in [p.ready, p.last] {
             if d >= w.today
                 && let Some(l) = plan_line(&p, d)
             {
