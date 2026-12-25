@@ -162,9 +162,9 @@ def blocked():
     text = "\n".join(klog[n:] if len(klog) > n else klog[-3000:])
     out = []
     for t in re.split(r"\n(?=\[[\d.]+\] task:)", text):
-        fns = [f for f in re.findall(r"\]\s+(?:\? )?([a-z_][\w.]*)\+0x", t)]
+        fns = re.findall(r"\]\s+(?:\? )?([a-z_][\w.]*)\+0x", t)
         name = re.search(r"task:(\S+)", t)
-        if name and any(re.search(r"dm_|snapshot|kcopyd|origin_map|persistent", f) for f in fns) and name.group(1).startswith("kworker"):
+        if name and name.group(1).startswith("kworker") and re.search(r"dm_|snapshot|kcopyd", t):
             wq = re.search(r"Workqueue: (.*)", t)
             out.append(name.group(1) + " [" + (wq.group(1) if wq else "-") + "] " + "<".join(fns))
     return out, text
