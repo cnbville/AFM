@@ -1,0 +1,14 @@
+name: Fork check
+on:
+  push:
+    branches: [claude/project-thread-zex2rl]
+    paths: ['.github/fork-check/**']
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal && cd .github/fork-check && cargo +1.100.1 build --release
+      - run: .github/fork-check/target/release/fork_check std 60 2>&1 | tail -150
+      - run: .github/fork-check/target/release/fork_check crew 180

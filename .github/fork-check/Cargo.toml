@@ -1,0 +1,9 @@
+[package]
+name = "fork_check"
+version = "0.0.0"
+edition = "2024"
+[workspace]
+[dependencies]
+libc = { version = "0.2", default-features = false }
+[profile.release]
+debug = 1
