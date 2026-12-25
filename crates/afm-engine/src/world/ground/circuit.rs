@@ -31,8 +31,9 @@
 //!   `reach::sort_one`) and flags up to `STAFF_FLAGS` more: a film look in
 //!   his file, a lead in the staffer's name and one memo.
 //!
-//! Your seat only: every AI staff gets the channel with lane NR15. Every
-//! size here is the build's pick, proposed, not confirmed.
+//! Your seat's sheets; the AI staffs a man played for or whose coach
+//! coached him read theirs when they build a board (`ground::channels`,
+//! NR15). Every size here is the build's pick, proposed, not confirmed.
 
 use super::leads::{self, How, Lead, Said};
 use super::people::{self, Who};

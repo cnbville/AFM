@@ -145,7 +145,7 @@ pub fn news(w: &World, p: usize) -> Option<News> {
         (from, weight) = (From::Staff, if hoped { Weight::Stop } else { Weight::Letter });
     }
     let coach = w.career.as_ref().and_then(|c| w.coaches.get(c.coach)).map_or("", |c| c.name.as_str());
-    let mut letter = vec![format!("Coach {},", coach.split_whitespace().last().unwrap_or(""))];
+    let mut letter = vec![format!("Coach {},", crate::world::names::surname_of(coach))];
     letter.extend(body.iter().cloned());
     Some(
         News::new(w, key, Group::Results, line)
@@ -200,7 +200,7 @@ pub fn late(w: &World, p: usize) -> Option<News> {
     };
     let coach = w.career.as_ref().and_then(|c| w.coaches.get(c.coach)).map_or("", |c| c.name.as_str());
     let letter = vec![
-        format!("Coach {},", coach.split_whitespace().last().unwrap_or("")),
+        format!("Coach {},", crate::world::names::surname_of(coach)),
         body.clone(),
         "Practice time for the bowl is yours to plan.".into(),
     ];

@@ -290,7 +290,11 @@ fn clinic_crowd(w: &World, prog: usize, d: Date) -> Vec<Who> {
 /// program's prestige and your name.
 pub fn clinic_reach(w: &World, prog: usize) -> f64 {
     let name = (crate::world::folk::facts::your_name(w) / 20.0).clamp(0.0, 1.0);
-    let draw = (1.0 - CLINIC_NAME) * prestige(w, prog) + CLINIC_NAME * name;
+    clinic_miles((1.0 - CLINIC_NAME) * prestige(w, prog) + CLINIC_NAME * name)
+}
+
+/// The same for a name this big (0-1).
+pub(crate) fn clinic_miles(draw: f64) -> f64 {
     CLINIC_REACH.0 + (CLINIC_REACH.1 - CLINIC_REACH.0) * draw
 }
 

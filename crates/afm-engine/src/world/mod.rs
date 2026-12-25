@@ -16,6 +16,7 @@ pub mod availability;
 pub mod award_vote;
 pub mod background;
 pub mod bar;
+pub mod bowl_talk;
 pub mod bowls;
 pub mod broadcast;
 pub mod buildings;
@@ -678,6 +679,13 @@ pub struct CalMore {
     pub term: Option<grades::Term>,
 }
 crate::world::stored::blank!(CalMore);
+
+/// Makes every blank part's one value (`stored`): `save::ready`.
+pub(crate) fn ready_blanks() {
+    <Later as stored::Blank>::blank();
+    <CalMore as stored::Blank>::blank();
+    coach::blank_work();
+}
 
 impl std::ops::Deref for PersonCal {
     type Target = CalMore;

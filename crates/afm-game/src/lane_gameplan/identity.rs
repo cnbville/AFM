@@ -237,7 +237,7 @@ pub(super) fn view(w: &World) -> Reply {
     let you = |c: Option<usize>| c.is_some_and(|c| w.coaches[c].is_yours());
     let caller_name = |c: Option<usize>, side: &str| match c {
         Some(c) if w.coaches[c].is_yours() => "you".to_string(),
-        Some(c) => w.coaches[c].name.split_whitespace().last().unwrap_or("he").to_string(),
+        Some(c) => afm_engine::world::names::surname_of(&w.coaches[c].name).to_string(),
         None => format!("the {side}"),
     };
     let oname = caller_name(oc, "offense");
