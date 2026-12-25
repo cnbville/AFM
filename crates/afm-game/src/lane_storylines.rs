@@ -505,7 +505,7 @@ fn heat_at(pts: &[(i32, u8)], d: i32) -> f32 {
 fn cast_row(w: &World, s: &Story, m: &sl::Member) -> Value {
     let name = credit::member_name_in(w, s, m.who).unwrap_or_else(|| "Someone".into());
     let last = |who: Option<Who>| {
-        who.and_then(|x| credit::member_name_in(w, s, x)).map(|n| n.split_whitespace().last().unwrap_or(&n).to_string())
+        who.and_then(|x| credit::member_name_in(w, s, x)).map(|n| afm_engine::world::names::surname_of(&n).to_string())
     };
     let (link, role, mood) = match m.who {
         Who::Player(id) => match views::person_index(w, id) {
@@ -1180,16 +1180,14 @@ fn word_index(word: &str) -> u8 {
 fn jobs(w: &mut World) -> Value {
     let Some(c) = w.career.as_ref() else { return json!({ "none": true }) };
     let i = c.market.interest.clone();
-    // (offer index, employer, role, why it's listed, the offer's pay and years)
-    type Row = (Option<usize>, Employer, Role, String, Option<(f64, u8)>);
+    // (offer index, employer, role, why it's listed)
+    type Row = (Option<usize>, Employer, Role, String);
     let mut list: Vec<Row> = c
         .market
         .offers
         .iter()
         .enumerate()
-        .map(|(k, o)| {
-            (Some(k), o.employer, o.role, format!("Offered {}: {}", date_text(o.made), o.why), Some((o.pay, o.years)))
-        })
+        .map(|(k, o)| (Some(k), o.employer, o.role, format!("Offered {}: {}", date_text(o.made), o.why)))
         .collect();
     let mine = market::your_job(w).map(|j| (j.employer, j.role));
     let level = w.seat.map(|s| s.level);
@@ -1219,21 +1217,35 @@ fn jobs(w: &mut World) -> Value {
                 None => "Open now".to_string(),
             }
         };
-        list.push((None, o.employer, o.role, why, None));
+        list.push((None, o.employer, o.role, why));
     }
     let mut out = Vec::new();
-    for (k, e, r, why, offer) in list {
+    for (k, e, r, why) in list {
         let t = employer_team(e);
         let read = credit::job_read(w, t);
         let w: &World = w;
-        let calm_years = offer.map(|o| o.1.saturating_sub(read.extra_years));
-        let pay = offer.map_or_else(|| market::pay_words(w, e, r), |o| money(o.0));
-        let terms = vec![
-            json!({ "k": "Pay", "a": pay, "b": "the same" }),
-            json!({ "k": "Years guaranteed", "a": offer.map_or_else(|| if read.extra_years > 0 { format!("the usual + {}", read.extra_years) } else { "the usual".into() }, |o| o.1.to_string()), "b": calm_years.map_or("the usual".into(), |y| y.to_string()) }),
-            json!({ "k": "Buyout if they fire you", "a": if read.buyout_extra > 0 { format!("{}% bigger", read.buyout_extra) } else { "the usual".into() }, "b": "the usual" }),
-            json!({ "k": "Patience", "a": read.patience, "b": "judged as usual" }),
-        ];
+        let pair = |k: &str, a: String, b: String| json!({ "k": k, "a": a, "b": b });
+        let mut terms = match k {
+            // The deal as it lies on the table, beside the job's usual one.
+            Some(k) => crate::lane_frontoffice::your_deal::beside_usual(w, k)
+                .into_iter()
+                .map(|(k, now, usual)| pair(k, now, usual))
+                .collect(),
+            None => vec![
+                pair("Pay", market::pay_words(w, e, r), "the same".into()),
+                pair(
+                    "Years guaranteed",
+                    if read.extra_years > 0 { format!("the usual + {}", read.extra_years) } else { "the usual".into() },
+                    "the usual".into(),
+                ),
+                pair(
+                    "Buyout if they fire you",
+                    if read.buyout_extra > 0 { format!("{}% bigger", read.buyout_extra) } else { "the usual".into() },
+                    "the usual".into(),
+                ),
+            ],
+        };
+        terms.push(pair("Patience", read.patience.clone(), "judged as usual".into()));
         let stories: Vec<Value> = read
             .stories
             .iter()
@@ -1269,14 +1281,14 @@ fn jobs(w: &mut World) -> Value {
             "bad": if read.rep_down >= 0.005 { format!("\u{2212}{:.2}", read.rep_down) } else { "nothing at stake yet".into() },
             "badP": if read.volatility >= 45.0 { "still kinder for two seasons" } else { "shorter after a losing year" },
             "boss": boss_title(w, e),
-            "offer": offer.is_some(),
+            "offer": k.is_some(),
         }));
     }
     let w: &World = w;
     let c = w.career.as_ref().expect("career");
     let co = &w.coaches[c.coach];
-    // Who reads the market for you: your agent above high school, a coaching
-    // friend at it.
+    // Who reads the market for you: your agent, or a coaching friend while
+    // you have none.
     let hottest = out
         .iter()
         .max_by(|a, b| a["volatility"].as_f64().unwrap_or(0.0).total_cmp(&b["volatility"].as_f64().unwrap_or(0.0)));
@@ -1296,14 +1308,15 @@ fn jobs(w: &mut World) -> Value {
         ),
         _ => "\"Nothing worth moving for yet.\"".to_string(),
     };
-    let agent_who = if seat_kind(w) == "hs" {
-        c.known
-            .iter()
-            .max_by(|a, b| a.strength.total_cmp(&b.strength))
-            .map_or("a coaching friend".to_string(), |k| format!("{}, who knows you", w.coaches[k.coach].name))
-    } else {
-        "your agent".to_string()
-    };
+    let agent_who = afm_engine::world::front_office::your_deal::agent::working(w).map_or_else(
+        || {
+            c.known
+                .iter()
+                .max_by(|a, b| a.strength.total_cmp(&b.strength))
+                .map_or("a coaching friend".to_string(), |k| format!("{}, who knows you", w.coaches[k.coach].name))
+        },
+        |a| format!("{}, your agent", a.name),
+    );
     let leave = match st::seat_team(w) {
         Some(t) => format!(
             "A story at {}: who takes over, and do your players stay? How you go is remembered there.",
@@ -1323,10 +1336,6 @@ fn jobs(w: &mut World) -> Value {
     });
     link_tree(w, &mut v);
     v
-}
-
-fn money(d: f64) -> String {
-    format!("{} a year", afm_engine::numbers::money(d))
 }
 
 fn boss_title(w: &World, e: Employer) -> String {

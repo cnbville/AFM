@@ -45,6 +45,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use serde::de::{DeserializeOwned, DeserializeSeed, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+use crate::crew;
 use crate::world::World;
 
 pub const MAGIC: &[u8; 8] = b"AFMWORLD";
@@ -64,6 +65,8 @@ const LEVEL: i32 = 3;
 /// enough that the packed pieces waiting to be written stay small.
 const PEOPLE_PIECES: usize = 128;
 const SEASON_PIECES: usize = 16;
+/// The rest's place in the table of parts.
+const REST: usize = 0;
 /// Bytes per entry in the table of parts.
 const ENTRY: usize = 32;
 
@@ -159,30 +162,56 @@ fn cut<T>(v: &[T], pieces: usize) -> Vec<&[T]> {
     v.chunks(v.len().div_ceil(pieces)).collect()
 }
 
+/// Work shared out over the cores: each thread takes the next of `order`
+/// until none is left or one fails.
+struct Race<'a> {
+    order: &'a [usize],
+    next: AtomicUsize,
+    stop: AtomicBool,
+    /// The first that failed.
+    error: Mutex<Option<std::io::Error>>,
+}
+
+impl<'a> Race<'a> {
+    fn new(order: &'a [usize]) -> Race<'a> {
+        Race { order, next: AtomicUsize::new(0), stop: AtomicBool::new(false), error: Mutex::new(None) }
+    }
+
+    /// One thread a core, never more than there are things to do.
+    fn threads(&self) -> usize {
+        std::thread::available_parallelism().map_or(4, |n| n.get()).min(self.order.len()).max(1)
+    }
+
+    /// One thread's share.
+    fn work(&self, job: impl Fn(usize) -> std::io::Result<()>) {
+        while !self.stop.load(Ordering::Relaxed) {
+            let Some(&i) = self.order.get(self.next.fetch_add(1, Ordering::Relaxed)) else { break };
+            if let Err(e) = job(i) {
+                self.stop.store(true, Ordering::Relaxed);
+                self.error.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert(e);
+            }
+        }
+    }
+
+    fn end(self) -> std::io::Result<()> {
+        self.error.into_inner().unwrap_or_else(|p| p.into_inner()).map_or(Ok(()), Err)
+    }
+}
+
 /// Runs `job(i)` for every `i` in `order` on every core, the first in
 /// `order` first. Stops at the first error and returns it.
 fn on_every_core(order: &[usize], job: impl Fn(usize) -> std::io::Result<()> + Sync) -> std::io::Result<()> {
-    let next = AtomicUsize::new(0);
-    let stop = AtomicBool::new(false);
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(order.len()).max(1);
-    let errors: Vec<std::io::Error> = std::thread::scope(|s| {
-        let workers: Vec<_> = (0..threads)
-            .map(|_| {
-                s.spawn(|| -> std::io::Result<()> {
-                    while !stop.load(Ordering::Relaxed) {
-                        let Some(&i) = order.get(next.fetch_add(1, Ordering::Relaxed)) else { break };
-                        if let Err(e) = job(i) {
-                            stop.store(true, Ordering::Relaxed);
-                            return Err(e);
-                        }
-                    }
-                    Ok(())
-                })
-            })
-            .collect();
-        workers.into_iter().filter_map(|t| t.join().unwrap_or_else(|p| std::panic::resume_unwind(p)).err()).collect()
-    });
-    errors.into_iter().next().map_or(Ok(()), Err)
+    let race = Race::new(order);
+    let hands = (0..race.threads()).map(|_| Box::new(|| race.work(&job)) as crew::Hand).collect();
+    crew::run(hands, || ())?;
+    race.end()
+}
+
+/// Makes the few values a write reads that are made once, the first time
+/// they are asked for. The game calls this before it forks an autosave: a
+/// value another thread was just making would never be ready in the copy.
+pub fn ready() {
+    crate::world::ready_blanks();
 }
 
 /// Writes the world to `path` in format 2 (see the module notes), with the
@@ -258,34 +287,54 @@ pub fn write_world(
         r.map_err(std::io::Error::other)?;
         b.flush()
     };
-    // Each part is packed on its own core; one more thread writes each
-    // packed part whole wherever the file has got to, and the table says
-    // where. The queue to the writer is short, so few packed parts wait in
-    // memory.
+    // Each part is packed on its own core; this thread writes each packed
+    // part whole wherever the file has got to, and the table says where.
+    // The queue to it is short, so few packed parts wait in memory. An
+    // autosave runs this in a forked copy of the game, so the threads are a
+    // crew's (`crew`). The rest is one part of several hundred MB: it packs
+    // into a file of its own and joins the save after the others, since an
+    // autosave would hold it in memory beside the game.
     let mut spots = vec![(0u64, 0u64); parts.len()];
-    let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(2);
+    let rest = Side::beside(path)?;
     let order: Vec<usize> = (0..parts.len()).collect();
-    let mut file = std::thread::scope(|s| -> std::io::Result<std::fs::File> {
-        let spots = &mut spots;
-        let mut at = head.len() as u64;
-        let writer = s.spawn(move || -> std::io::Result<std::fs::File> {
-            for (i, bytes) in rx {
-                file.write_all(&bytes)?;
-                spots[i] = (at, bytes.len() as u64);
-                at += bytes.len() as u64;
-            }
-            Ok(file)
-        });
-        let packed = on_every_core(&order, |i| {
-            let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
-            encode(i, &mut z)?;
-            tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
-        });
-        drop(tx);
-        // The writer's own error first: it is why the packers stopped.
-        let file = writer.join().unwrap_or_else(|p| std::panic::resume_unwind(p))?;
-        packed.map(|_| file)
-    })?;
+    let race = Race::new(&order);
+    let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(2);
+    let hands = (0..race.threads())
+        .map(|_| {
+            // Each packer has a sender of its own: the queue ends with the
+            // last of them.
+            let (tx, race, encode, rest) = (tx.clone(), &race, &encode, &rest);
+            Box::new(move || {
+                race.work(|i| {
+                    if i == REST {
+                        let mut z = zstd::Encoder::new(BufWriter::with_capacity(BUFFER, &rest.file), LEVEL)?;
+                        encode(i, &mut z)?;
+                        return z.finish()?.flush();
+                    }
+                    let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
+                    encode(i, &mut z)?;
+                    tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
+                })
+            }) as crew::Hand
+        })
+        .collect();
+    drop(tx);
+    let mut at = head.len() as u64;
+    // The writing's own error first: it is why the packers stopped.
+    crew::run(hands, || -> std::io::Result<()> {
+        for (i, bytes) in rx {
+            file.write_all(&bytes)?;
+            spots[i] = (at, bytes.len() as u64);
+            at += bytes.len() as u64;
+        }
+        Ok(())
+    })??;
+    race.end()?;
+    let mut from = &rest.file;
+    let len = from.stream_position()?;
+    from.seek(SeekFrom::Start(0))?;
+    std::io::copy(&mut from, &mut file)?;
+    spots[REST] = (at, len);
     for (p, &(offset, len)) in parts.iter_mut().zip(&spots) {
         (p.offset, p.len) = (offset, len);
     }
@@ -299,6 +348,32 @@ pub fn write_world(
     file.seek(SeekFrom::Start(table_at))?;
     file.write_all(&table)?;
     file.flush()
+}
+
+/// A file that lives only while a save is written, beside it.
+struct Side {
+    file: std::fs::File,
+    path: std::path::PathBuf,
+}
+
+impl Side {
+    fn beside(save: &Path) -> std::io::Result<Side> {
+        let path = save.with_extension("rest");
+        let file = std::fs::File::options().read(true).write(true).create(true).truncate(true).open(&path)?;
+        // Off the disk's list at once where an open file allows it, so a
+        // save that is stopped halfway leaves nothing behind.
+        #[cfg(unix)]
+        std::fs::remove_file(&path)?;
+        Ok(Side { file, path })
+    }
+}
+
+impl Drop for Side {
+    fn drop(&mut self) {
+        if cfg!(not(unix)) {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
 }
 
 /// Reads a world file's header.
@@ -340,6 +415,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     };
     // The game keeps no trial game log.
     w.options.keep_game_log = false;
+    // A list read from a file has room for up to twice its rows. The coaches
+    // of thirty years keep room for a season or two more.
+    w.coaches.shrink_to(w.coaches.len() + w.coaches.len() / 16);
     // Coaches' pay from before it was kept in the year's own dollars.
     crate::world::staff::deals::into_year_money(&mut w);
     // Ground's areas come from the shared table, never the file.

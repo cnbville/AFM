@@ -4,6 +4,7 @@
 //! nothing changes.
 
 use crate::world::coach::Employer;
+use crate::world::front_office::your_deal::{self, Which, Why, price};
 use crate::world::seat::{Job, You};
 use crate::world::staff::{Scope, carousel};
 use crate::world::{World, WorldOptions};
@@ -129,17 +130,22 @@ fn deal_runs_out(seed: u32) -> (World, usize) {
     (w, c)
 }
 
-/// The review's end on one draw: the reason if the job ended (none if he
-/// was kept), his deal's last season, the season reviewed and his pay
-/// before and after.
+/// The review's end on one draw: the reason if the job ended (none if you
+/// were kept), the last season of the deal then laid on your table, the
+/// season reviewed and your pay before and in it.
 fn deal_outcome(seed: u32) -> (Option<&'static str>, i32, i32, (f64, f64)) {
     let (mut w, c) = deal_runs_out(seed);
     let year = w.year;
-    let pay = w.coaches[c].contract.map_or(0.0, |k| k.salary);
+    let old = w.coaches[c].contract;
     carousel(&mut w, Scope::College);
     let why = w.coaches[c].job.is_none().then(|| w.coaches[c].history.last().map(|s| s.ended).unwrap());
-    let k = w.coaches[c].contract;
-    (why, k.map_or(0, |k| k.through), year, (pay, k.map_or(0.0, |k| k.salary)))
+    let t = your_deal::table(&w, Which::Home);
+    if why.is_none() {
+        assert_eq!(w.coaches[c].contract, old, "seed {seed}: nothing is signed for you");
+        assert_eq!(t.as_ref().map(|t| &t.why), Some(&Why::Expired), "seed {seed}");
+    }
+    let (through, pay) = t.map_or((0, 0.0), |t| (your_deal::through(&w, &t, t.now.years), t.now.salary));
+    (why, through, year, (old.map_or(0.0, |k| k.salary), pay))
 }
 
 #[test]
@@ -157,7 +163,8 @@ fn a_deal_that_runs_out_after_a_down_year_is_the_fits_call() {
     // Real FBS schools extend the head coaches they keep and fire the rest
     // (one of 188 forced out, 2010-2025, was a deal not renewed): an
     // expiring deal after a season under the bar is not a sure end. The
-    // same draw decides as for a firing, and a kept coach is renewed.
+    // same draw decides as for a firing, and a kept coach is offered a new
+    // one.
     let (mut gone, mut kept) = (0, 0);
     for s in 0..40 {
         match deal_outcome(s) {
@@ -172,7 +179,7 @@ fn a_deal_that_runs_out_after_a_down_year_is_the_fits_call() {
                     through == year + 2 || through == year + 3,
                     "seed {s}: kept with a deal through {through} in {year}"
                 );
-                assert_eq!(before, after, "seed {s}: the pay is held");
+                assert_eq!(price::said(before).max(before), after, "seed {s}: the pay is held");
                 kept += 1;
             }
         }

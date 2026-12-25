@@ -251,8 +251,8 @@ fn sum_seasons(list: &[teams::Season]) -> teams::Season {
     let mut out = teams::Season::default();
     for s in list {
         out.games += s.games;
-        for (k, v) in &s.cells {
-            let e = out.cells.entry(k.clone()).or_insert([0.0; 8]);
+        for (k, v) in s.cells.iter() {
+            let e = out.cells.row(k);
             for i in 0..8 {
                 e[i] += v[i];
             }
@@ -883,9 +883,8 @@ fn is_pass(c: &str) -> bool {
 fn cc_cells(s: &teams::Season, side: &str) -> BTreeMap<(String, String), teams::Situ> {
     let pre = format!("{side}|cc|");
     let mut out = BTreeMap::new();
-    for (k, v) in s.cells.range(pre.clone()..) {
-        let Some(rest) = k.strip_prefix(&pre) else { break };
-        let mut it = rest.splitn(2, '|');
+    for (k, v) in s.cells.under(&pre) {
+        let mut it = k[pre.len()..].splitn(2, '|');
         let (Some(c), Some(cov)) = (it.next(), it.next()) else { continue };
         out.insert((c.to_string(), cov.to_string()), *v);
     }
@@ -1109,12 +1108,8 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         }
         let tot: f32 = by.values().sum::<f32>().max(1.0);
         let pre = "d|cov3|";
-        let third: BTreeMap<String, f32> = o
-            .cells
-            .range(pre.to_string()..)
-            .take_while(|(k, _)| k.starts_with(pre))
-            .map(|(k, v)| (k[pre.len()..].to_string(), v[0]))
-            .collect();
+        let third: BTreeMap<String, f32> =
+            o.cells.under(pre).map(|(k, v)| (k[pre.len()..].to_string(), v[0])).collect();
         let tot3: f32 = third.values().sum::<f32>().max(1.0);
         let mut rows: Vec<(f32, &String, Value)> = by
             .iter()

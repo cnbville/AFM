@@ -461,15 +461,17 @@ pub(super) fn appeal(w: &mut World, men: &[Refused], backed: bool) {
         super::heard::appealed(w, j, &names(w, &men), due);
     }
     let (s, today) = (seed(w, 0x4), w.today);
-    let seen: Vec<u32> = (0u32..)
-        .zip(&w.infractions.acts)
-        .filter(|(k, a)| {
+    let seen: Vec<u32> = w
+        .infractions
+        .acts
+        .numbered()
+        .filter(|&(k, a)| {
             a.at == Org::Program(j)
                 && a.out.is_none()
                 && a.case.is_none()
                 && book::rule(a.rule).body == Body::Commission
                 && super::case::in_time(a, today)
-                && key_uniform(s ^ today.0 as u64, *k as u64) < READS
+                && key_uniform(s ^ today.0 as u64, k as u64) < READS
         })
         .map(|x| x.0)
         .collect();

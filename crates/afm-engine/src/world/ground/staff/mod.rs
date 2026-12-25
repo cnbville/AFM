@@ -298,6 +298,21 @@ pub(crate) fn offer_pull(w: &World, c: usize) -> Option<(f64, String)> {
 
 /// A memo to your inbox from a person on your staff (or your boss).
 pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: String, body: Vec<String>, loud: u8) {
+    let m = memo_mail(w, d, minute, from, subject, body, loud);
+    post(w, m);
+}
+
+/// The memo itself, for a sender who adds answers to it before it goes
+/// (`post`).
+pub(crate) fn memo_mail(
+    w: &World,
+    d: Date,
+    minute: u16,
+    from: usize,
+    subject: String,
+    body: Vec<String>,
+    loud: u8,
+) -> crate::world::desk::Mail {
     use crate::world::desk::{Head, Mail};
     let you = crate::world::folk::scene::your_name(w);
     let title = match w.career.as_ref().and_then(|c| c.role) {
@@ -309,16 +324,13 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: St
     let name = w.coaches.get(from).map_or_else(|| "Your staff".to_string(), |c| c.name.clone());
     let role = crate::world::folk::facts::coach_role(w, from);
     let role = crate::text::upper_first(&role);
-    let Some(c) = w.career.as_mut() else { return };
-    if c.desk.has(id) {
-        return;
-    }
-    c.desk.mails.push(Mail {
+    let team = crate::world::folk::Team::seat(w);
+    Mail {
         id,
         date: d,
         minute,
         head: Head::Memo,
-        org: String::new(),
+        org: team.map(|t| t.name(w)).unwrap_or_default(),
         org_line: "Football office".into(),
         from: name.clone(),
         role,
@@ -337,13 +349,22 @@ pub(crate) fn memo(w: &mut World, d: Date, minute: u16, from: usize, subject: St
         saved: false,
         loud,
         ids: Vec::new(),
-        org_team: None,
+        org_team: team.map(crate::world::folk::letters::team_code),
         why: Vec::new(),
         count: 0,
         leads: 0,
         if_not: String::new(),
         job: None,
-    });
+    }
+}
+
+/// Puts a letter on your desk, once.
+pub(crate) fn post(w: &mut World, m: crate::world::desk::Mail) {
+    let Some(c) = w.career.as_mut() else { return };
+    if c.desk.has(m.id) {
+        return;
+    }
+    c.desk.mails.push(m);
     c.desk.mails.sort_by_key(|m| (m.date, m.minute));
 }
 

@@ -26,6 +26,7 @@ use crate::world::World;
 use crate::world::folk::cast::{self, Role};
 use crate::world::folk::scene::{self, Kind, Pick, Scene};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
+use crate::world::front_office::your_deal::agent;
 use crate::world::pro::possessive;
 use crate::world::stories::TeamKey;
 
@@ -159,7 +160,7 @@ impl Move {
 /// people in it. How well it lands still depends on the truth and on you.
 pub fn chips(w: &World, s: &Story, mv: Move) -> Vec<(String, u8)> {
     let f = super::tell::fill(w, s);
-    let first = |k: &str| f.get(k).map(|n| n.split_whitespace().last().unwrap_or(n).to_string());
+    let first = |k: &str| f.get(k).map(|n| crate::world::names::surname_of(n).to_string());
     // Trust and mood move only for players (`make`), so only they get a chip.
     let lead = s.lead_player().and_then(|_| first("lead"));
     let rival = s.rival_player().and_then(|_| first("rival"));
@@ -365,13 +366,13 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
                 v.push((
                     Promise,
                     format!("\"I want to be at {team} for a long time.\""),
-                    "Fans love it; your agent less so.",
+                    "Fans love it; the talks lose an edge.",
                 ));
                 v.push((Quiet, "\"That's between me and the athletic director.\"".into(), "Keeps the talks private."));
                 if !press {
                     v.push((
                         Leak,
-                        "Let your agent float the interest from other schools.".into(),
+                        format!("Let {} float the interest from other schools.", agent::go_between(w)),
                         "Leverage at the table; the boss may resent it.",
                     ));
                 }
@@ -442,7 +443,7 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
             if !press {
                 v.push((
                     Leak,
-                    format!("Let your agent make sure {team} knows about {other}."),
+                    format!("Let {} make sure {team} knows about {other}.", agent::go_between(w)),
                     "Leverage for a new deal; the boss may resent it.",
                 ));
             }
@@ -493,11 +494,20 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
                     format!("\"I want to finish my career at {team}.\""),
                     "Fans love it; the talks lose an edge.",
                 ));
-                v.push((Quiet, "\"I'll let my agent handle that.\"".into(), "Neutral."));
+                v.push((
+                    Quiet,
+                    if agent::working(w).is_some() {
+                        "\"I'll let my agent handle that.\""
+                    } else {
+                        "\"We'll sit down about that when the time comes.\""
+                    }
+                    .into(),
+                    "Neutral.",
+                ));
                 if !press {
                     v.push((
                         Leak,
-                        "Let your agent float the interest from elsewhere.".into(),
+                        format!("Let {} float the interest from elsewhere.", agent::go_between(w)),
                         "Leverage; the boss may resent it.",
                     ));
                 }
@@ -1731,6 +1741,10 @@ pub(crate) fn open(w: &mut World, sc: &mut Scene) {
 
 /// What the public thinks, in words.
 pub fn public_read(w: &World, s: &Story) -> String {
+    // Nobody takes sides on a death in a man's family.
+    if s.kind == K::FamilyLoss.id() {
+        return "Everyone is giving him and his family room.".to_string();
+    }
     let sp = super::view::split(w, s);
     let (yes, no) = (s.belief > 0.35, s.belief < -0.35);
     // Which way people think it goes, in the question's own terms: the
@@ -1753,6 +1767,16 @@ pub fn public_read(w: &World, s: &Story) -> String {
         Family::Seat | Family::Wanted | Family::Leaving if yes => "Most think he goes".to_string(),
         Family::Seat | Family::Wanted | Family::Leaving if no => "Most think he stays".to_string(),
         Family::Seat | Family::Wanted | Family::Leaving => "Nobody knows if he stays".to_string(),
+        _ if s.kind == K::RoomRift.id() && yes => "Most think the room is lost".to_string(),
+        _ if s.kind == K::RoomRift.id() && no => "Most think the room holds together".to_string(),
+        _ if s.kind == K::Academics.id() && yes => "Most expect him to miss time".to_string(),
+        _ if s.kind == K::Academics.id() && no => "Most expect the grades to come through".to_string(),
+        _ if [K::PublicFeud, K::NilDispute, K::SecondOpinion].iter().any(|k| s.kind == k.id()) && yes => {
+            "Most expect it to end badly".to_string()
+        }
+        _ if [K::PublicFeud, K::NilDispute, K::SecondOpinion].iter().any(|k| s.kind == k.id()) && no => {
+            "Most expect them to work it out".to_string()
+        }
         Family::OffField if yes => "Most expect the program to act".to_string(),
         Family::OffField if no => "Most expect it to blow over".to_string(),
         _ if yes => "Most expect it to happen".to_string(),

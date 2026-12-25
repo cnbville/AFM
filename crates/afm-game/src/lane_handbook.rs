@@ -26,6 +26,7 @@ use afm_engine::text::upper_first;
 use afm_engine::world::desk::Head;
 use afm_engine::world::help::{Help, Level as HelpLevel, Task, Week};
 use afm_engine::world::schedule::field_day;
+use afm_engine::world::small_college;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -672,7 +673,7 @@ fn number_two(w: &World, t: TeamRef) -> (String, String) {
 
 fn you_line(w: &World) -> (String, String) {
     let Some(c) = &w.career else { return ("Coach".into(), "Head coach".into()) };
-    let last = c.you.name.split_whitespace().last().unwrap_or("").to_string();
+    let last = afm_engine::world::names::surname_of(&c.you.name).to_string();
     let role = c.role.map_or("head coach", |r| r.name());
     (format!("Coach {last}"), format!("{}, {role}", c.you.name))
 }
@@ -1376,17 +1377,26 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
         let y = YearDates::new(s);
         match me {
             TeamRef::College(p) => {
+                // Smaller schools sign behind Division I (`small_college`).
+                let level = w.programs[p].division;
+                let behind = small_college::signs_from_february(level);
                 if let Some(e) = y.early_signing {
+                    let (from, february) = (date_text(e), date_text(y.signing_day));
                     out.push(Moment {
                         key: "early_signing",
                         date: e,
                         page: "recruiting",
-                        title: "The early signing period".into(),
-                        text: format!(
-                            "Recruits can sign their binding papers for three days from {}. Most of a class signs now; the rest wait for signing day on {}. Until a commit signs, he can still flip.",
-                            date_text(e),
-                            date_text(y.signing_day)
-                        ),
+                        title: if behind { "Division I signs its recruits" } else { "The early signing period" }.into(),
+                        text: if behind {
+                            format!(
+                                "Division I recruits can sign for three days from {from}. The ones still open after it are yours to win: your class signs from {february} on, and until a commit signs, he can still flip.{}",
+                                if small_college::late(level) { " A junior college player can sign with you now." } else { "" }
+                            )
+                        } else {
+                            format!(
+                                "Recruits can sign their binding papers for three days from {from}. Most of a class signs now; the rest wait for signing day on {february}. Until a commit signs, he can still flip."
+                            )
+                        },
                         who: Job::Personnel,
                     });
                 }
@@ -1395,7 +1405,12 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
                     date: y.signing_day,
                     page: "recruiting",
                     title: "Signing day".into(),
-                    text: "The last big signing day of the cycle. The players who waited sign today, and a class that's short at a position fills it from who's left or from the portal.".into(),
+                    text: if small_college::late(level) {
+                        "Most of your class signs today. The recruits who aren't sure yet choose through the spring, and each Wednesday until June is another signing day. A class that's short at a position fills it from who's left or from the portal."
+                    } else {
+                        "The last big signing day of the cycle. The players who waited sign today, and a class that's short at a position fills it from who's left or from the portal."
+                    }
+                    .into(),
                     who: Job::Personnel,
                 });
                 out.push(Moment {
@@ -1645,7 +1660,9 @@ fn year_marks(w: &World, t: TeamRef) -> Vec<(Date, Vec<&'static str>, String, St
                     "Winter conditioning",
                     "Where most of the weight goes on",
                 );
-                add(y.spring_game, &["training", "gameplan"], "Spring game", "The end of spring practice");
+                if !afm_engine::world::apr::loses_spring(w, p, y.season) {
+                    add(y.spring_game, &["training", "gameplan"], "Spring game", "The end of spring practice");
+                }
                 add(y.fall_camp, &["training", "development"], "Fall camp", "Growth lands; the depth chart forms");
                 let set = if t.plays_bowls(w) {
                     "The playoff and bowls are set"
@@ -1963,7 +1980,7 @@ fn live_body(w: &World, t: TeamRef) -> Option<Value> {
         "name": link(w, k), "pos": pos_class(w, k), "line": line, "big": format!("{f:.2}"), "when": "on your staff's read and his listed weight",
         "lines": [format!("{} runs about {f:.2} on your staff's read; at {:.0} lb on the same ratings he'd run about {heavier:.2}.", link(w, k), wt + 15.0)],
         "how": { "k": 1, "s": format!("{}: {} make {f:.2}. At {:.0} lb on the same ratings he'd run about {heavier:.2}.", p.name, line, wt + 15.0) },
-        "short": p.name.split_whitespace().last().unwrap_or(&p.name),
+        "short": afm_engine::world::names::surname_of(&p.name),
         "strips": strips, "note": note,
         "side": { "title": "Fastest on your team", "sub": "forty · your read", "rows": side, "note": "On your staff's read of speed and acceleration at each player's listed weight." },
     }))

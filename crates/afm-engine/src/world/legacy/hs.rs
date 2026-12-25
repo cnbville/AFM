@@ -568,7 +568,7 @@ fn jump_offer(w: &mut World, h: usize) {
         Role::PositionCoach(came_up)
     };
     let prestige = crate::world::staff::employer_prestige(w, Employer::College(p));
-    crate::world::front_office::market::offer(w, Employer::College(p), role, prestige);
+    crate::world::front_office::market::offer(w, Employer::College(p), role, prestige, 0);
 }
 
 /// Offers from colleges you turned down since a day.
@@ -626,9 +626,8 @@ pub(crate) fn son_arrives(w: &mut World, h: usize, yours: bool) {
         .map(|(i, _)| i);
     let Some(i) = fresh else { return };
     let mut full = name.clone();
-    if !full.contains(' ')
-        && let Some(last) = w.coaches[c.coach].name.split_whitespace().last()
-    {
+    if !full.contains(' ') {
+        let last = crate::world::names::surname_of(&w.coaches[c.coach].name);
         full = format!("{full} {last}");
     }
     w.rename(i, full.clone());

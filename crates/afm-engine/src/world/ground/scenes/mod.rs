@@ -29,7 +29,7 @@
 
 mod calls;
 mod campus;
-mod coaches;
+pub(crate) mod coaches;
 pub mod eye;
 mod visit;
 
@@ -381,7 +381,7 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
     // Ground's weeks: January (after the takeover and the portal) to
     // August; from September the season runs and Ground goes on under it
     // (`week::beat`), and a week off is off.
-    if !in_season(w, d) || week::off_now(w) {
+    if !in_season(d) || week::off_now(w) {
         campus::announcements(w, prog, d);
         return;
     }
@@ -416,8 +416,8 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
 
 /// Whether a day is in Ground's months (GR56): January to August, after
 /// the takeover's weeks.
-pub fn in_season(w: &World, d: Date) -> bool {
-    d.month() <= 8 && !week::beat::beat(w, d.on_or_before(Weekday::Mon)).beat.starts_with("Ground waits")
+pub fn in_season(d: Date) -> bool {
+    d.month() <= 8 && !week::beat::in_portal_weeks(d.on_or_before(Weekday::Mon))
 }
 
 /// The night after the road: a night call that matters becomes a scene
@@ -626,7 +626,11 @@ fn run_hand(w: &mut World, prog: usize, s: &mut Scene) {
 pub fn hand_label(w: &World, s: &Scene) -> String {
     let prog = week::seat_program(w);
     let man = match kind_of(s) {
-        Some(Kind::NightCalls) => Some(s.a as usize).filter(|&m| m < w.coaches.len()),
+        Some(Kind::NightCalls)
+            if (s.a as usize) < w.coaches.len() && crate::world::stories::seat_coach(w) != Some(s.a as usize) =>
+        {
+            Some(s.a as usize)
+        }
         _ => prog.and_then(|p| week::coordinator(w, p)),
     };
     match man {
@@ -828,16 +832,23 @@ pub(crate) fn weekday(d: Date) -> bool {
 }
 
 /// Your seat's spring game this season: held (always before 2027; from
-/// 2027 your call, held unless you skip it).
+/// 2027 your call, held unless you skip it), but for a year the NCAA took
+/// spring practice away for the players' grades (`apr`).
 pub fn holds_spring_game(w: &World, season: i32) -> bool {
+    if week::seat_program(w).is_some_and(|c| crate::world::apr::loses_spring(w, c, season)) {
+        return false;
+    }
     season < SPRING_GAME_CHOICE || w.ground.scenes.spring_game.iter().find(|x| x.0 == season).is_none_or(|x| x.1)
 }
 
 /// You hold or skip this year's spring game (from 2027).
 pub fn set_spring_game(w: &mut World, hold: bool) -> Result<String, String> {
-    week::seat_program(w).ok_or("Ground is for a college seat.")?;
+    let prog = week::seat_program(w).ok_or("Ground is for a college seat.")?;
     let y = week::beat::dates_for(w, w.today);
     let season = y.spring_game.year();
+    if crate::world::apr::loses_spring(w, prog, season) {
+        return Err("The NCAA took this year's spring practice and spring game away for our players' grades.".into());
+    }
     if season < SPRING_GAME_CHOICE {
         return Err(format!("Until {SPRING_GAME_CHOICE} every program holds its spring game."));
     }

@@ -143,12 +143,32 @@ pub struct Crew {
     pub pass_interference: f64,
     pub pre_snap: f64,
     pub personal: f64,
+    /// The Discipline of a typical man on the field, which the flags and
+    /// everything else that reads his discipline sit about: the mean of the
+    /// two teams' leagues' own typical starters
+    /// (`roster_fit::LeagueMen::discipline`). 0 without their tables: the
+    /// level's number (`rules::trait_norm`).
+    #[serde(default)]
+    pub standard: f64,
 }
 
 impl Crew {
     pub fn draw(rng: &mut Rng) -> Crew {
         let mut m = || clamp(rng.normal(1.0, 0.15), 0.6, 1.5);
-        Crew { holding: m(), pass_interference: m(), pre_snap: m(), personal: m() }
+        Crew { holding: m(), pass_interference: m(), pre_snap: m(), personal: m(), standard: 0.0 }
+    }
+
+    /// The Discipline of a typical man on this field (`standard`).
+    pub fn typical(&self, level: Level) -> f64 {
+        if self.standard > 0.0 { self.standard } else { super::rules::trait_norm(level, Attr::Discipline) }
+    }
+
+    /// A man's discipline on the 1-20 scale: 10 is a typical man on this
+    /// field.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
+    #[inline]
+    pub fn discipline(&self, p: &GamePlayer, level: Level) -> f64 {
+        clamp(10.0 + (p.a(Attr::Discipline) - self.typical(level)) / super::rules::TRAIT_STEP, 1.0, 20.0)
     }
 }
 
@@ -1435,8 +1455,14 @@ pub struct Notes {
     /// out of bounds first.
     #[serde(default)]
     pub fumble: Option<FumbleNote>,
-    /// Blocks: (blocker, defender, pass, won, time held, gave up pressure).
-    pub blocks: Vec<(u32, u32, bool, bool, f64, bool)>,
+    /// Every block (`Sim::log_block`): (blocker, defender, pass, won,
+    /// seconds, gave up pressure; the last is written on the play's record,
+    /// once the play says who got to the passer).
+    pub blocks: Vec<super::stats::Block>,
+    /// The second man of each double team, his part of the block the same
+    /// way: the man in it was the first blocker's.
+    #[serde(default)]
+    pub help: Vec<super::stats::Block>,
     /// Rush wins inside 2.5 s, with the move.
     pub rush_wins: Vec<(u32, Move, f64)>,
     /// Every move a pass rusher tried, his counter too, on plays that keep
@@ -1873,6 +1899,9 @@ pub struct Sim<'a> {
     /// Route jumpers who guessed wrong: who, the spot he broke for, and
     /// when.
     pub bites: Vec<(usize, V2, f64)>,
+    /// Seconds sooner the defense reads each receiver's route, by agent,
+    /// from the plays it was told to expect (`repeat::sooner`).
+    pub sooner: [f64; MAX_AGENTS],
     /// Deep men who read the passer's throwing motion (scheme-fit item 13):
     /// who, the receiver the motion was for, when, and the spot he broke for
     /// (None when it was out of his range, so he played on).
@@ -2584,6 +2613,18 @@ const FIRE_HIT: f64 = 0.01;
 /// 400 games: small counts).
 const FLAGRANT: f64 = 0.02;
 
+/// Seconds from the tick a tackle holds the man with the ball until he is
+/// down and the whistle goes. The ball is live all that time, so a play the
+/// whistle stops the clock on runs until then (a turnover, a last down that
+/// comes up short, a safety, a flag taken, a kick, a first down where the
+/// chains stop it); after any other play the clock runs on and the time is
+/// in the seconds to the next snap. The clock used to stop with the hold:
+/// NFL runs short on fourth down took 2.5 s of it (real 5.3, with the
+/// signal, `flow::NFL_WHISTLE`), sacks there 2.6 (5.7) and interceptions 6.4
+/// (8.3; nflverse 2025-26), and FBS's 2.5, 2.4 and 6.0 (4.4, 4.3 and 7.3;
+/// cfbfastR 2024-25). The one size fits both. Proposed, not confirmed.
+pub const TACKLE_DOWN: f64 = 1.6;
+
 /// The share of late and extra hits on a tackle that lead with the crown of
 /// the helmet: targeting under the college and high school rules (coach
 /// fire, item 4). Proposed, not confirmed: with the hits at the catch point
@@ -2597,8 +2638,9 @@ const FLAGRANT: f64 = 0.02;
 pub const HIGH_ON_TACKLE: f64 = 0.09;
 /// A face mask's and a late hit's chance on a tackle, before his technique
 /// or temper, the crew and the league's restraint (EG5: 0.0087 and 0.023
-/// before; proposed, not confirmed).
-pub const FACE_MASK: f64 = 0.0122;
+/// before; the face mask 0.0122 until its typical man was the league's own,
+/// `Crew::standard`; proposed, not confirmed).
+pub const FACE_MASK: f64 = 0.0091;
 pub const LATE_HIT: f64 = 0.0196;
 
 /// Print plays as they run (debug tooling only).
@@ -2871,7 +2913,10 @@ impl<'a> Sim<'a> {
     /// (see `GamePlayer::trait20`).
     #[inline]
     pub fn trait20(&self, i: usize, a: Attr) -> f64 {
-        let base = self.player(i).trait20(a, self.level);
+        let base = match a {
+            Attr::Discipline => self.crew.discipline(self.player(i), self.level),
+            _ => self.player(i).trait20(a, self.level),
+        };
         // The day's talks (dialogue D4-D6): focus on discipline and
         // concentration, poise on composure.
         let ag = &self.agents[i];
@@ -3616,7 +3661,7 @@ impl<'a> Sim<'a> {
     /// A pass rusher's flaws and tools against this set, on the rush's
     /// scale (individual practice topic 2): Long arm on the power rush
     /// (in full against a shorter-armed blocker), Spin on the finesse move
-    /// (in full against a tackle who oversets), and No plan or a Real
+    /// (in full against a tackle who oversets), and Rushes without a plan or a Real
     /// counter on his counter move. In the run game: Lets the blocker into
     /// his chest on the shed.
     fn rush_craft(&self, d: usize, b: usize, mv: Move, pass: bool, countered: bool) -> f64 {
@@ -4184,7 +4229,6 @@ impl<'a> Sim<'a> {
                     // While he is down the block still holds him (DL12).
                     self.notes.floored.push((d, b));
                     self.release(k);
-                    self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, true, t - e.start, false));
                     continue;
                 }
                 self.eng[k].w = -1.0;
@@ -4348,18 +4392,59 @@ impl<'a> Sim<'a> {
         self.t >= a.recover_at && a.pos.dist(q) + 0.5 < self.agents[d].pos.dist(q)
     }
 
+    /// Whether the blocker has the block as it stands: his man never got off
+    /// it and isn't beating him (`w` under 0.6).
+    fn block_won(&self, k: usize) -> bool {
+        let e = &self.eng[k];
+        e.shed_at.is_none() && e.w < 0.6
+    }
+
+    /// Writes one man's part of a block to the play's record as he leaves
+    /// it: who it was on, whether it was won and how long it had lasted;
+    /// `own` is false for the second man of a double team. Every block comes
+    /// through here once for each man on it, whatever ended it: only a shed
+    /// and the whistle used to write one, so a stalk block the carrier ran
+    /// past, a block on a man who went down, a screen blocker's release and
+    /// a combination block a man climbed off were on no record.
+    fn log_block(&mut self, k: usize, b: usize, own: bool) {
+        let won = self.block_won(k);
+        let e = &self.eng[k];
+        let row = (self.agents[b].id, self.agents[e.defender].id, e.pass, won, self.t - e.start, false);
+        if own { self.notes.blocks.push(row) } else { self.notes.help.push(row) }
+    }
+
+    /// A low block (`option::cut`) is over as it lands: on the record like
+    /// any other, won when it put the man down.
+    pub fn log_low_block(&mut self, b: usize, d: usize, down: bool) {
+        self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, down, 0.0, false));
+    }
+
+    /// One of the two men on a double team comes off it (a combination
+    /// block's climb, help called to a block in trouble): his part goes on
+    /// the record and the other man has the block.
+    pub fn leave_double(&mut self, k: usize, i: usize) {
+        let Some(h) = self.eng[k].helper else { return };
+        let own = self.eng[k].blocker == i;
+        self.log_block(k, i, own);
+        if own {
+            self.eng[k].blocker = h;
+        }
+        self.eng[k].helper = None;
+        self.agents[i].engaged = None;
+    }
+
     pub fn release(&mut self, k: usize) {
-        {
-            let e = &self.eng[k];
-            let won = e.shed_at.is_none() && e.w < 0.6;
-            self.block_tags(k, won);
+        let won = self.block_won(k);
+        self.block_tags(k, won);
+        let (b, h) = (self.eng[k].blocker, self.eng[k].helper);
+        self.log_block(k, b, true);
+        if let Some(h) = h {
+            self.log_block(k, h, false);
         }
         let e = &mut self.eng[k];
         e.over = true;
-        let (b, d, h) = (e.blocker, e.defender, e.helper);
+        let d = e.defender;
         let t = self.t - e.start;
-        let won = e.shed_at.is_none();
-        let pass = e.pass;
         if let Some(c) = self.notes.chart.as_mut() {
             let who = [(self.agents[b].id, self.agents[b].label), (self.agents[d].id, self.agents[d].label)];
             c.reps.push(super::chart::Rep::of(e, who, self.agents[d].down_until > self.t, t));
@@ -4369,19 +4454,12 @@ impl<'a> Sim<'a> {
         if let Some(h) = h {
             self.agents[h].engaged = None;
         }
-        if e.shed_at.is_some() {
-            let (bid, did) = (self.agents[b].id, self.agents[d].id);
-            self.notes.blocks.push((bid, did, pass, won, t, false));
-        }
     }
 
-    /// End every block still going (play over), crediting the blockers.
+    /// End every block still going: the play is over.
     pub fn close_blocks(&mut self) {
         for k in 0..self.eng.len() {
             if !self.eng[k].over {
-                let e = self.eng[k].clone();
-                let (bid, did) = (self.agents[e.blocker].id, self.agents[e.defender].id);
-                self.notes.blocks.push((bid, did, e.pass, e.w < 0.6, self.t - e.start, false));
                 self.release(k);
             }
         }

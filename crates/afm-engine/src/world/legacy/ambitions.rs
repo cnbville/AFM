@@ -701,7 +701,10 @@ fn offers_for(w: &World, team: TeamKey) -> Vec<Offer> {
                     Kind::Reach,
                     "Reach",
                     title,
-                    format!("Your agent calls {town} a place to prove yourself."),
+                    format!(
+                        "{} calls {town} a place to prove yourself.",
+                        crate::text::upper_first(crate::world::front_office::your_deal::agent::go_between(w))
+                    ),
                     &labels,
                     [0.1, 0.1, 0.4, 0.4, 0.75],
                     "Closes after ten years here.",

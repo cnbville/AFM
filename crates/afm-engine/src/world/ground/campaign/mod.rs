@@ -315,6 +315,20 @@ fn memo(w: &mut World, prog: usize, d: Date, minute: u16, subject: String, body:
     week::plan::memo(w, d, minute, &from, subject, body);
 }
 
+/// Your athletic director's talk after signing day, as its page is titled.
+pub const TALK: &str = "The class, and what's next";
+
+/// The day of his next talk while it isn't on the calendar yet (`day`
+/// files it on signing day).
+pub fn talk_ahead(w: &World) -> Option<Date> {
+    seat(w)?;
+    [w.today.year(), w.today.year() + 1]
+        .into_iter()
+        .map(Spring::of)
+        .find(|s| s.signing >= w.today && w.ground.campaign.talked.is_none_or(|t| t.year() != s.year))
+        .map(|s| s.talk)
+}
+
 /// Your seat's campaign each day: flips tracked, the door, the AD's talk,
 /// the February meeting, Monday's lines and warnings, media days, the
 /// verdict, the classes as they sign, later goals as they're judged.

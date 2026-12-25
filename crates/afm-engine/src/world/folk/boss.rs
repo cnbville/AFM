@@ -287,6 +287,9 @@ impl AskKind {
         match self {
             AskKind::NilMoney | AskKind::RecruitingMoney => level == Level::College,
             AskKind::RosterSpots => level == Level::Nfl,
+            // A high school coach works a year at a time on the district's
+            // scale: there is no deal to extend.
+            AskKind::Extension => level != Level::HighSchool,
             _ => true,
         }
     }
@@ -602,7 +605,7 @@ pub(crate) fn draft_all(w: &World, team: Team) -> Vec<(GoalKind, u8)> {
 }
 
 /// The games a season runs, from the team's last one.
-pub(super) fn goal_games(w: &World, team: Team) -> f64 {
+pub(crate) fn goal_games(w: &World, team: Team) -> f64 {
     facts::seasons(w, team, 1).last().map_or(12, |s| s.wins + s.losses).max(10) as f64
 }
 
@@ -1373,7 +1376,11 @@ fn reward_picks(w: &World, s: &mut Scene, team: Team) {
     let you = w.career.as_ref().map(|c| c.coach);
     let deal = you.is_some_and(|c| w.coaches[c].contract.is_some() && !crate::world::staff::interim::is_interim(w, c));
     for (k, label, hint) in [
-        (AskKind::Extension, "Two more years and a raise", "Your deal runs two years longer at an eighth more."),
+        (
+            AskKind::Extension,
+            "A new deal for me",
+            "He puts two more years and a raise on the table, and you talk out the rest.",
+        ),
         (AskKind::StaffMoney, "More money for my staff", "Ten percent more for the staff pool, for good."),
         (AskKind::Facility, "Build something", "A yes to a project, where nothing is under way."),
         (AskKind::RecruitingMoney, "Put my staff on the road", "Ten percent more for travel and visits."),
@@ -1496,6 +1503,9 @@ fn add_ask_picks(w: &World, s: &mut Scene, team: Team) {
         AskKind::Extension,
     ] {
         if !k.at(level) || w.folk.asks.iter().any(|a| a.kind == k && a.date.days_to(w.today) < 300) {
+            continue;
+        }
+        if k == AskKind::Extension && crate::world::front_office::your_deal::home::cant_ask(w).is_some() {
             continue;
         }
         // An NFL owner hears a room by name once the rooms live (Capital
@@ -1921,16 +1931,14 @@ pub(crate) fn grant(w: &mut World, team: Team, k: AskKind) -> &'static str {
 
 /// `grant`, telling a yes that did something from a project that can't
 /// start today.
-fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'static str> {
+pub(crate) fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'static str> {
     Ok(match k {
         AskKind::StaffMoney => {
-            w.folk.staff.pool_bonus += STAFF_RAISE;
+            more_staff_money(w, team, STAFF_RAISE);
             match team {
-                Team::College(pg) => crate::world::finance::college::raise_staff(w, pg, STAFF_RAISE as f64),
-                Team::Nfl(t) => crate::world::finance::nfl::raise_staff(w, t, STAFF_RAISE as f64),
-                _ => {}
+                Team::High(_) => "Yes. One more stipend. Go find your man.",
+                _ => "Yes. Ten percent more for the staff pool, starting now.",
             }
-            "Yes. Ten percent more for the staff pool, starting now."
         }
         AskKind::Facility => {
             if let Team::College(pg) = team {
@@ -1987,17 +1995,27 @@ fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'st
             w.folk.staff.squad_bonus = super::staffing::SQUAD_RAISE;
             "Yes. Pay the squad guys you want to keep. I don't want to read that we lost one for a few thousand dollars."
         }
+        // He puts a deal in front of you, and you two talk it out
+        // (`front_office::your_deal`).
         AskKind::Extension => {
-            let you = w.career.as_ref().map(|c| c.coach);
-            if let Some(c) = you
-                && let Some(k) = w.coaches[c].contract.as_mut()
-            {
-                k.through += 2;
-                k.salary *= 1.12;
+            if !crate::world::front_office::your_deal::home::granted(w) {
+                return Err("There is no deal here for me to redo.");
             }
-            "Done. Two more years, and a raise."
+            "All right. Let's sit down and do it. I'll have something on paper for you today."
         }
     })
+}
+
+/// More money for your staff, as a share of what it gets, from today: a
+/// college's support staff line, an NFL club's assistants' pool, and at a
+/// high school one more paid assistant (`hs_assistants::stipends`).
+pub(crate) fn more_staff_money(w: &mut World, team: Team, share: f32) {
+    w.folk.staff.pool_bonus += share;
+    match team {
+        Team::College(pg) => crate::world::finance::college::raise_staff(w, pg, f64::from(share)),
+        Team::Nfl(t) => crate::world::finance::nfl::raise_staff(w, t, f64::from(share)),
+        _ => {}
+    }
 }
 
 /// You ask him for time (the goals meeting's "it's a rebuild"; live talks
@@ -2163,6 +2181,32 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
         ),
         _ => (y.hs_school_start.add(-12), y.hs_school_start.add(45), y.december_graduation.add(-5)),
     }))
+}
+
+/// Your boss's meetings after today, up to and including `until`, before
+/// they are filed (`day` files each the day before): its day, its title and
+/// whether it stops your day. A holiday reads them, so it can say which
+/// ones you'd miss.
+pub fn ahead(w: &World, until: Date) -> Vec<(Date, &'static str, bool)> {
+    let (Some(team), Some(since)) = (Team::run(w), w.folk.mine.since) else { return Vec::new() };
+    let mut v: Vec<(Date, &'static str, bool)> = Vec::new();
+    for season in [w.year, w.year + 1] {
+        let Some((pre, mid, post)) = meeting_days(w, team, season) else { continue };
+        v.push((pre, "The season's goals", true));
+        v.push((mid, "The midseason check-in", false));
+        v.push((post, "The season review", true));
+    }
+    // The filing day counts, as `day` does.
+    v.retain(|x| since.days_to(x.0) > 20);
+    v.extend(crate::world::ground::campaign::talk_ahead(w).map(|d| (d, crate::world::ground::campaign::TALK, true)));
+    v.retain(|x| {
+        x.0 > w.today
+            && x.0 <= until
+            && !w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.date == x.0 && s.title == x.1)
+    });
+    v.sort_by_key(|x| x.0);
+    v.dedup();
+    v
 }
 
 /// The meetings on the calendar: before the season, at midseason and after

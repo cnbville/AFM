@@ -138,6 +138,7 @@ fn decision_row(w: &World, d: &Decision) -> Value {
         Source::ClassPlace(_) => "His file",
         Source::ClassOver => "Your board",
         Source::RosterOver => "The roster count",
+        Source::YourDeal | Source::JobOffer(_) => "Talk terms",
     });
     v
 }

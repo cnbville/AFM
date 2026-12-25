@@ -218,6 +218,11 @@ fn about_name(w: &World, about: Option<(u8, u32)>) -> Option<Value> {
             json!({ "kind": "team", "ref": views::team_brief(w, t)["ref"], "name": views::team_name(w, t) })
         }
         mail::ABOUT_GAME => json!({ "kind": "game", "index": id, "name": "The game page" }),
+        // While it lies there.
+        mail::ABOUT_DEAL => {
+            use afm_engine::world::front_office::your_deal::{Which, table};
+            table(w, Which::Home).map(|_| json!({ "kind": "deal", "name": "the new deal" }))?
+        }
         _ => return None,
     })
 }
@@ -554,7 +559,7 @@ pub fn watch_mail(w: &mut World) {
     let dear = w
         .career
         .as_ref()
-        .map(|c| format!("Coach {}", c.you.name.split_whitespace().last().unwrap_or("")))
+        .map(|c| format!("Coach {}", afm_engine::world::names::surname_of(&c.you.name)))
         .unwrap_or_default();
     for (k, new) in found {
         let name = w.career.as_ref().map(|c| c.desk.watches[k].name.clone()).unwrap_or_default();

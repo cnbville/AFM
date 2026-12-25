@@ -336,7 +336,7 @@ impl Ctx {
             }
             let prev: f64 = p.cal.lean_events.iter().filter(|e| is_read(e.1)).map(|e| e.2).product();
             let lean = p.cal.lean / prev;
-            let f: f64 = raw(w, ctx, i, &What::NOW).iter().map(|x| x.1).product();
+            let f: f64 = raw(w, ctx, i, &What::NOW).iter().flatten().map(|x| x.1).product();
             let s = sums.entry(div).or_default();
             s.0 += lean * f;
             s.1 += lean;
@@ -512,10 +512,7 @@ impl What {
 
 /// The day's read as it would be with `what` (see [`What`]).
 pub(crate) fn read_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> {
-    let mut parts = raw(w, ctx, i, what);
-    if parts.is_empty() {
-        return parts;
-    }
+    let Some(mut parts) = raw(w, ctx, i, what) else { return Vec::new() };
     let div = w.programs[w.people[i].college.unwrap()].division;
     if let Some(&k) = ctx.level.get(&div)
         && (k - 1.0).abs() > 0.01
@@ -576,8 +573,8 @@ pub(crate) fn elsewhere_rows(w: &World, label: i32) -> Vec<crate::debug::Elsewhe
     let ctx = Ctx::new(w, label);
     readable(w)
         .filter_map(|i| {
-            let parts = raw(w, &ctx, i, &What::NOW);
-            let (b, felt, _) = weighed(w, &ctx, i, &parts).filter(|_| !parts.is_empty())?;
+            let parts = raw(w, &ctx, i, &What::NOW)?;
+            let (b, felt, _) = weighed(w, &ctx, i, &parts)?;
             Some(crate::debug::Elsewhere {
                 person: i,
                 school: b.school,
@@ -676,18 +673,21 @@ fn buyout_next(ctx: &Ctx, p: &super::Person) -> f64 {
     ctx.held(p).1.map_or(0.0, |d| d.buyout())
 }
 
-/// The read's own parts, before levelling and the limit.
-fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> {
+/// The read's own parts, before levelling and the limit; none for a man there
+/// is nothing to read of. A man with nothing on his mind has an empty list
+/// and is read like anyone: his level's average and what waits elsewhere
+/// still count (until 2026-12-24 an empty list skipped both).
+fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Option<Vec<(&'static str, f64)>> {
     let p = &w.people[i];
     let mut parts: Vec<(&'static str, f64)> = Vec::new();
     if p.stage != Stage::College || p.cal.lean <= 0.0 {
-        return parts;
+        return None;
     }
-    let Some(c) = p.college else { return parts };
+    let c = p.college?;
     // Your word decided it (no future here, play elsewhere, last choice):
     // nothing more to read this year (`folk::future`).
     if super::folk::future::decided(p).is_some() {
-        return parts;
+        return None;
     }
     let div = w.programs[c].division;
     // The fall camp base: the first event when it is a role.
@@ -801,7 +801,7 @@ fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> 
             parts.push((CONTRACT, 1.0 - CONTRACT_HOLD * (buyout / rate).min(1.0)));
         }
     }
-    parts
+    Some(parts)
 }
 
 /// Writes the day's read into his lean, taking the previous read back out

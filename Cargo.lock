@@ -24,6 +24,7 @@ dependencies = [
 name = "afm-engine"
 version = "0.2.0"
 dependencies = [
+ "libc",
  "rayon",
  "rmp-serde",
  "serde",
@@ -95,6 +96,17 @@ dependencies = [
  "rayon",
  "rmp-serde",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "afm-tools-tests"
+version = "0.2.0"
+dependencies = [
+ "afm-engine",
+ "afm-tools",
+ "rayon",
+ "rmp-serde",
  "serde_json",
  "zstd",
 ]

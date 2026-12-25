@@ -348,7 +348,7 @@ fn first(n: &str) -> String {
 fn base(w: &World, t: &Talk) -> Facts {
     let p = &w.people[t.i];
     let me = scene::your_name(w);
-    let last = me.split_whitespace().last().unwrap_or(&me).to_string();
+    let last = crate::world::names::surname_of(&me).to_string();
     Facts::new()
         .with("name", first(&p.name))
         .with("team", w.program_name(t.j).to_string())
@@ -660,6 +660,10 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
             Some("long") => format!("I've been here {}. I'm not going anywhere.", g("seasons")),
             Some("new") => "I'm new here, and I'm building this around players like you.".into(),
             Some("hot") => "People talk about my job. I'm here to win now, and I need players like you.".into(),
+            Some("ending") => {
+                "My contract runs through this season. I plan on being here a lot longer than that, and I want you in on it."
+                    .into()
+            }
             Some("interim") => {
                 "I'm the interim head coach. I'm coaching for this job, and I want to build it with players like you."
                     .into()

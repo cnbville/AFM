@@ -30,7 +30,7 @@ name: Mac app
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-reader/**",
+    paths-ignore: ["docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-tools-tests/**", "crates/afm-reader/**",
       "crates/afm-reader-app/**", "reader/**", ".github/workflows/reader-app.yml",
       "data/real-world/ab_real.json", "data/real-world/scripts/**",
       ".github/workflows/ci.yml", ".github/workflows/full-tests.yml", ".github/workflows/build-world.yml", ".github/workflows/mac-app.yml",
@@ -216,7 +216,11 @@ jobs:
       group: mac-app-publish
       cancel-in-progress: false
     steps:
+      # main, not this run's own commit: a build takes hours, and a hold put in
+      # .github/app-hold while it compiled must count when it publishes.
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Move latest and the downloads page forward
         env:
           REPO: ${{ github.repository }}
