@@ -250,6 +250,7 @@ mod playoff_pay;
 mod polls;
 mod pools;
 mod portal_day;
+mod portal_files;
 mod portal_landings;
 mod portal_recruiting;
 mod portal_talks;

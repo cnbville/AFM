@@ -22,6 +22,8 @@ use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp};
 use crate::scouting::{ScoutOptions, scout_player};
 
+pub(crate) mod portal_files;
+
 // --- High school transfers ----------------------------------------------------------
 
 /// The summer's high school transfers: the boarding academies' classes
@@ -10220,9 +10222,42 @@ pub(crate) struct PortalMarket {
     /// read again.
     #[serde(default)]
     unproven: super::nil_bid::Unproven,
+    /// What each program's staff makes of the men it has watched
+    /// (`portal_files`), sorted by id; empty until the first night's tape,
+    /// and in an older save until it loads.
+    #[serde(default)]
+    files: Vec<Vec<portal_files::File>>,
+    /// How far a season reads from what a man is, by division and spot
+    /// (`portal_files::form`): what puts his tape on the rooms' scale.
+    #[serde(default)]
+    form: Vec<[f32; POSITION_COUNT]>,
 }
 
 impl PortalMarket {
+    /// How far his `play` clears the room at program `j` (0 or below: he
+    /// doesn't make it): the last man of its `deep` best at spot `k`, or its
+    /// best backup where a starting spot is open (`suitors`).
+    fn makes(&self, j: usize, k: usize, play: f64, deep: usize) -> f64 {
+        let last = self.depth[j][k].get(deep.max(1) - 1).map_or(f64::INFINITY, |&v| play - v);
+        let open = if self.open[j][k] > 0 { play - self.backups_best[j][k] } else { f64::NEG_INFINITY };
+        last.max(open)
+    }
+
+    /// How far his `play` at a school of `level` clears what its staffs hold
+    /// out for at spot `k` (below 0: they pass): the depth of schools like
+    /// it (`DepthBars`) and, in Division I, the best the portal has for
+    /// their places (`market_cuts`).
+    fn clears(&self, level: usize, k: usize, play: f64, left: u32) -> f64 {
+        let cut = NATIONAL.iter().position(|&x| x == level).and_then(|l| self.cuts[l]);
+        let best = cut.map_or(f64::INFINITY, |c| self.bars.worth(level, k, play, left) - c);
+        (play - self.bars.at(level, k, left)).min(best)
+    }
+
+    /// How far a season reads from what a man is at spot `k` of division `d`.
+    fn form(&self, d: Division, k: usize) -> f64 {
+        self.form.get(d as usize).map_or(0.0, |x| x[k] as f64)
+    }
+
     /// The open starting spots less those the cycle's transfers filled.
     fn keep_filled(&mut self) {
         for (o, f) in self.open.iter_mut().zip(&self.filled) {
@@ -11630,7 +11665,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     w.calendar.post(Event::new(today, CalLevel::College, Kind::Window, loud, text).rule("NCAA: transfer window"));
     // The market every entrant shops in.
     let pn = w.programs.len();
-    let MarketRooms { open, backups_best, depth, view, nil_pool, unproven, bars } = market_rooms(w, &leaving);
+    let MarketRooms { open, backups_best, depth, view, nil_pool, unproven, bars, form } = market_rooms(w, &leaving);
     let mut market = PortalMarket {
         label,
         season: label + 1,
@@ -11648,6 +11683,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         held,
         filled: vec![[0; POSITION_COUNT]; pn],
         unproven,
+        files: Vec::new(),
+        form,
     };
     // Entrants from an earlier window still deciding keep their place in
     // line, and playoff entrants stay on hold.
@@ -11657,6 +11694,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         // An earlier entrant still shopping keeps his record, and the
         // spots the cycle's transfers filled stay filled (minor bug 337).
         market.serious.extend(old.serious);
+        // The staffs keep what they made of the men still shopping.
+        market.files = old.files;
         if old.filled.len() == pn {
             market.filled = old.filled;
             market.keep_filled();
@@ -11684,6 +11723,7 @@ struct MarketRooms {
     nil_pool: Vec<f64>,
     unproven: super::nil_bid::Unproven,
     bars: DepthBars,
+    form: Vec<[f32; POSITION_COUNT]>,
 }
 
 /// The kinds of school a transfer's play is measured at: the divisions, and
@@ -11846,6 +11886,16 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
     view.read_public(w, leaving, super::eligibility::next_season(w));
     let nil_medians = nil_medians(w);
     let nil_pool: Vec<f64> = (0..pn).map(|j| nil_pool(w, j, leaving, &nil_medians)).collect();
+    // The starters' seasons against what they are today.
+    let starters = w.programs.iter().flat_map(|prog| {
+        prog.roster.iter().map(|&i| &w.people[i]).filter(|p| p.last_role == Some(PlayingTime::Starter)).filter_map(
+            |p| {
+                let play = p.last_performance.get()?;
+                Some((prog.division, p.player.position.index(), play - p.player.overall()))
+            },
+        )
+    });
+    let form = portal_files::form(starters);
     MarketRooms {
         open,
         backups_best,
@@ -11854,6 +11904,7 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
         nil_pool,
         unproven,
         bars: DepthBars::new(level, climb.0 / climb.1.max(1) as f64),
+        form,
     }
 }
 
@@ -11878,6 +11929,7 @@ pub(crate) fn refresh_market(w: &mut World) {
         m.nil_pool = rooms.nil_pool;
         m.unproven = rooms.unproven;
         m.bars = rooms.bars;
+        m.form = rooms.form;
         m.keep_filled();
     }
 }
@@ -11899,11 +11951,13 @@ pub(crate) fn market_after_load(w: &mut World) {
     let Some(mk) = w.portal_market.as_ref() else { return };
     let leaving: std::collections::HashSet<usize> =
         w.people.iter().enumerate().filter(|(_, p)| p.cal.portal.is_some()).map(|(i, _)| i).collect();
-    // From before 2026-12-24: the bar a transfer has to clear.
-    if mk.bars.by.is_empty() {
-        let bars = market_rooms(w, &leaving).bars;
+    // From before 2026-12-24: the bar a transfer has to clear, and how a
+    // season reads against what a man is.
+    if mk.bars.by.is_empty() || mk.form.is_empty() {
+        let rooms = market_rooms(w, &leaving);
         if let Some(m) = w.portal_market.as_mut() {
-            m.bars = bars;
+            m.bars = rooms.bars;
+            m.form = rooms.form;
         }
     }
     let Some(mk) = w.portal_market.as_ref() else { return };
@@ -11958,6 +12012,21 @@ pub(crate) fn in_reach(w: &World, j: usize, i: usize, c: usize) -> bool {
     !matches!(prog.division, Division::D2 | Division::NAIA | Division::D3)
         || prog.footprint[w.people[i].home_state] >= SMALL_PORTAL_REACH
         || prog.state == w.programs[c].state
+}
+
+/// Whether an entrant who left a school of `from` for this reason plays on
+/// at one of `to`: a dismissed man starts over a level down or at a junior
+/// college (at his own level when the matter wasn't serious and he `starts`
+/// there), a cut one at his level or below, one whose play outgrew his level
+/// above it. Anyone else plays where his play is good enough.
+fn goes(why: Why, from: Division, to: Division, serious: bool, starts: bool) -> bool {
+    let (from, to) = (from as usize, to as usize);
+    match why {
+        Why::Dismissed => to > from || (to == from && !serious && starts),
+        Why::Cut => to >= from,
+        Why::MoveUp => to < from,
+        _ => true,
+    }
 }
 
 /// One program that wants an entrant, as he weighs it: (program, his
@@ -12029,6 +12098,9 @@ fn suitors(
     let wr: &World = w;
     // His injuries and trouble, which every staff that calls has asked about.
     let record = super::recruit_risk::record(w, p0);
+    // His first days are over, and the staffs have had their nights at the
+    // tape (`portal_files`).
+    let called = mk.worked() && p0.cal.portal.is_some_and(|e| e.entered.add(portal_files::CALL_DAYS) <= w.today);
     let mut out = (0..pn)
         .into_par_iter()
         .filter_map(|j| {
@@ -12057,16 +12129,7 @@ fn suitors(
                     return None;
                 }
                 // His old head coach's new school takes him at any level (minor bug 86).
-                let allowed = (followed == Some(j) && why != Why::Dismissed)
-                    || match why {
-                        Why::Dismissed => d as usize > from as usize || (d == from && !serious),
-                        Why::Cut => d as usize >= from as usize,
-                        Why::MoveUp => (d as usize) < from as usize,
-                        Why::ProgramDropped => true,
-                        // Anyone else plays where his play is good enough.
-                        _ => true,
-                    };
-                if !allowed {
+                if !(followed == Some(j) && why != Why::Dismissed) && !goes(why, from, d, serious, true) {
                     return None;
                 }
                 let p = &wr.people[i];
@@ -12110,10 +12173,19 @@ fn suitors(
                 }
                 return Some((j, u, nil, role, edge, fit, None));
             }
+            // What its own staff makes of him, once it has watched him
+            // (`portal_files`), else his season as everyone reads it. After
+            // his first days it is only still after him when it has, or
+            // when it has a tie to him. Your board is your staff's own.
+            let own = mk.own(j, p0.player.id);
+            let tie = bond != 0.0 || followed == Some(j) || s.looked.contains(&(p0.player.id, j));
+            if own.is_none() && called && !tie && s.board.is_none_or(|b| b.0 != j) {
+                return None;
+            }
             // His play read at that program's level (part D 15): D2 play
             // is discounted against FBS and FCS the way FCS play is
             // against FBS.
-            let perf = perf - competition_discount(from) + competition_discount(d);
+            let perf = own.unwrap_or(perf) - competition_discount(from) + competition_discount(d);
             // Your staff's portal board reads his file itself.
             if let Some(r) = record.as_ref().filter(|_| s.board.is_none_or(|b| b.0 != j)) {
                 let worry = super::recruit_risk::worry(super::recruit_risk::stance(wr, j), p0.player.id, r, true);
@@ -12165,31 +12237,14 @@ fn suitors(
             if !in_reach(wr, j, i, c) && bond == 0.0 && !s.looked.contains(&(wr.people[i].player.id, j)) {
                 return None;
             }
-            // A dismissed player starts over a level down or at JUCO; a
-            // cut one at his level or below.
             // His old head coach's new school takes him at any level (minor bug 86).
             let allowed = (followed == Some(j) && why != Why::Dismissed)
-                || match why {
-                    Why::Dismissed => d as usize > from as usize || (d == from && !serious && perf >= median(d)),
-                    Why::Cut => d as usize >= from as usize,
-                    Why::MoveUp => (d as usize) < from as usize,
-                    Why::ProgramDropped => true,
-                    // Anyone else plays where his play is good enough.
-                    _ => true,
-                };
-            // As good as the depth of schools like it (`DepthBars`). Your
-            // staff's board has its own bar, from its reads.
-            // Division I's staffs hold out for the best the portal has for
-            // their places (`market_cuts`).
+                || goes(why, from, d, serious, perf >= median(d));
+            // As good as what schools like it hold out for
+            // (`PortalMarket::clears`). Your staff's board has its own bar,
+            // from its reads.
             let level = transfer_level(&wr.programs[j], wr.year);
-            let floored = board.is_none()
-                && bond == 0.0
-                && (perf < mk.bars.at(level, k, left)
-                    || NATIONAL
-                        .iter()
-                        .position(|&x| x == level)
-                        .and_then(|l| mk.cuts[l])
-                        .is_some_and(|cut| mk.bars.worth(level, k, perf, left) < cut));
+            let floored = board.is_none() && bond == 0.0 && mk.clears(level, k, perf, left) < 0.0;
             if !allowed || floored {
                 return None;
             }
@@ -12480,7 +12535,9 @@ fn place_at(
     let pos = p.player.position;
     let k = pos.index();
     let d = w.programs[j].division;
-    let perf = super::nil_bid::market_read(w, p, &mk.unproven) - competition_discount(from) + competition_discount(d);
+    // Its own staff's read of him, once it has watched him (`portal_files`).
+    let play = mk.own(j, p.player.id).unwrap_or_else(|| super::nil_bid::market_read(w, p, &mk.unproven));
+    let perf = play - competition_discount(from) + competition_discount(d);
     let ahead = mk.depth[j][k].iter().take_while(|&&v| v >= perf).count();
     let role = role_at(ahead, w.programs[j].installed.places(pos).starters);
     let edge = perf - mk.medians[d as usize][k];
@@ -13042,7 +13099,10 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         }
         market.adds[j] += 1;
         today_adds[j] += 1;
-        if market.open[j][k] > 0 && perf > market.backups_best[j][k] {
+        // The room counts him as the staff that took him does, at its level.
+        let play = market.own(j, id).unwrap_or(perf) - competition_discount(from)
+            + competition_discount(w.programs[j].division);
+        if market.open[j][k] > 0 && play > market.backups_best[j][k] {
             market.open[j][k] -= 1;
             if w.people[i].last_role != Some(PlayingTime::Starter) {
                 market.filled.resize(pn, [0; POSITION_COUNT]);
@@ -13050,8 +13110,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             }
         }
         // He is in that room now, for the entrants still shopping (11.2).
-        let at = market.depth[j][k].partition_point(|&v| v >= perf);
-        market.depth[j][k].insert(at, perf);
+        let at = market.depth[j][k].partition_point(|&v| v >= play);
+        market.depth[j][k].insert(at, play);
         let (overall, seasons) = (w.people[i].player.overall(), w.people[i].college_seasons);
         let (read, left) = (super::spot_room::read_for(w, &w.people[i], j), super::spot_room::horizon(w, &w.people[i]));
         market.view.join(j, pos, i, overall, seasons, read, left);
