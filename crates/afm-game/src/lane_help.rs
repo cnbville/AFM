@@ -861,7 +861,7 @@ pub(crate) fn why_here(
     // 4. A man from another spot.
     if pa.player.position != pos {
         let at = roster.iter().filter(|&&k| w.people[k].player.position == pos && healthy(k)).count();
-        let n = afm_engine::game::roster::starters(pos);
+        let n = afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters;
         let s = if at < n {
             format!(
                 "Only {at} healthy {} on the roster, so the staff slides him over.",
@@ -982,7 +982,7 @@ pub(crate) fn weak_spots(w: &World, t: TeamRef) -> Vec<(Position, String)> {
         if !w.controls(pos) || !w.seat_depth.iter().any(|(p, _)| *p == pos) {
             continue;
         }
-        let n = afm_engine::game::roster::starters(pos);
+        let n = afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters;
         let starters: Vec<usize> = ids.iter().take(n).filter_map(|&id| idx(id)).collect();
         let bench: Vec<(Read, usize)> = roster
             .iter()

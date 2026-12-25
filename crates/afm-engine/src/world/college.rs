@@ -25,6 +25,7 @@ use super::schedule::{self, Game, GameKind, Played, Site, Tag};
 use super::season::{self, COLLEGE_SPREAD, CoachContext, TeamResult, key_normal, key_uniform, win_chance};
 use super::{Stage, World, division_level, geo, league_rules};
 use crate::calendar::data::{BOWLS, CELEBRATION_BOWL, INDOOR_PROGRAMS, RIVALRIES, et_offset};
+use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::{self, Severe};
 use crate::calendar::{CfbPostseason, Date, Event, Kind, Level as CalLevel, Loudness, Moment};
 use crate::game::{Conditions, GameTeam, Venue, quick_game_in};
@@ -446,7 +447,7 @@ pub(crate) fn projected_strength(w: &World, prog: usize) -> f64 {
     let (mut sum, mut n) = (0.0, 0.0);
     for (pos, mut v) in by_pos {
         v.sort_by(|a, b| b.total_cmp(a));
-        for x in v.into_iter().take(crate::league::depth_slots(pos).starters) {
+        for x in v.into_iter().take(p.installed.places(pos).starters) {
             sum += x;
             n += 1.0;
         }
@@ -691,19 +692,35 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played, Option<Severe>) 
         clamp((usual - wx.temperature - 15.0) / 25.0, 0.0, 1.0) * clamp((45.0 - wx.temperature) / 15.0, 0.0, 1.0)
     });
     let playoff = matches!(g.kind, GameKind::Playoff(_));
-    let venue =
-        Venue { cond, neutral, wear, cold_unused, kickoff: local as f32, indoor, keep: false, year: w.year, playoff };
-    let mut played = Played {
+    // When in the game the rain comes and goes, and the lightning.
+    let sky = if indoor {
+        Sky::default()
+    } else {
+        let level = division_level(home.division.min(w.programs[g.away].division));
+        let (key, hour) = (k as u64, local as f64 + g.kickoff.1 as f64 / 60.0);
+        sky::game_sky(&Slot { seed, key, level, state, code, town: Some(city), date: g.date, hour }, &wx, along)
+    };
+    let venue = Venue {
+        cond,
+        sky,
+        neutral,
+        wear,
+        cold_unused,
+        kickoff: local as f32,
+        indoor,
+        keep: false,
+        year: w.year,
+        playoff,
+    };
+    let played = Played {
         temperature: wx.temperature,
         wind: wx.wind,
         rain: wx.rain,
         snow: wx.snow,
         indoor,
+        delay: sky.delay(),
         ..Played::default()
     };
-    if wx.lightning && !indoor {
-        played.delay = weather::lightning_delay(seed, g.date.0 as u64 * 1009 + k as u64);
-    }
     (venue, played, wx.severe)
 }
 
@@ -792,7 +809,7 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             // Then the best of the rest, only while the position is short.
             rest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.2.cmp(&b.2)));
             for (pos, _, id) in rest {
-                if able[pos.index()] < season::two_deep(pos) {
+                if able[pos.index()] < season::two_deep(pos, prog.installed.places(pos)) {
                     able[pos.index()] += 1;
                 } else {
                     held.push(id);
@@ -1113,6 +1130,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             Some(r) => {
                 let [ha, hb] = r.stats.score;
                 played.score = [ha.max(0) as u32, hb.max(0) as u32];
+                (played.delay, played.finish) = (r.stats.delay(), r.stats.finish());
                 if ha == hb { (seed ^ k as u64) & 1 == 0 } else { ha > hb }
             }
             None => {
@@ -1384,7 +1402,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         // Who has the quarterback's job after a benching.
         if let (Some(r), Some(t)) = (&r, &j.teams) {
             for (side, (prog, team)) in [(home, &t.0), (away, &t.1)].into_iter().enumerate() {
-                let day = super::qb_job::day(&r.stats, side, &team.quarterbacks());
+                let day = super::qb_job::team_day(&r.stats, side, team, crate::player::Level::FBS);
                 super::qb_job::after_game(w, super::stories::TeamKey::College(prog as u32), &day);
             }
         }
@@ -5149,6 +5167,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     setup.playoff = venue.playoff;
     setup.year = venue.year;
     setup.cond = venue.cond;
+    setup.sky = venue.sky;
     setup.neutral = venue.neutral;
     setup.wear = venue.wear;
     setup.cold_unused = venue.cold_unused;

@@ -35,6 +35,24 @@ pub enum Duty {
     Pitch,
 }
 
+/// How an option staff plays it (option offense OP2): the share of its
+/// snaps from the gun or the pistol, and the share it calls out of the
+/// Wing-T's book instead of its own. Army and Air Force play about half
+/// their snaps from the gun, Navy mixes in the Wing-T. Only an option staff
+/// reads it; the typical one, for the tests and the tools, is mostly under
+/// center.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Mix {
+    pub gun: f64,
+    pub wing: f64,
+}
+
+impl Default for Mix {
+    fn default() -> Mix {
+        Mix { gun: 0.2, wing: 0.0 }
+    }
+}
+
 /// A triple option or midline as it runs.
 #[derive(Clone, Debug)]
 pub struct OptionPlay {

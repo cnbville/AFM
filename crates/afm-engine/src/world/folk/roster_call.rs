@@ -660,7 +660,7 @@ pub fn calls_by(
             .filter(|x| matches!(pool, Pool::Nfl) || years_left(w, x.0).is_some())
             .map(|x| (x.0, x.2))
             .collect();
-        let starters = crate::game::roster::starters(pos).max(1);
+        let starters = super::parts::catalogue::places(w, team, pos).starters.max(1);
         let strong = reads.iter().filter(|x| x.2 >= backup).count() >= 2 * starters;
         let thin_room = men.len() <= 2 * starters;
         for &(i, coach, now) in &reads {

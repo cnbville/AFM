@@ -2199,6 +2199,43 @@ Each team against its own copy (9,600 games a level, seeds 41 to 43): games tied
 
 Sizes proposed, not confirmed. `tests/fourth_calls.rs` checks the exact distance, the first quarter against the last, the calls down a field goal with the game ending, and the coach's and the teams' pull.
 
+## Playing for the winning kick (2026-12-24)
+
+Too few close games reached overtime (piece 39 of the last college pass). Measured first on main bccf344f, after the fourth-down, overtime and two-point lanes: 9,600 NFL games and 6,400 FBS games of teams against their own copies, against nflverse 2016-25 and cfbfastR 2018-25. Every size is proposed, not confirmed.
+
+**What was left.** The trailing side's stall was mostly gone. NFL 3-point games at 2:00 reached overtime 15.9% of the time (real 17.5%) and tied ones 26.0% (real 26.0%). What was wrong is how those games ended.
+
+**The cause.** Late in a one-score game neither the call nor the clock read what a field goal does or where the ball is. The pass rate tables hold the down, the distance, the score and the clock, so a tied side called the same on its own 30 and on their 15.
+
+- In range with one to two minutes left, tied or down one or two, real NFL sides run on 79% of first downs. Ours ran on 32% and hurried.
+- So a tied drive that began with one to two minutes left ended in a touchdown 23% of the time (real 3%), with time left to answer it.
+- Real defenses in front by a point stop the clock on them. Ours never did: the timeout table had no row for a defense that leads.
+
+**What it does now**
+
+- The offense's pass rate in the last five minutes, tied or down one score, leans by the need, the time and the spot (`tables::last_drive_pass`). His kicker's own range moves the spot (`Game::kick_reach`). The defense guesses from the same rate.
+- Once a field goal wins and the ball is in range the side plays for the kick (`Game::plays_for_kick`): runs, the carrier in bounds, the clock down to 0:03, a timeout, the kick. Some staffs kneel to center the ball (`last_drive_kneel`).
+- A defense tied or ahead by up to three stops the clock when the offense is in range (`last_drive_timeout`).
+
+The fits are in `data/real-world/last_drive.csv`, the numbers in `docs/reference/how-it-works/play-calling.md`.
+
+| | Before | After | Real |
+|---|---|---|---|
+| NFL 3-point games at 2:00 that reach overtime | 15.9% | 15.8% | 17.5% |
+| NFL tied games at 2:00 | 26.0% | 28.5% | 26.0% |
+| FBS 3-point games at 2:00 | 11.5% | 13.3% | 13.4% |
+| FBS tied games at 2:00 | 29.7% | 33.9% | 36.0% |
+| High school 3-point games at 2:00 | 9.7% | 13.1% | no count |
+| Tied NFL drives begun at 2:00 to 1:00: touchdown | 22.6% | 4.4% | 3.1% |
+| The same: field goal made | 19.7% | 40.9% | 28.9% |
+| Down one or two, the same: touchdown | 14.4% | 9.8% | 2.8% |
+| Tied or down one or two in range, 2:00 to 1:00: runs on first down | 32% | 63% | 79% |
+| Tied field goals kicked with 0:06 or less | 34% | 65% | 52% |
+| NFL points a team game | 25.7 | 25.8 | 22.5 |
+| FBS points a team game | 24.8 | 24.7 | 27.0 |
+
+**What is left.** A tied NFL side that starts with one to two minutes left still gets into range too often: inside the 40 on 52% of drives (real 34%), so it kicks more (41% made, real 29%) and punts less (32%, real 51%). Its drives also start about five yards farther up the field than real ones.
+
 ## The QB's reads and the receivers (scheme-fit lane SF4, items 5, 6 and 25, 2026-11-19)
 
 Design: `docs/design/scheme-fit.md`, items 5, 6 and 25, in Cain's words: Decisions makes a better passer, not just a careful one, keeping the split (Football IQ stays the pre-snap and protection read, Decisions becomes picking the right throw); route running and hands drive a receiver's results ("absolutely, that diversity is pivotal"); and the quarterback feeds his receivers by their receiving. The targets: fewer picks without losing depth, and more points; route running beats zone too; hands decide drops and contested balls at their real size; speed pays deep and after the catch, not in separation; height pays in contested catches and the red zone; who is looked at first reads hands, routes and getting open, each man against his own position's typical starter. Built on lanes SF1 and SF2 and engine gaps items 29 and 30 (main dcdde89), measured again over main 36b6367 (minor bugs 409-412, the play action leftovers, and the recentred 14-year-old habits, which redraw every synthetic roster's flaws), over main 569e61f, which brings engine gaps lane EG2 (ball security: live fumbles, fumbled snaps, strip sacks), over main a7c9bf6, which brings lane EG5 (each level's rule book and the flags), over main 0972bef, which brings lane EG3 (the kicking game), and over main b4c6206, which brings lane EG4 (the end of halves: the Hail Mary, laterals and the clock); every number below is over b4c6206. Merging EG4 in turned up minor bug 423, fixed here after the measuring; the fix moves nothing else (below). It takes SF2's hand-off: the second tight end out-drew the first in 13 personnel. How it works: `docs/reference/how-it-works/match-engine.md` (the first read, the window, the reaction to the throw, the catch point). Every size is Claude's, proposed, not confirmed.
@@ -7178,39 +7215,22 @@ Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Fo
 
 **Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
 
-## Playing for the winning kick (2026-12-24)
+## Weather that changes during a game (2026-12-25)
 
-Too few close games reached overtime (piece 39 of the last college pass). Measured first on main bccf344f, after the fourth-down, overtime and two-point lanes: 9,600 NFL games and 6,400 FBS games of teams against their own copies, against nflverse 2016-25 and cfbfastR 2018-25. Every size is proposed, not confirmed.
+**The cause.** A game's weather was one draw at the kickoff, kept for the whole game (`GameSetup::cond`), and nothing in the engine could change it. Lightning only wrote a number of minutes on a college game's record. "About 55% chance of rain in a 3-hour window" was played as rain on every snap.
 
-**What was left.** The trailing side's stall was mostly gone. NFL 3-point games at 2:00 reached overtime 15.9% of the time (real 17.5%) and tied ones 26.0% (real 26.0%). What was wrong is how those games ended.
+**What was built** (`calendar/sky.rs`; `game/flow.rs`, `sky_turns`, `lightning_delay`, `agree_to_end`; how it works in `docs/reference/how-it-works/match-engine.md`, "Weather that changes during a game"). Every size is proposed, not confirmed.
 
-**The cause.** Late in a one-score game neither the call nor the clock read what a field goal does or where the ball is. The pass rate tables hold the down, the distance, the score and the clock, so a tied side called the same on its own 30 and on their 15.
+**What it measures** (`sky::tests`: 44,928 games a level in 24 states over 24 seasons, September to November):
 
-- In range with one to two minutes left, tied or down one or two, real NFL sides run on 79% of first downs. Ours ran on 32% and hurried.
-- So a tied drive that began with one to two minutes left ended in a touchdown 23% of the time (real 3%), with time left to answer it.
-- Real defenses in front by a point stop the clock on them. Ours never did: the timeout table had no row for a defense that leads.
+| | FBS | High school | NFL | Real |
+|---|---|---|---|---|
+| Games stopped by lightning | 2.0% | 2.1% | 2.1% | 23 a year, mostly college: 1.5% of FBS and FCS games, 2.7% if all were FBS |
+| Under an hour and a half | 57% | 57% | 59% | most |
+| Longest | 330 min | 330 min | 330 min | 348 min |
+| Held before the kickoff | 31% | 38% | 33% | 26% |
+| Not finished that night | 9% | 18% | 0% | 14%, mostly college |
 
-**What it does now**
+Real delays: Holle and Flanagan's count of 136 games changed by lightning in 2010-2015, and their conference poster (about 66 delays during games, 34 late starts, 12 at halftime, 18 never restarted), both read through search results, not in full. The rules: NCAA lightning guideline and rule 3-3-3, NFHS guidelines (October 2024) and rule 3-1-4 as the Ohio and Arizona associations quote it.
 
-- The offense's pass rate in the last five minutes, tied or down one score, leans by the need, the time and the spot (`tables::last_drive_pass`). His kicker's own range moves the spot (`Game::kick_reach`). The defense guesses from the same rate.
-- Once a field goal wins and the ball is in range the side plays for the kick (`Game::plays_for_kick`): runs, the carrier in bounds, the clock down to 0:03, a timeout, the kick. Some staffs kneel to center the ball (`last_drive_kneel`).
-- A defense tied or ahead by up to three stops the clock when the offense is in range (`last_drive_timeout`).
-
-The fits are in `data/real-world/last_drive.csv`, the numbers in `docs/reference/how-it-works/play-calling.md`.
-
-| | Before | After | Real |
-|---|---|---|---|
-| NFL 3-point games at 2:00 that reach overtime | 15.9% | 15.8% | 17.5% |
-| NFL tied games at 2:00 | 26.0% | 28.5% | 26.0% |
-| FBS 3-point games at 2:00 | 11.5% | 13.3% | 13.4% |
-| FBS tied games at 2:00 | 29.7% | 33.9% | 36.0% |
-| High school 3-point games at 2:00 | 9.7% | 13.1% | no count |
-| Tied NFL drives begun at 2:00 to 1:00: touchdown | 22.6% | 4.4% | 3.1% |
-| The same: field goal made | 19.7% | 40.9% | 28.9% |
-| Down one or two, the same: touchdown | 14.4% | 9.8% | 2.8% |
-| Tied or down one or two in range, 2:00 to 1:00: runs on first down | 32% | 63% | 79% |
-| Tied field goals kicked with 0:06 or less | 34% | 65% | 52% |
-| NFL points a team game | 25.7 | 25.8 | 22.5 |
-| FBS points a team game | 24.8 | 24.7 | 27.0 |
-
-**What is left.** A tied NFL side that starts with one to two minutes left still gets into range too often: inside the 40 on 52% of drives (real 34%), so it kicks more (41% made, real 29%) and punts less (32%, real 51%). Its drives also start about five yards farther up the field than real ones.
+**Games whose weather holds play as before.** The turns are drawn from their own keys, and a game without one takes no new path in the engine: weather due after the final whistle leaves every play the same (`tests/game_sky.rs`).
