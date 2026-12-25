@@ -847,10 +847,23 @@ fn side(w: &World, a: &Value, players: &str, picks: &str) -> String {
 
 pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
     let other = club(w, num(a, "team"));
+    // The condition on one of your picks, as the trade itself reads it.
+    let cond = crate::lane_frontoffice::nfl::proposal(w, a).ok().and_then(|p| p.conditional).map_or(
+        String::new(),
+        |(pk, c, pid)| {
+            format!(
+                " Your {} round {} pick moves up a round {} ({}).",
+                pk.year,
+                pk.round,
+                c.words(),
+                name(w, Some(pid))
+            )
+        },
+    );
     said(
         format!("Propose this trade to the {other}?"),
         format!(
-            "If they say yes, it's done today: you give {} and get {}.",
+            "If they say yes, it's done today: you give {} and get {}.{cond}",
             side(w, a, "give_players", "give_picks"),
             side(w, a, "get_players", "get_picks")
         ),
