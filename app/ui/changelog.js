@@ -17,6 +17,14 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1397", date: "25 Dec", title: "Stop autosaves crashing on a Mac",
+    notes: [
+      "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs.",
+      "The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost.",
+      "Autosaves now finish on every Mac.",
+    ],
+  },
+  {
     v: "0.2.1396", date: "25 Dec", title: "Open development",
     notes: [
       "You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.",

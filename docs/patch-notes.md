@@ -8,6 +8,12 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1397 (25 Dec, shipped): stop autosaves crashing on a Mac (PR #1661)
+**TLDR:** Autosaves no longer make macOS show "afm-app quit unexpectedly" on some Macs.
+- The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost. (PR #1661)
+- Autosaves now finish on every Mac. (PR #1661)
+- Look at: play past an autosave and check the sidebar says it saved. (PR #1661)
+
 ## 0.2.1396 (25 Dec, shipped): open development (PR #1483)
 **TLDR:** You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.
 - Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before. (PR #1483)

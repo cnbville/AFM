@@ -8235,6 +8235,18 @@
   "title": "Compare two players in the A/B tool",
   "tldr": ""
  },
+ "1661": {
+  "auto": false,
+  "bullets": [
+   "The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost.",
+   "Autosaves now finish on every Mac."
+  ],
+  "h": "e83750ef5bcd",
+  "look": "play past an autosave and check the sidebar says it saved.",
+  "players": true,
+  "title": "Stop autosaves crashing on a Mac",
+  "tldr": "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs."
+ },
  "318": {
   "auto": true,
   "bullets": [],
