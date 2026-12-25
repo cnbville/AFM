@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1396 (25 Dec, shipped): open development (PR #1483)
+**TLDR:** You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.
+- Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before. (PR #1483)
+- A focus takes one skill from 45 to about 70 in four years. Everything else his job uses grows from practice and games, and his page shows his own hours and what moves them. (PR #1483)
+- His page tells where he comes from, what builds the six skills no drill can teach, and why he stands where he does for the draft. (PR #1483)
+- Production now counts on draft boards in every career, so a record season sends a receiver up the board. The portal and a recruit's stars read the season he really played, too. (PR #1483)
+- A hurt player can use the practice he misses for extra film, and for lifting with the healthy half of his body. (PR #1483)
+- Look at: New career, Your coaching style, then the Overview and Development tabs of one of your receivers. (PR #1483)
+
 ## 0.2.1395 (25 Dec, shipped): high school names change during careers (PR #1526)
 **TLDR:** High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.
 - Every career starts with today's real powers on top. (PR #1526)

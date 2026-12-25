@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1396", date: "25 Dec", title: "Open development",
+    notes: [
+      "You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.",
+      "Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before.",
+      "A focus takes one skill from 45 to about 70 in four years. Everything else his job uses grows from practice and games, and his page shows his own hours and what moves them.",
+      "His page tells where he comes from, what builds the six skills no drill can teach, and why he stands where he does for the draft.",
+      "Production now counts on draft boards in every career, so a record season sends a receiver up the board. The portal and a recruit's stars read the season he really played, too.",
+      "A hurt player can use the practice he misses for extra film, and for lifting with the healthy half of his body.",
+    ],
+  },
+  {
     v: "0.2.1395", date: "25 Dec", title: "High school names change during careers",
     notes: [
       "High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.",
