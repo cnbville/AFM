@@ -247,7 +247,9 @@ pub fn set(w: &mut World, id: u32, by: Date, ask: Ask) -> Result<String, String>
     }
     let day = date_words(by);
     let text = match ends {
-        Ends::Place => format!("{name} has until {day} to take his place. Your class holds it for him until then, and the offer is gone after it."),
+        Ends::Place => format!(
+            "{name} has until {day} to take his place. Your class holds it for him until then, and the offer is gone after it."
+        ),
         Ends::Extra(e) => {
             let what = match (e.back.is_some(), e.promise) {
                 (true, true) => "the bigger number and the promise",
@@ -375,8 +377,7 @@ fn worth(w: &World, i: usize, j: usize, e: &Extra) -> f64 {
         let before = fo::college::money_at(w, i, back);
         rec::appeal(w, i, j, None) - rec::appeal(w, i, j, Some(before))
     });
-    let promise =
-        if e.promise { case::of(&w.people[i], j).map_or(0.0, |c| c.pledge as f64) } else { 0.0 };
+    let promise = if e.promise { case::of(&w.people[i], j).map_or(0.0, |c| c.pledge as f64) } else { 0.0 };
     money + promise
 }
 
@@ -451,9 +452,13 @@ pub(super) fn passed(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str) 
     }
     gone(w, i, x, d, &format!("{why}."), true);
     let text = match x.ends {
-        Ends::Place => format!("{name} let your date of {day} pass: {why}. The offer is gone, and his place is open again."),
+        Ends::Place => {
+            format!("{name} let your date of {day} pass: {why}. The offer is gone, and his place is open again.")
+        }
         Ends::Extra(_) => {
-            format!("{name} let your date of {day} pass: {why}. What you added for it is gone; your offer stands at what it was.")
+            format!(
+                "{name} let your date of {day} pass: {why}. What you added for it is gone; your offer stands at what it was."
+            )
         }
     };
     fo::note(w, text, Some(x.id));
@@ -515,9 +520,8 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
         ),
     };
     let r = fo::offer_read::plain(w, i, j, money, lift).ok_or("He isn't in a race of yours.")?;
-    let extra = matches!(ask, Ask::More { .. }).then(|| {
-        lift + money.map_or(0.0, |m| rec::appeal(w, i, j, Some(m)) - rec::appeal(w, i, j, None))
-    });
+    let extra = matches!(ask, Ask::More { .. })
+        .then(|| lift + money.map_or(0.0, |m| rec::appeal(w, i, j, Some(m)) - rec::appeal(w, i, j, None)));
     let coach = coach_of(w, j).ok_or("You have no college job.")?;
     let push = push_of(&w.people[i], n);
     let q = belief(w, i, j, coach, left.min(9) as u8, 0, extra.is_some());
@@ -570,7 +574,8 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     if push.pride >= 0.008 {
         bad.push("He's proud, and won't like being told when.".to_string());
     }
-    if let Some(k) = r.next.filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == crate::world::Visit::Official)) {
+    if let Some(k) = r.next.filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == crate::world::Visit::Official))
+    {
         bad.push(format!("He hasn't taken his official visit to {} yet.", w.program_name(k)));
     }
     let words = match guess {
@@ -582,8 +587,12 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     }
     .to_string();
     let cost = match n {
-        1 | 2 => Some("A day or two is an ambush: his family and his high school coach will take it badly.".to_string()),
-        3..FAIR_NOTICE => Some("Under a week's notice, his family and his high school coach will take it a little badly.".to_string()),
+        1 | 2 => {
+            Some("A day or two is an ambush: his family and his high school coach will take it badly.".to_string())
+        }
+        3..FAIR_NOTICE => {
+            Some("Under a week's notice, his family and his high school coach will take it a little badly.".to_string())
+        }
         _ => None,
     };
     Ok(Preview { guess, words, good, bad, cost })

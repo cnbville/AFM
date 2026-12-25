@@ -5038,9 +5038,8 @@ fn no_place_beside(
         return None;
     }
     let k = pos.index();
-    no_place(left, pos).or_else(|| {
-        (left.open <= held.all || (held.at[k] > 0 && left.at[k] <= held.at[k])).then_some(NoPlace::Held)
-    })
+    no_place(left, pos)
+        .or_else(|| (left.open <= held.all || (held.at[k] > 0 && left.at[k] <= held.at[k])).then_some(NoPlace::Held))
 }
 
 /// Why a recruit holding your offer has no place in the class today, or
@@ -5058,7 +5057,8 @@ pub fn no_place_for(w: &World, j: usize, id: u32) -> Option<NoPlace> {
 pub fn no_place_words(w: &World, j: usize, id: u32) -> Option<String> {
     let why = no_place_for(w, j, id)?;
     let pos = w.people[super::index_of(w, id)?].player.position;
-    let at = (crate::world::counts::places_left(w, j).open > crate::world::deadlines::yours::held(w, j).all).then_some(pos);
+    let at =
+        (crate::world::counts::places_left(w, j).open > crate::world::deadlines::yours::held(w, j).all).then_some(pos);
     if why == NoPlace::Held
         && let Some((name, day)) = crate::world::deadlines::yours::holder(w, j, at)
     {

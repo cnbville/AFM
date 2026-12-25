@@ -91,83 +91,81 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
     // The last day a date can run to: he signs after it.
     let sign = yours::next_signing(wr, d);
     let lean: Vec<f64> = (0..wr.programs.len()).into_par_iter().map(|j| presses(wr, j)).collect();
-    let mut set: Vec<(usize, f64, Deadline)> = rows
-        .par_iter()
-        .filter_map(|r| {
-            let p = &wr.people[r.person];
-            let id = p.player.id;
-            if p.cal.commit.is_some() || p.cal.signed.is_some() || made_up.contains(&id) {
-                return None;
-            }
-            let coach = coach_of(wr, r.prog)?;
-            let level = level(wr.programs[r.prog].division);
-            if level <= 0.0 || open_on(wr, id, r.prog).is_some() || barred(wr, id, r.prog, d) {
-                return None;
-            }
-            let own = crate::world::scouting::services::decision_day(wr, r.person).unwrap_or(sign);
-            if d.days_to(own) < OWN_DAY {
-                return None;
-            }
-            let other = wr.deadlines.of(id).iter().any(|x| x.open() && x.prog != r.prog);
-            let hosted = p.cal.visits.iter().any(|v| {
-                v.0 == r.prog && v.2 == crate::world::Visit::Official && (0..=21).contains(&v.1.days_to(d))
-            });
-            let base = level
-                * (0.7 * lean[r.prog]).exp()
-                * if hosted { 1.8 } else { 1.0 }
-                * if other { 2.0 } else { 1.0 };
-            let close = r.next.map_or(0.0, |n| (-n.1.max(0.0) / CLOSE).exp());
-            let place = PLACE_WEEK
-                * base
-                * close
-                * match r.left {
-                    0 => 0.0,
-                    1 => 1.0,
-                    2 => 0.5,
-                    _ => 0.15,
+    let mut set: Vec<(usize, f64, Deadline)> =
+        rows.par_iter()
+            .filter_map(|r| {
+                let p = &wr.people[r.person];
+                let id = p.player.id;
+                if p.cal.commit.is_some() || p.cal.signed.is_some() || made_up.contains(&id) {
+                    return None;
                 }
-                * if r.holds { 1.0 } else { 0.4 };
-            let raise = if r.raise { RAISE_WEEK * base * if r.holds { 0.5 } else { 1.0 } } else { 0.0 };
-            let seed = wr.options.seed as u64 ^ (r.prog as u64) << 40 ^ (d.0 as u64) << 16;
-            let u = key_uniform(seed ^ 0x0DA7, id as u64);
-            let ends = if u < raise {
-                Ends::Extra(Extra::default())
-            } else if u < raise + place {
-                Ends::Place
-            } else {
-                return None;
-            };
-            // About a week, most often to the end of a weekend; a hard coach
-            // gives less.
-            let n = 7.0 * (0.5 * key_normal(seed ^ 0x0DA8, id as u64) - 0.2 * lean[r.prog]).exp();
-            let mut by = d.add(n.round().clamp(3.0, 21.0) as i32);
-            if d.days_to(by) >= 5 {
-                by = by.on_or_after(Weekday::Sun);
-            }
-            by = by.min(own.add(-3)).min(sign.add(-2));
-            if d.days_to(by) < 3 {
-                return None;
-            }
-            let x = Deadline {
-                id,
-                prog: r.prog,
-                coach,
-                set: d,
-                by,
-                ends,
-                state: State::Open,
-                answers: answer_day(seed, id, d, by),
-                more: 0,
-                asked: None,
-                stands: false,
-                left: r.left.min(9) as u8,
-                soft: 0.0,
-                known: false,
-                next: r.next.map(|n| wr.people[n.0].player.id),
-            };
-            Some((r.person, u / (raise + place), x))
-        })
-        .collect();
+                let coach = coach_of(wr, r.prog)?;
+                let level = level(wr.programs[r.prog].division);
+                if level <= 0.0 || open_on(wr, id, r.prog).is_some() || barred(wr, id, r.prog, d) {
+                    return None;
+                }
+                let own = crate::world::scouting::services::decision_day(wr, r.person).unwrap_or(sign);
+                if d.days_to(own) < OWN_DAY {
+                    return None;
+                }
+                let other = wr.deadlines.of(id).iter().any(|x| x.open() && x.prog != r.prog);
+                let hosted = p.cal.visits.iter().any(|v| {
+                    v.0 == r.prog && v.2 == crate::world::Visit::Official && (0..=21).contains(&v.1.days_to(d))
+                });
+                let base =
+                    level * (0.7 * lean[r.prog]).exp() * if hosted { 1.8 } else { 1.0 } * if other { 2.0 } else { 1.0 };
+                let close = r.next.map_or(0.0, |n| (-n.1.max(0.0) / CLOSE).exp());
+                let place = PLACE_WEEK
+                    * base
+                    * close
+                    * match r.left {
+                        0 => 0.0,
+                        1 => 1.0,
+                        2 => 0.5,
+                        _ => 0.15,
+                    }
+                    * if r.holds { 1.0 } else { 0.4 };
+                let raise = if r.raise { RAISE_WEEK * base * if r.holds { 0.5 } else { 1.0 } } else { 0.0 };
+                let seed = wr.options.seed as u64 ^ (r.prog as u64) << 40 ^ (d.0 as u64) << 16;
+                let u = key_uniform(seed ^ 0x0DA7, id as u64);
+                let ends = if u < raise {
+                    Ends::Extra(Extra::default())
+                } else if u < raise + place {
+                    Ends::Place
+                } else {
+                    return None;
+                };
+                // About a week, most often to the end of a weekend; a hard coach
+                // gives less.
+                let n = 7.0 * (0.5 * key_normal(seed ^ 0x0DA8, id as u64) - 0.2 * lean[r.prog]).exp();
+                let mut by = d.add(n.round().clamp(3.0, 21.0) as i32);
+                if d.days_to(by) >= 5 {
+                    by = by.on_or_after(Weekday::Sun);
+                }
+                by = by.min(own.add(-3)).min(sign.add(-2));
+                if d.days_to(by) < 3 {
+                    return None;
+                }
+                let x = Deadline {
+                    id,
+                    prog: r.prog,
+                    coach,
+                    set: d,
+                    by,
+                    ends,
+                    state: State::Open,
+                    answers: answer_day(seed, id, d, by),
+                    more: 0,
+                    asked: None,
+                    stands: false,
+                    left: r.left.min(9) as u8,
+                    soft: 0.0,
+                    known: false,
+                    next: r.next.map(|n| wr.people[n.0].player.id),
+                };
+                Some((r.person, u / (raise + place), x))
+            })
+            .collect();
     // The most pressing first: a staff keeps a couple running, one at a spot.
     set.sort_by(|a, b| a.2.prog.cmp(&b.2.prog).then(a.1.total_cmp(&b.1)).then(a.2.id.cmp(&b.2.id)));
     let mut running: std::collections::HashMap<usize, Vec<Option<crate::positions::Position>>> = Default::default();
@@ -278,7 +276,9 @@ pub(super) fn slides(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str) 
     }
     let age = p.row_age();
     p.note(match pick(seed ^ 0x33, x.id, 2) {
-        0 => format!("At {age} {school}'s date of {by} came and went ({why}), and the offer was still there the next day."),
+        0 => format!(
+            "At {age} {school}'s date of {by} came and went ({why}), and the offer was still there the next day."
+        ),
         _ => format!("At {age} he let {school}'s date of {by} pass: {why}. The staff kept him on its board anyway."),
     });
 }

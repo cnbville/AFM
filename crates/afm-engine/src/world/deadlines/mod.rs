@@ -448,7 +448,7 @@ pub(crate) fn belief(w: &World, i: usize, j: usize, coach: u32, left: u8, more: 
 /// the school's own staff would read it (`front_office::college::race_at`),
 /// his bar raised by how long he meant to wait, as on any AI offer
 /// (`recruiting::WAIT_WEEKS`).
-fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
+pub(crate) fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
     let _paid = rec::PaidScope::open(w);
     let race = fo::college::race_at(w, i);
     let mine = race.iter().find(|r| r.0 == x.prog)?.1;
@@ -464,15 +464,7 @@ fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
     Some(weighed(w, i, x, lead, next.map(|n| n.0), bar, extra))
 }
 
-fn weighed(
-    w: &World,
-    i: usize,
-    x: &Deadline,
-    lead: f64,
-    next: Option<usize>,
-    bar: f64,
-    extra: Option<f64>,
-) -> Weighed {
+fn weighed(w: &World, i: usize, x: &Deadline, lead: f64, next: Option<usize>, bar: f64, extra: Option<f64>) -> Weighed {
     let push = push_of(&w.people[i], x.set.days_to(x.by));
     let q = belief(w, i, x.prog, x.coach, x.left, x.more, extra.is_some());
     let alone = next.is_none();
@@ -516,16 +508,15 @@ fn wants_time(w: &World, i: usize, x: &Deadline, r: &Weighed) -> bool {
     let p = &w.people[i];
     let t = &p.player.personality.traits;
     let unseen = r.next.is_some_and(|k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official));
-    let chance = 0.25
-        + match p.family.decider {
+    let chance =
+        0.25 + match p.family.decider {
             Decider::Himself => 0.0,
             Decider::Parent | Decider::Grandparent => 0.2,
             Decider::Handler => 0.1,
-        }
-        + if unseen { 0.15 } else { 0.0 }
-        + if r.lead > 0.0 { 0.1 } else { 0.0 }
-        - 0.01 * (t.ego as f64 - 10.0)
-        - 0.01 * (t.temper as f64 - 10.0);
+        } + if unseen { 0.15 } else { 0.0 }
+            + if r.lead > 0.0 { 0.1 } else { 0.0 }
+            - 0.01 * (t.ego as f64 - 10.0)
+            - 0.01 * (t.temper as f64 - 10.0);
     key_uniform(seed_of(w, x) ^ 0xA5C, x.id as u64) < chance
 }
 
@@ -659,7 +650,14 @@ pub(crate) fn evening(w: &mut World, d: Date) {
         let Some(k) = w.deadlines.at(x.id, x.prog, Deadline::open) else { continue };
         let yours = mine == Some(x.prog);
         match what {
-            Tonight::Void => w.deadlines.dates[k].state = State::Off(d),
+            // He signed first, or the word went with the coach who gave it.
+            Tonight::Void => {
+                w.deadlines.dates[k].state = match w.people[i].cal.signed.map(|s| s.program) {
+                    Some(j) if j == x.prog => State::Yes(d),
+                    Some(_) => State::Elsewhere(d),
+                    None => State::Off(d),
+                }
+            }
             Tonight::Yes if yours => {
                 yours::says_yes(w, &x, d);
             }
@@ -746,7 +744,9 @@ fn gone(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str, kept: bool) {
         let text = match line {
             0 => format!("{school} moves on from {stars}-star {pos} {name}: its date passed without his word."),
             1 => format!("{stars}-star {pos} {name} lets {school}'s deadline pass, and the offer is gone."),
-            _ => format!("No answer from {stars}-star {pos} {name} by {by}, so {school} takes its offer off the table."),
+            _ => {
+                format!("No answer from {stars}-star {pos} {name} by {by}, so {school} takes its offer off the table.")
+            }
         };
         w.calendar.post(
             Event::new(d, Level::Recruiting, Kind::Commitment, Loudness::Small, text)
@@ -777,8 +777,10 @@ pub(crate) fn why_not(w: &World, i: usize, r: &Weighed) -> String {
             _ => format!("he wasn't giving up on {other}"),
         };
     }
-    let unseen =
-        r.next.filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official)).map(|k| w.program_name(k));
+    let unseen = r
+        .next
+        .filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official))
+        .map(|k| w.program_name(k));
     let parts = [
         (r.push.family / 0.012, 0),
         (r.push.pride / 0.016, 1),
@@ -789,11 +791,20 @@ pub(crate) fn why_not(w: &World, i: usize, r: &Weighed) -> String {
     ];
     let top = parts.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map_or(5, |x| x.1);
     match top {
-        0 if p.family.decider == Decider::Handler => {
-            say(&["the man who speaks for him wasn't done shopping him", "his handler wanted to hear every other school"])
-        }
-        0 => say(&["his family wanted more time", "his family wouldn't be rushed", "they weren't ready to decide at home"]),
-        1 => say(&["he wouldn't be told when to decide", "he took the date as an insult", "nobody sets his clock for him"]),
+        0 if p.family.decider == Decider::Handler => say(&[
+            "the man who speaks for him wasn't done shopping him",
+            "his handler wanted to hear every other school",
+        ]),
+        0 => say(&[
+            "his family wanted more time",
+            "his family wouldn't be rushed",
+            "they weren't ready to decide at home",
+        ]),
+        1 => say(&[
+            "he wouldn't be told when to decide",
+            "he took the date as an insult",
+            "nobody sets his clock for him",
+        ]),
         2 => say(&["it came too fast for him", "a few days weren't enough for him"]),
         3 => say(&["he never believed the place would be gone", "he thought they were bluffing"]),
         4 => {

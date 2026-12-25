@@ -50,6 +50,7 @@ mod craft_work;
 mod crowd;
 mod database_sweep;
 mod dating;
+mod deadlines;
 mod deal_leverage;
 mod decide;
 mod depth;
