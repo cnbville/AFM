@@ -1,6 +1,6 @@
 # Open development (Gen 2): how it works today
 
-Written with the lane that built it, over main at d10054bca on 2026-12-25.
+Written with the lane that built it, over main at 27a0c32ab on 2026-12-25.
 
 Cain's Gen 2 player development. A choice at the start of a career, off by default. Cain's growth decisions of 2026-12-24 (what a year teaches, why two players grow apart), the design and its evidence: `docs/design/gen-2-decisions.md` and `docs/design/gen-2/`. Everything a standard career does is on [development.md](development.md), [progression.md](progression.md) and [training.md](training.md).
 
