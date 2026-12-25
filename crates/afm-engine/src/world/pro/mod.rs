@@ -25,9 +25,11 @@ pub mod other;
 pub mod owners;
 pub(crate) mod passed_over;
 pub mod pay;
+pub mod playoff_pay;
 pub mod release;
 pub mod role;
 pub mod roles;
+pub mod scout_year;
 pub mod scouts;
 pub mod squad;
 pub mod trades;
@@ -75,8 +77,11 @@ pub struct ProSeason {
     /// inactive) or on reserve, as the CBA counts an accrued season.
     #[serde(default)]
     pub full_pay_weeks: u32,
-    /// Cash paid this league year.
+    /// Cash paid this league year, the playoffs' included.
     pub pay: f64,
+    /// The league's playoff money inside `pay` (`playoff_pay`).
+    #[serde(default, skip_serializing_if = "no_money")]
+    pub postseason: f32,
     pub pro_bowl: bool,
     /// 1 first team, 2 second team.
     pub all_pro: u8,
@@ -102,6 +107,10 @@ pub struct ProSeason {
     /// for a row from before, which never counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field_starts: Option<u32>,
+}
+
+fn no_money(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl ProSeason {
@@ -354,9 +363,13 @@ pub struct Club {
     pub team_mood: f32,
     pub captains: Vec<usize>,
     /// Section 7: its personnel department and its file on each draft
-    /// prospect (by player id), kept from the fall to the undrafted rush.
+    /// prospect (by player id), kept from the spring meetings to the
+    /// undrafted rush, longer for a man who goes back to school.
     pub scouts: Vec<scouts::Scout>,
     pub files: std::collections::HashMap<u32, Vec<scouts::Look>>,
+    /// Scouts who have left and whose looks its files still hold.
+    #[serde(default)]
+    pub former: Vec<scouts::Scout>,
     /// Everyone on its books: roster, practice squad and reserve lists.
     pub roster: Vec<usize>,
     /// The depth chart at each position, best first (the active roster).
@@ -381,6 +394,10 @@ pub struct Club {
     /// Guaranteed salary and termination pay still owed to men it let go.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub owes: Vec<pay::Owed>,
+    /// Games each man (by player id) has been on its active or inactive
+    /// list this season, for the playoffs' pay (`playoff_pay`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listed: Vec<(u32, u8)>,
 }
 
 /// Why a team carries dead money.
@@ -474,6 +491,15 @@ pub fn voids_ahead(w: &World, t: usize) -> f64 {
 }
 
 impl Club {
+    /// The scout a look in its files names by `who`: a place in the
+    /// department, or one of the men who have left (`scouts::FORMER`).
+    pub fn scout(&self, who: u8) -> Option<&scouts::Scout> {
+        match who.checked_sub(scouts::FORMER) {
+            None => self.scouts.get(who as usize),
+            Some(k) => self.former.get(k as usize),
+        }
+    }
+
     pub fn dead_in(&self, year: i32) -> f64 {
         self.dead.iter().filter(|d| d.year == year).map(|d| d.amount).sum()
     }
@@ -704,6 +730,16 @@ pub(crate) fn roster_limit(w: &World, d: Date) -> usize {
 /// Without it a club planned its February cuts on books $50-80M lighter
 /// than the ones it opened March with.
 pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
+    payroll_after(w, t, year, &[], &[])
+}
+
+/// A team's cap charges in a league year with the players `out` (people
+/// indices) gone and contracts with the cap hits `inn` come in, read on the
+/// same rule of 51 as `payroll` (the trade screen's books, NFL-003: while
+/// only the 51 biggest count, a man who comes in may push another off the
+/// count, so the room after a trade isn't the room less his hit). The dead
+/// money a trade leaves is the caller's.
+pub fn payroll_after(w: &World, t: usize, year: i32, out: &[usize], inn: &[f64]) -> f64 {
     // The offseason rule of 51 (real): until the first game only a team's
     // 51 biggest cap hits count. A stack buffer: this runs for every offer.
     let top51 = only_51_count(w, year);
@@ -711,7 +747,17 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
     let mut n = 0;
     let mut all = 0.0;
     let mut voided = 0.0;
+    for &hit in inn {
+        all += hit;
+        if n < buf.len() {
+            buf[n] = hit;
+            n += 1;
+        }
+    }
     for &i in &w.clubs[t].roster {
+        if out.contains(&i) {
+            continue;
+        }
         if let Some(c) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref())
             && c.team == t
         {
@@ -926,6 +972,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,
@@ -1699,6 +1746,7 @@ pub(crate) fn league_year(w: &mut World, d: Date) {
         c.installed = inst;
         c.film.fade(if new_coach { 0.1 } else { 0.3 });
         c.ir_used = 0;
+        c.listed.clear();
     }
     // The reserve lists end with the season (trial 8 finding 1: a healed
     // player whose team had no returns left sat on reserve for years). A

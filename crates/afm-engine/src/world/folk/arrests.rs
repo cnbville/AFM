@@ -29,6 +29,14 @@
 //! moment of yours, so a holiday comes back for it. AI programs' rulings
 //! don't change.
 //!
+//! An indefinite suspension ends the way a real one does: when you say so,
+//! or on his court day. `reinstate` takes him back while the case still
+//! runs (the Rules tab), the way coaches do once a man has sat long enough.
+//! It is a ruling of its own: the games he sat are what the room weighs, and
+//! the court day counts them. Until 2026-12-25 the suspension's own words
+//! promised it and nothing could do it. The same words at the podium
+//! (`press.rs`) are the same ruling now (`said_out`).
+//!
 //! Sizes are Claude's (proposed, not confirmed).
 
 use super::rules::{self, Over, Response};
@@ -52,6 +60,14 @@ pub const CLEARED_RELIEF: f32 = 0.06;
 /// The room's trust when a man you dismissed over a charge is cleared: they
 /// saw you move first (each teammate).
 pub const ROOM_WRONG_DISMISS: f32 = -0.01;
+/// How the `folk.out` row of an indefinite suspension begins.
+pub const INDEFINITELY: &str = "suspended indefinitely";
+/// A man taken back before his court day: relief (mood), as a cleared man's.
+pub const BACK_RELIEF: f32 = 0.06;
+/// The room's trust when a man you suspended indefinitely is back well short
+/// of what the charge calls for: what the suspension had earned (0.006 each,
+/// `rules::carry_out`) and the cost of a soft ruling (0.004).
+pub const ROOM_SOFT_RETURN: f32 = -0.01;
 /// The `folk.out` row of a man your staff holds for your ruling (J19). Its
 /// day is the hold's first day plus `INDEFINITE_DAYS`: the hold lasts
 /// until you rule, his case is settled or he leaves.
@@ -70,7 +86,9 @@ pub struct ArrestRuling {
     pub star: bool,
     /// On the court day (else the morning after the arrest).
     pub court: bool,
-    /// Games he sat while your staff held him for this ruling (J19).
+    /// Games he had sat for this case by the time of the ruling: while your
+    /// staff held him for it (J19), or suspended until you took him back
+    /// (`Response::Reinstate`).
     #[serde(default)]
     pub held: u8,
 }
@@ -256,6 +274,167 @@ fn lift(w: &mut World, id: u32) {
     w.folk.leaving.sat.retain(|x| !(x.id == id && x.until == Some(until)));
 }
 
+/// Ends an indefinite suspension: its row in `out` and in the leaver's file.
+fn end_indefinite(w: &mut World, id: u32) {
+    let ends: Vec<Date> =
+        w.folk.out.iter().filter(|x| x.0 == id && x.2.starts_with(INDEFINITELY)).map(|x| x.1).collect();
+    w.folk.out.retain(|x| !(x.0 == id && x.2.starts_with(INDEFINITELY)));
+    w.folk.leaving.sat.retain(|x| !(x.id == id && x.until.is_some_and(|d| ends.contains(&d))));
+}
+
+/// Whether he sits by an indefinite suspension of yours today.
+pub fn indefinite(w: &World, id: u32) -> bool {
+    w.folk.out.iter().any(|x| x.0 == id && x.1 >= w.today && x.2.starts_with(INDEFINITELY))
+}
+
+/// What ends a `folk.out` row that has no last day (its date is only a
+/// ceiling, `INDEFINITE_DAYS`): your ruling, or your word and his court day.
+/// None for a sit that ends on its date.
+pub fn open_ended(w: &World, why: &str) -> Option<&'static str> {
+    let yours = Team::run(w).is_some();
+    if why == HELD {
+        Some("until you rule on his arrest")
+    } else if !why.starts_with(INDEFINITELY) {
+        None
+    } else if yours {
+        Some("until you reinstate him or his case is settled")
+    } else {
+        Some("until his head coach reinstates him or his case is settled")
+    }
+}
+
+/// A ruling on an arrest goes on file (the newest 120).
+pub(crate) fn keep(w: &mut World, r: ArrestRuling) {
+    let v = &mut w.folk.rules.arrests;
+    v.push(r);
+    if v.len() > 120 {
+        v.remove(0);
+    }
+}
+
+/// His police case while it runs.
+fn running(w: &World, id: u32) -> Option<super::courts::Case> {
+    use super::courts::Step;
+    let open = |c: &&super::courts::Case| c.id == id && matches!(c.step, Step::Arrest | Step::Charged | Step::Court);
+    w.folk.courts.open.iter().find(open).cloned()
+}
+
+/// What taking him back today comes to, for the question before it.
+#[derive(Clone, Debug)]
+pub struct Return {
+    /// Games he has sat for his case (none when no case of his is running).
+    pub sat: Option<i32>,
+    /// What the charge usually costs, and how his games sit against it
+    /// (none when no case of his is running).
+    pub weighed: Option<String>,
+}
+
+/// Whether you can take him back today, and what it comes to: a man of
+/// yours you suspended indefinitely whose court day isn't waiting for you.
+pub fn can_return(w: &World, id: u32) -> Result<Return, String> {
+    let team = Team::to_run(w, "Team discipline")?;
+    let i = super::person(w, id).filter(|i| team.roster(w).contains(i)).ok_or("He's not on your team.")?;
+    if !indefinite(w, id) {
+        return Err("He isn't suspended indefinitely.".into());
+    }
+    if w.folk.scenes.iter().any(|s| s.kind == Kind::Discipline && s.b == COURT && !s.done && s.a == id as u64) {
+        return Err("His case is over: rule on it in his court day meeting.".into());
+    }
+    let Some(c) = running(w, id) else { return Ok(Return { sat: None, weighed: None }) };
+    let (level, again) = (team.level(), again(w, i, c.opened));
+    let sat = served(w, team, id, last_ruling(w, id, c.opened));
+    let gap = games_sev(sat) - due(level, &c.what, again);
+    Ok(Return { sat: Some(sat), weighed: Some(format!("{} {}", usual(level, &c.what, again), rules::fit_words(gap))) })
+}
+
+/// You take back a man you suspended indefinitely, while his case still
+/// runs. He plays again from today; his court day still comes to you and
+/// counts the games he sat. The room weighs what it came to: far fewer games
+/// than the charge calls for reads as soft, and so does a star back sooner
+/// than a backup was.
+pub fn reinstate(w: &mut World, id: u32) -> Result<String, String> {
+    let back = can_return(w, id)?;
+    let team = Team::to_run(w, "Team discipline")?;
+    let i = super::person(w, id).ok_or("He's not on your team.")?;
+    let name = w.people[i].name.clone();
+    let games = match back.sat {
+        Some(x) if x > 0 => format!(" after {}", crate::world::news::count(x as u32, "game")),
+        Some(_) => " without missing a game".to_string(),
+        None => String::new(),
+    };
+    let sat = back.sat.unwrap_or(0);
+    let ruled = running(w, id)
+        .and_then(|c| last_ruling(w, id, c.opened).filter(|r| r.response == Response::Indefinite).map(|_| c));
+    end_indefinite(w, id);
+    talks::mood_event(w, id, Reason::Discipline, BACK_RELIEF);
+    let mut said = format!("{name} is reinstated{games}.");
+    if let Some(c) = ruled {
+        let star = rules::is_star(w, i);
+        let held = sat.clamp(0, u8::MAX as i32) as u8;
+        let sev = games_sev(sat);
+        let soft = sev - due(team.level(), &c.what, again(w, i, c.opened)) < -1;
+        let over = Over::Arrest { charge: c.what.clone(), case: c.opened, court: false, held };
+        let uneven = rules::uneven(w, &over, id, star, sev);
+        let room = match uneven {
+            0 if soft => ROOM_SOFT_RETURN,
+            0 => 0.0,
+            n => -0.015 * n.min(3) as f32,
+        };
+        for j in team.roster(w) {
+            if j != i {
+                w.people[j].trust = (w.people[j].trust + room).clamp(0.0, 1.0);
+            }
+        }
+        if uneven > 0 {
+            said.push_str(" The room noticed you didn't treat it the way you treated the last one.");
+        } else if soft {
+            said.push_str(" The room noticed how soon he was back.");
+        }
+        let date = w.today;
+        let response = Response::Reinstate;
+        keep(w, ArrestRuling { id, case: c.opened, charge: c.what, response, date, star, court: false, held });
+    }
+    let why = crate::world::storylines::decided::Why::Arrest;
+    if !crate::world::storylines::decided::ruled(w, team, id, Response::Reinstate, why, None) {
+        let text = format!("{name} is reinstated{games}, with his case still open.");
+        super::post_mine(w, w.today, crate::calendar::Loudness::Small, false, "people: discipline", &text);
+    }
+    super::note(w, "rules", "You".into(), said.clone(), None);
+    Ok(said)
+}
+
+/// You told the press he is suspended indefinitely (`press.rs`): that is
+/// your ruling on his arrest, so it goes on file as one, takes the place of
+/// a lighter one, and lasts until you take him back or his court day. The
+/// arrest meeting, if you never got to it, closes. The games he has already
+/// sat still count.
+pub(crate) fn said_out(w: &mut World, team: Team, id: u32) {
+    let (Some(c), Some(i)) = (running(w, id), super::person(w, id)) else { return };
+    let held = served(w, team, id, last_ruling(w, id, c.opened)).clamp(0, u8::MAX as i32) as u8;
+    let open: Vec<u32> = w
+        .folk
+        .scenes
+        .iter()
+        .filter(|s| interim(s) && !s.done && s.a == id as u64 && s.c == c.opened.0 as i64)
+        .map(|s| s.id)
+        .collect();
+    for sid in open {
+        super::scene::leave(w, sid, |_, s| s.outcome.push("You ruled on it in front of the press.".into()));
+    }
+    rules::out_indefinitely(w, id, Some(team), &c.what);
+    let (star, date) = (rules::is_star(w, i), w.today);
+    let response = Response::Indefinite;
+    keep(w, ArrestRuling { id, case: c.opened, charge: c.what, response, date, star, court: false, held });
+    crate::world::storylines::decided::ruled(
+        w,
+        team,
+        id,
+        response,
+        crate::world::storylines::decided::Why::Arrest,
+        None,
+    );
+}
+
 /// The clock swept past an arrest meeting you didn't hold (J19): you are
 /// away. Your staff holds him out of games and rules nothing;
 /// the meeting waits for you. The hold goes in his stories (J3) and your
@@ -391,8 +570,9 @@ fn games_since(w: &World, team: Team, d: Date) -> i32 {
 
 /// Games he has already sat for this case: a game or a suspension served,
 /// or every game since an indefinite suspension.
-/// With the games he sat while held for your ruling (J19); with no ruling
-/// yet, the games of the hold so far.
+/// With the games he sat while held for your ruling (J19); a man you took
+/// back has sat what he had by then; with no ruling yet, the games of the
+/// hold so far.
 fn served(w: &World, team: Team, id: u32, r: Option<&ArrestRuling>) -> i32 {
     let held = r.map_or(0, |r| r.held as i32);
     match r.map(|r| (r.response, r.date)) {
@@ -457,8 +637,14 @@ fn arrest_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::co
     });
     // The precedent: how you ruled on the last arrest, in this room (one
     // at an earlier job was that room's, `job::this_job`).
-    if let Some(r) =
-        w.folk.rules.arrests.iter().rev().find(|r| !r.court && r.id != c.id && super::job::this_job(w, r.date)).cloned()
+    if let Some(r) = w
+        .folk
+        .rules
+        .arrests
+        .iter()
+        .rev()
+        .find(|r| !r.court && r.response != Response::Reinstate && r.id != c.id && super::job::this_job(w, r.date))
+        .cloned()
     {
         let who = super::person(w, r.id).map_or_else(|| "a player".into(), |j| player_link(w, j));
         s.narrate(format!("When {who} was arrested ({}), you had him {}.", r.charge, r.response.words(level)));
@@ -579,7 +765,7 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
     // Held for your ruling while you were away, and never ruled on (J19):
     // out the same as an indefinite suspension.
     let held = if ruled.is_none() { held_since(w, c.id) } else { None };
-    let out_now = held.is_some() || w.folk.out.iter().any(|x| x.0 == c.id && x.2.starts_with("suspended indefinitely"));
+    let out_now = held.is_some() || indefinite(w, c.id);
     let kept_out = out_now && (held.is_some() || ruled.as_ref().is_some_and(|r| r.response == Response::Indefinite));
     let since = |n: i32| {
         if n > 0 {
@@ -598,6 +784,11 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
             "You suspended him indefinitely on {}. {}",
             ruled.as_ref().map_or(String::new(), |r| date_text(r.date)),
             since(served)
+        ),
+        Some((Response::Reinstate, h)) => format!(
+            "You suspended him indefinitely and took him back on {}. He sat {}, then played while it ran.",
+            ruled.as_ref().map_or(String::new(), |r| date_text(r.date)),
+            if h > 0 { crate::world::news::count(h, "game") } else { "no games".into() }
         ),
         Some((Response::Wait, h)) if h > 0 => format!(
             "He sat {} while held for your ruling, then played while it ran.",
@@ -712,7 +903,7 @@ fn rule(w: &mut World, s: &mut Scene, resp: Response, staff: bool) {
         let left = if out.guilty() { due_games(&c.what, again) - served } else { -served };
         // The indefinite suspension, or the hold for your ruling (J19), ends
         // here, whatever comes next.
-        w.folk.out.retain(|x| !(x.0 == id && x.2.starts_with("suspended indefinitely")));
+        end_indefinite(w, id);
         lift(w, id);
         if !out.guilty() && resp == Response::Wait {
             talks::mood_event(w, id, Reason::Discipline, CLEARED_RELIEF);

@@ -7,6 +7,7 @@ use super::legacy::seat;
 use crate::calendar::Date;
 use crate::game::stats::GameStats;
 use crate::world::World;
+use crate::world::data::Division;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::folk::{Team, facts, standing};
@@ -379,4 +380,36 @@ fn the_board_holds_every_group_and_its_next_verdict() {
         assert!(open.filter_map(|r| r.day).all(|d| d >= n.day || d < w.today), "the nearest: {n:?}");
     }
     let _ = team;
+}
+
+#[test]
+fn the_grades_goal_reads_your_level_and_leaves_sitting_transfers_out() {
+    let mut w = seat("scholarship");
+    let team = Team::seat(&w).expect("your team");
+    let (_, p) = team.parts();
+    let roster = team.roster(&w);
+    for &i in &roster {
+        w.people[i].cal.academic_sit = false;
+        w.people[i].cal.fall_ineligible = false;
+        w.people[i].cal.hs_grade_out = 0;
+    }
+    // One more than a typical team your level and size has: more of the
+    // roster at a junior college than at an FBS school.
+    let most = standing::grades_most(&w, team);
+    assert_eq!(most, (0.026 * roster.len() as f64).round() as u32 + 1);
+    w.programs[p].division = Division::JUCO;
+    assert!(standing::grades_most(&w, team) > most, "{} men", roster.len());
+    w.programs[p].division = Division::FBS;
+    // A transfer sitting out his year is no grades case.
+    w.people[roster[0]].cal.academic_sit = true;
+    w.people[roster[0]].cal.sitting_transfer = true;
+    assert_eq!(standing::ruled_out_for_grades(&w, team), 0);
+    // The goal holds at its mark and is missed one past it.
+    for &i in &roster[1..=most as usize] {
+        w.people[i].cal.fall_ineligible = true;
+    }
+    let year = w.year;
+    assert!(standing::of(&w, team, GoalKind::Grades, year).pass, "{most} at most");
+    w.people[roster[most as usize + 1]].cal.academic_sit = true;
+    assert!(!standing::of(&w, team, GoalKind::Grades, year).pass, "one past {most}");
 }

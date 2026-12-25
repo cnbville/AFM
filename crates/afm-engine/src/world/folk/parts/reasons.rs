@@ -79,7 +79,13 @@ pub fn conduct(w: &World, i: usize, from: Date, to: Date) -> Vec<Did> {
             words: format!("a team rule broken on {}", date_text(r.date)),
         });
     }
+    // Once a case, however often you ruled on it.
+    let mut cases = Vec::new();
     for a in w.folk.rules.arrests.iter().filter(|a| a.id == id && within(a.case)) {
+        if cases.contains(&a.case) {
+            continue;
+        }
+        cases.push(a.case);
         v.push(Did {
             date: a.case,
             strength: 0.9,

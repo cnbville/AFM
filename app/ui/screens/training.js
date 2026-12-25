@@ -1268,7 +1268,7 @@ async function squadDraft(x) {
   x.draft = { committee: adv.committee, limit: adv.limit, sent: adv.sent, deadline: o.deadline };
   x.rows = x.rows.map((r) => {
     const d = out.get(r.id) || {}, j = jr.get(r.id);
-    return { ...r, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, advisory: d.advisory || (j && j.grade) || null, invites: d.invites || [], junior: !!j, sent: !!(j && j.sent), talk: j ? j.talk : null };
+    return { ...r, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", advisory: d.advisory || (j && j.grade) || null, invites: d.invites || [], junior: !!j, sent: !!(j && j.sent), talk: j ? j.talk : null };
   });
   // Declared, drafted and undrafted players have left the roster: the
   // outlook still lists them, after the squad.
@@ -1277,7 +1277,7 @@ async function squadDraft(x) {
   const unit = (p) => (/^(K|P|LS)$/.test(p) ? "ST" : /^(QB|RB|WR|TE|OT|IOL)$/.test(p) ? "OFF" : "DEF");
   for (const d of o.rows) {
     if (have.has(d.id)) continue;
-    x.rows.push({ id: d.id, name: d.name, pos: d.pos, class: d.class || "", group: unit(d.pos), ovr: d.read, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, advisory: d.advisory || null, invites: d.invites || [], junior: false, sent: false, talk: null });
+    x.rows.push({ id: d.id, name: d.name, pos: d.pos, class: d.class || "", group: unit(d.pos), ovr: d.read, d_status: d.status || "", d_group: d.group ?? 9, outlook: d.outlook || "", scouts: d.scouts || null, public: d.public || null, medical: d.medical || "", advisory: d.advisory || null, invites: d.invites || [], junior: false, sent: false, talk: null });
   }
 }
 function squadCalls(r, x) {
@@ -1327,7 +1327,7 @@ function squadCols(view, x) {
     Draft: x.draft
       ? [name, pos, cls,
           { k: "d_status", t: "Draft status", l: true, v: (r) => r.d_group, f: (r) => (r.d_status ? esc(r.d_status) : '<span class="muted">Not eligible yet</span>') },
-          { k: "outlook", t: "Outlook", l: true, tip: "Where he'd go, in the committee's or the scouts' words", f: (r) => (r.outlook ? `<b class="${/Round 1/.test(r.outlook) ? "gold" : ""}">${esc(r.outlook)}</b>` : '<span class="muted">-</span>') },
+          { k: "outlook", t: "Outlook", l: true, tip: "Where he'd go, in the committee's or the scouts' words", f: (r) => (r.outlook ? `<b class="${/Round 1/.test(r.outlook) ? "gold" : ""}">${esc(r.outlook)}</b>${r.medical ? ` <small class="muted" title="${esc(r.medical)}">Medical worry</small>` : ""}` : '<span class="muted">-</span>') },
           { k: "scouts", t: "NFL scouts", l: true, tip: "What the NFL scouts who came through say", f: (r) => (r.scouts ? esc(r.scouts) : '<span class="muted">-</span>') },
           { k: "advisory", t: "Advisory", l: true, tip: "The NFL's advisory committee grade, sent to your school", f: (r) => (r.advisory ? `<b>${esc(r.advisory)}</b>` : '<span class="muted">-</span>') },
           { k: "invites", t: "Invites", l: true, wrap: true, tip: "All-star games and the combine", v: (r) => r.invites.join(", "), f: (r) => (r.invites.length ? r.invites.map((i) => `<span class="tag ${/^Turned/.test(i) ? "soft" : "gold"}">${esc(i)}</span>`).join(" ") : '<span class="muted">-</span>') },
@@ -1810,7 +1810,8 @@ document.addEventListener("change", async (ev) => {
         const bits = (pl.extra.film ? 1 : 0) | (pl.extra.work ? 2 : 0) | (pl.extra.lift ? 4 : 0);
         args.extra = el.checked ? bits | Number(d.bit) : bits & ~Number(d.bit);
       }
-      if (await trDo("practice_plan", args, "Plan saved.")) trRedraw();
+      // A No to a move that breaks your word puts the menu back.
+      if ((await trDo("practice_plan", args, "Plan saved.")) || d.f === "moving") trRedraw();
       break;
     }
     case "tr-lean": await trDo("plans_set", { lean: Number(el.value) / 100 }, "The lean is set."); trRedraw(); break;
