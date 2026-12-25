@@ -91,7 +91,8 @@ fn the_clubs_trades_are_read_on_the_rule_of_51() {
         .copied()
         .filter(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::Roster))
         .max_by(|&a, &b| {
-            let cost = |i: usize| trades::trade_cost(&w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), d);
+            let cost =
+                |i: usize| trades::trade_cost(&w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), d);
             cost(a).buyer.total_cmp(&cost(b).buyer)
         })
         .unwrap();

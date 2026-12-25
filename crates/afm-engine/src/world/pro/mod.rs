@@ -1676,8 +1676,6 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 super::clock::timed("pro sheets", || market::offer_sheets(w, d));
                 changed = true;
             }
-            // The league's check, from the first evening of the league year.
-            changed |= market::under_the_cap(w, d);
         }
         hour::SHOW => {
             // The Hall of Fame class is named the Saturday before the Super Bowl,
@@ -1690,6 +1688,9 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         hour::OVERNIGHT => {
             // Off-field trouble lands overnight (section 6).
             super::clock::timed("pro trouble", || super::people::pro_arrests_day(w, d));
+            // The league's books at the end of the day, after the market, the
+            // draft's last pick and the cutdown's signings.
+            changed |= market::under_the_cap(w, d);
         }
         hour::NIGHT => {
             // The preseason's games, at night.

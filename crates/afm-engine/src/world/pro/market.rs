@@ -2815,7 +2815,7 @@ pub(crate) fn cap_moves(w: &mut World, d: Date, before_league_year: bool) {
             let over = -super::cap_room(w, t, year);
             if over > 0.0 && money::capped(year) {
                 let text = format!(
-                    "You are {} over the cap. Every club must be under it when the league year opens on {}. Whatever is still missing that evening your cap manager finds for you: restructures first, then cuts.",
+                    "You are {} over the cap. Every club must be under it when the league year opens on {}. Whatever is still missing that night your cap manager finds for you: restructures first, then cuts.",
                     fo::dollars(over),
                     crate::calendar::date_words(w.dates.league_year.date),
                 );
@@ -2831,7 +2831,7 @@ pub(crate) fn cap_moves(w: &mut World, d: Date, before_league_year: bool) {
 /// year (real: no club may be over it for a day). What a club decides it has
 /// checked against its room; what it can't choose the day of, a man who
 /// retires on it or its draft class signing, can still put it over, and then
-/// it finds the room the same day, as on opening day: any deal turned into a
+/// it finds the room the same night, as on opening day: any deal turned into a
 /// bonus, then cuts. Your club too, by your cap manager, since the league
 /// won't wait; only sandbox mode's switch lifts it. From the first game
 /// `cap_moves` and the season's own moves keep it.

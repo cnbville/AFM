@@ -2,7 +2,9 @@
 //! on the days that matter from the tag window to opening day, how the
 //! clubs stand under the cap and on places, and which good men have no
 //! club and why; then what each stretch between them signed, who starts
-//! week 1 on a minimum deal, and what each club spent of the cap.
+//! week 1 on a minimum deal, and what each club spent of the cap; every
+//! club over the cap on any day between the league year and the Super Bowl
+//! with what put it there; and each year's moves that read the cap.
 //! Real, for reading it: the most room after the 2026 draft was 21% of the
 //! cap (Tennessee), the least nothing (Chicago); a club must spend 89 to
 //! 90% of its caps in cash over each bucket of years.
@@ -94,7 +96,21 @@ fn main() {
         caps.day(&w);
     }
     caps.total();
+    moves(&w);
     println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Each of the last years' moves that read the cap: deals, extensions, what
+/// the clubs did for room, and trades.
+fn moves(w: &World) {
+    println!("a year's moves: signed | re-signed | tags | extensions (rookies) | restructures | cap cuts | trades");
+    for m in w.market.years.iter().rev().take(4).rev() {
+        let ext = (m.extensions, m.rookie_extensions);
+        println!(
+            "  {}: {} | {} | {} | {} ({}) | {} | {} | {}",
+            m.year, m.signed_new, m.resigned, m.tags, ext.0, ext.1, m.restructures, m.cap_cuts, m.trades
+        );
+    }
 }
 
 /// Every opening day the world has kept: payroll over the cap with its
@@ -151,8 +167,14 @@ impl Caps {
     fn day(&mut self, w: &World) {
         let now: Vec<Club> = (0..w.clubs.len()).map(|t| Club::read(w, t)).collect();
         let was = std::mem::replace(&mut self.today, now);
-        // Read at midnight: the day just played is the one before.
-        if w.today <= w.dates.league_year.date || w.today > w.dates.super_bowl || !money::capped(w.year) {
+        // Read at midnight: the day just played is the one before. On the
+        // first game's own morning every contract counts at once, and the
+        // clubs get under that during the day (`market::cap_moves`).
+        if w.today <= w.dates.league_year.date
+            || w.today > w.dates.super_bowl
+            || w.today == w.dates.nfl_kickoff
+            || !money::capped(w.year)
+        {
             return;
         }
         let cap = money::price_cap(w.year);
