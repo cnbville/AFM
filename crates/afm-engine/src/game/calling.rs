@@ -600,6 +600,15 @@ pub struct Situation {
     /// lean by down (`RED_ZONE_PASS`) passes it by (lane EG6).
     #[serde(default)]
     pub trying: bool,
+    /// How many yards farther than the level's typical kicker his own kicks
+    /// from today (`Game::kick_reach`), for a one-score game's last drive.
+    #[serde(default)]
+    pub kick_reach: f64,
+    /// A field goal wins the game, the ball is in his kicker's range and
+    /// the offense plays for the kick (`Game::plays_for_kick`): it runs the
+    /// clock down instead of hurrying.
+    #[serde(default)]
+    pub for_kick: bool,
 }
 
 /// The two teams and the level in a fourth-down sum (engine gaps item 20):
@@ -732,13 +741,18 @@ impl Situation {
     /// 3:00 and go no-huddle about one snap in ten, and down two scores
     /// 82-90% and 40% from 5:00 (nflverse 2021-25).
     pub fn hurry(&self) -> bool {
-        if self.ease >= 0.5 || self.concede {
+        if self.ease >= 0.5 || self.concede || self.for_kick {
             return false;
         }
         let scores = (-self.score_diff + 7).div_euclid(8);
         (self.half_left <= 120.0 && self.score_diff <= 0 && self.quarter >= 4)
             || (self.quarter >= 4 && self.score_diff < 0 && self.half_left <= 120.0 + HURRY_SCORE * (scores - 1) as f64)
             || (self.quarter == 2 && self.half_left <= 120.0 && self.half_go)
+    }
+    /// Where the ball is for a last drive's calls: the yards to go to the end
+    /// zone less what his kicker's leg has on the level's typical one.
+    pub fn kick_spot(&self) -> f64 {
+        self.yardline_100 - self.kick_reach
     }
     /// The pressure a caller feels (topic 6.5): behind in the second half.
     pub fn pressure(&self) -> f64 {
@@ -1215,6 +1229,13 @@ pub(super) fn league_pass(sit: &Situation) -> f64 {
         return TRY_PASS;
     }
     let p = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, sit.college);
+    // A one-score game's last five minutes: what a field goal does and where
+    // the ball is decide it as much as the clock (the red zone's lean is in
+    // the same fit).
+    if sit.quarter == 4 && (-8..=0).contains(&sit.score_diff) && sit.game_left <= 300.0 {
+        let lean = tables::last_drive_pass(sit.score_diff, sit.game_left, sit.kick_spot(), sit.college);
+        return lean_odds(clamp(p, 0.01, 0.99), lean);
+    }
     // The short field (lane EG6): inside the 20 real offenses run more than
     // the table's down, distance, score and clock say, most on first down.
     if sit.yardline_100 > 20.0 {
@@ -1477,6 +1498,7 @@ fn call_why(staff: &Staff, mem: &Memory, sit: &Situation, call: &OffCall) -> &'s
     let cover_two = mem.two_high();
     let blitz = mem.rate(mem.blitzes);
     match call.kind {
+        PlayKind::Run(_) if sit.for_kick => "a field goal wins it from here: keep the ball safe and the clock moving",
         PlayKind::Run(_) if cover_two > 0.55 => "they keep two safeties deep, so the box is light",
         PlayKind::Run(_) if sit.down == 1 => "first down: stay ahead of the chains",
         PlayKind::Run(_) => "our run game is the call here",

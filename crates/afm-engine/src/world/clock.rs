@@ -35,7 +35,7 @@ pub(crate) fn timed<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
     out
 }
 
-fn print_profile(year: i32) {
+pub(crate) fn print_profile(year: i32) {
     if std::env::var_os("AFM_PROFILE").is_none() {
         return;
     }
@@ -989,6 +989,9 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     if d == y.spring_game {
         hs_year::spring_game(w);
     }
+    // The days put on offers: who answers, who asks for more time and whose
+    // place is gone (exploding offers).
+    timed("offer dates", || super::deadlines::evening(w, d));
     // Staffs go over the men they offered: injuries and trouble.
     timed("recruit risk", || super::recruit_risk::monday(w, d));
     // The injuries of the last week that end a college career.

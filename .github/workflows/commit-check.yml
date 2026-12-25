@@ -1,0 +1,86 @@
+name: Commit check (world)
+# Verbal commitments on a published full-size world (commit_check,
+# docs/trials/commitments-break-all-year.md; the days on offers,
+# docs/design/exploding-offers.md): the world is played on to 19 March and
+# then to 5 December, games on the stand-in, once with the days AI staffs put
+# on their offers, once without (AFM_DATES=off) and once with twice as many,
+# each on its own machine.
+# By hand only, about 40 minutes. Nothing is published: the reports
+# go to the run's summary, its artifacts and its notices, which the API shows
+# too (`gh api repos/<repo>/check-runs/<job id>/annotations`).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The worlds page release to read"
+        default: "world-2026-seed451-jan2026-b745c35"
+      wait:
+        description: "Days to 19 March"
+        default: "77"
+      days:
+        description: "Days from there"
+        default: "261"
+      lift:
+        description: "End the world's NCAA penalties first (1, for a world built in December 2026 before the 21st)"
+        default: "1"
+jobs:
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        dates: ["1", "off", "2"]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile the tools
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+        run: cargo build --release --bin commit_check --bin play_on
+      - name: Download the world
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || 'world-2026-seed451-jan2026-b745c35' }}
+        run: |
+          cd out
+          gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*'
+          f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
+          if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
+          ls -la && df -h / /mnt
+      - name: The commitments, days on offers ${{ matrix.dates }}
+        env:
+          AFM_DATES: ${{ matrix.dates }}
+          # Where the days' time goes, printed at the end.
+          AFM_PROFILE: "1"
+          LIFT: ${{ inputs.lift || '1' }}
+          WAIT: ${{ inputs.wait || '77' }}
+          DAYS: ${{ inputs.days || '261' }}
+        run: |
+          if [ "$LIFT" = "1" ]; then export AFM_LIFT=1; fi
+          f=$(realpath "$(ls out/*.afmworld | head -1)")
+          target/release/play_on "$f" "$WAIT" out/march.afmworld > play.txt 2>&1 || { tail -20 play.txt; exit 1; }
+          rm "$f"
+          target/release/commit_check out/march.afmworld "$DAYS" rows-${{ matrix.dates }}.csv 2>&1 | tee commit-${{ matrix.dates }}.txt
+          { echo '```'; cat commit-${{ matrix.dates }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # A notice holds about 4 KB: the report goes out in parts.
+          split -C 3500 -d commit-${{ matrix.dates }}.txt part-
+          for p in part-*; do
+            t=$(sed 's/%/%25/g' "$p" | awk '{printf "%s%%0A", $0}')
+            echo "::notice title=Days on offers ${{ matrix.dates }} part ${p#part-}::$t"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: commit-check-${{ matrix.dates }}
+          path: |
+            commit-*.txt
+            rows-*.csv
+          retention-days: 30

@@ -43,6 +43,7 @@ use crate::views::{self, TeamRef};
 mod bowl;
 mod carousel;
 mod compliance;
+mod dates;
 mod honors;
 mod moments;
 mod nil;
@@ -95,7 +96,9 @@ pub const PEOPLE: u16 = 1 << 9;
 pub const MEDIA: u16 = 1 << 10;
 pub const LEAGUE: u16 = 1 << 11;
 
-/// What a picked answer does (`Answer::act`).
+/// What a picked answer does (`Answer::act`). Each number once, the engine's
+/// among them: `pick` answers them all in one `match`, so the compiler stops
+/// a number that two answers share.
 pub mod act {
     /// The answers that only file the reply or put names on your list
     /// (files the reply, every named player, the one player, the first
@@ -132,6 +135,10 @@ pub mod act {
     pub const DECLINE_TITLE: u8 = 13;
     /// Turns down your bowl (target: your program).
     pub const DECLINE_BOWL: u8 = 14;
+    /// A week more on the day you put on the recruit's offer (target).
+    pub const DATE_TIME: u8 = 18;
+    /// The day you put on the recruit's offer (target) stands.
+    pub const DATE_STANDS: u8 = 19;
 }
 
 /// What leaving a word to the staff does, in an answer's words (J13): who
@@ -674,8 +681,10 @@ pub fn after_days(w: &mut World) {
             // A day's letter written before the day was over (the six-part
             // day): the lines posted since join it, and it is new again.
             (old.subject, old.body, old.table, old.ids, old.why) = (m.subject, m.body, m.table, m.ids, m.why);
-            // The answers and the badge belong with the names they act on.
+            // The answers and the badge belong with the names they act on,
+            // and a letter about one man may have grown into a list.
             (old.answers, old.count, old.loud) = (m.answers, m.count, m.loud.max(old.loud));
+            old.about = m.about;
             old.keys |= m.keys;
             old.read = false;
         }
@@ -1159,6 +1168,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
         nil::payday(&mut pen, from, to);
+        dates::letters(&mut pen, from, to);
     }
 
     report::morning(&mut pen, from, to);
@@ -1294,6 +1304,10 @@ fn commit_one(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool) -> Mail {
         ),
         "It is a verbal: nothing is binding until he signs, so the staff keeps recruiting him like he hasn't.".into(),
     ];
+    // The day you had given him, and how pressed his yes was.
+    if let Some(line) = dates::yes_line(w, p.player.id, pi, d) {
+        m.body.insert(1, line);
+    }
     m.keys = RECRUITING | PLAYERS;
     m.about = Some((ABOUT_PLAYER, p.player.id));
     m.ids = vec![p.player.id];
@@ -1310,6 +1324,18 @@ fn commit_one(pen: &Pen, pi: usize, d: Date, k: usize, walk: bool) -> Mail {
     ];
     m.loud = if p.stars >= 4 { 2 } else { 1 };
     m
+}
+
+/// What a yes your date pressed is worth, for the ones among a day's
+/// commitments.
+fn pressed_words(n: usize) -> String {
+    if n == 1 {
+        "One of them said yes because your date was running. His word is softer for it over the next weeks, so stay close to him.".into()
+    } else {
+        format!(
+            "{n} of them said yes because your date was running. Their word is softer for it over the next weeks, so stay close to them."
+        )
+    }
 }
 
 /// Several commitments of one day as one letter, the highest rated first.
@@ -1337,15 +1363,23 @@ fn commit_list(pen: &Pen, pi: usize, d: Date, tag: &str, list: &[(usize, bool)])
         "They are verbals: nothing is binding until they sign, so the staff keeps recruiting them like they haven't."
             .into(),
     ];
+    // The men who answered a day of yours have it first among their
+    // reasons, and the ones it pressed a word on what that means.
+    let dated: Vec<_> = list.iter().map(|&(k, _)| dates::yes_reason(w, w.people[k].player.id, pi, d)).collect();
+    match dated.iter().flatten().filter(|x| x.1).count() {
+        0 => {}
+        p => m.body.insert(1, pressed_words(p)),
+    }
     m.table = vec![
         ["Player", "Pos", "Stars", "Hometown", "High school", "Why us", "Turned down"]
             .iter()
             .map(|x| x.to_string())
             .collect(),
     ];
-    for &(k, walk) in list {
+    for (&(k, walk), dated) in list.iter().zip(dated) {
         let p = &w.people[k];
-        let why = lane_help::pick_why(w, k, pi, None);
+        let mut why: Vec<String> = dated.into_iter().map(|x| x.0).collect();
+        why.extend(lane_help::pick_why(w, k, pi, None));
         let others = turned_down(w, pi, k);
         let dash = || "\u{2013}".to_string();
         m.table.push(vec![
@@ -1354,7 +1388,7 @@ fn commit_list(pen: &Pen, pi: usize, d: Date, tag: &str, list: &[(usize, bool)])
             if p.stars > 0 { format!("{}★", p.stars) } else { dash() },
             views::hometown(w, p),
             links::team(w, TeamRef::HighSchool(p.hs)),
-            if why.is_empty() { dash() } else { why.join(" ") },
+            if why.is_empty() { dash() } else { format!("{}.", why.join(". ")) },
             if others.is_empty() { dash() } else { others.join(", ") },
         ]);
     }
@@ -1413,7 +1447,9 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     && j != pi
                     && inside(d)
                     && p.stage == Stage::HighSchool
-                    && (cal.offers.contains(&pi) || cal.early_offers.iter().any(|o| o.0 == pi))
+                    && (cal.offers.contains(&pi)
+                        || cal.early_offers.iter().any(|o| o.0 == pi)
+                        || lane_help::ran_out(w, p.player.id, j, d))
                 {
                     lost.push((d, k, j));
                 }
@@ -1478,7 +1514,11 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         p.class_of,
                         if letter { "signed with" } else { "committed to" },
                         links::team(w, TeamRef::College(j)),
-                        if flipped { "He was committed to us." } else { "We had offered him." },
+                        match kind {
+                            signing_day::Kind::Flipped => "He was committed to us.",
+                            signing_day::Kind::Dated => "Our offer to him had run out.",
+                            _ => "We had offered him.",
+                        },
                     ),
                     match kind {
                         _ if letter => "A signed letter binds him. His place goes to the next name on the board.",
@@ -1488,10 +1528,21 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                         signing_day::Kind::NoPlace => {
                             "A verbal is not a signature: if a place opens in the class, the staff can go back to him."
                         }
+                        // Going back to him soon costs your word on dates.
+                        signing_day::Kind::Dated if dates::too_soon(w, p.player.id) => {
+                            "A verbal is not a signature, but going back to him now would tell people your dates can be waited out."
+                        }
+                        signing_day::Kind::Dated => {
+                            "A verbal is not a signature: the staff can go back to him with a new offer."
+                        }
                         _ => "A verbal is not a signature: the staff can keep recruiting him, or move his place to the next name on the board.",
                     }
                     .into(),
                 ];
+                // The days that ran on him when he chose.
+                if let Some(line) = dates::lost_line(w, p.player.id, j, pi, d) {
+                    m.body.insert(1, line);
+                }
                 m.why = lane_help::pick_why(w, k, j, Some(pi));
                 m.keys = RECRUITING | PLAYERS;
                 m.about = Some((ABOUT_PLAYER, p.player.id));
@@ -2694,17 +2745,6 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         }
         (m.answers.get(k).cloned().ok_or("No such answer.")?, m.ids.clone())
     };
-    // Your head coach's wish for your side's plan: the engine files your
-    // answer on his letter, and it may wait for you again.
-    let say = match a.act {
-        act::HIS_WAY => Some(side::Say::HisWay),
-        act::MAKE_CASE => Some(side::Say::Case),
-        act::KEEP_MINE => Some(side::Say::Keep),
-        _ => None,
-    };
-    if let Some(say) = say {
-        return side::answer(w, a.target, say).map(|_| ());
-    }
     let lift = |w: &mut World, pid: u32, mood: f32, trust: f32| {
         if let Some(i) = views::person_index(w, pid) {
             let coach = w.career.as_ref().map(|c| c.coach as u32);
@@ -2718,12 +2758,26 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
     let mut contacts: Vec<(u8, u32, &str)> = Vec::new();
     let mut list: Vec<u32> = Vec::new();
     match a.act {
+        // Your head coach's wish for your side's plan: the engine files your
+        // answer on his letter, and it may wait for you again.
+        act::HIS_WAY => return side::answer(w, a.target, side::Say::HisWay).map(|_| ()),
+        act::MAKE_CASE => return side::answer(w, a.target, side::Say::Case).map(|_| ()),
+        act::KEEP_MINE => return side::answer(w, a.target, side::Say::Keep).map(|_| ()),
         act::CALL => {
             lift(w, a.target, 0.08, 0.03);
             contacts.push((0, a.target, "Call"));
         }
         act::DECLINE_TITLE => {
             w.decline_title_game(a.target as usize)?;
+        }
+        act::DATE_TIME => {
+            use afm_engine::world::deadlines::yours;
+            let by = yours::extend_rule(w, a.target)?.by;
+            let to = by.add(7).min(yours::last_day(w));
+            yours::extend(w, a.target, to)?;
+        }
+        act::DATE_STANDS => {
+            afm_engine::world::deadlines::yours::stand(w, a.target)?;
         }
         act::DECLINE_BOWL => {
             afm_engine::world::bowls::turn_down(w, a.target as usize)?;
