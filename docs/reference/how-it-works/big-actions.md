@@ -58,7 +58,7 @@ Each row is a command, what it changes (roster, staff, contract or offer) and a 
 - Staff: `people_offer`, `hiring_offer`, `people_raise`, `people_junior_hire`, `people_junior_pick`, `eval_sign`, `eval_hire`, `eval_let_go`, `eval_review_close` (your May review closed early: your scouts let go, promoted and raised), `market_accept` (a job taken).
 - Meetings: `people_answer`, only for a final pick.
 
-What is not in the table, and why: the depth chart and practice, setting a visit (`visit_set`, called off with a question; it asks only with your staff's word on a recruit who can't sign, `big::HEEDS`), the trading block (`fo_block`), your answer to a trade request (`fo_trade_ask`, yours to change), and reads. Until lane L6 the plans that land later were left out too; they ask when filed now (above).
+What is not in the table, and why: the depth chart and practice (a new position on a man's practice plan asks when it goes back on your word to him and he hasn't agreed: `said::plan_move`, `big::HEEDS`, 2026-12-24), setting a visit (`visit_set`, called off with a question; it asks only with your staff's word on a recruit who can't sign, `big::HEEDS`), the trading block (`fo_block`), your answer to a trade request (`fo_trade_ask`, yours to change), and reads. Until lane L6 the plans that land later were left out too; they ask when filed now (above).
 
 ## The refusal and the dialog
 

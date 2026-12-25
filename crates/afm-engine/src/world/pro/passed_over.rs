@@ -41,7 +41,7 @@ fn how_many(n: usize, of: usize) -> Option<&'static str> {
 }
 
 /// The injuries behind a failed physical, off his record.
-fn injuries(p: &Person) -> String {
+pub(crate) fn injuries(p: &Person) -> String {
     use crate::player::DevelopmentEvent as E;
     let mut ages: Vec<String> =
         p.player.history.iter().filter(|h| h.events.has(E::MajorInjury)).map(|h| h.age.to_string()).collect();

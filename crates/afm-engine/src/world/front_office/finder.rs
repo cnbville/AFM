@@ -175,8 +175,8 @@ pub fn ask_points(w: &World, me: usize, i: usize, ask: Ask) -> f64 {
 
 /// Your asking price as club `t` reads it: a round you ask for is a pick it
 /// would give up, so it prices that pick on its own chart (a late first is
-/// 590 points on the classic chart and 1,400 on the flatter one, and he is
-/// worth the same number to it on either).
+/// 590 points on the classic chart and 493 on the flatter one, a mid fifth
+/// 32 and 106, and he is worth the same number to it on either).
 fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
     ask_points(w, if matches!(ask, Ask::Round(_)) { t } else { me }, i, ask)
 }
@@ -697,7 +697,7 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
                 pk.back
                     .iter()
                     .filter_map(|&id| super::index_of(w, id))
-                    .map(|j| (trades::player_points(w, club, j) + bargain::sunk_bonus(w, j)).max(0.0))
+                    .map(|j| trades::parting(w, club, me, j).max(0.0))
                     .sum()
             })
     };
@@ -1232,10 +1232,12 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
             if !bargain::movable(w, t, j) {
                 continue;
             }
-            let theirs = trades::player_points(w, t, j) + bargain::sunk_bonus(w, j);
-            if theirs >= 0.0 {
+            // A man others would pay for isn't a contract to be rid of.
+            if trades::player_points(w, t, j) + bargain::sunk_bonus(w, j) >= 0.0 || trades::parting(w, t, me, j) >= 0.0
+            {
                 continue;
             }
+            let theirs = trades::parting(w, t, me, j);
             let yours = trades::player_points(w, me, j);
             let gain = -theirs + yours.min(0.0);
             if best.is_none_or(|b| gain > b.3) {
@@ -1246,7 +1248,7 @@ pub fn dumps(w: &World, id: u32) -> Result<(f64, Vec<Dump>), String> {
         if let Some((bid, yours, his_pay, _)) = best
             && let Some(j) = super::index_of(w, bid)
         {
-            let theirs = trades::player_points(w, t, j) + bargain::sunk_bonus(w, j);
+            let theirs = trades::parting(w, t, me, j);
             let kj = w.people[j].pro.as_ref().and_then(|c| c.contract.as_ref());
             let net =
                 kj.map_or(0.0, |kj| trades::kept_bonus(kj, year, june1).0 - kj.year(year).map_or(0.0, |x| x.proration));

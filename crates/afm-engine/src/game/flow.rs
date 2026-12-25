@@ -25,6 +25,7 @@ use super::stats::*;
 use super::tables;
 use super::week::WeekPlan;
 use crate::attributes::Attr;
+use crate::calendar::sky::{Resume, Sky};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
@@ -537,6 +538,8 @@ pub struct GameSetup<'a> {
     pub away: &'a GameTeam,
     pub rules: Rules,
     pub cond: Conditions,
+    /// How the weather turns during the game (`calendar::sky`).
+    pub sky: Sky,
     pub seed: u64,
     /// No home crowd.
     pub neutral: bool,
@@ -574,6 +577,7 @@ impl<'a> GameSetup<'a> {
             away,
             rules: Rules::for_level(level),
             cond: Conditions::default(),
+            sky: Sky::default(),
             seed,
             neutral: false,
             playoff: false,
@@ -654,6 +658,13 @@ pub const BACK_TOUGH: f64 = 0.1;
 pub const OFF_BASE: f64 = 3.0;
 pub const OFF_WEEKS: f64 = 40.0;
 pub const CHECK_OFF: f64 = 8.0;
+
+/// A lightning delay (`Game::sky_turns`): the snaps it takes legs to be warm
+/// again after a short warm-up, and how safe a lead both teams agree to end
+/// a game on that can't finish the same night (`garbage::comeback_z`; about
+/// 17 points with ten minutes left, 10 with five). Proposed, not confirmed.
+const STIFF_SNAPS: u32 = 12;
+const SAFE_LEAD: f64 = 1.6;
 
 /// A man off the field being looked at who goes back in (engine gaps item
 /// 3): he goes back in after the game's play `at`; he came off after play
@@ -1073,7 +1084,7 @@ impl<'a> Side<'a> {
         let pos = self.team.players[i].position;
         let list = self.depth.list(pos);
         let at = list.iter().position(|&j| j == i)?;
-        let from = crate::league::depth_slots(pos).starters.max(at + 1);
+        let from = self.team.places(pos).starters.max(at + 1);
         list.iter().skip(from).copied().find(|&j| self.can_go(j))
     }
 
@@ -1325,7 +1336,7 @@ impl<'a> Side<'a> {
     /// Whether a player starts at his own position.
     fn starts(&self, i: usize) -> bool {
         let pos = self.team.players[i].position;
-        self.depth.list(pos).iter().take(crate::league::depth_slots(pos).starters).any(|&j| j == i)
+        self.depth.list(pos).iter().take(self.team.places(pos).starters).any(|&j| j == i)
     }
 
     /// A coverage or return unit's men at a spot (part C 3): the backups
@@ -1938,6 +1949,12 @@ type FakeUnits = (Vec<(ORole, usize)>, Vec<(DSlot, usize)>, bool);
 
 struct Game<'a> {
     s: &'a GameSetup<'a>,
+    /// The weather now: the kickoff's until it turns (`sky_turns`).
+    cond: Conditions,
+    /// How many of the sky's turns have come, and the snap by which legs
+    /// gone cold in a lightning delay are warm again.
+    turned: usize,
+    warm_by: u32,
     sides: [Side<'a>; 2],
     rng: Rng,
     crew: Crew,
@@ -2370,6 +2387,9 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     }
     let mut g = Game {
         s: setup,
+        cond: setup.cond,
+        turned: 0,
+        warm_by: 0,
         sides,
         rng,
         crew,
@@ -2476,6 +2496,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             }
         }
     }
+    g.sky_turns();
     g.eye = live::draw_eye(&mut g.refs);
     g.challenges = [g.replay.challenges; 2];
     let drawn = if g.rng.chance(0.5) { 0 } else { 1 };
@@ -2487,6 +2508,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     while !g.over && guard < 600 {
         guard += 1;
         if g.paused {
+            break;
+        }
+        g.sky_turns();
+        if g.over {
             break;
         }
         g.sideline_returns();
@@ -3190,7 +3215,122 @@ impl<'a> Game<'a> {
     /// Rain, snow or a wind of 15 miles an hour or more: the call sheets'
     /// bad-weather versions (update 2, G13).
     fn bad_weather(&self) -> bool {
-        self.s.cond.rain || self.s.cond.snow || self.s.cond.wind >= 15.0
+        self.cond.rain || self.cond.snow || self.cond.wind >= 15.0
+    }
+
+    /// The share of regulation played, as `calendar::sky` counts it: over 1
+    /// in overtime.
+    fn played_share(&self) -> f64 {
+        let len = self.rules().quarter;
+        let quarters = if !self.ot {
+            (self.quarter.min(4) - 1) as f64 + (len - self.clock.max(0.0)) / len
+        } else if self.ot_timed() {
+            4.0 + (self.ot_period() - self.clock.max(0.0)).max(0.0) / len
+        } else {
+            4.0 + 0.15 * self.ot_round as f64
+        };
+        quarters / 4.0
+    }
+
+    /// The weather turning (`calendar::sky`), with the ball dead between
+    /// two plays and never between a touchdown and its try.
+    fn sky_turns(&mut self) {
+        while let Some(t) = self.s.sky.turns.get(self.turned).copied().flatten() {
+            if matches!(self.next, Next::Pat(_)) || self.played_share() < t.at {
+                return;
+            }
+            self.turned += 1;
+            let before = self.cond;
+            self.cond = t.over(before);
+            let next_day = t.resume == Resume::Tomorrow;
+            let called = next_day && self.agree_to_end();
+            if t.hold > 0 && !called {
+                self.lightning_delay(t.hold as f64, next_day);
+            }
+            // The weather they kick off in isn't news.
+            if t.hold > 0 || self.n > 0 {
+                self.sky_words(before, t.hold, next_day, called);
+            }
+            self.stats.skies.push(SkyNote {
+                from: self.n + 1,
+                temperature: self.cond.temperature as f32,
+                wind: self.cond.wind as f32,
+                wind_along: self.cond.wind_along as f32,
+                rain: self.cond.rain,
+                snow: self.cond.snow,
+                hold: t.hold,
+                next_day: next_day && !called,
+                called: called.then_some((self.quarter, self.clock.max(0.0) as f32)),
+            });
+            if called {
+                self.stats.timeouts_left[1] = [self.sides[0].timeouts, self.sides[1].timeouts];
+                self.over = true;
+                return;
+            }
+        }
+    }
+
+    /// A game that can't go on tonight ends there when both teams agree
+    /// (NCAA 3-3-3, NFHS 3-1-4): past halftime with the lead safe, outside
+    /// the playoffs.
+    fn agree_to_end(&self) -> bool {
+        let lead = self.diff(0).abs();
+        !self.s.playoff
+            && !self.ot
+            && self.played_share() >= 0.5
+            && garbage::comeback_z(lead, self.game_left(), 4.0 * self.rules().quarter) >= SAFE_LEAD
+    }
+
+    /// What a lightning delay does: everyone is rested, the men the trainers
+    /// were looking at have had the time it takes, and legs go cold in the
+    /// locker room. Some of the crowd goes home.
+    fn lightning_delay(&mut self, minutes: f64, next_day: bool) {
+        self.running = false;
+        self.no_huddle = false;
+        self.recover(1.0);
+        let n = self.n;
+        for s in self.sides.iter_mut().flat_map(|s| s.sideline.iter_mut()).flatten() {
+            s.at = s.at.min(n);
+        }
+        if n > 0 {
+            self.warm_by = n + STIFF_SNAPS;
+        }
+        let left = if next_day { 0.4 } else { (1.0 - minutes / 300.0).max(0.5) };
+        self.cond.crowd *= left;
+    }
+
+    /// The turn in words, on the game's log.
+    fn sky_words(&mut self, before: Conditions, hold: u16, next_day: bool, called: bool) {
+        let now = self.cond;
+        let start = if self.n == 0 { "The kickoff is held" } else { "Play is stopped" };
+        if called {
+            self.log(
+                0,
+                format!(
+                    "Lightning nearby. {start}, and after {hold} minutes both teams agree to end it: the score stands."
+                ),
+            );
+            return;
+        }
+        let sky = |c: &Conditions| if c.snow { "snow" } else { "rain" };
+        let (wet, was) = (now.rain || now.snow, before.rain || before.snow);
+        if hold > 0 {
+            let field = if wet { format!("in the {}", sky(&now)) } else { "with the sky clear".to_string() };
+            let back = if next_day {
+                format!("It's too late to go on after {hold} minutes: the rest is played the next day, {field}.")
+            } else {
+                format!("Back after {hold} minutes, {field}.")
+            };
+            self.log(0, format!("Lightning nearby. {start} until 30 minutes after the last strike. {back}"));
+            return;
+        }
+        let wind = format!("Wind {:.0} mph, {:.0} degrees.", now.wind, now.temperature);
+        let what = match (was, wet) {
+            (false, true) => format!("It starts to {}.", sky(&now)),
+            (true, false) => format!("The {} stops.", sky(&before)),
+            _ => "A front comes through and the wind changes.".to_string(),
+        };
+        self.log(0, format!("{what} {wind}"));
     }
 
     /// How far the weather moves a call toward the run (minor bug 144).
@@ -3200,7 +3340,7 @@ impl<'a> Game<'a> {
     /// 2021-2025, outdoor and open-roof games; snow 11 games). Proposed,
     /// not confirmed.
     fn weather_lean(&self) -> f64 {
-        let c = &self.s.cond;
+        let c = &self.cond;
         let wind = 0.007 * (c.wind - 13.0).max(0.0);
         let sky = if c.snow {
             0.08
@@ -3216,12 +3356,12 @@ impl<'a> Game<'a> {
         // Teams switch ends each quarter.
         let toward = if (self.quarter % 2 == 1) == (team == 0) { 1.0 } else { -1.0 };
         let flip = if self.flipped { -1.0 } else { 1.0 };
-        self.s.cond.wind_along * toward * flip
+        self.cond.wind_along * toward * flip
     }
 
     fn home_crowd(&self, team: usize) -> f64 {
         // A week practising with the speakers on gets a road team used to it.
-        if self.s.neutral || team == 0 { 0.0 } else { self.s.cond.crowd * self.sides[team].team.prep.noise }
+        if self.s.neutral || team == 0 { 0.0 } else { self.cond.crowd * self.sides[team].team.prep.noise }
     }
 
     fn add_points(&mut self, team: usize, pts: i32) {
@@ -3890,7 +4030,7 @@ impl<'a> Game<'a> {
         if kt.style == 0 && !onside && !rules.nfl_kickoff {
             let half_end = !self.ot && self.quarter == 2 && self.half_left() < 60.0;
             let lean = self.sides[team].team.staff.kick_lean;
-            kt.style = kicking::kick_call(&kt, &rules, &self.s.cond, along, lean, half_end, &mut self.rng);
+            kt.style = kicking::kick_call(&kt, &rules, &self.cond, along, lean, half_end, &mut self.rng);
         }
         #[cfg(any(test, feature = "engine-reads"))]
         {
@@ -3899,31 +4039,13 @@ impl<'a> Game<'a> {
         }
         #[cfg(any(test, feature = "engine-reads"))]
         let rng0 = self.rng.clone();
-        let mut kr = kicking::kickoff(
-            &kt,
-            &rules,
-            &self.s.cond,
-            &self.crew,
-            along,
-            onside,
-            1.0,
-            self.recording(),
-            &mut self.rng,
-        );
+        let mut kr =
+            kicking::kickoff(&kt, &rules, &self.cond, &self.crew, along, onside, 1.0, self.recording(), &mut self.rng);
         #[cfg(any(test, feature = "engine-reads"))]
         super::reads::probe(
             &mut || {
-                let k = kicking::kickoff(
-                    &kt,
-                    &rules,
-                    &self.s.cond,
-                    &self.crew,
-                    along,
-                    onside,
-                    1.0,
-                    false,
-                    &mut rng0.clone(),
-                );
+                let k =
+                    kicking::kickoff(&kt, &rules, &self.cond, &self.crew, along, onside, 1.0, false, &mut rng0.clone());
                 format!("{k:?}")
             },
             &|id, a| kt.kick.iter().chain(kt.ret.iter()).find(|p| p.id == id).map(|p| p.attrs.get(a)),
@@ -4905,7 +5027,7 @@ impl<'a> Game<'a> {
             if xp { 0.0 } else { self.ball_y - mid() },
             pressure,
             kicking::season_form(ps[k].id, self.s.year),
-            &self.s.cond,
+            &self.cond,
             along,
             self.s.rules.level,
             &mut self.rng,
@@ -4962,7 +5084,7 @@ impl<'a> Game<'a> {
                 mood,
                 los,
             };
-            live = Some(kicking::blocked_live(&set, &self.s.rules, &self.s.cond, &self.crew, record, &mut self.rng));
+            live = Some(kicking::blocked_live(&set, &self.s.rules, &self.cond, &self.crew, record, &mut self.rng));
         }
         (fg, live)
     }
@@ -6064,7 +6186,7 @@ impl<'a> Game<'a> {
     fn kicker_range(&self, team: usize) -> f64 {
         let side = &self.sides[team];
         let p = &side.team.players[side.fg_kicker()];
-        kicking::fg_reach(p, &self.s.cond, self.wind_along(team)) - 6.0
+        kicking::fg_reach(p, &self.cond, self.wind_along(team)) - 6.0
     }
 
     fn fg_make_estimate(&self, team: usize, dist: f64) -> f64 {
@@ -6075,7 +6197,7 @@ impl<'a> Game<'a> {
     /// kicker takes from the middle).
     fn make_from(&self, team: usize, dist: f64, across: f64) -> f64 {
         let side = &self.sides[team];
-        fg_make_in(&side.team.players[side.fg_kicker()], dist, across, &self.s.cond, self.wind_along(team))
+        fg_make_in(&side.team.players[side.fg_kicker()], dist, across, &self.cond, self.wind_along(team))
     }
 
     fn should_kneel(&self) -> bool {
@@ -6444,7 +6566,7 @@ impl<'a> Game<'a> {
             self.ball_y - mid(),
             pressure,
             kicking::season_form(ps[k].id, self.s.year),
-            &self.s.cond,
+            &self.cond,
             along,
             self.s.rules.level,
             &mut self.rng,
@@ -6882,7 +7004,7 @@ impl<'a> Game<'a> {
             &kt,
             self.x,
             &self.s.rules,
-            &self.s.cond,
+            &self.cond,
             &self.crew,
             along,
             1.0,
@@ -6897,7 +7019,7 @@ impl<'a> Game<'a> {
                     &kt,
                     self.x,
                     &self.s.rules,
-                    &self.s.cond,
+                    &self.cond,
                     &self.crew,
                     along,
                     1.0,
@@ -8579,7 +8701,12 @@ impl<'a> Game<'a> {
             down: self.down,
             togo: self.togo,
             rules: &self.s.rules,
-            cond: Conditions { crowd, cold_unused: self.s.cold_unused[o], ..self.s.cond },
+            cond: Conditions {
+                crowd,
+                cold_unused: self.s.cold_unused[o],
+                stiff: self.warm_by.saturating_sub(self.n) as f64 / STIFF_SNAPS as f64,
+                ..self.cond
+            },
             crew: self.crew,
             league: self.sides[o].team.league.as_deref(),
             strictness: [self.sides[o].team.staff.strictness, self.sides[d].team.staff.strictness],
@@ -10941,7 +11068,7 @@ impl<'a> Game<'a> {
         let receiver = match choice {
             TossChoice::Receive | TossChoice::OffenseFirst => winner,
             TossChoice::Goal => {
-                self.flipped = self.s.cond.wind_along * if winner == 0 { 1.0 } else { -1.0 } < 0.0;
+                self.flipped = self.cond.wind_along * if winner == 0 { 1.0 } else { -1.0 } < 0.0;
                 1 - winner
             }
             _ => 1 - winner,
@@ -10958,11 +11085,11 @@ impl<'a> Game<'a> {
     }
 
     fn toss_advice(&self) -> String {
-        let w = self.s.cond.wind_along.abs();
+        let w = self.cond.wind_along.abs() * self.cond.wind;
         if w >= 10.0 {
             format!(
                 "A {:.0} mph wind blows along the field. Taking it gives you the wind at your back in the first and third quarters; deferring lets you choose again in the second half.",
-                self.s.cond.wind
+                self.cond.wind
             )
         } else if self.rules().level == Level::NFL && self.s.home.staff.year < 2008 {
             "Little wind today. Most winners take the ball.".into()
@@ -11420,6 +11547,9 @@ pub fn quick_game_with(
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Venue {
     pub cond: Conditions,
+    /// How the weather turns during the game.
+    #[serde(default)]
+    pub sky: Sky,
     /// No home crowd.
     pub neutral: bool,
     pub wear: [f64; 2],
@@ -11459,6 +11589,7 @@ pub fn quick_game_in(
     s.rules = Rules::for_year(level, venue.year, venue.playoff);
     s.playoff = venue.playoff;
     s.cond = venue.cond;
+    s.sky = venue.sky;
     s.neutral = venue.neutral;
     s.wear = venue.wear;
     s.cold_unused = venue.cold_unused;
@@ -11487,6 +11618,7 @@ pub fn quick_game_book(
     // A playoff game plays its overtime out: no ties.
     s.playoff = playoff;
     s.cond = venue.cond;
+    s.sky = venue.sky;
     s.neutral = venue.neutral;
     s.wear = venue.wear;
     s.cold_unused = venue.cold_unused;
@@ -11580,6 +11712,9 @@ pub(crate) fn touchdown_try(setup: &GameSetup, two: bool, flags: f64) -> (Vec<Pl
 fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los: f64, seed: u64) -> Game<'a> {
     let mut g = Game {
         s: setup,
+        cond: setup.cond,
+        turned: 0,
+        warm_by: 0,
         sides: [Side::new(off, 99.0, 3), Side::new(def, 99.0, 3)],
         rng: Rng::new(seed as u32),
         crew: Crew { holding: 1.0, pass_interference: 1.0, pre_snap: 0.0, personal: 1.0 },
@@ -12659,7 +12794,7 @@ impl Game<'_> {
             let gap = next.map_or(0.0, |j| side.rating(i, pos) - side.rating(j, pos));
             let list = side.depth.list(pos);
             let rank = list.iter().position(|&j| j == i).unwrap_or(usize::MAX);
-            let slots = crate::league::depth_slots(pos);
+            let slots = side.team.places(pos);
             let mut offer = |span, why, inn: Option<usize>| {
                 let inn = inn.map(|j| side.team.players[j].id);
                 offers.push(Offer { out: p.id, inn, span, why, today: t });
@@ -12863,7 +12998,7 @@ impl Game<'_> {
                     id: p.id,
                     pos,
                     rank: rank as u8,
-                    starter: rank < crate::league::depth_slots(pos).starters,
+                    starter: rank < side.team.places(pos).starters,
                     energy: side.energy[i] as f32,
                     state,
                     today: side.today[i],

@@ -60,6 +60,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
              (a question to him: about is his tag), and at a full team meeting to the one of the staff it names",
             cards::channel_words(room.channel, afm_engine::world::pronoun::Pro::THEY)
         ),
+        numbers: cards::numbers(w, s, None),
         so_far: cards::so_far(s),
         line: quoted(line),
         ..EarCard::default()

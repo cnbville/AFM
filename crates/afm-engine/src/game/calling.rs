@@ -10,6 +10,7 @@
 use super::answers;
 use super::groups;
 use super::guess::{self, Guess};
+use super::option::Mix;
 use super::playbook::*;
 use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
 use super::standing::Standing;
@@ -938,6 +939,10 @@ pub struct CallMemo {
     coverages: Vec<(CoverageKey, [(Coverage, f64); COVERAGE_COUNT])>,
 }
 
+/// Where a memo keeps the weights of an option staff's Wing-T snaps: past
+/// every slot of its caller's list of situations.
+const WING_SLOTS: usize = 1 << 16;
+
 /// How far into the modern game the season is (topic 9.1): motion, RPOs
 /// and empty sets grew through the 2010s.
 fn era(year: i32, from: i32, years: f64) -> f64 {
@@ -982,6 +987,12 @@ pub fn call_offense_memo(
     rng: &mut Rng,
     memo: Option<(&mut CallMemo, usize)>,
 ) -> OffCall {
+    // An option staff that mixes in the Wing-T calls some of its snaps out
+    // of that book (option offense OP2), its weights kept apart.
+    if staff.off_scheme == OffScheme::Option && staff.option.wing > 0.0 && rng.chance(staff.option.wing) {
+        let wing = Staff { off_scheme: OffScheme::WingT, ..*staff };
+        return call_offense_memo(&wing, mem, sit, ctx, rng, memo.map(|(m, slot)| (m, slot + WING_SLOTS)));
+    }
     let c = &staff.offense;
     let scheme = staff.off_scheme;
     let year = staff.year;
@@ -1073,7 +1084,7 @@ pub fn call_offense_memo(
     // action and 24% of straight dropbacks; 13 on 5.5%, 5.8% and 2.9%
     // (nflverse with FTN charting).
     let personnel = weigh(rng, Groups::of(staff, spot, drop, tell, ctx, want, pass, trust(c.creativity), week).all());
-    let gun = rng.chance(gun_chance(scheme, ctx, drop, tell, hurry, week.gun));
+    let gun = rng.chance(gun_chance(scheme, staff.option, ctx, drop, tell, hurry, week.gun));
     // As `backfield_chance` reads it back. A two-back package goes under
     // center on a run or a fake; on a straight drop it lines up in the gun
     // as the draw above says (minor bug 411).
@@ -1242,7 +1253,7 @@ pub(super) fn look_share(scheme: OffScheme, ctx: &OffCtx, f: &Formation, short: 
     let g = Groups::of_table(scheme, spot, drop, TELL_COMMON, ctx, None);
     let group =
         share(g.all().iter().filter(|x| x.0 == f.personnel).map(|x| x.1).sum(), g.all().iter().map(|x| x.1).sum());
-    let gun = gun_chance(scheme, ctx, drop, TELL_COMMON, hurry, 0.0);
+    let gun = gun_chance(scheme, Mix::default(), ctx, drop, TELL_COMMON, hurry, 0.0);
     let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
     let sets = set_weights(scheme, f.personnel, drop, short, TELLS_YEAR, 1.0);
     let set = share(sets.iter().filter(|x| x.0 == f.set).map(|x| x.1).sum(), sets.iter().map(|x| x.1).sum());
@@ -1283,26 +1294,26 @@ fn wanted(staff: &Staff, ctx: &OffCtx) -> Option<(Personnel, f64)> {
     staff.guide.personnel.pull().or(ctx.lean.personnel.map(|p| (p, PERSONNEL_LEAN)))
 }
 
-/// The option's share of its snaps from the gun, runs and throws alike
-/// (lane OP1; proposed, not confirmed).
-const OPTION_GUN: f64 = 0.2;
-
 /// His chance of lining up in the gun or the pistol from it: the scheme's
 /// lean, more below the NFL and in the hurry-up; a run or a fake away from
 /// it by his tell. A straight drop is nearly always from the gun whatever
 /// the system (minor bug 411; real NFL 2022-25: 4% under center for drops,
 /// 58% for runs and play action): the system's share of snaps under
 /// center, a tenth of it, led by the caller's tell. The week's plan moves
-/// the runs and fakes on the odds (`WeekPlan::gun`).
-fn gun_chance(scheme: OffScheme, ctx: &OffCtx, drop: bool, tell: f64, hurry: bool, week: f64) -> f64 {
+/// the runs and fakes on the odds (`WeekPlan::gun`). The option's share is
+/// its own staff's (`own`, `option::Mix`), runs and throws alike, and at
+/// least three in five in the hurry-up.
+fn gun_chance(scheme: OffScheme, own: Mix, ctx: &OffCtx, drop: bool, tell: f64, hurry: bool, week: f64) -> f64 {
     let lean = match scheme {
         OffScheme::AirRaid | OffScheme::SpreadOption => 0.92,
         OffScheme::WestCoast => 0.6,
         OffScheme::WideZone => 0.35,
         OffScheme::PowerGap => 0.4,
         OffScheme::WingT => 0.05,
-        // Navy and Air Force play mostly under center, Army from both.
-        OffScheme::Option => return lean_odds(if hurry { 0.6 } else { OPTION_GUN }, week),
+        OffScheme::Option => {
+            let gun = if hurry { own.gun.max(0.6) } else { own.gun };
+            return if gun <= 0.0 { 0.0 } else { lean_odds(gun.min(0.98), week) };
+        }
     } + if ctx.level == Level::NFL { 0.0 } else { 0.08 }
         + ctx.lean.gun;
     if drop {
@@ -1374,7 +1385,7 @@ pub fn sheet_fake_chance(
     let like = |drop: bool| {
         let cr = trust(staff.offense.creativity);
         let group = share(Groups::of(staff, spot, drop, tell, ctx, want, true, cr, week).all(), f.personnel);
-        let gun = gun_chance(scheme, ctx, drop, tell, hurry, week.gun);
+        let gun = gun_chance(scheme, staff.option, ctx, drop, tell, hurry, week.gun);
         let back = backfield_chance(scheme, f.personnel, hurry, drop, gun, f.backfield);
         let empty = if drop { 1.0 / (1.0 - p_fake).max(0.1) } else { 1.0 };
         let sets = set_weights(scheme, f.personnel, drop, short, staff.year, empty);
