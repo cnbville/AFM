@@ -578,8 +578,8 @@ fn below_reads(w: &World) {
                 r.why.join("; ")
             );
         };
-        let warned = mine.iter().filter(|r| r.closes + r.cuts >= afm_engine::world::lower::WARN).count();
-        println!("    {warned} of {} boards have football on their table", mine.len());
+        let asked = sum(&|r| afm_engine::world::lower::stops::asks(r.closes + r.cuts));
+        println!("    {asked:.1} of {} boards put football on their table in a summer", mine.len());
         mine.iter().take(12).for_each(|r| line(r));
         println!(
             "    the safest: {}",

@@ -2,10 +2,12 @@
 //!
 //! Two things end a program. A small private college runs out of students
 //! and money and closes, and its team goes with it; or a school that stays
-//! open stops paying for football. Once a year, when the regular season
-//! ends, every program is read for both (`risk`), from what its own school
-//! looks like: its students and how they have moved, what the school puts
-//! into its teams for each of them, its results, and its league. The odds
+//! open stops paying for football. Every program is read for both (`risk`),
+//! from what its own school looks like: its students and how they have
+//! moved, what the school puts into its teams against others its size, its
+//! results, and its league. In July some boards put football on their table
+//! (`table`), and when the regular season ends they answer (`decide`): most
+//! play on, and some schools stop where nobody had said a word. The odds
 //! follow the real ones (2005-2026: 5.9 programs a year stopped below the
 //! FBS, about half of the recent ones because the whole school closed;
 //! `data/real-world/small_college_moves.json`).
@@ -82,6 +84,30 @@ pub const CUT_SHORT: f64 = 1.5;
 pub const CUT_TIED: f64 = 0.1;
 /// A program in its first four seasons: its school has just paid for it.
 pub const CUT_NEW: f64 = 0.4;
+
+/// How a board comes to it. In July it asks what football costs the school,
+/// at `ASKS` times the yearly chance its own case reads (about 27 boards a
+/// year below the FBS), and answers when the season is over: about one in
+/// eight ends it. `UNSAID` of the stops come where nobody had said a word.
+pub const ASKS: f64 = 5.0;
+pub const ASKS_MOST: f64 = 0.6;
+pub const UNSAID: f64 = 0.4;
+
+/// The chance a board puts football on its table in a summer, by the yearly
+/// chance the program stops.
+pub fn asks(total: f64) -> f64 {
+    (ASKS * total).min(ASKS_MOST)
+}
+
+/// How much likelier than its yearly chance a stop is this December: at a
+/// board that had it on its table (with the chance that it did), and at one
+/// that hadn't. Over both it is the yearly chance again.
+fn answer(asked: Option<f64>) -> f64 {
+    asked.map_or(UNSAID, |q| (1.0 - UNSAID * (1.0 - q)) / q.max(1e-6))
+}
+
+/// The board's own reason when nothing about the school stands out.
+const THE_MONEY: &str = "the money is wanted for the rest of the school";
 
 /// What a program's own case reads, with its reasons.
 #[derive(Clone, Debug, Default)]
@@ -264,6 +290,30 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     Some(out)
 }
 
+/// The boards that put football on their table this summer. Your own
+/// school's says so to you.
+pub(crate) fn table(w: &mut World, read: &Read, year: i32) {
+    let lv = Levels::new(w, year);
+    let mut asked: Vec<(usize, f64)> = Vec::new();
+    let mut yours: Option<(usize, Vec<String>)> = None;
+    for p in 0..w.programs.len() {
+        let Some(r) = risk(w, read, &lv, p, year) else { continue };
+        let chance = asks(r.total());
+        if draw(w, 0x2ED2, p as u64, year) >= chance {
+            continue;
+        }
+        asked.push((p, chance));
+        if super::at_yours(w, p) {
+            let why = r.reasons();
+            yours = Some((p, if why.is_empty() { vec![THE_MONEY.to_string()] } else { why }));
+        }
+    }
+    w.lower.table = asked;
+    if let Some((p, why)) = yours {
+        super::tell_you_asked(w, p, &why);
+    }
+}
+
 /// The boards that meet once the regular season is over: which schools
 /// stop after it. They are dark from next season; `farewell` says so the
 /// same day.
@@ -271,9 +321,15 @@ pub(crate) fn decide(w: &mut World, season: i32) {
     let read = Read::new(w);
     let lv = Levels::new(w, season);
     let mut stops: Vec<Stop> = Vec::new();
+    let table = std::mem::take(&mut w.lower.table);
+    let mut kept: Option<(usize, Vec<String>)> = None;
     for p in 0..w.programs.len() {
         let Some(r) = risk(w, &read, &lv, p, season) else { continue };
-        if draw(w, 0x2ED0, p as u64, season) >= 1.0 - (-r.total()).exp() {
+        let asked = table.iter().find(|x| x.0 == p).map(|x| x.1);
+        if draw(w, 0x2ED0, p as u64, season) >= 1.0 - (-r.total() * answer(asked)).exp() {
+            if asked.is_some() && super::at_yours(w, p) {
+                kept = Some((p, r.reasons()));
+            }
             continue;
         }
         let closes = draw(w, 0x2ED1, p as u64, season) * r.total() < r.closes;
@@ -282,7 +338,7 @@ pub(crate) fn decide(w: &mut World, season: i32) {
         let mut why: Vec<String> =
             if closes { r.school.into_iter().collect() } else { r.why.into_iter().take(2).map(|x| x.1).collect() };
         if why.is_empty() {
-            why.push("the board wants the money for the rest of the school".to_string());
+            why.push(THE_MONEY.to_string());
         }
         stops.push(Stop {
             program: p,
@@ -300,6 +356,9 @@ pub(crate) fn decide(w: &mut World, season: i32) {
         w.lower.level.retain(|r| r.0 != s.program);
         w.finance.move_up.retain(|&p| p != s.program);
         w.lower.stops.push(s);
+    }
+    if let Some((p, why)) = kept {
+        super::tell_you_kept(w, p, &why);
     }
 }
 

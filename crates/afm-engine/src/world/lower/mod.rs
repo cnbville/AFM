@@ -54,6 +54,9 @@ pub struct Lower {
     pub leagues: Vec<LeagueEvent>,
     /// Leagues that were short of members last summer.
     pub short: Vec<(Division, String)>,
+    /// The boards that have football on their table this season, each with
+    /// the chance it was put there (`stops::table`).
+    pub table: Vec<(usize, f64)>,
     /// Each program's students in `since`, to say how far they fell.
     pub students: Vec<u32>,
     /// The year they were counted: 2026, or the first summer an older
@@ -604,7 +607,7 @@ pub(crate) fn summer(w: &mut World, year: i32) {
         leagues::round(w, &read, d, year);
     }
     levels::step_down(w, &read, year);
-    warn_you(w, &read, year);
+    stops::table(w, &read, year);
 }
 
 /// Your own school's next home, on your desk the day it is announced: the
@@ -642,7 +645,7 @@ pub(crate) fn tell_you(w: &mut World, p: usize, text: &str, wait: Option<(i32, i
 }
 
 /// Whether you coach at this college today, in any job.
-fn at_yours(w: &World, p: usize) -> bool {
+pub(crate) fn at_yours(w: &World, p: usize) -> bool {
     matches!(crate::world::folk::Team::seat(w), Some(crate::world::folk::Team::College(j)) if j == p)
 }
 
@@ -690,27 +693,34 @@ pub(crate) fn tell_you_off(w: &mut World, p: usize, years: &[i32]) {
     yours::tell(w, news);
 }
 
-/// The yearly chance from which your school's board has football on its
-/// table: about one program in ten.
-pub const WARN: f64 = 0.03;
-
-/// The summer's warning: when your own school is one of those that could
-/// stop, your boss says so and why, a season ahead.
-fn warn_you(w: &mut World, read: &Read, year: i32) {
-    use crate::world::folk::Team;
+/// The summer your own school's board asks what football costs it: your
+/// boss says so and why, a season before the answer.
+pub(crate) fn tell_you_asked(w: &mut World, p: usize, why: &[String]) {
     use crate::world::yours::{self, From, Group, Letter, News, Weight};
-    let Some(Team::College(p)) = Team::seat(w) else { return };
-    let lv = stops::Levels::new(w, year);
-    let Some(r) = stops::risk(w, read, &lv, p, year).filter(|r| r.total() >= WARN) else { return };
-    let why = r.reasons();
-    if why.is_empty() {
-        return;
-    }
     let body = vec![
-        format!("The board has asked what football costs the school. What worries it: {}.", leagues::and_list(&why)),
-        "It looks again when the season is over. Most schools in our place play on, and a winning season is the best answer we can give.".to_string(),
+        format!("The board has asked what football costs the school. What worries it: {}.", leagues::and_list(why)),
+        "It answers when the season is over. Most schools in our place play on, and a winning season is the best case we can make.".to_string(),
     ];
-    let news = News::new(w, format!("job:board:{year}"), Group::Job, "The board has football on its table")
+    let news = News::new(w, format!("job:board:{}", w.year), Group::Job, "The board has football on its table")
+        .note(body[0].clone())
+        .about(2, p as u32)
+        .weight(Weight::Letter)
+        .letter(Letter { from: From::Boss, subject: String::new(), body });
+    yours::tell(w, news);
+}
+
+/// The answer you wanted: the board keeps football, with what still worries
+/// it.
+pub(crate) fn tell_you_kept(w: &mut World, p: usize, why: &[String]) {
+    use crate::world::yours::{self, From, Group, Letter, News, Weight};
+    let mut body = vec!["The board met after the season and voted to keep football.".to_string()];
+    if !why.is_empty() {
+        body.push(format!(
+            "What worried it hasn't gone away: {}. Another summer can bring the question back.",
+            leagues::and_list(why)
+        ));
+    }
+    let news = News::new(w, format!("job:kept:{}", w.year), Group::Job, "The board keeps football")
         .note(body[0].clone())
         .about(2, p as u32)
         .weight(Weight::Letter)

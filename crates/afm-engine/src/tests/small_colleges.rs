@@ -325,19 +325,38 @@ fn your_own_school_tells_you() {
     let body = n.letter.unwrap().body.join(" ");
     assert!(body.contains("close the school") && body.contains("640 students"), "{body}");
 
-    // A school whose students have left it.
+    // A school whose students have left it: some summer its board asks, and
+    // the letter says why.
     let mut w = world(2030);
     let p = find(&w, "Carthage");
     w.start_career(&you(), Job::College(p), 7);
     w.lower.students = w.programs.iter().map(|p| p.enrollment).collect();
     w.lower.since = 2026;
     w.programs[p].enrollment = 600;
-    w.today = Date::ymd(2030, 7, 1);
-    lower::summer(&mut w, 2030);
-    let n = news(&w, "job:board:").expect("warned a season ahead");
+    let asked = |w: &World| w.lower.table.iter().any(|x| x.0 == p);
+    for y in 2030..2050 {
+        w.year = y;
+        w.today = Date::ymd(y, 7, 1);
+        lower::summer(&mut w, y);
+        assert_eq!(asked(&w), news(&w, "job:board:").is_some(), "{y}");
+        if asked(&w) {
+            break;
+        }
+    }
+    let n = news(&w, "job:board:").expect("its board asks what football costs");
     assert_eq!(n.weight, Weight::Letter);
     let body = n.letter.unwrap().body.join(" ");
     assert!(body.contains("its students have fallen from"), "{body}");
+
+    // A sound school's board keeps football, and you hear that too.
+    let mut w = world(2030);
+    let p = find(&w, "Carthage");
+    w.start_career(&you(), Job::College(p), 7);
+    w.today = Date::ymd(2030, 12, 5);
+    w.lower.table = vec![(p, 0.5)];
+    stops::decide(&mut w, 2030);
+    assert!(w.programs[p].plays(2031) && w.lower.table.is_empty());
+    assert!(news(&w, "job:kept:").is_some());
 }
 
 /// A college that closed never starts football again; one that only

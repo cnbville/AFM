@@ -39,7 +39,7 @@ NFL expansion clubs, colleges that start, restart or drop football, and new high
 
 ## Colleges that drop football (`world/lower/stops.rs`)
 
-Each December, once the regular season is over, every board below the FBS weighs its program (`decide`). The sizes are proposed, not confirmed; the real stops they were set by are in `data/real-world/small_college_moves.json`.
+In July about 27 boards below the FBS put football on their table (`table`), and in December, once the regular season is over, they answer (`decide`): about one in eight ends it. Four stops in ten come where nobody had said a word (`UNSAID`). Each school's yearly chance is read from its own case (`risk`), in December with the season it has just played. The sizes are proposed, not confirmed; the real stops they were set by are in `data/real-world/small_college_moves.json`.
 
 - **The school closes** (`CLOSE`): only private ones. The chance grows as a school gets smaller and as its students fall, and it falls fast for a college that picks its students. A public school never closes (`public`, `data/real-world/state_colleges.csv`).
 - **Football alone goes** (`cut_rate`, by level): a small school for its level, falling students, three losing seasons, few people at its games, long trips, no league or one that is short, and a school that pays more for its teams than others its size. A known name counts against it, and a program in its first four seasons is left alone.
@@ -47,7 +47,7 @@ Each December, once the regular season is over, every board below the FBS weighs
 - **Students** drift every year (`lower/mod.rs`): high school graduates fall 13% from 2025 to 2041, the big schools keep theirs and the small private ones pay for it.
 - **What happens the same day** (`farewell`): the news with its two biggest reasons, the school's commits and signees are free, and its later games come off the books.
 - **After that:** its players enter the winter window as men whose program was dropped and can play at once elsewhere; its coaches are out of work when the football year turns; it signs nobody.
-- **Your own school:** a letter in July when the board has real questions (`warn_you`), and one that holds the clock when it stops (`tell_you_stop`). You and your staff are paid through the winter and out of work in February.
+- **Your own school:** a letter in July when its board asks, with what worries it (`tell_you_asked`), and the answer after the season: a letter when it keeps football (`tell_you_kept`), and one that holds the clock when it doesn't (`tell_you_stop`). You and your staff are paid through the winter and out of work in February.
 
 ## New high schools
 

@@ -50,9 +50,9 @@ What the real stops say:
 4. **An independent picks first**, before the leagues shop: the best league that would have it. So a new program finds one, and one near it.
 5. **Levels** (`levels.rs`): a big school that wins goes up, a small one that loses goes down, a short league calls one up from below. The new level's transition keeps it out of the playoffs for its real years.
 6. **Up to the FBS:** a Group of 6 league short of twelve, or one that lost a school, asks the FCS school it reads best with 10,000 seats, and the NCAA's 5 million dollar fee is paid.
-7. **Stops** (`stops.rs`): each December the boards decide. A school closes by its size, falling students and selectivity. Football goes by size, falling students, results, crowds, trips, a league that is short or none at all, and what the school pays for its teams.
+7. **Stops** (`stops.rs`): in July some boards put football on their table, about 27 a year, and in December they answer: one in eight ends it. Four stops in ten come without a word before. A school closes by its size, falling students and selectivity. Football goes by size, falling students, results, crowds, trips, a league that is short or none at all, and what the school pays for its teams.
 8. **Everyone goes free:** commits and signees at once, players through the winter window, coaches when the year turns, next season's games off the books.
-9. **Your own school** tells you: a letter a season ahead when the board has questions, and a letter that holds the clock when it moves or stops.
+9. **Your own school** tells you: a letter in July when its board asks what football costs, the answer after the season, and a letter that holds the clock when the school moves or stops.
 
 **Who stays put:** the Ivy League, the NESCAC, the WIAC and California's junior college leagues take nobody and lose nobody.
 
