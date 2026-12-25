@@ -12,6 +12,7 @@ import shutil
 import sys
 import time
 
+mp.set_start_method("fork")
 MB = 1 << 20
 POOL = os.urandom(32 * MB)
 # Half noise, half zeros, page by page: about what a compiler's memory packs to.
@@ -47,6 +48,21 @@ def write(d, gb, reread):
                     pass
 
 
+def link(d, gb):
+    """Writes 800 MB files through a shared map, as the linker does."""
+    os.makedirs(d, exist_ok=True)
+    k = 0
+    for i in range(int(gb * 1024 / 800)):
+        fd = os.open(f"{d}/{i}", os.O_RDWR | os.O_CREAT)
+        os.ftruncate(fd, 800 * MB)
+        m = mmap.mmap(fd, 800 * MB)
+        for o in range(0, 800 * MB, MB):
+            k = (k + 7919 * 4096) % (31 * MB)
+            m[o : o + MB] = POOL[k : k + MB]
+        m.close()
+        os.close(fd)
+
+
 def files():
     root = os.path.expanduser("~/stress")
     for r in range(3):
@@ -55,7 +71,8 @@ def files():
         h = mp.Process(target=hold, args=(5, 10, ready))
         h.start()
         ready.wait()
-        ws = [mp.Process(target=write, args=(f"{root}/{r}-{i}", 8, True)) for i in range(4)]
+        ws = [mp.Process(target=write, args=(f"{root}/{r}-{i}", 8, True)) for i in range(2)]
+        ws += [mp.Process(target=link, args=(f"{root}/{r}-l{i}", 8)) for i in range(2)]
         [w.start() for w in ws]
         [w.join() for w in ws]
         h.terminate()

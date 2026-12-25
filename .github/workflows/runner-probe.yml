@@ -12,36 +12,39 @@ env:
   SKIPS: '--skip tests::world_log:: --skip tests::tallies:: --skip tests::split_build:: --skip tests::jan1:: --skip tests::paid_memo:: --skip tests::fresh_talks:: --skip tests::cfl_draft:: --skip world::recruiting::tests::signing_stages_count_the_boards_places --skip lane_find::tests:: --skip lane_leads::tests:: --skip lane_campaign::tests:: --skip lane_training::board_tests:: --skip lane_training::project_tests:: --skip lane_logos::tests::your_own_logo_wins_and_stays_with_the_save --skip lane_capital_project::tests::the_project_screen_answers_an_overrun_and_a_donors_call --skip lane_capital_pecking::tests::the_pecking_screen_ranks_the_conference_and_shows_only_what_you_know --skip lane_capital_drive::tests::the_drive_reads_in_shares_with_its_calls --skip lane_capital_seat::tests::the_seat_screen_reads_a_high_school_and_an_nfl_seat --skip lane_compliance::tests::the_compliance_page_shows_what_you_know_and_nothing_you_do_not'
 jobs:
   hunt:
-    if: contains(github.event.head_commit.message, '[probe hunt]')
+    if: contains(github.event.head_commit.message, '[probe stress]')
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         arm:
-        - replay
         - stress
         n:
-        - 1
-        - 2
-        - 3
-        - 4
-        - 5
-        - 6
-        - 7
-        - 8
-        - 9
-        - 10
-        - 11
-        - 12
-        - 13
-        - 14
-        - 15
-        - 16
-        - 17
-        - 18
-        - 19
-        - 20
+        - 21
+        - 22
+        - 23
+        - 24
+        - 25
+        - 26
+        - 27
+        - 28
+        - 29
+        - 30
+        - 31
+        - 32
+        - 33
+        - 34
+        - 35
+        - 36
+        - 37
+        - 38
+        - 39
+        - 40
+        - 41
+        - 42
+        - 43
+        - 44
     env:
       ENGINE: -p afm-engine -p afm-ai --features afm-engine/debug
       ENGINE_LEAN: --config profile.test.package.afm-engine.debug=0
