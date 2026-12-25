@@ -34,7 +34,7 @@ fn looks(w: &World, id: u32) -> Vec<(u32, Kind)> {
 fn graded(id: u32, year: i32, lead: u32) -> Graded {
     serde_json::from_value(serde_json::json!({
         "year": year, "id": id, "name": "A man", "pos": "WR", "ours": 1, "lead": lead, "numbers": 3, "outcome": 1,
-        "size": 300,
+        "size": 300, "looks": 5,
     }))
     .unwrap()
 }
