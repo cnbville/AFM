@@ -902,10 +902,10 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
     let mut rng = Rng::new(seed);
     let id = w.next_person;
     w.next_person += 1;
-    // His home: a state by its share of talent, a high school there.
+    // His home: a state by its share of the drafted players, a high school there.
     let weights: Vec<(usize, f64)> = (0..w.states.len())
         .filter(|&s| !w.states[s].schools.is_empty())
-        .map(|s| (s, w.states[s].class_share))
+        .map(|s| (s, crate::world::state_share::of(s).pros))
         .collect();
     let state = rng.weighted(&weights);
     let schools = &w.states[state].schools;

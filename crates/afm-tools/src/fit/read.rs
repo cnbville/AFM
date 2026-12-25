@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use afm_engine::attributes::Attr;
 use afm_engine::positions::Position;
 use afm_engine::spots::Spot;
-use afm_engine::world::systems::{self, FRONTS, OFFENSES, SHELLS};
+use afm_engine::world::systems::{self, FRONTS, Kind, OFFENSES, SHELLS};
 use serde_json::Value;
 
 use super::{Ctx, ROLES, bands};
@@ -1377,9 +1377,8 @@ fn job_of_role(role: &str) -> Option<Spot> {
 
 /// The world's fit weights (`world/systems.rs`, the measured table of lane
 /// SF11, `fit_check values`): what a point of each rating is worth at a
-/// role's job in a system slot (0-4 the offenses in `OFFENSES` order, 5-6
-/// the fronts, 7-10 the shells), in points a game. His body weight's
-/// weight is left out here.
+/// role's job in a system slot (`Kind::slots`), in points a game. His body
+/// weight's weight is left out here.
 pub fn fit_weights(role: &str, slot: usize) -> Vec<(Attr, f64)> {
     let Some(job) = job_of_role(role) else { return Vec::new() };
     systems::job_weights(job, slot)
@@ -1412,9 +1411,9 @@ fn pos_of_role(role: &str) -> Option<Position> {
 /// world also scores linemen in the shells; those slots come second.
 fn slots_for(pos: Position, c: Ctx) -> (Vec<usize>, Vec<usize>) {
     let (off, front, shell) = c.schemes();
-    let o = OFFENSES.iter().position(|&x| x == off).expect("offense slot");
-    let f = 5 + FRONTS.iter().position(|&x| x == front).expect("front slot");
-    let s = 7 + SHELLS.iter().position(|&x| x == shell).expect("shell slot");
+    let o = Kind::Offense.slot(OFFENSES.iter().position(|&x| x == off).expect("offense slot"));
+    let f = Kind::Front.slot(FRONTS.iter().position(|&x| x == front).expect("front slot"));
+    let s = Kind::Shell.slot(SHELLS.iter().position(|&x| x == shell).expect("shell slot"));
     match pos {
         Position::CB | Position::S => (vec![s], vec![]),
         Position::DT | Position::EDGE => (vec![f], vec![s]),

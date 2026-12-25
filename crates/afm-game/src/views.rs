@@ -2940,7 +2940,7 @@ pub fn depth(w: &World) -> Value {
             json!({
                 "pos": pos.name(),
                 "controls": w.controls(pos),
-                "starters": afm_engine::game::roster::starters(pos),
+                "starters": afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters,
                 "set_by_you": yours,
                 "listed": dressed,
                 "slots": slots,
