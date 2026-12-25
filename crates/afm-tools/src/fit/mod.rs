@@ -1438,24 +1438,21 @@ fn one(cx: &Games, g: usize) -> Vec<f64> {
                     }
                 }
             }
-            for &(b, d, bp, won, secs, _) in &p.blocks {
+            // A blocking snap once however many men he took in turn
+            // (`PlayRecord::block_rep`).
+            for b in p.blockers() {
                 let Some(ri) = ro(&b) else { continue };
-                if bp {
+                if let Some(x) = p.block_rep(b, true) {
                     m[pi(ri, P::pbr)] += 1.0;
-                    if won {
-                        m[pi(ri, P::pbw)] += 1.0;
-                    } else {
-                        if p.pressures.contains(&d) || p.sackers.contains(&d) || p.hits.contains(&d) {
-                            m[pi(ri, P::pba)] += 1.0;
-                        }
-                        if p.sackers.contains(&d) {
-                            m[pi(ri, P::sca)] += 1.0;
-                        }
-                    }
-                } else {
+                    m[pi(ri, P::pbw)] += f64::from(x.held);
+                    m[pi(ri, P::pba)] += f64::from(x.pressure);
+                    m[pi(ri, P::sca)] += f64::from(x.sack);
+                }
+                if let Some(x) = p.block_rep(b, false) {
                     m[pi(ri, P::rbr)] += 1.0;
-                    m[pi(ri, P::rbw)] += f64::from(won);
-                    m[pi(ri, P::rbs)] += secs;
+                    m[pi(ri, P::rbw)] += f64::from(x.win);
+                    let secs = p.blocks.iter().chain(&p.help).filter(|x| x.0 == b && !x.2).map(|x| x.4);
+                    m[pi(ri, P::rbs)] += secs.sum::<f64>();
                 }
             }
         } else {
@@ -1573,14 +1570,15 @@ fn one(cx: &Games, g: usize) -> Vec<f64> {
                     m[pi(ri, P::rrep)] += 1.0;
                 }
             }
-            for &(_, d, bp, won, _, _) in &p.blocks {
+            for d in p.blocked_men() {
                 let Some(ri) = ro(&d) else { continue };
-                if bp {
+                if let Some(beat) = p.beat_block(d, true) {
                     m[pi(ri, P::pbf)] += 1.0;
-                    m[pi(ri, P::pbl)] += f64::from(!won);
-                } else {
+                    m[pi(ri, P::pbl)] += f64::from(beat);
+                }
+                if let Some(beat) = p.beat_block(d, false) {
                     m[pi(ri, P::rbf)] += 1.0;
-                    m[pi(ri, P::shed)] += f64::from(!won);
+                    m[pi(ri, P::shed)] += f64::from(beat);
                 }
             }
             if att && let Some(ri) = p.defender.as_ref().and_then(ro) {
@@ -1651,8 +1649,8 @@ fn items(cx: &Games, p: &afm_engine::game::stats::PlayRecord, off: bool, m: &mut
     let ro = |id: &u32| cx.role_of.get(id).copied();
     let pos = |id: Option<u32>| id.and_then(|i| cx.pos_of.get(&i).copied());
     let add = |m: &mut [f64], s: T, x: f64| m[s as usize] += x;
-    // The first tackle on a designed run, and whether its man was still in
-    // a run block he never shed (`run_where`).
+    // The first tackle on a designed run, and whether its man had a run
+    // block on him he never shed (`run_where`).
     let first = p.tacklers.first().copied();
     let first_blk = run && first.is_some_and(|d| p.blocks.iter().any(|b| b.1 == d && !b.2 && b.3));
     // 3rd and 4th down with 2 or less to go: designed runs by the QB, and

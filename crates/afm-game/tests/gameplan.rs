@@ -2,13 +2,14 @@
 //! you set is the one the staff plays to, the staff's drafted sheet is
 //! never empty and you can approve it, the standing game rules are the
 //! ones game day starts from, and game day changes them for one game only.
-//! Home's row of this week's levers (J23) is checked on the way.
+//! Home's row of this week's levers (J23) is checked on the way. A
+//! coordinator plans his own side of it (the coordinator's desk, lane DK1).
 
 mod common;
 
 use afm_engine::game::week::Part;
 use afm_engine::world::plan_back::Kind;
-use afm_engine::world::plans;
+use afm_engine::world::{plans, side_plan};
 use afm_game::Game;
 use serde_json::{Value, json};
 
@@ -344,4 +345,182 @@ fn the_game_plan_from_the_identity_to_game_day() {
     the_option(&mut g);
     println!("game plan test in {:.0}s", t.elapsed().as_secs_f64());
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A coordinator plans his own side (the coordinator's desk, lane DK1): the
+/// screens open on it and it is his to change, the other side and the head
+/// coach's keys aren't, his mornings stand on the plan's card, and what his
+/// head coach wants in it is answered from there. A position coach only sees
+/// the plan.
+#[test]
+fn a_coordinator_plans_his_own_side() {
+    let t = std::time::Instant::now();
+    let dir = std::env::temp_dir().join(format!("afm-gameplan-side-{}", std::process::id()));
+    let mut g = Game::new(dir.clone());
+    common::build_world(&mut g, json!({ "seed": 13, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let fresh = ok(&mut g, "save", json!({ "name": "fresh" }))["saved"].as_str().unwrap().to_string();
+    let staffs = ok(&mut g, "assistant_jobs", json!({ "level": "college" }));
+    let team = staffs["jobs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|j| j["coach"].is_object() && j["roles"].as_array().is_some_and(|r| r.len() == 10))
+        .expect("a staff with a head coach")["ref"]
+        .clone();
+    let start = |g: &mut Game, role: &str| {
+        let you = json!({
+            "name": "Test Coach", "age": 44, "background": "college_assistant", "seed": 5,
+            "start": "assistant", "role": role, "job": team,
+        });
+        ok(g, "start_career_seat", you);
+    };
+
+    // A position coach sees the plan and changes none of it.
+    start(&mut g, "pc0");
+    let no = g.call("dp_sheet_review", &json!({ "side": "offense", "approve": true })).unwrap_err();
+    assert!(no.contains("coach your room to it"), "{no}");
+    for cmd in ["plans_install", "plans_sheet", "dp_side_wish"] {
+        assert!(g.call(cmd, &json!({ "design": 0, "sit": 0, "part": 0, "say": "his" })).is_err(), "{cmd}");
+    }
+
+    // The defensive coordinator, in a game week.
+    ok(&mut g, "load", json!({ "path": fresh }));
+    start(&mut g, "dc");
+    to_game_week(&mut g);
+    println!("a game week after {:.0}s", t.elapsed().as_secs_f64());
+    let x = ok(&mut g, "dp_sheet", json!({}));
+    assert_eq!(x["side"], "defense", "his own side opens first");
+    assert_eq!(x["may"], json!({ "offense": false, "defense": true }));
+    assert_eq!(x["head"], false);
+    assert!(x["parts"].as_array().unwrap().iter().any(|p| p["state"] == "To check"), "{}", x["parts"]);
+    common::nothing_hidden("dp_sheet", &x, "");
+
+    // The card: his three mornings, the one his head coach reads it on, and
+    // where he stands with him.
+    let card = &x["plan"];
+    assert_eq!(card["side"], "defense", "{card}");
+    let days = card["days"].as_array().unwrap();
+    assert_eq!(days.len(), 4, "{card}");
+    assert!(days[3]["name"].as_str().unwrap().ends_with("signs off"), "{card}");
+    assert!(days[..3].iter().all(|d| d["calls"].as_u64().is_some_and(|n| n > 0) && d["part"].is_u64()), "{card}");
+    assert!(card["coach"]["words"].is_string() && card["coach"]["link"].is_string(), "{card}");
+    let row = levers(&mut g);
+    let plan = lever(&row, "plan").unwrap_or_else(|| panic!("no plan lever: {row}"));
+    assert_eq!(plan["used"], false, "{plan}");
+    assert!(lever(&row, "rules").is_none(), "the game rules are the head coach's: {row}");
+
+    // A morning marked ready, a part drafted again, and the other side shut.
+    ok(&mut g, "dp_sheet_review", json!({ "day": 0, "approve": true }));
+    let x = ok(&mut g, "dp_sheet", json!({}));
+    assert_eq!(x["plan"]["days"][0]["state"], "ready", "{}", x["plan"]["days"]);
+    assert_eq!(x["parts"][0]["state"], "Ready", "{}", x["parts"]);
+    let x = ok(&mut g, "dp_sheet_review", json!({ "part": 2, "approve": false, "notes": [6] }));
+    assert_eq!(x["side"], "defense");
+    assert_eq!(x["parts"][2]["state"], "Redrafted", "{}", x["parts"]);
+    let refused = |g: &mut Game, cmd: &str, args: Value| {
+        let e = g.call(cmd, &args).expect_err(cmd);
+        assert!(!e.is_empty() && e.ends_with('.'), "{cmd}: {e}");
+    };
+    refused(&mut g, "dp_sheet_review", json!({ "side": "offense", "approve": true }));
+    refused(&mut g, "dp_sheet_edit", json!({ "side": "offense", "i": 0, "act": "up" }));
+    refused(&mut g, "dp_study", json!({ "side": "offense" }));
+    refused(&mut g, "dp_guide", json!({ "key": "man", "to": 60, "firm": "firm" }));
+    refused(&mut g, "dp_rules_set", json!({ "fourth": "aggressive" }));
+    refused(&mut g, "dp_like_us_add", json!({ "name": "mesh", "look": "11 gun doubles" }));
+
+    // The week's plan by its side of the ball.
+    let wk = ok(&mut g, "dp_week", json!({}));
+    assert_eq!(wk["plan"]["side"], "defense");
+    ok(&mut g, "dp_week_set", json!({ "answer": { "k": 0, "pkg": "nickel" } }));
+    ok(&mut g, "dp_week_set", json!({ "show": { "k": Part::Rush as usize, "to": 1 } }));
+    for no in [
+        json!({ "show": { "k": Part::Heavy as usize, "to": 1 } }),
+        json!({ "check": { "k": 0, "on": true } }),
+        json!({ "teams": { "kick": 1 } }),
+        json!({ "lock": true }),
+    ] {
+        refused(&mut g, "dp_week_set", no);
+    }
+    let man = |side: &str, may: bool| {
+        let two = wk["two_deep"].as_array().unwrap();
+        two.iter().find(|p| p["may"] == may).unwrap_or_else(|| panic!("nobody on the {side}"))["id"].clone()
+    };
+    ok(&mut g, "dp_week_set", json!({ "limit": { "id": man("defense", true), "n": 30 } }));
+    refused(&mut g, "dp_week_set", json!({ "limit": { "id": man("offense", false), "n": 30 } }));
+
+    // What his head coach wants, asked on two parts and answered both ways.
+    let wants = |g: &mut Game, part: Part| {
+        let w = g.world.as_mut().unwrap();
+        let (_, hc) = side_plan::yours(w).expect("a head coach over his side");
+        let n = plans::next_game(w).unwrap();
+        let from = plans::week_plan(w, &plans::our_team(w).unwrap(), &n).level(part);
+        let want = if from < 2 { from + 1 } else { from - 1 };
+        let due = side_plan::days(w, &n).sign.max(w.today.add(1));
+        w.plans.asks.clear();
+        w.plans.asks.push(side_plan::Asked {
+            game: n.date,
+            opp: n.opp,
+            by: hc,
+            wishes: vec![side_plan::Wish {
+                part,
+                from,
+                want,
+                to: want,
+                asked: w.today,
+                due,
+                why: vec!["I like us better that way.".into()],
+                late: false,
+                answer: None,
+                kept: false,
+                end: None,
+                usual: None,
+                letter: 0,
+            }],
+            signed: None,
+            behind: Vec::new(),
+            words: Vec::new(),
+        });
+        want
+    };
+    let now = |g: &Game, part: Part| {
+        let w = g.world.as_ref().unwrap();
+        plans::week_plan(w, &plans::our_team(w).unwrap(), &plans::next_game(w).unwrap()).level(part)
+    };
+    let want = wants(&mut g, Part::Man);
+    let x = ok(&mut g, "dp_week", json!({}));
+    let wish = &x["plan"]["wishes"][0];
+    assert!(wish["title"].as_str().unwrap().contains(" wants "), "{wish}");
+    assert!(wish["his"].is_string() && wish["case"].is_string() && wish["keep"].is_null(), "{wish}");
+    assert!(wish["weigh"]["points"].as_array().is_some_and(|p| !p.is_empty()), "{wish}");
+    assert_eq!(lever(&levers(&mut g), "plan").unwrap()["state"], wish["title"], "Home names it first");
+    let r = ok(&mut g, "dp_side_wish", json!({ "part": Part::Man as usize, "say": "his" }));
+    assert_eq!(now(&g, Part::Man), want, "the plan goes his way");
+    assert!(r["side"]["wishes"][0]["his"].is_null(), "nothing left to answer: {}", r["side"]);
+    // Your case is heard once, and a no leaves you two ways.
+    let want = wants(&mut g, Part::Rush);
+    let r = ok(&mut g, "dp_side_wish", json!({ "part": Part::Rush as usize, "say": "case" }));
+    assert!(r["said"].as_str().is_some_and(|s| !s.is_empty()), "{r}");
+    refused(&mut g, "dp_side_wish", json!({ "part": Part::Rush as usize, "say": "case" }));
+    if r["side"]["wishes"][0]["keep"].is_string() {
+        assert_ne!(now(&g, Part::Rush), want, "a no changes nothing on its own");
+        ok(&mut g, "dp_side_wish", json!({ "part": Part::Rush as usize, "say": "keep" }));
+    }
+
+    // Left to his staff, and taken back.
+    ok(&mut g, "lever_set", json!({ "k": "plan", "to": "week" }));
+    assert_eq!(ok(&mut g, "dp_sheet", json!({}))["plan"]["handed"], "week");
+    ok(&mut g, "lever_set", json!({ "k": "plan", "to": "back" }));
+    assert!(ok(&mut g, "dp_sheet", json!({}))["plan"]["handed"].is_null());
+
+    // Another man leads the team: the card says who and keeps his days, and
+    // nobody asks for anything or signs the plan off.
+    let p = team["id"].as_u64().unwrap() as usize;
+    let w = g.world.as_mut().unwrap();
+    w.programs[p].sideline = w.programs[p].oc;
+    let card = &ok(&mut g, "dp_sheet", json!({}))["plan"];
+    assert_eq!(card["days"].as_array().unwrap().len(), 3, "{card}");
+    assert!(card["coach"].is_null() && card["wishes"].as_array().unwrap().is_empty(), "{card}");
+    assert!(card["leads"].as_str().is_some_and(|s| s.contains("leads the team while")), "{card}");
+    println!("done in {:.0}s", t.elapsed().as_secs_f64());
+    std::fs::remove_dir_all(dir).ok();
 }

@@ -230,17 +230,15 @@ impl Tape {
                 option: r.option.as_ref().map(|o| OptionCut { play: o.play, went: o.went, right: o.right() }),
             });
             if kind == 1 && !r.nullified {
-                for &(blocker, defender, pass, won, _, pressure) in &r.blocks {
-                    if !pass {
-                        continue;
-                    }
+                for blocker in r.blockers() {
+                    let Some(rep) = r.block_rep(blocker, true) else { continue };
                     let e = pro.entry((off, blocker)).or_default();
                     e[0] += 1;
-                    if !won {
-                        let mv = r.rush_wins.iter().find(|x| x.0 == defender).map_or(0, |x| x.1 as usize);
+                    if let Some(b) = r.blocks.iter().chain(&r.help).find(|b| b.0 == blocker && b.2 && !b.3) {
+                        let mv = r.rush_wins.iter().find(|x| x.0 == b.1).map_or(0, |x| x.1 as usize);
                         e[1 + mv] += 1;
                     }
-                    if pressure {
+                    if rep.pressure {
                         e[4] += 1;
                     }
                 }

@@ -3630,6 +3630,7 @@ fn main() {
     if std::env::var("AFM_RUNDIAG").is_ok() {
         let pairs: Vec<(usize, usize)> = (0..games).map(pair).collect();
         run_diag(&results, &pos_of, &pairs, &teams);
+        block_rates(&results, &pos_of);
         // Each level's own real run-length curve (engine gaps item 29): the
         // NFL's for the NFL alone, cfbfastR's for FBS and FCS, none below.
         let real_key = match level {
@@ -3697,6 +3698,11 @@ struct DefReal {
     sacks: ([f64; 9], [(f64, f64); 4]),
     tfl: ([f64; 9], [(f64, f64); 4]),
     tackles: ([f64; 9], [(f64, f64); 4]),
+    /// The NFL's ladders with every man on the field for 17 full games
+    /// (sacks, tackles for loss, tackles; empty at FBS: no snap counts):
+    /// the read-out's starters never miss a game, so these are the ones to
+    /// read them against.
+    full: [Option<String>; 3],
     /// A team's tackles by rank, over a season and within one game.
     season_ranks: String,
     game_ranks: String,
@@ -4061,6 +4067,14 @@ impl DefReal {
             sacks: (ladder("sacks"), over("sacks", [10.0, 12.0, 15.0, 20.0])),
             tfl: (ladder("tfl"), over("tfl", [15.0, 20.0, 25.0, 30.0])),
             tackles: (ladder("tackles"), over("tackles", [100.0, 120.0, 130.0, 150.0])),
+            full: ["sacks", "tfl", "tackles"].map(|k| {
+                let x = &v["ladder_17_full_games"];
+                x[k].is_array().then(|| {
+                    let marks = x["a_year_at_or_over"][k].as_object().into_iter().flatten();
+                    let over = marks.map(|(m, n)| format!("{m}: {:.1}", f(n))).collect::<Vec<_>>().join(", ");
+                    format!("{} | at or over {over}", line(&x[k], 1))
+                })
+            }),
             season_ranks: format!(
                 "{name}: {} | the top 11 {:.3}, 12-22 {:.3}, the rest {:.3} | men with a tackle {:.1}",
                 line(&sr["ranks_1_11"], 3),
@@ -4688,7 +4702,7 @@ fn defenders_read(
         ("tackles for loss", |v| v.tfl, real.tfl.0, real.tfl.1),
         ("tackles", |v| v.tackles(), real.tackles.0, real.tackles.1),
     ];
-    for (name, f, real_ranks, real_over) in stats {
+    for ((name, f, real_ranks, real_over), full_games) in stats.into_iter().zip(&real.full) {
         // The nth best a year, averaged over the years.
         let mut rung = [0.0f64; 9];
         let mut over = [0.0f64; 4];
@@ -4722,6 +4736,9 @@ fn defenders_read(
             line(&rung),
             line(&real_ranks)
         );
+        if let Some(x) = full_games {
+            println!("  real men over 17 full games: {x}");
+        }
         println!(
             "{name}: a year at or over {} | real {} | the best season {best:.1} | a team leader's share {:.3}, the 90th percentile {:.3}, the most {:.3}; his count {:.1}",
             real_over.iter().zip(&over).map(|(r, o)| format!("{:.0}: {o:.1}", r.0)).collect::<Vec<_>>().join(", "),
@@ -5369,7 +5386,7 @@ fn defenders_plays(
                     m.drops += 1;
                     if p.rushed >> k & 1 == 1 {
                         m.rush += 1;
-                        let win = p.blocks.iter().any(|b| b.1 == id && b.2 && !b.3 && b.4 < 2.5);
+                        let win = p.beat_pass_block(id);
                         let sack = if p.sackers.iter().take(2).any(|&s| s == id) { share } else { 0.0 };
                         m.wins += win as u32;
                         m.press += p.pressures.contains(&id) as u32;
@@ -7151,6 +7168,9 @@ fn gaps_counts(
     let mut fum = [0.0f64; 3];
     // Penalties by kind: [flagged, accepted].
     let mut pens: BTreeMap<String, [f64; 2]> = BTreeMap::new();
+    // Offensive holding on a dropback and on a designed run: the plays, the
+    // flags and the accepted ones.
+    let mut holds = [[0.0_f64; 3]; 2];
     // Fumbles by kind: [fumbles, lost].
     let mut fcat: BTreeMap<String, [f64; 2]> = BTreeMap::new();
     // Fumbles by nflverse's kinds and precedence (engine gaps items 4-7; the
@@ -7330,6 +7350,17 @@ fn gaps_counts(
             }
             if p.kind == PT::FieldGoal && p.kick_distance >= 50.0 && p.kick_good {
                 kk[13] += 1.0;
+            }
+            let snap = match p.kind {
+                PT::Pass | PT::Sack | PT::Scramble => Some(0),
+                PT::Run => Some(1),
+                _ => None,
+            };
+            if let Some(k) = snap {
+                let held = p.penalties.iter().filter(|f| f.0 == FoulKind::OffensiveHolding);
+                holds[k][0] += 1.0;
+                holds[k][1] += held.clone().count() as f64;
+                holds[k][2] += held.filter(|f| f.4).count() as f64;
             }
             for f in &p.penalties {
                 let e = pens.entry(f.0.name().to_string()).or_default();
@@ -7876,6 +7907,14 @@ fn gaps_counts(
     for (k, e) in pv {
         println!("  {k:<32} {:.3} {:.3}", e[0] / tg, e[1] / tg);
     }
+    // Real: nflverse 2023-24, every offensive holding in the play text, by the
+    // play it was called on (no-plays too).
+    let held = |h: [f64; 3]| [h[1] / h[0].max(1.0), h[2] / h[0].max(1.0)].map(|x| 100.0 * x);
+    let (pass, run) = (held(holds[0]), held(holds[1]));
+    println!(
+        "offensive holding a 100 dropbacks {:.2} flagged, {:.2} accepted; a 100 designed runs {:.2}, {:.2} (real NFL 2023-24 1.50 1.14; 2.18 2.01)",
+        pass[0], pass[1], run[0], run[1]
+    );
     println!(
         "last snap of a half (Q2 any, Q4 down 0-8): {} snaps, TD {:.3}",
         last_n[0],
@@ -10482,6 +10521,70 @@ fn sf9_diag(
     }
 }
 
+/// How often each group has a block on the play's record and wins it, a snap
+/// at a time as charting counts them (`PlayRecord::block_rep`), on backs'
+/// designed runs and on dropbacks: the blockers' share of snaps with one,
+/// won and (on the pass) a pressure given up; the defenders' share with a
+/// block on them and beaten. ESPN's run block win rate put 2024's best
+/// teams at 75% and its best run stop win rate at 41%.
+fn block_rates(
+    results: &[afm_engine::game::GameResult],
+    pos_of: &std::collections::HashMap<u32, afm_engine::positions::Position>,
+) {
+    use afm_engine::positions::Position as P;
+    const G: [P; 5] = [P::OT, P::IOL, P::TE, P::WR, P::RB];
+    const D: [P; 5] = [P::EDGE, P::DT, P::LB, P::CB, P::S];
+    // Run or pass, group: [snaps, with a block, won or beaten, pressures].
+    let mut off = [[[0.0f64; 4]; 5]; 2];
+    let mut def = [[[0.0f64; 4]; 5]; 2];
+    let mut plays = [0.0f64; 2];
+    for p in results.iter().flat_map(|r| &r.stats.plays).filter(|p| !p.nullified) {
+        let pass = match p.kind {
+            PlayType::Run if p.call.contains("kneel") || p.call.contains("sneak") => continue,
+            PlayType::Run if p.carrier.and_then(|c| pos_of.get(&c)) == Some(&P::RB) => false,
+            PlayType::Pass | PlayType::Sack | PlayType::Scramble => true,
+            _ => continue,
+        };
+        plays[pass as usize] += 1.0;
+        let at = |id: &u32, of: &[P; 5]| pos_of.get(id).and_then(|x| of.iter().position(|g| g == x));
+        for id in p.on_field[0].iter().filter(|&&id| p.carrier != Some(id) || pass) {
+            let Some(g) = at(id, &G) else { continue };
+            let e = &mut off[pass as usize][g];
+            e[0] += 1.0;
+            if let Some(x) = p.block_rep(*id, pass) {
+                e[1] += 1.0;
+                e[2] += f64::from(x.win);
+                e[3] += f64::from(x.pressure);
+            }
+        }
+        for id in &p.on_field[1] {
+            let Some(g) = at(id, &D) else { continue };
+            let e = &mut def[pass as usize][g];
+            e[0] += 1.0;
+            if let Some(beat) = p.beat_block(*id, pass) {
+                e[1] += 1.0;
+                e[2] += f64::from(if pass { p.beat_pass_block(*id) } else { beat });
+            }
+        }
+    }
+    println!("\nBlocks on the record, a snap at a time (snaps a play, share with a block, of those won)");
+    for (k, kind) in ["run", "pass"].into_iter().enumerate() {
+        let cell = |e: &[f64; 4], x: &P, pr: bool| {
+            let m = e[1].max(1.0);
+            let give = if pr { format!(" pressure {:.3}", e[3] / m) } else { String::new() };
+            format!("{x:?} {:.2} {:.3} {:.3}{give}", e[0] / plays[k].max(1.0), e[1] / e[0].max(1.0), e[2] / m)
+        };
+        let o: Vec<String> = off[k].iter().zip(&G).map(|(e, x)| cell(e, x, k == 1)).collect();
+        let d: Vec<String> = def[k].iter().zip(&D).map(|(e, x)| cell(e, x, false)).collect();
+        let line = |v: &[[f64; 4]; 5], n: usize| {
+            let (a, w) = v[..n].iter().fold((0.0, 0.0), |s, e| (s.0 + e[1], s.1 + e[2]));
+            w / a.max(1.0)
+        };
+        println!("  {kind} blockers: {} | line and tight ends won {:.3}", o.join(", "), line(&off[k], 3));
+        println!("  {kind} blocked: {} | the front beat {:.3}", d.join(", "), line(&def[k], 3));
+    }
+}
+
 /// AFM_RUNDIAG=1: where backs' designed runs are stopped and by whom
 /// (minor bug 164).
 fn run_diag(
@@ -10700,8 +10803,8 @@ fn run_diag(
             }
             // The first tackler's run blocks on record (scheme-fit item 7,
             // the audit's count): one he never shed (still on it at the
-            // whistle, or put down in it; before minor bug 404 also one a
-            // blocker began after his hit), one he shed, or none. Who was on a block at the hit itself is
+            // whistle, put down in it, or left once the runner was by), one
+            // he shed, or none. Who was on a block at the hit itself is
             // `sim::FIRST_TACKLE_BLOCK`.
             if let Some(&d) = p.tacklers.first() {
                 let held = p.blocks.iter().any(|b| b.1 == d && !b.2 && b.3);
@@ -10822,7 +10925,7 @@ fn run_diag(
     let h: Vec<String> = hist.iter().enumerate().map(|(i, v)| format!("{}:{:.3}", i as i32 - 3, v / n)).collect();
     println!("  yards (floor, -3..12+): {}", h.join(" "));
     for (k, v) in &held_to_end {
-        println!("  blocked to the whistle or pancaked: {k} {:.2} a run", v / n);
+        println!("  blocks never shed: {k} {:.2} a run", v / n);
     }
     for (k, v) in shed_by.iter().filter(|x| *x.1 / n > 0.02) {
         println!("  shed {k:<16} {:.3} a run", v / n);
@@ -11070,7 +11173,7 @@ fn run_diag(
         sd(&ybc)
     );
     println!(
-        "  first tackles on backs' runs, his blocks on record: one he never shed (on it at the whistle, or put down) {:.3}, one he shed {:.3}",
+        "  first tackles on backs' runs, his blocks on record: one he never shed {:.3}, one he shed {:.3}",
         ftk_blk[1] / ftk_blk[0].max(1.0),
         ftk_blk[2] / ftk_blk[0].max(1.0)
     );

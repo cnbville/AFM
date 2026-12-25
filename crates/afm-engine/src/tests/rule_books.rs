@@ -419,9 +419,10 @@ fn a_flag_on_a_try_is_enforced() {
                             // the next try is, and check which way it moved.
                             let next = &plays[i + 1];
                             at[0] = if is_kick(next) { f64::NAN } else { next.yardline_100 };
+                            // (No spot is kept through a kick in between.)
                             let toward = was[0] - at[0];
                             assert!(
-                                at[0].is_nan() || if f.1 == 1 { toward > 0.0 } else { toward < 0.0 },
+                                toward.is_nan() || if f.1 == 1 { toward > 0.0 } else { toward < 0.0 },
                                 "{level:?}: {was:?} to {at:?} {f:?} {}",
                                 p.why
                             );

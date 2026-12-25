@@ -58,7 +58,7 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 """
 
 DEFAULT_IGNORE = [
-    "docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-reader/**",
+    "docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-tools-tests/**", "crates/afm-reader/**",
     "crates/afm-reader-app/**", "reader/**", ".github/workflows/reader-app.yml",
     "data/real-world/ab_real.json", "data/real-world/scripts/**",
     ".github/workflows/ci.yml", ".github/workflows/full-tests.yml", ".github/workflows/build-world.yml",

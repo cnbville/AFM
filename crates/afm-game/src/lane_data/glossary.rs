@@ -330,8 +330,8 @@ pub const TERMS: &[Term] = &[
     t(
         "RbWin",
         "Run-block win rate",
-        "How often he beat the man he blocked on a running play.",
-        "Run blocks won ÷ run blocks.",
+        "How often he kept every man he blocked on a running play: none got off his block or made the tackle within 3 yards of the line.",
+        "Running plays he won ÷ running plays he blocked on.",
         1,
     ),
     // ---- Rushing the passer, tackling ----

@@ -805,7 +805,9 @@ pub(super) fn cut(sim: &mut Sim, b: usize, d: usize) -> bool {
     let r = (sim.rng.next(), sim.rng.next());
     sim.agents[b].last_try = t;
     sim.notes.cuts += 1;
-    if sim.rng.chance(clamp(lands, 0.1, 0.9)) {
+    let down = sim.rng.chance(clamp(lands, 0.1, 0.9));
+    sim.log_low_block(b, d, down);
+    if down {
         sim.agents[d].down_until = t + CUT_DOWN.0 + CUT_DOWN.1 * r.0;
         sim.agents[d].vel = sim.agents[d].vel.scale(0.2);
         sim.notes.cut_down += 1;

@@ -133,16 +133,19 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "plans" => (|| plans(game.w()?))(),
         "plans_set" => (|| {
             let w = game.wm()?;
+            crate::lane_gameplan::may(w, 0)?;
             plans_set(w, args)?;
             plans(w)
         })(),
         "plans_sheet" => (|| {
             let w = game.wm()?;
+            crate::lane_gameplan::may(w, 0)?;
             sheet_set(w, args)?;
             plans(w)
         })(),
         "plans_install" => (|| {
             let w = game.wm()?;
+            crate::lane_gameplan::may(w, 0)?;
             install_set(w, args)?;
             plans(w)
         })(),

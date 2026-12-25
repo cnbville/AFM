@@ -61,6 +61,19 @@ fn the_midline_and_the_rocket_toss_go_to_their_men() {
     assert!(back > 180, "a back carried {back} of 200 rocket tosses");
 }
 
+/// On the option no linebacker takes a gap by the called hole, since the
+/// reads settle who carries it: a man without a part in it waits and goes
+/// with the ball. Filling gaps by the fullback's hole they were gone when he
+/// came through, and 19% of these dives went 5 yards or more.
+#[test]
+fn a_linebacker_is_there_for_the_dive() {
+    let all = snaps(run(RunConcept::Midline), 2000);
+    let dives: Vec<f64> = all.iter().filter(|(_, p)| *p != Some(Position::QB)).map(|(r, _)| r.yards).collect();
+    let long = dives.iter().filter(|&&y| y >= 5.0).count();
+    assert!(dives.len() > 500, "{} dives on 2000 midlines", dives.len());
+    assert!(long * 8 < dives.len(), "{long} of {} dives went 5 yards or more", dives.len());
+}
+
 /// The pitch man comes from the side away from the play.
 #[test]
 fn the_option_goes_away_from_its_tail_man() {

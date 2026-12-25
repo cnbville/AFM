@@ -35,7 +35,7 @@ Code: `roster.rs` (`depth_chart`) and `flow.rs` (`fg_kicker`, `punter`, `kickoff
 
 ## Calibration (development only)
 
-The checks compare synthetic-league games to real 2021-25 play-by-play. They never feed back into the game. Run `cargo run --release --bin match_check -- nfl 400` (or `fbs`, `hs`). The automatic version is `crates/afm-tools/tests/match_engine.rs`, with wide bands.
+The checks compare synthetic-league games to real 2021-25 play-by-play. They never feed back into the game. Run `cargo run --release --bin match_check -- nfl 400` (or `fbs`, `hs`). The automatic version is `crates/afm-tools-tests/tests/match_engine.rs`, with wide bands.
 
 Latest numbers (400 games each, 2026-10-14, after the physics fixes; the figures before them are in brackets):
 
@@ -2934,7 +2934,7 @@ What was wrong on main:
 
 What changed (`game/scrimmage.rs`, `lb_fill`; the size proposed, not confirmed):
 
-- **A linebacker plays the sticks** (item 8; `lb_fill`, `LB_FILL` 2.6, `LB_HOLD` 2.1, `LB_STICKS` 0.25). On third and fourth down his fill, his hold and the depth of his flow over the top stop a quarter yard short of the line to gain when that is nearer: on third and 1 he fills to 0.75 yards past the line, on third and 2 to 1.75. Every other down is as before.
+- **A linebacker plays the sticks** (item 8; `lb_fill`, `LB_FILL` 2.6, `LB_HOLD` 2.1, `LB_STICKS` 0.25). On third and fourth down his fill, his hold and the depth of his flow over the top stop a quarter yard short of the line to gain when that is nearer: on third and 1 he fills to 0.75 yards past the line, on third and 2 to 1.75. Every other down is as before. (Since 2026-12-25 each linebacker has a gap: the first two fill to 1 yard and hold at half a yard, only the cutback man waits at 2.6; "Who ends the runs and the catches", at the end.)
 
 Short yardage, 4,000 games on seed 11 (main > after; real nflverse 2024):
 
@@ -3940,7 +3940,7 @@ What it doesn't fix (all in `GAPS.md`, each proposed, not confirmed):
 
 ## Yards before contact as the charting keeps it, and why linebackers make too few first tackles (realism audit item 3, the front's pursuit, 2026-11-26)
 
-The target: the front seven's pursuit on longer runs and the linebackers' first tackles (`GAPS.md`, "Safeties and linebackers end the wrong runs"). On world seed 321's NFL clubs linebackers were the first tackler on 20.4% of the backs' designed runs (real 27.8%, the first listed tackler, nflverse 2021-24), the backs on 37.1% (29.1%), and on runs of 6-10 yards safeties made 59.7% of the one-man tackles (30.3%). Built over main 19324b4. The choices were taken for Cain under his proxy (the audit doc's list). Every size is proposed, not confirmed.
+The target: the front seven's pursuit on longer runs and the linebackers' first tackles (then in `GAPS.md` as "Safeties and linebackers end the wrong runs"; the rest built 2026-12-25, at the end). On world seed 321's NFL clubs linebackers were the first tackler on 20.4% of the backs' designed runs (real 27.8%, the first listed tackler, nflverse 2021-24), the backs on 37.1% (29.1%), and on runs of 6-10 yards safeties made 59.7% of the one-man tackles (30.3%). Built over main 19324b4. The choices were taken for Cain under his proxy (the audit doc's list). Every size is proposed, not confirmed.
 
 How it was measured. `match_check` with `AFM_RUNDIAG=1` and `AFM_DEFENDERS=17` on world seed 321's 32 NFL clubs (2,720 games, seed 1), each try behind a temporary switch that is not kept; the switches and their read-outs are saved in the project folder at `afm/item3-linebackers/linebacker-trials.patch`. The real side: the first listed tackler by listed group and the play's yards, nflverse 2021-24; yards before and after contact, PFR 2018-25 (charted by SIS).
 
@@ -4022,13 +4022,13 @@ Where the linebackers' first tackles land:
 | built | 0.114 | 0.312 | 0.227 | 0.104 | 0.152 |
 | real | 0.233 | 0.239 | 0.262 | 0.158 | 0.072 |
 
-So the share is real but the runs are not: a linebacker still meets the runner a yard or two past the line, where he fills (2.6 yards past it), and rarely in the backfield. In `GAPS.md` ("Safeties and linebackers end the wrong runs").
+So the share is real but the runs are not: a linebacker still meets the runner a yard or two past the line, where he fills (2.6 yards past it), and rarely in the backfield. Built 2026-12-25 ("Who ends the runs and the catches", at the end).
 
 On world seed 321's FBS teams (12,000 games) the pick holds the run game: 5.21 yards a carry to 5.23 (real 5.12), 26.4 points a team game to 26.7, linebackers the first tackler on 23.2% of the backs' runs to 27.5%, interior linemen 16.1% to 13.9% and edges 20.9% to 19.0% (no real split by group at FBS). A run against a misfit linebacker gains 5.19 a carry, a clean one 5.03 (5.09 and 5.07 on main), and the backs' runs of 20 or more stay at 2.4% (real 3.9%).
 
 On the test leagues (each level's typical men, 1,000 games, seed 1) linebackers go past real: the NFL's from 21.4% of the first tackles to 27.1%, FBS 22.2% to 28.2% and high school 22.1% to 28.8%, with the NFL's interior linemen 18.7% to 16.4% (real 18.5%). The NFL test league's backs gain 4.38 a carry (main 4.49, real 4.50), FBS 4.85 (4.86) and high school 5.65 (5.77). There the beaten climber alone costs 0.35 a carry (the world's clubs 0.25) and lifts linebackers 5.0 points (3.6), and the floor alone gives back the same 0.33. The likely why is the gap between the typical men and the world's (`GAPS.md`, "The typical starter isn't the world's"): the world's NFL offensive linemen carry 15 to 18 more Agility than the typical starter and 3 to 6 more Blocking in Space, so its climbers whiff less and get their feet back sooner. The sizes are set on the world's clubs, the men the game plays.
 
-What it costs. The linebackers' new tackles go to the same men, so the tackle leaders go further over real: the NFL clubs' 1st, 10th and 50th tackle seasons a year 208.7, 160.8 and 124.7 to 214.1, 168.3 and 130.9 (real 183.0 and 145.2 for the 1st and 10th), FBS 202.8, 158.5 and 130.8 to 212.2, 165.4 and 137.7 (real 159.5, 126.0 and 102.0). And the edges, already short, lose a little more with the shed's floor (17.7% to 15.9%, real 25.2%): on inside runs they are in a block with a tight end, a back or a receiver most of the time, and the free ones are behind the runner. Both are in `GAPS.md` ("The tackle leaders are still over real, and the front seven is short"; "Edges make too few tackles on inside runs").
+What it costs. The linebackers' new tackles go to the same men, so the tackle leaders go further over real: the NFL clubs' 1st, 10th and 50th tackle seasons a year 208.7, 160.8 and 124.7 to 214.1, 168.3 and 130.9 (real 183.0 and 145.2 for the 1st and 10th), FBS 202.8, 158.5 and 130.8 to 212.2, 165.4 and 137.7 (real 159.5, 126.0 and 102.0). And the edges, already short, lose a little more with the shed's floor (17.7% to 15.9%, real 25.2%): on inside runs they are in a block with a tight end, a back or a receiver most of the time, and the free ones are behind the runner. What is left of the leaders since 2026-12-25 is in `GAPS.md` ("The tackle leaders are still"; "Who ends the runs and the catches", at the end).
 
 Tried and not built (NFL clubs, each with the climber beaten and the shed's floor):
 
@@ -4045,7 +4045,7 @@ A nearer fill gives linebackers the real stuffs only with far too many of the 1-
 
 What had to hold. Passing barely moves: 7.79 yards an attempt on the NFL clubs (main 7.80), 7.78 at FBS (7.77). The backs' runs on the charting's count: 2.39 yards before contact and 2.10 after on the NFL clubs (main 2.32 and 2.11, real 2.30 and 2.08).
 
-The real column above, corrected (2026-12-07, thread "Fix linebacker fill and edges"). It grouped the real tacklers by the depth chart's listing, every DE and OLB at edge. By PFF role (`players.parquet`, `pff_position`, nflverse 2024) linebackers end 27.3% of the backs' designed runs (not 23.3%) and make 27.9% of the stuffs (not 23.3%), and edges end 17.1% (not 25.2%), so the built lane left linebackers 4.4 points short and edges at real. `match_check`'s SF9 tables read by role now, with inside and wide runs by length. Why a nearer linebacker cost the inside runs is traced: a defensive back within 5 yards of the line plays the run with plain pursuit, so corners crash and make 23.0% of the stuffs (real 8.6%), and with linebackers at the line too the inside run is overloaded. With the backs on their run fit a nearer, gap-taking linebacker holds the inside runs (4.06 a carry, main 3.85, real 4.27), but the back bounces wide more and the wide run pays a yard over real, so it waits for the wide run (`GAPS.md`, "Safeties and linebackers end the wrong runs"; the trials in the project folder at `afm/item3-lb-fill-edges/`).
+The real column above, corrected (2026-12-07, thread "Fix linebacker fill and edges"). It grouped the real tacklers by the depth chart's listing, every DE and OLB at edge. By PFF role (`players.parquet`, `pff_position`, nflverse 2024) linebackers end 27.3% of the backs' designed runs (not 23.3%) and make 27.9% of the stuffs (not 23.3%), and edges end 17.1% (not 25.2%), so the built lane left linebackers 4.4 points short and edges at real. `match_check`'s SF9 tables read by role now, with inside and wide runs by length. Why a nearer linebacker cost the inside runs is traced: a defensive back within 5 yards of the line plays the run with plain pursuit, so corners crash and make 23.0% of the stuffs (real 8.6%), and with linebackers at the line too the inside run is overloaded. With the backs on their run fit a nearer, gap-taking linebacker holds the inside runs (4.06 a carry, main 3.85, real 4.27), but the back bounces wide more and the wide run pays a yard over real, so it waited for the wide run (the trials in the project folder at `afm/item3-lb-fill-edges/`). Built 2026-12-25, with a lineman who comes off sooner for the runner beside him holding the wide run ("Who ends the runs and the catches", at the end).
 
 ## College quarterback runs and the zone read (realism audit item 3, college quarterback runs, 2026-11-27)
 
@@ -4378,7 +4378,7 @@ What was wrong on main, and where it starts (`game/scrimmage.rs`, `defend`, the 
 What's built:
 
 - **The goal line is every fit's last line** (`goal_short`: the yards to the goal less `LB_STICKS`, a quarter yard). A linebacker's fill and hold stop a quarter yard short of the goal line on every down, as they stop short of the sticks on third and fourth; a back's fit and the depth at which he attacks (the box fit, `BOX_FIT`, and `deep_fit`'s) stop there too. Nobody fits behind the goal line: he meets the runner short of it.
-- **Inside the 5 every back keeps his fit** (`defend`, `squeezed`): when the goal line a quarter yard nearer is closer than the box fit's own depth (4.5 yards, `BOX_FIT`), the end zone took the room, so each back plays the run by his fit in the call wherever the squeeze put him. A corner in man still stays on his receiver until the runner is through, as before.
+- **Inside the 5 every back keeps his fit** (`defend`, `squeezed`): when the goal line a quarter yard nearer is closer than the box fit's own depth (4.5 yards, `BOX_FIT`), the end zone took the room, so each back plays the run by his fit in the call wherever the squeeze put him. A corner in man still stays on his receiver until the runner is through, as before. (Since 2026-12-25 the box fit is 3 and half a yard, and the squeeze keeps its 4.5 as `SQUEEZED`.)
 - **A back near the line holds at it** (`defend`): a back within 5 yards of the line who isn't fitting (a corner whose receiver blocks him, a safety walked up) takes his angle to the runner but holds at the line of scrimmage and lets him come, as a linebacker holds past it (minor bug 164). Running at the runner into the backfield he made the losses and missed the rest.
 - **The read-outs**: "Goal-line runs" above (`match_check`, `goal_line_runs`), and the red zone table reads the spot in whole yards and keeps kneels out of its runs, as nflverse does.
 
@@ -6900,7 +6900,7 @@ The typical men of every position but quarterback are still the test league's. S
 
 **The fix:**
 - A defender goes to where the runner was heading a moment ago, at the speed he has now (`game/sim.rs`, `sees_way`, `keep_way`). The moment is 0.2 s at a 75 in his read (half Play Recognition, half Pursuit) and 0.01 s more for each point under it, from 0.06 to 0.5 (`REACT`, `REACT_READ`). The typical NFL safety reads 85 and goes with the cut after 0.10 s, the typical college starter 61, after 0.34. One rule, so the levels differ by their men. A man who has just got the ball is expected to turn upfield.
-- The alley safety fits at 7.75, attacks once the back is 2.75 past the line and comes at full speed (`game/scrimmage.rs`, `FIT_ALLEY`). The run he misses has fewer men behind it.
+- The alley safety fits at 7.75, attacks once the back is 2.75 past the line and comes at full speed (`game/scrimmage.rs`, `FIT_ALLEY`). The run he misses has fewer men behind it. (Since 2026-12-25 he fits at 10.5 and attacks at 4.5: these two were sized while the safeties nearer the line ran at the ball; "Who ends the runs and the catches", at the end. A corner keeps them, `FIT_CORNER`.)
 - With the cut seen late, yards after the catch rose 0.6 a catch in college, and the catch's own fault showed: a man hit as he caught it fought and dodged from the first tick like a runner at speed, so a fifth of catches gained nothing after the catch (real NFL a quarter). Hit within half a second of the catch his move is 20 points short and he goes down 2.5 times as readily (`FRESH_CATCH_MOVE`, `FRESH_CATCH_DOWN`).
 
 **What it does** (`match_check` on world 659's own teams as they stood in October 2025; before is main a5781b7, the first with the whole match engine group in it, after is this lane over main 8b8a408; NFL 2,720 and 1,360 games, FBS 6,000 and 3,000, high school the same):
@@ -7292,11 +7292,124 @@ Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Fo
 - The reads matter: the same quarterback with Decisions and Play Recognition 15 lower gains 5.34 yards a carry and scores 24.0 points; 15 higher 5.70 and 27.0 (400 games each, seed 3).
 - The team is an average one. With men 4 points better at every rating it gains 6.2 a carry, 8.5 a pass play and 3.2 points a drive; with men 3 points worse 4.6, 5.2 and 1.3 (200 games each).
 
+**Since the run fits of 2026-12-25** ("Who ends the runs and the catches") the same 400 games give the option 5.45 yards a carry, 10.4% of its runs losing yards, 17.3% of 10 or more, 3.8% of 20 or more, 5.9 yards a pass play and 2.1 points a drive, and the same men in the spread option 5.36, 12.8%, 16.2%, 4.1%, 5.8 and 2.1. The rocket toss gains 6.2 to 6.8.
+
 **Every other offense plays the same games.** `engine_hash 200 1` against a clean build of main 4b280a3: in 200 NFL and 200 FBS games every play, injury, flag and decision is the same (one word is new: a speed option that was pitched now says so in its play text). Two averages had to change for that. The box a defense plans for its opponent averages how well his men fit each run, and the two new runs counted as zeros until the table prices them (`OffFit::runs_over_passes`); the film study's count errors drew once a look, so looks nobody lined up in now draw nothing. High school games change, because their triple option is the new play.
 
 **High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
 
 **Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
+
+## Every block on the play record (2026-12-25)
+
+The last college pass asked for it ("Blocks released without a shed are missing from the play record"). The Data section's block stats, the grades, the film page, growth from results and the engine tools all read the blocks kept on each play, and half of them weren't there.
+
+**The cause.** A block was written down only when its man shed it, when he was put on the ground in it, or when the whistle found it still on (`Sim::release`, `close_blocks`). Every other end left nothing: a receiver's block the runner went past, a screen blocker letting go, a block on a man who went down, the first man of a combination block climbing to the linebacker. The second man of a double team was never written at all, and neither were the option's low blocks.
+
+**The fix.** One writer, called once for each man as he leaves a block, whatever ended it (`game/sim.rs`, `log_block`; `leave_double` for a man coming off a double team, `log_low_block` for a low block). The first blocker's row is in `PlayRecord::blocks`, his helper's in `PlayRecord::help`.
+
+**A snap counts once.** With every block kept, a guard who takes the tackle and then climbs to the linebacker has two rows. Charting counts snaps, not blocks, so every reader now asks the record for his snap (`game/stats.rs`, `block_rep` for the blocker, `beat_block` and `beat_pass_block` for the man on him):
+
+- He wins a run snap when he loses none of his blocks and his man doesn't make the tackle within 3 yards of the line (ESPN's run stop win).
+- He wins a pass snap when every block lasts to its end or 2.5 seconds (ESPN's pass block win) and none gives up a pressure.
+- A pressure, hit or sack is charged once, to the man whose rusher it was, never to the helper.
+
+**What is on the record now** (2,720 games of world 659's NFL clubs in October, a run by a back):
+
+| Blocks nobody shed, a run | Before | Now |
+|---|---|---|
+| On corners and safeties | 1.75 | 5.43 |
+| On linebackers | 1.08 | 2.32 |
+| On the defensive line | 3.00 | 3.54 |
+
+First full read of who wins, a snap at a time (`AFM_RUNDIAG=1 match_check nfl`):
+
+| Snaps won by the blocker | Run | Pass |
+|---|---|---|
+| Tackles | 87.8% | 84.4% |
+| Guards and centers | 78.8% | 90.2% |
+| Tight ends | 77.6% | 90.0% |
+| Receivers | 95.6% | |
+| Line and tight ends together | 81.6% | 87.9% |
+
+ESPN's teams won 71% to 72% of their run blocks on average in 2024 and the best one 75%, so the front seven loses too many of its blocks on runs.
+
+**The games.** The blocks are written, not read, while a play runs, with one exception: a staff counts the sacks and pressures a lineman gave up today when it thinks about benching him (`game/pull.rs`), and a lost block that was missing now counts. So points (26.8 a team game), yards a run (4.57) and tackles (61.8) stay where they were, and only a game with such a benching differs. Plays kept before this date hold the old rows, and their readers still work.
+
+
+## Who ends the runs and the catches (the tackle leaders, 2026-12-25)
+
+The second half of piece 23 of the last college pass. The tackle leaders ran over real while the front seven was short, and safeties ended three runs in ten (real two). Points and yards a run were to stay about where they were. Every size is proposed, not confirmed.
+
+**How it was read.** World 659's own teams as they stood in October 2025, `match_check` with `AFM_RUNDIAG=1`, `AFM_GAPS=1` and `AFM_DEFENDERS`, seed 1: 1,360 games of its NFL clubs, 2,000 of its FBS teams, 1,500 of its high schools (more for the leaders, below). Before is main 437e4639 with every block on the record (above). The real side is the first listed tackler: on the backs' designed runs nflverse 2024, on catches and scrambles nflverse 2023-24 (21,186 and 2,019). Real men are put where the engine has them, so a 3-4 outside linebacker is an edge. The tackle leaders are read against what real men do a game over 17 full games (`data/real-world/defenders.json`, `ladder_17_full_games`), since nobody misses a game in the read-out's seasons: the real leader has 187 so, 183 as the seasons went.
+
+**What was wrong.** Four things, all of them about where a man goes:
+
+- **A safety lost his fit on the way to it.** A back near the ball took his run fit only while he stood more than 5 yards past the line, and he was asked again every tick. A safety rolled down to 7 or 8 yards walked under the 5 in a second, had no fit any more, and ran at the line at full speed whoever had the ball. So safeties made 22% of the NFL clubs' stops for no gain (real 12%) and eight of the ten leading tacklers were safeties.
+- **Every linebacker waited at the same depth.** While the back was behind the line each of them mirrored him 2.6 yards past it. Nobody filled a gap, so linebackers made 9% of those stops (real 26%).
+- **A lineman took a second and a half to come off a block with the runner beside him.** By then the runner was a yard or two by him, and the safety who had run at the line made the tackle instead.
+- **A pass rusher stayed in his block to the whistle.** The ball was thrown and caught and he was still blocked. Edges were the first man on 1.4% of the catches and tackles on 0.3% (real 4.2% and 1.8%).
+
+The first three hid each other, which is why each fix alone failed before (2026-11-27, 2026-12-07 and 2026-12-08: a nearer linebacker cost inside runs, a flowing lineman stuffed them). The safeties who ran at the line made up for a front that came late.
+
+**What's built** (`game/scrimmage.rs`, `game/sim.rs`):
+
+- **A back keeps his fit** to the end of the run, however near the line it takes him (`defend`, `FIT_BACK`). A back in the box waits at 3 yards and attacks once the runner is half a yard past the line (`BOX_FIT`; 4.5 and 1.5 before, and only while he was past the 5), short of the sticks on third and fourth down like a linebacker (`stop_short`). The alley safety waits at 10.5 until the back is 4.5 past the line (`FIT_ALLEY`; 7.75 and 2.75 were sized on safeties who ran at the line). A corner keeps the 7.75 and 2.75 (`FIT_CORNER`): he comes from outside, where nobody is in front of him.
+- **Each linebacker has a gap** (`key_gaps`). His keys, the guards and the back's first steps, tell him where the run is called, and the three lanes a back can take are the three gaps: the bounce outside the hole for the man farthest to the run's side, the hole for the next, the cutback behind it for the last. The first two fill to a yard past the line (`LB_FILL` 1.0, `LB_HOLD` 0.5), the cutback man waits at 2.6 (`LB_CUTBACK`). He stays in his gap until he sees the back leave it, as late as his read makes him (`Sim::lane_at`, `Sim::read_lag`: half Play Recognition, half Pursuit), and then goes with him. A man who misreads his fit still fills the wrong gap (`misfit_gap`).
+- **On the option nobody has a gap.** The triple option and the midline have no called hole: the reads settle which of three men carries it, and the defense has jobs of its own there (`option::play_duty`). With gaps by the fullback's hole the dive gained 4.2 yards a carry (3.3 without), the pitch 11.0 (9.8) and the option offense 5.88 (5.45; 5.48 before, real academies 5.3). So a linebacker plays his part if he has one, and without one, or once he has seen where the ball went, he waits where the cutback man does and goes with the ball (`FIT_FLOW`, `LB_FLOW` 2.0).
+- **A lineman comes off for a runner beside him** in about half a second (`Sim::update_blocks`, `SHED_LINE` 3 for a man at the line; the second level keeps `SHED_RUNNER` 1). It reads the block as before: a sealed man stays sealed, a man ahead of his blocker comes off faster, one behind slower.
+- **The rush ends when the ball leaves.** Once the passer no longer has it to throw, a rusher with the ball 1.5 yards past him comes off his block by the roll a run defender already had (his Motor, the blocker's Hand Use), and his blockers go and block for the ball. The passer who takes off counts the same. He turns for the ball by his read of the play alone: the break on a throw took every man without a receiver of his own for a zone defender, so an edge's Zone Coverage sped it up (`ball_cover`, 0.15 s a 10 points; the film check found it). A block that ends with the throw while the blocker is only losing it is on the record as lost, so the tape showed his Discipline on blocks where nothing weighed it: it shows now where he was beaten and the engine read whether he grabs (`PlayRecord::beaten`; the film check found that one on the engine joined with the NFL drives lane).
+
+**What had been sized on the wrestling after the throw.** Five sizes were fitted while every pass block went on to the whistle, so each was fitted again to hold what it held:
+
+- **What a pass rush costs a man.** A second in a pass block took 1.0 out of the rusher and 0.5 out of the blocker. A rusher who runs after the ball spends a quarter of what one still wrestling did, so the first two edges tired less and played 85% and 81% of the NFL clubs' snaps where they had played 80% and 75%, and the best ones gained two or three sacks and three or four tackles for loss a season. At 1.4 and 0.7 (`PASS_RUSH_WORK`, `PASS_BLOCK_WORK`) every rank plays the snaps it did, at the NFL (80% and 76%) and at FBS (68% and 63%; 68% and 62% before).
+- **The crew's eye for a hold on a pass block.** A third of the flags on NFL dropbacks came after the ball had left. The eye is 0.54 there now (`HOLD_CALLED_PASS`) and stays 0.355 on a run block. Accepted holds on scrimmage plays a team game: NFL 0.73 (0.73 before, 0.60 at the old eye, real 0.89), FBS 0.82 (0.83), high school 1.01 (1.04).
+- **Blocks in the back.** Linemen who run to a thrown ball come up behind men more often. `IBB_THROW` goes from 0.021 to 0.013, which gives 0.031 accepted a team game at the NFL (0.028 before, 0.046 at the old size, real 0.031), 0.033 at FBS (0.037) and 0.076 in high school (0.062). `RET_IBB` rose by as much, 6.5 to 10.5, so a return's are the same.
+- **Injuries.** Men spend less time in blocks and more at full speed. `GRIND_RATE` goes from 1.9e-4 to 2.2e-4 and `SPRINT_RATE` from 9e-4 to 8e-4. Injuries of a week or more a team game: NFL 1.37 (1.37 before), FBS 1.04 (1.07), high school 0.80 (0.78). Those with nobody touching him are 27% to 30% of all (26% to 27%).
+
+| | NFL before | now | real | FBS before | now | real | High school before | now |
+|---|---|---|---|---|---|---|---|---|
+| Points a team game | 25.7 | 24.5 | 22.5 | 27.3 | 27.0 | 27.0 | 25.5 | 25.3 |
+| Yards an attempt | 7.03 | 6.97 | 7.05 | 7.33 | 7.32 | 7.29 | 7.64 | 7.56 |
+| Sacks a team game | 2.19 | 2.24 | 2.41 | 1.67 | 1.73 | 2.00 | 1.68 | 1.67 |
+| Yards a carry, backs | 4.55 | 4.41 | 4.36 | 5.23 | 5.16 | 5.07 | 5.81 | 5.70 |
+| Inside runs | 3.78 | 3.85 | 4.26 | 4.59 | 4.65 |  | 5.42 | 5.33 |
+| Wide runs | 6.39 | 5.77 | 4.72 | 6.55 | 6.25 |  | 7.12 | 7.12 |
+| 10 or more | 10.9% | 10.6% | 10.4% | 14.0% | 14.9% | 13.1% |  |  |
+| 20 or more | 2.5% | 2.2% | 2.3% | 3.5% | 3.2% | 3.8% |  |  |
+| Third and fourth down, 2 or less, made | 68.9% | 68.3% | 66.9% | 69.2% | 68.5% |  | 70.9% | 71.2% |
+| Runs ended by linebackers | 21.2% | 28.3% | 27.5% | 25.3% | 27.5% |  | 25.8% | 25.8% |
+| By safeties | 28.7% | 20.9% | 19.3% | 24.9% | 20.5% |  | 15.4% | 13.4% |
+| By corners | 10.9% | 10.1% | 12.1% | 11.4% | 11.1% |  | 9.7% | 9.9% |
+| By edges | 18.6% | 20.1% | 22.8% | 20.0% | 22.2% |  | 14.8% | 16.1% |
+| By inside linemen | 16.0% | 16.3% | 18.3% | 13.2% | 13.6% |  | 15.0% | 15.5% |
+| Tackles a team game: line, linebackers, backs | 15.0, 17.3, 29.4 | 16.0, 18.7, 26.8 | 17.6, 17.5, 26.5 | 15.2, 20.4, 29.3 | 16.8, 19.9, 27.7 | 16.2, 21.2, 27.0 | | |
+| Tackle seasons a year: 1st, 5th, 10th, 50th | 205, 173, 162, 132 | 213, 180, 168, 128 | 187, 170, 156, 118 | 199, 170, 159, 135 | 220, 173, 156, 131 | 160, 134, 126, 102 | | |
+
+The rusher's Zone Coverage and the option's linebackers came after this read-out. The same games with both: NFL 24.45 points and 4.38 yards a carry, FBS 27.02 and 5.14, high school 25.36 and 5.73, and the rest of the table within noise of it. Joined with the NFL drives lane (above: the clock until the man is down, kickoffs, the officials' typical man) they give NFL 24.26 and 4.39, FBS 26.68 and 5.13, high school 24.58 and 5.66. On 5,000 other high school games points went from 25.69 to 25.25 with this lane and 24.54 with both (real 25.9), so high school now scores about 5% under real.
+
+Tackle credits a 100 snaps on runs, the NFL clubs: linebackers 19.0 (15.3 before, real 18.9), safeties 13.4 (17.6; 12.0), edges 12.0 (11.3; 12.6 for ends and 14.2 for outside linebackers), inside linemen 12.7 (12.8; 14.0), corners 5.2 (5.4; 6.4).
+
+Runs for no gain are 18.5% of the NFL clubs' (17.2% before, real 18.0%). Linebackers end 22.5% of them (8.5%; 25.6%), safeties 10.5% (22.2%; 12.0%), corners 7.1% (9.7%; 10.4%) and the line 58.5% (58.3%; 51.8%). At FBS linebackers go from 12.5% to 24.4% and safeties from 15.4% to 7.0%, in high school from 19.5% to 27.8% and from 5.0% to 2.6%.
+
+Catches, the first man on the NFL clubs': edges 3.6% (1.4% before, real 4.2%), inside linemen 0.6% (0.3%; 1.8%), linebackers 33.4% (35.3%; 25.8%), corners 41.2% (41.4%; 39.1%), safeties 21.3% (21.7%; 29.0%).
+
+**The leaders are still over real.** The last two rows are 12 NFL seasons (seeds 1 to 3) and nine at FBS (10,000 games). The best tacklers are linebackers now, nine of the NFL's first ten, where eight were safeties. From the 25th at the NFL and the 10th at FBS the lists came toward real, and 102 NFL men a year make 100 tackles where 111 did (real 83 over 17 full games). The very best went the other way, since a team's first linebacker makes the stops his gap brings him: 213 for the NFL's best (205 before, real 187), 220 for college's (199, 160). What is left is under "What's left". The best front men's losses rose with the quicker shed: 38 for the best and 23 for the tenth (35 and 22 before, real 25 and 18); their sacks hardly moved (27 and 16; 26 and 16 before, real 22 and 12).
+
+**What moved with it.** NFL points 25.7 to 24.5 a team game (real 22.5) and the backs' yards a carry 4.55 to 4.41 (4.36), both toward real. FBS points 27.3 to 27.0 (27.0) and 5.23 to 5.16 (5.07), high school 25.5 to 25.3 and 5.81 to 5.70. A back gets 2.17 yards before contact at the NFL (2.36; real 2.30). Tackles for loss a team game at the NFL go from 5.09 to 4.86 (4.64), sacks from 2.19 to 2.24 (2.41). Yards after the catch hardly move (4.78 to 4.74 at the NFL, real 5.3). College quarterbacks' runs go from 5.35 to 5.78 yards a carry (real 5.82), 10 or more on 20.5% (15.6%; 19.3%), the zone read's keep most of all (5.2 to 6.4): a linebacker who fills a gap inside is late to a keep. The option offense stays where it was (5.45 a carry, 5.48 before).
+
+**Tried and not built** (read-outs and the trial patch in the project folder at `afm/blocks-and-tackles/`):
+
+- Without the linemen's quicker shed the safeties' depth has no right size: the alley at 7.75 and 2.75 gave the NFL clubs 4.17 yards a carry with safeties on 27.5% of the runs, at 8.75 and 3.4 4.46 and 25.5%, at 9.75 and 4.0 4.66 and 23.9%.
+- The linemen's shed at 4 in place of 3: 4.35 yards a carry at the NFL and 5.05 at FBS, high school 5.63.
+- A pass rush that costs more still: at 2.2 a second the sack leaders come to real (20.9 for the best, 13.8 for the tenth; real 22.3 and 12.5 over 17 full games), but the first two edges sit a tenth more and a team's sacks fall to 2.12 (real 2.41).
+- Slower reads for every defender (`REACT` 0.22 and 0.24): more long runs and more college points.
+- Inside linemen who flow with every run, blocked men who leave sooner once the runner is by them, a longer tackle fight, a wider reach for the helper in the pile, a deeper last man: each moved yards a carry more than it moved the tacklers.
+- Hook zones nearer the line, defenders under the route and shallower sinks, for the linebackers' share of the catches: no change.
+
+**What's left.** On catches linebackers are still the first man too often (33.4% of them, real 25.8%) and safeties too rarely (21.3%, 29.0%), all of it on throws of 5 yards or more that end at the catch: that is who covers what, not who tackles. Interior linemen are still short there (0.6%, real 1.8%). Quarterbacks take off half as often as real ones, and edges make 45% of those tackles (17%). On runs of 5 to 9 yards corners are short and the front with them. In college every rung of the tackle list is a quarter to a third over real: the first man has 16.7% of a game's tackles (real 14.3%), and a team's first two linebackers play 92% and 82% of its snaps in the read-out, with nobody hurt all season.
+
+**Not measured again**: the call values, the fitted models and growth's marks (`call_values.csv`, `roster_values.csv`, the analysts' models, `results_fit.csv`). The college pass measures them once after its last engine piece. Growth from results doesn't drift meanwhile: a man's games are judged against his level's men at his position as they play this season.
 
 ## Weather that changes during a game (2026-12-25)
 

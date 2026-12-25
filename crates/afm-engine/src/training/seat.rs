@@ -1134,7 +1134,7 @@ pub fn seat_team(w: &World, frames: &Frames) -> Option<SeatTeam> {
         _ => {
             let c = seat.program?;
             let prog = w.programs.get(c)?;
-            let (f, wk) = frames.division(prog.division);
+            let (f, wk) = frames.program(c, prog.division);
             let games = w.college_fixtures(Some(c)).iter().map(|f| f.date).collect();
             let level = crate::world::division_level(prog.division);
             (Tier::College, level, *f, *wk, "", false, prog.roster.clone(), games)
@@ -1160,7 +1160,7 @@ pub fn seat_frame(w: &World, y: &crate::calendar::YearDates) -> Option<Frame> {
             let s = w.high_schools.get(seat.program?)?.state;
             (s < w.states.len()).then(|| super::week::state_frame(w, y, s).0)
         }
-        Cal::College => Some(super::week::division_frame(y, w.programs.get(seat.program?)?.division)),
+        Cal::College => seat.program.filter(|&c| c < w.programs.len()).map(|c| super::week::program_frame(w, y, c)),
         _ => None,
     }
 }
@@ -1179,9 +1179,9 @@ pub fn slot_books(st: &SeatTeam, slot: Slot) -> [Book; 7] {
         Slot::Otas => Block::Otas,
         Slot::Own => Block::Quiet,
     };
-    std::array::from_fn(|_| Book {
-        big: st.frame.big,
-        ..super::rules::book(st.tier, b, st.frame.season, 30, st.state, st.heat)
+    std::array::from_fn(|_| {
+        Book { big: st.frame.big, ..super::rules::book(st.tier, b, st.frame.season, 30, st.state, st.heat) }
+            .cut(st.frame.cut_on(b, st.frame.start))
     })
 }
 
@@ -1292,8 +1292,9 @@ pub fn planned(w: &World, st: &SeatTeam, monday: Date) -> PlannedWeek {
             }
         }
     }
-    let nk =
-        super::week::staff_week(st.tier, &st.frame, monday, &games, bowl, st.state, st.heat, &|s| neutral(st.tier, s));
+    let nk = super::week::staff_week(st.tier, &st.frame.whole(), monday, &games, bowl, st.state, st.heat, &|s| {
+        neutral(st.tier, s)
+    });
     let weather = practice_weather(w, st, monday, &wk);
     weather_cuts(&mut wk, &weather);
     PlannedWeek { monday, weather, block, slot, books: bk, week: wk, neutral: nk, fitted, games, yours, pushed, lifted }
@@ -1791,7 +1792,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let focus = w.focus_by_person();
     let seed = seat_seed(w, d);
     let camp = pw.block == Block::Camp;
-    let base = weekly_base(&st.frame, &st.weeks, pw.block);
+    // A practice penalty leaves what the year has to give as it was
+    // (`Frame::whole`): the lost work shows against the neutral week.
+    let whole = st.frame.whole();
+    let base = weekly_base(&whole, &whole.weeks(), block_of_week(&whole, d));
     let mut moved: Vec<(u32, f32)> = std::mem::take(&mut w.training.moved);
     let mut injuries = 0;
     let mut notes: Vec<(u32, &'static str, String)> = Vec::new();

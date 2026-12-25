@@ -321,10 +321,12 @@ pub struct Agent {
     /// corner beaten clean at the line is off balance until it once his man
     /// is off his release (`scrimmage::jam_at_line`).
     pub hold_until: f64,
-    /// His run fit (plays and tactics topic 1): 0 none, 1 force (contain
-    /// and turn it in), 2 fill his gap, 3 the alley from depth; the gap he
-    /// fills at the line when he misread his fit (0 until he takes it,
-    /// `scrimmage.rs`, `misfit_gap`); and whether he misfits this snap.
+    /// His run fit (plays and tactics topic 1), taken once and kept to the
+    /// end of the run: 0 none, 1 a back's from depth, 2 a linebacker's gap
+    /// at the line, 3 the cutback man's, 4 a linebacker's who goes with the
+    /// ball on the option (`scrimmage.rs`, `key_gaps`); the gap he fills,
+    /// from his keys or, when he misread his fit, the wrong one (0 until he
+    /// takes it, `misfit_gap`); and whether he misfits this snap.
     pub fit: u8,
     pub gap_y: f64,
     pub misfit: bool,
@@ -852,12 +854,32 @@ pub(crate) fn grab_chance(disc: f64, beat: f64, grab: f64) -> f64 {
     0.044 * (1.7 - disc / 14.0) * clamp(1.0 + 0.012 * beat, 0.5, 1.6) * grab
 }
 
+/// What a second in a block takes out of a man (`Agent::work`): a run block
+/// from both, a pass set from the blocker and the rush from the man coming.
+/// The rush was 1.0 and the set 0.5 while pass blocks went on to the
+/// whistle. A rusher who runs after a thrown ball spends a quarter of what
+/// one still wrestling did, so the first two edges tired less and played
+/// 85% and 81% of the NFL clubs' snaps where they had played 80% and 75%.
+/// Sized so the snap shares by rank and the sack leaders come out as they
+/// were, at the NFL and at FBS. Proposed, not confirmed.
+const RUN_BLOCK_WORK: f64 = 0.9;
+const PASS_BLOCK_WORK: f64 = 0.7;
+const PASS_RUSH_WORK: f64 = 1.4;
+
 /// The crew's eye on a grab: 0.42 against match_check's old target, all
 /// plays and every state together; 0.355 against real NFL offensive holding
 /// and the offense's illegal use of hands on scrimmage plays (1.147 flagged
 /// a team game, nflverse 2021-25, EG5; proposed, not confirmed). Times the
 /// crew's own holding lean.
 pub(crate) const HOLD_CALLED: f64 = 0.355;
+
+/// The same on a pass block, where the grab is in the open in front of the
+/// referee: sized on world 659's NFL clubs so a hundred dropbacks draw the
+/// flags they drew before the rush ended with the throw, 1.39 (real 1.50,
+/// nflverse 2023-24). It was `HOLD_CALLED` while pass blocks went on to the
+/// whistle, and a third of their flags came after the ball had left.
+/// Proposed, not confirmed.
+const HOLD_CALLED_PASS: f64 = 0.54;
 
 /// A grab the crew calls: his hands to the man's face instead of a grab
 /// (illegal use of hands, EG5: real NFL 0.033 flagged a team game against
@@ -1175,16 +1197,17 @@ pub const ARM_FORCE: f64 = 0.6;
 /// a push-off counts `PUSH_OFF` of its gain), for a man of `NC_MOMENTUM`
 /// at his top speed. Sized so they come to about a quarter of game
 /// injuries, as the mix's non-contact shares make them
-/// (`non_contact_share`). Proposed, not confirmed.
-pub const SPRINT_RATE: f64 = 9e-4;
+/// (`non_contact_share`): the first was 9e-4 until the rush and the line ran
+/// to a thrown ball. Proposed, not confirmed.
+pub const SPRINT_RATE: f64 = 8e-4;
 pub const PLANT_RATE: f64 = 1.5e-5;
 pub const SPRINT_FROM: f64 = 0.8;
 pub const PUSH_OFF: f64 = 0.33;
 /// A block for as long as it lasts (engine gaps item 1, `Sim::wear`): the
 /// chance a second in it at `GRIND_WEIGHT` pounds on him (his own and the
-/// men across), on that weight to the 1.6 as a hit's force is. Proposed,
-/// not confirmed.
-pub const GRIND_RATE: f64 = 1.9e-4;
+/// men across), on that weight to the 1.6 as a hit's force is (1.9e-4 while
+/// pass blocks went on after the throw). Proposed, not confirmed.
+pub const GRIND_RATE: f64 = 2.2e-4;
 pub const GRIND_WEIGHT: f64 = 600.0;
 /// The momentum (pounds times yards a second at his top speed) at which a
 /// strain or a plant has its base chance; to the 1.6 as a hit's force is,
@@ -1455,8 +1478,14 @@ pub struct Notes {
     /// out of bounds first.
     #[serde(default)]
     pub fumble: Option<FumbleNote>,
-    /// Blocks: (blocker, defender, pass, won, time held, gave up pressure).
-    pub blocks: Vec<(u32, u32, bool, bool, f64, bool)>,
+    /// Every block (`Sim::log_block`): (blocker, defender, pass, won,
+    /// seconds, gave up pressure; the last is written on the play's record,
+    /// once the play says who got to the passer).
+    pub blocks: Vec<super::stats::Block>,
+    /// The second man of each double team, his part of the block the same
+    /// way: the man in it was the first blocker's.
+    #[serde(default)]
+    pub help: Vec<super::stats::Block>,
     /// Rush wins inside 2.5 s, with the move.
     pub rush_wins: Vec<(u32, Move, f64)>,
     /// Every move a pass rusher tried, his counter too, on plays that keep
@@ -1510,6 +1539,12 @@ pub struct Notes {
     /// Tackling and Lower Body Strength whoever finishes it.
     #[serde(skip)]
     pub fought: Vec<u32>,
+    /// The blockers whose Discipline the play read as they were first beaten
+    /// (`update_blocks`: he grabs, or lets the man go), on plays that keep
+    /// frames only (film tapes). A block that ends while he is only losing
+    /// it, and a double team's second man, are read by nobody.
+    #[serde(skip)]
+    pub beaten: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -1891,6 +1926,9 @@ pub struct Sim<'a> {
     /// On a designed run, the lane the back chose when he read the hole
     /// (across the field), once he has read it.
     pub lane: Option<f64>,
+    /// When the ball left the way the run's keys point: the back chose his
+    /// lane, or the quarterback kept it (infinite before that).
+    pub lane_at: f64,
     /// How the man with the ball plays the clock (engine gaps item 18).
     pub clock_run: ClockRun,
     /// Route jumpers who guessed wrong: who, the spot he broke for, and
@@ -2084,8 +2122,20 @@ const RUN_EDGE: f64 = 0.035;
 /// (`BLOCK_BEND`), which takes sheds from the men far ahead on their
 /// blocks: at 0.9 world seed 321's FBS teams gained 5.45 a carry and its
 /// NFL clubs 4.57 on the bent edge (5.36 and 4.46 before it), at 1.0 5.36
-/// and 4.49.
+/// and 4.49. Since 2026-12-25 it is the second level's; a man at the line
+/// has `SHED_LINE`.
 const SHED_RUNNER: f64 = 1.0;
+/// The same pull on a man still at the line (1.5 yards past it or less).
+/// With the runner beside him he comes off a block that isn't sealed in
+/// about half a second. At `SHED_RUNNER`'s 1.0 he took a second and a half,
+/// so the runner was a yard or two by him first, and it only looked right
+/// because a safety who ran at the line made the stop instead
+/// (`scrimmage.rs`, `FIT_BACK`). Sized with the backs' fits so runs gain
+/// what they did: at 3.0 world seed 659's NFL clubs gain 4.44 a carry on
+/// their backs' designed runs with linemen and edges making 36.9% of the
+/// first tackles, at 4.0 4.35 and 37.5% (real 4.36 and 41.1%). Proposed,
+/// not confirmed.
+const SHED_LINE: f64 = 3.0;
 /// Where a run block starts, w (minor bug 253; -0.4 before): the blocker
 /// further ahead, so a lineman who makes the stop does it 2.3 yards on
 /// (real 2.5; 2.0 before). On the NFL test rosters with the force fit
@@ -2237,6 +2287,12 @@ const SHUFFLE_CUT: f64 = 0.005;
 /// points a 0.22 s), and 35% of the runs past 20 went past 40 (real 25%).
 /// Proposed, not confirmed.
 const SQUARE_UP: f64 = 0.7;
+
+/// The lanes a back can take on a designed run besides the called hole, in
+/// yards from it: bent back behind it or bounced outside it (`Sim::carry`).
+/// The linebackers fit the same three (`scrimmage.rs`, `key_gaps`).
+pub(super) const BEND_LANE: f64 = 3.0;
+pub(super) const BOUNCE_LANE: f64 = 3.5;
 
 /// How long a defender takes to see the runner's cut and go with it, in
 /// seconds (college long runs, 2026-12-24): `REACT` at a 75 in his read
@@ -4057,11 +4113,21 @@ impl<'a> Sim<'a> {
             if e.pass && e.w > 0.3 {
                 mu -= 0.032 * 0.5 * self.craft(b, crate::craft::Craft::RefitsHands);
             }
-            // The runner already past him: he turns and runs after him, and
-            // the blocker can't hang on (that would be holding).
-            if !e.pass
-                && let Some(c) = carrier
-                && (self.agents[c].pos.x - self.agents[d].pos.x) * self.goal > 1.5
+            // The ball already past him: he turns and runs after it, and the
+            // blocker can't hang on (that would be holding). On a run that
+            // is the runner. On a pass block, once the passer no longer has
+            // it to throw, it is the ball on its way, the man who caught it
+            // or the passer who took off: a rusher used to stay in his
+            // block to the whistle, so edges ended 1.4% of world seed 659's
+            // NFL catches and tackles 0.3% (real 4.2% and 1.8%, nflverse
+            // 2023-24) and holding was still called after the throw.
+            let past = match (e.pass, &self.ball) {
+                (true, _) if qb.is_some() => None,
+                (true, Ball::Air { to, .. }) => Some(to.x),
+                _ => carrier.map(|c| self.agents[c].pos.x),
+            };
+            if let Some(x) = past
+                && (x - self.agents[d].pos.x) * self.goal > 1.5
                 && {
                     let motor = self.motor(d);
                     self.rng.chance(
@@ -4074,6 +4140,12 @@ impl<'a> Sim<'a> {
                 }
             {
                 self.release(k);
+                // The protection is over: its men go and block for the ball.
+                if e.pass {
+                    for m in [Some(b), e.helper].into_iter().flatten() {
+                        self.agents[m].job = Job::Escort;
+                    }
+                }
                 continue;
             }
             // A back in a block in space with the runner through the line
@@ -4119,7 +4191,8 @@ impl<'a> Sim<'a> {
                 && e.w > -1.0
                 && self.agents[c].pos.dist(self.agents[d].pos) < if second { SHED_SECOND_RANGE } else { 2.2 }
             {
-                let mut pull = 2.0 * SHED_RUNNER * (0.5 + e.w).max(SHED_FLOOR);
+                let size = if second { SHED_RUNNER } else { SHED_LINE };
+                let mut pull = 2.0 * size * (0.5 + e.w).max(SHED_FLOOR);
                 if second {
                     pull += 2.0 * SHED_SECOND * (0.5 + e.w).max(0.2);
                 }
@@ -4134,13 +4207,20 @@ impl<'a> Sim<'a> {
             let sd = if e.pass { 0.58 } else { 0.6 };
             let w = e.w + mu * DT + sd * DT.sqrt() * gauss(self.rng);
             self.eng[k].w = w;
-            self.agents[b].work += DT * if e.pass { 0.5 } else { 0.9 };
-            self.agents[d].work += DT * if e.pass { 1.0 } else { 0.9 };
+            let (bw, dw) = if e.pass { (PASS_BLOCK_WORK, PASS_RUSH_WORK) } else { (RUN_BLOCK_WORK, RUN_BLOCK_WORK) };
+            self.agents[b].work += DT * bw;
+            self.agents[d].work += DT * dw;
             // A beaten blocker may grab him (topic 4).
             if w > 0.75 && !e.grab_checked {
                 // One moment of decision when he is first beaten.
                 self.eng[k].grab_checked = true;
                 let disc = self.trait20(b, Attr::Discipline);
+                if self.record.is_some() {
+                    let id = self.agents[b].id;
+                    if !self.notes.beaten.contains(&id) {
+                        self.notes.beaten.push(id);
+                    }
+                }
                 let (bb, dd) = (&self.agents[b], &self.agents[d]);
                 let tech = if e.pass { bb.a(Attr::PassBlocking) } else { bb.a(Attr::RunBlocking) };
                 // How badly he is beaten, technique and hands against the
@@ -4155,8 +4235,9 @@ impl<'a> Sim<'a> {
                 if self.rng.chance(grab_chance(disc, beat, self.grab)) {
                     self.eng[k].held = true;
                     self.eng[k].w = 0.35;
-                    // The crew's eye (`HOLD_CALLED`).
-                    if self.rng.chance(HOLD_CALLED * self.crew.holding) {
+                    // The crew's eye.
+                    let eye = if e.pass { HOLD_CALLED_PASS } else { HOLD_CALLED };
+                    if self.rng.chance(eye * self.crew.holding) {
                         let id = self.agents[b].id;
                         let at = self.agents[b].pos.x;
                         let side = self.agents[b].side;
@@ -4226,7 +4307,6 @@ impl<'a> Sim<'a> {
                     // While he is down the block still holds him (DL12).
                     self.notes.floored.push((d, b));
                     self.release(k);
-                    self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, true, t - e.start, false));
                     continue;
                 }
                 self.eng[k].w = -1.0;
@@ -4390,18 +4470,59 @@ impl<'a> Sim<'a> {
         self.t >= a.recover_at && a.pos.dist(q) + 0.5 < self.agents[d].pos.dist(q)
     }
 
+    /// Whether the blocker has the block as it stands: his man never got off
+    /// it and isn't beating him (`w` under 0.6).
+    fn block_won(&self, k: usize) -> bool {
+        let e = &self.eng[k];
+        e.shed_at.is_none() && e.w < 0.6
+    }
+
+    /// Writes one man's part of a block to the play's record as he leaves
+    /// it: who it was on, whether it was won and how long it had lasted;
+    /// `own` is false for the second man of a double team. Every block comes
+    /// through here once for each man on it, whatever ended it: only a shed
+    /// and the whistle used to write one, so a stalk block the carrier ran
+    /// past, a block on a man who went down, a screen blocker's release and
+    /// a combination block a man climbed off were on no record.
+    fn log_block(&mut self, k: usize, b: usize, own: bool) {
+        let won = self.block_won(k);
+        let e = &self.eng[k];
+        let row = (self.agents[b].id, self.agents[e.defender].id, e.pass, won, self.t - e.start, false);
+        if own { self.notes.blocks.push(row) } else { self.notes.help.push(row) }
+    }
+
+    /// A low block (`option::cut`) is over as it lands: on the record like
+    /// any other, won when it put the man down.
+    pub fn log_low_block(&mut self, b: usize, d: usize, down: bool) {
+        self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, down, 0.0, false));
+    }
+
+    /// One of the two men on a double team comes off it (a combination
+    /// block's climb, help called to a block in trouble): his part goes on
+    /// the record and the other man has the block.
+    pub fn leave_double(&mut self, k: usize, i: usize) {
+        let Some(h) = self.eng[k].helper else { return };
+        let own = self.eng[k].blocker == i;
+        self.log_block(k, i, own);
+        if own {
+            self.eng[k].blocker = h;
+        }
+        self.eng[k].helper = None;
+        self.agents[i].engaged = None;
+    }
+
     pub fn release(&mut self, k: usize) {
-        {
-            let e = &self.eng[k];
-            let won = e.shed_at.is_none() && e.w < 0.6;
-            self.block_tags(k, won);
+        let won = self.block_won(k);
+        self.block_tags(k, won);
+        let (b, h) = (self.eng[k].blocker, self.eng[k].helper);
+        self.log_block(k, b, true);
+        if let Some(h) = h {
+            self.log_block(k, h, false);
         }
         let e = &mut self.eng[k];
         e.over = true;
-        let (b, d, h) = (e.blocker, e.defender, e.helper);
+        let d = e.defender;
         let t = self.t - e.start;
-        let won = e.shed_at.is_none();
-        let pass = e.pass;
         if let Some(c) = self.notes.chart.as_mut() {
             let who = [(self.agents[b].id, self.agents[b].label), (self.agents[d].id, self.agents[d].label)];
             c.reps.push(super::chart::Rep::of(e, who, self.agents[d].down_until > self.t, t));
@@ -4411,19 +4532,12 @@ impl<'a> Sim<'a> {
         if let Some(h) = h {
             self.agents[h].engaged = None;
         }
-        if e.shed_at.is_some() {
-            let (bid, did) = (self.agents[b].id, self.agents[d].id);
-            self.notes.blocks.push((bid, did, pass, won, t, false));
-        }
     }
 
-    /// End every block still going (play over), crediting the blockers.
+    /// End every block still going: the play is over.
     pub fn close_blocks(&mut self) {
         for k in 0..self.eng.len() {
             if !self.eng[k].over {
-                let e = self.eng[k].clone();
-                let (bid, did) = (self.agents[e.blocker].id, self.agents[e.defender].id);
-                self.notes.blocks.push((bid, did, e.pass, e.w < 0.6, self.t - e.start, false));
                 self.release(k);
             }
         }
@@ -4551,7 +4665,8 @@ impl<'a> Sim<'a> {
             let depth = (self.los - me.pos.x) * goal;
             if self.lane.is_none() && depth < 2.5 && self.press > 0.0 {
                 let out = if a.y >= self.mood.snap_y { 1.0 } else { -1.0 };
-                let lanes = [(a.y, -0.9), (a.y - 3.0 * out, -0.6 * bounce), (a.y + 3.5 * out, -0.6 * bounce)];
+                let lanes =
+                    [(a.y, -0.9), (a.y - BEND_LANE * out, -0.6 * bounce), (a.y + BOUNCE_LANE * out, -0.6 * bounce)];
                 let run = speed.max(4.0);
                 let read = 0.8 * (1.0 - 0.008 * vision).max(0.2);
                 let mut pick = (f64::INFINITY, a.y);
@@ -4563,6 +4678,7 @@ impl<'a> Sim<'a> {
                     }
                 }
                 self.lane = Some(pick.1);
+                self.lane_at = self.t;
             }
             if let Some(y) = self.lane {
                 aim = Some(v2(a.x, y));
@@ -4777,6 +4893,14 @@ impl<'a> Sim<'a> {
         self.ways_of = carrier;
     }
 
+    /// How long after the runner changes his way defender `i` sees it, in
+    /// seconds (`REACT`).
+    pub fn read_lag(&self, i: usize) -> f64 {
+        let a = &self.agents[i];
+        let read = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit);
+        clamp(REACT - REACT_READ * (read - 75.0), REACT_MIN, REACT_MAX)
+    }
+
     /// The runner's velocity as defender `i` sees it: his speed now, on the
     /// way he was heading when the defender last read him (`REACT`).
     fn sees_way(&self, i: usize, c: usize) -> V2 {
@@ -4785,8 +4909,7 @@ impl<'a> Sim<'a> {
         if self.ways_of != Some(c) || a.label == "ST" {
             return now;
         }
-        let read = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit);
-        let ticks = clamp(REACT - REACT_READ * (read - 75.0), REACT_MIN, REACT_MAX) / DT;
+        let ticks = self.read_lag(i) / DT;
         let (k, part) = (ticks as usize, ticks.fract());
         let then = self.ways[k].scale(1.0 - part) + self.ways[k + 1].scale(part);
         // Standing still he has no way to read.
