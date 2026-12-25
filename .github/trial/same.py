@@ -13,7 +13,7 @@ def bag(l): return h(b"l" + b"".join(sorted(h(msgpack.packb(v)) for v in l)))
 def reader(f): return zstandard.ZstdDecompressor().stream_reader(f, read_across_frames=True)
 KW = dict(strict_map_key=False, raw=False, max_buffer_size=0, unicode_errors="surrogateescape")
 def prints(raw, lists): return [h(msgpack.packb(x)) for x in msgpack.Unpacker(reader(io.BytesIO(raw)), object_pairs_hook=pairs, list_hook=lists, **KW)]
-def full(raw): return list(msgpack.Unpacker(reader(io.BytesIO(raw)), object_pairs_hook=lambda p: dict((k if not isinstance(k, list) else tuple(k), v) for k, v in p), **KW))
+def full(raw): return list(msgpack.Unpacker(reader(io.BytesIO(raw)), object_pairs_hook=lambda p: dict((k if not isinstance(k, (list, dict)) else repr(k), v) for k, v in p), **KW))
 
 def key(x):
     if isinstance(x, dict): return pairs([(k, key(v)) for k, v in x.items()])
