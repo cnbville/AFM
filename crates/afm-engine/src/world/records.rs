@@ -123,6 +123,10 @@ stats!(
     TttSum,
     // Lane NB1 (minor bug 183): a scramble's EPA, which EPA a dropback counts.
     ScrambleEpa,
+    // The counts a money talk names (`negotiate::points`): every fumble,
+    // lost or not, and the catches a defender gave up.
+    Fumbles,
+    CmpAllowed,
 );
 
 pub const STAT_COUNT: usize = Stat::ALL.len();
@@ -286,7 +290,81 @@ pub fn from_line(l: &StatLine) -> [f32; STAT_COUNT] {
     set(FinesseWins, l.finesse_wins as f64);
     set(TttSum, l.ttt);
     set(ScrambleEpa, l.scramble_epa);
+    set(Fumbles, l.fumbles as f64);
+    set(CmpAllowed, l.cmp_allowed as f64);
     s
+}
+
+/// A kept season's numbers as a game line again (`from_line` the other way),
+/// for a reader that works on lines. Tackles hold the assists too and the
+/// returns are all kickoffs', as the row keeps only their sums; what no row
+/// keeps reads zero.
+pub fn to_line(s: &[f32; STAT_COUNT]) -> StatLine {
+    use Stat::*;
+    let f = |k: Stat| s[k as usize] as f64;
+    let n = |k: Stat| s[k as usize].round() as u32;
+    StatLine {
+        snaps_off: n(SnapsOff),
+        snaps_def: n(SnapsDef),
+        snaps_st: n(SnapsSt),
+        att: n(Att),
+        cmp: n(Cmp),
+        pass_yds: f(PassYds),
+        pass_td: n(PassTd),
+        int: n(Int),
+        sacked: n(Sacked),
+        dropbacks: n(Dropbacks),
+        pressured: n(Pressured),
+        air_yds_att: f(AirYds),
+        x_cmp: f(XCmp),
+        pass_epa: f(PassEpa),
+        big_time: n(BigTime),
+        turnover_worthy: n(TurnoverWorthy),
+        rush: n(Rush),
+        rush_yds: f(RushYds),
+        rush_td: n(RushTd),
+        rush_long: f(RushLong),
+        fumbles: n(Fumbles),
+        fumbles_lost: n(FumblesLost),
+        targets: n(Targets),
+        rec: n(Rec),
+        rec_yds: f(RecYds),
+        rec_td: n(RecTd),
+        rec_long: f(RecLong),
+        drops: n(Drops),
+        yac: f(Yac),
+        routes: n(Routes),
+        pb_snaps: n(PbSnaps),
+        pressures_allowed: n(PressuresAllowed),
+        sacks_allowed: f(SacksAllowed),
+        rush_snaps: n(RushSnaps),
+        sacks: f(Sacks),
+        pressures: n(Pressures),
+        tackles: n(Tackles),
+        tfl: f(Tfl),
+        stops: n(Stops),
+        missed: n(Missed),
+        forced_fumbles: n(ForcedFumbles),
+        cov_snaps: n(CovSnaps),
+        tgt_allowed: n(TgtAllowed),
+        cmp_allowed: n(CmpAllowed),
+        yds_allowed: f(YdsAllowed),
+        ints: n(Ints),
+        pbus: n(Pbus),
+        fg_att: [n(FgAttU30), n(FgAtt30s), n(FgAtt40s), n(FgAtt50)],
+        fg_made: [n(FgMadeU30), n(FgMade30s), n(FgMade40s), n(Fg50Made)],
+        fg_long: f(FgLong),
+        xp_att: n(XpAtt),
+        xp_made: n(XpMade),
+        punts: n(Punts),
+        punt_net: f(PuntNet),
+        kr: n(Returns),
+        kr_yds: f(ReturnYds),
+        kr_td: n(ReturnTd),
+        grade_sum: f(GradeSum),
+        graded: n(Graded),
+        ..Default::default()
+    }
 }
 
 /// One player's season at one program.

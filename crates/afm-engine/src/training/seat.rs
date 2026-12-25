@@ -535,6 +535,10 @@ pub struct SeatTraining {
     /// part (`SeatTraining::weak`).
     #[serde(default)]
     pub healing: std::collections::BTreeMap<u32, Healing>,
+    /// College careers an injury ended or is about to end, and each young
+    /// player's concussions (`world::career_end`).
+    #[serde(default)]
+    pub ends: crate::world::career_end::CareerEnds,
     /// The day `healing` last let go of parts long since sound. Working
     /// memory only, never saved.
     #[serde(skip)]

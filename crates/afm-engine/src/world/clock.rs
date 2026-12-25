@@ -973,6 +973,8 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     }
     // Staffs go over the men they offered: injuries and trouble.
     timed("recruit risk", || super::recruit_risk::monday(w, d));
+    // The injuries of the last week that end a college career.
+    timed("career ends", || super::career_end::monday(w, d));
     // Offers before a class's first wave (part B 34), week by week.
     timed("early offers", || recruiting::early_offer_week(w, d));
     if let Some(wave) = recruiting_week(y, d) {

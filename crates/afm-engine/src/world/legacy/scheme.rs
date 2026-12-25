@@ -73,6 +73,7 @@ fn off_word(k: usize) -> &'static str {
         PowerGap => "power",
         SpreadOption => "spread option",
         WingT => "wing-T",
+        Option => "triple option",
     }
 }
 
