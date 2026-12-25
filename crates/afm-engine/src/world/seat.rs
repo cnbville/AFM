@@ -2126,6 +2126,12 @@ impl World {
             super::staff::standing_after_load(self);
             self.standing_rev = super::staff::STANDING_REV;
         }
+        // A file from before staffs could run the option: the service
+        // academies' staffs learn it, and put it in next spring.
+        if self.option_rev < super::option_staff::REV {
+            super::option_staff::after_load(self);
+            self.option_rev = super::option_staff::REV;
+        }
         // Your high school staff's slots, and coordinators linked to the
         // school's own coaches (coaching careers gap 4).
         super::hs_assistants::after_load(self);

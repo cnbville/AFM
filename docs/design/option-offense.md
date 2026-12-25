@@ -1,6 +1,6 @@
 # The option offense: Army, Navy and Air Force run it
 
-Design done 2026-12-24 (thread "Make service academies run the option"; final college list piece 25). Cain agreed to the design and to both questions the same day ("agree on all"). Every size below is proposed, not confirmed, until its lane measures it. Not built.
+Design done 2026-12-24 (thread "Make service academies run the option"; final college list piece 25). Cain agreed to the design and to both questions the same day ("agree on all"). Every size below is proposed, not confirmed. Built: the plays (OP1) and the coaches, the recruiting and the older saves (OP2). Not built: the screens (OP3).
 
 ## 1. Why they don't run it today
 
@@ -106,6 +106,81 @@ The code is `crates/afm-engine/src/game/option.rs`; how it works is in `docs/ref
 - Recruiting and bodies: what option staffs look for, and what the offense costs with passers, receivers and pass-blocking tackles.
 - Existing saves: the three academies' staffs learn the option on load and install it at the next spring install, at the normal learning cost. If you coach an academy, your offense stays yours: the option is offered, never forced (proposed, not confirmed).
 - **Done when:** on a small world the academies pass at real rates season after season, the number of other option teams stays near the real count, and an old save loads and switches the next spring.
+
+### OP2 built (2026-12-25)
+
+The code is `crates/afm-engine/src/world/option_staff.rs`. How it works is in `docs/reference/how-it-works/staff-and-coaches.md` ("The option's coaches"), with the squads in `recruiting.md` and the gun and Wing-T shares in `play-calling.md`. Every size is proposed, not confirmed.
+
+**Who ran it, by season (`RAN_IT`).** The table decides whose staffs know the option before a world's first season and again when its recorded history begins: 1984 and 1996 in a 30-year history, which the game plays after a 12-year spin-up. A school is in when a source names its offense as the option. Seasons before 1996 are the coach's tenure, not a source for each year; they matter only to the spin-up, which no one sees. Schools below the FBS are in as far as I found them, and more of them ran it.
+
+| School | Seasons | Source |
+|---|---|---|
+| Air Force | 1980 on | [1996](https://en.wikipedia.org/wiki/1996_Air_Force_Falcons_football_team), [2025](https://en.wikipedia.org/wiki/2025_Air_Force_Falcons_football_team) |
+| Army | to 1999, 2008 on | [1996](https://en.wikipedia.org/wiki/1996_Army_Cadets_football_team), [2001](https://en.wikipedia.org/wiki/2001_Army_Black_Knights_football_team) (spread), [2008](https://en.wikipedia.org/wiki/2008_Army_Black_Knights_football_team), [2025](https://en.wikipedia.org/wiki/2025_Army_Black_Knights_football_team) |
+| Navy | 1995 on, with the Wing-T from 2024 | [1996](https://en.wikipedia.org/wiki/1996_Navy_Midshipmen_football_team), [2024](https://en.wikipedia.org/wiki/2024_Navy_Midshipmen_football_team) |
+| Nebraska | to 2003 | [Tom Osborne](https://en.wikipedia.org/wiki/Tom_Osborne) ("I-form option"), [2004](https://en.wikipedia.org/wiki/2004_Nebraska_Cornhuskers_football_team) (West Coast) |
+| Rice | 1994-2005 | [2003](https://en.wikipedia.org/wiki/2003_Rice_Owls_football_team), [ESPN, 2000](https://www.espn.com/ncf/preview00/s/rice.html) |
+| Ohio | 1995-2000 (Jim Grobe's years) | [1997](https://en.wikipedia.org/wiki/1997_Ohio_Bobcats_football_team) |
+| New Mexico State | 1997-2004 | [1997](https://en.wikipedia.org/wiki/1997_New_Mexico_State_Aggies_football_team), [2004](https://en.wikipedia.org/wiki/2004_New_Mexico_State_Aggies_football_team), [2005](https://en.wikipedia.org/wiki/2005_New_Mexico_State_Aggies_football_team) |
+| Notre Dame | 1998-2001 | [1998](https://en.wikipedia.org/wiki/1998_Notre_Dame_Fighting_Irish_football_team), [2001](https://en.wikipedia.org/wiki/2001_Notre_Dame_Fighting_Irish_football_team) |
+| Georgia Tech | 2008-2018 | [2008](https://en.wikipedia.org/wiki/2008_Georgia_Tech_Yellow_Jackets_football_team) |
+| New Mexico | 2012-2018 | [2012](https://en.wikipedia.org/wiki/2012_New_Mexico_Lobos_football_team), [2017](https://en.wikipedia.org/wiki/2017_New_Mexico_Lobos_football_team) (from the pistol) |
+| Georgia Southern | 1982-2005, 2010-2021 | [1997](https://en.wikipedia.org/wiki/1997_Georgia_Southern_Eagles_football_team), [2010](https://en.wikipedia.org/wiki/2010_Georgia_Southern_Eagles_football_team), [2015](https://en.wikipedia.org/wiki/2015_Georgia_Southern_Eagles_football_team) |
+| The Citadel | to 1999, 2010-2022 | [1996](https://en.wikipedia.org/wiki/1996_The_Citadel_Bulldogs_football_team), [Post and Courier, 2010](https://www.postandcourier.com/sports/the-citadel-gsu-returning-to-triple-option-offense/article_f0fb6a2b-3a85-5f61-9da6-b187e1b77136.html) |
+| Wofford | 1988-2017, partly the Wing-T's | [Mike Ayers](https://scfootballhof.org/coach-mike-ayers/), Post and Courier above |
+| Western Kentucky | to 2002 | [1996](https://en.wikipedia.org/wiki/1996_Western_Kentucky_Hilltoppers_football_team) |
+| Portland State | 1996 | [1996](https://en.wikipedia.org/wiki/1996_Portland_State_Vikings_football_team) |
+| VMI | 2008-2009 | [2008](https://en.wikipedia.org/wiki/2008_VMI_Keydets_football_team), [2010](https://en.wikipedia.org/wiki/2010_VMI_Keydets_football_team) (pro-style) |
+| Cal Poly | 2001-2019 | [2004](https://en.wikipedia.org/wiki/2004_Cal_Poly_Mustangs_football_team), [2009](https://en.wikipedia.org/wiki/2009_Cal_Poly_Mustangs_football_team) |
+| Kennesaw State | 2015-2023 | [2016](https://en.wikipedia.org/wiki/2016_Kennesaw_State_Owls_football_team) |
+| Carson-Newman | 1980-2016 | [a return to familiarity](https://thelastfullback.substack.com/p/carson-newman-a-return-to-familiarity) |
+| Harding | 2007 on | [2023](https://en.wikipedia.org/wiki/2023_Harding_Bisons_football_team) |
+
+By this table the FBS had 3 other option teams in 1996, 5 from 1998 to 2000, 2 in 2004, none in 2006, 1 in 2008, 3 from 2014 to 2018, 1 from 2019 to 2021 and none since: about 2 a season. Rice's shotgun option since 2024 is not counted.
+
+**Who the academies hired.** Of their 16 head coaches hired since 1979, 12 ran the option. Other schools hold it against a coach: BYU's offer to Navy's Ken Niumatalolo in 2015 reportedly [came with strings](https://www.deseret.com/2015/12/18/20579101/navy-s-ken-niumatalolo-was-offered-byu-job-but-with-stipulations-sources-say), and in 2018 he [walked away from Arizona](https://footballscoop.com/news/update-at-arizona-where-a-familiar-name-returns) after its quarterback spoke out against the offense.
+
+**What their squads look like.** ESPN's rosters through cfbfastR-data, 2009 to 2025, scaled to 120 men (`docs/research/option/squads.py`).
+
+| | Team seasons | QB | RB | WR | TE | OL | DL | LB | DB | Linemen's weight |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Everyone else | 2,280 | 5.5 | 9.2 | 16.5 | 7.3 | 19.4 | 18.0 | 15.1 | 21.1 | 303 lb |
+| The academies | 36 | 4.9 | 14.1 | 13.0 | 3.9 | 23.0 | 15.0 | 19.3 | 18.4 | 279 lb |
+| Other option teams | 26 | 5.0 | 12.0 | 15.1 | 5.1 | 19.4 | 16.4 | 17.8 | 20.8 | 293 lb |
+| Georgia Tech, 2009-18 | 7 | 4.5 | 15.6 | 13.7 | 0.3 | 21.1 | 16.9 | 18.3 | 18.7 | 291 lb |
+
+The depth chart follows the offense: three backs and two receivers start, with a man behind each. The room a recruit sees, his role, a promise of a start and a year's growth all read those places (`Installed::places`).
+
+**What each rating is worth in it.** Measured like the other systems, but on option teams alone, so no other system's row moved (`fit_check option`, 100,000 games, seed 151; `data/fit_values.csv`). A slope no different from the usual one past its noise keeps the usual one. Points a game for ten rating points:
+
+| Job | Rating | In the option | In the other five offenses |
+|---|---|---|---|
+| Quarterback | Decisions | 0.42 | 0.14 |
+| Quarterback | Ball handling | 0.34 | 0.00 |
+| Quarterback | Ball carrier vision | 0.26 | 0.00 |
+| Quarterback | Speed | 0.13 | -0.17 |
+| Quarterback | Arm strength | 0.45 | 0.84 |
+| Quarterback | Medium accuracy | 0.19 | 0.92 |
+| Quarterback | Short accuracy | 0.07 | 0.47 |
+| Guards | Agility | 0.14 | 0.05 |
+| Guards | Blocking in space | 0.09 (right guard) | 0.00 |
+| Tight end | Run blocking | -0.08 | 0.31 |
+| Slot receiver | Speed | -0.01 | 0.29 |
+
+The quarterback who fits it reads, handles the ball and runs. The slot receiver and the tight end hardly count, because the slotbacks have their places.
+
+**Picks made along the way (proposed, not confirmed).**
+
+- A coach comes from the option when he taught offense at a school that ran it, played offense in it (half of them), started out on such a staff (half), or coached it so long that he knows it best (about seven years).
+- He keeps it only while he uses it. At a school that runs something else that offense becomes his after 3 to 7 years.
+- Elsewhere the school says yes or no once, when he comes: yes 45% of the time at the smallest college, 10% at the biggest.
+- To its own coach the option is worth 6 points a game in the spring install, as much as a firm guideline.
+- An academy's head search gives an option coach 6 points and calls the 12 best-regarded of them; every other school takes 2.5 off him.
+- An academy's head coach from defense or special teams leaves the offense to the option's men, as Navy's did in 2023.
+- The gun came in between 2005 and 2023. A staff today plays 15% to 90% of its snaps from it, by its coach.
+- A fifth of the option coaches mix in the Wing-T, on 20% to 45% of their snaps. Navy's staff since 2024 does on 35%.
+- To a recruit's eye the option shows a back off (+0.5), and hides a receiver (-1.0), a tight end (-0.6), a tackle (-0.5), a quarterback (-0.3) and an inside lineman (-0.2), on the scale the other offenses use.
+- At your own academy the option goes in only when you say so, at the install meeting or by a guideline.
 
 ### OP3. The screens
 

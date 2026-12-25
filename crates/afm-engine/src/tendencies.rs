@@ -484,7 +484,7 @@ pub fn scheme_target(t: Tend, off: OffScheme, front: Front) -> Option<f64> {
             _ => None,
         },
         Tend::Scramble => match off {
-            O::SpreadOption => Some(MID + 3.0),
+            O::SpreadOption | O::Option => Some(MID + 3.0),
             _ => None,
         },
         Tend::Upfield | Tend::Downhill => match front {
