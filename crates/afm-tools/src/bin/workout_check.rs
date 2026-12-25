@@ -10,12 +10,17 @@
 //! it before the combine; `off` keeps every workout from the public, for how
 //! far its boards move without them)
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 use afm_engine::world::scouting::{board, med_news, public, workouts};
 use afm_engine::world::{Stage, World};
 
-type Ranks = HashMap<u32, usize>;
+type Ranks = BTreeMap<u32, usize>;
+
+/// The public's ranks in the players' own order, so sums come out the same each run.
+fn ranked(w: &World) -> Ranks {
+    board::public_ranks(w).into_iter().collect()
+}
 
 /// The public's order on its scores alone, best first: the class today.
 fn order(w: &World) -> Vec<(f64, u32)> {
@@ -144,7 +149,7 @@ fn main() {
         if w.today == combine {
             scale(&w);
             redraw(&mut w);
-            mornings = vec![board::public_ranks(&w)];
+            mornings = vec![ranked(&w)];
         }
         if mornings.len() == 1 && w.today == combine.add(8) || mornings.len() == 2 && w.today == draft.add(-14) {
             if mornings.len() == 1 {
@@ -154,10 +159,10 @@ fn main() {
                 own = vec![ranks(&w), with];
                 w.scouting.predraft.workouts = kept;
             }
-            mornings.push(board::public_ranks(&w));
+            mornings.push(ranked(&w));
         }
         if w.today == draft && mornings.len() == 3 {
-            let last = board::public_ranks(&w);
+            let last = ranked(&w);
             let [from, after, two] = &mornings[..] else { unreachable!() };
             let days: Vec<_> = w.scouting.predraft.workouts.values().collect();
             let at_combine: Vec<f64> = days.iter().filter(|x| !x.pro_day).map(|x| x.stock).collect();
