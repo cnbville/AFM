@@ -8,10 +8,12 @@ use super::legacy::seat;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
+use crate::world::decisions::{self, Source};
 use crate::world::folk::scene::{self, Scene};
 use crate::world::folk::{Team, dialogue, farewell};
 use crate::world::front_office::{market, parting};
-use crate::world::staff::{leave, roads, take_job};
+use crate::world::staff::{holder, leave, roads, take_job};
+use crate::world::yours::{From, Weight};
 
 fn me(w: &World) -> usize {
     market::me(w).unwrap()
@@ -179,4 +181,58 @@ fn each_committee_asks_its_own_questions() {
     orders.sort();
     orders.dedup();
     assert!(orders.len() >= 4, "ten schools, {} ways to ask: {orders:?}", orders.len());
+}
+
+/// An offer is a letter with a last day. Only the best one on your table
+/// stops the clock, on the day it comes and on its last day; the rest are
+/// letters and lines on your list.
+#[test]
+fn an_offer_is_a_letter_with_a_last_day() {
+    let mut w = fired("college");
+    let a = other(&w, &[]);
+    let b = other(&w, &[a]);
+    let c = other(&w, &[a, b]);
+    let offer = |w: &mut World, p: usize, r: Role, prestige: f64| {
+        let e = Employer::College(p);
+        if let Some(h) = holder(w, e, r) {
+            leave(w, h, "fired");
+        }
+        market::offer(w, e, r, prestige, 0);
+    };
+    offer(&mut w, a, Role::HeadCoach, 0.5);
+    offer(&mut w, b, Role::OffensiveCoordinator, 0.3);
+    offer(&mut w, c, Role::HeadCoach, 0.8);
+    let told = |w: &World, p: usize| {
+        let n = &w.career.as_ref().unwrap().yours.news;
+        n.iter().find(|n| n.key.starts_with("job:offer:") && n.team == Some(Team::College(p))).cloned().unwrap()
+    };
+    for (p, weight, from) in
+        [(a, Weight::Stop, From::Boss), (b, Weight::Letter, From::Head), (c, Weight::Stop, From::Boss)]
+    {
+        let n = told(&w, p);
+        let l = n.letter.clone().unwrap();
+        assert!(n.weight == weight && l.from == from, "{}", n.text);
+        let until = w.career.as_ref().unwrap().market.offers.iter().find(|o| o.employer == Employer::College(p));
+        let until = crate::calendar::date_text(until.unwrap().until);
+        assert!(l.body.iter().any(|x| x.contains(&until)), "his last day is in it: {:?}", l.body);
+        assert!(l.body.iter().all(|x| !x.contains("they ") && !x.contains("They ")), "in his words: {:?}", l.body);
+    }
+    // One line a job on your list, each with its day; the best one alone
+    // costs you something when it goes.
+    let open = decisions::open(&w);
+    let costs: Vec<(u64, bool)> = open
+        .iter()
+        .filter_map(|d| match d.source {
+            Source::JobOffer(t) => Some((t, d.costs && d.by.is_some())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(costs.len(), 3);
+    assert!(costs.iter().all(|x| x.1 == (x.0 == Team::College(c).key())), "{costs:?}");
+    assert!(open.iter().all(|d| !matches!(d.source, Source::Posted(..)) || !d.what.contains("offers you")));
+    // You turn the best one down: the next best is the one that costs.
+    let k = w.career.as_ref().unwrap().market.offers.iter().position(|o| o.employer == Employer::College(c)).unwrap();
+    market::decline(&mut w, k).unwrap();
+    assert!(market::leads(&w, Employer::College(a)) && !market::leads(&w, Employer::College(b)));
+    assert!(w.calendar.all().any(|e| e.rule == "Your career" && e.text.contains("offered you the head coach job")));
 }

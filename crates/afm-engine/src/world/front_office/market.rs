@@ -748,8 +748,81 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64, rank: us
             if years == 1 { "" } else { "s" },
             date_text(until)
         ),
-        true,
+        false,
     );
+    tell_offer(w, e, r);
+}
+
+/// What an offer weighs against the others on your table: the program's
+/// standing, then the job.
+fn weighs(o: &Offer) -> f64 {
+    let rung = match o.role {
+        Role::HeadCoach => 0.1,
+        Role::PositionCoach(_) => 0.0,
+        _ => 0.05,
+    };
+    o.prestige + rung
+}
+
+/// Whether this team's offer is the best one on your table (the first of
+/// two that weigh the same). The clock stops for it on the day it comes and
+/// on its last day; one you'd pass over for another is a letter and a line
+/// on your list.
+pub(crate) fn leads(w: &World, e: Employer) -> bool {
+    let Some(c) = w.career.as_ref() else { return false };
+    let best = c.market.offers.iter().fold(None::<&Offer>, |b, o| match b {
+        Some(x) if weighs(x) >= weighs(o) => Some(x),
+        _ => Some(o),
+    });
+    best.is_some_and(|o| o.employer == e)
+}
+
+/// The offer as a letter from the man who makes it: the head coach to his
+/// next assistant, the people who run the place to their next head coach.
+fn tell_offer(w: &mut World, e: Employer, r: Role) {
+    use super::super::yours::{self, From, Group, Letter, News, Weight};
+    let Some(o) = w.career.as_ref().and_then(|c| c.market.offers.iter().find(|o| o.employer == e && o.role == r))
+    else {
+        return;
+    };
+    let o = o.clone();
+    let (name, role) = (employer_name(w, e), crate::text::lower(&role_title(r)));
+    let team = super::super::folk::Team::from_employer(e);
+    let hc = super::super::folk::farewell::over(
+        w,
+        crate::world::coach::Job { employer: e, role: r, since: w.year, first: 0 },
+    );
+    let the = if matches!(e, Employer::Nfl(_) | Employer::Other(_)) { "with" } else { "at" };
+    let deal = o.table.as_ref().map_or_else(
+        || format!("{} years at {} a year", o.years, super::dollars(o.pay)),
+        |t| super::your_deal::words::line(&t.now, e),
+    );
+    // Why, in his words to you.
+    let mut why = o.why.replace("they ", "we ").replace("They ", "We ");
+    if let Some(h) = hc {
+        why = why.replace(&format!("{} knows you:", w.coaches[h].name), "I know you:");
+    }
+    let letter = Letter {
+        from: if hc.is_some() { From::Head } else { From::Boss },
+        subject: format!("The {role} job is yours if you want it"),
+        body: vec![
+            format!("I'm offering you the {role} job {the} {name}."),
+            why,
+            format!("The deal: {deal}. If something in it doesn't work for you, tell me before you say no."),
+            format!("I need your answer by {}. After that I call the next name on my list.", date_text(o.until)),
+            "[[s:market|The offer on your Job market page]]".into(),
+        ],
+    };
+    let mut n = News::new(
+        w,
+        format!("job:offer:{}:{}", team.key(), o.made.0),
+        Group::Job,
+        format!("{name} offers you the {role} job, and wants your answer by {}", date_text(o.until)),
+    )
+    .weight(if leads(w, e) { Weight::Stop } else { Weight::Letter })
+    .letter(letter);
+    n.team = Some(team);
+    yours::tell(w, n);
 }
 
 /// Takes an offer: you leave your job (if any) and start the new one.
@@ -800,13 +873,15 @@ fn pass(w: &mut World, o: &Offer) {
     super::super::staff::fill_now(w, o.employer, o.role, o.prestige);
 }
 
-/// An answered or lapsed offer no longer waits on you: its inbox item
-/// stays as news but leaves the pinned list.
+/// An answered or lapsed offer no longer waits on you: its line on the
+/// calendar says it was made, and asks for nothing.
 fn settled(w: &mut World, o: &Offer) {
-    let head = format!("{} offers you the {} job", employer_name(w, o.employer), o.role.name());
+    let name = employer_name(w, o.employer);
+    let head = format!("{name} offers you the {} job", o.role.name());
     if let Some(evs) = w.calendar.events.get_mut(&o.made) {
-        for e in evs.iter_mut().filter(|e| e.needs_decision && e.rule == "Your career" && e.text.starts_with(&head)) {
+        for e in evs.iter_mut().filter(|e| e.rule == "Your career" && e.text.starts_with(&head)) {
             e.needs_decision = false;
+            e.text = format!("{name} offered you the {} job.", o.role.name());
         }
     }
 }

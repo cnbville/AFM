@@ -675,7 +675,8 @@ fn your_deals(w: &World, v: &mut Vec<Decision>) {
             if_not: "They call the next name on their list.".into(),
             cost: String::new(),
             holds: false,
-            costs: true,
+            // One you'd pass over for another on the table is no loss.
+            costs: market::leads(w, o.employer),
         });
     }
 }
