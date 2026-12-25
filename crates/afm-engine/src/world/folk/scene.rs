@@ -366,7 +366,8 @@ pub const LIMIT: usize = 400;
 /// (the promise design's section 3, proposed, not confirmed): what he gets,
 /// by when, on what condition and against whom. Labels, not sizes: the game
 /// decides what each means and what keeping it takes.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct PromiseRead {
     /// "start", "role", "touches", "ahead_of", "position", "place",
     /// "contract", "stay".

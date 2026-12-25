@@ -16,7 +16,7 @@ use afm_engine::world::folk::persona::office::asks::plan_setting;
 use afm_engine::world::folk::persona::terms::{Decision, Offer, Request};
 use afm_engine::world::folk::plans::PlanRead;
 use afm_engine::world::folk::scene::PromiseRead;
-use afm_engine::world::folk::usage;
+use afm_engine::world::folk::usage::{self, Usage};
 use serde_json::{Value, json};
 
 use super::{EarAct, EarHit, EarKeys, EarReply, Resolve};
@@ -1397,8 +1397,23 @@ impl Tags {
             .filter(|a| promise_name(&a.what))
             .filter(|a| a.about.is_none() || self.who(keys, a.about.as_deref()).is_some())
             .take(MAX_ACTS)
-            .map(|a| self.promise(a, keys))
+            .map(|a| self.football(a, keys, "", "").unwrap_or_else(|| self.promise(a, keys)))
             .collect()
+    }
+
+    /// What an act the ear gave no kind to says about football the game
+    /// keeps count of: his number a game (`count_said`), or how the team
+    /// plays (`style_said`). Read from its own words, then from `line`
+    /// (`whole` is all you said).
+    fn football(&self, a: &EarAct, keys: &EarKeys, line: &str, whole: &str) -> Option<PromiseRead> {
+        let named =
+            promise_name(&a.what) && (a.what != FACT_KIND || a.fact.as_ref().is_some_and(|f| f.key != "no_fact"));
+        if named {
+            return None;
+        }
+        let from = [a.words.as_str(), a.value.as_str(), line];
+        let u = self.number(&from).or_else(|| from.iter().find_map(|x| style_said(x, whole)))?;
+        Some(PromiseRead { usage: Some(u), fact: None, kind: "usage".into(), ..self.promise(a, keys) })
     }
 
     fn promise(&self, a: &EarAct, keys: &EarKeys) -> PromiseRead {
@@ -1444,7 +1459,8 @@ impl Tags {
     /// gives him a number ("I've got you down for 30 snaps a game") is a
     /// plan on his usage whether or not the ear named its kind: it left the
     /// kind empty on one snap count in two, so he remembered the words and
-    /// nothing kept or judged them.
+    /// nothing kept or judged them. So is one on how the team plays ("we're
+    /// going to blitz a lot more"), which no kind names.
     pub fn plans(&self, reply: &EarReply, keys: &EarKeys, line: &str, quoted: bool) -> Vec<PlanRead> {
         use afm_engine::world::folk::persona::ear::ActKind as K;
         if reply.not_talk {
@@ -1459,18 +1475,14 @@ impl Tags {
                 K::Promise => quoted || (!word && intended(&a.words, line)),
                 _ => false,
             };
-            let nameless =
-                !promise_name(&a.what) || a.what == FACT_KIND && a.fact.as_ref().is_none_or(|f| f.key == "no_fact");
-            let counted = nameless
-                .then(|| self.number(&[&a.words, &a.value, if one { line } else { "" }]))
-                .flatten()
-                .map(|u| PromiseRead { usage: Some(u), fact: None, kind: "usage".into(), ..self.promise(a, keys) });
+            let counted = self.football(a, keys, if one { line } else { "" }, line);
             let kind = if counted.is_some() { "usage" } else { a.what.as_str() };
+            let usage = counted.as_ref().and_then(|p| p.usage).map(|u| (u.what, u.kind));
             if !plan
                 || !promise_name(kind)
                 || said_under(&a.words, line, &HOPED)
                 || (a.about.is_some() && self.who(keys, a.about.as_deref()).is_none())
-                || out.iter().any(|p| p.read.kind == kind)
+                || out.iter().any(|p| p.read.kind == kind && p.read.usage.map(|u| (u.what, u.kind)) == usage)
             {
                 continue;
             }
@@ -1563,6 +1575,223 @@ pub(crate) fn count_said(words: &str) -> Option<(&'static str, f32, bool, bool)>
         None => (n > 0.0 && n <= top).then_some((key, n, false, most)),
     }
 }
+
+/// The football these words say the team will play more or less of
+/// (`usage::STYLES`): blitzing, man or zone, the run or the pass, the pace,
+/// play action. None unless they are about the team and say which way, and
+/// none for one game's plan. Word lists proposed, not confirmed.
+pub(crate) fn style_said(words: &str, line: &str) -> Option<Usage> {
+    const TEAM: [&str; 13] = [
+        "we",
+        "we're",
+        "we'll",
+        "we've",
+        "us",
+        "our",
+        "ours",
+        "team",
+        "the offense",
+        "the defense",
+        "this offense",
+        "this defense",
+        "i'm going to call",
+    ];
+    const ONE_GAME: [&str; 9] = [
+        "this week",
+        "next week",
+        "saturday",
+        "sunday",
+        "friday",
+        "this game",
+        "tonight",
+        "tomorrow",
+        "in the red zone",
+    ];
+    const MORE: [&str; 15] = [
+        "more",
+        "a lot",
+        "lots of",
+        "heavy",
+        "all the time",
+        "every chance",
+        "every down",
+        "way up",
+        "crank up",
+        "turn up",
+        "constantly",
+        "a ton",
+        "commit to",
+        "committed to",
+        "lean on",
+    ];
+    const LESS: [&str; 12] = [
+        "less",
+        "fewer",
+        "not as much",
+        "as much",
+        "as often",
+        "cut back",
+        "cut down",
+        "back off",
+        "dial back",
+        "dial down",
+        "tone down",
+        "scale back",
+    ];
+    const HIS: [&str; 9] = [
+        "to you",
+        "you blitz",
+        "you blitzing",
+        "you to blitz",
+        "you'll blitz",
+        "you're blitzing",
+        "blitz you",
+        "send you",
+        "sending you",
+    ];
+    const NOT: [&str; 9] = ["not", "won't", "don't", "never", "stop", "quit", "aren't", "isn't", "no longer"];
+    // Each style's words, and whether they name its other side (zone is less
+    // man, throwing it is less running it).
+    const SAID: [(u8, bool, &[&str]); 8] = [
+        (usage::PLAY_ACTIONS, false, &["play action", "play actions", "boots", "bootleg", "bootlegs"]),
+        (
+            usage::BLITZ,
+            false,
+            &[
+                "blitz",
+                "blitzes",
+                "blitzing",
+                "blitzed",
+                "pressure packages",
+                "bring pressure",
+                "bring the heat",
+                "more pressure",
+                "send pressure",
+                "sending pressure",
+                "bringing pressure",
+            ],
+        ),
+        (
+            usage::MAN,
+            false,
+            &[
+                "man coverage",
+                "man to man",
+                "press man",
+                "play man",
+                "playing man",
+                "more man",
+                "press coverage",
+                "man defense",
+            ],
+        ),
+        (
+            usage::MAN,
+            true,
+            &["zone coverage", "zone defense", "play zone", "playing zone", "more zone", "zone coverages"],
+        ),
+        (
+            usage::NO_HUDDLE,
+            false,
+            &[
+                "no huddle",
+                "up tempo",
+                "uptempo",
+                "hurry up offense",
+                "more tempo",
+                "with tempo",
+                "up the tempo",
+                "push the pace",
+                "pick up the pace",
+            ],
+        ),
+        (
+            usage::NO_HUDDLE,
+            true,
+            &["huddle more", "huddle up more", "slow it down", "slow the pace", "slow the tempo", "slow things down"],
+        ),
+        (
+            usage::RUN,
+            false,
+            &[
+                "run the ball",
+                "run the football",
+                "running the ball",
+                "running the football",
+                "run game",
+                "running game",
+                "ground game",
+                "run it more",
+                "run more",
+                "running it more",
+                "run heavy",
+                "run first",
+                "pound the rock",
+                "pound the ball",
+            ],
+        ),
+        (
+            usage::RUN,
+            true,
+            &[
+                "throw the ball",
+                "throw the football",
+                "throwing the ball",
+                "throwing the football",
+                "throw it more",
+                "throw more",
+                "throwing it more",
+                "passing game",
+                "pass more",
+                "pass the ball",
+                "passing the ball",
+                "pass heavy",
+                "pass first",
+                "air it out",
+                "airing it out",
+            ],
+        ),
+    ];
+    let said = spaced(words);
+    let whole = spaced(line);
+    if !has(&said, &TEAM) && !has(&whole, &TEAM) || has(&said, &ONE_GAME) {
+        return None;
+    }
+    // His own throws and blitzes are his usage, never the team's football.
+    if has(&said, &HIS) || has(&whole, &HIS[1..]) && !has(&said, &TEAM) {
+        return None;
+    }
+    let &(kind, other, _) = SAID.iter().find(|x| has(&said, x.2))?;
+    let not = has(&said, &NOT);
+    let less = has(&said, &LESS);
+    let more = has(&said, &MORE);
+    // The pace is its own direction ("we're going no huddle"), and so is
+    // airing it out.
+    let plain = kind == usage::NO_HUDDLE
+        || has(&said, &["air it out", "airing it out", "run heavy", "pass heavy", "run first", "pass first"]);
+    let up = match (less, more, not) {
+        // "Not as much", "won't blitz as often"; "as much as we did" alone
+        // says nothing new.
+        (true, false, true) => false,
+        (true, false, false) => {
+            if !has(&said, &LESS_ALONE) {
+                return None;
+            }
+            false
+        }
+        (false, true, false) => true,
+        // "We're not going to blitz": less. "Not blitz more" and "more or
+        // less" say neither.
+        (false, false, true) => false,
+        (false, false, false) if plain => true,
+        _ => return None,
+    };
+    Some(Usage::style(kind, up != other))
+}
+
+/// The words that say less on their own (`style_said`).
+const LESS_ALONE: [&str; 9] =
+    ["less", "fewer", "cut back", "cut down", "back off", "dial back", "dial down", "tone down", "scale back"];
 
 /// A number at the start of these words and how many of them it takes, in
 /// figures or in words up to ninety-nine.

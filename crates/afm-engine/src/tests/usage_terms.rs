@@ -484,6 +484,7 @@ fn your_staff_keeps_the_number_you_gave_him() {
         ("first corner at most half", P::CB, 0, Usage { share: true, ..most(0.5) }),
     ];
     let base = games(&t[0], &t[1], 16, 6_000);
+    let mut short = Vec::new();
     for (name, pos, k, u) in rows {
         let id = nth(&t[0], pos, k);
         let mut home = t[0].clone();
@@ -495,11 +496,75 @@ fn your_staff_keeps_the_number_you_gave_him() {
             if u.share { n / of.max(1.0) } else { n / rs.len() as f64 }
         };
         let (was, is) = (kept(&base, &u, id), kept(&now, &u, id));
-        println!("{name}: kept {was:.2} to {is:.2}, a game {:.2} to {:.2}", mean(&base), mean(&now));
-        assert!(is >= 0.85, "{name}: {was:.2} to {is:.2}");
+        let each: Vec<String> = now
+            .iter()
+            .map(|r| pooled(std::slice::from_ref(r), &u, id, 0))
+            .map(|x| if u.share { format!("{:.2}", x.0 / x.1.max(1.0)) } else { format!("{:.0}", x.0) })
+            .collect();
+        println!(
+            "{name}: kept {was:.2} to {is:.2}, a game {:.2} to {:.2}: {}",
+            mean(&base),
+            mean(&now),
+            each.join(" ")
+        );
+        if is < 0.85 {
+            short.push(format!("{name}: {was:.2} to {is:.2}"));
+        }
         // His number, not every snap.
         if !u.share && !u.most {
             assert!(mean(&now) < u.n as f64 * 1.5, "{name}: {:.1} a game", mean(&now));
         }
     }
+    assert!(short.is_empty(), "{short:?}");
+}
+
+/// The football you told your men you'd play: your coordinators move each
+/// style past half its step, both ways, and what a team plays with nothing
+/// said is `usage::STYLES`' typical share.
+#[test]
+fn your_coordinators_play_the_football_you_said() {
+    use crate::world::folk::usage::{PLAY_ACTIONS, RUN, STYLES};
+    for level in [Level::HS, Level::FBS, Level::NFL] {
+        let t = synthetic_league(level, 4, 81);
+        let rs: Vec<GameResult> = (0..16u64)
+            .map(|k| play_game(&GameSetup::new(&t[k as usize % 4], &t[(k as usize + 1) % 4], level, 7_000 + k)))
+            .collect();
+        let typical: Vec<String> = (1..=STYLES.len() as u8)
+            .map(|k| {
+                let u = Usage::style(k, true);
+                let (a, b) = (pooled(&rs, &u, 0, 0), pooled(&rs, &u, 0, 1));
+                format!("{:.3}", (a.0 + b.0) / (a.1 + b.1))
+            })
+            .collect();
+        println!("level {level:?}: {}", typical.join(" "));
+    }
+    let t = synthetic_league(Level::NFL, 4, 81);
+    let base = games(&t[0], &t[1], 24, 8_000);
+    let mut short = Vec::new();
+    for (k, s) in STYLES.iter().enumerate() {
+        let kind = k as u8 + 1;
+        for more in [true, false] {
+            if kind == PLAY_ACTIONS && !more {
+                continue;
+            }
+            let way = if more { 1.0 } else { -1.0 };
+            let mut by = [0.0; 5];
+            by[k] = way * 1.3 * s.step as f64;
+            let mut home = t[0].clone();
+            home.staff.guide = crate::world::guide::your_word(&home.staff, home.staff.guide, by);
+            home.prep.keep.run = by[RUN as usize - 1] as f32;
+            home.prep.keep.play_action = kind == PLAY_ACTIONS;
+            let now = games(&home, &t[1], 24, 8_000);
+            let share = |rs: &[GameResult]| {
+                let x = pooled(rs, &Usage::style(kind, more), 0, 0);
+                x.0 / x.1
+            };
+            let (was, is) = (share(&base), share(&now));
+            println!("{}: {was:.3} to {is:.3}", Usage::style(kind, more).words());
+            if way * (is - was) < 0.5 * s.step as f64 {
+                short.push(format!("style {kind} {more}: {was:.3} to {is:.3}"));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{short:?}");
 }

@@ -26,6 +26,7 @@
 //! Every size here is Claude's (proposed, not confirmed).
 
 use crate::attributes::Attr;
+use crate::calendar::Date;
 use crate::game::chart::Protection;
 use crate::game::playbook::{Coverage, PASS_CONCEPTS, PassConcept, PassDepth, RUN_CONCEPTS, RunConcept};
 use crate::game::roster::{Counted, Keep, Quota};
@@ -123,6 +124,10 @@ pub enum What {
     /// His team's rank in its division (`kind`: `terms::RANKS`), at most
     /// `n`.
     Rank,
+    /// The football your team plays ("we'll blitz more"): the share of its
+    /// chances with this call (`kind`: `STYLES`), over all your games since
+    /// you said it. Your staff leans the calls to it (`styles`).
+    Style,
 }
 
 /// Where he lined up (`PlayRecord::roles`).
@@ -409,7 +414,7 @@ impl Usage {
 
     /// About his team, not him (judged even in a game he sat out).
     pub fn team(&self) -> bool {
-        matches!(self.what, What::TeamPunts | What::Wins | What::Postseason | What::Title | What::Rank)
+        matches!(self.what, What::TeamPunts | What::Wins | What::Postseason | What::Title | What::Rank | What::Style)
     }
 
     /// A measure read off the season only (an outcome, an honor, the
@@ -543,6 +548,13 @@ impl Usage {
                     let off = ours(r);
                     let chart = r.line.as_deref();
                     match self.what {
+                        What::Style => match self.kind {
+                            BLITZ => add(r.blitz, !off && dropback(r)),
+                            MAN => add(r.coverage_man, !off && dropback(r)),
+                            RUN => add(r.kind == PlayType::Run, off && (r.kind == PlayType::Run || dropback(r))),
+                            NO_HUDDLE => add(r.hurry, off && scrimmage(r)),
+                            _ => add(r.play_action, off && dropback(r)),
+                        },
                         What::Snaps => {
                             if scrimmage(r) {
                                 let me_off = offense_side(plays, side, id);
@@ -849,6 +861,12 @@ impl Usage {
     /// The term in your words, as he heard it.
     pub fn words(&self) -> String {
         let n = |x: f32| if (x - x.round()).abs() < 0.05 { format!("{}", x.round() as i32) } else { format!("{x:.1}") };
+        if self.what == What::Style {
+            let (more, less, of) = STYLES[(self.kind as usize).clamp(1, STYLES.len()) - 1].words;
+            let pct = (self.n * 100.0).round() as i32;
+            let (how, at) = if self.most { (less, "at most") } else { (more, "at least") };
+            return format!("{how} ({at} {pct}% of {of})");
+        }
         if self.what == What::TeamPunts && self.never() {
             return if self.inside > 0 {
                 format!(
@@ -894,6 +912,7 @@ impl Usage {
             What::Robber => "pass snaps as the robber",
             What::PlaceKicks => "kicks",
             What::Spy => "pass snaps spying the quarterback",
+            What::Style => "the team's football",
             What::Stat
             | What::Starts
             | What::Games
@@ -1538,6 +1557,11 @@ pub fn shown(w: &World, i: usize, u: &Usage) -> Option<f64> {
 /// from his Kick Power (his range as he sees it), stretched by ego and
 /// tightened by Football IQ.
 pub fn likely(w: &World, i: usize, u: &Usage) -> f64 {
+    // The calls are yours to change: only a bar far off your football
+    // sounds like talk.
+    if u.what == What::Style {
+        return 0.95;
+    }
     let p = &w.people[i];
     let iq = (p.player.attributes.get(Attr::FootballIq) - 60.0) / 20.0;
     let ego = p.player.personality.traits.z(Trait::Ego);
@@ -1564,6 +1588,153 @@ pub fn likely(w: &World, i: usize, u: &Usage) -> f64 {
 }
 
 // ---------------------------------------------------------------------------
+// The football your team plays ("we'll blitz more this year").
+
+/// A way your team can play more or less of (`What::Style`'s kinds).
+pub struct Style {
+    /// How far a change he'd notice moves the share. Your coordinators aim
+    /// for all of it; at least half of it makes your word good.
+    pub step: f32,
+    /// The share a typical team at each level plays (high school, college,
+    /// the pros), when your own games can't say what you've been doing: the
+    /// test league's, `tests::usage_terms`.
+    typical: [f32; 3],
+    /// Whose football it is: the offense's men or the defense's.
+    pub offense: bool,
+    /// More of it, less of it, and what the share is of.
+    words: (&'static str, &'static str, &'static str),
+}
+
+pub const BLITZ: u8 = 1;
+pub const MAN: u8 = 2;
+pub const RUN: u8 = 3;
+pub const NO_HUDDLE: u8 = 4;
+pub const PLAY_ACTIONS: u8 = 5;
+
+/// Steps proposed, not confirmed.
+pub const STYLES: [Style; 5] = [
+    Style {
+        step: 0.05,
+        typical: [0.25, 0.25, 0.25],
+        offense: false,
+        words: ("the team blitzes more", "the team blitzes less", "their dropbacks"),
+    },
+    Style {
+        step: 0.08,
+        typical: [0.3, 0.3, 0.3],
+        offense: false,
+        words: (
+            "the team plays more man coverage",
+            "the team plays more zone coverage",
+            "their dropbacks in man coverage",
+        ),
+    },
+    Style {
+        step: 0.05,
+        typical: [0.55, 0.48, 0.42],
+        offense: true,
+        words: ("the team runs the ball more", "the team throws the ball more", "its plays on the ground"),
+    },
+    Style {
+        step: 0.15,
+        typical: [0.15, 0.15, 0.1],
+        offense: true,
+        words: ("the team goes no-huddle more", "the team huddles more", "its snaps without a huddle"),
+    },
+    Style {
+        step: 0.08,
+        typical: [0.25, 0.25, 0.25],
+        offense: true,
+        words: ("the team calls more play action", "the team calls less play action", "its dropbacks off play action"),
+    },
+];
+
+/// The games of yours before a change of style that say what you've been
+/// playing, and the fewest that can.
+const STYLE_BACK: i32 = 420;
+const STYLE_GAMES: usize = 3;
+/// How hard your coordinators push before a game has been played, and how
+/// much of what the games fall short of their aim they add (proposed, not
+/// confirmed).
+const STYLE_PUSH: f32 = 1.3;
+const STYLE_ANSWER: f32 = 3.0;
+
+impl Usage {
+    /// The team playing more (or less) of a style. Its number comes from
+    /// your own football, `styled`.
+    pub fn style(kind: u8, more: bool) -> Usage {
+        Usage { what: What::Style, kind, share: true, most: !more, ..Usage::default() }
+    }
+}
+
+/// How your team has played a style from one day to another: its count over
+/// every game with its plays kept, and how many games that is.
+pub fn style_played(w: &World, u: &Usage, from: Date, to: Date) -> (Count, usize) {
+    let Some(team) = super::Team::seat(w) else { return Default::default() };
+    let mut all = Count::default();
+    let mut games = 0;
+    for g in w.seat_games.iter().filter(|g| g.date >= from && g.date <= to && !g.stats.plays.is_empty()) {
+        let Some(side) = super::claims::side_of(g, team) else { continue };
+        let c = u.count(&g.stats.plays, side, 0);
+        all.n += c.n;
+        all.of += c.of;
+        games += 1;
+    }
+    (all, games)
+}
+
+/// A style as he holds you to it: half a step past what your team has been
+/// playing. None for a man whose side of the ball it isn't, and where no
+/// game keeps its plays (nothing could tell).
+pub fn styled(w: &World, i: usize, u: &Usage) -> Option<Usage> {
+    use crate::calendar::Level;
+    let s = STYLES.get((u.kind as usize).checked_sub(1)?)?;
+    if on_side(w.people[i].player.position) != Some(s.offense) {
+        return None;
+    }
+    let level = match w.seat?.level {
+        Level::HighSchool => 0,
+        Level::College => 1,
+        _ => 2,
+    };
+    let (c, games) = style_played(w, u, w.today.add(-STYLE_BACK), w.today);
+    let base = if games >= STYLE_GAMES && c.of > 0.0 { (c.n / c.of) as f32 } else { s.typical[level] };
+    let half = if u.most { -0.5 } else { 0.5 } * s.step;
+    Some(Usage { n: (base + half).clamp(0.01, 0.99), ..*u })
+}
+
+/// Whether your team has played it since you said it, over all its games
+/// (one game's blitzes say little): kept, and the share of half a step
+/// missed. None with no game to tell by.
+pub fn style_kept(w: &World, u: &Usage, from: Date, to: Date) -> Option<(bool, f64)> {
+    let (c, _) = style_played(w, u, from, to);
+    let kept = u.judge(c)?;
+    let half = 0.5 * STYLES[(u.kind as usize).clamp(1, STYLES.len()) - 1].step as f64;
+    let short = (c.n / c.of - u.n as f64).abs() / half;
+    Some((kept, if kept { 0.0 } else { short.clamp(0.0, 1.0) }))
+}
+
+/// How far your coordinators move each style's share (`STYLES`) for the word
+/// you gave your men: all of the step and a little more before a game is
+/// played, then more or less by what the games came to.
+pub fn styles(w: &World) -> [f64; 5] {
+    let mut up = [0.0f32; 5];
+    let mut down = [0.0f32; 5];
+    for p in held(w) {
+        let Some(u) = p.terms.usage.filter(|u| u.what == What::Style && p.shape.is_none()) else { continue };
+        let Some(k) = (u.kind as usize).checked_sub(1).filter(|&k| k < STYLES.len()) else { continue };
+        let step = STYLES[k].step;
+        let way = if u.most { -1.0 } else { 1.0 };
+        let (c, _) = style_played(w, &u, super::promise::opens(w, p.made, p.terms.by), w.today);
+        let short = if c.of > 0.0 { way * (u.n + way * 0.5 * step - (c.n / c.of) as f32) } else { 0.0 };
+        let push = (STYLE_PUSH * step + STYLE_ANSWER * short).clamp(0.0, 5.0 * step);
+        let side = if u.most { &mut down } else { &mut up };
+        side[k] = side[k].max(push);
+    }
+    std::array::from_fn(|k| (up[k] - down[k]) as f64)
+}
+
+// ---------------------------------------------------------------------------
 // The plan that keeps them.
 
 /// Every open usage promise to a man on your team, the recruits you signed
@@ -1573,20 +1744,9 @@ pub fn likely(w: &World, i: usize, u: &Usage) -> f64 {
 /// hangs on.
 pub fn open(w: &World) -> Vec<(u32, Usage)> {
     use super::parts::Fact;
-    use super::promise::{cond_now, opens};
-    use super::talks::{Promise, PromiseKind, PromiseTo};
-    let started = |p: &&Promise| {
-        let PromiseTo::Player(id) = p.to else { return false };
-        opens(w, p.made, p.terms.by) <= w.today && super::person(w, id).is_none_or(|i| cond_now(w, i, p) != Some(false))
-    };
-    let team = super::Team::seat(w);
-    let plans = w.folk.plans.iter().filter(|x| x.end.is_none() && Some(x.team) == team);
-    w.folk
-        .promises
-        .iter()
-        .filter(|p| p.kept.is_none() && !p.terms.off)
-        .chain(plans.filter_map(|x| x.what.as_deref()))
-        .filter(started)
+    use super::talks::{PromiseKind, PromiseTo};
+    held(w)
+        .into_iter()
         .flat_map(|p| -> Vec<(u32, Usage)> {
             let PromiseTo::Player(id) = p.to else { return Vec::new() };
             // A promise of parts: each open usage part (custom promises).
@@ -1616,6 +1776,26 @@ pub fn open(w: &World) -> Vec<(u32, Usage)> {
         .collect()
 }
 
+/// Your open promises to players and the plans you told them, each from the
+/// day it starts and while he meets what it hangs on.
+fn held(w: &World) -> Vec<&super::talks::Promise> {
+    use super::promise::{cond_now, opens};
+    use super::talks::{Promise, PromiseTo};
+    let started = |p: &&Promise| {
+        let PromiseTo::Player(id) = p.to else { return false };
+        opens(w, p.made, p.terms.by) <= w.today && super::person(w, id).is_none_or(|i| cond_now(w, i, p) != Some(false))
+    };
+    let team = super::Team::seat(w);
+    let plans = w.folk.plans.iter().filter(|x| x.end.is_none() && Some(x.team) == team);
+    w.folk
+        .promises
+        .iter()
+        .filter(|p| p.kept.is_none() && !p.terms.off)
+        .chain(plans.filter_map(|x| x.what.as_deref()))
+        .filter(started)
+        .collect()
+}
+
 /// At least this share of his side's snaps.
 fn snap_share(n: f32) -> Usage {
     Usage { what: What::Snaps, n, share: true, ..Usage::default() }
@@ -1625,7 +1805,7 @@ fn snap_share(n: f32) -> Usage {
 /// usage (`open`), before each game your team plays (`plans::prepare`). A promise whose
 /// setting you turned off (`Terms::off`) sets nothing.
 pub fn keep(w: &World) -> Keep {
-    let mut k = Keep::default();
+    let mut k = Keep { run: styles(w)[RUN as usize - 1] as f32, ..Keep::default() };
     let push = |v: &mut Vec<u32>, id: u32| {
         if !v.contains(&id) {
             v.push(id);
@@ -1702,6 +1882,7 @@ pub fn keep(w: &World) -> Keep {
                 k.rob = k.rob.max(if u.share { u.n } else { 0.15 });
             }
             What::Returns => push(&mut k.returner, id),
+            What::Style if u.kind == PLAY_ACTIONS => k.play_action = true,
             _ => {}
         }
     }
@@ -1718,6 +1899,10 @@ pub fn kept_by(u: &Usage) -> &'static str {
         What::Snaps if u.quota(None).is_some() => {
             "His snap count on the game plan: he goes in when he falls behind it, starter or not."
         }
+        What::Style if u.kind == PLAY_ACTIONS && u.most => {
+            "Your calls keep it: the game plan has no setting for less play action."
+        }
+        What::Style => "Your coordinators lean the calls to it every week, more when the games fall short of it.",
         What::TeamPunts if u.never() => "The field goal line on the game plan: inside it, the staff kicks.",
         What::Designed if u.never() => "No designed runs on the game plan: the staff takes his runs off the sheet.",
         _ if u.most => "Your depth chart and your calls keep it: the game plan has no setting for it.",

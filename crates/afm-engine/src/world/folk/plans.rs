@@ -25,6 +25,18 @@
 //! stay out of it. Told to his face that the plan has changed, half. A plan
 //! that happens is what he expected: it pays nothing of its own. Sizes
 //! proposed, not confirmed.
+//!
+//! The same for everyone you tell a plan (2026-12-25):
+//!
+//! - **A room** (`tell_room`): each man it is about has it as his own. Said
+//!   to all of them, it costs less with each (`ROOM_SHARE`), and one note
+//!   tells you how many had counted on it.
+//! - **A recruit or a transfer** (`tell_ahead`): kept as he heard it until
+//!   he is on your roster, then held from that day, so his first season
+//!   with you judges it. Signed elsewhere, it closes.
+//! - **A coach on your staff** (`tell_coach`): that you'll be here, a raise
+//!   or a title, or a fact of the catalogue. Broken, it costs his standing
+//!   with you, the same share of a broken promise's.
 
 use super::parts::catalogue::{Control, Fact, entry};
 use super::parts::{About, Ctx, Done, Part, built, heard, judge, reasons};
@@ -47,6 +59,17 @@ pub const CHANGED_SHARE: f32 = 0.5;
 pub const REMEMBER_DAYS: i32 = 365;
 /// The plans he brings to a talk, newest first.
 const ON_HIS_MIND: usize = 4;
+/// What a plan told to a whole room costs with each man in it, next to one
+/// you told him alone. Proposed, not confirmed.
+pub const ROOM_SHARE: f32 = 0.6;
+/// How long a recruit keeps what you told him before he is on your team
+/// (a sophomore's plan waits two and a half years).
+const AHEAD_DAYS: i32 = 1100;
+/// How long a recruiting or portal cycle can keep him undecided after you
+/// told him.
+const CYCLE_DAYS: i32 = 240;
+/// `Plan::to` for a plan you told a coach.
+const NO_PLAYER: u32 = u32::MAX;
 
 /// How a plan ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -61,10 +84,20 @@ pub enum End {
     Closed,
 }
 
-/// One plan you told one of your players.
+/// One plan you told one of your players, a recruit or a coach.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Plan {
+    /// The player's id (`NO_PLAYER` when you told a coach).
     pub to: u32,
+    /// The coach on your staff you told.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coach: Option<usize>,
+    /// Told to a room he sat in, not to him alone.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub room: bool,
+    /// What a man not on your team yet heard, held from the day he is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heard: Option<Box<PlanRead>>,
     /// The team you told him at.
     pub team: Team,
     pub day: Date,
@@ -79,9 +112,17 @@ pub struct Plan {
     pub end: Option<(End, Date)>,
 }
 
+impl Plan {
+    /// Who you told.
+    pub fn him(&self) -> PromiseTo {
+        self.coach.map_or(PromiseTo::Player(self.to), PromiseTo::Coach)
+    }
+}
+
 /// A plan as the ear heard it: what it is about in a promise's own terms,
 /// and your words.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct PlanRead {
     pub read: PromiseRead,
     pub words: String,
@@ -127,6 +168,157 @@ pub fn tell(w: &mut World, id: u32, plan: Option<&PlanRead>, words: &str) -> Opt
     let i = person(w, id).filter(|&i| team.roster(w).contains(&i))?;
     let words = super::parts::trim_words(words);
     let what = plan.and_then(|p| read(w, i, p, &words));
+    keep(w, PromiseTo::Player(id), what, words)
+}
+
+/// The same told to a coach on your staff.
+pub fn tell_coach(w: &mut World, c: usize, plan: Option<&PlanRead>, words: &str) -> Option<usize> {
+    let to = PromiseTo::Coach(c);
+    talks::on_your_staff(w, c).then_some(())?;
+    let words = super::parts::trim_words(words);
+    let what = plan.and_then(|p| read_coach(w, c, p, &words));
+    keep(w, to, what, words)
+}
+
+/// A plan said to a room, for the men it is about (`persona::floor::covers`):
+/// each holds it as his own. One for a single man is his alone, whoever
+/// else heard it. What nobody could hold you to stays what the meeting was
+/// about. Returns how many count on it.
+pub fn tell_room(w: &mut World, men: &[super::persona::Them], plan: &PlanRead) -> usize {
+    use super::persona::Them;
+    let room = men.len() > 1;
+    // Nobody's in particular: "somebody starts Saturday".
+    if room && matches!(plan.read.kind.as_str(), "start" | "ahead_of" | "position") {
+        return 0;
+    }
+    let mut n = 0;
+    for x in men {
+        let held = match *x {
+            Them::Player(id) => {
+                let i = person(w, id).filter(|&i| Team::seat(w).is_some_and(|t| t.roster(w).contains(&i)));
+                let words = super::parts::trim_words(&plan.words);
+                let what = i.and_then(|i| read(w, i, plan, &words));
+                what.and_then(|p| keep(w, PromiseTo::Player(id), Some(p), words))
+            }
+            Them::Coach(c) if talks::on_your_staff(w, c) => {
+                let words = super::parts::trim_words(&plan.words);
+                read_coach(w, c, plan, &words).and_then(|p| keep(w, PromiseTo::Coach(c), Some(p), words))
+            }
+            _ => None,
+        };
+        if let Some(k) = held {
+            n += 1;
+            let today = w.today;
+            let x = &mut w.folk.plans[k];
+            // One he already had from you alone stays that.
+            x.room |= room && x.day == today;
+        }
+    }
+    n
+}
+
+/// A plan you told a recruit or a transfer who isn't on your team yet: kept
+/// as he heard it, and held from the day he is (`arrivals`). One on the
+/// same thing takes the older one's place.
+pub fn tell_ahead(w: &mut World, id: u32, plan: &PlanRead) -> Option<usize> {
+    let team = Team::seat(w)?;
+    let i = person(w, id)?;
+    if team.roster(w).contains(&i) {
+        return tell(w, id, Some(plan), &plan.words);
+    }
+    let words = super::parts::trim_words(&plan.words);
+    let now = read(w, i, &first_season(plan)?, &words)?;
+    let old: Vec<usize> = (0..w.folk.plans.len())
+        .filter(|&k| {
+            let x = &w.folk.plans[k];
+            let was = x.heard.as_deref().filter(|_| x.to == id && x.team == team && x.end.is_none());
+            was.and_then(first_season).and_then(|h| read(w, i, &h, &x.words)).is_some_and(|q| same(w, &q, &now))
+        })
+        .collect();
+    for k in old {
+        end(w, k, End::Closed);
+    }
+    let day = w.today;
+    let heard = Some(Box::new(plan.clone()));
+    w.folk.plans.push(Plan { to: id, coach: None, room: false, heard, team, day, words, what: None, end: None });
+    Some(w.folk.plans.len() - 1)
+}
+
+/// A plan told to a man who isn't here yet, as his first season with you:
+/// "next year" is the one he comes for, his second or sophomore year the
+/// one after it. A year further off can't be held from the day he comes.
+fn first_season(plan: &PlanRead) -> Option<PlanRead> {
+    let said = format!(" {} ", plan.words.to_lowercase().replace(|c: char| !c.is_alphanumeric(), " "));
+    let has = |v: &[&str]| v.iter().any(|x| said.contains(&format!(" {x} ")));
+    if has(&["junior year", "senior year", "third year", "year three", "year 3", "fourth year", "year four", "year 4"])
+    {
+        return None;
+    }
+    let second = has(&["sophomore", "second year", "second season", "year two", "year 2"]);
+    let mut p = plan.clone();
+    p.read.by = match p.read.by.as_str() {
+        _ if second => "next_season",
+        "midseason" => "midseason",
+        _ => "",
+    }
+    .into();
+    Some(p)
+}
+
+/// The recruits and transfers who joined your team since you told them a
+/// plan: held from today. One who went elsewhere, or never came, is past
+/// it.
+fn arrivals(w: &mut World, d: Date) {
+    let Some(seat) = Team::seat(w) else { return };
+    let ahead = |x: &Plan| x.heard.is_some() && x.end.is_none() && x.team == seat;
+    if !w.folk.plans.iter().any(ahead) {
+        return;
+    }
+    let ids = talks::on_your_roster(w);
+    for k in 0..w.folk.plans.len() {
+        if !ahead(&w.folk.plans[k]) {
+            continue;
+        }
+        let (id, told) = (w.folk.plans[k].to, w.folk.plans[k].day);
+        let Some(i) = person(w, id) else {
+            end(w, k, End::Closed);
+            continue;
+        };
+        if ids.contains(&id) {
+            let words = w.folk.plans[k].words.clone();
+            let heard = w.folk.plans[k].heard.take();
+            let what = heard.and_then(|h| first_season(&h)).and_then(|h| read(w, i, &h, &words));
+            // Your word on it since, or a newer plan, is what counts.
+            let newer = what.as_ref().is_some_and(|p| {
+                w.folk.promises.iter().any(|x| x.kept.is_none() && x.to == p.to && same(w, x, p))
+                    || open(w, p.to).into_iter().any(|j| w.folk.plans[j].what.as_deref().is_some_and(|q| same(w, q, p)))
+            });
+            if newer {
+                end(w, k, End::Closed);
+            } else {
+                w.folk.plans[k].what = what.map(Box::new);
+            }
+            continue;
+        }
+        let q = &w.people[i];
+        let elsewhere = match seat {
+            // At another college once the cycle you told him in is over.
+            Team::College(c) => {
+                matches!(q.stage, Stage::Pro | Stage::Declared | Stage::Done | Stage::Away)
+                    || q.college.is_some_and(|x| x != c) && told.days_to(d) > CYCLE_DAYS
+            }
+            _ => q.stage == Stage::Done,
+        };
+        if elsewhere || told.days_to(d) > AHEAD_DAYS {
+            end(w, k, End::Closed);
+        }
+    }
+}
+
+/// Keep what you told him: an older one on the same thing makes way, one
+/// already on your word is the promise's.
+fn keep(w: &mut World, to: PromiseTo, what: Option<Promise>, words: String) -> Option<usize> {
+    let team = Team::seat(w)?;
     if words.is_empty() && what.is_none() {
         return None;
     }
@@ -134,7 +326,7 @@ pub fn tell(w: &mut World, id: u32, plan: Option<&PlanRead>, words: &str) -> Opt
         if w.folk.promises.iter().any(|x| x.kept.is_none() && x.to == p.to && same(w, x, p)) {
             return None;
         }
-        for k in open(w, id) {
+        for k in open(w, to) {
             let Some(old) = w.folk.plans[k].what.as_deref() else { continue };
             if !same(w, old, p) {
                 continue;
@@ -144,19 +336,68 @@ pub fn tell(w: &mut World, id: u32, plan: Option<&PlanRead>, words: &str) -> Opt
             }
             end(w, k, End::Closed);
         }
-    } else if w.folk.plans.iter().any(|x| x.to == id && x.team == team && x.end.is_none() && x.words == words) {
+    } else if w.folk.plans.iter().any(|x| x.him() == to && x.team == team && x.end.is_none() && x.words == words) {
         return None;
     }
     let judged = what.is_some();
     let day = w.today;
-    w.folk.plans.push(Plan { to: id, team, day, words, what: what.map(Box::new), end: None });
+    let (id, coach) = match to {
+        PromiseTo::Player(id) => (id, None),
+        PromiseTo::Coach(c) => (NO_PLAYER, Some(c)),
+        PromiseTo::Cast(..) => return None,
+    };
+    let what = what.map(Box::new);
+    w.folk.plans.push(Plan { to: id, coach, room: false, heard: None, team, day, words, what, end: None });
     judged.then(|| w.folk.plans.len() - 1)
 }
 
-/// Whether he will hold you to this plan, short of a promise ("Heard as").
+/// Whether he will hold you to this plan, short of a promise ("Heard as"),
+/// now or from the day he is on your team.
 pub fn counts(w: &World, id: u32, p: &PlanRead) -> bool {
-    let on = |i: &usize| Team::seat(w).is_some_and(|t| t.roster(w).contains(i));
-    person(w, id).filter(on).is_some_and(|i| read(w, i, p, &p.words).is_some())
+    let Some(i) = person(w, id) else { return false };
+    if Team::seat(w).is_some_and(|t| t.roster(w).contains(&i)) {
+        return read(w, i, p, &p.words).is_some();
+    }
+    first_season(p).is_some_and(|p| read(w, i, &p, &p.words).is_some())
+}
+
+/// The same for a coach on your staff.
+pub fn coach_counts(w: &World, c: usize, p: &PlanRead) -> bool {
+    talks::on_your_staff(w, c) && read_coach(w, c, p, &p.words).is_some()
+}
+
+/// A plan on one fact of the catalogue, held as his promise on it would be.
+fn read_fact(w: &World, to: PromiseTo, r: &PromiseRead, words: &str) -> Option<Promise> {
+    let c = Ctx { to, family: false };
+    let d = heard::draft(w, &c, r.fact.as_ref()?, words, false).ok()?;
+    let shape = super::parts::build(w, &c, &d).ok()?;
+    if shape.care {
+        return None;
+    }
+    let belief = super::parts::belief(w, to, Team::seat(w), &shape, false);
+    let due = shape.parts.iter().map(|x| x.day).max()?;
+    Some(Promise { due, belief: belief as f32, shape: Some(Box::new(shape)), ..Promise::blank(to, PromiseKind::Parts) })
+}
+
+/// What a plan you told a coach on your staff is about: the kinds a promise
+/// to him has (`talks::coach_kind`), or a fact.
+fn read_coach(w: &World, c: usize, plan: &PlanRead, words: &str) -> Option<Promise> {
+    let to = PromiseTo::Coach(c);
+    let r = &plan.read;
+    if !r.condition_words.trim().is_empty() && r.condition.is_empty() {
+        return None;
+    }
+    let mut p = if r.kind == "fact" {
+        read_fact(w, to, r, words)?
+    } else {
+        let kind = talks::coach_kind(&r.kind)?;
+        Promise { due: talks::promise_due(w, kind, 0), ..Promise::blank(to, kind) }
+    };
+    p.made = w.today;
+    p.said = p.belief;
+    p.team = Team::seat(w);
+    p.who = super::coach_link(w, c);
+    part_of(w, &p).filter(|x| yours(x.fact)).map(|_| p)
 }
 
 /// What a plan is about, held as a promise on the same thing: its kind and
@@ -175,15 +416,7 @@ fn read(w: &World, i: usize, plan: &PlanRead, words: &str) -> Option<Promise> {
         return None;
     }
     let mut p = if r.kind == "fact" {
-        let c = Ctx { to, family: false };
-        let d = heard::draft(w, &c, r.fact.as_ref()?, words, false).ok()?;
-        let shape = super::parts::build(w, &c, &d).ok()?;
-        if shape.care {
-            return None;
-        }
-        let belief = super::parts::belief(w, to, team, &shape, false);
-        let due = shape.parts.iter().map(|x| x.day).max()?;
-        Promise { due, belief: belief as f32, shape: Some(Box::new(shape)), ..Promise::blank(to, PromiseKind::Parts) }
+        read_fact(w, to, r, words)?
     } else {
         // A role in words is what a plan asks of him; a role, touches or
         // snaps with a number is that usage (as his word is read,
@@ -229,12 +462,18 @@ fn read(w: &World, i: usize, plan: &PlanRead, words: &str) -> Option<Promise> {
 fn same(w: &World, a: &Promise, b: &Promise) -> bool {
     let (Some(x), Some(y)) = (part_of(w, a), part_of(w, b)) else { return false };
     let named = matches!(x.fact, Fact::Signings | Fact::CoachJob);
-    x.fact == y.fact && a.terms.by == b.terms.by && (!named || x.arg == y.arg && x.about == y.about)
+    // How he's used and how the team plays are many things: his snaps, his
+    // targets on third down, the blitz.
+    let on = |p: &Part| p.usage.map(|u| (u.what, u.kind, u.spot, u.down, u.pkg, u.look));
+    x.fact == y.fact
+        && a.terms.by == b.terms.by
+        && (!named || x.arg == y.arg && x.about == y.about)
+        && (x.fact != Fact::Usage || on(&x) == on(&y))
 }
 
 /// His open plans that can be judged.
-fn open(w: &World, id: u32) -> Vec<usize> {
-    let mine = |x: &Plan| x.to == id && x.end.is_none() && x.what.is_some();
+fn open(w: &World, to: PromiseTo) -> Vec<usize> {
+    let mine = |x: &Plan| x.him() == to && x.end.is_none() && x.what.is_some();
     w.folk.plans.iter().enumerate().filter(|(_, x)| mine(x)).map(|(k, _)| k).collect()
 }
 
@@ -250,13 +489,21 @@ pub(crate) fn day(w: &mut World, d: Date) {
         return;
     }
     back_with_you(w);
+    arrivals(w, d);
     let Some(seat) = Team::seat(w) else { return };
+    let mut rooms: Vec<Missed> = Vec::new();
     for k in 0..w.folk.plans.len() {
         let x = &w.folk.plans[k];
         if x.end.is_some() || x.team != seat {
             continue;
         }
         let Some(p) = x.what.as_deref().cloned() else { continue };
+        // A coach who has left your staff has nothing to hold you to (one
+        // you let go: `coach_let_go`).
+        if x.coach.is_some_and(|c| !talks::on_your_staff(w, c)) {
+            end(w, k, End::Closed);
+            continue;
+        }
         // Your word on the same thing since: the promise is what counts.
         if w.folk.promises.iter().any(|q| q.to == p.to && q.made >= p.made && same(w, q, &p)) {
             end(w, k, End::Closed);
@@ -265,6 +512,16 @@ pub(crate) fn day(w: &mut World, d: Date) {
         match verdict(w, &p, d) {
             None => {}
             Some(Verdict::Kept) => end(w, k, End::Done),
+            Some(Verdict::Broken(share)) if x.room => match rooms.iter_mut().find(|m| m.of(w, k)) {
+                Some(m) => {
+                    m.men += 1;
+                    cost(w, k, share, d, End::Broken);
+                }
+                None => {
+                    rooms.push(Missed { plan: k, share, men: 1 });
+                    cost(w, k, share, d, End::Broken);
+                }
+            },
             Some(Verdict::Broken(share)) => broken(w, k, share, d, End::Broken),
             // Short on what it hung on, he takes it, unless he thinks you
             // judged him wrong (a practice call).
@@ -272,9 +529,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
             Some(Verdict::Released(_) | Verdict::Lapsed) => end(w, k, End::Closed),
         }
     }
+    for m in rooms {
+        m.tell(w, d);
+    }
     w.folk.plans.retain(|x| match x.end {
         Some((_, on)) => on.days_to(d) <= REMEMBER_DAYS,
-        None => x.what.is_some() || x.day.days_to(d) <= REMEMBER_DAYS,
+        None => x.what.is_some() || x.heard.is_some() || x.day.days_to(d) <= REMEMBER_DAYS,
     });
 }
 
@@ -315,24 +575,69 @@ fn offered(w: &World, p: &Promise) -> bool {
         .any(|t| t.offer.is_some() && since(t.opened) || t.lines.iter().any(|l| l.ours && since(l.date)))
 }
 
-/// You broke it, and it costs you his trust (the module's note).
-fn broken(w: &mut World, k: usize, share: f64, d: Date, how: End) {
-    let Some(p) = w.folk.plans[k].what.as_deref().cloned() else { return };
+/// A plan you told a room that didn't happen: one note for all the men who
+/// had it.
+struct Missed {
+    /// The first of them.
+    plan: usize,
+    share: f64,
+    men: usize,
+}
+
+impl Missed {
+    /// Whether plan `k` is the same one, told in the same room.
+    fn of(&self, w: &World, k: usize) -> bool {
+        let (a, b) = (&w.folk.plans[self.plan], &w.folk.plans[k]);
+        a.day == b.day && a.words == b.words
+    }
+
+    fn tell(&self, w: &mut World, d: Date) {
+        let x = &w.folk.plans[self.plan];
+        let Some(p) = x.what.as_deref() else { return };
+        let who = if self.men == 1 { "1 man".to_string() } else { format!("{} of your men", self.men) };
+        let text = format!(
+            "The plan you told the room on {} {}: {}. It was no promise, but {who} counted on it and trust you less.",
+            date_text(x.day),
+            if self.share >= 0.99 { "didn't happen" } else { "only partly happened" },
+            about(p)
+        );
+        super::note(w, "talk", "Your plans".into(), text.clone(), None);
+        super::post_mine(w, d, Loudness::Small, false, "people: promise", &text);
+    }
+}
+
+/// What a plan you didn't do costs you with the man who counted on it (the
+/// module's note). Returns what it was about and how much of it was yours.
+fn cost(w: &mut World, k: usize, share: f64, d: Date, how: End) -> Option<(Promise, f32)> {
+    let p = w.folk.plans[k].what.as_deref().cloned()?;
     end(w, k, how);
-    let id = w.folk.plans[k].to;
-    let (Some(i), Some(part)) = (person(w, id), part_of(w, &p)) else { return };
+    let part = part_of(w, &p)?;
     // Told straight counts once, however he heard it.
     let blame = match how {
         End::Changed => judge::blame(w, &p, part.fact, d).min(CHANGED_SHARE * entry(part.fact).control.blame()),
         _ => judge::blame(w, &p, part.fact, d),
     };
+    if let Some(c) = w.folk.plans[k].coach {
+        let cost = PLAN_SHARE * promise::broken_scale(p.belief, share) * blame;
+        w.folk.mine.nudge(super::coach_key(c), -talks::COACH_BROKEN * cost);
+        return Some((p, 1.0));
+    }
+    let id = w.folk.plans[k].to;
+    let i = person(w, id)?;
     let him = reasons::weigh(w, &p, i, d).him;
     let me = w.career.as_ref().map(|c| c.coach);
-    let cost = PLAN_SHARE * promise::broken_scale(p.belief, share) * blame * him;
+    let room = if w.folk.plans[k].room { ROOM_SHARE } else { 1.0 };
+    let cost = PLAN_SHARE * promise::broken_scale(p.belief, share) * blame * him * room;
     let dt = -talks::BROKEN_TRUST * cost * super::bonds::betrayal(w, id, me);
     let q = &mut w.people[i];
     q.trust = (q.trust + dt).clamp(0.0, 1.0);
     talks::mood_event(w, id, Reason::PlanBroken, dt * talks::MOOD_PER_TRUST);
+    Some((p, him))
+}
+
+/// You broke it: it costs you (`cost`), and you hear of it.
+fn broken(w: &mut World, k: usize, share: f64, d: Date, how: End) {
+    let Some((p, him)) = cost(w, k, share, d, how) else { return };
     let (who, made) = (p.who.clone(), date_text(p.made));
     let mut text = match how {
         End::Changed => format!(
@@ -379,7 +684,7 @@ pub fn withdrawn(w: &mut World, k: usize) -> Option<String> {
 pub(crate) fn he_left(w: &mut World, id: u32, team: Team, exit: leaving::Exit) {
     let today = w.today;
     let playing = person(w, id).is_some_and(|i| w.people[i].stage != Stage::Done);
-    for k in open(w, id) {
+    for k in open(w, PromiseTo::Player(id)) {
         if w.folk.plans[k].team != team {
             continue;
         }
@@ -458,7 +763,10 @@ pub(crate) fn job_taken(w: &mut World) {
         }
         let old = x.team;
         let stay = x.what.as_deref().is_some_and(|p| part_of(w, p).is_some_and(|q| q.fact == Fact::YouStay));
-        let there = person(w, x.to).is_some_and(|i| old.roster(w).contains(&i));
+        let there = match x.coach {
+            Some(c) => talks::on_staff_of(w, c, old),
+            None => person(w, x.to).is_some_and(|i| old.roster(w).contains(&i)),
+        };
         if stay && there {
             broken(w, k, 1.0, today, End::Broken);
         } else {
@@ -475,13 +783,13 @@ pub fn state(w: &World, x: &Plan) -> Option<State> {
 
 /// The plans you told him that he brings to a talk, newest first, each with
 /// where it stands. What you told him today is on the talk's own list.
-pub fn on_his_mind(w: &World, id: u32) -> Vec<&Plan> {
+pub fn on_his_mind(w: &World, him: PromiseTo) -> Vec<&Plan> {
     let seat = Team::seat(w);
     let mut v: Vec<&Plan> = w
         .folk
         .plans
         .iter()
-        .filter(|x| x.to == id && Some(x.team) == seat && x.day < w.today)
+        .filter(|x| x.him() == him && Some(x.team) == seat && x.day < w.today)
         .filter(|x| !matches!(x.end, Some((End::Closed, _))))
         .collect();
     v.reverse();

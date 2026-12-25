@@ -774,6 +774,9 @@ pub struct Keep {
     pub qb_runs: i8,
     /// Throw more: the quarterback promised throws a game.
     pub pass: bool,
+    /// The run share you told your men, as a move from the staff's own (more
+    /// runs above 0).
+    pub run: f32,
     /// More play action.
     pub play_action: bool,
     /// The backfield: 1 the gun more, -1 under center more.

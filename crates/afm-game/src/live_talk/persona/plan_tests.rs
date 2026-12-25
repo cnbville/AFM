@@ -312,7 +312,7 @@ fn hopes_and_promises_are_no_plan_he_counts_on() {
     assert_eq!(start("plan", "I'm hoping you start next year"), 0, "a hope");
     assert_eq!(start("plan", "maybe you start next year"), 0);
     assert_eq!(start("plan", "I want to decide by Friday whether you start"), 0, "not decided");
-    assert_eq!(kinds(vec![said("plan", "", "blitz more")], "We'll blitz more").len(), 0, "nothing for him");
+    assert_eq!(kinds(vec![said("plan", "", "keep working")], "We'll keep working").len(), 0, "nothing for him");
     // What the ear puts in the value is a condition only when the line sets
     // one.
     let cond = |line: &str, value: &str| {
@@ -395,4 +395,59 @@ fn a_snap_count_is_a_plan_whatever_the_ear_calls_it() {
     // A hope is still a hope, and a number not for his spot is nothing.
     assert!(plans("", "30 snaps", "I'm hoping to get you 30 snaps a game", Position::LB).is_empty());
     assert!(plans("", "15 carries", "I plan on 15 carries a game", Position::LB).is_empty());
+}
+
+/// A plan for the football the team plays is one a man counts on too: which
+/// style, and which way, read from your words; the ear has no kind for it.
+#[test]
+fn a_plan_for_the_teams_football_names_its_style() {
+    use super::super::ear::{Tags, reply, style_said};
+    use afm_engine::positions::Position;
+    use afm_engine::world::folk::usage::{BLITZ, MAN, NO_HUDDLE, PLAY_ACTIONS, RUN, What};
+    let said = |x: &str| style_said(x, x).map(|u| (u.kind, !u.most));
+    for (words, want) in [
+        ("We're going to blitz a lot more this year", (BLITZ, true)),
+        ("we'll be bringing more pressure", (BLITZ, true)),
+        ("We won't blitz as much", (BLITZ, false)),
+        ("we're cutting back on the blitz, we blitz less", (BLITZ, false)),
+        ("our defense is going to play more man coverage", (MAN, true)),
+        ("we'll play more zone", (MAN, false)),
+        ("We're going to run the ball more", (RUN, true)),
+        ("we're going to throw the ball a lot more", (RUN, false)),
+        ("we're airing it out this year", (RUN, false)),
+        ("we're going no-huddle", (NO_HUDDLE, true)),
+        ("we want to slow the tempo", (NO_HUDDLE, false)),
+        ("you'll see more play-action from us", (PLAY_ACTIONS, true)),
+    ] {
+        assert_eq!(said(words), Some(want), "{words}");
+    }
+    for words in [
+        "we'll blitz more this week",
+        "we're going to blitz",
+        "you'll blitz more for us",
+        "we're going to throw the ball to you more",
+        "we'll be better",
+        "they blitz more than anyone",
+        "we need more man to man talks like this one in the film room, not less",
+    ] {
+        assert_eq!(said(words), None, "{words}");
+    }
+    let plans = |acts: Vec<(&str, &str)>, line: &str| {
+        let acts: Vec<Value> = acts
+            .into_iter()
+            .map(|(a, words)| {
+                let mut x = act(a, "", "", "");
+                x["words"] = words.into();
+                x
+            })
+            .collect();
+        let v = serde_json::json!({ "acts": acts, "hits": [], "dodged": false, "not_talk": false });
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::LB) };
+        tags.plans(&reply(&v).unwrap(), &Default::default(), line, false)
+    };
+    // Beside a number of his own, both are kept.
+    let line = "I've got you down for 30 snaps a game, and we're going to blitz a lot more.";
+    let p = plans(vec![("plan", "30 snaps a game"), ("plan", "blitz a lot more")], line);
+    let what: Vec<What> = p.iter().filter_map(|x| x.read.usage).map(|u| u.what).collect();
+    assert_eq!(what, vec![What::Snaps, What::Style], "{p:?}");
 }

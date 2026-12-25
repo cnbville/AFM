@@ -81,6 +81,7 @@ pub(crate) fn plan_lean(prep: &super::roster::Prep, up: impl Fn(u32) -> bool) ->
     if k.pass {
         l.pass = PASS_LEAN;
     }
+    l.pass -= k.run as f64;
     if k.play_action {
         l.play_action = PA_LEAN;
     }
@@ -832,10 +833,13 @@ const BLITZ_LEAN: f64 = 0.02;
 
 /// A number you gave a man is reached by this much of the game, which
 /// leaves the end of a close one to your best men. Proposed, not confirmed.
-const COUNT_BY: f64 = 0.88;
+const COUNT_BY: f64 = 0.75;
 /// How many snaps past his pace he stays on before he comes out again.
 /// Proposed, not confirmed.
 const COUNT_STAY: f64 = 3.0;
+/// A ceiling is spread nearly to the end instead: he is wanted for the last
+/// drive.
+const CAP_BY: f64 = 0.92;
 /// How far a ceiling may run ahead of its pace early in the game, falling to
 /// nothing by the end. Proposed, not confirmed.
 const COUNT_SLACK: f64 = 6.0;
@@ -1166,7 +1170,7 @@ impl<'a> Side<'a> {
             let n = q.n as f64;
             let over = if q.what == Counted::Snaps { COUNT_STAY } else { 0.0 };
             if q.most {
-                let due = if q.share { n * (of + 1.0) } else { n * (gone / COUNT_BY).min(1.0) };
+                let due = if q.share { n * (of + 1.0) } else { n * (gone / CAP_BY).min(1.0) };
                 let slack = COUNT_SLACK * (1.0 - gone);
                 let room = if was { slack - over } else { slack };
                 self.counts[k].2 = had + 1.0 > due + room.max(0.0) || !q.share && had >= n;

@@ -1240,6 +1240,12 @@ pub fn usage_kind(kind: PromiseKind) -> bool {
     matches!(kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _))
 }
 
+/// The style of football a promise is about ("we'll blitz more"), when it
+/// is about one.
+fn style_of(p: &Promise) -> Option<super::usage::Usage> {
+    p.terms.usage.filter(|u| usage_kind(p.kind) && u.what == super::usage::What::Style)
+}
+
 /// A usage promise's game: 1 kept, 0 not, None when the game says nothing
 /// (a share with no chances in it).
 pub(crate) fn got_usage(w: &World, t: &Terms, g: &seen::Game, id: u32) -> Option<f64> {
@@ -1375,6 +1381,13 @@ pub fn state(w: &World, p: &Promise) -> State {
     if !team_term && (p.terms.cond == Cond::Health || p.kind != PromiseKind::Touches) && seen::hurt_on(w, id, w.today) {
         return State::Paused;
     }
+    if let Some(u) = style_of(p) {
+        return match super::usage::style_kept(w, &u, opens(w, p.made, p.terms.by), w.today) {
+            None => State::Waiting,
+            Some((true, _)) => State::OnTrack,
+            Some(_) => State::Behind,
+        };
+    }
     let gs = window(w, p, w.today);
     if usage_kind(p.kind) {
         if never_broken(w, &p.terms, &gs, id) {
@@ -1503,6 +1516,14 @@ pub fn judge(w: &World, p: &Promise) -> Option<Verdict> {
     }
     let PromiseTo::Player(id) = p.to else { return None };
     let i = super::person(w, id)?;
+    // The team's football is judged over all its games together.
+    if let Some(u) = style_of(p) {
+        return Some(match super::usage::style_kept(w, &u, opens(w, p.made, p.terms.by), p.due.min(w.today)) {
+            None => Verdict::Lapsed,
+            Some((true, _)) => Verdict::Kept,
+            Some((false, short)) => Verdict::Broken(short),
+        });
+    }
     let gs = window(w, p, p.due.min(w.today));
     if usage_kind(p.kind) {
         // A "never" term breaks on its first broken game; the rest are
@@ -1832,6 +1853,16 @@ fn weekly_why(w: &World, p: &Promise, st: State, read: Option<Date>) -> String {
         out.push(format!("His games count from {}.", crate::calendar::short_text_from(from, w.today)));
         return out.join(" ");
     }
+    if let Some(u) = style_of(p) {
+        let (c, games) = super::usage::style_played(w, &u, from, r.add(-1));
+        out.push(if c.of > 0.0 {
+            let s = if games == 1 { "" } else { "s" };
+            format!("{}% so far, over {games} game{s}.", (100.0 * c.n / c.of).round() as i32)
+        } else {
+            "No game has tested it yet.".into()
+        });
+        return out.join(" ");
+    }
     let gs = seen::games(w, id, from, r.add(-1), p.terms.ahead);
     if usage_kind(p.kind) {
         let team_term = p.terms.usage.is_some_and(|u| u.team());
@@ -2140,6 +2171,9 @@ fn games_test(w: &World, p: &Promise) -> String {
     } else {
         "Over your games to its day".into()
     };
+    if style_of(p).is_some() {
+        return format!("{over}, on the play log: the team's share over all of them together.");
+    }
     if usage_kind(p.kind) {
         return if p.terms.usage.is_some_and(|u| u.never()) {
             format!("{over}, on the play log: one game that breaks it breaks the promise, judged the Monday after.")
