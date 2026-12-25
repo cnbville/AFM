@@ -33,7 +33,7 @@ use super::public::{Desk, DeskKind, Lean};
 use crate::calendar::{Date, Weekday};
 use crate::rng::{Rng, clamp};
 use crate::world::season::{key_normal, key_uniform};
-use crate::world::{CommitTiming, Stage, World};
+use crate::world::{CommitTiming, Person, Stage, World};
 
 /// The composite (averaging the services) exists from 2012.
 pub const COMPOSITE_FROM: i32 = 2012;
@@ -450,22 +450,55 @@ pub fn insider_record(w: &World, desk: usize, year: i32) -> (u16, u16) {
     w.scouting.rankings.records.iter().find(|r| r.0 as usize == desk && r.1 == year).map_or((0, 0), |r| (r.2, r.3))
 }
 
+/// The season in whose winter he signs: his senior season for a high
+/// schooler. A man moving up from a junior college or a prep school signs
+/// in the one under way, whatever year he left high school (the late
+/// signing days still sign the class before the next).
+pub fn signing_season(w: &World, p: &Person) -> i32 {
+    if p.stage == Stage::HighSchool {
+        return p.class_of - 1;
+    }
+    let late = w.late_signing.as_ref().filter(|_| p.cal.late).map(|l| l.sign_year);
+    late.unwrap_or_else(|| crate::world::recruiting::next_class(w)) - 1
+}
+
 /// The day a recruit means to decide, from his own timing: his own day in
 /// a window of his junior spring or senior year (`recruiting::commit_day`),
 /// the early period's first day,
-/// or February's signing day. His own plan, hidden: the insiders time
+/// or February's signing day. With only small colleges after him he decides
+/// on their calendar (`small_college::word`), and one still looking after
+/// signing day on his own Wednesday of the spring (`recruiting::late_day`).
+/// A man moving up from a junior college can sign from midyear on, and one
+/// with no place by then decides on signing day, as a prep school man does;
+/// nobody else in college decides here (a transfer has the portal's day).
+/// His own plan, hidden: the insiders time
 /// their calls on it, and a page shows only what he has let out.
 pub fn decision_day(w: &World, i: usize) -> Option<Date> {
+    use crate::calendar::anchors::{early_signing, signing_day};
+    use crate::world::{ground::movers, recruiting, small_college};
     let p = &w.people[i];
-    let season = p.class_of - 1;
-    Some(match p.cal.commit_timing? {
-        CommitTiming::Summer(_) => crate::world::recruiting::commit_day(w.options.seed, p)?,
-        // Before 2017 there was no early period: an early decider enrolled
-        // in January.
-        CommitTiming::Early => {
-            crate::calendar::anchors::early_signing(season).unwrap_or_else(|| Date::ymd(season + 1, 1, 10))
-        }
-        CommitTiming::Late => Date::nth_weekday(season + 1, 2, Weekday::Wed, 1),
+    if p.stage != Stage::HighSchool && !movers::mover(w, p) {
+        return None;
+    }
+    let season = signing_season(w, p);
+    let timing = p.cal.commit_timing?;
+    if p.cal.late {
+        return Some(recruiting::late_day(w.options.seed, p, season + 1));
+    }
+    // Before 2017 there was no early period: an early decider enrolled in
+    // January.
+    let early = early_signing(season).unwrap_or_else(|| Date::ymd(season + 1, 1, 10));
+    if p.stage != Stage::HighSchool {
+        let midyear = p.stage == Stage::College && timing <= CommitTiming::Early && w.today <= early.add(2);
+        return Some(if midyear { early } else { signing_day(season) });
+    }
+    if let Some(to) = small_college::only_ones_after(w, p) {
+        return Some(small_college::word(w.options.seed, p, to).day());
+    }
+    Some(match timing {
+        CommitTiming::Summer(_) => recruiting::commit_day(w.options.seed, p)?,
+        CommitTiming::Early => early,
+        CommitTiming::Late => signing_day(season),
     })
 }
 
