@@ -8584,7 +8584,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         // give than it is offering.
                         let raise = (r as f64) < 0.3 * board.len() as f64
                             && super::ncaa::nil_era(year)
-                            && fixed[j][i].get(r).is_some_and(|f| bid_top(j, k) > 1.15 * f.gross.max(1.0));
+                            && fixed[j][i].get(r).is_some_and(|f| {
+                                let more = bid_top(j, k) - f.gross;
+                                more > (0.15 * f.gross).max(super::deadlines::staffs::RAISE_LEAST)
+                            });
                         (left > 0 || raise).then_some(super::deadlines::staffs::Row {
                             prog: j,
                             person: pool[k].person,

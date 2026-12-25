@@ -9,6 +9,10 @@ name: Commit check (world)
 # go to the run's summary, its artifacts and its notices, which the API shows
 # too (`gh api repos/<repo>/check-runs/<job id>/annotations`).
 on:
+  # Temporary, for the measure of this branch; goes before the merge.
+  push:
+    branches: [claude/project-thread-csswqo]
+    paths: [.github/workflows/commit-check.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -41,6 +45,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tools
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: cargo build --release --bin commit_check --bin play_on
       - name: Download the world
         env:
@@ -55,6 +62,8 @@ jobs:
       - name: The commitments, days on offers ${{ matrix.dates }}
         env:
           AFM_DATES: ${{ matrix.dates }}
+          # Where the days' time goes, printed at the end.
+          AFM_PROFILE: "1"
           LIFT: ${{ inputs.lift || '1' }}
           WAIT: ${{ inputs.wait || '77' }}
           DAYS: ${{ inputs.days || '261' }}
@@ -65,8 +74,12 @@ jobs:
           rm "$f"
           target/release/commit_check out/march.afmworld "$DAYS" rows-${{ matrix.dates }}.csv 2>&1 | tee commit-${{ matrix.dates }}.txt
           { echo '```'; cat commit-${{ matrix.dates }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          t=$(sed 's/%/%25/g' commit-${{ matrix.dates }}.txt | awk '{printf "%s%%0A", $0}')
-          echo "::notice title=Days on offers ${{ matrix.dates }}::$t"
+          # A notice holds about 4 KB: the report goes out in parts.
+          split -C 3500 -d commit-${{ matrix.dates }}.txt part-
+          for p in part-*; do
+            t=$(sed 's/%/%25/g' "$p" | awk '{printf "%s%%0A", $0}')
+            echo "::notice title=Days on offers ${{ matrix.dates }}, ${p#part-}::$t"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:

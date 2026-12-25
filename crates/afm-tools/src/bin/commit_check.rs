@@ -10,7 +10,8 @@
 //! the commitments given under one held beside the rest.
 //!
 //! `commit_check <world file> <days> [rows.csv] [world file to write]`.
-//! `AFM_DATES=off` plays the world without a day on any AI offer.
+//! `AFM_DATES=off` plays the world without a day on any AI offer;
+//! `AFM_PROFILE=1` prints what each step of the days cost.
 //! `AFM_LIFT=1` ends the NCAA penalties the world carries first: worlds
 //! built 2026-12-11 to 12-21 have nearly every FBS program under a ban.
 
@@ -88,6 +89,7 @@ fn main() {
             eprintln!("{} ({:.0} s)", afm_engine::calendar::date_text(w.today), t.elapsed().as_secs_f64());
         }
     }
+    afm_engine::debug::clock_profile(&w);
     if let Some(f) = args.get(3).filter(|f| *f != "-") {
         let mut out = std::io::BufWriter::new(std::fs::File::create(f).expect("rows"));
         writeln!(out, "day,id,stars,what,held,walk_on,from,from_level,to,to_level,why").unwrap();

@@ -3,13 +3,15 @@
 //! what the day said.
 //!
 //! A date is a tool for the end of a board, not the top of it. A staff
-//! waits as long as it takes for a man far above the next one; it wants an
-//! answer when the spot has one place left, the man behind him is about as
-//! good and could be gone next week. Its best number for a day is the tool
-//! for the top: money that talks before a rival's visit. More of it comes
-//! from a hard or ambitious head coach and one who needs a class, less from
-//! a loyal one; more right after the official visit, when real staffs ask;
-//! and more when another school has put a day on him already.
+//! waits as long as it takes for a man far above the next one or above the
+//! recruits it usually gets; it wants an answer when the spot has one place
+//! left, the man behind him is about as good and could be gone next week.
+//! It asks the man it thinks would come: a day pushes nobody past the
+//! school he puts first. Its best number for a day is the tool for the top:
+//! money that talks before a rival's visit. More of it comes from a hard or
+//! ambitious head coach and one who needs a class, less from a loyal one;
+//! more right after the official visit, when real staffs ask; and more when
+//! another school has put a day on him already.
 //!
 //! Every size here is Claude's: proposed, not confirmed.
 
@@ -24,9 +26,18 @@ use crate::world::{CommitTiming, counts};
 /// about it at its most pressing (`press`). Sized so an FBS staff does it
 /// three to five times a class.
 const PLACE_WEEK: f64 = 0.074;
+/// How often a staff asks a man it doesn't expect, against one who would
+/// come today: it misreads him, or wants his no before it moves on.
+const UNSURE: f64 = 0.1;
+/// How fast a staff turns patient with a man above its usual recruits: at
+/// this many stars past the half star any class reaches for, it presses a
+/// third as often.
+const ABOVE: f64 = 1.25;
 /// The same for its best number until a day, for a man near the top of its
 /// board it could pay clearly more.
-const RAISE_WEEK: f64 = 0.012;
+const RAISE_WEEK: f64 = 0.03;
+/// The least a year it has to put on top for that to be worth a day.
+pub(crate) const RAISE_LEAST: f64 = 2_500.0;
 /// The most dates one staff has running at once.
 const MOST_OPEN: usize = 2;
 /// Days before his own decision day a staff would still name one: closer
@@ -91,7 +102,10 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
     let made_up: std::collections::HashSet<u32> = wr.announcements.iter().map(|a| a.2).collect();
     // The last day a date can run to: he signs after it.
     let sign = yours::next_signing(wr, d);
-    let lean: Vec<f64> = (0..wr.programs.len()).into_par_iter().map(|j| presses(wr, j)).collect();
+    // How hard each head coach presses, and the recruits the program is
+    // used to.
+    let staff: Vec<(f64, f64)> =
+        (0..wr.programs.len()).into_par_iter().map(|j| (presses(wr, j), usual_stars(wr, j))).collect();
     let mut set: Vec<(usize, f64, Deadline)> =
         rows.par_iter()
             .filter_map(|r| {
@@ -105,30 +119,26 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
                 if level <= 0.0 || open_on(wr, id, r.prog).is_some() || barred(wr, id, r.prog, d) {
                     return None;
                 }
-                let own = crate::world::scouting::services::decision_day(wr, r.person).unwrap_or(sign);
-                if d.days_to(own) < OWN_DAY {
-                    return None;
-                }
+                let (lean, usual) = staff[r.prog];
                 let other = wr.deadlines.of(id).iter().any(|x| x.open() && x.prog != r.prog);
                 let hosted = p.cal.visits.iter().any(|v| {
                     v.0 == r.prog && v.2 == crate::world::Visit::Official && (0..=21).contains(&v.1.days_to(d))
                 });
-                let base = often
-                    * level
-                    * (0.7 * lean[r.prog]).exp()
-                    * if hosted { 1.8 } else { 1.0 }
-                    * if other { 2.0 } else { 1.0 };
+                let base =
+                    often * level * (0.7 * lean).exp() * if hosted { 1.8 } else { 1.0 } * if other { 2.0 } else { 1.0 };
                 let close = r.next.map_or(0.0, |n| (-n.1.max(0.0) / CLOSE).exp());
+                let above = (rec::recruiting_stars(p) as f64 - usual - 0.5).max(0.0);
                 let place = PLACE_WEEK
                     * base
                     * close
+                    * (-above / ABOVE).exp()
                     * match r.left {
                         0 => 0.0,
                         1 => 1.0,
                         2 => 0.5,
                         _ => 0.15,
                     }
-                    * if r.holds { 1.0 } else { 0.4 };
+                    * if r.holds { 1.0 } else { UNSURE };
                 let raise = if r.raise { RAISE_WEEK * base * if r.holds { 0.5 } else { 1.0 } } else { 0.0 };
                 let seed = wr.options.seed as u64 ^ (r.prog as u64) << 40 ^ (d.0 as u64) << 16;
                 let u = key_uniform(seed ^ 0x0DA7, id as u64);
@@ -139,9 +149,13 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
                 } else {
                     return None;
                 };
+                let own = crate::world::scouting::services::decision_day(wr, r.person).unwrap_or(sign);
+                if d.days_to(own) < OWN_DAY {
+                    return None;
+                }
                 // About a week, most often to the end of a weekend; a hard coach
                 // gives less.
-                let n = 7.0 * (0.5 * key_normal(seed ^ 0x0DA8, id as u64) - 0.2 * lean[r.prog]).exp();
+                let n = 7.0 * (0.5 * key_normal(seed ^ 0x0DA8, id as u64) - 0.2 * lean).exp();
                 let mut by = d.add(n.round().clamp(3.0, 21.0) as i32);
                 if d.days_to(by) >= 5 {
                     by = by.on_or_after(Weekday::Sun);

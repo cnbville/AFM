@@ -227,7 +227,7 @@ fn a_day_that_passes_takes_the_offer_and_the_letter_says_why() {
         w.advance_day();
         crate::lane_core::mail::after_days(&mut w);
     }
-    let x = yours::last(&w, id).expect("kept").clone();
+    let x = *yours::last(&w, id).expect("kept");
     assert!(matches!(x.state, State::Gone(d) if d == by), "{x:?}");
     assert!(!holds(&w, id), "the offer went with the day");
     let mails = &w.career.as_ref().unwrap().desk.mails;

@@ -35,7 +35,7 @@ pub(crate) fn timed<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
     out
 }
 
-fn print_profile(year: i32) {
+pub(crate) fn print_profile(year: i32) {
     if std::env::var_os("AFM_PROFILE").is_none() {
         return;
     }

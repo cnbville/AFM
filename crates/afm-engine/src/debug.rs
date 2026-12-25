@@ -22,6 +22,12 @@ pub fn ceilings_mut(p: &mut Player) -> &mut Attributes {
     &mut p.ceilings
 }
 
+/// Prints the time each step of the days so far took, with `AFM_PROFILE`
+/// set: a run that stops before the year turns asks for it here.
+pub fn clock_profile(w: &crate::world::World) {
+    crate::world::clock::print_profile(w.year)
+}
+
 /// Potential when the player was generated.
 pub fn original_potential(p: &Player) -> f64 {
     p.original_potential

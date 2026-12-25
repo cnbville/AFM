@@ -166,7 +166,26 @@ fn going_early_costs_him_the_schools_he_has_not_seen() {
         deadlines::weigh(&w, i, &x).unwrap().push.unseen
     };
     assert!(blind > known && known > 0.0, "{blind} {known}");
-    assert_eq!(first.push.early, 0.0, "another school's bar carries the weeks to his day already");
+    assert_eq!(first.push.early, 0.0, "he has had his official visit there");
+}
+
+#[test]
+fn he_answers_another_schools_date_by_the_rule_he_answers_yours() {
+    let (mut w, mine) = seat();
+    let (a, b) = rivals(&w, mine);
+    let i = open(&w)[0];
+    let p = &mut w.people[i];
+    p.cal.offers = vec![a, b];
+    p.cal.early_offers.clear();
+    p.cal.commit_timing = Some(CommitTiming::Late);
+    p.cal.visits.clear();
+    let x = date(&w, i, a, w.today.add(8), Ends::Place);
+    let r = deadlines::weigh(&w, i, &x).unwrap();
+    let own = desk::hs_bar(&w, i);
+    assert!(r.push.early > 0.0, "weeks before his own day, and he hasn't been there");
+    assert!(r.bar > 1.5 * own, "with no date on it he'd wait for his day: {} {own}", r.bar);
+    let asked = deadlines::need(own, r.push.sum(), r.belief, None, r.alone);
+    assert!((r.need - asked).abs() < 1e-12 && r.need < r.bar, "{} {asked}", r.need);
 }
 
 #[test]
@@ -342,6 +361,42 @@ fn a_staff_dates_the_last_place_and_keeps_to_its_limits() {
         }
     }
     assert!(w.deadlines.dates.len() >= 4, "it uses them: {}", w.deadlines.dates.len());
+}
+
+#[test]
+fn a_staff_asks_the_man_it_thinks_would_come_and_waits_for_one_far_above_its_class() {
+    let (mut w, mine) = seat();
+    let (a, b) = rivals(&w, mine);
+    let start = Date::ymd(w.dates.season, 9, 12);
+    let men: Vec<usize> = open(&w).into_iter().take(80).collect();
+    for &i in &men {
+        w.people[i].cal.commit_timing = Some(CommitTiming::Late);
+        w.people[i].cal.offers = vec![a, b];
+    }
+    // The dates set in sixty weeks of the same board, on the men with an
+    // even place in it and on the others.
+    let mut count = |stars: [u8; 2], holds: [bool; 2]| {
+        let mut rows = Vec::new();
+        for (n, &i) in men.iter().enumerate() {
+            w.people[i].stars = stars[n % 2];
+            let next = Some((men[(n + 1) % men.len()], 0.02));
+            rows.push(staffs::Row { prog: a, person: i, left: 1, next, holds: holds[n % 2], raise: false });
+        }
+        let even: Vec<u32> = men.iter().step_by(2).map(|&i| w.people[i].player.id).collect();
+        let mut n = [0; 2];
+        for day in 0..60 {
+            w.today = start.add(day);
+            staffs::week(&mut w, rows.clone());
+            for x in std::mem::take(&mut w.deadlines.dates) {
+                n[usize::from(!even.contains(&x.id))] += 1;
+            }
+        }
+        n
+    };
+    let [likes, others] = count([2, 2], [true, false]);
+    assert!(likes >= 20 && likes > 3 * others, "{likes} {others}");
+    let [usual, above] = count([2, 5], [true, true]);
+    assert!(above > 0 && 2 * usual > 3 * above, "{usual} {above}");
 }
 
 /// Your offer out to `n` recruits at one position, each easy to please and

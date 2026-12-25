@@ -21,8 +21,8 @@
 //! - **The push.** Short notice, his pride, a family or a handler that wants
 //!   time and a careful kid all raise the lead he needs (`Push`), and so
 //!   does what going early costs him: the school next on his list he hasn't
-//!   seen, and with you the weeks before his own day while he hasn't had
-//!   his official visit.
+//!   seen, and the weeks before his own day while he hasn't had his official
+//!   visit to the school that asks.
 //! - **His answer** comes late: nearly half of them wait for the last day
 //!   (`answer_day`), and he gets his other visits in first
 //!   (`recruiting::plan_visits`).
@@ -63,10 +63,9 @@ const SOFT_MOST: f64 = 0.5;
 /// (`recruiting::OFFICIAL_PULL`), for he can't know he'd like it. Half of
 /// this for a campus he knows already.
 const UNSEEN: f64 = 0.01;
-/// What a date of yours costs for each week it comes before his own day,
-/// eight at most, while he hasn't had his official visit with you: after
-/// it he only waits for his own mind (`recruiting::visited_leader`). An AI
-/// school's bar carries those weeks already (`recruiting::WAIT_WEEKS`).
+/// What a date costs for each week it comes before his own day, eight at
+/// most, while he hasn't had his official visit to the school that asks:
+/// after it he only waits for his own mind (`recruiting::visited_leader`).
 const EARLY_WEEK: f64 = 0.002;
 const EARLY_WEEKS: f64 = 8.0;
 /// What losing the only offer he has weighs, in appeal points: nothing is
@@ -342,8 +341,8 @@ pub struct Push {
     /// He'd choose without the official visit to the school next on his
     /// list.
     pub unseen: f64,
-    /// He'd choose you weeks before his own day, and before his official
-    /// visit with you.
+    /// He'd choose weeks before his own day, and before his official visit
+    /// to the school that asks.
     pub early: f64,
 }
 
@@ -392,7 +391,7 @@ fn unseen(p: &Person, next: &super::Program) -> f64 {
     }
 }
 
-/// What a date of yours costs for the weeks it comes before his own day.
+/// What a date costs for the weeks it comes before his own day.
 fn early(w: &World, i: usize, j: usize) -> f64 {
     if had_official(&w.people[i], j) {
         return 0.0;
@@ -402,8 +401,8 @@ fn early(w: &World, i: usize, j: usize) -> f64 {
     EARLY_WEEK * weeks
 }
 
-/// The lead a school needs on the day he answers. Without a date he wants
-/// `bar`: what seeing the others out is worth to him. With one, waiting
+/// The lead a school needs on the day he answers. On his own day he wants
+/// `bar`: what seeing the others out is worth to him. With a date, waiting
 /// loses him the place `q` of the time, and with it the lead the school has
 /// (he falls to the next one, or to nothing when it is `alone`); when only
 /// an `extra` ends, he loses that.
@@ -426,7 +425,7 @@ pub struct Weighed {
     pub alone: bool,
     /// His best other school.
     pub next: Option<usize>,
-    /// The lead it would need with no date on it.
+    /// The lead it would need today with no date on it.
     pub bar: f64,
     /// The lead it needs on the day he answers.
     pub need: f64,
@@ -512,8 +511,10 @@ pub(crate) fn belief(w: &World, i: usize, j: usize, coach: u32, left: u8, more: 
 
 /// What a date on an AI school's offer weighs with him today: his race as
 /// the school's own staff would read it (`front_office::college::race_at`),
-/// his bar raised by how long he meant to wait, as on any AI offer
-/// (`recruiting::WAIT_WEEKS`).
+/// answered by the rule he answers yours with. The weeks he meant to wait
+/// (`recruiting::WAIT_WEEKS`) are his habit, what the lead he'd need with no
+/// date on it grows with; asked for a day, he weighs what waiting is worth
+/// ([`early`]) against what it risks.
 pub(crate) fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
     let _paid = rec::PaidScope::open(w);
     let race = fo::college::race_at(w, i);
@@ -525,16 +526,18 @@ pub(crate) fn weigh(w: &World, i: usize, x: &Deadline) -> Option<Weighed> {
     } else {
         super::scouting::services::decision_day(w, i).map_or(0.0, |d| (w.today.days_to(d) as f64 / 7.0).max(0.0))
     };
-    let bar = fo::college::hs_bar(w, i) * (1.0 + weeks / rec::WAIT_WEEKS);
+    let own = fo::college::hs_bar(w, i);
     let extra = x.is_extra().then(|| rec::raise_worth(w, x.prog, i));
-    Some(weighed(w, i, x, lead, next.map(|n| n.0), bar, extra))
+    let r = weighed(w, i, x, lead, next.map(|n| n.0), own, extra);
+    Some(Weighed { bar: own * (1.0 + weeks / rec::WAIT_WEEKS), ..r })
 }
 
+/// A date against `bar`, the lead he wants on his own day.
 fn weighed(w: &World, i: usize, x: &Deadline, lead: f64, next: Option<usize>, bar: f64, extra: Option<f64>) -> Weighed {
     let p = &w.people[i];
     let push = Push {
         unseen: next.map_or(0.0, |k| unseen(p, &w.programs[k])),
-        early: if fo::program(w) == Some(x.prog) { early(w, i, x.prog) } else { 0.0 },
+        early: early(w, i, x.prog),
         ..push_of(p, x.set.days_to(x.by))
     };
     let q = belief(w, i, x.prog, x.coach, x.left, x.more, extra.is_some());
@@ -686,9 +689,13 @@ pub(crate) fn evening(w: &mut World, d: Date) {
         .iter()
         .enumerate()
         .filter(|(_, x)| {
+            // He answers yours any evening once his mind is made up, for you
+            // may still add to it; an AI school's on that day and the last.
+            let yours = mine == Some(x.prog);
             x.open()
-                && (d >= x.answers.min(x.by)
-                    || d == ask_day(x, mine == Some(x.prog))
+                && (if yours { d >= x.answers } else { d == x.answers }
+                    || d >= x.by
+                    || d == ask_day(x, yours)
                     || coach_of(wr, x.prog) != Some(x.coach))
         })
         .filter_map(|(k, x)| Some((k, wr.person_at(x.id)?)))
@@ -780,7 +787,7 @@ fn more_time(w: &mut World, k: usize, to: Date) {
 /// The day is over without his word: the place (or the extra) goes with it
 /// when the staff keeps its word, and stays out when it doesn't.
 fn over(w: &mut World, i: usize, x: &Deadline, d: Date, kept: bool, r: &Weighed) {
-    let why = why_not(w, i, r);
+    let why = why_not(w, i, x.prog, r);
     if fo::program(w) == Some(x.prog) {
         w.deadlines.told.push((x.id, d, why.clone()));
         yours::passed(w, i, x, d, &why);
@@ -904,8 +911,8 @@ fn why_time(w: &World, i: usize, r: &Weighed) -> String {
     }
 }
 
-/// Why he let a date pass, a clause: what weighed most.
-pub(crate) fn why_not(w: &World, i: usize, r: &Weighed) -> String {
+/// Why he let program `j`'s date pass, a clause: what weighed most.
+pub(crate) fn why_not(w: &World, i: usize, j: usize, r: &Weighed) -> String {
     let p = &w.people[i];
     let seed = w.options.seed as u64 ^ (w.today.0 as u64) << 20;
     let say = |v: &[&str]| v[pick(seed, p.player.id, v.len())].to_string();
@@ -954,10 +961,10 @@ pub(crate) fn why_not(w: &World, i: usize, r: &Weighed) -> String {
             }
         }
         5 => {
-            let you = fo::program(w).map_or("their school", |j| w.program_name(j));
+            let school = w.program_name(j);
             match pick(seed, p.player.id, 2) {
-                0 => format!("he hadn't had his official visit to {you} yet"),
-                _ => format!("he meant to decide later, once he had been to {you}"),
+                0 => format!("he hadn't had his official visit to {school} yet"),
+                _ => format!("he meant to decide after an official visit to {school}"),
             }
         }
         _ => say(&["he wanted to be sure", "he wasn't ready to give his word", "he meant to see his recruitment out"]),
