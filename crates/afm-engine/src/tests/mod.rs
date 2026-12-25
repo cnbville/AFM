@@ -297,6 +297,7 @@ mod schedule_runs;
 mod schedule_share;
 mod school_choice;
 mod scoreboard;
+mod scout_year;
 mod scouting;
 mod search_interest;
 mod season_mood;
