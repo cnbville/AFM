@@ -142,8 +142,11 @@ fn a_man_who_goes_back_to_school_keeps_his_file_and_your_reasons() {
     let whole = w.clubs[t].scouts.clone();
     w.clubs[t].former[0].region = 9;
     w.clubs[t].former[0].contacts = 0.6;
-    let mut left = 0;
-    w.clubs[t].scouts.retain(|s| s.role != Role::Area || std::mem::replace(&mut left, left + 1) < 5);
+    let mut areas = 0;
+    w.clubs[t].scouts.retain(|s| {
+        areas += (s.role == Role::Area) as usize;
+        s.role != Role::Area || areas <= 5
+    });
     let looks = w.clubs[t].files[&ids.0].clone();
     let ctx = scouts::Ctx::new(&w, &[back]);
     let read = scouts::read_src(&w, scouts::Src::Nfl(t), back, &looks, &ctx);
