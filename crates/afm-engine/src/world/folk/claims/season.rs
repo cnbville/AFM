@@ -633,9 +633,12 @@ pub(super) fn team_ahead(r: &Reader, team: Team, mine: bool) -> Option<Point> {
     let y = &w.dates;
     let mut next: Vec<(Date, &'static str, &'static str)> = Vec::new();
     match team {
-        Team::College(_) => {
-            next.push((y.spring_practice.0, "spring", "spring practice"));
-            next.push((y.spring_game, "spring_game", "the spring game"));
+        Team::College(c) => {
+            // None under a Level Two penalty for grades (`apr`).
+            if !crate::world::apr::loses_spring(w, c, y.season) {
+                next.push((y.spring_practice.0, "spring", "spring practice"));
+                next.push((y.spring_game, "spring_game", "the spring game"));
+            }
             next.push((y.summer_workouts.0, "summer", "summer workouts"));
             next.push((y.fall_camp, "camp", "fall camp"));
         }

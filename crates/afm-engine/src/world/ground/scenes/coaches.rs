@@ -79,8 +79,11 @@ const WALK: u32 = 111;
 
 /// Your clinic's day in the football year holding `d` (the Friday of the
 /// third week of spring practice).
-pub fn clinic_day(w: &World, _prog: usize, d: Date) -> Option<Date> {
+pub fn clinic_day(w: &World, prog: usize, d: Date) -> Option<Date> {
     let y = beat::dates_for(w, d);
+    if crate::world::apr::loses_spring(w, prog, y.season) {
+        return None;
+    }
     let c = y.spring_practice.0.on_or_before(Weekday::Mon).add(18);
     (c <= y.spring_practice.1).then_some(c)
 }
@@ -92,6 +95,9 @@ fn open_days(w: &World, prog: usize, d: Date) -> Vec<Date> {
     let clinic = clinic_day(w, prog, d).map(|c| c.on_or_before(Weekday::Mon));
     let game = y.spring_game.on_or_before(Weekday::Mon);
     let mut out = Vec::new();
+    if crate::world::apr::loses_spring(w, prog, y.season) {
+        return out;
+    }
     let mut mon = y.spring_practice.0.on_or_before(Weekday::Mon);
     while mon <= y.spring_practice.1 {
         let tue = mon.add(1);

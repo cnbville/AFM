@@ -524,3 +524,25 @@ fn a_keep_him_offer_goes_by_his_own_staffs_call() {
     assert!(keep > 0.0 && over < 0.7 * keep, "a man over him: he's worth a backup's money, {over} against {keep}");
     assert_eq!(on, 0.0, "no money for a man his staff is moving on from");
 }
+
+/// A man with nothing on his mind is read like anyone: his level's average
+/// and the limit still count. (Until 2026-12-24 an empty read skipped both.)
+#[test]
+fn a_man_with_nothing_on_his_mind_is_still_levelled() {
+    let (mut w, i) = yours(PlayingTime::Redshirt, 3);
+    // A teammate who wants out moves his level's average.
+    let j = (0..w.people.len()).find(|&j| w.people[j].stage == Stage::HighSchool).unwrap();
+    let (home, class_of) = (w.people[i].college, w.people[i].class_of);
+    let q = &mut w.people[j];
+    (q.stage, q.college, q.class_of, q.college_seasons) = (Stage::College, home, class_of, 3);
+    (q.last_role, q.mood, q.cal.lean) = (Some(PlayingTime::Redshirt), -1.0, 0.18);
+    w.programs[home.unwrap()].roster.push(j);
+    let ctx = Ctx::new(&w, w.year);
+    let parts = stay_read::read(&w, &ctx, i);
+    let own: Vec<&str> = parts.iter().map(|x| x.0).filter(|&x| x != LEVEL && !waits(x)).collect();
+    assert!(own.is_empty(), "nothing on his mind: {own:?}");
+    assert!(parts.iter().any(|x| x.0 == LEVEL), "his level's average counts: {parts:?}");
+    // Decided men have nothing left to read.
+    w.people[i].cal.lean = 0.0;
+    assert!(stay_read::read(&w, &ctx, i).is_empty());
+}

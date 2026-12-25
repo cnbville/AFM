@@ -78,6 +78,9 @@ pub struct Agent {
     pub size: u8,
     pub skill: f64,
     pub honesty: f64,
+    /// Every man he has signed over the years, less the ones who fired him.
+    /// Nobody takes a retired man off, so whom he works for today is
+    /// `clients`, counted from the men themselves.
     pub clients: u32,
     /// Each team's trust in him, -1 to 1 (bluffs called, promises kept).
     pub rel: Vec<f64>,
@@ -161,6 +164,17 @@ pub(crate) fn staff_agents(w: &mut World) {
             she,
         });
     }
+}
+
+/// The men in pro football each agent works for today, by agent.
+pub fn clients(w: &World) -> Vec<u32> {
+    let mut n = vec![0; w.market.agents.len()];
+    for p in w.people.iter().filter(|p| p.stage == Stage::Pro) {
+        if let Some(x) = p.pro.as_ref().and_then(|c| c.agent).and_then(|a| n.get_mut(a)) {
+            *x += 1;
+        }
+    }
+    n
 }
 
 /// Gives a pro an agent when he has none: the giants sign most of the
