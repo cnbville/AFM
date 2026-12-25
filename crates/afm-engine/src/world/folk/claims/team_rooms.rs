@@ -248,7 +248,8 @@ pub fn family(w: &World, i: usize) -> Option<Family> {
             // A warning or the council's word is nothing a family calls about.
             Kind::RuleBreak if p.is("ruled", "yes") && penalty.is_some() => Complaint::Punishment,
             Kind::Pay => Complaint::Money,
-            Kind::NewPosition if !p.is("stage", "ready") => Complaint::Position,
+            // A move he said yes to himself is nothing his family calls about.
+            Kind::NewPosition if !p.is("stage", "ready") && !wants_his_move(w, i) => Complaint::Position,
             _ => return None,
         };
         Some((c, Some(p.clone())))
@@ -260,6 +261,13 @@ pub fn family(w: &World, i: usize) -> Option<Family> {
     };
     let penalty = penalty.filter(|_| complaint == Complaint::Punishment);
     Some(Family { complaint, point, group: group_of(w, i), games: seen(w, team, i), penalty })
+}
+
+/// Whether the position he is learning on your plan is one he wanted: you
+/// promised or planned it with him, or he said yes to it.
+fn wants_his_move(w: &World, i: usize) -> bool {
+    let id = w.people[i].player.id;
+    w.training.plan_of(id).moving.is_some_and(|m| crate::world::folk::talks::his_move(w, id, m.0))
 }
 
 /// Your last ruling on him that a family would call about, as a noun ("the
