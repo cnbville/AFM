@@ -536,7 +536,7 @@ impl Rules {
 
     /// The NFL's own kickoff since 2024 (not the XFL's and the UFL's, which
     /// set up the same way under their own books): its season, 0 today's.
-    fn nfl_dynamic(&self) -> Option<i32> {
+    pub(super) fn nfl_dynamic(&self) -> Option<i32> {
         (self.level == Level::NFL && self.nfl_kickoff && self.code.american()).then_some(if self.year == 0 {
             9999
         } else {
