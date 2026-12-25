@@ -89,7 +89,7 @@
 pub(crate) mod analytics;
 mod books;
 mod careers;
-mod champs;
+pub(crate) mod champs;
 mod class_grades;
 mod coaches;
 mod compare;

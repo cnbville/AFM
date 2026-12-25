@@ -1557,7 +1557,12 @@ fn hall_of_fame(w: &mut World, year: i32) {
         if seasons < 10 || games < 100 || (wins as f64) < line * games as f64 || !waited || last < year - 50 {
             continue;
         }
-        let score = wins as f64 / games as f64 * 10.0 + titles as f64 + games as f64 / 100.0;
+        // A national coach of the year is half a title on the ballot
+        // (proposed, not confirmed).
+        let voted = super::prizes::of_coach(w, c)
+            .filter(|x| x.prize.national() && matches!(x.at, super::coach::Employer::College(_)))
+            .count();
+        let score = wins as f64 / games as f64 * 10.0 + titles as f64 + games as f64 / 100.0 + 0.5 * voted as f64;
         let why = format!("{wins}-{losses} as a college head coach, {}", super::news::count(titles, "title"));
         coaches.push((score, c, top, programs, why));
     }

@@ -93,6 +93,7 @@ pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
 pub mod option_staff;
+pub mod prizes;
 pub mod room_read;
 pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
@@ -1446,6 +1447,10 @@ pub struct World {
     /// his job in season (`led`).
     #[serde(default)]
     pub led: Vec<led::Led>,
+    /// Coaches' awards in college and high school, high school players' and
+    /// the leagues' (`prizes`).
+    #[serde(default)]
+    pub prizes: prizes::PrizeBook,
     /// The quarterbacks who took the job from a man pulled for his play, by
     /// team (`qb_job`).
     #[serde(default)]
@@ -2149,6 +2154,7 @@ impl World {
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
             led: Vec::new(),
+            prizes: Default::default(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
             fill_ins: Default::default(),
