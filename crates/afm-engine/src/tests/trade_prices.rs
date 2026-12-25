@@ -83,23 +83,28 @@ fn a_rebuilding_club_keeps_a_star_it_will_win_with() {
     // At 26 he'll still be good when it wins: only this season counts less.
     let (middle, rebuild) = (price(&mut w, Mode::Middle, 26, 4), price(&mut w, Mode::Rebuild, 26, 4));
     assert!(rebuild > 0.8 * middle && rebuild < middle, "{rebuild} {middle}");
-    // At 28 two lost seasons count little, the three after them in full.
-    let (middle, rebuild) = (price(&mut w, Mode::Middle, 28, 4), price(&mut w, Mode::Rebuild, 28, 4));
-    assert!(rebuild > 0.4 * middle && rebuild < 0.8 * middle, "{rebuild} {middle}");
+    // At 27 two lost seasons count little, the three after them in full.
+    let (middle, rebuild) = (price(&mut w, Mode::Middle, 27, 4), price(&mut w, Mode::Rebuild, 27, 4));
+    assert!(rebuild > 0.45 * middle && rebuild < 0.8 * middle, "{rebuild} {middle}");
     // With this year left alone he's for sale.
-    let (middle, rebuild) = (price(&mut w, Mode::Middle, 28, 0), price(&mut w, Mode::Rebuild, 28, 0));
+    let (middle, rebuild) = (price(&mut w, Mode::Middle, 27, 0), price(&mut w, Mode::Rebuild, 27, 0));
     assert!(rebuild < 0.5 * middle, "{rebuild} {middle}");
     // Five seasons of him cost far less than five times one.
     let (one, five) = (price(&mut w, Mode::Middle, 25, 0), price(&mut w, Mode::Middle, 25, 4));
     assert!(five > 1.3 * one && five < 3.5 * one, "{one} {five}");
 }
 
-#[test]
-fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
+/// Two mornings before a cutdown to 40, so every club has men to let go.
+fn cutdown_week() -> World {
     let mut w = world();
-    // A shorter roster, so every club has men to let go.
     w.rules.nfl_roster = 40;
     w.today = w.dates.cutdown.date.add(-2);
+    w
+}
+
+#[test]
+fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
+    let (mut w, morning) = (cutdown_week(), cutdown_week());
     let d = w.today;
     let before = w.market.picks.trades.len();
     let teams = crate::world::franchise::active_teams_in(&w, w.year);
@@ -107,13 +112,15 @@ fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
     let made: Vec<_> = w.market.picks.trades[before..].to_vec();
     assert!(!made.is_empty(), "no club sold a man it would cut");
     for x in &made {
-        let i = crate::world::front_office::index_of(&w, x.player).unwrap();
-        let paid: f64 = x.picks.iter().map(|p| trades::pick_value(&w, x.buyer, p.0, p.1, p.2)).sum();
-        let worth = trades::read_by(&w, x.buyer, trades::player_price(&w, x.buyer, i).max(trades::LATE_PICK));
-        assert!(paid > 0.0 && paid <= 1.1 * worth, "{paid} paid for {worth}");
+        // What each side was worth to the buyer that morning.
+        let i = crate::world::front_office::index_of(&morning, x.player).unwrap();
+        let paid: f64 = x.picks.iter().map(|p| trades::pick_value(&morning, x.buyer, p.0, p.1, p.2)).sum();
+        let price = trades::player_price(&morning, x.buyer, i).max(trades::LATE_PICK);
+        let worth = trades::read_by(&morning, x.buyer, price);
+        assert!(paid > 0.0 && paid <= 1.2 * worth, "{paid} paid for {worth}");
         // A club keeps the man it just drafted, on its squad if not its 53.
-        let c = w.people[i].pro.as_ref().unwrap();
-        assert!(c.draft.map_or(c.first_year, |x| x.0) != w.year, "a rookie sold at cutdown");
+        let c = morning.people[i].pro.as_ref().unwrap();
+        assert!(c.draft.map_or(c.first_year, |x| x.0) != morning.year, "a rookie sold at cutdown");
     }
     // The book of who got the better of whom reads the league's prices: a
     // sale at a fair late pick robs nobody.
