@@ -46,6 +46,7 @@ pub(crate) mod elsewhere;
 pub mod ethnicity;
 pub mod fame;
 pub mod family_say;
+pub mod fill_in;
 pub mod finance;
 pub mod folk;
 pub(crate) mod follow_recruiter;
@@ -1429,6 +1430,10 @@ pub struct World {
     /// between games (`qb_job`).
     #[serde(default)]
     pub qb_forms: qb_job::Forms,
+    /// Who fills in for a hurt starter, and whether he keeps the job
+    /// (`fill_in`).
+    #[serde(default)]
+    pub fill_ins: fill_in::Fills,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -2116,6 +2121,7 @@ impl World {
             led: Vec::new(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
+            fill_ins: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).

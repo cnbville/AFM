@@ -610,6 +610,19 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
         }
         depth[pos.index()].push((i, v));
     }
+    // A starter back from injury whose place the other man kept
+    // (`world::fill_in`).
+    for (out, man) in super::fill_in::behind(w, super::stories::TeamKey::Nfl(t as u16)) {
+        let at = |id: u32| {
+            let find = |v: &Vec<(usize, f64)>| v.iter().position(|x| w.people[x.0].player.id == id);
+            depth.iter().enumerate().find_map(|(p, v)| find(v).map(|k| (p, k)))
+        };
+        if let (Some(o), Some(m)) = (at(out), at(man))
+            && o.0 == m.0
+        {
+            depth[o.0][o.1].1 = depth[o.0][o.1].1.min(depth[m.0][m.1].1 - 0.01);
+        }
+    }
     let club = &mut w.clubs[t];
     club.depth = depth
         .into_iter()

@@ -2140,7 +2140,8 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
         });
         let injuries = std::mem::take(&mut r.injuries);
         let ejected = r.stats.hit_flags().into_iter().filter(|f| f.ejected).collect();
-        let qbs = [(0, &home), (1, &away)].map(|(side, t)| super::qb_job::day(&r.stats, side, &t.quarterbacks()));
+        let qbs = [(0, &home), (1, &away)]
+            .map(|(side, t)| super::qb_job::team_day(&r.stats, side, t, crate::player::Level::HS));
         let hurt = [h, a].into_iter().flat_map(|x| hurt_dressed(world, x, week)).collect();
         Ok(HsPlayed {
             results,
