@@ -126,6 +126,7 @@ OWNERS = {
     "screens/rive.css": ["rvs", "rvs-"],
     "screens/portalday.css": ["pdy-"],
     "screens/planned.css": ["pmv", "pmv-"],
+    "screens/nflground.css": ["ng", "ng-"],
     "screens/pulls.css": ["pl", "pl-"],
     "screens/quickfilter.css": ["qf", "qf-"],
     "screens/ratings.css": ["rr", "rr-"],
