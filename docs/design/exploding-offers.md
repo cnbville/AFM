@@ -63,6 +63,8 @@ All proposed, not confirmed. The leads and pushes are in the race's own points: 
 | Push: pride, home, care, nerve | up to 0.02 by his ego; 0.008 parents or grandparents, 0.015 a handler; up to 0.008 each for loyalty and for a kid slow to adapt; − 0.006 at most for a competitor |
 | Push: going early | 0.01 when he hasn't had his official visit to the school next on his list, half for a campus he knows; 0.002 a week until his own day, eight weeks at most, until his official visit to the school that asks |
 | A pressed yes | his word's hold up to half less on the first day, back to full over 60 days |
+| When the letters call a yes pressed | from 0.35 on a scale where 1 is a yes he was nowhere near giving on his own |
+| When the read says he isn't in a hurry | from a lead of 0.1 on his own day, a recruit who means to choose in December or February |
 | A place that went | that school leaves him alone for 45 days |
 | AI staffs, a place | 0.074 a week at its most pressing: one place left, the next man as good, he would come today |
 | AI staffs, a man who wouldn't come today | a tenth as often |

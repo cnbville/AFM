@@ -246,9 +246,9 @@ fn tomorrow_list(pen: &mut Pen, pi: usize, d: Date, list: &[(usize, &Deadline)])
         pen.dear,
         date_words(d.add(1)),
         if list.iter().all(|(_, x)| x.ends == Ends::Place) {
-            "Without his word by then, a man's place goes to the next one on your board."
+            "Whoever hasn't given his word by then loses his place to the next man on your board."
         } else {
-            "Without his word by then, a man loses what his row says."
+            "Whoever hasn't given his word by then loses what his row names."
         }
     ));
     m.table =
