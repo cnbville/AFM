@@ -176,6 +176,25 @@ Each stage of the loop has its own national channels:
 - **The measure:** how far kids go (the share of each tier's class from out of state, against the real share) and who finds the raw kids. On a world before it merges (cost on the brief, Cain's yes first). It goes with DL6, which also changes the world's recruiting.
 - **Before (2026-12-09, seed 411 at full size on main df71c5a; `docs/trials/national-reach-seed411.md`):** the tool is `national_check` (`national-check.yml`), the real side `data/real-world/national_reach.json`, the reading `tools/national/read.py`. Out of state by tier: top 10 61%, 11-25 67%, 26-65 69%, 66 on 61% (real 65-67% at every tier). Distance: 15% from 500-1,000 miles (real 22%), the top 10 23% from 1,000 or more (real 14%). Group of 5 60% out of state from a median 226 miles (real 67%, 286). Programs' in-state shares at a correlation of 0.80 with real, 10 points apart on average. The raw kids' first contact below FBS 87% of the time, in his state 57%; the drafted 2-stars and unrated started 43% out of state (real 63%). The marks the lane should reach are in the report (proposed, not confirmed).
 
+- **Built 2026-12-24** (thread "Let AI staffs recruit nationally"; `world/ground/channels.rs`, `ground::ai::plan`; how it works: `docs/reference/how-it-works/ground.md`, "National recruiting NR15: AI staffs on every national channel"). Every AI staff has your coordinator's map (talent times its own pull, as many far areas as its road money flies to) with the national schools' spring stops, its tree's calls, its players from away, the convention and its own clinic, satellite camps by the rule book of the day, junior college coaches', 7v7 directors' and trainers' word, the posted combine sheets, and the film kids send. A kid now picks a June camp by its name, the miles, the cost and who wants him, at every school. Track and basketball lists wait for NR12, and an AI staff's own eye for a raw kid for DL6. Sizes proposed, not confirmed.
+- **After (2026-12-24, the seed 661 summer world played on 590 days, the same world with and without the lane; `camp_check staffs`, `national_check read`, `tools/national/read.py`):**
+
+| FBS scholarship signees, classes 2026-2027 | Before | After | Real |
+|---|---|---|---|
+| Out of state | 65% | 67% | 66% |
+| Median miles | 286 | 315 | 295 |
+| 500 to 1,000 miles | 18% | 19% | 22% |
+| 1,000 miles or more | 15% | 17% | 13% |
+| Top 10 out of state | 50% | 54% | 66% |
+| 11-25 | 69% | 73% | 65% |
+| 26-65 | 74% | 75% | 67% |
+| 66 on | 61% | 64% | 66% |
+| Group of 5 out of state, median miles | 63%, 260 | 65%, 289 | 67%, 286 |
+| 5-stars out of state | 35% | 33% | 60% |
+| 4-stars out of state | 52% | 53% | 61% |
+
+  The Group of 5 reaches as far as real now. By name instead of by the world's own ranks, the real top 10 sign 68% out of state (61% before). The world's own top 10 stay short because their 4- and 5-stars stay home, which is the kid's own choice and not who finds him: the channels didn't move it, and home's pull is lane RW4's refit (`recruit-weights.md`). Classes and ceilings held (2,834 to 2,827 signees in the class of 2027, median ceiling 62.3 both times). A power program works 31 areas, 25 of them by air; a Division I staff goes to 2 to 3 satellite camps. 86 satellite camps were held in June 2026: 4 staffs and 260 kids in the middle, 615 kids one in ten from the top, 2,547 at the biggest (106 staffs; real: about 1,400 for 90 or more at Mercer's).
+
 ## The race, the clock and credit away from home
 
 These lanes already exist in `docs/design/developer-loop.md`. They now read every kid wherever he is:

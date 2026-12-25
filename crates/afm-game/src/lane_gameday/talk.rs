@@ -262,7 +262,7 @@ fn risk(team: &GameTeam, ls: &[Landing], w: &[f64], names: &Names) -> (String, &
 }
 
 fn list(v: &[&str]) -> String {
-    let n: Vec<String> = v.iter().take(3).map(|s| s.split_whitespace().last().unwrap_or(s).to_string()).collect();
+    let n: Vec<String> = v.iter().take(3).map(|s| afm_engine::world::names::surname_of(s).to_string()).collect();
     let more = v.len().saturating_sub(3);
     let s = match n.len() {
         0 => String::new(),

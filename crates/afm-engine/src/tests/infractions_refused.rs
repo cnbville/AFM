@@ -247,6 +247,39 @@ fn your_refused_deals_are_your_call() {
     assert!(stands_chance(&deal(65_000.0)) > 0.55 && stands_chance(&deal(300_000.0)) < 0.05);
 }
 
+/// An appeal has the Commission reading the school's other deals. Old breaks
+/// were let go at a New Year (`inf::store::sweep`), so the ones it finds are
+/// named by their own numbers, not by their places in the list.
+#[test]
+fn an_appeal_finds_the_schools_hidden_deals_once_old_ones_are_let_go() {
+    let (mut w, mine, _) = world(1);
+    let men = [*w.programs[mine].roster.last().unwrap()];
+    w.infractions = Default::default();
+    w.today = july();
+    let mut hide = |year: i32| {
+        let mut a = inf::Act::new(&w, RuleId::CapEvasion, Org::Program(mine), Party::Collective(mine));
+        (a.willful, a.date, a.year) = (false, Some(Date::ymd(year, 7, 1)), year);
+        inf::act(&mut w, a)
+    };
+    let old: Vec<u32> = (0..20).map(|_| hide(2014)).collect();
+    let fresh: Vec<u32> = (0..10).map(|_| hide(2026)).collect();
+    inf::store::sweep(&mut w);
+    assert!(old.iter().all(|&k| w.infractions.acts.get(k as usize).is_none()), "the old ones are let go");
+    let (base, from) = (w.infractions.clone(), w.options.seed);
+    let mut found = 0;
+    for k in 0..12 {
+        w.options.seed = from.wrapping_add(k);
+        let sid = brought(&mut w, &base, mine, &men);
+        let before = w.infractions.leads.len();
+        scene::answer(&mut w, sid, 942).unwrap();
+        for l in &w.infractions.leads[before..] {
+            assert!(fresh.contains(&l.act), "act {} of the school's hidden ones {fresh:?}", l.act);
+            found += 1;
+        }
+    }
+    assert!((4..40).contains(&found), "{found} of 120 hidden deals seen, about one in eight");
+}
+
 #[test]
 fn a_school_takes_a_thin_finding_to_the_arbiter_and_never_a_warning() {
     let (mut w, _, j) = world(2);
