@@ -1,5 +1,7 @@
 # Scouting: how it works today
 
+The clubs' scouting year ends with the draft's last pick (`scouts::coming_draft`, `ScoutYear::after`) over main 27a0c32 on 2026-12-25, before it merged.
+
 A day at a school as an NFL head coach, and leaked interest half believed from a club that never went (`scouting/schools.rs`, `predraft.rs`, `leak_pull`; NFL Ground lane NF3) over main 62f9149 on 2026-12-25, before it merged.
 
 A former scout's sources read from his old place alone (`first_region`) over main abb78470 on 2026-12-25, before it merged.
@@ -290,6 +292,7 @@ The scouting year per club, all 32 the same (`world/pro/scout_year.rs`, `ScoutYe
 
 - Department size: 6 area scouts to 1994, 7 to 2004, 8 to 2014, 9 after; ±1 for owners 15+ or 5-; nationals 1, 2 (1995-2009), then 3; one director (`sizes`). Area coverage (`covers`): with eight area scouts or fewer each covers the regions r with r % areas = his region; a ninth man shares the Deep South and a tenth Texas and Louisiana, the region's schools alternating between its two men (before update 2 lane 8 the ninth and tenth covered nothing). Ratings N(12 director / 11 national / 9 area + 3 × (budget - 0.6), 2.8) (`hire`).
 - Turnover after the rush: 10% leave, +12% × (1 - budget) for a judge 15+, +50% at 64+; vacancies promoted from below 60% of the time (`staff`).
+- The draft's last pick ends the year (`scouts::after_rush`, `ScoutYear::after`): from that evening the clubs work toward the next draft (`coming_draft`), and nothing opens until the next class does.
 - The next class opens the second Monday after the draft (`opens`, `begin`), while the rookies arrive: the departments are staffed and each club's list is set, its service's or its own, the rising seniors in the top 5 × draft slots by last December's read (`scouts::fall_list`, `service_list`).
 - The spring meetings, to Memorial Day (`meetings`): each area scout brings the seniors on his route no list has. He notes one if overall + 5 × sharp(judge) × a draw ≥ the list's median overall, or (lane DL1) the man at 24 + 5 × sharp(judge) × another draw ≥ the list's median man at 24, and a 0.4 + 0.03 × (network - 10) chance (`own_name`). The man at 24 is his overall now and the share of his room to his ceiling that closes by his 24th birthday at 0.15 a year (`at_24`, `AT24_RATE`, proposed, not confirmed; a man 24 or older is what he is).
 - Summer film (`summer`, `summer_film`): each area scout films the listed men on his route, the biggest programs first, June 2 to 30 and July 20 to 31, with a break between. A summer film look and the call at the man's school that follows are one report: once he has called, the film no longer counts beside it (`folded`; in your file, `file.rs`, `read_in`). So no club knows more on draft morning than before.

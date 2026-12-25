@@ -48,6 +48,17 @@ pub struct ScoutYear {
     /// Weeks of cross-checks and of the spring already booked.
     fall_weeks: u8,
     spring_weeks: u8,
+    /// The draft just held, until the next class opens: on its last evening
+    /// the clubs already work toward the next one.
+    #[serde(default)]
+    pub(crate) held: i32,
+}
+
+impl ScoutYear {
+    /// The days between a draft and the next class's opening.
+    pub(crate) fn after(draft: i32) -> ScoutYear {
+        ScoutYear { held: draft, ..Default::default() }
+    }
 }
 
 /// An area scout's fall: the schools in the order he gets to them.
