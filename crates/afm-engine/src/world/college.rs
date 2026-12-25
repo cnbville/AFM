@@ -4749,13 +4749,12 @@ pub(crate) const COACH_GONE: &str = "his head coach is gone";
 /// bug 15, Cain's item 7, 2026-11-13): [`coach_gone_factor`].
 pub(crate) fn coach_gone(w: &mut World, prog: usize, coach: usize) {
     let today = w.today;
-    let pushes: Vec<(usize, f64)> = (0..w.people.len())
+    let pushes: Vec<(usize, f64)> = w
+        .kept_college(&[prog])
+        .into_iter()
         .filter(|&i| {
             let p = &w.people[i];
-            p.stage == Stage::College
-                && p.college == Some(prog)
-                && p.cal.lean > 0.0
-                && !p.cal.lean_events.iter().any(|e| e.1 == COACH_GONE)
+            p.cal.lean > 0.0 && !p.cal.lean_events.iter().any(|e| e.1 == COACH_GONE)
         })
         .map(|i| (i, coach_gone_factor(super::folk::takeover::tie_to_old(w, i, Some(coach)))))
         .collect();

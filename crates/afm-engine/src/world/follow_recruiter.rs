@@ -28,7 +28,6 @@ use crate::calendar::Date;
 use crate::world::coach::{Employer, Role};
 use crate::world::ground::staff::carousel::{FOLLOW, follow_to, reopen_chance};
 use crate::world::{CommitTiming, Stage, World};
-use rayon::prelude::*;
 
 /// A kid who weighs following a coach who left his school today.
 #[derive(Clone, Copy, Debug)]
@@ -46,18 +45,16 @@ pub(crate) struct Weighs {
 fn commits_at(w: &mut World, prog: usize) -> Vec<usize> {
     let today = w.today;
     if w.commit_book.as_ref().is_none_or(|b| b.0 != today) {
-        let rows: Vec<(usize, usize)> = w
-            .people
-            .par_iter()
-            .enumerate()
-            .filter_map(|(i, p)| {
-                let c = p.cal.commit?;
-                (matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && p.cal.signed.is_none()).then_some((c.0, i))
-            })
-            .collect();
+        let every: Vec<usize> = (0..w.programs.len()).collect();
         let mut book: HashMap<usize, Vec<usize>> = HashMap::new();
-        for (c, i) in rows {
-            book.entry(c).or_default().push(i);
+        for i in w.kept_commits(&every) {
+            let p = &w.people[i];
+            if let Some(c) = p.cal.commit
+                && matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
+                && p.cal.signed.is_none()
+            {
+                book.entry(c.0).or_default().push(i);
+            }
         }
         w.commit_book = Some((today, book));
     }
