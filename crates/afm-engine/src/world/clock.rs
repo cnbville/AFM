@@ -465,8 +465,10 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
-    // Your job market is right before you're up: offers that ran out are gone.
+    // Your job market and your own deal are right before you're up: offers
+    // that ran out are gone, a deal left lying is signed.
     super::front_office::market::morning(w, d);
+    super::front_office::your_deal::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {

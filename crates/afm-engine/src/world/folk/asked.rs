@@ -316,6 +316,9 @@ pub fn money(w: &World, team: Team, k: AskKind, case: &Case) -> Answer {
     if let Some(d) = granted(w, k) {
         return Answer::no(if k == AskKind::Extension { Why::Extended(d) } else { Why::Stretched(d) });
     }
+    if k == AskKind::Extension && crate::world::front_office::your_deal::kept::unplayed(w) {
+        return Answer::no(Why::TooSoon);
+    }
     let b = boss::boss(w, team);
     // Your hand with him (leverage lane LV5).
     let lev = super::persona::talk::leverage::boss::yours(w, team);
@@ -687,8 +690,9 @@ pub fn because(s: &Said, a: &Answer) -> String {
 
 /// What a granted money ask does, in words for the outcome line (the sizes
 /// are `boss::grant`'s).
-fn effect(k: AskKind) -> &'static str {
+fn effect(k: AskKind, level: Level) -> &'static str {
     match k {
+        AskKind::StaffMoney if level == Level::HighSchool => "The school pays one more assistant, starting now.",
         AskKind::StaffMoney => "The staff pool is 10% bigger, starting now.",
         AskKind::Facility => "A facility project breaks ground after the season.",
         AskKind::RecruitingMoney => "The recruiting budget is 10% bigger.",
@@ -696,7 +700,7 @@ fn effect(k: AskKind) -> &'static str {
         AskKind::RosterSpots => {
             "New practice squad deals pay half again the weekly rate, and about half the men other clubs call stay with you."
         }
-        AskKind::Extension => "Two more years on your contract, and a raise.",
+        AskKind::Extension => "A new deal is on your table: sign it, or talk terms, under Your career.",
     }
 }
 
@@ -742,7 +746,7 @@ pub fn take(w: &mut World, team: Team, k: AskKind, case: &Case, she: bool) -> Ve
     let b = boss::boss(w, team);
     let held = on_table(w, team, case).bar;
     boss::grant(w, team, k);
-    let mut out = vec![format!("You asked for {}: granted. {}", k.words(), effect(k))];
+    let mut out = vec![format!("You asked for {}: granted. {}", k.words(), effect(k, team.level()))];
     let mut trust = -0.01;
     if let Some(g) = held {
         hold(w, team, g);

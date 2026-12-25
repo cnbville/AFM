@@ -17,7 +17,7 @@ use crate::player::PlayingTime;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp};
 
-use super::front_office::{market, school};
+use super::front_office::{market, school, your_deal};
 
 pub mod calls;
 pub mod deals;
@@ -2330,7 +2330,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     }
     // Your head coach promised you the first call on it.
     if super::ground::staff::desk::first_call(w, o.employer, o.role) {
-        market::offer(w, o.employer, o.role, o.prestige);
+        market::offer(w, o.employer, o.role, o.prestige, 0);
         return;
     }
     let year = w.year;
@@ -2657,9 +2657,13 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // Each one weighs the offer his own way (11.13).
     let mut price = None;
     for (rank, &(c, _)) in scored.iter().take(20).enumerate() {
-        // You are their pick: the job waits for your answer.
+        // You are their pick: the job waits for your answer, unless getting
+        // you out of your deal leaves too little for your pay.
         if Some(c) == me {
-            market::offer(w, o.employer, o.role, o.prestige);
+            if market::too_dear(w, o.employer, o.role, rank) {
+                continue;
+            }
+            market::offer(w, o.employer, o.role, o.prestige, rank);
             return;
         }
         // One of your men (Ground lane G10): his answer once you've had
@@ -2713,7 +2717,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             .max_by(|&a, &b| standing_by(w, a, reader).total_cmp(&standing_by(w, b, reader)));
         why = "the names outside said no".to_string();
         if hired.is_some() && hired == me {
-            market::offer(w, o.employer, o.role, o.prestige);
+            market::offer(w, o.employer, o.role, o.prestige, 0);
             return;
         }
         price = hired.map(|c| pay::offer(w, c, o.employer, o.role, 19));
@@ -3348,20 +3352,35 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         let through = if under { year + kept_term(read, full) } else { (year + full).max(k.through) };
         let salary = if good && !under { pay::renewed(w, c, k.salary, 1.05) } else { k.salary };
         let raise = salary / k.salary.max(1.0);
-        w.coaches[c].contract = Some(super::coach::Contract { through, salary, ..k });
+        let new = super::coach::Contract { through, salary, ..k };
+        // Yours lies on a table first: you sign it or talk about it.
+        if your_deal::home::offered(w, c, your_deal::why_kept(expired), new) {
+            return;
+        }
+        w.coaches[c].contract = Some(new);
         super::folk::boss_moments::deal_moved(w, c, k);
         if division == Division::FBS && raise > 1.0 {
-            let name = w.programs[p].name(w.options.names).to_string();
-            let coach_name = w.coaches[c].name.clone();
-            college_news(
-                w,
-                p,
-                &[c],
-                NewsKind::CoachExtended,
-                format!("{name} extends head coach {coach_name}'s contract through the {through} season."),
-            );
+            extended_news(w, c, through);
         }
     }
+}
+
+/// An FBS head coach's new deal is a story.
+pub(crate) fn extended_news(w: &mut World, c: usize, through: i32) {
+    let Some(job) = w.coaches[c].job.filter(|j| j.role == Role::HeadCoach) else { return };
+    let Employer::College(p) = job.employer else { return };
+    if w.programs[p].division != Division::FBS {
+        return;
+    }
+    let name = w.programs[p].name(w.options.names).to_string();
+    let coach_name = w.coaches[c].name.clone();
+    college_news(
+        w,
+        p,
+        &[c],
+        NewsKind::CoachExtended,
+        format!("{name} extends head coach {coach_name}'s contract through the {through} season."),
+    );
 }
 
 /// A kept head coach's look at his staff after the season (minor bug 263).
@@ -3867,6 +3886,11 @@ fn first_season(w: &World, e: Employer, since: i32) -> i32 {
         _ => w.dates.season == since && d >= w.dates.fall_camp && d <= w.dates.fbs_regular_end,
     };
     if during { since } else { since + 1 }
+}
+
+/// The first season a man hired by `e` today would coach there.
+pub(crate) fn first_season_at(w: &World, e: Employer) -> i32 {
+    first_season(w, e, season_label(w, e))
 }
 
 /// The seasons a kept college head coach's new deal runs after a season
