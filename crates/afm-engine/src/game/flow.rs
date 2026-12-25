@@ -327,6 +327,19 @@ const RUN_DOWN: f64 = 38.0;
 /// 407; proposed, not confirmed).
 const CALL_LAG: f64 = 3.0;
 const LAST_STOPPED: f64 = 15.0;
+/// Playing for the winning kick (`Game::plays_for_kick`): with more than 45 s
+/// left every staff does from `KICK_PLAY_IN` yards out and none from
+/// `KICK_PLAY_OUT`; later all do from `KICK_PLAY_CLOSE`, half at
+/// `KICK_PLAY_LATE` and none past it. The clock stops with `KICK_STOP`
+/// seconds left (real NFL: 2 to 4 s, nflverse 2016-25).
+const KICK_PLAY_IN: f64 = 33.0;
+const KICK_PLAY_OUT: f64 = 42.0;
+const KICK_PLAY_CLOSE: f64 = 20.0;
+const KICK_PLAY_LATE: f64 = 36.0;
+const KICK_STOP: f64 = 3.0;
+/// A staff's range sits this far inside where the kicker's leg carries it
+/// (`Game::kicker_range`).
+const RANGE_CARE: f64 = 6.0;
 const LONG_TRY: f64 = 6.0;
 const HAIL_TD: f64 = 0.07;
 /// Inside this many yards out the last snap is fades to the end zone, not
@@ -2717,7 +2730,58 @@ impl<'a> Game<'a> {
             half_go: self.quarter == 2 && self.half_left() <= 120.0 && self.half_go(),
             fourth: if self.down >= self.rules().downs() { self.fourth_read(o) } else { Default::default() },
             trying: self.trying,
+            kick_reach: if self.quarter == 4 { self.kick_reach(o) } else { 0.0 },
+            for_kick: self.plays_for_kick(),
         }
+    }
+
+    /// How many yards farther than the level's typical kicker this side's
+    /// kicks from today, his leg in the day's air and wind (`kicker_range`).
+    /// The real last drives are the NFL's and FBS's (`last_drive.csv`), so
+    /// every level below the NFL reads FBS's typical leg.
+    fn kick_reach(&self, team: usize) -> f64 {
+        let level = if self.below_nfl() { Level::FBS } else { Level::NFL };
+        let typical = super::synthetic::typical_starter(level, Position::K, Attr::KickPower);
+        self.kicker_range(team) - kicking::plain_reach(typical) + RANGE_CARE
+    }
+
+    /// Whether the side with the ball plays for the field goal that wins the
+    /// game: tied or down one or two in the last two minutes, in its
+    /// kicker's range. Real NFL sides there let the clock run and stop it
+    /// with about three seconds left to kick (nflverse 2016-25: after a play
+    /// in bounds with more than 45 s left all of them inside the 33, few
+    /// from the 42 out; later the ones past the 20 stop it at once half the
+    /// time, to get closer first). How near this staff wants to be is one
+    /// draw a drive.
+    fn plays_for_kick(&self) -> bool {
+        let o = self.poss;
+        let left = self.half_left();
+        if self.quarter != 4 || self.ot || self.trying || !(-2..=0).contains(&self.diff(o)) || left > 120.0 {
+            return false;
+        }
+        let spot = goal() - self.x - self.kick_reach(o);
+        let share = if left > 45.0 {
+            (KICK_PLAY_OUT - spot) / (KICK_PLAY_OUT - KICK_PLAY_IN)
+        } else if spot <= KICK_PLAY_LATE {
+            1.0 - 0.5 * (spot - KICK_PLAY_CLOSE) / (KICK_PLAY_LATE - KICK_PLAY_CLOSE)
+        } else {
+            0.0
+        };
+        let drive = (self.stats.team[0].drives + self.stats.team[1].drives) as u64;
+        crate::world::season::key_uniform(self.s.seed ^ 0x4B49_434B, drive) < share
+    }
+
+    /// Whether the offense kneels here to center the ball for the winning
+    /// kick (`tables::last_drive_kneel`), a draw a snap on its own key.
+    fn centers_ball(&self) -> bool {
+        self.down < self.rules().downs()
+            && self.plays_for_kick()
+            && crate::world::season::key_uniform(self.s.seed ^ 0x4345_4E54, self.n as u64)
+                < tables::last_drive_kneel(
+                    self.stops() > 0,
+                    self.half_left(),
+                    goal() - self.x - self.kick_reach(self.poss),
+                )
     }
 
     /// The two teams and the level in this side's fourth-down sums (engine
@@ -2878,6 +2942,11 @@ impl<'a> Game<'a> {
     /// the line to gain, short of the goal line.
     fn clock_run(&self) -> ClockRun {
         let o = self.poss;
+        // Playing for the winning kick he stays in bounds too (real NFL runs
+        // there end out of bounds 1.0% of the time, nflverse 2016-25).
+        if self.plays_for_kick() {
+            return ClockRun::Stay;
+        }
         if self.ot || self.quarter < 4 || self.diff(o) <= 0 || self.game_left() > 300.0 || self.trying {
             return ClockRun::Normal;
         }
@@ -5860,8 +5929,10 @@ impl<'a> Game<'a> {
             self.field_goal(fg_dist);
             return;
         }
-        // Kneel to run out the clock.
-        if !own && !self.ot && (last == Some(Last::Kneel) || last.is_none() && self.should_kneel()) {
+        // Kneel to run out the clock, or to center the ball for the winning
+        // kick.
+        let center = !own && last.is_none() && self.centers_ball();
+        if center || !own && !self.ot && (last == Some(Last::Kneel) || last.is_none() && self.should_kneel()) {
             let call = OffCall::new(
                 Formation::plain(Personnel::P12, Backfield::UnderCenter, 1.0),
                 PlayKind::Kneel,
@@ -5871,7 +5942,14 @@ impl<'a> Game<'a> {
             if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_off = Some(call);
-                p.advice.push("Victory formation: the clock can be run out from here.".into());
+                p.advice.push(
+                    if center {
+                        "A field goal wins it from here: your staff kneels to center the ball and keep the clock moving."
+                    } else {
+                        "Victory formation: the clock can be run out from here."
+                    }
+                    .into(),
+                );
                 p.off_options = self.go_options();
                 self.hold(p);
                 return;
@@ -6060,8 +6138,7 @@ impl<'a> Game<'a> {
         // Spike to stop the clock.
         if !own
             && self.running
-            && sit.hurry()
-            && self.half_left() < 30.0
+            && (sit.hurry() && self.half_left() < 30.0 || sit.for_kick && self.half_left() <= LAST_STOPPED)
             && self.sides[o].timeouts == 0
             && self.down < self.rules().downs()
             && self.half_left() > 3.0
@@ -6302,7 +6379,7 @@ impl<'a> Game<'a> {
     fn kicker_range(&self, team: usize) -> f64 {
         let side = &self.sides[team];
         let p = &side.team.players[side.fg_kicker()];
-        kicking::fg_reach(p, &self.cond, self.wind_along(team)) - 6.0
+        kicking::fg_reach(p, &self.cond, self.wind_along(team)) - RANGE_CARE
     }
 
     fn fg_make_estimate(&self, team: usize, dist: f64) -> f64 {
@@ -10257,8 +10334,16 @@ impl<'a> Game<'a> {
             let d = 1 - o;
             let run = matches!(r.kind, PlayType::Run | PlayType::Scramble);
             let warning = self.rules().two_minute_warning;
-            let base =
-                tables::real_defense_timeout(self.quarter, self.half_left(), self.diff(o), self.down, run, warning);
+            // A one-score game's last three minutes read where the ball is: a
+            // defense stops the clock on a side in range of the kick that
+            // ties or beats it, ahead or not. The table of quarters and
+            // margins had no row for a defense in front, so it watched the
+            // time to answer run out.
+            let base = if self.quarter == 4 && (-3..=0).contains(&self.diff(o)) && self.half_left() <= 180.0 {
+                tables::last_drive_timeout(self.diff(o), self.half_left(), goal() - self.x - self.kick_reach(o))
+            } else {
+                tables::real_defense_timeout(self.quarter, self.half_left(), self.diff(o), self.down, run, warning)
+            };
             // A half being knelt out at any other score than a lead: a
             // timeout is called only if it gets the ball back. Real NFL
             // defenses stopped the clock after 2 of 264 second-quarter
@@ -10285,6 +10370,26 @@ impl<'a> Game<'a> {
         self.ran_off = 0.0;
         if !self.running {
             // Clock restarts on the snap (or on the ready signal for some stops).
+            return;
+        }
+        // Playing for the winning kick (`plays_for_kick`), the offense lets
+        // the clock go: to the end of the play clock, or to the last seconds,
+        // where a timeout sets up the kick (`last_call`). Without one it
+        // leaves time to spike the ball first, unless it is fourth down.
+        if sit.for_kick && !(self.user_is(o) && self.tempo == Tempo::Hurry) {
+            let spike = self.sides[o].timeouts == 0 && self.down < self.rules().downs();
+            let stop = if spike { LAST_SNAP } else { KICK_STOP };
+            let gap = if self.rules().code.american() { RUN_DOWN } else { RUN_DOWN.min(self.rules().play_clock - 1.0) };
+            let before = self.clock;
+            self.pace = gap / 37.5;
+            self.tick((gap - ready.unwrap_or(0.0)).max(0.0).min(self.clock - stop).max(0.0));
+            self.ran_off = (before - self.clock).max(0.0);
+            if self.sides[o].timeouts > 0 && self.clock <= LAST_SNAP {
+                self.sides[o].timeouts -= 1;
+                self.running = false;
+                let left = self.sides[o].timeouts;
+                self.log(o, format!("Timeout with {:.0} s left, to kick for the win ({left} left).", self.clock));
+            }
             return;
         }
         let gap = if sit.hurry() {
@@ -12061,6 +12166,44 @@ pub(crate) fn kneel_call(
     g.sides[1].timeouts = tos;
     let last = g.last_call(0, goal() - los + kick_add(), g.kicker_range(0));
     (last == Some(Last::Kneel) || last.is_none() && g.should_kneel(), last == Some(Last::Heave))
+}
+
+/// Tests only: the setup's home side with first and ten at `x`, `clock`
+/// left in the fourth quarter, the score `points` and the timeouts
+/// `timeouts`: the plays until the ball changes hands, a side scores or
+/// regulation ends, and the timeouts left.
+#[cfg(test)]
+pub(crate) fn last_drive(
+    setup: &GameSetup,
+    x: f64,
+    clock: f64,
+    points: [i32; 2],
+    timeouts: [u8; 2],
+) -> (Vec<PlayRecord>, [u8; 2]) {
+    let mut g = bare_game(setup, setup.home, setup.away, x, setup.seed);
+    (g.quarter, g.clock, g.running) = (4, clock, false);
+    g.two_min_warned = clock <= 120.0;
+    for t in 0..2 {
+        g.stats.team[t].points = points[t];
+        g.sides[t].timeouts = timeouts[t];
+    }
+    while g.stats.quarters.len() < 4 {
+        g.stats.quarters.push([0, 0]);
+    }
+    let still = |g: &Game| {
+        !g.over
+            && g.quarter == 4
+            && g.poss == 0
+            && matches!(g.next, Next::Scrimmage)
+            && (0..2).all(|t| g.stats.team[t].points == points[t])
+    };
+    let mut guard = 0;
+    while still(&g) && guard < 60 {
+        guard += 1;
+        g.scrimmage();
+        g.end_of_period();
+    }
+    (std::mem::take(&mut g.stats.plays), [g.sides[0].timeouts, g.sides[1].timeouts])
 }
 
 /// One kickoff by `off` to `def` with the level's rules, for the trace
