@@ -115,7 +115,7 @@ fn every_schools_money_reads_the_worlds_cap_with_the_law_off_and_on() {
         w.programs.iter().position(|p| p.division == Division::FBS && !p.power_four() && !ncaa::opted_out(p)).unwrap();
     assert!(ncaa::share_room(&w.programs[g], 2028, &w.changes) > ncaa::share_room(&w.programs[g], 2028, &plain));
     // The books' revenue-sharing line.
-    assert!(near(finance::data::share_cap(&w.changes, 2028), 1.2 * plain.revenue_cap(2028).unwrap()));
+    assert!(near(w.changes.revenue_cap(2028).unwrap(), 1.2 * plain.revenue_cap(2028).unwrap()));
     // The law off: no fund. On: its limit grows with the world's cap.
     let rich = 5.0e9;
     assert_eq!(sports_act::department_fund(&w, &w.programs[j], 2028, rich), 0.0);
@@ -123,4 +123,15 @@ fn every_schools_money_reads_the_worlds_cap_with_the_law_off_and_on() {
     let fund = sports_act::department_fund(&w, &w.programs[j], 2028, rich);
     let growth = 1.2 * plain.revenue_cap(2028).unwrap() / plain.revenue_cap(2026).unwrap();
     assert!((fund / (22.5e6 * growth) - 1.0).abs() < 1e-9, "{fund}");
+}
+
+/// The Group of 5's and the FCS's shares grow with college money, as the
+/// Power 4's cap does.
+#[test]
+fn every_levels_share_grows_with_the_years() {
+    let w = empty();
+    let g5 = w.programs.iter().find(|p| p.division == Division::FBS && !p.power_four() && !ncaa::service_academy(p));
+    let share = |year: i32| ncaa::revenue_share(g5.expect("a Group of 5 school"), year, 29.0e6, &Default::default());
+    assert!((1.0e6..1.1e6).contains(&share(2026)), "{}", share(2026));
+    assert!(share(2034) > 1.3 * share(2026), "{} to {}", share(2026), share(2034));
 }

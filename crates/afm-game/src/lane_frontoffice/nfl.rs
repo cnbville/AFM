@@ -896,8 +896,10 @@ fn free_agents(w: &World, args: &Value) -> Reply {
         "The negotiating window: agree terms, sign when the league year opens"
     } else if w.today < w.dates.veterans_report {
         "Free agency is open"
+    } else if w.today < w.dates.nfl_kickoff {
+        "Camp: the last deals before the first game"
     } else {
-        "Camp and the season: the street"
+        "The season: the street"
     };
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)), "rows": rows, "phase": phase,

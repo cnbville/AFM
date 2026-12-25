@@ -84,6 +84,7 @@ fn row(w: &World, s: &Sitting) -> Value {
         By::Conference => "The conference".into(),
     };
     let on = matches!(s.stands, Stands::Now | Stands::Ahead);
+    let who = if on { runs(w, s) } else { None };
     let appeal = c.and_then(|c| c.steps.as_ref()?.appeal).map(|a| {
         let body = if matches!(c.map(|c| c.at), Some(Org::Club(_))) { "The commissioner" } else { "The board" };
         match a.cut {
@@ -108,11 +109,12 @@ fn row(w: &World, s: &Sitting) -> Value {
         "waits": s.waits.map(|y| format!("It waits for the next time you are a college head coach, through the {y} season.")),
         "games": games,
         "left": left,
-        "who": on.then(|| runs(w, s)).flatten().or_else(|| on.then(|| "Your staff".to_string())),
+        "who": on.then(|| who.clone().unwrap_or_else(|| "Your staff".into())),
         // Whose record they go on, and what is still yours while you sit.
         "record": on.then_some(match s.by {
             By::Conference => "They stay on your record.",
-            _ => "They go on his record, not yours.",
+            _ if who.is_some() => "They go on his record, not yours.",
+            _ => "They go on the record of the man who coaches them, not yours.",
         }),
         "week": (on && !school).then_some("The week stays yours: practice, the plan and your meetings."),
         "next": next,

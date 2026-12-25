@@ -18,6 +18,7 @@ const hb8Rel = (id) => { const p = hbPage(id); return p ? `<button class="hb8-ch
 // bug B53); with no team it leads nowhere and is left out. So is a screen
 // only some seats have (a fourth entry names their levels).
 const hb8Where = (w, pid, seat) => {
+  if (navShut(w[1])) return "";
   if (w[3] && !w[3].includes(seat)) return "";
   if (w[1] === "player" && pid == null) return "";
   const args = w[1] === "player" ? { id: pid, ...(w[2] || {}) } : w[2] || {};

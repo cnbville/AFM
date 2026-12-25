@@ -366,8 +366,7 @@ fn known(w: &World) -> Vec<Value> {
     let mut v: Vec<(Date, Value)> = w
         .infractions
         .acts
-        .iter()
-        .enumerate()
+        .numbered()
         .filter(|(k, a)| {
             a.case.is_none()
                 && yours::you_knew(a)
@@ -375,7 +374,7 @@ fn known(w: &World) -> Vec<Value> {
                     Org::Program(_) => case::in_time(a, w.today),
                     _ => seats::until(w, a).is_some(),
                 }
-                && !reported(*k as u32)
+                && !reported(*k)
         })
         .map(|(_, a)| {
             let r = book::rule(a.rule);

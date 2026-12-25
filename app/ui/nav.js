@@ -289,6 +289,11 @@ function navHas(go) {
   if (n.page) return !n.seats || navSeated(n, seat);
   return navSeated(n, seat) && navWhen(n.when);
 }
+// Is the screen a desk your head coach keeps from you? A row under `when:
+// "head"` seen from an assistant's seat. A link or a button in a page asks
+// this (core.js, `linkTo`; showtime.js, `stEmpty`), so no page sends an
+// assistant to a desk that isn't his.
+const navShut = (go) => NAV_WHEN.assistant() && NAV_SCREENS.some((n) => n.go === screenFor(go) && n.when === "head");
 // A chip ([label, screen, args]) this seat can follow, on its own screen
 // for the job, or null. A chip that names a team (args kind and id) opens
 // that team's page, which any seat may read, as its links do.

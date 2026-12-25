@@ -512,9 +512,6 @@ pub fn guarantee(host_tier: u8, visitor_tier: u8, year: i32) -> f64 {
 /// (about $2.8B over ten years from NCAA distributions; Power 4 schools
 /// about $2-3M a year, others less).
 pub const HOUSE_START: i32 = 2025;
-pub fn share_cap(rules: &crate::calendar::ChangeState, year: i32) -> f64 {
-    crate::world::ncaa::revenue_cap(rules, year).unwrap_or(0.0)
-}
 
 // --- High school ---------------------------------------------------------------------------
 

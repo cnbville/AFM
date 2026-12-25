@@ -181,11 +181,17 @@ function cmplLimits(rows, none = "Nothing. No probation, bans or limits.") {
   return rows.map((l) => `<div class="cmpl-row"><span><b>${rich(l.what)}</b><small>${esc(l.why)}</small></span><span class="cmpl-until">${l.until ? `Through ${esc(l.until)}` : ""}</span></div>`).join("");
 }
 
+// Who did it and what: your own act already starts with "You".
+function cmplDid(k) {
+  if (!k.yours) return `${rich(k.who)}: ${esc(k.what)}`;
+  return /^You\b/.test(k.what) ? esc(k.what) : `You: ${esc(k.what)}`;
+}
+
 function cmplKnown(rows, none = "You know of nothing the NCAA hasn't heard.", why = "The office brings you anything bigger than a slip as soon as it finds it.") {
   if (!rows.length) return stEmpty("small", none, why);
-  return rows.map((k) => `<div class="cmpl-item bad"><b>${k.yours ? "You" : rich(k.who)}: ${esc(k.what)}</b>
+  return rows.map((k) => `<div class="cmpl-item bad"><b>${cmplDid(k)}</b>
       <p>${esc(k.rule)}, ${esc(k.grade)}. ${esc(k.when)} at ${esc(k.at)}.</p>
-      <dl class="cmpl-dl"><dt>Who knows</dt><dd>${esc(k.knows)}, and you</dd><dt>How long</dt><dd>${esc(k.until)}</dd><dt>What it costs</dt><dd>${esc(k.costs)}</dd></dl></div>`).join("");
+      <dl class="cmpl-dl"><dt>Who knows</dt><dd>${k.knows === "Nobody else" ? "Only you" : `${esc(k.knows)}, and you`}</dd><dt>How long</dt><dd>${esc(k.until)}</dd><dt>What it costs</dt><dd>${esc(k.costs)}</dd></dl></div>`).join("");
 }
 
 function cmplRecord(r) {
@@ -289,7 +295,7 @@ function cmplChoices(x) {
 function cmplAlleged(x) {
   const a = x.allegations;
   const kinds = a.kinds ? `<p class="cmpl-line">The notice of inquiry names <b>${esc(a.kinds.charAt(0).toLowerCase() + a.kinds.slice(1))}</b>. The allegations themselves come with the notice of allegations.</p>` : "";
-  const rows = a.rows.map((r) => `<div class="cmpl-item${a.decided ? " bad" : ""}"><b>${r.yours ? "You" : rich(r.who)}: ${esc(r.what)}</b>
+  const rows = a.rows.map((r) => `<div class="cmpl-item${a.decided ? " bad" : ""}"><b>${cmplDid(r)}</b>
       <p>${esc(r.rule)}, ${esc(r.grade)}. ${esc(r.when)}${r.meant ? "" : ", a mistake"}${r.dollars ? `, ${esc(r.dollars)}` : ""}.</p>
       <dl class="cmpl-dl">${r.came ? `<dt>How it came out</dt><dd>${rich(r.came)}</dd>` : ""}${r.firm ? `<dt>How firm</dt><dd><b class="cmpl-firm ${esc(r.firm.word.toLowerCase().replace(/ /g, "-"))}">${esc(r.firm.word)}</b> ${esc(r.firm.note)}</dd>` : ""}</dl></div>`).join("");
   const unseen = !a.kinds && a.unseen ? `<p class="cmpl-dim">${cmplN(a.unseen, "more matter", "more matters")} you have not seen.</p>` : "";

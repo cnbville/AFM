@@ -386,3 +386,32 @@ fn a_file_in_2024_dollars_moves_into_its_years_dollars_once() {
     let old: finance::Finance = serde_json::from_str("{}").unwrap();
     assert!(!old.year_money);
 }
+
+/// A deal at a power conference school steps up each July, past the coach's
+/// first season there; nobody else's does.
+#[test]
+fn a_power_schools_deals_step_up_each_july() {
+    let mut w = tiny();
+    let (p, q) = powers(&w);
+    let small = (0..w.programs.len())
+        .find(|&s| {
+            let x = &w.programs[s];
+            x.division == Division::FBS && !x.power_conference(w.year) && x.head_coach.is_some()
+        })
+        .expect("a Group of 5 program");
+    let year = w.year;
+    let mut sign = |s: usize, since: i32| {
+        let c = w.programs[s].head_coach.unwrap();
+        let job = w.coaches[c].job.as_mut().unwrap();
+        (job.since, job.first) = (since, since);
+        w.coaches[c].contract.as_mut().unwrap().salary = 5.0e6;
+        w.coaches[c].contract.as_mut().unwrap().through = year + 3;
+        c
+    };
+    let (old, new, other) = (sign(p, year - 3), sign(q, year), sign(small, year - 3));
+    deals::step_up(&mut w);
+    let pay = |c: usize| w.coaches[c].contract.unwrap().salary;
+    assert_eq!(pay(old), 5_175_000.0);
+    assert_eq!(pay(new), 5.0e6, "his first season is at the deal he signed");
+    assert_eq!(pay(other), 5.0e6);
+}
