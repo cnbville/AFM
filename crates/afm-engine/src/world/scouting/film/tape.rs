@@ -430,14 +430,17 @@ fn opponents(w: &World, kin: Kin, salt: u64) -> Vec<(String, GameTeam)> {
     let mut picks: Vec<usize> = match kin {
         Kin::School(h) => {
             let me = &w.high_schools[h];
-            (0..w.high_schools.len())
-                .filter(|&o| {
-                    o != h
-                        && w.high_schools[o].state == me.state
-                        && (w.high_schools[o].classification as i64 - me.classification as i64).abs() <= 1
-                        && !w.high_schools[o].roster.is_empty()
-                })
-                .collect()
+            let state: Vec<usize> = (0..w.high_schools.len())
+                .filter(|&o| o != h && w.high_schools[o].state == me.state && !w.high_schools[o].roster.is_empty())
+                .collect();
+            // Schools within a class of his; a state too small to have
+            // three plays across its classes, as real small states do.
+            let near: Vec<usize> = state
+                .iter()
+                .copied()
+                .filter(|&o| (w.high_schools[o].classification as i64 - me.classification as i64).abs() <= 1)
+                .collect();
+            if near.len() >= 3 { near } else { state }
         }
         Kin::Program(c) => {
             let me = &w.programs[c];

@@ -313,6 +313,7 @@ mod schedule;
 mod schedule_runs;
 mod schedule_share;
 mod school_choice;
+mod school_sizes;
 mod scoreboard;
 mod scout_year;
 mod scouting;
