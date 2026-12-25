@@ -67,7 +67,7 @@ async function sbShapeTab(p) {
     const [mx, my] = sbRadarPt(i, m == null ? fl : m, fl, top);
     return `${m != null ? `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${i === ax ? 5 : 2.6}" class="sb-rdot ${i === ax ? "on" : ""}"/>` : ""}<foreignObject x="${(lx - 62).toFixed(1)}" y="${(ly - 18).toFixed(1)}" width="124" height="38"><button xmlns="http://www.w3.org/1999/xhtml" class="sb-ax ${i === ax ? "on" : ""}" data-act="sbax" data-pos="${esc(x.pos)}" data-i="${i}"><b>${esc(f.name.toUpperCase())}</b><small>${f.lo != null ? `${f.lo}-${f.hi}` : "Not seen"}</small></button></foreignObject>`;
   }).join("");
-  const cmpOpts = [["level", x.compare.level_short], ...(x.compare.last ? [["last", x.compare.last_short]] : []), ...x.compare.mates.slice(0, 3).map((m, i) => ["m" + i, m.name.split(" ").slice(-1)[0]])];
+  const cmpOpts = [["level", x.compare.level_short], ...(x.compare.last ? [["last", x.compare.last_short]] : []), ...x.compare.mates.slice(0, 3).map((m, i) => ["m" + i, surname(m.name)])];
   const cmpName = cmp === "level" ? x.compare.level_short : cmp === "last" ? x.compare.last_short : (x.compare.mates[Number(cmp.slice(1))] || {}).name;
   const f = F[ax];
   const c = sbCmpVal(f, cmp), m = fm(f);

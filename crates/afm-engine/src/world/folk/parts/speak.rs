@@ -370,7 +370,7 @@ fn clause(w: &World, to: PromiseTo, x: &Part, v: Voice) -> Option<String> {
                 return None;
             }
             let name = w.coaches.get(k as usize)?.name.clone();
-            let last = name.split_whitespace().last().unwrap_or(&name).to_string();
+            let last = crate::world::names::surname_of(&name).to_string();
             let role = match catalogue::role_of(x.arg) {
                 Some(Role::PositionCoach(_)) | None => "position coach",
                 Some(r) => r.name(),

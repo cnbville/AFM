@@ -45,7 +45,7 @@ pub struct DutyPreview {
 const AHEAD: i32 = 14;
 
 fn last(name: &str) -> &str {
-    name.split_whitespace().last().unwrap_or(name)
+    crate::world::names::surname_of(name)
 }
 
 /// The anchor days a duty acts on, with what happens then.
