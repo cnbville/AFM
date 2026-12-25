@@ -204,3 +204,17 @@ fn a_season_ending_injury_hurts_and_the_season_survives_a_save() {
     w.folk.season = read;
     assert_eq!(season_mood::feel(&w, Team::College(teams[0])), feel);
 }
+
+/// Trial 9 finding 9, at the camp read itself: an NFL starter's role part
+/// could not go above zero, so 10 of 2,141 men were happy with their role.
+/// The season moves every man off this read, and by February most are
+/// settled, so it is counted here.
+#[test]
+fn a_starter_is_content_with_the_role_he_expects() {
+    let (mut w, _) = super::front_office::nfl_world();
+    people::pro_mood(&mut w);
+    let held: Vec<_> = w.people.iter().filter(|p| p.pro.as_ref().is_some_and(|c| c.held())).collect();
+    let happy = held.iter().filter(|p| p.mood_why == people::Why::HappyRole as u8).count();
+    assert!(held.len() > 1_000, "{} men in the league", held.len());
+    assert!(happy * 20 >= held.len(), "happy with role at camp: {happy} of {}", held.len());
+}

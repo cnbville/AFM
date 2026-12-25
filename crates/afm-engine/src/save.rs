@@ -446,7 +446,7 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A suspension from before its games were counted.
     crate::world::infractions::suspension::after_load(&mut w);
     // A file from before the acts nothing can reach were let go.
-    crate::world::infractions::store::sweep(&mut w);
+    crate::world::infractions::store::after_load(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);

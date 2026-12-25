@@ -126,6 +126,21 @@ fn clubs_pay_the_chart_and_promise_a_pick_once() {
 }
 
 #[test]
+fn only_a_first_costs_a_pick_two_drafts_away() {
+    let (w, _) = nfl_world();
+    let run = night(&w);
+    let last = |slot: usize| {
+        let k = slot + 19;
+        let a = climb::assets(&w, &run, run.board[k].0, run.board[slot].0, slot, k);
+        a.iter().map(|x| x.future.0).max().unwrap()
+    };
+    // Up from 20 to 1 the first two drafts away is on the table; from 96 to
+    // 77 it stays home (Green Bay paid it on the test world).
+    assert_eq!(last(0), run.year + 2);
+    assert_eq!(last(76), run.year + 1);
+}
+
+#[test]
 fn every_pick_in_a_deal_changes_hands() {
     let (mut w, you) = nfl_world();
     let mut run = night(&w);
