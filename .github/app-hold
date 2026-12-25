@@ -4,6 +4,3 @@
 # Normally empty: the page shows the newest finished build and only moves
 # forward. A merge that changes this file puts the page right within minutes
 # (.github/workflows/app-hold.yml, .github/scripts/mac-publish.sh).
-# 2026-12-25: held at 1297, because later builds can crash a career (PRs 1563
-# and 1568). Empty this again once a build with both fixes (PR 1597) is out.
-1297
