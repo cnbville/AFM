@@ -223,7 +223,7 @@ const DOWN: [(Division, Division, f64); 6] = [
     (Division::FCS, Division::D3, 0.0004),
     (Division::D2, Division::NAIA, 0.0005),
     (Division::D2, Division::D3, 0.0010),
-    (Division::NAIA, Division::D3, 0.0066),
+    (Division::NAIA, Division::D3, 0.0050),
     (Division::D3, Division::NAIA, 0.0016),
 ];
 pub const DOWN_SIZE: f64 = 1.1;
@@ -335,13 +335,14 @@ pub(crate) fn call_up(w: &mut World, read: &Read, to: Division, name: &str, year
             break;
         }
         let yes = (CALLED * pull(w, read, p, to)).min(CALL_YES);
-        if seat(w, p).is_none() || draw(w, 0x2ECA, p as u64, year) >= yes {
+        let Some(f) = seat(w, p) else { continue };
+        if draw(w, 0x2ECA, p as u64, year) >= yes {
             continue;
         }
-        let n = members(w, to, name, next).len();
-        let why = case_for(w, read, p, Some((name, n)));
-        go(w, p, to, name, why);
-        took += 1;
+        let (home, _, n) = leagues::best_of(w, read, p, to, name, f, next);
+        let why = case_for(w, read, p, (n < least(to) || home == name).then_some((home.as_str(), n)));
+        go(w, p, to, &home, why);
+        took += usize::from(home == name);
     }
     took
 }

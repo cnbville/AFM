@@ -39,7 +39,7 @@ pub const ALONE: f64 = 0.35;
 /// of them a season, the FCS 3.1%).
 pub const COST: f64 = 0.12;
 pub const COST_FCS: f64 = 0.08;
-pub const COST_D3: f64 = 0.18;
+pub const COST_D3: f64 = 0.23;
 /// The read a league's members need to invite a school: ordinarily, plus
 /// `CROWDED` for each member past `FULL`; one member over the least it
 /// needs; and at or under it.
@@ -105,10 +105,18 @@ pub(crate) fn worth(w: &World, read: &Read, p: usize, next: i32) -> (f64, Option
     (f.map_or(0.0, |f| f.school()), f)
 }
 
-/// One level's summer: the leagues that shop, the ones that fold, the
-/// schools without a league, the ones far from theirs, and the new leagues.
+/// One level's summer: the schools without a league pick one, the leagues
+/// that shop, the ones that fold, the schools far from theirs, and the new
+/// leagues.
 pub(crate) fn round(w: &mut World, read: &Read, d: Division, year: i32) {
     let next = year + 1;
+    // They ask before anyone shops: the best league that would have them,
+    // not the one that needs a member the most.
+    for p in 0..w.programs.len() {
+        if without_league(w, d, p, next) {
+            ask(w, read, d, p, None, year, &[]);
+        }
+    }
     // A league that loses a school in the first pass looks for one in the next.
     for pass in 0..3 {
         if shop(w, read, d, year, pass, &[]) == 0 {
@@ -116,18 +124,8 @@ pub(crate) fn round(w: &mut World, read: &Read, d: Division, year: i32) {
         }
     }
     let (gone, mut out) = fold(w, read, d, year);
-    out.extend(
-        (0..w.programs.len())
-            .filter(|&p| {
-                let prog = &w.programs[p];
-                prog.division == d
-                    && prog.conference.contains("Independent")
-                    && prog.fields_games(next)
-                    && !moving(w, p)
-            })
-            .map(|p| (p, None)),
-    );
     out.retain(|(p, from)| !ask(w, read, d, *p, from.as_deref(), year, &gone));
+    out.extend((0..w.programs.len()).filter(|&p| without_league(w, d, p, next)).map(|p| (p, None)));
     look(w, read, d, year, &gone);
     found(w, read, d, year, &gone, &mut out);
     for (p, from) in out {
@@ -207,15 +205,39 @@ fn cost(d: Division) -> f64 {
     }
 }
 
+/// Whether a school plays at this level without a league and has none for
+/// next season yet.
+fn without_league(w: &World, d: Division, p: usize, next: i32) -> bool {
+    let prog = &w.programs[p];
+    prog.division == d && prog.conference.contains("Independent") && prog.fields_games(next) && !moving(w, p)
+}
+
 /// Whether a school at this level could be asked at all this summer.
 fn askable(w: &World, d: Division, p: usize, next: i32) -> bool {
     let prog = &w.programs[p];
     prog.division == d && prog.fields_games(next) && !closed_league(&prog.conference) && !moving(w, p)
 }
 
-/// A league asks the schools of its own level its members read best that
-/// would gain by it, then the ones from the level below that are ready to
-/// come up (`levels::ready`). How many said yes.
+/// Where a school goes once a league has asked it: there, unless a better
+/// one would have it too. An invitation makes a school look around.
+pub(crate) fn best_of(
+    w: &World,
+    read: &Read,
+    p: usize,
+    d: Division,
+    asks: &str,
+    f: Fit,
+    next: i32,
+) -> (String, Fit, usize) {
+    match place(w, read, p, d, next, 0.0, &[]) {
+        Some((other, g, n)) if g.school() > f.school() => (other, g, n),
+        _ => (asks.to_string(), f, members(w, d, asks, next).len()),
+    }
+}
+
+/// A league asks the schools in other leagues of its level that its members
+/// read best and that would gain by it, then the ones from the level below
+/// that are ready to come up (`levels::call_up`). How many joined it.
 fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: usize) -> usize {
     let next = year + 1;
     let seat = |w: &World, p: usize| {
@@ -224,7 +246,8 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
     };
     let mut asked: Vec<(f64, usize)> = Vec::new();
     for p in 0..w.programs.len() {
-        if !askable(w, d, p, next) || w.programs[p].conference == name || !takes(w, read, name, d, p) {
+        let conf = &w.programs[p].conference;
+        if !askable(w, d, p, next) || conf == name || conf.contains("Independent") || !takes(w, read, name, d, p) {
             continue;
         }
         if let Some(f) = seat(w, p) {
@@ -251,10 +274,10 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
         if draw(w, 0x2EB8, p as u64, year) >= yes {
             continue;
         }
-        let n = members(w, d, name, next).len();
-        let why = reason(w, p, d, name, n, own.as_ref(), &f);
-        go(w, p, d, name, why);
-        took += 1;
+        let (to, f, n) = best_of(w, read, p, d, name, f, next);
+        let why = reason(w, p, d, &to, n, own.as_ref(), &f);
+        go(w, p, d, &to, why);
+        took += usize::from(to == name);
     }
     // Nobody at its own level: a league short of members looks below it.
     if took < room && members(w, d, name, next).len() <= least(d) {
@@ -267,6 +290,10 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
 fn whose(name: &str) -> String {
     if name.ends_with('s') { format!("{name}'") } else { format!("{name}'s") }
 }
+
+/// What a part of the read must gain to be the reason given: 30 to 70 miles
+/// less on the road, or one more old league mate.
+const SAID: f64 = 0.04;
 
 /// Why it moves, in one plain sentence: the league's need, or the part of
 /// the read (`Fit::school`) that gains it the most.
@@ -292,12 +319,15 @@ fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit
         (if new.bid && !o.bid { super::BID } else { 0.0 }, 1),
         (super::RANK * (new.rank - o.rank), 2),
         (super::TIE * (new.ties.min(3) as f64 - o.ties.min(3) as f64), 3),
-        (super::SIZE * (o.size - new.size), 4),
+        (o.size - new.size, 4),
         (super::BARS * (o.bars - new.bars), 5),
-        (super::REST * (new.rest - o.rest), 6),
+        (o.kinds - new.kinds, 6),
         (super::THIN * (o.thin - new.thin), 7),
     ];
     let best = gains.iter().fold((0.0, 9), |b, &x| if x.0 > b.0 { x } else { b });
+    // What anyone can look up comes first; what the rest of the school makes
+    // of the league (`super::rest`) speaks when nothing of that stands out.
+    let best = if best.0 < SAID { (super::REST * (new.rest - o.rest), 8) } else { best };
     match best {
         _ if need => format!("The {to} is down to {n} members and needs schools."),
         (x, _) if x < 0.03 => format!("The {to} had a place to fill and asked it first."),
@@ -313,6 +343,10 @@ fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit
         ),
         (_, 4) => format!("The {} schools are closer to its own size.", whose(to)),
         (_, 5) => format!("The {} schools are closer to its own academics.", whose(to)),
+        (_, 6) => {
+            let kind = if super::stops::public(&w.programs[p]) { "state" } else { "private" };
+            format!("More of the {} schools are {kind} colleges like itself.", whose(to))
+        }
         (_, 7) => format!("The {from} is short of schools and may not last; the {to} has {n}."),
         // What the game doesn't play (`super::rest`), said one of three ways.
         _ => match (p + to.len()) % 3 {

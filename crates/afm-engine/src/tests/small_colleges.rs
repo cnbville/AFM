@@ -96,7 +96,7 @@ fn six_years_of_moves_hold_together() {
         if closed_league(&was.conference) || was.division == Division::JUCO && w.states[was.state].code == "CA" {
             assert_eq!(home(now), home(was), "{} left a league nobody leaves", was.real_name);
         }
-        if was.division == Division::FBS {
+        if was.division == Division::FBS && was.plays(start.year) {
             assert!(now.plays(w.year), "{} dropped football", was.real_name);
         }
         // Nobody changes level twice inside its eight years.
@@ -113,7 +113,8 @@ fn six_years_of_moves_hold_together() {
 }
 
 /// A school without a league finds one near it within a few summers, as a
-/// new program does.
+/// new program does: the best that would have it, not the far one that
+/// needs members the most.
 #[test]
 fn an_independent_finds_a_league_near_it() {
     for (name, d) in [("Carthage", Division::D3), ("Baker", Division::NAIA), ("Slippery Rock", Division::D2)] {
@@ -126,7 +127,7 @@ fn an_independent_finds_a_league_near_it() {
         let read = Read::new(&w);
         let m = members(&w, d, &w.programs[p].conference, w.year);
         let miles = m.iter().filter(|&&q| q != p).map(|&q| read.miles(p, q)).sum::<f64>() / (m.len() - 1) as f64;
-        assert!(miles < 450.0, "{name} rides {miles:.0} miles to the {}", w.programs[p].conference);
+        assert!(miles < 300.0, "{name} rides {miles:.0} miles to the {}", w.programs[p].conference);
     }
 }
 
@@ -324,15 +325,19 @@ fn your_own_school_tells_you() {
     let body = n.letter.unwrap().body.join(" ");
     assert!(body.contains("close the school") && body.contains("640 students"), "{body}");
 
-    // A school that pays for football without the students for it.
+    // A school whose students have left it.
     let mut w = world(2030);
     let p = find(&w, "Carthage");
     w.start_career(&you(), Job::College(p), 7);
-    w.programs[p].enrollment = 300;
+    w.lower.students = w.programs.iter().map(|p| p.enrollment).collect();
+    w.lower.since = 2026;
+    w.programs[p].enrollment = 600;
     w.today = Date::ymd(2030, 7, 1);
     lower::summer(&mut w, 2030);
     let n = news(&w, "job:board:").expect("warned a season ahead");
-    assert!(n.weight == Weight::Letter && n.letter.is_some());
+    assert_eq!(n.weight, Weight::Letter);
+    let body = n.letter.unwrap().body.join(" ");
+    assert!(body.contains("its students have fallen from"), "{body}");
 }
 
 /// A college that closed never starts football again; one that only

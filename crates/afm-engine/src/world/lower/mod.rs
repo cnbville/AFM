@@ -164,6 +164,8 @@ pub(crate) struct Read {
     /// against the level's mean.
     name: Vec<f64>,
     pub(crate) black: Vec<bool>,
+    /// Its state's own college, not a private one (`stops::public`).
+    public: Vec<bool>,
     /// The league each program played in each season since `data::HISTORY_FIRST`
     /// (0: none), to find who has shared one.
     leagues: Vec<Vec<u16>>,
@@ -225,6 +227,7 @@ impl Read {
             form: w.programs.iter().map(form).collect(),
             size: w.programs.iter().map(|p| (p.enrollment.max(200) as f64).ln()).collect(),
             black: w.programs.iter().map(black).collect(),
+            public: w.programs.iter().map(stops::public).collect(),
             leagues,
             rivals,
             since,
@@ -275,10 +278,14 @@ pub struct Fit {
     pub far: f64,
     /// Members it has a rivalry with or shared a league with.
     pub ties: u32,
-    /// Doublings of size apart from the average member, past the first.
+    /// Doublings of size apart from the average member, past the first, as
+    /// its level minds them (`other_size`).
     pub size: f64,
     /// Its admissions bar apart from the members' (grade points).
     pub bars: f64,
+    /// The share of the members of the other kind, state colleges to a
+    /// private one or the reverse, as its level minds it (`other_kind`).
+    pub kinds: f64,
     /// Its results against the members' average.
     pub strong: f64,
     /// The members' names against the level's mean, and its own.
@@ -300,9 +307,6 @@ pub const FAR: f64 = 0.5;
 pub const FAR_MOST: f64 = 1.6;
 /// On the read for each member it knows, up to three.
 pub const TIE: f64 = 0.04;
-/// Off the read for each doubling of size past the first: leagues of small
-/// private colleges and of state universities keep apart.
-pub const SIZE: f64 = 0.1;
 /// Off the read for each grade point its admissions stand apart (the
 /// Centennial and the Landmark against an open-door college).
 pub const BARS: f64 = 0.25;
@@ -340,9 +344,29 @@ pub fn reach(d: Division) -> (f64, f64) {
     }
 }
 
+/// Off the read for each doubling of size past the first, from the real
+/// leagues of 2026 (`data/real-world/scripts/league_fit.py`): a doubling
+/// keeps schools apart as 60 to 90 miles do, and as 390 in the FCS.
+fn other_size(d: Division) -> f64 {
+    if d == Division::FCS { 0.2 } else { 0.08 }
+}
+
+/// Off the read for a league all of the other kind, a private college
+/// among state colleges or the reverse: 24 of Division III's 29 leagues are
+/// all private but for one school at most, and three all public. From the
+/// same fit: it weighs as much as 150 miles in Division III, 60 in Division
+/// II and 350 in the FCS and the NAIA.
+fn other_kind(d: Division) -> f64 {
+    match d {
+        Division::D2 => 0.05,
+        Division::JUCO => 0.0,
+        _ => 0.19,
+    }
+}
+
 impl Fit {
     fn both(&self) -> f64 {
-        1.0 - FAR * self.far + TIE * self.ties.min(3) as f64 - SIZE * self.size - BARS * self.bars
+        1.0 - FAR * self.far + TIE * self.ties.min(3) as f64 - self.size - BARS * self.bars - self.kinds
     }
 
     /// What the league is worth to the school, 1 a league of neighbours
@@ -384,15 +408,17 @@ pub(crate) fn fit(
     let far = clamp((miles - free) / span, 0.0, FAR_MOST);
     let me = &w.programs[p];
     let ties = m.iter().filter(|&&q| read.know(p, q)).count() as u32;
-    let size = ((read.size[p] - mean(&|q| read.size[q])).abs() / std::f64::consts::LN_2 - 1.0).max(0.0);
+    let doublings = ((read.size[p] - mean(&|q| read.size[q])).abs() / std::f64::consts::LN_2 - 1.0).max(0.0);
     let bars = (bar_at(me, d) - mean(&|q| bar_at(&w.programs[q], d))).abs();
     let strong = read.form[p] - mean(&|q| read.form[q]);
+    let others = mean(&|q| if read.public[q] == read.public[p] { 0.0 } else { 1.0 });
     Some(Fit {
         miles,
         far,
         ties,
-        size,
+        size: other_size(d) * doublings,
         bars,
+        kinds: other_kind(d) * others,
         strong,
         rank: mean(&|q| read.name[q]),
         mine: read.name[p],

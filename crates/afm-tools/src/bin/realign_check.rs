@@ -179,14 +179,21 @@ fn below(w: &World) {
     }
     rows.sort_by(|a, b| (a.season, a.from, a.kind, &a.name).cmp(&(b.season, b.from, b.kind, &b.name)));
     let rate = |f: &dyn Fn(&Row) -> bool| rows.iter().filter(|r| f(r)).count() as f64 / seasons;
-    println!("\nBelow the FBS over {seasons} seasons, a season (real 2005-2026 beside it):");
-    // Real a season: league moves inside the level, dropped (closed with
-    // it), and starts.
-    let real = [(3.7, 0.29), (3.8, 1.5), (2.0, 1.2), (5.5, 1.2), (2.0, 1.9)];
+    println!("\nBelow the FBS over {seasons} seasons, a season (real beside it):");
+    // Real a season (`small_college_moves.json`): league moves inside the
+    // level, one school at a time and with the leagues that began and ended;
+    // stops 2016-2025 and how many of them closed.
+    let real = [
+        ("3.7 to 3.9", "0.10, none closed"),
+        ("3.8 to 5.9", "1.50, 0.50 closed"),
+        ("2.0 to 4.6", "0.80 to 1.0, 0.40 closed"),
+        ("5.5 to 6.7", "1.30, 0.80 closed"),
+        ("only California's regular new leagues", "1.70, 0.20 closed"),
+    ];
     for (k, &d) in levels.iter().enumerate() {
         let at = |kinds: &[&str]| rate(&|r: &Row| r.from == d && r.to == d && kinds.contains(&r.kind));
         println!(
-            "  {:<24} league to league {:.2}, joins one {:.2}, goes alone {:.2} (real {:.1}); stops {:.2}, {:.2} of them closed (real {:.2}); starts {:.2}; leagues end {:.2}, begin {:.2}",
+            "  {:<24} league to league {:.2}, joins one {:.2}, goes alone {:.2} (real {}); stops {:.2}, {:.2} of them closed (real {}); starts {:.2}; leagues end {:.2}, begin {:.2}",
             division_era_name(d, last),
             at(&["league"]),
             at(&["joins"]),
@@ -541,8 +548,14 @@ fn below_reads(w: &World) {
         for r in mine.iter().take(14) {
             let p = &w.programs[r.program];
             let (name, v) = r.best.clone().unwrap_or_default();
-            println!("    {} ({}, far {:.2}): {:.2}, the {name} {v:.2}", p.real_name, p.conference, r.far, r.now);
+            println!("    {} ({}, {:.0} miles): {:.2}, the {name} {v:.2}", p.real_name, p.conference, r.miles, r.now);
         }
+        mine.sort_by(|a, b| b.miles.total_cmp(&a.miles).then(a.program.cmp(&b.program)));
+        let trip = |r: &&afm_engine::debug::LeagueRead| {
+            let p = &w.programs[r.program];
+            format!("{} {:.0} ({})", p.real_name, r.miles, p.conference)
+        };
+        println!("    the longest trips: {}", mine.iter().take(8).map(trip).collect::<Vec<_>>().join(", "));
     }
     let stops = afm_engine::debug::stop_reads(w);
     println!("\nwhose boards are closest to ending football in {} (a yearly chance: closing + dropping it):", w.year);
@@ -565,6 +578,8 @@ fn below_reads(w: &World) {
                 r.why.join("; ")
             );
         };
+        let warned = mine.iter().filter(|r| r.closes + r.cuts >= afm_engine::world::lower::WARN).count();
+        println!("    {warned} of {} boards have football on their table", mine.len());
         mine.iter().take(12).for_each(|r| line(r));
         println!(
             "    the safest: {}",

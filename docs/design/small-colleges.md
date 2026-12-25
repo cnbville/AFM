@@ -37,17 +37,17 @@ What the real stops say:
 |---|---|
 | Miles | mean miles to the members, by level: an FCS team flies, a Division III team rides a bus |
 | Ties | members it has a rivalry or years in a league with |
-| Size and academics | how far it is from the members' students and admissions |
+| Size, kind and academics | how far it is from the members' students and admissions, and how many are state colleges to a private one or the reverse. In the real leagues of 2026 a Division III school rides 150 miles farther to be among its own kind and 60 for each doubling of size |
 | Names and results | the members' names for the school; the school's results and name for the members |
 | The playoff place | whether the league's champion has one with it in |
 | Its own kind | Black colleges, non-scholarship teams (the Pioneer League), selective colleges (the Patriot League) |
 | The rest of the school | what basketball, the other teams, the president and the alumni make of a league: its own draw, held for eight years, since the game plays only football |
 | A short league | less worth for every member it lacks |
 
-1. **Leagues shop** each July (`leagues.rs`): always when short of the members a playoff place takes, often when one left, now and then otherwise. The members ask the school they read best; it goes if it gains enough. Division III schools need more, since they have the most leagues around them and still move least.
+1. **Leagues shop** each July (`leagues.rs`): always when short of the members a playoff place takes, often when one left, now and then otherwise. The members ask the school they read best; it goes if it gains enough, or to a better league that would have it too. Division III schools need more, since they have the most leagues around them and still move least.
 2. **Leagues end** when they stay short a second summer. The rest go together where they fit, or each finds its own.
 3. **Leagues begin** when six or more neighbours would all gain by one of their own and no old league falls short for it.
-4. **An independent asks** for a league near it, so a new program finds one.
+4. **An independent picks first**, before the leagues shop: the best league that would have it. So a new program finds one, and one near it.
 5. **Levels** (`levels.rs`): a big school that wins goes up, a small one that loses goes down, a short league calls one up from below. The new level's transition keeps it out of the playoffs for its real years.
 6. **Up to the FBS:** a Group of 6 league short of twelve, or one that lost a school, asks the FCS school it reads best with 10,000 seats, and the NCAA's 5 million dollar fee is paid.
 7. **Stops** (`stops.rs`): each December the boards decide. A school closes by its size, falling students and selectivity. Football goes by size, falling students, results, crowds, trips, a league that is short or none at all, and what the school pays for its teams.

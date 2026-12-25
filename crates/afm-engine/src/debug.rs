@@ -1082,7 +1082,8 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
 pub struct LeagueRead {
     pub program: usize,
     pub now: f64,
-    pub far: f64,
+    /// Mean miles to its league mates.
+    pub miles: f64,
     pub best: Option<(String, f64)>,
 }
 
@@ -1096,7 +1097,7 @@ pub fn league_reads(w: &World) -> Vec<LeagueRead> {
         .map(|p| {
             let (now, own) = leagues::worth(w, &read, p, next);
             let best = leagues::place(w, &read, p, w.programs[p].division, next, 0.0, &[]);
-            LeagueRead { program: p, now, far: own.map_or(0.0, |f| f.far), best: best.map(|b| (b.0, b.1.school())) }
+            LeagueRead { program: p, now, miles: own.map_or(0.0, |f| f.miles), best: best.map(|b| (b.0, b.1.school())) }
         })
         .collect()
 }
