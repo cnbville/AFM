@@ -75,6 +75,9 @@ pub struct Checks {
     /// before this lane counts from there).
     pub since: Option<Date>,
     pub open: Vec<Open>,
+    /// What your people noticed about your men at the stops you stood at,
+    /// the last four weeks (`noticed`): what each man knows he did.
+    pub noticed: Vec<super::noticed::Noticed>,
 }
 
 impl Checks {
@@ -173,6 +176,8 @@ pub(crate) fn leave_past(w: &mut World) {
 /// Ends every open check-in: you are leaving the stop (Continue, a holiday,
 /// a jump).
 pub fn leave(w: &mut World) {
+    // What was noticed here goes with him to every later talk.
+    super::noticed::keep(w);
     let all: Vec<Open> = w.folk.checks.open.clone();
     for o in all {
         end_one(w, o);
@@ -301,5 +306,7 @@ pub(crate) fn year(w: &mut World) {
     c.class.retain(|_, d| d.days_to(today) < 200);
     c.walked.retain(|_, x| x.0 >= today.year() - 1);
     let ids: std::collections::BTreeSet<u32> = w.people.iter().map(|p| p.player.id).collect();
-    w.folk.checks.last.retain(|id, _| ids.contains(id));
+    let c = &mut w.folk.checks;
+    c.last.retain(|id, _| ids.contains(id));
+    c.noticed.retain(|n| ids.contains(&n.id));
 }

@@ -2172,6 +2172,9 @@ pub(crate) fn open_one_on_one(w: &mut World, id: u32, topic: Topic, check: Optio
     {
         return Ok(s.id);
     }
+    // What your people noticed about him at the stop you stand at is his to
+    // know in this talk (`noticed`).
+    super::noticed::keep(w);
     if check.is_none() && !spend(w, 1.0) {
         return Err("Your week is full: no hours left for one-on-ones until Monday.".into());
     }

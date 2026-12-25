@@ -570,6 +570,97 @@ fn with_the_mind_off_your_players_talk_on_the_old_route() {
     let _ = Them::Player(him);
 }
 
+/// Your staff has him skipping the lift this morning: he is homesick, and
+/// the stop's sign is kept on him.
+fn skipped_lift(w: &mut World, him: u32) {
+    use afm_engine::world::folk::noticed::Noticed;
+    let date = w.local_now().date;
+    w.folk.checks.noticed.push(Noticed {
+        id: him,
+        date,
+        section: 0,
+        did: "you missed the 6 AM lift".into(),
+        said: "missed the 6 AM lift".into(),
+        from: "the strength coach".into(),
+        why: "you're homesick".into(),
+    });
+}
+
+/// He knows what your people saw him do (Cain 2026-12-25: a player skipped
+/// a lift, and confronted about it he said he was at the lift): the sign at
+/// the stop you stand at is on his mind's picture as a talk opens there,
+/// a check-in or a sit-down from his page.
+#[test]
+fn he_knows_what_your_people_noticed() {
+    use afm_engine::world::folk::building;
+    use afm_engine::world::folk::life::{Event, Happening};
+    let (mut g, _, him) = game("noticed");
+    let w = g.world.as_mut().unwrap();
+    let from = w.today;
+    w.folk.life.events.push(Happening { id: him, event: Event::Homesick, date: from, told: false });
+    let mut found = Vec::new();
+    'days: for k in 0..60 {
+        for s in 0..6 {
+            w.today = from.add(k);
+            w.played = w.seat_zone().stops(w.today)[s] + 1;
+            if let Some(m) = building::now(w).and_then(|h| h.moments.into_iter().find(|m| m.id == him)) {
+                found.push(m.did);
+                break 'days;
+            }
+        }
+    }
+    let did = found.pop().expect("a sign in 60 days");
+    assert!(!super::picture_text(g.world.as_ref().unwrap(), him).contains(&did));
+    talk(&mut g, him);
+    let pic = super::picture_text(g.world.as_ref().unwrap(), him);
+    assert!(pic.contains(&did) && pic.contains("you never deny it"), "{did}: {pic}");
+}
+
+/// The skipped lift confronted on the real model, `AFM_SKIP_RUNS` times (2)
+/// on his own mind and as many on the voice's card (the NFL's and high
+/// school's route). Run with
+/// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 cargo test -p afm-game --lib real_skipped_lift -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_skipped_lift() {
+    use afm_ai::{Key, Real};
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    let runs: usize = std::env::var("AFM_SKIP_RUNS").ok().and_then(|x| x.parse().ok()).unwrap_or(2);
+    for k in 0..runs * 2 {
+        let minds = k < runs;
+        let (mut g, _, him) = game(&format!("real-lift-{k}"));
+        let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
+        let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
+        g.ai.use_real_for_tests(Arc::new(if proxy { real.with_proxy_from_env() } else { real }));
+        g.ai.minds = minds;
+        if std::env::var("AFM_SKIP_BEFORE").is_err() {
+            skipped_lift(g.world.as_mut().unwrap(), him);
+        }
+        let id = talk(&mut g, him);
+        println!("\n== {}", if minds { "his mind" } else { "the voice's card" });
+        for l in ["You weren't at the lift this morning.", "Coach told me you never showed up. So where were you?"] {
+            let t = ok(&mut g, "people_say", json!({ "id": id, "text": l }))["ticket"].as_u64().unwrap();
+            let start = Instant::now();
+            let v = loop {
+                let v = ok(&mut g, "ai_poll", json!({ "ticket": t }));
+                if v["state"] != "wait" || start.elapsed() > Duration::from_secs(120) {
+                    break v;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            };
+            let s = g.world.as_ref().unwrap().folk.scenes.iter().find(|s| s.id == id).unwrap().clone();
+            println!("COACH: {l}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
+            if v["state"] != "done" {
+                println!("state: {v}");
+            }
+        }
+    }
+}
+
 /// One talk on the real model, printed (ignored; a few cents). Probe the
 /// A walk-on knows he is one, on his mind's picture and on every card
 /// that says where he stands (his own and his family's), and a man on
