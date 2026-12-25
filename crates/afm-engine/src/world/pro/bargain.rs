@@ -269,13 +269,10 @@ pub struct Limits {
     pub change: bool,
     /// The least the seller takes, on its own chart (0: no such line).
     pub least: f64,
-    /// Two clubs settling a deal: for a cheap man any pick between the
-    /// seller's least and the price does. Else the picks come near the price.
-    pub settle: bool,
 }
 
 /// From a late fourth on (classic points) a price is counted out: the picks
-/// come to it within 8%. Below it a club takes the simplest there is.
+/// come within 8% of it. For a cheaper man a pick 15% short of it does.
 const COUNTED: f64 = 45.0;
 
 /// The pick that goes back with a man is of a draft's last three rounds (98
@@ -294,11 +291,11 @@ pub struct Paid {
 }
 
 /// The fewest picks with which a club pays a price of `aim` points on its
-/// own chart, `most` at the most: one pick, the next draft's if one does,
-/// else the one's after; else a better pick with a late one of the seller's
-/// in the same draft back, or two, one of them in the next draft. For a man
-/// worth a fourth or more (`COUNTED`) the nearer of those two to the price.
-/// `None` when nothing that simple comes to it: a star's price.
+/// own chart, `most` at the most: one pick that comes near it, the next
+/// draft's or else the one's after; else a better pick with a late one of the
+/// seller's in the same draft back; else two, one of them in the next draft.
+/// For a man worth a fourth or more (`COUNTED`) the nearer of those last two
+/// to the price. `None` when nothing that simple comes to it: a star's price.
 ///
 /// Real clubs, one man for picks from July to the deadline, 2016-2025 (277
 /// trades, nflverse `trades.csv`): of 232 men worth less than a fourth 62%
@@ -329,11 +326,7 @@ pub fn few(w: &World, (buyer, seller): (usize, usize), aim: f64, most: f64, lim:
         worth: picks.iter().map(|x| x.2).sum::<f64>() - back.map_or(0.0, |x| x.2),
     };
     let counted = aim >= super::trades::read_by(w, buyer, COUNTED);
-    let floor = match (counted, lim.settle) {
-        (true, _) => 0.92 * aim,
-        (_, true) => 0.0,
-        _ => 0.75 * aim,
-    };
+    let floor = aim * if counted { 0.92 } else { 0.85 };
     let off = |p: &Paid| (p.cost - aim).abs();
     let nearest = |all: &mut dyn Iterator<Item = Paid>| {
         all.filter(|p| p.cost >= floor && p.cost <= most && p.worth >= lim.least)
@@ -567,7 +560,7 @@ pub fn reread(
         };
         let (cost, worth) = (at(buyer), at(seller));
         let keeps = (1.0 - health_cut(now)) / (1.0 - health_cut(doctors(w, buyer, i)));
-        let rest = Limits { least: lim.least - (pk.worth - worth), settle: true, ..*lim };
+        let rest = Limits { least: lim.least - (pk.worth - worth), ..*lim };
         let p = few(w, (buyer, seller), cost - pk.cost * (1.0 - keeps), 0.98 * cost, &rest)?;
         less.cost += p.cost - cost;
         less.worth += p.worth - worth;

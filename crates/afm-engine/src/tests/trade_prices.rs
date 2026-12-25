@@ -203,7 +203,7 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
             let aim = trades::read_by(&w, b, price);
             let lim = bargain::Limits { change: true, ..Default::default() };
             let Some(p) = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim) else { continue };
-            assert!(p.cost >= 0.75 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
+            assert!(p.cost >= 0.85 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
             assert!(p.picks.iter().all(|x| x.year <= next + 1 && deals::owns(&w, b, x)), "{:?}", p.picks);
             match (p.picks.len(), p.change) {
                 (1, None) => one += 1,
@@ -219,7 +219,7 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
             }
         }
     }
-    assert!(one > change && change > two, "{one} for one pick, {change} with one back, {two} for two");
+    assert!(one > two && change > two, "{one} for one pick, {change} with one back, {two} for two");
 }
 
 #[test]
@@ -231,8 +231,7 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
     for (b, s) in pairs(&w) {
         for price in [60.0, 120.0, 250.0, 420.0] {
             let aim = trades::read_by(&w, b, price);
-            // Two clubs settling: from the seller's least up, but counted out.
-            let lim = bargain::Limits { change: true, settle: true, ..Default::default() };
+            let lim = bargain::Limits { change: true, ..Default::default() };
             let Some(p) = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim) else { continue };
             assert!(p.cost >= 0.92 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
             assert!(p.picks.len() == 1 || p.picks.iter().any(|x| x.year == next), "{:?}", p.picks);
@@ -259,7 +258,7 @@ fn the_seller_sees_its_least_on_its_own_chart() {
     w.clubs[s].office.gm.classic_chart = true;
     for price in [20.0, 60.0, 200.0] {
         let aim = trades::read_by(&w, b, 1.5 * price);
-        let lim = bargain::Limits { change: true, least: price, settle: true, ..Default::default() };
+        let lim = bargain::Limits { change: true, least: price, ..Default::default() };
         let p = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim).expect("picks for him");
         let worth = p.picks.iter().map(|x| deals::pick_points(&w, s, x)).sum::<f64>()
             - p.change.map_or(0.0, |x| deals::pick_points(&w, s, &x));
@@ -270,6 +269,7 @@ fn the_seller_sees_its_least_on_its_own_chart() {
 #[test]
 fn the_pick_back_goes_with_the_man_and_onto_the_books() {
     let mut w = world();
+    trades::fleece_book(&mut w);
     let (b, s) = pairs(&w)[0];
     let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
     let year = w.year + 1;

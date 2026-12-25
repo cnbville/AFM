@@ -803,7 +803,7 @@ fn learning(w: &World, i: usize) -> bool {
 /// `league_pick`). Before, the book read a man off his rating alone, 120
 /// points for each one over 75, so a club that sold an 80-rated man for the
 /// fifth he was worth was down as robbed of a second.
-fn fleece_book(w: &mut World) {
+pub(crate) fn fleece_book(w: &mut World) {
     if w.market.fleece.len() < w.nfl.len() {
         w.market.fleece = vec![vec![0.0; w.nfl.len()]; w.nfl.len()];
     }
@@ -920,8 +920,7 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
             continue;
         }
         let least = 0.95 * read_by(w, seller, ask);
-        let lim =
-            super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least, settle: false };
+        let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least };
         if let Some(best) = super::bargain::build(w, b, seller, i, read_by(w, b, top), lim).filter(|p| p.worth >= least)
         {
             bids.push(Bidder { club: b, top, best });
@@ -970,9 +969,9 @@ pub(crate) fn close_deal(
     let rival = bids.get(1).map_or(0.0, |b| 1.03 * super::bargain::priced(w, buyer, i, &b.best));
     let price = split.max(rival).min(top);
     let least = (0.95 * read_by(w, seller, ask)).max(bids.get(1).map_or(0.0, |b| b.best.worth));
-    // A call to your club brings picks alone, near the price.
+    // A call to your club brings picks alone.
     let ai = !yours;
-    let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least, settle: ai };
+    let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least };
     let built = super::bargain::build(w, buyer, seller, i, price, lim).filter(|p| p.worth >= least);
     // His picks come in steps: when none lands between, his best offer.
     let Some(mut pk) = built.or_else(|| bids.first().map(|b| b.best.clone())) else {
@@ -1080,10 +1079,13 @@ pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut 
         if key_uniform(w.options.seed as u64 ^ 0xDE97 ^ d.0 as u64, i as u64) < 0.35 {
             continue;
         }
-        let most = 1.08 * read_by(w, buyer, player_price(w, buyer, i).max(LATE_PICK));
-        let least = read_by(w, seller, pays);
-        let lim = super::bargain::Limits { change: true, least, settle: true, ..Default::default() };
-        let Some(paid) = super::bargain::few(w, (buyer, seller), read_by(w, buyer, pays), most, &lim) else { continue };
+        // A late pick is the smallest coin; past the price he goes no higher
+        // than what the man is worth to him.
+        let on = |price: f64| read_by(w, buyer, price.max(LATE_PICK));
+        let (aim, top) = (read_by(w, buyer, pays), 1.08 * on(player_price(w, buyer, i)));
+        let lim = super::bargain::Limits { change: true, least: read_by(w, seller, pays), ..Default::default() };
+        let few = |most: f64| super::bargain::few(w, (buyer, seller), aim, most, &lim);
+        let Some(paid) = few(top.min(1.08 * on(pays))).or_else(|| few(top)) else { continue };
         let pk = super::bargain::Package {
             picks: paid.picks,
             change: paid.change,

@@ -476,7 +476,7 @@ pub fn start(
 /// on yours. A player back is only offered while both caps can take him;
 /// without that room it is picks.
 fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64, least: f64) -> Option<Package> {
-    let lim = Limits { back: true, draft_only: None, cond: true, change: true, least, settle: false };
+    let lim = Limits { back: true, draft_only: None, cond: true, change: true, least };
     let made = |lim: Limits| bargain::build(w, club, me, i, value, lim).filter(|pk| pk.worth >= least);
     let pk = made(lim)?;
     if pk.back.is_empty() || league_ok(w, me, club, i, &pk, paydown).is_ok() {
@@ -485,12 +485,16 @@ fn package(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64
     made(Limits { back: false, ..lim })
 }
 
-/// What a club offers once it moves up from `was` to `value` on its chart: a
-/// package worth more to you than the one before, or that one again.
-fn raised(w: &World, me: usize, club: usize, i: usize, value: f64, paydown: f64, was: &Bid) -> Option<Package> {
+/// What a club offers once it moves up from the bid `was` to `value` on its
+/// chart: a package worth more to you than the one before, `None` when it
+/// can't put one together.
+fn raised(w: &World, me: usize, i: usize, value: f64, paydown: f64, was: &Bid) -> Option<Package> {
     let least = was.package.as_ref().map_or(0.0, |p| p.worth + 1.0);
-    package(w, me, club, i, value, paydown, least).or(was.package.clone())
+    package(w, me, was.club, i, value, paydown, least)
 }
+
+/// A club asked for more that has nothing better to give.
+const STANDS: &str = "\"That's the best we can put together. Our offer stands.\"";
 
 /// The league's check of a package, with your pay-down off his salary.
 fn league_ok(w: &World, me: usize, club: usize, i: usize, pk: &Package, paydown: f64) -> Result<(), String> {
@@ -715,8 +719,10 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
     let haggle = bargain::style(w, club).haggle;
     let reply;
     if asked <= b.aim {
-        let mut pk = b.package.clone().unwrap_or_default();
-        if !picks.is_empty() {
+        let better = if picks.is_empty() {
+            raised(w, me, i, asked, s.paydown, &b)
+        } else {
+            let mut pk = b.package.clone().unwrap_or_default();
             pk.picks = picks.clone();
             pk.cond = None;
             pk.change = None;
@@ -727,14 +733,16 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
                     .filter_map(|&id| super::index_of(w, id))
                     .map(|j| trades::player_points(w, me, j))
                     .sum::<f64>();
-        } else if let Some(p) = raised(w, me, club, i, asked, s.paydown, &b) {
-            pk = p;
-        }
-        reply = format!("\"We can do that: {}.\"", package_words(w, &pk, club));
+            Some(pk)
+        };
         let bb = &mut s.bids[k];
-        bb.bid = asked;
-        bb.package = Some(pk);
         bb.counters += 1;
+        reply = better.map_or(STANDS.into(), |pk| {
+            let words = package_words(w, &pk, club);
+            bb.bid = asked;
+            bb.package = Some(pk);
+            format!("\"We can do that: {words}.\"")
+        });
     } else {
         let gap = clamp((asked - b.aim) / b.aim.max(1.0), 0.0, 1.0);
         let end = 0.10 + 0.25 * clamp(0.5 * haggle + 0.5 * gap, 0.0, 1.0);
@@ -744,7 +752,7 @@ pub fn counter(w: &mut World, club: usize, picks: Vec<Pick>) -> Result<String, S
             reply = "\"We're too far apart. We'll pass.\"".into();
         } else {
             let bid = b.bid + (b.aim - b.bid) * 0.6;
-            let pk = raised(w, me, club, i, bid, s.paydown, &b);
+            let pk = raised(w, me, i, bid, s.paydown, &b).or(b.package.clone());
             reply = format!(
                 "\"The best we can do is {}.\"",
                 pk.as_ref().map_or("what we said".into(), |p| package_words(w, p, club))
@@ -836,14 +844,16 @@ pub fn rival(w: &mut World, club: usize, rival: usize, bluff: bool) -> Result<St
         "\"Then take theirs. We won't go that high.\"".to_string()
     } else {
         let aim = b.aim.max((claim * 1.03).min(b.top));
-        let pk = raised(w, me, club, i, aim, s.paydown, &b);
-        let words = pk.as_ref().map_or("more".to_string(), |p| package_words(w, p, club));
+        let pk = raised(w, me, i, aim, s.paydown, &b);
         let bb = &mut s.bids[k];
         bb.aim = aim;
-        bb.bid = aim;
-        bb.package = pk;
         bb.until = bargain::days_on(w, d, 1).max(bb.until);
-        format!("\"All right. We'll go to {words}.\"")
+        pk.map_or(STANDS.into(), |pk| {
+            let words = package_words(w, &pk, club);
+            bb.bid = aim;
+            bb.package = Some(pk);
+            format!("\"All right. We'll go to {words}.\"")
+        })
     };
     line(&mut s, d, Some(club), false, reply.clone());
     w.front_office.trades.shop = Some(s);
