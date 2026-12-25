@@ -144,3 +144,59 @@ pub fn news(w: &World, p: usize) -> Option<News> {
             .letter(Letter { from, subject: String::new(), body: letter }),
     )
 }
+
+/// Your bowl changed after your letter went out: the team you were to play
+/// stayed home and another plays you, or a team turned its bowl down and
+/// the place is yours. Told once; none while the first word is still to
+/// come, which says the bowl as it now is.
+pub fn late(w: &World, p: usize) -> Option<News> {
+    let cs = w.college.as_ref()?;
+    let told = |key: &str| w.career.as_ref().is_some_and(|c| c.yours.news.iter().any(|n| n.key == key));
+    let x = crate::world::bowls::changed(cs, p)?;
+    let key = format!("selection-late:{}", cs.year);
+    if !told(&format!("selection:{}", cs.year)) || told(&key) {
+        return None;
+    }
+    let g = w
+        .college_fixtures_in(Some(p), false)
+        .into_iter()
+        .find(|g| g.score.is_none() && !g.cancelled && g.stage == Stage::Bowl)?;
+    let name = g.name.clone().unwrap_or_else(|| "bowl".into());
+    let when = w.when_text(Moment::at(g.date, g.kickoff.0, g.kickoff.1));
+    let gone = x.team as usize;
+    let (line, body, weight) = if x.by as usize == p {
+        let opp = x.against as usize;
+        (
+            format!("A place opened: we play {} in the {name}", w.program_name(opp)),
+            format!(
+                "{} turned the {name} down and the place is ours. We play {} on {when}, {}.",
+                ranked(w, gone),
+                ranked(w, opp),
+                at(&g.ground(p)),
+            ),
+            Weight::Stop,
+        )
+    } else {
+        let opp = x.by as usize;
+        (
+            format!("We play {} in the {name}, not {}", w.program_name(opp), w.program_name(gone)),
+            format!(
+                "{} turned the {name} down. {} takes its place, so that is who we play on {when}.",
+                ranked(w, gone),
+                ranked(w, opp),
+            ),
+            Weight::Letter,
+        )
+    };
+    let coach = w.career.as_ref().and_then(|c| w.coaches.get(c.coach)).map_or("", |c| c.name.as_str());
+    let letter = vec![
+        format!("Coach {},", coach.split_whitespace().last().unwrap_or("")),
+        body.clone(),
+        "Practice time for the bowl is yours to plan.".into(),
+    ];
+    Some(News::new(w, key, Group::Results, line).note(body).weight(weight).letter(Letter {
+        from: From::Boss,
+        subject: String::new(),
+        body: letter,
+    }))
+}

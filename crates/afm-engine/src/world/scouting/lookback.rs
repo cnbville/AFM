@@ -132,6 +132,8 @@ pub(crate) fn fill_sizes(r: &mut Records) {
     }
 }
 
+use crate::world::pro::scouts::{FORMER, GM};
+
 /// Your staffer who saw him most, and how many looks your staff had.
 fn lead_of(w: &World, id: u32) -> (Option<u32>, u16) {
     let mut by: HashMap<u32, u16> = HashMap::new();
@@ -147,8 +149,11 @@ fn lead_of(w: &World, id: u32) -> (Option<u32>, u16) {
         && let Some(v) = club.files.get(&id)
     {
         for l in v {
-            *by.entry(l.who as u32).or_default() += 1;
             n += 1;
+            // A man who has left has no look-backs with you.
+            if !(FORMER..GM).contains(&l.who) {
+                *by.entry(l.who as u32).or_default() += 1;
+            }
         }
     }
     let lead = by.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0))).map(|x| x.0);

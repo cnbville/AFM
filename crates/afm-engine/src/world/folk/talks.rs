@@ -1502,6 +1502,8 @@ pub enum Reason {
     CameIn = 29,
     /// The head coach you work under sat him down (`ai_talks`).
     HeadTalk = 30,
+    /// You turned the team's bowl down (`bowls::turn_down`).
+    BowlOff = 31,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1546,6 +1548,7 @@ impl Reason {
             28 => Reason::PlanBroken,
             29 => Reason::CameIn,
             30 => Reason::HeadTalk,
+            31 => Reason::BowlOff,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1554,7 +1557,7 @@ impl Reason {
     }
     /// Every reason, each read back from its code by `from_u8`
     /// (`tests::talks_matter`: a code left out reads as a talk with you).
-    pub const ALL: [Reason; 32] = [
+    pub const ALL: [Reason; 33] = [
         Reason::Talk,
         Reason::PromiseKept,
         Reason::PromiseBroken,
@@ -1584,6 +1587,7 @@ impl Reason {
         Reason::PlanBroken,
         Reason::CameIn,
         Reason::HeadTalk,
+        Reason::BowlOff,
         Reason::LieSeen,
         Reason::HardballHeard,
         Reason::RecruitLie,
@@ -1633,6 +1637,7 @@ impl Reason {
             (Reason::PlanBroken, _) => "a plan you told him didn't happen",
             (Reason::HeadTalk, true) => "a talk with the head coach went well",
             (Reason::HeadTalk, false) => "a talk with the head coach went badly",
+            (Reason::BowlOff, _) => "you turned the bowl down",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
