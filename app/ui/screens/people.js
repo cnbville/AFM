@@ -66,7 +66,7 @@ function ppWordRow(p) {
 function ppPlanRow(p, named) {
   const what = p.what ? esc(named ? p.what : ppCap(p.what)) : `\u201c${esc(p.words)}\u201d`;
   const said = p.what && p.words ? `<br><span class="small">You said: \u201c${esc(p.words)}\u201d</span>` : "";
-  const days = `Told him ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
+  const days = `Told ${p.men > 1 ? "them" : "him"} ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
   return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${named && p.who ? `${rich(p.who)}: ` : ""}${what}${said}<br><span class="small muted">${days}</span></span></div>`;
 }
 function ppMoodDot(v) {

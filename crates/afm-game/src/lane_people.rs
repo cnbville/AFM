@@ -900,34 +900,46 @@ fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
     (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
 }
 
-/// The plans you told your players here (`folk::plans`), one man's or all,
+/// The plans you told your people here (`folk::plans`), one man's or all,
 /// newest first: what he counts on, your words, and where it stands or how
-/// it ended. A plan about something nobody can hold you to shows only on
-/// his own page, as what you told him.
+/// it ended. One you told a room is one row for all who count on it, and a
+/// recruit's waits until he is on your team. A plan about something nobody
+/// can hold you to shows only on his own page, as what you told him.
 fn plans(w: &World, him: Option<u32>) -> Vec<Value> {
-    use folk::plans::End;
+    use folk::plans::{End, Plan};
     let here = Team::seat(w);
-    let shown = |x: &&folk::plans::Plan| {
+    let shown = |x: &&Plan| {
         Some(x.team) == here
-            && him.map_or(x.what.is_some(), |id| x.to == id)
+            && him.map_or(x.what.is_some() || x.heard.is_some(), |id| x.to == id)
             && !matches!(x.end, Some((End::Closed, _)))
     };
-    w.folk
-        .plans
-        .iter()
-        .rev()
-        .filter(shown)
-        .map(|x| {
+    let mut rows: Vec<(&Plan, usize)> = Vec::new();
+    for x in w.folk.plans.iter().rev().filter(shown) {
+        let same =
+            |y: &&mut (&Plan, usize)| him.is_none() && x.room && y.0.room && y.0.day == x.day && y.0.words == x.words;
+        match rows.iter_mut().find(same) {
+            Some(r) => r.1 += 1,
+            None => rows.push((x, 1)),
+        }
+    }
+    rows.into_iter()
+        .map(|(x, men)| {
             let (key, name) = match (x.end.map(|e| e.0), folk::plans::state(w, x)) {
                 (Some(End::Done), _) => ("kept", "Happened"),
                 (Some(End::Changed), _) => ("closed", "You changed it"),
                 (Some(_), _) => ("broken", "Didn't happen"),
                 (None, Some(s)) => (s.key(), s.name()),
+                (None, None) if x.heard.is_some() => ("closed", "Once he's here"),
                 (None, None) => ("closed", "Told him"),
             };
-            let i = folk::person(w, x.to);
+            let who = match (men, x.coach) {
+                (2.., _) => Some(format!("{men} of your men")),
+                (_, Some(c)) => Some(folk::coach_link(w, c)),
+                _ => folk::person(w, x.to).map(|i| folk::player_link(w, i)),
+            };
             json!({
-                "who": i.map(|i| folk::player_link(w, i)),
+                "who": who,
+                "men": men,
                 "what": x.what.as_deref().map(folk::plans::about),
                 "words": folk::plain(&x.words),
                 "made": date_text(x.day),

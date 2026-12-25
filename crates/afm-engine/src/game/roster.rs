@@ -779,6 +779,9 @@ pub struct Keep {
     pub qb_runs: i8,
     /// Throw more: the quarterback promised throws a game.
     pub pass: bool,
+    /// The run share you told your men, as a move from the staff's own (more
+    /// runs above 0).
+    pub run: f32,
     /// More play action.
     pub play_action: bool,
     /// The backfield: 1 the gun more, -1 under center more.
@@ -807,6 +810,34 @@ pub struct Keep {
     pub rob: f32,
     /// He returns: first on kickoff returns and the punt returner.
     pub returner: Vec<u32>,
+    /// His number a game: a man goes in when he falls behind it, starter or
+    /// not, and comes out at a ceiling (`flow`, `Side::pace`).
+    pub counts: Vec<Quota>,
+}
+
+/// What a `Quota` counts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Counted {
+    /// His side's scrimmage snaps.
+    #[default]
+    Snaps,
+    /// A back's carries.
+    Carries,
+    /// A back's carries and targets.
+    Touches,
+}
+
+/// A number you gave a man for a game: "30 snaps", "half the snaps", "15
+/// carries", "no more than 40 snaps".
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Quota {
+    pub id: u32,
+    pub what: Counted,
+    /// The number, or the share of his side's.
+    pub n: f32,
+    pub share: bool,
+    /// At most, not at least.
+    pub most: bool,
 }
 
 impl Keep {
