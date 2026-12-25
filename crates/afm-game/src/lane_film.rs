@@ -1049,7 +1049,7 @@ fn combine_view(w: &World) -> Value {
     let Some((day, group)) = there::combine_group(w) else { return json!({ "on": false }) };
     let year = w.year;
     let ranks = sc::board::public_ranks(w);
-    let order = &w.scouting.board.order;
+    let order = sc::board::yours(w);
     let mut rows: Vec<(usize, Value)> = w
         .people
         .iter()

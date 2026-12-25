@@ -128,6 +128,9 @@ pub struct Game {
     /// Your men's five-season forecasts, worked out beside the game while
     /// the truth switch is on (`forecast.rs`).
     pub forecast: forecast::Shared,
+    /// A press of Next for you the screen is watching
+    /// (`lane_core::for_you`).
+    pub gear: Option<lane_core::for_you::Going>,
 }
 
 pub type Reply = Result<Value, String>;
@@ -168,6 +171,7 @@ impl Game {
             undo: None,
             undo_token: 0,
             forecast: Default::default(),
+            gear: None,
         }
     }
 
@@ -244,7 +248,17 @@ impl Game {
         // table between two walks. A speed switch: every walk finds the same
         // men either way.
         let table = (!big::TIME.contains(&cmd)).then(afm_engine::world::scan::Use::on);
+        // Anything else that moves the clock or opens a world ends a press
+        // of Next for you still under way.
+        if cmd != "continue" && (autosave::plays_days(cmd) || TABLE_FRESH.contains(&cmd)) {
+            self.gear = None;
+        }
         let mut r = self.run(cmd, args);
+        // A slice of a watched Next for you: the days play on at once, so
+        // what follows a stop you stand at waits for that stop.
+        if r.as_ref().is_ok_and(|v| v["going"] == json!(true)) {
+            return r;
+        }
         // After the days play or a world opens, the table is brought up to
         // date while the people are still in memory, so the next screen
         // reads only the rows. What follows the command (the guided week,
@@ -276,6 +290,28 @@ impl Game {
         // The forecasts (truth switch on): the day's run, and the pages' read.
         forecast::after(self, cmd, &mut r);
         r
+    }
+
+    /// A slice of a watched press of Next for you, or its end (`stop`): where
+    /// it is while it plays on, the stop's own answer once it stands.
+    fn play_gear(&mut self, mut g: lane_core::for_you::Going, stop: bool) -> Reply {
+        self.autosave.finish_first();
+        let w = self.wm()?;
+        let from = g.from();
+        let filed = std::mem::take(&mut g.filed);
+        let stood = if stop {
+            g.stop(w)
+        } else if let Some(s) = g.play(w) {
+            s
+        } else {
+            let at = g.at(w);
+            g.filed = filed;
+            self.gear = Some(g);
+            return Ok(at);
+        };
+        let mut r = views::stopped(w, from, &filed);
+        lane_core::for_you::card(w, &mut r, &stood, true, from);
+        Ok(r)
     }
 
     fn run(&mut self, cmd: &str, args: &Value) -> Reply {
@@ -441,7 +477,20 @@ impl Game {
             }
             "status" => Ok(views::status(self.w()?)),
             "card" => Ok(cards::card(self.w()?)),
+            // A press of Next for you the screen is watching plays on
+            // ("on") or ends where it stands ("stop").
+            "continue" if matches!(args.get("run").and_then(Value::as_str), Some("on" | "stop")) => {
+                let stop = args.get("run").and_then(Value::as_str) == Some("stop");
+                let gear = self.gear.take();
+                let w = self.wm()?;
+                match gear.filter(|g| g.holds(w)) {
+                    Some(g) => self.play_gear(g, stop),
+                    // Something else moved the clock: nothing to play on.
+                    None => Ok(json!({ "ended": true, "status": views::status(w) })),
+                }
+            }
             "continue" => {
+                self.gear = None;
                 let w = self.wm()?;
                 // A meeting that waits for you holds the clock until you hold
                 // it or hand it to your staff (the open-decisions list's
@@ -497,6 +546,10 @@ impl Game {
                 // something is yours. Either way the card says what of yours
                 // stands at the stop.
                 let gear = args.get("until").and_then(Value::as_str) == Some("yours");
+                if gear && args.get("run").and_then(Value::as_str) == Some("start") {
+                    let g = lane_core::for_you::Going::new(w, filed);
+                    return self.play_gear(g, false);
+                }
                 let stop = lane_core::for_you::press(w, gear);
                 let mut r = views::stopped(w, from, &filed);
                 lane_core::for_you::card(w, &mut r, &stop, gear, from);
@@ -926,6 +979,21 @@ mod nav_table {
     fn field<'a>(line: &'a str, name: &str) -> Option<&'a str> {
         let at = line.find(&format!("{name}: \""))? + name.len() + 3;
         line[at..].split('"').next()
+    }
+
+    /// An assistant's first week never sends him to a desk that is his head
+    /// coach's (`when: "head"`).
+    #[test]
+    fn an_assistants_week_opens_only_his_own_screens() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+        let rows = block(&nav, "NAV_SCREENS");
+        let head: Vec<&str> =
+            rows.iter().filter(|l| field(l, "when") == Some("head")).filter_map(|l| field(l, "go")).collect();
+        assert!(head.contains(&"nil_desk"), "nav.js marks the head coach's desks");
+        for go in crate::lane_handbook::assistant_screens() {
+            assert!(!head.contains(&go), "{go} is the head coach's desk");
+        }
     }
 
     #[test]

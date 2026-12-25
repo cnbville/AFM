@@ -121,6 +121,19 @@ fn the_firing_read_follows_the_real_fit() {
     assert_eq!(Read { gain: 0.3, seen: 1.0, ..hot }.chance(0.0), hot.chance(0.0));
 }
 
+/// A high school coach whose season lived up to the bar is about as safe as
+/// an FBS one (real: 4.3% let go), and one a full mark under it is let go
+/// about one year in four, not one in two (firings ran at twice real while
+/// `HS_SHIFT` was sized on a small world).
+#[test]
+fn a_high_school_that_lives_up_to_its_bar_keeps_its_coach() {
+    let met = Read { season_no: 5, ..Read::default() };
+    assert!(met.chance(review::HS_SHIFT) < 0.07, "{}", met.chance(review::HS_SHIFT));
+    let short = Read { read: 1.0, ..met };
+    let p = short.chance(review::HS_SHIFT);
+    assert!(p > 0.2 && p < 0.33, "{p}");
+}
+
 #[test]
 fn goodwill_here_counts_once_in_the_vote_of_confidence() {
     // A coach with titles here whose bank covered part of a season under

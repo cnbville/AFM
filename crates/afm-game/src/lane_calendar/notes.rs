@@ -108,7 +108,10 @@ fn nfl(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
         )
         .at(y.udfa_rush),
     );
-    out.push(Hit::under(y.veterans_report, "Every club is topped up to full depth with minimum-salary signings."));
+    out.push(Hit::under(
+        y.veterans_report,
+        "Every club fills its thin spots off the street, and the market runs on Tuesdays and Fridays through camp.",
+    ));
     out.push(
         Hit::under(
             y.cutdown.date,
