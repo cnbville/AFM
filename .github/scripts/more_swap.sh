@@ -16,8 +16,9 @@
 # never only reserved (`fallocate`): each page going to a reserved file is
 # such a first write. That alone doesn't save a machine. Three of three froze
 # with a written file on 2026-12-25, under a program that held 18.5 GB and
-# wrote 20 GB of new files. What the disk needs is memory that stays free, so
-# every heavy command runs inside heavy_step.py's fence as well.
+# wrote 20 GB of new files. What the disk needs is memory that the job can't
+# take, so every heavy command runs inside heavy_step.py's fence as well: two
+# of two lived through the same load in it.
 set -euo pipefail
 
 gb=$1
