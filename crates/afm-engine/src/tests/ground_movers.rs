@@ -157,11 +157,12 @@ fn his_kids_on_your_roster_make_him_know_you_and_call_you_first() {
     assert!(l.projected, "a raw kid, named on what he'll be");
     assert!(l.said.contains("freshman"), "{}", l.said);
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[0])).expect("his call");
-    println!("{} | {} | {:?} | {:?}", mail.org, mail.subject, mail.why, mail.body);
-    assert_eq!(mail.org, w.program_name(j), "the letter says where he coaches");
-    assert!(mail.why.iter().any(|x| x == "One of his kids is on your roster, and he plays"), "{:?}", mail.why);
-    assert!(mail.why.iter().any(|x| x.contains("first")), "{:?}", mail.why);
-    assert!(mail.body[0].starts_with("\"Coach"), "{}", mail.body[0]);
+    println!("{} | {:?}", mail.subject, mail.table);
+    let caller = &mail.table[1][1];
+    assert!(caller.contains(&w.program_name(j)), "the list says where he coaches: {caller}");
+    assert!(caller.contains("One of his kids is on your roster, and he plays"), "{caller}");
+    assert!(caller.contains("first"), "{caller}");
+    assert!(mail.table[1][2].starts_with("\"Coach"), "{}", mail.table[1][2]);
     // Once a month.
     assert!(!movers::call(&mut w, prog, me, who, d.add(7)));
 }
@@ -189,7 +190,7 @@ fn a_known_staff_hears_later_and_only_about_kids_who_can_play_now() {
     assert!(!l.projected);
     assert_eq!(l.level, Level::Known as u8);
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[0])).unwrap();
-    assert!(mail.why.iter().any(|x| x.starts_with("You hear after")), "{:?}", mail.why);
+    assert!(mail.table[1][1].contains("You hear after"), "{}", mail.table[1][1]);
     // No tape before you ask from a Known man.
     assert!(!w.scouting.dept.asks.iter().any(|a| a.0 == kids[0]));
     // Out of his window (May to August) nobody calls.
@@ -223,8 +224,9 @@ fn a_trusted_prep_coach_sends_the_truth_and_the_tape_and_a_stranger_doesnt_call(
     assert!(l.said.len() > 120, "the truth about him: {}", l.said);
     assert!(w.scouting.dept.asks.iter().any(|a| a.0 == kids[0] && a.1 == Kind::HsFilm), "his tape before you ask");
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[0])).unwrap();
-    assert_eq!(Some(mail.org.clone()), people::org(&w, who));
-    assert!(mail.why[0].starts_with("Head coach at"), "{:?}", mail.why);
+    let caller = &mail.table[1][1];
+    assert!(caller.contains(&people::org(&w, who).unwrap()), "{caller}");
+    assert!(caller.contains("Head coach at"), "{caller}");
 }
 
 #[test]
