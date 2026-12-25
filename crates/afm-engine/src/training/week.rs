@@ -735,13 +735,13 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             // easily (engine gaps item 17).
             let weak = training.weak(id, d);
             let chance = chance
-                * super::seat::practice_guarded(tw.contact, soft, guard)
-                * super::seat::practice_weak(tw.contact, soft, guard, weak);
+                * super::seat::practice_guarded(tier, tw.contact, soft, guard)
+                * super::seat::practice_weak(tier, tw.contact, soft, guard, weak);
             let mut rng = crate::rng::Rng::new(hurt_seed ^ id.wrapping_mul(0x9E37_79B1));
             if !rng.chance(chance) {
                 return None;
             }
-            let kind = super::seat::weak_practice_kind(&mut rng, tw.contact, soft, guard, weak);
+            let kind = super::seat::practice_kind(&mut rng, tier, tw.contact, soft, guard, weak);
             let weeks = super::seat::injury_weeks(tier, kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
             let (weeks, _) = crate::game::sim::again_weeks(weak, kind, weeks);
             let days = (weeks * 7.0).round().max(1.0) as i32;

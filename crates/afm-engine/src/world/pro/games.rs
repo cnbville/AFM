@@ -1023,8 +1023,8 @@ pub(crate) fn seat_hurt(
 /// the injury-prone and for older bodies (soft tissue). Trial 9 finding
 /// 13: injuries only came from games, while real practices give about
 /// 41% of NFL time-loss injuries (lower body, 2015-2018: Mack et al., Am J
-/// Sports Med 2020, PMID 32485114). The mix leans to hamstrings and
-/// ankles; how long each lasts is the game's (`injury_weeks`). A camp
+/// Sports Med 2020, PMID 32485114). The mix leans to muscle strains
+/// (`sim::NFL_PRACTICE`); how long each lasts is the game's (`injury_weeks`). A camp
 /// injury is handled as a preseason one (the cutdown decides a
 /// non-vested player), a season one as a game's (injured reserve past its
 /// minimum). Proposed, not confirmed: about 0.35 week-plus injuries a
@@ -1034,23 +1034,10 @@ pub(crate) fn seat_hurt(
 /// risk (`share`), for the clubs practicing then (`clubs`), right after
 /// their practice (`training::days`).
 pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: &[usize], share: f64) {
-    use crate::game::sim::{InjuryKind as K, injury_weeks_in};
+    use crate::game::sim::injury_weeks_in;
     let camp = d < w.dates.cutdown.date;
     let base = if camp { CAMP_HURT } else { 0.009 } * share;
-    const MIX: [(K, f64); 12] = [
-        (K::Hamstring, 22.0),
-        (K::AnkleSprain, 15.0),
-        (K::Knee, 14.0),
-        (K::Bruise, 10.0),
-        (K::Shoulder, 7.0),
-        (K::Back, 6.0),
-        (K::Hand, 6.0),
-        (K::HighAnkleSprain, 4.0),
-        (K::Concussion, 4.0),
-        (K::Acl, 2.5),
-        (K::Ribs, 2.0),
-        (K::Fracture, 2.0),
-    ];
+    let mix = crate::game::sim::practice_mix(crate::player::Level::NFL);
     let sev = crate::game::sim::injury_severe_level(crate::player::Level::NFL);
     let seed = w.options.seed as u64 ^ 0x9AC7 ^ (d.0 as u64) << 20;
     for &t in clubs {
@@ -1064,7 +1051,7 @@ pub(crate) fn practice_injuries(w: &mut World, d: crate::calendar::Date, clubs: 
         // The strength staff's guard on muscle strains and backs (minor bug
         // 303) with the sports scientists' (support departments).
         let guard = crate::world::departments::game_guard(w, who, nfl_lab(w, t));
-        let (mix, guarded) = crate::game::sim::guarded_mix(&MIX, guard);
+        let (mix, guarded) = crate::game::sim::guarded_mix(mix, guard);
         // The serious grades a club puts straight on reserve (`sim::severe`).
         let (mix, serious) = crate::game::sim::severe_mix(&mix, sev);
         let name = w.nfl[t].name;

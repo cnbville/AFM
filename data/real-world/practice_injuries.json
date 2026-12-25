@@ -1,0 +1,73 @@
+{
+  "source": "Published injury surveillance, read on 2026-12-25 from search results that quote the papers' abstracts and text; the papers' full tables were not open to us. The engine's practice mixes (crates/afm-engine/src/game/sim.rs: NFL_PRACTICE, COLLEGE_PRACTICE, HIGH_SCHOOL_PRACTICE) are set on these.",
+  "college_practice_share_by_body_part": {
+    "note": "NCAA football practices, 2004-05 to 2013-14, injuries that cost a day or more. The four most common parts. The hip, thigh and upper leg count bruises there too.",
+    "hip_thigh_upper_leg": 0.199,
+    "knee": 0.153,
+    "shoulder_clavicle": 0.121,
+    "ankle": 0.118,
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6188086"
+  },
+  "college_regular_practice_lower_leg": {
+    "note": "NCAA football regular practices, 2004-05 to 2008-09: 368 injuries.",
+    "share": 0.036,
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC5011310"
+  },
+  "high_school_practice_share_by_body_part": {
+    "note": "High school football practices, 2005-06 to 2013-14 (High School RIO), the three most common parts. In 2018-19 the head and face were 17.4% of practice injuries.",
+    "head_face": 0.17,
+    "knee": 0.133,
+    "ankle": 0.122,
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6188086",
+    "url_2018_19": "https://coloradosph.cuanschutz.edu/docs/librariesprovider204/default-document-library/2018-19.pdf"
+  },
+  "practice_concussions_per_1000_exposures": {
+    "note": "2012 and 2013 seasons. 57.6% of college and 57.7% of high school concussions came in practice. Concussions were 8.0% of all college football injuries.",
+    "college": 0.53,
+    "high_school": 0.8,
+    "url": "https://jamanetwork.com/journals/jamapediatrics/fullarticle/2281575"
+  },
+  "college_hip_injuries_by_type": {
+    "note": "NCAA football, 2004-2014, 1,618 hip injuries in games and practice.",
+    "adductor_strain": 0.386,
+    "hip_flexor_strain": 0.286,
+    "hip_contusion": 0.182,
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6602372"
+  },
+  "nfl_leg_strains_by_muscle": {
+    "note": "Every NFL club, 2015-2019, games and practice: 5,780 strains. Of the ones that cost time: hamstring 58.5%, adductor 21.3%, calf 11.8%, quadriceps 8.0%. The two weeks of training camp practices held 19% of the ones that cost time.",
+    "hamstring": 0.547,
+    "adductor": 0.241,
+    "calf": 0.126,
+    "quadriceps": 0.083,
+    "url": "https://pubmed.ncbi.nlm.nih.gov/37259957"
+  },
+  "strains_in_practice": {
+    "note": "NCAA athletes in all sports: the share of each strain that came in practice. Football had 35.3% of the hamstring strains.",
+    "hamstring": 0.682,
+    "quadriceps": 0.778,
+    "source_hamstring": "Dalton et al. 2015, NCAA 2009-2014, 1,142 strains (quoted by other papers; not opened)",
+    "url_quadriceps": "https://emedicine.medscape.com/article/91473-overview"
+  },
+  "nfl_lower_body_by_part": {
+    "note": "NFL 2015-2018, games and practice: about 2,006 lower body injuries a season that cost time. The rest are the hip, groin and lower leg.",
+    "knee": 0.293,
+    "ankle": 0.224,
+    "thigh": 0.172,
+    "foot": 0.091,
+    "url": "https://pubmed.ncbi.nlm.nih.gov/32485114"
+  },
+  "nfl_torn_achilles": {
+    "note": "253 torn Achilles tendons in 2010-2024, about 17 a year; about 11 a year came in games (78 in 2018-2024). Of 36 torn in season in 2009-2016, 34 were in games, so practice's share comes in camp. In 2011, after a spring without practice, 10 tore in the first 12 days of camp.",
+    "a_year": 16.9,
+    "a_year_in_games": 11.1,
+    "url_total": "https://journals.sagepub.com/doi/10.1177/23259671261488665",
+    "url_in_season": "https://journals.sagepub.com/doi/full/10.1177/23259671211056083"
+  },
+  "college_achilles": {
+    "note": "NCAA football, 2004-05 to 2013-14: Achilles injuries of every kind per 100,000 athlete-exposures, about 0.3% of football's injuries.",
+    "per_100000_exposures": 2.69,
+    "url": "https://pubmed.ncbi.nlm.nih.gov/31907586"
+  },
+  "not_found": "No source gave a practice share for the foot, neck, back, ribs or hand, for a high schooler's hip, thigh, lower leg or shoulder, or for any part in NFL practice alone. Those weights are Claude's picks, near the game mix's shares (GAME_INJURIES). A torn ACL and a broken bone keep the share they had."
+}

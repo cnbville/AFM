@@ -2664,108 +2664,78 @@ pub fn injury_chance(
     1.0 - (1.0 - practice_rate(tier, block) * contact * prone * exposure * soft_tissue(spike).sqrt()).powf(practices)
 }
 
+/// The game's level for a tier's injuries.
+fn injury_level(tier: Tier) -> crate::player::Level {
+    use crate::player::Level as L;
+    match tier {
+        Tier::High => L::HS,
+        Tier::College => L::FBS,
+        Tier::Pro => L::NFL,
+    }
+}
+
+/// The level's practice injuries (`sim::practice_mix`) as the week pulls
+/// them (topic 7): muscle strains and the Achilles up with a load spike and
+/// tight hips (`soft`; ten Achilles tore in the first 12 days of the NFL's
+/// 2011 camps, after a spring without practice), concussions, shoulders and
+/// necks up with contact, and the strength staff's `guard` on strains and
+/// backs (minor bug 303; 1 changes nothing).
+pub fn practice_mix(tier: Tier, contact: f64, soft: f64, guard: f64) -> [(InjuryKind, f64); 19] {
+    crate::game::sim::practice_mix(injury_level(tier)).map(|(k, wgt)| {
+        let pull = match k {
+            InjuryKind::Hamstring | InjuryKind::Groin | InjuryKind::Calf | InjuryKind::Quad | InjuryKind::Achilles => {
+                soft
+            }
+            InjuryKind::Concussion | InjuryKind::Shoulder | InjuryKind::Neck => contact,
+            _ => 1.0,
+        };
+        (k, wgt * pull * if k.soft_tissue() { guard } else { 1.0 })
+    })
+}
+
 /// The factor on a practice injury's chance that keeps every kind but the
 /// guarded ones where they were (minor bug 303): the strength staff's guard
-/// takes `guard` off hamstrings and backs in the mix (`practice_kind`).
-pub fn practice_guarded(contact: f64, soft: f64, guard: f64) -> f64 {
+/// takes `guard` off muscle strains and backs in the mix (`practice_mix`).
+pub fn practice_guarded(tier: Tier, contact: f64, soft: f64, guard: f64) -> f64 {
     if guard == 1.0 {
         return 1.0;
     }
-    let weigh = |hamstring: f64, back: f64| {
-        PRACTICE_MIX
-            .iter()
-            .map(|&(k, wgt)| {
-                wgt * match k {
-                    InjuryKind::Hamstring => hamstring,
-                    InjuryKind::Back => back,
-                    InjuryKind::Concussion | InjuryKind::Shoulder => contact,
-                    _ => 1.0,
-                }
-            })
-            .sum::<f64>()
-    };
-    weigh(soft * guard, guard) / weigh(soft, 1.0)
-}
-
-/// The practice injury mix (topic 7), before the week's pulls.
-const PRACTICE_MIX: [(InjuryKind, f64); 12] = [
-    (InjuryKind::Hamstring, 22.0),
-    (InjuryKind::AnkleSprain, 15.0),
-    (InjuryKind::Knee, 14.0),
-    (InjuryKind::Bruise, 10.0),
-    (InjuryKind::Shoulder, 7.0),
-    (InjuryKind::Back, 6.0),
-    (InjuryKind::Hand, 6.0),
-    (InjuryKind::HighAnkleSprain, 4.0),
-    (InjuryKind::Concussion, 4.0),
-    (InjuryKind::Acl, 2.5),
-    (InjuryKind::Ribs, 2.0),
-    (InjuryKind::Fracture, 2.0),
-];
-
-/// The practice injury mix (topic 7): hamstrings up with a load spike and
-/// tight hips (`soft`), concussions and shoulders up with contact.
-pub fn practice_kind(rng: &mut Rng, contact: f64, soft: f64) -> InjuryKind {
-    guarded_practice_kind(rng, contact, soft, 1.0)
-}
-
-/// The practice mix with the strength staff's guard on hamstrings and backs
-/// (minor bug 303; 1 changes nothing).
-pub fn guarded_practice_kind(rng: &mut Rng, contact: f64, soft: f64, guard: f64) -> InjuryKind {
-    rng.weighted(&practice_mix(contact, soft, guard))
-}
-
-/// The practice mix as the week pulls it and the strength staff guards it
-/// (`guarded_practice_kind`).
-fn practice_mix(contact: f64, soft: f64, guard: f64) -> [(InjuryKind, f64); 12] {
-    PRACTICE_MIX.map(|(k, wgt)| {
-        let m = match k {
-            InjuryKind::Hamstring => soft * guard,
-            InjuryKind::Back => guard,
-            InjuryKind::Concussion | InjuryKind::Shoulder => contact,
-            _ => 1.0,
-        };
-        (k, wgt * m)
-    })
+    let total = |guard: f64| practice_mix(tier, contact, soft, guard).iter().map(|e| e.1).sum::<f64>();
+    total(guard) / total(1.0)
 }
 
 /// A man's weak part in practice (re-injury, engine gaps item 17): the
 /// factor on his practice chance from its weight in the week's mix
 /// (`sim::weak_mix`); 1 for a sound man.
-pub fn practice_weak(contact: f64, soft: f64, guard: f64, weak: Option<crate::game::sim::Weak>) -> f64 {
+pub fn practice_weak(tier: Tier, contact: f64, soft: f64, guard: f64, weak: Option<crate::game::sim::Weak>) -> f64 {
     if weak.is_none() {
         return 1.0;
     }
-    crate::game::sim::weak_mix(&practice_mix(contact, soft, guard), weak).1
+    crate::game::sim::weak_mix(&practice_mix(tier, contact, soft, guard), weak).1
 }
 
-/// The practice kind for a man with a weak part: it is drawn its weight
-/// times how much weaker it is. A sound man's draw is
-/// `guarded_practice_kind`'s.
-pub fn weak_practice_kind(
+/// The kind of a practice injury, from the week's mix (`practice_mix`). A
+/// weak part is drawn its weight times how much weaker it is.
+pub fn practice_kind(
     rng: &mut Rng,
+    tier: Tier,
     contact: f64,
     soft: f64,
     guard: f64,
     weak: Option<crate::game::sim::Weak>,
 ) -> InjuryKind {
+    let mix = practice_mix(tier, contact, soft, guard);
     if weak.is_none() {
-        return guarded_practice_kind(rng, contact, soft, guard);
+        return rng.weighted(&mix);
     }
-    rng.weighted(&crate::game::sim::weak_mix(&practice_mix(contact, soft, guard), weak).0)
+    rng.weighted(&crate::game::sim::weak_mix(&mix, weak).0)
 }
 
 /// How long a practice injury keeps him out, before his own healing: the
 /// weeks a game injury has at his level, surgery among them
 /// (`sim::school_severe`).
 pub fn injury_weeks(tier: Tier, kind: InjuryKind, rng: &mut Rng) -> f64 {
-    use crate::player::Level as L;
-    let level = match tier {
-        Tier::High => L::HS,
-        Tier::College => L::FBS,
-        Tier::Pro => L::NFL,
-    };
-    crate::game::sim::injury_weeks_at(kind, level, rng)
+    crate::game::sim::injury_weeks_at(kind, injury_level(tier), rng)
 }
 
 /// The days of a week with field work, Monday first (bit k); a game day's
@@ -2856,13 +2826,13 @@ fn practice_injuries(
         let weak = w.training.weak(id, d);
         let chance = injury_chance(st.tier, pw.block, practices, contact, p.player.injury_proneness, exposure, spike)
             * (0.77 + 0.23 * limber)
-            * practice_guarded(contact, soft, guard)
-            * practice_weak(contact, soft, guard, weak);
+            * practice_guarded(st.tier, contact, soft, guard)
+            * practice_weak(st.tier, contact, soft, guard, weak);
         let mut rng = Rng::new(seed ^ id.wrapping_mul(0x9E37_79B1));
         if !rng.chance(chance / med) {
             continue;
         }
-        let kind = weak_practice_kind(&mut rng, contact, soft, guard, weak);
+        let kind = practice_kind(&mut rng, st.tier, contact, soft, guard, weak);
         let weeks = injury_weeks(st.tier, kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
         let (weeks, again) = crate::game::sim::again_weeks(weak, kind, weeks);
         let days = (weeks * 7.0).round().max(1.0) as i32;

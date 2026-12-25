@@ -1085,6 +1085,103 @@ pub const GAME_INJURIES: [(InjuryKind, f64); 19] = [
     (InjuryKind::Achilles, 0.8),
 ];
 
+/// The practice injury mix at each level, in percent of its practice
+/// injuries (real shares and what each number rests on:
+/// `data/real-world/practice_injuries.json`). Practice kept its own copies
+/// of a 12-kind mix from before the game mix had the foot, groin, calf,
+/// neck, hip, quad and Achilles, so every strain in the hip, thigh and lower
+/// leg was a hamstring and those seven parts never got hurt in practice. A
+/// week's pulls (contact, load, the strength staff) come on top; how often
+/// practice hurts a man is not set here. Proposed, not confirmed: every
+/// weight.
+///
+/// The NFL's: strains are 40% of it, split as the league's own 2015-2019
+/// strains are (hamstring 55%, groin 24%, calf 13%, quad 8%, the quad up
+/// because 78% of quad strains come in practice). The torn Achilles: about
+/// 17 a year in the league (253 in 2010-2024) and 11 of them in games.
+/// Concussions and torn ACLs stay where they were.
+pub const NFL_PRACTICE: [(InjuryKind, f64); 19] = [
+    (InjuryKind::Bruise, 7.0),
+    (InjuryKind::AnkleSprain, 8.5),
+    (InjuryKind::HighAnkleSprain, 2.5),
+    (InjuryKind::Knee, 11.0),
+    (InjuryKind::Acl, 2.6),
+    (InjuryKind::Shoulder, 6.3),
+    (InjuryKind::Concussion, 4.2),
+    (InjuryKind::Ribs, 1.3),
+    (InjuryKind::Hand, 4.0),
+    (InjuryKind::Fracture, 1.9),
+    (InjuryKind::Back, 5.0),
+    (InjuryKind::Hamstring, 21.0),
+    (InjuryKind::Foot, 4.3),
+    (InjuryKind::Groin, 7.5),
+    (InjuryKind::Calf, 4.4),
+    (InjuryKind::Neck, 1.2),
+    (InjuryKind::Hip, 2.5),
+    (InjuryKind::Quad, 4.2),
+    (InjuryKind::Achilles, 0.6),
+];
+
+/// College practice (`NFL_PRACTICE`): the NCAA's football practices in
+/// 2004-2014 hurt the hip, thigh and upper leg in 19.9% (bruises there
+/// among them), the knee in 15.3%, the shoulder in 12.1% and the ankle in
+/// 11.8%, the lower leg in 3.6% (2004-2009).
+pub const COLLEGE_PRACTICE: [(InjuryKind, f64); 19] = [
+    (InjuryKind::Bruise, 10.35),
+    (InjuryKind::AnkleSprain, 9.2),
+    (InjuryKind::HighAnkleSprain, 2.6),
+    (InjuryKind::Knee, 12.7),
+    (InjuryKind::Acl, 2.6),
+    (InjuryKind::Shoulder, 12.1),
+    (InjuryKind::Concussion, 8.5),
+    (InjuryKind::Ribs, 1.5),
+    (InjuryKind::Hand, 5.5),
+    (InjuryKind::Fracture, 2.1),
+    (InjuryKind::Back, 5.5),
+    (InjuryKind::Hamstring, 8.5),
+    (InjuryKind::Foot, 4.5),
+    (InjuryKind::Groin, 2.4),
+    (InjuryKind::Calf, 3.3),
+    (InjuryKind::Neck, 2.0),
+    (InjuryKind::Hip, 3.8),
+    (InjuryKind::Quad, 2.5),
+    (InjuryKind::Achilles, 0.35),
+];
+
+/// High school practice (`NFL_PRACTICE`): high school football practices
+/// in 2005-2014 hurt the head and face in 17.0%, the knee in 13.3% and the
+/// ankle in 12.2%, every other part in less.
+pub const HIGH_SCHOOL_PRACTICE: [(InjuryKind, f64); 19] = [
+    (InjuryKind::Bruise, 12.7),
+    (InjuryKind::AnkleSprain, 10.2),
+    (InjuryKind::HighAnkleSprain, 2.0),
+    (InjuryKind::Knee, 10.7),
+    (InjuryKind::Acl, 2.6),
+    (InjuryKind::Shoulder, 9.5),
+    (InjuryKind::Concussion, 15.0),
+    (InjuryKind::Ribs, 2.0),
+    (InjuryKind::Hand, 9.0),
+    (InjuryKind::Fracture, 2.1),
+    (InjuryKind::Back, 5.0),
+    (InjuryKind::Hamstring, 5.2),
+    (InjuryKind::Foot, 3.5),
+    (InjuryKind::Groin, 1.5),
+    (InjuryKind::Calf, 3.2),
+    (InjuryKind::Neck, 2.0),
+    (InjuryKind::Hip, 2.0),
+    (InjuryKind::Quad, 1.7),
+    (InjuryKind::Achilles, 0.1),
+];
+
+/// The practice injury mix at a level.
+pub const fn practice_mix(level: Level) -> &'static [(InjuryKind, f64); 19] {
+    match level {
+        Level::NFL => &NFL_PRACTICE,
+        Level::HS => &HIGH_SCHOOL_PRACTICE,
+        _ => &COLLEGE_PRACTICE,
+    }
+}
+
 /// Each body part's share of game injuries that come with nobody touching
 /// him, and of those the share at full speed (the rest come on a plant, a
 /// cut or a stop) (engine gaps item 2). Real: about 70% of in-game ACL

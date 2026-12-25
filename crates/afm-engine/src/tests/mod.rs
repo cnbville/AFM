@@ -253,6 +253,7 @@ mod portal_talks;
 mod portal_tape;
 mod position_promises;
 mod postseason;
+mod practice_injuries;
 mod praise;
 mod press_leverage;
 mod private_talk;
