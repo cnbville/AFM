@@ -10,6 +10,7 @@
 //!   fit_check read <run folder>
 //!   fit_check repeat <label=folder> <label=folder> ...
 //!   fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]
+//!   fit_check option <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check worth-cost <worth folder> ...
 //!   fit_check worth-shard <fbs|nfl|hs|fcs> <games> <seed> <shard> <shards> <out>
@@ -41,7 +42,9 @@
 //! job, for the world's fit scores (`afm_tools::fit::values`): defaults
 //! 100,000 games on seed 151 at FBS (161 at the NFL) into
 //! `fit-out/values-<level>-<seed>`; copy its `fit_values.csv` to
-//! `crates/afm-engine/data/`. `world` (lane SF11) builds a small world on
+//! `crates/afm-engine/data/`. `option` prices the triple option alone the
+//! same way and writes its rows, `option_values.csv`, for the end of that
+//! table (the common offenses keep theirs). `world` (lane SF11) builds a small world on
 //! the stand-in games (defaults scale 0.25, 6 years, seed 301) and prints how
 //! its FBS programs install and recruit by fit (`afm_tools::fit::world`).
 //!
@@ -101,6 +104,7 @@ fn usage() -> ! {
         "usage:\n  fit_check list [fbs|nfl|hs|fcs] [arms]\n  fit_check run <fbs|nfl|hs|fcs> [games] [seed] [out] [arms]\n  \
          fit_check read <run folder>\n  fit_check repeat <label=folder> <label=folder> ...\n  \
          fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
+         fit_check option <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
          fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]\n  fit_check worth-cost <folder> ...\n  \
          fit_check worth-shard <fbs|nfl|hs|fcs> <games> <seed> <shard> <shards> <out>\n  \
          fit_check worth-read <fbs|nfl|hs|fcs> <out> <shard folder> ... [situations=<file>]\n  \
@@ -190,6 +194,17 @@ fn main() {
                     eprintln!("{e}");
                     std::process::exit(1);
                 }
+            }
+        }
+        Some("option") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let games: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100_000);
+            let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(151);
+            let out: PathBuf =
+                args.get(5).map(PathBuf::from).unwrap_or_else(|| format!("fit-out/option-{}-{seed}", args[2]).into());
+            if let Err(e) = fit::values::run_option(level, games, seed, &out) {
+                eprintln!("{e}");
+                std::process::exit(1);
             }
         }
         Some("values") => {

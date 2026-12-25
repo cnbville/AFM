@@ -106,6 +106,7 @@ dependencies = [
  "afm-tools",
  "rayon",
  "rmp-serde",
+ "serde_json",
  "zstd",
 ]
 
