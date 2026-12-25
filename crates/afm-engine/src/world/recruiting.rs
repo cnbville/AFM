@@ -453,7 +453,7 @@ fn exhausted(p: &Person, programs: &[Program], draft_year: i32) -> bool {
 }
 
 /// How many picks the public's projected rounds are cut from.
-fn read_slots(w: &World) -> usize {
+pub(crate) fn read_slots(w: &World) -> usize {
     (PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize
 }
 
@@ -1611,9 +1611,11 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     // (section 7, topic 9); the public grade only fills in what it barely saw.
     let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
-    // The public's order prices each position, as its boards did all spring.
+    // The public's order prices each position and the news on his medicals,
+    // as its boards did all spring.
+    let news = |i: usize| super::scouting::med_news::price(w, w.people[i].player.id);
     let mut by_score: Vec<(usize, f64)> =
-        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g))).collect();
+        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g - news(i)))).collect();
     by_score.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let public_rank = super::pro::scouts::public_ranks(&by_score);
     let places = super::scouting::places(w);

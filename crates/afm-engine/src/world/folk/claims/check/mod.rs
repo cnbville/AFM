@@ -9,7 +9,9 @@
 //! - `known`: what your player knows of his season, his room, your team
 //!   and the program, in words for the talk mind's picture (WA4 on the
 //!   mind), read by `roster`'s readers so the two agree.
-//! - `team`: a team's own season line and its recruiting class (WA5).
+//! - `team`: a team's own season line and its recruiting class (WA5), with
+//!   its places in the conference and the country, sacks and turnovers.
+//! - `results`: one game's score and the polls.
 //! - `around`: everyone else you talk to: your staff, your boss, a booster,
 //!   an agent, a GM, a coach elsewhere, a parent, a reporter (WA5). What he
 //!   can check depends on where he stands, so it says that too.
@@ -20,6 +22,7 @@
 pub mod around;
 pub mod known;
 pub mod recruit;
+pub mod results;
 pub mod roster;
 pub mod team;
 

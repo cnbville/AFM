@@ -260,6 +260,33 @@ pub(crate) fn short_reply(so_far: &[Spoken], line: &str) -> bool {
     last.is_some_and(|l| l.who != "Coach") && (1..=SHORT_REPLY_WORDS).contains(&words)
 }
 
+/// How the seasons a line may argue from stand: your team's, his own when
+/// he has another, and the season of the man the talk is about against the
+/// other starters at his spot. The listener knows them, so the ear hears a
+/// good number as one ("your defense gave up 17 a game" stung a coordinator
+/// whose defense was second in the league).
+pub fn numbers(w: &World, s: &Scene, him: Option<Them>) -> Vec<String> {
+    use afm_engine::world::folk::persona::{makeup, negotiate, review};
+    let seat = Team::seat(w);
+    let his = match him {
+        Some(Them::Coach(c)) => makeup::coach_team(w, c),
+        Some(Them::Cast(r, _)) => Some(r.team),
+        _ => None,
+    };
+    let mut out: Vec<String> =
+        seat.into_iter().chain(his.filter(|&t| Some(t) != seat)).filter_map(|t| review::standing(w, t)).collect();
+    let man = match him {
+        Some(Them::Player(id)) => Some(id),
+        _ => negotiate::subject(w, negotiate::facet(w, s)),
+    };
+    if let Some(i) = man.and_then(|id| folk::person(w, id))
+        && let Some(place) = review::player_place(w, i)
+    {
+        out.push(format!("{}, {place}", w.people[i].name));
+    }
+    out
+}
+
 /// The ear's card and its keys, for one line in a scene's talk.
 pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (EarCard, EarKeys) {
     let mut keys = EarKeys::default();
@@ -274,6 +301,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     c.them = person(w, him);
     c.coach_style = coach_style(w, him, "he", "has");
     c.year = talk::year::words(w, him);
+    c.numbers = numbers(w, s, Some(him));
     if Team::seat(w).is_some() {
         let (now, next) = folk::promise::seasons_named(w);
         c.seasons = format!(
@@ -1228,6 +1256,12 @@ impl EarCard {
         }
         if !self.them.is_empty() {
             out.push_str(&format!("Across from the coach: {}.\n", self.them));
+        }
+        if !self.numbers.is_empty() {
+            out.push_str(&format!(
+                "The numbers as they stand, which the listener knows: {}.\n",
+                self.numbers.join(". ")
+            ));
         }
         out.push_str("People (tag: who):\n");
         for p in &self.people {

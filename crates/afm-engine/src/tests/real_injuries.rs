@@ -6,8 +6,8 @@ use super::context_for;
 use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::development::{YearHurt, develop_season, hurt_class, take_why};
-use crate::game::sim::{InjuryKind as K, complication, injury_weeks};
-use crate::player::{DevelopmentEvent as Ev, ProspectOptions, generate_prospect};
+use crate::game::sim::{InjuryKind as K, complication, injury_weeks, injury_weeks_at, injury_weeks_in, school_severe};
+use crate::player::{DevelopmentEvent as Ev, Level, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 
 fn hurt(kind: K, days: u32) -> YearHurt {
@@ -132,4 +132,30 @@ fn rare_complications_run_past_the_usual_range() {
     assert!(share > 0.02 && share < 0.06, "{share}");
     assert!(top > 100.0 && top <= 56.0 * 2.5 + 1e-9, "{top}");
     assert_eq!(complication(K::Bruise, 0.9999), 1.0);
+}
+
+/// Surgery below the NFL: a shoulder, foot, neck or knee can need an
+/// operation in college and high school too, among the injuries the level
+/// already counts, less often in high school, and a pro's draws are what
+/// they were.
+#[test]
+fn college_and_high_school_injuries_can_need_surgery() {
+    let n = 60_000;
+    let share = |kind, level| {
+        let mut rng = Rng::new(11);
+        (0..n).filter(|_| injury_weeks_at(kind, level, &mut rng) >= 13.0).count() as f64 / n as f64
+    };
+    for kind in [K::Shoulder, K::Foot, K::Neck, K::Knee] {
+        let (college, high) = (share(kind, Level::FBS), share(kind, Level::HS));
+        let (at, hs) = (school_severe(kind, false)[1], school_severe(kind, true)[1]);
+        assert!((college - at).abs() < 0.015, "{kind:?} in college {college:.3}, set at {at}");
+        assert!((high - hs).abs() < 0.015, "{kind:?} in high school {high:.3}, set at {hs}");
+        assert!(high < college && share(kind, Level::SmallCollege) == college);
+    }
+    // Nothing for the kinds whose own range is the whole of it.
+    assert_eq!(share(K::Bruise, Level::FBS), 0.0);
+    let (mut a, mut b) = (Rng::new(3), Rng::new(3));
+    for _ in 0..500 {
+        assert_eq!(injury_weeks_at(K::Knee, Level::NFL, &mut a), injury_weeks_in(K::Knee, 1.0, &mut b));
+    }
 }

@@ -78,7 +78,7 @@ pub fn watch(w: &mut World) {
             tell(w, n);
         }
         if let Team::College(p) = team
-            && let Some(n) = super::selection::news(w, p)
+            && let Some(n) = super::selection::news(w, p).or_else(|| super::selection::late(w, p))
         {
             tell(w, n);
         }

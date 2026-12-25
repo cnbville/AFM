@@ -7,7 +7,7 @@
 
 use super::super::Them;
 use super::super::ear::Item;
-use super::super::wants::{Want, WantKind};
+use super::super::wants::{Kind, Want, WantKind};
 use crate::world::World;
 use crate::world::folk::{self as folk, claims, talk_points as tp, ties};
 
@@ -44,6 +44,26 @@ pub fn want_words(k: WantKind) -> &'static str {
     }
 }
 
+/// A want in the words that fit who holds it, for the ear's card: a fact
+/// is only tied to a want whose words it can be about. An athletic
+/// director's money is the budget and a GM's club its roster and cap; as
+/// "money: NIL, his pay" and "his club's plans" no fact said to them was
+/// ever about it (talk arguments, `docs/design/talk-arguments.md`).
+fn his_words(kind: Kind, k: WantKind) -> &'static str {
+    match (kind, k) {
+        // A man on your staff, support staff too, wants to keep his job
+        // (talk direction lane TD11): a threat to it is about this want.
+        (Kind::Staff, WantKind::Security) => "keeping his job, on a deal that lasts",
+        (Kind::Staff | Kind::OtherCoach | Kind::HsCoach, WantKind::Money) => "his pay",
+        (Kind::Boss, WantKind::Money) => "the budget: what the program costs and brings in",
+        (Kind::Boss | Kind::Gm, WantKind::Winning) => "winning",
+        (Kind::Gm, WantKind::Club) => "his club: its roster, its cap room, what a trade costs it and brings it",
+        (Kind::Agent, WantKind::Money) => "his client's money: his pay, his guarantees, what the market bears",
+        (Kind::Agent, WantKind::Security) => "his client's security: a spot on a roster that lasts",
+        _ => want_words(k),
+    }
+}
+
 /// Every item on his card, with its words, in a fixed order.
 pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     let mut out = Vec::new();
@@ -52,16 +72,10 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     // A candidate's wants as the job he's up for meets them (talk direction
     // item 12): "the offensive coordinator job", not "his own next step".
     let job = super::job::of_them(w, him);
+    let kind = super::super::makeup::kind(w, him);
     for (k, x) in wants.iter().enumerate() {
         let met = if x.met { format!(" ({} {} it)", p.he(), p.has()) } else { String::new() };
-        // A man on your staff, support staff too, wants to keep his job
-        // (talk direction lane TD11): a threat to it is about this want.
-        let words = job.as_ref().and_then(|j| j.after(x.kind, false)).unwrap_or_else(|| match x.kind {
-            WantKind::Security if super::super::makeup::kind(w, him) == super::super::wants::Kind::Staff => {
-                "keeping his job, on a deal that lasts".into()
-            }
-            k => want_words(k).into(),
-        });
+        let words = job.as_ref().and_then(|j| j.after(x.kind, false)).unwrap_or_else(|| his_words(kind, x.kind).into());
         out.push((Item::Want(k as u8), format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(&words))));
     }
     out.push((Item::Life, life_words(w, him)));
