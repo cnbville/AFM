@@ -97,6 +97,15 @@ pub struct PlayRecord {
     pub duration: f64,
     /// Special teams.
     pub kicker: Option<u32>,
+    /// Who snapped a punt, a field goal or a try and who held the place
+    /// kick, whatever they are listed at: a team without a long snapper on
+    /// its roster (most high schools) has a lineman do it (`Side::snapper`,
+    /// `Side::holder`). Never written: only film reads them, and it plays
+    /// the game again (`film::tape`).
+    #[serde(skip)]
+    pub snapper: Option<u32>,
+    #[serde(skip)]
+    pub holder: Option<u32>,
     pub returner: Option<u32>,
     pub kick_distance: f64,
     pub return_yards: f64,
@@ -409,6 +418,8 @@ impl PlayRecord {
             nullified: false,
             duration: 0.0,
             kicker: None,
+            snapper: None,
+            holder: None,
             returner: None,
             kick_distance: 0.0,
             return_yards: 0.0,

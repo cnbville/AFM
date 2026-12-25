@@ -5065,6 +5065,8 @@ impl<'a> Game<'a> {
             &mut self.rng,
         );
         r.kicker = Some(ps[k].id);
+        r.snapper = Some(ps[sn].id);
+        r.holder = Some(ps[h].id);
         r.kick_distance = dist;
         r.kick_good = fg.made;
         r.blocked = fg.blocked;
@@ -7072,6 +7074,7 @@ impl<'a> Game<'a> {
         #[cfg(any(test, feature = "engine-reads"))]
         super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
+        r.snapper = Some(kt.kick[sn].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         if let Some(f) = at_snap {
             kr.kick_fouls.insert(0, f);
