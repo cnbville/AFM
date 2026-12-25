@@ -705,9 +705,9 @@ fn facts_json(w: &World, me: usize, live: Option<&Live>) -> Vec<Value> {
                 help(w, Term::Roll, e)
             } else {
                 format!(
-                    "Your {} season{} added one.",
+                    "Your {} season{}.",
                     afm_engine::text::list(&years),
-                    if years.len() == 1 { "" } else { "s" }
+                    if years.len() == 1 { " added one" } else { "s added one each" }
                 )
             },
         ));

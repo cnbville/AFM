@@ -279,6 +279,14 @@ fn stipend_line(w: &World, h: usize) -> f64 {
     2_500.0 + 5_500.0 * w.high_schools[h].resources
 }
 
+/// How often a program gets to a mark that pays.
+struct Chance {
+    mark: GoalKind,
+    /// The ladder it is a step of, and which step.
+    step: Option<(u8, u8)>,
+    share: f64,
+}
+
 /// What a deal costs him, term by term, at one job today.
 pub struct Price {
     fired: f64,
@@ -287,8 +295,7 @@ pub struct Price {
     staff: f64,
     project: f64,
     say: f64,
-    /// Each mark with how often the program gets there.
-    chances: Vec<(GoalKind, Option<(u8, u8)>, f64)>,
+    chances: Vec<Chance>,
     wins: Vec<f64>,
 }
 
@@ -319,7 +326,10 @@ impl Price {
             Employer::Other(_) => (0.0, project),
         };
         let season = crate::world::folk::boss::goal_season(w, team);
-        let chances = marks(w, e, role).into_iter().map(|m| (m, ladder(team, m), chance(w, team, m, season))).collect();
+        let chances = marks(w, e, role)
+            .into_iter()
+            .map(|mark| Chance { mark, step: ladder(team, mark), share: chance(w, team, mark, season) })
+            .collect();
         Price {
             fired,
             away,
@@ -359,10 +369,10 @@ impl Price {
         let mut sum = 0.0;
         let mut steps: Vec<(u8, u8, f64, f64)> = Vec::new();
         for b in &p.bonuses {
-            let Some(&(_, at, share)) = self.chances.iter().find(|x| x.0 == b.mark) else { continue };
-            match at {
-                Some((l, k)) => steps.push((l, k, b.pays, share)),
-                None => sum += b.pays * share,
+            let Some(c) = self.chances.iter().find(|x| x.mark == b.mark) else { continue };
+            match c.step {
+                Some((l, k)) => steps.push((l, k, b.pays, c.share)),
+                None => sum += b.pays * c.share,
             }
         }
         steps.sort_by_key(|x| (x.0, x.1));

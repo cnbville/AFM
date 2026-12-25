@@ -154,7 +154,7 @@ pub fn candidates(w: &World) -> Vec<Candidate> {
     for size in [3u8, 2, 1] {
         let mut left = 2;
         for &a in &order {
-            if left == 0 || list.len() >= LISTED + 1 {
+            if left == 0 || list.len() > LISTED {
                 break;
             }
             if w.market.agents[a].size == size {
