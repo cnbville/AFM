@@ -1989,6 +1989,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if !db_or_lb {
                 v.push(Anticipation);
             }
+            // Off his block after a thrown ball, he judges where it comes
+            // down like anyone else (`PlayRecord::tracked`).
+            if r.tracked.contains(&me) {
+                v.push(BallTracking);
+            }
             // His plan picks the move by his finesse and his power on every
             // rush (`rush_power`).
             v.extend([PlayRecognition, Agility, Acceleration, LowerBody, Balance, HandUse, BlockShedding]);
@@ -2087,11 +2092,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // His break on the throw and his read of the route (`ball_cover`,
             // `route_ahead`), the bodies between him and the ball.
             v.extend([Acceleration, Agility, Anticipation, FootballIq, Traffic]);
-            // The ball in the air: how he judges where it comes down and
+            // The ball in the air: how soon he reads the throw, in man too
+            // (`Agent::ball_react`), how he judges where it comes down and
             // finds it over his shoulder (`PlayRecord::tracked`,
             // `scrimmage::judged`, `find_ball`).
             if r.tracked.contains(&me) {
-                v.push(BallTracking);
+                v.extend([PlayRecognition, BallTracking]);
             }
             // A hand on it: whether he holds it is his own hands
             // (`scrimmage::holds`).

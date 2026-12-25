@@ -225,7 +225,7 @@ fn main() {
                 .filter(|&a| weight(p.position, a) > 0.0 && a.profile().group != AttributeGroup::Physical)
                 .collect();
             let sum = |v: &Attributes, l: &[Attr]| l.iter().map(|&a| v.get(a)).sum::<f64>();
-            let mine = sum(&now, &used) / sum(&top, &used).max(1.0);
+            let mine = sum(&now, &used) / sum(top, &used).max(1.0);
             for (i, &a) in OTHER.iter().enumerate().filter(|&(_, &a)| weight(p.position, a) == 0.0) {
                 other[p.position.index()][i].push((now.get(a), top.get(a)));
                 if top.get(a) > 20.0 {

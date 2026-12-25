@@ -11,6 +11,7 @@ use crate::game::sim::TACKLE_DOWN;
 use crate::game::synthetic::synthetic_league;
 use crate::game::{GameSetup, GameTeam, PlayType, Rules, league_men, quick_game};
 use crate::player::Level;
+use rayon::prelude::*;
 
 /// A fourth down that comes up short runs the clock until the man is down,
 /// where the same run on third down leaves it running and the time is in
@@ -127,7 +128,9 @@ fn flags_sit_about_the_leagues_own_men() {
                 t
             })
             .collect();
-        (0..16u64)
+        // 96 games: over 16 of them the flags alone swung by a tenth.
+        (0..96u64)
+            .into_par_iter()
             .map(|g| {
                 let k = g as usize % 4;
                 let res = quick_game(&teams[2 * k], &teams[2 * k + 1], level, 9_300 + g);
