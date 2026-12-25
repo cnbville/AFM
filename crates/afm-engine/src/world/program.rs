@@ -668,7 +668,7 @@ const LEAST_ADMITTED: f64 = 2.0;
 /// A school's own admissions bar, a core GPA, and the exceptions a class.
 /// Division II and the rest of Division I sit at the NCAA's line, and the
 /// junior colleges take anyone.
-fn admissions(division: Division, conference: &str, name: &str) -> (f64, u32) {
+pub(crate) fn admissions(division: Division, conference: &str, name: &str) -> (f64, u32) {
     let of = |list: &[(&str, f64)]| list.iter().find(|(n, _)| *n == name).map(|x| x.1);
     match division {
         Division::D3 => (of(&D3_ADMISSIONS).unwrap_or(D3_BAR), 3),
@@ -1464,6 +1464,17 @@ pub fn division_era_name(d: Division, season: i32) -> &'static str {
     }
 }
 
+/// Which way a move between levels goes, in a word. The NAIA and Division
+/// III are neither above nor below each other: one gives scholarships, the
+/// other has more schools and bigger ones.
+pub(crate) fn level_word(from: Division, to: Division) -> &'static str {
+    match (from, to) {
+        (Division::NAIA, Division::D3) | (Division::D3, Division::NAIA) => "moves",
+        _ if (to as usize) < from as usize => "moves up",
+        _ => "moves down",
+    }
+}
+
 pub(crate) fn conference_phrase(c: &str) -> String {
     if c.contains("Independent") { "as an independent".to_string() } else { format!("in the {c}") }
 }
@@ -1526,7 +1537,7 @@ pub(crate) fn apply_history(w: &mut super::World) {
                 )
             }
         } else if d != old_d {
-            let dir = if (d as usize) < old_d as usize { "moves up" } else { "moves down" };
+            let dir = level_word(old_d, d);
             format!(
                 "{name} {dir} from {} to {} and plays {}.",
                 division_era_name(old_d, season),

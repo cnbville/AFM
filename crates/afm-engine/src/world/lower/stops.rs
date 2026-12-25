@@ -55,9 +55,11 @@ fn cut_rate(d: Division) -> f64 {
 
 /// The yearly chance a private college of 1,000 students closes.
 pub const CLOSE: f64 = 0.013;
-/// How fast that falls with its size, and how much a year of losses in
-/// students adds.
-pub const CLOSE_SIZE: f64 = 1.8;
+/// How fast that falls with its size and with how it picks its students
+/// (`choosy`: a selective college has money and more who want in than
+/// places), and how much losses in students add.
+pub const CLOSE_SIZE: f64 = 2.5;
+pub const CLOSE_BAR: f64 = 4.0;
 pub const CLOSE_FALL: f64 = 3.0;
 /// The parts of a cut: its size against its level's middle school, its
 /// students' fall, its results, the miles past its level's reach, what its
@@ -118,9 +120,15 @@ impl Levels {
     }
 }
 
-/// A school the state pays for: it doesn't close.
+/// The junior colleges that aren't public.
+const PRIVATE_JUNIOR: [&str; 2] = ["Community Christian (MI)", "Louisburg"];
+
+/// A school the state or its district pays for: it doesn't close.
 pub(crate) fn public(p: &Program) -> bool {
-    p.division == Division::JUCO || data::state_college(&p.real_name)
+    match p.division {
+        Division::JUCO => !PRIVATE_JUNIOR.contains(&p.real_name.as_str()),
+        _ => data::state_college(&p.real_name),
+    }
 }
 
 /// Seasons it has played football without a break, to `season`.
@@ -152,11 +160,13 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     // The school itself.
     if !public(prog) {
         let small = (CLOSE_SIZE * (1000f64.ln() - students.ln())).exp().min(5.0);
-        out.closes = CLOSE * small * (CLOSE_FALL * fall).exp();
-        match &fell {
-            Some(f) => out.why.push((out.closes, f.clone())),
-            None => out.why.push((out.closes, format!("it has only {} students", number(students)))),
-        }
+        out.closes = CLOSE * small * (CLOSE_FALL * fall).exp() * (-CLOSE_BAR * super::choosy(prog)).exp();
+        let why = match &fell {
+            Some(f) => f.clone(),
+            None if students < 1500.0 => format!("it has only {} students", number(students)),
+            None => format!("its {} students no longer pay for what it owes", number(students)),
+        };
+        out.why.push((out.closes, why));
     }
 
     // Football alone.

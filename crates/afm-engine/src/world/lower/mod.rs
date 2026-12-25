@@ -97,7 +97,7 @@ impl Lower {
 }
 
 /// The leagues of the historically Black colleges.
-const BLACK_LEAGUES: [&str; 4] = ["SWAC", "MEAC", "CIAA", "SIAC"];
+pub(crate) const BLACK_LEAGUES: [&str; 4] = ["SWAC", "MEAC", "CIAA", "SIAC"];
 
 /// The historically Black colleges that play in other leagues.
 const BLACK_COLLEGES: [&str; 11] = [
@@ -114,6 +114,40 @@ const BLACK_COLLEGES: [&str; 11] = [
     "Dillard",
 ];
 
+/// Schools of the Patriot League with no bar of their own on record
+/// (`program::admissions`), and what they ask.
+const SELECTIVE: [&str; 4] = ["Fordham", "Holy Cross", "Lafayette", "Villanova"];
+const SELECTIVE_BAR: f64 = 3.1;
+
+/// What an ordinary school of a level asks of its students, a core GPA.
+fn usual_bar(d: Division) -> f64 {
+    match d {
+        Division::D3 => 2.5,
+        Division::NAIA | Division::JUCO => 2.0,
+        _ => 2.3,
+    }
+}
+
+/// What a school asks of its students at a level, its own or another.
+fn bar_at(p: &Program, d: Division) -> f64 {
+    if SELECTIVE.contains(&p.real_name.as_str()) {
+        return SELECTIVE_BAR;
+    }
+    let own = if p.division == d {
+        p.admissions_bar
+    } else {
+        crate::world::program::admissions(d, &p.conference, &p.real_name).0
+    };
+    own.max(usual_bar(d))
+}
+
+/// How far a school's bar stands above its level's ordinary one: a college
+/// that picks its students has more who want in than places, and as a rule
+/// the money of two centuries behind it.
+pub(crate) fn choosy(p: &Program) -> f64 {
+    bar_at(p, p.division) - usual_bar(p.division)
+}
+
 /// Leagues that take nobody new and that nobody leaves: the Ivy League (its
 /// eight since 1956), the NESCAC, Wisconsin's state universities' WIAC and
 /// California's junior college leagues, which the state deals out.
@@ -126,6 +160,9 @@ pub(crate) struct Read {
     at: Vec<(f64, f64)>,
     form: Vec<f64>,
     size: Vec<f64>,
+    /// Its name inside its level, 1 the level's best (`Program::prestige_rel`),
+    /// against the level's mean.
+    name: Vec<f64>,
     pub(crate) black: Vec<bool>,
     /// The league each program played in each season since `data::HISTORY_FIRST`
     /// (0: none), to find who has shared one.
@@ -174,7 +211,16 @@ impl Read {
                 rivals.insert((a.min(b), a.max(b)));
             }
         }
+        let mean: Vec<f64> = Division::ALL
+            .iter()
+            .map(|&d| {
+                let at = |p: &&Program| p.division == d && p.plays(w.year);
+                let n = w.programs.iter().filter(at).count().max(1) as f64;
+                w.programs.iter().filter(at).map(|p| p.prestige_rel).sum::<f64>() / n
+            })
+            .collect();
         Read {
+            name: w.programs.iter().map(|p| p.prestige_rel - mean[p.division as usize]).collect(),
             at: w.programs.iter().map(|p| geo::campus(p.state, &p.city)).collect(),
             form: w.programs.iter().map(form).collect(),
             size: w.programs.iter().map(|p| (p.enrollment.max(200) as f64).ln()).collect(),
@@ -235,8 +281,13 @@ pub struct Fit {
     pub bars: f64,
     /// Its results against the members' average.
     pub strong: f64,
+    /// The members' names against the level's mean, and its own.
+    pub rank: f64,
+    pub mine: f64,
     /// Whether the league's champion has a place in the playoffs with it in.
     pub bid: bool,
+    /// Whether it is of the league's own kind (`kin`).
+    pub kin: bool,
 }
 
 /// Off the read at the most for the miles: every team of the school plays
@@ -255,6 +306,16 @@ pub const BARS: f64 = 0.25;
 pub const BID: f64 = 0.12;
 /// On the members' side for its results against theirs, a full share apart.
 pub const STRONG: f64 = 0.5;
+/// On the school's side for its members' names against the level's mean (a
+/// league of better names draws bigger crowds and pays more), and on the
+/// members' for the school's name against theirs.
+pub const RANK: f64 = 0.6;
+pub const NAME: f64 = 0.3;
+/// On the school's side for a league of its own kind: a Black college in
+/// one of the Black colleges' leagues, a team without scholarships in the
+/// Pioneer League, a selective college in the Patriot League. Few others
+/// are like it.
+pub const KIN: f64 = 0.25;
 
 /// The miles a league's trips cost nothing at a level, and the miles past
 /// them that make the read's `far` 1: an FCS team flies, a Division III
@@ -276,12 +337,15 @@ impl Fit {
     /// What the league is worth to the school, 1 a league of neighbours
     /// like itself.
     pub fn school(&self) -> f64 {
-        self.both() + if self.bid { BID } else { 0.0 }
+        self.both()
+            + RANK * self.rank
+            + if self.bid { BID } else { 0.0 }
+            + if self.kin { KIN } else { 0.0 }
     }
 
     /// How the league's members read the school.
     pub fn members(&self) -> f64 {
-        self.both() + STRONG * self.strong
+        self.both() + STRONG * self.strong + NAME * (self.mine - self.rank)
     }
 }
 
@@ -308,12 +372,41 @@ pub(crate) fn fit(
     let me = &w.programs[p];
     let ties = m.iter().filter(|&&q| read.know(p, q)).count() as u32;
     let size = ((read.size[p] - mean(&|q| read.size[q])).abs() / std::f64::consts::LN_2 - 1.0).max(0.0);
-    // A school from another level brings its own bar with it only once it
-    // has the new level's (`levels::settle`).
-    let bars =
-        if me.division == d { (me.admissions_bar - mean(&|q| w.programs[q].admissions_bar)).abs() } else { 0.0 };
+    let bars = (bar_at(me, d) - mean(&|q| bar_at(&w.programs[q], d))).abs();
     let strong = read.form[p] - mean(&|q| read.form[q]);
-    Some(Fit { miles, far, ties, size, bars, strong, bid: has_bid(d, name, m.len() + 1, season) })
+    Some(Fit {
+        miles,
+        far,
+        ties,
+        size,
+        bars,
+        strong,
+        rank: mean(&|q| read.name[q]),
+        mine: read.name[p],
+        bid: has_bid(d, name, m.len() + 1, season),
+        kin: kin(w, read, p, name),
+    })
+}
+
+/// Whether a league is one of a school's own kind that few others share.
+fn kin(w: &World, read: &Read, p: usize, name: &str) -> bool {
+    match name {
+        "SWAC" | "MEAC" | "CIAA" | "SIAC" => read.black[p],
+        "PFL" => no_aid(w, p),
+        "Patriot" => selective(&w.programs[p]),
+        _ => false,
+    }
+}
+
+/// A Division I team that gives no athletic scholarships.
+fn no_aid(w: &World, p: usize) -> bool {
+    let me = &w.programs[p];
+    me.division == Division::FCS && crate::world::ncaa::aid(me, w.year) == crate::world::ncaa::Aid::None
+}
+
+/// A college of the Patriot League's kind: it picks its students.
+fn selective(p: &Program) -> bool {
+    bar_at(p, Division::FCS) >= 2.9 || p.division == Division::D3 && choosy(p) >= 0.6
 }
 
 /// Whether a league's champion has a place waiting in its level's playoffs.
@@ -367,18 +460,19 @@ pub(crate) fn takes(w: &World, read: &Read, name: &str, d: Division, p: usize) -
     }
     match name {
         "SWAC" | "MEAC" | "CIAA" | "SIAC" => read.black[p],
+        "Patriot" => selective(me),
         "MACCC" => w.states[me.state].code == "MS",
         // A team that gives no scholarships: one just starting, or one
         // that comes from Division III.
-        "PFL" => {
-            me.division == Division::D3
-                || (me.division == Division::FCS
-                    && (me.conference.contains("Independent")
-                        || crate::world::ncaa::aid(me, w.year) == crate::world::ncaa::Aid::None))
-        }
+        "PFL" => me.division == Division::D3 || no_aid(w, p) || new_team(me, w.year) && me.division == Division::FCS,
         // No four-year college joins a junior college league.
         _ => d != Division::JUCO || me.division == Division::JUCO,
     }
+}
+
+/// A program in its build year or its first two seasons.
+fn new_team(p: &Program, year: i32) -> bool {
+    !p.plays(year - 3)
 }
 
 /// Where a school plays next season: its level and league with the move it
@@ -461,10 +555,11 @@ pub(crate) fn tell_you(w: &mut World, p: usize, text: &str, wait: Option<(i32, i
     let line = match (d == was, conf.contains("Independent")) {
         (true, true) => "Your school will play as an independent next season".to_string(),
         (true, false) => format!("Your school joins the {} next season", w.conference_name(conf)),
-        (false, _) => {
-            let way = if d < was { "up" } else { "down" };
-            format!("Your school moves {way} to {} next season", crate::world::program::division_era_name(d, w.year + 1))
-        }
+        (false, _) => format!(
+            "Your school {} to {} next season",
+            crate::world::program::level_word(was, d),
+            crate::world::program::division_era_name(d, w.year + 1)
+        ),
     };
     let mut body = vec![text.to_string()];
     if let Some((_, last)) = wait {

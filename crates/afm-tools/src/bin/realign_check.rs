@@ -33,6 +33,11 @@ fn main() {
     let w = match std::env::var("AFM_LOAD") {
         Ok(path) => {
             let mut w = afm_engine::save::read_world(std::path::Path::new(&path)).expect("read the world");
+            // Read before anything moves.
+            if std::env::var("AFM_READS").is_ok() {
+                afm_engine::debug::lower_years(&mut w, 0);
+                reads(&w);
+            }
             // AFM_QUICK=1: the colleges' moves alone, without the games.
             if std::env::var("AFM_QUICK").is_ok() {
                 if let Some(n) = std::env::var("AFM_DRAWS").ok().and_then(|x| x.parse::<u32>().ok()) {
@@ -259,6 +264,7 @@ fn below(w: &World) {
 /// best, with the parts (`AFM_READS=1`).
 fn reads(w: &World) {
     use afm_engine::world::finance::realign;
+    below_reads(w);
     // How the two levels' last three seasons meet: the Group of 5's best
     // against the power leagues' worst.
     let mut g5: Vec<(f64, &str)> = Vec::new();
@@ -296,6 +302,20 @@ fn reads(w: &World) {
             .collect();
         r.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         println!("  {}:", d.conference);
+        // The FCS schools the leagues outside the power four could call up.
+        if !power(&d.conference, w.year) {
+            let mut up: Vec<(f64, &str, f64)> = (0..w.programs.len())
+                .filter(|&p| w.programs[p].division == Division::FCS && w.programs[p].stadium >= 10_000)
+                .filter_map(|p| {
+                    let c = realign::case(w, p, &d.conference, w.year)?;
+                    Some((c.read, w.programs[p].real_name.as_str(), c.draw))
+                })
+                .collect();
+            up.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+            let show: Vec<String> =
+                up.iter().take(6).map(|x| format!("{} {:.2} (draw {:.2})", x.1, x.0, x.2)).collect();
+            println!("    from the FCS: {}", show.join(", "));
+        }
         // A power league's best from below too.
         let below: Vec<&(f64, usize, realign::Case)> = r
             .iter()
@@ -476,4 +496,41 @@ fn report(w: &World) {
         .map(|d| d.conference.as_str())
         .collect();
     println!("deals with no team playing: {}", if dead.is_empty() { "none".to_string() } else { dead.join(", ") });
+}
+
+/// How the colleges below the FBS read their leagues this summer: what
+/// theirs is worth to them, and what the best other one that would have
+/// them is.
+fn below_reads(w: &World) {
+    let all = afm_engine::debug::league_reads(w);
+    println!("\nhow the levels below read their leagues in {}:", w.year);
+    for d in [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
+        let mut mine: Vec<&afm_engine::debug::LeagueRead> =
+            all.iter().filter(|r| w.programs[r.program].division == d).collect();
+        let n = mine.len().max(1);
+        let gain = |r: &afm_engine::debug::LeagueRead| r.best.as_ref().map_or(-9.0, |b| b.1 - r.now);
+        let over = |g: f64| mine.iter().filter(|r| gain(r) >= g).count();
+        let mut now: Vec<f64> = mine.iter().map(|r| r.now).collect();
+        now.sort_by(f64::total_cmp);
+        println!(
+            "  {} ({n}): worth {:.2} at the 10th, {:.2} in the middle, {:.2} at the 90th percentile; a better \
+             league by 0 {}, 0.05 {}, 0.1 {}, 0.15 {}, 0.2 {}, 0.3 {}",
+            d.name(),
+            now[n / 10],
+            now[n / 2],
+            now[n * 9 / 10],
+            over(0.0),
+            over(0.05),
+            over(0.1),
+            over(0.15),
+            over(0.2),
+            over(0.3),
+        );
+        mine.sort_by(|a, b| gain(b).total_cmp(&gain(a)).then(a.program.cmp(&b.program)));
+        for r in mine.iter().take(14) {
+            let p = &w.programs[r.program];
+            let (name, v) = r.best.clone().unwrap_or_default();
+            println!("    {} ({}, far {:.2}): {:.2}, the {name} {v:.2}", p.real_name, p.conference, r.far, r.now);
+        }
+    }
 }

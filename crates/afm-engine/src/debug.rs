@@ -1077,6 +1077,30 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
     }
 }
 
+/// What a college below the FBS makes of its own league and of the best
+/// other one that would have it (`league_reads`; trial tooling only).
+pub struct LeagueRead {
+    pub program: usize,
+    pub now: f64,
+    pub far: f64,
+    pub best: Option<(String, f64)>,
+}
+
+/// Every college's read of its league this summer, below the FBS.
+pub fn league_reads(w: &World) -> Vec<LeagueRead> {
+    use crate::world::lower::{self, leagues};
+    let read = lower::Read::new(w);
+    let next = w.year + 1;
+    (0..w.programs.len())
+        .filter(|&p| w.programs[p].division != crate::world::data::Division::FBS && w.programs[p].fields_games(next))
+        .map(|p| {
+            let (now, own) = leagues::worth(w, &read, p, next);
+            let best = leagues::place(w, &read, p, w.programs[p].division, next, 0.0, &[]);
+            LeagueRead { program: p, now, far: own.map_or(0.0, |f| f.far), best: best.map(|b| (b.0, b.1.school())) }
+        })
+        .collect()
+}
+
 /// The colleges' years without their games (`realign_check`'s quick mode;
 /// trial tooling only): each summer's moves on the money year's day,
 /// made-up results that hold from year to year as real ones do, the boards
@@ -1085,16 +1109,24 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
 /// level, starts and stops can be read from it.
 pub fn lower_years(w: &mut World, years: u32) {
     use crate::calendar::Date;
-    use crate::world::finance::{college, draw_normal, realign};
+    use crate::world::finance::{college, draw_normal};
     use crate::world::lower;
     use crate::world::program::{ProgramSeason, SeasonTotals};
+    crate::world::finance::ensure(w);
+    // A world as built stands on 1 January: its football year's start first.
+    let start = |w: &mut World| {
+        w.today = Date::ymd(w.year, 2, 15);
+        college::switch(w);
+        crate::world::program::apply_history(w);
+        crate::world::new_teams::year_start(w);
+    };
+    if w.today < w.dates.start {
+        start(w);
+    }
     for _ in 0..years {
         let year = w.year;
         w.today = Date::ymd(year, 7, 1);
-        if year >= 2027 {
-            realign::realign(w, year);
-        }
-        lower::summer(w, year);
+        college::money_year(w);
         for p in 0..w.programs.len() {
             if !w.programs[p].fields_games(year) || w.programs[p].seasons.last().is_some_and(|s| s.year >= year) {
                 continue;
@@ -1133,9 +1165,6 @@ pub fn lower_years(w: &mut World, years: u32) {
         lower::stops::decide(w, year);
         lower::stops::farewell(w);
         w.year += 1;
-        w.today = Date::ymd(w.year, 2, 15);
-        college::switch(w);
-        crate::world::program::apply_history(w);
-        crate::world::new_teams::year_start(w);
+        start(w);
     }
 }

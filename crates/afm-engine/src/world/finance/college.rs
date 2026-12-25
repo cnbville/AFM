@@ -1678,9 +1678,9 @@ pub(crate) fn switch(w: &mut World) {
         }
         let name = w.programs[p].real_name.clone();
         let text = if to != old_d {
-            let way = if (to as usize) < old_d as usize { "up" } else { "down" };
             format!(
-                "{name} officially moves {way} from {} to {} today, {}.",
+                "{name} officially {} from {} to {} today, {}.",
+                crate::world::program::level_word(old_d, to),
                 crate::world::program::division_era_name(old_d, season),
                 crate::world::program::division_era_name(to, season),
                 crate::world::program::conference_phrase(&conf)
@@ -1725,7 +1725,7 @@ pub fn officially(text: &str) -> Option<String> {
     if let Some((name, to)) = t.split_once(" ends its years as an independent and joins the ") {
         return Some(format!("{name} officially joins the {to} today, ending its years as an independent."));
     }
-    for dir in [" moves up from ", " moves down from "] {
+    for dir in [" moves up from ", " moves down from ", " moves from "] {
         if let Some((name, rest)) = t.split_once(dir)
             && let Some((levels, conf)) = rest.split_once(" and plays ")
         {

@@ -15,7 +15,7 @@
 //! playoffs until its transition ends (`wait`).
 
 use super::leagues::{self, go, place};
-use super::{Fit, Read, closed_league, fit, key, least, members, moving, next_home, standing, takes};
+use super::{Fit, Read, closed_league, fit, key, least, members, moving, next_home, takes};
 use crate::rng::clamp;
 use crate::world::World;
 use crate::world::data::{self, Division};
@@ -182,14 +182,18 @@ const UP: [(Division, Division, f64); 6] = [
     (Division::D3, Division::FCS, 0.0001),
     (Division::NAIA, Division::D2, 0.0050),
     (Division::D3, Division::D2, 0.0012),
-    (Division::JUCO, Division::D2, 0.0020),
-    (Division::JUCO, Division::NAIA, 0.0030),
+    (Division::JUCO, Division::D2, 0.015),
+    (Division::JUCO, Division::NAIA, 0.015),
 ];
 /// How the chance grows with a school's size against its level's middle
 /// one, and with its results: Division II's movers to the FCS were 2.3
 /// times the middle size, and won 60% of their games.
 pub const UP_SIZE: f64 = 1.4;
 pub const UP_FORM: f64 = 2.5;
+/// How fast the chance to leave Division III falls for each grade point a
+/// college asks past the level's ordinary one: the selective ones play
+/// there because it gives no scholarships.
+pub const STAYS: f64 = 4.0;
 /// The fewest students a school goes up with.
 fn floor(to: Division) -> u32 {
     match to {
@@ -235,16 +239,15 @@ fn rooted(w: &World, p: usize, year: i32) -> bool {
         && !w.lower.moved.iter().any(|m| m.program == p && m.season > year - 8)
 }
 
-/// A junior college that could begin four-year degrees: a private or state
-/// college, never a community college of its district.
-fn may_grow(w: &World, p: &Program) -> bool {
-    let n = p.real_name.as_str();
-    w.states[p.state].code != "CA"
-        && !n.contains("CC")
-        && !n.contains("CTC")
-        && !n.ends_with(" JC")
-        && !n.contains("Community")
-        && !n.contains("Military")
+/// The junior colleges that could begin four-year degrees, as Dixie State,
+/// Arkansas Baptist, Andrew, Lackawanna and Monroe did: private or state
+/// colleges, never a community college its district pays for.
+const COULD_GROW: [&str; 6] =
+    ["Community Christian (MI)", "Georgia Military", "Hocking", "Louisburg", "Northeastern Oklahoma A&M", "Snow"];
+
+/// A Division III college's own part in the chance it leaves (`STAYS`).
+fn leaves(p: &Program) -> f64 {
+    if p.division == Division::D3 { (-STAYS * super::choosy(p)).exp() } else { 1.0 }
 }
 
 /// The chance in a year that a school starts the climb to a level.
@@ -253,12 +256,12 @@ fn pull(w: &World, read: &Read, p: usize, to: Division) -> f64 {
     let Some(&(_, _, rate)) = UP.iter().find(|u| u.0 == prog.division && u.1 == to) else { return 0.0 };
     if prog.enrollment < floor(to)
         || closed_league(&prog.conference)
-        || prog.division == Division::JUCO && !may_grow(w, prog)
+        || prog.division == Division::JUCO && !COULD_GROW.contains(&prog.real_name.as_str())
     {
         return 0.0;
     }
     let size = clamp((UP_SIZE * (read.size(p) - middle(prog.division))).exp(), 0.05, 6.0);
-    rate * size * (UP_FORM * (read.form(p) - 0.5)).exp()
+    rate * size * (UP_FORM * (read.form(p) - 0.5)).exp() * leaves(prog)
 }
 
 /// The schools below that start the climb to a level this summer and find
@@ -356,9 +359,14 @@ pub(crate) fn step_down(w: &mut World, read: &Read, year: i32) {
             continue;
         }
         for &(d, to, rate) in DOWN.iter().filter(|x| x.0 == from) {
+            // Division III's football pays no scholarships: the ones that go
+            // there are private colleges that live on tuition.
+            if to == Division::D3 && (super::stops::public(prog) || read.black[p]) {
+                continue;
+            }
             let small = clamp((DOWN_SIZE * (middle(d) - read.size(p))).exp(), 0.1, 6.0);
             let losing = (DOWN_FORM * (0.5 - read.form(p))).exp();
-            let chance = rate * small * losing;
+            let chance = rate * small * losing * leaves(prog);
             if draw(w, 0x2ECB + to as u64, p as u64, year) >= chance || !rooted(w, p, year) {
                 continue;
             }
@@ -393,8 +401,3 @@ pub(crate) fn settle(w: &mut World, p: usize, from: Division, to: Division, seas
     w.lower.moved.push(super::Moved { program: p, season, from, to });
 }
 
-/// How many schools a level has in leagues next season (the measure's
-/// count).
-pub fn in_leagues(w: &World, d: Division, next: i32) -> usize {
-    standing(w, d, next).iter().map(|x| x.1.len()).sum()
-}

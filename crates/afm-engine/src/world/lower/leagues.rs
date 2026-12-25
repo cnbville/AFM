@@ -32,10 +32,6 @@ pub const ALONE: f64 = 0.35;
 /// What a school must gain to leave its league: the exit fee, the trophies
 /// and the friends it leaves.
 pub const COST: f64 = 0.15;
-/// On its own league's worth for a Black college in one of the Black
-/// colleges' leagues, and for a team without scholarships in the Pioneer
-/// League: few others are like it.
-pub const KIN: f64 = 0.25;
 /// The read a league's members need to invite a school: ordinarily, plus
 /// `CROWDED` for each member past `FULL`; one member over the least it
 /// needs; and at or under it.
@@ -43,8 +39,10 @@ pub const BAR: f64 = 0.85;
 pub const CROWDED: f64 = 0.05;
 pub const BAR_THIN: f64 = 0.7;
 pub const BAR_SHORT: f64 = 0.5;
-/// How far the bar bends for a school with no league at all that asks.
+/// How far the bar bends for a school with no league at all that asks, and
+/// what a league must be worth to it past playing on alone.
 pub const ASKING: f64 = 0.15;
+pub const WELCOME: f64 = 0.2;
 /// The chance a league shops in a summer: short of the members it needs,
 /// at just that many, one over, it lost one this summer, and otherwise.
 pub const SHOP_SHORT: f64 = 1.0;
@@ -90,11 +88,8 @@ pub(crate) fn worth(w: &World, read: &Read, p: usize, next: i32) -> (f64, Option
         return (ALONE, None);
     }
     let m = members(w, d, conf, next);
-    let kin = (read.black[p] && super::BLACK_LEAGUES.contains(&conf)) || conf == "PFL";
-    match fit(w, read, p, &m, d, conf, next) {
-        Some(f) => (f.school() + if kin { KIN } else { 0.0 }, Some(f)),
-        None => (0.0, None),
-    }
+    let f = fit(w, read, p, &m, d, conf, next);
+    (f.map_or(0.0, |f| f.school()), f)
 }
 
 /// One level's summer: the leagues that shop, the ones that fold, the
@@ -246,30 +241,50 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
     took
 }
 
-/// Why it moves, in one plain sentence: the league's need, the miles, the
-/// schools it knows, or the playoff place.
+/// "The SEC's", "Conference Carolinas'".
+fn whose(name: &str) -> String {
+    if name.ends_with('s') { format!("{name}'") } else { format!("{name}'s") }
+}
+
+/// Why it moves, in one plain sentence: the league's need, or the part of
+/// the read (`Fit::school`) that gains it the most.
 fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit>, new: &Fit) -> String {
-    let miles = |x: f64| ((x / 10.0).round() * 10.0) as i64;
+    let miles = |x: f64| ((x / 10.0).round() * 10.0).max(10.0) as i64;
     let from = &w.programs[p].conference;
-    if n < least(d) {
-        return format!("The {to} is down to {n} members and needs schools.");
-    }
-    match own {
-        None => format!("Its new league mates are {} miles away on average.", miles(new.miles).max(10)),
-        Some(o) if new.miles < 0.75 * o.miles && o.miles - new.miles > 60.0 => format!(
-            "Its league trips fall from {} miles on average to {}.",
-            miles(o.miles),
-            miles(new.miles).max(10)
-        ),
-        Some(o) if new.bid && !o.bid => {
-            format!("The {from} has too few members for a playoff place; the {to}'s champion has one.")
+    let need = n < least(d);
+    let Some(o) = own else {
+        let (free, span) = super::reach(d);
+        return match need {
+            true => format!("The {to} is down to {n} members and needs schools."),
+            false if new.miles <= free + 0.5 * span => {
+                format!("Its new league mates are {} miles away on average.", miles(new.miles))
+            }
+            false => format!(
+                "It is the nearest league that takes it in, with its members {} miles away on average.",
+                miles(new.miles)
+            ),
+        };
+    };
+    let gains = [
+        (super::FAR * (o.far - new.far), 0),
+        (if new.bid && !o.bid { super::BID } else { 0.0 }, 1),
+        (super::RANK * (new.rank - o.rank), 2),
+        (super::TIE * (new.ties.min(3) as f64 - o.ties.min(3) as f64), 3),
+        (super::SIZE * (o.size - new.size), 4),
+        (super::BARS * (o.bars - new.bars), 5),
+    ];
+    let best = gains.iter().fold((0.0, 9), |b, &x| if x.0 > b.0 { x } else { b });
+    match best {
+        _ if need => format!("The {to} is down to {n} members and needs schools."),
+        (x, _) if x < 0.03 => format!("The {to} had a place to fill and asked it first."),
+        (_, 0) => {
+            format!("Its league trips fall from {} miles on average to {}.", miles(o.miles), miles(new.miles))
         }
-        Some(o) if new.ties > o.ties || new.ties >= 3 => {
-            format!("It knows {} of the {to}'s schools from old rivalries and leagues.", new.ties)
-        }
-        Some(o) if o.size - new.size > 0.3 => format!("The {to}'s schools are closer to its own size."),
-        Some(o) if o.bars - new.bars > 0.2 => format!("The {to}'s schools are closer to its own academics."),
-        _ => format!("The {to} lost a member and asked it first."),
+        (_, 1) => format!("The {from} has too few members for a playoff place; the {} champion has one.", whose(to)),
+        (_, 2) => format!("The {to} is the stronger league, with bigger crowds and better teams than the {from}."),
+        (_, 3) => format!("It knows {} of the {} schools from old rivalries and leagues.", count(new.ties as usize), whose(to)),
+        (_, 4) => format!("The {} schools are closer to its own size.", whose(to)),
+        _ => format!("The {} schools are closer to its own academics.", whose(to)),
     }
 }
 
@@ -302,48 +317,56 @@ pub(crate) fn place(
 }
 
 /// The leagues that end: down to two, or short of the members they need
-/// for a second summer. Another short league near by takes the rest as a
-/// group when both sides fit (the OVC and the Big South, the ASUN and the
-/// WAC); else each school looks for itself. The leagues gone, and the
-/// schools without one.
+/// for a second summer. A league near by takes the rest as a group when
+/// both sides fit; two short ones that fit go on as one under the bigger's
+/// name (the OVC and the Big South, the ASUN and the WAC); else each school
+/// looks for itself. The leagues gone, and the schools without one.
 fn fold(w: &mut World, read: &Read, d: Division, year: i32) -> (Vec<String>, Vec<(usize, Option<String>)>) {
     let next = year + 1;
     let was = std::mem::take(&mut w.lower.short);
-    let (mut short, elsewhere): (Vec<String>, Vec<(Division, String)>) = {
-        let (mine, other): (Vec<_>, Vec<_>) = was.into_iter().partition(|x| x.0 == d);
-        (mine.into_iter().map(|x| x.1).collect(), other)
-    };
+    let (mine, elsewhere): (Vec<_>, Vec<_>) = was.into_iter().partition(|x| x.0 == d);
     w.lower.short = elsewhere;
-    let before = std::mem::take(&mut short);
-    let mut gone: Vec<String> = Vec::new();
-    let mut out: Vec<(usize, Option<String>)> = Vec::new();
+    let mut ends: Vec<(String, Vec<usize>)> = Vec::new();
     for (name, m) in standing(w, d, next) {
         if closed_league(&name) || m.len() >= least(d) {
             continue;
         }
-        let ends = m.len() <= 2 || before.contains(&name) && draw(w, 0x2EB9, key(d, &name), year) < FOLD;
-        if !ends {
+        let again = mine.iter().any(|x| x.1 == name);
+        if m.len() <= 2 || again && draw(w, 0x2EB9, key(d, &name), year) < FOLD {
+            ends.push((name, m));
+        } else {
             w.lower.short.push((d, name));
+        }
+    }
+    // The smallest first: the bigger of two that go together keeps its name.
+    ends.sort_by(|a, b| a.1.len().cmp(&b.1.len()).then_with(|| a.0.cmp(&b.0)));
+    let mut gone: Vec<String> = Vec::new();
+    let mut out: Vec<(usize, Option<String>)> = Vec::new();
+    for (name, _) in ends.clone() {
+        let m = members(w, d, &name, next);
+        // One that took in another's schools has enough of them now.
+        if m.len() >= least(d) {
             continue;
         }
         // The group goes together where it fits.
         let mut home: Option<(f64, String)> = None;
         for (other, their) in standing(w, d, next) {
+            let last = ends.iter().any(|e| e.0 == other);
             if other == name
                 || gone.contains(&other)
                 || their.len() + m.len() > most(d)
+                || last && their.len() + m.len() < least(d)
                 || !m.iter().all(|&p| takes(w, read, &other, d, p))
             {
                 continue;
             }
-            let mut all = their.clone();
-            all.extend(&m);
-            let reads: Vec<Fit> = m.iter().filter_map(|&p| fit(w, read, p, &all, d, &other, next)).collect();
+            // Read against the other league's own schools, not each other.
+            let reads: Vec<Fit> = m.iter().filter_map(|&p| fit(w, read, p, &their, d, &other, next)).collect();
             let n = reads.len().max(1) as f64;
             let theirs = reads.iter().map(Fit::members).sum::<f64>() / n;
             let ours = reads.iter().map(Fit::school).sum::<f64>() / n;
             if theirs >= bar(d, their.len()) - ASKING
-                && ours >= ALONE + 0.2
+                && ours >= ALONE + WELCOME
                 && home.as_ref().is_none_or(|h| ours > h.0)
             {
                 home = Some((ours, other));
@@ -367,7 +390,7 @@ fn fold(w: &mut World, read: &Read, d: Division, year: i32) -> (Vec<String>, Vec
             match &home {
                 Some((_, other)) => {
                     let other = other.clone();
-                    go(w, p, d, &other, format!("The {name}'s schools join it together: they were too few to go on."));
+                    go(w, p, d, &other, format!("The {} schools join it together: they were too few to go on.", whose(&name)));
                 }
                 None => out.push((p, Some(name.clone()))),
             }
@@ -392,7 +415,7 @@ fn ask(
         return false;
     }
     let Some((name, f, n)) = place(w, read, p, d, year + 1, ASKING, gone) else { return false };
-    if f.school() < ALONE + 0.1 {
+    if f.school() < ALONE + WELCOME {
         return false;
     }
     let why = match from {
@@ -618,6 +641,18 @@ pub(crate) fn and_list(names: &[String]) -> String {
     }
 }
 
+/// A level as its playoffs are named.
+fn the_level(d: Division) -> &'static str {
+    match d {
+        Division::FBS => "the FBS",
+        Division::FCS => "the FCS",
+        Division::D2 => "the Division II",
+        Division::NAIA => "the NAIA",
+        Division::D3 => "the Division III",
+        Division::JUCO => "the junior college",
+    }
+}
+
 fn loudness(d: Division) -> Loudness {
     if d <= Division::FCS { Loudness::Medium } else { Loudness::Small }
 }
@@ -639,7 +674,7 @@ pub(crate) fn go(w: &mut World, p: usize, d: Division, conf: &str, why: String) 
     let alone = conf.contains("Independent");
     let was_alone = from.contains("Independent");
     let mut text = if d != old {
-        let way = if (d as usize) < old as usize { "moves up" } else { "moves down" };
+        let way = crate::world::program::level_word(old, d);
         let to = if alone { "plays as an independent".to_string() } else { format!("joins the {conf}") };
         format!(
             "{name} {way} from {} to {} and {to}, from next season.",
@@ -662,7 +697,7 @@ pub(crate) fn go(w: &mut World, p: usize, d: Division, conf: &str, why: String) 
         w.lower.level.push((p, d));
     }
     if let Some((_, last)) = wait {
-        text += &format!(" It can play in the {} playoffs from {}.", d.name(), last + 1);
+        text += &format!(" It can play in {} playoffs from {}.", the_level(d), last + 1);
     }
     if !why.is_empty() {
         text += " ";
