@@ -11,7 +11,7 @@
 use super::{Bonus, Package, Term, longest, open_terms};
 use crate::world::World;
 use crate::world::bar::{self, Rung};
-use crate::world::coach::{Employer, Role};
+use crate::world::coach::{Contract, Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::boss::GoalKind;
 use crate::world::folk::{Team, bar_goals};
@@ -110,25 +110,35 @@ pub fn ladder(team: Team, mark: GoalKind) -> Option<(u8, u8)> {
     })
 }
 
-/// The marks a job pays for and what its usual deal pays, with no dollar
-/// rounding yet.
+/// The most one season can pay in bonuses: each ladder at its best step,
+/// and every mark that pays on its own.
+pub fn most(team: Team, bonuses: &[Bonus]) -> f64 {
+    let mut best = [0.0f64; 2];
+    let mut sum = 0.0;
+    for b in bonuses {
+        match ladder(team, b.mark) {
+            Some((l, _)) => best[usize::from(l)] = best[usize::from(l)].max(b.pays),
+            None => sum += b.pays,
+        }
+    }
+    sum + best.iter().sum::<f64>()
+}
+
+/// The marks a job pays for and what its usual deal pays.
 fn usual_bonuses(w: &World, e: Employer, role: Role, salary: f64) -> Vec<Bonus> {
     let team = Team::from_employer(e);
     let head = role == Role::HeadCoach;
-    let list: &[(Rung, f64)] = match e {
-        Employer::College(_) if !head => &ASSISTANT,
-        Employer::College(p) if w.programs[p].division == Division::FBS => {
-            if w.programs[p].power_conference(w.year) {
-                &POWER
-            } else {
-                &FBS
+    let list: &[(Rung, f64)] =
+        match e {
+            Employer::College(_) if !head => &ASSISTANT,
+            Employer::College(p) if w.programs[p].division == Division::FBS => {
+                if w.programs[p].power_conference(w.year) { &POWER } else { &FBS }
             }
-        }
-        Employer::College(_) => &SMALL,
-        Employer::Nfl(_) if head => &NFL,
-        Employer::Nfl(_) => &NFL_ASSISTANT,
-        _ => return Vec::new(),
-    };
+            Employer::College(_) => &SMALL,
+            Employer::Nfl(_) if head => &NFL,
+            Employer::Nfl(_) => &NFL_ASSISTANT,
+            _ => return Vec::new(),
+        };
     let season = crate::world::folk::boss::goal_season(w, team);
     let games = crate::world::folk::boss::goal_games(w, team);
     let Some((level, _)) = bar::at(w, team) else { return Vec::new() };
@@ -155,6 +165,18 @@ pub fn said(x: f64) -> f64 {
     (x / step).round() * step
 }
 
+/// A share as it is written in a deal: whole percents.
+fn whole(x: f64) -> f64 {
+    (x * 100.0).round() / 100.0
+}
+
+/// A deal the world worked out as it is put on paper: the pay in the steps
+/// people talk in, the shares in whole percents. Every place that names it
+/// (his letter, the meeting, the table) then says the same sums.
+pub(crate) fn written(k: Contract) -> Contract {
+    Contract { salary: said(k.salary), buyout_share: whole(k.buyout_share), exit_share: whole(k.exit_share), ..k }
+}
+
 /// A bonus the same way: $50,000 steps from half a million, $25,000 from
 /// $100,000, $5,000 from $20,000, else $500.
 pub fn said_bonus(x: f64) -> f64 {
@@ -177,8 +199,8 @@ pub fn usual(w: &World, e: Employer, role: Role) -> Package {
     Package {
         salary,
         years: years as u8,
-        buyout,
-        exit,
+        buyout: whole(buyout),
+        exit: whole(exit),
         offset: offset && buyout > 0.0,
         bonuses: usual_bonuses(w, e, role, salary),
         ..Package::default()
@@ -208,8 +230,8 @@ pub(crate) fn opening(w: &World, e: Employer, role: Role, salary: f64, years: Op
         p.years = y;
     }
     p.years = p.years.clamp(1, longest(w, e, role));
-    p.buyout = (p.buyout * 100.0).round() / 100.0;
-    p.exit = (p.exit * 100.0).round() / 100.0;
+    p.buyout = whole(p.buyout);
+    p.exit = whole(p.exit);
     p
 }
 
@@ -297,10 +319,7 @@ impl Price {
             Employer::Other(_) => (0.0, project),
         };
         let season = crate::world::folk::boss::goal_season(w, team);
-        let chances = marks(w, e, role)
-            .into_iter()
-            .map(|m| (m, ladder(team, m), chance(w, team, m, season)))
-            .collect();
+        let chances = marks(w, e, role).into_iter().map(|m| (m, ladder(team, m), chance(w, team, m, season))).collect();
         Price {
             fired,
             away,

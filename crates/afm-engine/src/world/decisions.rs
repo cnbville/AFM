@@ -45,6 +45,11 @@ pub enum Source {
     /// Your roster over the limit it must meet before your first game
     /// (`under_limit::over`).
     RosterOver,
+    /// The deal your own team has put in front of you
+    /// (`front_office::your_deal`, `Mine::home`).
+    YourDeal,
+    /// A job offered to you, by its team (`folk::Team::key`).
+    JobOffer(u64),
 }
 
 /// One open decision.
@@ -109,6 +114,7 @@ pub fn open(w: &World) -> Vec<Decision> {
     class_places(w, &mut v);
     class_over(w, &mut v);
     roster_over(w, &mut v);
+    your_deals(w, &mut v);
     if let Some(c) = &w.career
         && !c.dismissed.is_empty()
     {
@@ -142,6 +148,8 @@ fn dismissed_key(d: &Decision) -> Option<(u8, u64, Date)> {
         Source::ClassPlace(id) => (4, id as u64),
         Source::ClassOver => (5, 0),
         Source::RosterOver => (6, 0),
+        Source::YourDeal => (7, 0),
+        Source::JobOffer(team) => (8, team),
     };
     Some((k, id, d.since))
 }
@@ -622,4 +630,45 @@ fn roster_over(w: &World, v: &mut Vec<Decision>) {
         holds: false,
         costs: true,
     });
+}
+
+/// The deals on a table for you: a new one at your own job, and every job
+/// offered to you, each until the last day it can be signed.
+fn your_deals(w: &World, v: &mut Vec<Decision>) {
+    use super::front_office::{market, your_deal};
+    let Some(c) = &w.career else { return };
+    let by = |until: Date| Some(zone::moment(until, zone::DAY - 1));
+    if let Some(t) = &c.deal.home {
+        v.push(Decision {
+            source: Source::YourDeal,
+            kind: "Your contract",
+            what: format!("{} offers you a new deal", market::employer_name(w, t.employer)),
+            since: t.opened,
+            by: by(t.until),
+            if_not: match your_deal::home::signs_itself(&t.why) {
+                true => "It's signed as it lies.".into(),
+                false => "It's gone, and your old deal runs on.".to_string(),
+            },
+            cost: String::new(),
+            holds: false,
+            costs: true,
+        });
+    }
+    for o in &c.market.offers {
+        v.push(Decision {
+            source: Source::JobOffer(super::folk::Team::from_employer(o.employer).key()),
+            kind: "A job offer",
+            what: format!(
+                "{} offers you the {} job",
+                market::employer_name(w, o.employer),
+                crate::text::lower(o.role.name())
+            ),
+            since: o.made,
+            by: by(o.until),
+            if_not: "They call the next name on their list.".into(),
+            cost: String::new(),
+            holds: false,
+            costs: true,
+        });
+    }
 }

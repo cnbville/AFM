@@ -319,6 +319,13 @@ pub(crate) fn terms(w: &World, c: usize, e: Employer, role: Role, years: i32) ->
 /// followed the whole market).
 const YEARLY_STEP: f64 = 1.035;
 
+/// The raise a deal here carries each 1 July past its first season
+/// ([`step_up`]), for a page that shows the deal: none outside the power
+/// conferences.
+pub fn yearly_step(w: &World, e: Employer) -> Option<f64> {
+    matches!(e, Employer::College(p) if power(w, p)).then_some(YEARLY_STEP - 1.0)
+}
+
 /// Each 1 July, before the books open: every coach at a power conference
 /// school past his first season there gets his deal's yearly step.
 pub(crate) fn step_up(w: &mut World) {

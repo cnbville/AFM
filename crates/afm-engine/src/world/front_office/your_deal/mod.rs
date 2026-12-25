@@ -39,6 +39,7 @@ use crate::world::coach::{Contract, Employer, Role};
 use crate::world::folk::boss::{self, GoalKind};
 use crate::world::folk::cast::Cast;
 use crate::world::folk::{Team, coach_link};
+use crate::world::pronoun::{self, Pro};
 use crate::world::staff::deals;
 
 /// A term of a deal you can talk about.
@@ -168,13 +169,7 @@ impl Package {
     }
 
     pub fn contract(&self, through: i32) -> Contract {
-        Contract {
-            through,
-            salary: self.salary,
-            buyout_share: self.buyout,
-            exit_share: self.exit,
-            offset: self.offset,
-        }
+        Contract { through, salary: self.salary, buyout_share: self.buyout, exit_share: self.exit, offset: self.offset }
     }
 }
 
@@ -366,6 +361,11 @@ pub fn longest(w: &World, e: Employer, role: Role) -> u8 {
     }
 }
 
+/// The games a season there has: the most wins a year can hang on.
+pub fn games(w: &World, e: Employer) -> u8 {
+    boss::goal_games(w, Team::from_employer(e)).clamp(4.0, 17.0) as u8
+}
+
 /// The man across the table: your boss at a head coach's table, the head
 /// coach who hires you at an assistant's, with the money side of his
 /// school's or club's boss behind him.
@@ -385,6 +385,12 @@ pub struct Across {
     pub(crate) key: u64,
 }
 
+impl Across {
+    pub fn pro(&self) -> Pro {
+        Pro::of_she(self.she)
+    }
+}
+
 pub fn across(w: &World, e: Employer, role: Role) -> Across {
     let team = Team::from_employer(e);
     let b: Cast = boss::boss(w, team);
@@ -397,7 +403,7 @@ pub fn across(w: &World, e: Employer, role: Role) -> Across {
                 name: co.name.clone(),
                 link: coach_link(w, h),
                 title: "Head coach".into(),
-                she: crate::world::pronoun::coach(w, h).she,
+                she: pronoun::coach(w, h).she,
                 // A coach's honesty at a table is what his loyalty says of him.
                 honesty: 6.0 + 0.6 * p.loyalty,
                 temper: p.temper,
@@ -543,5 +549,5 @@ pub(crate) fn signed_new(w: &mut World, o: &market::Offer) {
     if !matches!(e, Employer::HighSchool(_)) {
         deals::write(w, me, t.now.contract(through));
     }
-    kept::start(w, e, role, t.now, through, first);
+    kept::start(w, e, role, t.now, first);
 }

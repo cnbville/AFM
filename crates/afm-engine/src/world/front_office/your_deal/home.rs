@@ -15,10 +15,9 @@
 //!
 //! Sizes are proposed, not confirmed.
 
-use super::price::{self, said};
+use super::price;
 use super::{Package, Table, Which, Why, across, draw, kept, longest, words, your_job};
 use crate::calendar::{Date, date_text};
-use crate::numbers::money_said;
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Role};
 use crate::world::folk::Team;
@@ -45,6 +44,11 @@ const MATCH: f64 = 0.95;
 const ROOM: [f64; 3] = [0.04, 0.14, 0.08];
 const HAND: [f64; 3] = [0.05, 0.02, 0.0];
 const ROOM_LEAST: f64 = 0.03;
+/// What you let out about your future moves it: interest from elsewhere
+/// makes him go further, a promise in public that you'll stay takes the
+/// worry off him. Read back this many days in a story that has ended.
+const AIRED: [f64; 2] = [0.03, -0.03];
+const AIRED_DAYS: i32 = 90;
 /// The least a sure man goes further on the tag, and the most a man who
 /// was close to letting you go does.
 const TAG_ROOM: [f64; 2] = [0.14, 0.02];
@@ -60,7 +64,7 @@ const SHOP_DAYS: i32 = 300;
 
 /// The season before a new deal's first one: the one being played, or the
 /// last one played.
-pub(crate) fn base(w: &World, e: Employer) -> i32 {
+pub fn base(w: &World, e: Employer) -> i32 {
     boss::goal_season(w, Team::from_employer(e)) - 1
 }
 
@@ -69,14 +73,30 @@ pub fn signs_itself(why: &Why) -> bool {
     matches!(why, Why::Season | Why::Expired | Why::Tag)
 }
 
+/// What the stories about your future have done to the talks: the leak and
+/// the promise their own choices say weigh on them (`storylines::moves`).
+fn aired(w: &World) -> f64 {
+    use crate::world::storylines::{K, moves};
+    let Some(me) = market::me(w) else { return 0.0 };
+    let about = [K::YourContract, K::ExtensionTalks, K::NflWantsCoach, K::BigJobWantsCoach].map(K::id);
+    let said = w
+        .storylines
+        .open
+        .iter()
+        .chain(w.storylines.ended.iter().filter(|s| s.closed.is_some_and(|d| d.days_to(w.today) <= AIRED_DAYS)))
+        .filter(|s| about.contains(&s.kind) && s.lead_coach() == Some(me))
+        .fold(0, |all, s| all | s.said);
+    let on = |flag: u8, x: f64| if said & flag != 0 { x } else { 0.0 };
+    on(moves::SAID_LEAK, AIRED[0]) + on(moves::SAID_PROMISE, AIRED[1])
+}
+
 /// How far he'd go at your own job, and how much he wants you.
 fn room(w: &World, e: Employer, role: Role, first: &Package, why: &Why) -> (f64, f64) {
     let team = Team::from_employer(e);
     let trust = f64::from(boss::trust(w, team));
     let near = ((trust - 0.4) / 0.6).clamp(0.0, 1.0);
     let head = role == Role::HeadCoach;
-    let over =
-        if head { boss::season_over(w, team, base(w, e)).unwrap_or(0.0).clamp(0.0, 1.0) } else { 0.0 };
+    let over = if head { boss::season_over(w, team, base(w, e)).unwrap_or(0.0).clamp(0.0, 1.0) } else { 0.0 };
     let hand = match head.then(|| leverage::boss::yours(w, team)).flatten().map(|l| l.hand) {
         Some(Hand::Weak) => HAND[0],
         Some(Hand::Even) | None => HAND[1],
@@ -87,7 +107,7 @@ fn room(w: &World, e: Employer, role: Role, first: &Package, why: &Why) -> (f64,
         Why::Offer(_) => pay::keep_top(w, me),
         _ => pay::cap(w, e, role),
     };
-    let share = ROOM[0] + ROOM[1] * near + ROOM[2] * over + hand;
+    let share = ROOM[0] + ROOM[1] * near + ROOM[2] * over + hand + aired(w);
     let room = (first.salary * share).min((top - first.salary).max(0.0)).max(first.salary * ROOM_LEAST);
     let want = (0.35 + 0.45 * trust + 0.15 * over + if matches!(why, Why::Offer(_)) { 0.05 } else { 0.0 }).min(1.0);
     (room, want)
@@ -97,9 +117,10 @@ fn room(w: &World, e: Employer, role: Role, first: &Package, why: &Why) -> (f64,
 /// bonuses kept up with the pay.
 fn opening(w: &World, e: Employer, role: Role, me: usize, k: &Contract) -> Package {
     let b = base(w, e);
+    let k = price::written(*k);
     let mut p = kept::current(w, b).unwrap_or_default();
     let old = w.coaches[me].contract.map_or(0.0, |k| k.salary);
-    p.salary = said(k.salary).max(old);
+    p.salary = k.salary.max(old);
     p.years = (k.through - b).clamp(1, i32::from(longest(w, e, role)).max(1)) as u8;
     p.buyout = k.buyout_share;
     p.exit = k.exit_share;
@@ -191,6 +212,7 @@ pub(crate) fn offered(w: &mut World, c: usize, why: Why, k: Contract) -> bool {
         date_text(until)
     ))
     .weight(Weight::Stop)
+    .about(yours::ABOUT_DEAL, 0)
     .letter(Letter {
         from: From::Boss,
         subject: if expired { "Your deal is up" } else { "A new deal for you" }.into(),
@@ -251,8 +273,9 @@ pub fn cant_ask(w: &World) -> Option<String> {
     if matches!(e, Employer::HighSchool(_)) {
         return Some("A high school pays by the district's scale, a year at a time: there is no deal to redo.".into());
     }
+    let who = across(w, e, role).pro().he_cap();
     if interim::is_interim(w, me) {
-        return Some("You're the interim. He decides about you after the season.".into());
+        return Some(format!("You're the interim. {who} decides about you after the season."));
     }
     if w.coaches[me].contract.is_none() {
         return Some("You work without a contract here.".into());
@@ -260,14 +283,16 @@ pub fn cant_ask(w: &World) -> Option<String> {
     if w.career.as_ref().is_some_and(|c| c.deal.home.is_some()) {
         return Some("There is an offer on the table already.".into());
     }
-    if let Some(a) = w.folk.asks.iter().rev().find(|a| {
-        a.kind == AskKind::Extension && a.date.days_to(w.today) < crate::world::folk::asked::WINDOW
-    }) {
-        let man = across(w, e, role);
+    if let Some(a) = w
+        .folk
+        .asks
+        .iter()
+        .rev()
+        .find(|a| a.kind == AskKind::Extension && a.date.days_to(w.today) < crate::world::folk::asked::WINDOW)
+    {
         return Some(format!(
-            "You asked on {}. {} won't go through it again before {}.",
+            "You asked on {}. {who} won't go through it again before {}.",
             date_text(a.date),
-            crate::text::upper_first(if man.she { "she" } else { "he" }),
             date_text(a.date.add(crate::world::folk::asked::WINDOW))
         ));
     }
@@ -295,7 +320,10 @@ pub fn ask(w: &mut World) -> Result<String, String> {
     };
     boss::nudge(w, team, if yes { -0.01 } else { -0.005 });
     w.folk.asks.push(boss::Ask { kind: AskKind::Extension, date: w.today, granted: yes, words: said.into() });
-    market::note(w, format!("Asked for a new deal: {}.", if yes { "your head coach sat down with you" } else { "not now" }));
+    market::note(
+        w,
+        format!("Asked for a new deal: {}.", if yes { "your head coach sat down with you" } else { "not now" }),
+    );
     Ok(said.to_string())
 }
 
@@ -303,7 +331,7 @@ pub fn ask(w: &mut World) -> Result<String, String> {
 pub fn cant_shop(w: &World, k: usize) -> Option<String> {
     let c = w.career.as_ref()?;
     let o = c.market.offers.get(k)?;
-    let Some((me, e, _)) = your_job(w) else { return Some("You have no job to stay in.".into()) };
+    let Some((me, e, role)) = your_job(w) else { return Some("You have no job to stay in.".into()) };
     if o.employer == e {
         return Some("That's your own team.".into());
     }
@@ -317,7 +345,13 @@ pub fn cant_shop(w: &World, k: usize) -> Option<String> {
         return Some("There is an offer from your own team on the table already.".into());
     }
     if let Some(d) = c.deal.shopped.filter(|d| d.days_to(w.today) < SHOP_DAYS) {
-        return Some(format!("You showed him another offer on {}. He won't do that twice in a year.", date_text(d)));
+        let who = across(w, e, role).pro();
+        return Some(format!(
+            "You showed {} another offer on {}. {} won't do that twice in a year.",
+            who.him(),
+            date_text(d),
+            who.he_cap()
+        ));
     }
     None
 }
@@ -346,7 +380,7 @@ pub fn shop(w: &mut World, k: usize) -> Result<String, String> {
     let top = pay::keep_top(w, me);
     let line = theirs.salary.min(top);
     let fights = 0.3 + 0.8 * (trust - 0.4) + 0.2 * over;
-    let he = if man.she { "she" } else { "he" };
+    let he = man.pro().he();
     if line <= old.salary * 1.01 || draw(w, 0x82, today.0 as u64) >= fights {
         let said = if line <= old.salary * 1.01 {
             "I can't match that, and I won't pretend I can. If you want to go, go with my blessing."
@@ -393,7 +427,7 @@ pub(crate) fn sign(w: &mut World) -> Result<String, String> {
     boss::nudge(w, Team::from_employer(e), SIGN_TRUST);
     let deal = words::line(&t.now, e);
     let first = t.base.map_or(w.year, |b| b + 1);
-    kept::start(w, e, role, t.now, through, first);
+    kept::start(w, e, role, t.now, first);
     let name = market::employer_name(w, e);
     market::note(w, format!("Signed a new deal at {name}: {deal}."));
     let n = News::new(w, format!("job:deal:{through}"), Group::Job, format!("Your deal now runs through {through}"))
@@ -442,9 +476,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
         }
         if signs_itself(&t.why) {
             let deal = words::line(&t.now, t.employer);
+            let through = super::through(w, &t, t.now.years);
             if sign(w).is_ok() {
-                let n = News::new(w, format!("job:table:{}", t.opened.0), Group::Job, "Your new deal is signed")
-                    .note(format!("{}: nobody asked for more, so it was signed as it lay.", crate::text::upper_first(&deal)))
+                let n = News::new(w, format!("job:deal:{through}"), Group::Job, format!("Your new deal is signed: it runs through {through}"))
+                    .note(format!("{}. You didn't answer, so it was signed as it lay.", crate::text::upper_first(&deal)))
                     .weight(Weight::Letter)
                     .letter(Letter {
                         from: From::Boss,
@@ -483,11 +518,44 @@ fn run_out(w: &mut World, d: Date) {
     offered(w, me, Why::Expired, new);
 }
 
-/// What the deal is worth to you, for the page: the pay of all its years,
-/// and how much of it you'd get whatever happens.
-pub fn worth(p: &Package) -> (f64, f64) {
-    let all = p.salary * f64::from(p.years.max(1));
-    (all, all * p.buyout)
+/// What a deal comes to in money, for the page.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Worth {
+    /// The pay of all its seasons, with the raise the contract carries.
+    pub all: f64,
+    /// What they'd owe you if they let you go on its first day, and once
+    /// its first season is played.
+    pub sure: f64,
+    pub fired: f64,
+    /// What would be owed for you if you left once its first season is
+    /// played.
+    pub leave: f64,
+    /// The most a season can pay in bonuses.
+    pub bonuses: f64,
+}
+
+/// What `p` comes to, signed on this table today: the sums the contract
+/// itself will charge (`deals::owed`, `deals::exit_owed`,
+/// `deals::step_up`).
+pub fn worth(w: &World, t: &Table, p: &Package) -> Worth {
+    let years = i32::from(p.years.max(1));
+    let last = super::through(w, t, p.years.max(1));
+    let from = last - years + 1;
+    // The raise lands each 1 July past his first season there.
+    let step = 1.0 + deals::yearly_step(w, t.employer).unwrap_or(0.0);
+    let y = w.today.year();
+    let july = if w.today < Date::ymd(y, 7, 1) { y } else { y + 1 };
+    let here = if t.why == Why::Job { from } else { market::your_job(w).map_or(from, |j| j.first_season()) };
+    let raised = july.max(here + 1);
+    let pay = |season: i32| p.salary * step.powi((season - raised + 1).max(0));
+    let left = pay(from) * f64::from(years - 1);
+    Worth {
+        all: (from..=last).map(pay).sum(),
+        sure: p.salary * f64::from(years) * p.buyout,
+        fired: left * p.buyout,
+        leave: left * p.exit,
+        bonuses: price::most(Team::from_employer(t.employer), &p.bonuses),
+    }
 }
 
 /// A line under the table's date: what doing nothing means.
@@ -498,10 +566,4 @@ pub fn if_nothing(t: &Table) -> String {
         w if signs_itself(w) => format!("If you do nothing it's signed as it lies on {day}."),
         _ => format!("It's good until {day}. After that your old deal runs on."),
     }
-}
-
-/// Your pay in words, for a talk.
-pub(crate) fn pay_said(w: &World) -> Option<String> {
-    let k = w.coaches[your_job(w)?.0].contract?;
-    Some(format!("{} a year through {}", money_said(k.salary), k.through))
 }

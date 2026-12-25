@@ -1,13 +1,14 @@
 //! What the man across the table says, what you see while he says it, and
 //! the terms in plain words. No sum he keeps to himself is ever in here.
 
-use super::{Across, Answer, Package, SCHOOL_STAFF, Table, Term, Why, draw};
-use crate::numbers::money_said;
+use super::{Across, Answer, Package, Round, SCHOOL_STAFF, Table, Term, Why, draw};
+use crate::numbers::money_deal;
+use crate::text::list;
 use crate::world::World;
+use crate::world::bar::Rung;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::boss::GoalKind;
 use crate::world::folk::{Team, bar_goals};
-use crate::world::bar::Rung;
 
 /// How often what you see is what he means.
 const HONEST_TELL: f64 = 0.75;
@@ -23,8 +24,7 @@ pub fn years_said(n: u8) -> String {
 }
 
 fn count(n: u8) -> String {
-    const NAMES: [&str; 11] =
-        ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+    const NAMES: [&str; 11] = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
     NAMES.get(usize::from(n)).map_or_else(|| n.to_string(), |s| (*s).to_string())
 }
 
@@ -84,7 +84,7 @@ pub fn mark_name(team: Team, mark: GoalKind) -> String {
 /// A term as he offers it, in a sentence.
 fn offered(t: Term, was: &Package, p: &Package, school: bool) -> String {
     match t {
-        Term::Salary => format!("{} a year", money_said(p.salary)),
+        Term::Salary => format!("{} a year", money_deal(p.salary)),
         Term::Years => years_said(p.years),
         Term::Buyout => format!("{} of the rest if we let you go", percent(p.buyout)),
         Term::Exit if p.exit <= 0.0 => "nothing owed if you leave".into(),
@@ -101,13 +101,44 @@ fn offered(t: Term, was: &Package, p: &Package, school: bool) -> String {
     }
 }
 
-/// A list as people say it: "a, b and c".
-pub(super) fn joined(v: &[String]) -> String {
-    match v {
-        [] => String::new(),
-        [a] => a.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+/// A term of a deal in a few words, from your side of the table: what a
+/// round moved, and what a deal carries.
+pub fn term(t: Term, p: &Package, e: Employer) -> String {
+    let school = matches!(e, Employer::HighSchool(_));
+    match t {
+        Term::Salary => format!("{} a year", money_deal(p.salary)),
+        Term::Years => years_said(p.years),
+        Term::Buyout if p.buyout <= 0.0 => "nothing owed if they let you go".into(),
+        Term::Buyout => format!("{} of the rest if they let you go", percent(p.buyout)),
+        Term::Exit if p.exit <= 0.0 => "nothing owed if you leave".into(),
+        Term::Exit => format!("{} of the rest owed if you leave", percent(p.exit)),
+        Term::Offset if p.offset => "an offset".into(),
+        Term::Offset => "no offset".into(),
+        Term::Bonuses => {
+            let most = super::price::most(Team::from_employer(e), &p.bonuses);
+            if most > 0.0 { format!("bonuses of up to {} a season", money_deal(most)) } else { "no bonuses".into() }
+        }
+        Term::Roll => {
+            p.roll.map_or("no year for a good season".into(), |n| format!("a year more for {} wins", count(n)))
+        }
+        Term::Staff if school => {
+            if p.staff > 0.0 {
+                "one more paid assistant".into()
+            } else {
+                "no new assistant".into()
+            }
+        }
+        Term::Staff if p.staff > 0.0 => format!("{} more for your staff", percent(p.staff)),
+        Term::Staff => "no new staff money".into(),
+        Term::Facility if school => if p.facility { "a push for a bond" } else { "no bond push" }.into(),
+        Term::Facility => if p.facility { "a building project" } else { "no building project" }.into(),
+        Term::Say => if p.say { "the last word on the roster" } else { "the general manager's last word" }.into(),
     }
+}
+
+/// What one deal says that another doesn't, term by term.
+pub fn changes(from: &Package, to: &Package, e: Employer) -> Vec<String> {
+    Term::ALL.into_iter().filter(|&t| to.better(t, from).abs() > 1e-6).map(|t| term(t, to, e)).collect()
 }
 
 /// Why he can't do a term, in his job's words.
@@ -123,7 +154,7 @@ fn reason(w: &World, t: Term, ask: &Package, e: Employer, role: Role, salt: u64)
         ]),
         Term::Salary if nfl => s(&[
             "I know what this league pays, and I'm not setting the market.",
-            "That's what a man gets once he has won here.",
+            "That's what you get once you've won here.",
         ]),
         Term::Salary => s(&[
             "I'd have to explain that pay to the board, and I can't.",
@@ -133,7 +164,7 @@ fn reason(w: &World, t: Term, ask: &Package, e: Employer, role: Role, salt: u64)
         Term::Years => {
             let n = years_said(ask.years);
             if nfl || assistant {
-                format!("I don't sign anyone for {n} before I've seen him work here.")
+                format!("I don't sign anyone for {n} before I've seen them work here.")
             } else {
                 format!("Nobody on the board will sign {n}. Win, and we'll add them as we go.")
             }
@@ -179,25 +210,16 @@ fn reason(w: &World, t: Term, ask: &Package, e: Employer, role: Role, salt: u64)
             "Every coach wants a building. The donors decide when.",
         ]),
         Term::Say => s(&[
-            "I hired a general manager to have the last word on the roster. That stays with him.",
-            "You coach them, he picks them. That's how I want this club run.",
+            "I hired a general manager to have the last word on the roster, and that's where it stays.",
+            "You coach them, the general manager picks them. That's how I want this club run.",
         ]),
     }
 }
 
-/// His answer, in his own words.
-#[allow(clippy::too_many_arguments)]
-pub(super) fn reply(
-    w: &World,
-    t: &Table,
-    man: &Across,
-    was: &Package,
-    next: &Package,
-    ask: &Package,
-    answer: Answer,
-    last: bool,
-    salt: u64,
-) -> String {
+/// His answer to a round, in his own words. `was` is what lay on the table
+/// before it.
+pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round, salt: u64) -> String {
+    let (ask, next, answer, last) = (&r.asked, &r.now, r.answer, r.last);
     let school = matches!(t.employer, Employer::HighSchool(_));
     let warm = man.warmth >= 13.0 && man.temper < 14.0;
     let hard = man.temper >= 14.0;
@@ -207,10 +229,8 @@ pub(super) fn reply(
     let gave_up = Term::ALL.into_iter().any(|x| ask.better(x, was) < -1e-6);
     // The biggest thing he still says no to: what you led with, else the pay.
     let refused: Vec<Term> = Term::ALL.into_iter().filter(|&x| ask.better(x, next) > 1e-6).collect();
-    let no = t
-        .rounds
-        .last()
-        .and_then(|r| r.lead)
+    let no = r
+        .lead
         .filter(|x| refused.contains(x))
         .or_else(|| refused.iter().copied().find(|x| *x != Term::Salary))
         .or_else(|| refused.first().copied());
@@ -243,7 +263,7 @@ pub(super) fn reply(
                 s(2, &["Here is what I can do.", "I looked at it again."])
             });
             let v: Vec<String> = given.iter().map(|&x| offered(x, was, next, school)).collect();
-            out.push(format!("I can do {}.", joined(&v)));
+            out.push(format!("I can do {}.", list(&v)));
             if let Some(x) = why {
                 out.push(x);
             }
@@ -282,15 +302,24 @@ pub(super) fn reply(
     }
     if last && !matches!(answer, Answer::Yes | Answer::Walked) {
         out.push(if answer == Answer::Held && t.last {
-            s(6, &["I told you. That's where I stop.", "My answer hasn't changed. It's on the table: take it or leave it."])
+            s(
+                6,
+                &[
+                    "I told you. That's where I stop.",
+                    "My answer hasn't changed. It's on the table: take it or leave it.",
+                ],
+            )
         } else if home {
             s(6, &["That's as far as I go, Coach.", "That's my last number. Think about it and tell me."])
         } else {
-            s(6, &[
-                "That's my last number.",
-                "That's all of it, Coach. I'm not coming back with another one.",
-                "Take it home, talk it over, and give me a yes or a no.",
-            ])
+            s(
+                6,
+                &[
+                    "That's my last number.",
+                    "That's all of it, Coach. I'm not coming back with another one.",
+                    "Take it home, talk it over, and give me a yes or a no.",
+                ],
+            )
         });
     }
     out.join(" ")
@@ -309,48 +338,72 @@ pub(super) fn tell(
     let honest = draw(w, 0x61, salt) < HONEST_TELL;
     let line = match answer {
         Answer::Yes => pick(w, 8, salt, &["{He} holds out {his} hand.", "{He} smiles and puts {his} hand out."]),
-        Answer::Walked => pick(w, 8, salt, &[
-            "{He} has the phone in {his} hand before you reach the door.",
-            "{He} closes the folder and stands up.",
-        ]),
-        Answer::Wild => pick(w, 8, salt, &[
-            "{He} laughs, then sees that you mean it.",
-            "{He} leans back and says nothing for a while.",
-        ]),
+        Answer::Walked => pick(
+            w,
+            8,
+            salt,
+            &["{He} has the phone in {his} hand before you reach the door.", "{He} closes the folder and stands up."],
+        ),
+        Answer::Wild => pick(
+            w,
+            8,
+            salt,
+            &["{He} laughs, then sees that you mean it.", "{He} leans back and says nothing for a while."],
+        ),
         _ if last => {
             let real = if honest { !bluff } else { bluff };
             if real {
-                pick(w, 8, salt, &[
-                    "{He} closes the folder and caps {his} pen.",
-                    "{He} holds your eye until you look away.",
-                    "{He} pushes {his} chair back and gets up.",
-                ])
+                pick(
+                    w,
+                    8,
+                    salt,
+                    &[
+                        "{He} closes the folder and caps {his} pen.",
+                        "{He} holds your eye until you look away.",
+                        "{He} pushes {his} chair back and gets up.",
+                    ],
+                )
             } else {
-                pick(w, 8, salt, &[
-                    "{He} says it a little too fast.",
-                    "{He} looks down at {his} papers when {he} says it.",
-                    "{He} says it, but {he} makes no move to get up.",
-                ])
+                pick(
+                    w,
+                    8,
+                    salt,
+                    &[
+                        "{He} says it a little too fast.",
+                        "{He} looks down at {his} papers when {he} says it.",
+                        "{He} says it, but {he} makes no move to get up.",
+                    ],
+                )
             }
         }
         _ => {
             if (left > 0.5) == honest {
-                pick(w, 8, salt, &[
-                    "{He} writes it down without stopping to think.",
-                    "{He} doesn't look at {his} notes once.",
-                    "{He} seems in no hurry to finish.",
-                ])
+                pick(
+                    w,
+                    8,
+                    salt,
+                    &[
+                        "{He} writes it down without stopping to think.",
+                        "{He} doesn't look at {his} notes once.",
+                        "{He} seems in no hurry to finish.",
+                    ],
+                )
             } else {
-                pick(w, 8, salt, &[
-                    "{He} does the sum twice before {he} says it.",
-                    "{He} takes a long look at the paper first.",
-                    "{He} steps out to make a call before {he} answers.",
-                ])
+                pick(
+                    w,
+                    8,
+                    salt,
+                    &[
+                        "{He} does the sum twice before {he} says it.",
+                        "{He} takes a long look at the paper first.",
+                        "{He} steps out to make a call before {he} answers.",
+                    ],
+                )
             }
         }
     };
-    let (upper, he, his) = if man.she { ("She", "she", "her") } else { ("He", "he", "his") };
-    line.replace("{He}", upper).replace("{he}", he).replace("{his}", his)
+    let p = man.pro();
+    line.replace("{He}", p.he_cap()).replace("{he}", p.he()).replace("{his}", p.his())
 }
 
 /// His opening line, before anyone has asked for anything.
@@ -365,7 +418,7 @@ pub fn opening(w: &World, t: &Table, man: &Across) -> String {
         ]),
         Why::Job if t.role != Role::HeadCoach => s(&[
             "I want you on my staff. This is what they let me offer you.",
-            "You're the man I want in that room. Here's the deal I can get you.",
+            "You're the one I want in that room. Here's the deal I can get you.",
         ]),
         Why::Job if man.tight >= 13.0 => s(&[
             "It's a fair offer. I think you'll find it's a fair offer.",
@@ -386,7 +439,9 @@ pub fn opening(w: &World, t: &Table, man: &Across) -> String {
             "All right, let's talk about it. Here's what I have in mind.",
         ]),
         Why::Tag => "You want more than I put in front of you. All right, tell me what it takes.".into(),
-        Why::Offer(team) => format!("So {team} called. I'm glad you came to me first. This is what I can do to keep you."),
+        Why::Offer(team) => {
+            format!("So {team} called. I'm glad you came to me first. This is what I can do to keep you.")
+        }
     }
 }
 
@@ -411,16 +466,16 @@ pub fn low(t: Term, now: &Package, usual: &Package) -> Option<String> {
 /// $5.6 million a year, 80% guaranteed".
 pub fn line(p: &Package, e: Employer) -> String {
     if matches!(e, Employer::HighSchool(_)) {
-        let mut v = vec![format!("{} a year on the district's scale", money_said(p.salary))];
+        let mut v = vec![format!("{} a year on the district's scale", money_deal(p.salary))];
         if p.staff > 0.0 {
             v.push("one more paid assistant".into());
         }
         if p.facility {
             v.push("a push for a bond".into());
         }
-        return joined(&v);
+        return list(&v);
     }
-    let mut v = vec![format!("{} at {} a year", years_said(p.years), money_said(p.salary))];
+    let mut v = vec![format!("{} at {} a year", years_said(p.years), money_deal(p.salary))];
     if p.buyout > 0.0 {
         v.push(format!("{} of the rest owed if they let you go", percent(p.buyout)));
     }
@@ -433,5 +488,5 @@ pub fn line(p: &Package, e: Employer) -> String {
     if p.say {
         v.push("the last word on the roster".into());
     }
-    joined(&v)
+    list(&v)
 }

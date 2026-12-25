@@ -11,7 +11,7 @@
 
 use super::price::Price;
 use super::talk::{self, ROUNDS};
-use super::{Package, Term, Which, draw, longest, open_terms, table};
+use super::{Package, Term, Which, across, draw, longest, open_terms, table};
 use crate::calendar::Date;
 use crate::world::World;
 use crate::world::coach::Employer;
@@ -58,25 +58,54 @@ pub(super) struct Reader {
     pub name: Option<String>,
 }
 
-fn yours(w: &World) -> Option<&crate::world::pro::market::Agent> {
+/// The agent who works for you, if you have one.
+pub fn working(w: &World) -> Option<&crate::world::pro::market::Agent> {
     let a = w.career.as_ref()?.deal.agent?;
     w.market.agents.get(a.agent)
+}
+
+/// Who puts your name about when you'd rather not do it yourself: your
+/// agent, or a friend in the business while you have none.
+pub(crate) fn go_between(w: &World) -> &'static str {
+    if working(w).is_some() { "your agent" } else { "a friend in the business" }
+}
+
+/// The agent who works for you, for the page: what a candidate shows, and
+/// since when.
+pub fn yours(w: &World) -> Option<(Candidate, Date)> {
+    let a = w.career.as_ref()?.deal.agent?;
+    let old = crate::world::folk::network::your_old_agent(w) == Some(a.agent);
+    w.market.agents.get(a.agent).map(|x| (card(a.agent, x, old), a.since))
+}
+
+fn card(agent: usize, x: &crate::world::pro::market::Agent, old: bool) -> Candidate {
+    Candidate {
+        agent,
+        name: x.name.clone(),
+        agency: x.agency.clone(),
+        size: x.size,
+        she: x.she,
+        clients: x.clients,
+        known: known(x.skill),
+        old,
+        no: None,
+    }
 }
 
 /// How well the talking is done for you, 1-20: your own bargaining, or your
 /// agent's when he does it.
 pub(super) fn skill(w: &World, by_agent: bool) -> f64 {
     let own = nfl::negotiating(w);
-    match yours(w).filter(|_| by_agent) {
+    match working(w).filter(|_| by_agent) {
         Some(a) => a.skill,
         // With him beside you, you ask better than alone.
-        None => yours(w).map_or(own, |a| own.max(0.5 * (own + a.skill))),
+        None => working(w).map_or(own, |a| own.max(0.5 * (own + a.skill))),
     }
 }
 
 pub(super) fn reader(w: &World) -> Reader {
     let own = nfl::negotiating(w);
-    match yours(w).filter(|a| a.skill > own) {
+    match working(w).filter(|a| a.skill > own) {
         Some(a) => Reader { skill: a.skill, lean: 0.6 * (1.0 - a.honesty), name: Some(a.name.clone()) },
         None => Reader { skill: own, lean: 0.0, name: None },
     }
@@ -98,9 +127,9 @@ pub fn works_for_you(w: &World) -> bool {
     match super::your_job(w) {
         Some((_, Employer::HighSchool(_), _)) => {
             // One with a college or a club on the phone is worth a call.
-            w.career.as_ref().is_some_and(|c| {
-                c.market.offers.iter().any(|o| !matches!(o.employer, Employer::HighSchool(_)))
-            })
+            w.career
+                .as_ref()
+                .is_some_and(|c| c.market.offers.iter().any(|o| !matches!(o.employer, Employer::HighSchool(_))))
         }
         _ => true,
     }
@@ -145,16 +174,9 @@ pub fn candidates(w: &World) -> Vec<Candidate> {
                 _ => 0.0,
             };
             Candidate {
-                agent: a,
-                name: x.name.clone(),
-                agency: x.agency.clone(),
-                size: x.size,
-                she: x.she,
-                clients: x.clients,
-                known: known(x.skill),
-                old: was,
                 no: (!was && name < asks)
                     .then(|| "Takes only coaches with a bigger name than yours for now.".to_string()),
+                ..card(a, x, was)
             }
         })
         .collect()
@@ -173,7 +195,7 @@ pub fn hire(w: &mut World, agent: usize) -> Result<String, String> {
 }
 
 pub fn drop(w: &mut World) -> Result<String, String> {
-    let name = yours(w).map(|a| a.name.clone()).ok_or("You have no agent.")?;
+    let name = working(w).map(|a| a.name.clone()).ok_or("You have no agent.")?;
     if let Some(c) = w.career.as_mut() {
         c.deal.agent = None;
     }
@@ -207,7 +229,7 @@ fn his_ask(w: &World, t: &super::Table) -> Package {
 /// it inside what he thinks the man will hear, and stops when he believes
 /// there's nothing left, or when he wants to be done.
 pub fn finish(w: &mut World, which: Which) -> Result<String, String> {
-    let a = yours(w).cloned().ok_or("You have no agent. Hire one, or do the talking yourself.")?;
+    let a = working(w).cloned().ok_or("You have no agent. Hire one, or do the talking yourself.")?;
     let t = table(w, which).ok_or("That offer is gone.")?;
     if !talk::can_ask(w, &t) {
         return Err("There is nothing left to talk about. Sign it, or leave it.".into());
@@ -238,14 +260,15 @@ pub fn finish(w: &mut World, which: Which) -> Result<String, String> {
         }
     }
     let Some(t) = table(w, which) else {
-        return Ok(format!("{} pushed once too often. They called the next man.", a.name));
+        return Ok(format!("{} pushed once too often. They called the next name on their list.", a.name));
     };
+    let who = across(w, t.employer, t.role).pro();
     if t.rounds.len() == n0 {
-        return Ok(format!("{}: \"I'd leave it there. He means it, and it's a fair deal.\"", a.name));
+        return Ok(format!("{}: \"I'd leave it there. {} means it, and it's a fair deal.\"", a.name, who.he_cap()));
     }
     let better = price.cost(&t.now) - price.cost(&start);
     Ok(if better <= 0.0 {
-        format!("{} got nothing more out of him. It's yours to sign or to leave.", a.name)
+        format!("{} got nothing more out of {}. It's yours to sign or to leave.", a.name, who.him())
     } else {
         format!("{} got you to {}. It's yours to sign.", a.name, super::words::line(&t.now, t.employer))
     })

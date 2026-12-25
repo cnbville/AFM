@@ -142,6 +142,7 @@ pub const ABOUT_PLAYER: u8 = 0;
 pub const ABOUT_COACH: u8 = 1;
 pub const ABOUT_TEAM: u8 = 2;
 pub const ABOUT_GAME: u8 = 3;
+pub const ABOUT_DEAL: u8 = afm_engine::world::yours::ABOUT_DEAL;
 
 /// A team as one number (for `about`).
 pub fn team_code(t: TeamRef) -> u32 {

@@ -2652,8 +2652,12 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // Each one weighs the offer his own way (11.13).
     let mut price = None;
     for (rank, &(c, _)) in scored.iter().take(20).enumerate() {
-        // You are their pick: the job waits for your answer.
+        // You are their pick: the job waits for your answer, unless getting
+        // you out of your deal leaves too little for your pay.
         if Some(c) == me {
+            if market::too_dear(w, o.employer, o.role, rank) {
+                continue;
+            }
             market::offer(w, o.employer, o.role, o.prestige, rank);
             return;
         }

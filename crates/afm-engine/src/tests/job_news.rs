@@ -11,6 +11,7 @@ use crate::world::data::Division;
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::boss_moments as moments;
 use crate::world::folk::{Team, scene};
+use crate::world::front_office::your_deal::{self, Which, Why, talk};
 use crate::world::front_office::{market, parting};
 use crate::world::seat::Job;
 use crate::world::staff::{deals, interim, leave, roads};
@@ -76,8 +77,8 @@ fn offered(keep: f64) -> (World, usize, u32) {
     (w, c, id)
 }
 
-/// The offer stops the clock and has three answers: sign, ask for more
-/// once, or turn it down.
+/// The offer stops the clock and has three answers: sign, talk terms, or
+/// turn it down. The tag stays on until you sign.
 #[test]
 fn the_interim_answers_his_offer() {
     let (mut w, c, id) = offered(0.8);
@@ -88,25 +89,38 @@ fn the_interim_answers_his_offer() {
     let asks: Vec<bool> = s.picks.iter().map(|p| scene::asks_first(&s, p)).collect();
     assert_eq!(asks, [true, false, true], "a typed yes or no is asked back first");
     let s = scene::answer(&mut w, id, 96).unwrap();
-    assert!(!s.done && s.picks.iter().all(|p| p.code != 96), "you ask once");
-    let better = moments::offer(&w).unwrap().0;
-    assert!(better.salary > first.salary && better.through == first.through + 1);
-    let s = scene::answer(&mut w, id, 95).unwrap();
-    assert!(s.done && !interim::is_interim(&w, c));
-    assert_eq!(w.coaches[c].contract.unwrap().through, better.through);
+    assert!(s.done && interim::is_interim(&w, c), "the whole deal is on your table, the tag still on");
+    let t = your_deal::table(&w, Which::Home).unwrap();
+    assert!(t.why == Why::Tag && t.now.salary >= first.salary.floor(), "{t:?}");
+    let raised = |w: &mut World| {
+        let mut ask = your_deal::table(w, Which::Home).unwrap().now;
+        ask.salary *= 1.1;
+        talk::step(w, Which::Home, &ask, None, false).unwrap().now.salary / first.salary
+    };
+    let sure = raised(&mut w);
+    assert!(sure > 1.02, "he was sure of you, so there is more in it: {sure}");
+    your_deal::sign(&mut w, Which::Home).unwrap();
+    assert!(!interim::is_interim(&w, c));
+    assert!(w.coaches[c].contract.unwrap().salary > first.salary);
     assert!(w.news.iter().any(|n| n.text.contains("removes the interim tag")));
 
-    // A close call gets the same offer again; turned down, you're out.
+    // A close call has hardly anything more in it; left unsigned, you're out.
     let (mut w, c, id) = offered(0.4);
-    let first = moments::offer(&w).unwrap().0;
     scene::open(&mut w, id).unwrap();
     scene::answer(&mut w, id, 96).unwrap();
-    assert_eq!(moments::offer(&w).unwrap().0.salary, first.salary);
-    scene::answer(&mut w, id, 97).unwrap();
+    let close = raised(&mut w);
+    assert!(close < 1.02 && close < sure, "{close} against {sure}");
+    your_deal::leave(&mut w, Which::Home).unwrap();
     assert!(w.coaches[c].job.is_none() && moments::offer(&w).is_none());
     assert_eq!(w.coaches[c].history.last().unwrap().ended, roads::DECLINED);
 
-    // Skipped: your agent signs it as it stands, and a letter says so.
+    // Turned down at once, the same.
+    let (mut w, c, id) = offered(0.4);
+    scene::open(&mut w, id).unwrap();
+    scene::answer(&mut w, id, 97).unwrap();
+    assert!(w.coaches[c].job.is_none() && moments::offer(&w).is_none());
+
+    // Skipped: it is signed as it stands, and a letter says so.
     let (mut w, c, id) = offered(0.8);
     let first = moments::offer(&w).unwrap().0;
     scene::hand(&mut w, id).unwrap();
@@ -242,7 +256,7 @@ fn an_offer(w: &mut World, p: usize, r: Role) {
     if let Some(h) = crate::world::staff::holder(w, e, r) {
         leave(w, h, "fired");
     }
-    market::offer(w, e, r, 0.5);
+    market::offer(w, e, r, 0.5, 0);
 }
 
 /// An offer is off your table the morning after its last day.

@@ -10,9 +10,9 @@
 //! Sizes are proposed, not confirmed.
 
 use super::price;
-use super::{Bonus, Mine, Package, Term, longest, open_terms, words, your_job};
+use super::{Bonus, Mine, Package, longest, words, your_job};
 use crate::calendar::{Date, Weekday};
-use crate::numbers::money_said;
+use crate::numbers::money_deal;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::boss::{self, AskKind, GoalKind};
@@ -27,6 +27,9 @@ const PROJECT_DAYS: i32 = 365;
 const DEALS_KEPT: usize = 12;
 /// The days after his review in which the team's grades are read.
 const GRADES_DAYS: i32 = 7;
+/// Where a job's usual deal runs this many seasons, the last one of yours
+/// makes people ask whether you're staying.
+const LONG_DEAL: i32 = 3;
 
 /// A bonus paid.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -101,7 +104,7 @@ impl Live {
 
 /// A deal starts: what it carries beside the pay is done today or put on
 /// the calendar.
-pub(crate) fn start(w: &mut World, e: Employer, role: Role, package: Package, through: i32, first: i32) {
+pub(crate) fn start(w: &mut World, e: Employer, role: Role, package: Package, first: i32) {
     let today = w.today;
     let team = Team::from_employer(e);
     let old = w.career.as_mut().and_then(|c| c.deal.live.take());
@@ -151,7 +154,6 @@ pub(crate) fn start(w: &mut World, e: Employer, role: Role, package: Package, th
     if promised {
         project_day(w, today);
     }
-    let _ = through;
 }
 
 /// A deal goes behind you.
@@ -175,23 +177,27 @@ fn end(w: &mut World, l: Live) {
     }
 }
 
+/// The deal you work under: the one you signed, or the job's usual one
+/// while there is none beside the contract yet (a career's first day, or one
+/// from before you could talk terms).
+pub fn of(w: &World) -> Option<Live> {
+    let (me, e, role) = your_job(w)?;
+    let live = w.career.as_ref()?.deal.live.as_ref().filter(|l| l.employer == e && l.role == role);
+    Some(live.cloned().unwrap_or_else(|| usual_live(w, me, e, role)))
+}
+
 /// The deal you work under as a package: its years are what is left of it
 /// after the season `base`.
-pub(crate) fn current(w: &World, base: i32) -> Option<Package> {
-    let (me, e, role) = your_job(w)?;
-    let k = w.coaches[me].contract?;
-    let live = w.career.as_ref()?.deal.live.as_ref().filter(|l| l.employer == e && l.role == role);
+pub fn current(w: &World, base: i32) -> Option<Package> {
+    let k = w.coaches[your_job(w)?.0].contract?;
+    let live = of(w)?.package;
     Some(Package {
         salary: k.salary,
         years: (k.through - base).clamp(0, 20) as u8,
         buyout: k.buyout_share,
         exit: k.exit_share,
         offset: k.offset,
-        bonuses: live.map_or_else(Vec::new, |l| l.package.bonuses.clone()),
-        roll: live.and_then(|l| l.package.roll),
-        staff: live.map_or(0.0, |l| l.package.staff),
-        facility: live.is_some_and(|l| l.package.facility),
-        say: live.is_some_and(|l| l.package.say),
+        ..live
     })
 }
 
@@ -265,8 +271,8 @@ pub(crate) fn reached(w: &World, team: Team, mark: GoalKind, season: i32) -> boo
         GoalKind::Wins(n) => standing::record(w, team, season).0 >= u32::from(n),
         m => {
             // Read at his review, on the roster the season was played with.
-            let judged = standing::review_day(w, team, season)
-                .is_some_and(|r| (0..=GRADES_DAYS).contains(&r.days_to(w.today)));
+            let judged =
+                standing::review_day(w, team, season).is_some_and(|r| (0..=GRADES_DAYS).contains(&r.days_to(w.today)));
             judged && standing::of(w, team, m, season).pass
         }
     }
@@ -329,17 +335,17 @@ fn settle(w: &mut World, season: i32) {
             }
         }
         deals::bonus_paid(w, e, sum);
-        let what = words::joined(&names);
-        market::note(w, format!("Bonus: {} for {what}.", money_said(sum)));
+        let what = crate::text::list(&names);
+        market::note(w, format!("Bonus: {} for {what}.", money_deal(sum)));
         let year = live.paid_in(season) + sum;
         let n = News::new(
             w,
             format!("job:bonus:{season}:{}", today.0),
             Group::Job,
-            format!("Your deal pays you {} for {what}", money_said(sum)),
+            format!("Your deal pays you {} for {what}", money_deal(sum)),
         )
         .note(if year > sum + 1.0 {
-            format!("The {season} season has paid you {} in bonuses.", money_said(year))
+            format!("The {season} season has paid you {} in bonuses.", money_deal(year))
         } else {
             "It goes out with this month's pay.".to_string()
         });
@@ -420,10 +426,11 @@ fn project_day(w: &mut World, d: Date) {
         k.exit_share = 0.0;
         deals::write(w, me, k);
     }
+    let who = super::across(w, live.employer, live.role).pro().he_cap();
     let note = if owed {
-        "He had a year to start it. By your deal you owe nothing now if you leave."
+        format!("{who} had a year to start it. By your deal you owe nothing now if you leave.")
     } else {
-        "He had a year to start it, and he didn't."
+        format!("{who} had a year to start it, and it never came.")
     };
     market::note(w, "The project in your deal never started.".into());
     let n = News::new(w, format!("job:project:{}", live.signed.0), Group::Job, "The project in your deal never came")
@@ -462,7 +469,8 @@ pub fn bonus_season(w: &World, live: &Live) -> i32 {
     let next = boss::goal_season(w, team);
     let last = next - 1;
     let since = your_job(w).and_then(|(me, _, _)| w.coaches[me].job).map_or(next, |j| j.first_season());
-    let over = standing::reached(w, team, last).1 && standing::review_day(w, team, last).is_none_or(|r| w.today > r.add(30));
+    let over =
+        standing::reached(w, team, last).1 && standing::review_day(w, team, last).is_none_or(|r| w.today > r.add(30));
     if last >= since && !over { last } else { next }
 }
 
@@ -499,13 +507,15 @@ pub fn status(w: &World, live: &Live, season: i32) -> Vec<Status> {
         .collect()
 }
 
-/// Whether your deal is a year from its end or less, and yours to redo:
-/// the read of a coach whose deal is running out (`home::running_out`).
-pub(crate) fn seasons_left(w: &World) -> Option<i32> {
-    let (me, e, role) = your_job(w)?;
-    if !open_terms(w, e, role).contains(&Term::Years) || interim::is_interim(w, me) {
-        return None;
-    }
-    let k = w.coaches[me].contract?;
-    Some(k.through - boss::goal_season(w, Team::from_employer(e)) + 1)
+/// Whether coach `c` is you, a head coach in the last season of his deal
+/// with nothing signed after it, at a job whose deals run for years: the
+/// lame duck recruits, players and families read your years left as (people
+/// topic 14: "an extension is also a message"). An AI head coach's boss
+/// signs or lets go of his man before it comes to that
+/// (`staff::college_review`, `pay::nfl_kept`).
+pub fn last_season(w: &World, c: usize) -> bool {
+    let Some((me, e, Role::HeadCoach)) = your_job(w).filter(|j| j.0 == c) else { return false };
+    deals::length(w, me, e, Role::HeadCoach) >= LONG_DEAL
+        && !interim::is_interim(w, me)
+        && w.coaches[me].contract.is_some_and(|k| k.through <= w.year)
 }

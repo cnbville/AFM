@@ -290,9 +290,9 @@ screens.market = async () => {
   const i = x.interest;
   const offers = x.offers.map((o) => `<div class="fs-offer">
       <div class="fs-who">${mark(o.team, 40)}<div><b>${esc(o.role)}, ${teamLink(o.team)}</b><small>${esc(o.line)} · offered ${esc(o.made)} · answer by ${esc(o.until)}</small></div></div>
-      <div class="st-tiles"><div><b>${money(o.pay)}</b><small>a year</small></div><div><b>${o.years}</b><small>year${o.years === 1 ? "" : "s"}</small></div></div>
+      ${ydOffer(o)}
       <p>${esc(o.why)}</p>${o.starts ? `<p>You'd finish the school year first and start on ${esc(o.starts)}.</p>` : ""}<p class="sub">${esc(o.family)}</p>${(o.cases || []).length ? `<p><b>Rules cases you'd take over.</b> ${o.cases.map(esc).join(" ")}</p>` : ""}
-      <div class="st-actions"><button class="st-btn primary" data-fs="accept" data-k="${o.k}">Take the job</button><button class="st-btn glass" data-fs="decline" data-k="${o.k}">Turn it down</button>${screens.jobpick ? linkTo("jobpick", { index: o.k }, "What you'd walk into", "st-btn glass") : ""}</div>
+      <div class="st-actions"><button class="st-btn primary" data-fs="accept" data-k="${o.k}">Take the job</button>${o.deal && o.deal.talks && !o.deal.agreed ? linkTo("yourdeal", { team: o.team.ref }, "Talk terms", "st-btn glass") : ""}<button class="st-btn glass" data-fs="decline" data-k="${o.k}">Turn it down</button>${screens.jobpick ? linkTo("jobpick", { index: o.k }, "What you'd walk into", "st-btn glass") : ""}${x.job && o.deal && !o.deal.shop ? `<button class="st-btn glass" data-act="ydshop" data-k="${o.k}">Take it to your boss</button>` : ""}</div>${x.job && o.deal && o.deal.shop ? `<small class="sub">${esc(o.deal.shop)}</small>` : ""}
     </div>`).join("");
   const q = f.q.trim().toLowerCase();
   let open = x.openings.filter((o) => (f.show === "all" || o.fits || o.applied) && (!q || `${o.team.name} ${o.line} ${o.role}`.toLowerCase().includes(q)));
@@ -317,7 +317,7 @@ screens.market = async () => {
     ${offers ? `<div class="panel warm"><h2>Offers <small>the job waits for your answer; turn it down and it goes to the next name</small></h2><div class="fs-offers">${offers}</div></div>` : ""}
     ${x.roads && x.roads.on !== "retired" ? roadsPanel(x.roads) : ""}
     <div class="fs-row">
-      <div class="panel"><h2>What you'd take <small>where your agent puts your name</small></h2>
+      <div class="panel"><h2>What you'd take <small>the jobs your name goes in for</small></h2>
         ${job ? chk("listening", "Take calls about other jobs while I have one") : ""}
         <div class="fs-checks">${chk("college_head", "College head coach")}${chk("coordinator", "Coordinator")}${chk("position", "College position coach")}${chk("nfl", "NFL")}${chk("other", "Other leagues (CFL, UFL, arena)")}${chk("hs_head", "High school head coach")}</div>
         <div class="fs-states"><span class="st-label">Colleges</span>${stSwitch('aria-label="Colleges"', [[0, "Any division"], [1, "FCS and up"], [2, "FBS only"]], i.college_floor || 0, { fs: "floor" })}</div>

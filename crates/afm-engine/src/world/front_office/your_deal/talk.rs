@@ -35,8 +35,9 @@ const WHOLE: [f64; 4] = [0.6, 0.75, 0.9, 1.0];
 const WILD: f64 = 1.25;
 /// This close to his limit he says it's his last number.
 const NEAR: f64 = 0.985;
-/// What a round of a called bluff still brings.
-const CALLED: f64 = 0.5;
+/// A bluff you call costs him: the round brings this much of what it would
+/// have.
+const CALLED: f64 = 1.5;
 /// How often a man with no honesty at all calls a number his last that
 /// isn't, a round.
 const BLUFF: f64 = 0.6;
@@ -103,9 +104,10 @@ pub fn clean(w: &World, t: &Table, ask: &Package) -> Package {
     p
 }
 
-/// Whether a term can be given in part.
-fn splits(t: Term) -> bool {
-    !matches!(t, Term::Offset | Term::Facility | Term::Say)
+/// Whether a term can be given in part. At a high school the staff's money
+/// is one stipend: a man or none.
+fn splits(t: Term, school: bool) -> bool {
+    !matches!(t, Term::Offset | Term::Facility | Term::Say) && !(school && t == Term::Staff)
 }
 
 /// As much of one term as fits under `target`, in the steps people talk in.
@@ -169,14 +171,14 @@ fn part(p: &Price, out: &Package, ask: &Package, t: Term, target: f64) -> Option
 
 /// His counter: from what lies on the table, less what you gave up, as far
 /// towards your ask as `target` goes. One thing he can't split may take him
-/// as far as `whole`.
+/// as far as `whole`. At a high school (`school`) the pay isn't his to give.
 fn counter(
     p: &Price,
     now: &Package,
     ask: &Package,
     lead: Option<Term>,
     (target, whole): (f64, f64),
-    pay_open: bool,
+    school: bool,
 ) -> Package {
     let mut out = now.clone();
     for t in Term::ALL {
@@ -200,12 +202,12 @@ fn counter(
         let mut q = out.clone();
         q.take(t, ask);
         let c = p.cost(&q);
-        let stretch = !splits(t) && !stretched && c <= whole;
+        let stretch = !splits(t, school) && !stretched && c <= whole;
         if c <= target || stretch {
             stretched |= c > target;
             out = q;
             gave = true;
-        } else if splits(t)
+        } else if splits(t, school)
             && let Some(q) = part(p, &out, ask, t, target)
         {
             out = q;
@@ -214,7 +216,7 @@ fn counter(
     }
     // What he can't do he makes up for on the pay, where there is a pay to
     // talk about.
-    if !gave && pay_open && !wanted(Term::Salary) {
+    if !gave && !school && !wanted(Term::Salary) {
         let mut more = out.clone();
         more.salary = out.salary * 1.05;
         if let Some(q) = part(p, &out, &more, Term::Salary, target) {
@@ -226,13 +228,7 @@ fn counter(
 
 /// One round. You (or your agent) put up `ask`, with the term that matters
 /// most to you first in `lead`.
-pub(crate) fn step(
-    w: &mut World,
-    which: Which,
-    ask: &Package,
-    lead: Option<Term>,
-    by_agent: bool,
-) -> Result<Round, String> {
+pub fn step(w: &mut World, which: Which, ask: &Package, lead: Option<Term>, by_agent: bool) -> Result<Round, String> {
     let mut t = table(w, which).ok_or("That offer is gone.")?;
     if t.until < w.today {
         return Err("That offer has run out.".into());
@@ -279,8 +275,8 @@ pub(crate) fn step(
         if want <= target * (1.0 + haggle::CLOSE) && want <= top {
             next = ask.clone();
         } else {
-            let pay_open = open_terms(w, t.employer, t.role).contains(&Term::Salary);
-            next = counter(&price, &was, &ask, lead, (target, whole), pay_open);
+            let school = matches!(t.employer, Employer::HighSchool(_));
+            next = counter(&price, &was, &ask, lead, (target, whole), school);
         }
         if next == ask {
             Answer::Yes
@@ -307,8 +303,8 @@ pub(crate) fn step(
         w.folk.mine.nudge(man.key, if pushed { PUSH_COST } else { WILD_COST });
     }
     let salt = id(&t) ^ (n as u64) << 56;
-    let round = Round {
-        said: words::reply(w, &t, &man, &was, &next, &ask, answer, last, salt),
+    let mut round = Round {
+        said: String::new(),
         tell: words::tell(w, &man, price_left(&price, &t, &next), answer, (last, bluff), salt),
         asked: ask.clone(),
         now: next.clone(),
@@ -317,6 +313,7 @@ pub(crate) fn step(
         last,
         agent: by_agent,
     };
+    round.said = words::reply(w, &t, &man, &was, &round, salt);
     t.now = next;
     t.asked = Some(ask);
     t.last = last;
@@ -356,7 +353,7 @@ pub fn read(w: &World, t: &Table) -> Option<Read> {
         return None;
     }
     let man = across(w, t.employer, t.role);
-    let him = if man.she { "she" } else { "he" };
+    let him = man.pro().he();
     let r = agent::reader(w);
     let n = t.rounds.len() as u64;
     let at = id(t) ^ n << 56 ^ u64::from(r.name.is_some()) << 55;
@@ -368,7 +365,11 @@ pub fn read(w: &World, t: &Table) -> Option<Read> {
         // An agent who wants the deal done says the man means it.
         let real = (if right { !t.bluff } else { t.bluff }) || draw(w, 0x42, at) < r.lean;
         let sure = sureness(p > 0.75, p > 0.6);
-        let text = if real { format!("{him} means it: that's all there is") } else { format!("{him} has more, whatever {him} says") };
+        let text = if real {
+            format!("{him} means it: that's all there is")
+        } else {
+            format!("{him} has more, whatever {him} says")
+        };
         return Some(Read { text: crate::text::upper_first(&text) + ".", sure, agent: r.name, done: real });
     }
     let p = Price::of(w, t.employer, t.role);
@@ -413,4 +414,3 @@ pub fn can_ask(w: &World, t: &Table) -> bool {
         && t.rounds.len() < ROUNDS + PATIENCE
         && !open_terms(w, t.employer, t.role).is_empty()
 }
-

@@ -627,6 +627,33 @@ pub fn family_words(w: &World, e: Employer) -> String {
     }
 }
 
+/// The least of a job's pay line a search still offers you once your exit
+/// money is on its books. Proposed, not confirmed.
+const WORTH_OFFERING: f64 = 0.6;
+
+/// Whether getting you out of your deal costs a college or a club so much
+/// that there is no pay left worth offering (`staff::deals::moving_cost`):
+/// it calls the next name, and you hear why.
+pub(crate) fn too_dear(w: &mut World, e: Employer, r: Role, rank: usize) -> bool {
+    let Some(c) = me(w) else { return false };
+    let out = super::super::staff::deals::exit_for(w, c, e, r);
+    if out <= 0.0
+        || super::super::staff::pay::offer(w, c, e, r, rank) >= WORTH_OFFERING * super::super::staff::pay_for(w, e, r)
+    {
+        return false;
+    }
+    let name = employer_name(w, e);
+    log(
+        w,
+        format!(
+            "{name} wanted you as {}, but getting you out of your deal costs {}: they called the next name.",
+            crate::text::with_article(&crate::text::lower(&role_title(r))),
+            crate::numbers::money_said(out)
+        ),
+    );
+    true
+}
+
 /// You are the search's pick, at this place on its list (0 its first name):
 /// the job waits for your answer (three days, five for a high school, whose
 /// board meets weekly), and its whole deal lies on a table you can talk

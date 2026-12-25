@@ -1373,7 +1373,11 @@ fn reward_picks(w: &World, s: &mut Scene, team: Team) {
     let you = w.career.as_ref().map(|c| c.coach);
     let deal = you.is_some_and(|c| w.coaches[c].contract.is_some() && !crate::world::staff::interim::is_interim(w, c));
     for (k, label, hint) in [
-        (AskKind::Extension, "A new deal for me", "He puts two more years and a raise on the table, and you talk out the rest."),
+        (
+            AskKind::Extension,
+            "A new deal for me",
+            "He puts two more years and a raise on the table, and you talk out the rest.",
+        ),
         (AskKind::StaffMoney, "More money for my staff", "Ten percent more for the staff pool, for good."),
         (AskKind::Facility, "Build something", "A yes to a project, where nothing is under way."),
         (AskKind::RecruitingMoney, "Put my staff on the road", "Ten percent more for travel and visits."),
