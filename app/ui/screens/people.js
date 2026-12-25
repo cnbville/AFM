@@ -38,6 +38,13 @@ const ppHours = (h) => (h == null ? "" : `${Math.round(h * 10) / 10} h`);
 // Where a promise stands, as a tag (sanity check J5): behind, owed and
 // broken in the live colour, kept in gold, waiting, paused and closed quiet.
 const PP_WORD_CLS = { behind: "due", owed: "due", broken: "due", kept: "gold", on_track: "", missed: "", paused: "soft", waiting: "soft", closed: "soft" };
+// Out of a closed talk: your people, or the job market while you have no
+// team (People needs one).
+function ppBack() {
+  const people = S.status && S.status.mine;
+  return `<button type="button" class="st-btn small glass" data-nav="${people ? "people" : "home"}">${people ? "Back to People" : "Back to the job market"}</button>`;
+}
+
 function ppWordTag(p) {
   const s = p.state || (p.quiet ? "closed" : p.kept === true ? "kept" : p.kept === false ? "broken" : "waiting");
   return `<span class="tag ${PP_WORD_CLS[s] ?? "soft"}">${esc(p.stateName || ppCap(s.replace("_", " ")))}</span>`;
@@ -351,7 +358,7 @@ screens.people_scene = async (a) => {
   }).join("");
   const docs = s.docs.map((d) => `<section class="pp-doc"><h3>${esc(d.title)}</h3>${d.note ? `<p class="muted small">${rich(d.note)}</p>` : ""}${stTable("", `<tr>${d.cols.map((c, i) => `<th class="${i === 0 || i === d.cols.length - 1 ? "l" : "l"}">${esc(c)}</th>`).join("")}</tr>`, `${d.rows.map((r) => `<tr>${r.cells.map((c) => `<td class="l wrap">${rich(c)}</td>`).join("")}</tr>`).join("")}`)}</section>`).join("");
   const outcome = s.done
-    ? `<section class="pp-end"><div class="st-label">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("")}<div class="pp-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button class="st-btn small glass" data-nav="people">Back to People</button></div></section>`
+    ? `<section class="pp-end"><div class="st-label">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("")}<div class="pp-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}${ppBack()}</div></section>`
     : "";
   // Your moves.
   let moves = "";

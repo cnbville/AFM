@@ -374,7 +374,7 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         .gives(&["Any more money or years you could have asked for."])
         .gets(&["The job for good, or your no to it."])
         .hold("Your answer", "Sign, ask for more once, or turn it down."),
-        Kind::BossMeeting if farewell::ours(s) => skip("Don't go", "You don't go. The letter says why you're out.")
+        Kind::BossMeeting if farewell::ours(s) => skip("Don't go", "The letter is all you hear from him.")
             .gets(&["The reasons to your face.", "A chance to tell your players yourself, and to ask for a good word."])
             .hold("The last word", "What you ask for on the way out."),
         Kind::BossFirst | Kind::BossMeeting => {

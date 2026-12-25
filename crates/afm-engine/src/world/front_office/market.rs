@@ -1361,8 +1361,10 @@ fn know(w: &mut World, k: Known) {
 /// today and the men who left while you were there (sizes as at a career's
 /// start, `people_you_know`).
 fn worked_with(w: &mut World, j: crate::world::coach::Job) {
-    let first = j.first_season();
-    for k in beside(w, j.employer, j.role, first, w.year.max(first)) {
+    // The seasons your record there covers: let go before the first, nobody
+    // had one with you.
+    let Some(to) = me(w).and_then(|c| w.coaches[c].history.last()).map(|s| s.to) else { return };
+    for k in beside(w, j.employer, j.role, j.first_season(), to) {
         know(w, k);
     }
 }

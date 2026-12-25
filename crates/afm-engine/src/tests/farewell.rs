@@ -91,6 +91,8 @@ fn what_he_says_about_you_reaches_the_searches() {
 
 #[test]
 fn the_staff_you_leave_know_you() {
+    // Let go before a season together, nobody does.
+    assert!(fired("college").career.unwrap().known.iter().all(|k| !k.mate));
     let mut w = seat("college");
     let c = me(&w);
     let Some(Team::College(p)) = Team::seat(&w) else { panic!("a college seat") };
@@ -143,6 +145,9 @@ fn the_firing_is_a_big_moment_not_something_you_missed() {
 fn out_of_work_the_days_ahead_are_your_job_hunt() {
     let mut w = fired("college");
     assert!(market::hunt_days(&w).is_empty());
+    // The old job's meetings are off the calendar with it.
+    let meetings: Vec<&str> = w.calendar.all().filter(|e| e.rule == scene::CAL_RULE).map(|e| e.text.as_str()).collect();
+    assert_eq!(meetings, ["Meeting: Why you're out, face to face"]);
     // No team, no team's days: signing day and the portal stop nobody.
     for k in 1..400 {
         let d = w.today.add(k);

@@ -641,7 +641,7 @@ fn road(c: &Ctx) -> Vec<Value> {
 }
 
 fn expectation(c: &Ctx) -> Option<String> {
-    crate::setup::expectation(c.w, c.me)
+    Some(super::mail::expectation(c.w, c.me)).filter(|x| !x.is_empty())
 }
 
 /// The rival line under what's asked of you: the series at college and high
@@ -1094,7 +1094,12 @@ fn marks(c: &Ctx) -> Vec<Mark> {
                 "A conference title",
                 match conf.last() {
                     Some(s) => format!("The last came in {} under {}.", s.year, c.coach_name(s.coach)),
-                    None => format!("None in {} years. {} coaches tried.", prev.len(), word(coaches)),
+                    None => format!(
+                        "None in {} years. {} coach{} tried.",
+                        prev.len(),
+                        word(coaches),
+                        if coaches == 1 { "" } else { "es" }
+                    ),
                 },
                 (st, None),
                 None,

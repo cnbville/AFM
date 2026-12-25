@@ -23,7 +23,7 @@
 use afm_engine::calendar::{Date, Kind as EvKind, Level as CalLevel, Link};
 use afm_engine::text::upper_first;
 use afm_engine::world::World;
-use afm_engine::world::coach::{Employer, Role};
+use afm_engine::world::coach::Employer;
 use afm_engine::world::desk::Reveal;
 use afm_engine::world::marks::Tier;
 use afm_engine::world::records::{Book, RECORD_STATS, Scope};
@@ -53,22 +53,6 @@ pub(super) fn ord(n: u32) -> String {
     format!("{n}{t}")
 }
 
-/// What the job asks of you on the day you take it: the school's bar for its
-/// head coach, and for an assistant the man he works for.
-fn asked(w: &World, me: TeamRef) -> String {
-    let Some(role) = w.career.as_ref().and_then(|c| c.role) else { return expectation(w, me) };
-    let part = match role {
-        Role::OffensiveCoordinator => "offense".to_string(),
-        Role::DefensiveCoordinator => "defense".to_string(),
-        Role::PositionCoach(g) => g.name().to_string(),
-        Role::HeadCoach => return expectation(w, me),
-    };
-    match w.your_boss() {
-        Some(hc) => format!("You work for {}, the head coach, who judges you on your {part}.", w.coaches[hc].name),
-        None => format!("Your {part} is yours. The next head coach decides who stays on his staff."),
-    }
-}
-
 /// "You're hired": the job you were given, in the boss's expectation.
 pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
     let team = views::team_name(w, me);
@@ -89,7 +73,7 @@ pub(super) fn hire(w: &World, me: TeamRef, d: Date) -> Reveal {
         number: d.year().to_string(),
         name: team,
         sub: format!("{} · {}", role, views::team_line(w, me)),
-        verdict: asked(w, me),
+        verdict: expectation(w, me),
         about: Some((ABOUT_TEAM, team_code(me))),
         colors: views::team_colors(w, me),
         token: String::new(),

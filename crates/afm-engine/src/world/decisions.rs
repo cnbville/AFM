@@ -123,7 +123,8 @@ pub fn open(w: &World) -> Vec<Decision> {
     v.sort_by(|a, b| {
         let held = |d: &Decision| d.kind == RULING_WAITS;
         held(b).cmp(&held(a)).then_with(|| b.holds.cmp(&a.holds)).then_with(|| match (a.by, b.by) {
-            (Some(x), Some(y)) => x.cmp(&y),
+            // Two due together: the one that costs you something first.
+            (Some(x), Some(y)) => x.cmp(&y).then_with(|| b.costs.cmp(&a.costs)),
             (Some(_), None) => std::cmp::Ordering::Less,
             (None, Some(_)) => std::cmp::Ordering::Greater,
             (None, None) => b.since.cmp(&a.since),
