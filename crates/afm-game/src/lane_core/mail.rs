@@ -1103,6 +1103,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         portal::window_close(&mut pen, from, to);
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
+        nil::payday(&mut pen, from, to);
     }
 
     report::morning(&mut pen, from, to);

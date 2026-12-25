@@ -13867,7 +13867,8 @@ pub(crate) fn nil_payouts(w: &mut World) {
     if two && w.nil_book.year == 0 {
         w.nil_book = nil_bid::NilBook::from_pots(w);
     }
-    let mut short: Vec<(u32, f64, f64)> = Vec::new();
+    // Each of your players as the day paid him (`fo::college::after_payouts`).
+    let mut yours: Vec<fo::college::PaidMan> = Vec::new();
     // Your collective's deals NIL Go held back: (players, dollars).
     let mut held = (0usize, 0.0f64);
     let medians = nil_medians(w);
@@ -13938,11 +13939,20 @@ pub(crate) fn nil_payouts(w: &mut World) {
                     let agreed = super::folk::persona::deals::agreed_money(w, id, today.add(-365));
                     let p = &mut w.people[i];
                     p.cal.nil_school = share as f32;
-                    if !agreed && fair >= 25_000.0 && money < 0.5 * fair && p.college_seasons < 4 {
+                    // One leaving through the portal has no deal with you to
+                    // be upset about: it ended the day he entered.
+                    let leaving = p.cal.portal.is_some_and(|e| !e.on_hold());
+                    let upset = !agreed && !leaving && fair >= 25_000.0 && money < 0.5 * fair && p.college_seasons < 4;
+                    if upset {
                         p.cal.lean = clamp(p.cal.lean * 1.35 + 0.01, 0.0, 0.95);
                         p.cal.lean_events.push((today, FELL_SHORT, 1.35));
-                        short.push((p.player.id, money, fair));
                     }
+                    yours.push(fo::college::PaidMan {
+                        man: fo::college::Unpaid { id, money, worth: fair, upset, walk_on: p.walk_on },
+                        school: share,
+                        coll: cleared,
+                        leaving,
+                    });
                     v.push((money, i));
                 }
                 v
@@ -14058,7 +14068,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
         nil_bid::read_book(w, book, share);
     }
     if deals.is_some() {
-        fo::college::after_payouts(w, &short, held);
+        fo::college::after_payouts(w, yours, held);
     }
 }
 
