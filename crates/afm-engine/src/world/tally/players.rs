@@ -125,6 +125,8 @@ fn cell<const N: usize>(v: &mut Vec<(u8, [f32; N])>, code: u8) -> &mut [f32; N] 
     let k = match v.iter().position(|x| x.0 == code) {
         Some(k) => k,
         None => {
+            // One more at a time: most have one or two codes.
+            v.reserve_exact(1);
             v.push((code, [0.0; N]));
             v.len() - 1
         }

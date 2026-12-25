@@ -11385,7 +11385,7 @@
   },
   {
    "what": "Drafted bodies test (within 2 in and 20 lb)",
-   "where": "crates/afm-tools/tests/national_class.rs gives_drafted_players_their_positions_real_bodies; bin/positions.rs",
+   "where": "crates/afm-tools-tests/tests/national_class.rs gives_drafted_players_their_positions_real_bodies; bin/positions.rs",
    "status": "cited in code",
    "areas": [
     "P5"
@@ -11401,7 +11401,7 @@
   },
   {
    "what": "EA-style level rating targets (99s, 95+, 90+, FBS median, star medians)",
-   "where": "crates/afm-tools/tests/national_class.rs makes_a_99_level_rating_as_rare_as_ea_college_football_does",
+   "where": "crates/afm-tools-tests/tests/national_class.rs makes_a_99_level_rating_as_rare_as_ea_college_football_does",
    "status": "cited in code",
    "areas": [
     "P8"
@@ -11409,7 +11409,7 @@
   },
   {
    "what": "NFL overall targets",
-   "where": "crates/afm-tools/tests/national_class.rs keeps_elite_pros_rare",
+   "where": "crates/afm-tools-tests/tests/national_class.rs keeps_elite_pros_rare",
    "status": "cited in code",
    "areas": [
     "P8"
@@ -11425,7 +11425,7 @@
   },
   {
    "what": "Shares test",
-   "where": "crates/afm-tools/tests/national_class.rs places_athletes_in_real_position_shares",
+   "where": "crates/afm-tools-tests/tests/national_class.rs places_athletes_in_real_position_shares",
    "status": "cited in code",
    "areas": [
     "P9"
@@ -11433,7 +11433,7 @@
   },
   {
    "what": "Potential tests",
-   "where": "crates/afm-tools/tests/national_class.rs treats_potential_as_dynamic_not_fixed_at_birth",
+   "where": "crates/afm-tools-tests/tests/national_class.rs treats_potential_as_dynamic_not_fixed_at_birth",
    "status": "cited in code",
    "areas": [
     "P11"
@@ -11449,7 +11449,7 @@
   },
   {
    "what": "Peak ages",
-   "where": "crates/afm-tools/tests/national_class.rs peaks_at_realistic_ages_by_position",
+   "where": "crates/afm-tools-tests/tests/national_class.rs peaks_at_realistic_ages_by_position",
    "status": "cited in code",
    "areas": [
     "P12"
@@ -11457,7 +11457,7 @@
   },
   {
    "what": "Career length tests",
-   "where": "crates/afm-tools/tests/national_class.rs produces_realistic_pro_careers, ends_running_back_careers_sooner_than_quarterback_careers",
+   "where": "crates/afm-tools-tests/tests/national_class.rs produces_realistic_pro_careers, ends_running_back_careers_sooner_than_quarterback_careers",
    "status": "cited in code",
    "areas": [
     "P14"
@@ -11505,7 +11505,7 @@
   },
   {
    "what": "Star draft test",
-   "where": "crates/afm-tools/tests/national_class.rs drafts_recruits_at_realistic_rates_by_star_rating",
+   "where": "crates/afm-tools-tests/tests/national_class.rs drafts_recruits_at_realistic_rates_by_star_rating",
    "status": "cited in code",
    "areas": [
     "P25"
@@ -11521,7 +11521,7 @@
   },
   {
    "what": "Specialist draft test",
-   "where": "crates/afm-tools/tests/national_class.rs drafts_kickers_and_punters_off_their_own_board_late",
+   "where": "crates/afm-tools-tests/tests/national_class.rs drafts_kickers_and_punters_off_their_own_board_late",
    "status": "cited in code",
    "areas": [
     "P30"

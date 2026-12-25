@@ -100,8 +100,9 @@
     const tab = keep("gdtab", { t: "Report" });
     // The morning after a game (sanity check J22): the first tab from the
     // day after it until the next kickoff, open on its own once per game;
-    // after that the tab you pick stays.
-    if (h.after && tab.after !== h.after.date) { tab.after = h.after.date; tab.t = AFTER; }
+    // after that the tab you pick stays, and a link's own tab always wins.
+    if (h.after && tab.after !== h.after.date) { tab.after = h.after.date; if (!tab.asked) tab.t = AFTER; }
+    tab.asked = false;
     if (!h.has_game) {
       if (h.me) setColors(h.me.colors);
       if (h.after) return `<div class="film"><div class="pad"><div class="h1">Game day</div><p class="sub">${esc(h.why)}</p>${await morningAfter()}</div></div>`;
@@ -391,7 +392,7 @@
     // Its control says it is busy while the game works on it (`acting`).
     await acting(el, ev, async () => {
       switch (d.act) {
-        case "gd-tab": S.keep.gdtab = { t: d.t }; render(); break;
+        case "gd-tab": keep("gdtab", { t: "Report" }).t = d.t; render(); break;
         case "gd-study": await gdDo("gameday_study", tapeKey(d)); break;
         case "gd-hint": await gdDo("gameday_hint", { ...tapeKey(d), key: d.key, add: d.add === "1" }); break;
         case "gd-rule": await gdDo("gameday_rules", { [d.k]: d.v }); break;
