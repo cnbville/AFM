@@ -2463,7 +2463,7 @@ pub fn disagreements(w: &World, c: usize, g: &Guidelines, offense: bool) -> Vec<
     if offense {
         if let Some(s) = g.system.to {
             let i = super::systems::OFFENSES.iter().position(|&o| o == s).unwrap_or(3);
-            if know[i] < 0.6 {
+            if know[super::systems::Kind::Offense.slot(i)] < 0.6 {
                 v.push(("system", g.system.firm));
             }
         }

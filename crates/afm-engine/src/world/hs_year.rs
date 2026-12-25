@@ -1726,16 +1726,22 @@ pub(crate) fn can_play(w: &World, i: usize, week: usize) -> bool {
 }
 
 /// A school's systems as its head coach would install them: what he knows
-/// best, and at your school what your guidelines ask for (G2).
+/// best of the common ones, and at your school what your guidelines ask
+/// for (G2).
 pub(crate) fn school_install(w: &World, h: usize, yours: bool) -> super::systems::Installed {
-    use super::systems::Installed;
+    use super::systems::{Installed, Kind, SLOTS};
     let coach = w.high_schools[h].coach;
-    let know = coach.map_or([0.5; 11], |c| w.coaches[c].systems.know);
-    let best = |r: std::ops::Range<usize>| {
-        let start = r.start;
-        r.max_by(|&a, &b| know[a].total_cmp(&know[b])).map_or(0, |x| x - start)
+    let know = coach.map_or([0.5; SLOTS], |c| w.coaches[c].systems.know);
+    let best = |kind: Kind| {
+        let v = kind.common().iter().enumerate();
+        v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0)
     };
-    let inst = Installed { off: best(0..5), front: best(5..7), shell: best(7..11), ..Installed::default() };
+    let inst = Installed {
+        off: best(Kind::Offense),
+        front: best(Kind::Front),
+        shell: best(Kind::Shell),
+        ..Installed::default()
+    };
     if !yours {
         return inst;
     }
@@ -1853,14 +1859,14 @@ pub(crate) fn squad_team(
     let inst = stored.unwrap_or_else(|| school_install(w, h, seat));
     let ab = coach.map(|c| *w.coaches[c].ability());
     let aware = players.iter().map(|p| p.a(crate::attributes::Attr::FootballIq)).sum::<f64>() / players.len() as f64;
-    let offense = season::coach_caller(w, oc, inst.off);
+    let offense = season::coach_caller(w, oc, inst.slot(super::systems::Kind::Offense));
     let install = clamp(crate::game::roster::absorb(aware) + 0.01 * (offense.aggressiveness - 10.0), 0.35, 1.0);
     let mut team = GameTeam::new(
         school.name.clone(),
         players,
         crate::game::Staff {
             offense,
-            defense: season::coach_caller(w, dc, 7 + inst.shell),
+            defense: season::coach_caller(w, dc, inst.slot(super::systems::Kind::Shell)),
             game_management: ab.map_or(9.0, |a| a.game_management),
             strictness: ab.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -1875,6 +1881,7 @@ pub(crate) fn squad_team(
             tight: coach.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
+            option: Default::default(),
             year: w.year,
             // His eye and what the school's budget buys (proposed, not confirmed).
             // The film room around the typical one (Capital lane C6).
@@ -1986,6 +1993,31 @@ fn hs_conditions(
     }
 }
 
+/// How that night's weather turns: when the rain comes and goes, and the
+/// lightning delays. A final at a neutral site (`final_game`) reads the
+/// state's weather, as its conditions do.
+pub(crate) fn hs_sky(
+    w: &World,
+    [h, a]: [usize; 2],
+    wx: &crate::calendar::weather::Weather,
+    along: f64,
+    date: Date,
+    final_game: bool,
+) -> crate::calendar::sky::Sky {
+    let school = &w.high_schools[h];
+    let slot = crate::calendar::sky::Slot {
+        seed: w.options.seed as u64,
+        key: week_key(h, a) ^ 2 << 40,
+        level: crate::player::Level::HS,
+        state: school.state,
+        code: &w.states[school.state].code,
+        town: (!final_game).then_some(&school.town),
+        date,
+        hour: 19.0,
+    };
+    crate::calendar::sky::game_sky(&slot, wx, along)
+}
+
 /// The day a school brings into a game (dialogue D4): the crosstown rival
 /// is the one game that means more; the playoffs the engine reads itself.
 fn hs_day(w: &World, h: usize, opp: usize, dressed: &GameTeam) -> crate::game::talk::Day {
@@ -2042,6 +2074,7 @@ pub(crate) fn seat_setup(w: &World, me: usize) -> Option<super::live_seat::SeatS
     );
     setup.rules = rules;
     setup.cond = hs_conditions(w, h, &wx, seed, key);
+    setup.sky = hs_sky(w, [h, a], &wx, setup.cond.wind_along, d, final_game);
     // The season, as the day's game has it (minor bug 364).
     setup.year = w.year;
     setup.neutral = final_game;
@@ -2153,6 +2186,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
         );
         setup.rules = rules;
         setup.cond = cond;
+        setup.sky = hs_sky(world, [h, a], wx, cond.wind_along, day, final_game);
         setup.year = world.year;
         setup.neutral = final_game;
         setup.playoff = week >= world.hs_season.as_ref().unwrap().states[s].weeks.len();
@@ -2232,7 +2266,8 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
         });
         let injuries = std::mem::take(&mut r.injuries);
         let ejected = r.stats.hit_flags().into_iter().filter(|f| f.ejected).collect();
-        let qbs = [(0, &home), (1, &away)].map(|(side, t)| super::qb_job::day(&r.stats, side, &t.quarterbacks()));
+        let qbs = [(0, &home), (1, &away)]
+            .map(|(side, t)| super::qb_job::team_day(&r.stats, side, t, crate::player::Level::HS));
         let hurt = [h, a].into_iter().flat_map(|x| hurt_dressed(world, x, week)).collect();
         Ok(HsPlayed {
             results,

@@ -17,6 +17,7 @@ pub mod events;
 pub mod infractions;
 pub mod periods;
 pub mod rules;
+pub mod sky;
 pub mod text;
 pub mod weather;
 pub mod zone;

@@ -142,16 +142,17 @@ fn your_old_player_calls_about_his_raw_kids_from_wherever_he_coaches() {
         let why = projection::why(&w, idx(&w, l.kid), eye, projection::teller_key(Some(who), 0));
         assert!(!why.is_empty() && l.said.len() > 100, "his reasons in his words: {}", l.said);
     }
-    // One call on your desk, at his hour, naming them all, with who he is
-    // to you.
+    // His call goes into the week's list of calls, a row a kid, with who he
+    // is to you.
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[0])).expect("his call");
-    println!("{} | {:?} | {:?}", mail.subject, mail.why, mail.body);
-    assert_eq!(mail.subject, format!("About {} kids", named.len()));
-    assert_eq!(mail.minute, people::makeup(&w, who).hour);
-    assert_eq!(mail.body.len(), 1 + named.len());
-    assert!(mail.body[0].starts_with("\"Coach"), "{}", mail.body[0]);
-    assert!(mail.why[0].starts_with("He played linebacker for you at"), "{:?}", mail.why);
-    assert!(mail.why.last().unwrap().contains(" now, in "), "{:?}", mail.why);
+    println!("{} | {:?}", mail.subject, mail.table);
+    assert_eq!(mail.subject, format!("This week's calls: {} kids", named.len()));
+    assert_eq!(mail.date, crate::world::desk::digest_day(d), "on Monday, with the week's other digests");
+    assert_eq!(mail.table.len(), 1 + named.len(), "a head row and one a kid");
+    assert!(mail.table[1][2].starts_with("\"Coach"), "his first words go with the first kid: {}", mail.table[1][2]);
+    let caller = &mail.table[1][1];
+    assert!(caller.contains("He played linebacker for you at"), "{caller}");
+    assert!(caller.contains(" now, in "), "{caller}");
     // Once a month at most.
     assert!(!tree::call(&mut w, prog, me, who, h, d));
     // Known gets his real list: no tape before you ask.
@@ -169,7 +170,7 @@ fn a_trusted_man_of_your_tree_sends_the_truth_and_the_tape() {
     let d = w.today;
     assert!(tree::call(&mut w, prog, me, who, h, d));
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[0])).expect("his call");
-    assert_eq!(mail.why[0], "He learned the job under you");
+    assert!(mail.table[1][1].contains("He learned the job under you"), "{}", mail.table[1][1]);
     let l = leads::lead(&w, kids[0]).unwrap();
     assert_eq!(l.level, Level::Trusted as u8);
     assert!(l.said.len() > 120, "the truth about him: {}", l.said);
@@ -224,7 +225,7 @@ fn no_call_from_a_stranger_a_grudge_or_about_a_kid_you_have() {
     assert_eq!(leads::lead(&w, kids[1]).unwrap().how, How::Tree);
     assert!(leads::lead(&w, kids[2]).is_none(), "a four-star is on every board");
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[1])).unwrap();
-    assert_eq!(mail.subject, format!("About {}", w.people[idx(&w, kids[1])].name));
+    assert_eq!(mail.subject, format!("This week's calls: {}", w.people[idx(&w, kids[1])].name));
 }
 
 #[test]
@@ -334,4 +335,31 @@ fn your_tree_holds_at_known_without_contact() {
         .iter()
         .any(|m| m.subject.ends_with("is slipping") && m.body.iter().any(|b| b.contains(&name)));
     assert!(!warned, "no warning for a tie that holds");
+}
+
+#[test]
+fn a_weeks_calls_from_everyone_are_one_letter() {
+    let (mut w, prog, h, kids) = world();
+    let (who, _) = far_coach(&mut w, prog, h);
+    let other = people::head_coach_of(&w, (h + 1) % w.high_schools.len()).expect("another school's head coach");
+    assert_ne!(who, other);
+    let monday = w.today.on_or_after(crate::calendar::Weekday::Mon);
+    standing::post_call_about(&mut w, who, monday.add(1), kids[0], "\"A kid for you.\"".into());
+    standing::post_call_about(&mut w, other, monday.add(3), kids[1], "\"Another.\"".into());
+    // The same kid from a second man is a second row, one kid.
+    standing::post_call_about(&mut w, other, monday.add(3), kids[0], "\"Him too.\"".into());
+    let mails: Vec<_> =
+        w.career.as_ref().unwrap().desk.mails.iter().filter(|m| m.subject.starts_with("This week's calls")).collect();
+    assert_eq!(mails.len(), 1, "one list for the week");
+    let m = mails[0];
+    assert_eq!(m.date, monday.add(7), "it comes on the next Monday");
+    assert_eq!(m.subject, "This week's calls: 2 kids");
+    assert_eq!(m.table.len(), 4, "a head row and a row a call: {:?}", m.table);
+    assert_eq!(m.count, 3);
+    assert_eq!(m.ids, vec![kids[0], kids[1]]);
+    assert!(m.answers.is_empty(), "nothing to answer, so it never stops the game");
+    // The next week's calls open the next list.
+    standing::post_call_about(&mut w, who, monday.add(8), kids[2], "\"One more.\"".into());
+    let n = w.career.as_ref().unwrap().desk.mails.iter().filter(|m| m.subject.starts_with("This week's calls")).count();
+    assert_eq!(n, 2);
 }

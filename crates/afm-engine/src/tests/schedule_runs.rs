@@ -129,19 +129,28 @@ fn road_and_home_games_come_in_real_runs() {
         eprintln!("{by} {y}: opens on time {}, a week late {}, later {}; open in a row {}", o[0], o[1], o[2], o[3]);
     }
     eprintln!("late: {late:#?}");
+    let mut later: BTreeMap<&str, (usize, f64)> = BTreeMap::new();
     for ((by, y), o) in &opened {
         let teams = (o[0] + o[1] + o[2]) as f64;
-        let (second, later) = match *by {
-            "FBS" => (0.02, 0.0),
+        let second = match *by {
+            "FBS" => 0.02,
             // Real: 3.5% and 5%.
-            "FCS" => (0.08, 0.01),
-            "D3" => (0.12, 0.01),
+            "FCS" => 0.08,
+            "D3" => 0.12,
             // Real: one to six in a hundred, and one in two to one in four
             // with a week to spare (2024 on).
-            _ => (0.55, 0.01),
+            _ => 0.55,
         };
         assert!(o[1] as f64 <= second * teams, "{by} {y}: {} teams open a week late", o[1]);
-        assert!(o[2] as f64 <= later * teams, "{by} {y}: {} teams open later still", o[2]);
+        let l = later.entry(*by).or_insert((0, 0.0));
+        *l = (l.0 + o[2], l.1 + teams);
+    }
+    // Later still: real teams do 0.23% of the time, and never in the FBS. It
+    // is counted over all the seasons, since one NAIA team in one season is
+    // already 1% of its level.
+    for (by, (n, teams)) in later {
+        let most = if by == "FBS" { 0.0 } else { 0.003 };
+        assert!(n as f64 <= most * teams, "{by}: {n} of {teams} seasons open later than a week late");
     }
     // Who opens the weekend before Labor Day's: the few real exceptions
     // through 2026 in the FBS (5.4% of its teams a year 2021-2025, 11.7% in

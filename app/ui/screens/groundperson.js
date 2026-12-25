@@ -113,11 +113,7 @@ async function gpList() {
 
 Object.assign(CORE_MORE, {
   gpcall: async (el) => {
-    try {
-      const r = await api("ground_call", { who: el.dataset.who });
-      if (r && r.said) toast(Array.isArray(r.said) ? r.said.join(" ") : r.said);
-    } catch (e) { toast(e.message); }
-    refresh(el);
+    if (!await callHim(el.dataset.who)) refresh(el);
   },
 });
 

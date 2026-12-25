@@ -73,6 +73,20 @@ pub fn depth_slots(pos: Position) -> DepthSlots {
     DepthSlots { starters, rotation, roster }
 }
 
+/// The same places in an offense that runs the option from the flexbone:
+/// the fullback and two slotbacks start, with a man behind each, beside two
+/// split ends. Every other spot, and every other offense, has the typical
+/// places (`depth_slots`). `world::systems::Installed::places` and
+/// `game::roster::GameTeam::places` pick between the two.
+pub fn option_slots(pos: Position) -> DepthSlots {
+    let typical = depth_slots(pos);
+    match pos {
+        Position::RB => DepthSlots { starters: 3, rotation: 3, ..typical },
+        Position::WR => DepthSlots { starters: 2, rotation: 2, ..typical },
+        _ => typical,
+    }
+}
+
 /// The chance a man on a 53 in September is on no club's the next September,
 /// by his age against the age men at his position walk away
 /// (`career::retire_age`): about one in five until two years short of it,
