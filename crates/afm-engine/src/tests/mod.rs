@@ -47,6 +47,7 @@ mod commit_switching;
 mod compact;
 mod craft;
 mod craft_work;
+mod crew;
 mod crowd;
 mod database_sweep;
 mod dating;
