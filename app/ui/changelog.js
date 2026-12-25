@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1390", date: "25 Dec", title: "A saved world carries on the same, and three more full-size world checks fixed and 1 more",
+    notes: [
+      "You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.",
+      "A coach's page shows who needs whom more, what speaks for him and against him, your promises to him and what's still open between you.",
+      "A player's People tab shows the same: his place, the market for him and how you left your last talks.",
+      "Your boss's page and your contract show what holds your job and what puts it at risk, in plain words.",
+      "One list of what you're waiting on: offers out, questions asked, coaches thinking it over, and when each answer comes.",
+      "A college player's School tab shows his last term, his hours and whether he's on course to stay eligible.",
+    ],
+  },
+  {
     v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 44 more",
     notes: [
       "High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.",

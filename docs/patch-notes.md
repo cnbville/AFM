@@ -8,6 +8,23 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1390 (25 Dec, shipped): know where you stand (PR #1591), a saved world carries on the same, and three more full-size world checks fixed (PR #1654), end the clubs' scouting year with the draft's last pick (PR #1655)
+**TLDR:** 3 changes ship together. You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him. Loading a save changes nothing you didn't do, and draft-night trades no longer cost a far-off first for a small move. Save, load and play on: the world carries on just as if you had never stopped. Plus 1 more below.
+- Know where you stand (PR #1591): You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.
+- A coach's page shows who needs whom more, what speaks for him and against him, your promises to him and what's still open between you. (PR #1591)
+- A player's People tab shows the same: his place, the market for him and how you left your last talks. (PR #1591)
+- Your boss's page and your contract show what holds your job and what puts it at risk, in plain words. (PR #1591)
+- One list of what you're waiting on: offers out, questions asked, coaches thinking it over, and when each answer comes. (PR #1591)
+- A college player's School tab shows his last term, his hours and whether he's on course to stay eligible. (PR #1591)
+- A saved world carries on the same, and three more full-size world checks fixed (PR #1654): Loading a save changes nothing you didn't do, and draft-night trades no longer cost a far-off first for a small move. Save, load and play on: the world carries on just as if you had never stopped.
+- A career plays on exactly the same after a save and a load, in season and at New Year. (PR #1654)
+- Players who sat a whole CFL or spring league season now show that year on their page. (PR #1654)
+- Clubs only put picks two drafts away into moves for a first-round pick. (PR #1654)
+- New high school classes match their home state's and position's real mix more closely. (PR #1654)
+- End the clubs' scouting year with the draft's last pick (PR #1655): no summary in the PR
+- Look at: the Profile tab of one of your coordinators, then "You're waiting on" on Home. (PR #1591) the draft's trades, and a player page with a year in another league. (PR #1654)
+- Docs and tooling merged too, no game change: Push a finished build's tag with git, so GitHub never refuses it (PR #1651).
+
 ## 0.2.1386 (25 Dec, shipped): give each state its real share of players (PR #1576), NFL clubs shop a player around before they trade him (PR #1608), talk a player out of skipping the bowl (PR #1599), and 47 more
 **TLDR:** 50 changes ship together. High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have. NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay. Plus 48 more below.
 - Give each state its real share of players (PR #1576): High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.
