@@ -245,7 +245,7 @@ screens.money_league = async (a) => {
       { k: "attendance", t: "Crowd", f: (r) => numText(r.attendance) },
     ];
     const deals = x.deals.length ? `<div class="items">${x.deals.map((d) => `<div class="item"><span class="when">to ${d.until}</span><span><b>${esc(d.conference)}</b> · ${money(d.per_school)} a school a year</span></div>`).join("")}</div>` : stEmpty("", "The real deals run through 2026; the world negotiates its own after.");
-    const moves = x.moves.length ? `<div class="items">${x.moves.map((m) => `<div class="item"><span class="when">${esc(m.date)}</span><span>${esc(m.text)}</span></div>`).join("")}</div>` : stEmpty("", "No conference moves this year.");
+    const moves = x.moves.length ? `<div class="items">${x.moves.map((m) => `<div class="item"><span class="when">${esc(m.date)}</span><span>${m.level ? `<b>${esc(m.level)}</b> · ` : ""}${esc(m.text)}</span></div>`).join("")}</div>` : stEmpty("", "No conference moves this year.");
     body = `<div class="grid2"><section class="panel"><h2>Athletic departments <small>FBS and FCS, last money year</small></h2>${table("mnleaguecol", cols, x.rows, { sort: "revenue" })}</section><div class="col"><section class="panel"><h2>Media deals</h2>${deals}</section><section class="panel"><h2>Conference moves <small>this year</small></h2>${moves}</section></div></div>`;
   } else {
     const cols = [

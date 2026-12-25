@@ -202,7 +202,10 @@ fn postseason(w: &World, team: Team, season: i32) -> Reading {
                     r.now = if picked {
                         format!("{wn}-{l} · picked for the postseason")
                     } else if banned {
-                        "Banned from the postseason".into()
+                        match w.programs[p].waiting.filter(|x| (x.0..=x.1).contains(&season)) {
+                            Some((_, last)) => format!("No postseason until {}: new at this level", last + 1),
+                            None => "Banned from the postseason".into(),
+                        }
                     } else {
                         format!("{wn}-{l} · left out")
                     };

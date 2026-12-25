@@ -193,8 +193,15 @@ fn a_flag_on_your_try_is_yours_to_answer() {
             assert_eq!(p.ask, Ask::Pat);
             assert!(p.td_foul.is_none() && !p.off_options.is_empty());
             let n = step.result.stats.plays.len();
+            // The plays after your answer. The next try can draw a flag of
+            // its own and stop the game before it is in the book (a good
+            // kick, their foul): the staff answers that one.
             let next = |two: bool| {
-                let r = live.clone().answer(Input::Pat { two, offense: None, on_try: None });
+                let mut on = live.clone();
+                let mut r = on.answer(Input::Pat { two, offense: None, on_try: None });
+                while r.result.stats.plays.len() == n && r.pending.is_some() {
+                    r = on.answer(Input::Staff);
+                }
                 r.result.stats.plays[n..].to_vec()
             };
             let (went, not) = (next(true), next(false));
