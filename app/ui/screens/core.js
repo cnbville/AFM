@@ -56,7 +56,8 @@
  *   showLetter(id)              The inbox's full-screen letter (10c).
  *   spark(values) / bars(rows)  Small charts.
  *   posterScene(kind, colors)   The drawn scene on a storyline poster (9c).
- *   face(p, size)               The face slot: a silhouette with initials;
+ *   face(p, size)               The face slot: a silhouette with initials; `man` (a player's
+ *                               id) puts his picture in it (faces.js);
  *                               the player page's gets his picture from
  *                               screens/faces.js.
  *   showReveals(n)              The big moments (topic 9), from the game.
@@ -753,7 +754,7 @@ function bars(rows, { max } = {}) {
 // ---------- the face slot ----------
 function face(p, size = 96) {
   const c = p.colors || (p.team && p.team.colors) || ["#3a3f4a", "#1c1f27"];
-  return `<span class="face sil" style="--s:${size}px;--c1:${c[0]};--c2:${c[1] || c[0]}" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="38" r="19"/><path d="M12 100c4-25 19-37 38-37s34 12 38 37z"/></svg><b>${esc(p.initials || initials(p.name))}</b></span>`;
+  return `<span class="face sil"${p.man != null ? ` data-man="${esc(p.man)}"` : ""} style="--s:${size}px;--c1:${c[0]};--c2:${c[1] || c[0]}" aria-hidden="true"><svg viewBox="0 0 100 100"><circle cx="50" cy="38" r="19"/><path d="M12 100c4-25 19-37 38-37s34 12 38 37z"/></svg><b>${esc(p.initials || initials(p.name))}</b></span>`;
 }
 
 // ---------- drawn scenes for story posters (9c) ----------
@@ -824,7 +825,7 @@ function peekKey(a) {
 function peekHtml(x) {
   if (x.kind === "depth") return dvCard(x.id);
   if (x.kind === "player") {
-    return `<div class="pk-head">${face({ name: x.name, initials: x.initials, team: x.team }, 52)}<div><b>${esc(x.name)}</b><small>${esc(x.pos)}${x.jersey != null ? ` · #${x.jersey}` : ""} · ${x.team ? esc(x.team.name) : esc(x.where)}</small><small>${esc(x["class"])} · age ${x.age} · ${esc(x.ht)}, ${x.wt} lb ${stars(x.stars)}</small></div></div>
+    return `<div class="pk-head">${face({ name: x.name, initials: x.initials, team: x.team, man: x.id }, 52)}<div><b>${esc(x.name)}</b><small>${esc(x.pos)}${x.jersey != null ? ` · #${x.jersey}` : ""} · ${x.team ? esc(x.team.name) : esc(x.where)}</small><small>${esc(x["class"])} · age ${x.age} · ${esc(x.ht)}, ${x.wt} lb ${stars(x.stars)}</small></div></div>
       <div class="pk-body">${x.read ? `<div class="kvline"><span>Your staff's read</span>${range(x.read)}</div>` : ""}${x.yours ? `<div class="kvline"><span>Your own read</span>${yourRange(x.yours)}</div>` : ""}${x.level_rating ? `<div class="kvline"><span>Level rating</span>${standing(x.level_rating, x.id, { tag: "b" })}</div>` : ""}${x.now ? `<div class="kvline"><span>${esc(x.now_label)}</span><b>${esc(x.now)}</b></div>` : ""}${x.last ? `<div class="kvline"><span>${esc(x.last_label || "Last season")}</span><b>${esc(x.last)}</b></div>` : ""}${x.status ? `<div class="kvline"><span>Status</span><b>${esc(x.status)}</b></div>` : ""}</div>
       ${(() => { const mv = peekMoves(x); return S.status && S.status.mine ? `<div class="pk-moves">${mv.map((m) => moveBtn(m, { id: x.id, name: x.name }, "st-btn small glass")).join("")}${menuBtn(x.id, x.name)}</div>` : ""; })()}
       <div class="pk-foot">${x.listed ? '<span class="st-pill">On my list</span>' : ""}${x.noted ? '<span class="st-pill">Has my note</span>' : ""}<span class="muted small">Click to open · shift-click beside · right-click for more</span></div>`;
@@ -853,6 +854,7 @@ function peekShow(a, x) {
   // The depth card (depthview.js) is wide and its names are links.
   if (el.querySelector(".dvw-card")) el.classList.add("dvw-wide");
   document.body.appendChild(el);
+  if (window.AFMFaces) AFMFaces.decorate(el);
   const r = a.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
   let left = r.left, top = r.bottom + 8;
@@ -2783,7 +2785,7 @@ screens.compare = async (a) => {
   const ps = x.players;
   const attrs = new Map();
   ps.forEach((p, i) => p.groups.forEach((g) => g.attrs.forEach((t) => { const k = g.name + "|" + t.label; if (!attrs.has(k)) attrs.set(k, { g: g.name, label: t.label, key: t.key, reads: [] }); attrs.get(k).reads[i] = t.read; })));
-  const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face(p, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${clsOf(p)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
+  const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face({ ...p, man: p.id }, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${clsOf(p)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
   const row = (label, cells) => `<tr><td class="l">${label}</td>${cells.map((c) => `<td class="l">${c}</td>`).join("")}</tr>`;
   let body = row("Rating now", ps.map((p) => range(p.ovr, null, { p: p.id, k: "ovr" }))) + row("Your own read", ps.map((p) => yourRange(p.yours, undefined, { p: p.id, k: "ovr" }))) + row("Level rating", ps.map((p) => standing(p.level_rating, p.id))) + row("Size", ps.map((p) => `${esc(p.ht)}, ${p.wt} lb`)) + row("Age", ps.map((p) => p.age)) + row("Stars", ps.map((p) => stars(p.stars))) + (ps.some((p) => p.now) ? row("This season, so far", ps.map((p) => esc(p.now ? `${p.now_label.split(", so far")[0]}: ${p.now}` : ""))) : "") + row("Last season", ps.map((p) => esc(p.last ? `${p.last_label ? p.last_label.replace(" season", "") + ": " : ""}${p.last}` : "")));
   let g = null;
@@ -3323,7 +3325,7 @@ screens.history = async (a) => {
   } else if (key === "nfl_records") {
     body = table("hnfl", [{ k: "stat", t: "Record", l: true }, { k: "career", t: "Kind", l: true, f: (r) => (r.career ? "Career" : "Season") }, { k: "value", t: "Mark", l: true }, { k: "holder", t: "Held by", l: true }, { k: "year", t: "Year" }, { k: "world", t: "", l: true, f: (r) => (r.world ? '<span class="tag gold">Set in this world</span>' : '<span class="muted">Real record</span>') }], b, { tools: false });
   } else if (key === "hall") {
-    body = b.length ? `<div class="hof">${b.map((h) => `<div class="hof-card">${face({ name: h.name }, 56)}<div><div class="st-label">${esc(h.level)} · ${h.year}</div><b>${h.id ? playerLink(h.id, h.name) : h.coachId != null ? coachLink(h.coachId, h.name) : esc(h.name)}</b>${h.pos ? ` <small class="muted">${esc(h.pos)}</small>` : ""}${h.coach ? ' <span class="tag soft">Coach</span>' : ""}<p class="sub">${esc(h.why || "")}</p>${(h.teams || []).length ? `<div class="chips">${h.teams.map((t) => teamChip(t, 16)).join("")}</div>` : ""}</div></div>`).join("")}</div>` : stEmpty("", "Nobody inducted yet.");
+    body = b.length ? `<div class="hof">${b.map((h) => `<div class="hof-card">${face({ name: h.name, man: h.id || undefined }, 56)}<div><div class="st-label">${esc(h.level)} · ${h.year}</div><b>${h.id ? playerLink(h.id, h.name) : h.coachId != null ? coachLink(h.coachId, h.name) : esc(h.name)}</b>${h.pos ? ` <small class="muted">${esc(h.pos)}</small>` : ""}${h.coach ? ' <span class="tag soft">Coach</span>' : ""}<p class="sub">${esc(h.why || "")}</p>${(h.teams || []).length ? `<div class="chips">${h.teams.map((t) => teamChip(t, 16)).join("")}</div>` : ""}</div></div>`).join("")}</div>` : stEmpty("", "Nobody inducted yet.");
   } else if (key === "awards") {
     body = `<div class="tbar">${yearSel(b.year)}</div>${table("hawards", [{ k: "award", t: "Award", l: true }, { k: "level", t: "Level", l: true }, { k: "name", t: "Winner", l: true, f: (r) => (r.coach ? coachLink(r.coachId, r.name) : playerLink(r.id, r.name)) }, { k: "pos", t: "Pos", l: true, f: (r) => esc(r.coach ? "Coach" : r.pos || "") }, { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : ""), v: (r) => (r.team ? r.team.name : "") }], b.rows, { tools: false, empty: "No awards that year." })}`;
   } else if (key === "carousel") {

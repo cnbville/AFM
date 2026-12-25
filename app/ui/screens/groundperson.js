@@ -20,7 +20,7 @@
 I.gdpeople = '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.6.2 4.5 2.4 4.5 5.3"/>';
 CRUMBS.groundperson = "People";
 
-const GP = { face: null };
+const GP = { face: null, man: null };
 const gpLink = (k, inner, cls = "") => `<a class="${cls}" data-go="groundperson" data-kind="${esc(k.kind)}" data-id="${k.id}">${inner}</a>`;
 // Call him; or, when he's calling you back, his hour, and the call itself
 // while he's on the line.
@@ -37,6 +37,8 @@ screens.groundperson = async (args) => {
   const x = await api("ground_person", { kind: args.kind || "coach", id: args.id });
   title(x.name, gpCap(x.kind));
   GP.face = x.face;
+  // A player of yours from his area has his own picture, as everywhere.
+  GP.man = x.key && x.key.kind === "player" ? x.key.id : null;
   const [c1, c2] = x.face.colors;
   const sr = x.staff_read;
 
@@ -58,7 +60,7 @@ screens.groundperson = async (args) => {
   const life = x.life.length ? line("His life", esc(x.life.map((t, i) => (i ? t : gpCap(t))).join(". ") + ".")) : "";
   const wants = x.wants.length ? line("He wants", esc(gpCap(x.wants.join(", ")) + ".")) : "";
   const hour = x.hour ? line("His hour", `He writes and calls around ${esc(x.hour)}.`) : "";
-  const left = `<section class="grd-glass gpe-hero"><div class="gpe-face" data-gpface="${f.id}">${pic}</div>
+  const left = `<section class="grd-glass gpe-hero"><div class="gpe-face" data-gpface="${f.id}"${GP.man != null ? ` data-face="${GP.man}"` : ""}>${pic}</div>
       <div class="gpe-name"><h1>${esc(x.name)}</h1><div class="grd-sub">${roleLine}${x.age ? ` · ${x.age}` : ""}</div></div>
       <div class="gpe-lines">${life}${wants}${line("He pushes", esc(gpCap(x.agenda) + "."))}${hour}</div></section>
     <section class="grd-glass"><div class="grd-lab2">Your staff's read of him</div>${
@@ -123,6 +125,14 @@ Object.assign(CORE_MORE, {
   const after0 = afterRender;
   afterRender = function () {
     after0();
+    const him = GP.man != null && document.querySelector(`.gpe-face[data-face="${GP.man}"]`);
+    if (him && window.AFMFaces) {
+      AFMFaces.pics([GP.man], (id, src) => {
+        const b = document.querySelector(`.gpe-face[data-face="${id}"]`);
+        if (b && !b.querySelector("img")) b.innerHTML = `<img class="gpe-face-img" src="${src}" alt="">`;
+      });
+      return;
+    }
     const f = GP.face;
     const box = f && document.querySelector(`.gpe-face[data-gpface="${f.id}"]`);
     if (!box || box.querySelector("img") || !f.drawn_on || !f.spec || !window.AFMFaces || !AFMFaces.liveHead) return;

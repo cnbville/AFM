@@ -36,6 +36,9 @@
 .cv-photo { position: relative; flex: none; height: 200px; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 60%, #000), color-mix(in oklab, var(--accent-2) 40%, #000)); box-shadow: inset 0 0 0 1px var(--edge); }
 .cv-photo .cv-num { position: absolute; left: 10px; top: 0; font-size: 190px; line-height: 1; -webkit-text-stroke-color: rgba(255, 255, 255, .22); }
 .cv-head { position: absolute; right: -4px; bottom: -8px; height: 118%; width: auto; max-width: 78%; object-fit: contain; object-position: bottom right; }
+/* A picture with ground behind him (his made portrait, your photo) fills the
+   card's right side and melts into the team colours, clear of his number. */
+.cv-photo .cv-head.photo { right: 0; bottom: 0; height: 100%; width: 72%; max-width: none; object-fit: cover; object-position: 50% 22%; -webkit-mask: linear-gradient(90deg, transparent, #000 38%); mask: linear-gradient(90deg, transparent, #000 38%); }
 .cv-photo-sil { display: grid; place-items: center; }
 .cv-tags { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 6px; justify-items: start; }
 .cv-tags b { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); }
@@ -133,6 +136,7 @@
 .cv-off .cv-ini { width: 26px; height: 26px; font-size: 9px; }
 .cv-ini.warm { background: linear-gradient(160deg, #8a5a35, #2a1a10); }
 .cv-ini.cool { background: linear-gradient(160deg, #3d5a80, #121a26); }
+.cv-ini.fce-man { background: #23262e; }
 .cv-ini.gray { background: linear-gradient(160deg, #5b5f69, #1b1d22); }
 
 /* charts */
@@ -304,6 +308,7 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 
 .cv-minihead { display: flex; gap: 12px; align-items: center; }
 .cv-minipic { flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 60%, #000), #000); display: grid; place-items: center; }
+.cv-minipic .cv-head.photo { width: 100%; height: 100%; margin: 0; object-fit: cover; object-position: 50% 22%; }
 .cv-minipic .cv-head { position: static; height: 130%; width: auto; max-width: none; margin-top: 6px; }
 .cv-name.sm { font-size: 26px; }
 
