@@ -71,6 +71,8 @@ pub struct Stories {
     /// (retired numbers, rings of honor, statues), the pregame show's
     /// season, field stormings and fines, uniforms.
     pub traditions: traditions::Traditions,
+    /// The jersey numbers the teams have issued.
+    pub jerseys: numbers::Jerseys,
     /// Magazines, documentaries, the video game's ratings, fantasy and
     /// jersey sales.
     pub media: media::Media,
@@ -299,6 +301,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if !w.recording {
         return;
     }
+    numbers::issue(w);
     traditions::day(w, d);
     media::day(w, d);
     nfl::day(w, d);

@@ -21,6 +21,7 @@ use super::{bar_goals, facts};
 use crate::calendar::{Date, YearDates, day_text};
 use crate::world::World;
 use crate::world::bar::{self, Rung};
+use crate::world::data::Division;
 use crate::world::schedule::field_day;
 use crate::world::scoreboard::{Reading, Scale};
 use crate::world::storylines::team_key;
@@ -706,31 +707,55 @@ fn clean(w: &World, team: Team, season: i32) -> Reading {
     }
 }
 
-/// The most men ruled out for grades a grades goal allows.
-pub const GRADES_MOST: u32 = 2;
+/// The share of a roster a typical team has ruled out for grades, by level
+/// (`grades_check` on current rules, seed 839, scale 0.05; proposed, not
+/// confirmed). The NFL and other leagues set no grades goal.
+fn grades_typical(w: &World, team: Team) -> f64 {
+    match team {
+        Team::College(p) => match w.programs[p].division {
+            Division::FBS => 0.026,
+            Division::FCS => 0.029,
+            Division::D2 => 0.031,
+            Division::NAIA => 0.049,
+            Division::D3 => 0.040,
+            Division::JUCO => 0.074,
+        },
+        Team::High(_) => 0.014,
+        Team::Nfl(_) | Team::Other(_) => 0.0,
+    }
+}
 
-fn grades(w: &World, team: Team) -> Reading {
-    let n = team
-        .roster(w)
+/// The most men ruled out for grades a grades goal allows: one more than a
+/// typical team of your level and roster size has, so only a team clearly
+/// worse than most misses it.
+pub fn grades_most(w: &World, team: Team) -> u32 {
+    (grades_typical(w, team) * team.roster(w).len() as f64).round() as u32 + 1
+}
+
+/// The men on your roster your boss counts as ruled out for grades. A
+/// transfer sitting out his year sits under the transfer rules, not for
+/// grades (his `academic_sit` only keeps his season of eligibility).
+pub fn ruled_out_for_grades(w: &World, team: Team) -> u32 {
+    team.roster(w)
         .iter()
         .filter(|&&i| {
             let c = &w.people[i].cal;
-            c.academic_sit || c.fall_ineligible || c.hs_grade_out > 0
+            (c.academic_sit && !c.sitting_transfer) || c.fall_ineligible || c.hs_grade_out > 0
         })
-        .count() as u32;
-    let ok = n <= GRADES_MOST;
+        .count() as u32
+}
+
+fn grades(w: &World, team: Team) -> Reading {
+    let n = ruled_out_for_grades(w, team);
+    let most = grades_most(w, team);
+    let ok = n <= most;
     Reading {
         pass: ok,
         heading: ok,
-        close: n == GRADES_MOST || n == GRADES_MOST + 1,
+        close: n == most || n == most + 1,
         started: true,
-        now: format!("{n} ruled out · {GRADES_MOST} at most"),
-        scale: Some(Scale {
-            have: n as f64,
-            mark: GRADES_MOST as f64,
-            top: (n.max(GRADES_MOST) + 2) as f64,
-            low: true,
-        }),
+        now: format!("{n} ruled out · {most} at most"),
+        scale: Some(Scale { have: n as f64, mark: most as f64, top: (n.max(most) + 2) as f64, low: true }),
         ..Reading::default()
     }
 }

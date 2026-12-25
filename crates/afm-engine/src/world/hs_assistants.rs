@@ -553,11 +553,19 @@ pub(crate) fn to_world(w: &mut World, i: usize) -> Option<usize> {
 /// You sat out a game with no coordinator on your staff: the teacher who
 /// has coached there longest led it, and it goes on his record.
 pub(crate) fn led(w: &mut World, wins: u32, losses: u32) {
-    let Some(k) = w.career.as_mut() else { return };
-    if let Some(a) = k.hs_staff.iter_mut().filter(|a| a.coach.is_none()).min_by_key(|a| (a.since, a.slot)) {
+    let Some(who) = longest(w).map(|a| a.key()) else { return };
+    let staff = w.career.iter_mut().flat_map(|k| &mut k.hs_staff);
+    if let Some(a) = staff.filter(|a| a.coach.is_none()).find(|a| a.key() == who) {
         a.led.0 += wins;
         a.led.1 += losses;
     }
+}
+
+/// The teacher who has coached at your school longest: he has your games
+/// when no coordinator is there to take them.
+pub(crate) fn longest(w: &World) -> Option<&HsAssistant> {
+    let staff = &w.career.as_ref()?.hs_staff;
+    staff.iter().filter(|a| a.coach.is_none()).min_by_key(|a| (a.since, a.slot))
 }
 
 /// The stipends your school pays: its staff's size (`hs_staff::staff_size`),

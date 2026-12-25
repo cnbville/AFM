@@ -15,7 +15,7 @@ Object.assign(I, {
 Object.assign(CRUMBS, { school: "School office", squads: "Varsity and JV", area: "School and feeders", market: "Job market" });
 
 // Where each of the seat's screens leads (screens topic 17).
-GOTO.school = () => [["Varsity and JV", "squads"], ["School and feeders", "area"], ["Finances", "money"], ["Staff", "staff"], ["Schedule", "schedule"], ["Cases", "compliance_case"]];
+GOTO.school = () => [["Varsity and JV", "squads"], ["School and feeders", "area"], ["Finances", "money"], ["Staff", "staff"], ["Schedule", "schedule"], ["Compliance", "compliance"], ["Cases", "compliance_case"]];
 GOTO.squads = () => [["Depth chart", "depth"], ["Squad", "roster"], ["Schedule", "schedule"], ["School office", "school"]];
 GOTO.area = () => [["School office", "school"], ["Recruiting", "recruiting"], ["Standings", "standings"], ["Team page", "team"]];
 GOTO.market = () => [["Pick your next job", "jobpick"], ["Your profile", "you"], ["Inbox", "inbox"], ["News", "news"]];

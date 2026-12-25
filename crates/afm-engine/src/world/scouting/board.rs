@@ -60,6 +60,15 @@ impl SeatBoard {
         }
     }
 
+    /// The draft is over: next year's board starts with your tiers and your
+    /// do-not-draft reasons on the men who went `back` to school.
+    pub(crate) fn turn(&mut self, year: i32, back: impl Fn(u32) -> bool) {
+        let old = std::mem::take(self);
+        self.year = year;
+        self.tiers = old.tiers.into_iter().filter(|x| back(x.0)).collect();
+        self.dnd = old.dnd.into_iter().filter(|x| back(x.0)).collect();
+    }
+
     pub fn tier_of(&self, id: u32) -> Option<u8> {
         self.tiers.iter().find(|x| x.0 == id).map(|x| x.1)
     }
@@ -293,7 +302,7 @@ pub fn seat_grades(w: &World) -> HashMap<u32, f64> {
     if t >= w.clubs.len() {
         return HashMap::new();
     }
-    let pool = super::public::prospects(w);
+    let pool = super::public::club_pool(w);
     let read = |i: usize| w.people[i].cal.draft_read.map(|r| (pro_spot(&w.people[i]), r.grade));
     let raw: Vec<(crate::positions::Position, f64)> = pool.iter().filter_map(|&i| read(i)).collect();
     if raw.is_empty() {
@@ -316,7 +325,7 @@ pub fn public_ranks(w: &World) -> HashMap<u32, usize> {
     let top = super::public::consensus(w).unwrap_or_default();
     let mut v: Vec<(f64, u32)> = super::public::prospects(w)
         .into_iter()
-        .filter_map(|i| w.people[i].cal.draft_read.map(|r| (r.score, w.people[i].player.id)))
+        .filter_map(|i| super::public::public_score(w, i).map(|s| (s, w.people[i].player.id)))
         .collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut order = top.clone();
