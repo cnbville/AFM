@@ -508,9 +508,16 @@ pub fn through(w: &World, t: &Table, years: u8) -> i32 {
     first + i32::from(years) - 1
 }
 
-/// Your deal's morning, after the world's own day.
+/// Your table is right before you're up: one whose last day has passed is
+/// settled.
+pub(crate) fn morning(w: &mut World, d: Date) {
+    home::morning(w, d);
+}
+
+/// Your deal's day, after the world's own: one that ran out with nothing
+/// said gets a new one on the table, and the season's marks pay.
 pub(crate) fn day(w: &mut World, d: Date) {
-    home::day(w, d);
+    home::run_out(w, d);
     kept::day(w, d);
 }
 

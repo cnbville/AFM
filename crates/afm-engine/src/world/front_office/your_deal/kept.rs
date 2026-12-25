@@ -75,6 +75,10 @@ pub struct Live {
     /// Signed at the job's usual terms, with no talk about them.
     #[serde(default)]
     pub usual: bool,
+    /// What the job was called when you signed: an interim's deal stays one
+    /// after the tag is off.
+    #[serde(default)]
+    pub title: String,
 }
 
 /// A deal that is behind you.
@@ -119,6 +123,7 @@ pub(crate) fn start(w: &mut World, e: Employer, role: Role, package: Package, fi
         rolled: Vec::new(),
         project: Project::None,
         usual: false,
+        title: market::your_title(w).unwrap_or_default(),
         package,
     };
     if let Some(l) = &old
@@ -161,7 +166,7 @@ fn end(w: &mut World, l: Live) {
     let team = Team::from_employer(l.employer).name(w);
     let past = Past {
         team,
-        title: market::role_title(l.role),
+        title: if l.title.is_empty() { market::role_title(l.role) } else { l.title.clone() },
         signed: l.signed,
         ended: w.today,
         line: words::line(&l.package, l.employer),
@@ -241,6 +246,7 @@ fn usual_live(w: &World, me: usize, e: Employer, role: Role) -> Live {
         rolled: Vec::new(),
         project: Project::None,
         usual: true,
+        title: market::title_of(w, me).unwrap_or_default(),
     }
 }
 
