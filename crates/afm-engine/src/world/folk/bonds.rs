@@ -1311,7 +1311,9 @@ pub(crate) fn coach_left(w: &mut World, coach: usize, employer: crate::world::co
         Employer::College(j) => w.programs.get(j).map_or_else(Vec::new, |p| p.roster.clone()),
         Employer::HighSchool(h) => w.high_schools.get(h).map_or_else(Vec::new, |s| s.roster.clone()),
         Employer::Nfl(t) => {
-            (0..w.people.len()).filter(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t))).collect()
+            let mut men = w.kept_pros();
+            men.retain(|&i| w.people[i].pro.as_ref().is_some_and(|c| c.team == Some(t)));
+            men
         }
         Employer::Other(_) => Vec::new(),
     };

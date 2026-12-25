@@ -5179,13 +5179,13 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 16 ^ 0xDEC0;
     let school = w.programs[prog].real_name.clone();
     let pstate = w.programs[prog].state;
-    // Who reopens, read on all cores (each by his own key), then applied in order.
+    // Who reopens, each by his own key, then applied in order.
     let reopens: Vec<(usize, u8)> = w
-        .people
-        .par_iter()
-        .enumerate()
-        .filter_map(|(i, p)| {
-            if p.stage != Stage::HighSchool || p.cal.signed.is_some() || p.cal.commit.is_none_or(|c| c.0 != prog) {
+        .kept_commits(&[prog])
+        .into_iter()
+        .filter_map(|i| {
+            let p = &w.people[i];
+            if p.stage != Stage::HighSchool || p.cal.signed.is_some() {
                 return None;
             }
             let stars = recruiting_stars(p);
@@ -5228,7 +5228,9 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
     // signing period to national signing day the ones who ask are mostly
     // let out, as schools do since the NLI ended (proposed, not confirmed).
     if signees_waiting(w, d) {
-        let asks: Vec<usize> = (0..w.people.len())
+        let asks: Vec<usize> = w
+            .kept_signees(prog)
+            .into_iter()
             .filter(|&i| {
                 let p = &w.people[i];
                 matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
@@ -5466,6 +5468,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
     // Why it wasn't you, for your desk, before his word changes.
     fo::signing_day::chose(w, i, j);
     w.kept.note_day(d, i);
+    w.kept.note_commit(i, j);
     let p = &mut w.people[i];
     p.cal.commit = Some((j, d, walk_on));
     // A flip is counted as a flip, as signing day counts one, not as a
@@ -11275,27 +11278,13 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
     if !super::ncaa::takes_transfers(&w.programs[b]) {
         return;
     }
-    // Both sides as he can see them: no one's ratings (Cain 2026-12-12).
-    let unproven = super::nil_bid::Unproven::read(w);
-    let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
-    // The new school's players who return, best first, by position.
-    let mut depth: [Vec<f64>; POSITION_COUNT] = Default::default();
-    for p in w.people.iter() {
-        if p.stage == Stage::College
-            && p.college == Some(b)
-            && p.cal.portal.is_none()
-            && p.cal.declare_plan != Some(true)
-            && !super::college::no_season_left(p, div_b, label)
-        {
-            depth[p.player.position.index()].push(perf_of(p));
-        }
-    }
-    let today = w.today;
-    let mut follows: Vec<(usize, f32, f64)> = Vec::new();
-    for (i, p) in w.people.iter().enumerate() {
-        if p.stage != Stage::College
-            || p.college != Some(a)
-            || (p.cal.lean <= 0.0 && p.cal.portal.is_none())
+    // The players close to him first, from his old program's own list
+    // (`kept_college`): most coaches move with nobody close enough to
+    // follow, and nothing below is read for them.
+    let mut close: Vec<(usize, f32)> = Vec::new();
+    for i in w.kept_college(&[a]) {
+        let p = &w.people[i];
+        if (p.cal.lean <= 0.0 && p.cal.portal.is_none())
             || p.cal.declare_plan == Some(true)
             || super::college::no_season_left(p, div_a, label)
         {
@@ -11307,9 +11296,31 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
         } else {
             super::folk::takeover::tie_to_old(w, i, Some(coach))
         };
-        if tie < FOLLOW_TIE {
-            continue;
+        if tie >= FOLLOW_TIE {
+            close.push((i, tie));
         }
+    }
+    if close.is_empty() {
+        return;
+    }
+    // Both sides as he can see them: no one's ratings (Cain 2026-12-12).
+    let unproven = super::nil_bid::Unproven::read(w);
+    let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
+    // The new school's players who return, best first, by position.
+    let mut depth: [Vec<f64>; POSITION_COUNT] = Default::default();
+    for i in w.kept_college(&[b]) {
+        let p = &w.people[i];
+        if p.cal.portal.is_none()
+            && p.cal.declare_plan != Some(true)
+            && !super::college::no_season_left(p, div_b, label)
+        {
+            depth[p.player.position.index()].push(perf_of(p));
+        }
+    }
+    let today = w.today;
+    let mut follows: Vec<(usize, f32, f64)> = Vec::new();
+    for (i, tie) in close {
+        let p = &w.people[i];
         let pos = p.player.position;
         let perf = perf_of(p) - competition_discount(div_a) + competition_discount(div_b);
         let ahead = depth[pos.index()].iter().filter(|&&v| v >= perf).count();

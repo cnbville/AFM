@@ -258,7 +258,7 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
 /// you let him go.
 fn deal_words(w: &World, c: usize) -> Option<String> {
     let d = crate::world::staff::deals::of(w, c)?;
-    let owed = match d.buyout_share {
+    let owed = match crate::world::staff::deals::owed_share(w, c) {
         x if x >= 0.95 => "all of what's left on it",
         x if x >= 0.75 => "most of what's left on it",
         x if x >= 0.45 => "about half of what's left on it",

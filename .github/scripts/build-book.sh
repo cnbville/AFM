@@ -6,7 +6,7 @@
 # out of memory fails this step instead of killing the runner.
 set -euo pipefail
 f=$(realpath "$(ls out/*.afmworld | head -1)")
-cargo build --release -p afm-reader --bin afm_read
+.github/scripts/compile_tools.sh -p afm-reader --bin afm_read
 cap=(sudo -E systemd-run --scope --quiet -p MemoryMax=13G -p MemorySwapMax=0 --uid="$(id -u)" --gid="$(id -g)" --)
 if ! "${cap[@]}" /usr/bin/true; then
   cap=()

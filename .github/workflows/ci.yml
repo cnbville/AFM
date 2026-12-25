@@ -251,6 +251,17 @@ jobs:
           git ls-files -z 'app/ui/*.js' 'reader/ui/*.js' 'ui/showtime/*.js' | xargs -0 -n1 node --check
           git ls-files -z 'app/ui/*.json' 'reader/ui/*.json' 'ui/showtime/*.json' |
             xargs -0 -n1 node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))'
+      # Every name a screen's script uses is declared somewhere on its page:
+      # parsing passes a name that exists nowhere, and the screen stops when
+      # it gets there (2026-12-25: a search and replace left "Stringsurname"
+      # in views.js, and no game film opened). It also finds a window name
+      # nobody sets, a browser value used by accident and a script no page
+      # loads (tools/undeclared-names).
+      - name: Every name on the screens is declared
+        run: |
+          npm ci --no-audit --no-fund --prefix tools/undeclared-names
+          npm test --prefix tools/undeclared-names
+          node tools/undeclared-names/check.js
       # Every var(--name) in the screens names a colour (or size) that the
       # page defines: CSS drops an unknown name without a word (sanity check
       # seed 402, K6: the signs in "The stands" were white on white).
@@ -269,6 +280,20 @@ jobs:
           echo "$versions"
           [[ "$versions" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
             echo "::error::Workflows must all name one Rust version, such as dtolnay/rust-toolchain@1.100.1"
+            exit 1
+          }
+      # Every workflow compiles its tools with compile_tools.sh, which makes
+      # swap and keeps memory free for the machine: a job that uses all of it
+      # can freeze one of GitHub's Amazon machines for good, with no log
+      # (.github/scripts/more_swap.sh). afm-patch is let through, because
+      # there is no engine in it.
+      - name: Every tool is compiled with memory to spare
+        run: |
+          bare=$(grep -rnE '^[^#]*\bcargo (build|run|test|install)\b.*--release' .github/workflows .github/scripts |
+            grep -vE 'heavy_step\.py|-p afm-patch ' || true)
+          [ -z "$bare" ] || {
+            echo "$bare"
+            echo "::error::Compile tools with .github/scripts/compile_tools.sh, never with cargo itself: it takes the same arguments, makes swap and keeps memory free for the machine"
             exit 1
           }
       # A test file back in crates/afm-tools/tests would make every check

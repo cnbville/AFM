@@ -199,7 +199,17 @@ pub(crate) fn close(w: &mut World, i: usize, o: &Offer, d: Date, why: &str) {
             }
         }
     }
-    market::sign_offer(w, i, o, d, money::Kind::Veteran, why);
+    // Camp opens the new season's row on his page (`Person::row_age`), and
+    // a deal signed after it stands on that row beside next spring's: the
+    // note says when it was signed, so the two don't read as one summer.
+    let late = if d > w.dates.nfl_kickoff {
+        format!("during the season, {why}")
+    } else if d >= w.dates.veterans_report {
+        format!("in camp, {why}")
+    } else {
+        why.to_string()
+    };
+    market::sign_offer(w, i, o, d, money::Kind::Veteran, &late);
     w.market.year_mut(w.year).signed_new += 1;
 }
 

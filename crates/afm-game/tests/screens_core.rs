@@ -14,14 +14,6 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     }
 }
 
-/// Unread portal memos: players of yours who entered the portal today.
-fn portal_mail(mail: &Value) -> u64 {
-    let rows = mail["rows"].as_array().unwrap();
-    rows.iter()
-        .filter(|r| r["unread"] == true && r["keys"].as_array().is_some_and(|k| k.iter().any(|x| x == "Portal")))
-        .count() as u64
-}
-
 #[test]
 fn the_desk_files_answers_and_clears_its_mail() {
     let dir = std::env::temp_dir().join(format!("afm-core-{}", std::process::id()));
@@ -33,11 +25,9 @@ fn the_desk_files_answers_and_clears_its_mail() {
 
     // The welcome letter is waiting, unread, with its big moment, beside
     // your No. 2's first note of the guided week (lane 8, H12).
-    // The world's own mail of that morning may come beside them: a player
-    // of yours entering the portal in a coaching-change window still open
-    // when you take the job (seed 11's Michigan on main b928a3c).
+    // The world's own mail of that morning may come beside them.
     let mail = ok(&mut g, "mail", json!({}));
-    let world = portal_mail(&mail);
+    let world = common::world_mail(&mail);
     assert_eq!(mail["unread"], 2 + world, "{mail}");
     // "Asking for you" answers: its count is the list's length, and an open
     // urgent card or none comes with it.

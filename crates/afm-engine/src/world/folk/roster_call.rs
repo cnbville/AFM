@@ -1411,7 +1411,7 @@ pub(crate) fn ai_trim(w: &mut World, programs: &[usize], why: &str) {
         let order = crate::world::under_limit::order(w, j, &places_used(w, j, s), &calls, &|i| ai_read(w, i), &|_| {
             String::new()
         });
-        let aid_kept = crate::world::ncaa::aid_kept(&w.programs[j], s);
+        let aid_kept = crate::world::sports_act::aid_kept(w, j);
         let school = w.program_name(j).to_string();
         for i in order.into_iter().take(n).map(|r| r.i) {
             let p = &mut w.people[i];
