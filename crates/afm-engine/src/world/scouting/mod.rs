@@ -451,6 +451,9 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
         crate::world::ground::week::day(w, d);
         dept::day(w, d);
     }
+    // Every other college staff's night at the portal's tape, as yours has
+    // just had its own.
+    crate::world::recruiting::portal_files::night(w, d);
     // Every NFL club's scouting year (`docs/design/nfl-ground.md`, NF1),
     // after your own assignments: a day on them is a day off his route.
     crate::world::pro::scout_year::day(w, d);

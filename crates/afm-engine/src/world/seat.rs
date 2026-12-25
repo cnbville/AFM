@@ -2216,6 +2216,9 @@ impl World {
         super::capital::rooms::after_load(self);
         // A file from before the support departments staffs them once.
         super::departments::ensure(self);
+        // A file with the portal open from before every staff kept its own
+        // reads of the men in it.
+        super::recruiting::portal_files::after_load(self);
         // A save from after an expansion club joined may hold agents who
         // don't know it yet.
         let clubs = self.nfl.len();

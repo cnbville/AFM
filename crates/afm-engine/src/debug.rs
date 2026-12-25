@@ -320,6 +320,33 @@ pub fn portal_race_with(
     rec::portal_race_with(w, i, swap)
 }
 
+/// A man in the portal as everyone and as each staff that watched him has
+/// him, beside what he is.
+pub struct PortalMan {
+    /// His place in `World::people`.
+    pub person: usize,
+    /// His season as everyone reads it, how far off that may be, and what he
+    /// is on the same scale (his rating, moved by how a season at his level
+    /// reads against one).
+    pub play: f64,
+    pub off: f64,
+    pub truth: f64,
+    /// Each staff that watched him: the program, its grade, how far off that
+    /// may be, and its looks.
+    pub reads: Vec<(usize, f64, f64, u8)>,
+}
+
+/// The men in the portal today and what each program's staff makes of them
+/// (`recruiting::portal_files`).
+pub fn portal_men(w: &World) -> Vec<PortalMan> {
+    rec::portal_files::men(w)
+}
+
+/// What a man's play at a school of `from` reads as at one of `to`, less.
+pub fn competition_step(from: crate::world::data::Division, to: crate::world::data::Division) -> f64 {
+    rec::competition_discount(from) - rec::competition_discount(to)
+}
+
 /// A transfer's own weights on the six reasons (close to home, playing
 /// time, money, development, winning and the name, academics).
 pub fn transfer_weights(w: &World, i: usize) -> [f64; 6] {

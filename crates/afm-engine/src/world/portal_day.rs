@@ -126,22 +126,24 @@ pub fn deciding_on(w: &World, d: Date) -> usize {
     w.portal_intents.iter().filter(|t| recruiting::intent_days(w, t.id()).is_some_and(|x| x.1 == d)).count()
 }
 
-/// The steps of a window's first day your staff's tape is watched in, three
+/// The steps of a window's first day the staffs' tape is watched in, three
 /// quarters of the day's hours: 1 PM, 4 PM and 6 PM Eastern. The night's
-/// own step keeps the last quarter (`portal_tape::day`). Agreed by Cain
-/// 2026-12-03.
+/// own step keeps the last quarter (`portal_tape::night_share`). Agreed by
+/// Cain 2026-12-03.
 pub const TAPE_STEPS: [u16; 3] = [clock::hour::AFTERNOON, clock::hour::DEADLINE, clock::hour::AWARDS];
 /// What each of those steps watches, of a whole day's tape.
 pub const TAPE_SHARE: f64 = 0.25;
 
 /// The day's own steps on an opening day: your staff's tape comes in
 /// through the afternoon, so the board fills as the day goes
-/// (`portal_tape::slice`).
+/// (`portal_tape::slice`), and so does everyone else's
+/// (`recruiting::portal_files`).
 pub(crate) fn step(w: &mut World, d: Date, t: u16) {
     if !TAPE_STEPS.contains(&t) || opening(w, d).is_none() {
         return;
     }
     super::scouting::portal_tape::slice(w, d, TAPE_SHARE);
+    recruiting::portal_files::slice(w, d, TAPE_SHARE);
 }
 
 /// What a man means to the team, best first (a starter before a backup, the

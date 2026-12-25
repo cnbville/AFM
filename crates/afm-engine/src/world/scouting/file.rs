@@ -18,7 +18,10 @@
 //! (topic 7). Nothing here leaves the engine as a true number: ranges,
 //! words and how sure.
 
+use std::sync::LazyLock;
+
 use super::Kind;
+use super::footage::Footage;
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, Category};
 use crate::calendar::Date;
 use crate::positions::{Position, overall_for, weight};
@@ -668,21 +671,56 @@ pub fn read(
     read_in(w, i, readers, looks, None, norms, medical_rating, today)
 }
 
-/// `read` of some of a file's looks, his tape seen as the whole file sees
-/// it (`context`: what it was seen against, a reel only or not), so your
-/// tape read apart from your other looks still knows you saw him in
-/// person (minor bug 352).
-#[allow(clippy::too_many_arguments)]
-pub fn read_in(
+/// The attributes that count in each position's overall, in `Attr::ALL`'s
+/// order (so a sum over them adds up exactly as one over all of them).
+static COUNTED: LazyLock<Vec<Vec<Attr>>> = LazyLock::new(|| {
+    Position::ALL.iter().map(|&pos| Attr::ALL.into_iter().filter(|&a| weight(pos, a) != 0.0).collect()).collect()
+});
+
+/// The middle and sd of a file's overall now and nothing else of it: what
+/// `read` gives as `now`, on his `foot`age (worked out once for every staff
+/// that watched him). Every program's staff grades the portal by it
+/// (`portal_tape::staffs`).
+pub(crate) fn now_read(
     w: &World,
     i: usize,
+    foot: &Footage,
+    readers: &[Reader],
+    looks: &[Evidence],
+    norms: &Norms,
+) -> (f64, f64) {
+    let pos = w.people[i].player.position;
+    graded(w, i, foot, readers, looks, None, norms, Some(w.today), &COUNTED[pos.index()]).now
+}
+
+/// The part of a file its attributes make: each read, the overall they add
+/// up to, and what the rest of the file reads on.
+struct Graded {
+    /// The looks whose reports are written.
+    looks: Vec<Evidence>,
+    /// The last year of each reader's looks (his noise's key).
+    year: [u64; 64],
+    vis: f64,
+    attrs: Vec<AttrRead>,
+    per_reader: Vec<Vec<Option<(f64, f64)>>>,
+    centres: crate::attributes::Attributes,
+    now: (f64, f64),
+}
+
+/// Reads the attributes `of` from a file's looks (`read_in`). Leaving one out
+/// that doesn't count at his position leaves the overall as it is.
+#[allow(clippy::too_many_arguments)]
+fn graded(
+    w: &World,
+    i: usize,
+    foot: &Footage,
     readers: &[Reader],
     looks: &[Evidence],
     context: Option<&[Evidence]>,
     norms: &Norms,
-    medical_rating: f64,
     today: Option<Date>,
-) -> FileRead {
+    of: &[Attr],
+) -> Graded {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let pos = p.player.position;
@@ -706,8 +744,7 @@ pub fn read_in(
     });
     // What his tape holds (SK1-SK6): how far film narrows him, the skills
     // his role never tested, and the shared leans every staff reads.
-    let foot = super::footage::footage(w, i);
-    let film_f = super::footage::film_factor(&foot);
+    let film_f = super::footage::film_factor(foot);
     // What your own tape of him showed (the film room): a skill his record
     // barely tested reads on your film once you have watched him on 60
     // snaps of its role, as his record would (Cain 2026-11-15: a tight
@@ -740,7 +777,7 @@ pub fn read_in(
         if l.reader < 64 {
             year[l.reader] = year[l.reader].max(noise_year(l.date));
         }
-        for a in Attr::ALL {
+        for &a in of {
             let k = a.index();
             if let Some(sd) = measures(l.kind, a)
                 && (readers[l.reader].link == Link::Event
@@ -755,9 +792,9 @@ pub fn read_in(
                 continue;
             }
             let seen = if l.kind == Kind::Numbers {
-                super::footage::numbers_see(&foot, a, pos).then(|| super::footage::analytics_sd(&foot))
+                super::footage::numbers_see(foot, a, pos).then(|| super::footage::analytics_sd(foot))
             } else if l.kind.tape()
-                && !super::footage::role_seen(&foot, a, pos)
+                && !super::footage::role_seen(foot, a, pos)
                 && !(readers[l.reader].link == Link::You
                     && super::footage::role_of(a, pos).is_some_and(|r| shown & 1 << r != 0))
             {
@@ -799,9 +836,9 @@ pub fn read_in(
             if r >= 64 || all[r] == 0 || rd.link == Link::Event {
                 0.0
             } else if numbers[r] == all[r] {
-                super::footage::analytics_tilt(&foot)
+                super::footage::analytics_tilt(foot)
             } else {
-                tape[r] as f64 / all[r] as f64 * super::footage::scout_tilt(&foot, rd.judge, seen_vs_good, reel_only)
+                tape[r] as f64 / all[r] as f64 * super::footage::scout_tilt(foot, rd.judge, seen_vs_good, reel_only)
             }
         })
         .collect();
@@ -823,7 +860,7 @@ pub fn read_in(
         looks.iter().any(|l| (l.kind.tape() || l.kind == Kind::ProFilm) && readers[l.reader].link != Link::Event);
     let mut attrs = vec![AttrRead::default(); ATTRIBUTE_COUNT];
     let mut per_reader = vec![vec![None; ATTRIBUTE_COUNT]; n_r];
-    for a in Attr::ALL {
+    for &a in of {
         let k = a.index();
         let cat = a.category();
         let truth = p.player.attributes.get(a);
@@ -902,7 +939,7 @@ pub fn read_in(
     let mut centres = p.player.attributes;
     let mut by_cat = [0.0f64; 8];
     let mut var_sum = 0.0;
-    for a in Attr::ALL {
+    for &a in of {
         let k = a.index();
         let wgt = weight(pos, a);
         let (c, sd) = if attrs[k].seen {
@@ -917,7 +954,30 @@ pub fn read_in(
     }
     let corr: f64 = by_cat.iter().map(|x| x * x).sum::<f64>();
     let now_sd = (0.49 * corr + 0.51 * var_sum).sqrt();
-    let now = overall_for(pos, &centres);
+    Graded { looks, year, vis, attrs, per_reader, centres, now: (overall_for(pos, &centres), now_sd) }
+}
+
+/// `read` of some of a file's looks, his tape seen as the whole file sees
+/// it (`context`: what it was seen against, a reel only or not), so your
+/// tape read apart from your other looks still knows you saw him in
+/// person (minor bug 352).
+#[allow(clippy::too_many_arguments)]
+pub fn read_in(
+    w: &World,
+    i: usize,
+    readers: &[Reader],
+    looks: &[Evidence],
+    context: Option<&[Evidence]>,
+    norms: &Norms,
+    medical_rating: f64,
+    today: Option<Date>,
+) -> FileRead {
+    let foot = super::footage::footage(w, i);
+    let g = graded(w, i, &foot, readers, looks, context, norms, today, &Attr::ALL);
+    let Graded { looks, year, vis, attrs, per_reader, centres, now: (now, now_sd) } = g;
+    let p = &w.people[i];
+    let id = p.player.id as u64;
+    let pos = p.player.position;
     // Where he could get to (topic 7): each reader's read of his ceiling,
     // sharper with his eye for potential, wider for the young.
     let plast = crate::development::potential_plasticity(p.player.age);
