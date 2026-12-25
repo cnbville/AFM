@@ -1,7 +1,9 @@
 //! The Compliance screen (infractions lane IS1, `docs/design/infractions.md`
 //! IN14, IN4): your college's compliance office, what it watches, what it
 //! has reported, the recruiting calendar's periods, the risks you carry and
-//! your era's rules in plain words.
+//! your era's rules in plain words. At a high school and an NFL club it is
+//! what its association or the league office holds you to (`seats.rs`), and
+//! at every seat your own suspension comes first (`sits.rs`).
 //!
 //! - `compliance`: the view. It reads only what you would know: your own
 //!   part in a break, what your office brought you, what the school
@@ -14,9 +16,6 @@
 //! - `compliance_case`: one of your cases on its own page (`case_page.rs`).
 //! - `infractions_world`: every public case in the world, for the Data
 //!   section (`world_cases.rs`).
-//!
-//! A high school's association and the NFL's league office are lanes of
-//! their own (IF7, IF8), so this is a college seat's page.
 
 use afm_engine::calendar::infractions::{self as book, Body, Pending, RuleId as R, Weight};
 use afm_engine::calendar::{Date, Period, has_calendar, iso, short_text_from, short_text_year};
@@ -37,6 +36,8 @@ use crate::lane_core::links;
 use crate::{Game, Reply};
 
 pub(crate) mod case_page;
+mod seats;
+pub(crate) mod sits;
 mod world_cases;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
@@ -212,7 +213,7 @@ fn outcome(w: &World, a: &inf::Act) -> (bool, String) {
         Some(Stage::Investigation | Stage::Allegations | Stage::Resolution) => (true, "Became a case".into()),
         Some(Stage::Closed) => (false, "Closed, no penalty".into()),
         Some(Stage::Decided) | None if c.ruled => {
-            let v = case::penalty_words(w, c);
+            let v = seats::penalty_words(w, c);
             (false, if v.is_empty() { "A letter, no penalty".into() } else { upper_first(&v.join(", ")) })
         }
         _ => (true, "Sent. No answer yet".into()),
@@ -221,14 +222,14 @@ fn outcome(w: &World, a: &inf::Act) -> (bool, String) {
 
 /// Every break the school's office reported itself, newest first: the small
 /// slips and the bigger ones a head coach had it send.
-fn reports(w: &World, j: usize) -> Vec<Value> {
+fn reports(w: &World, at: Org) -> Vec<Value> {
     let you = makeup::your_coach(w);
     let mut v: Vec<&Lead> = w
         .infractions
         .leads
         .iter()
         .filter(|l| l.channel == Channel::Office && l.office == Some(Verdict::Reported))
-        .filter(|l| w.infractions.acts[l.act as usize].at == Org::Program(j))
+        .filter(|l| w.infractions.acts[l.act as usize].at == at)
         .collect();
     v.sort_by_key(|l| (std::cmp::Reverse(l.day), std::cmp::Reverse(l.act)));
     v.into_iter()
@@ -328,10 +329,10 @@ fn open_cases(w: &World, j: usize, head: bool) -> Vec<Value> {
         .collect()
 }
 
-/// The program's decided cases of the last ten years, whoever coached:
+/// A place's decided cases of the last ten years, whoever coached:
 /// they are public, and they weigh on the next one.
-fn past(w: &World, j: usize) -> Vec<Value> {
-    let mut v: Vec<(Date, Value)> = inf::cases_at(w, Org::Program(j))
+fn past(w: &World, at: Org) -> Vec<Value> {
+    let mut v: Vec<(Date, Value)> = inf::cases_at(w, at)
         .filter(|(_, c)| c.ruled)
         .filter(|(_, c)| {
             c.steps.as_ref().is_none_or(|s| {
@@ -345,7 +346,7 @@ fn past(w: &World, j: usize) -> Vec<Value> {
                 json!({
                     "id": k,
                     "when": short_text_year(day),
-                    "forum": forum(c),
+                    "forum": case_page::body_name(w, c),
                     "into": upper_first(&yours::case_words(w, k)),
                     "ruling": c.ruling,
                 }),
@@ -358,36 +359,39 @@ fn past(w: &World, j: usize) -> Vec<Value> {
 }
 
 /// Breaks you did or know of that no body has heard of: who else knows, and
-/// how long one can be charged. Never one nobody told you of.
+/// how long one can be charged, wherever you coached then. Never one nobody
+/// told you of.
 fn known(w: &World) -> Vec<Value> {
     let reported = |k: u32| w.infractions.leads.iter().any(|l| l.act == k && office::to_body(l));
     let mut v: Vec<(Date, Value)> = w
         .infractions
         .acts
-        .iter()
-        .enumerate()
+        .numbered()
         .filter(|(k, a)| {
-            matches!(a.at, Org::Program(_))
-                && a.case.is_none()
+            a.case.is_none()
                 && yours::you_knew(a)
-                && case::in_time(a, w.today)
-                && !reported(*k as u32)
+                && match a.at {
+                    Org::Program(_) => case::in_time(a, w.today),
+                    _ => seats::until(w, a).is_some(),
+                }
+                && !reported(*k)
         })
         .map(|(_, a)| {
             let r = book::rule(a.rule);
             let day = knowers::when(a);
-            let until = if a.willful || a.goes_on {
+            let until = if let Some(t) = seats::until(w, a) {
+                t
+            } else if a.willful || a.goes_on {
                 "It can be charged however old it gets: it was meant.".to_string()
             } else {
                 let last = a.through.unwrap_or(day).year();
                 format!("It can be charged through {}.", last + book::process(w.today).limit_years as i32)
             };
-            let Org::Program(p) = a.at else { unreachable!() };
             (
                 day,
                 json!({
                     "when": short_text_year(day),
-                    "at": w.program_name(p),
+                    "at": case_page::place_name(w, a.at),
                     "rule": r.name,
                     "grade": upper_first(r.grade(w.today).name()),
                     "yours": a.by == Party::You,
@@ -576,9 +580,9 @@ fn periods(w: &World) -> Vec<Value> {
 /// A rule counts as new for this many days after it came in.
 const NEW: i32 = 2 * 365;
 
-fn rules(w: &World) -> Vec<Value> {
+fn rules(w: &World, bodies: &[Body]) -> Vec<Value> {
     let d = w.today;
-    let mut v: Vec<&book::Rule> = [Body::Ncaa, Body::Commission].iter().flat_map(|&b| book::in_force(b, d)).collect();
+    let mut v: Vec<&book::Rule> = bodies.iter().flat_map(|&b| book::in_force(b, d)).collect();
     v.sort_by_key(|r| (r.body == Body::Commission, std::cmp::Reverse(r.weight)));
     v.into_iter()
         .map(|r| {
@@ -588,6 +592,7 @@ fn rules(w: &World) -> Vec<Value> {
                 "cite": r.cite,
                 "group": match r.body {
                     Body::Commission => "The College Sports Commission".to_string(),
+                    Body::Association | Body::League => String::new(),
                     _ => upper_first(r.grade(d).name()),
                 },
                 "what": r.what,
@@ -668,25 +673,31 @@ fn coming(w: &World) -> Vec<Value> {
 fn view(w: &World) -> Value {
     // Not your seat's page: an answer, not a failure (the screen draws it as
     // an empty place and keeps its error part for a call that failed).
+    if let Some(at @ (Org::School(_) | Org::Club(_))) = inf::your_org(w) {
+        return seats::view(w, at);
+    }
     let Some(j) = week::seat_program(w) else {
-        return json!({ "none": "A compliance office is a college's. You don't coach at one." });
+        return json!({ "none": "Compliance is a team's: its rules, its cases and what holds you. You don't coach one of the levels that keeps it." });
     };
+    let at = Org::Program(j);
     let head = ground_staff::you_are_head(w);
     json!({
+        "level": "college",
+        "suspension": sits::view(w),
         "program": w.program_name(j),
         "today": iso(w.today),
         "head": head,
         "office": office_json(w, j),
         "watch": watch(w, j),
-        "reports": reports(w, j),
+        "reports": reports(w, at),
         "waiting": waiting(w),
         "open": open_cases(w, j, head),
         "known": known(w),
         "limits": limits(w, j),
-        "past": past(w, j),
+        "past": past(w, at),
         "record": record(w, j, head),
         "periods": periods(w),
-        "rules": rules(w),
+        "rules": rules(w, &[Body::Ncaa, Body::Commission]),
         "runs": how_it_runs(w),
         "coming": coming(w),
     })
@@ -726,6 +737,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("afm-compliance-screen-{}", std::process::id()));
         let mut g = Game::new(dir.clone());
         ok(&mut g, "build_world", json!({ "seed": 23, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+        let fresh = ok(&mut g, "save", json!({ "name": "fresh" }))["saved"].as_str().unwrap().to_string();
         let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
         let job = jobs["jobs"][0]["ref"].clone();
         ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
@@ -946,6 +958,8 @@ mod tests {
             let v = ok(&mut g, "infractions_world", json!({ "level": level }));
             assert!(v["level"] == level && v["open"].as_array().unwrap().is_empty(), "{v}");
         }
+        let v = ok(&mut g, "compliance", json!({}));
+        assert!(v["level"] == "college" && v["suspension"].as_array().unwrap().is_empty(), "{v}");
 
         // A compliance meeting opens its case, once you know of one.
         {
@@ -1004,6 +1018,73 @@ mod tests {
         assert!(!x.to_string().contains("notice of allegations"), "{x}");
         let (x, out) = read(Stage::Resolution, Some(case::Path::Arbiter));
         assert!(x["stands"] == "Before the neutral arbiter" && out, "{x}");
+        // A high school seat and an NFL one, on the same world.
+        for (level, job) in [("hs", json!({ "level": "hs" })), ("nfl", json!({ "level": "nfl" }))] {
+            ok(&mut g, "load", json!({ "path": fresh }));
+            let job = ok(&mut g, "jobs", job)["jobs"][0]["ref"].clone();
+            let start = json!({ "name": "Test Coach", "age": 35, "background": "hs_coach", "job": job, "seed": 5 });
+            ok(&mut g, "start_career", start);
+            ok(&mut g, "holiday", json!({ "days": 3 }));
+            suspended_at(&mut g, level);
+        }
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The page at a high school or a club: the rules of its own body, a
+    /// break you did, a hidden one nowhere, your suspension with the man who
+    /// has your games, its case page, and Game day in his hands.
+    fn suspended_at(g: &mut Game, level: &str) {
+        let nfl = level == "nfl";
+        let (case, back) = {
+            let w = g.wm().unwrap();
+            let at = inf::your_org(w).unwrap();
+            assert!(matches!(at, Org::Club(_)) == nfl);
+            w.infractions = Default::default();
+            let (tampering, slip) =
+                if nfl { (R::NflTampering, R::CapAndContracts) } else { (R::UndueInfluence, R::HsIneligiblePlayer) };
+            let mut mine = inf::Act::new(w, tampering, at, Party::You);
+            mine.what = vec!["talked to a man he shouldn't have".into()];
+            inf::act(w, mine);
+            let mut quiet = inf::Act::new(w, slip, at, Party::Gm(0));
+            quiet.what = vec!["did what nobody here knows about".into()];
+            let q = inf::act(w, quiet) as usize;
+            w.infractions.acts[q].knew.clear();
+            let mut a = inf::Act::new(w, tampering, at, Party::You);
+            a.what = vec!["called him in the spring".into()];
+            let a = inf::act(w, a);
+            let body = if nfl { Body::League } else { Body::Association };
+            let (from, until) = (w.today.add(-7), w.today.add(28));
+            let x = Case::new(w, inf::Forum::Rules(body), at, Channel::Rival).ruled(
+                w,
+                vec![
+                    Penalty::CoachOut { coach: Party::You, games: 4, until },
+                    Penalty::Fine { dollars: 25_000.0, who: Some(Party::You) },
+                ],
+            );
+            let case = inf::open(w, x, &[a]);
+            let coach = makeup::your_coach(w).unwrap();
+            w.infractions.held.coaches.push(inf::association::Out { coach, from, until, games: 4, case });
+            (case, until)
+        };
+        let v = ok(g, "compliance", json!({}));
+        assert_eq!(v["level"], level);
+        let sit = &v["suspension"][0];
+        assert!(sit["state"] == "now" && sit["case"] == case, "{sit}");
+        assert_eq!(sit["what"], "You are suspended for 4 games");
+        assert_eq!(sit["back"], short_text_year(back), "{sit}");
+        assert!(sit["who"].as_str().is_some_and(|x| !x.is_empty() && !x.contains("Test Coach")), "{sit}");
+        assert_eq!(v["known"].as_array().unwrap().len(), 1, "{}", v["known"]);
+        assert!(!v.to_string().contains("nobody here knows about"), "a break nobody told you of stays off the page");
+        assert!(!v.to_string().contains("NCAA"), "none of the college's words: {v}");
+        assert!(v["rules"].as_array().unwrap().len() >= 3 && v["runs"].as_array().unwrap().len() >= 5, "{v}");
+        assert!(v["office"].is_object() == nfl && v["penalties"].is_array() != nfl, "{v}");
+        assert_eq!(v["past"][0]["id"], case, "{}", v["past"]);
+        let x = ok(g, "compliance_case", json!({ "id": case }));
+        assert_eq!(x["level"], level);
+        assert_eq!(x["penalties"][0]["what"], "You are suspended 4 games");
+        assert_eq!(x["penalties"][1]["lands"], "You pay it.");
+        assert!(!x.to_string().contains("NCAA"), "{x}");
+        let w = g.w().unwrap();
+        assert!(sits::on_game(w, w.today).is_some() && sits::on_game(w, back).is_none());
     }
 }

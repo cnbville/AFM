@@ -54,7 +54,7 @@ fn world() -> (World, usize, u32) {
     (w, t, id)
 }
 
-fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, usize, u32) {
+pub(crate) fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, usize, u32) {
     let p: PathBuf = std::env::temp_dir().join(format!("afm-live-n5b-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
@@ -209,6 +209,46 @@ fn an_agent_and_a_gm_check_who_else_is_calling() {
         assert_eq!((mine.truth, mine.knows), (Truth::False, false), "calls on yours");
     }
     assert!(kept[1] < kept[0], "a market he knows you made up costs trust: {kept:?}");
+}
+
+/// A hard fact is how a table argues ("nobody else has called on him"): the
+/// ear hears it sting his client's money, and true, it counts there, where
+/// the sting alone only costs. Before, any fact said beside a sting was
+/// thrown away.
+#[test]
+fn a_hard_true_fact_counts_across_the_table() {
+    use crate::live_talk::persona::talk::weigh_around_tests::{argued, want_tag};
+    use crate::live_talk::persona::talk::{n7_tests, room_of};
+    use afm_engine::world::folk::persona::negotiate::leverage;
+    let mut kept = Vec::new();
+    for fact in [false, true] {
+        let (mut g, f, _, id) = game(if fact { "hard-fact" } else { "hard-word" }, true);
+        let f = f.unwrap();
+        let sid = ok(&mut g, "talk_agent", json!({ "id": id }))["scene"].as_u64().unwrap() as u32;
+        ok(&mut g, "people_scene", json!({ "id": sid }));
+        let n = {
+            let w = g.world.as_ref().unwrap();
+            leverage::other_bidders(w, afm_engine::world::folk::person(w, id).unwrap()).expect("his market reads")
+        };
+        let said =
+            if n == 0 { "nobody else has called on him".into() } else { format!("only {n} other clubs want him") };
+        let want = want_tag(&g, sid);
+        let acts = if fact { vec![argued("interest", &said, &want)] } else { vec![] };
+        let read = json!({ "acts": acts, "hits": [{ "on": "", "item": want, "how": "stung" }], "dodged": false,
+            "not_talk": false });
+        f.push(EAR, Ok(body(&read.to_string(), 900, 60)));
+        f.push(VOICE, Ok(body(&json!({ "line": "I know his market.", "colour": "" }).to_string(), 900, 60)));
+        let tk = ok(&mut g, "people_say", json!({ "id": sid, "text": "Look at his market." }))["ticket"].as_u64();
+        let v = finish(&mut g, tk.unwrap());
+        assert_eq!(v["state"], "done", "{v}");
+        let card = n7_tests::last_cards(&f).1;
+        assert_eq!(card.contains("True, and you know it"), fact, "{card}");
+        let w = g.world.as_ref().unwrap();
+        let call = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+        let him = afm_engine::world::folk::persona::talk::across(&room_of(w, call)).expect("his agent");
+        kept.push(afm_engine::world::folk::persona::talk::trust_of(w, him));
+    }
+    assert!(kept[1] > kept[0], "a true hard fact counts for more than the hard word alone: {kept:?}");
 }
 
 #[test]

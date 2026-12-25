@@ -419,7 +419,7 @@ fn goal_sub(w: &World, team: Team, g: &Goal) -> String {
         GoalKind::BeatRival => {
             facts::rival(w, team).map_or_else(|| how.to_string(), |(r, game, ..)| format!("{}, {game}", r.name(w)))
         }
-        GoalKind::Grades => format!("No more than {} men ruled out for grades", standing::GRADES_MOST),
+        GoalKind::Grades => format!("No more than {} men ruled out for grades", standing::grades_most(w, team)),
         GoalKind::Crowds => format!("{:.0}% of the seats over the home games", 100.0 * standing::FULL_SHARE),
         GoalKind::Develop => {
             "Half the young men you start the season with or more, each against men his age who started where he did"

@@ -38,6 +38,11 @@ screens.portalday = async () => {
   const c = (S.status && S.status.mine && S.status.mine.colors) || ["#1d2330", "#0c0f15"];
   const room = (inner) => `<div class="sg-room st-room pdy-room" style="--accent:${esc(c[0])};--accent-2:${esc(c[1] || c[0])}"><i></i><i></i><i></i><div class="sg-in">${inner}</div></div>`;
   if (x.seat !== "college") return room(`<div class="st-glass sg-now"><div><span class="st-label">Portal opening day</span><h1>No window to open</h1><p>The portal's opening day is for a college head coach.</p></div></div>`);
+  if (!x.day && x.running) {
+    const r = x.running;
+    title("Portal opening day", `The ${r.name} is open`);
+    return room(`<div class="st-glass sg-now"><div><span class="st-label">${esc(x.school)} · the ${esc(r.name)} · closes ${esc(r.closes)}</span><h1>The portal is open</h1><p>The opening day was ${esc(r.opened)}, and this board is that day's. Players can enter until ${esc(r.closes)}. The entrants, your offers and your own men who are thinking about leaving are on the portal desk.</p></div><div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Open the portal desk</button></div></div>`);
+  }
   if (!x.day) {
     const next = x.next ? `The next window to open is the ${esc(x.next.name)}, on ${esc(x.next.date)}.` : "No window opens in the year ahead. Players move when a coaching change opens one for them, or in the open portal of the older rule books.";
     return room(`<div class="st-glass sg-now"><div><span class="st-label">${esc(x.school)} · transfer portal</span><h1>Not today</h1><p>${next} The board opens at the office hour that day.</p></div></div>`);
@@ -63,12 +68,12 @@ screens.portalday = async () => {
       ${fitRows ? `<div class="sg-sec"><span class="st-label">Fits what we need</span><ul class="st-feed sg-list">${fitRows}</ul></div>` : ""}
       ${waitRows ? `<div class="sg-sec"><span class="st-label">Your staff has not seen him yet</span><ul class="st-feed sg-list">${waitRows}</ul></div>` : ""}
       <div class="sg-dim sg-foot">Your staff watches the tape through the afternoon; a read turns a man into a fit or not.</div>
-      <div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Open the portal desk</button></div></div>`;
+      <div class="sg-go">${linkTo("portal_desk", {}, "Open the portal desk", "st-btn small glass")}</div></div>`;
   const targetRows = targets.map((r) => pdRow(r, `<span class="sg-r"><small title="${esc(r.lean)}">${esc(r.lean)}</small>${r.rivals && r.rivals.length ? `<small>Also: ${esc(r.rivals.join(", "))}</small>` : ""}</span>`)).join("");
   const targetCol = `<div class="st-glass sg-col"><h2>Your targets <small>${targets.length} shopping</small></h2>
       ${targetRows ? `<ul class="st-feed sg-list">${targetRows}</ul>` : '<div class="sg-dim sg-pad">No target of yours is shopping. Add men from the portal desk.</div>'}</div>`;
   return room(`<div class="sg-top"><div><span class="st-label">${esc(x.school)} · ${esc(x.clock)}</span><h1 class="st-wide sg-h">Portal opening day</h1></div>
-      <div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Portal desk</button><button class="st-btn small glass" data-go="inbox">Inbox</button></div></div>
+      <div class="sg-go">${linkTo("portal_desk", {}, "Portal desk", "st-btn small glass")}<button class="st-btn small glass" data-go="inbox">Inbox</button></div></div>
     ${now}
     <div class="sg-cols pdy-cols">${askedCol}${poolCol}${targetCol}</div>`);
 };

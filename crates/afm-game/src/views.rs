@@ -653,9 +653,11 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
 }
 
 /// Whether he has no college eligibility left (`eligibility::out_of_eligibility`):
-/// every screen that lists him shows his class in red (Cain 2026-12-12).
+/// every screen that lists him shows his class in red (Cain 2026-12-12). A
+/// senior still in his playoff has this season left until his last game.
 pub(crate) fn spent(w: &World, p: &Person) -> bool {
-    afm_engine::world::eligibility::out_of_eligibility(w, p)
+    use afm_engine::world::eligibility as el;
+    el::out_of_eligibility(w, p) && el::season_in_play(w, p).is_none()
 }
 
 pub(crate) fn level_of(w: &World, p: &Person) -> Level {
@@ -1189,6 +1191,15 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
             at,
             json!({ "t": w.clock_of(at), "k": "Practice", "x": text, "mine": true, "dl": false,
                 "go": { "screen": "training", "args": { "tab": "This week" }, "label": "Report" } }),
+        ));
+    }
+    // The morning's news of your ground: who warmed or cooled overnight and
+    // whose call you missed, with the map's "Your day" behind it.
+    if let Some(text) = first_stop.then(|| crate::lane_groundweek::morning_line(w)).flatten() {
+        rows.push((
+            now,
+            json!({ "t": w.clock_of(now), "k": "Ground", "x": text, "mine": true, "dl": false,
+                "go": { "screen": "ground", "args": { "side": "day" }, "label": "See why" } }),
         ));
     }
     rows.sort_by_key(|x| x.0);

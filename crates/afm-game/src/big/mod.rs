@@ -132,6 +132,7 @@ pub const TABLE: &[Big] = &[
     big("cfl_auto", Kind::Roster, said::cfl_auto),
     big("cfl_offer", Kind::Roster, said::cfl_offer),
     // Your staff: hires, raises and your own job.
+    big("people_reinstate", Kind::Roster, said::reinstate),
     big("people_offer", Kind::Staff, said::staff_offer),
     big("hiring_offer", Kind::Staff, said::staff_offer),
     big("people_raise", Kind::Contract, said::people_raise),
@@ -222,11 +223,13 @@ pub const TIME_ASKS: &[(&str, TimeAsk)] = &[("finish_day", said::finish_day)];
 /// can't sign with you as things stand. They move nothing the watch reads,
 /// so it watches them as before; with nothing to say they play at once.
 /// An NIL promise is a plan of its own and asks every time (the table),
-/// with your staff's word in it.
+/// with your staff's word in it. A new position on a man's practice plan
+/// asks when it goes back on your word to him.
 pub const HEEDS: &[(&str, TimeAsk)] = &[
     ("visit_set", said::visit_set),
     ("recruit_priority", said::recruit_priority),
     ("talk_asking_hand", said::asking_hand),
+    ("practice_plan", said::plan_move),
 ];
 
 /// The confirms that land a move asked about on a card of their own (a
@@ -291,6 +294,7 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
             .map(Act::Sign)
             .into_iter()
             .collect(),
+        "practice_plan" => id.zip(said::new_spot(w, args)).map(|(i, to)| Act::Move(i, to)).into_iter().collect(),
         "market_accept" | "career_resign" | "career_retire" => vec![Act::Leave],
         "people_answer" => {
             let (sid, code) = (num("id").unwrap_or(0) as u32, num("code").unwrap_or(0) as u32);

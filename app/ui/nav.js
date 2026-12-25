@@ -96,7 +96,7 @@ const NAV_SCREENS = [
     // The men other schools want: here while Ground's own line is locked.
     badge: () => (S.status?.ground_winter === "locked" && S.status.ground_courted) || 0 },
   { go: "people", help: "people", label: "People", icon: "people", sec: "team", also: ["Meetings"] },
-  { go: "compliance", help: "rules", label: "Compliance", icon: "compliance", sec: "team", seats: ["college"], badge: () => (S.status && S.status.compliance) || 0, also: ["Rules", "NCAA", "Violations"] },
+  { go: "compliance", help: "rules", label: "Compliance", icon: "compliance", sec: "team", seats: ["college", "nfl", "hs"], badge: () => (S.status && S.status.compliance) || 0, also: ["Rules", "NCAA", "League office", "State association", "Violations", "Suspension"] },
   { go: "rostercount", help: "walkons", label: "Roster count", icon: "squad", sec: "team", seats: ["college"], also: ["Roster limit", "Scholarship limit", "Cuts"] },
   { go: "planned", help: "moves", label: "Planned moves", icon: "clip", sec: "team", seats: ["college", "nfl", "hs"], when: "head", also: ["Planned cuts", "Planned releases"] },
   { go: "money", help: "money", label: "Finances", icon: "ledger", sec: "team", seats: ["college", "nfl", "hs"], also: ["Money", "Budget"] },
@@ -193,7 +193,7 @@ const NAV_SCREENS = [
   { go: "settings", help: false, page: true, label: "Settings", find: true, out: true, also: ["Preferences"] },
   { go: "finder", help: "scouting", page: true, label: "Player finder", find: true, out: true, also: ["Find players"] },
   { go: "year", help: "calendar", page: true, label: "The year", find: true, seats: ["college", "nfl", "hs"] },
-  { go: "compliance_case", help: "rules", page: true, label: "Cases", find: true, seats: ["college", "hs"], also: ["NCAA case", "Your cases", "Association ruling"] },
+  { go: "compliance_case", help: "rules", page: true, label: "Cases", find: true, seats: ["college", "nfl", "hs"], also: ["NCAA case", "Your cases", "Association ruling", "League ruling"] },
   { go: "money_league", help: "money", page: true, label: "League money", find: true, out: true },
   { go: "logos", help: false, page: true, label: "Logos", find: true, out: true },
   { go: "draftrecord", help: "draft", page: true, label: "Draft record", find: true, seats: ["nfl"] },
@@ -289,6 +289,11 @@ function navHas(go) {
   if (n.page) return !n.seats || navSeated(n, seat);
   return navSeated(n, seat) && navWhen(n.when);
 }
+// Is the screen a desk your head coach keeps from you? A row under `when:
+// "head"` seen from an assistant's seat. A link or a button in a page asks
+// this (core.js, `linkTo`; showtime.js, `stEmpty`), so no page sends an
+// assistant to a desk that isn't his.
+const navShut = (go) => NAV_WHEN.assistant() && NAV_SCREENS.some((n) => n.go === screenFor(go) && n.when === "head");
 // A chip ([label, screen, args]) this seat can follow, on its own screen
 // for the job, or null. A chip that names a team (args kind and id) opens
 // that team's page, which any seat may read, as its links do.

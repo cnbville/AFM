@@ -553,6 +553,8 @@ fn hub(w: &World) -> Value {
     json!({
         "has_game": true,
         "job": w.game_job().map(|j| json!({ "offense": j.offense, "defense": j.defense, "covers": w.your_controls() })),
+        // Suspended that day: who has it, and when you are back.
+        "sits": crate::lane_compliance::sits::on_game(w, n.date),
         "today": today,
         "date": views::date_text(n.date),
         "in": w.today.days_to(n.date),
@@ -573,6 +575,8 @@ fn hub(w: &World) -> Value {
         "weather": weather,
         "live": live,
         "can_kick_off": today && setup.is_some() && w.kickoff_come(),
+        // The call sheet's parts you haven't looked at, for the hand-over.
+        "unchecked": afm_engine::world::for_you::plan_waiting(w),
         "settings": settings,
         "rules": rules,
         "plan": {
@@ -1428,6 +1432,7 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
     let motion = match s("motion") {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,

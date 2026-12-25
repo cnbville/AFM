@@ -69,7 +69,7 @@ screens.signingday = async () => {
     : `<div class="st-glass sg-col"><h2>Still out <small>your seniors with offers</small></h2>
         ${due.length ? `<ul class="st-feed sg-list">${due.map((r) => sgRow(r, false, `<span class="sg-r">${sgCall(r, false)}</span>`)).join("")}</ul>` : '<div class="sg-dim sg-pad">Every senior with an offer has signed.</div>'}</div>`;
   return room(`<div class="sg-top"><div><span class="st-label">${esc(x.school)}${x.year ? ` · the class of ${x.year}` : ""}</span><h1 class="st-wide sg-h">${esc(x.today)}</h1></div>
-      <div class="sg-go"><button class="st-btn small glass" data-go="${college ? "recruit_board" : "hsside"}">${college ? "Recruiting board" : "Colleges calling"}</button></div></div>
+      <div class="sg-go">${linkTo(college ? "recruit_board" : "hsside", {}, college ? "Recruiting board" : "Colleges calling", "st-btn small glass")}</div></div>
     ${now}
     <div class="sg-cols">${today}${letterCol}${outCol}</div>`);
 };

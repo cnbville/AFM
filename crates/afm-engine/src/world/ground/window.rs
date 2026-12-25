@@ -297,11 +297,10 @@ fn close(w: &World, prog: usize, coach: Who) -> (Vec<Close>, Level) {
 /// the paper the same day).
 fn track(w: &World, i: usize, d: Date) -> Option<Date> {
     let p = &w.people[i];
-    let y = d.year();
-    if !times::runs_track_in(w, p, y) {
+    if !times::runs_track(p) {
         return None;
     }
-    let (first, last, _) = times::track_dates(y);
+    let (first, last, _) = times::track_dates(d.year());
     let mut s = d.add(1).max(first);
     while s.weekday() != Weekday::Sat {
         s = s.add(1);

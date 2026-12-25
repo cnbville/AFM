@@ -348,6 +348,47 @@ pub struct CollegeDesk {
     /// (ids): they go last (`under_limit::keep`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub keep: Vec<u32>,
+    /// What the last NIL payday paid, and whom it left with nothing
+    /// (`after_payouts`): the collective's letter and the NIL desk read it
+    /// until the next one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paid: Option<Payday>,
+}
+
+/// One 1 July at your program as it was paid.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Payday {
+    pub at: crate::calendar::Moment,
+    /// The school's revenue share, and the collective's deals as NIL Go
+    /// cleared them (the whole of it before two pots).
+    pub school: f64,
+    pub coll: f64,
+    /// How many players were paid something.
+    pub players: u32,
+    /// The players who were paid nothing or took their number badly: the
+    /// upset ones first, then by their worth.
+    pub men: Vec<Unpaid>,
+}
+
+/// A player 1 July paid nothing, or far under his worth.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Unpaid {
+    pub id: u32,
+    pub money: f64,
+    /// What the roster split gives a man in his role (`splits_for`).
+    pub worth: f64,
+    /// He took it badly: his lean toward the portal grew.
+    pub upset: bool,
+    pub walk_on: bool,
+}
+
+/// One of your players on 1 July, as `recruiting::nil_payouts` paid him.
+pub(crate) struct PaidMan {
+    pub man: Unpaid,
+    pub school: f64,
+    pub coll: f64,
+    /// He is in the portal and leaving: his deals ended the day he entered.
+    pub leaving: bool,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over
@@ -717,23 +758,30 @@ pub fn off_payroll(w: &World, p: &crate::world::Person, j: usize) -> bool {
     p.stage == Stage::College && p.college == Some(j) && !on_payroll(w, p, j)
 }
 
-/// How many of your players July 1 would pay nothing as your desk stands
-/// today (`deals_now`): no revenue share and no collective deal. One of
-/// yours in the portal and leaving is not counted (`first_deals`). 0 for a
-/// program the desk doesn't pay (the open-decisions list's NIL payday).
-pub fn without_deal(w: &World, j: usize) -> usize {
-    let Some((school, coll)) = deals_now(w, j) else { return 0 };
-    w.programs[j]
-        .roster
+/// How many of your scholarship players July 1 would pay nothing as your
+/// desk stands today: (on the roster, signed and still to enroll). No
+/// revenue share and no collective deal (`deals_now`, and what a signee
+/// signed for). The signees count from the first day, so the number doesn't
+/// jump the week they arrive. One of yours in the portal and leaving is not
+/// counted (`first_deals`), and neither is a walk-on: he came without money
+/// and expects none. (0, 0) for a program the desk doesn't pay (the
+/// open-decisions list's NIL payday).
+pub fn without_deal(w: &World, j: usize) -> (usize, usize) {
+    let Some((school, coll)) = deals_now(w, j) else { return (0, 0) };
+    let roster = &w.programs[j].roster;
+    let here: std::collections::HashSet<u32> = roster.iter().map(|&i| w.people[i].player.id).collect();
+    let coming = w.front_office.college.signed.iter().filter(|x| !here.contains(&x.0) && x.1 + x.2 <= 0.0).count();
+    let on_roster = roster
         .iter()
         .map(|&i| &w.people[i])
-        .filter(|p| on_payroll(w, p, j))
+        .filter(|p| !p.walk_on && on_payroll(w, p, j))
         .filter(|p| p.cal.portal.is_none_or(|e| e.on_hold()))
         .filter(|p| {
             let id = p.player.id;
             school.get(&id).copied().unwrap_or(0.0) + coll.get(&id).copied().unwrap_or(0.0) <= 0.0
         })
-        .count()
+        .count();
+    (on_roster, coming)
 }
 
 /// Each of your players' money next year as he knows it (the stay read,
@@ -1156,10 +1204,12 @@ fn told_no_place(w: &mut World, j: usize, told: &[u32]) {
     super::tell_about(w, today, text, false, &who);
 }
 
-/// July 1 with your deals: the players paid far under their share hear it.
-pub(crate) fn after_payouts(w: &mut World, short: &[(u32, f64, f64)], held: (usize, f64)) {
+/// July 1 with your deals: the players paid far under their share take it
+/// badly, and the day's result is kept (`Payday`), so the collective's
+/// letter and the NIL desk name everyone it left with nothing. A walk-on
+/// paid nothing is kept too, marked as one.
+pub(crate) fn after_payouts(w: &mut World, roster: Vec<PaidMan>, held: (usize, f64)) {
     let today = w.today;
-    let year = today.year();
     // NIL Go's word on your collective deals (B18).
     if held.0 > 0 {
         tell(
@@ -1173,35 +1223,31 @@ pub(crate) fn after_payouts(w: &mut World, short: &[(u32, f64, f64)], held: (usi
             false,
         );
     }
-    let at = indices(w, &short.iter().map(|s| s.0).collect::<Vec<_>>());
-    for &(id, money, fair) in short {
+    let (school, coll) = roster.iter().fold((0.0, 0.0), |t, m| (t.0 + m.school, t.1 + m.coll));
+    let players = roster.iter().filter(|m| m.man.money > 0.0).count() as u32;
+    let mut men: Vec<Unpaid> =
+        roster.into_iter().filter(|m| m.man.upset || (m.man.money <= 0.0 && !m.leaving)).map(|m| m.man).collect();
+    men.sort_by(|a, b| b.upset.cmp(&a.upset).then(b.worth.total_cmp(&a.worth)).then(a.id.cmp(&b.id)));
+    let upset: Vec<(u32, f64)> = men.iter().filter(|m| m.upset).map(|m| (m.id, m.money)).collect();
+    let at = indices(w, &upset.iter().map(|m| m.0).collect::<Vec<_>>());
+    for (id, money) in upset {
         if let Some(&i) = at.get(&id) {
             let p = &mut w.people[i];
             let age = p.row_age();
-            p.note(format!(
-                "At {age} his NIL deal ({}) fell well short of what players like him were paid; he took it badly.",
-                dollars(money)
-            ));
-            let _ = fair;
+            p.note(if money > 0.0 {
+                format!(
+                    "At {age} his NIL deal ({}) fell well short of what players like him were paid; he took it badly.",
+                    dollars(money)
+                )
+            } else {
+                format!("At {age} he got no NIL deal while players like him were paid; he took it badly.")
+            });
         }
     }
-    if !short.is_empty() {
-        let names: Vec<String> = short.iter().filter_map(|s| at.get(&s.0)).map(|&i| w.people[i].name.clone()).collect();
-        let more = if names.len() > 4 { format!(" and {} more", names.len() - 4) } else { String::new() };
-        tell(
-            w,
-            today,
-            format!(
-                "Your NIL deals for {year}-{} are paid. {} feel underpaid against their role: {}{more}. Their lean toward the portal grew.",
-                (year + 1) % 100,
-                count(short.len(), "player"),
-                names.iter().take(4).cloned().collect::<Vec<_>>().join(", ")
-            ),
-            false,
-        );
-    } else {
-        tell(w, today, format!("Your NIL deals for {year}-{} are paid.", (year + 1) % 100), false);
-    }
+    // The office hour it is paid at, as `payday` names it: the step that
+    // pays runs with the clock still on the stop before.
+    let at = crate::calendar::zone::moment(today, crate::world::clock::hour::OFFICE);
+    w.front_office.college.paid = Some(Payday { at, school, coll, players, men });
 }
 
 // --- The desk's day ------------------------------------------------------------------------
@@ -2333,7 +2379,7 @@ pub fn set_term(w: &mut World, id: u32, years: u8) -> Result<String, String> {
         return Ok(format!("{name} stays on a one-year deal."));
     }
     // The seasons his money years pay for, from the first one on.
-    let seasons = crate::world::eligibility::seasons_left(&w.people[i], w.programs[j].division, year);
+    let seasons = crate::world::eligibility::seasons_open(w, &w.people[i], w.programs[j].division, year);
     if (seasons as u8) < years {
         return Err(format!("He has {seasons} seasons left to play."));
     }
@@ -3134,7 +3180,8 @@ pub fn budget(w: &World, j: usize) -> Budget {
         (
             live().filter_map(|t| t.nil).sum::<f64>() + waiting().map(|x| x.1).sum::<f64>(),
             live().filter_map(|t| t.nil_coll).sum::<f64>() + waiting().map(|x| x.2).sum::<f64>(),
-            out().filter_map(|t| t.nil).sum::<f64>(),
+            // With the buyouts you agreed to and he hasn't answered (C15).
+            out().filter_map(|t| t.nil).sum::<f64>() + crate::world::folk::backchannel::held_buyouts(w, j),
             out().filter_map(|t| t.nil_coll).sum::<f64>(),
         )
     } else {

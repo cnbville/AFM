@@ -219,7 +219,7 @@ pub(crate) fn held(w: &mut World, team: Team, id: u32) -> bool {
 fn next_of(resp: Response, why: Why, until: Option<Date>) -> Next {
     match resp {
         Response::Wait if matches!(why, Why::Court { .. }) => Next::Plays,
-        Response::Indefinite | Response::Wait => Next::Case,
+        Response::Indefinite | Response::Wait | Response::Reinstate => Next::Case,
         Response::BenchGame | Response::Suspend(_) => until.map_or(Next::Plays, Next::Back),
         _ => Next::Plays,
     }
@@ -243,6 +243,7 @@ fn record(w: &World, i: usize, team: TeamKey, resp: Response, why: Why, level: L
         Response::BenchGame => format!("{here} sat {name} for a game{over}."),
         Response::BenchStart => format!("{here} benched {name} for the start of the next game{over}."),
         Response::Indefinite => format!("{here} suspended {name} indefinitely{over}."),
+        Response::Reinstate => format!("{here} reinstated {name}, with his case still open."),
         Response::Dismiss if nfl => format!("{here} released {name}{over}."),
         Response::Dismiss => format!("{here} dismissed {name}{over}."),
         Response::Wait => match why {
@@ -428,6 +429,7 @@ pub(crate) fn promised(w: &mut World, who: Who, words: &str) {
 pub(crate) fn staff(w: &mut World, employer: Employer) {
     let t = super::detect::weekly::team_of_employer(employer);
     super::detect::daily::look(w, t);
+    super::recast(w, t);
 }
 
 // --- The next step ------------------------------------------------------------------------

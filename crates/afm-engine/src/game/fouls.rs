@@ -47,7 +47,7 @@ pub struct Penalty {
 }
 
 /// The season a book is read in: 0 (a game with no season) reads as today.
-fn season(year: i32) -> i32 {
+pub(super) fn season(year: i32) -> i32 {
     if year == 0 { 2026 } else { year }
 }
 
@@ -61,6 +61,8 @@ pub fn penalty(book: Fouls, year: i32, kind: FoulKind, side: usize, crossed: boo
     let p = |yards: f64, first_down: bool| Penalty { yards, first_down, loss_of_down: false };
     match kind {
         K::OffensiveHolding | K::IllegalBlock => p(10.0, false),
+        // Fifteen yards at every level (option offense OP1).
+        K::BelowWaist => p(15.0, false),
         K::IllegalUseOfHands if side == 0 => p(10.0, false),
         // The defense's illegal hands: the NFL's 5 and a first down; in
         // college and high school it is holding's 10 (college's with a
@@ -360,13 +362,13 @@ pub fn offense(rules: &Rules, f: &Foul, p: &Play) -> Marked {
                 Fouls::Ncaa | Fouls::Nfhs => at,
             }
         }
-        K::OffensiveHolding | K::IllegalUseOfHands | K::IllegalBlock => {
+        K::OffensiveHolding | K::IllegalUseOfHands | K::IllegalBlock | K::BelowWaist => {
             if f.at <= 0.0 {
                 return safety(m);
             }
             if f.at < p.los {
                 if book == Fouls::Nfhs && year < 2023 { f.at } else { p.los }
-            } else if p.run_beyond() && (p.run || f.kind == K::IllegalBlock) {
+            } else if p.run_beyond() && (p.run || matches!(f.kind, K::IllegalBlock | K::BelowWaist)) {
                 f.at.min(p.end)
             } else {
                 p.los

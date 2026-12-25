@@ -59,6 +59,8 @@ pub mod league;
 pub mod office;
 pub mod refused;
 pub mod school_seat;
+pub mod sitting;
+pub mod store;
 pub mod suspension;
 pub mod yours;
 
@@ -556,7 +558,10 @@ impl Case {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Infractions {
-    pub acts: Vec<Act>,
+    pub acts: store::Acts,
+    /// The acts let go, counted (`store::sweep`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gone: Vec<store::Gone>,
     pub cases: Vec<Case>,
     /// The pending real changes adopted (calendar topic 11's items 14 and
     /// 15, lane IF2; 13, lane IF5), each with the day it holds from.
@@ -612,8 +617,7 @@ pub fn passed(w: &World, p: Pending, d: Date) -> bool {
 pub fn act(w: &mut World, mut a: Act) -> u32 {
     let id = w.infractions.acts.len() as u32;
     a.knew = knowers::draw(w, &a, id);
-    w.infractions.acts.push(a);
-    id
+    w.infractions.acts.push(a)
 }
 
 /// Keeps a case over its acts: each goes into it, and one not out yet comes
@@ -633,12 +637,7 @@ pub fn open(w: &mut World, mut c: Case, acts: &[u32]) -> u32 {
 /// The acts of a rule at a place that are not in a case yet, in the order
 /// they were kept.
 pub fn hidden(w: &World, at: Org, rule: RuleId) -> impl Iterator<Item = (u32, &Act)> {
-    w.infractions
-        .acts
-        .iter()
-        .enumerate()
-        .filter(move |(_, a)| a.at == at && a.rule == rule && a.case.is_none())
-        .map(|(k, a)| (k as u32, a))
+    w.infractions.acts.numbered().filter(move |(_, a)| a.at == at && a.rule == rule && a.case.is_none())
 }
 
 /// The cases at a place, in the order they opened.
@@ -790,7 +789,7 @@ pub(crate) fn ensure(w: &mut World) {
         }
     }
     // A booster's payment kept before lane IF2 gained a signee.
-    for a in &mut w.infractions.acts {
+    for a in w.infractions.acts.iter_mut() {
         if a.rule == RuleId::RecruitInducement && matches!(a.by, Party::Booster(_)) && a.gained == Gain::Nothing {
             a.gained = Gain::Signed;
         }
