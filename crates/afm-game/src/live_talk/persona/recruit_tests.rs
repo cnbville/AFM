@@ -1153,6 +1153,8 @@ fn interest_in_a_recruit_reads_his_offers_and_the_schools_in_touch() {
     assert_eq!(check::recruit::check(w, &s, &said("the only FBS school promising him a spot")), Truth::True);
     assert_eq!(check::recruit::check(w, &s, &said("no other FBS school is interested in him")), Truth::True);
     assert_eq!(check::recruit::check(w, &s, &said("his other schools are all FCS")), Truth::True);
+    // Your own level, said without its name (his other offers are FCS).
+    assert_eq!(check::recruit::check(w, &s, &said("no one else at this level has offered him")), Truth::True);
     assert_eq!(check::recruit::check(w, &s, &said("Alabama likes him")), Truth::Unknown);
     // Another FBS staff came by his school without an offer: interest, not
     // an offer.
