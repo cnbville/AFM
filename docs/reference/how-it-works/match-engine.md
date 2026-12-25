@@ -1,5 +1,7 @@
 # Match engine: how it works today
 
+A pass the defense was told to expect (`game/repeat.rs`, `scrimmage::sit_on_play`, `told`, `read_told`) checked over main 7785bbe6 on 2026-12-24, before it merged.
+
 The clock at the end of a play and on kicks, kickoffs' landing spots and returns, and the flags about the league's own men (`TACKLE_DOWN`, `Game::signal`, `place_time`, `KO_GATHER`, `KO_ZONE_AIM`, `KO_ROLL`, `Crew::standard`; the NFL drives lane) checked over main 28eef41 on 2026-12-25, before it merged.
 
 The deep ball's arc and its miss (`ball_speed`, `DEEP_ARC`, `AIR_MISS`; the NFL scoring lane) checked over main 1b5f371 on 2026-12-25, before it merged.
@@ -399,6 +401,15 @@ What it reads: Route Running, Release, Agility, Strength against Man/Zone Covera
 - The receiver reacts after 0.1 s (facing the QB) or 0.25 + 0.003 × (100 - Ball Tracking), or later on a long ball: (flight - 0.6)₊ × clamp(0.55 - 0.002 × (0.5 BT + 0.5 Catching - 60), 0.4, 0.7) (`throw`).
 - Scramble drill: once he has broken out to throw, every receiver works it as soon as he has seen him go, the scramble rules being coached (lane EG7): 0.3 s after the break-out with the passer in his eyes (`DRILL_SEE`), 0.9 s after it on a look back otherwise (`DRILL_LOOK`), each 0.1 s sooner a 10 points of Football IQ over his position's typical starter (`DRILL_IQ`; `drill_seen`, `Sim::drill_seen`; lane D2, 2026-12-11, proposed, not confirmed). Every receiver used to turn for open grass the moment the passer decided to go, with his back to him; after 4.6 s or a scramble, receivers break off too if they may freelance (`run_route`, `freelance_ok`). Each goes to open grass 2-25 yards past the line and never past 1.5 yards inside the end line, 3 yards across toward the side the passer broke to (`DRILL_DRIFT`).
   - Plaster (lane EG7): once he has broken out, a zone defender takes the nearest receiver nobody has in man (within 15 yards, a man someone has counting 8 yards farther) clamp(0.4 - 0.01 × (Play Recognition - Ts), 0.1, 1.0) s after, Ts his level's typical starter's at his position (`PLASTER_READ`, `defend`).
+
+### A pass they were told to expect (`game/repeat.rs`, `game/scrimmage.rs`, `sit_on_play`, `told`)
+
+Built 2026-12-24, sizes proposed, not confirmed. When the offense keeps going back to a pass, its coordinator tells the defense to sit on it, by how likely it is and how much it has hurt (play calling page, "A pass they keep going back to"; `Tactics::watch`, the two surest plays). Each receiver's expected route in this group is set against the one he runs (`repeat::telling`, `sooner`):
+
+- **The route he expected:** every defender reads it up to 0.6 s sooner (`SOONER` × how hard he sits), × (1 + his Play Recognition over his level's typical starter / 40, within 0.6). It comes off a man defender's lag. A zone man, deep or underneath, reads only the break that much sooner: on the straight part of the route he stays where he always plays it (`read_told`).
+- **Another route:** he is late by 0.8 of that when it fools him (it starts the same and breaks another way, or he was driving on a quick route and got anything else), and by 0.3 when he waited on a break downfield and got a quick one. Play Recognition cuts it.
+- **The gamble:** he jumps a route he was told about more often (× (1 + 10 × the seconds)), and is right more often when it is the one he gets (+2 a second sooner), less when it isn't (`JUMP_TOLD`, `JUMP_RIGHT`).
+- **The help:** the deep zone man nearest the receiver who did the damage leans up to half the way across to him (`HELP_DEEP`; not when you ordered a bracket on that man), and the underneath man nearest the spot where he has been breaking leans to it, less the farther away he is (`HELP_UNDER`, `HELP_NEAR` 5 yards). What they leave is open to the others.
 
 ## The catch and the contested catch
 
