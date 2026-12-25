@@ -1162,11 +1162,13 @@ impl Coach {
         self.renown = clamp(name + speed * room * (0.5 + 0.5 * stage.clamp(0.0, 1.0)) * boost, 1.0, 20.0);
     }
 
-    /// His results against expectation over his last three seasons, summed
-    /// (program fortunes item 6): +1 is a season's worth of wins above what
-    /// his rosters should have won.
-    pub fn above_three(&self) -> f64 {
-        self.recent.iter().rev().take(3).sum()
+    /// His results against expectation in his last three seasons, the newest
+    /// first: +1 is a season's worth of wins above what his rosters should
+    /// have won. Whatever the job and however long ago: a search reads them
+    /// by both (`staff::lately`).
+    pub fn last_three(&self) -> [f64; 3] {
+        let mut r = self.recent.iter().rev().copied();
+        std::array::from_fn(|_| r.next().unwrap_or(0.0))
     }
 
     /// What a hiring committee sees: reputation, bent by recency bias. The last
@@ -1178,7 +1180,7 @@ impl Coach {
     /// The same for a search that reads his name as well as his standing
     /// (C10): `name` is the name's share, 0-1.
     pub fn hiring_buzz_for(&self, name: f64) -> f64 {
-        self.hiring_buzz_seen(name, self.reputation, 1.0)
+        self.hiring_buzz_seen(name, self.reputation, 1.0, self.last_three())
     }
 
     /// The same as a search at some level reads him (coach standing reads
@@ -1186,11 +1188,11 @@ impl Coach {
     /// and `form`, the share of his last seasons' form and his units'
     /// numbers it sees, 0-1 (his last level's `Seen` against the
     /// search's own: a great year at a high school reaches an FBS search
-    /// at three tenths, proposed, not confirmed).
-    pub fn hiring_buzz_seen(&self, name: f64, standing: f64, form: f64) -> f64 {
-        let n = self.recent.len();
-        let last = if n >= 1 { self.recent[n - 1] } else { 0.0 };
-        let before = if n >= 2 { self.recent[n - 2] } else { 0.0 };
+    /// at three tenths, proposed, not confirmed). `lately` is his results in
+    /// the last seasons as the search counts them (`staff::lately`), the
+    /// newest first.
+    pub fn hiring_buzz_seen(&self, name: f64, standing: f64, form: f64, lately: [f64; 3]) -> f64 {
+        let [last, before, _] = lately;
         let base = (1.0 - name) * standing + name * self.name_value();
         if form >= 1.0 {
             base + 10.0 * last + 4.0 * before + self.stat_buzz

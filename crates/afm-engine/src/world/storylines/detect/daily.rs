@@ -372,7 +372,8 @@ fn candidates(w: &mut World, t: TeamKey, due: Date) {
             continue;
         }
         let here = crate::world::staff::employer_prestige(w, j.employer);
-        let score = co.reputation + 3.0 * co.recent.iter().rev().take(2).sum::<f64>();
+        let shown = crate::world::staff::lately(w, c);
+        let score = co.reputation + 3.0 * (shown[0] + shown[1]);
         let row = (score, c, at, here);
         match j.role {
             Role::HeadCoach => {
