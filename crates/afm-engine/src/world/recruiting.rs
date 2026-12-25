@@ -494,11 +494,10 @@ pub(crate) fn class_is_set(w: &mut World) {
 
 /// What the pro scouts together make of a man, `seen` at the position they
 /// list him at: his raw grade and what it is made of. Four things make it
-/// (Cain, 2026-12-24): his film
-/// against the level he played it at, his production (`made`, in grade
-/// points), what he can still learn and his body, which the clubs add on
-/// their own boards once he tests (`pro::scouts::read_src`). A dismissal or a
-/// suspension costs him.
+/// (Cain, 2026-12-24): his film against the level he played it at, his
+/// production (`made`, in grade points), what he can still learn and his
+/// body, which the clubs add on their own boards once he tests
+/// (`pro::scouts::read_src`). A dismissal or a suspension costs him.
 pub(crate) fn public_read(
     p: &crate::player::Player,
     seen: &crate::player::Player,

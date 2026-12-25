@@ -52,15 +52,15 @@ Two of the standard runs stopped after their second or third season on two crash
 
 ### Games, once everybody in them grew up this way
 
-`match_check` on the test league, whose men come from a class (`afm_tools::league`), a standard one and an open one (`AFM_OPEN_LEAGUE=1`), 400 games a level. Points a team:
+`match_check` on the test league, whose men come from a class (`afm_tools::league`), a standard one and an open one (`AFM_OPEN_LEAGUE=1`), 400 games a level, on the build of 25 December with that morning's engine lanes from main in it (the build before them gave the NFL 24.3 and 22.7). Points a team:
 
 | Level | Standard | Open | Real |
 | --- | --- | --- | --- |
-| High school | 23.7 | 24.7 | |
-| FBS | 26.7 | 27.1 | |
-| NFL | 24.3 | 22.7 | 22.5 |
+| High school | 22.2 | 23.2 | |
+| FBS | 26.4 | 26.8 | |
+| NFL | 23.8 | 22.3 | 22.5 |
 
-**Every level's games hold.** In the open NFL a pass gains 6.5 yards an attempt (standard 7.05, real 7.05) and a run 4.7 (4.5, real 4.5).
+**Every level's games hold.** In the open NFL a pass gains 6.5 yards an attempt (standard 7.1, real 7.05) and a run 4.9 (4.6, real 4.5).
 
 It wasn't so at first. On the sizes of the evening of 24 December the open NFL scored **17.8**, and it would have come slowly: a boy who was 14 on the first day turns pro eight seasons later. Three causes, each fixed where it starts:
 
