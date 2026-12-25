@@ -105,6 +105,12 @@ impl Forms {
         self.men.get(&id).filter(|f| f.team == t)
     }
 
+    /// How a passer has played lately, in expected points a dropback over
+    /// his level's usual one.
+    pub fn play(&self, t: TeamKey, id: u32, level: u16) -> f64 {
+        self.of(t, id).map_or(0.0, |f| f.over(self.usual(level)))
+    }
+
     /// What a dropback is worth at a level this season.
     fn usual(&self, grade: u16) -> f64 {
         self.usual.get(&grade).filter(|u| u.0 > 0.0).map_or(USUAL_EPA, |u| u.1 / u.0)
@@ -158,6 +164,8 @@ pub struct Day {
     pub room: Vec<(u32, f64)>,
     pub change: Option<Change>,
     pub won: bool,
+    /// Everyone who dressed, for the men who filled in (`fill_in`).
+    pub look: super::fill_in::Look,
 }
 
 /// The starter pulled for his play, and the man who finished in his place.
@@ -211,7 +219,13 @@ pub fn day(s: &GameStats, side: usize, room: &[(u32, f64)]) -> Day {
         inn,
         today: men.iter().find(|x| x.0 == inn).map_or_else(Today::default, |x| x.1),
     });
-    Day { played: men, room: room.to_vec(), change, won: s.score[side] > s.score[1 - side] }
+    Day { played: men, room: room.to_vec(), change, won: s.score[side] > s.score[1 - side], look: Default::default() }
+}
+
+/// [`day`] with everyone who dressed.
+pub(crate) fn team_day(s: &GameStats, side: usize, team: &GameTeam, level: crate::player::Level) -> Day {
+    let chart = crate::game::roster::depth_chart(team, crate::game::flow::two_way_margin(level));
+    Day { look: super::fill_in::look(s, side, team, &chart), ..day(s, side, &team.quarterbacks()) }
 }
 
 /// What the staff weighs between the two.
@@ -305,16 +319,22 @@ pub fn falls(key: u64, who: u64, chance: f64) -> bool {
     key_uniform(key, who) < chance
 }
 
-/// The man with the job after a change, while the season lasts.
+/// The man with the job after a change, while the season lasts, or the one
+/// who keeps it from the starter he filled in for (`fill_in`).
 pub fn holder(w: &World, t: TeamKey) -> Option<u32> {
-    let k = w.qb_jobs.binary_search_by_key(&t, |j| j.team).ok()?;
-    let j = &w.qb_jobs[k];
+    let kept = || super::fill_in::quarterback(w, t);
+    let Some(j) = w.qb_jobs.binary_search_by_key(&t, |j| j.team).ok().map(|k| &w.qb_jobs[k]) else {
+        return kept().map(|x| x.1);
+    };
     let back = || j.until.and_then(|id| super::folk::person(w, id)).is_some_and(|i| up(w, t, i));
-    (w.season_of(j.since) == w.season_of(w.today) && !back()).then_some(j.man)
+    if w.season_of(j.since) == w.season_of(w.today) && !back() {
+        return Some(j.man);
+    }
+    kept().map(|x| x.1)
 }
 
 /// Healthy, on the roster and free to play for this team today.
-fn up(w: &World, t: TeamKey, i: usize) -> bool {
+pub(super) fn up(w: &World, t: TeamKey, i: usize) -> bool {
     let id = w.people[i].player.id;
     match t {
         TeamKey::College(p) => {
@@ -339,8 +359,10 @@ fn your_order(w: &World, t: TeamKey) -> Option<u32> {
     w.seat_order().iter().find(|x| x.0 == Position::QB).and_then(|x| x.1.first().copied())
 }
 
-/// Puts the man with the job first on a team about to play or practise.
+/// Puts the quarterback with the job first on a team about to play or
+/// practise, and at every other position the man who kept his (`fill_in`).
 pub(crate) fn apply(w: &World, t: TeamKey, team: &mut GameTeam) {
+    super::fill_in::apply(w, t, team);
     if your_order(w, t).is_some() {
         return;
     }
@@ -380,7 +402,7 @@ fn waiting(w: &World, t: TeamKey, over: u32, d: &Day) -> Option<u32> {
 
 fn give(w: &mut World, t: TeamKey, man: u32, over: u32, d: &Day) {
     let since = w.today;
-    let until = waiting(w, t, over, d).filter(|&id| id != man);
+    let until = waiting(w, t, over, d).filter(|&id| id != man && id != over);
     let season = w.season_of(since);
     let mut jobs = std::mem::take(&mut w.qb_jobs);
     jobs.retain(|j| j.team != t && w.season_of(j.since) == season);
@@ -389,8 +411,21 @@ fn give(w: &mut World, t: TeamKey, man: u32, over: u32, d: &Day) {
     w.qb_jobs = jobs;
 }
 
-/// A quarterback's starts for this team this season, today's with them.
-fn starts(w: &World, t: TeamKey, i: usize) -> f64 {
+/// The man who filled in keeps the job over the starter who is back.
+pub(super) fn keep(w: &mut World, t: TeamKey, man: u32, over: u32) {
+    if your_order(w, t).is_none() {
+        give(w, t, man, over, &Day::default());
+    }
+}
+
+/// How a staff rates a man at his own position this week
+/// (`GameTeam::quarterbacks`).
+pub(super) fn rated(p: &crate::player::Player) -> f64 {
+    p.overall() + crate::training::impression(&p.train)
+}
+
+/// A man's starts for this team this season, today's with them.
+pub(super) fn starts(w: &World, t: TeamKey, i: usize) -> f64 {
     let p = &w.people[i];
     match t {
         TeamKey::College(_) => w.college.as_ref().and_then(|c| c.starts.get(&p.player.id)).copied().unwrap_or(0) as f64,
@@ -413,6 +448,7 @@ fn starts(w: &World, t: TeamKey, i: usize) -> f64 {
 pub(crate) fn after_game(w: &mut World, t: TeamKey, d: &Day) {
     let (level, season) = (grade(w, t), w.season_of(w.today));
     w.qb_forms.game(t, level, season, d);
+    super::fill_in::after_game(w, t, level, &d.look);
     let Some(c) = d.change else {
         let hurt =
             holder(w, t).filter(|&id| !d.played.iter().any(|x| x.0 == id)).and_then(|id| super::folk::person(w, id));
@@ -591,7 +627,7 @@ fn told(w: &mut World, t: TeamKey, old: usize, new: usize, stays: bool, yours: O
     post(w, t, new, text, if mine { Loudness::Medium } else { Loudness::Small });
 }
 
-fn post(w: &mut World, t: TeamKey, new: usize, text: String, loud: Loudness) {
+pub(super) fn post(w: &mut World, t: TeamKey, new: usize, text: String, loud: Loudness) {
     let level = match t.level() {
         Level::Other => Level::Nfl,
         l => l,
