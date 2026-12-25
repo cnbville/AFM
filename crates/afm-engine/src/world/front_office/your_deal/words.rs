@@ -41,7 +41,7 @@ pub fn mark_name(team: Team, mark: GoalKind) -> String {
     let nfl = matches!(team, Team::Nfl(_));
     match (mark, bar_goals::rung(team, mark)) {
         (GoalKind::Wins(n), _) => format!("{n} wins"),
-        (GoalKind::Grades, _) => "Every player eligible".into(),
+        (GoalKind::Grades, _) => "The team's grades".into(),
         (GoalKind::BeatRival, _) => "A win over your rival".into(),
         (_, Some(r)) => match r {
             Rung::Bowl => "A bowl game",
@@ -297,7 +297,7 @@ pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round
         }
         Answer::Held => {
             if again {
-                out.push(s(10, &["You asked me that already.", "The same ask gets the same answer, Coach."]));
+                out.push(s(10, &["You asked me that already.", "The same ask gets the same answer."]));
             } else if let Some(x) = why {
                 out.push(x);
             }
@@ -316,7 +316,7 @@ pub(super) fn reply(w: &World, t: &Table, man: &Across, was: &Package, r: &Round
             ])
         } else {
             s(4, &[
-                "Coach, nobody in a job like this gets that. Come back with something I can read to the end.",
+                "Nobody in a job like this gets that. Come back with something I can read to the end.",
                 "I think we're talking about two different jobs. That isn't close.",
             ])
         }),

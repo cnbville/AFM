@@ -4,7 +4,7 @@
 //! Continue that a meeting holds. Every reader takes its rows from here, so
 //! the four of them can't disagree on what waits on you.
 
-use afm_engine::calendar::zone;
+use afm_engine::calendar::{Date, zone};
 use afm_engine::world::World;
 use afm_engine::world::decisions::{self, Decision, Source};
 use afm_engine::world::folk::Team;
@@ -95,27 +95,33 @@ pub fn dismiss(w: &mut World, args: &Value) -> Result<Value, String> {
     Ok(json!({ "text": text, "rows": rows(w) }))
 }
 
-/// A decision's moment on your local clock: "Tue 1 Dec" and "4:00 PM".
-fn by_text(w: &World, d: &Decision) -> (Option<String>, Option<String>) {
-    let Some(b) = d.by else { return (None, None) };
+/// A decision's day and hour on your local clock (4:00 PM), and how many
+/// days off it is. One open to a day's last minute lapses with the day, so
+/// it has no hour.
+fn due(w: &World, d: &Decision) -> Option<(Date, Option<String>, i32)> {
+    let b = d.by?;
+    let last = b.date.add(-1);
+    if b == zone::moment(last, zone::DAY - 1) {
+        return Some((last, None, w.today.days_to(last)));
+    }
     let local = w.local(b);
     // Before 5 AM the night belongs to the day before.
     let day = if local.minute < 5 * 60 { local.date.add(-1) } else { local.date };
-    (Some(views::date_text(day)), Some(zone::clock(local.minute)))
+    Some((day, Some(zone::clock(local.minute)), w.today.days_to(local.date)))
 }
 
 /// One decision as a row: what, its kind, by when, what happens if you
 /// don't and what that costs, whether it holds Continue, and where it
 /// opens.
 pub fn row(w: &World, d: &Decision) -> Value {
-    let (by, at) = by_text(w, d);
+    let due = due(w, d);
     let mut v = json!({
         "text": d.what,
         "kind": d.kind,
         "since": views::date_text(d.since),
-        "by": by,
-        "at": at,
-        "in": d.by.map(|b| w.today.days_to(w.local(b).date)),
+        "by": due.as_ref().map(|x| views::date_text(x.0)),
+        "at": due.as_ref().and_then(|x| x.1.clone()),
+        "in": due.as_ref().map(|x| x.2),
         "if_not": d.if_not,
         "cost": d.cost,
         "holds": d.holds,
