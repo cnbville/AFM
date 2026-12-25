@@ -323,6 +323,10 @@ fn keep(w: &mut World, to: PromiseTo, what: Option<Promise>, words: String) -> O
         return None;
     }
     if let Some(p) = &what {
+        // Your newest word on where he plays asks for his yes again.
+        if let Some(to) = p.kind.spot() {
+            talks::newest_yes(w, id, to);
+        }
         if w.folk.promises.iter().any(|x| x.kept.is_none() && x.to == p.to && same(w, x, p)) {
             return None;
         }

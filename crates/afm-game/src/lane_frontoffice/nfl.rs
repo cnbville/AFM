@@ -1059,7 +1059,7 @@ fn trade_team(w: &World, args: &Value) -> Reply {
     }))
 }
 
-fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, String> {
+pub(crate) fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, String> {
     let other = args.get("team").and_then(Value::as_u64).ok_or("Pick a club.")? as usize;
     let ids = |k: &str| -> Vec<u32> {
         args.get(k)
