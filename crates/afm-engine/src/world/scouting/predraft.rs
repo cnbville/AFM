@@ -9,6 +9,7 @@
 
 use crate::calendar::{Date, Event, Kind as CalKind, Level, Loudness};
 use crate::player::Trait;
+use crate::world::folk::Team;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -70,9 +71,9 @@ pub fn list_cap(list: u8, year: i32) -> usize {
     }
 }
 
-/// Your list of one kind, when `t` is your club.
+/// Your list of one kind, when `t` is your club to run.
 pub fn seat_list(w: &World, t: usize, list: u8) -> Vec<u32> {
-    if w.seat.and_then(|s| s.nfl_team) != Some(t) {
+    if super::readers::seat_front_office(w) != Some(t) {
         return Vec::new();
     }
     w.scouting.predraft.lists.iter().filter(|x| x.1 == list).map(|x| x.0).collect()
@@ -112,22 +113,34 @@ pub(crate) fn listed(w: &World, id: u32, kind: super::Kind) -> bool {
     w.scouting.predraft.lists.iter().any(|x| x.0 == id && errand(x.1) == Some(kind))
 }
 
-/// A club's top-30 visits: the ones you chose at your club, then its
-/// staff's own (`staff`, in its order) in the places left. A man on your
-/// list who isn't in this draft takes no place.
-pub(crate) fn visits(w: &World, t: usize, staff: impl Iterator<Item = usize>) -> Vec<usize> {
+/// Who a club invites in week `k` of the spring's `n`, a few a week toward
+/// its 30 places (`had` is who has taken one already): the names you chose
+/// at your club first, then its staff's own (`staff`, in its order) in the
+/// places your list leaves. A man on your list who isn't in this draft
+/// takes no place.
+pub(crate) fn visits(
+    w: &World,
+    t: usize,
+    had: &[u32],
+    staff: impl Iterator<Item = u32>,
+    (k, n): (usize, usize),
+) -> Vec<u32> {
     let places = list_cap(LIST_VISIT, w.year);
-    // Sandbox mode's contact rules: every visit on your list.
-    let most = if w.sandbox(crate::world::sandbox::Switch::ContactRules) { usize::MAX } else { places };
-    let mut out: Vec<usize> = seat_list(w, t, LIST_VISIT)
+    let weeks_left = n.saturating_sub(k).max(1);
+    let waiting: Vec<u32> = seat_list(w, t, LIST_VISIT)
         .into_iter()
-        .filter_map(|id| super::place(w, id))
-        .filter(|&i| w.people[i].stage == Stage::Declared)
-        .take(most)
+        .filter(|id| !had.contains(id))
+        .filter(|&id| super::place(w, id).is_some_and(|i| w.people[i].stage == Stage::Declared))
         .collect();
-    let left = places.saturating_sub(out.len());
-    let fill: Vec<usize> = staff.filter(|i| !out.contains(i)).take(left).collect();
-    out.extend(fill);
+    // Sandbox mode's contact rules: every visit on your list.
+    let free = w.sandbox(crate::world::sandbox::Switch::ContactRules);
+    let left =
+        if free { waiting.len().max(places.saturating_sub(had.len())) } else { places.saturating_sub(had.len()) };
+    let week = left.div_ceil(weeks_left);
+    let mut out: Vec<u32> = waiting.iter().copied().take(week).collect();
+    // Your staff leaves a place for every name still waiting on your list.
+    let fill = (week - out.len()).min(left.saturating_sub(waiting.len()));
+    out.extend(staff.filter(|id| !had.contains(id) && !waiting.contains(id)).take(fill));
     out
 }
 
@@ -254,7 +267,7 @@ fn leaks(w: &mut World, d: Date) {
     }
     let mut new = Vec::new();
     for &t in &teams {
-        if t >= w.clubs.len() || Some(t) == w.seat.and_then(|s| s.nfl_team) {
+        if t >= w.clubs.len() || Some(t) == super::readers::seat_front_office(w) {
             continue;
         }
         let u = key_uniform(0x1EA7 ^ (t as u64) << 20, d.0 as u64);
@@ -308,6 +321,7 @@ fn leaks(w: &mut World, d: Date) {
 /// may not want. It lands in the news the next day and other clubs read it.
 pub fn plant(w: &mut World, id: u32, real: bool) -> Result<String, String> {
     let t = w.seat.and_then(|s| s.nfl_team).ok_or("Only an NFL club leaks to the press.")?;
+    Team::to_run(w, "What the club leaks")?;
     let i = super::place(w, id).ok_or("No such player.")?;
     let d = w.today;
     let p = &w.people[i];

@@ -62,8 +62,10 @@ fn years(w: &World, i: usize) -> Value {
             // Counted from the first season not yet counted against him, so
             // a man who has played his last reads so from January 2 (or a
             // January 1 career's first morning), not after the Super Bowl.
-            let next = eligibility::next_season(w);
-            let left = eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), next) as i32;
+            // While his team is still in its playoff, the season in play is
+            // still one of his (`season_in_play`).
+            let next = eligibility::season_in_play(w, p).unwrap_or_else(|| eligibility::next_season(w));
+            let left = eligibility::seasons_open(w, p, eligibility::division_of(p, &w.programs), next) as i32;
             let done = eligibility::school_year(p, next).clamp(1, 5);
             let words = match left {
                 0 => "No eligibility left".to_string(),

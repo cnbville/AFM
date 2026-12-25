@@ -775,7 +775,7 @@ pub const RULES: &[Rule] = &[
         body: Body::League,
         name: "Tampering",
         cite: "The NFL Anti-Tampering Policy",
-        what: "Talking terms with another club's player, coach or executive under contract, or with a free agent before the negotiating window (two days before free agency since 2013).",
+        what: "Talking terms with another club's player, coach or executive under contract, with a free agent before the negotiating window (two days before free agency since 2013), or with a college underclassman (or his family) his school hasn't cleared for scouts.",
         binds: CLUB | OWNER | EXECUTIVE | HEAD_COACH | AGENT,
         weight: Weight::Middle,
         up: &[Intent, Pattern, Many, Repeat],
