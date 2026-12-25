@@ -205,7 +205,7 @@ pub fn tree(w: &World) -> Option<Tree> {
         && let Some(k) = c
             .known
             .iter()
-            .filter(|k| Some(k.coach) != you_c.mentor && k.coach < w.coaches.len())
+            .filter(|k| Some(k.coach) != you_c.mentor && !k.mate && k.coach < w.coaches.len())
             .min_by_key(|k| (k.from, k.coach))
     {
         let co = &w.coaches[k.coach];

@@ -42,6 +42,7 @@ pub mod dialogue;
 pub mod doubt;
 pub mod facts;
 pub mod fans;
+pub mod farewell;
 pub mod finals;
 pub mod future;
 pub mod gametalk;

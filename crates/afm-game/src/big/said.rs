@@ -1261,7 +1261,17 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
                 "You finish the school year first and start on {}. Every other offer on the table goes.{cases}",
                 date_text(d)
             ),
-            None => format!("You leave your job today, and every other offer on the table goes.{cases}"),
+            None => {
+                let rest = w.career.as_ref()?.market.offers.len() > 1;
+                let job = market::your_job(w).is_some();
+                let what = match (job, rest) {
+                    (true, true) => "You leave your job today, and every other offer on the table goes.",
+                    (true, false) => "You leave your job today.",
+                    (false, true) => "You start today, and every other offer on the table goes.",
+                    (false, false) => "You start today.",
+                };
+                format!("{what}{cases}")
+            }
         },
         format!("{} a year for {}.", money(o.pay), noun(o.years as usize, "year", "years")),
         FINAL,

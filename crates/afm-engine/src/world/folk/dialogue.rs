@@ -750,11 +750,12 @@ fn panel(w: &World, team: Team) -> Vec<cast::Cast> {
 /// What a committee wants to hear, from the job and the people on it:
 /// the plan (0 win now, 1 build it, 2 develop), the staff (0 bring your
 /// own, 1 keep the good ones, 2 the best available) and the past (0 own a
-/// failure, 1 point to results, 2 the people you made).
-fn wants_of(w: &World, team: Team, panel: &[cast::Cast]) -> [u8; 3] {
-    let patience = panel.iter().map(|c| c.patience).sum::<f64>() / panel.len().max(1) as f64;
-    let warm = panel.iter().map(|c| c.warmth).sum::<f64>() / panel.len().max(1) as f64;
-    let meddle = panel.iter().map(|c| c.meddling).sum::<f64>() / panel.len().max(1) as f64;
+/// failure, 1 point to results, 2 the people you made), the job you lost
+/// (0 own it, 1 the man you worked for, 2 not enough time) and where the
+/// players come from (`PLAYERS`, by level).
+fn wants_of(w: &World, team: Team, panel: &[cast::Cast]) -> [u8; 5] {
+    let mean = |f: fn(&cast::Cast) -> f64| panel_mean(panel, f);
+    let (patience, warm, meddle) = (mean(|c| c.patience), mean(|c| c.warmth), mean(|c| c.meddling));
     let good = match team {
         Team::College(p) => w.programs[p].prestige_rel >= 0.6,
         Team::Nfl(t) => {
@@ -784,10 +785,90 @@ fn wants_of(w: &World, team: Team, panel: &[cast::Cast]) -> [u8; 3] {
     } else {
         1
     };
-    [plan, staff, past]
+    // A patient committee believes a job can end too soon, a warm one calls
+    // the man you worked for, and everyone else wants you to own it.
+    let last = if patience >= 14.0 {
+        2
+    } else if warm >= 12.0 {
+        1
+    } else {
+        0
+    };
+    let players = match team {
+        // The big names recruit the country; one in a hurry wants grown men
+        // from the portal; the rest live off the schools around them.
+        Team::College(_) if good => 1,
+        Team::College(_) if patience < 9.0 => 2,
+        Team::College(_) => 0,
+        // An owner with his hands in it keeps the picks with his GM.
+        Team::Nfl(_) | Team::Other(_) => {
+            if meddle >= 12.0 {
+                0
+            } else if patience >= 11.0 {
+                1
+            } else {
+                2
+            }
+        }
+        Team::High(_) => {
+            if warm >= 12.0 {
+                0
+            } else if patience >= 11.0 {
+                1
+            } else {
+                2
+            }
+        }
+    };
+    [plan, staff, past, last, players]
 }
 
-const QUESTIONS: [(&str, [&str; 3]); 3] = [
+fn panel_mean(panel: &[cast::Cast], f: fn(&cast::Cast) -> f64) -> f64 {
+    panel.iter().map(f).sum::<f64>() / panel.len().max(1) as f64
+}
+
+/// The questions a committee can ask, in `QUESTIONS`' order.
+const PLAN: usize = 0;
+const STAFF: usize = 1;
+const PAST: usize = 2;
+const LAST: usize = 3;
+const PLAYERS: usize = 4;
+
+/// The three questions this committee asks you, in its own order. One is
+/// always about you: the job you were let go from within the year, else your
+/// record. The other two are what is on its mind: a losing season or an
+/// impatient board asks for the plan, a meddling one for the staff, one that
+/// draws few players for where they come from. What weighs most comes first,
+/// and each committee leans its own way a little. Sizes are proposed, not
+/// confirmed.
+fn questions(w: &World, team: Team, panel: &[cast::Cast]) -> [usize; 3] {
+    let z = |f: fn(&cast::Cast) -> f64| cast::Cast::z(panel_mean(panel, f));
+    let seed = panel.first().map_or(0, |c| c.key());
+    let own = |q: usize| 0.5 * crate::world::ground::unit(w.options.seed, &[0x1A7E, seed, w.year as u64, q as u64]);
+    let losing = super::facts::seasons(w, team, 1).last().is_some_and(|s| s.losses > s.wins);
+    let few = match team {
+        Team::College(p) => 0.4 - w.programs[p].prestige_rel,
+        _ => 0.0,
+    };
+    let mut other = [
+        (0.9 - 0.5 * z(|c| c.patience) + if losing { 0.3 } else { 0.0 } + own(PLAN), PLAN),
+        (0.8 + 0.8 * z(|c| c.meddling) + own(STAFF), STAFF),
+        (0.8 + 0.5 * few + own(PLAYERS), PLAYERS),
+    ];
+    other.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let you = if super::farewell::lost(w).is_some() {
+        (1.2 + own(LAST), LAST)
+    } else {
+        let past = rooms::past(w);
+        let weak = past.games() >= rooms::RESULTS_GAMES && past.losses > past.wins;
+        (0.8 + if weak { 0.3 } else { 0.0 } + own(PAST), PAST)
+    };
+    let mut asked = [other[0], other[1], you];
+    asked.sort_by(|a, b| b.0.total_cmp(&a.0));
+    asked.map(|x| x.1)
+}
+
+const QUESTIONS: [(&str, [&str; 3]); 5] = [
     (
         "plan",
         [
@@ -812,13 +893,72 @@ const QUESTIONS: [(&str, [&str; 3]); 3] = [
             "\"Look at the people who came through my rooms.\"",
         ],
     ),
+    (
+        "last",
+        [
+            "\"That one is on me. I can tell you what I'd do differently.\"",
+            "\"Call them. Ask the people I worked for.\"",
+            "\"It takes longer than they gave me.\"",
+        ],
+    ),
+    (
+        "players",
+        [
+            "\"I start with the high schools around here.\"",
+            "\"I go wherever the best ones are.\"",
+            "\"The portal first. I want grown men in there now.\"",
+        ],
+    ),
 ];
 
-const LABELS: [[&str; 3]; 3] = [
+/// Where the players come from, at a high school and with a club.
+const PLAYERS_HS: [&str; 3] = [
+    "\"From the hallways. I'll know every kid in this building.\"",
+    "\"From the middle school. I start with them in the spring.\"",
+    "\"Winning brings them out. They come once we win.\"",
+];
+const PLAYERS_PRO: [&str; 3] = [
+    "\"Your scouts pick them. I coach the men I get.\"",
+    "\"We pick them together, every one.\"",
+    "\"I want the last word on the roster.\"",
+];
+const PLAYERS_LABELS: [[&str; 3]; 3] = [
+    ["Close to home", "Anywhere", "The portal"],
+    ["The hallways", "The middle school", "Winning"],
+    ["Your scouts pick", "Together", "The last word"],
+];
+
+/// The level a committee hires for, in `PLAYERS_LABELS`' order.
+fn level_of(team: Team) -> usize {
+    match team {
+        Team::College(_) => 0,
+        Team::High(_) => 1,
+        Team::Nfl(_) | Team::Other(_) => 2,
+    }
+}
+
+const LABELS: [[&str; 3]; 5] = [
     ["Win now", "Build it", "Develop"],
     ["Your own staff", "Keep the good ones", "The best available"],
     ["Own a failure", "Point to results", "The people"],
+    ["Own it", "Call them", "Not enough time"],
+    PLAYERS_LABELS[0],
 ];
+
+/// The code of one answer (`PLAIN_ANSWER` sits between the first three
+/// questions' and the last two's).
+fn code_of(q: usize, k: usize) -> u32 {
+    if q < 3 { 931 + 3 * q as u32 + k as u32 } else { 941 + 3 * (q as u32 - 3) + k as u32 }
+}
+
+/// The question and the answer a code stands for.
+fn answer_of(code: u32) -> (usize, u8) {
+    match code {
+        PLAIN_ANSWER => (PAST, 3),
+        c if c > PLAIN_ANSWER => (((c - 941) / 3 + 3) as usize, ((c - 941) % 3) as u8),
+        c => (((c - 931) / 3) as usize, ((c - 931) % 3) as u8),
+    }
+}
 
 /// One answer to an interview question: its code, which of the three it
 /// is (3 the plain answer), its words, the label on its button, and, when
@@ -843,13 +983,29 @@ struct Answer {
 /// over too few games is thin, not contradicted: its plain words cost
 /// nothing. When your record backs none of the three, a plain answer stands
 /// beside them (`PLAIN_ANSWER`), so there is always an honest one.
-fn interview_answers(q: usize, past: &rooms::Past) -> Vec<Answer> {
+///
+/// The job you lost: the man you worked for speaks for you when he said he
+/// would (`farewell`), and a man who hasn't forgotten how you left does the
+/// opposite.
+fn interview_answers(w: &World, team: Team, q: usize, past: &rooms::Past) -> Vec<Answer> {
     let mut out = Vec::new();
+    let lost = if q == LAST { super::farewell::lost(w) } else { None };
     for k in 0..3usize {
-        let code = 931 + 3 * q as u32 + k as u32;
-        let label = LABELS[q][k].to_string();
-        let plain = QUESTIONS[q].1[k].to_string();
-        let (text, backed, against) = if q == 2 {
+        let code = code_of(q, k);
+        let label = if q == PLAYERS { PLAYERS_LABELS[level_of(team)][k] } else { LABELS[q][k] }.to_string();
+        let plain = match (q, level_of(team)) {
+            (PLAYERS, 1) => PLAYERS_HS[k],
+            (PLAYERS, 2) => PLAYERS_PRO[k],
+            _ => QUESTIONS[q].1[k],
+        }
+        .to_string();
+        let (text, backed, against) = if let (Some((at, him, word)), 1) = (&lost, k) {
+            match word {
+                Some(true) => (format!("\"Call {him}, and ask how I work.\""), true, None),
+                Some(false) => (plain, false, Some(format!("{him} hasn't forgotten how you left {at}."))),
+                None => (plain, false, None),
+            }
+        } else if q == PAST {
             match k {
                 0 => match past.failure() {
                     Some(x) => (format!("\"Let me tell you about {x}. It went wrong, and I know why.\""), true, None),
@@ -890,11 +1046,13 @@ fn interview_answers(q: usize, past: &rooms::Past) -> Vec<Answer> {
         } else {
             (plain, false, None)
         };
-        let against =
-            against.map(|why| format!("{why} They have your record in front of them: this costs their trust."));
+        let against = against.map(|why| match q {
+            LAST => format!("{why} They will hear it when they call: this costs their trust."),
+            _ => format!("{why} They have your record in front of them: this costs their trust."),
+        });
         out.push(Answer { code, k: k as u8, text, label, backed, against });
     }
-    if q == 2 && !out.iter().any(|a| a.backed) {
+    if q == PAST && !out.iter().any(|a| a.backed) {
         // Said as the record allows: a coach with games behind him has a
         // record, only not one of the three kinds.
         let (text, label) = if past.games() == 0 && !past.as_head {
@@ -952,10 +1110,11 @@ const PLAIN_TEXT: &str = "\"I haven't run my own program yet. Judge me on how I'
 const PLAIN_TEXT_RECORD: &str = "\"My record is what it is. Judge me on how I'd build yours.\"";
 
 fn interview_ask(w: &mut World, s: &mut Scene) {
-    let q = s.step.min(2) as usize;
+    let slot = s.step.min(2) as usize;
     let team = s.team.unwrap_or(Team::from_employer(employer_of(s.a)));
     let panel = panel(w, team);
-    let Some(c) = panel.get(q % panel.len().max(1)) else { return s.end() };
+    let q = questions(w, team, &panel)[slot];
+    let Some(c) = panel.get(slot % panel.len().max(1)) else { return s.end() };
     let sp = Speaker::cast(w, c);
     // The numbers behind the case reach the words (item 19): the chair's
     // last season and your own record. The fact part comes first; a part
@@ -964,13 +1123,20 @@ fn interview_ask(w: &mut World, s: &mut Scene) {
     let mut f = Facts::new();
     rooms::chair(w, team, &mut f);
     past.fill(&mut f);
-    let key = QUESTIONS[q].0;
+    if let Some((at, him, _)) = super::farewell::lost(w) {
+        f.set("old_team", at);
+        f.set("old_boss", him);
+    }
+    let key = match q {
+        PLAYERS => format!("players.{}", ["college", "hs", "pro"][level_of(team)]),
+        _ => QUESTIONS[q].0.to_string(),
+    };
     let mut t = line(w, s, 10 + q as u64, &format!("interview.ask.{key}.facts"), &sp, &f);
     if t.is_empty() {
         t = line(w, s, 10 + q as u64, &format!("interview.ask.{key}"), &sp, &Facts::new());
     }
     s.them(&c.name, t, None);
-    for a in interview_answers(q, &past) {
+    for a in interview_answers(w, team, q, &past) {
         s.pick(a.code, a.text, &a.label, "calm", a.against.as_deref().unwrap_or(""));
     }
 }
@@ -984,13 +1150,14 @@ fn interview_open(w: &mut World, s: &mut Scene) {
 }
 
 fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
-    let (q, k) = if code == PLAIN_ANSWER { (2, 3u8) } else { (((code - 931) / 3) as usize, ((code - 931) % 3) as u8) };
+    let (q, k) = answer_of(code);
+    let slot = s.step.min(2) as usize;
     let team = s.team.unwrap_or(Team::from_employer(employer_of(s.a)));
     let panel = panel(w, team);
     let want = wants_of(w, team, &panel);
     let aura = w.career.as_ref().map_or(10.0, |c| c.you.aura());
     let past = rooms::past(w);
-    let answer = interview_answers(q, &past).into_iter().find(|x| x.k == k);
+    let answer = interview_answers(w, team, q, &past).into_iter().find(|x| x.k == k);
     let against = answer.as_ref().is_some_and(|x| x.against.is_some());
     // Each answer: on what they want, a miss, or between; how you come
     // across (Aura) carries every answer a little. The plain answer of a
@@ -1007,16 +1174,16 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
     // An answer your record contradicts: they have the record in front of
     // them. It can't earn the hit it was aiming at, and it costs their trust.
     let hit = if against { hit.min(0.0) - against_cost(&panel) } else { hit };
-    s.f[q] = (hit + 0.015 * (aura - 10.0)) as f32;
+    s.f[slot] = (hit + 0.015 * (aura - 10.0)) as f32;
     let said = answer.map_or_else(|| QUESTIONS[q].1[(k as usize).min(2)].to_string(), |x| x.text);
     s.you(&scene::your_name(w), said.trim_matches('"'));
-    if let Some(c) = panel.get(q % panel.len().max(1)) {
+    if let Some(c) = panel.get(slot % panel.len().max(1)) {
         let sp = Speaker::cast(w, c);
         // What the panel makes of the number you just gave them (item 19):
         // a line that names it, before how they take it.
         // An answer your record contradicts gets the record read back to
         // you instead.
-        if q == 2 && k < 3 {
+        if q == PAST && k < 3 {
             let mut f = Facts::new();
             rooms::chair(w, team, &mut f);
             past.fill(&mut f);
@@ -1044,25 +1211,26 @@ fn interview_answer(w: &mut World, s: &mut Scene, code: u32) {
         let t = line(w, s, 20 + q as u64, &format!("interview.react.{mood}"), &sp, &Facts::new());
         s.them(&c.name, t, None);
     }
-    if q < 2 {
-        s.step = (q + 1) as u8;
+    s.b |= against as u64;
+    if slot < 2 {
+        s.step = (slot + 1) as u8;
         interview_ask(w, s);
-        s.step = q as u8;
+        s.step = slot as u8;
         return;
     }
-    interview_close(w, s, against);
+    interview_close(w, s);
 }
 
 /// A job interview you wrapped up by talking before its last question
 /// (live talks, `persona::talk::wrap`): the committee scores what it heard.
 pub(crate) fn settle(w: &mut World, s: &mut Scene) {
     if s.kind == Kind::JobInterview {
-        interview_close(w, s, false);
+        interview_close(w, s);
     }
 }
 
 /// The committee's verdict on the interview, and the seat filled after.
-fn interview_close(w: &mut World, s: &mut Scene, against: bool) {
+fn interview_close(w: &mut World, s: &mut Scene) {
     // What a typed talk did to the committee counts too (live talks v3,
     // the older meetings: `persona::meetings::after`); 0 with no talk.
     let score = s.f[0] + s.f[1] + s.f[2] + s.f[3];
@@ -1079,8 +1247,8 @@ fn interview_close(w: &mut World, s: &mut Scene, against: bool) {
         }
         .to_string(),
     );
-    if against {
-        s.outcome.push("They had your record in front of them, and it didn't back what you told them.".into());
+    if s.b == 1 {
+        s.outcome.push("What they know about you didn't back what you told them.".into());
     }
     s.end();
     if s.c == 1 {

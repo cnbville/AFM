@@ -23,7 +23,7 @@
 
 use super::claims::Tier;
 use super::scene::{Kind, Scene};
-use super::{Team, arrests, boss, boss_moments, pitch, rules, takeover, talks};
+use super::{Team, arrests, boss, boss_moments, farewell, pitch, rules, takeover, talks};
 use crate::calendar::{Date, Level};
 use crate::text::upper_first;
 use crate::world::World;
@@ -374,6 +374,9 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         .gives(&["Any more money or years you could have asked for."])
         .gets(&["The job for good, or your no to it."])
         .hold("Your answer", "Sign, ask for more once, or turn it down."),
+        Kind::BossMeeting if farewell::ours(s) => skip("Don't go", "You don't go. The letter says why you're out.")
+            .gets(&["The reasons to your face.", "A chance to tell your players yourself, and to ask for a good word."])
+            .hold("The last word", "What you ask for on the way out."),
         Kind::BossFirst | Kind::BossMeeting => {
             let name = team.map_or_else(|| "Your boss".to_string(), |t| boss::boss(w, t).name);
             skip("Skip it", format!("Nobody can go for you. {name} doesn't forget it."))

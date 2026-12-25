@@ -106,6 +106,9 @@ pub struct Market {
     /// A job you signed for while your high school's year still runs: you
     /// finish it and start then.
     pub signed: Option<Signed>,
+    /// The job you lost last and what your boss there says of you, until
+    /// the next one (`folk::farewell`).
+    pub last_out: Option<crate::world::folk::farewell::Out>,
 }
 
 /// A job you said yes to that starts later.
@@ -124,6 +127,9 @@ pub struct Known {
     pub from: i32,
     pub to: i32,
     pub strength: f32,
+    /// He coached beside you or for you, so he is nobody's mentor to you.
+    #[serde(default)]
+    pub mate: bool,
 }
 
 /// Your family's life (people topic 13): how the household feels about
@@ -525,6 +531,8 @@ pub(crate) fn bonus(w: &World, e: Employer, r: Role) -> f64 {
     if r == Role::HeadCoach {
         b += 0.08 * (c.you.aura() - 10.0);
     }
+    // What the man who let you go says when they call him.
+    b += crate::world::folk::farewell::word(w);
     // How your interview went (lane 14, D11).
     b + crate::world::folk::dialogue::interview_bonus(w, e, r)
 }
@@ -819,6 +827,29 @@ pub fn openings(w: &World) -> Vec<OpenJob> {
     out
 }
 
+/// The dated days of your job hunt from today on, soonest first: a job you
+/// signed for starts, an offer's last day, an interview, and the day a
+/// search you put your name in for decides.
+pub fn hunt_days(w: &World) -> Vec<(Date, String)> {
+    let Some(c) = w.career.as_ref() else { return Vec::new() };
+    let m = &c.market;
+    let mut v: Vec<(Date, String)> = Vec::new();
+    if let Some(s) = &m.signed {
+        v.push((s.starts, format!("You start at {}", employer_name(w, s.offer.employer))));
+    }
+    v.extend(m.offers.iter().map(|o| (o.until, format!("{} wants your answer", employer_name(w, o.employer)))));
+    let talks = w.folk.scenes.iter().filter(|s| s.kind == crate::world::folk::scene::Kind::JobInterview && !s.done);
+    v.extend(talks.map(|s| (s.date, s.title.clone())));
+    for (e, r, d) in super::super::staff::searches(w) {
+        if m.applied.iter().any(|x| x.0 == e && x.1 == r) {
+            v.push((d, format!("{} picks its {}", employer_name(w, e), r.name())));
+        }
+    }
+    v.retain(|x| x.0 >= w.today);
+    v.sort();
+    v
+}
+
 /// Puts your name in for an open job. A college search decides on its own
 /// day; a seat nobody holds is filled now, by you or the best name.
 pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
@@ -926,6 +957,7 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
         c.market.out_since = None;
         c.market.job_since = Some(today);
         c.market.teaching_at = None;
+        c.market.last_out = None;
     }
     super::answers::withdraw(w, "You took another job.");
     if let (Employer::HighSchool(s), Role::HeadCoach) = (e, r) {
@@ -986,7 +1018,12 @@ pub fn welcome(w: &mut World) {
 pub(crate) fn left(w: &mut World, why: &str, job: Option<crate::world::coach::Job>) {
     let Some(seat) = w.seat else { return };
     // Your boss's reasons, while the seat and its season are still yours.
-    let parting = super::parting::read(w, job.map(|j| j.role));
+    let parting = super::parting::read(w, job);
+    // The people you worked with there know you from now on.
+    if let Some(j) = job {
+        worked_with(w, j);
+    }
+    let mut talk = None;
     // The promises you made there (code oddity 29).
     crate::world::folk::talks::job_left(w, why);
     // The season you coached so far stays on your record.
@@ -1021,6 +1058,7 @@ pub(crate) fn left(w: &mut World, why: &str, job: Option<crate::world::coach::Jo
             _ if super::parting::own_choice(why) => fired_reveal(w, &name, why, job, Vec::new()),
             _ => {
                 let me = me(w).unwrap_or_default();
+                talk = super::parting::out(w, why, &parting);
                 let reasons = super::parting::tell(w, me, &name, why, parting);
                 fired_reveal(w, &name, why, job, reasons);
             }
@@ -1050,6 +1088,11 @@ pub(crate) fn left(w: &mut World, why: &str, job: Option<crate::world::coach::Jo
             crate::world::storylines::decided::staff(w, j.employer);
         }
         crate::world::seat::job_changed(w);
+    }
+    // He tells you himself, today. Filed once the old job's meetings have
+    // closed with it.
+    if let Some(o) = talk {
+        crate::world::folk::farewell::file(w, o);
     }
 }
 
@@ -1101,6 +1144,7 @@ fn fired_reveal(w: &mut World, name: &str, why: &str, job: Option<crate::world::
     }
     if !yours {
         r.cards.push(("The reason".into(), reasons));
+        r.news = super::parting::key(w);
     }
     if let Some(c) = w.career.as_mut() {
         c.desk.reveals.push(r);
@@ -1169,13 +1213,102 @@ pub(crate) fn tell(w: &mut World, text: &str) {
 /// Someone you worked under knows you from now on.
 pub(crate) fn meet(w: &mut World, coach: usize, how: String, strength: f32) {
     let year = w.year;
+    know(w, Known { coach, how, from: year, to: year, strength, mate: false });
+}
+
+/// Puts someone on the list of people who know you. One who is on it
+/// already keeps the closer tie's words, and the years run on.
+fn know(w: &mut World, k: Known) {
     let Some(c) = w.career.as_mut() else { return };
-    match c.known.iter_mut().find(|k| k.coach == coach) {
-        Some(k) => {
-            k.to = year;
-            k.strength = k.strength.max(strength);
+    match c.known.iter_mut().find(|x| x.coach == k.coach) {
+        Some(x) => {
+            if k.strength > x.strength {
+                x.how = k.how;
+                x.strength = k.strength;
+            }
+            x.from = x.from.min(k.from);
+            x.to = x.to.max(k.to);
         }
-        None => c.known.push(Known { coach, how, from: year, to: year, strength }),
+        None => c.known.push(k),
+    }
+}
+
+/// Everyone who coached beside you in job `j` knows you: the staff there
+/// today and the men who left while you were there (sizes as at a career's
+/// start, `people_you_know`).
+fn worked_with(w: &mut World, j: crate::world::coach::Job) {
+    let first = j.first_season();
+    for k in beside(w, j.employer, j.role, first, w.year.max(first)) {
+        know(w, k);
+    }
+}
+
+/// A coach leaves the staff you're on: he knows you wherever he goes.
+pub(crate) fn mate_left(w: &mut World, c: usize, j: crate::world::coach::Job) {
+    let Some(you) = your_job(w).filter(|y| y.employer == j.employer) else { return };
+    // Let go before a season together (the staff you replaced): no tie.
+    let to = w.coaches[c].history.last().map_or(w.year, |s| s.to);
+    let from = you.first_season().max(j.first_season());
+    if from > to {
+        return;
+    }
+    let head = j.role == Role::HeadCoach;
+    let (how, strength) = tie(w, j.employer, head);
+    know(w, Known { coach: c, how, from, to, strength, mate: !head });
+}
+
+/// A save from before your own staffs were kept: everyone you coached
+/// beside in this career's jobs that ended.
+pub(crate) fn known_after_load(w: &mut World) {
+    let Some(c) = w.career.as_ref() else { return };
+    let start = c.started.parts().0;
+    let stints: Vec<crate::world::coach::Stint> =
+        w.coaches[c.coach].history.iter().filter(|s| s.to >= start).cloned().collect();
+    for s in stints {
+        // A stint's label starts the season before an offseason hire.
+        let from = (s.from + 1).max(start).min(s.to);
+        for k in beside(w, s.employer, s.role, from, s.to) {
+            know(w, k);
+        }
+    }
+}
+
+/// The coaches whose stints at `e` overlap the seasons `a` to `b` you
+/// coached there in `role`.
+fn beside(w: &World, e: Employer, role: Role, a: i32, b: i32) -> Vec<Known> {
+    let me = me(w);
+    let mut out = Vec::new();
+    for co in w.coaches.iter().filter(|c| Some(c.id) != me && (!c.retired || c.job.is_some())) {
+        // One head coach at a time: the man before or after you isn't one
+        // you worked with.
+        let with = |r: Role| !(role == Role::HeadCoach && r == Role::HeadCoach);
+        let then = co.history.iter().filter(|s| s.employer == e && with(s.role)).map(|s| (s.role, s.from + 1, s.to));
+        let now = co
+            .job
+            .filter(|j| j.employer == e && with(j.role))
+            .map(|j| (j.role, j.first_season(), w.year.max(j.first_season())));
+        for (r, from, to) in then.chain(now) {
+            let (from, to) = (from.min(to).max(a), to.min(b));
+            if from <= to {
+                let head = r == Role::HeadCoach;
+                let (how, strength) = tie(w, e, head);
+                out.push(Known { coach: co.id, how, from, to, strength, mate: !head });
+            }
+        }
+    }
+    out
+}
+
+/// How a man you worked with at `e` knows you, and how well.
+fn tie(w: &World, e: Employer, head: bool) -> (String, f32) {
+    let name = employer_name(w, e);
+    // "on the Kansas City Chiefs", "at Alabama".
+    let pro = matches!(e, Employer::Nfl(_));
+    match (head, pro) {
+        (true, true) => (format!("Your head coach on the {name}"), 0.8),
+        (true, false) => (format!("Your head coach at {name}"), 0.8),
+        (false, true) => (format!("On the {name} staff with you"), 0.65),
+        (false, false) => (format!("On the staff at {name} with you"), 0.65),
     }
 }
 
@@ -1457,7 +1590,7 @@ pub fn people_you_know(w: &World, p: &Placement) -> Vec<Known> {
                 k.to = to;
             }
         } else {
-            out.push(Known { coach: c, how, from, to, strength });
+            out.push(Known { coach: c, how, from, to, strength, mate: false });
         }
     };
     for co in w.coaches.iter().filter(|c| !c.retired || c.job.is_some()) {
@@ -1496,13 +1629,10 @@ pub fn people_you_know(w: &World, p: &Placement) -> Vec<Known> {
                     let name = employer_name(w, e);
                     // "on the Kansas City Chiefs", "at Alabama".
                     let pro = matches!(e, Employer::Nfl(_));
-                    let (how, k) = match (playing, s.role == Role::HeadCoach, pro) {
-                        (true, _, true) => (format!("Coached you on the {name}"), 0.6),
-                        (true, _, false) => (format!("Coached you at {name}"), 0.6),
-                        (false, true, true) => (format!("Your head coach on the {name}"), 0.8),
-                        (false, true, false) => (format!("Your head coach at {name}"), 0.8),
-                        (false, false, true) => (format!("On the {name} staff with you"), 0.65),
-                        (false, false, false) => (format!("On the staff at {name} with you"), 0.65),
+                    let (how, k) = match (playing, pro) {
+                        (true, true) => (format!("Coached you on the {name}"), 0.6),
+                        (true, false) => (format!("Coached you at {name}"), 0.6),
+                        (false, _) => tie(w, e, s.role == Role::HeadCoach),
                     };
                     add(co.id, how, s.from.max(a), s.to.min(b), k);
                 }

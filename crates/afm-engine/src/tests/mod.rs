@@ -69,6 +69,7 @@ mod faces;
 mod facilities;
 mod family_say;
 mod fans;
+mod farewell;
 mod feet_size;
 mod finder;
 mod floor;

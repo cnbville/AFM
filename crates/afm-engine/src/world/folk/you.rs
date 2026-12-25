@@ -724,6 +724,14 @@ pub(crate) fn dawn(w: &mut World, d: Date) {
     }
 }
 
+/// Your job changed today: the night the morning planned was the old job's
+/// (or a man's between jobs), so tonight is read again.
+pub(crate) fn job_changed(w: &mut World) {
+    if let Some(c) = w.career.as_mut() {
+        c.life.plan = None;
+    }
+}
+
 /// 10:30 PM: tonight kept, and on Sunday night the week turns.
 pub(crate) fn night(w: &mut World, d: Date) {
     if w.career.is_none() {

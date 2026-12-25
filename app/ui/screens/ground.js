@@ -175,7 +175,7 @@ screens.groundschool = async (args) => {
   return `<div class="sl grd"><div class="grd-room" style="--c1:${esc(c1)};--c2:${esc(c2)}">
     <div class="grd-glass grd-hero"><div class="grd-crest" style="background:linear-gradient(160deg,${esc(c1)},${esc(c2)})">${esc((s.name.match(/[A-Z]/g) || ["?"]).slice(0, 2).join(""))}</div>
       <div><div class="st-label">${esc(x.area.nickname)} · <a data-go="ground" data-args='${esc(JSON.stringify({ state: s.state, area: x.area.code }))}'>${esc(x.area.name)}</a></div><h1>${esc(s.name)}</h1><div class="grd-sub">${esc(s.town)}, ${esc(s.state_name)} · ${facts.map(esc).join(" · ")}</div></div></div>
-    <div class="grd-cols"><div class="grd-glass"><h2>The people</h2>${folks}${x.head_since ? `<small class="dim">Head coach since ${x.head_since}.</small>` : ""}</div>
+    <div class="grd-cols"><div class="grd-glass"><h2>The people</h2>${folks}${x.head_since ? `<small class="dim">Head coach ${sinceYear(x.head_since)}.</small>` : ""}</div>
       <div class="grd-glass"><h2>Where its kids went</h2><div class="grd-rows tight">${went}</div><small class="dim">${x.kids} on to college, ${x.drafted} drafted.</small></div>
       <div class="grd-glass"><h2>Its seasons</h2>${seasons || stEmpty("", "No seasons on file.")}<small class="dim">${esc(tape)}</small></div></div>
     <div class="grd-cols two"><div class="grd-glass"><h2>Yours from here</h2>${mine}${moreMine}</div><div class="grd-glass"><h2>Its legends</h2>${legends || stEmpty("", "None the world remembers yet.")}</div></div></div></div>`;
