@@ -27,6 +27,7 @@ pub mod pose;
 pub mod pull;
 #[cfg(any(test, feature = "engine-reads"))]
 pub mod reads;
+pub mod repeat;
 pub mod replay;
 pub mod roster;
 pub mod roster_fit;

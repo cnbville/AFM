@@ -3377,12 +3377,17 @@ fn jumps(w: &mut World, cands: &[(usize, f64, bool)], d: Date, college: bool) {
         }
         breakouts += 1;
         let r#where = if college { "spring practice" } else { "spring ball" };
-        p.note_again(
-            format!("Broke out in {where} at {age}, as his coaches had hinted: +{gain:.1} overall by the spring game."),
-            || format!("Broke out again in {where} at {age}, as his coaches had hinted: +{gain:.1} overall by the spring game."),
-        );
+        p.note_again(format!("Broke out in {where} at {age}, as his coaches had hinted."), || {
+            format!("Broke out again in {where} at {age}, as his coaches had hinted.")
+        });
         if college && (p.stars >= 4 || gain >= 4.0) {
-            let text = format!("{} breaks out in spring practice (+{gain:.1}).", p.name);
+            // In a beat writer's words: how much his rating grew is his
+            // staff's read, never the news.
+            let text = if gain >= 4.0 {
+                format!("{} is the talk of spring practice: a big step up since the winter.", p.name)
+            } else {
+                format!("{} breaks out in spring practice.", p.name)
+            };
             let prog = p.college;
             let mut e =
                 Event::new(d, Level::College, Kind::Breakout, Loudness::Medium, text).person(p.player.id, &p.name);

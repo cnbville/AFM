@@ -164,7 +164,7 @@ fn last_name(w: &World, who: Option<Who>) -> Option<String> {
         Who::Team(t) => crate::world::stories::short_name(w, t),
         _ => return None,
     };
-    Some(full.split_whitespace().last().unwrap_or(&full).to_string())
+    Some(crate::world::names::surname_of(&full).to_string())
 }
 
 pub fn split(w: &World, s: &Story) -> Split {
@@ -174,7 +174,16 @@ pub fn split(w: &World, s: &Story) -> Split {
     let team = s.team.map(|t| crate::world::stories::short_name(w, t));
     let other = s.other.map(|t| crate::world::stories::short_name(w, t));
     let pro = super::tell::lead_pro(w, s);
+    use super::K;
+    let kind = K::ALL.get(s.kind as usize).copied();
     let (a, b, k, audience) = match s.family() {
+        // Off the field, but not a ruling on somebody in trouble.
+        _ if kind == Some(K::FamilyLoss) => ("Give him time".into(), "Get him back".into(), 1, "fans"),
+        _ if kind == Some(K::RoomRift) => (format!("Behind {}", pro.him()), "Lost them".into(), 0, "locker room"),
+        _ if kind == Some(K::PublicFeud) => ("They fix it".into(), "One goes".into(), 1, "fans"),
+        _ if kind == Some(K::NilDispute) => ("They settle".into(), "He leaves".into(), 1, "fans"),
+        _ if kind == Some(K::SecondOpinion) => ("His call".into(), "Trust the team".into(), 1, "fans"),
+        _ if kind == Some(K::Academics) => ("He passes".into(), "He sits".into(), 1, "fans"),
         Family::Battle => {
             (lead.clone().unwrap_or("The starter".into()), rival.unwrap_or("A change".into()), 0, "locker room")
         }
@@ -232,6 +241,12 @@ pub fn next(w: &World, s: &Story) -> (String, Option<Date>) {
     let she = super::tell::lead_pro(w, s).she;
     let what = match s.family() {
         _ if s.kind == super::K::StaffRaid.id() => "the hires",
+        _ if s.kind == super::K::FamilyLoss.id() => "his return",
+        _ if s.kind == super::K::Academics.id() => "his grades",
+        _ if s.kind == super::K::PublicFeud.id() => "whether the two of them settle it",
+        _ if s.kind == super::K::NilDispute.id() => "the collective's answer",
+        _ if s.kind == super::K::SecondOpinion.id() => "what the doctors say",
+        _ if s.kind == super::K::RoomRift.id() => "what the room does next",
         Family::Battle => "the depth chart",
         Family::Seat if she => "the decision on her future",
         Family::Seat => "the decision on his future",
