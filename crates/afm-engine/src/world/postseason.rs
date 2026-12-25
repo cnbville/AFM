@@ -79,7 +79,7 @@ fn playoff_level(division: Division, state: bool) -> &'static str {
 
 /// A playoff game's name: "Sugar Bowl (CFP semifinal)", "FCS second round",
 /// "D2 National Championship".
-fn playoff_name(division: Division, state: bool, left: usize, total: usize, bowl: Option<&str>) -> String {
+pub(super) fn playoff_name(division: Division, state: bool, left: usize, total: usize, bowl: Option<&str>) -> String {
     let level = playoff_level(division, state);
     match (left, bowl) {
         // A title game's own name, or the bowl that hosts it.

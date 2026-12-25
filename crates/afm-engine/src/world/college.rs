@@ -1869,7 +1869,7 @@ pub(crate) fn rank_of(cs: &CollegeSeason, division: Division, t: usize) -> Optio
 /// year: seven games in, an FBS team with two losses at most in the top 15,
 /// a team below it in the field its committee would pick today or at its
 /// edge.
-fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
+pub(crate) fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
     let r = &cs.results[t];
     r.games() >= 7
         && match division {
