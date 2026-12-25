@@ -670,6 +670,11 @@ pub(super) fn before(
     Ok(Before { x, r, wg })
 }
 
+/// The lead he'd want on his own day (`college::hs_bar`) from which your
+/// staff says he takes his time: a recruit who means to choose in December
+/// or February, not in the summer.
+const SLOW_BAR: f64 = 0.1;
+
 /// How a date on his offer would go, before you set it: the read of a staff
 /// that knows him, never the sums (`offer_read::staff_lead`'s notch off
 /// included).
@@ -719,7 +724,7 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     match p.family.decider {
         Decider::Parent => bad.push("His parents have the last word, and they won't be hurried.".to_string()),
         Decider::Grandparent => bad.push("His grandparents have the last word, and they won't be hurried.".to_string()),
-        Decider::Handler => bad.push("The man who speaks for him will want to shop it.".to_string()),
+        Decider::Handler => bad.push("His trainer has the last word, and will want to shop him around.".to_string()),
         Decider::Himself => good.push("It's his own decision to make.".to_string()),
     }
     if push.pride >= 0.008 {
@@ -732,6 +737,11 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
         good.push("He has had his official visit with you.".to_string());
     } else if push.early >= 2.0 * EARLY_WEEK {
         bad.push("He hasn't had his official visit with you, and it's early for him to choose.".to_string());
+    }
+    // His own plan stays his; what shows is that he takes his time, and a
+    // read that isn't a yes always says why.
+    if r.bar >= SLOW_BAR || (bad.is_empty() && !matches!(guess, Guess::Takes)) {
+        bad.push("He isn't in a hurry to choose.".to_string());
     }
     let words = match guess {
         Guess::Takes if lead >= r.bar && extra.is_some() => "He'd say yes to this today: you don't need the date.",

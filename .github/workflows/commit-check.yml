@@ -5,14 +5,10 @@ name: Commit check (world)
 # then to 5 December, games on the stand-in, once with the days AI staffs put
 # on their offers, once without (AFM_DATES=off) and once with twice as many,
 # each on its own machine.
-# By hand only, about an hour and a half. Nothing is published: the reports
+# By hand only, about 40 minutes. Nothing is published: the reports
 # go to the run's summary, its artifacts and its notices, which the API shows
 # too (`gh api repos/<repo>/check-runs/<job id>/annotations`).
 on:
-  # Temporary, for the measure of this branch; goes before the merge.
-  push:
-    branches: [claude/project-thread-csswqo]
-    paths: [.github/workflows/commit-check.yml]
   workflow_dispatch:
     inputs:
       tag:
@@ -78,7 +74,7 @@ jobs:
           split -C 3500 -d commit-${{ matrix.dates }}.txt part-
           for p in part-*; do
             t=$(sed 's/%/%25/g' "$p" | awk '{printf "%s%%0A", $0}')
-            echo "::notice title=Days on offers ${{ matrix.dates }}, ${p#part-}::$t"
+            echo "::notice title=Days on offers ${{ matrix.dates }} part ${p#part-}::$t"
           done
       - uses: actions/upload-artifact@v4
         if: always()

@@ -76,7 +76,23 @@ All proposed, not confirmed. The leads and pushes are in the race's own points: 
 
 ## The measure
 
-MEASURE_PLACEHOLDER
+Played 2026-12-25 with `commit_check` on one full-size world (seed 451, 19 March to 5 December 2026, stand-in games), three times on one build: no dates, this rate, and twice it (`AFM_DATES`; Actions, Commit check).
+
+| | No dates | This rate | Twice it | Real |
+|---|---|---|---|---|
+| Power 4 commitments broken | 189 of 1,193 (15.8%) | 226 of 1,227 (18.4%) | 214 of 1,216 (17.6%) | 327 of 1,738 (18.8%), class of 2024 |
+| Group of 5 | 351 of 1,479 (23.7%) | 383 of 1,512 (25.3%) | 337 of 1,520 (22.2%) |  |
+| FCS | 369 of 2,098 (17.6%) | 366 of 2,117 (17.3%) | 391 of 2,120 (18.4%) |  |
+| Four-stars | 94 of 435 (21.6%) | 119 of 459 (25.9%) | 116 of 460 (25.2%) |  |
+| Five-stars | 29 of 86 (33.7%) | 34 of 89 (38.2%) | 34 of 87 (39.1%) | 11 five-stars flipped at least once, class of 2025 |
+| Dates a program from 19 March (Power 4 / Group of 5 / FCS / below) | none | 3.8 / 3.5 / 2.5 / 0.5 | 6.6 / 6.8 / 4.8 / 1.0 | no count exists |
+| Said yes by the day |  | 26% / 29% / 37% / 42% | 22% / 29% / 31% / 40% | |
+
+- **What came of them at this rate:** Power 4, 258 set: 68 yes, 106 gone with the day, 59 let slide by the staff, 21 taken off, 4 lost to another school before the day; 43 of them were a best number until the day, not the place. A yes comes from 34% of the three-stars asked, 16% of the four-stars and 4 of 20 five-stars.
+- **When:** FBS dates by month, March (from the 19th) 69, April 134, May 111, June 66, July 39, August 33, September 19, October 24, November 8.
+- **Broken commitments stay where they were:** the three worlds differ by no more than one world's noise (about 1.1 points a side at the Power 4), and all three sit at or under the real rate. Under a day 17.5% of Power 4 commitments broke and on his own 18.5%; at the Group of 5 19.4% and 25.6%. A pressed yes breaks more often by rule, but only 13 of the 68 at Power 4 schools were pressed.
+- **The first try was wrong** (same world, the build before): staffs asked every man they had offered, 7.5 dates a Power 4 program and 10.4 a Group of 5 one, and one in eight said yes. Two causes, both fixed where they started: a man who wouldn't come today was asked four tenths as often as one who would (now a tenth), and an AI school's date was held against the weeks he still meant to wait at full size while yours wasn't (now one rule for both).
+- **Speed:** the dates take 42 s of the 262 days on a GitHub machine, about 0.16 s a day.
 
 ## What is left
 

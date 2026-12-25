@@ -63,10 +63,10 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
     }
 }
 
-/// "Reggie Smith, the 4-star safety".
+/// "4-star S Reggie Smith".
 fn who(w: &World, k: usize) -> String {
     let p = &w.people[k];
-    format!("{}, the {}", links::player(p.player.id, &p.name), pos_line(w, k))
+    format!("{} {}", pos_line(w, k), links::player(p.player.id, &p.name))
 }
 
 /// What the letter is about, and how loud.
@@ -120,7 +120,7 @@ fn asks(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
         )
     } else {
         format!(
-            "{}, {} called tonight about your date for {}: {why}. They ask for a week more. The date is {day}.",
+            "{}, {} called tonight about your date for {}: {why}. The ask is a week more. The date is {day}.",
             pen.dear,
             afm_engine::text::lower_first(caller),
             who(w, k)

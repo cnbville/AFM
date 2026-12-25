@@ -893,6 +893,10 @@ fn why_time(w: &World, i: usize, r: &Weighed) -> String {
             }
         }
         _ => match p.family.decider {
+            Decider::Handler if r.alone => say(&[
+                "he's sure more schools will call, and wants to hear them first",
+                "he doesn't believe yours stays the only offer",
+            ]),
             Decider::Handler => say(&[
                 "other schools are still calling, and he wants to hear them out",
                 "he isn't done listening to the other schools",
@@ -937,10 +941,13 @@ pub(crate) fn why_not(w: &World, i: usize, j: usize, r: &Weighed) -> String {
     ];
     let top = parts.iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))).map_or(6, |x| x.1);
     match top {
-        0 if p.family.decider == Decider::Handler => say(&[
-            "the man who speaks for him wasn't done shopping him",
-            "his handler wanted to hear every other school",
+        0 if p.family.decider == Decider::Handler && r.alone => say(&[
+            "his trainer was sure more offers would come",
+            "his trainer wouldn't let him take the first offer he got",
         ]),
+        0 if p.family.decider == Decider::Handler => {
+            say(&["his trainer wasn't done shopping him", "his trainer wanted to hear every other school"])
+        }
         0 => say(&[
             "his family wanted more time",
             "his family wouldn't be rushed",

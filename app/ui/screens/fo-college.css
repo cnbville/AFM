@@ -137,6 +137,8 @@
    other schools' dates you know of. */
 .fc-dread { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--fill-1); font-size: 13px; line-height: 1.45; color: var(--fg2); }
 .fc-dread .fc-interest { font-size: 15px; }
+.fc-dread > span { display: flex; align-items: baseline; }
+.fc-dread > span > * { flex: none; }
 .fc-rdates { display: grid; gap: 6px; font-size: 13px; color: var(--fg2); }
 .fc-rdates > div { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 #fc-date .fc-interest { font-size: 15.5px; }

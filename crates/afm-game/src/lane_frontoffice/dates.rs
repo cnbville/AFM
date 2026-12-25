@@ -269,14 +269,16 @@ pub(super) fn ahead(w: &World) -> Vec<(Date, String)> {
         .collect()
 }
 
-/// The dates that run out on `d`: yours, and the ones you know of at other
-/// schools.
+/// The dates that run out on `d`, or ran to it: yours, and the ones you
+/// know of at other schools. One he answered or a staff took off before its
+/// day is no longer on it.
 pub(crate) fn on_day(w: &World, d: Date) -> Vec<DayLine> {
     let Some(mine) = fo::program(w) else { return Vec::new() };
     w.deadlines
         .dates
         .iter()
         .filter(|x| x.by == d && (x.prog == mine || x.known))
+        .filter(|x| matches!(x.state, State::Open | State::Gone(_) | State::Slid(_)))
         .filter_map(|x| {
             let p = &w.people[views::person_index(w, x.id)?];
             let last = p.name.split_whitespace().last().unwrap_or(&p.name);
