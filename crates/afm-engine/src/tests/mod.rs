@@ -51,6 +51,7 @@ mod crew;
 mod crowd;
 mod database_sweep;
 mod dating;
+mod dead_ball;
 mod deal_leverage;
 mod decide;
 mod deep_arc;

@@ -26,6 +26,7 @@ use afm_engine::text::upper_first;
 use afm_engine::world::desk::Head;
 use afm_engine::world::help::{Help, Level as HelpLevel, Task, Week};
 use afm_engine::world::schedule::field_day;
+use afm_engine::world::small_college;
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1376,17 +1377,26 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
         let y = YearDates::new(s);
         match me {
             TeamRef::College(p) => {
+                // Smaller schools sign behind Division I (`small_college`).
+                let level = w.programs[p].division;
+                let behind = small_college::signs_from_february(level);
                 if let Some(e) = y.early_signing {
+                    let (from, february) = (date_text(e), date_text(y.signing_day));
                     out.push(Moment {
                         key: "early_signing",
                         date: e,
                         page: "recruiting",
-                        title: "The early signing period".into(),
-                        text: format!(
-                            "Recruits can sign their binding papers for three days from {}. Most of a class signs now; the rest wait for signing day on {}. Until a commit signs, he can still flip.",
-                            date_text(e),
-                            date_text(y.signing_day)
-                        ),
+                        title: if behind { "Division I signs its recruits" } else { "The early signing period" }.into(),
+                        text: if behind {
+                            format!(
+                                "Division I recruits can sign for three days from {from}. The ones still open after it are yours to win: your class signs from {february} on, and until a commit signs, he can still flip.{}",
+                                if small_college::late(level) { " A junior college player can sign with you now." } else { "" }
+                            )
+                        } else {
+                            format!(
+                                "Recruits can sign their binding papers for three days from {from}. Most of a class signs now; the rest wait for signing day on {february}. Until a commit signs, he can still flip."
+                            )
+                        },
                         who: Job::Personnel,
                     });
                 }
@@ -1395,7 +1405,12 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
                     date: y.signing_day,
                     page: "recruiting",
                     title: "Signing day".into(),
-                    text: "The last big signing day of the cycle. The players who waited sign today, and a class that's short at a position fills it from who's left or from the portal.".into(),
+                    text: if small_college::late(level) {
+                        "Most of your class signs today. The recruits who aren't sure yet choose through the spring, and each Wednesday until June is another signing day. A class that's short at a position fills it from who's left or from the portal."
+                    } else {
+                        "The last big signing day of the cycle. The players who waited sign today, and a class that's short at a position fills it from who's left or from the portal."
+                    }
+                    .into(),
                     who: Job::Personnel,
                 });
                 out.push(Moment {
