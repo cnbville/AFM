@@ -51,6 +51,7 @@ pub mod social;
 pub mod stake;
 pub mod supp;
 pub mod sweep;
+pub mod workouts;
 pub mod yours;
 
 use std::collections::HashMap;

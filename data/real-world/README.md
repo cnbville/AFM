@@ -235,6 +235,8 @@ Gaps (exact):
 
 **late_picks.json** (added 2026-12-24): what a pick of each round turns into (starts by his second season, plays six games or more as a rookie) beside the undrafted, how much of the snaps each backup place plays, how clubs find their week 1 kickers, punters and long snappers, and picks a draft by position group in rounds 1-3, 4 and 5-7. From nflverse's draft picks, snap counts and weekly rosters, 2013-2025 (`scripts/late_picks.py`). `career::need_in_round` and `career::backup_snaps` take their sizes from it.
 
+**workout_stock.csv** and **workout_stock.json** (added 2026-12-25): what each combine drill has been worth to where a man was picked. The csv has, for 11 positions and six drills, the average at the position's own weight, what a pound changes, the spread, and the log picks a spread better has gone with (all six drills fitted together); the json what men picked at each place usually showed, and how far the biggest movers on real consensus boards went after the 2025 and 2026 combines (Grinding the Mocks' published lists, read through web search). From nflverse's combine release, classes 2005-2025 (`scripts/workout_stock.py`). `world/scouting/workouts.rs` reads the csv.
+
 **mock_accuracy.json** (added 2026-12-23): how close the public gets before a draft: mock drafts' points, first-rounders named and right clubs, a consensus board's overlap with the picks, the College Advisory Committee's grades against where men went, and early entrants a year. Read from public write-ups (URLs in the file), not from the sites' own tables. `mock_check` sets a world beside it.
 - Gap: no open dataset has arm length and hand size for every player. Their formulas in `body.rs` come from the 2025 combine OL and QB lists (CBS) and are approximate.
 

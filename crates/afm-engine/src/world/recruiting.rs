@@ -1058,9 +1058,9 @@ pub(crate) fn combine_invites(w: &mut World) {
 /// The combine (A10, A11): the measurements and interviews go into every
 /// club's file (section 7, topic 10: the flat grade shift is gone, so a
 /// club that knew a player learns little and one that didn't learns a
-/// lot). The best testers at each position make the news.
+/// lot), the results come out to the public (`scouting::workouts`), and the
+/// best testers at each position make the news.
 pub(crate) fn combine(w: &mut World) {
-    use crate::attributes::Attr;
     let invited: Vec<usize> = (0..w.people.len())
         .filter(|&i| w.people[i].cal.combine_invite && w.people[i].stage == Stage::Declared)
         .collect();
@@ -1076,35 +1076,42 @@ pub(crate) fn combine(w: &mut World) {
             w.log_why(super::wlog::Why::Combine { id: p.player.id, program: p.college, skipped, expected });
         }
     }
-    let test = |p: &Person| {
-        let a = &p.player.attributes;
-        (a.get(Attr::Speed) + a.get(Attr::Acceleration) + a.get(Attr::Agility) + a.get(Attr::Strength)) / 4.0
-    };
-    let mut by_pos: std::collections::HashMap<Position, Vec<f64>> = std::collections::HashMap::new();
-    for &i in &invited {
-        by_pos.entry(w.people[i].player.position).or_default().push(test(&w.people[i]));
+    super::scouting::workouts::combine(w, &invited);
+    best_testers(w, &invited);
+}
+
+/// The combine's best testers by their published results: the note on each
+/// man far over his position's others there, and the one whose day moved him
+/// most in the news.
+fn best_testers(w: &mut World, invited: &[usize]) {
+    use super::scouting::workouts;
+    let days: Vec<(usize, workouts::Workout)> =
+        invited.iter().filter_map(|&i| Some((i, *workouts::of(w, w.people[i].player.id)?))).collect();
+    let mut by_pos = [const { Vec::new() }; crate::positions::POSITION_COUNT];
+    for (_, x) in &days {
+        by_pos[x.pos.index()].push(x.worth());
     }
-    let stats: std::collections::HashMap<Position, (f64, f64)> = by_pos
-        .into_iter()
-        .map(|(k, v)| {
-            let m = v.iter().sum::<f64>() / v.len() as f64;
-            let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt().max(0.5);
-            (k, (m, sd))
-        })
-        .collect();
-    let mut risers = Vec::new();
-    for &i in &invited {
+    let norms = by_pos.map(|v: Vec<f64>| {
+        let m = v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let var = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64;
+        (m, var.sqrt().max(0.1))
+    });
+    let mut best: Option<(usize, workouts::Workout)> = None;
+    for (i, x) in days {
+        let (m, sd) = norms[x.pos.index()];
+        if (x.worth() - m) / sd < 1.8 {
+            continue;
+        }
         let p = &mut w.people[i];
-        let (m, sd) = stats[&p.player.position];
-        if (test(p) - m) / sd >= 1.8 {
-            risers.push(i);
-            let age = p.row_age();
-            p.note(format!("Tested among the best at his position at the combine at {age}."));
+        let age = p.row_age();
+        p.note(format!("Tested among the best at his position at the combine at {age}."));
+        if best.as_ref().is_none_or(|b| x.stock > b.1.stock) {
+            best = Some((i, x));
         }
     }
-    if let Some(&i) = risers.first() {
+    if let Some((i, x)) = best {
         let p = &w.people[i];
-        let text = format!("{} lights up the combine.", p.name);
+        let text = format!("{} lights up the combine: {}.", p.name, workouts::headline(&x, true));
         let e = Event::new(w.today, CalLevel::Nfl, Kind::News, Loudness::Small, text).person(p.player.id, &p.name);
         w.calendar.post(e);
     }
@@ -1635,11 +1642,11 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     // (section 7, topic 9); the public grade only fills in what it barely saw.
     let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
-    // The public's order prices each position and the news on his medicals,
-    // as its boards did all spring.
-    let news = |i: usize| super::scouting::med_news::price(w, w.people[i].player.id);
+    // The public's order prices each position and the spring's news on him
+    // (his workout, his medicals), as its boards did all spring.
+    let news = |i: usize| super::scouting::public::spring_news(w, w.people[i].player.id);
     let mut by_score: Vec<(usize, f64)> =
-        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g - news(i)))).collect();
+        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g + news(i)))).collect();
     by_score.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let public_rank = super::pro::scouts::public_ranks(&by_score);
     let places = super::scouting::places(w);
