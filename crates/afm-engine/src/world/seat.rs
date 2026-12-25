@@ -1513,6 +1513,7 @@ pub(crate) fn job_changed(w: &mut World) {
             super::ground::close(w);
         }
         super::scouting::jobs::left(w);
+        super::scouting::schools::left_club(w);
         super::storylines::seat_changed(w);
         super::folk::you::job_changed(w);
     }

@@ -44,6 +44,7 @@ pub mod public;
 pub mod reach;
 pub mod readers;
 pub mod satellite;
+pub mod schools;
 pub mod services;
 pub mod signs;
 pub mod social;
@@ -383,6 +384,9 @@ pub struct Scouting {
     /// What you said about your club's open jobs: it stays with the club.
     #[serde(default)]
     pub jobs: jobs::Jobs,
+    /// Your days at the colleges as an NFL head coach (NFL Ground NF3).
+    #[serde(default)]
+    pub schools: schools::Schools,
     /// The draft while it is live in your war room.
     #[serde(default)]
     pub live: Option<live::LiveDraft>,
@@ -470,6 +474,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
         hs::day(w, d);
         lookback::day(w, d);
         own::day(w, d);
+        schools::day(w, d);
         stake::day(w, d);
         letters::day(w, d);
         crate::world::folk::persona::draft::day(w, d);

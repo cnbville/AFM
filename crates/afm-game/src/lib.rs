@@ -69,6 +69,7 @@ pub mod lane_race;
 pub mod lane_ratings;
 mod lane_roster_count;
 pub mod lane_schedule;
+pub mod lane_schools;
 pub mod lane_scouting;
 pub mod lane_signing;
 pub mod lane_squadboards;
@@ -703,6 +704,7 @@ impl Game {
                     lane_planned::call,
                     lane_pools::call,
                     lane_roster_count::call,
+                    lane_schools::call,
                     lane_scouting::call,
                     lane_stories::call,
                     lane_storylines::call,

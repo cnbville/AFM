@@ -353,7 +353,10 @@ pub fn leak_pull(w: &World, team: usize, id: u32, slot_of: &dyn Fn(usize) -> Opt
             && s > my_slot
             && s <= my_slot + 10
         {
-            pull += 1.5 * gullible * if l.real { 1.0 } else { 0.9 };
+            // Other clubs see who has been to his school: interest from a
+            // club nobody of whom has seen him in person is half believed.
+            let been = if super::schools::seen_live(w, l.team, id) { 1.0 } else { 0.5 };
+            pull += 1.5 * gullible * been * if l.real { 1.0 } else { 0.9 };
         }
     }
     pull.min(2.0)
