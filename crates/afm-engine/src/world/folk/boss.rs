@@ -1506,6 +1506,9 @@ fn add_ask_picks(w: &World, s: &mut Scene, team: Team) {
         if !k.at(level) || w.folk.asks.iter().any(|a| a.kind == k && a.date.days_to(w.today) < 300) {
             continue;
         }
+        if k == AskKind::Extension && crate::world::front_office::your_deal::home::cant_ask(w).is_some() {
+            continue;
+        }
         // An NFL owner hears a room by name once the rooms live (Capital
         // lane C6, CP35): the three furthest behind where he keeps them.
         if k == AskKind::Facility

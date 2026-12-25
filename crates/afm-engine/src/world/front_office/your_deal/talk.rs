@@ -305,7 +305,7 @@ pub fn step(w: &mut World, which: Which, ask: &Package, lead: Option<Term>, by_a
     let salt = id(&t) ^ (n as u64) << 56;
     let mut round = Round {
         said: String::new(),
-        tell: words::tell(w, &man, price_left(&price, &t, &next), answer, (last, bluff), salt),
+        tell: words::tell(w, &t, &man, price_left(&price, &t, &next), answer, (last, bluff), salt),
         asked: ask.clone(),
         now: next.clone(),
         lead,

@@ -16,6 +16,7 @@ use crate::calendar::Date;
 use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::front_office::{market, nfl};
+use crate::world::pro::market::clients;
 
 /// What an agent takes of a coach's pay: 4% in The Legacy Agency's 2017
 /// suit over Mick Cronin's deal. (The players' union caps its agents at 3%.)
@@ -41,6 +42,7 @@ pub struct Candidate {
     /// 1 a small shop to 3 one of the biggest.
     pub size: u8,
     pub she: bool,
+    /// The men in pro football he works for today.
     pub clients: u32,
     /// What people say he gets for his clients.
     pub known: &'static str,
@@ -75,17 +77,17 @@ pub(crate) fn go_between(w: &World) -> &'static str {
 pub fn yours(w: &World) -> Option<(Candidate, Date)> {
     let a = w.career.as_ref()?.deal.agent?;
     let old = crate::world::folk::network::your_old_agent(w) == Some(a.agent);
-    w.market.agents.get(a.agent).map(|x| (card(a.agent, x, old), a.since))
+    w.market.agents.get(a.agent).map(|x| (card(a.agent, x, clients(w)[a.agent], old), a.since))
 }
 
-fn card(agent: usize, x: &crate::world::pro::market::Agent, old: bool) -> Candidate {
+fn card(agent: usize, x: &crate::world::pro::market::Agent, clients: u32, old: bool) -> Candidate {
     Candidate {
         agent,
         name: x.name.clone(),
         agency: x.agency.clone(),
         size: x.size,
         she: x.she,
-        clients: x.clients,
+        clients,
         known: known(x.skill),
         old,
         no: None,
@@ -164,6 +166,7 @@ pub fn candidates(w: &World) -> Vec<Candidate> {
         }
     }
     let name = w.coaches[c.coach].reputation;
+    let works_for = clients(w);
     list.into_iter()
         .map(|a| {
             let x = &w.market.agents[a];
@@ -176,7 +179,7 @@ pub fn candidates(w: &World) -> Vec<Candidate> {
             Candidate {
                 no: (!was && name < asks)
                     .then(|| "Takes only coaches with a bigger name than yours for now.".to_string()),
-                ..card(a, x, was)
+                ..card(a, x, works_for[a], was)
             }
         })
         .collect()

@@ -262,6 +262,13 @@ pub struct Table {
     pub(crate) bluff: bool,
 }
 
+impl Table {
+    /// The last round he said this to you in.
+    fn said_at(&self, line: &str) -> Option<usize> {
+        self.rounds.iter().rposition(|r| r.said.contains(line))
+    }
+}
+
 /// Which table: the offer at this place in your market, or the one at home.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Which {

@@ -1917,6 +1917,7 @@ pub fn career_page(w: &World) -> Value {
     v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c.coach).round(), "exit": deals::exit_owed(w, c.coach, Role::HeadCoach).round(), "buyout_share": k.buyout_share })));
     v["deal"] = crate::lane_frontoffice::your_deal::mine_json(w);
     v["exit"] = json!(crate::lane_frontoffice::setup::exit_line(w, c.coach));
+    v["owed"] = json!(crate::lane_frontoffice::setup::owed_lines(w, c.coach));
     v["mentor"] =
         json!(co.mentor.and_then(|m| w.coaches.get(m)).map(
             |m| json!({ "id": m.id, "name": m.name, "job": views::coach(w, m.id).ok().map(|x| x["job"].clone()) })

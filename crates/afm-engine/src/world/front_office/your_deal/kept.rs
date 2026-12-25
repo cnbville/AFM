@@ -186,6 +186,17 @@ pub fn of(w: &World) -> Option<Live> {
     Some(live.cloned().unwrap_or_else(|| usual_live(w, me, e, role)))
 }
 
+/// Whether you have yet to coach a game in the seasons your deal covers: no
+/// boss redoes one that new. (Curt Cignetti's second deal at Indiana came
+/// ten wins into his first season.)
+pub(crate) fn unplayed(w: &World) -> bool {
+    let (Some((me, ..)), Some(l)) = (your_job(w), of(w)) else { return false };
+    let team = Team::from_employer(l.employer);
+    // One at the job's usual terms is as old as the job.
+    let first = w.coaches[me].job.filter(|_| l.usual).map_or(l.from, |j| j.first_season().min(l.from));
+    (first..=w.year).all(|y| standing::record(w, team, y) == (0, 0))
+}
+
 /// The deal you work under as a package: its years are what is left of it
 /// after the season `base`.
 pub fn current(w: &World, base: i32) -> Option<Package> {

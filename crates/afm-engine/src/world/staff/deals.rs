@@ -72,6 +72,13 @@ pub struct Severance {
     pub offset: bool,
 }
 
+impl Severance {
+    /// What it pays a year beside a job that pays him `pay`.
+    fn beside(&self, pay: f64) -> f64 {
+        (self.yearly - if self.offset { pay } else { 0.0 }).max(0.0)
+    }
+}
+
 /// What a coach who left a college job of his own will owes that school if
 /// he coaches again soon: straight away for another job, or after resigning,
 /// retiring or stepping away first.
@@ -202,8 +209,35 @@ pub fn exit_words(w: &World, x: &Exit) -> String {
         crate::calendar::date_text(x.due),
         super::employer_title(w, x.from),
         crate::numbers::money_said(exit_now(w, x)),
-        if x.role == Role::HeadCoach { "" } else { " A head coaching job costs them nothing." },
+        head_free(x)
     )
+}
+
+/// What the deal you still work under would cost the team that takes you.
+pub fn leaving_words(w: &World, x: &Exit) -> String {
+    format!(
+        "Take another college or NFL job today and your new team pays {} {} to buy you out. It gets less as time passes.{}",
+        super::employer_title(w, x.from),
+        crate::numbers::money_said(exit_now(w, x)),
+        head_free(x)
+    )
+}
+
+fn head_free(x: &Exit) -> &'static str {
+    if x.role == Role::HeadCoach { "" } else { " A head coaching job costs them nothing." }
+}
+
+/// What taking you costs a team that made you an offer, in a sentence.
+pub fn taking_words(w: &World, c: usize, e: Employer, role: Role) -> Option<String> {
+    let out = exit_for(w, c, e, role);
+    let from = w.coaches[c].job.map(|j| j.employer).or_else(|| standing_exit(w, c).map(|x| x.from))?;
+    (out >= 1_000.0).then(|| {
+        format!(
+            "They pay {} {} to get you out of your deal there, and it comes off what they can offer you.",
+            super::employer_title(w, from),
+            crate::numbers::money_said(out)
+        )
+    })
 }
 
 /// What it costs employer `e` to get coach `c` out of the deals he has left
@@ -477,11 +511,56 @@ fn years_until(until: Date, d: Date) -> f64 {
 /// What a severance costs a year as things stand today: less
 /// what his new job pays, where the deal had an offset.
 pub fn yearly_now(w: &World, s: &Severance) -> f64 {
-    let earns = match s.coach.filter(|_| s.offset) {
-        Some(c) => crate::world::folk::hiring::pay_now(w, c as usize),
-        None => 0.0,
-    };
-    (s.yearly - earns).max(0.0)
+    s.beside(s.coach.map_or(0.0, |c| crate::world::folk::hiring::pay_now(w, c as usize)))
+}
+
+/// What the deals coach `c` was let go from still owe him.
+pub fn still_owed(w: &World, c: usize) -> impl Iterator<Item = &Severance> {
+    w.finance.severance.iter().filter(move |s| s.coach == Some(c as u32) && s.until > w.today)
+}
+
+/// "owe" or "owes" and "pay" or "pays", by the team's name.
+fn verbs(e: Employer) -> (&'static str, &'static str) {
+    if matches!(e, Employer::Nfl(_)) { ("owe", "pay") } else { ("owes", "pays") }
+}
+
+/// What a deal you were let go from still pays you, in a sentence.
+pub fn owed_words(w: &World, s: &Severance) -> String {
+    let (team, until) = (super::employer_title(w, s.payer), crate::calendar::date_text(s.until));
+    let (owe, pay) = verbs(s.payer);
+    let money = crate::numbers::money_deal;
+    let works = s.coach.is_some_and(|c| w.coaches[c as usize].job.is_some());
+    let now = yearly_now(w, s);
+    crate::text::upper_first(&if works && s.offset && now <= 0.0 {
+        format!("Your job pays as much as {team} {owe} you, so they pay nothing while you have it.")
+    } else if works {
+        format!("{team} still {pay} you {} a year until {until}, on top of what your job pays.", money(now))
+    } else {
+        format!(
+            "{team} {owe} you {} a year until {until}, {}.",
+            money(now),
+            if s.offset { "less what your next job pays you" } else { "whatever your next job pays you" }
+        )
+    })
+}
+
+/// What a deal you were let go from would pay you beside a new job at
+/// `salary`, in a sentence.
+pub fn beside_words(w: &World, s: &Severance, salary: f64) -> String {
+    let (team, until) = (super::employer_title(w, s.payer), crate::calendar::date_text(s.until));
+    let (owe, pay) = verbs(s.payer);
+    let left = s.beside(salary);
+    let money = crate::numbers::money_deal;
+    crate::text::upper_first(&if !s.offset {
+        format!("{team} {pay} you {} a year until {until}, whatever this job pays.", money(left))
+    } else if left > 0.0 {
+        format!(
+            "What this job pays comes off what {team} {owe} you: they'd still pay you {} a year until {until}.",
+            money(left)
+        )
+    } else {
+        format!("This job pays as much as {team} {owe} you, so they'd pay nothing while you have it.")
+    })
 }
 
 /// What is still to pay on it as things stand today.
