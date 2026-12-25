@@ -52,3 +52,11 @@
 /* The one man a side panel is about. */
 .fce-slot.fce-big { width: 76px; height: 76px; margin: 0 0 8px; }
 .fce-big .fce-dot { width: 76px; height: 76px; font-size: 24px; }
+
+/* Head and shoulders on a card (the trade screen's players): the whole drawn
+   picture, square, sitting on the card's bottom edge. */
+.fce-slot.fce-card { flex: none; align-self: end; width: 48px; height: 56px; margin: 0; }
+.fce-card .fce-dot { width: 100%; height: 100%; border-radius: 0; background: none; box-shadow: none; }
+.fce-card .fce-dz img { width: 100%; left: 0; top: 0; }
+.fce-card .fce-ini { border-radius: 10px; width: 40px; height: 40px; margin: 8px 4px; font-size: 12px; }
+.fce-card img.fce-dot { object-fit: cover; object-position: 50% 15%; border-radius: 8px; }

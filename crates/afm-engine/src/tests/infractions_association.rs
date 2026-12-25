@@ -13,7 +13,7 @@ use crate::world::folk::{Team, rules};
 use crate::world::infractions::case::{self, Stage};
 use crate::world::infractions::school_seat as seat_;
 use crate::world::infractions::{
-    self as inf, Aide, Channel, Forum, Gain, Org, Part, Party, Penalty, Verdict, association, knowers, yours,
+    self as inf, Aide, Channel, Forum, Gain, Org, Part, Party, Penalty, Verdict, association, knowers, sitting, yours,
 };
 use crate::world::{Stage as Life, World, hs_year, staff};
 
@@ -391,6 +391,10 @@ fn hidden_it_is_a_false_report_and_a_proven_denial_its_own_violation() {
         assert!(x.acts.iter().any(|&a| w.infractions.acts[a as usize].rule == RuleId::HsFalseReport), "the lie");
         let out = x.penalties.iter().any(|p| matches!(p, Penalty::CoachOut { coach: Party::You, .. }));
         assert!(out && association::head_out(&w, h), "you are off the sideline: {x:?}");
+        let sits = sitting::yours(&w);
+        assert!(sits.len() == 1 && sits[0].case == Some(c) && sits[0].stands == sitting::Stands::Now, "{sits:?}");
+        assert!(sits[0].back.is_some_and(|d| d > w.today) && sitting::leads(&w).is_some(), "{sits:?}");
+        assert!(sitting::off_the_sideline(&w) && w.seat_setup_today().is_none(), "your staff has the games");
         // Appeal: the board hears it, and either way it is over.
         let r = *scenes(&w, seat_::RULING).last().expect("the ruling");
         let s = scene::open(&mut w, r).unwrap();

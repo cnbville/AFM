@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1296", date: "25 Dec", title: "Portraits of your team and 65 more",
+    notes: [
+      "The Handbook now explains how rules, cases and penalties work at every level. The ? on the compliance and case screens opens it beside you.",
+      "How breaks happen, who finds out and what your part is.",
+      "What high school, college and the NFL each do differently.",
+      "On the Compliance, Cases and Infractions screens, the ? points out what each part shows.",
+      "Your boss now sets goals from what your program really lives up to, and a season that beats them earns you something. Win more than anyone expected and ask for your reward.",
+      "Your boss tells you what he expects, what would be a good year and what would be a special one.",
+    ],
+  },
+  {
     v: "0.2.1244", date: "24 Dec", title: "Every infractions case in one place and 6 more",
     notes: [
       "As a high school head coach you now run a real staff: recommend teachers and coaches to your principal, let men go, and watch good assistants get hired away.",

@@ -508,7 +508,7 @@ fn other_sport(r: &Reader, m: &Man) -> Option<Point> {
     if p.stage != Stage::HighSchool {
         return None;
     }
-    let sport = crate::training::offseason::other_sport(&p.player).filter(|s| s.in_season(r.today))?;
+    let sport = p.sports.now(r.today)?;
     let mut pt = Point::new(Kind::OtherSport).text("sport", sport.name());
     if let Some(t) = w
         .times
