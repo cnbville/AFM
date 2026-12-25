@@ -31,7 +31,9 @@ use crate::world::program::{Program, division_scale};
 /// - the FCS: three from January 2025 on, four from Division III (the NCAA
 ///   cut a year off each then, also for the schools inside one: Stonehill
 ///   came up in 2022 and finished in 2024, St. Thomas in 2021);
-/// - Division II: two; Division III: three;
+/// - Division II: two (its three-year process starts a year before the move:
+///   Roosevelt played 2024 and 2025 up there and became a full member in
+///   2026); Division III: three;
 /// - the NAIA and the junior colleges: none.
 pub fn wait(from: Division, to: Division, season: i32) -> Option<(i32, i32)> {
     let years = match to {
@@ -64,6 +66,16 @@ pub(crate) fn real_wait(p: &Program, season: i32) -> Option<(i32, i32)> {
         return at_once.then_some((season, season + 1));
     }
     wait(was, now, season)
+}
+
+/// A file from before the transitions were kept: a school still inside a
+/// real move's gets its last seasons back.
+pub(crate) fn waiting_after_load(w: &mut World) {
+    let year = w.year;
+    for p in w.programs.iter_mut().filter(|p| p.waiting.is_none()) {
+        let running = |s: i32| real_wait(p, s).filter(|x| x.1 >= year);
+        p.waiting = (year - 4..=year.min(data::HISTORY_LAST + 1)).rev().find_map(running);
+    }
 }
 
 /// A school that said so this summer is out of this season's postseason

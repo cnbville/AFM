@@ -54,8 +54,11 @@ pub struct Lower {
     pub leagues: Vec<LeagueEvent>,
     /// Leagues that were short of members last summer.
     pub short: Vec<(Division, String)>,
-    /// Each program's students when 2026 began, to say how far they fell.
+    /// Each program's students in `since`, to say how far they fell.
     pub students: Vec<u32>,
+    /// The year they were counted: 2026, or the first summer an older
+    /// world plays with this.
+    pub since: i32,
 }
 
 /// One move between levels: the season it took effect.
@@ -575,6 +578,7 @@ pub const OWN_LUCK: f64 = 0.025;
 fn students(w: &mut World, year: i32) {
     if w.lower.students.is_empty() {
         w.lower.students = w.programs.iter().map(|p| p.enrollment).collect();
+        w.lower.since = year;
     }
     for p in 0..w.programs.len() {
         let prog = &w.programs[p];

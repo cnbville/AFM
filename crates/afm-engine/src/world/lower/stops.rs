@@ -145,7 +145,9 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
         let n = (n / 10.0).round() as u32 * 10;
         if n >= 1000 { format!("{},{:03}", n / 1000, n % 1000) } else { n.to_string() }
     };
-    let fell = (fall > 0.08).then(|| format!("its students have fallen from {} to {} since 2026", number(then), number(students)));
+    let fell = (fall > 0.08).then(|| {
+        format!("its students have fallen from {} to {} since {}", number(then), number(students), w.lower.since)
+    });
 
     // The school itself.
     if !public(prog) {
