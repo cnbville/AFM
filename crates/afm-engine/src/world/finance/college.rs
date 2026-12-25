@@ -954,6 +954,10 @@ pub(crate) fn money_year(w: &mut World) {
     if year >= 2027 {
         super::realign::realign(w, year);
     }
+    // The levels below the FBS, once the FBS leagues have picked.
+    if year > data::REAL_MOVES_TO {
+        crate::world::lower::summer(w, year);
+    }
 }
 
 fn close_year(w: &mut World, p: usize) {
@@ -1626,11 +1630,19 @@ pub(crate) fn announce(w: &mut World, p: usize, conf: &str, move_up: bool) {
     let from = w.programs[p].conference.clone();
     let name = w.programs[p].real_name.clone();
     w.realign.push((p, conf.to_string()));
+    let mut wait = None;
     if move_up {
         w.finance.move_up.push(p);
+        // Its last FCS season is its transition: the FCS playoffs are for
+        // schools that stay.
+        wait = crate::world::lower::levels::wait(Division::FCS, Division::FBS, season + 1);
+        w.programs[p].waiting = wait;
+        crate::world::lower::levels::close_now(w, p);
     }
     let text = if move_up {
-        format!("{name} accepts an invitation to move up to FBS and join the {conf}, from next season.")
+        format!(
+            "{name} accepts an invitation to move up to FBS and join the {conf}, from next season. This season is its transition, without the FCS playoffs."
+        )
     } else {
         format!("{name} accepts an invitation to leave the {from} for the {conf}, from next season.")
     };
@@ -1642,8 +1654,9 @@ pub(crate) fn announce(w: &mut World, p: usize, conf: &str, move_up: bool) {
         detail: format!("{name}: {from} to {conf}"),
     });
     let loud = if tier_name_power(conf) || tier_name_power(&from) { Loudness::Big } else { Loudness::Medium };
-    let e = Event::new(w.today, Level::College, Kind::RuleChange, loud, text).program(p).rule(MOVE_RULE);
+    let e = Event::new(w.today, Level::College, Kind::RuleChange, loud, text.clone()).program(p).rule(MOVE_RULE);
     w.calendar.post(e);
+    crate::world::lower::tell_you(w, p, &text, wait);
 }
 
 /// The new football year: the moves announced last summer switch the
@@ -1654,28 +1667,47 @@ pub(crate) fn switch(w: &mut World) {
         let old = w.programs[p].conference.clone();
         let old_d = w.programs[p].division;
         let up = w.finance.move_up.contains(&p);
-        if up {
-            w.programs[p].division = Division::FBS;
-        }
+        let to = if up { Division::FBS } else { w.lower.next_level(p).unwrap_or(old_d) };
+        // Below the FBS a school pays no exit fee from a league that ended,
+        // or as an independent.
+        let free = old_d != Division::FBS
+            && (old.contains("Independent") || w.lower.leagues.iter().any(|l| !l.founded && l.name == old));
         w.programs[p].conference = conf.clone();
+        if to != old_d {
+            crate::world::lower::levels::settle(w, p, old_d, to, season);
+        }
         if let Some(d) = w.finance.college.get_mut(p) {
             d.joined = season;
-            // The exit fee leaves with the school.
+            // The exit fee leaves with the school; the NCAA charges one of
+            // its own for the FBS.
             let exit = data::conference_payout(&old, old_d, season)
                 * if matches!(old.as_str(), "SEC" | "Big Ten" | "Big 12" | "ACC") { 2.0 } else { 0.8 };
-            if !up {
+            if up {
+                d.now.l[BUYOUTS] += crate::world::lower::levels::STEP_FEE as f32;
+            } else if !free {
                 d.now.l[BUYOUTS] += exit as f32;
             }
         }
         let name = w.programs[p].real_name.clone();
-        let text = if up {
-            format!("{name} officially moves up from FCS to FBS today, in the {conf}.")
+        let text = if to != old_d {
+            format!(
+                "{name} officially {} from {} to {} today, {}.",
+                crate::world::program::level_word(old_d, to),
+                crate::world::program::division_era_name(old_d, season),
+                crate::world::program::division_era_name(to, season),
+                crate::world::program::conference_phrase(&conf)
+            )
+        } else if conf.contains("Independent") {
+            format!("{name} officially leaves the {old} today and plays as an independent.")
+        } else if old.contains("Independent") {
+            format!("{name} officially joins the {conf} today.")
         } else {
             format!("{name} officially leaves the {old} for the {conf} today.")
         };
-        post_move(w, p, season, text, old_d.min(w.programs[p].division));
+        post_move(w, p, season, text, old_d.min(to));
     }
     w.finance.move_up.clear();
+    w.lower.level.clear();
 }
 
 /// A move's own day (1a): posted on 1 July of its season.
@@ -1705,7 +1737,7 @@ pub fn officially(text: &str) -> Option<String> {
     if let Some((name, to)) = t.split_once(" ends its years as an independent and joins the ") {
         return Some(format!("{name} officially joins the {to} today, ending its years as an independent."));
     }
-    for dir in [" moves up from ", " moves down from "] {
+    for dir in [" moves up from ", " moves down from ", " moves from "] {
         if let Some((name, rest)) = t.split_once(dir)
             && let Some((levels, conf)) = rest.split_once(" and plays ")
         {
@@ -1761,14 +1793,19 @@ pub fn move_reaches(w: &World, e: &Event) -> Option<bool> {
         return None;
     }
     let Some(seat) = w.seat else { return Some(true) };
+    let mine = seat.program.and_then(|q| w.programs.get(q)).map(|q| q.division);
     let Some(p) = e.program.filter(|&p| p < w.programs.len()) else {
-        // A media deal: power conference news reaches college coaches.
-        return Some(seat.level == Level::College && e.loud >= Loudness::Big);
+        // A media deal: power conference news reaches college coaches. A
+        // league below the FBS that ends or begins reaches its own level.
+        let own = mine.is_some_and(|d| {
+            d != Division::FBS && e.text.contains(crate::world::program::division_era_name(d, w.year))
+        });
+        return Some(seat.level == Level::College && (e.loud >= Loudness::Big || own));
     };
     let d = w.programs[p].division;
     let fbs = d == Division::FBS || e.text.contains("FBS") || e.text.contains("Division I-A");
     Some(match seat.level {
-        Level::College => fbs || seat.program.and_then(|q| w.programs.get(q)).is_some_and(|q| q.division == d),
+        Level::College => fbs || mine == Some(d),
         _ => false,
     })
 }
