@@ -1146,31 +1146,134 @@ pub(crate) fn market(w: &World, t: Option<TeamKey>) -> f32 {
 }
 
 /// A job change (sanity check Y1, `seat::job_changed`): the stories whose
-/// only tie to you was the team you left are no longer yours, from today
-/// (not the next Monday). A story that casts you by name stays yours; the
-/// new team's are yours already (`credit::hired`). Ended stories keep the
-/// part you had then: you were in them.
+/// only tie to you was the job you left are no longer yours, from today
+/// (not the next Monday), and one of your old team's is near only for what
+/// still ties you to it. A story about you as a man stays yours; the new
+/// team's are yours already (`credit::hired`). Ended stories keep the part
+/// you had then: you were in them.
 pub(crate) fn seat_changed(w: &mut World) {
     let team = super::stories::seat_team(w);
     for k in 0..w.storylines.open.len() {
         let you = your_part(w, &w.storylines.open[k]);
+        let near = you.is_some() || near(w, &w.storylines.open[k]);
         let s = &mut w.storylines.open[k];
         if you.is_none() && !team.is_some_and(|t| s.about(t)) {
             s.you = None;
         }
+        if s.phase.open() {
+            s.near = near;
+        }
     }
 }
 
+/// The kinds that come with a head coach's job, not with the man: his seat,
+/// his room, his deal, a game he has coming, a feud with his player. They
+/// end for him when the job does. Every other kind he leads (another job
+/// calling him, a farewell, a milestone) is his wherever he works.
+fn of_the_job(kind: u16) -> bool {
+    use K::*;
+    K::ALL.get(kind as usize).is_some_and(|k| {
+        matches!(
+            k,
+            HotSeat
+                | VoteOfConfidence
+                | BuyoutWatch
+                | ExtensionTalks
+                | YourContract
+                | OwnerLeash
+                | NewCoach
+                | Rebuild
+                | Graveyard
+                | RoomRift
+                | CoordinatorHeat
+                | CantBeatRival
+                | BulletinBoard
+                | BigOne
+                | OldTeam
+                | CoachReturn
+        )
+    })
+}
+
+/// Coach `c` is out of his job at `team` (fired, resigned or hired away):
+/// what the job alone held him to and no ending of its own closed goes
+/// quiet, a feud he had with one of its players too.
+pub(crate) fn job_over(w: &mut World, team: TeamKey, c: usize) {
+    let d = w.today;
+    let him = Who::Coach(c as u32);
+    let over: Vec<u32> = w
+        .storylines
+        .open
+        .iter()
+        .filter(|s| s.phase.open() && s.team == Some(team))
+        .filter(|s| {
+            s.cast.iter().any(|m| {
+                m.who == him
+                    && match m.part {
+                        Part::Lead => of_the_job(s.kind),
+                        Part::Rival => s.kind == K::PublicFeud.id(),
+                        _ => false,
+                    }
+            })
+        })
+        .map(|s| s.id)
+        .collect();
+    for id in over {
+        fizzle(w, id, d);
+    }
+}
+
+/// The decider of a team's story is whoever has its head coach's chair: the
+/// man in it today, the one running the team while it is empty, else the
+/// people who hire. The man who left stays in the cast (his quotes are his),
+/// but nothing waits on him.
+pub(crate) fn recast(w: &mut World, team: TeamKey) {
+    let mut now = None;
+    for k in 0..w.storylines.open.len() {
+        let s = &w.storylines.open[k];
+        if s.team != Some(team) || !s.phase.open() {
+            continue;
+        }
+        let Some(m) = s.cast.iter().position(|m| m.part == Part::Decider) else {
+            continue;
+        };
+        let chair = *now.get_or_insert_with(|| chair(w, team));
+        let s = &mut w.storylines.open[k];
+        if s.cast[m].who == chair {
+            continue;
+        }
+        s.cast[m].part = Part::Other;
+        match s.cast.iter_mut().find(|m| m.who == chair) {
+            Some(m) if m.part == Part::Other => m.part = Part::Decider,
+            Some(_) => {}
+            None => s.cast.push(Member { who: chair, part: Part::Decider, side: 0 }),
+        }
+    }
+}
+
+fn chair(w: &World, team: TeamKey) -> Who {
+    let stand_in = match team {
+        TeamKey::College(p) => w.programs.get(p as usize).and_then(|x| x.sideline),
+        _ => None,
+    };
+    tell::head_coach(w, team).or(stand_in).map_or(Who::Boss(team), |c| Who::Coach(c as u32))
+}
+
 /// Your part in a story, if you are in it: the lead of your own stories,
-/// the decider of your team's, the rival of a rival's.
+/// the decider of your team's, the rival of a rival's. An open story of a
+/// team you left casts you for a chair you no longer have, unless it is
+/// about you as a man ([`of_the_job`]).
 fn your_part(w: &World, s: &Story) -> Option<Part> {
     let me = super::stories::seat_coach(w).map(|c| c as u32);
+    let team = super::stories::seat_team(w);
+    let left = s.phase.open() && s.team.is_some() && s.team != team;
     if let Some(c) = me
         && let Some(m) = s.cast.iter().find(|m| m.who == Who::Coach(c))
+        && !(left && (matches!(m.part, Part::Decider | Part::Rival | Part::Other) || of_the_job(s.kind)))
     {
         return Some(m.part);
     }
-    team_part(s, super::stories::seat_team(w)?)
+    team_part(s, team?)
 }
 
 /// A team's part in a story it is not cast in: the decider of its own
@@ -1449,6 +1552,13 @@ fn step(w: &mut World, d: Date, id: u32) {
 /// Mondays: heat for the record, distance and fame looked at again, the
 /// effects of the week, and the store kept small.
 fn weekly(w: &mut World, d: Date) {
+    // A chair that changed hands with no staff move of its own, and a file
+    // from before the decider followed the chair.
+    let teams: std::collections::BTreeSet<TeamKey> =
+        w.storylines.open.iter().filter(|s| s.phase.open()).filter_map(|s| s.team).collect();
+    for t in teams {
+        recast(w, t);
+    }
     let n = w.storylines.open.len();
     let team = super::stories::seat_team(w);
     for k in 0..n {

@@ -16,7 +16,10 @@ use crate::world::coach::{Employer, Group, Role};
 use crate::world::folk::scene::{Kind, Who as With};
 use crate::world::folk::{self, Team, boss, staffing};
 use crate::world::front_office::planned::{self, When, Who};
-use crate::world::scouting::satellite;
+use crate::world::recruiting::DraftRun;
+use crate::world::scouting::own::{self, Call, Measure, Service};
+use crate::world::scouting::{live, predraft, pro, readers, satellite};
+use crate::world::staff_read;
 
 /// Your seat in `role` at a team of `level` whose head job another man has.
 fn assistant(level: &str, role: Role) -> (World, usize, usize) {
@@ -164,6 +167,72 @@ fn a_head_coach_keeps_every_power() {
     }
     let team = Team::seat(&w).unwrap();
     assert_eq!(boss::over_you(&w, team).coach, None);
+}
+
+/// Every decision a scouting department waits on, and what each answers.
+fn scouting_calls(w: &mut World, level: &str) -> Vec<(&'static str, Result<String, String>)> {
+    let mut out = vec![("a hard minimum", own::set_minimum(w, Position::QB, Measure::Height, Some(74.0), true))];
+    if level == "nfl" {
+        out.push(("the scouting service", own::set_service(w, Service::National)));
+        out.push(("a scout's contract", own::review_call(w, 0, Call::LetGo)));
+        out.push(("signing a scout", own::sign(w, 0, None)));
+        out.push(("a leak", predraft::plant(w, 0, true)));
+        out.push(("a tryout", pro::tryout(w, 0).map(|()| String::new())));
+    } else {
+        out.push(("who watches practice", own::set_openness(w, 0)));
+        out.push(("a personnel hire", own::hire_personnel(w, 0)));
+        out.push(("letting a personnel man go", own::let_go_personnel(w, 0)));
+        out.push(("the committee's names", own::request_advisory(w, 0, true)));
+    }
+    out
+}
+
+#[test]
+fn the_scouting_department_and_the_draft_are_the_head_coachs() {
+    for (level, role) in [("college", Role::DefensiveCoordinator), ("nfl", Role::DefensiveCoordinator)] {
+        let (mut w, _, hc) = assistant(level, role);
+        let name = w.coaches[hc].name.clone();
+        assert!(readers::seat_staff(&w).is_some(), "he still scouts for his staff");
+        assert_eq!(readers::seat_front_office(&w), None);
+        for (what, said) in scouting_calls(&mut w, level) {
+            let why = said.unwrap_err();
+            assert!(why.contains(&name), "{level}, {what}: {why}");
+        }
+        assert!(w.scouting.own.minimums.is_empty());
+        // His club drafts on its own, whatever pick it holds.
+        if let Some(t) = w.seat.and_then(|s| s.nfl_team) {
+            let mut run = DraftRun { board: vec![(t, 1)], ..Default::default() };
+            assert!(!live::start(&mut w, &mut run));
+            assert_eq!(run.board, [(t, 1)], "the draft is left whole to run");
+        }
+        // The program's practices are as open as any other's, not as a
+        // setting he can't reach says.
+        if let Some(p) = w.seat_college() {
+            w.scouting.own.openness = 0;
+            assert_eq!(own::openness_factor(&w, Some(p)), 1.0);
+        }
+    }
+    for level in ["college", "nfl"] {
+        let mut w = seat(level);
+        assert_eq!(readers::seat_front_office(&w).is_some(), level == "nfl");
+        // A head coach is never told a call is another man's.
+        for (what, said) in scouting_calls(&mut w, level) {
+            if let Err(why) = said {
+                assert!(!why.contains("Tell him"), "{level}, {what}: {why}");
+            }
+        }
+        assert_eq!(w.scouting.own.minimums.len(), 1);
+    }
+}
+
+#[test]
+fn an_assistant_never_took_the_program_over() {
+    let first = |w: &World| -> Vec<String> {
+        staff_read::members(w).iter().filter(|m| m.kept).map(|m| staff_read::steps(w, m)[0].0.clone()).collect()
+    };
+    let (w, ..) = assistant("college", Role::OffensiveCoordinator);
+    assert!(first(&w).iter().all(|s| s == "You arrived"), "{:?}", first(&w));
+    assert!(first(&seat("college")).iter().all(|s| s == "You took over"));
 }
 
 /// A game played by an assistant with every snap stopping: what stopped.

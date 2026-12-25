@@ -268,7 +268,15 @@ fn results(w: &mut World, wins: u32, losses: u32) {
             rested: Vec::new(),
         });
     }
+    season_so_far(w, p, wins, losses);
     w.folk.goals.clear();
+}
+
+/// The world's own results for program `p`'s season so far.
+fn season_so_far(w: &mut World, p: usize, wins: u32, losses: u32) {
+    let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(w));
+    (c.results[p].wins, c.results[p].losses) = (wins, losses);
+    w.college = Some(c);
 }
 
 /// Whether `text` is `version` said: a `{fact}` hole takes any words, a
@@ -599,7 +607,7 @@ fn a_deal_you_cant_pay_is_not_on_the_table() {
         let deal = s.picks.iter().any(|x| x.code == 151);
         assert_eq!(deal, offered, "{cost}: {}", text_of(&s));
         assert!(s.picks.iter().any(|x| x.code == 152), "you can always talk to the kid first");
-        let says = text_of(&s).contains("Your collective has");
+        let says = text_of(&s).contains("Your revenue share has");
         assert_eq!(says, !offered, "{cost}: the call says why the deal is gone: {}", text_of(&s));
     }
 }

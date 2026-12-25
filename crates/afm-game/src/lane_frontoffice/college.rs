@@ -2179,6 +2179,41 @@ fn nil_player(w: &World, j: usize, args: &Value) -> Reply {
     }))
 }
 
+/// The last NIL payday as it was paid: what went out and the players it
+/// left with nothing or far under their worth, one who has left since
+/// marked gone. The walk-ons without money are a count.
+fn payday_json(w: &World, j: usize, x: &desk::Payday) -> Value {
+    let named = |m: &&desk::Unpaid| m.upset || !m.walk_on;
+    let ids: Vec<u32> = x.men.iter().filter(named).map(|m| m.id).collect();
+    let at = index_map(w, &ids);
+    let men: Vec<Value> = x
+        .men
+        .iter()
+        .filter(named)
+        .filter_map(|m| {
+            let p = &w.people[*at.get(&m.id)?];
+            Some(json!({
+                "id": m.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
+                "money": m.money, "worth": m.worth, "upset": m.upset,
+                "gone": p.stage != Stage::College || p.college != Some(j),
+            }))
+        })
+        .collect();
+    json!({
+        "on": day_text(x.at.date), "year": x.at.date.year(), "house": ncaa::two_pots(x.at.date),
+        "fresh": x.at.date.days_to(w.today) <= PAYDAY_FRESH,
+        "school": x.school, "coll": x.coll, "players": x.players,
+        "none": men.iter().filter(|m| m["money"].as_f64() == Some(0.0)).count(),
+        "upset": x.men.iter().filter(|m| m.upset).count(),
+        "walk_ons": x.men.iter().filter(|m| !named(m)).count(),
+        "men": men,
+    })
+}
+
+/// The days after a payday its list stands open on the NIL desk (proposed,
+/// not confirmed); later it is folded to its line.
+const PAYDAY_FRESH: i32 = 14;
+
 fn nil(w: &World, j: usize) -> Reply {
     use afm_engine::world::front_office::quiet_cut as quiet;
     let reader = views::reader_key(w);
@@ -2205,6 +2240,7 @@ fn nil(w: &World, j: usize) -> Reply {
         rows.push(json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p), "spent": crate::views::spent(w, p),
             "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
+            "walk_on": p.walk_on,
             "usual": usual.get(&p.player.id).copied().unwrap_or(0.0), "deal": deals.get(&p.player.id).copied(),
             "coll_usual": own.get(&p.player.id).copied().unwrap_or(0.0),
             "coll": coll.get(&p.player.id).copied(),
@@ -2293,6 +2329,7 @@ fn nil(w: &World, j: usize) -> Reply {
         "pay_day": day_text(Date::ymd(if w.today >= Date::ymd(w.today.year(), 7, 1) { w.today.year() + 1 } else { w.today.year() }, 7, 1)),
         "budget": budget_json(w, j),
         "rows": rows,
+        "paid": d.paid.as_ref().filter(|_| d.program == Some(j)).map(|x| payday_json(w, j, x)),
         "promised": promised,
         "portal": portal,
         "trend": match prog.collective.trend {

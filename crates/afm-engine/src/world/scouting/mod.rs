@@ -472,6 +472,8 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
     pro::take_over(w);
     // A save from before lane J11 draws its staff's portal board.
     portal_tape::after_load(w);
+    // A save from before 2026-12-24 kept your draft board's order frozen.
+    board::thaw(w);
     // A save from before minor bug 333: each class's size for its look-back.
     lookback::fill_sizes(&mut w.scouting.records);
 }
