@@ -1499,6 +1499,18 @@ pub fn forced_text(w: &World) -> String {
             real(&l[2..])
         );
     }
+    let (n, titles) = w
+        .high_schools
+        .iter()
+        .flat_map(|h| &h.seasons)
+        .filter(|x| (first..=last).contains(&x.year) && x.wins + x.losses > 0)
+        .fold((0, 0), |(n, k), x| (n + 1, k + u32::from(x.state_title)));
+    let _ = writeln!(
+        t,
+        "\n{:.1}% of the high school seasons ended with a state title (about 2.5% in a full-size world). A state \
+         champion is never fired, so where this is high the high school row can't size `review::HS_SHIFT`.",
+        pct(titles, n)
+    );
     t
 }
 

@@ -983,6 +983,21 @@ mod nav_table {
         line[at..].split('"').next()
     }
 
+    /// An assistant's first week never sends him to a desk that is his head
+    /// coach's (`when: "head"`).
+    #[test]
+    fn an_assistants_week_opens_only_his_own_screens() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");
+        let nav = std::fs::read_to_string(ui.join("nav.js")).unwrap();
+        let rows = block(&nav, "NAV_SCREENS");
+        let head: Vec<&str> =
+            rows.iter().filter(|l| field(l, "when") == Some("head")).filter_map(|l| field(l, "go")).collect();
+        assert!(head.contains(&"nil_desk"), "nav.js marks the head coach's desks");
+        for go in crate::lane_handbook::assistant_screens() {
+            assert!(!head.contains(&go), "{go} is the head coach's desk");
+        }
+    }
+
     #[test]
     fn every_screen_is_in_the_sidebar_table() {
         let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/ui");

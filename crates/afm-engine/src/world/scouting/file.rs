@@ -694,7 +694,16 @@ pub fn read_in(
             .filter(|l| today.is_none_or(|t| l.date.add(readers[l.reader].lag(l.kind, p.player.id, l.date)) <= t))
             .collect()
     };
-    let looks = written(looks);
+    let mut looks = written(looks);
+    // A club scout's summer film and the fall call it led to are one report
+    // (`scout_year::folded`).
+    let calls: Vec<(usize, Date)> =
+        looks.iter().filter(|l| l.kind == Kind::School).map(|l| (l.reader, l.date)).collect();
+    looks.retain(|l| {
+        use crate::world::pro::scout_year as year;
+        !(year::in_summer(l.kind == Kind::Film, l.date)
+            && calls.iter().any(|&(r, d)| r == l.reader && year::leads_to(l.date, d)))
+    });
     // What his tape holds (SK1-SK6): how far film narrows him, the skills
     // his role never tested, and the shared leans every staff reads.
     let foot = super::footage::footage(w, i);

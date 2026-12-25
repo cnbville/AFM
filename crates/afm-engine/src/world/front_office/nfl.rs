@@ -599,6 +599,15 @@ fn check(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> Result<
     Ok(())
 }
 
+/// The league year a deal's new money starts (next year for an extension)
+/// and what the deal counts against the cap in it.
+fn first_year(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> (i32, f64) {
+    let start = if kind == TalkKind::Extension { w.year + 1 } else { w.year };
+    let mut deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
+    pro::pay::in_season(w, &mut deal, w.today);
+    (start, deal.cap_hit(start))
+}
+
 /// A deal's year-one cap number and your club's room for it, as `check`
 /// reads them (an extension's new money starts next year); None when the
 /// cap doesn't bind (no cap that year, or sandbox mode lifted yours). The
@@ -609,11 +618,7 @@ pub(crate) fn year_one(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKi
     if !money::capped(year) || super::cap_lifted(w, t) {
         return None;
     }
-    let start = if kind == TalkKind::Extension { year + 1 } else { year };
-    let age = w.people[i].player.age;
-    let mut deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, age));
-    pro::pay::in_season(w, &mut deal, w.today);
-    let hit = deal.cap_hit(start);
+    let (start, hit) = first_year(w, t, i, p, kind);
     // An extension frees the old pay for the years it covers; the old
     // bonus spread stays. Your own expiring player's void years land on
     // this year's cap when his new deal replaces the old one.
@@ -640,10 +645,15 @@ fn committed_elsewhere(w: &World, t: usize, i: usize) -> f64 {
         .talks
         .iter()
         .filter(|x| x.player != id && matches!(x.state, TalkState::Standing | TalkState::Agreed))
-        .filter_map(|x| x.offer.map(|o| o.apy * 0.75))
+        .filter_map(|x| Some(first_year(w, t, super::index_of(w, x.player)?, x.offer.as_ref()?, x.kind).1))
         .sum();
-    let pending: f64 =
-        w.market.pending.iter().filter(|p| p.offer.team == t && p.person != i).map(|p| p.offer.apy * 0.75).sum();
+    let pending: f64 = w
+        .market
+        .pending
+        .iter()
+        .filter(|p| p.offer.team == t && p.person != i)
+        .map(|p| market::first_hit(w, p.person, &p.offer, w.year))
+        .sum();
     standing.max(pending)
 }
 
@@ -1281,7 +1291,7 @@ pub(crate) fn seat_offer(
     }
     if money::capped(year)
         && !super::cap_lifted(w, t)
-        && pro::cap_room(w, t, year) - committed.get(t).copied().unwrap_or(0.0) < p.apy * 0.75
+        && pro::cap_room(w, t, year) - committed.get(t).copied().unwrap_or(0.0) < first_year(w, t, i, &p, talk.kind).1
     {
         return None;
     }

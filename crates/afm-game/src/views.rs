@@ -653,9 +653,11 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
 }
 
 /// Whether he has no college eligibility left (`eligibility::out_of_eligibility`):
-/// every screen that lists him shows his class in red (Cain 2026-12-12).
+/// every screen that lists him shows his class in red (Cain 2026-12-12). A
+/// senior still in his playoff has this season left until his last game.
 pub(crate) fn spent(w: &World, p: &Person) -> bool {
-    afm_engine::world::eligibility::out_of_eligibility(w, p)
+    use afm_engine::world::eligibility as el;
+    el::out_of_eligibility(w, p) && el::season_in_play(w, p).is_none()
 }
 
 pub(crate) fn level_of(w: &World, p: &Person) -> Level {

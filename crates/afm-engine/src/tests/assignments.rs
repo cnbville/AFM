@@ -1,7 +1,6 @@
 //! Minor bug 265: the assignments your department screen offers do the
 //! work. An NFL scout sent to a region calls on its schools and leaves
-//! holes at home; one on cross-checks takes the top of your board; the
-//! December fall keeps what your staff filed. A college coach sent to a
+//! holes at home; one on cross-checks takes the top of your board. A college coach sent to a
 //! state, a position group or cross-checks spends his evaluation days
 //! there, and a personnel staffer on a state studies its film instead of
 //! his share of the board.
@@ -10,6 +9,7 @@ use std::collections::HashSet;
 
 use crate::calendar::{Date, Period, Weekday};
 use crate::world::data::Division;
+use crate::world::pro::scout_year;
 use crate::world::pro::scouts::{self, LookKind, Role};
 use crate::world::scouting::dept::{self, Assignment, Look, Target};
 use crate::world::scouting::readers::{COACH, PERSONNEL};
@@ -35,7 +35,7 @@ pub(super) fn empty() -> World {
 
 /// A world with no history has no college players: pros are made into
 /// seniors at the FBS programs, a few at each, with a December read.
-fn seniors(w: &mut World, n: usize) {
+pub(super) fn seniors(w: &mut World, n: usize) {
     let fbs: Vec<usize> = (0..w.programs.len()).filter(|&c| w.programs[c].division == Division::FBS).collect();
     let class_of = w.year + 1 - 4;
     for (k, p) in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(n).enumerate() {
@@ -45,6 +45,19 @@ fn seniors(w: &mut World, n: usize) {
         p.college = Some(fbs[k % fbs.len()]);
         let o = p.player.overall();
         p.cal.draft_read = Some(DraftRead { grade: o, score: o, round: 3, ..Default::default() });
+    }
+    w.rebuild_rosters();
+}
+
+/// The fall's scouting days one by one: your assignments, then every
+/// club's own year.
+fn run(w: &mut World, from: Date, to: Date) {
+    let mut d = from;
+    while d <= to {
+        w.today = d;
+        dept::day(w, d);
+        scout_year::day(w, d);
+        d = d.add(1);
     }
 }
 
@@ -61,13 +74,13 @@ fn an_nfl_scout_sent_to_a_region_calls_on_its_schools_and_leaves_holes_at_home()
         .max_by_key(|&t| w.clubs[t].roster.len())
         .unwrap();
     w.start_career(&you(), Job::Nfl(t), 7);
-    // The departments are hired with the first fall's work.
-    let draft_year = w.year + 1;
-    scouts::staff(&mut w, false, draft_year);
     seniors(&mut w, 600);
     // The fall's list is 5 × the draft's picks at the world's scale: at
     // full scale every one of these seniors is on it.
     w.options.scale = 1.0;
+    // The departments are hired when the class opens in May.
+    let opens = Date::ymd(w.year, 5, 20);
+    run(&mut w, opens, opens);
     let areas = w.clubs[t].scouts.iter().filter(|s| s.role == Role::Area).count();
     let (k, home) = w.clubs[t]
         .scouts
@@ -85,10 +98,8 @@ fn an_nfl_scout_sent_to_a_region_calls_on_its_schools_and_leaves_holes_at_home()
         since: Date::ymd(w.year, 9, 1),
         look: Look::Now,
     });
-    for d in wednesdays(&w) {
-        w.today = d;
-        dept::day(&mut w, d);
-    }
+    let (from, to) = scout_year::calls(w.year);
+    run(&mut w, from.add(1), to);
     let looks = |w: &World, kind: LookKind| -> Vec<(usize, Date)> {
         w.clubs[t]
             .files
@@ -97,9 +108,9 @@ fn an_nfl_scout_sent_to_a_region_calls_on_its_schools_and_leaves_holes_at_home()
             .filter_map(|(id, d)| crate::world::scouting::place(w, id).map(|i| (i, d)))
             .collect()
     };
-    let away = looks(&w, LookKind::School);
+    let calls = looks(&w, LookKind::School);
+    let (away, at_home): (Vec<_>, Vec<_>) = calls.into_iter().partition(|&(i, _)| region_of(&w, i) == Some(r));
     assert!(away.len() >= 20, "a fall in the region files its seniors: {} looks", away.len());
-    assert!(away.iter().all(|&(i, _)| region_of(&w, i) == Some(r)), "every call is in the region he was sent to");
     let away_days: HashSet<Date> = away.iter().map(|x| x.1).collect();
     assert!(away_days.len() >= 26, "two to four calls a week, a day each: {} days", away_days.len());
     let schools: HashSet<usize> = away.iter().filter_map(|&(i, _)| w.people[i].college).collect();
@@ -124,17 +135,9 @@ fn an_nfl_scout_sent_to_a_region_calls_on_its_schools_and_leaves_holes_at_home()
         in_region.len()
     );
 
-    // December: the fall keeps his work and makes his own calls on the
-    // days he was home.
-    w.today = Date::ymd(w.year, 12, 6);
-    scouts::fall(&mut w);
-    let after = looks(&w, LookKind::School);
-    let kept = after.iter().filter(|&&(i, _)| region_of(&w, i) == Some(r)).count();
-    assert!(kept >= away.len(), "the region's looks stay in the file: {kept} of {}", away.len());
-    let at_home: Vec<Date> =
-        after.iter().filter(|&&(i, _)| region_of(&w, i).is_some_and(|x| home.contains(&x))).map(|x| x.1).collect();
-    assert!(!at_home.is_empty(), "he still calls on his own region");
-    assert!(at_home.iter().all(|d| !away_days.contains(d)), "no call at home on a day he was away");
+    // On his own route he calls on his region, never on a day he was away.
+    assert!(at_home.iter().all(|&(i, _)| region_of(&w, i).is_some_and(|x| home.contains(&x))), "his own region");
+    assert!(at_home.iter().all(|x| !away_days.contains(&x.1)), "no call at home on a day he was away");
 
     // January: the region's prospects on film, five a week, on from where
     // he left off.
@@ -142,8 +145,7 @@ fn an_nfl_scout_sent_to_a_region_calls_on_its_schools_and_leaves_holes_at_home()
         (0..21).map(|k| Date::ymd(w.year + 1, 1, 5).add(k)).filter(|d| d.weekday() == Weekday::Wed).take(2).collect();
     let mut films: Vec<HashSet<usize>> = Vec::new();
     for &d in &jan {
-        w.today = d;
-        dept::day(&mut w, d);
+        run(&mut w, d, d);
         let f: HashSet<usize> = looks(&w, LookKind::Film).into_iter().filter(|x| x.1 == d).map(|x| x.0).collect();
         assert_eq!(f.len(), 5, "five tapes a week");
         assert!(f.iter().all(|&i| region_of(&w, i) == Some(r)), "the region's prospects");
@@ -160,10 +162,9 @@ fn an_nfl_scout_on_cross_checks_takes_the_top_of_your_board() {
         .max_by_key(|&t| w.clubs[t].roster.len())
         .unwrap();
     w.start_career(&you(), Job::Nfl(t), 7);
-    // The departments are hired with the first fall's work.
-    let draft_year = w.year + 1;
-    scouts::staff(&mut w, false, draft_year);
     seniors(&mut w, 300);
+    let opens = Date::ymd(w.year, 5, 20);
+    run(&mut w, opens, opens);
     let k = w.clubs[t].scouts.iter().position(|s| s.role == Role::National).unwrap() as u8;
     w.scouting.dept.assignments.push(Assignment {
         who: k as u32,

@@ -509,10 +509,13 @@ fn money(d: f64) -> String {
     afm_engine::numbers::money(d)
 }
 
-fn hired_words(m: &Member) -> String {
+/// How he came to the staff. Only the man who runs the team kept or hired
+/// anybody: an assistant's staff, his boss on it, is his head coach's.
+fn hired_words(w: &World, m: &Member) -> String {
     match m.not_yours {
-        Some(w) if w.starts_with("hired") => "the athletic department hires".into(),
+        Some(x) if x.starts_with("hired") => "the athletic department hires".into(),
         Some(_) => "the club hires".into(),
+        None if Team::run(w).is_none() => format!("here since {}", m.since),
         None if m.kept => format!("here since {}, kept on", m.since),
         None => format!("you hired, {}", m.since),
     }
@@ -563,20 +566,30 @@ fn row_json(w: &World, m: &Member) -> Value {
         "title": title_now(w, m),
         "dept": m.dept.name(),
         "with": format!("{} season", ordinal(seasons_with(w, m))),
-        "since": if m.not_yours.is_some() { format!("since {}", m.since) } else if m.kept { "kept on".to_string() } else { format!("hired {}", m.since) },
+        "since": since_words(w, m),
         "reads": m.keys.iter().map(|&f| read_json(w, m, f)).collect::<Vec<_>>(),
         "sure": sure,
         "c1": c1,
         "c2": c2,
-        "runs": runs(m),
+        "runs": runs(w, m),
         "pay": m.pay.filter(|_| m.not_yours.is_none()),
         "age": m.age,
-        "hired": hired_words(m),
+        "hired": hired_words(w, m),
     })
 }
 
+/// [`hired_words`] in short, under his seasons with you.
+fn since_words(w: &World, m: &Member) -> String {
+    match m.not_yours {
+        Some(_) => format!("since {}", m.since),
+        None if Team::run(w).is_none() => format!("here since {}", m.since),
+        None if m.kept => "kept on".to_string(),
+        None => format!("hired {}", m.since),
+    }
+}
+
 /// What a member runs for you, for the jobs and hand-offs list.
-fn runs(m: &Member) -> String {
+fn runs(w: &World, m: &Member) -> String {
     let calls = m.facets.iter().find(|f| f.key == "calling");
     match m.job {
         Job::Coach(Role::HeadCoach) => "Runs the program and the game".into(),
@@ -584,6 +597,7 @@ fn runs(m: &Member) -> String {
             let side = if m.job == Job::Coach(Role::OffensiveCoordinator) { "offense" } else { "defense" };
             match calls {
                 Some(f) if f.seen() => format!("Runs the {side} and calls its plays"),
+                _ if Team::run(w).is_none() => format!("Runs the {side}; the head coach calls its plays"),
                 _ => format!("Runs the {side}; you call its plays"),
             }
         }
@@ -781,7 +795,7 @@ fn detail(w: &World, m: &Member) -> Value {
         "she": m.she,
         "role": format!("{} · {} season with you", title_now(w, m), ordinal(seasons_with(w, m))),
         "contract": contract,
-        "hired": hired_words(m),
+        "hired": hired_words(w, m),
         "key": m.facets.get(k0).map(|f| f.name.to_lowercase()),
         "word": now.map(|r| sr::read_words(r.0, r.1)),
         "sub": now.map(|r| format!("{} to {} · {}", r.0, r.1, afm_engine::text::lower(sr::sure_words(r.0, r.1)))),
