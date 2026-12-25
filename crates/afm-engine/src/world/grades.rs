@@ -1004,7 +1004,11 @@ pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
         let on_record = (years - t.first as i32 + 1).max(0) as u16;
         let need = ask.pace * on_record;
         if need > 0 && !p.cal.graduated {
-            add("Toward his degree", format!("{} hours; he needs {need} by next fall", t.total), Some(t.total >= need));
+            // After a fall term the spring is still to come: no worry while
+            // another load like it gets him there.
+            let spring = if t.kind == TermKind::Fall { t.took.max(12) as u16 } else { 0 };
+            let ok = if t.total >= need { Some(true) } else { (t.total + spring < need).then_some(false) };
+            add("Toward his degree", format!("{} hours; he needs {need} by next fall", t.total), ok);
         } else if !p.cal.graduated {
             add("Toward his degree", format!("{} hours", t.total), None);
         }

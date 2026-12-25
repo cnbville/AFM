@@ -317,7 +317,7 @@ fn stands_grades_and_what_you_wait_on_reach_the_screens() {
     assert!(boss["stand"]["hand"].is_string());
     assert_eq!(boss["stand"], you["stand"], "one read of your job");
     let grades = ok(&mut g, "school_grades", json!({ "id": ids[0] }));
-    assert!(rows(&grades, "rows").iter().any(|r| r["what"] == "Transcript"), "{grades}");
+    assert!(rows(&grades, "rows").iter().any(|r| r["what"] == "Last term"), "{grades}");
     let waits = rows(&ok(&mut g, "people_agenda", json!({})), "waitingOn");
     assert!(waits.iter().any(|r| r["by"] == json!(afm_engine::calendar::text::day_text(by))), "{waits:?}");
     assert_eq!(rows(&ok(&mut g, "dashboard", json!({})), "waiting_on"), waits);

@@ -431,6 +431,12 @@ fn a_players_page_lays_out_his_term_grades() {
     // The year isn't over: short of 18 is no worry yet.
     let year = "12 of the 18 hours he has to pass over the fall and spring";
     assert_eq!(line(&w, a, "This year"), Some((year.into(), None)));
+    // Neither is a pace another load like his fall's brings home.
+    w.people[a].cal.term = Some(Term { total: 37, ..good(season) });
+    assert_eq!(line(&w, a, "Toward his degree").map(|x| x.1), Some(None));
+    w.people[a].cal.term = Some(Term { total: 30, ..good(season) });
+    assert_eq!(line(&w, a, "Toward his degree").map(|x| x.1), Some(Some(false)));
+    w.people[a].cal.term = Some(good(season));
     assert_eq!(line(&w, a, "Where it leaves him"), Some(("Nothing stands against him".into(), Some(true))));
     // A bad spring: a class failed, short of the year's hours and his pace.
     let b = men[1];

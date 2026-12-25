@@ -143,11 +143,11 @@ function ppBetween(rows) {
 }
 // A coach on your staff, on his page (the Profile tab).
 function ppCoachHolds(h) {
-  if (!h) return "";
+  if (!h) return { stand: "", between: "" };
   const promises = (h.promises || []).map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}</span></div>`).join("");
   const between = ppBetween(h.between || []);
-  return `${ppStand(h, "What he holds", "as your athletic side and your network read it", "Going for him", "Against him")}
-    <section class="panel"><h2>Between you</h2>${promises ? `<div class="st-label">Your promises to him</div><div class="items">${promises}</div>` : ""}${between ? `<div class="st-label">His asks, his word and your talks</div><div class="items">${between}</div>` : ""}${promises || between ? "" : stEmpty("", "Nothing open between you.", "A promise to him, something he asks for or a talk that went badly shows here.")}</section>`;
+  return { stand: ppStand(h, "What he holds", "as your athletic director and your network read it", "What helps his hand", "What weakens it"),
+    between: `<section class="panel"><h2>Between you</h2>${promises ? `<div class="st-label">Your promises to him</div><div class="items">${promises}</div>` : ""}${between ? `<div class="st-label">His asks, his word and your talks</div><div class="items">${between}</div>` : ""}${promises || between ? "" : stEmpty("", "Nothing open between you.", "A promise to him, something he asks for or a talk that went badly shows here.")}</section>` };
 }
 // What you're waiting on (`world::waiting_on`): who owes you an answer, on
 // what, and by when, the soonest first.
@@ -577,7 +577,7 @@ playerTab("People", {
       : stEmpty("", "No coach close to him yet.");
     const promises = x.promises.length ? `<div class="items">${x.promises.map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}${q.test ? `<br><span class="small">${esc(q.test)}</span>` : ""}</span></div>`).join("")}</div>` : "";
     const between = x.stand ? ppBetween(x.stand.between || []) : "";
-    const stand = x.stand ? `${ppStand(x.stand, "What he holds", "as his position coach would tell you", "Going for him", "Against him")}${between ? `<section class="panel"><h2>Between you</h2><div class="items">${between}</div></section>` : ""}` : "";
+    const stand = x.stand ? `${ppStand(x.stand, "What he holds", "as his position coach would tell you", "What helps his hand", "What weakens it")}${between ? `<section class="panel"><h2>Between you</h2><div class="items">${between}</div></section>` : ""}` : "";
     return `<div class="grid2"><div class="col"><section class="panel"><h2>How he is</h2><p class="pp-mood">${ppMoodDot(x.mood.value)} ${esc(x.mood.words)}${x.trust ? ` · <span class="muted">${esc(x.trust.words)}</span>` : ""}</p>${x.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(x.staffSays)}</p>` : ""}${reasons}${x.out ? `<p><span class="tag due">Sitting</span> ${esc(x.out)}</p>` : ""}${x.life ? `<p><span class="st-label">At home</span><br>${esc(ppCap(x.life))}</p>` : ""}${x.case ? `<p><span class="st-label">A case</span><br>${esc(x.case)}</p>` : ""}</section>${stand}${mine}</div>
       <div class="col"><section class="panel"><h2>His coaches</h2>${bonds}</section><section class="panel"><h2>In his ear</h2>${ear}</section><section class="panel"><h2>Close ties</h2>${x.mentor ? `<p class="small">Mentor: ${rich(x.mentor)}</p>` : ""}${ties}</section>${promises ? `<section class="panel"><h2>Promises to him</h2>${promises}</section>` : ""}${(x.plans || []).length ? `<section class="panel"><h2>Plans he counts on <small>what you told him you mean to do; not promises, but a broken one costs trust</small></h2><div class="items">${x.plans.map((q) => ppPlanRow(q)).join("")}</div></section>` : ""}</div></div>`;
   },

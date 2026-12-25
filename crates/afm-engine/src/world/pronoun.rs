@@ -322,7 +322,7 @@ fn they(text: &str) -> String {
 /// does it ("you miss home" is "he misses home"), past "are", "have" and
 /// the rest of `VERBS`. After any other word a "you" is the one it's done
 /// to ("few schools would come after you").
-const DOES: [(&str, &str); 23] = [
+const DOES: [(&str, &str); 25] = [
     ("miss", "misses"),
     ("sit", "sits"),
     ("put", "puts"),
@@ -346,6 +346,8 @@ const DOES: [(&str, &str); 23] = [
     ("hired", "hired"),
     ("asked", "asked"),
     ("turned", "turned"),
+    ("took", "took"),
+    ("hoped", "hoped"),
 ];
 
 /// Words a "you" follows only as the one it's done to, whatever comes

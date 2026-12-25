@@ -106,6 +106,8 @@ fn a_line_to_him_turns_round_for_your_screens() {
             "no coach he could get for this job is a hotter name than you",
         ),
         ("he has 3 seasons left on a deal you'd owe in full", "you have 3 seasons left on a deal he'd owe in full"),
+        ("the team is 23-6 since you took the job", "the team is 23-6 since he took the job"),
+        ("your family can see you play", "his family can see him play"),
         ("you'd bring Ray Cole with you", "he'd bring Ray Cole with him"),
     ] {
         assert_eq!(turn(his), yours);
