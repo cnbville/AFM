@@ -1,5 +1,7 @@
 # Counts: how it works today
 
+Force Sign for a transfer past a full roster, and your class never past its total on signing day (`portal::take_yes`, `over_class`): built over main 71017cd2 on 2026-12-25, before it merged.
+
 The place of a man whose career an injury ended (`Submitted::held`, `Part::Held`): built over main 7785bbe6 on 2026-12-24, before it merged.
 
 A man out for the season takes no place, and AI programs under a limit cut the evening before their first game (`out_for_season`, `Program::submitted`, `under_limit::deadline_day`): built over main 6ff537b on 2026-12-24, before it merged.
@@ -77,6 +79,8 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - `front_office::college::class_room(w, j)`: for each recruit holding your open offer, whether your staff takes a yes from him without asking you: the places left (`places_left`, already less your commitments) are above zero, and so are those at his position, or he is above everyone still open on your board at a position with places and fewer than two men are past the plan at his (`over_plan`, `PlacesLeft::past`). An offer holds none. A commitment you hold keeps his place. One committed elsewhere who would flip needs a place as an open one does. Recruits of another class, the signed and the gone are not in it. `no_place(left, pos)` says why it doesn't (`Class` or `Position`), for the board's pill, the talk's line, the needs list and the letter.
 - `commit_ready` is the race ready (`race_ready`: a high schooler of the class, unsigned, holding your offer, his lead over the field past his own bar) and a place left in the class, whatever the plan at his position: it is the rule when you ask him yourself in a talk (`world/folk/persona/talk/recruit.rs`, `willing`, `board_check`). Your staff's daily commitments (`board_bar`) and an offer sent from the board (`offer_check`) read `class_room`. The board's pills read `class_room` too (`crates/afm-game/src/lane_frontoffice/college.rs`, `board`).
 - A place opens when a commitment you hold leaves, you tell one there is no place by pulling his offer, or your staff's estimate moves as men decide to leave; his offer stands meanwhile, and your board's order decides who takes the place.
+- Signing day too: your own staff never takes your class past its total, not even for a 5-star (`run_signing_stage`, `over_class`, 2026-12-25). An AI staff may go two over for one.
+- Force Sign for a transfer (`portal::take_yes`, 2026-12-25) takes his yes past a full roster, and opens a class place of its own when the class he joins has none.
 - Force Sign (`take_yes`, 2026-12-23) takes any ready recruit's yes at once, past the plan or a full class. `class_places::Book::forced` keeps each man taken that way and whether he opened a place because the class was full, until he is no longer yours or the class rolls over. He is never one of the men without a place (`over_ids`), and a place he opened isn't charged to another commitment, so the class can read "1 over" with nobody named: the roster is yours to bring under its limit by the season.
 
 ## What moved the class's places

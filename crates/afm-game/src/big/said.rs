@@ -381,6 +381,34 @@ pub fn portal_offer(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// Force Sign for a transfer (`portal::take_yes`): his yes taken today past
+/// a full roster, with what has to give before the season.
+pub fn portal_force(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::portal;
+    // Nothing to ask when he can't be taken: the command says why.
+    if portal::force_block(w, id(a)?).is_some() {
+        return None;
+    }
+    let cost = match portal::your_room(w) {
+        Some((n, limit)) if n >= limit => {
+            let over = n + 1 - limit;
+            format!(
+                "Your roster for next season goes to {} of {limit}. Nobody loses his place for him today, so {} to leave or be cut before the first game.",
+                n + 1,
+                noun(over, "man has", "men have"),
+            )
+        }
+        _ => "Your roster has a place for him: nothing has to give.".to_string(),
+    };
+    said(
+        format!("Force Sign {}?", name(w, id(a))),
+        "He says yes to you today and signs tonight.",
+        cost,
+        "Once he signs he is on your roster, and letting him go is a cut.",
+        "Force Sign",
+    )
+}
+
 pub fn portal_pull(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Pull your offer to {}?", name(w, id(a))),

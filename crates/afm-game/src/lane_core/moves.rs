@@ -303,6 +303,10 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         } else {
             ruled(mv("poffer", "Offer him a spot"), fc::portal_offer_rule(w, id))
         });
+        // His yes taken today past a full roster, as a recruit's is.
+        if t.is_some_and(|t| t.offered.is_some() && t.committed.is_none()) {
+            out.push(main(ruled(mv("pforce", "Force Sign"), portal::force_block(w, id).map_or(Ok(()), Err))));
+        }
         return;
     }
     // A recruit: a schoolboy, or a junior college player moving up.

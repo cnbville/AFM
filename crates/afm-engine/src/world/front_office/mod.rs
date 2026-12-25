@@ -32,6 +32,7 @@ pub mod report;
 pub mod reserve;
 pub mod roster;
 pub mod school;
+pub mod signing_day;
 pub mod walk_ons;
 
 use super::World;

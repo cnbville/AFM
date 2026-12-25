@@ -1115,10 +1115,16 @@ pub(crate) fn pick_why(w: &World, i: usize, chosen: usize, versus: Option<usize>
 fn lost_why(w: &World, i: usize, chosen: usize, yours: usize) -> Vec<String> {
     use afm_engine::world::background::Decider;
     use afm_engine::world::front_office::college as desk;
+    use afm_engine::world::front_office::signing_day;
     let p = &w.people[i];
     let id = p.player.id;
-    let a = desk::reasons(w, i, chosen);
-    let b = desk::reasons(w, i, yours);
+    // What decided it before any race did, kept as he chose: he couldn't
+    // sign with you, you had no place for him, or your offer was gone.
+    if let Some(l) = signing_day::loss(w, id).filter(|l| l.to == chosen)
+        && matches!(l.kind, signing_day::Kind::CantSign | signing_day::Kind::NoPlace | signing_day::Kind::Pulled)
+    {
+        return vec![l.why.clone()];
+    }
     let name = w.program_name(chosen).to_string();
     let miles = |prog: usize| afm_engine::world::geo::miles(p.home_state, w.programs[prog].state);
     let pos = p.player.position;
@@ -1161,18 +1167,10 @@ fn lost_why(w: &World, i: usize, chosen: usize, yours: usize) -> Vec<String> {
         Decider::Grandparent => "His grandparents made the call",
         Decider::Handler => "A trainer close to the family steered it",
     };
-    // The rooms are their own reason (Capital lane C5, CP29): what the
-    // facilities grade and the rooms on his visits gave each school, taken
-    // out of the name and the rest, with the room his staff would name.
+    // The rooms are their own reason (Capital lane C5, CP29), with the room
+    // his staff would name.
     use afm_engine::world::capital::race;
-    let rooms = |prog: usize| {
-        let (g, v) = race::rooms_part(w, i, prog);
-        (g, g + v)
-    };
-    let (ra, rb) = (rooms(chosen), rooms(yours));
-    let mut edge: Vec<f64> = (0..6).map(|k| a[k].0 - b[k].0).collect();
-    edge[4] -= ra.0 - rb.0;
-    edge.push(ra.1 - rb.1);
+    let edge = signing_day::edges(w, i, chosen, yours);
     let room_fact = || match race::room_to_name(w, i, chosen, yours) {
         Some((r, true)) => format!("{name}'s new {} over ours", r.words()),
         Some((r, false)) => format!("{name}'s {} over ours", r.words()),
@@ -1185,7 +1183,7 @@ fn lost_why(w: &World, i: usize, chosen: usize, yours: usize) -> Vec<String> {
     if v.len() == 1 {
         v.push(format!("No single edge: {name} was simply the better fit to the family"));
     }
-    let names = ["home", "playing time", "the money", "development", "the name", "academics", "the facilities"];
+    let names = signing_day::REASONS;
     let better: Vec<&str> = (0..7).filter(|&k| edge[k] < -0.004).map(|k| names[k]).collect();
     if !better.is_empty() {
         v.push(format!("Where we were better: {}", better.join(", ")));

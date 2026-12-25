@@ -22,10 +22,11 @@
 .sg-feed li.sg-ours { box-shadow: inset 3px 0 0 var(--good); }
 .sg-st .stars { font-size: 10px; letter-spacing: 0; }
 .sg-r { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.sg-r small { color: var(--fg2); font-size: 12px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-r small { color: var(--fg2); font-size: 12px; }
+.sg-list li b, .sg-list li small, .sg-feed li b, .sg-feed li small { white-space: normal; }
+.sg-list li .sg-why, .sg-feed li .sg-why { margin-top: 3px; color: var(--fg); }
 .sg-sec { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--hair); }
 .sg-dim { color: var(--fg3); font-size: 12px; }
-.sg-pad { padding: 6px 2px; }
 .sg-foot { padding-top: 6px; border-top: 1px solid var(--hair); }
 
 @media (max-width: 1200px) {

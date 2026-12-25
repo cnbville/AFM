@@ -1077,6 +1077,7 @@ async function runMove(m, who, at) {
       }
     }
     case "poffer": return moveDo("portal_offer", { id });
+    case "pforce": return moveDo("portal_force", { id });
     case "ppull": return moveDo("portal_pull", { id });
     case "offer": return moveDo("recruit_offer", { id });
     case "pull": return moveDo("recruit_pull", { id });
@@ -1189,7 +1190,7 @@ const PEEK_MOVES = {
   roster: ["talk", "dev", "depth"],
   training: ["dev", "talk", "depth"],
   recruit_board: ["force_sign", "offer", "pull", "board", "file"], recruiting: ["force_sign", "offer", "pull", "board", "file"], visits_desk: ["file", "force_sign", "offer", "pull"], recruit_find: ["offer", "pull", "board", "file"],
-  portal_desk: ["portal", "pcall", "poffer", "keep", "talk"], portal_file: ["pcall", "poffer"], nil_desk: ["file", "talk"],
+  portal_desk: ["portal", "pcall", "pforce", "poffer", "keep", "talk"], portal_file: ["pcall", "pforce", "poffer"], nil_desk: ["file", "talk"],
   fo_market: ["deal", "visit", "scout"], fo_expiring: ["deal", "talk"], fo_cap: ["restructure", "release", "deal"], fo_moves: ["release", "to_squad", "ir", "ir_back"], fo_trades: ["trade", "shop", "block", "scout"],
   squads: ["squad", "talk"], colleges_calling: ["call", "recruiting", "talk"],
 };

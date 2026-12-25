@@ -867,7 +867,7 @@ impl Deals<'_> {
 fn market_top(w: &World, i: usize, j: usize, landed: bool) -> f64 {
     let p = &w.people[i];
     if offer_read::is_transfer(w, i) {
-        let race = crate::world::recruiting::portal_race_at(w, i, j, None);
+        let race = crate::world::recruiting::portal_race_at(w, i, j, None, false);
         let theirs = race.iter().filter(|r| r.0 != j).map(|r| r.2).fold(0.0, f64::max);
         let own = race.iter().find(|r| r.0 == j).map_or(0.0, |r| r.2);
         return if landed && theirs > 0.0 { theirs } else { theirs.max(own) };
@@ -1305,7 +1305,7 @@ pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
 /// race without you).
 pub fn rival_now(w: &World, i: usize, j: usize) -> Option<(usize, f64)> {
     if offer_read::is_transfer(w, i) {
-        let race = crate::world::recruiting::portal_race_at(w, i, j, None);
+        let race = crate::world::recruiting::portal_race_at(w, i, j, None, false);
         return race.iter().filter(|r| r.0 != j).map(|r| (r.0, r.1)).max_by(|x, y| x.1.total_cmp(&y.1));
     }
     best_school(w, i, j)
