@@ -1209,7 +1209,7 @@ What your fans say, at all three levels (`world/folk/fans.rs`; screens in `crate
   - Position draw: QB 1.0, RB/WR 0.8, EDGE 0.65, TE/CB 0.6, LB 0.55, S/DT 0.5, OL 0.35, K 0.3, P 0.25, LS 0.15 (`position_draw`).
   - NFL market = 0.92 + 0.12 x ln(TV households/1.5), clamped 0.75-1.15 (`market_draw`, `market_households`).
   - NFL honors: 0.03 per Pro Bowl + 0.05 per All-Pro (capped 0.25), plus 0.2/0.1 for this season.
-  - College honors, read the same way: 0.05 per FBS first-team All-America season (FCS 0.025) and per national award, 0.15 for the Heisman (capped 0.25), plus last season's biggest honor again, 0.2 for the Heisman and 0.1 for the rest (`college_honors`, from `World::stats.honors`; last season is this one once its awards are in). A Heisman winner at a top program comes to about 1.0 fame.
+  - College honors, read the same way: 0.05 per FBS first-team All-America season (FCS 0.025) and per national award (an FCS trophy half of it, one below a quarter: `prizes::trophy_share`), 0.15 for the Heisman (capped 0.25), plus last season's biggest honor again, 0.2 for the Heisman and 0.1 for the rest (`college_honors`, from `World::stats.honors`; last season is this one once its awards are in). A Heisman winner at a top program comes to about 1.0 fame.
 - **Appeal** = fame x Aura multiplier / 1.6. The multiplier is 0.4 + 1.2 x ((Aura - 1)/19)^1.3: 0.4 at 1, about 0.85 at 10, 1.6 at 20 (`aura_mult`, `aura_appeal`).
 - **Brand money a year**:
   - NFL: 80M x appeal^4 x era (0.35 in 1996 rising to 1 by 2026, +2% a year after).

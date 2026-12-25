@@ -224,7 +224,9 @@ pub(crate) struct Fame(HashMap<u32, f64>);
 pub(crate) fn fame(w: &World) -> Fame {
     let mut m: HashMap<u32, f64> = HashMap::new();
     for (&id, h) in &w.stats.honors {
-        let v = 4.0 * h.all_america.len() as f64 + h.conference_worth() + 5.0 * h.awards.len() as f64;
+        let v = 4.0 * h.all_america.len() as f64
+            + h.conference_worth()
+            + 5.0 * h.awards.iter().map(|a| crate::world::prizes::trophy_share(a.1)).sum::<f64>();
         if v > 0.0 {
             *m.entry(id).or_default() += v;
         }

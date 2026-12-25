@@ -75,7 +75,7 @@ fn main() {
         w.advance_day();
         // The awards and the honor teams, as the news names them.
         for e in w.calendar.events.get(&day).into_iter().flatten() {
-            if e.kind == afm_engine::calendar::Kind::Award && e.level == afm_engine::calendar::Level::College {
+            if e.kind == afm_engine::calendar::Kind::Award && e.level != afm_engine::calendar::Level::Nfl {
                 eprintln!("AWARD {day:?} {}", e.text);
             }
         }

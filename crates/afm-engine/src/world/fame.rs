@@ -191,9 +191,12 @@ fn college_honors(w: &World, id: u32) -> f64 {
     }
     for &(y, a) in &h.awards {
         let heisman = a.contains("Heisman");
-        sum += if heisman { 0.15 } else { 0.05 };
+        // The FCS's trophies carry half of an FBS one's name, the ones below
+        // a quarter (`prizes::trophy_share`).
+        let share = super::prizes::trophy_share(a);
+        sum += if heisman { 0.15 } else { 0.05 * share };
         if y == last {
-            latest = latest.max(if heisman { 0.2 } else { 0.1 });
+            latest = latest.max(if heisman { 0.2 } else { 0.1 * share });
         }
     }
     sum.min(0.25) + latest

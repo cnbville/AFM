@@ -1165,6 +1165,20 @@ impl Coach {
         self.renown = clamp(name + speed * room * (0.5 + 0.5 * stage.clamp(0.0, 1.0)) * boost, 1.0, 20.0);
     }
 
+    /// What an award adds when it is named (`prizes`): the vote's own weight
+    /// on his standing, as far as the trade sees his level, and on his name
+    /// at the size of his stage, both with the room left at the top that a
+    /// title leaves. An assistant's award is his own, so it counts in full.
+    /// The standing settles back to his results over about three seasons,
+    /// as it does after a title; the name stays (proposed, not confirmed).
+    pub fn award_reputation(&mut self, worth: f64, stage: f64, seen: Seen) {
+        let headroom = ((20.0 - seen.local(self.reputation)) / 8.0).clamp(0.0, 1.0);
+        self.reputation = clamp(self.reputation + seen.shows * headroom * worth, 1.0, 20.0);
+        let name = self.name_value();
+        let room = ((20.0 - name) / 8.0).min(1.0);
+        self.renown = clamp(name + seen.shows * room * (0.5 + 0.5 * stage.clamp(0.0, 1.0)) * worth, 1.0, 20.0);
+    }
+
     /// His results against expectation over his last three seasons, summed
     /// (program fortunes item 6): +1 is a season's worth of wins above what
     /// his rosters should have won.
