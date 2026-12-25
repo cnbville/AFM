@@ -6967,6 +6967,48 @@ Tried and dropped: the reaction on speed as well as direction (FBS 5.70 a carry)
 
 The trial patch and the raw read-outs are in the project folder at `afm/bug-404/`.
 
+## The NFL's deep ball gets an arc (NFL scoring, 2026-12-25)
+
+**Where the extra points came from.** World 659's NFL clubs in October 2025 scored 26.8 points a team game (real 22.5). Their plays and real ones (nflverse 2024-25) were priced on one expected-points model fitted on 2022-24, regulation only. Points a team game over real:
+
+| | before | after |
+|---|---|---|
+| Passes | +1.33 | -0.21 |
+| Runs | +0.57 | +0.75 |
+| Sacks | +0.34 | +0.30 |
+| Scrambles | -0.53 | -0.47 |
+| All plays | +1.72 | +0.38 |
+| Drive starts (11.3 drives, real 10.5, and better spots) | +1.61 | +1.61 |
+| Penalties between plays and field goals | +0.26 | +0.19 |
+
+Throws of 20 yards or more in the air were the biggest single piece: +1.6 alone.
+
+**The cause.** Every ball came out at the passer's best speed, whatever its length. The typical NFL starter threw a 43-yard ball at 58 mph, about 20 degrees up, so it was there before the coverage could close, and he was the one passer whose deep miss had nothing added for the air under the ball. College and high school arms can only get it there with an arc, so their deep balls were at real and the NFL's were not.
+
+**The fix** (`game/scrimmage.rs`):
+- From 25 yards away, fully by 35, a passer throws it no flatter than 25 degrees (`ball_speed`, `DEEP_ARC`, `ARC_FROM`, `ARC_FULL`). A 43-yard NFL ball leaves at 50 mph; passers throw 45 to 50 mph over a game and 54 to 58 at best (`docs/research/throw-speed.md`, a weak source). The passer's window reads the same flight, so he sees the time the coverage has. His arm still drives anything shorter and still sets how far he can throw.
+- The miss along a long ball's line is a quarter wider for the league's typical starter at every level (`throw`, `AIR_MISS`), and 1% less a point of Arm Strength over him. It was read against the typical pro at every level, so a typical college starter had that quarter already.
+
+**What it does** (the same teams; NFL 2,720 games, FBS and high school 2,000, seed 1; before is main 2c2d3dc, after is this lane over main 1b5f371):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points a team game | 26.8 | 25.4 | 22.5 | 28.2 | 27.9 | 27.0 | 25.7 | 25.8 | 26.4 |
+| Yards an attempt | 7.31 | 6.98 | 7.05 | 7.45 | 7.37 | 7.29 | 7.56 | 7.66 | 7.85 |
+| Completion | 65.4% | 64.3% | 64.5% | 60.4% | 60.1% | 60.6% | 60.3% | 60.7% | 56.3% |
+| Throws of 20+ yards, completed | 45.1% | 37.9% | 37.9% | 36.2% | 34.9% | 35.9% | 26.5% | 28.5% | |
+| Share of throws, throwaways out | 12.1% | 11.6% | 11.2% | 14.5% | 14.7% | 13.7% | 12.4% | 12.2% | |
+| Third downs made | 41.6% | 40.5% | 39.8% | | | | | | |
+| Picks a team game | 0.77 | 0.83 | 0.76 | 0.84 | 0.88 | 0.80 | 0.68 | 0.66 | |
+| Designed runs of 20+ | 3.0% | 3.0% | | 4.0% | 4.0% | | 5.0% | 4.9% | |
+
+**Left:**
+- NFL clubs still score 2.9 too many. Most of it is now 0.8 more drives a team game and better starting spots (+1.6). Runs outside the tackles are the next piece; fixed alone they are worth about 0.4 to 0.5.
+- Deep balls 20 to 30 yards out are broken up more (25%, real 15% to 18%) and fall untouched less (26% to 29%, real 36% to 42%) than real, so NFL picks run 0.07 a team game high. In man coverage the deep ball is still completed 44% of the time, in zone 35%.
+- The play values and the fitted models (expected completion among them) are not measured again: the college pass measures them once, after its last engine piece.
+
+Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-scoring/`.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.

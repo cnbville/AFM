@@ -838,6 +838,8 @@ pub struct TradeCost {
     pub buyer: f64,
     pub buyer_next: f64,
     pub seller_now: f64,
+    /// The bonus proration in `seller_now`; the rest is pay he has had.
+    pub seller_bonus: f64,
     pub seller_next: f64,
 }
 
@@ -848,6 +850,7 @@ pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
         buyer: left_to_pay(k, year, paid_share(w, d)),
         buyer_next: k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe),
         seller_now: now + k.paid_in(year).pay(),
+        seller_bonus: now,
         seller_next: next,
     }
 }

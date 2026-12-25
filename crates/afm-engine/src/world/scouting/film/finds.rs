@@ -58,6 +58,7 @@ pub fn pop(w: &mut World, on: u32, others: &[u32], watched: usize, eye: f64, gav
     };
     let stage = w.people[i].stage;
     let followed: Vec<u32> = w.scouting.dept.my_players.iter().map(|f| f.id).collect();
+    let board: std::collections::HashSet<u32> = super::super::board::yours(w).into_iter().collect();
     let mut cands: Vec<(f64, u32, usize)> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for &id in others {
@@ -74,7 +75,7 @@ pub fn pop(w: &mut World, on: u32, others: &[u32], watched: usize, eye: f64, gav
         let p = &w.people[j];
         let low = match p.stage {
             Stage::HighSchool | Stage::PrepSchool => p.stars <= 2,
-            Stage::College | Stage::Declared => !w.scouting.board.order.contains(&id) && p.stars <= 2,
+            Stage::College | Stage::Declared => !board.contains(&id) && p.stars <= 2,
             _ => false,
         };
         if !low || p.stage != stage && !matches!((p.stage, stage), (Stage::PrepSchool, Stage::HighSchool)) {
