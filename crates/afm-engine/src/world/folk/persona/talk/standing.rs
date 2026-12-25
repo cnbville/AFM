@@ -408,6 +408,12 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
             upper_first(v.your())
         ));
     }
+    // What your people noticed about him lately, a skipped lift or class
+    // (Cain 2026-12-25: a player who missed a lift said he was there).
+    out.extend(match v {
+        Voice::You => folk::noticed::yours(w, i),
+        _ => folk::noticed::on_him(w, i, v.obj()),
+    });
     // An injury he knows he has.
     let chart = super::super::office::doctor::chart(w, i);
     if chart.hurt() {

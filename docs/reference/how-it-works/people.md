@@ -1,5 +1,7 @@
 # People: how it works today
 
+What your people noticed, kept on the man (`folk/noticed.rs`; `building::sayings`; an unruled break on his card, `between::discipline`) added over main b0603799 on 2026-12-25, before it merged.
+
 Arrest rulings on the Rules tab and a man you suspended indefinitely taken back before his court day (`arrests::reinstate`, `Rulebook::answers`) added over main b431350d on 2026-12-25, before it merged. A suspension said to the press as your ruling everywhere (`podium.rs`), "you're back" in a talk and a held-out man's status added over main bbc14bac on 2026-12-25, before it merged.
 
 Home visits on each school's own recruiting calendar, and college calls to a high school coach in any period built over main b4d0847 on 2026-12-24, before it merged.
@@ -977,7 +979,16 @@ You stop for a man's moment at your stop and talk to him on the spot (`world/fol
 - **What it builds** (item 5): when it ends, half a week of contact toward his bond with you, once a man a week (`bonds::checked_in`, `Checks.counted`); something personal landing adds personal talk's week as built (`bonds::personal`); inside a hard moment's 21 days it is being there (`bonds::Waiting`); it counts as his last one-on-one with you (`Bonds.talked`).
 - **Your word on class** (item 6): a check-in about school (his grades, or a sign the academic adviser or a teacher saw; `building::Moment::school`) adds 0.02 × clamp(0.5 + 0.25 × coachability z + 0.25 × work ethic z, 0, 1) × (0.5 + his closeness to you) to his GPA, at most 0.02 (`CLASS_TOP`), once a term (spring January to May, summer June and July, fall August to December), a z being (rating − 10) / 3.5 (`class_word`, `class_lift`). College and high school only.
 - **Walked past** (item 8): each Monday (`week`, from `bonds::day`) a man on your roster with no check-in for six weeks or more (`WALKED_WEEKS`; counted from his last check-in, the first Monday this ran at your seat or his weeks with you, whichever is latest), while you stopped for someone else in his position group in the week before, loses 0.005 × his need (`bonds::need`, 0.9-1.5) × (1 + 0.3 × his ego z) of his trust in you (`WALKED_WEEK`), at most 0.04 a season (`WALKED_SEASON`). Any check-in resets his weeks. A room where you stopped for nobody costs nothing.
-- **The store** (`Folk.checks`, `check_in::Checks`): each man's last check-in (day and stop), the week his contact last counted, the day your class word last counted, the season's walked-past loss, the first Monday counted and the check-ins still open; trimmed each July 1.
+- **The store** (`Folk.checks`, `check_in::Checks`): each man's last check-in (day and stop), the week his contact last counted, the day your class word last counted, the season's walked-past loss, the first Monday counted, the check-ins still open and what was noticed the last four weeks (`noticed`, below); trimmed each July 1.
+
+### What your people noticed, kept on him (2026-12-25)
+
+- **Why** (Cain: "a player skipped a lift, then when i confronted him about it he said he was at the lift"): the sign was only a line drawn on your stop card. Nothing kept it, so no talk, not even the check-in opened from it, told the man he had missed the lift, and he said in good faith that he was there. The same held for every sign (skipped class, study hall, late to the lift, drifting in meetings) at every level. It was a missing fact, never a lie.
+- **One table, two sides** (`building::sayings`): each sign is written once about him, for you ("missed the 6 AM lift"), and once to him, as he knows it ("you missed the 6 AM lift"; `Moment::did`).
+- **Kept** (`world/folk/noticed.rs`, `keep`): as you leave a stop (`check_in::leave`: Continue, a holiday, a jump) and as a talk with one of your men opens there (`talks::open_one_on_one`), in `Checks.noticed`, for 28 days (`KEEP_DAYS`): the day and stop, what he did, who on your staff saw it and what was behind it. A teammate or his family who told you isn't named to him. A new job leaves them behind (`job::hand_over`). Nothing but the talks reads it: no roll, mood, grade or rating.
+- **On his card** (`noticed::yours`, in `talk::standing`, so on your college players' minds and on the voice's card at high school and the NFL alike): the newest four, each with its day and who saw it, what has been behind it as private, his to tell or not, and that they happened: he may own it, play it down, give his reason or keep the reason to himself, never deny it. Beside them, what your staff's notes say he skipped in the same weeks: summer sessions, the strength coach's check-ins, a week away from the building (`training::offseason::skipped`), and two weeks running unprepared.
+- **His family and his agent** (`noticed::on_him`) hear what your staff saw, that he may not have told them, and not to say it didn't happen; never what he told someone or the trainers, nor what is behind it.
+- The sizes (28 days, four on a card) are Claude's, proposed, not confirmed. Tests in `tests/noticed.rs` and `live_talk/mind/player_tests.rs`; `real_skipped_lift` plays the talk on the real model.
 
 ## The stop card and Next for you (mentoring day lane CD3)
 
