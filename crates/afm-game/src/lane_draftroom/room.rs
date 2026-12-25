@@ -83,7 +83,10 @@ pub fn view(w: &World) -> Reply {
     let public: HashMap<u32, usize> = run.public_rank.iter().map(|(&i, &r)| (w.people[i].player.id, r)).collect();
     let b = &w.scouting.board;
     let needs = own_needs(w);
-    let top3: HashSet<&str> = needs.iter().take(3).map(|x| x.0.as_str()).collect();
+    // The three that ask most. A position where every job is a strength,
+    // closed by you or drafted for is no need at all.
+    let nothing = afm_engine::world::needs::need("Strength");
+    let top3: HashSet<&str> = needs.iter().filter(|x| x.1 > nothing).take(3).map(|x| x.0.as_str()).collect();
     // The staff's mock: to your pick and to each slot a club offers you.
     let mut checks: Vec<usize> = target.into_iter().collect();
     for o in &l.offers {
@@ -260,7 +263,7 @@ pub fn view(w: &World) -> Reply {
         "strip_more": target.map_or(0, |t| (now..t).filter(|&k| run.board[k].0 != me).count().saturating_sub(6)),
         "ours": ours,
         "gone_note": { "left": left_cards.len(), "likely_go": (exp_gone * 10.0).round() / 10.0, "off_board": ((away as f64 - exp_gone).max(0.0) * 10.0).round() / 10.0 },
-        "needs": needs.iter().take(6).enumerate().map(|(k, n)| json!({ "pos": n.0, "v": n.1.round(), "top": k < 3 })).collect::<Vec<_>>(),
+        "needs": needs.iter().take(6).map(|n| json!({ "pos": n.0, "v": n.1.round(), "top": top3.contains(n.0.as_str()) })).collect::<Vec<_>>(),
         "calls": calls,
         "picks": picks,
         "runs": sim::RUNS,

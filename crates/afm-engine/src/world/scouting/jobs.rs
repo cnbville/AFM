@@ -16,6 +16,8 @@
 //! prospect's file changes. Your word changes what the draft room shows
 //! you. It never picks: a club's staff drafts from its own board.
 
+use std::borrow::Cow;
+
 use super::pools::club;
 use crate::calendar::Date;
 use crate::league::{depth_lines, depth_slots};
@@ -178,16 +180,23 @@ fn drafted(w: &World, map: &Map) -> Vec<(usize, u32)> {
     l.run.picked.iter().filter(|x| x.2 == t).map(|x| (x.0, round(x.1))).collect()
 }
 
+/// The club's map without the men it has drafted in the draft under way.
+/// They join the roster as each night ends, but until the draft is over
+/// each is the plan for a job and not yet the man who has it.
+pub fn before_draft<'a>(w: &World, map: &'a Map) -> Cow<'a, Map> {
+    let new: Vec<usize> = drafted(w, map).into_iter().map(|x| x.0).collect();
+    match map.men.iter().any(|m| new.contains(&m.i) && m.vals.iter().any(Option::is_some)) {
+        true => Cow::Owned(map.without(&new)),
+        false => Cow::Borrowed(map),
+    }
+}
+
 /// Your club's jobs on its needs map, the starting spots first, then the
-/// places behind them, each with what you said.
+/// places behind them, each with what you said and, in the draft under way,
+/// the man you drafted for it (`before_draft`).
 pub fn list(w: &World, map: &Map) -> Vec<Job> {
-    // The men you have drafted join the roster as each night ends. Until
-    // the draft is over each is the plan for a job and not yet the man who
-    // has it, so the jobs read the club without them.
     let new = drafted(w, map);
-    let ids: Vec<usize> = new.iter().map(|x| x.0).collect();
-    let before = map.men.iter().any(|m| ids.contains(&m.i)).then(|| map.without(&ids));
-    let map = before.as_ref().unwrap_or(map);
+    let map = &*before_draft(w, map);
     let settled = needs::need("Average");
     let falls = [map.coming, map.coming + 1];
     let said = |key: &str| w.scouting.jobs.says.iter().find(|s| s.key == key).cloned();
@@ -238,10 +247,8 @@ pub fn list(w: &World, map: &Map) -> Vec<Job> {
     for (i, round) in new {
         let pos = w.people[i].player.position;
         let starts = crate::career::drafts_starters(round) || !BEHIND.iter().any(|b| b.1 == pos);
-        let mut left: Vec<&mut Job> = out
-            .iter_mut()
-            .filter(|j| j.pos == pos && j.drafted.is_none() && (starts || j.spot.is_none()))
-            .collect();
+        let mut left: Vec<&mut Job> =
+            out.iter_mut().filter(|j| j.pos == pos && j.drafted.is_none() && (starts || j.spot.is_none())).collect();
         // The first in the list's order on a tie.
         left.sort_by(|a, b| b.need.total_cmp(&a.need));
         if let Some(j) = left.into_iter().next() {

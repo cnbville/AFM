@@ -259,7 +259,9 @@ fn list(w: &World) -> Reply {
 fn open_jobs(jobs: &[Job]) -> Vec<Value> {
     let mut v: Vec<&Job> = jobs.iter().filter(|j| j.open()).collect();
     v.sort_by(|a, b| b.asks().total_cmp(&a.asks()));
-    v.into_iter().map(|j| json!({ "key": j.key, "pos": j.pos.name(), "words": j.words(), "asks": j.asks().round() })).collect()
+    v.into_iter()
+        .map(|j| json!({ "key": j.key, "pos": j.pos.name(), "words": j.words(), "asks": j.asks().round() }))
+        .collect()
 }
 
 fn my_map(w: &World, t: usize) -> Map {
@@ -286,7 +288,8 @@ fn one(w: &World, k: u32) -> Reply {
     let at: HashMap<u32, usize> = order.iter().enumerate().map(|(k, &id)| (id, k)).collect();
     let teams = afm_engine::world::franchise::active_teams_in(w, w.year).len().max(1);
     let b = &w.scouting.board;
-    let then = |m: &Member| json!({ "date": date_text(m.since), "read": (m.read.1 > 0).then_some([m.read.0, m.read.1]) });
+    let then =
+        |m: &Member| json!({ "date": date_text(m.since), "read": (m.read.1 > 0).then_some([m.read.0, m.read.1]) });
     let rows: Vec<Value> = here
         .iter()
         .enumerate()
@@ -345,8 +348,7 @@ fn one(w: &World, k: u32) -> Reply {
             r
         })
         .collect();
-    let others: Vec<Value> =
-        w.scouting.pools.list.iter().map(|x| json!({ "pool": x.id, "name": x.name })).collect();
+    let others: Vec<Value> = w.scouting.pools.list.iter().map(|x| json!({ "pool": x.id, "name": x.name })).collect();
     Ok(json!({
         "pool": k, "name": p.name, "made": date_text(p.made), "team": team_brief(w, TeamRef::Nfl(t)), "year": year,
         "rows": rows, "gone": gone, "pools": others, "jobs": open_jobs(&jobs), "name_max": pools::NAME,
@@ -389,8 +391,10 @@ fn of_man(w: &World, id: u32) -> Reply {
             json!({ "pool": p.id, "name": p.name, "n": n, "in": p.men.iter().any(|m| m.id == id && !pools::gone(w, m)) })
         })
         .collect();
-    let for_him: Vec<Value> =
-        jobs::for_man(w, &jobs, i).iter().map(|j| json!({ "key": j.key, "pos": j.pos.name(), "words": j.words() })).collect();
+    let for_him: Vec<Value> = jobs::for_man(w, &jobs, i)
+        .iter()
+        .map(|j| json!({ "key": j.key, "pos": j.pos.name(), "words": j.words() }))
+        .collect();
     Ok(json!({
         "id": id, "name": w.people[i].name, "pools": list, "ungraded": ungraded(w, i),
         "luxury": w.scouting.jobs.luxury.contains(&id), "jobs": for_him,
@@ -403,8 +407,16 @@ fn of_man(w: &World, id: u32) -> Reply {
 fn team_jobs(w: &World) -> Reply {
     let t = pools::club(w)?;
     let map = my_map(w, t);
+    // The words below read the club as the jobs do.
+    let map = jobs::before_draft(w, &map);
     let mut jobs = jobs::list(w, &map);
-    jobs.sort_by(|a, b| b.open().cmp(&a.open()).then(if a.open() && b.open() { b.asks().total_cmp(&a.asks()) } else { std::cmp::Ordering::Equal }));
+    jobs.sort_by(|a, b| {
+        b.open().cmp(&a.open()).then(if a.open() && b.open() {
+            b.asks().total_cmp(&a.asks())
+        } else {
+            std::cmp::Ordering::Equal
+        })
+    });
     // Why each starting job stands as it does, and how to fill it: the
     // needs map's own words.
     let screen = needs::view_of(w, TeamRef::Nfl(t), &map, 0);
@@ -503,10 +515,16 @@ fn job_set(w: &mut World, args: &Value) -> Reply {
     let mut text = String::new();
     if let Some(words) = args.get("words").and_then(Value::as_str) {
         jobs::reword(w, key, words)?;
-        text = if words.trim().is_empty() { "The job is in your staff's words again." } else { "The job is in your words." }.into();
+        text = if words.trim().is_empty() {
+            "The job is in your staff's words again."
+        } else {
+            "The job is in your words."
+        }
+        .into();
     }
     if let Some(open) = args.get("open") {
-        let job = jobs::list(w, &my_map(w, t)).into_iter().find(|j| j.key == key).ok_or("Your club has no such job.")?;
+        let job =
+            jobs::list(w, &my_map(w, t)).into_iter().find(|j| j.key == key).ok_or("Your club has no such job.")?;
         jobs::settle(w, key, open.as_bool(), job.need)?;
         let words = job.words();
         text = match open.as_bool() {
@@ -543,7 +561,8 @@ mod tests {
     /// You at an NFL club on the draft's first day, with a class of 40
     /// declared men, the best first.
     fn club(name: &str) -> (Game, Vec<u32>) {
-        let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+        let mut w =
+            World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
         let t = (0..w.clubs.len())
             .filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year))
             .max_by_key(|&t| w.clubs[t].roster.len())
@@ -552,10 +571,8 @@ mod tests {
         w.today = w.dates.draft[0].date;
         let year = w.year;
         let mine = w.clubs[t].roster.clone();
-        let class: Vec<usize> = (0..w.people.len())
-            .filter(|i| w.people[*i].stage == Stage::Pro && !mine.contains(i))
-            .take(40)
-            .collect();
+        let class: Vec<usize> =
+            (0..w.people.len()).filter(|i| w.people[*i].stage == Stage::Pro && !mine.contains(i)).take(40).collect();
         for (k, &i) in class.iter().enumerate() {
             let p = &mut w.people[i];
             p.stage = Stage::Declared;
@@ -631,9 +648,15 @@ mod tests {
         let v = ok(&mut g, "pool", json!({ "pool": k }));
         assert_eq!((v["rows"].as_array().unwrap().len(), ids(&v["gone"])), (4, vec![class[0]]));
         let gone = &v["gone"][0];
-        assert_eq!((&gone["drafted"]["pick"], &gone["drafted"]["mine"], &gone["mine"]), (&json!(5), &json!(true), &json!(true)));
+        assert_eq!(
+            (&gone["drafted"]["pick"], &gone["drafted"]["mine"], &gone["mine"]),
+            (&json!(5), &json!(true), &json!(true))
+        );
         let list = ok(&mut g, "pools", json!({}));
-        assert_eq!((&list["pools"][0]["n"], &list["pools"][0]["gone"], &list["men"]), (&json!(4), &json!(1), &json!(4)));
+        assert_eq!(
+            (&list["pools"][0]["n"], &list["pools"][0]["gone"], &list["men"]),
+            (&json!(4), &json!(1), &json!(4))
+        );
         let r = ok(&mut g, "pool_clear", json!({ "pool": k }));
         assert!(ids(&ok(&mut g, "pool", json!({ "pool": k }))["gone"]).is_empty());
         undo(&mut g, &r);
@@ -666,7 +689,11 @@ mod tests {
             v["jobs"].as_array().unwrap().iter().find(|r| r["key"] == key).unwrap().clone()
         };
         // Reword one and close it; it says when, and what it asked then.
-        ok(&mut g, "job_set", json!({ "key": "LE", "words": "An end who can hold the edge on first down", "open": false }));
+        ok(
+            &mut g,
+            "job_set",
+            json!({ "key": "LE", "words": "An end who can hold the edge on first down", "open": false }),
+        );
         let le = of(&mut g, "LE");
         assert_eq!(
             (&le["words"], &le["staff_words"], &le["open"], &le["yours"]),

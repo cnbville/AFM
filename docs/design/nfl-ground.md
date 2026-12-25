@@ -143,7 +143,7 @@ One thread each, in this order. Sizes get set and measured in each lane.
 | Lane | What | Proof |
 |---|---|---|
 | NF1 (built 2026-12-24) | The year on its real days, all 32 clubs, two classes at once | Files on draft morning match look for look; draft position shares, trades and boards don't move |
-| NF2 | Pools, jobs, one man's move on the board | Tests |
+| NF2 (built 2026-12-25) | Pools, jobs, one man's move on the board | Tests |
 | NF3 | Schools: standing, the day's stops, leads | Reads narrow exactly as the same looks do today |
 | NF4 | Visits and workouts as bookings, your staff filling what you leave | 30 out of town, every club |
 | NF5 | Agents from January, calls both ways, the range in the odds | How far agents' ranges miss, by honesty; clubs' behaviour unchanged when you never call |
@@ -172,6 +172,38 @@ Measured with `scout_year_check` on the seed 661 summer world, 8 July 2025 to dr
 - Picks by position move by no more than 1.8 a draft of 259, inside the chance of 20 drafts from one morning.
 - 67 summer film looks a club have no call after them (of about 10,600 looks): men who changed schools after a scout filmed them, and men a scout brought in May and didn't note again in the fall.
 - The week's cross-checks and visits read every club's list on twelve Mondays a year in place of three evenings: a few seconds each on four cores.
+
+### NF2 built (2026-12-25)
+
+Your pools (`world/scouting/pools.rs`), your club's jobs with your word on top (`world/scouting/jobs.rs`) and the commands for them (`crates/afm-game/src/lane_pools.rs`). How they work is in `docs/reference/how-it-works/scouting.md`, "Your own scouting pools". The pool screens come with NF8; what shows today is the draft room's "Your needs".
+
+- **One man's move on the board** was already on main (PR 1562, 2026-12-24): moving a man moves that man.
+- **A fault fixed on the way.** "Your needs" read the depth chart, and that is only rebuilt when the draft is over. After you drafted a tackle it still called tackles your top need. Now the men you have drafted count at once.
+
+Rules picked in the build, proposed, not confirmed:
+
+1. A job is open when it asks for more than one an average man has (45 of 100, on the needs map's verdicts).
+2. The first place behind the starters at eleven positions is a job too (the swing tackle, the third safety), by how much such a man plays.
+3. A man from rounds 1-3 settles the starting job that asks most at his position. A later one settles only the place behind the starters.
+4. What you close, open or call a luxury holds until that draft is over. Your words for a job stay.
+5. A closed job says so when it asks for more than on the day you closed it.
+6. A man who is gone (drafted, signed, out of football) stays listed with where he went until the draft after, or until you clear him.
+7. Your pools come with you to another club. What you said about the jobs stays with the old one.
+8. An assistant can keep pools. The jobs are the head coach's to change.
+9. A new man goes in at the bottom of a pool.
+
+What NF8's screens call:
+
+| Cain's screen | Commands |
+|---|---|
+| My pool | `pool`, `pool_move`, `pool_take`, `pool_add`, `pool_clear` |
+| Team needs | `team_jobs`, `job_set`, `pool_luxury` |
+| Create a board | `pool_make` (empty, a copy, or with men in it) |
+| My boards | `pools`, `pool_order`, `pool_name`, `pool_remove` |
+| Next class | `pool`: each man's `draft` year and `coming`; `pools`: how many are for a later draft |
+| "Add to a pool" on any list and his page | `pool_for`, `pool_add` |
+
+For the lanes before it: a man in one of your pools is `Pools::has` (NF5's deadline day), the open jobs he could fill are `jobs::for_man` (NF6's cases), and where a lost man went is on the pool's list of men who are gone (NF7).
 
 ## 12. Cain's four answers (2026-12-24, "agree on all")
 
