@@ -220,8 +220,11 @@ pub fn find_recruit(m: &Means, name: &str) -> Option<u32> {
     if let Some(r) = m.recruits.iter().find(|r| plain(&r.1) == n) {
         return Some(r.0);
     }
-    let last = |s: &str| plain(s).split(' ').next_back().map(String::from).unwrap_or_default();
-    let hits: Vec<&(u32, String)> = m.recruits.iter().filter(|r| last(&r.1) == last(&n)).collect();
+    // Past a "Jr." or a "III", which no last name is.
+    let last = |s: &str| {
+        plain(crate::world::names::surname_of(s)).split(' ').next_back().map(String::from).unwrap_or_default()
+    };
+    let hits: Vec<&(u32, String)> = m.recruits.iter().filter(|r| last(&r.1) == last(name)).collect();
     (hits.len() == 1).then(|| hits[0].0)
 }
 

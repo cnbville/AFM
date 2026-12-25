@@ -84,7 +84,7 @@ screens.groundstaff = async (args) => {
 // ---- the warning (GR76) ----
 function gsWarning(x) {
   const c = x.courted;
-  const first = c.name.split(" ").slice(-1)[0];
+  const first = surname(c.name);
   const days = c.days_to_early_signing;
   const es = days != null ? isoAdd(x.today, days) : null;
   const step = (cls, nm, sub) => `<div class="${cls}"><i></i><b>${esc(nm)}</b><span>${esc(sub)}</span></div>`;
@@ -145,7 +145,7 @@ function gsWarning(x) {
 // ---- a man's ground, when nobody is after him ----
 function gsMan(m, st) {
   const mood = m.mood;
-  const first = m.name.split(" ").slice(-1)[0];
+  const first = surname(m.name);
   const rid = m.ride ? `<p class="gs-note">${m.ride[1] ? `Riding along with ${esc(m.ride[0])}` : `${esc(m.ride[0])} rides along with him`}. <button class="st-btn glass gs-sm" data-act="gsrideend" data-man="${m.man}">End the ride-along</button></p>` : "";
   const who = `<section class="gs-pb gs-hero"><div class="gs-big">${gsFace(m.face, m.name, 180, "big")}<div class="gs-cap"><span class="gs-lab">${esc(gsCap(m.role))}${m.home ? ` · ${esc(m.home)}` : ""}</span><b>${esc(m.name)}</b></div></div>
     <div class="gs-row"><span class="gs-tag ${gsMood(mood.words)}">${esc(gsCap(mood.words))}</span><span class="gs-dim sm">${m.age ? `${m.age}` : ""}${m.age ? " · " : ""}${esc(gsCap(m.style))}</span></div>
@@ -182,7 +182,7 @@ function gsRail(st, sel) {
     const hot = waiting.has(m.man);
     const best = m.areas.length ? m.areas.reduce((a, b) => ((GS_LV[b.level] || 0) > (GS_LV[a.level] || 0) ? b : a)) : null;
     const r = m.record;
-    return `<button class="gs-mn${m.man === sel ? " on" : ""}${hot ? " hot" : ""}" data-go="groundstaff" data-id="${m.man}"><span class="gs-mh">${gsFace(m.face, m.name, 30)}<span><b>${esc(m.name.split(" ").slice(-1)[0])}</b><small>${esc(m.role)}</small></span></span>
+    return `<button class="gs-mn${m.man === sel ? " on" : ""}${hot ? " hot" : ""}" data-go="groundstaff" data-id="${m.man}"><span class="gs-mh">${gsFace(m.face, m.name, 30)}<span><b>${esc(surname(m.name))}</b><small>${esc(m.role)}</small></span></span>
       <small class="gs-ar1">${best ? `${esc(best.nickname)} · ${esc(best.level)}` : "No area"}${m.areas.length > 1 ? ` +${m.areas.length - 1}` : ""}</small>${best ? gsPips(GS_LV[best.level] || 0, 3) : ""}
       <span class="gs-mm ${hot ? "amb" : gsMood(m.mood)}"><i></i>${hot ? "May go" : esc(gsCap(m.mood).replace("Listening to other jobs", "Listening"))}</span><small class="gs-dim">${r.right} of ${r.offered + r.passed} right${m.ride ? " · riding" : ""}</small></button>`;
   };

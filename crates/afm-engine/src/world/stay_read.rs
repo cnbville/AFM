@@ -420,7 +420,7 @@ pub(crate) fn next_fall(w: &World, ctx: &Ctx, i: usize) -> Next {
         .returning
         .get(&(c, pos.index()))
         .map_or(0, |v| v.iter().filter(|x| x.0 != p.player.id && x.1 > view).count());
-    let slots = crate::league::depth_slots(pos);
+    let slots = w.programs[c].installed.places(pos);
     if ahead < slots.starters {
         Next::Start
     } else if ahead < slots.starters + slots.rotation.max(1) {
