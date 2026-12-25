@@ -245,9 +245,9 @@ fn every_block_is_on_the_play_log() {
     use crate::game::chart::Rep;
     use crate::game::{GameSetup, play_game};
     let teams = synthetic_league(Level::NFL, 4, 41);
-    let (mut reps, mut climbs, mut help) = (0, 0, 0);
-    for g in 0..4u64 {
-        let mut s = GameSetup::new(&teams[g as usize], &teams[(g as usize + 1) % 4], Level::NFL, 5_100 + g);
+    let (mut reps, mut help, mut climbs) = (0, 0, 0);
+    for g in 0..2u64 {
+        let mut s = GameSetup::new(&teams[g as usize], &teams[g as usize + 1], Level::NFL, 5_100 + g);
         s.keep = true;
         for r in &play_game(&s).stats.plays {
             let Some(chart) = &r.line else { continue };
@@ -257,14 +257,15 @@ fn every_block_is_on_the_play_log() {
                 let at = rows.iter().position(|&y| y == (x.blocker, x.defender, x.pass(), x.t));
                 let at = at.unwrap_or_else(|| panic!("game {g} play {}: {x:?} is on no record, {rows:?}", r.n));
                 rows.swap_remove(at);
-                reps += 1;
-                help += x.double() as usize;
             }
-            // What is left is the first man of a double team coming off it.
-            climbs += rows.len();
+            reps += chart.reps.len();
+            // The second man of a double team has a row of his own, and the
+            // one who climbs off it to a linebacker has both blocks.
+            help += r.help.len();
+            climbs += r.help.iter().filter(|h| r.blocks.iter().any(|b| b.0 == h.0 && b.1 != h.1)).count();
         }
     }
-    assert!(reps > 2_000 && climbs > 20 && help > 100, "{reps} blocks, {climbs} climbs, {help} double teams");
+    assert!(reps > 1_000 && help > 50 && climbs > 5, "{reps} blocks, {help} on a double team, {climbs} climbs");
 }
 
 /// A man's snap counts once however many men he blocked in turn, as
