@@ -416,3 +416,76 @@ fn schools_say_no_more_often_from_2025() {
     assert!((1..=24).contains(&now), "{now} in twelve Decembers");
     assert_eq!(nos(2015), 0, "unheard of before 2020");
 }
+
+/// Your FBS team in a bowl, with six men read in round 6 who would sit out.
+fn doubters() -> (World, usize, Vec<usize>) {
+    use crate::world::{DraftRead, Stage as Life};
+    let mut w = picked(2026);
+    let (_, home, _) = *bowl_sides(&w).first().expect("a bowl");
+    seated(&mut w, home);
+    w.add_class_aged(17);
+    let men: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Life::HighSchool).take(6).collect();
+    for &i in &men {
+        let p = &mut w.people[i];
+        (p.stage, p.college, p.class_of, p.college_seasons) = (Life::College, Some(home), 2021, 9);
+        (p.trust, p.mood) = (0.5, 0.0);
+        p.cal.draft_read = Some(DraftRead { grade: 60.0, score: 0.0, round: 6 });
+        w.programs[home].roster.push(i);
+    }
+    let today = w.today;
+    let game = w.college.as_ref().unwrap().games.iter().find(|g| g.played.is_none() && g.involves(home)).unwrap().date;
+    crate::world::bowl_talk::ask(&mut w, men.iter().map(|&i| (i, today.add(1), game)).collect());
+    (w, home, men)
+}
+
+#[test]
+fn your_men_ask_before_they_skip_the_bowl() {
+    use crate::world::bowl_talk;
+    use crate::world::folk::persona::coming::{self, Come};
+    let (mut w, home, men) = doubters();
+    assert!(men.iter().all(|&i| !w.people[i].cal.opted_out), "nobody is out before his talk");
+    // Three ask on Monday, three on Tuesday.
+    w.today = w.today.add(1);
+    let asks = |w: &World| coming::comes(w).iter().filter(|a| a.why == Come::Bowl && a.urgent).count();
+    assert_eq!(asks(&w), 3);
+    coming::day(&mut w);
+    let meeting = |w: &World, i: usize| {
+        let id = w.people[i].player.id as u64;
+        w.folk.scenes.iter().any(|s| !s.done && s.his_ask && s.a == id && s.title.contains("wants to talk about the"))
+    };
+    assert_eq!(men.iter().filter(|&&i| meeting(&w, i)).count(), 3, "a meeting each");
+    // Two you talked to and won over, the rest you never saw.
+    let won = men[..].iter().copied().filter(|&i| meeting(&w, i)).take(2).collect::<Vec<_>>();
+    let key = bowl_talk::window(&w, w.people[won[0]].player.id).expect("his decision").key;
+    assert!(key.starts_with(bowl_talk::WINDOW));
+    for &i in &won {
+        let id = w.people[i].player.id;
+        let (talked, _) = (w.folk.bonds.talked.insert(id, w.today), ());
+        assert!(talked.is_none());
+        w.people[i].trust = 1.0;
+        w.people[i].mood = 1.0;
+    }
+    w.today = w.today.add(9);
+    // The draw is his own: over many worlds most of those you won over play.
+    let mut plays = 0;
+    for seed in 0..40 {
+        w.options.seed = seed;
+        let doubts = w.college.as_ref().unwrap().bowl_doubts.clone();
+        bowl_talk::day(&mut w);
+        for &i in &men {
+            let out = std::mem::take(&mut w.people[i].cal.opted_out);
+            w.people[i].cal.opt_out_on = None;
+            assert!(out || won.contains(&i), "a man you never saw sits out");
+            plays += !out as usize;
+        }
+        let cs = w.college.as_mut().unwrap();
+        assert!(cs.bowl_doubts.is_empty(), "each has answered");
+        cs.bowl_doubts = doubts;
+        cs.out.clear();
+    }
+    assert!((35..=68).contains(&plays), "{plays} of 80 play");
+    // The bowl turned down: nothing to sit out.
+    w.today = w.dates.selection_day.add(1);
+    crate::world::bowls::turn_down(&mut w, home).expect("Monday still");
+    assert!(w.college.as_ref().unwrap().bowl_doubts.is_empty());
+}

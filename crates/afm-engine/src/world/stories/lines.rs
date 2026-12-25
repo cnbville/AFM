@@ -80,6 +80,14 @@ impl Fill {
         }
         self
     }
+    /// A tag: a value that fills empty, so a line that names it fits here
+    /// and nowhere it isn't set. (`set` leaves an empty value out, since a
+    /// line that needs a missing value must not be said.)
+    pub fn tag(mut self, k: &'static str) -> Fill {
+        self.vals.retain(|x| x.0 != k);
+        self.vals.push((k, String::new()));
+        self
+    }
     pub fn get(&self, k: &str) -> Option<&str> {
         self.vals.iter().find(|x| x.0 == k).map(|x| x.1.as_str())
     }

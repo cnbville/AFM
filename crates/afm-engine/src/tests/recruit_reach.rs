@@ -44,8 +44,16 @@ fn class(n: usize) -> (World, usize, Vec<usize>) {
 /// A recruit holding your offer whose family weighs playing time, and
 /// another recruit at his spot (a commitment of his to you is what the
 /// family calls about). His decision is the fall's last wave, far off, so
-/// a call about him can wait (`reach::urgent`).
+/// a call about him can wait (`reach::urgent`). Were he still looking after
+/// February's signing day, his own Wednesday of the spring would be near
+/// (`pressing`).
 fn weighs_time(w: &mut World, kids: &[usize]) -> (usize, usize) {
+    let signed = recruiting::next_class(w) - 1;
+    let near = |w: &World, i: usize| {
+        let mut p = w.people[i].clone();
+        p.class_of = signed;
+        w.today.days_to(recruiting::late_day(w.options.seed, &p, p.class_of)) <= reach::URGENT_DAYS
+    };
     let i = *kids
         .iter()
         .find(|&&i| {
@@ -53,6 +61,7 @@ fn weighs_time(w: &mut World, kids: &[usize]) -> (usize, usize) {
             !w.front_office.college.board.iter().any(|t| t.id == id)
                 && claims::group_cares(&w.people[i], Ear::Decider)[Group::PlayingTime as usize]
                     >= reach::FAMILY_CARE + 0.1
+                && near(w, i)
         })
         .expect("a family that weighs playing time");
     let id = w.people[i].player.id;
@@ -68,8 +77,9 @@ fn weighs_time(w: &mut World, kids: &[usize]) -> (usize, usize) {
 }
 
 /// Makes a call about him urgent: he is still looking after his class's
-/// February signing day, so he decides any day now, and the one other
-/// school after him is the one nearest yours in his race, inside his bar.
+/// February signing day with his own Wednesday of the spring near, and the
+/// one other school after him is the one nearest yours in his race, inside
+/// his bar.
 /// `with` sets each school's part before the race is read.
 fn pressing(w: &mut World, i: usize, mine: usize, with: impl Fn(&mut World, usize)) {
     let next = recruiting::next_class(w);
@@ -100,7 +110,7 @@ fn pressing(w: &mut World, i: usize, mine: usize, with: impl Fn(&mut World, usiz
     }
     let (_, k) = nearest.expect("another school after him");
     only(w, k);
-    assert!(reach::urgent(w, i, mine), "his decision is today and the race is inside his bar");
+    assert!(reach::urgent(w, i, mine), "his decision is near and the race is inside his bar");
 }
 
 /// Plays a talk to its end: the first point on the table each exchange,
@@ -292,7 +302,7 @@ fn continue_stops_when_his_family_calls() {
 /// A call that isn't urgent is a memo (Cain, 2026-12-05): it doesn't stop
 /// Continue, the memo asks for a call back this week, and a week on your
 /// staff calls them back, after which they don't call about it again. The
-/// same family with his decision today and the race close: the call stops
+/// same family with his decision near and the race close: the call stops
 /// Continue, and the memo says why.
 #[test]
 fn a_family_call_waits_as_a_memo_unless_his_decision_is_near_and_close() {
@@ -414,7 +424,7 @@ fn a_rival_offer_in_your_inbox_follows_the_class_limit_and_the_urgency() {
         (c.groups[0], c.groups[1], c.made) = (0.02, 0.015, 3);
     });
     let a = rival_offer(&w, id).expect("he comes to you about the rival");
-    assert!(a.urgent, "his decision is today and the race is close: {}", a.words);
+    assert!(a.urgent, "his decision is near and the race is close: {}", a.words);
     // Months from his decision it waits in the list.
     w.people[i].class_of += 1;
     w.people[i].cal.late = false;

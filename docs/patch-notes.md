@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1297 (25 Dec, shipped): take a coach's call back in Ground (PR #1561)
+**TLDR:** When a high school coach calls you back, you can now pick up. Take the call and have the talk he was calling for.
+- The day stops when he calls, and the card has a Take the call button. (PR #1561)
+- Ground's week lists every coach calling you back, with the day and the hour. (PR #1561)
+- A head coach's call opens as a full talk: ask about his kids, tell him where they stand, or invite him to your clinic. (PR #1561)
+- You see what missing him means: a coach who trusts you tries once more, others don't. (PR #1561)
+- Look at: leave a coach a message in the morning, then press Continue. (PR #1561)
+
 ## 0.2.1296 (25 Dec, shipped): a Handbook page on rules and infractions (PR #1488), goals that fit your program (PR #1370), a defensive foul on a touchdown is enforced on the try, the kickoff or the next series (PR #1388), and 67 more
 **TLDR:** 70 changes ship together. The Handbook now explains how rules, cases and penalties work at every level. The ? on the compliance and case screens opens it beside you. Your boss now sets goals from what your program really lives up to, and a season that beats them earns you something. Win more than anyone expected and ask for your reward. Plus 68 more below.
 - A Handbook page on rules and infractions (PR #1488): The Handbook now explains how rules, cases and penalties work at every level. The ? on the compliance and case screens opens it beside you.
