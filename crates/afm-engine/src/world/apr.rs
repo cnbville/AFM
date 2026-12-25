@@ -401,27 +401,73 @@ fn over(w: &mut World, season: i32, kind: TermKind, f: impl Fn(&World, Option<&P
     w.apr.open[k].rows = rows;
 }
 
+/// Every school's academic support (`grades::supports`) beside its
+/// division's typical school.
+struct Help {
+    schools: Vec<[f64; 2]>,
+    /// FBS and FCS.
+    typical: [f64; 2],
+}
+
+impl Help {
+    fn of(w: &World) -> Help {
+        let schools = grades::supports(w);
+        let typical = [Division::FBS, Division::FCS].map(|d| {
+            let v: Vec<f64> = (0..w.programs.len())
+                .filter(|&j| w.programs[j].division == d && w.programs[j].plays(w.year))
+                .map(|j| (schools[j][0] + schools[j][1]) / 2.0)
+                .collect();
+            v.iter().sum::<f64>() / v.len().max(1) as f64
+        });
+        Help { schools, typical }
+    }
+
+    /// The support one man gets at `team`.
+    fn at(&self, team: usize, p: &Person) -> f64 {
+        grades::support_for(&self.schools, team, p)
+    }
+
+    /// How loosely a man done with football holds on to class, 1 for a B
+    /// student at his division's typical school: more with weaker grades,
+    /// much more where nobody runs after him, and hardly at a university
+    /// that takes only strong students (proposed, not confirmed;
+    /// sized on how far apart Division I's teams are).
+    fn adrift(&self, w: &World, team: usize, p: &Person) -> f64 {
+        let typical = self.typical[usize::from(w.programs[team].division == Division::FCS)];
+        let school = (-SCHOOL * (self.at(team, p) - typical)).exp().clamp(0.25, 3.0);
+        let selective = 1.0 - SELECTIVE * super::program::academic_reach(&w.programs[team]);
+        school * selective * (1.0 - 0.6 * (p.bg.gpa - 3.0)).clamp(0.25, 2.2)
+    }
+}
+
+/// How much a school's support matters there: a school a tenth under its
+/// division's typical one loses 1.8 times as many.
+const SCHOOL: f64 = 6.0;
+/// How much of it a university as selective as Stanford takes away: nearly
+/// everyone it admits graduates, whatever athletics spends on tutors
+/// (proposed, not confirmed).
+const SELECTIVE: f64 = 0.8;
+
 /// A term's grades for a man the team's own no longer carry: passed his
-/// level's hours or not, on his academic level and a typical school's
-/// support.
-fn passes(p: &Person, division: Division, season: i32, kind: TermKind, seed: u64) -> bool {
+/// level's hours or not, on his academic level and his school's support.
+fn passes(w: &World, help: &Help, team: usize, p: &Person, season: i32, kind: TermKind, seed: u64) -> bool {
     const CLASSES: u8 = 4;
-    let ask = super::progress::hours(division, season);
+    let ask = super::progress::hours(w.programs[team].division, season);
     let need = if kind == TermKind::Fall { ask.fall } else { ask.spring };
-    grades::draw(p, 0.5, CLASSES, 0.0, seed, false).passed >= need
+    grades::draw(p, help.at(team, p), CLASSES, 0.0, seed, false).passed >= need
 }
 
 /// The fall term's grades are in (`college::december_graduation`): who
 /// passed the hours that keep a man eligible for the spring.
 pub(crate) fn fall_grades(w: &mut World) {
     let season = w.year;
-    let s = seed(w, season, TermKind::Fall, 1);
+    let (s, help) = (seed(w, season, TermKind::Fall, 1), Help::of(w));
     over(w, season, TermKind::Fall, |w, p, r| {
         let Some(p) = p else { return Row { eligible: Some(false), ..*r } };
         let division = w.programs[r.team as usize].division;
         let passed = match p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Fall) {
             Some(t) => t.passed >= super::progress::hours(division, season).fall,
-            None => passes(p, division, season, TermKind::Fall, s),
+            None => passes(w, &help, r.team as usize, p, season, TermKind::Fall, s),
         };
         Row { eligible: Some(passed), ..*r }
     });
@@ -432,7 +478,7 @@ pub(crate) fn fall_grades(w: &mut World) {
 /// change it for a man who is back (`camp_grades`).
 pub(crate) fn spring_grades(w: &mut World) {
     let season = w.year - 1;
-    let s = spring_seed(w);
+    let (s, help) = (spring_seed(w), Help::of(w));
     over(w, season, TermKind::Spring, |w, p, r| {
         let Some(p) = p else { return Row { eligible: Some(false), ..*r } };
         let term = p.cal.term.filter(|t| t.season == season as i16 && t.kind == TermKind::Spring);
@@ -442,7 +488,7 @@ pub(crate) fn spring_grades(w: &mut World) {
         }
         let ok = match term.filter(|_| !r.student) {
             Some(t) => t.short == 0,
-            None => passes(p, w.programs[r.team as usize].division, season, TermKind::Spring, s),
+            None => passes(w, &help, r.team as usize, p, season, TermKind::Spring, s),
         };
         Row { eligible: Some(ok), ..*r }
     });
@@ -461,20 +507,23 @@ const FIFTH_YEAR: f64 = 0.6;
 /// who ends his fifth year without it earns nothing for the term.
 pub(crate) fn commencement(w: &mut World) {
     let (year, s, grades) = (w.year, seed(w, w.year - 1, TermKind::Spring, 2), spring_seed(w));
-    let walk = super::college::may_seed(w);
+    let (walk, help) = (super::college::may_seed(w), Help::of(w));
     let mut done: Vec<u32> = Vec::new();
     over(w, year - 1, TermKind::Spring, |w, p, r| {
         let Some(p) = p.filter(|_| r.student) else { return *r };
         let years = super::eligibility::school_year(p, year) - 1;
         let id = u64::from(r.id);
+        if key_uniform(s ^ 0x5709, id) < SPRING_STOPS * help.adrift(w, r.team as usize, p) {
+            return Row { eligible: Some(false), kept: Kept::Left, ..*r };
+        }
         if key_uniform(walk, id) < super::college::may_chance(years, p.bg.gpa) {
             return Row { eligible: Some(true), kept: Kept::Graduated, ..*r };
         }
         if years >= 5 {
             return Row { eligible: Some(false), kept: Kept::Left, ..*r };
         }
-        let division = w.programs[r.team as usize].division;
-        let passed = r.eligible.unwrap_or_else(|| passes(p, division, year - 1, TermKind::Spring, grades));
+        let passed =
+            r.eligible.unwrap_or_else(|| passes(w, &help, r.team as usize, p, year - 1, TermKind::Spring, grades));
         let back = passed && key_uniform(s, id) < FIFTH_YEAR;
         Row { eligible: Some(passed), kept: if back { Kept::Stayed } else { Kept::Left }, ..*r }
     });
@@ -502,18 +551,22 @@ pub(crate) fn camp_grades(w: &mut World) {
     });
 }
 
-/// The chance a man done with football stays in school: more with better
-/// grades (proposed, not confirmed; sized on Division I's own return rates,
-/// 97.2% of FBS points and 96.0% of FCS's, 2021-22 to 2024-25).
-fn stays(p: &Person) -> f64 {
-    (0.75 + 0.2 * (p.bg.gpa - 2.5)).clamp(0.3, 0.95)
-}
-
-/// The chance a senior whose last season is over leaves in January without
-/// his degree: a man the pros are looking at goes to train for the draft,
-/// most others finish the year (proposed, not confirmed; same source).
+/// The chances a man done with football leaves school without his degree, at
+/// `adrift` 1: a man who quit, a senior the pros are looking at who goes to
+/// train for the draft, any other senior after his last game, and one who
+/// stayed for the spring and stops going to class in it (proposed, not
+/// confirmed; same sources).
+const QUITS: f64 = 0.35;
 const TRAINS: f64 = 0.35;
-const DRIFTS: f64 = 0.08;
+const DRIFTS: f64 = 0.22;
+const SPRING_STOPS: f64 = 0.22;
+
+/// A man who leaves for good without a degree had mostly stopped going to
+/// class already, so his last term fails with him; one training for the
+/// draft less often, with his school asking him to finish it (proposed, not
+/// confirmed).
+const LAST_TERM: f64 = 0.85;
+const PRO_LAST_TERM: f64 = 0.3;
 
 /// The transfer adjustment: a man who left in good standing for another
 /// school costs his old one nothing. From 2020-21 his eligibility is
@@ -531,7 +584,7 @@ fn excused(season: i32, gpa: f64, juco: bool) -> bool {
 /// A new term's census says who came back from the one before. The seniors
 /// done playing who stay for the spring to finish go into its count.
 fn came_back(w: &mut World, season: i32, kind: TermKind) {
-    let s = seed(w, season, kind, 3);
+    let (s, help) = (seed(w, season, kind, 3), Help::of(w));
     over(w, season, kind, |w, p, r| {
         if r.kept != Kept::Open {
             return *r;
@@ -559,7 +612,11 @@ fn came_back(w: &mut World, season: i32, kind: TermKind) {
             // (`career_end`); a man who quit often stays too.
             Stage::Done => {
                 let hurt = super::career_end::ended(w, r.id).is_some();
-                if u < if hurt { 0.97 } else { stays(p) } { Kept::Stayed } else { Kept::Left }
+                if u < if hurt { 0.03 } else { QUITS * help.adrift(w, r.team as usize, p) } {
+                    Kept::Left
+                } else {
+                    Kept::Stayed
+                }
             }
             _ => {
                 let early = p.cal.declare_plan == Some(true);
@@ -567,9 +624,9 @@ fn came_back(w: &mut World, season: i32, kind: TermKind) {
                 let goes = if early {
                     1.0
                 } else if wanted {
-                    TRAINS
+                    TRAINS * help.adrift(w, r.team as usize, p)
                 } else {
-                    DRIFTS
+                    DRIFTS * help.adrift(w, r.team as usize, p)
                 };
                 if u >= goes {
                     Kept::Stayed
@@ -580,7 +637,13 @@ fn came_back(w: &mut World, season: i32, kind: TermKind) {
                 }
             }
         };
-        Row { kept, ..*r }
+        let stopped = match kept {
+            Kept::Left => LAST_TERM,
+            Kept::Pro => PRO_LAST_TERM,
+            _ => 0.0,
+        };
+        let eligible = if key_uniform(s ^ 0x1A57, u64::from(r.id)) < stopped { Some(false) } else { r.eligible };
+        Row { kept, eligible, ..*r }
     });
     keep_names(w, season, kind);
     if kind != TermKind::Fall {

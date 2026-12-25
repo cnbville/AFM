@@ -13,8 +13,10 @@ Files: `world/apr.rs` (all of it), `world/ncaa.rs` (`ProgramEra::apr`, `banned`,
 - When is the other point earned? At the next census (`came_back`): back at his school, on the team or off it, or graduated. A graduate student's return isn't counted since 2020-21. A mission or service takes the point out of the count.
 - What does a transfer cost? Nothing when he was eligible: the lost point comes out of the count (`excused`). From 2007-08 to 2019-20 he also needed a 2.6 GPA; before 2007-08 every transfer cost a point. To a junior college he needed a 3.3 until 2025-26. One who failed costs both points.
 - And a man who leaves for the pros? Nothing if he was eligible and has signed by the next September; else a point (`close`).
-- Seniors whose last season is over? Most stay for the spring: 35% of the men clubs are looking at leave in January to train, 8% of the others drop out (`TRAINS`, `DRIFTS`). Those who stay are counted for the spring, their grades drawn as a term's are, and graduate in May at the rate everyone does (`commencement`, `college::may_chance`). A fifth-year man without his degree in May earns nothing for the term; 60% of the fourth-year ones come back for the fall (`FIFTH_YEAR`).
-- A man who quits football? He stays in school by his grades: 85% at a 3.0, 65% at a 2.0 (`stays`). One hurt out of football keeps his aid and nearly always stays.
+- Seniors whose last season is over? Most stay for the spring and are counted for it, their grades drawn as a term's are, and graduate in May at the rate everyone does (`commencement`, `college::may_chance`). At the typical school a B student without his degree leaves in January 22 times in 100 (35 when clubs are looking at him, to train), and another 22 in 100 stop going to class in the spring (`DRIFTS`, `TRAINS`, `SPRING_STOPS`). A fifth-year man without his degree in May earns nothing for the term; 60% of the fourth-year ones come back for the fall (`FIFTH_YEAR`).
+- A man who quits football? 35 in 100 leave school too (`QUITS`). One hurt out of football keeps his aid and nearly always stays.
+- What moves those chances? His grades and his school's academic support against its division's typical school (`Help::adrift`): a school a tenth under it loses 1.8 times as many, and a university as selective as Stanford a fifth as many (`SCHOOL`, `SELECTIVE`). This is most of what sets one program's rate apart from another's.
+- What about his last term's classes? A man who leaves for good without a degree had mostly stopped going: 85 in 100 fail it, so he costs both points; 30 in 100 of those training for the draft (`LAST_TERM`, `PRO_LAST_TERM`).
 - When does a year close? At the fall census after it: the year's points, and the names of the men who cost points, kept for five years (`close`, `keep_names`).
 
 ## The ruling
@@ -39,3 +41,15 @@ Files: `world/apr.rs` (all of it), `world/ncaa.rs` (`ProgramEra::apr`, `banned`,
 - A letter from academics when the ruling costs something (it stops the clock) or the rate is under 940, and one in September when the year's count leaves you under 940. Otherwise a line in the recap.
 - A world or save from before this has no points. The count starts at the next census and the first ruling comes after three years; the tab says which May (`first_ruling`).
 
+## How close it is
+
+Measured on 2026-12-25 with `grades_check world <file> <days>` on a small world (seed 877, scale 0.02, stand-in games). Every size named here is proposed, not confirmed.
+
+| | World, 2025-26 | Real, 2020-21 to 2024-25 |
+|---|---|---|
+| FBS rate | 971 | 962 to 977, average 971 |
+| FCS rate | 962 | 950 to 964, average 959 |
+| FBS grades points, return points | 976, 972 | 967, 972 (four years) |
+| FCS grades points, return points | 972, 959 | 955, 960 (four years) |
+
+The year after reads 10 to 18 higher: from 2026 every player has five seasons in five years, so for one year almost nobody runs out of football. Before the sizes were set the world stood at 984 to 990: men who left school for good still passed their last classes. The grades of men on the team weren't touched, so a few more points for grades are lost in real life than here.
