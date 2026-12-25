@@ -61,6 +61,7 @@ use crate::player::{Level, Player};
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::training::lived;
+use crate::world::idmap::IdMap;
 
 /// How many skill reads there are.
 pub const READS: usize = 30;
@@ -957,6 +958,8 @@ pub fn apply_in(
         let k = match l.reads.iter().position(|e| e.read == read as u8) {
             Some(k) => k,
             None => {
+                // One more at a time: a million players keep a list each.
+                l.reads.reserve_exact(1);
                 l.reads.push(Entry { read: read as u8, ..Entry::default() });
                 l.reads.len() - 1
             }
@@ -1113,7 +1116,7 @@ pub fn close(p: &mut Player, l: &Ledger) {
 /// far per read and position (`centre`), saved with the world.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Book {
-    pub ledgers: HashMap<u32, Ledger>,
+    pub ledgers: IdMap<Ledger>,
     #[serde(default)]
     pub league: HashMap<u32, League>,
 }

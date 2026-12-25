@@ -171,6 +171,9 @@ impl Frames {
         let level = if self.level == 0 { LEVEL_OPEN } else { self.level };
         self.waiting.par_iter_mut().for_each(|f| {
             f.bytes.0 = zstd::bulk::compress(&f.bytes.0, level).unwrap_or_default();
+            // The compressor hands back room for the worst case, about as
+            // much as the records took unpacked.
+            f.bytes.0.shrink_to_fit();
         });
         self.frames.append(&mut self.waiting);
     }

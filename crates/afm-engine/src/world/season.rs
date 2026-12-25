@@ -1119,12 +1119,18 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // Whose games run on the engine this season: college's, high schools'.
     let plays_on = (w.options.engine_from.is_none_or(|from| w.year >= from), super::hs_year::hs_on_engine(w, w.year));
     let (college_engine, hs_engine) = (mode.on && plays_on.0, mode.on && plays_on.1);
-    let closing: HashMap<u32, crate::results::Ledger> = {
+    let closing: super::idmap::IdMap<crate::results::Ledger> = {
         let ids: std::collections::HashSet<u32> =
             role_of.iter().enumerate().filter(|(_, r)| r.is_some()).map(|(i, _)| w.people[i].player.id).collect();
         let all = std::mem::take(&mut w.results.ledgers);
-        let (mine, rest): (HashMap<_, _>, HashMap<_, _>) = all.into_iter().partition(|(id, _)| ids.contains(id));
-        w.results.ledgers = rest;
+        let mut mine = super::idmap::IdMap::new();
+        for (id, l) in all {
+            if ids.contains(&id) {
+                mine.insert(id, l);
+            } else {
+                w.results.ledgers.insert(id, l);
+            }
+        }
         mine
     };
     // Who camp opens without: dismissed, or most of a season still to sit.

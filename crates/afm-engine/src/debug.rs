@@ -528,7 +528,7 @@ pub fn season_line(
             .book
             .iter()
             .filter(|(_, l)| w.programs[l.program].division == division)
-            .map(|(&id, l)| (id, f64::from(crate::world::records::from_line(&l.line)[stat as usize])))
+            .map(|(id, l)| (id, f64::from(crate::world::records::from_line(&l.line)[stat as usize])))
             .collect(),
         None => w.stats.year(year).iter().filter(|r| r.division == division).map(|r| (r.id, r.get(stat))).collect(),
     };

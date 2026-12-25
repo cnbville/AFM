@@ -324,6 +324,28 @@ The second lane of the memory diet (`docs/design/memory-diet.md`; Cain: M2 comes
 - **Bisect switches:** `AFM_M2_KEEP=coaches,leavers,tallies` keeps those parts whole, so a check can tell which item moved a result (trial tooling).
 - **Same results, measured (items 3, 6, 9 and 10):** the same small world (seed 2026, scale 0.05, 20 years), `memory_season` from the world file, main (27bc372) against this lane. To the first game: the same `fingerprint` and the same 15 other store prints; people and coaches move as agreed. On to 20 February 2027 (`AFM_UNTIL=2027-02-20`, through the season, the playoffs, the year's cleanup and the roll-over): the same fingerprint (f55cd152eee8b03c) and the same 15 prints, with no tripwire left. Heap at the first game 1.21 to 1.06 GB; on 20 February 1.26 to 1.17 GB. Not run at full size (about 1 hour and 6 GB a run), so the full-size gain is not measured; the spec's estimates were 0.10-0.23 GB an item.
 
+## Memory in an NFL career (2026-12-25)
+
+An NFL career on a full-size world peaked at 6.4 GB, tight on an 8 GB Mac. Measured on the seed 651 world (Buffalo, Continue with staff from 31 August 2026 to 4 June 2027, 4-core Linux) with every allocation of 2 MB sampled by where it came from. Three causes: the season's stores stood in half-empty hash tables, every Friday evening from June to December the signing stage took half a GB for a minute, and each save, the autosave every 10 minutes included, held its largest part packed in memory.
+
+| 31 August to 26 September 2026, then a save | Before | After |
+|---|---|---|
+| Heap at rest, 31 August | 4.59 GB | 4.46 GB |
+| Heap at rest, 26 September | 5.30 GB | 4.89 GB |
+| The Friday signing stage, on top | 0.51 GB | 0.36 GB |
+| Writing a save, on top | 0.62 GB | 0.09 GB |
+| Highest resident memory | 6.31 GB | 5.60 GB |
+| Heap on signing day, 2 December, at its highest | 6.08 GB | 5.42 GB |
+| Highest resident memory to 2 December, no save | 6.37 GB | 5.70 GB |
+
+- **Stores by player** (`world/idmap.rs`, `IdMap`): the results ledgers, the college and high school season books and the NFL careers book keep their rows in pages of 64 ids, each as long as its rows. A hash table is a power of two in size with the rows inside, and holds two tables while it grows. A high school season line counts in 2-byte numbers, as the filed line always did.
+- **A team's situation counts** (`world/tally/cells.rs`, `Cells`): one sorted list a team, each key's text kept once.
+- **The signing stage** (`world/recruiting.rs`, `run_signing_stage`): a board row is 16 bytes, not 24; the read of next fall is kept only for recruits on the board, in a short sorted list a staff; the lists only the boards need go once the boards stand.
+- **Spare room given back**: the season's packed games (`tally/file.rs`), each ledger's reads and a player's splits grow by one row, and the coaches' list drops the doubling a load leaves.
+- **The save** (`save.rs`, `Side`): the `rest` part (about 400 MB packed) packs through a file beside the save.
+
+Same results: main and this build played the same four weeks from the same file and gave the same prints of people, coaches, programs, the results ledgers, the college and high school seasons, the tallies and every other store that plays; each build opens the other's saves. The people-around-you store differs between two runs of either build in which of several wordings your weekly answers got. The Friday stage takes the same time (13.4 s each, side by side).
+
 ## The screens' core (final build, lane 9)
 
 The shell and the core screens of section 10, on Showtime. The game side is `crates/afm-game/src/lane_core.rs` with `lane_core/` (`desk.rs` the inbox and your desk, `mail.rs` who writes what, `links.rs` the link markup, `pages.rs` the pages' data, `tables.rs` the big tables, `people.rs` the named people around you). The world side is `crates/afm-engine/src/world/desk.rs` (kept in the save: mail, notes, my players, watches, contacts, big moments). The page side is `app/ui/screens/core.js` and `core.css`, with the shell in `app.js`.

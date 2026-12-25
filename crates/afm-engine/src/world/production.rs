@@ -198,7 +198,7 @@ fn rows(w: &World, year: i32) -> Vec<(Division, Row)> {
             })
             .collect();
     };
-    let mut ids: Vec<u32> = cs.book.iter().filter(|(_, l)| l.games > 0 && l.pos.is_some()).map(|x| *x.0).collect();
+    let mut ids: Vec<u32> = cs.book.iter().filter(|(_, l)| l.games > 0 && l.pos.is_some()).map(|x| x.0).collect();
     ids.sort_unstable();
     // Each division's average schedule, which a season is read against
     // (`records::season_records`).
