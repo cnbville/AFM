@@ -4,7 +4,7 @@
 //! who turn pro stay listed a year. A job follows the depth chart, the
 //! contracts and your word on it, and no prospect's file moves with it.
 
-use super::draft_board::{club, order};
+use super::draft_board::order;
 use crate::positions::Position;
 use crate::world::coach::{Employer, Role};
 use crate::world::needs::{self, SPOTS};
@@ -14,6 +14,16 @@ use crate::world::scouting::jobs::{self, Job};
 use crate::world::scouting::pools::{self, NAME};
 use crate::world::scouting::{Kind, Scouting, SeatLook, board, live, readers};
 use crate::world::{Stage, World};
+
+/// The draft board's club, with its class off every roster.
+fn club() -> World {
+    let mut w = super::draft_board::club();
+    let World { clubs, people, .. } = &mut w;
+    for c in clubs.iter_mut() {
+        c.roster.retain(|&i| people[i].stage == Stage::Pro);
+    }
+    w
+}
 
 fn your_club(w: &World) -> usize {
     pools::club(w).unwrap()
@@ -28,7 +38,7 @@ fn men(w: &World, pool: u32) -> Vec<u32> {
     w.scouting.pools.get(pool).unwrap().men.iter().map(|m| m.id).collect()
 }
 
-fn person<'a>(w: &'a mut World, id: u32) -> &'a mut crate::world::Person {
+fn person(w: &mut World, id: u32) -> &mut crate::world::Person {
     let i = w.person_at(id).unwrap();
     &mut w.people[i]
 }

@@ -197,9 +197,12 @@ fn next_draft(w: &World, win: &Window, i: usize) -> Option<i32> {
     }
 }
 
-/// A pool's men still in play and the ones who are gone, each with his
-/// place in the people list, in your order.
-fn split<'a>(w: &World, p: &'a Pool) -> (Vec<(usize, &'a Member)>, Vec<(Option<usize>, &'a Member)>) {
+/// Men on a pool's list, each with his place in the people list.
+type Men<'a, Place> = Vec<(Place, &'a Member)>;
+
+/// A pool's men still in play and the ones who are gone (some of them off
+/// the people list too), in your order.
+fn split<'a>(w: &World, p: &'a Pool) -> (Men<'a, usize>, Men<'a, Option<usize>>) {
     let (mut here, mut gone) = (Vec::new(), Vec::new());
     for m in &p.men {
         match sc::place(w, m.id) {
