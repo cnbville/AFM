@@ -1,0 +1,25 @@
+name: Read the commit check (temporary, exploding offers)
+# Reads one finished run's reports into notices, which the API shows.
+on:
+  push:
+    branches: [claude/project-thread-csswqo]
+    paths: [.github/workflows/read-commit-check.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 51702125003
+          github-token: ${{ github.token }}
+          path: out
+      - name: Say the reports
+        run: |
+          for f in out/*/commit-*.txt; do
+            t=$(sed 's/%/%25/g' "$f" | awk '{printf "%s%%0A", $0}')
+            echo "::notice title=$(basename "$f" .txt)::$t"
+          done
