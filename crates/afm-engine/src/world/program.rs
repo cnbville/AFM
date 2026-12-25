@@ -728,6 +728,16 @@ pub(crate) fn admissions_after_load(w: &mut super::World) {
     }
 }
 
+/// The colleges that dropped football before 2026 each had 8,000 students in
+/// a file from before their real numbers were read.
+pub(crate) fn students_after_load(w: &mut super::World) {
+    for c in data::DROPPED_COLLEGES.iter() {
+        if let Some(p) = w.programs.iter_mut().find(|p| p.real_name == c.name && p.enrollment == 8_000) {
+            p.enrollment = c.enrollment;
+        }
+    }
+}
+
 /// A school at a new level (`lower::levels::settle`): its admissions bar is
 /// the level's, and it recruits as the level does.
 pub(crate) fn new_level(p: &mut Program, overflow: &[f64; 51], year: i32) {
@@ -880,6 +890,12 @@ pub(crate) fn division_scale(d: Division) -> f64 {
         Division::D3 => 0.15,
         Division::JUCO => 0.15,
     }
+}
+
+/// The crowd a program's name, its last seasons and its stadium draw, 0 to
+/// 1. Its fans move toward it each year (`staff::update_programs`).
+pub(crate) fn crowd_drawn(p: &Program) -> f64 {
+    clamp(0.4 * p.tradition + 0.4 * p.recent + 0.2 * (p.crowd_seats() as f64 / 110_000.0).sqrt(), 0.0, 1.0)
 }
 
 /// A season's mark on a program's name, 0 to about 1.45: its level's scale

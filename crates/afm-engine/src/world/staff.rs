@@ -5075,9 +5075,7 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
                 0.0,
                 1.0,
             );
-            let fan_target =
-                clamp(0.4 * p.tradition + 0.4 * p.recent + 0.2 * (p.crowd_seats() as f64 / 110_000.0).sqrt(), 0.0, 1.0);
-            p.fans = 0.93 * p.fans + 0.07 * fan_target;
+            p.fans = 0.93 * p.fans + 0.07 * program::crowd_drawn(p);
             let nil_share = clamp((p.collective.boosters() / 25.0e6).sqrt(), 0.0, 1.0);
             let fac_target = clamp(scale * (0.3 + 0.4 * p.fans) + 0.3 * nil_share, 0.0, 1.0);
             // Facilities move in steps (note 15C): buildings age a little each

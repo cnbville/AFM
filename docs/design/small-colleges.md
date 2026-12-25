@@ -48,34 +48,38 @@ What the real stops say:
 2. **Leagues end** when they stay short a second summer. The rest go together where they fit, or each finds its own.
 3. **Leagues begin** when six or more neighbours would all gain by one of their own and no old league falls short for it.
 4. **An independent picks first**, before the leagues shop: the best league that would have it. So a new program finds one, and one near it.
-5. **Levels** (`levels.rs`): a big school that wins goes up, a small one that loses goes down, a short league calls one up from below. The new level's transition keeps it out of the playoffs for its real years.
+5. **Levels** (`levels.rs`): a big school that wins goes up, a small one that loses goes down, a short league calls one up from below. The new level's transition keeps it out of the playoffs for its real years. A selective college leaves the FCS only for Division III, and one in Division III stays.
 6. **Up to the FBS:** a Group of 6 league short of twelve, or one that lost a school, asks the FCS school it reads best with 10,000 seats, and the NCAA's 5 million dollar fee is paid.
-7. **Stops** (`stops.rs`): in July some boards put football on their table, about 27 a year, and in December they answer: one in eight ends it. Four stops in ten come without a word before. A school closes by its size, falling students and selectivity. Football goes by size, falling students, results, crowds, trips, a league that is short or none at all, and what the school pays for its teams.
+7. **Stops** (`stops.rs`): in July some boards put football on their table, about 27 a year, and in December they answer: one in eight ends it. Four stops in ten come without a word before. A school closes by its size, falling students and selectivity; half the size is four times the risk, as the 17 private four-year colleges that closed in 2016-2025 fit best. Football goes by size, falling students, results, crowds, trips, a league that is short or none at all, and what the school pays for its teams.
 8. **Everyone goes free:** commits and signees at once, players through the winter window, the coaches, analysts and support staff when the year turns, next season's games off the books.
 9. **Your own school** tells you: a letter in July when its board asks what football costs, the answer after the season, and a letter that holds the clock when the school moves or stops.
 
-**Who stays put:** the Ivy League, the NESCAC, the WIAC and California's junior college leagues take nobody and lose nobody.
+10. **Who starts football** (`new_teams/college.rs`): six a year as before, now the colleges that look for students. None of the 67 that began in 2005-2026 is a selective one, so the boards of Emory or Caltech hardly ever want a team (`PICKY`). A team that comes back a level lower starts with that level's name and buildings, and with the crowd its name and its stadium draw.
+
+**Who stays put:** the Ivy League, the NESCAC, the WIAC and California's junior college leagues take nobody and lose nobody. The Coast Guard and Merchant Marine academies never close, cut football or change level: the country pays for them.
 
 ## Measured
 
-Four times 20 summers from one world (seed 853) with the colleges' own years: their summers, boards and new programs, with made-up results in place of games (`realign_check`, `AFM_QUICK=1 AFM_DRAWS=1..4`). A year:
+Eight times 20 summers from one world (seed 853) with the colleges' own years: their summers, boards and new programs, with made-up results in place of games (`realign_check`, `AFM_QUICK=1 AFM_DRAWS=1..8`). A year:
 
 | Below the FBS | Game | Real |
 |---|---|---|
-| League moves, FCS | 4.1 | 3.9 |
-| League moves, Division II | 4.3 | 3.8 to 5.9 |
-| League moves, NAIA | 2.6 | 2.0 to 4.6 |
-| League moves, Division III | 6.4 | 5.5 to 6.7 |
-| Leagues that begin, and that end | 0.7 and 0.6 | about 0.5 each |
-| FCS to the FBS | 0.5 | 1.0 (1.6 since 2022) |
-| Division II to FCS | 1.1 | 0.95 (1.2 since 2018) |
+| League moves, FCS | 3.7 | 3.9 |
+| League moves, Division II | 3.8 | 3.8 to 5.9 |
+| League moves, NAIA | 2.7 | 2.0 to 4.6 |
+| League moves, Division III | 5.9 | 5.5 to 6.7 |
+| Leagues that begin, and that end | 0.7 each | about 0.5 each |
+| FCS to the FBS | 0.6 | 1.0 (1.6 since 2022) |
+| Division II to FCS | 1.0 | 0.95 (1.2 since 2018) |
 | NAIA to Division II | 0.8 | 1.3 (0.65 since 2016) |
 | Division III to Division II | 0.5 | 0.3 to 0.45 |
-| Division III to the NAIA, and back | 0.4 and 0.3 | 0.4 and 0.2 to 0.3 |
+| Division III to the NAIA, and back | 0.35 and 0.3 | 0.4 and 0.2 to 0.3 |
 | Junior colleges to a four-year level | 0.2 | 0.3 to 0.5 |
-| Down from the FCS and Division II | 0.4 | 0.4 |
-| Programs that stop | 5.5: FCS 0.2, Division II 1.4, NAIA 1.2, Division III 1.3, junior colleges 1.5 | 5.4 to 5.9: 0.1, 1.5, 0.8 to 1.0, 1.3, 1.7 |
-| Of them whole schools that close | 2.0 | 1.9 |
+| Down from the FCS and Division II | 0.35 | 0.4 |
+| Programs that stop, a career's first five years | 5.2: FCS 0.3, Division II 1.55, NAIA 0.8, Division III 1.0, junior colleges 1.6 | 5.4 to 5.9: 0.1 (0.3 since 2005), 1.5, 0.8 to 1.0, 1.3, 1.7 |
+| Of them whole schools that close | 1.75 | 1.9 |
+
+After that the small colleges lose students and more stop: 5.7 a year in 2031-2035, 6.1 in 2036-2040 and 6.8 in 2041-2045, about 2.3 of them closings.
 
 Short of real: the climb to the FBS. A Group of 6 league stops at 14 members and the FBS leagues' own summer (`finance/realign.rs`) seldom leaves one short, so there are fewer seats than schools that could fill them.
 
@@ -85,6 +89,7 @@ Short of real: the climb to the FBS. A Group of 6 league stops at 14 members and
 - Stops are said in December. Real closings come in spring too, when a schedule is already built.
 - FBS schools don't drop football or step down after 2026. Since 2005 one has stepped down (Idaho, 2018) and one stopped, for two years (UAB).
 - Mississippi's junior college league never loses a school to a cut as easily as others: none of its 14 dropped football in 2005-2026.
+- An FBS league asks no team that has played fewer than two seasons.
 - No factor for a squad's size and none for a state's love of football: the real stops show neither.
 - Division III leagues of six keep their playoff place from 2022, by the NCAA vote of January 2022. The game still asked for seven, also in the playoffs' field.
 

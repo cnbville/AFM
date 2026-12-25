@@ -5659,9 +5659,11 @@ mod tests {
         let d2 = division_field(Division::D2, 2025, &order, champ, none, conf);
         assert_eq!((d2.len(), champs_in(&d2)), (32, 10));
         assert!(d2.windows(2).all(|w| w[0] < w[1]), "seeded in the committee's order");
-        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams.
+        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams
+        // until 2021 and six from 2022.
         assert_eq!(division_field(Division::D3, 2023, &order, champ, none, conf).len(), 32);
-        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 0, "six-team leagues");
+        assert_eq!(champs_in(&division_field(Division::D3, 2021, &order, champ, none, conf)), 0, "six-team leagues");
+        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 10, "six-team leagues");
         let wide = |t: usize| leagues[t % 8].as_str();
         let d3 = division_field(Division::D3, 2025, &order, |t| t >= 52, none, wide);
         assert_eq!((d3.len(), champs_in(&d3)), (40, 8));

@@ -787,7 +787,8 @@ mod tests {
         assert_eq!(playoff_teams(Division::NAIA, 2023), 20);
         assert!(automatic_bid(Division::FCS, "Ivy", 8, 2025) && !automatic_bid(Division::FCS, "Ivy", 8, 2024));
         assert!(!automatic_bid(Division::D2, "PSAC", 15, 2024) && automatic_bid(Division::D2, "PSAC", 15, 2025));
-        assert!(automatic_bid(Division::D3, "OAC", 9, 2025) && !automatic_bid(Division::D3, "SCAC", 6, 2025));
+        assert!(automatic_bid(Division::D3, "OAC", 9, 2025) && automatic_bid(Division::D3, "SCAC", 6, 2025));
+        assert!(!automatic_bid(Division::D3, "SCAC", 5, 2025) && !automatic_bid(Division::D3, "SCAC", 6, 2021));
         assert!(!automatic_bid(Division::JUCO, "MACCC", 14, 2025));
         assert_eq!(cccaa_region("NCFC Bay 6"), Some(true));
         assert_eq!(cccaa_region("SCFA National Northern"), Some(false));

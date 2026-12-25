@@ -147,7 +147,7 @@ pub const STEP_YES: f64 = 0.7;
 /// played its first two, 2013 and 2014, before Conference USA).
 pub(crate) fn could_step(p: &Program, year: i32) -> bool {
     p.division == Division::FCS
-        && (year - 2..year).all(|y| p.plays(y))
+        && (year - 2..year).all(|y| p.fields_games(y))
         && p.stadium >= STEP_SEATS
         && !matches!(p.conference.as_str(), "Ivy" | "PFL" | "SWAC" | "MEAC" | "Patriot")
         && !p.in_transition(year + 1)

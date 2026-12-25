@@ -666,7 +666,7 @@ pub(crate) fn tell_you_stop(w: &mut World, p: usize, stop: Option<&stops::Stop>)
         return;
     }
     let line = if closes { "Your school closes after this school year" } else { "Your school drops football" };
-    let why = stop.map(|s| leagues::and_list(&s.why)).filter(|x| !x.is_empty());
+    let why = stop.map(|s| crate::text::list(&s.why)).filter(|x| !x.is_empty());
     let mut body = vec![match (closes, why) {
         (true, Some(why)) => format!("The board has voted to close the school after this school year: {why}."),
         (true, None) => "The board has voted to close the school after this school year.".to_string(),
@@ -702,7 +702,7 @@ pub(crate) fn tell_you_off(w: &mut World, p: usize, years: &[i32]) {
     use crate::world::yours::{self, From, Group, Letter, News, Weight};
     let Some(first) = years.first() else { return };
     let name = w.program_name(p).to_string();
-    let when = leagues::and_list(&years.iter().map(i32::to_string).collect::<Vec<_>>());
+    let when = crate::text::list(&years.iter().map(i32::to_string).collect::<Vec<_>>());
     let line = format!("Your {first} game with {name} is off");
     let body = vec![format!(
         "{name} drops football, so our contract with them for {when} is void. The office fills the date with the rest of that schedule."
@@ -719,7 +719,7 @@ pub(crate) fn tell_you_off(w: &mut World, p: usize, years: &[i32]) {
 pub(crate) fn tell_you_asked(w: &mut World, p: usize, why: &[String]) {
     use crate::world::yours::{self, From, Group, Letter, News, Weight};
     let body = vec![
-        format!("The board has asked what football costs the school. What worries it: {}.", leagues::and_list(why)),
+        format!("The board has asked what football costs the school. What worries it: {}.", crate::text::list(why)),
         "It answers when the season is over. Most schools in our place play on, and a winning season is the best case we can make.".to_string(),
     ];
     let news = News::new(w, format!("job:board:{}", w.year), Group::Job, "The board has football on its table")
@@ -738,7 +738,7 @@ pub(crate) fn tell_you_kept(w: &mut World, p: usize, why: &[String]) {
     if !why.is_empty() {
         body.push(format!(
             "What worried it hasn't gone away: {}. Another summer can bring the question back.",
-            leagues::and_list(why)
+            crate::text::list(why)
         ));
     }
     let news = News::new(w, format!("job:kept:{}", w.year), Group::Job, "The board keeps football")

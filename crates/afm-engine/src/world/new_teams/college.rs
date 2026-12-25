@@ -12,7 +12,7 @@ use crate::rng::Rng;
 use crate::world::World;
 use crate::world::data::{AcademicTier, CollegeRow, Division};
 use crate::world::lower;
-use crate::world::program::{Program, division_scale};
+use crate::world::program::{self, Program, division_scale};
 
 /// New programs a year (NFF, real).
 pub const PER_YEAR: f64 = 6.0;
@@ -23,10 +23,11 @@ pub const PER_YEAR: f64 = 6.0;
 pub const LEVELS: [(Division, f64); 5] =
     [(Division::NAIA, 0.32), (Division::D3, 0.30), (Division::D2, 0.18), (Division::FCS, 0.12), (Division::JUCO, 0.08)];
 
-/// How fast a college's part in who starts falls for each grade point it
-/// asks past its level's ordinary one: football brings students to schools
-/// that look for them, and of the 67 that began or came back in 2005-2026
-/// none asks a B+ (`small_college_moves.csv`; proposed, not confirmed).
+/// How fast the chance that a college's board would have a team at all
+/// falls for each grade point it asks past its level's ordinary one:
+/// football brings students to schools that look for them, and of the 67
+/// that began or came back in 2005-2026 none asks a B+
+/// (`small_college_moves.csv`; proposed, not confirmed).
 pub const PICKY: f64 = 3.0;
 
 /// Seasons from the school's word to its build year and to its first
@@ -122,21 +123,23 @@ pub(crate) fn year(w: &mut World) {
     let n = poisson(&mut rng, PER_YEAR);
     for _ in 0..n {
         let mut level = rng.weighted(&LEVELS);
-        let mut pool: Vec<usize> =
-            (0..w.programs.len()).filter(|&p| free(w, p) && fits(&w.programs[p], level)).collect();
+        // Whose board would have a team: any ordinary college's, seldom one
+        // that picks its students and needs no team to find them (`PICKY`).
+        let willing: Vec<usize> = (0..w.programs.len())
+            .filter(|&p| free(w, p) && rng.chance((-PICKY * lower::choosy(&w.programs[p])).exp()))
+            .collect();
+        let mut pool: Vec<usize> = willing.iter().copied().filter(|&p| fits(&w.programs[p], level)).collect();
         if pool.is_empty() {
             // The level's list has run out: another level's school starts.
-            pool = (0..w.programs.len()).filter(|&p| free(w, p)).collect();
+            pool = willing;
             let Some(&p) = pool.first() else { return };
             level =
                 if matches!(w.programs[p].division, Division::FBS) { Division::FCS } else { w.programs[p].division };
             pool.retain(|&q| fits(&w.programs[q], level));
         }
         // A bigger school has the students and the money to add football
-        // (proposed, not confirmed: weight by enrollment), and one that
-        // picks its students needs no team to find them (`PICKY`).
-        let wants = |p: &Program| (p.enrollment as f64).sqrt() * (-PICKY * lower::choosy(p)).exp();
-        let weights: Vec<(usize, f64)> = pool.iter().map(|&p| (p, wants(&w.programs[p]))).collect();
+        // (proposed, not confirmed: weight by enrollment).
+        let weights: Vec<(usize, f64)> = pool.iter().map(|&p| (p, (w.programs[p].enrollment as f64).sqrt())).collect();
         if weights.is_empty() {
             continue;
         }
@@ -171,16 +174,21 @@ pub fn start(w: &mut World, p: usize, level: Division, build: i32, first: i32) {
         None => {}
     }
     prog.dark.retain(|d| d.0 != i32::MIN || d.1 != i32::MIN);
+    prog.stadium = prog.stadium.min(match level {
+        Division::FBS | Division::FCS => 15_000,
+        _ => 4_000,
+    });
     // With no team it was read as an even one of its old level every year
     // (`staff::update_programs`). Pacific, in Division I-A until 1995,
-    // comes back with an FCS school's name and crowds.
+    // comes back with an FCS school's name and buildings, and with the
+    // crowd those and its stadium draw.
     let step = division_scale(level) / division_scale(prog.division);
     if restart && step < 1.0 {
         for part in [&mut prog.tradition, &mut prog.legacy, &mut prog.recent] {
             *part *= step;
         }
         prog.facilities *= step.sqrt();
-        prog.fans *= step.sqrt();
+        prog.fans = prog.fans.min(program::crowd_drawn(prog));
     }
     prog.division = level;
     prog.conference = "Independent".to_string();
@@ -192,10 +200,6 @@ pub fn start(w: &mut World, p: usize, level: Division, build: i32, first: i32) {
         prog.tradition = 0.0;
         prog.legacy = 0.0;
     }
-    prog.stadium = prog.stadium.min(match level {
-        Division::FBS | Division::FCS => 15_000,
-        _ => 4_000,
-    });
     prog.story.push((year, if restart { "Brought football back".into() } else { "Started football".into() }));
     let name = prog.real_name.clone();
     w.new_teams.programs.push(super::NewProgram { program: p, announced: year, build, first, restart });

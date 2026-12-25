@@ -44,26 +44,31 @@ pub struct Stop {
 }
 
 /// The yearly chance a middle school of each level drops football, before
-/// what its own case makes of it.
+/// what its own case makes of it. With the closings below, a career's
+/// first years see the real 5.5 stops a season (`realign_check`,
+/// `AFM_READS=1`), and later ones more as the students get fewer.
 fn cut_rate(d: Division) -> f64 {
     match d {
         Division::FBS => 0.0,
         Division::FCS => 0.0008,
-        Division::D2 => 0.0037,
-        Division::NAIA => 0.0038,
-        Division::D3 => 0.0020,
-        Division::JUCO => 0.0220,
+        Division::D2 => 0.0063,
+        Division::NAIA => 0.0049,
+        Division::D3 => 0.0026,
+        Division::JUCO => 0.0240,
     }
 }
 
-/// The yearly chance a private college of 1,000 students closes.
-pub const CLOSE: f64 = 0.005;
-/// How fast that falls with its size and with how it picks its students
-/// (`choosy`: a selective college has money and more who want in than
-/// places), and how much losses in students add.
-pub const CLOSE_SIZE: f64 = 2.5;
+/// The yearly chance a private college of 1,000 students closes, and how
+/// fast it falls with size: the best fit to the 17 private colleges with
+/// four-year teams that closed in 2016-2025, 400 to 2,000 students each
+/// (`small_college_moves.json`).
+pub const CLOSE: f64 = 0.0096;
+pub const CLOSE_SIZE: f64 = 2.0;
+/// How fast it falls with how the college picks its students (`choosy`: a
+/// selective one has money and more who want in than places), and how much
+/// losses in students add past the smaller size.
 pub const CLOSE_BAR: f64 = 4.0;
-pub const CLOSE_FALL: f64 = 3.0;
+pub const CLOSE_FALL: f64 = 1.0;
 /// The parts of a cut: its size against its level's middle school, its
 /// students' fall, its results, the crowd at its games against its level's
 /// middle one (the FCS schools that stopped, from La Salle to Hofstra, had
@@ -71,7 +76,7 @@ pub const CLOSE_FALL: f64 = 3.0;
 /// reach, what its school pays for its teams against others its size, a
 /// year alone and a league short of members.
 pub const CUT_SIZE: f64 = 0.4;
-pub const CUT_FALL: f64 = 2.5;
+pub const CUT_FALL: f64 = 1.5;
 pub const CUT_FORM: f64 = 3.0;
 pub const CUT_CROWD: f64 = 1.2;
 pub const CUT_FAR: f64 = 0.8;
@@ -380,11 +385,11 @@ pub(crate) fn farewell(w: &mut World) {
         let text = match &stop {
             Some(s) if s.closes => format!(
                 "{name} closes after this school year, and its football team with it: {}. Its players are free to transfer.",
-                super::leagues::and_list(&s.why)
+                crate::text::list(&s.why)
             ),
             Some(s) => format!(
                 "{name} drops football after this season: {}. Its players are free to transfer.",
-                super::leagues::and_list(&s.why)
+                crate::text::list(&s.why)
             ),
             None => format!("{name} drops football after this season. Its players are free to transfer."),
         };

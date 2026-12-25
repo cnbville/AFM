@@ -656,8 +656,8 @@ fn found(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String], ou
     let list: Vec<String> = group.iter().map(|&p| w.programs[p].real_name.clone()).collect();
     let text = format!(
         "{} schools start a new football league in {what}, the {name}, from next season: {}.",
-        capital(count(group.len())),
-        and_list(&list)
+        crate::text::upper_first(count(group.len())),
+        crate::text::list(&list)
     );
     league_news(w, d, text);
     w.lower.leagues.push(LeagueEvent { division: d, name: name.to_string(), season: next, founded: true });
@@ -685,20 +685,6 @@ pub(crate) fn count(n: usize) -> &'static str {
         .get(n)
         .copied()
         .unwrap_or("many")
-}
-
-fn capital(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str())
-}
-
-/// "A, B and C".
-pub(crate) fn and_list(names: &[String]) -> String {
-    match names {
-        [] => String::new(),
-        [a] => a.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
 }
 
 /// A level as its playoffs are named.

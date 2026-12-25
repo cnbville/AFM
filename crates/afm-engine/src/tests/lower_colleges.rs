@@ -455,7 +455,13 @@ fn colleges_that_look_for_students_start_football() {
     }
     let picky = began.iter().filter(|&&p| strict(&w, p)).count();
     assert!(began.len() > 150 && picky * 40 < began.len(), "{picky} of {}", began.len());
-    assert_eq!(w.programs[find(&w, "Morris Brown")].enrollment, 432);
+    // A file from before the real numbers held 8,000 for each college that
+    // had dropped football.
+    let m = find(&w, "Morris Brown");
+    assert_eq!(w.programs[m].enrollment, 432);
+    w.programs[m].enrollment = 8_000;
+    program::students_after_load(&mut w);
+    assert_eq!(w.programs[m].enrollment, 432);
     // A file from before the bars of colleges without a team gets them.
     let p = find(&w, "Brandeis");
     let new = w.new_teams.programs.iter().any(|n| n.program == p);
