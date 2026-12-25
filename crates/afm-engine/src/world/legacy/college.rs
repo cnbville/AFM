@@ -236,7 +236,7 @@ fn brand_vs(w: &World, p: usize, target: String) -> Option<Brand> {
     let budget = |q: usize| crate::world::finance::college::athletic_budget(w, q).unwrap_or(0.0);
     let top_budget = members.iter().map(|&q| budget(q)).fold(1.0, f64::max).max(budget(p));
     let market = |q: usize| {
-        let pop = w.states[w.programs[q].state].class_share;
+        let pop = crate::world::state_share::of(w.programs[q].state).people;
         (pop * 12.0).sqrt().min(1.0)
     };
     let prog = &w.programs[p];

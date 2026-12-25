@@ -1399,9 +1399,15 @@ pub fn open_places(filled: &[f64; POSITION_COUNT], class: f64, classes: f64) -> 
 /// shares than a high school's (`college_roster`): fewer backs, more
 /// linebackers and safeties. Read against the high schools' shares, every
 /// college staff saw places open at back that its own recruiting had no use
-/// for, and filled them with receivers.
-pub fn college_open(filled: &[f64; POSITION_COUNT], class: f64, classes: f64) -> [f64; POSITION_COUNT] {
-    open_against(filled, class, classes, &Position::ALL.map(college_roster))
+/// for, and filled them with receivers. `squad` is the men this staff wants
+/// by position (`option_staff::squad`).
+pub(crate) fn college_open(
+    filled: &[f64; POSITION_COUNT],
+    class: f64,
+    classes: f64,
+    squad: &[f64; POSITION_COUNT],
+) -> [f64; POSITION_COUNT] {
+    open_against(filled, class, classes, squad)
 }
 
 /// `open_places` against a room's own places by position (`shares` need

@@ -1634,16 +1634,22 @@ pub(crate) fn can_play(w: &World, i: usize, week: usize) -> bool {
 }
 
 /// A school's systems as its head coach would install them: what he knows
-/// best, and at your school what your guidelines ask for (G2).
+/// best of the common ones, and at your school what your guidelines ask
+/// for (G2).
 pub(crate) fn school_install(w: &World, h: usize, yours: bool) -> super::systems::Installed {
-    use super::systems::Installed;
+    use super::systems::{Installed, Kind, SLOTS};
     let coach = w.high_schools[h].coach;
-    let know = coach.map_or([0.5; 11], |c| w.coaches[c].systems.know);
-    let best = |r: std::ops::Range<usize>| {
-        let start = r.start;
-        r.max_by(|&a, &b| know[a].total_cmp(&know[b])).map_or(0, |x| x - start)
+    let know = coach.map_or([0.5; SLOTS], |c| w.coaches[c].systems.know);
+    let best = |kind: Kind| {
+        let v = kind.common().iter().enumerate();
+        v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0)
     };
-    let inst = Installed { off: best(0..5), front: best(5..7), shell: best(7..11), ..Installed::default() };
+    let inst = Installed {
+        off: best(Kind::Offense),
+        front: best(Kind::Front),
+        shell: best(Kind::Shell),
+        ..Installed::default()
+    };
     if !yours {
         return inst;
     }
@@ -1761,14 +1767,14 @@ pub(crate) fn squad_team(
     let inst = stored.unwrap_or_else(|| school_install(w, h, seat));
     let ab = coach.map(|c| *w.coaches[c].ability());
     let aware = players.iter().map(|p| p.a(crate::attributes::Attr::FootballIq)).sum::<f64>() / players.len() as f64;
-    let offense = season::coach_caller(w, oc, inst.off);
+    let offense = season::coach_caller(w, oc, inst.slot(super::systems::Kind::Offense));
     let install = clamp(crate::game::roster::absorb(aware) + 0.01 * (offense.aggressiveness - 10.0), 0.35, 1.0);
     let mut team = GameTeam::new(
         school.name.clone(),
         players,
         crate::game::Staff {
             offense,
-            defense: season::coach_caller(w, dc, 7 + inst.shell),
+            defense: season::coach_caller(w, dc, inst.slot(super::systems::Kind::Shell)),
             game_management: ab.map_or(9.0, |a| a.game_management),
             strictness: ab.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -1783,6 +1789,7 @@ pub(crate) fn squad_team(
             tight: coach.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: coach.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
+            option: Default::default(),
             year: w.year,
             // His eye and what the school's budget buys (proposed, not confirmed).
             // The film room around the typical one (Capital lane C6).

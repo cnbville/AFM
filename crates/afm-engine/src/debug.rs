@@ -1194,6 +1194,14 @@ pub fn lower_years(w: &mut World, years: u32) {
     }
 }
 
+/// One AI trade window opened today, as deadline week's or a Tuesday's in
+/// the season (`trade_check`; trial tooling only).
+pub fn trade_window(w: &mut crate::world::World, deadline: bool) {
+    use crate::world::pro::trades::{self, Window};
+    let d = w.today;
+    trades::trade_window(w, d, if deadline { Window::Deadline } else { Window::Season });
+}
+
 /// A free agent as the market sees him, for the free agency check
 /// (`market_check`): his place on the market's grade scale by the league's
 /// read, what that costs a year as a share of the cap, and why each club

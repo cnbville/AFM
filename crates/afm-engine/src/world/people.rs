@@ -1105,7 +1105,13 @@ pub(crate) fn role_short(p: &Person, place: usize, slots: crate::league::DepthSl
     (expected(self_view(p), bar) - got).max(0.0)
 }
 
-pub(crate) fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::positions::POSITION_COUNT] {
+/// The last starter's level at each spot of a roster, for the places its
+/// offense and defense play there (`Installed::places`).
+pub(crate) fn starter_bars(
+    w: &World,
+    roster: &[usize],
+    places: impl Fn(Position) -> crate::league::DepthSlots,
+) -> [f64; crate::positions::POSITION_COUNT] {
     let mut by: [Vec<f64>; crate::positions::POSITION_COUNT] = Default::default();
     for &i in roster {
         by[w.people[i].player.position.index()].push(w.people[i].player.overall());
@@ -1114,7 +1120,7 @@ pub(crate) fn starter_bars(w: &World, roster: &[usize]) -> [f64; crate::position
     for pos in Position::ALL {
         let v = &mut by[pos.index()];
         v.sort_by(|a, b| b.total_cmp(a));
-        let n = crate::league::depth_slots(pos).starters.max(1);
+        let n = places(pos).starters.max(1);
         bars[pos.index()] = v.get(n - 1).or(v.last()).copied().unwrap_or(0.0);
     }
     bars
@@ -1142,7 +1148,7 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
         if roster.is_empty() {
             continue;
         }
-        let bars = starter_bars(w, &roster);
+        let bars = starter_bars(w, &roster, |pos| w.programs[k].installed.places(pos));
         let last = w.programs[k].seasons.last().map(|s| (s.wins, s.losses));
         let win = last.map_or(0.0, |(a, b)| if a + b == 0 { 0.0 } else { 2.0 * a as f64 / (a + b) as f64 - 1.0 });
         let coach = w.programs[k].head_coach;
@@ -1200,7 +1206,7 @@ pub(crate) fn hs_camp_mood(w: &mut World, schools: &[usize], roles: &[(usize, Pl
             if roster.is_empty() {
                 return out;
             }
-            let bars = starter_bars(world, roster);
+            let bars = starter_bars(world, roster, crate::league::depth_slots);
             let coach = world.high_schools[s].coach;
             let motivation = coach.map_or(10.0, |c| world.coaches[c].ability().motivation);
             let mut colds = std::collections::HashMap::new();
@@ -1344,7 +1350,7 @@ pub(crate) fn pro_mood(w: &mut World) {
         if roster.is_empty() {
             continue;
         }
-        let bars = starter_bars(w, &roster);
+        let bars = starter_bars(w, &roster, crate::league::depth_slots);
         let win = w.nfl_season.as_ref().filter(|s| s.year == year - 1 && t < s.wins.len()).map_or(0.0, |s| {
             let g = s.wins[t] + s.losses[t] + s.ties[t];
             if g == 0 { 0.0 } else { 2.0 * s.wins[t] as f64 / g as f64 - 1.0 }
