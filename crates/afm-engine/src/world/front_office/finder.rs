@@ -226,7 +226,7 @@ fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
         return None;
     }
     let id = market::ideal(w, i, w.today);
-    let mut o = market::make_offer(w, t, i, &id, 40, 0.0, w.year + 1)?;
+    let mut o = market::make_offer(w, t, i, &id, 40, 0.0, market::extension_start(w, i))?;
     o.years = o.years.max(2);
     o.apy = o.apy.min(market::worth(w, t, i).1);
     Some(o)

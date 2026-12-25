@@ -360,6 +360,7 @@ fn the_days_close_keeps_your_place_in_his_race() {
 #[test]
 fn commitments_hold_their_places_against_transfers() {
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let season = w.portal_market.as_ref().unwrap().season;
     let before = recruiting::counted_rosters(&w, season);
     let today = w.today;
@@ -400,8 +401,8 @@ fn commitments_hold_their_places_against_transfers() {
     let (n, cap) = portal::your_room(&w).expect("a window is open");
     assert!(n >= cap, "your commitments fill your roster: {n} of {cap}");
     assert!(!recruiting::portal_race(&w, i).iter().any(|r| r.0 == mine), "no place for him at your school");
-    // Force Sign: your overpay would win him, and the full roster is all
-    // that stands between you. You take him past it, and he signs tonight.
+    // Force Sign: no other school calls him and your overpay would win him,
+    // so the full roster is all that stands between you. You take him past it, and he signs tonight.
     let id = w.people[i].player.id;
     let left = desk::budget(&w, mine).left.max(0.0);
     desk::portal_offer(&mut w, id, Some(left.min(4.0e6)), None).unwrap();
