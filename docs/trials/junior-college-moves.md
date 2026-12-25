@@ -39,6 +39,27 @@ The better he is, the surer his place. Men with both seasons played who moved up
 | September 2027, after | 28% | 46% | 65% | 77% | 90% |
 | September 2028, after | 37% | 56% | 74% | 90% | 96% |
 
+## The same winter on main as merged
+
+Seven other changes landed beside this one, and one of them bears on it: AI staffs recruit on every national channel now (PR 1539), so a staff hears of a junior college man from the coach who has him. The third winter was played again from the same 1 September 2027 with all of them in.
+
+| September 2028 | This change alone | On main as merged |
+|---|---|---|
+| Two years out of high school: left football | 8% | **6%** |
+| Both seasons played: moved up | 51% | **62%** |
+| All who moved up | 2,653 | 3,210 |
+| ... to FBS, FCS | 137, 118 | 154, 108 |
+| ... to Division II | 1,201 | 1,648 |
+| ... to the NAIA | 898 | 998 |
+| ... to Division III | 299 | 302 |
+| Sent up by a program: the middle one, the top tenth, the most | 23, 35, 51 | 27, 39, 53 |
+| Men on a roster who came through a junior college: FBS, FCS | 3.4%, 3.2% | 3.5%, 3.2% |
+| ... Division II, NAIA | 11.4%, 14.2% | 13.5%, 15.1% |
+
+Division II signs 10.2 junior college men a school this way (7.4 without) and 2.1 fewer high schoolers, the NAIA 9.9 (8.9) and 1.5 fewer. The other numbers stay within about one man a school.
+
+3,210 is over the estimate of 2,000 to 2,900, and the men sit in the wrong places. A Division II or NAIA roster holds about 18 former junior college men; the one real count finds 9 and 6 (Pathley, 2026), a floor, since many rosters name no last school. FBS and FCS rosters hold less than half of their real share (8.3% and 8.0% in 2020-21, NCAA). One likely cause for both: a Division I staff gives a junior college man no credit for being ready next fall, so a man who would play there in real life goes to Division II. That is its own item and not changed here.
+
 ## The small colleges' classes
 
 High schoolers with a word given or a letter signed, men a school:
@@ -73,5 +94,5 @@ New men a school on 1 September: 2027 before, 2027 after, 2028 after.
 - **Going back pays.** Of the 795 who had a four-year offer in February 2026 and went back, 83% to 86% held a place by the next February (counted in the earlier run).
 - **Junior colleges sign fewer high schoolers.** More of last fall's men come back, so a program takes 26 new high schoolers by September 2028, where it took 38 before.
 - **Division III takes one mover in nine**, real about one in twenty. Of the 1,776 men who left in the third winter with both seasons played, 317 had only Division III offers and couldn't pay.
-- **Most go to Division II and the NAIA.** Real rosters hold more of them in Division I (39% of former junior college men; 10% to 12% of the movers here). A Division I staff ranks a junior college man like a high school senior, with no credit for being ready next fall. That was so before and is not changed here.
+- **Most go to Division II and the NAIA.** Real rosters hold more of them in Division I (39% of former junior college men; 8% to 12% of the movers here). A Division I staff ranks a junior college man like a high school senior, with no credit for being ready next fall. That was so before and is not changed here.
 - **FBS schools took fewer four-year transfers in the second winter** (17 a school, against 20 before) and more high schoolers. The new rules don't do that: played on from one and the same world on 30 November 2026, the final version and the one before it, whose own run brought 21, sign the same February class (13.4 a school). A year later FBS schools take 22. What made that one season different was not traced.
