@@ -151,8 +151,8 @@ pub(super) struct Side {
 }
 
 /// How many times each game is tried in another week. At 40 the dates hadn't
-/// always settled: over twelve dealings of the 2027 season three schools in
-/// four opened a week late a season, and three in one; at 120 a quarter.
+/// always settled: twelve dealings of the 2027 season left nine schools
+/// opening a week late, three of them in one dealing; at 120 three.
 const TRIES: usize = 120;
 /// The share of the tries while the dates still settle, and how loose
 /// they are at the start (1: the odds as they are).
