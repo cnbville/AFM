@@ -1,0 +1,155 @@
+State titles, 2025-2034 (10 seasons), classes of 0 schools or more (340 classes, 14239 schools):
+  schools with 20 or more: 0
+  schools with 15 or more: 0
+  schools with 10 or more: 0
+  schools with 5 or more: 50
+  longest runs in a row: [8, 6, 6, 5, 5, 5, 5, 4, 4, 4]
+  the most titles (school, state, titles, longest run, name built, name now, prestige now):
+    St. John's                       DC   8   8  0.00 1.00 1.00
+    Eads High                        TN   8   4  0.00 0.66 0.95
+    Florence High                    AL   7   5  0.00 0.58 0.74
+    Hand                             CT   7   3  0.00 1.00 1.00
+    St. Thomas Aquinas               FL   7   4  0.00 1.00 1.00
+    Lithonia North                   GA   7   6  0.00 0.72 1.00
+    Saint Charles High               IL   7   4  0.00 0.72 1.00
+    Brother Martin                   LA   7   6  0.00 0.88 1.00
+    Paradis Christian                LA   7   4  0.00 0.29 0.25
+    Duson High                       LA   7   5  0.00 0.59 0.87
+    Orono                            MN   7   4  0.00 0.96 1.00
+    Broken Arrow                     OK   7   3  0.00 0.96 1.00
+    Ralston Valley                   CO   6   3  0.00 0.92 1.00
+    St. Joseph                       CT   6   2  0.00 0.96 1.00
+    Kahului Christian                HI   6   2  0.00 0.49 0.53
+  the 1% of schools with the biggest names at the build (142) won 6 of 3515 titles (0%)
+  titles won by the build's powerhouses: 0% to 2029, 0% after
+  win share carried, correlation: 1 on 0.17 (127276 pairs); 3 on 0.07 (98852 pairs); 5 on 0.06 (70504 pairs); 10 on NaN (0 pairs);
+  powerhouses: 0 at the build, 0 of them still ones, 222 new ones
+  big names (0.75 or more): 255 now, 0 of them the build's, 255 new ones
+
+Each state's best programs over ten seasons, still its best over ten seasons later:
+High school moves by class (players still on record), per 1,000 in the class:
+class  players  other moves  move-ins  buried out  all moves  per 1,000
+2016         9           4         2           0          4      444.4
+2017        12           2         1           0          2      166.7
+2018        30           9         3           0          9      300.0
+2019        25           6         4           0          6      240.0
+2020        61          24        14           0         24      393.4
+2021        80          18         8           0         18      225.0
+2022        99          20         7           0         20      202.0
+2023       159          47        26           0         47      295.6
+2024       224          44        21           0         44      196.4
+2025       310          58        28           1         59      190.3
+2026       369          79        42           0         79      214.1
+2027       457          84        44           1         85      186.0
+2028       622         129        63           0        129      207.4
+2029       926         157        86           5        162      174.9
+
+Blue chips, classes 2020-2026: 612; at today's powerhouses 55.4%, at the states' real top-five schools 40.0%, their schools' mean prestige 0.691.
+Powerhouses today: 222 of 14239 schools.
+
+The chain, 1984-2034.
+Powerhouses held by a school that didn't start as one, and starters that lost it, every five years:
+  1984: 261 powerhouses, 261 new, 0 starters out
+  1989: 303 powerhouses, 303 new, 0 starters out
+  1994: 283 powerhouses, 283 new, 0 starters out
+  1999: 261 powerhouses, 261 new, 0 starters out
+  2004: 242 powerhouses, 242 new, 0 starters out
+  2009: 241 powerhouses, 241 new, 0 starters out
+  2014: 234 powerhouses, 234 new, 0 starters out
+  2019: 232 powerhouses, 232 new, 0 starters out
+  2024: 227 powerhouses, 227 new, 0 starters out
+  2029: 226 powerhouses, 226 new, 0 starters out
+  2034: 222 powerhouses, 222 new, 0 starters out
+Real top-five schools: 255 ; still powerhouses 177; mean prestige 0.000 at the start, 0.862 now.
+Moved since the start: mean 0.281; 14060 schools up 0.10 or more, 0 down 0.10 or more, of 14239.
+By state (powerhouses at the start / today / new):
+  AL 0/5/5  AK 0/4/4  AZ 0/5/5  AR 0/4/4  CA 0/12/12  CO 0/4/4  CT 0/2/2  DE 0/3/3  DC 0/3/3  
+  FL 0/7/7  GA 0/5/5  HI 0/2/2  ID 0/4/4  IL 0/7/7  IN 0/4/4  IA 0/3/3  KS 0/2/2  KY 0/4/4  LA 0/6/6  
+  ME 0/3/3  MD 0/3/3  MA 0/4/4  MI 0/6/6  MN 0/4/4  MS 0/4/4  MO 0/4/4  MT 0/3/3  NE 0/3/3  NV 0/2/2  
+  NH 0/3/3  NJ 0/6/6  NM 0/3/3  NY 0/6/6  NC 0/5/5  ND 0/4/4  OH 0/6/6  OK 0/3/3  OR 0/3/3  PA 0/6/6  
+  RI 0/2/2  SC 0/5/5  SD 0/3/3  TN 0/5/5  TX 0/10/10  UT 0/3/3  VT 0/4/4  VA 0/6/6  WA 0/4/4  
+  WV 0/3/3  WI 0/5/5  WY 0/5/5  
+Biggest climbers:
+  Thompson (AL): held from 1.00 in 1984 to 1.00: 74 old players in college (16 at power programs) and 17 in the NFL
+  Central (AL): climbed from 0.96 in 1984 to 1.00: 53 old players in college (8 at power programs) and 4 in the NFL
+  West Anchorage (AK): climbed from 0.93 in 1984 to 1.00: 11 old players in college (0 at power programs) and 1 in the NFL
+  Chandler (AZ): climbed from 0.97 in 1984 to 1.00: 70 old players in college (17 at power programs) and 6 in the NFL
+  Liberty (AZ): climbed from 0.93 in 1984 to 1.00: 43 old players in college (13 at power programs) and 5 in the NFL
+  Centennial (AZ): climbed from 0.84 in 1984 to 1.00: 57 old players in college (13 at power programs) and 10 in the NFL
+  Shiloh Christian (AR): held from 1.00 in 1984 to 1.00: 46 old players in college (7 at power programs) and 2 in the NFL
+  Little Rock Christian Academy (AR): climbed from 0.83 in 1984 to 1.00: 44 old players in college (6 at power programs) and 3 in the NFL
+  St. John Bosco (CA): held from 1.00 in 1984 to 1.00: 53 old players in college (15 at power programs) and 13 in the NFL
+  Sierra Canyon (CA): climbed from 0.96 in 1984 to 1.00: 52 old players in college (11 at power programs) and 6 in the NFL
+Biggest fallers:
+  Lincoln (Rigby) (ID): held from 0.17 in 1984 to 0.17: 0 old players in college (0 at power programs) and 0 in the NFL
+  Kindred North (ND): held from 0.13 in 1984 to 0.13: 4 old players in college (0 at power programs) and 0 in the NFL
+  Nampa East (ID): held from 0.17 in 1984 to 0.17: 0 old players in college (0 at power programs) and 0 in the NFL
+  Washington (Nampa) (ID): held from 0.15 in 1984 to 0.15: 0 old players in college (0 at power programs) and 0 in the NFL
+  Edison (Fort Worth) (TX): held from 0.20 in 1984 to 0.20: 0 old players in college (0 at power programs) and 0 in the NFL
+  King (El Paso) (TX): held from 0.20 in 1984 to 0.20: 0 old players in college (0 at power programs) and 0 in the NFL
+  Frisco South (TX): held from 0.20 in 1984 to 0.20: 0 old players in college (0 at power programs) and 0 in the NFL
+  Lamar (San Antonio) (TX): held from 0.20 in 1984 to 0.20: 0 old players in college (0 at power programs) and 0 in the NFL
+  Idaho Falls South (ID): held from 0.15 in 1984 to 0.15: 1 old players in college (0 at power programs) and 0 in the NFL
+  Washington (Idaho Falls) (ID): held from 0.14 in 1984 to 0.14: 0 old players in college (0 at power programs) and 0 in the NFL
+Old players' score against prestige today: correlation 0.66; mean score 2.29; top-decile schools' share of the score 45%.
+Chain store: 718725 yearly entries (5.7 MB).
+=== AFM_MIN_CLASS=20
+State titles, 2025-2034 (10 seasons), classes of 20 schools or more (251 classes, 13055 schools):
+  schools with 20 or more: 0
+  schools with 15 or more: 0
+  schools with 10 or more: 0
+  schools with 5 or more: 38
+  longest runs in a row: [6, 6, 5, 5, 4, 4, 4, 4, 4, 4]
+  the most titles (school, state, titles, longest run, name built, name now, prestige now):
+    Eads High                        TN   8   4  0.00 0.66 0.95
+    Florence High                    AL   7   5  0.00 0.58 0.74
+    Hand                             CT   7   3  0.00 1.00 1.00
+    St. Thomas Aquinas               FL   7   4  0.00 1.00 1.00
+    Lithonia North                   GA   7   6  0.00 0.72 1.00
+    Saint Charles High               IL   7   4  0.00 0.72 1.00
+    Brother Martin                   LA   7   6  0.00 0.88 1.00
+    Paradis Christian                LA   7   4  0.00 0.29 0.25
+    Duson High                       LA   7   5  0.00 0.59 0.87
+    Orono                            MN   7   4  0.00 0.96 1.00
+    Broken Arrow                     OK   7   3  0.00 0.96 1.00
+    Ralston Valley                   CO   6   3  0.00 0.92 1.00
+    St. Joseph                       CT   6   2  0.00 0.96 1.00
+    Kahului Christian                HI   6   2  0.00 0.49 0.53
+    Lawrence North                   IN   6   3  0.00 0.96 1.00
+  the 1% of schools with the biggest names at the build (142) won 4 of 2616 titles (0%)
+  titles won by the build's powerhouses: 0% to 2029, 0% after
+  win share carried, correlation: 1 on 0.17 (116756 pairs); 3 on 0.07 (90693 pairs); 5 on 0.05 (64693 pairs); 10 on NaN (0 pairs);
+  powerhouses: 0 at the build, 0 of them still ones, 163 new ones
+  big names (0.75 or more): 165 now, 0 of them the build's, 165 new ones
+
+Each state's best programs over ten seasons, still its best over ten seasons later:
+=== AFM_MIN_CLASS=40
+State titles, 2025-2034 (10 seasons), classes of 40 schools or more (155 classes, 10183 schools):
+  schools with 20 or more: 0
+  schools with 15 or more: 0
+  schools with 10 or more: 0
+  schools with 5 or more: 24
+  longest runs in a row: [6, 6, 5, 5, 4, 4, 4, 4, 4, 4]
+  the most titles (school, state, titles, longest run, name built, name now, prestige now):
+    Eads High                        TN   8   4  0.00 0.66 0.95
+    Florence High                    AL   7   5  0.00 0.58 0.74
+    St. Thomas Aquinas               FL   7   4  0.00 1.00 1.00
+    Lithonia North                   GA   7   6  0.00 0.72 1.00
+    Saint Charles High               IL   7   4  0.00 0.72 1.00
+    Brother Martin                   LA   7   6  0.00 0.88 1.00
+    Paradis Christian                LA   7   4  0.00 0.29 0.25
+    Duson High                       LA   7   5  0.00 0.59 0.87
+    Orono                            MN   7   4  0.00 0.96 1.00
+    Lawrence North                   IN   6   3  0.00 0.96 1.00
+    Dowling Catholic                 IA   6   3  0.00 1.00 1.00
+    Raleigh North                    NC   6   4  0.00 0.55 0.85
+    Wilson (Cleveland)               OH   6   3  0.00 0.65 0.95
+    Lincoln (York)                   PA   6   2  0.00 0.56 0.86
+    Liberty                          AZ   5   2  0.00 0.92 1.00
+  the 1% of schools with the biggest names at the build (142) won 2 of 1648 titles (0%)
+  titles won by the build's powerhouses: 0% to 2029, 0% after
+  win share carried, correlation: 1 on 0.16 (90977 pairs); 3 on 0.06 (70653 pairs); 5 on 0.05 (50386 pairs); 10 on NaN (0 pairs);
+  powerhouses: 0 at the build, 0 of them still ones, 114 new ones
+  big names (0.75 or more): 96 now, 0 of them the build's, 96 new ones
+
+Each state's best programs over ten seasons, still its best over ten seasons later:
