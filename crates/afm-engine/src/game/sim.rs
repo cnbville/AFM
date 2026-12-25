@@ -336,6 +336,15 @@ pub struct Agent {
     /// he runs to it, where a man watching his receiver has to find it late.
     #[serde(default)]
     pub saw_throw: bool,
+    /// How far off he reads where the ball in the air will come down, as it
+    /// leaves the passer's hand (`scrimmage::judged`).
+    #[serde(default)]
+    pub misjudge: V2,
+    /// Whether he ran with the receiver as the ball was thrown to him
+    /// (`scrimmage::on_his_hip`), so he looks back for it when the receiver
+    /// does.
+    #[serde(default)]
+    pub in_phase: bool,
     /// A rusher on a stunt waits until this time before he loops; a press
     /// corner beaten clean at the line is off balance until it once his man
     /// is off his release (`scrimmage::jam_at_line`).
@@ -480,6 +489,8 @@ impl Agent {
             top: 0.0,
             smell: false,
             saw_throw: false,
+            misjudge: V2::default(),
+            in_phase: false,
             hold_until: 0.0,
             fit: 0,
             gap_y: 0.0,
@@ -569,6 +580,8 @@ impl Agent {
             top: self.top,
             smell: self.smell,
             saw_throw: self.saw_throw,
+            misjudge: self.misjudge,
+            in_phase: self.in_phase,
             hold_until: self.hold_until,
             fit: self.fit,
             gap_y: self.gap_y,
@@ -1523,6 +1536,11 @@ pub struct Notes {
     /// running from it.
     #[serde(skip)]
     pub manned: Vec<u32>,
+    /// Every defender who went after a thrown ball on his own read of where
+    /// it comes down (`scrimmage::judged`), on plays that keep frames only
+    /// (film tapes): the tape shows how he tracks the ball from it.
+    #[serde(skip)]
+    pub tracked: Vec<u32>,
     /// Every pass blocker with each rush move his block was weighed
     /// against (`block_base`), on plays that keep frames only (film tapes):
     /// every move for the man a rusher picked his move against

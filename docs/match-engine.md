@@ -7059,6 +7059,70 @@ Sizes proposed, not confirmed. The raw read-outs and the scripts are in the proj
 
 Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-drives/`.
 
+## Who gets a hand on a thrown ball, and who holds it (the catch point, 2026-12-25)
+
+Piece 21 of the last college pass. A defensive back's hands paid almost nothing, safeties made a quarter of the picks (real two fifths), linebackers and safeties broke up balls that went over their heads, and a ball with the receiver on it was picked more than twice as often as in real play. Every size is proposed, not confirmed.
+
+**How it was read.** `match_check` with `AFM_PICKS=1`: the test league (NFL 1,800 games on seeds 1 and 2, FBS and high school 700 on seed 1) and world 659's NFL clubs in October 2025 (800). Before is main d10054bc, with the deep ball's arc and the NFL drives lane. The real side is every targeted NFL throw of 2022-25: who picked it, who knocked it down, how far it flew, and who had the receiver on him (`data/real-world/catch_point.json`, from `scripts/catch_point.py`; nflverse's play by play and participation, FTN's charting). College picks are cfbfastR's. FTN's contested ball isn't the engine's "under a yard of separation": a pick by a man a step in front of the receiver counts there and not in FTN. So who had the receiver on him is read on the balls a defender touched, at the share of them FTN charts as contested (46%).
+
+**The causes:**
+
+- **His hands hardly entered a pick.** A pick was a roll of its own ahead of the breakup's, by the square of how close the ball came, and his hands moved it by a tenth. So good hands and bad ones picked off nearly as many.
+- **Nobody had to see the ball.** Every defender who had read the throw ran to the exact spot where the ball would come down, at once, whether it came at him or over his head, and could play it there with his back to it. A ball in the lane stayed at chest height all the way. So linebackers broke up and picked balls that fly over real ones.
+- **Every position was read about its own typical man.** The typical linebacker's hands counted as much as the typical corner's.
+- **A boy lost the skills of a spot he won't play, with no end to it.** When a player is made, the skills only a rival spot uses give way until his own spot is his best one. Each lost the same points, and hands are 1% of a corner's overall and none of a safety's. So one point of overall too many cost a safety 30 points of Catching: 89% of a world's FBS safeties and 54% of its NFL ones had hands of 1 to 12.
+
+**What's built** (`game/scrimmage.rs`, `game/roster_fit.rs`, `athlete.rs`):
+
+- **Two questions on every ball, in order: does he touch it, and does he hold it?** He touches it by how close he is, his reach and coverage, whether the ball is in his eyes and for how long (`timed`, `SEEN_BY`), and more often with the receiver off him (`TOUCH`, `TOUCH_ALONE`). What he touches and doesn't hold is a breakup.
+- **He holds it by his hands, his eyes and the man on him** (`holds`). The typical back holds 46% of the balls he has had in his eyes for a second with nobody on him, and 4% with the receiver fighting him for it (`HOLD`, `HOLD_FIGHT`). 10 points of Catching are 1.28 times the odds (`HOLD_HANDS`), as wide as real backs differ over careers once luck is out.
+- **He judges where the ball comes down** (`judged`, `judge_miss`). His first read of the spot is off by its flight, less with Ball Tracking, less on the hip of the man it is thrown to, and it closes as the ball comes. A ball over his head costs a man who faces the passer up to 0.35 s to turn his hips (`turn_back`, `TURN_BACK`).
+- **He plays the ball only when he sees it** (`eyes_on`, `find_ball`, `in_view`). A man who turned and ran has to find it over his shoulder. A man defender who has lost his receiver takes longest, a deep zone man hardly any time (`FIND_BALL`, `FIND_BEHIND`, `FIND_DEEP`).
+- **A ball in the lane flies at its real height** (`LANE_TOUCH`, `LANE_REACH`): out of the hand at 80 inches, on the arc its time in the air makes. A bat at the line reads the arc too (`BAT_ARC`, `BAT_FALL`).
+- **One scale for everybody in coverage**: the typical starting corner and safety of his own league (`typical_back`), and the receiver's fight about his league's typical man (`typical_target`).
+- **A skill gives way by how much the rival spot asks of it** (`best_spot`, `SPOT_CUT`), so a skill a spot barely reads barely gives way. Players already in a save get theirs back when it loads (`skills_after_load`, `FRAME_REV` 3).
+- **The tape shows it**: Ball Tracking on every ball a defender went after (`PlayRecord::tracked`), Catching where he got a hand on one, Contested Catch with the receiver on him.
+
+| | NFL before | after | real | World's NFL clubs before | after | FBS before | after | real | High school before | after |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Picked, of targeted throws | 2.32% | 2.20% | 2.33% | 2.59% | 2.31% | 2.72% | 2.70% | 2.59% | 2.24% | 2.17% |
+| Caught | 68.4% | 68.2% | 68.1% | 67.4% | 67.6% | 63.1% | 62.5% |  | 65.7% | 61.6% |
+| Broken up | 12.7% | 10.1% | 10.7% | 12.7% | 10.3% | 11.6% | 11.0% |  | 8.7% | 10.7% |
+| Picks by linebackers | 24.4% | 15.9% | 15% | 24.8% | 13.7% | 27.4% | 21.5% |  | 23.2% | 15.1% |
+| by corners | 44.8% | 43.5% | 37% | 41.0% | 50.7% | 37.1% | 36.3% |  | 34.8% | 37.3% |
+| by safeties | 24.1% | 35.5% | 41% | 26.6% | 31.7% | 29.3% | 40.3% |  | 22.3% | 32.5% |
+| Breakups a 100 throws: line | 3.10 | 1.79 | 2.15 | 2.82 | 1.62 | 2.53 | 1.27 |  | 1.19 | 0.81 |
+| linebackers | 2.85 | 1.66 | 1.52 | 3.07 | 2.01 | 3.15 | 2.50 |  | 1.74 | 1.97 |
+| corners | 3.68 | 4.27 | 4.79 | 3.85 | 3.58 | 3.22 | 3.91 |  | 2.67 | 3.73 |
+| safeties | 3.03 | 2.35 | 2.28 | 2.98 | 3.14 | 2.70 | 3.30 |  | 1.59 | 2.91 |
+| Broken up, 10-19 yards in the air | 19.3% | 12.6% | 13.6% | 18.1% | 13.7% | 16.9% | 14.2% |  | 12.6% | 15.6% |
+| 20-29 yards | 23.4% | 17.3% | 15.8% | 23.0% | 19.1% | 18.6% | 16.7% |  | 12.7% | 14.7% |
+| Holds what he touches, the receiver on him: corners | 10.3% | 5.1% | 4.2% |  |  |  |  |  |  |  |
+| safeties | 6.9% | 6.7% | 10.3% |  |  |  |  |  |  |  |
+| alone with the ball: corners | 31.8% | 29.4% | 27.9% |  |  |  |  |  |  |  |
+| safeties | 19.7% | 35.3% | 43.1% |  |  |  |  |  |  |  |
+| Points a team game | 23.4 | 25.1 | 22.5 | 25.0 | 25.5 | 26.2 | 27.1 | 27.0 | 22.3 | 22.1 |
+
+- **What his hands are worth.** The same 3,000 NFL games, once with one team's corners and safeties 20 points better at Catching and once 20 worse: they get a hand on 3.2 balls a game either way and hold 28% of them against 17%, so 0.89 picks a game against 0.53, and 0.76 ± 0.15 points a game. The value tables of 2026-12-22 paid the same 40 points 0.11 ± 0.06. Corners' and safeties' hands share it about evenly. The same 40 points of Ball Tracking get them to 31% more balls (3.47 a game against 2.65) and are worth 1.25 ± 0.29 (0.35 ± 0.07 in the tables). All four hands ratings at once (Catching, Ball Tracking, Jumping, Contested Catch) make it 1.03 picks a game against 0.36 and 2.9 breakups against 1.8, worth 3.14 ± 0.25 points a game (1.30 ± 0.13 in the tables).
+- **Read like the real number** (`value_real.py`: how far apart starters truly are, luck taken out, a target thrown at them; 6,800 games of the NFL test league, 425 a man). A step in picks is worth 0.24 points a game for a corner (real 0.13) and 0.17 for a safety (0.23). What a corner holds of the balls he touches differs by 5.0 points a step (real 4.8), a safety by 6.2 (8.1).
+- Throws of 20 to 29 yards in the NFL are completed 38.6% of the time (41.6% before, real 41.5%) and 30 or more 31.8% (35.6%, real 30.3%).
+- Joined with "Who ends the runs and the catches" (below), the same games give NFL 24.0 points a team game, world 659's clubs 24.0, FBS 26.8 and high school 22.1, with the picks and breakups within noise of the table.
+
+**What the new men bring.** With the new catch point and the old player maker NFL points go from 23.4 to 23.9. The other 1.2 come from the quarterbacks a world now makes. More athletic boys who can throw stay at quarterback, since the skills his legs' other spots use no longer give way without end: a new class's quarterbacks run the forty in 4.86 (real 4.82, 4.96 before). They are sacked 2.03 times a team game (2.32 before, real 2.41) and scramble 0.94 times (0.79).
+
+**Left:**
+
+- Pressure becomes a sack too seldom, and the faster quarterbacks show it more (above).
+- Skills no spot in his path uses, Composure among them, stop growing (`development::unrelated`).
+- Corners are too far from balls of 30 yards and more, and man coverage is completed 66% of the time (real 61%).
+- Corners differ too much in breakups: 7.4 points of the balls thrown at them a step (real 1.9). Not traced.
+- High school quarterbacks throw picks on 2.2% of their throws (real about 4%).
+- Linebackers are the nearest man on 35% of throws (real 27%), so theirs are the breakups still over real at FBS.
+- The line gets a hand on 4 of 100 throws behind the line of scrimmage (real 6): it seldom bats a screen.
+- Passers never lift a ball over a linebacker underneath the route; they take the next man.
+
+The play values and the fitted models are not measured again: the college pass measures them once, after its last engine piece. Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/db-hands/`.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.

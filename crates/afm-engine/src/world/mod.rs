@@ -1106,7 +1106,7 @@ pub struct World {
     /// date when it loads.
     #[serde(default)]
     pub(crate) mix_rev: u8,
-    /// The version of everyone's frame ([`FRAME_REV`]): a file from when
+    /// The version of how everyone was made ([`FRAME_REV`]): a file from when
     /// talent at 14 set a boy's pounds reads 0 and takes the talent out of
     /// each frame when it loads.
     #[serde(default)]
@@ -2867,11 +2867,12 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
 /// count of programs (1) takes the real shares (`World::after_load`).
 pub(crate) const MIX_REV: u8 = 2;
 
-/// The version of everyone's frame: a file saved when talent at 14 set a
-/// boy's pounds (0) or his inches (1) takes the talent out of each frame
+/// The version of how everyone was made: a file saved when talent at 14 set
+/// a boy's pounds (0) or his inches (1) takes the talent out of each frame
 /// when it loads (`World::after_load`, `athlete::frame_after_load`,
-/// `frame_height_after_load`).
-pub(crate) const FRAME_REV: u8 = 2;
+/// `frame_height_after_load`), and one from when he lost the skills his spot
+/// doesn't use (2) gives them back (`athlete::skills_after_load`).
+pub(crate) const FRAME_REV: u8 = 3;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of

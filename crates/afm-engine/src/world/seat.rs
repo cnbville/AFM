@@ -2125,13 +2125,18 @@ impl World {
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he
         // weighs today and how tall he is stay.
+        // A file from when a boy lost the skills his spot doesn't use: each
+        // man gets his own back, so a safety has hands.
         if self.frame_rev < super::FRAME_REV {
-            let pounds = self.frame_rev < 1;
+            let (pounds, inches) = (self.frame_rev < 1, self.frame_rev < 2);
             for p in self.people.iter_mut() {
                 if pounds {
                     crate::athlete::frame_after_load(&mut p.player);
                 }
-                crate::athlete::frame_height_after_load(&mut p.player);
+                if inches {
+                    crate::athlete::frame_height_after_load(&mut p.player);
+                }
+                crate::athlete::skills_after_load(&mut p.player);
             }
             self.frame_rev = super::FRAME_REV;
         }
