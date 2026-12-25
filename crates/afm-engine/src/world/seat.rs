@@ -2091,12 +2091,20 @@ impl World {
         // A file from before minor bug 246 recruits with the new footprints
         // and grows its next classes from the states' new talent from the
         // day it loads.
-        if self.mix_rev < super::MIX_REV {
+        if self.mix_rev < 1 {
             let (overflow, year) = (self.overflow, self.year);
             for p in self.programs.iter_mut() {
                 super::program::rebuild_footprint(p, &overflow, year);
             }
             super::refit_cultures(&mut self.states);
+        }
+        // A file from when each state's boys followed its count of programs
+        // draws its next classes by the boys who really play there. The boys
+        // already in school stay where they are.
+        if self.mix_rev < super::MIX_REV {
+            for (info, real) in self.states.iter_mut().zip(super::state_share::all()) {
+                info.class_share = real.boys;
+            }
             self.mix_rev = super::MIX_REV;
         }
         super::program::admissions_after_load(self);
