@@ -306,7 +306,9 @@ fn left(w: &World, team: Team, i: usize) -> bool {
 /// What became of a captain who left, in words after his name.
 fn left_why(w: &World, i: usize) -> String {
     let p = &w.people[i];
-    if p.stage == Stage::Done {
+    if p.stage == Stage::Done && crate::world::career_end::ended(w, p.player.id).is_some() {
+        "had his career ended by an injury".into()
+    } else if p.stage == Stage::Done {
         "left football".into()
     } else if let Some(c) = p.pro.as_ref() {
         match c.team {

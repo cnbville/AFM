@@ -1222,20 +1222,32 @@ fn month(w: &mut World, prog: usize, d: Date) {
         }
     }
     warn.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut memo: Vec<(Who, String, String)> = Vec::new();
     for (_, who, holder, text) in warn.into_iter().take(WARN_MAX) {
         let lv = level(w, prog, who);
         if let Some(m) = w.ground.get_mut(who, holder) {
             m.warned = lv as u8 + 1;
         }
-        let place = people::school(w, who).map_or_else(|| people::name(w, who), |h| w.high_schools[h].town.clone());
         // Behind the lock the road is your staff's: a line in Monday's memo.
         if super::staff_only(w, d) {
             post_routine(w, d, text);
             continue;
         }
-        let subject = format!("{place} is slipping");
-        post(w, who, d, Head::Memo, subject, vec![text], 1);
+        let place = people::school(w, who).map_or_else(|| people::name(w, who), |h| w.high_schools[h].town.clone());
+        memo.push((who, place, text));
     }
+    // The month's warnings are one memo, however many places slip.
+    let Some((who, place, _)) = memo.first() else { return };
+    let (who, n) = (*who, memo.len());
+    let subject = if n == 1 { format!("{place} is slipping") } else { format!("{n} places are slipping") };
+    let mut body: Vec<String> = Vec::new();
+    if n > 1 {
+        body.push(
+            "Coach, these are the places we're about to lose ground in, the ones with the most talent first.".into(),
+        );
+    }
+    body.extend(memo.into_iter().map(|x| x.2));
+    post(w, who, d, Head::Memo, subject, body, 1);
 }
 
 /// "Columbus is slipping: no visit since March, Georgia was there twice.
