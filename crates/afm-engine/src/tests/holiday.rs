@@ -103,7 +103,7 @@ fn the_nfl_rounds_follow_your_place_in_the_field() {
     let y = w.season_dates(w.season_of(w.today));
     let until = y.super_bowl.add(1);
     let n = w.nfl.len();
-    w.nfl_season = Some(crate::world::nfl_year::new_season(&mut w));
+    w.nfl_season = Some(crate::world::nfl_year::new_season(&w));
     let s = w.nfl_season.as_mut().unwrap();
     assert_eq!(s.year, y.season, "this season's");
     s.booked = false;
