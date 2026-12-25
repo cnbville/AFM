@@ -101,6 +101,16 @@ pub fn news(w: &World, p: usize) -> Option<News> {
             "Practice time until then is yours to plan. Enjoy the week.".into(),
         ];
         (from, weight) = (From::Boss, Weight::Stop);
+    } else if let Some((_, last)) = w.programs[p].waiting.filter(|x| (x.0..=x.1).contains(&cs.year)) {
+        line = "Selection day: we are still in our move between levels".into();
+        body = vec![
+            format!(
+                "A school that changes level plays its first seasons there without a postseason. Ours is open to us from {}.",
+                last + 1
+            ),
+            "Our season is over. The staff turns to next year's roster and recruiting.".into(),
+        ];
+        (from, weight) = (From::Boss, Weight::Letter);
     } else if cs.banned.get(p).copied().unwrap_or(false) {
         line = "Selection day: a postseason ban stands".into();
         body = vec![

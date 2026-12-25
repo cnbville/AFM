@@ -97,6 +97,15 @@ pub struct PlayRecord {
     pub duration: f64,
     /// Special teams.
     pub kicker: Option<u32>,
+    /// Who snapped a punt, a field goal or a try and who held the place
+    /// kick, whatever they are listed at: a team without a long snapper on
+    /// its roster (most high schools) has a lineman do it (`Side::snapper`,
+    /// `Side::holder`). Never written: only film reads them, and it plays
+    /// the game again (`film::tape`).
+    #[serde(skip)]
+    pub snapper: Option<u32>,
+    #[serde(skip)]
+    pub holder: Option<u32>,
     pub returner: Option<u32>,
     pub kick_distance: f64,
     pub return_yards: f64,
@@ -163,6 +172,11 @@ pub struct PlayRecord {
     /// frames only; never written (`film::tape`, `Notes::fought`).
     #[serde(skip)]
     pub fought: Vec<u32>,
+    /// The blockers whose Discipline the play read as they were first
+    /// beaten, on plays that keep frames only; never written (`film::tape`,
+    /// `Notes::beaten`).
+    #[serde(skip)]
+    pub beaten: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -409,6 +423,8 @@ impl PlayRecord {
             nullified: false,
             duration: 0.0,
             kicker: None,
+            snapper: None,
+            holder: None,
             returner: None,
             kick_distance: 0.0,
             return_yards: 0.0,
@@ -433,6 +449,7 @@ impl PlayRecord {
             doubled: Vec::new(),
             motor: Vec::new(),
             fought: Vec::new(),
+            beaten: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),

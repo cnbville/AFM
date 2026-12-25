@@ -43,9 +43,15 @@ pub const JUNIOR_MOVE: f64 = 0.5;
 /// A school too small to split.
 const MIN_PARENT: u32 = 1200;
 
+/// A state's yearly change in school-age people, as a share: under zero
+/// where they shrink.
+pub fn young_change(s: usize) -> f64 {
+    (GROWTH.get(s).copied().unwrap_or(0.0) - YOUNG_GAP) / 1000.0
+}
+
 /// A state's yearly school-age growth, as a share (0 where it shrinks).
 pub fn young_growth(s: usize) -> f64 {
-    ((GROWTH.get(s).copied().unwrap_or(0.0) - YOUNG_GAP) / 1000.0).max(0.0)
+    young_change(s).max(0.0)
 }
 
 /// The year's new schools, state by state: a Poisson draw on the state's
