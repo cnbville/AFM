@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::views::date_text;
 use crate::{Game, Reply};
 
+pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
@@ -868,6 +869,7 @@ fn agenda(w: &World) -> Value {
         "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
+        "waitingOn": holds::waiting(w),
         "recent": recent,
         "goals": goals,
         "promises": promises,
@@ -900,34 +902,46 @@ fn ledger(w: &World) -> (Vec<Value>, Vec<Value>) {
     (open.into_iter().map(|x| x.3).collect(), closed.into_iter().map(|x| x.2).collect())
 }
 
-/// The plans you told your players here (`folk::plans`), one man's or all,
+/// The plans you told your people here (`folk::plans`), one man's or all,
 /// newest first: what he counts on, your words, and where it stands or how
-/// it ended. A plan about something nobody can hold you to shows only on
-/// his own page, as what you told him.
+/// it ended. One you told a room is one row for all who count on it, and a
+/// recruit's waits until he is on your team. A plan about something nobody
+/// can hold you to shows only on his own page, as what you told him.
 fn plans(w: &World, him: Option<u32>) -> Vec<Value> {
-    use folk::plans::End;
+    use folk::plans::{End, Plan};
     let here = Team::seat(w);
-    let shown = |x: &&folk::plans::Plan| {
+    let shown = |x: &&Plan| {
         Some(x.team) == here
-            && him.map_or(x.what.is_some(), |id| x.to == id)
+            && him.map_or(x.what.is_some() || x.heard.is_some(), |id| x.to == id)
             && !matches!(x.end, Some((End::Closed, _)))
     };
-    w.folk
-        .plans
-        .iter()
-        .rev()
-        .filter(shown)
-        .map(|x| {
+    let mut rows: Vec<(&Plan, usize)> = Vec::new();
+    for x in w.folk.plans.iter().rev().filter(shown) {
+        let same =
+            |y: &&mut (&Plan, usize)| him.is_none() && x.room && y.0.room && y.0.day == x.day && y.0.words == x.words;
+        match rows.iter_mut().find(same) {
+            Some(r) => r.1 += 1,
+            None => rows.push((x, 1)),
+        }
+    }
+    rows.into_iter()
+        .map(|(x, men)| {
             let (key, name) = match (x.end.map(|e| e.0), folk::plans::state(w, x)) {
                 (Some(End::Done), _) => ("kept", "Happened"),
                 (Some(End::Changed), _) => ("closed", "You changed it"),
                 (Some(_), _) => ("broken", "Didn't happen"),
                 (None, Some(s)) => (s.key(), s.name()),
+                (None, None) if x.heard.is_some() => ("closed", "Once he's here"),
                 (None, None) => ("closed", "Told him"),
             };
-            let i = folk::person(w, x.to);
+            let who = match (men, x.coach) {
+                (2.., _) => Some(format!("{men} of your men")),
+                (_, Some(c)) => Some(folk::coach_link(w, c)),
+                _ => folk::person(w, x.to).map(|i| folk::player_link(w, i)),
+            };
             json!({
-                "who": i.map(|i| folk::player_link(w, i)),
+                "who": who,
+                "men": men,
                 "what": x.what.as_deref().map(folk::plans::about),
                 "words": folk::plain(&x.words),
                 "made": date_text(x.day),
@@ -1147,6 +1161,8 @@ fn player(w: &World, id: u32) -> Reply {
         "plans": plans(w, Some(id)),
         // Your staff's sense of what's on his mind, only for your own players
         // (what your position coach would tell you).
+        // What he holds, and what he has asked for or remembers.
+        "stand": if mine { holds::player(w, id) } else { Value::Null },
         "staffSays": if mine { Some(upper_first(&worry)) } else { None },
         "ear": ear,
         // His bonds with his coaches (coach and player bonds): yours with
@@ -1377,6 +1393,7 @@ fn boss_page(w: &World) -> Value {
                 "trust": { "value": over.trust, "words": over.words },
             },
             "controls": w.your_controls(),
+            "deal": crate::lane_frontoffice::your_deal::door_json(w),
         });
     };
     let t = over.trust;
@@ -1453,6 +1470,8 @@ fn boss_page(w: &World) -> Value {
         "meetings": meetings,
         "others": others,
         "canRequest": can,
+        "stand": holds::you(w),
+        "deal": crate::lane_frontoffice::your_deal::door_json(w),
     })
 }
 
@@ -1738,12 +1757,19 @@ fn plan_move(w: &World, c: usize) -> Value {
 
 /// Why no staff could hire coach `c` today, if none could.
 fn no_hire(w: &World, c: usize) -> Option<String> {
+    use afm_engine::world::staff::teachers;
     let co = w.coaches.get(c)?;
     if co.retired {
+        if let Some(now) = teachers::now(co) {
+            return Some(format!("He is done coaching. {now}."));
+        }
         return Some("He has retired from coaching.".into());
     }
     if co.age > 70 {
         return Some("He's past 70 and isn't looking for a new job.".into());
+    }
+    if teachers::teaching(w, c) {
+        return Some("He gave up coaching to teach and isn't ready to come back.".into());
     }
     let y = co.show_cause.filter(|&y| y >= w.year)?;
     Some(format!("He has a show-cause penalty through {y}."))

@@ -233,6 +233,29 @@ pub fn typical_passers(level: Level, league: Option<&LeagueMen>, a: Attr) -> f64
     typical(level, Position::QB, a) + typical_passer(level, league, a) - typical_starter(level, Position::QB, a)
 }
 
+/// The typical starting corner's or safety's rating in `a`, the two spots
+/// together, in the league a passer throws in (his level's without one): what
+/// every defender at a thrown ball is read about, whoever he is, so the man
+/// better at the job plays it better. Read about his own position's typical
+/// starter, a linebacker found the ball over his shoulder sooner than a
+/// safety and judged its flight better, and touched twice his real share.
+pub fn typical_back(level: Level, league: Option<&LeagueMen>, a: Attr) -> f64 {
+    let f = a.index() as u8;
+    [Slot::Cb1, Slot::Cb2, Slot::Fs, Slot::Ss].iter().map(|&s| reference_in(level, league, s, f)).sum::<f64>() / 4.0
+}
+
+/// The typical starting receiver's rating in `a` at a position in the
+/// league a passer throws in (his level's without one).
+pub fn typical_target(level: Level, league: Option<&LeagueMen>, pos: Position, a: Attr) -> f64 {
+    let slot = match pos {
+        Position::WR => &[Slot::Wr1, Slot::Wr2, Slot::Wr3][..],
+        Position::TE => &[Slot::Te1],
+        Position::RB => &[Slot::Rb],
+        _ => return super::synthetic::typical_starter(level, pos, a),
+    };
+    slot.iter().map(|&s| reference_in(level, league, s, a.index() as u8)).sum::<f64>() / slot.len() as f64
+}
+
 /// One slot's row in `LeagueMen`: his ratings in `Attr::ALL` order, then
 /// his weight.
 const ROW: usize = crate::attributes::ATTRIBUTE_COUNT + 1;
@@ -711,6 +734,35 @@ pub fn depth_men(team: &super::roster::GameTeam, depth: &super::roster::Depth) -
         .chain(depth.list(Position::TE).iter().skip(1))
         .copied()
         .max_by(|&a, &b| team.players[a].spot_r[fb].total_cmp(&team.players[b].spot_r[fb]));
+    m
+}
+
+/// The defense's men the same way: the line by the depth chart, the
+/// linebackers, corners and safeties by the jobs the game names them to
+/// with everyone fresh (`flow::seating`).
+pub fn depth_men_def(team: &super::roster::GameTeam, depth: &super::roster::Depth, level: Level) -> Men {
+    use Slot as S;
+    let mut m: Men = [None; SLOTS];
+    for (pos, slots) in [(Position::EDGE, [S::Edge1, S::Edge2]), (Position::DT, [S::Dt1, S::Dt2])] {
+        for (k, s) in slots.into_iter().enumerate() {
+            m[s as usize] = depth.list(pos).get(k).copied();
+        }
+    }
+    let named = super::flow::seating(team, level);
+    let jobs = [
+        (S::Sam, "SAM", 0),
+        (S::Mike, "MIKE", 0),
+        (S::Will, "WILL", 0),
+        (S::Cb1, "CB", 0),
+        (S::Cb2, "CB", 1),
+        (S::Nb, "NICKEL", 0),
+        (S::Fs, "FS", 0),
+        (S::Ss, "SS", 0),
+    ];
+    for (s, job, nth) in jobs {
+        let id = named.at(job, nth);
+        m[s as usize] = team.players.iter().position(|p| Some(p.id) == id);
+    }
     m
 }
 

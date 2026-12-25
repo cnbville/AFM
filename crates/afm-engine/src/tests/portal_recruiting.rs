@@ -129,9 +129,22 @@ fn he_visits_your_campus_and_the_sit_down_waits_for_you() {
     }
 }
 
+/// Plays entrant `i` down until no other school calls him: worse than the
+/// depth of every school that would (`recruiting::DepthBars`).
+fn unwanted(w: &mut World, mine: usize, i: usize) {
+    for play in (0..=75).rev() {
+        w.people[i].last_performance = Some(play as f64).into();
+        if recruiting::portal_race(w, i).iter().all(|r| r.0 == mine) {
+            return;
+        }
+    }
+    panic!("a school still calls him: {:?}", recruiting::portal_race(w, i));
+}
+
 #[test]
 fn an_offer_he_cant_refuse_decides_him_now() {
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let id = w.people[i].player.id;
     let today = w.today;
     let left = desk::budget(&w, mine).left.max(0.0);
@@ -196,6 +209,7 @@ fn a_recruit_your_offer_satisfies_commits_before_his_wave() {
 #[test]
 fn a_yes_holds_his_place_on_your_roster() {
     let (mut w, mine, a) = entrant();
+    unwanted(&mut w, mine, a);
     let b = enter(&mut w, mine, false);
     // One place left on your roster.
     let season = w.portal_market.as_ref().unwrap().season;
@@ -247,6 +261,7 @@ fn a_playoff_teams_entrant_takes_your_call_once_his_team_is_out() {
     // and your offer's early yes all read that flag as "still playing", so he
     // couldn't be called, visited or say yes until his decision day.
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let id = w.people[i].player.id;
     let today = w.today;
     w.people[i].cal.portal.as_mut().unwrap().held = true;
@@ -345,6 +360,7 @@ fn the_days_close_keeps_your_place_in_his_race() {
 #[test]
 fn commitments_hold_their_places_against_transfers() {
     let (mut w, mine, i) = entrant();
+    unwanted(&mut w, mine, i);
     let season = w.portal_market.as_ref().unwrap().season;
     let before = recruiting::counted_rosters(&w, season);
     let today = w.today;
@@ -385,6 +401,38 @@ fn commitments_hold_their_places_against_transfers() {
     let (n, cap) = portal::your_room(&w).expect("a window is open");
     assert!(n >= cap, "your commitments fill your roster: {n} of {cap}");
     assert!(!recruiting::portal_race(&w, i).iter().any(|r| r.0 == mine), "no place for him at your school");
+    // Force Sign: no other school calls him and your overpay would win him,
+    // so the full roster is all that stands between you. You take him past it, and he signs tonight.
+    let id = w.people[i].player.id;
+    let left = desk::budget(&w, mine).left.max(0.0);
+    desk::portal_offer(&mut w, id, Some(left.min(4.0e6)), None).unwrap();
+    let yes = |w: &World| w.front_office.college.portal.iter().any(|t| t.id == id && t.committed.is_some());
+    assert!(!yes(&w), "he can't say yes to a place you don't have");
+    assert_eq!(portal::force_block(&w, id), None);
+    portal::take_yes(&mut w, id).unwrap();
+    assert!(yes(&w), "he said yes");
+    assert!(portal::force_block(&w, id).is_some(), "nothing left to force");
+    recruiting::portal_day(&mut w, false);
+    assert_eq!(w.people[i].college, Some(mine), "he signs with you that night");
+}
+
+/// Force Sign never makes a man say yes: one your offer doesn't win stays
+/// open, and the command says so.
+#[test]
+fn force_sign_takes_no_transfer_who_isnt_ready() {
+    let (mut w, _mine, i) = entrant();
+    let id = w.people[i].player.id;
+    assert!(portal::take_yes(&mut w, id).is_err(), "he doesn't hold your offer");
+    // A bar nobody's plain offer clears.
+    let t = &mut w.people[i].player.personality.traits;
+    (t.ego, t.ambition, t.loyalty) = (20, 20, 1);
+    desk::portal_offer(&mut w, id, None, None).unwrap();
+    let t = w.front_office.college.portal.iter().find(|t| t.id == id).unwrap();
+    if t.committed.is_none() {
+        assert!(portal::take_yes(&mut w, id).is_err(), "he isn't ready");
+        let t = w.front_office.college.portal.iter().find(|t| t.id == id).unwrap();
+        assert!(!t.forced && t.committed.is_none());
+    }
 }
 
 /// An AI staff whose commitments fill its roster can push its weakest one
@@ -572,6 +620,7 @@ fn a_transfer_nobody_else_wants_weighs_your_money_against_waiting() {
         let i = enter(&mut w, mine, false);
         w.people[i].stars = 1;
         w.people[i].camp_stars = 1;
+        unwanted(&mut w, mine, i);
         let id = w.people[i].player.id;
         if desk::portal_offer(&mut w, id, None, None).is_err() {
             continue;

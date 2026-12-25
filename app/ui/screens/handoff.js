@@ -126,12 +126,13 @@ function hoHolidayHtml(p, picked, big) {
   const head = p.rows.length ? `${p.rows.length} meeting${p.rows.length === 1 ? "" : "s"} fall${p.rows.length === 1 ? "s" : ""} inside, until ${esc(p.untilText)}: ${bits.join(", ")}.` : `No meeting is set before ${esc(p.untilText)}.`;
   const rows = p.rows.map((r) => `<div class="ho-hrow"><span class="when">${esc(r.dateText)}</span><span class="ho-ttl"><i class="ho-dot" style="background:${HO_DOT[r.tone]}"></i>${rich(r.title)}</span><span class="ho-ln">${rich(r.line)}</span><button type="button" class="st-btn small glass" data-stop="${r.id}" aria-pressed="${picked.has(r.id)}" title="Come back the morning it is held">Stop for it</button></div>`).join("");
   const list = (t, xs) => (xs.length ? `<div class="ho-sm"><span class="st-label">${t}</span>${xs.map((x) => `<p>${rich(x)}</p>`).join("")}</div>` : "");
-  // Every huge date inside, with its switch (sanity check T3): yours on, the
-  // rest off.
+  // Every huge date inside, with its switch (sanity check T3): yours and the
+  // rounds your team may reach on, the rest off.
   const bigs = (p.big || []).map((b) => {
     const v = big && big.get(b.date);
-    const on = v ? v.on : b.mine;
-    return `<div class="ho-hrow"><span class="when">${esc(b.dateText)}</span><span class="ho-ttl"><i class="ho-dot" style="background:${b.mine ? "var(--live)" : "var(--gold)"}"></i>${esc(b.text)}</span><span class="ho-ln">${b.mine ? "Yours: the holiday comes back that morning." : "Not yours: it goes in the recap."}</span><button type="button" class="st-btn small glass" data-big="${b.date}" aria-pressed="${on}" title="Come back the morning of this day">Stop for it</button></div>`;
+    const on = v ? v.on : b.mine || b.maybe;
+    const line = b.mine ? "Yours: the holiday comes back that morning." : b.maybe ? "Yours if your team plays: you are back the morning of its game." : "Not yours: it goes in the recap.";
+    return `<div class="ho-hrow"><span class="when">${esc(b.dateText)}</span><span class="ho-ttl"><i class="ho-dot" style="background:${b.mine || b.maybe ? "var(--live)" : "var(--gold)"}"></i>${esc(b.text)}</span><span class="ho-ln">${line}</span><button type="button" class="st-btn small glass" data-big="${b.date}" aria-pressed="${on}" title="${b.maybe ? "Come back if your team plays in it" : "Come back the morning of this day"}">Stop for it</button></div>`;
   }).join("");
   const bigHead = (p.big || []).length ? `<p class="ho-hhead">${p.big.length} big date${p.big.length === 1 ? "" : "s"} inside, until ${esc(p.untilText)}.</p>` : `<p class="ho-hhead">No big date falls before ${esc(p.untilText)}.</p>`;
   // Open decisions that fall due inside: which bring you back, which your

@@ -102,7 +102,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
-        run: cargo build --release --bin fit_check
+        run: .github/scripts/compile_tools.sh --bin fit_check
       - uses: actions/upload-artifact@v4
         with:
           name: fit-check
@@ -120,7 +120,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool that sees the engine's reads
-        run: cargo build --release -p afm-tools --features engine-reads --bin fit_check
+        run: .github/scripts/compile_tools.sh -p afm-tools --features engine-reads --bin fit_check
       - uses: actions/upload-artifact@v4
         with:
           name: fit-check-reads

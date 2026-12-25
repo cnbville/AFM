@@ -17,7 +17,6 @@ use crate::league::depth_slots;
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::world::World;
-use crate::world::front_office::deals::Pick;
 use crate::world::season::key_uniform;
 use std::collections::HashMap;
 
@@ -51,6 +50,9 @@ pub struct Trade {
     pub player: u32,
     /// (draft year, round, original team) from buyer to seller.
     pub picks: Vec<(i32, u32, usize)>,
+    /// The seller's later pick that went to the buyer with him.
+    #[serde(default)]
+    pub change: Option<(i32, u32, usize)>,
     pub text: String,
 }
 
@@ -223,7 +225,7 @@ const SURPLUS: [(f64, f64); 14] = [
 /// flat one, and a draft is worth the same to its club whichever chart its
 /// GM uses. The charts disagree about which picks carry the worth, never
 /// about how much a point is, because players are priced in the same points
-/// (`surplus_points`: 10,000 for a cap-year). A late first is 590 on the
+/// (`deal_price`: 10,000 for a cap-year). A late first is 590 on the
 /// classic chart and 493 on the flat one, a mid third 190 and 296, a mid
 /// seventh 6 and 81.
 ///
@@ -235,9 +237,64 @@ const SURPLUS: [(f64, f64); 14] = [
 pub(crate) const FLAT_POINT: f64 = 61_085.0 / 173_590.0;
 
 /// A pick's points on a GM's own chart, in the one currency players and
-/// picks are both priced in.
+/// picks are both priced in (`on_chart` for a man's price).
 pub fn chart(classic: bool, pick: f64) -> f64 {
     if classic { chart_at(&CLASSIC, pick) } else { FLAT_POINT * flat(pick) }
+}
+
+/// A man's price in picks (classic-chart points, `player_price`) on a GM's
+/// own chart: what that chart gives the one pick that costs as much. A
+/// sixth, 20 points, is 116 to a GM on the flat chart, and so is a man who
+/// goes for a sixth. A price under nothing (a deal a club pays to be rid of)
+/// reads the same way.
+///
+/// Two clubs' prices for a man are compared in picks. One club's price for
+/// him is read on its own chart when it stands beside that club's picks
+/// (`player_points`), and so the charts only disagree about how many small
+/// picks make a big one.
+///
+/// Before, a man was worth the same points on both charts. On the flat one
+/// even a late seventh is 80, so its GMs, two in three, never bought an
+/// ordinary man, and the others bid a fourth for him.
+pub fn on_chart(classic: bool, price: f64) -> f64 {
+    if classic {
+        return price;
+    }
+    (FLAT_POINT * across(&CLASSIC, &SURPLUS, price.abs())).copysign(price)
+}
+
+/// A GM's points on his own chart back in picks (`on_chart` the other way
+/// round): 116 on the flat chart is a sixth, 20.
+pub fn off_chart(classic: bool, points: f64) -> f64 {
+    if classic {
+        return points;
+    }
+    across(&SURPLUS, &CLASSIC, points.abs() / FLAT_POINT).copysign(points)
+}
+
+/// What table `to` gives the pick that table `from` gives `value`; past
+/// either end it moves in step with that end.
+fn across(from: &[(f64, f64)], to: &[(f64, f64)], value: f64) -> f64 {
+    let (most, least) = (from[0].1, from[from.len() - 1].1);
+    if value >= most {
+        return value / most * to[0].1;
+    }
+    if value <= least {
+        return value / least * to[to.len() - 1].1;
+    }
+    let k = from.iter().position(|x| x.1 <= value).unwrap_or(1).max(1);
+    let ((a, va), (b, vb)) = (from[k - 1], from[k]);
+    chart_at(to, a + (va - value) / (va - vb) * (b - a))
+}
+
+/// A man's price in picks as club `t` reads it (`on_chart`).
+pub(crate) fn read_by(w: &World, t: usize, price: f64) -> f64 {
+    on_chart(w.clubs[t].office.gm.classic_chart, price)
+}
+
+/// Club `t`'s points on its own chart back in picks (`off_chart`).
+pub(crate) fn in_picks(w: &World, t: usize, points: f64) -> f64 {
+    off_chart(w.clubs[t].office.gm.classic_chart, points)
 }
 
 /// The flat chart as published, the first pick at 3,000 (draft night's mix
@@ -278,6 +335,14 @@ pub(crate) fn pick_value(w: &World, t: usize, year: i32, round: u32, orig: usize
     chart(o.gm.classic_chart, pick)
 }
 
+/// A pick as the whole league prices it: the middle of its round on the
+/// classic chart, a round later for each draft past the next
+/// (`rounds_a_draft` at a club in between).
+fn league_pick(w: &World, year: i32, round: u32) -> f64 {
+    let next = if w.today < w.dates.draft[0].date { w.year } else { w.year + 1 };
+    chart(true, (round as i32 - 1 + (year - next).max(0)) as f64 * 32.0 + 16.0)
+}
+
 /// How many rounds later a GM prices a pick for each draft past the next
 /// (gap read 12-22, gap 3): real clubs price next year's pick about a
 /// round later ("a future second is a third"). On draft night a club took
@@ -304,40 +369,33 @@ pub(crate) fn rounds_a_draft(o: &super::office::Office) -> f64 {
     1.0 + plan + 0.5 * clamp(0.5 - o.owner.trust, -0.5, 0.5)
 }
 
-/// What a player is worth to a team in chart points (topic 6 question 2,
-/// "delicate"): its value of him a year over his remaining years minus his
-/// cap cost, as a share of the cap (10,000 points for a full cap-year of
-/// surplus, so about three late firsts for a fifth of the cap). Proposed,
-/// not confirmed.
-///
-/// A club counts the seasons it will use him for its plan: a rebuilding
-/// club gets little from a veteran of 27 or more, who will be gone or past
-/// it before it wins again (a third of his surplus), so it doesn't spend
-/// picks on one and sells its own cheaply. What he costs over his worth
-/// counts in full.
-///
-/// The trade finder (TF10, TF14, TF15): he fades on his own position's
-/// curve (a back from 27, a quarterback from 33), not a flat 12% a year
-/// from 30; this season counts only the part still to play, and more to a
-/// club in the race (half again at even odds, half at none), with no flat
-/// contender's premium; and a club's doctors take their read of his
-/// record off what he is worth to it.
+/// What a man is worth to a club in trade, in points on its GM's own chart,
+/// to be set against its picks (`player_price` read by `on_chart`).
+pub(crate) fn player_points(w: &World, t: usize, i: usize) -> f64 {
+    read_by(w, t, player_price(w, t, i))
+}
+
+/// What a man is worth to a club in trade, in picks: classic-chart points,
+/// so 20 is a sixth whichever chart its GM uses (topic 6 question 2,
+/// "delicate"). His years on his deal, each for what it gives the club over
+/// what it pays him (`deal_price`), at the club's own price for him and
+/// less what its doctors read in his record.
 ///
 /// For a man the league hasn't seen play, his draft slot stands in for
-/// most of that (`points`).
+/// most of that (`price`).
 ///
 /// A club trading for another club's man pays little for what it alone sees
 /// in him (`OWN_READ`): of 31 clubs' reads the highest is the likeliest to
 /// be wrong, and the club that holds it is the one that would win him.
-pub(crate) fn player_points(w: &World, t: usize, i: usize) -> f64 {
-    let own = points(w, t, i, true);
+pub fn player_price(w: &World, t: usize, i: usize) -> f64 {
+    let own = price(w, t, i);
     let club = w.people[i].pro.as_ref().and_then(|c| c.team);
     let Some(club) = club.filter(|&c| c != t && own > 0.0) else { return own };
-    held_down(w, t, own, league_points(w, club, i))
+    held_down(w, t, own, league_price(w, club, i))
 }
 
-/// What club `t` pays for a man it makes `own` points and the league
-/// `league` (`OWN_READ`).
+/// What club `t` pays for a man it makes `own` and the league `league`, in
+/// picks (`OWN_READ`).
 fn held_down(w: &World, t: usize, own: f64, league: f64) -> f64 {
     let trust = OWN_READ * clamp(w.clubs[t].office.gm.overconfidence, 0.0, 1.0);
     if own <= league { own } else { league + trust * (own - league) }
@@ -356,12 +414,12 @@ fn held_down(w: &World, t: usize, own: f64, league: f64) -> f64 {
 const OWN_READ: f64 = 0.5;
 
 /// What the clubs besides his own, `club`, make of man `i`: the middle one's
-/// points.
-fn league_points(w: &World, club: usize, i: usize) -> f64 {
+/// price.
+fn league_price(w: &World, club: usize, i: usize) -> f64 {
     let all: Vec<f64> = super::super::franchise::active_teams_in(w, w.year)
         .into_iter()
         .filter(|&t| t != club)
-        .map(|t| points(w, t, i, true))
+        .map(|t| price(w, t, i))
         .collect();
     middle(all)
 }
@@ -371,22 +429,27 @@ fn middle(mut all: Vec<f64>) -> f64 {
     all.get(all.len() / 2).copied().unwrap_or(0.0)
 }
 
-/// What a club counts for a man it gives another club in a trade: its own
-/// points for him, or what he would bring from the others if they pay more
-/// (`fetches`), and the bonus it has just paid him. A man handed over as
+/// What a club counts for a man it gives another club in a trade, in picks:
+/// its own price for him, or what he would bring from the others if they pay
+/// more (`fetches`), and the bonus it has just paid him. A man handed over as
 /// part of a payment, or asked for by you, is sold like any other.
 ///
 /// Before, his own club's read was the whole price: a rebuilding club with
 /// a 96-rated defensive tackle of 30 made him 44 points on a big deal and
 /// gave him for a 78-rated receiver, on a day 20 clubs would have bid for
 /// him and the second of them 600 points.
-pub(crate) fn parting(w: &World, club: usize, to: usize, i: usize) -> f64 {
-    let own = player_points(w, club, i);
+pub(crate) fn parting_price(w: &World, club: usize, to: usize, i: usize) -> f64 {
+    let own = player_price(w, club, i);
     fetches(w, club, to, i).map_or(own, |f| own.max(f)) + super::bargain::sunk_bonus(w, i)
 }
 
+/// `parting_price` on the club's own chart.
+pub(crate) fn parting(w: &World, club: usize, to: usize, i: usize) -> f64 {
+    read_by(w, club, parting_price(w, club, to, i))
+}
+
 /// What the rest of the league would pay club `club` for man `i`, `to` left
-/// out: the second-highest value among the clubs that would be in on him if
+/// out: the second-highest price among the clubs that would be in on him if
 /// he were shopped (`shopped`: a hole he fills, both caps, his word), since
 /// the highest only has to beat the next. None when fewer than two would be.
 fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
@@ -394,7 +457,7 @@ fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
     let all: Vec<(usize, f64)> = super::super::franchise::active_teams_in(w, w.year)
         .into_iter()
         .filter(|&t| t != club)
-        .map(|t| (t, points(w, t, i, true)))
+        .map(|t| (t, price(w, t, i)))
         .collect();
     let league = middle(all.iter().map(|x| x.1).collect());
     let mut bids: Vec<f64> = all
@@ -413,21 +476,14 @@ fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
     bids.get(1).copied()
 }
 
-/// `player_points` without his own club's belief in a man it drafted: a
-/// club about to cut him at cutdown has given up on him (`depth_trades`).
-pub(crate) fn points_doubted(w: &World, t: usize, i: usize) -> f64 {
-    points(w, t, i, false)
-}
-
-/// What he is worth on the evidence (gap read 12-22, gap 3): what the
-/// league has seen of him in games against what it can only read from
+/// What he is worth on the evidence, in picks (gap read 12-22, gap 3): what
+/// the league has seen of him in games against what it can only read from
 /// where he was drafted. For a man the league hasn't seen play, his worth
-/// is the worth of his draft slot on the club's own chart, for the share
-/// of his rookie deal still to run: another club can draft a man like him
-/// with that pick, so it pays no more, and a club's own read of him counts
-/// only as he proves it. The share fades as he plays (`unproven`). The club
-/// and GM that drafted him believe in their pick (`BELIEF`), unless it is
-/// about to cut him.
+/// is the worth of his draft slot, for the share of his rookie deal still to
+/// run: another club can draft a man like him with that pick, so it pays no
+/// more, and a club's own read of him counts only as he proves it. The share
+/// fades as he plays (`unproven`). The club and GM that drafted him believe
+/// in their pick (`BELIEF`).
 ///
 /// Before, every year of his deal counted at the market's price for his
 /// rating less his small rookie pay, as if the league had watched him play
@@ -438,10 +494,10 @@ pub(crate) fn points_doubted(w: &World, t: usize, i: usize) -> f64 {
 /// spring, and 24 of the 42 trades that cost a first were for men in their
 /// first two years (real 1.0 a year traded in his first league year and
 /// one first in ten years for a man in his first two, nflverse 2016-2025).
-fn points(w: &World, t: usize, i: usize, belief: bool) -> f64 {
-    let shown = surplus_points(w, t, i);
+pub(crate) fn price(w: &World, t: usize, i: usize) -> f64 {
+    let shown = own_deal_price(w, t, i);
     let q = unproven(w, i);
-    let mut pts = if q > 0.0 { q * draft_read(w, t, i, belief) + (1.0 - q) * shown } else { shown };
+    let mut pts = if q > 0.0 { q * draft_read(w, t, i) + (1.0 - q) * shown } else { shown };
     if pts > 0.0 {
         pts *= 1.0 - super::bargain::health_cut(super::bargain::doctors(w, t, i));
     }
@@ -483,11 +539,11 @@ pub(crate) fn unproven(w: &World, i: usize) -> f64 {
     fade * (1.0 - proof)
 }
 
-/// What club `t` reads of a man from where he was drafted: its chart's
-/// points for his slot (an undrafted man just past the last pick), for the
-/// share of his deal still to run, times `BELIEF` at the club and GM that
-/// drafted him, less what a recent off-field case takes off its price.
-fn draft_read(w: &World, t: usize, i: usize, belief: bool) -> f64 {
+/// What club `t` reads of a man from where he was drafted, in picks: his
+/// slot (an undrafted man just past the last pick), for the share of his
+/// deal still to run, times `BELIEF` at the club and GM that drafted him,
+/// less what a recent off-field case takes off its price.
+fn draft_read(w: &World, t: usize, i: usize) -> f64 {
     let Some(c) = w.people[i].pro.as_ref() else { return 0.0 };
     let Some(k) = c.contract.as_ref() else { return 0.0 };
     let teams = super::super::franchise::active_teams_in(w, w.year).len().max(1) as f64;
@@ -495,44 +551,112 @@ fn draft_read(w: &World, t: usize, i: usize, belief: bool) -> f64 {
     let slot =
         c.draft.map_or(super::super::franchise::draft_rounds(entered) as f64 * teams + teams / 2.0, |d| d.2 as f64);
     let o = &w.clubs[t].office;
-    let pts = chart(o.gm.classic_chart, slot);
+    let pts = chart(true, slot);
     let to_run = (k.last_year() - w.year) as f64 + 1.0 - paid_share(w, w.today);
     let share = clamp(to_run / k.real_years().max(1) as f64, 0.0, 1.0);
-    let ours = belief && c.draft.is_some_and(|d| d.3 == t && o.gm.drafted(d.0));
+    let ours = c.draft.is_some_and(|d| d.3 == t && o.gm.drafted(d.0));
     pts * share * if ours { BELIEF } else { 1.0 } * (1.0 - super::market::price_cut(w, t, i))
 }
 
-/// His surplus on the evidence of his rating: the club's price for him a
-/// year over his deal's years less his pay.
-fn surplus_points(w: &World, t: usize, i: usize) -> f64 {
+/// What money buys: the first 5% of the cap of a man's worth a year, a good
+/// starter's price at most spots. In March a club gets such a man for money
+/// alone, and most clubs have money left, so nobody gives a pick of note for
+/// one. A star it can't buy, so what a man is worth over this counts in full.
+///
+/// Real trades for one man by his next deal, nflverse trades and
+/// over-the-cap contracts, 2016-2025, in classic points (middle price): up
+/// to 0.8% of the cap a year 9, 0.8 to 1.5% 16, 1.5 to 3% 16, 3 to 4% 12, 4
+/// to 6% 34, 6% and up 386, and what he was underpaid hardly showed: good
+/// starters on the last cheap year of a rookie deal went for a sixth or a
+/// seventh (Molden, Dotson, Jones). Before, every dollar a man was underpaid
+/// counted as much as a star's, 10,000 points for a cap-year: half the men
+/// traded in season cost more than 110 points, a fourth, where half the real
+/// ones cost less than 16, a sixth. Proposed, not confirmed.
+pub(crate) const MONEY_BUYS: f64 = 0.05;
+
+/// What money is worth in picks: a fifth of what the same money is worth in a
+/// star. The one time a club sold a pick for money alone (Osweiler to
+/// Cleveland, March 2017), taking on 9.6% of a cap brought a second a year
+/// off for a late fourth, about 200 points of 960. Proposed, not confirmed.
+pub(crate) const MONEY_IN_PICKS: f64 = 0.2;
+
+/// What each season further off counts against the one before: about what a
+/// pick a draft further off does (`rounds_a_draft`: 0.42 on the classic
+/// chart, 0.7 on the flat one). Real stars with three or more years left
+/// cost little more than those with one or two (Buckner, Diggs, Hill, Brown,
+/// Moore: 856 to 1,150). Before, a season four years off counted like this
+/// one. Proposed, not confirmed.
+const NEXT_SEASON: f64 = 0.65;
+
+/// The seasons a rebuilding club expects to lose, this one among them, and
+/// what a man of 27 or more counts for in them: a third. Before, every
+/// season from his 27th birthday counted a third, so a rebuilding club
+/// offered a star of 26 with six years on his deal for a third of his worth
+/// in every window. Proposed, not confirmed.
+const REBUILD_SEASONS: i32 = 2;
+const REBUILD_USE: f64 = 0.35;
+
+/// What dollars this year are worth in picks (`MONEY_IN_PICKS`): a bonus
+/// paid and kept, a salary paid down.
+pub(crate) fn money_price(w: &World, dollars: f64) -> f64 {
+    10_000.0 * MONEY_IN_PICKS * dollars / money::price_cap(w.year)
+}
+
+/// What a man is worth to club `t` in picks on a deal that runs through
+/// league year `last` and pays him `pay` dollars in each (this year's still
+/// to come). Each season he gives the club its price for him
+/// (`market::worth`), faded on his own position's curve (a back from 27, a
+/// quarterback from 33), as a share of that year's cap: what is over
+/// `MONEY_BUYS` counts in full, the rest less his pay at `MONEY_IN_PICKS`,
+/// 10,000 points for a full cap-year, about three late firsts for a fifth of
+/// the cap.
+///
+/// A season counts by the use the club has for it. This one counts only the
+/// part still to play, and more to a club in the race (half again at even
+/// odds, half at none; the trade finder's TF10, TF14, TF15); a rebuilding
+/// club gets little from a veteran before it wins again (`REBUILD_USE`), so
+/// it sells one with a year or two left cheaply; and each year further off
+/// counts less (`NEXT_SEASON`). What he costs over his worth counts in full.
+pub(crate) fn deal_price(w: &World, t: usize, i: usize, last: i32, pay: impl Fn(i32) -> f64) -> f64 {
     let year = w.year;
-    let (_, apy) = worth(w, t, i);
-    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
+    let a_year = worth(w, t, i).1 / money::price_cap(year);
     let pos = w.people[i].player.position;
     let age = w.people[i].player.age;
-    let mode = w.clubs[t].office.mode;
+    let rebuild = w.clubs[t].office.mode == Mode::Rebuild && age >= 27;
     let left = 1.0 - paid_share(w, w.today);
     let race = super::bargain::race(w, t);
     let now = super::market::decline(pos, age);
     let mut pts = 0.0;
-    for y in year..=k.last_year() {
-        let on = (y - year) as u32;
-        let decline = super::market::decline(pos, age + on) / now;
-        // This year only what is still to come counts, his play and his pay.
-        let surplus = if y == year {
-            apy * decline * left - k.to_come(year)
+    for y in year..=last {
+        let on = y - year;
+        let part = if on == 0 { left } else { 1.0 };
+        let plays = a_year * super::market::decline(pos, age + on as u32) / now * part;
+        let bought = plays.min(MONEY_BUYS * part);
+        let gives = plays - bought + MONEY_IN_PICKS * (bought - pay(y) / money::price_cap(y));
+        let used = if gives <= 0.0 {
+            1.0
+        } else if rebuild && on < REBUILD_SEASONS {
+            REBUILD_USE
+        } else if on == 0 {
+            0.5 + race
         } else {
-            apy * decline - k.year(y).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game)
+            1.0
         };
-        let used = match mode {
-            _ if surplus <= 0.0 => 1.0,
-            Mode::Rebuild if age + on >= 27 => 0.35,
-            _ if y == year => 0.5 + race,
-            _ => 1.0,
-        };
-        pts += 10_000.0 * surplus * used / money::price_cap(y);
+        pts += 10_000.0 * gives * used * NEXT_SEASON.powi(on);
     }
     pts
+}
+
+/// `deal_price` on the deal he has, on the evidence of his rating.
+fn own_deal_price(w: &World, t: usize, i: usize) -> f64 {
+    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
+    deal_price(w, t, i, k.last_year(), |y| {
+        if y == w.year {
+            k.to_come(y)
+        } else {
+            k.year(y).map_or(0.0, |x| x.base + x.roster_bonus + x.workout + x.per_game)
+        }
+    })
 }
 
 // --- The trade market ------------------------------------------------------------------------------------
@@ -634,13 +758,13 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     continue;
                 }
                 reached = reached.max(1);
-                let own = player_points(w, seller, i);
+                let own = player_price(w, seller, i);
                 let surplus_seller = {
                     let sm = w.clubs[seller].office.mode;
                     let starters = depth_slots(pos).starters;
                     let rank = w.clubs[seller].depth[pos.index()].iter().position(|&j| j == i).unwrap_or(9);
                     sm == Mode::Rebuild && w.people[i].player.age >= 26
-                        || rank >= starters
+                        || rank >= starters && !learning(w, i)
                         || c.may_go()
                         || crate::world::front_office::deals::on_block(w, seller, i)
                         // A veteran who costs the seller more than he is worth
@@ -651,7 +775,7 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     continue;
                 }
                 reached = reached.max(2);
-                let vb = player_points(w, buyer, i);
+                let vb = player_price(w, buyer, i);
                 let ask = asking(w, buyer, seller, i);
                 if vb < ask {
                     continue;
@@ -660,8 +784,12 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     continue;
                 }
                 reached = reached.max(3);
-                if best.is_none_or(|b| vb - ask > b.2) {
-                    best = Some((seller, i, vb - ask, ask));
+                // The most for what he costs. Before, it was the most over
+                // what he costs, which is a star's nearly every time: of men
+                // worth 1.5% of the cap or more, 48% of those a club would
+                // buy at the deadline were worth 6% or more, real 38%.
+                if best.is_none_or(|b| vb / ask > b.2) {
+                    best = Some((seller, i, vb / ask, ask));
                 }
             }
         }
@@ -681,34 +809,65 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
     }
 }
 
-/// The book of who got the better of whom, one row a club.
-fn fleece_book(w: &mut World) {
+/// Whether man `i` is in his first league year: behind the starters he is
+/// learning, not surplus, and a club that can't keep him on its 53 wants him
+/// through waivers onto its practice squad, not a late pick for him. Real
+/// clubs trade one such man a year (nflverse 2016-2025).
+fn learning(w: &World, i: usize) -> bool {
+    w.people[i].pro.as_ref().is_some_and(|c| c.draft.map_or(c.first_year, |x| x.0) == w.year)
+}
+
+/// The book of who got the better of whom, one row a club: what one took
+/// from the other over the league's own prices, in picks (`league_price`,
+/// `league_pick`). Before, the book read a man off his rating alone, 120
+/// points for each one over 75, so a club that sold an 80-rated man for the
+/// fifth he was worth was down as robbed of a second.
+pub(crate) fn fleece_book(w: &mut World) {
     if w.market.fleece.len() < w.nfl.len() {
         w.market.fleece = vec![vec![0.0; w.nfl.len()]; w.nfl.len()];
     }
 }
 
-/// Whether both clubs' caps take a trade of player `i` on day `d`. The
-/// buyer takes only the pay still to come (bug 123), under the league's
-/// cap: before the first game the top 51, without the reserve the staffs
-/// hold back for signings (minor bug 87: every club sat below that reserve
-/// in camp, so no player was traded from the draft to September; real 30 a
-/// year, trades.csv 2021-2025). The seller must stay under the cap too
-/// (real): the bonus it keeps and the pay it has handed out stay on its cap
-/// as his cap number comes off.
+/// Whether both clubs' caps take a trade of player `i` on day `d`: the
+/// league's own rule (`room_after`), the one your trades are held to
+/// (`deals::books`), without the reserve the staffs hold back for signings
+/// (minor bug 87: every club sat below that reserve in camp, so no player
+/// was traded from the draft to September; real 30 a year, trades.csv
+/// 2021-2025).
+///
+/// Before, the AI's trades took his whole pay off the buyer's room and gave
+/// all of it back to the seller, even while only the 51 biggest hits count:
+/// a buyer was refused a man who pushes another off its count, and a seller
+/// could end over the cap, because the next man's hit comes onto its count
+/// in his place.
 pub(crate) fn cap_fits(w: &World, d: Date, buyer: usize, seller: usize, i: usize) -> bool {
-    let year = w.year;
-    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return false };
-    let left = left_to_pay(k, year, paid_share(w, d));
-    if cap_room(w, buyer, year) < left {
+    if w.people[i].pro.as_ref().is_none_or(|c| c.contract.is_none()) {
         return false;
     }
-    let paid = k.cap_hit(year) - k.year(year).map_or(0.0, |x| x.proration) - left;
-    cap_room(w, seller, year) + k.cap_hit(year) >= kept_bonus(k, year, super::after_june1(w, d)).0 + paid
+    // What a club has agreed with a free agent is spent too.
+    let after = |t, gone: &[usize], inn: &[usize]| room_after(w, d, t, gone, inn) - super::market::agreed(w, t, w.year);
+    after(buyer, &[], &[i]) >= -1.0 && after(seller, &[i], &[]) >= -1.0
 }
 
-/// The least a club asks for a man it would trade, in chart points: about
-/// a late seventh next year on the classic chart. Real clubs do let men go
+/// Club `t`'s room this league year under the league's cap once a trade on
+/// day `d` has taken the men `gone` off its books and put the men `inn` on
+/// them. It takes on the pay still to come of the men it gets and keeps, of
+/// the men it sends, the bonus and the pay it has handed out (`trade_cost`);
+/// what counts is read on the rule of 51 until the first game
+/// (`pro::payroll_after`).
+pub(crate) fn room_after(w: &World, d: Date, t: usize, gone: &[usize], inn: &[usize]) -> f64 {
+    let year = w.year;
+    let cost = |i: &usize| {
+        let k = w.people[*i].pro.as_ref().and_then(|c| c.contract.as_ref());
+        k.map_or(TradeCost::default(), |k| trade_cost(w, k, d))
+    };
+    let hits: Vec<f64> = inn.iter().map(|i| cost(i).buyer).collect();
+    let kept: f64 = gone.iter().map(|i| cost(i).seller_now).sum();
+    cap_room(w, t, year) + super::payroll(w, t, year) - super::payroll_after(w, t, year, gone, &hits) - kept
+}
+
+/// The least a club asks for a man it would trade, in picks: about a late
+/// seventh next year. Real clubs do let men go
 /// for one: 55% of the veterans traded on under a third of their position's
 /// top pay went for a sixth or less (nflverse trades and contracts,
 /// 2011-2026). Before, the least was 30, a fifth, so a fairly paid man on a
@@ -726,10 +885,10 @@ const REBUILD_CALLS: f64 = 0.75;
 /// before it pays a pick for him.
 const HOLE: f64 = 2.0;
 
-/// The least a seller asks a club for player `i`: its walk-away, less what
-/// it can't hold out for (TF9: a trade request, a holdout, his last year, a
-/// cap squeeze), a late pick at the least, more from a GM this buyer
-/// fleeced before.
+/// The least a seller asks a club for player `i`, in picks: its walk-away,
+/// less what it can't hold out for (TF9: a trade request, a holdout, his
+/// last year, a cap squeeze), a late pick at the least, more from a GM this
+/// buyer fleeced before.
 pub(crate) fn asking(w: &World, buyer: usize, seller: usize, i: usize) -> f64 {
     let fleeced = w.market.fleece.get(buyer).and_then(|v| v.get(seller)).copied().unwrap_or(0.0);
     super::bargain::reservation(w, seller, i).max(LATE_PICK) * (1.05 + (fleeced / 5000.0).clamp(0.0, 0.3))
@@ -738,7 +897,8 @@ pub(crate) fn asking(w: &World, buyer: usize, seller: usize, i: usize) -> f64 {
 /// A club in on a man another club is shopping.
 pub struct Bidder {
     pub club: usize,
-    /// The most he is worth to it, and the package it would pay for that.
+    /// The most he is worth to it, in picks, and the package it would pay
+    /// for that.
     pub top: f64,
     pub best: super::bargain::Package,
 }
@@ -758,7 +918,6 @@ pub struct Bidder {
 pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Vec<Bidder> {
     use crate::world::front_office::{Duty, deals, yours};
     let reach = 0.5 + 0.5 * super::bargain::style(w, seller).deals;
-    let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
     let id = w.people[i].player.id as u64;
     let mut bids: Vec<Bidder> = Vec::new();
     for b in super::super::franchise::active_teams_in(w, w.year) {
@@ -774,12 +933,15 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
         {
             continue;
         }
-        let top = player_points(w, b, i);
+        let top = player_price(w, b, i);
         let ask = asking(w, b, seller, i);
         if top < ask {
             continue;
         }
-        if let Some(best) = super::bargain::build(w, b, seller, i, top, lim).filter(|p| p.worth >= ask * 0.95) {
+        let least = read_by(w, seller, 0.95 * ask);
+        let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least };
+        if let Some(best) = super::bargain::build(w, b, seller, i, read_by(w, b, top), lim).filter(|p| p.worth >= least)
+        {
             bids.push(Bidder { club: b, top, best });
         }
     }
@@ -787,8 +949,8 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
     bids
 }
 
-/// Two clubs' talks over player `i`, from the seller's `ask` to a deal, a
-/// call to your club (which waits for your answer) or none. An AI seller
+/// Two clubs' talks over player `i`, from the seller's `ask` (in picks) to a
+/// deal, a call to your club (which waits for your answer) or none. An AI seller
 /// calls around first (`shopped`): he goes to the club that pays most, at a
 /// price that beats the next one's best. Your own man isn't shopped for
 /// you. Whether he is spoken for in this window.
@@ -814,17 +976,22 @@ pub(crate) fn close_deal(
         return false;
     }
     let yours = crate::world::front_office::yours(w, seller, crate::world::front_office::Duty::Trades);
-    let lim = super::bargain::Limits { back: !yours, draft_only: None, cond: !yours, swap: !yours };
     let bids = if yours { vec![] } else { shopped(w, d, buyer, seller, i) };
     let buyer = bids.first().map_or(buyer, |b| b.club);
     let ask = if bids.is_empty() { ask } else { asking(w, buyer, seller, i) };
     let sb = super::bargain::style(w, buyer);
+    // The price is his, on the buyer's chart.
     let top = player_points(w, buyer, i);
-    let split = ask + (top - ask) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
+    let low = read_by(w, buyer, ask);
+    let split = low + (top - low) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
     // The next club's best offer, as the winner prices it: he beats it.
-    let rival = bids.get(1).map_or(0.0, |b| 1.03 * super::bargain::priced(w, buyer, i, &b.best));
+    let next = |b: &Bidder| in_picks(w, buyer, super::bargain::priced(w, buyer, i, &b.best));
+    let rival = bids.get(1).map_or(0.0, |b| read_by(w, buyer, 1.03 * next(b)));
     let price = split.max(rival).min(top);
-    let least = (ask * 0.95).max(bids.get(1).map_or(0.0, |b| b.best.worth));
+    let least = read_by(w, seller, 0.95 * ask).max(bids.get(1).map_or(0.0, |b| b.best.worth));
+    // A call to your club brings picks alone.
+    let ai = !yours;
+    let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least };
     let built = super::bargain::build(w, buyer, seller, i, price, lim).filter(|p| p.worth >= least);
     // His picks come in steps: when none lands between, his best offer.
     let Some(mut pk) = built.or_else(|| bids.first().map(|b| b.best.clone())) else {
@@ -839,41 +1006,28 @@ pub(crate) fn close_deal(
         w.market.year_mut(year).trade_funnel[5] += 1;
         return false;
     }
-    // The physical reads his record (TF15): a failed one voids the
-    // deal; a new finding takes the cheapest pick off, and the seller
-    // goes on if what's left still meets its walk-away.
-    match super::bargain::exam(w, buyer, i, d.0 as u64).0 {
-        super::bargain::Exam::Failed => {
-            let who = super::describe(w, i);
-            post(
-                w,
-                d,
-                Some(seller),
-                Some(i),
-                Loudness::Medium,
-                Kind::Transfer,
-                format!("A trade for {who} is voided after a failed physical."),
-            );
-            return false;
-        }
-        super::bargain::Exam::Revised if pk.picks.len() > 1 => {
-            let k = (0..pk.picks.len())
-                .min_by(|&a, &b| {
-                    crate::world::front_office::deals::pick_points(w, seller, &pk.picks[a])
-                        .total_cmp(&crate::world::front_office::deals::pick_points(w, seller, &pk.picks[b]))
-                })
-                .unwrap();
-            let cut = crate::world::front_office::deals::pick_points(w, seller, &pk.picks[k]);
-            if pk.worth - cut < super::bargain::reservation(w, seller, i) {
-                return false;
-            }
-            pk.worth -= cut;
-            pk.picks.remove(k);
-            if pk.cond.is_some_and(|c| !pk.picks.contains(&c.0)) {
-                pk.cond = None;
-            }
-        }
-        _ => {}
+    // The physical reads his record (TF15): a failed one voids the deal; a
+    // new finding has the buyer pay less (`reread`), and the seller goes on
+    // if that still meets its walk-away.
+    let (verdict, now) = super::bargain::exam(w, buyer, i, d.0 as u64);
+    if verdict == super::bargain::Exam::Failed {
+        let who = super::describe(w, i);
+        post(
+            w,
+            d,
+            Some(seller),
+            Some(i),
+            Loudness::Medium,
+            Kind::Transfer,
+            format!("A trade for {who} is voided after a failed physical."),
+        );
+        return false;
+    }
+    if verdict == super::bargain::Exam::Revised && !pk.picks.is_empty() {
+        let least = read_by(w, seller, super::bargain::reservation(w, seller, i));
+        let lim = super::bargain::Limits { least, ..lim };
+        let Some(less) = super::bargain::reread(w, (buyer, seller), i, &pk, now, &lim) else { return false };
+        pk = less;
     }
     // A call to your club waits for your answer (lane 10).
     if yours {
@@ -885,88 +1039,108 @@ pub(crate) fn close_deal(
     true
 }
 
-/// Cutdown week (minor bug 87): a club about to cut a player
-/// another club would keep calls around first, so it gets something for
-/// him, as real clubs do in August (about 19 player trades a year in
-/// August against 7 in the rest of the offseason after the draft, nflverse
-/// 2021-2025). Each club offers its best man past its usual count at his
-/// spot; the buyer is the club he helps most, grading 2+ above its worst
-/// man there among its usual count (or filling an empty place), when he
-/// is worth as much to it as the man he pushes out, and fits its cap with
-/// that man's pay gone: a better player for the same money (a fringe player's surplus is about nothing anywhere,
-/// so the seller's price alone found no buyer). The price is the seller's
-/// value of him, so a fringe player goes for the buyer's cheapest late
-/// pick. Talks fail as in any window; each club buys one a window.
-fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>) {
+/// Cutdown week (minor bug 87): a club about to cut a player another club
+/// would keep calls around first, so it gets something for him, as real
+/// clubs do in August (about 19 player trades a year in August against 7 in
+/// the rest of the offseason after the draft, nflverse 2021-2025). Each club
+/// offers the men it would let go if the cutdown were today (`cutdown`'s own
+/// read: releases, and the men it would waive for the practice squad past
+/// their first year, `learning`).
+/// A club wants one who grades 2+ above its worst man there among its usual
+/// count (or fills an empty place) and is worth as much to it as the man he
+/// pushes out, when both caps take the trade (`cap_fits`). Talks fail as in
+/// any window; each club sells one and buys one a window.
+///
+/// His club has no use for him, so any pick is better than the wire, and the
+/// price is what the second club would pay: the one that prices him highest
+/// gets him for that, a late pick at the least, and never pays more than he
+/// is worth to it. Before, his club asked its own price for a man it was
+/// about to cut (its draft slot for a rookie), took it in picks on its own
+/// chart, and nobody asked what they were worth to the buyer: a safety
+/// drafted in the fourth round four months before, whom the buyer made 63
+/// points, cost it a first two drafts on. Real, July to the kickoff,
+/// 2016-2025: a middle price of 8 points, a seventh, for men worth up to
+/// 0.8% of the cap a year, one in ten over 34.
+pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>) {
     use crate::world::front_office::{Duty, yours};
-    let year = w.year;
+    fleece_book(w);
+    let marks = super::LevelMarks::nfl(w);
+    let league = super::CutMarks::read(w);
     let mut bought: Vec<usize> = Vec::new();
     for &seller in teams {
         if yours(w, seller, Duty::Trades) {
             continue;
         }
-        // (gain over the buyer's worst man, player, buyer, ask)
-        let mut best: Option<(f64, usize, usize, f64)> = None;
-        for pos in Position::ALL.iter().copied().filter(|p| !p.is_specialist()) {
-            let slots = depth_slots(pos).roster;
-            for &i in w.clubs[seller].depth[pos.index()].iter().skip(slots) {
-                let c = w.people[i].pro.as_ref().unwrap();
-                let Some(k) = c.contract.as_ref().filter(|k| !k.no_trade && k.team == seller) else { continue };
-                if moved.contains(&i)
-                    || w.clubs[seller].office.owner.pet == Some(i)
-                    || c.status != Status::Roster
-                    || c.out_weeks > 0
-                    || !super::bargain::settled(w, i)
-                {
-                    continue;
-                }
-                let ask = (points_doubted(w, seller, i) + super::bargain::sunk_bonus(w, i)).max(0.5);
-                let left = left_to_pay(k, year, paid_share(w, d));
-                for &buyer in teams {
-                    if buyer == seller || bought.contains(&buyer) || yours(w, buyer, Duty::Trades) {
-                        continue;
-                    }
-                    let list = &w.clubs[buyer].depth[pos.index()];
-                    let (worst, out) = if list.len() < slots {
-                        (60.0, None)
-                    } else {
-                        list.iter()
-                            .take(slots)
-                            .map(|&j| (super::grade(w, buyer, j), Some(j)))
-                            .fold((f64::MAX, None), |a, b| if b.0 < a.0 { b } else { a })
-                    };
-                    let gain = super::grade(w, buyer, i) - worst;
-                    // The man he pushes out is cut at cutdown, so his pay
-                    // still to come that isn't guaranteed is room too.
-                    let freed = out.and_then(|j| w.people[j].pro.as_ref()).and_then(|c| c.contract.as_ref()).map_or(
-                        0.0,
-                        |kj| {
-                            let g = kj.year(year).map_or(0.0, |y| y.guaranteed);
-                            (left_to_pay(kj, year, paid_share(w, d)) - g).max(0.0)
-                        },
-                    );
-                    if gain < 2.0 || best.is_some_and(|b| gain <= b.0) || cap_room(w, buyer, year) + freed < left {
-                        continue;
-                    }
-                    if player_points(w, buyer, i) >= out.map_or(0.0, |j| player_points(w, buyer, j)) {
-                        best = Some((gain, i, buyer, ask));
-                    }
-                }
+        let (_, squad, cut) = super::cut_split_at(w, seller, &super::cut_scores_at(w, seller, Some(&marks)), &league);
+        // (what he fetches, player, buyer)
+        let mut best: Option<(f64, usize, usize)> = None;
+        for i in cut.into_iter().chain(squad) {
+            if moved.contains(&i)
+                || w.people[i].player.position.is_specialist()
+                || learning(w, i)
+                || !super::bargain::movable(w, seller, i)
+            {
+                continue;
+            }
+            let mut wants: Vec<(f64, usize)> = teams
+                .iter()
+                .copied()
+                .filter(|&b| b != seller && !bought.contains(&b) && !yours(w, b, Duty::Trades))
+                .filter_map(|b| keeps_over(w, d, seller, b, i).map(|v| (v, b)))
+                .collect();
+            wants.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            let Some(&(top, buyer)) = wants.first() else { continue };
+            let pays = wants.get(1).map_or(0.0, |x| x.0).min(top).max(DEPTH_LEAST);
+            if best.is_none_or(|b| pays > b.0) {
+                best = Some((pays, i, buyer));
             }
         }
-        let Some((_, i, buyer, ask)) = best else { continue };
+        let Some((pays, i, buyer)) = best else { continue };
         if key_uniform(w.options.seed as u64 ^ 0xDE97 ^ d.0 as u64, i as u64) < 0.35 {
             continue;
         }
-        let Some(picks) = package(w, buyer, seller, ask) else { continue };
+        // A late pick is the smallest coin. His club, which would cut him,
+        // takes what comes to the price.
+        let lim = super::bargain::Limits { change: true, ..Default::default() };
+        let most = 1.08 * pays.max(LATE_PICK);
+        let Some(paid) = super::bargain::few(w, (buyer, seller), pays, most, &lim) else { continue };
         let pk = super::bargain::Package {
-            picks: picks.into_iter().map(|(year, round, orig)| Pick { year, round, orig, comp: false }).collect(),
+            picks: paid.picks,
+            change: paid.change,
+            cost: paid.cost,
+            worth: paid.worth,
             ..Default::default()
         };
         execute(w, d, buyer, seller, i, &pk, Window::Offseason, &[]);
         moved.push(i);
         bought.push(buyer);
     }
+}
+
+/// The least a club takes for a man it is about to cut, in picks: a seventh
+/// two or three drafts on, which is what a conditional late pick comes to.
+const DEPTH_LEAST: f64 = 1.0;
+
+/// What club `b` would pay for man `i`, whom club `seller` is about to cut,
+/// if it would keep him over a man of its own: in picks, `None` when it
+/// wouldn't or the two caps don't take the trade.
+fn keeps_over(w: &World, d: Date, seller: usize, b: usize, i: usize) -> Option<f64> {
+    let pos = w.people[i].player.position;
+    let slots = depth_slots(pos).roster;
+    let list = &w.clubs[b].depth[pos.index()];
+    let (worst, out) = if list.len() < slots {
+        (60.0, None)
+    } else {
+        list.iter()
+            .take(slots)
+            .map(|&j| (super::grade(w, b, j), Some(j)))
+            .fold((f64::MAX, None), |a, b| if b.0 < a.0 { b } else { a })
+    };
+    if super::grade(w, b, i) - worst < HOLE || !cap_fits(w, d, b, seller, i) {
+        return None;
+    }
+    let v = player_price(w, b, i);
+    (v >= out.map_or(0.0, |j| player_price(w, b, j))).then_some(v)
 }
 
 /// The share of a league year's pay a club has handed out by day `d`
@@ -1056,51 +1230,6 @@ pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
     }
 }
 
-/// Picks offered (year, round, original team) and their cost to the buyer.
-type Package = (Vec<(i32, u32, usize)>, f64);
-
-/// The buyer's picks that meet the seller's ask on the seller's chart at
-/// the lowest cost on the buyer's own: the cheapest single pick, else the
-/// cheapest pair, over the next three drafts.
-pub(crate) fn package(w: &World, buyer: usize, seller: usize, ask: f64) -> Option<Vec<(i32, u32, usize)>> {
-    let year = w.year;
-    let first = if w.today < w.dates.draft[0].date { year } else { year + 1 };
-    let teams = w.nfl.len();
-    let mut own: Vec<((i32, u32, usize), f64, f64)> = Vec::new();
-    for y in first..first + 3 {
-        for round in 1..=7u32 {
-            for orig in 0..teams {
-                if w.market.picks.owner_of(y, round, orig) != buyer
-                    || !super::super::franchise::active_in(w, orig, y.min(year + 1))
-                {
-                    continue;
-                }
-                let vs = pick_value(w, seller, y, round, orig);
-                let vb = pick_value(w, buyer, y, round, orig);
-                own.push(((y, round, orig), vs, vb));
-            }
-        }
-    }
-    let single = own.iter().filter(|x| x.1 >= ask).min_by(|a, b| a.2.total_cmp(&b.2)).map(|x| (vec![x.0], x.2));
-    let mut pair: Option<Package> = None;
-    for a in 0..own.len() {
-        for b in a + 1..own.len() {
-            if own[a].1 + own[b].1 >= ask {
-                let cost = own[a].2 + own[b].2;
-                if pair.as_ref().is_none_or(|p| cost < p.1) {
-                    pair = Some((vec![own[a].0, own[b].0], cost));
-                }
-            }
-        }
-    }
-    match (single, pair) {
-        (Some(s), Some(p)) => Some(if s.1 <= p.1 { s.0 } else { p.0 }),
-        (Some(s), None) => Some(s.0),
-        (None, Some(p)) => Some(p.0),
-        _ => None,
-    }
-}
-
 /// How much being traded away stings (update 3, F6; section 6 topic 2):
 /// a veteran of two or more years there who didn't ask out, less than a
 /// cut since he keeps his deal (proposed, not confirmed: three quarters of
@@ -1116,11 +1245,11 @@ pub(crate) fn trade_hurt(w: &World, i: usize, from: usize) -> f64 {
 }
 
 /// An AI trade on the books (TF20): the player to the buyer, its package
-/// to the seller (picks, a player back, a swap of this year's picks, a
-/// condition on a later pick), each player's bonus left on the cap of the
-/// club he leaves. `others` bid for him too, best first.
+/// to the seller (picks, a player back, a condition on a later pick), a
+/// later pick of the seller's with the player, each player's bonus left on
+/// the cap of the club he leaves. `others` bid for him too, best first.
 #[allow(clippy::too_many_arguments)]
-fn execute(
+pub(crate) fn execute(
     w: &mut World,
     d: Date,
     buyer: usize,
@@ -1141,6 +1270,13 @@ fn execute(
     let fair = consensus(w, i);
     let who = super::describe(w, i);
     let backs: Vec<String> = back.iter().map(|&j| super::describe(w, j)).collect();
+    let picks: Vec<(i32, u32, usize)> = pk.picks.iter().map(|p| (p.year, p.round, p.orig)).collect();
+    // What each club gave by the league's price, in picks, for the book of
+    // who got the better of whom.
+    let got = league_price(w, seller, i).max(0.0);
+    let given = picks.iter().map(|p| league_pick(w, p.0, p.1)).sum::<f64>()
+        + back.iter().map(|&j| league_price(w, buyer, j).max(0.0)).sum::<f64>()
+        - pk.change.map_or(0.0, |p| league_pick(w, p.year, p.round));
     // The seller keeps the bonus already paid: its remaining proration
     // accelerates onto the seller's cap; the buyer takes the salary.
     for &(j, from) in std::iter::once(&(i, seller)).chain(back.iter().map(|j| (*j, buyer)).collect::<Vec<_>>().iter()) {
@@ -1159,18 +1295,11 @@ fn execute(
             }
         }
     }
-    let picks: Vec<(i32, u32, usize)> = pk.picks.iter().map(|p| (p.year, p.round, p.orig)).collect();
-    let consensus_given: f64 = picks
-        .iter()
-        .map(|&(y, r, _)| chart_at(&CLASSIC, ((r - 1) * 32 + 16) as f64) * if y > year { 0.85 } else { 1.0 })
-        .sum::<f64>()
-        + back.iter().map(|&j| (consensus(w, j) - 75.0).max(0.0) * 120.0).sum::<f64>();
     for p in &pk.picks {
         deals::move_pick(w, p, seller);
     }
-    if let Some((mine, theirs)) = pk.swap {
-        deals::move_pick(w, &mine, buyer);
-        deals::move_pick(w, &theirs, seller);
+    if let Some(p) = pk.change {
+        deals::move_pick(w, &p, buyer);
     }
     if let Some((p, cond)) = pk.cond {
         let player = w.people[i].player.id;
@@ -1183,9 +1312,8 @@ fn execute(
             season: year,
         });
     }
-    let got = (fair - 75.0).max(0.0) * 120.0;
-    w.market.fleece[seller][buyer] += (consensus_given - got).max(0.0);
-    w.market.fleece[buyer][seller] += (got - consensus_given).max(0.0);
+    w.market.fleece[seller][buyer] += (given - got).max(0.0);
+    w.market.fleece[buyer][seller] += (got - given).max(0.0);
     // Named with the team he played for (trial 7 finding 17).
     let hurt = trade_hurt(w, i, seller);
     let (id, head) = (w.people[i].player.id, w.nfl[seller].head_coach);
@@ -1213,9 +1341,7 @@ fn execute(
             pk.cond.filter(|c| c.0 == *p).map_or(String::new(), |(_, c)| format!(" (a round higher {})", c.words()));
         format!("a {} round {} pick{c}", p.year, p.round)
     }));
-    if let Some((_, theirs)) = pk.swap {
-        what.push(format!("a swap of {} round {} picks", theirs.year, theirs.round));
-    }
+    let with = pk.change.map_or(String::new(), |p| format!(" and a {} round {} pick", p.year, p.round));
     let list = match what.len() {
         0 => String::new(),
         1 => what[0].clone(),
@@ -1224,7 +1350,7 @@ fn execute(
             format!("{} and {last}", what.join(", "))
         }
     };
-    let text = format!("The {from} trade {who} to the {to} for {list}.");
+    let text = format!("The {from} trade {who}{with} to the {to} for {list}.");
     let loud = if fair >= 82.0 { Loudness::Big } else { Loudness::Medium };
     let news = match others {
         [] => text.clone(),
@@ -1266,7 +1392,7 @@ fn execute(
     }
     let my = w.market.year_mut(year);
     my.trades += 1;
-    my.picks_traded += picks.len() as u32;
+    my.picks_traded += (picks.len() + pk.change.is_some() as usize) as u32;
     if window == Window::Deadline {
         my.deadline_trades += 1;
     }
@@ -1281,7 +1407,8 @@ fn execute(
         w.market.year_mut(year).asks_traded += 1;
     }
     let player = w.people[i].player.id;
-    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, text });
+    let change = pk.change.map(|p| (p.year, p.round, p.orig));
+    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, change, text });
 }
 
 /// A shopping effort that leaks (topic 6 question 4): the player hears it;

@@ -54,7 +54,7 @@ pub struct NewSchool {
 
 impl NewTeams {
     pub fn program(&self, p: usize) -> Option<&NewProgram> {
-        self.programs.iter().find(|x| x.program == p)
+        self.programs.iter().rev().find(|x| x.program == p)
     }
 
     /// A program in its build year: it practices and plays no games.

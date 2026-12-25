@@ -35,7 +35,7 @@ pub(crate) fn timed<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
     out
 }
 
-fn print_profile(year: i32) {
+pub(crate) fn print_profile(year: i32) {
     if std::env::var_os("AFM_PROFILE").is_none() {
         return;
     }
@@ -389,6 +389,8 @@ fn run_step(w: &mut World, t: u16) {
     crate::training::days::practice_at(w, d, t);
     match t {
         hour::DAWN => {
+            // The games a storm moves, before anything reads the day's.
+            timed("storms", || super::storms::morning(w, d));
             dawn(w, d, &y);
             // What each college game means, once before any kickoff.
             college::day_stakes(w, d);
@@ -465,8 +467,10 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
-    // Your job market is right before you're up: offers that ran out are gone.
+    // Your job market and your own deal are right before you're up: offers
+    // that ran out are gone, a deal left lying is signed.
     super::front_office::market::morning(w, d);
+    super::front_office::your_deal::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {
@@ -530,6 +534,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // sits for grades.
         let short = super::grades::summer(w);
         w.log.spring_ineligible += short;
+        // The spring's last word on each program's progress rate.
+        super::apr::camp_grades(w);
         // Who leaves for grades rather than sit again (`grades::ruled_out`).
         let (juco, done) = super::grades::ruled_out(w);
         w.log.grades_to_juco += juco;
@@ -544,6 +550,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         college::finals_week(w);
     }
     hs_year::dawn(w, d);
+    // The Academic Progress Rate's census dates and the NCAA's May ruling.
+    timed("progress rate", || super::apr::day(w, d));
     // Each league's own typical men for its play callers' lean (realism
     // audit, the run lean): worked out before the first game that reads
     // them, and kept with the season.
@@ -776,6 +784,7 @@ fn noon(w: &mut World, d: Date, y: &YearDates) {
         college::awards(w, "position finalists");
     }
     super::honor_teams::day(w, d, y);
+    super::prizes::day(w, d, y);
     // The January games name their rosters in the senior fall (part B 35).
     for (date, name) in
         [(Date::ymd(w.year, 10, 15), "All-American Bowl"), (Date::ymd(w.year, 11, 1), "Polynesian Bowl")]
@@ -853,7 +862,12 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
 /// The Sunday after rivalry week's book: programs dropping football, the
 /// regular season's records, the title games or the champions.
 fn fbs_regular_end(w: &mut World) {
-    super::program::announce_drops(w);
+    // Which colleges stop after this season: the real ones to 2025 in
+    // the history file, the world's own boards after.
+    if w.year > super::data::HISTORY_LAST {
+        super::lower::stops::decide(w, w.year);
+    }
+    super::lower::stops::farewell(w);
     college::record_regular_season(w);
     college::regular_season_end(w, Division::FBS);
 }
@@ -975,6 +989,9 @@ fn evening(w: &mut World, d: Date, y: &YearDates) {
     if d == y.spring_game {
         hs_year::spring_game(w);
     }
+    // The days put on offers: who answers, who asks for more time and whose
+    // place is gone (exploding offers).
+    timed("offer dates", || super::deadlines::evening(w, d));
     // Staffs go over the men they offered: injuries and trouble.
     timed("recruit risk", || super::recruit_risk::monday(w, d));
     // The injuries of the last week that end a college career.
@@ -1456,9 +1473,10 @@ pub struct Back {
 }
 
 /// T10: holiday mode to a chosen date. Staff run things and the sections
-/// pass without stopping (topic 9); it comes back early for a huge moment,
-/// at the section stop after it, and for a decision of yours that comes
-/// due on the way (the open-decisions list), at the first stop of its day.
+/// pass without stopping (topic 9); it comes back early for a huge moment of
+/// yours, on its morning when the day is known by then (`big_days::morning`)
+/// and at the section stop after it when it isn't, and for a decision of
+/// yours that comes due on the way (the open-decisions list), at the first stop of its day.
 /// Returns the day it stopped on: the first section of `until`, or the day
 /// it came back.
 pub fn holiday_to(w: &mut World, until: Date) -> Date {
@@ -1485,62 +1503,110 @@ pub fn holiday_to_with(w: &mut World, until: Date, each_day: &mut dyn FnMut(&mut
 /// bring you back. The days you switched on are the caller's: it cuts
 /// `until` at the earliest one, so you are back the morning it falls.
 pub fn holiday_plan(w: &mut World, until: Date, pass: &[Date], each_day: &mut dyn FnMut(&mut World)) -> Back {
-    use super::decisions;
-    let seat = w.seat;
-    let start = w.today;
-    super::folk::check_in::leave(w);
-    // On your pinned row as you leave: what lapses before tomorrow's first
-    // stop.
-    let seen: Vec<decisions::Source> = {
-        let next = start.add(1);
-        let end = crate::calendar::zone::moment(next, w.seat_zone().stops(next)[0]);
-        decisions::open(w).into_iter().filter(|d| d.by.is_some_and(|b| b <= end)).map(|d| d.source).collect()
-    };
-    let back = |w: &World, x: decisions::Decision| {
-        let when = x.by.map_or(String::new(), |b| format!(", due {}", w.when_text(b)));
-        Back { day: w.today, why: vec![format!("{}{when}. If you don't: {}", x.what, x.if_not)] }
-    };
+    let mut h = Holiday::new(w, until, pass);
     loop {
+        if let Some(back) = h.step(w, each_day) {
+            return back;
+        }
+    }
+}
+
+/// A holiday under way: what `holiday_plan` plays through in one go, one
+/// section stop at a time, so the game can show the day it has reached and
+/// let you end it early. The world is the same either way.
+pub struct Holiday {
+    seat: Option<super::Seat>,
+    /// On your pinned row as you left: what lapses before tomorrow's first
+    /// stop doesn't bring you straight back.
+    seen: Vec<super::decisions::Source>,
+    until: Date,
+    pass: Vec<Date>,
+    /// Where the clock stood after the last stop: a clock moved by anything
+    /// else ends the holiday.
+    at: Moment,
+}
+
+impl Holiday {
+    pub fn new(w: &mut World, until: Date, pass: &[Date]) -> Holiday {
+        super::folk::check_in::leave(w);
+        let next = w.today.add(1);
+        let end = crate::calendar::zone::moment(next, w.seat_zone().stops(next)[0]);
+        let seen = super::decisions::open(w)
+            .into_iter()
+            .filter(|d| d.by.is_some_and(|b| b <= end))
+            .map(|d| d.source)
+            .collect();
+        Holiday { seat: w.seat, seen, until, pass: pass.to_vec(), at: w.now() }
+    }
+
+    /// Whether the clock still stands where the holiday left it.
+    pub fn holds(&self, w: &World) -> bool {
+        w.now() == self.at
+    }
+
+    /// Plays to the next section stop. Some once you are back, and why.
+    pub fn step(&mut self, w: &mut World, each_day: &mut dyn FnMut(&mut World)) -> Option<Back> {
+        let back = self.play(w, each_day);
+        self.at = w.now();
+        back
+    }
+
+    fn play(&self, w: &mut World, each_day: &mut dyn FnMut(&mut World)) -> Option<Back> {
+        use super::decisions;
+        let back = |w: &World, why: Vec<String>| Some(Back { day: w.today, why });
+        let due = |w: &World, x: decisions::Decision| {
+            let when = x.by.map_or(String::new(), |b| format!(", due {}", w.when_text(b)));
+            back(w, vec![format!("{}{when}. If you don't: {}", x.what, x.if_not)])
+        };
         if super::scouting::live::holds(w) {
-            return Back { day: w.today, why: vec!["The draft is live in your war room.".to_string()] };
+            return back(w, vec!["The draft is live in your war room.".to_string()]);
         }
         let (d, m) = w.next_section_stop();
         // One that would lapse before the next stop: back at this one.
-        if let Some(x) = decisions::lapsing(w, &seen, crate::calendar::zone::moment(d, m)) {
-            return back(w, x);
+        if let Some(x) = decisions::lapsing(w, &self.seen, crate::calendar::zone::moment(d, m)) {
+            return due(w, x);
         }
         let from = w.now();
         let day = w.today;
         run_to(w, d, m);
-        if w.today != day {
+        let new_day = w.today != day;
+        if new_day {
             each_day(w);
         }
         // News big enough to stop for (`world::yours`), told on the way.
         let told = super::yours::stops(w, from, w.now());
         if !told.is_empty() {
-            return Back { day: w.today, why: told };
+            return back(w, told);
         }
         let huge: Vec<String> = w
             .calendar
             .between(from, w.now())
             .into_iter()
-            .filter(|e| huge_for(seat, e) && !pass.contains(&e.when.date))
+            .filter(|e| huge_for(self.seat, e) && !self.pass.contains(&e.when.date))
             .map(|e| e.text.clone())
             .collect();
         if !huge.is_empty() {
-            return Back { day: w.today, why: huge };
+            return back(w, huge);
+        }
+        // A day of yours that starts now: back before it happens.
+        if new_day && !self.pass.contains(&w.today) {
+            let mine = super::big_days::morning(w);
+            if !mine.is_empty() {
+                return back(w, mine);
+            }
         }
         // Its day has come: back at the day's first stop, with the day to
         // make it.
-        if w.today != day
-            && let Some(x) =
-                decisions::lapsing(w, &seen, crate::calendar::zone::moment(w.today, crate::calendar::zone::DAY - 1))
+        if new_day
+            && let Some(x) = decisions::lapsing(
+                w,
+                &self.seen,
+                crate::calendar::zone::moment(w.today, crate::calendar::zone::DAY - 1),
+            )
         {
-            return back(w, x);
+            return due(w, x);
         }
-        if w.today >= until {
-            return Back { day: w.today, why: Vec::new() };
-        }
+        (w.today >= self.until).then(|| Back { day: w.today, why: Vec::new() })
     }
 }
 

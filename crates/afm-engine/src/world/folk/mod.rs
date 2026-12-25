@@ -42,12 +42,14 @@ pub mod dialogue;
 pub mod doubt;
 pub mod facts;
 pub mod fans;
+pub mod farewell;
 pub mod finals;
 pub mod future;
 pub mod gametalk;
 pub mod grades_rule;
 pub mod handoff;
 pub mod hiring;
+pub mod holds;
 pub mod install_meet;
 pub mod job;
 pub mod juniors;
@@ -765,6 +767,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             if w.seat.is_some() {
                 dialogue::staff_meeting_day(w, d);
                 install_meet::day(w, d);
+                // Your head coach on your side's plan (coordinator's desk).
+                super::side_plan::morning(w, d);
             }
         }
         hour::OFFICE => {

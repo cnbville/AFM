@@ -27,6 +27,7 @@ use crate::world::folk::cast::{self, Role};
 use crate::world::folk::podium;
 use crate::world::folk::scene::{self, Kind, Pick, Scene};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
+use crate::world::front_office::your_deal::agent;
 use crate::world::pro::possessive;
 use crate::world::stories::TeamKey;
 
@@ -382,13 +383,13 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
                 v.push((
                     Promise,
                     format!("\"I want to be at {team} for a long time.\""),
-                    "Fans love it; your agent less so.",
+                    "Fans love it; the talks lose an edge.",
                 ));
                 v.push((Quiet, "\"That's between me and the athletic director.\"".into(), "Keeps the talks private."));
                 if !press {
                     v.push((
                         Leak,
-                        "Let your agent float the interest from other schools.".into(),
+                        format!("Let {} float the interest from other schools.", agent::go_between(w)),
                         "Leverage at the table; the boss may resent it.",
                     ));
                 }
@@ -459,7 +460,7 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
             if !press {
                 v.push((
                     Leak,
-                    format!("Let your agent make sure {team} knows about {other}."),
+                    format!("Let {} make sure {team} knows about {other}.", agent::go_between(w)),
                     "Leverage for a new deal; the boss may resent it.",
                 ));
             }
@@ -510,11 +511,20 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
                     format!("\"I want to finish my career at {team}.\""),
                     "Fans love it; the talks lose an edge.",
                 ));
-                v.push((Quiet, "\"I'll let my agent handle that.\"".into(), "Neutral."));
+                v.push((
+                    Quiet,
+                    if agent::working(w).is_some() {
+                        "\"I'll let my agent handle that.\""
+                    } else {
+                        "\"We'll sit down about that when the time comes.\""
+                    }
+                    .into(),
+                    "Neutral.",
+                ));
                 if !press {
                     v.push((
                         Leak,
-                        "Let your agent float the interest from elsewhere.".into(),
+                        format!("Let {} float the interest from elsewhere.", agent::go_between(w)),
                         "Leverage; the boss may resent it.",
                     ));
                 }

@@ -42,6 +42,12 @@
 //!   the man and the program (`Kept::note_signed`); a man who enrolls,
 //!   asks out or signs again stays on the old list, and the reader asks
 //!   him again.
+//! - `commits`: everyone verbally committed to each program, for the day a
+//!   coach leaves it (`recruiting::decommit_after_firing`,
+//!   `follow_recruiter::commits_at`). Every writer that commits a man
+//!   (`recruiting::commit_now`, `carousel`'s follow) notes him and the
+//!   program (`Kept::note_commit`). One who reopened, flipped or enrolled
+//!   stays on the old list until it is read, and the reader asks him again.
 //!
 //! People added to the end of the list since a list was built are read
 //! once when the list is next read (`seen`), so a new man needs no note.
@@ -104,6 +110,14 @@ struct Signees {
 }
 
 #[derive(Default)]
+struct Commits {
+    /// By program: everyone committed there since the list was built, and
+    /// maybe some who reopened or flipped.
+    by_program: Vec<Vec<u32>>,
+    seen: usize,
+}
+
+#[derive(Default)]
 pub struct Kept {
     /// People by the day of a recruiting move (`None` until first read).
     days: Option<Days>,
@@ -118,6 +132,8 @@ pub struct Kept {
     college: Mutex<Option<College>>,
     /// Everyone who signed with each program.
     signees: Mutex<Option<Signees>>,
+    /// Everyone committed to each program.
+    commits: Mutex<Option<Commits>>,
 }
 
 /// Whose rows in `college_staff` a list holds.
@@ -203,6 +219,17 @@ impl Kept {
     /// Person `i` signed with program `j` (`cal.signed`).
     pub(crate) fn note_signed(&mut self, i: usize, j: usize) {
         if let Some(v) = self.signees.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut() {
+            if v.by_program.len() <= j {
+                v.by_program.resize_with(j + 1, Vec::new);
+            }
+            v.by_program[j].push(i as u32);
+        }
+    }
+
+    /// Person `i`, already on the people list, committed to program `j`
+    /// (`cal.commit`).
+    pub(crate) fn note_commit(&mut self, i: usize, j: usize) {
+        if let Some(v) = self.commits.get_mut().unwrap_or_else(|e| e.into_inner()).as_mut() {
             if v.by_program.len() <= j {
                 v.by_program.resize_with(j + 1, Vec::new);
             }
@@ -417,5 +444,48 @@ impl World {
         men.sort_unstable();
         men.dedup();
         men.iter().map(|&i| i as usize).collect()
+    }
+
+    /// Everyone verbally committed to one of `programs` (`cal.commit`,
+    /// signed or not, at any stage), in the people list's order: what a
+    /// walk of everyone finds, reading only the men on those programs'
+    /// lists.
+    pub fn kept_commits(&self, programs: &[usize]) -> Vec<usize> {
+        let mut g = self.kept.commits.lock().unwrap_or_else(|e| e.into_inner());
+        let v = g.get_or_insert_with(Commits::default);
+        let n = self.people.len();
+        let seen = v.seen;
+        let mut note = |i: usize, j: usize| {
+            if v.by_program.len() <= j {
+                v.by_program.resize_with(j + 1, Vec::new);
+            }
+            v.by_program[j].push(i as u32);
+        };
+        if let Some(s) = self.scan_rows() {
+            for (i, r) in s.rows().iter().enumerate().skip(seen) {
+                if r.commit != Row::NONE {
+                    note(i, usize::from(r.commit));
+                }
+            }
+        } else {
+            for (i, p) in self.people.iter().enumerate().skip(seen) {
+                if let Some(c) = p.cal.commit {
+                    note(i, c.0);
+                }
+            }
+        }
+        v.seen = n;
+        let mut out: Vec<usize> = Vec::new();
+        for &j in programs {
+            let Some(men) = v.by_program.get_mut(j) else { continue };
+            // Drop the ones who reopened or flipped (read here anyway).
+            men.retain(|&i| self.people[i as usize].cal.commit.is_some_and(|c| c.0 == j));
+            men.sort_unstable();
+            men.dedup();
+            out.extend(men.iter().map(|&i| i as usize));
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
     }
 }

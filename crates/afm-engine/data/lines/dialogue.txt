@@ -349,6 +349,55 @@ What have you learned that you didn't know five years ago?
 Why did you leave your last job?
 We called around about you. Want to guess what we heard? ~ blunt
 
+# The job you were let go from within the year, asked in place of your
+# record ({old_team}, {old_boss}: the man who let you go).
+@key interview.ask.last
+{old_team} let you go. What happened there?
+Tell us about {old_team}. We'd rather hear it from you first.
+Why aren't you still at {old_team}?
+We'll be calling {old_team} after this. What are they going to tell us?
+I've known {old_boss} a while. What would I hear if I called?
+You were let go this year. Help me explain that to our people.
+What did you get wrong at {old_team}?
+If you had one more year at {old_team}, what changes?
+{old_boss} made a change. Was it the right one? ~ blunt
+Our board will bring up {old_team} before anything else. What do I say? ~ principal
+Our donors read about {old_team} too. What do I tell them? ~ president
+I don't mind a man who's been fired. I mind one who can't say why. What happened? ~ owner
+
+# Where the players come from, by level.
+@key interview.ask.players.college
+Where do your players come from?
+Who are you recruiting here, and where do you find them?
+We don't win enough of the kids we want. How does that change?
+Walk us through your first recruiting class.
+High school kids or the portal? Where do you start?
+Who's the first recruit you call if we hire you?
+How do you get better players than we've had?
+What do you tell a kid who has bigger offers than ours?
+Our coaches have worked this state for years. Do you keep that up?
+What does our roster look like after your second class?
+
+@key interview.ask.players.hs
+How do you get more kids out for football?
+Our numbers are down. How do you get them back?
+Half the athletes in this building don't play. What do you do about that?
+Where do your players come from in a school this size?
+How do you keep a kid from quitting in August?
+What do you do with the middle school team?
+The basketball coach wants the same kids. How does that work?
+What do you say to a mother who doesn't want her son to play?
+
+@key interview.ask.players.pro
+Who picks the players, you or us?
+How do you see the draft room working?
+We have scouts. What do you need from them?
+Who has the last word on the roster?
+What if the club drafts a man you didn't want?
+What kind of player do you want us to go get?
+How do you work with a front office?
+Tell me how you'd want to spend our first pick.
+
 @key interview.react.good
 That's what we were hoping to hear.
 Okay. I like that.

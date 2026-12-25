@@ -40,7 +40,6 @@ use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Perio
 use afm_engine::training::plan::{Gear, Week};
 use afm_engine::training::rules::{Block, Frame, Tier};
 use afm_engine::training::seat as ts;
-use afm_engine::training::week::Frames;
 use afm_engine::world::data::Division;
 use afm_engine::world::postseason::Stage as Billed;
 use afm_engine::world::schedule::field_day;
@@ -151,10 +150,7 @@ fn frame_for(w: &World, now: Option<&Frame>, t: TeamRef, season: i32, ys: &mut Y
     let y = ys.get(season).clone();
     match t {
         TeamRef::Nfl(_) => Some(Frame::pro(&y, false)),
-        TeamRef::College(p) => {
-            let frames = Frames::new(w, &y);
-            Some(*frames.division(w.programs.get(p)?.division).0)
-        }
+        TeamRef::College(p) => (p < w.programs.len()).then(|| afm_engine::training::week::program_frame(w, &y, p)),
         TeamRef::HighSchool(h) => {
             let code = &w.states.get(w.high_schools.get(h)?.state)?.code;
             let (start, _, finals) = afm_engine::world::hs_year::state_season_dates(code, season);
@@ -643,6 +639,21 @@ fn lines_on(
             go: home_of(e, lv),
             act: None,
         });
+    }
+    // The days put on a recruit's offer: yours, and the ones you know of at
+    // other schools (`docs/design/exploding-offers.md`).
+    if lv == Lv::College {
+        for x in crate::lane_frontoffice::dates::on_day(w, d) {
+            out.push(Line {
+                k: K::Rec,
+                minute: None,
+                short: x.short,
+                full: x.full,
+                sub: x.sub,
+                go: Some(json!({ "screen": "recruit_file", "label": "His file", "id": x.id })),
+                act: None,
+            });
+        }
     }
     // Letters waiting on your answer, on the day they're due.
     if let Some(c) = &w.career {
@@ -1416,7 +1427,9 @@ fn ahead(w: &World, t: TeamRef, lv: Lv, games: &[MyGame], ys: &mut Years) -> Vec
                 if division == Division::FBS {
                     dates.push((y.conference_championships, "Conference title games".into(), String::new(), None));
                 }
-                dates.push((y.spring_practice.0, "Spring practice opens".into(), String::new(), None));
+                if !afm_engine::world::apr::loses_spring(w, p, y.season) {
+                    dates.push((y.spring_practice.0, "Spring practice opens".into(), String::new(), None));
+                }
                 dates.push((y.fall_camp, "Fall camp opens".into(), String::new(), None));
             }
             (Lv::Nfl, TeamRef::Nfl(c)) => {

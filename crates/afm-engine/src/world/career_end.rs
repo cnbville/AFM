@@ -332,7 +332,10 @@ fn aid(w: &World, i: usize, j: usize) -> &'static str {
         _ if p.walk_on || ncaa::no_aid_words(prog, season).is_some() => "",
         // A man out for good is no counter, so Division I schools keep
         // paying for his degree (the "medical scholarship").
-        _ if matches!(prog.division, Division::FBS | Division::FCS) => " He keeps his scholarship and stays in school.",
+        // The college sports law makes every school do it.
+        _ if matches!(prog.division, Division::FBS | Division::FCS) || super::sports_act::in_force(w) => {
+            " He keeps his scholarship and stays in school."
+        }
         _ => " His scholarship runs through this school year.",
     }
 }

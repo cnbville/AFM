@@ -848,6 +848,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         press: 0.0,
         designed_run: false,
         lane: None,
+        lane_at: f64::INFINITY,
         clock_run: s.clock_run,
         bites: Vec::new(),
         sooner: [0.0; super::sim::MAX_AGENTS],
@@ -1791,6 +1792,13 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         _ => {}
     }
 
+    // The linebackers read their keys: each has his own gap of the run.
+    if sim.designed_run
+        && let Some(hole) = aim
+    {
+        key_gaps(&mut sim, off_n, hole.y, s.call.dir);
+    }
+
     // ------------------------------------------------------------- the snap
     // Every snap can go wrong (engine gaps item 5): under center the
     // exchange, the quarterback's hands most, the center's a little; in
@@ -1800,7 +1808,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // the one at fault: the quarterback, or a center whose snap never got
     // to him. (Sizes proposed, not confirmed.)
     let gun = f.backfield != Backfield::UnderCenter;
-    let wet = (if s.cond.rain || s.cond.snow { 1.35 } else { 1.0 }) * (1.0 + 0.3 * s.cond.cold_unused);
+    let wet = s.cond.wet_times(1.35) * (1.0 + 0.3 * s.cond.cold_unused);
     let mut snap_loose: Option<(f64, bool)> = {
         use crate::positions::Position as P;
         let typ = |p: P, a: Attr| super::synthetic::typical_starter(sim.level, p, a);
@@ -1993,7 +2001,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.agents[i].climb = None;
                 continue;
             }
-            let Some(h) = e.helper else { continue };
+            if e.helper.is_none() {
+                continue;
+            }
             if !sim.agents[lb].up(t) || sim.agents[lb].engaged.is_some() {
                 // His linebacker is taken: he stays on the double team.
                 sim.agents[i].climb = None;
@@ -2003,11 +2013,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let lbp = sim.agents[lb].pos;
             let downhill = (lbp.x - los) * sim.goal < 2.0 || lbp.dist(sim.agents[i].pos) < 2.5;
             if (e.w < -0.15 && held > 0.35) || held > 1.0 || downhill {
-                if e.blocker == i {
-                    sim.eng[k].blocker = h;
-                }
-                sim.eng[k].helper = None;
-                sim.agents[i].engaged = None;
+                sim.leave_double(k, i);
                 sim.agents[i].climb = None;
                 sim.agents[i].job = Job::RunBlock { target: Some(lb), pull: false };
             }
@@ -2191,14 +2197,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             _ => RunConcept::InsideZone,
                         };
                         if rc == RunConcept::ZoneRead {
-                            zone_read_keep = read_option(&mut sim, qb, s.call.dir, off_n);
+                            zone_read_keep = read_option(&mut sim, s, qb, off_n);
                         } else if sim.opt.is_some() {
-                            zone_read_keep = super::option::keeps(&mut sim, qb);
+                            zone_read_keep = super::option::keeps(&mut sim, s, qb);
                         }
-                        if sim.read_key.is_some() {
+                        if sim.read_key.is_some() || (zone_read_keep && s.call.ordered().is_some()) {
                             sim.read_at = t;
                         }
                         if zone_read_keep {
+                            sim.lane_at = t;
                             sim.agents[qb].job = Job::Carrier;
                             sim.ball = Ball::Held(qb);
                             sim.progress = sim.agents[qb].pos.x;
@@ -2281,6 +2288,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             let q = sim.agents[qb].pos;
                             if sim.opt.is_some() {
                                 super::option::trail_spot(&sim, qb, s.call.dir)
+                            } else if s.call.ordered() == Some(super::option::Order::Pitch) {
+                                super::option::pitch_lead(&sim, qb, s.call.dir)
                             } else {
                                 v2(q.x - 1.5, q.y + 4.5 * s.call.dir)
                             }
@@ -2742,9 +2751,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             && t > 0.4
         {
             let read = if veer {
-                super::option::pitch_read(&mut sim, qb, off_n)
+                super::option::pitch_read(&mut sim, s, qb, off_n)
             } else {
-                option_pitch(&mut sim, qb, pm, s.call.dir, off_n)
+                option_pitch(&mut sim, s, qb, pm, off_n)
             };
             if let Some(o) = sim.opt.as_mut().filter(|_| read.is_some()) {
                 o.live = false;
@@ -2809,6 +2818,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 // The ball went back to a teammate, or is on the ground.
             } else if c == qb && sim.opt.as_ref().is_some_and(|o| o.live) {
                 super::option::attack(&mut sim, qb);
+            } else if c == qb && option_live && s.call.ordered() == Some(super::option::Order::Pitch) {
+                super::option::string_out(&mut sim, qb, s.call.dir);
             } else if c == qb && follow && t < FOLLOW_STEP {
                 // The follow from under center: he opens up and gets behind
                 // the fullback before he turns up.
@@ -2856,7 +2867,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         .map(|k| sim.agents[k].pos.dist(sim.agents[tgt].pos))
                         .fold(f64::INFINITY, f64::min);
                     if sim.rng.chance(0.04 * sim.agents[d].a(Attr::Catching) / 50.0) {
-                        Catch::Intercepted(d)
+                        Catch::Intercepted(d, sep)
                     } else {
                         Catch::Incomplete { drop: false, pbu: Some(sim.agents[d].id), sep }
                     }
@@ -2934,8 +2945,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     res.separation = sep;
                     sim.dead = true;
                 }
-                Catch::Intercepted(d) => {
+                Catch::Intercepted(d, sep) => {
                     res.result = Result::Interception;
+                    res.separation = sep;
                     res.turnover = true;
                     sim.caught = sim.t;
                     res.returner = Some(sim.agents[d].id);
@@ -3402,16 +3414,34 @@ const FORCE_WIDE: f64 = 4.0;
 /// in October, real 10.4%). Now he runs the alley as a real one does: he
 /// fits at 7.75, attacks once the back is 2.75 past the line and comes at
 /// full speed (10 or more 10.5%). The run he misses has fewer men behind it
-/// (`sim.rs`, `REACT`).
+/// (`sim.rs`, `REACT`). That was sized on a safety who lost his fit 5 yards
+/// from the line and ran at the line whoever had the ball (`FIT_BACK`): kept
+/// to the end of the run, the alley at 7.75 and 2.75 held the NFL clubs'
+/// backs to 4.17 a carry (real 4.36) with safeties still ending 27.5% of
+/// their runs (19.3%), so he waits at 10.5 until the back is 4.5 past the
+/// line, and the men in front of him have the first yards. A corner keeps
+/// the 7.75 and 2.75 (`FIT_CORNER`): he comes from outside, where nobody is
+/// in front of him (blocks and tackles, 2026-12-25; proposed, not
+/// confirmed).
 const FIT_LAST: (f64, f64, f64) = (7.0, 13.0, 0.3);
 const FIT_AWAY: (f64, f64, f64) = (6.5, 12.0, 0.4);
-const FIT_ALLEY: (f64, f64, f64) = (2.75, 7.75, 1.0);
+const FIT_ALLEY: (f64, f64, f64) = (4.5, 10.5, 1.0);
+const FIT_CORNER: (f64, f64, f64) = (2.75, 7.75, 1.0);
 const FIT_DOWNHILL: f64 = 0.1;
 /// A back rolled down into the box comes to his fit at this share.
 const BOX_SHARE: f64 = 0.6;
 /// A back rolled down into the box (minor bug 136): the runner's depth past
-/// the line when he attacks, and the depth he fits at until then.
-const BOX_FIT: (f64, f64) = (1.5, 4.5);
+/// the line when he attacks, and the depth he fits at until then. They were
+/// 1.5 and 4.5, but only until he came within 5 yards of the line: there he
+/// lost the fit and ran at the line at full speed (`FIT_BACK`). He keeps
+/// it now, at the depth where the linebackers' runs come to him, and short
+/// of the sticks on third and fourth down as they are (`stop_short`;
+/// blocks and tackles, 2026-12-25; proposed, not confirmed).
+const BOX_FIT: (f64, f64) = (0.5, 3.0);
+/// The goal line this near (yards of room for a fit) squeezes every back's
+/// alignment down to the line, so he takes his fit however near it he
+/// stands (goal-line runs, `goal_short`).
+const SQUEEZED: f64 = 4.5;
 
 /// A deep back's run fit (`FIT_LAST`, `FIT_AWAY`, `FIT_ALLEY`): his job in
 /// the call and where the runner is, `cp`, against him at `me`.
@@ -3424,8 +3454,10 @@ fn deep_fit(sim: &Sim, i: usize, s: &Snap, cp: V2, me: V2, post: bool) -> (f64, 
         FIT_LAST
     } else if away && safety {
         FIT_AWAY
-    } else {
+    } else if safety {
         FIT_ALLEY
+    } else {
+        FIT_CORNER
     };
     let downhill = if safety { sim.lean(i, Tend::Downhill) } else { 0.0 };
     (wait, fill, share + FIT_DOWNHILL * downhill)
@@ -4890,8 +4922,7 @@ fn late_help(sim: &mut Sim, off_n: usize) {
                 && sq_lt(sim.agents[x.defender].pos.dist_sq(me), LATE_REACH)
         });
         if trouble {
-            sim.eng[k].helper = None;
-            sim.agents[i].engaged = None;
+            sim.leave_double(k, i);
             sim.agents[i].job = Job::PassBlock { target: None };
         }
     }
@@ -6000,8 +6031,11 @@ const CHUCK: f64 = 0.4;
 
 /// The share of the blocks in the back a blocker is placed to throw that
 /// he throws (his Discipline and Blocking in Space move it), and the share
-/// of those the crew sees and flags (EG5; proposed, not confirmed).
-const IBB_THROW: f64 = 0.021;
+/// of those the crew sees and flags (EG5; proposed, not confirmed). The
+/// first was 0.021 until the line ran to a thrown ball, which puts more
+/// blockers behind a man in the open; a return's own share (`RET_IBB`) rose
+/// by as much, so its blocks in the back are the same.
+const IBB_THROW: f64 = 0.013;
 const IBB_SEEN: f64 = 0.5;
 
 pub(crate) fn escort(sim: &mut Sim, i: usize) {
@@ -6226,7 +6260,7 @@ fn crowd_ball(sim: &mut Sim, r: usize, to: V2) -> (Catch, usize) {
     for &(_, i) in men.iter().take(3) {
         if sim.agents[i].side == 1 {
             if sim.rng.chance(CROWD_PICK * ball_hands(sim, i) / 70.0) {
-                return (Catch::Intercepted(i), r);
+                return (Catch::Intercepted(i, sep), r);
             }
         } else {
             let a = &sim.agents[i];
@@ -6467,7 +6501,10 @@ fn read_key(sim: &Sim, off_n: usize, roles: &[Option<ORole>], dir: f64) -> Optio
 /// The zone read: keep it if the backside end crashes on the back. The
 /// quarterback reads the read key while nobody has blocked him, else the
 /// nearest free man on the backside; a sharp one reads him right more often.
-fn read_option(sim: &mut Sim, qb: usize, dir: f64, off_n: usize) -> bool {
+/// On an order (lane OP3) he reads nobody.
+fn read_option(sim: &mut Sim, s: &Snap, qb: usize, off_n: usize) -> bool {
+    use super::option::{Duty, Order, note};
+    let (dir, order) = (s.call.dir, s.call.ordered());
     let q = sim.agents[qb].pos;
     let end = sim.read_key.filter(|&e| sim.agents[e].engaged.is_none()).or_else(|| {
         (off_n..sim.agents.len())
@@ -6478,11 +6515,19 @@ fn read_option(sim: &mut Sim, qb: usize, dir: f64, off_n: usize) -> bool {
             })
             .min_by(|&a, &b| sim.agents[a].pos.dist(q).total_cmp(&sim.agents[b].pos.dist(q)))
     });
-    let Some(e) = end else { return false };
-    let crash = sim.agents[e].vel.y * dir > 1.0 || (sim.agents[e].pos.y - q.y).abs() < 2.5;
-    let iq = sim.agents[qb].a(Attr::Decisions);
-    let right = sim.rng.chance(clamp(0.55 + 0.005 * iq, 0.5, 0.97));
-    if right { crash } else { !crash }
+    let crash = end.is_some_and(|e| sim.agents[e].vel.y * dir > 1.0 || (sim.agents[e].pos.y - q.y).abs() < 2.5);
+    let keep = match (order, end) {
+        (Some(o), _) => o != Order::Give,
+        (None, None) => false,
+        (None, Some(_)) => {
+            let iq = sim.agents[qb].a(Attr::Decisions);
+            let right = sim.rng.chance(clamp(0.55 + 0.005 * iq, 0.5, 0.97));
+            if right { crash } else { !crash }
+        }
+    };
+    let took = if crash { Duty::Dive } else { Duty::Keeper };
+    note(sim, s, true, if keep { Order::Keep } else { Order::Give }, end.map(|e| (e, took, keep == crash)));
+    keep
 }
 
 /// A run that starts one way and goes the other.
@@ -6611,10 +6656,15 @@ const RPO_COMMIT: f64 = 0.35;
 /// The option pitch (topic 1): the quarterback pitches when the man on the
 /// edge takes him, keeps when that man widens to the pitch. Some(true)
 /// pitches, Some(false) keeps for good (he is through the line or has
-/// committed), None reads on.
-fn option_pitch(sim: &mut Sim, qb: usize, pm: usize, dir: f64, off_n: usize) -> Option<bool> {
+/// committed), None reads on. An order (lane OP3) takes the read's place:
+/// he pitches as soon as his man is outside and behind him, or keeps it
+/// where he would have read it.
+fn option_pitch(sim: &mut Sim, s: &Snap, qb: usize, pm: usize, off_n: usize) -> Option<bool> {
+    use super::option::{Duty, Order, PITCH_WIDE, note};
+    let (dir, order) = (s.call.dir, s.call.ordered());
     let q = sim.agents[qb].pos;
     if q.x > sim.los + 1.0 {
+        note(sim, s, false, Order::Keep, None);
         return Some(false);
     }
     let p = sim.agents[pm].pos;
@@ -6627,15 +6677,25 @@ fn option_pitch(sim: &mut Sim, qb: usize, pm: usize, dir: f64, off_n: usize) -> 
             near.offer(d, a.pos.dist_sq(q));
         }
     }
-    let (key, kq) = near.best()?;
-    let k = sim.agents[key].pos;
-    if kq > 3.2 {
+    let there = q.x - p.x > -0.2 && (p.y - q.y) * dir > PITCH_WIDE && sim.agents[pm].up(sim.t);
+    let told = order == Some(Order::Pitch) && there;
+    let near = near.best();
+    if !told && near.is_none_or(|n| n.1 > 3.2) {
         return None;
     }
-    let takes_qb = kq < k.dist(p);
-    let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
-    let right = sim.rng.chance(clamp(0.6 + 0.004 * iq, 0.6, 0.96));
-    Some(if right { takes_qb } else { !takes_qb })
+    let takes_qb = near.is_none_or(|(key, kq)| kq < sim.agents[key].pos.dist(p));
+    let pitch = match order {
+        Some(o) => o == Order::Pitch,
+        None => {
+            let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
+            let right = sim.rng.chance(clamp(0.6 + 0.004 * iq, 0.6, 0.96));
+            if right { takes_qb } else { !takes_qb }
+        }
+    };
+    let took = if takes_qb { Duty::Keeper } else { Duty::Pitch };
+    let man = near.map(|(k, _)| (k, took, pitch == takes_qb));
+    note(sim, s, false, if pitch { Order::Pitch } else { Order::Keep }, man);
+    Some(pitch)
 }
 
 // ------------------------------------------------------------- quarterback
@@ -6974,8 +7034,35 @@ const DEEP_FROM: f64 = 20.0;
 const DEEP_JUDGE: f64 = 0.35;
 const DEEP_EASE: f64 = 0.2;
 /// How much more a long ball misses along its line for the air under it, for
-/// the league's typical starting passer (`throw`).
-const AIR_MISS: f64 = 0.25;
+/// the league's typical starting passer (`throw`). It was 0.25 while every
+/// defender ran to a ball's exact spot (`JUDGE`), which hid how few NFL balls
+/// 20 to 29 yards out fell with nobody's hand on them (28%, real 37%,
+/// `data/real-world/catch_point.json`; the catch point lane, 2026-12-25;
+/// proposed, not confirmed).
+const AIR_MISS: f64 = 0.55;
+
+/// Where a ball comes down is a read (the catch point lane, 2026-12-25). A
+/// defender judges it as it leaves the passer's hand, `JUDGE` yards of spread
+/// off a yard of its flight along its line and `JUDGE_ACROSS` of that to the
+/// side, 2.5% less a point of Ball Tracking over his league's typical back
+/// (`JUDGE_TRACK`). A man on the receiver's hip is led to it, so he misses by
+/// `JUDGE_HIP` of that. His read firms up as it comes down: a third of its
+/// flight from the end he is off by `(1/3)^JUDGE_EASE` of it (`judged`). Before,
+/// everyone within 25 yards ran to the exact spot from the moment he broke, so
+/// two defenders met most balls. Proposed, not confirmed.
+const JUDGE: f64 = 0.08;
+const JUDGE_ACROSS: f64 = 0.4;
+const JUDGE_TRACK: f64 = 0.025;
+const JUDGE_HIP: f64 = 0.4;
+const JUDGE_EASE: f64 = 0.5;
+
+/// Seconds a man standing still loses opening his hips to run for a ball
+/// thrown over his head, and the speed toward it, yards a second, from which
+/// he loses none (`turn_back`). Linebackers facing the passer broke up twice
+/// the real number of balls thrown behind them, as they left for the spot at
+/// once. Proposed, not confirmed.
+const TURN_BACK: f64 = 0.35;
+const TURN_GOING: f64 = 5.0;
 
 /// Man coverage within a level: the man defender's reaction lag, seconds a
 /// point of Man Coverage about his level's typical starter at his position.
@@ -6988,7 +7075,7 @@ const ZONE_LAG: f64 = 0.012;
 
 /// Coverage skill when the ball is thrown: seconds sooner a better cover
 /// man breaks on it, a 10 points of his job's coverage (Man or Zone) about
-/// his level's typical starter at his position.
+/// his league's typical back (`typical_back`).
 const BALL_COVER: f64 = 0.15;
 
 /// A man defender with his back turned feels the throw this many seconds
@@ -7015,60 +7102,97 @@ const HIP: f64 = 1.5;
 /// (14.4%, `data/real-world/shells.json`). Proposed, not confirmed.
 const MAN_CHANCE: f64 = 0.8;
 
-/// A breakup, a point of his job's coverage about his level's typical
-/// starter at his position (0.004 from 60 before).
+/// A breakup, a point of his job's coverage about his league's typical back
+/// (`typical_back`; 0.004 from 60 before).
 const BREAKUP_COVER: f64 = 0.012;
 
-/// Interceptions where they come from. Real picks come on throws a
-/// defender could play: FTN charting (NFL 2022-24) has 88% of picks on
-/// throws it calls interception-worthy, 4.3% of throws, 48% of those picked.
-/// The engine's spread them over every throw (a tipped or broken-up ball
-/// picked as often as one thrown to a defender in front of it), so a careful
-/// passer saved few picks. A defender in front of the ball picks it by the
-/// square of how close it comes to him (`FRONT_PICK`), so a ball at his
-/// chest is picked more often than not and one at the end of his reach
-/// seldom; a ball off target is his to play too (`FREE_PICK`, `catch_point`);
-/// a tipped or broken-up ball is picked less (`TIP_PICK`, `PBU_PICK`). On the
-/// NFL test league (the throw's miss lane, 2026-12-08) picks fell from 2.60%
-/// of targets to 2.34% (real 2.34%), and the throws where one defender had a
-/// 30% chance or more gave 27% of them (7% before). It was 0.27 × closeness,
-/// with `TIP_PICK` 0.065 and `PBU_PICK` 0.06 (0.22, 0.13 and 0.06 before
-/// minor bug 283). It was 0.4, with `FREE_PICK` 0.3, until the college
-/// scoring lane (2026-12-23): later lanes gave passers better reads and
-/// safer throws and nothing sized the picks again, so they had slid to 1.8%
-/// to 1.9% of throws at every level (real 2.3% in the NFL and 2.6% at FBS).
+/// Who gets a hand on a thrown ball and who holds it (the catch point lane,
+/// 2026-12-25). Two questions, in that order, on every ball: does he touch it
+/// (`BACK_HANDS`, `TOUCH`, `LANE_TOUCH`, `HAND_IN`), and does he hold what he
+/// touches (`holds`) or knock it down. Before, a pick was a roll of its own by
+/// how close he came, ahead of the breakup's, and his hands were a tenth of
+/// it, so good and bad hands picked off nearly as many. Sized on NFL throws
+/// 2022-25 (`data/real-world/catch_point.json`): 2.3% are picked, 10.7% broken
+/// up and 68.1% caught, and defenders hold 18% of the balls they touch.
 /// Proposed, not confirmed.
-const FRONT_PICK: f64 = 0.6;
-/// The receiver fights for a ball a defender is in front of (the receiver
-/// separation lane): the pick keeps the share of `FRONT_PICK` his distance
-/// from the receiver is of `PICK_FIGHT` yards, none with the receiver on
-/// him and all of it from 1.5 yards out, and the rest goes to the breakup
-/// and the catch. Real contested balls are picked 2.1% of the time and the
-/// rest 2.4% (FTN charting with nflverse, NFL 2022-24); with the defenders
-/// now at the ball as the passer reads them, the engine picked 8.2% of the
-/// balls under a yard of separation and 1.9% of the rest, 3.2% of targets
-/// (2.5% before the lane). Proposed, not confirmed.
-const PICK_FIGHT: f64 = 1.5;
+///
+/// The typical back's hands on a ball he can reach (`breakup_hands`), and how
+/// often a man at the ball touches one on target, × his hands, his closeness,
+/// his timing (`timed`) and the receiver's own skill on it.
+const BACK_HANDS: f64 = 0.58;
+const TOUCH: f64 = 2.4;
+/// How much more of them he touches with the receiver off him: nobody keeps
+/// him from the ball.
+const TOUCH_ALONE: f64 = 1.9;
+/// What the man in the window takes off a catch on target by getting a hand
+/// in, at the receiver's body and with no fight from him.
+const HAND_IN: f64 = 0.32;
+/// A receiver fights for the ball with a defender within `FIGHT_NEAR` yards of
+/// him, and is no part of it past `FIGHT_FAR` (`fought_for`).
+const FIGHT_NEAR: f64 = 0.5;
+const FIGHT_FAR: f64 = 1.5;
+/// Holding a ball he has a hand on, in log odds (`holds`): the typical back
+/// with the ball in his eyes for a second and nobody on him holds 46%, more
+/// the longer he has seen it (`HOLD_EYES` on the log of the seconds, counted
+/// from 0.16 to 2.5), 4% with the receiver fighting him for it
+/// (`HOLD_FIGHT`), and a little less at the end of his reach
+/// (`HOLD_STRETCH`). Real backs hold 15% (corners) and 30% (safeties) of the
+/// balls they touch, and most of that gap is who has the receiver on him.
+const HOLD: f64 = -0.15;
+const HOLD_EYES: f64 = 1.46;
+const HOLD_FIGHT: f64 = 3.0;
+const HOLD_STRETCH: f64 = 0.3;
+/// His hands: log odds a point of Catching over his league's typical back.
+/// Real men differ over careers by 0.32 (corners), 0.34 (linebackers) and
+/// 0.40 (safeties) in the log odds of holding what they touch, with the luck
+/// taken out (2010-25, `held_by_man` in `catch_point.json`), and the NFL's
+/// starting backs' Catching spreads by about 12 points.
+const HOLD_HANDS: f64 = 0.025;
+/// Seconds with the ball in his eyes to time his hand to it: he touches 1 -
+/// e^(-seconds / `SEEN_BY`) of what a man who had it all the way would
+/// (`timed`).
+const SEEN_BY: f64 = 1.5;
+
+/// A ball in the lane, past a man on its way to someone else (`catch_point`):
+/// how often he gets a hand to one that goes by his chest, and how near his
+/// body it has to come, yards. It flies as high as its time in the air makes
+/// it: out of the passer's hand at `OUT_OF_HAND` inches, `WINDUP` seconds after
+/// he decides, on a parabola (`GRAVITY_INCHES`). He has had it in his eyes
+/// since he read it, and `LANE_EYES` seconds more, as he was looking for it.
+/// Before, a flat ball stayed at his hands all the way, so linebackers broke
+/// up balls going over their heads. Proposed, not confirmed.
+const LANE_TOUCH: f64 = 0.6;
+const LANE_REACH: f64 = 1.1;
+const LANE_EYES: f64 = 0.2;
+const WINDUP: f64 = 0.28;
+const OUT_OF_HAND: f64 = 80.0;
+const GRAVITY_INCHES: f64 = 386.0;
+
 /// The defender's last steps onto the catch point when he has time to
 /// spare: the ease `Sim::go_to` uses for a spot, a share of the gap a
 /// second, under his drive to get there with the ball (`defend`; the
 /// receiver separation lane).
 const BREAK_EASE: f64 = 2.2;
-/// A defender's pick of a ball off target, × his closeness to it, his hands
-/// and the ball in his eyes (`catch_point`; the throw's miss lane, sized
-/// with `FRONT_PICK` on the league's picks by depth, proposed, not
-/// confirmed).
-const FREE_PICK: f64 = 0.48;
-
 /// Seconds a defender who saw the ball thrown needs, once he breaks on it,
 /// to find it over his shoulder as he runs to it (scheme-fit item 15): turn
 /// his head and pick up its flight, so on a long ball he plays it as a man
-/// facing it does, and on a short one he plays the receiver's hands. Before,
-/// only a man facing the passer at the catch played the ball as one who sees
-/// it, so a deep defender running to the spot of a long ball seldom did and
-/// picked it at 0.45 of the chance. Sized on the league's picks by depth
-/// (0.8 put too many on 10-19 yard throws; proposed, not confirmed).
-const FIND_BALL: f64 = 1.2;
+/// facing it does, and on a short one he plays the receiver's hands, or can't
+/// play it at all (`catch_point`). Before, only a man facing the passer at the
+/// catch played the ball as one who sees it, so a deep defender running to the
+/// spot of a long ball seldom did and picked it at 0.45 of the chance. Sized on
+/// the league's picks by depth (1.2 until the catch point lane; proposed, not
+/// confirmed).
+const FIND_BALL: f64 = 1.56;
+/// How much longer for a man defender who isn't with his receiver as it is
+/// thrown (`on_his_hip`): he has to catch up before he can look back.
+const FIND_BEHIND: f64 = 1.15;
+/// The same for a deep zone man, who runs with the field and the ball in front
+/// of him and only has to turn his head.
+const FIND_DEEP: f64 = 0.3;
+/// How far round a man still has the ball in view, as the cosine between his
+/// chest and the way back to the passer: he faces it, or runs across its way
+/// with his head turned to it, up to 110 degrees off (`in_view`).
+const IN_VIEW: f64 = -0.35;
 
 /// Yards past his catch reach that a defender with the ball in his eyes can
 /// get a hand to it for a breakup (scheme-fit item 17): a fingertip at full
@@ -7076,8 +7200,9 @@ const FIND_BALL: f64 = 1.2;
 /// back seven were 4.9 a 100 throws on the NFL test rosters (real 8.2;
 /// proposed, not confirmed).
 const BREAKUP_REACH: f64 = 0.3;
+/// The chance a ball off the receiver's hands pops up to a defender at his
+/// side.
 const TIP_PICK: f64 = 0.035;
-const PBU_PICK: f64 = 0.03;
 
 /// Football IQ reads the concept (scheme-fit item 12): seconds ahead along
 /// its route that a deep man sees a receiver, a 10 points of Football IQ
@@ -7103,8 +7228,8 @@ const MOTION_ANTIC: f64 = 0.12;
 
 /// Ball Tracking reads the ball (scheme-fit item 14): seconds sooner a
 /// defender finds a ball he saw thrown over his shoulder (`FIND_BALL` for
-/// his level's typical starter at his position), a 10 points of Ball
-/// Tracking over that starter. Proposed, not confirmed.
+/// his league's typical back), a 10 points of Ball Tracking over that back.
+/// Proposed, not confirmed.
 const FIND_TRACK: f64 = 0.2;
 
 /// Eye Manipulation (scheme-fit item 4): the look-off of his level's typical
@@ -7223,11 +7348,104 @@ fn motion_break(sim: &mut Sim, i: usize, qb: usize, pass: &Option<Pass>) -> Opti
     spot
 }
 
+/// Seconds he loses opening his hips to run for a ball thrown to `to` over
+/// his head (`TURN_BACK`): all of them with his back square to it, none of
+/// them for a step or two, or already running that way.
+fn turn_back(sim: &Sim, d: usize, to: V2) -> f64 {
+    let a = &sim.agents[d];
+    let run = to - a.pos;
+    let dir = run.norm();
+    let back = clamp(-a.face.dot(dir), 0.0, 1.0);
+    let going = clamp(a.vel.dot(dir) / TURN_GOING, 0.0, 1.0);
+    let far = clamp((run.len() - 1.0) / 2.0, 0.0, 1.0);
+    TURN_BACK * back * (1.0 - going) * far
+}
+
+/// How far off, yards of spread along its line, he reads where a ball in the
+/// air for `len` yards will come down as it leaves the passer's hand
+/// (`JUDGE`).
+fn judge_miss(sim: &Sim, d: usize, r: usize, len: f64) -> f64 {
+    let over = sim.agents[d].a(Attr::BallTracking) - typical_back(sim, Attr::BallTracking);
+    let led = if has_him(sim, d, r) && on_his_hip(sim, d, r) { JUDGE_HIP } else { 1.0 };
+    JUDGE * len * (-JUDGE_TRACK * over).exp().min(2.5) * led
+}
+
+/// Where he thinks a ball thrown to `to` will come down, `t` into the play:
+/// his first read of it (`Agent::misjudge`), nearer the truth the longer it
+/// has been in the air (`JUDGE_EASE`).
+fn judged(sim: &Sim, i: usize, to: V2, arrive: f64, t: f64) -> V2 {
+    let Ball::Air { release, .. } = sim.ball else { return to };
+    let left = clamp((arrive - t) / (arrive - release).max(DT), 0.0, 1.0);
+    to + sim.agents[i].misjudge.scale(left.powf(JUDGE_EASE))
+}
+
+/// He goes after the ball on his own read of where it comes down
+/// (`Notes::tracked`), on plays that keep frames.
+fn note_tracked(sim: &mut Sim, i: usize) {
+    let id = sim.agents[i].id;
+    if sim.record.is_some() && !sim.notes.tracked.contains(&id) {
+        sim.notes.tracked.push(id);
+    }
+}
+
+/// Whether he sees the ball coming without finding it over his shoulder:
+/// he faces it, or runs across its way and turns his head to it (`IN_VIEW`).
+fn in_view(face: V2, back: V2) -> bool {
+    face.dot(back) > IN_VIEW
+}
+
+/// Seconds he has had the ball in his eyes as it gets to him, 0 for a man
+/// with his back to it who hasn't found it (`FIND_BALL`).
+fn eyes_on(sim: &Sim, d: usize, from: V2, release: f64, at: f64) -> f64 {
+    let da = &sim.agents[d];
+    let lost = if in_view(da.face, (from - da.pos).norm()) {
+        0.0
+    } else if !da.saw_throw {
+        return 0.0;
+    } else if deep_zone(da) {
+        FIND_DEEP
+    } else {
+        let behind = matches!(da.job, Job::Man { .. }) && !da.in_phase;
+        find_ball(sim, d) + if behind { FIND_BEHIND } else { 0.0 }
+    };
+    (at - da.ball_react.max(release) - lost).max(0.0)
+}
+
+/// How well he times his hand to the ball, 0 to 1, from the seconds he has
+/// had it in his eyes (`SEEN_BY`).
+fn timed(eyes: f64) -> f64 {
+    1.0 - (-eyes.max(0.05) / SEEN_BY).exp()
+}
+
+/// The chance a defender with a hand on the ball holds it (`HOLD`): his hands
+/// about his league's typical back's, how long he has had it in his eyes, how
+/// far he reaches for it (0 at his chest, 1 at the end of his reach) and how
+/// much the receiver fights him for it (`fought_for`).
+fn holds(sim: &Sim, d: usize, eyes: f64, stretch: f64, fight: f64) -> f64 {
+    let hands = sim.agents[d].a(Attr::Catching) - typical_back(sim, Attr::Catching);
+    let odds = HOLD + HOLD_EYES * eyes.clamp(0.16, 2.5).ln() + HOLD_HANDS * hands
+        - HOLD_FIGHT * fight
+        - HOLD_STRETCH * (stretch - 0.35);
+    1.0 / (1.0 + (-odds).exp())
+}
+
+/// How much the receiver is on him to fight for the ball, 0 to 1.
+fn fought_for(sim: &Sim, d: usize, r: usize) -> f64 {
+    let gap = sim.agents[d].pos.dist(sim.agents[r].pos);
+    clamp((FIGHT_FAR - gap) / (FIGHT_FAR - FIGHT_NEAR), 0.0, 1.0)
+}
+
 /// Seconds a defender needs to find a ball he saw thrown over his shoulder
 /// (`FIND_BALL`, `FIND_TRACK`).
 fn find_ball(sim: &Sim, d: usize) -> f64 {
-    let ts = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::BallTracking);
-    clamp(FIND_BALL - FIND_TRACK * (sim.agents[d].a(Attr::BallTracking) - ts) / 10.0, 0.4, 2.0)
+    let over = sim.agents[d].a(Attr::BallTracking) - typical_back(sim, Attr::BallTracking);
+    clamp(FIND_BALL - FIND_TRACK * over / 10.0, 0.4, 2.5)
+}
+
+/// The rating of the typical back in the passer's league that everyone in
+/// coverage is read about at a thrown ball (`roster_fit::typical_back`).
+fn typical_back(sim: &Sim, a: Attr) -> f64 {
+    super::roster_fit::typical_back(sim.level, sim.passer_league, a)
 }
 
 /// Where the passer's eyes go to look a deep man off (scheme-fit item 4):
@@ -7280,12 +7498,16 @@ fn typical_field_read(sim: &Sim) -> f64 {
 }
 
 /// Seconds sooner a defender breaks on a throw for his job's coverage (Man
-/// or Zone) about his level's typical starter at his position
-/// (`BALL_COVER`).
+/// or Zone) about his league's typical back (`BALL_COVER`). A man rushing the
+/// passer covers nobody: he turns for a ball he sees leave by his read of the
+/// play alone, unless he read the screen and peeled off for the back.
 fn ball_cover(sim: &Sim, d: usize) -> f64 {
     let a = &sim.agents[d];
+    if matches!(a.job, Job::Rush { .. }) && !a.smell {
+        return 0.0;
+    }
     let which = if matches!(a.job, Job::Man { .. }) { Attr::ManCoverage } else { Attr::ZoneCoverage };
-    BALL_COVER * (a.a(which) - super::synthetic::typical_starter(sim.level, sim.player(d).position, which)) / 10.0
+    BALL_COVER * (a.a(which) - typical_back(sim, which)) / 10.0
 }
 
 /// How soon a defender who sees a throw to `r` breaks on it, on average, as
@@ -8767,6 +8989,8 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
             (0.15..1.0).contains(&k) && (q + seg.scale(k)).dist(a.pos) < LURK_NEAR
         };
         let typ = typical_break(sim, d);
+        // He turns first for a ball over his head (`turn_back`).
+        let turn = if on_him { 0.0 } else { turn_back(sim, d, p) };
         let (react, pace) = if on_him {
             (0.0, 1.0)
         } else if watching && misread < 0.0 && !lurking(a) {
@@ -8774,9 +8998,9 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
             // man's read of him too (`ball_break`), even one who breaks
             // before the ball is out.
             let sharp = (-10.0 * misread / READ_SHARP).min(1.0);
-            (typ + (ball_break(sim, qb, d, r) - typ) * sharp, 0.95)
+            (typ + (ball_break(sim, qb, d, r) - typ) * sharp + turn, 0.95)
         } else {
-            ((typ + if watching { MISREAD_EYES * misread } else { 0.0 }).max(0.0), 0.95)
+            ((typ + if watching { MISREAD_EYES * misread } else { 0.0 }).max(0.0) + turn, 0.95)
         };
         // How far he can get there: he reacts, then speeds up from what
         // he is doing now (a man running away has to stop first).
@@ -9160,8 +9384,8 @@ fn throw(
     // yards and 2.8 fewer under 10 (nflverse 2021-25, 60 games). It was a
     // flat 10%, and rain cost 1.7 points a team (real 3.4, 2.9 at the same
     // wind). Proposed, not confirmed.
-    if s.cond.rain || s.cond.snow {
-        sd *= 1.0 + WET_THROW * dist;
+    if s.cond.wet() > 0.0 {
+        sd *= 1.0 + WET_THROW * dist * s.cond.wet();
     }
     sd *= 1.0 + 0.08 * s.cond.cold_unused;
     let consistency = sim.player(qb).traits.consistency;
@@ -9188,7 +9412,7 @@ fn throw(
     let judge = if s.call.hail { 1.0 } else { deep_judge(down) };
     let arm = sim.typical_passer(Attr::ArmStrength);
     let ramp = clamp((dist - 20.0) / 10.0, 0.0, 1.0);
-    let deep = judge * (1.0 + ramp * (AIR_MISS + 0.01 * (arm - power)).clamp(0.05, 0.6));
+    let deep = judge * (1.0 + ramp * (AIR_MISS + 0.01 * (arm - power)).clamp(0.05, 0.9));
     let e1 = sd * deep * gauss(sim.rng);
     let e2 = sd * gauss(sim.rng);
     let mut to = target + along.scale(e1) + across.scale(e2);
@@ -9309,6 +9533,15 @@ fn throw(
                 sim.agents[d].ball_react = t + ((base - cover + zone_turn(sim, d, r)).max(0.05) - lead).max(0.0);
             }
         }
+        // A ball over his head he turns and runs for (`turn_back`), and where
+        // any ball comes down he judges from its flight (`judged`).
+        if sim.agents[d].ball_react > t && !has_him(sim, d, r) {
+            sim.agents[d].ball_react += turn_back(sim, d, to);
+        }
+        sim.agents[d].in_phase = on_his_hip(sim, d, r);
+        let miss = judge_miss(sim, d, r, q.dist(to));
+        let (deep, wide) = (gauss(sim.rng), gauss(sim.rng));
+        sim.agents[d].misjudge = along.scale(miss * deep) + across.scale(miss * JUDGE_ACROSS * wide);
     }
     // The receiver looks for it: at once on a timing throw, a beat later
     // when he is still running away from the quarterback.
@@ -9360,7 +9593,13 @@ fn batter(sim: &mut Sim, qb: usize, along: V2, dist: f64) -> Option<usize> {
         0.4,
         1.8,
     );
-    let arc = clamp(1.3 - dist / 30.0, 0.3, 1.2);
+    // How flat it leaves his hand: a ball 8 yards away goes by the line at a
+    // tall man's reach, and each 6 yards more puts it over two thirds of the
+    // hands there. It fell by 3% a yard and never went under 0.3, so the line
+    // batted 2.2 of 100 NFL throws 10 to 19 yards out and 1.5 of longer ones
+    // (real 0.9 and 0.3, `data/real-world/catch_point.json`; proposed, not
+    // confirmed).
+    let arc = (BAT_ARC * (-(dist - 8.0) / BAT_FALL).exp()).min(1.6);
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
         if a.side != 1 || !a.up(t) || !matches!(a.job, Job::Rush { .. }) {
@@ -9655,8 +9894,12 @@ const KNOW_HOT: f64 = 0.85;
 const KNOW_READ: f64 = 0.1;
 const KNOW_LOOK: f64 = 0.08;
 
-/// The base chance a lineman square in the lane bats the ball.
+/// The base chance a lineman square in the lane bats the ball, and how that
+/// goes with the throw's distance: × `BAT_ARC` at 8 yards, a third of it left
+/// every `BAT_FALL` yards more (`batter`).
 const BAT: f64 = 0.17;
+const BAT_ARC: f64 = 1.3;
+const BAT_FALL: f64 = 6.0;
 
 /// How far a clean throw misses on average at this distance (yards). Each
 /// accuracy point is worth 0.5% less miss (was 1.7%, first 2%): on rosters
@@ -10107,7 +10350,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let carry = sim.agents[qb].a(Attr::BallSecurity);
     let typ_carry = super::synthetic::typical_starter(sim.level, Position::RB, Attr::BallSecurity);
     let strip = (1.0 + 1.15 * sim.lean(d, Tend::Strip)).max(0.1);
-    let wet = (if sim.cond.rain || sim.cond.snow { 1.35 } else { 1.0 }) * (1.0 + 0.3 * sim.cond.cold_unused);
+    let wet = sim.cond.wet_times(1.35) * (1.0 + 0.3 * sim.cond.cold_unused);
     let p_fumble = STRIP_SACK
         * if saw { 1.0 } else { STRIP_UNSEEN }
         * (force / (STRIP_SACK_FORCE * super::sim::hit_scale(sim.level, true)))
@@ -10278,7 +10521,8 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         // for its first ticks (the Cover 2 deep lane, 2026-12-22).
         let d = sim.agents[i].pos.dist(to);
         if d < 25.0 || matches!(job, Job::Zone { deep: true, .. }) {
-            let spot = feet_in(to);
+            let spot = feet_in(judged(sim, i, to, arrive, t));
+            note_tracked(sim, i);
             let me = sim.agents[i].pos;
             let gap = me.dist(spot);
             let left = (arrive - t).max(DT);
@@ -10435,10 +10679,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                 // own depth is past the goal line, so each keeps his fit in
                 // the call rather than running at the ball (goal-line runs,
                 // `goal_short`).
-                let squeezed = goal_short(s) < BOX_FIT.1;
+                let squeezed = goal_short(s) < SQUEEZED;
                 let deep = matches!(job, Job::Zone { deep: true, .. })
                     || (me.x - s.los) * sim.goal > 9.0
-                    || (back && ((me.x - s.los) * sim.goal > 5.0 || squeezed));
+                    || (back && ((me.x - s.los) * sim.goal > 5.0 || squeezed || sim.agents[i].fit == FIT_BACK));
                 // A corner in man stays on his receiver (who may be faking a
                 // route or blocking him) until the runner is clearly through.
                 // When his man blocks instead of running a route, that is his
@@ -10457,18 +10701,17 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let pr = sim.agents[i].a(Attr::PlayRecognition);
                     // A safety with a deep zone is the last line.
                     let post = matches!(job, Job::Zone { deep: true, .. });
+                    // He keeps his fit to the end of the run, however near
+                    // the line it takes him (`FIT_BACK`).
+                    if back {
+                        sim.agents[i].fit = FIT_BACK;
+                    }
                     // A back rolled down into the box (inside 7 yards and 7.5
                     // to the side of the ball, the box count) is an extra run
-                    // fitter: he fits at 4.5 yards and attacks once the
-                    // runner is 1.5 past the line. He fitted at 6.5 like any
+                    // fitter (`BOX_FIT`). He fitted at 6.5 like any
                     // safety, so an eighth man in the box changed little
                     // (minor bug 136: 8-man boxes on neutral downs 3.85 a
                     // carry against 4.11 with 6, real 4.27 against 4.75).
-                    // The others fit at 9.75 and attack at 4.75: at 6.5 and
-                    // 2.5 they made 42% of first tackles, at 6.7 yards (real
-                    // 29%, at 7.0; PFF roles, nflverse 2021-24), at 8.5 and
-                    // 3.5 38%, and now 34% with the linebackers' fills
-                    // (bugs 292 and 305; proposed, not confirmed).
                     // The force (minor bug 253): a back on the side the run
                     // goes wide to, once the runner is `FORCE_WIDE` yards
                     // outside the ball on his side, takes the box fit and
@@ -10496,8 +10739,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let (wait, fill) = if sim.agents[i].misfit { (wait + 2.0, fill + 2.0) } else { (wait, fill) };
                     // The goal line is the last line: no back fits behind
                     // it, he meets the runner short of it (goal-line runs,
-                    // `goal_short`).
-                    let (wait, fill) = (wait.min(goal_short(s)), fill.min(goal_short(s)));
+                    // `goal_short`), and a man in the box short of the
+                    // sticks too.
+                    let short = if boxed { stop_short(s) } else { goal_short(s) };
+                    let (wait, fill) = (wait.min(short), fill.min(short));
                     let through = (cp.x - s.los) * sim.goal > wait - 0.02 * (pr - 50.0);
                     // Only a corner holds his outside leverage out wide; a
                     // safety comes down to fill the alley.
@@ -10532,19 +10777,18 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // nearly on him, from farther if he flies downhill (he
                     // went from four yards, and with backs at the real pace
                     // linebackers made 9.6 tackles for loss a season, real
-                    // 5.3; proposed, not confirmed). He fills to 2.6 yards
-                    // past the line, where the runner meets him after the
-                    // line has moved: filling to half a yard he met the back
-                    // at the line, so linebackers' stops gained 1.5 yards,
-                    // real 3.7 (minor bug 164), and at 2 yards his stops
-                    // came too short once he slipped more blocks (bug 305;
-                    // proposed, not confirmed).
+                    // 5.3; proposed, not confirmed). His keys give him his
+                    // own gap (`key_gaps`): he fills it at the line, or
+                    // waits behind it for the cutback, until he sees the
+                    // back leave it (`Sim::lane_at`, `Sim::read_lag`), and
+                    // then he goes with him.
                     // A run more than 3 yards wide of him and going away: he
                     // flows over the top at full speed to where it turns up,
                     // holding his depth, so his speed is his range (L2,
                     // bug 306). On third and fourth down short he fills and
                     // flows short of the sticks (`lb_fill`).
-                    let (fill, hold) = lb_fill(s);
+                    let fit = sim.agents[i].fit;
+                    let (fill, hold) = lb_fill(s, fit);
                     // A misfit fills the wrong gap and sits in it until the
                     // runner is through the line (`misfit_gap`).
                     if sim.agents[i].misfit {
@@ -10555,11 +10799,12 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let cv = sim.agents[c].vel;
                     let wide = (cp.y - me.y).abs() > 3.0;
                     if wide && cv.y * (cp.y - me.y).signum() > 1.5 {
-                        sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold.min(2.0)));
+                        sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold));
                         return;
                     }
-                    let aim = v2(s.los + sim.goal * fill, me.y + clamp(cp.y - me.y, -2.5, 2.5));
-                    sim.go_to(i, aim, 1.0);
+                    let keyed = matches!(fit, FIT_GAP | FIT_CUTBACK) && sim.t < sim.lane_at + sim.read_lag(i);
+                    let y = if keyed { sim.agents[i].gap_y } else { me.y + clamp(cp.y - me.y, -2.5, 2.5) };
+                    sim.go_to(i, v2(s.los + sim.goal * fill, y), 1.0);
                 } else if sim.agents[i].label == "LB" && (s.los - cp.x) * sim.goal > 0.0 {
                     // A misfit stays in the gap he took, even with the runner
                     // near him (he isn't where the runner goes).
@@ -10569,10 +10814,11 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                         return;
                     }
                     // Nearly on him with the runner still behind the line:
-                    // he takes his angle but holds 2.1 yards past the line
+                    // he takes his angle but holds half a yard past the line
                     // and lets the runner come (he chased him into the
-                    // backfield; minor bug 164; 1.5 before bug 305).
-                    sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * lb_fill(s).1));
+                    // backfield; minor bug 164).
+                    let (_, hold) = lb_fill(s, sim.agents[i].fit);
+                    sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold));
                 } else if back {
                     // A back near the line takes his angle to the runner but
                     // holds at the line and lets him come, as a linebacker
@@ -10627,9 +10873,8 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
 }
 
 /// How far past the line a linebacker fills to on a run, and how far past
-/// it he holds once he is nearly on the runner (yards). He fills to 2.6,
-/// where the runner meets him after the line has moved, and holds at 2.1
-/// (minor bug 164, bug 305). On third and fourth down he plays the sticks:
+/// it he holds once he is nearly on the runner (yards, by his fit:
+/// `LB_FILL`, `LB_HOLD`). On third and fourth down he plays the sticks:
 /// he fills and holds a quarter yard short of the line to gain when that is
 /// nearer, so the tackle he makes there is a stop (lane SF9, scheme-fit
 /// item 8). Filling to 2.6 on third and 1, he met the back past the line to
@@ -10638,12 +10883,23 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
 /// make 66.9% (to go 1: 69.9%, real 69.1%; to go 2: 58.7%, real 60.8%;
 /// proposed, not confirmed). Quarterbacks' sneaks barely move (88.8% to
 /// 88.2%, real 85.2%).
-fn lb_fill(s: &Snap) -> (f64, f64) {
+fn lb_fill(s: &Snap, fit: u8) -> (f64, f64) {
+    let (fill, hold) = match fit {
+        FIT_CUTBACK => (LB_CUTBACK, LB_HOLD),
+        FIT_FLOW => (LB_CUTBACK, LB_FLOW),
+        _ => (LB_FILL, LB_HOLD),
+    };
     // The goal line is a line to gain on every down (goal-line runs): on
     // first and second and goal he filled 2.6 yards past the line, in the
     // end zone, and the runner scored or fell forward past him.
-    let short = if s.down < 3 { goal_short(s) } else { goal_short(s).min(s.togo - LB_STICKS).max(0.0) };
-    (LB_FILL.min(short), LB_HOLD.min(short))
+    let short = stop_short(s);
+    (fill.min(short), hold.min(short))
+}
+/// How far past the line a run fit can meet the runner and still make a
+/// stop: short of the goal line on every down and of the line to gain on
+/// third and fourth.
+fn stop_short(s: &Snap) -> f64 {
+    if s.down < 3 { goal_short(s) } else { goal_short(s).min(s.togo - LB_STICKS).max(0.0) }
 }
 /// How far past the line a run fit can meet the runner and still stop him
 /// short of the goal line: the goal a quarter yard nearer (`LB_STICKS`), the
@@ -10659,6 +10915,69 @@ fn lb_fill(s: &Snap) -> (f64, f64) {
 fn goal_short(s: &Snap) -> f64 {
     (goal() - s.los - LB_STICKS).max(0.0)
 }
+/// The run fits a man takes (`Agent::fit`): a back's from depth, a
+/// linebacker's gap at the line, the cutback man's, and a linebacker's who
+/// goes with the ball (the option). A man keeps his to the end of the run.
+/// A back's used to be asked for tick by tick, only while he stood more than
+/// 5 yards past the line, so a safety rolled down (7 to 9 yards deep) lost
+/// it on his way to it and ran at the line at full speed as a man with no
+/// fit does, while the linebackers waited 2.6 yards back: safeties made 22%
+/// of the stops for no gain on an NFL world's clubs (real 12%) and
+/// linebackers 9% (26%), and 8 of the 10 leading tacklers were safeties
+/// (blocks and tackles, 2026-12-25).
+const FIT_BACK: u8 = 1;
+const FIT_GAP: u8 = 2;
+const FIT_CUTBACK: u8 = 3;
+const FIT_FLOW: u8 = 4;
+
+/// The gaps the linebackers fit on a designed run, handed out at the snap
+/// by where they stand across the field: what a linebacker's keys (the
+/// guards and the back's first steps) tell him is where the run is called.
+/// The three lanes a back can take (`sim.rs`, `carry`) are the three gaps
+/// to fill: the man farthest to the run's side has the bounce outside the
+/// called hole, the next man the hole, and the last man the cutback behind
+/// it, a step slower. Two linebackers have the hole and the cutback, one
+/// the hole.
+///
+/// The triple option and the midline have no called hole: the reads settle
+/// which of three men carries it. A linebacker plays the part he has there
+/// (`option::play_duty`), and without one, or once he has seen where the
+/// ball went, he waits where the cutback man does and goes with the ball.
+/// With gaps by the fullback's hole the dive gained 4.2 yards (3.3 without)
+/// and the pitch 11.0 (9.8), and the option offense 5.9 a carry (5.5; real
+/// academies 5.3).
+fn key_gaps(sim: &mut Sim, off_n: usize, hole: f64, dir: f64) {
+    let mut lbs: Vec<usize> = (off_n..sim.agents.len())
+        .filter(|&i| sim.agents[i].label == "LB" && matches!(sim.agents[i].job, Job::Man { .. } | Job::Zone { .. }))
+        .collect();
+    if sim.opt.is_some() {
+        for i in lbs {
+            sim.agents[i].fit = FIT_FLOW;
+        }
+        return;
+    }
+    lbs.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).total_cmp(&(sim.agents[a].pos.y * dir)));
+    let out = if hole >= sim.mood.snap_y { 1.0 } else { -1.0 };
+    let gaps = [
+        (hole + super::sim::BOUNCE_LANE * out, FIT_GAP),
+        (hole, FIT_GAP),
+        (hole - super::sim::BEND_LANE * out, FIT_CUTBACK),
+    ];
+    let gaps = match lbs.len() {
+        1 => &gaps[1..2],
+        2 => &gaps[1..],
+        _ => &gaps[..],
+    };
+    for (k, i) in lbs.into_iter().enumerate() {
+        let (gap, fit) = gaps[k.min(gaps.len() - 1)];
+        sim.agents[i].fit = fit;
+        // A man who misreads it finds his own wrong gap (`misfit_gap`).
+        if !sim.agents[i].misfit {
+            sim.agents[i].gap_y = gap;
+        }
+    }
+}
+
 /// Where a linebacker who misread his fit fills (realism audit item 3, the
 /// second level): half a yard past the line in the gap `MISFIT_GAP` past
 /// the runner on his first look at the run, or the false way on
@@ -10680,9 +10999,19 @@ fn misfit_gap(sim: &mut Sim, i: usize, s: &Snap, cp: V2) -> V2 {
 /// confirmed).
 const MISFIT_GAP: f64 = 2.5;
 
-/// A linebacker's fill and hold past the line (minor bug 164, bug 305).
-const LB_FILL: f64 = 2.6;
-const LB_HOLD: f64 = 2.1;
+/// A linebacker's fill and hold past the line, and where the cutback man
+/// waits (yards). He met the back at the line at half a yard and his stops
+/// gained 1.5 yards (real 3.7; minor bug 164), so every linebacker waited at
+/// 2.6 and 2.1 (bug 305), the depth the runner reaches once the line has
+/// moved, and seldom met anyone at the line. With a gap each (`key_gaps`)
+/// only the man at the hole or the bounce fills to the line and the cutback
+/// man keeps the 2.6 (blocks and tackles, 2026-12-25; proposed, not
+/// confirmed). `LB_FLOW` is the hold of a man who goes with the ball on the
+/// option.
+const LB_FILL: f64 = 1.0;
+const LB_HOLD: f64 = 0.5;
+const LB_CUTBACK: f64 = 2.6;
+const LB_FLOW: f64 = 2.0;
 /// How far short of the line to gain he plays on third and fourth down
 /// (lane SF9; proposed, not confirmed).
 const LB_STICKS: f64 = 0.25;
@@ -11334,7 +11663,7 @@ fn hand_fight(sim: &mut Sim, i: usize, target: usize, s: &Snap, pass: &Option<Pa
 enum Catch {
     Complete(f64),
     Incomplete { drop: bool, pbu: Option<u32>, sep: f64 },
-    Intercepted(usize),
+    Intercepted(usize, f64),
 }
 
 /// A defender's hands on a ball he can play, read half against his level
@@ -11356,8 +11685,10 @@ const HANDS_LEVEL: f64 = 0.5;
 /// position, in rating points. His jump and his frame already count at the
 /// catch point (his reach against the defender's, `size_on_def`) and his
 /// strength in the fight after it, so they stay out of it.
-fn contest_edge(level: crate::player::Level, ra: &Agent, pos: Position) -> f64 {
-    ra.a(Attr::ContestedCatch) - super::synthetic::typical_starter(level, pos, Attr::ContestedCatch)
+fn contest_edge(sim: &Sim, r: usize) -> f64 {
+    let typ =
+        super::roster_fit::typical_target(sim.level, sim.passer_league, sim.player(r).position, Attr::ContestedCatch);
+    sim.agents[r].a(Attr::ContestedCatch) - typ
 }
 
 /// Contested balls at their real size (scheme-fit item 6): his skill on the
@@ -11425,9 +11756,8 @@ fn breakup_cover(sim: &mut Sim, d: usize, to: V2) -> f64 {
     let cov = da.a(which);
     let behind = (to.x - da.pos.x) * sim.goal > 1.0;
     let zone_lb = which == Attr::ZoneCoverage && behind && da.label == "LB";
-    let s_cov = super::synthetic::typical_starter(sim.level, sim.player(d).position, which);
     let nodepth = if zone_lb { sim.craft_at(d, crate::craft::Craft::NoDepth) } else { 0.0 };
-    0.004 * (s_cov - 60.0) + BREAKUP_COVER * (cov + nodepth - s_cov)
+    BREAKUP_COVER * (cov + nodepth - typical_back(sim, which))
 }
 
 /// His hands on a ball he can reach, before the receiver's own fight for
@@ -11439,7 +11769,8 @@ fn breakup_hands(sim: &mut Sim, d: usize, to: V2, hp: f64) -> f64 {
     let cov = breakup_cover(sim, d, to);
     let hp = hp + sim.craft_at(d, crate::craft::Craft::NoHands);
     let da = &sim.agents[d];
-    0.39 + cov + 0.003 * (da.a(Attr::ContestedCatch) + hp - 60.0) + 0.003 * (da.a(Attr::Jumping) - 60.0)
+    let about = |a| da.a(a) - typical_back(sim, a);
+    BACK_HANDS + cov + 0.003 * (about(Attr::ContestedCatch) + hp) + 0.003 * about(Attr::Jumping)
 }
 
 /// He has the ball in his eyes (scheme-fit item 15): facing it, or he saw
@@ -11450,9 +11781,16 @@ fn breakup_hands(sim: &mut Sim, d: usize, to: V2, hp: f64) -> f64 {
 /// before it. A man who felt the throw from his receiver's eyes and hands
 /// plays it through the hands.
 fn ball_in_eyes(sim: &Sim, d: usize, from: V2, release: f64) -> bool {
-    let da = &sim.agents[d];
-    da.face.dot((from - da.pos).norm()) > 0.0
-        || (da.saw_throw && sim.t - da.ball_react.max(release) >= find_ball(sim, d))
+    eyes_on(sim, d, from, release, sim.t) > 0.0
+}
+
+/// Yards from the nearest defender on his feet to `p` (10 with none).
+fn nearest_to(sim: &Sim, p: V2) -> f64 {
+    let gap = (0..sim.agents.len())
+        .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].up(sim.t))
+        .map(|d| sim.agents[d].pos.dist(p))
+        .fold(f64::INFINITY, f64::min);
+    if gap.is_finite() { gap } else { 10.0 }
 }
 
 /// The ball arrives (topic 1): who can get to it, and who catches it.
@@ -11469,11 +11807,13 @@ fn catch_point(
     high: (f64, bool),
 ) -> Catch {
     let (ball_h, jump_ball) = high;
-    // Through the lane: a short, flat ball passes defenders on its way. One
-    // with his eyes on the quarterback can get a hand to it, and now and
-    // then he catches it (undercut routes, tipped balls).
+    // Through the lane: the ball passes defenders on its way. One who has
+    // read the throw gets a hand to it when its flight comes within his
+    // reach (undercut routes, tipped balls): standing for a flat ball, on
+    // his jump for one over him, and not at all for one over his jump.
     let len = from.dist(to);
     let flight = (sim.t - release).max(0.1);
+    let air_time = (flight - WINDUP).max(0.1);
     for d in 0..sim.agents.len() {
         let a = &sim.agents[d];
         // A man still rushing the passer gets his hands to it only at the
@@ -11487,35 +11827,50 @@ fn catch_point(
         if a.side != 1 || !a.up(sim.t) || (matches!(a.job, Job::Rush { .. }) && !a.smell) {
             continue;
         }
-        for step in 3..17 {
+        // When he has read it: he sees it out of the passer's hand, or finds
+        // it as he breaks.
+        let read = if a.saw_throw { release + ball_read(sim, d, r) } else { a.ball_react };
+        let gp = sim.player(d);
+        let standing = 0.82 * gp.height + gp.arm + 4.0;
+        let jump = high_reach(sim, d, true);
+        // Where on its way the ball is easiest to get a hand to: how near
+        // his body it goes by, and how high.
+        let mut best = (0.0, 0.0, 0.0);
+        for step in 3..18 {
             let k = step as f64 * 0.05;
-            // A long ball is above everyone but at its two ends.
-            if len > 16.0 && k > 0.15 && k < 0.85 {
-                continue;
-            }
             let tk = release + k * flight;
-            let idx = ((tk / DT).round() as usize).min(trail.ticks.saturating_sub(1));
-            if idx >= trail.ticks {
+            let idx = (tk / DT).round() as usize;
+            if idx >= trail.ticks || tk < read {
                 continue;
             }
-            let dp = trail.at(idx, d).0;
             let bp = from + (to - from).scale(k);
-            let gap = dp.dist(bp);
-            if gap > 1.1 || bp.dist(from) < 2.5 || bp.dist(to) < 1.5 {
+            let gap = trail.at(idx, d).0.dist(bp);
+            if gap > LANE_REACH || bp.dist(from) < 2.5 || bp.dist(to) < 1.5 {
                 continue;
             }
-            let eyes = a.face.dot((from - dp).norm()) > 0.2;
-            let cov = a.a(Attr::ZoneCoverage).max(a.a(Attr::ManCoverage));
-            let p_touch = 0.6 * (1.0 - gap / 1.1) * (0.5 + cov / 200.0) * if eyes { 1.0 } else { 0.35 };
-            if sim.rng.chance(p_touch) {
-                let id = a.id;
-                if sim.rng.chance(0.3 * ball_hands(sim, d) / 70.0) {
-                    return Catch::Intercepted(d);
-                }
-                let sep = sim.agents[r].pos.dist(dp);
-                return Catch::Incomplete { drop: false, pbu: Some(id), sep };
+            let high =
+                OUT_OF_HAND + (ball_h - OUT_OF_HAND) * k + 0.5 * GRAVITY_INCHES * air_time * air_time * k * (1.0 - k);
+            let up = clamp((jump - high) / (jump - standing).max(1.0), 0.0, 1.0);
+            let chance = (1.0 - gap / LANE_REACH) * up;
+            if chance > best.0 {
+                best = (chance, tk, gap);
             }
-            break;
+        }
+        let (chance, at, gap) = best;
+        if chance <= 0.0 {
+            continue;
+        }
+        let cov = a.a(Attr::ZoneCoverage).max(a.a(Attr::ManCoverage));
+        let p_touch = LANE_TOUCH * chance * (0.5 + cov / 200.0) * if a.saw_throw { 1.0 } else { 0.35 };
+        if sim.rng.chance(p_touch) {
+            let id = a.id;
+            let sep = nearest_to(sim, sim.agents[r].pos);
+            let eyes = if a.saw_throw { at - read + LANE_EYES } else { 0.0 };
+            let hold = holds(sim, d, eyes, gap / LANE_REACH, 0.0);
+            if sim.rng.chance(hold) {
+                return Catch::Intercepted(d, sep);
+            }
+            return Catch::Incomplete { drop: false, pbu: Some(id), sep };
         }
     }
     let ra = sim.agents[r].clone();
@@ -11567,11 +11922,7 @@ fn catch_point(
     // receivers, 0.5 to 0.7 on throws past 10 yards, where the man nearest
     // the spot is a safety coming over while the corner is on the
     // receiver's hip (lane "Bring receiver separation from speed to real").
-    let sep = (0..sim.agents.len())
-        .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].up(sim.t))
-        .map(|d| sim.agents[d].pos.dist(ra.pos))
-        .fold(f64::INFINITY, f64::min);
-    let sep = if sep.is_finite() { sep } else { 10.0 };
+    let sep = nearest_to(sim, ra.pos);
     let air = to.x - s.los;
     if super::sim::TRACE.load(std::sync::atomic::Ordering::Relaxed) {
         println!(
@@ -11601,19 +11952,13 @@ fn catch_point(
         // still get their play on it, as at the catch point (the throw's
         // miss lane, 2026-12-08): the underthrown ball to the man trailing,
         // the overthrow to the man over the top. The nearest and the next
-        // nearest, each once he has reacted and it comes within his breakup
-        // reach and not over his high reach, pick it with `FREE_PICK` ×
-        // closeness × hands (0.45 of that without the ball in his eyes), or
-        // knock it away as on a contested ball without the receiver's fight.
-        // Before, only the nearest had a play: a flat 0.18 × hands / 70 pick
-        // inside 0.8 of his jump's reach, whether he had reacted or seen it,
-        // so off-target balls were picked about 4% of the time whoever was
-        // where. Real balls off target are where most picks and breakups
-        // come: FTN charting (NFL 2022-24) has 87% of picks and 70% of
-        // breakups on balls it calls uncatchable, 8.7% of those picked and
-        // 31% broken up (scheme-fit item 17 gave the breakup; it used to
-        // fall incomplete with nobody credited, as a 30+ yard ball did 59%
-        // of the time).
+        // nearest, each once he has reacted, has the ball in his eyes and it
+        // comes within his breakup reach and not over his high reach, touch
+        // it by their closeness, their timing and their hands, and hold it
+        // (`holds`) or knock it down with no receiver to fight them for it.
+        // Real balls off target are where most picks and breakups come: FTN
+        // charting (NFL 2022-24) has 87% of picks and 70% of breakups on
+        // balls it calls uncatchable, 8.7% of those picked and 31% broken up.
         for (cand, dd) in [(dbest, dd), (d2nd, dd2)] {
             let Some(d) = cand else { continue };
             if sim.t < sim.agents[d].ball_react {
@@ -11621,22 +11966,21 @@ fn catch_point(
             }
             let broke = sim.notes.tend.jump == Some((sim.agents[d].id, true));
             let d_reach = ball_reach(sim, d, broke);
-            let sees_ball = ball_in_eyes(sim, d, from, release) || broke;
-            let tip = d_reach + if sees_ball { BREAKUP_REACH } else { 0.0 };
+            let eyes = if broke { sim.t - release } else { eyes_on(sim, d, from, release, sim.t) };
+            let sees_ball = eyes > 0.0;
+            if !sees_ball {
+                continue;
+            }
+            let tip = d_reach + BREAKUP_REACH;
             if dd >= tip || ball_h > high_reach(sim, d, sees_ball) + 2.0 {
                 continue;
             }
-            let closeness = (1.0 - dd / d_reach).max(0.0);
-            let p_int = clamp(
-                FREE_PICK * closeness * (0.45 + ball_hands(sim, d) / 110.0) * if sees_ball { 1.0 } else { 0.45 },
-                0.0,
-                0.85,
-            );
-            if closeness > 0.0 && sim.rng.chance(p_int) {
-                return Catch::Intercepted(d);
-            }
-            let p_pbu = clamp((1.0 - dd / tip) * breakup_hands(sim, d, to, 0.0), 0.0, 0.75);
-            if sim.rng.chance(p_pbu) {
+            let p_touch = clamp(timed(eyes) * (1.0 - dd / tip) * breakup_hands(sim, d, to, 0.0), 0.0, 0.95);
+            if sim.rng.chance(p_touch) {
+                let hold = holds(sim, d, eyes, dd / d_reach, 0.0);
+                if sim.rng.chance(hold) {
+                    return Catch::Intercepted(d, sep);
+                }
                 return Catch::Incomplete { drop: false, pbu: Some(sim.agents[d].id), sep };
             }
         }
@@ -11663,7 +12007,8 @@ fn catch_point(
         // how high the ball arrives. On a ball at the chest it hardly
         // matters; on a ball up high the longer man wins it more often,
         // and a ball over the defender's reach is one he can't play.
-        let sees_ball = ball_in_eyes(sim, d, from, release) || broke;
+        let eyes = if broke { sim.t - release } else { eyes_on(sim, d, from, release, sim.t) };
+        let sees_ball = eyes > 0.0;
         let def_reach = high_reach(sim, d, sees_ball);
         let up_high = clamp((ball_h - 72.0) / 30.0, 0.0, 1.0);
         let va = clamp((rec_reach - def_reach) / 10.0, -1.5, 1.5) * up_high;
@@ -11685,38 +12030,36 @@ fn catch_point(
             // His hands on the ball (`breakup_hands`).
             let hands = breakup_hands(sim, d, to, hp_d);
             let closeness = (1.0 - dd / d_reach).max(0.0);
-            // He's in front of it: an interception chance, as much less as
-            // the receiver is on him to fight for it (`PICK_FIGHT`).
-            if closeness > 0.0 && dd < dr - 0.15 {
-                // Playing the ball: a facing defender has a real chance; one
-                // trailing with his back turned mostly plays through the hands.
-                let p_int = clamp(
-                    FRONT_PICK
-                        * (closeness * closeness)
-                        * (0.45 + ball_hands(sim, d) / 110.0)
-                        * if sees_ball { 1.0 } else { 0.45 }
-                        * if broke { 3.5 } else { 1.0 }
-                        * size_on_def
-                        * clamp(da.pos.dist(ra.pos) / PICK_FIGHT, 0.0, 1.0),
-                    0.0,
-                    0.7,
-                );
-                if sim.rng.chance(p_int) {
-                    return Catch::Intercepted(d);
-                }
-            }
             // The receiver's own skill on the ball takes `CONTEST_PBU` a
             // point off his hands (scheme-fit item 6), the timing at the top
             // and late hands with it.
             let late = sim.craft_at(r, crate::craft::Craft::LateHands);
-            let fight_edge = contest_edge(sim.level, &ra, sim.player(r).position) + hp_r + late;
-            let p_pbu = clamp((1.0 - dd / tip) * (hands - CONTEST_PBU * fight_edge) * size_on_def, 0.0, 0.75);
+            let fight_edge = contest_edge(sim, r) + hp_r + late;
+            // With the receiver off him nobody keeps him from the ball.
+            let fight = if broke { 0.0 } else { fought_for(sim, d, r) };
+            let free = 1.0 + (TOUCH_ALONE - 1.0) * (1.0 - fight);
+            // A man who doesn't see the ball plays it through the receiver's
+            // hands if he ran with him, or not at all.
+            let with_him = sim.agents[d].in_phase || matches!(sim.agents[d].job, Job::Man { .. });
+            let timing = if sees_ball {
+                timed(eyes)
+            } else if with_him {
+                fight
+            } else {
+                0.0
+            };
+            let p_pbu = clamp(
+                TOUCH * free * timing * (1.0 - dd / tip) * (hands - CONTEST_PBU * fight_edge) * size_on_def,
+                0.0,
+                0.9,
+            );
             if sim.rng.chance(p_pbu) {
                 if let Some(k) = pi_contact(sim, d, r, to, air, true, from, release) {
                     pi_flag(sim, k, d, r, to);
                 }
-                if sim.rng.chance(PBU_PICK) {
-                    return Catch::Intercepted(d);
+                let hold = holds(sim, d, eyes, dd / d_reach, fight);
+                if sim.rng.chance(hold) {
+                    return Catch::Intercepted(d, sep);
                 }
                 return Catch::Incomplete { drop: false, pbu: Some(da.id), sep };
             }
@@ -11785,7 +12128,9 @@ fn catch_point(
             + 0.25 * ra.a(Attr::Strength)
             + 0.25 * ra.a(Attr::Jumping)
             + 18.0 * va_all;
-        let contest = 0.32 * (1.0 - dd / 1.4) * (1.25 - fight / 100.0);
+        let plays =
+            dbest.map_or(1.0, |d| if ball_in_eyes(sim, d, from, release) { 1.0 } else { fought_for(sim, d, r) });
+        let contest = HAND_IN * plays * (1.0 - dd / 1.4) * (1.25 - fight / 100.0);
         take = contest.max(0.0);
         p *= 1.0 - contest.min(0.0);
         // Over the middle with a hitter arriving, one who avoids contact
@@ -11795,9 +12140,7 @@ fn catch_point(
             p *= 1.0 - 0.12 * (1.0 - dd / 1.4) * (-sim.lean(r, Tend::Contact)).max(0.0);
         }
     }
-    if s.cond.rain || s.cond.snow {
-        p *= 0.97;
-    }
+    p *= s.cond.wet_times(0.97);
     p *= 1.0 - 0.03 * s.cond.cold_unused;
     let speed = from.dist(to) / (sim.t - release).max(0.2);
     // A hard ball on a short throw; a passer with touch takes something off
@@ -11834,8 +12177,11 @@ fn catch_point(
             sim.notes.fire.footsteps = Some(ra.id);
         }
         if broken && let Some(d) = dbest {
-            if sim.rng.chance(PBU_PICK) {
-                return Catch::Intercepted(d);
+            let eyes = eyes_on(sim, d, from, release, sim.t);
+            let stretch = dd / ball_reach(sim, d, false);
+            let hold = holds(sim, d, eyes, stretch, fought_for(sim, d, r));
+            if sim.rng.chance(hold) {
+                return Catch::Intercepted(d, sep);
             }
             return Catch::Incomplete { drop: false, pbu: Some(sim.agents[d].id), sep };
         }
@@ -11844,7 +12190,7 @@ fn catch_point(
             && dd < 3.0
             && sim.rng.chance(TIP_PICK * (1.0 - dd / 3.0) * (0.5 + ball_hands(sim, d) / 100.0))
         {
-            return Catch::Intercepted(d);
+            return Catch::Intercepted(d, sep);
         }
         let drop = reach < 0.8 && dd > 1.0;
         Catch::Incomplete { drop, pbu: None, sep }

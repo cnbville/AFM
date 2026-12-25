@@ -59,7 +59,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile
-        run: cargo build --release --bin infractions_check
+        run: .github/scripts/compile_tools.sh --bin infractions_check
       - name: The world
         env:
           IN_SCALE: ${{ inputs.scale }}

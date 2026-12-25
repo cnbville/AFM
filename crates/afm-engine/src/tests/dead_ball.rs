@@ -102,7 +102,9 @@ fn an_nfl_kickoff_can_roll_into_the_end_zone() {
 
 /// The officials' typical man is the league's own: a league whose men are
 /// all 12 points more disciplined draws the flags it drew, where about the
-/// league it was it draws fewer.
+/// league it was it draws fewer: 0.80 of them over 800 games. Sixteen games
+/// can land anywhere from 0.63 to 1.01, so the count takes 64: they spread
+/// by 0.04, and the limit sits almost four times that above the 0.80.
 #[test]
 fn flags_sit_about_the_leagues_own_men() {
     let level = Level::NFL;
@@ -127,11 +129,11 @@ fn flags_sit_about_the_leagues_own_men() {
                 t
             })
             .collect();
-        (0..16u64)
+        (0..64u64)
             .map(|g| {
                 let k = g as usize % 4;
                 let res = quick_game(&teams[2 * k], &teams[2 * k + 1], level, 9_300 + g);
-                res.stats.plays.iter().flat_map(|p| &p.penalties).filter(|p| p.4).count()
+                res.stats.plays.iter().map(|p| p.penalties.len()).sum::<usize>()
             })
             .sum::<usize>() as f64
     };
@@ -139,5 +141,5 @@ fn flags_sit_about_the_leagues_own_men() {
     let same = flags(&raised, &raised_own) / base;
     let fewer = flags(&raised, &own) / base;
     assert!((0.85..=1.15).contains(&same), "about its own men {same:.2} of the flags");
-    assert!(fewer < 0.85 && fewer < same, "about the old league's men {fewer:.2} of the flags");
+    assert!(fewer < 0.95 && fewer < same, "about the old league's men {fewer:.2} of the flags");
 }

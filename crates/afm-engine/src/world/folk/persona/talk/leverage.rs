@@ -600,7 +600,7 @@ fn cost(w: &World, c: usize, team: Team, f: &mut Vec<Factor>) {
         let left = d.through - w.year;
         if d.through <= w.year {
             push(f, Part::Clock, -DEAL_BY, "your deal ends after this season, so letting you go costs him nothing");
-        } else if left >= LEFT_MANY && d.buyout_share >= OWED_MUCH {
+        } else if left >= LEFT_MANY && crate::world::staff::deals::owed_share(w, c) >= OWED_MUCH {
             push(
                 f,
                 Part::Cost,

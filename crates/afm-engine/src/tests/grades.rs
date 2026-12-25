@@ -13,7 +13,7 @@ use crate::world::{Stage, World};
 
 /// Puts `n` boys of a new class on your college roster, in their `year`th
 /// year in school this academic year, each with a GPA of `gpa`.
-fn fill(w: &mut World, n: usize, year: i32, gpa: f64) -> Vec<usize> {
+pub(super) fn fill(w: &mut World, n: usize, year: i32, gpa: f64) -> Vec<usize> {
     let Some(Team::College(j)) = Team::seat(w) else { panic!("a college seat") };
     let season = grades::academic_season(w);
     let before = w.people.len();
@@ -409,4 +409,49 @@ fn a_wanted_senior_is_worked_with_to_the_ncaas_line() {
     assert!(up > 1.6 && up <= 1.6 + rec::TERM_LIFT, "{up}");
     assert_eq!(rec::term_of_work(2.4, 2.0, 1.0, &mut rng), None);
     assert_eq!(rec::term_of_work(1.9, 2.0, 0.0, &mut rng), None);
+}
+
+/// His page lays his record out for his head coach: the last term, his
+/// transcript against the line, the year's hours, his pace and where it
+/// leaves him, each a worry only when his record says so.
+#[test]
+fn a_players_page_lays_out_his_term_grades() {
+    let mut w = seat("college");
+    let season = grades::academic_season(&w);
+    let men = fill(&mut w, 3, 2, 3.1);
+    let line = |w: &World, i: usize, what: &str| {
+        grades::sheet(w, &w.people[i]).into_iter().find(|l| l.what == what).map(|l| (l.words, l.ok))
+    };
+    // A good fall term.
+    let a = men[0];
+    w.people[a].cal.term = Some(good(season));
+    let words = format!("Fall {season}: a 3.20 GPA, 12 of 12 hours passed");
+    assert_eq!(line(&w, a, "Last term"), Some((words, Some(true))));
+    assert_eq!(line(&w, a, "Transcript"), Some(("A 3.20 GPA; he needs 1.9 by next fall".into(), Some(true))));
+    // The year isn't over: short of 18 is no worry yet.
+    let year = "12 of the 18 hours he has to pass over the fall and spring";
+    assert_eq!(line(&w, a, "This year"), Some((year.into(), None)));
+    // Neither is a pace another load like his fall's brings home.
+    w.people[a].cal.term = Some(Term { total: 37, ..good(season) });
+    assert_eq!(line(&w, a, "Toward his degree").map(|x| x.1), Some(None));
+    w.people[a].cal.term = Some(Term { total: 30, ..good(season) });
+    assert_eq!(line(&w, a, "Toward his degree").map(|x| x.1), Some(Some(false)));
+    w.people[a].cal.term = Some(good(season));
+    assert_eq!(line(&w, a, "Where it leaves him"), Some(("Nothing stands against him".into(), Some(true))));
+    // A bad spring: a class failed, short of the year's hours and his pace.
+    let b = men[1];
+    let bad = Term { kind: TermKind::Spring, gpa: 1.4, passed: 3, year: 15, total: 27, cum: 1.7, ..good(season) };
+    w.people[b].cal.term = Some(bad);
+    let (words, ok) = line(&w, b, "Last term").unwrap();
+    assert_eq!(
+        (words, ok),
+        (format!("Spring {}: a 1.40 GPA, 3 of 12 hours passed, 3 classes failed", season + 1), Some(false))
+    );
+    for what in ["Transcript", "This year", "Toward his degree", "Where it leaves him"] {
+        assert_eq!(line(&w, b, what).map(|x| x.1), Some(Some(false)), "{what}");
+    }
+    // No term yet, and a pro has no school.
+    assert_eq!(line(&w, men[2], "Last term"), Some(("No college term finished yet".into(), None)));
+    w.people[men[2]].stage = Stage::Pro;
+    assert!(grades::sheet(&w, &w.people[men[2]]).is_empty());
 }

@@ -16,6 +16,8 @@ use crate::positions::Position;
 /// Your game today as the day will play it.
 pub struct SeatSetup {
     pub level: Level,
+    /// The night it began, when lightning stopped it and today is its rest.
+    pub begun: Option<Date>,
     /// Home and away: program, club or school index.
     pub teams: [usize; 2],
     pub names: [String; 2],
@@ -32,6 +34,24 @@ pub struct LiveSeat {
     pub teams: [usize; 2],
     pub names: [String; 2],
     pub game: LiveGame,
+    /// The night it began, when lightning stopped it and `date` is the day
+    /// its rest is played.
+    #[serde(default)]
+    pub begun: Option<Date>,
+}
+
+impl LiveSeat {
+    /// Your staff coaches what is left of the day's play: to the end, or
+    /// to where lightning stops it for the night.
+    pub fn staff_to_the_end(&mut self) {
+        self.game.ctl.take_next = false;
+        if self.begun.is_none() {
+            self.game.to_the_night();
+        } else {
+            self.game.ctl.settings.stop = crate::game::live::StopMode::Off;
+            self.game.ctl.through = true;
+        }
+    }
 }
 
 /// Your game day settings and your film work, kept with the career.
@@ -141,7 +161,10 @@ impl World {
     /// here prepares and calls them, the results go on his record, and you
     /// run everything else from day one. At a college he is the coach on
     /// the sideline (`Program::sideline`, set the day the man you replaced
-    /// left); at an NFL club the coordinator the takeover named.
+    /// left); at an NFL club the coordinator the takeover named. An
+    /// assistant who was on the staff when its games began is one of the men
+    /// who got the team here: he keeps his part of them whoever has the
+    /// sideline (`seat_leader`).
     pub fn seat_interim(&self) -> Option<usize> {
         let (level, t) = self.seat_team()?;
         let you = self.career.as_ref()?.coach;
@@ -149,6 +172,11 @@ impl World {
             Level::College => {
                 let cs = self.college.as_ref()?;
                 if !cs.started || cs.finished || !cs.games.iter().any(|g| g.involves(t) && g.played.is_none()) {
+                    return None;
+                }
+                let kickoff = cs.games.iter().filter(|g| g.involves(t)).map(|g| g.date).min();
+                let since = super::scouting::dept::job_start(self);
+                if !self.seat_head() && since.zip(kickoff).is_some_and(|(since, d)| since <= d) {
                     return None;
                 }
                 self.programs[t].sideline.filter(|&c| c != you)
@@ -167,6 +195,20 @@ impl World {
             }
             _ => None,
         }
+    }
+
+    /// The man who leads your team on game day: its head coach, his stand-in
+    /// while he is suspended or out, the interim once he is gone.
+    pub(crate) fn seat_leader(&self) -> Option<usize> {
+        use super::coach::Employer;
+        let (level, t) = self.seat_team()?;
+        let (e, head) = match level {
+            Level::Nfl => return self.nfl_head(t),
+            Level::College => (Employer::College(t), self.programs[t].sideline.or(self.programs[t].head_coach)),
+            Level::Other => (Employer::Other(t), super::pro::other::head_coach(self, t)),
+            _ => (Employer::HighSchool(t), self.high_schools[t].coach),
+        };
+        super::folk::you::head_for(self, e, head)
     }
 
     /// Your NFL club taken in season this football year (the Jan 1 start):
@@ -242,6 +284,14 @@ impl World {
         }
     }
 
+    /// Whether your live game waits at the point lightning stopped it for
+    /// the night (`pending`, where a run of it stands): until its rest's
+    /// kickoff the next day.
+    pub fn live_sleeps(&self, pending: Option<&crate::game::live::Pending>) -> bool {
+        self.live.as_ref().is_some_and(|l| l.begun.is_none() || !self.kickoff_come())
+            && pending.is_some_and(|p| p.ask == crate::game::live::Ask::Overnight)
+    }
+
     /// Kick off your game live: built as the day will play it, played to
     /// the first decision that waits for you.
     pub fn start_live(&mut self) -> Result<(), String> {
@@ -263,11 +313,17 @@ impl World {
         let side = if s.teams[0] == t { 0 } else { 1 };
         let opp = s.teams[1 - side];
         let them = if side == 0 { &s.away } else { &s.home };
-        let prep = self.seat_prep(opp, them);
+        // A game under way took its week's work the night it began.
+        let prep = if s.begun.is_some() { Prep::default() } else { self.seat_prep(opp, them) };
         let mut game = LiveGame::new(s.home, s.away, s.params, side, self.gameday.settings);
         game.ctl.prep = prep;
         game.ctl.job = self.game_job();
-        self.live = Some(LiveSeat { date: self.today, level: s.level, teams: s.teams, names: s.names, game });
+        if s.begun.is_some() {
+            // Your staff had it until lightning stopped it.
+            game.to_the_night();
+        }
+        let (date, level, begun) = (self.today, s.level, s.begun);
+        self.live = Some(LiveSeat { date, level, teams: s.teams, names: s.names, game, begun });
         Ok(())
     }
 
@@ -340,8 +396,14 @@ impl World {
             let mut g = l.game.clone();
             return Some((l.teams, g.finish()));
         }
-        // Not played live: your week's work still goes in, and your staff
-        // coaches the whole game with it.
+        // Not played live: your staff coaches the whole game.
+        let mut l = self.staff_game(level)?;
+        Some((l.teams, l.game.finish()))
+    }
+
+    /// Today's game at this level when you don't play it live and your
+    /// week's work goes into it.
+    fn staff_game(&self, level: Level) -> Option<LiveSeat> {
         let gd = &self.gameday;
         let today = self.today;
         let worked = gd.rules_for(today) != GameRules::default()
@@ -358,11 +420,26 @@ impl World {
         if prep.is_empty() {
             return None;
         }
-        let settings = Settings { stop: crate::game::live::StopMode::Off, ..self.gameday.settings };
-        let mut g = LiveGame::new(s.home, s.away, s.params, side, settings);
-        g.ctl.prep = prep;
-        g.ctl.job = self.game_job();
-        Some((s.teams, g.finish()))
+        let mut game = LiveGame::new(s.home, s.away, s.params, side, self.gameday.settings);
+        game.ctl.prep = prep;
+        game.ctl.job = self.game_job();
+        Some(LiveSeat { date: today, level, teams: s.teams, names: s.names, game, begun: None })
+    }
+
+    /// Lightning stopped your game for the night: the live game waits for
+    /// the day its rest is played, or is over (`on` none). One your staff
+    /// coached with your week's work waits the same way, so the rest is
+    /// played on the same plan. Called before the schedule moves it.
+    pub(crate) fn live_stopped(&mut self, level: Level, teams: [usize; 2], on: Option<Date>) {
+        let Some(on) = on else { return self.live_booked(level, teams) };
+        if self.live.is_none() {
+            self.live = self.staff_game(level).filter(|l| l.teams == teams);
+        }
+        if let Some(l) = self.live.as_mut().filter(|l| l.level == level && l.teams == teams) {
+            l.game.to_the_night();
+            l.begun = Some(l.date);
+            l.date = on;
+        }
     }
 
     /// The day booked your game: the live game is done.

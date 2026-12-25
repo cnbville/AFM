@@ -102,6 +102,79 @@ fn openings(w: &World, y0: i32, y1: i32) {
     println!("  why they came open: {}", all.join(", "));
 }
 
+/// Who took the jobs, by how the man before left (`staff::carry_on`: after a
+/// man who went on his own a school carries on with its staff), and who the
+/// men who left on their own were (`staff::teachers`).
+fn after(w: &World, y0: i32, y1: i32) {
+    use afm_engine::world::staff::teachers;
+    let mut took: BTreeMap<&str, [usize; 4]> = BTreeMap::new();
+    let mut ages: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
+    let mut last: BTreeMap<(usize, i32), &str> = BTreeMap::new();
+    for co in &w.coaches {
+        for s in co.history.iter().filter(|s| s.role == Role::HeadCoach && (y0..=y1).contains(&s.to)) {
+            let Employer::HighSchool(h) = s.employer else { continue };
+            let how = match s.ended {
+                x if x.starts_with("fired") || x.contains("interim") => "let go",
+                x if x.starts_with("retired") => "retired",
+                teachers::ADMINISTRATION => "to administration",
+                x if x.starts_with("stepped away") => "stepped down",
+                _ => "another job",
+            };
+            last.insert((h, s.to), how);
+            ages.entry(how).or_default().push(co.age.saturating_sub((w.year - s.to) as u32));
+        }
+    }
+    for co in &w.coaches {
+        let Some(j) = co.job.filter(|j| j.role == Role::HeadCoach && (y0..=y1).contains(&j.since)) else { continue };
+        let Employer::HighSchool(h) = j.employer else { continue };
+        let Some(how) = last.get(&(h, j.since)) else { continue };
+        let was = co.history.last();
+        let k = match was {
+            Some(s) if s.employer == j.employer => 0,
+            Some(s) if s.role == Role::HeadCoach => 1,
+            Some(_) => 2,
+            None => 3,
+        };
+        took.entry(how).or_default()[k] += 1;
+    }
+    for (how, n) in &took {
+        let of = n.iter().sum();
+        let a = ages.get_mut(how).unwrap();
+        a.sort_unstable();
+        println!(
+            "  after a man {how} ({of}, ages {} / {} / {}): own staff {:.0}%, a head coach elsewhere {:.0}%, another coach {:.0}%, new men {:.0}%",
+            a[a.len() / 10],
+            a[a.len() / 2],
+            a[a.len() * 9 / 10],
+            pct(n[0], of),
+            pct(n[1], of),
+            pct(n[2], of),
+            pct(n[3], of)
+        );
+    }
+    // What this winter would do to the men in the chair today.
+    let mut sum = [0.0; 3];
+    let (mut stress, mut n) = (Vec::new(), 0);
+    for (h, s) in w.high_schools.iter().enumerate() {
+        let Some((c, j)) = s.coach.and_then(|c| w.coaches[c].job.map(|j| (c, j))) else { continue };
+        let k = teachers::chances(w, c, h, j);
+        (0..3).for_each(|i| sum[i] += k[i]);
+        stress.push(w.coaches[c].strain.carried());
+        n += 1;
+    }
+    stress.sort_by(f32::total_cmp);
+    let at = |q: f64| stress[((n as f64 - 1.0) * q) as usize];
+    println!(
+        "  the next winter's chances, a head coach: pension {:.2}%, administration {:.2}%, stepping down {:.2}%; stress carried {:.2} / {:.2} / {:.2} (10th, 50th, 90th)",
+        100.0 * sum[0] / n as f64,
+        100.0 * sum[1] / n as f64,
+        100.0 * sum[2] / n as f64,
+        at(0.1),
+        at(0.5),
+        at(0.9)
+    );
+}
+
 /// Whether coach `c` worked under `m` before `year`: both at one place at
 /// one time.
 fn worked_for(w: &World, c: usize, m: usize, year: i32) -> bool {
@@ -137,6 +210,7 @@ fn report(w: &World, y0: i32, y1: i32) {
         pct(heads.iter().filter(|h| h.from.is_none()).count(), n),
     );
     openings(w, y0, y1);
+    after(w, y0, y1);
     row(w, "HS head coaches from another job", &heads);
     let from_head: Vec<&Hire> =
         heads.iter().filter(|h| h.sitting && h.from.is_some_and(|f| f.1 == Role::HeadCoach)).copied().collect();

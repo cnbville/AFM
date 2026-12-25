@@ -287,6 +287,9 @@ impl AskKind {
         match self {
             AskKind::NilMoney | AskKind::RecruitingMoney => level == Level::College,
             AskKind::RosterSpots => level == Level::Nfl,
+            // A high school coach works a year at a time on the district's
+            // scale: there is no deal to extend.
+            AskKind::Extension => level != Level::HighSchool,
             _ => true,
         }
     }
@@ -602,7 +605,7 @@ pub(crate) fn draft_all(w: &World, team: Team) -> Vec<(GoalKind, u8)> {
 }
 
 /// The games a season runs, from the team's last one.
-pub(super) fn goal_games(w: &World, team: Team) -> f64 {
+pub(crate) fn goal_games(w: &World, team: Team) -> f64 {
     facts::seasons(w, team, 1).last().map_or(12, |s| s.wins + s.losses).max(10) as f64
 }
 
@@ -783,6 +786,10 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
     };
     let level = team.level();
     let b = boss(w, team);
+    if super::farewell::ours(s) {
+        super::farewell::open(w, s, &b);
+        return;
+    }
     s.who.push(Who::Cast(b.r.token()));
     if super::boss_moments::ours(s) {
         super::boss_moments::open(w, s, team, &b);
@@ -1337,7 +1344,7 @@ fn settle(w: &mut World, team: Team, d: Date) {
 /// A talk he plays by his own choices, not a typed one: what he puts behind
 /// you after a good year is a yes already.
 pub fn by_picks(s: &Scene) -> bool {
-    (s.kind == Kind::BossMeeting && s.c == REWARD) || super::boss_moments::ours(s)
+    (s.kind == Kind::BossMeeting && s.c == REWARD) || super::boss_moments::ours(s) || super::farewell::ours(s)
 }
 
 fn reward_open(w: &World, s: &mut Scene, team: Team, b: &Cast) {
@@ -1373,7 +1380,11 @@ fn reward_picks(w: &World, s: &mut Scene, team: Team) {
     let you = w.career.as_ref().map(|c| c.coach);
     let deal = you.is_some_and(|c| w.coaches[c].contract.is_some() && !crate::world::staff::interim::is_interim(w, c));
     for (k, label, hint) in [
-        (AskKind::Extension, "Two more years and a raise", "Your deal runs two years longer at an eighth more."),
+        (
+            AskKind::Extension,
+            "A new deal for me",
+            "He puts two more years and a raise on the table, and you talk out the rest.",
+        ),
         (AskKind::StaffMoney, "More money for my staff", "Ten percent more for the staff pool, for good."),
         (AskKind::Facility, "Build something", "A yes to a project, where nothing is under way."),
         (AskKind::RecruitingMoney, "Put my staff on the road", "Ten percent more for travel and visits."),
@@ -1498,6 +1509,9 @@ fn add_ask_picks(w: &World, s: &mut Scene, team: Team) {
         if !k.at(level) || w.folk.asks.iter().any(|a| a.kind == k && a.date.days_to(w.today) < 300) {
             continue;
         }
+        if k == AskKind::Extension && crate::world::front_office::your_deal::home::cant_ask(w).is_some() {
+            continue;
+        }
         // An NFL owner hears a room by name once the rooms live (Capital
         // lane C6, CP35): the three furthest behind where he keeps them.
         if k == AskKind::Facility
@@ -1538,6 +1552,10 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     let b = boss(w, team);
     s.you(&scene::your_name(w), picked.label.clone());
+    if super::farewell::ours(s) {
+        super::farewell::answer(w, s, &b, code);
+        return;
+    }
     if super::boss_moments::ours(s) {
         super::boss_moments::answer(w, s, team, &b, code);
         return;
@@ -1921,16 +1939,14 @@ pub(crate) fn grant(w: &mut World, team: Team, k: AskKind) -> &'static str {
 
 /// `grant`, telling a yes that did something from a project that can't
 /// start today.
-fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'static str> {
+pub(crate) fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'static str> {
     Ok(match k {
         AskKind::StaffMoney => {
-            w.folk.staff.pool_bonus += STAFF_RAISE;
+            more_staff_money(w, team, STAFF_RAISE);
             match team {
-                Team::College(pg) => crate::world::finance::college::raise_staff(w, pg, STAFF_RAISE as f64),
-                Team::Nfl(t) => crate::world::finance::nfl::raise_staff(w, t, STAFF_RAISE as f64),
-                _ => {}
+                Team::High(_) => "Yes. One more stipend. Go find your man.",
+                _ => "Yes. Ten percent more for the staff pool, starting now.",
             }
-            "Yes. Ten percent more for the staff pool, starting now."
         }
         AskKind::Facility => {
             if let Team::College(pg) = team {
@@ -1987,17 +2003,27 @@ fn try_grant(w: &mut World, team: Team, k: AskKind) -> Result<&'static str, &'st
             w.folk.staff.squad_bonus = super::staffing::SQUAD_RAISE;
             "Yes. Pay the squad guys you want to keep. I don't want to read that we lost one for a few thousand dollars."
         }
+        // He puts a deal in front of you, and you two talk it out
+        // (`front_office::your_deal`).
         AskKind::Extension => {
-            let you = w.career.as_ref().map(|c| c.coach);
-            if let Some(c) = you
-                && let Some(k) = w.coaches[c].contract.as_mut()
-            {
-                k.through += 2;
-                k.salary *= 1.12;
+            if !crate::world::front_office::your_deal::home::granted(w) {
+                return Err("There is no deal here for me to redo.");
             }
-            "Done. Two more years, and a raise."
+            "All right. Let's sit down and do it. I'll have something on paper for you today."
         }
     })
+}
+
+/// More money for your staff, as a share of what it gets, from today: a
+/// college's support staff line, an NFL club's assistants' pool, and at a
+/// high school one more paid assistant (`hs_assistants::stipends`).
+pub(crate) fn more_staff_money(w: &mut World, team: Team, share: f32) {
+    w.folk.staff.pool_bonus += share;
+    match team {
+        Team::College(pg) => crate::world::finance::college::raise_staff(w, pg, f64::from(share)),
+        Team::Nfl(t) => crate::world::finance::nfl::raise_staff(w, t, f64::from(share)),
+        _ => {}
+    }
 }
 
 /// You ask him for time (the goals meeting's "it's a rebuild"; live talks
@@ -2044,7 +2070,11 @@ fn ask(w: &mut World, s: &mut Scene, team: Team, k: AskKind) {
 /// someone is the boss (you are "you").
 fn boss_words(w: &World, s: &mut Scene, from: usize) {
     if let Some(team) = s.team.or(Team::seat(w)) {
-        s.in_words_of(crate::world::pronoun::cast(w, boss(w, team).r), from);
+        let pro = match super::farewell::coach(w, s) {
+            Some(c) => crate::world::pronoun::coach(w, c),
+            None => crate::world::pronoun::cast(w, boss(w, team).r),
+        };
+        s.in_words_of(pro, from);
     }
 }
 
@@ -2069,6 +2099,10 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     // He judges the season whether or not you come to hear it.
     if s.c == 2 {
         judge(w, team, s.b as i32);
+    }
+    if super::farewell::ours(s) {
+        super::farewell::hand(s);
+        return;
     }
     let b = boss(w, team);
     if super::boss_moments::ours(s) {

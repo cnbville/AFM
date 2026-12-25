@@ -7,20 +7,21 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::Film;
-use afm_engine::game::calling::Answer;
+use afm_engine::game::calling::{ANSWERS, Answer};
 use afm_engine::game::flow::fg_make;
 use afm_engine::game::guide;
-use afm_engine::game::playbook::{Personnel, SET_COUNT};
+use afm_engine::game::playbook::{LOOK_GROUPS, Personnel, SET_COUNT};
 use afm_engine::game::roster::{CHECKS, IFS};
 use afm_engine::game::week::Part;
 use afm_engine::positions::Position;
 use afm_engine::world::World;
+use afm_engine::world::plan_back::{if_side, order_side};
 use afm_engine::world::plans::{self, ORDERS};
 use afm_engine::world::rest;
 use serde_json::{Value, json};
 
 use super::rules::rules_json;
-use super::{head, lvl, pct, seat, team_link};
+use super::{SIDES, head, lvl, may, may_json, pct, seat, side, team_link};
 use crate::Reply;
 use crate::lane_training::practice_status;
 use crate::views::{date_text, person_index};
@@ -28,14 +29,13 @@ use crate::views::{date_text, person_index};
 /// The snap-limit rows shown before "more on load management" (proposed,
 /// not confirmed).
 const LIMIT_ROWS: usize = 8;
-const GROUPS: [Personnel; 4] = [Personnel::P11, Personnel::P12, Personnel::P10, Personnel::P21];
-const BASE_ORDER: [Personnel; 6] =
-    [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13];
+/// The groups you answer, in `answer_slot`'s order.
+const GROUPS: [Personnel; ANSWERS] = [Personnel::P11, Personnel::P12, Personnel::P10, Personnel::P21, Personnel::Flex];
 const PKG: [&str; 4] = ["staff", "base", "nickel", "dime"];
 
 /// Their offense's snaps by personnel group from the film: (snaps, runs).
 fn by_group(f: &Film, p: Personnel) -> (f64, f64) {
-    let k = BASE_ORDER.iter().position(|&x| x == p).unwrap_or(0);
+    let k = LOOK_GROUPS.iter().position(|&x| x == p).unwrap_or(0);
     let (mut n, mut r) = (0.0, 0.0);
     for (look, v) in f.look.iter().enumerate() {
         if look / (3 * SET_COUNT) == k {
@@ -96,9 +96,12 @@ pub(super) fn view(w: &World) -> Reply {
     });
     let total: f64 = GROUPS.iter().map(|&p| by_group(&film, p).0).sum::<f64>().max(1.0);
     let all: f64 = film.look.iter().map(|v| (v[0] + v[1]) as f64).sum::<f64>().max(1.0);
+    let option = crate::lane_gameday::option_week::next(w);
     let answers: Vec<Value> = GROUPS
         .iter()
         .enumerate()
+        // The flexbone only against a team that runs the option.
+        .filter(|&(_, &p)| p != Personnel::Flex || !option.is_null())
         .map(|(k, &p)| {
             let (n, r) = by_group(&film, p);
             let a: Answer = if this { wk.answers[k] } else { Answer::default() };
@@ -148,7 +151,7 @@ pub(super) fn view(w: &World) -> Reply {
             } else {
                 w.people[i].player.train.spike()
             };
-            flagged.push((key, json!({ "id": id, "name": w.people[i].name, "pos": pos.name(), "practice": practice, "note": note, "limit": limit })));
+            flagged.push((key, json!({ "id": id, "name": w.people[i].name, "pos": pos.name(), "practice": practice, "note": note, "limit": limit, "may": may_limit(w, *pos) })));
         }
     }
     flagged.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -158,7 +161,8 @@ pub(super) fn view(w: &World) -> Reply {
         .iter()
         .flat_map(|(pos, ids)| ids.iter().take(2).map(move |&id| (*pos, id)))
         .filter_map(|(pos, id)| {
-            person_index(w, id).map(|i| json!({ "id": id, "name": w.people[i].name, "pos": pos.name() }))
+            person_index(w, id)
+                .map(|i| json!({ "id": id, "name": w.people[i].name, "pos": pos.name(), "may": may_limit(w, pos) }))
         })
         .collect();
     // The "if they do this" lines.
@@ -167,7 +171,10 @@ pub(super) fn view(w: &World) -> Reply {
     let ifs: Vec<Value> = IFS
         .iter()
         .enumerate()
-        .map(|(k, (when, then))| json!({ "k": k, "when": when, "then": then, "on": armed.contains(&(k as u8)), "staff": staff_ifs.contains(&(k as u8)) }))
+        .map(|(k, (when, then))| {
+            let k = k as u8;
+            json!({ "k": k, "side": SIDES[if_side(k) as usize], "when": when, "then": then, "on": armed.contains(&k), "staff": staff_ifs.contains(&k) })
+        })
         .collect();
     // The quarterback's checks.
     let staff_bits = plans::staff_checks(&film);
@@ -194,7 +201,7 @@ pub(super) fn view(w: &World) -> Reply {
     let orders: Vec<Value> = ORDERS
         .iter()
         .enumerate()
-        .map(|(k, (_, group))| {
+        .map(|(k, (order, group))| {
             let given: Vec<Value> = if this {
                 wk.orders
                     .iter()
@@ -204,7 +211,8 @@ pub(super) fn view(w: &World) -> Reply {
             } else {
                 Vec::new()
             };
-            json!({ "k": k, "name": order_name(k), "for": group, "given": given, "players": roster_at(order_positions(k)) })
+            let side = SIDES.get(order_side(*order) as usize).copied().unwrap_or("kicks");
+            json!({ "k": k, "side": side, "name": order_name(k), "for": group, "given": given, "players": roster_at(order_positions(k)) })
         })
         .collect();
     // Special teams.
@@ -266,9 +274,14 @@ pub(super) fn view(w: &World) -> Reply {
     let plan_day = plans::plan_day(s.level, next.date);
     let change = changes_json(w, &s, &next, this);
     let d = w.plans.draft.as_ref().filter(|d| d.game == next.date && d.opp == next.opp);
-    let waiting = d.map_or(0, |d| d.status.iter().flatten().filter(|&&x| x == 0).count());
+    // The parts still to check: your own side's for a coordinator.
+    let mine = w.plan_sides();
+    let waiting = d.map_or(0, |d| {
+        let sides = d.status.iter().zip(mine).filter(|x| x.1 || mine == [false; 2]);
+        sides.flat_map(|x| x.0).filter(|&&x| x == 0).count()
+    });
     Ok(json!({
-        "has": true, "level": lvl(s.level), "head": w.seat_head(),
+        "has": true, "level": lvl(s.level), "head": w.seat_head(), "may": may_json(w), "plan": side::view(w),
         "game": date_text(next.date), "opp": team_link(w, s.level, next.opp), "opp_name": plans::team_name(w, s.level, next.opp), "home": next.home,
         "locked": this && wk.locked,
         "film_snaps": (film.off_snaps + film.def_snaps).round(),
@@ -282,7 +295,14 @@ pub(super) fn view(w: &World) -> Reply {
         "week_rules": rules_json(&w.gameday.rules_for(next.date)),
         "rules_changed": matches!(w.gameday.week_rules, Some((dd, _)) if dd == next.date),
         "sheet": { "drafted": d.is_some(), "waiting": waiting },
+        "option": option,
     }))
+}
+
+/// Whether a man's snaps are yours to limit: your side of the plan, and a
+/// kicker's the head coach's.
+fn may_limit(w: &World, pos: Position) -> bool {
+    w.plan_sides().contains(&true) && w.controls(pos)
 }
 
 /// Snaps this season before a usual share is told (runs for the gun and
@@ -328,6 +348,11 @@ fn changes_json(w: &World, s: &super::Seat, next: &plans::Next, this: bool) -> V
         }
     }
     let keep = &s.team.prep.keep;
+    let identity = if w.seat_head() {
+        "Your identity holds part of it back."
+    } else {
+        "The head coach's identity holds part of it back."
+    };
     let answered = |man: bool| this && wk.answers.iter().any(|a| if man { a.man.is_some() } else { a.rush.is_some() });
     let rows: Vec<Value> = Part::ALL
         .iter()
@@ -344,7 +369,7 @@ fn changes_json(w: &World, s: &super::Seat, next: &plans::Next, this: bool) -> V
             } else if promised > 0.0 {
                 notes.push("Your word to a player holds most of it back.");
             } else if made != staff {
-                notes.push("Your identity holds part of it back.");
+                notes.push(identity);
             }
             if part == Part::Man && keep.man > 0.0 {
                 notes.push("Your word to a player on man coverage still holds.");
@@ -354,7 +379,7 @@ fn changes_json(w: &World, s: &super::Seat, next: &plans::Next, this: bool) -> V
             }
             json!({
                 "k": k,
-                "side": if part.offense() { "offense" } else { "defense" },
+                "side": SIDES[usize::from(!part.offense())],
                 "name": SHOWN[k].0,
                 "of": SHOWN[k].1,
                 "staff": staff,
@@ -382,18 +407,23 @@ fn changes_json(w: &World, s: &super::Seat, next: &plans::Next, this: bool) -> V
 }
 
 /// Your say on one of the week's changes (`k`, `to` steps or null for your
-/// coordinator's), or all of them back to the staff's (`all` "staff").
+/// coordinator's), or all of yours back to the staff's (`all` "staff").
 fn set_show(w: &mut World, x: &Value) -> Result<(), String> {
     if x.get("all").is_some() {
-        for part in Part::ALL {
+        let mine = w.plan_sides();
+        for part in Part::ALL.into_iter().filter(|p| mine[usize::from(!p.offense())]) {
             plans::set_show(w, part, None)?;
         }
         return Ok(());
     }
-    let k = x.get("k").and_then(Value::as_u64).ok_or("Missing change.")? as usize;
-    let part = *Part::ALL.get(k).ok_or("No such change.")?;
+    let part = shown_part(x)?;
     let to = x.get("to").and_then(Value::as_i64).map(|n| n.clamp(-2, 2) as i8);
     plans::set_show(w, part, to)
+}
+
+fn shown_part(x: &Value) -> Result<Part, String> {
+    let k = x.get("k").and_then(Value::as_u64).ok_or("Missing change.")? as usize;
+    Part::ALL.get(k).copied().ok_or_else(|| "No such change.".into())
 }
 
 fn pick_share(v: Option<&Value>) -> Option<Option<f32>> {
@@ -453,9 +483,45 @@ fn set_rest(w: &mut World, x: &Value) -> Result<(), String> {
     Ok(())
 }
 
+/// Whose change it is: the kicking teams, who rests and the lock are the head
+/// coach's, everything else belongs to the side of the ball it is on
+/// (`lane_gameplan::may`).
+fn yours(w: &World, a: &Value) -> Result<(), String> {
+    if ["rest", "teams", "lock"].iter().any(|k| a.get(*k).is_some()) {
+        head(w)?;
+    }
+    if a.get("answer").is_some() {
+        may(w, 1)?;
+    }
+    if a.get("check").is_some() {
+        may(w, 0)?;
+    }
+    let line = |x: &Value| x.get("k").and_then(Value::as_u64).unwrap_or(0) as usize;
+    if let Some(x) = a.get("if") {
+        may(w, if_side(line(x) as u8) as usize)?;
+    }
+    if let Some(x) = a.get("order") {
+        match ORDERS.get(line(x)).map(|o| order_side(o.0) as usize) {
+            Some(side) if side < SIDES.len() => may(w, side)?,
+            _ => head(w)?,
+        }
+    }
+    if let Some(x) = a.get("show").filter(|x| x.get("all").is_none()) {
+        may(w, usize::from(!shown_part(x)?.offense()))?;
+    }
+    if let Some(x) = a.get("limit") {
+        let id = x.get("id").and_then(Value::as_u64).ok_or("Missing player.")? as u32;
+        let i = person_index(w, id).ok_or("No such player.")?;
+        if !may_limit(w, w.people[i].player.position) {
+            return Err("His snaps aren't yours to limit.".into());
+        }
+    }
+    Ok(())
+}
+
 /// One change to the week's plan.
 pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
+    yours(w, a)?;
     let next = plans::next_game(w).ok_or("No game left on your schedule.")?;
     let level = w.seat_team().map(|x| x.0).ok_or("You have no team.")?;
     let film = plans::opp_film(w, level, next.opp);

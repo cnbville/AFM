@@ -4,7 +4,7 @@
 //! against them, what changed after halftime, and your coordinator's
 //! suggestion for the sheet.
 
-use afm_engine::game::playbook::{Coverage, Motion, PASS_CONCEPTS, RUN_CONCEPTS, takes_fake};
+use afm_engine::game::playbook::{Coverage, PASS_CONCEPTS, RUN_CONCEPTS, play_in, takes_fake};
 use afm_engine::game::sheet;
 use afm_engine::training::seat::{SheetKind, SheetPlay};
 use afm_engine::world::World;
@@ -12,7 +12,7 @@ use afm_engine::world::plans::{self, Play, WET};
 use afm_engine::world::tape::{Snap, Tape};
 use serde_json::{Value, json};
 
-use super::{head, is_pass, is_snap, lvl, pct, season_games, seat, team_link};
+use super::{SIDES, is_pass, is_snap, lvl, may, may_json, pct, season_games, seat, side_arg, team_link};
 use crate::Reply;
 use crate::lane_training::{backfield_of, personnel_of, set_of};
 use crate::views::date_text;
@@ -86,7 +86,7 @@ fn per(v: &[&Snap], of: &dyn Fn(&Snap) -> bool) -> Option<f64> {
 
 pub(super) fn view(w: &World, a: &Value) -> Reply {
     let s = seat(w)?;
-    let defenses = a.get("side").and_then(Value::as_str) == Some("defense");
+    let defenses = side_arg(w, a) == 1;
     let Some(next) = plans::next_game(w) else {
         return Ok(json!({ "has": false, "level": lvl(s.level), "why": crate::lane_gameday::no_game(w) }));
     };
@@ -301,8 +301,8 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
     let (oc, _) = plans::callers(w);
     let by = if defenses { dc } else { oc };
     Ok(json!({
-        "has": true, "level": lvl(s.level), "head": w.seat_head(),
-        "side": if defenses { "defense" } else { "offense" },
+        "has": true, "level": lvl(s.level), "head": w.seat_head(), "may": may_json(w),
+        "side": SIDES[usize::from(defenses)],
         "opp": team_link(w, s.level, opp), "opp_name": opp_name,
         "tapes": tapes.len(), "like_n": like.len(), "ours": ours.is_some(),
         "rows": cmp, "games": games_json, "worked": worked, "half": half,
@@ -317,10 +317,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
 /// caller decides the fake), so a play's faked and straight snaps count as
 /// one. The play-action concepts keep their names.
 fn sheet_name(play: &str) -> &str {
-    let moved = [Motion::Jet, Motion::Orbit, Motion::Across, Motion::Shift]
-        .iter()
-        .find_map(|m| play.strip_prefix(m.name()).and_then(|r| r.strip_prefix(", ")));
-    let play = moved.unwrap_or(play).trim_end_matches(" left").trim_end_matches(" right");
+    let play = play_in(play).trim_end_matches(" left").trim_end_matches(" right");
     match play.strip_prefix("play-action ") {
         Some(rest)
             if !PASS_CONCEPTS.iter().any(|c| c.name == play)
@@ -354,13 +351,13 @@ fn sheet_play_of(name: &str, look: &str) -> Option<SheetPlay> {
         .find(|x| matches!(**x, "doubles" | "trips" | "bunch" | "stack" | "empty" | "wing"))
         .copied()
         .unwrap_or("doubles");
-    Some(SheetPlay { personnel, backfield: backfield_of(back), set: set_of(set), play, hash: 0 })
+    Some(SheetPlay { personnel, backfield: backfield_of(back), set: set_of(set), play, hash: 0, order: None })
 }
 
 /// Your coordinator's suggestion taken: the play goes on the first-down
 /// list, from either hash, dry and wet (lane J20).
 pub(super) fn add(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
+    may(w, 0)?;
     let name = a.get("name").and_then(Value::as_str).ok_or("Missing play.")?;
     let look = a.get("look").and_then(Value::as_str).unwrap_or("11 gun doubles");
     let p = sheet_play_of(name, look).ok_or("That play isn't in your playbook.")?;
@@ -380,6 +377,7 @@ mod tests {
         assert_eq!(sheet_name("play-action dig"), "play-action dig");
         assert_eq!(sheet_name("shift, play-action boot"), "play-action boot");
         assert_eq!(sheet_name("orbit motion, inside zone left"), "inside zone");
+        assert_eq!(sheet_name("tail motion, ordered keep, triple option left"), "triple option");
         assert_eq!(sheet_name("inside zone with RPO slant"), "inside zone with RPO slant");
     }
 }

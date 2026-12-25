@@ -17,8 +17,9 @@
 //! - Clubs bid against each other: the price rises toward what the second
 //!   club would pay, which is how a quarterback costs more than the chart.
 //! - The price is paid in as many picks as it takes: this draft's, next
-//!   year's and the one after's, each priced to the seller a round later for
-//!   every draft further out (`trades::rounds_a_draft`).
+//!   year's and, for a move into round one, the one after's (`horizon`),
+//!   each priced to the seller a round later for every draft further out
+//!   (`trades::rounds_a_draft`).
 //!
 //! Before, one extra pick was all a deal could hold, a GM on the surplus
 //! chart sold on it (where pick 1 is worth 1.6 times pick 11, so pick 43
@@ -233,9 +234,21 @@ pub(crate) fn gap(slot: usize, k: usize) -> f64 {
     chart_at(&trades::CLASSIC, slot as f64 + 1.0) - chart_at(&trades::CLASSIC, k as f64 + 1.0)
 }
 
-/// Every pick the buyer could add: his later slots, and his own picks in the
-/// next two drafts that he hasn't promised earlier tonight.
-pub(crate) fn assets(w: &World, run: &DraftRun, buyer: usize, seller: usize, k: usize) -> Vec<Asset> {
+/// How many drafts ahead clubs deal for a move up to a pick of this round:
+/// two in round one, one after it. The market never pays for a later pick
+/// with one two drafts away: of the 610 pick-for-pick trades of April and
+/// May 2002-2025 (nflverse `trades.csv`), 3 of the 127 for a first held one
+/// and 1 of the 483 for a later pick, a fifth thrown in for a fifth. On the
+/// chart alone a first two drafts out is a third today, so a club whose
+/// nearer picks didn't fit gave one to move from 96 to 77.
+fn horizon(round: u32) -> i32 {
+    if round <= 1 { 2 } else { 1 }
+}
+
+/// Every pick the buyer could add for `slot`: his slots after `k`, the one he
+/// swaps, and his own picks in the coming drafts (`horizon`) that he hasn't
+/// promised earlier tonight.
+pub(crate) fn assets(w: &World, run: &DraftRun, buyer: usize, seller: usize, slot: usize, k: usize) -> Vec<Asset> {
     let (b, s) = (Lens::of(w, buyer), Lens::of(w, seller));
     let mut out: Vec<Asset> = (k + 1..run.board.len())
         .filter(|&q| run.board[q].0 == buyer)
@@ -244,7 +257,7 @@ pub(crate) fn assets(w: &World, run: &DraftRun, buyer: usize, seller: usize, k: 
             Asset { slot: Some(q), future: (run.year, 0), price: chart(true, p), cost: b.at(p), worth: s.at(p) }
         })
         .collect();
-    for year in run.year + 1..=run.year + 2 {
+    for year in run.year + 1..=run.year + horizon(run.board[slot].1) {
         for round in 1..=crate::world::franchise::draft_rounds(year) {
             if w.market.picks.owner_of(year, round, buyer) != buyer || run.promised(buyer, year, round) {
                 continue;
@@ -263,7 +276,8 @@ pub(crate) fn assets(w: &World, run: &DraftRun, buyer: usize, seller: usize, k: 
 
 /// The picks a deal at `price` takes: the seller asks for ones it can use
 /// soonest, so this draft's if they cover it, then next year's with them,
-/// and the year after's only for the biggest moves; among those, the ones
+/// and the year after's only when those can't (a move into round one,
+/// `horizon`); among those, the ones
 /// that cost the buyer least, each extra pick a little more bother. None if
 /// he can't cover it.
 pub(crate) fn package(assets: &[Asset], price: f64) -> Option<Vec<usize>> {
@@ -355,7 +369,7 @@ pub(crate) fn bids(w: &World, run: &DraftRun, slot: usize, skip: Option<usize>) 
         let Some(&(best, at, who)) = v.left.first() else { continue };
         let n = k - slot;
         let gain = believed(w, c, slot, k, gone_by(at, n) * (v.points(best) - v.waiting(n, Some(who))));
-        let a = assets(w, run, c, seller, k);
+        let a = assets(w, run, c, seller, slot, k);
         let top = ASKS
             .iter()
             .copied()
@@ -397,7 +411,7 @@ fn least(
 /// A deal at `ask` times the chart's gap.
 fn deal(w: &World, run: &DraftRun, buyer: usize, slot: usize, k: usize, ask: f64) -> Option<Swap> {
     let seller = run.board[slot].0;
-    let a = assets(w, run, buyer, seller, k);
+    let a = assets(w, run, buyer, seller, slot, k);
     let mut s = Swap { buyer, seller, their_slot: k, ..Default::default() };
     for j in package(&a, ask * gap(slot, k))? {
         match a[j].slot {
@@ -426,7 +440,7 @@ pub(crate) fn on_clock(w: &World, run: &DraftRun, slot: usize, skip: Option<usiz
     }
     let b = bids(w, run, slot, skip);
     b.iter().enumerate().find_map(|(j, x)| {
-        let a = assets(w, run, x.club, seller, x.their_slot);
+        let a = assets(w, run, x.club, seller, slot, x.their_slot);
         let ask = least(w, run, seller, slot, x.their_slot, Some(x.after), &a)?;
         if ask > x.top {
             return None;
@@ -458,7 +472,7 @@ pub(crate) fn quote(w: &World, run: &DraftRun, buyer: usize, slot: usize) -> Opt
         return None;
     }
     let k = (slot + 1..run.board.len()).find(|&q| run.board[q].0 == buyer)?;
-    let a = assets(w, run, buyer, seller, k);
+    let a = assets(w, run, buyer, seller, slot, k);
     let ask = least(w, run, seller, slot, k, None, &a)?;
     let rival = bids(w, run, slot, Some(buyer)).first().map(|b| bid_to(b.top, Some(b.top)));
     deal(w, run, buyer, slot, k, ask.max(rival.unwrap_or(1.0)))

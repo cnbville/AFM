@@ -2,7 +2,7 @@
 //! what his defense plays, on the staff's own calls and off the sheet, and
 //! the snaps that need another call are named and stay the coordinator's.
 
-use crate::game::calling::{Answer, Plan, Situation};
+use crate::game::calling::{ANSWERS, Answer, Plan, Situation};
 use crate::game::playbook::{Coverage, Personnel};
 use crate::game::roster::GameTeam;
 use crate::game::standing::{Excuse, Standing};
@@ -10,6 +10,7 @@ use crate::game::synthetic::synthetic_league;
 use crate::game::{GameSetup, PlayRecord, PlayType, play_game};
 use crate::player::Level;
 use crate::world::folk::usage::coverage_of;
+use rayon::prelude::*;
 
 fn snap(down: u8, togo: f64, yardline_100: f64) -> Situation {
     Situation {
@@ -34,6 +35,8 @@ fn snap(down: u8, togo: f64, yardline_100: f64) -> Situation {
         half_go: false,
         fourth: Default::default(),
         trying: false,
+        kick_reach: 0.0,
+        for_kick: false,
     }
 }
 
@@ -85,32 +88,38 @@ fn a_standing_call_moves_the_weights_to_it_and_the_sheet_keeps_to_it() {
     on(&p, &snap(3, 1.0, 60.0)).steer(&mut w);
     assert_eq!(w, mix());
     // His answer to a group is that share, up or down.
-    let answers = [Answer { pkg: 0, man: Some(0.1), rush: None }; 4];
+    let answers = [Answer { pkg: 0, man: Some(0.1), rush: None }; ANSWERS];
     on(&Plan { answers, ..Default::default() }, &snap(1, 10.0, 60.0)).steer(&mut w);
     assert!((share(&w, &|c| c.is_man()) - 0.1).abs() < 1e-6);
 }
 
 /// Your defense's share of its snaps that `hit`, over three leagues of
 /// `n` games, outside the coordinator's own.
-fn played(n: u64, set: impl Fn(&mut GameTeam), hit: impl Fn(&PlayRecord) -> bool) -> f64 {
-    let (mut k, mut of) = (0.0, 0.0);
+fn played(n: u64, set: impl Fn(&mut GameTeam), hit: impl Fn(&PlayRecord) -> bool + Sync) -> f64 {
+    let (mut k, mut of) = (0, 0);
     for seed in 80..83 {
         let t = synthetic_league(Level::NFL, 4, seed);
         let mut home = t[1].clone();
         set(&mut home);
-        for g in 0..n {
-            let mut s = GameSetup::new(&home, &t[0], Level::NFL, 9_000 + g);
-            s.keep = true;
-            let r = play_game(&s);
-            for p in r.stats.plays.iter().filter(|p| p.offense == 1 && !p.excuse.any()) {
-                if matches!(p.kind, PlayType::Run | PlayType::Pass | PlayType::Sack) && !p.defense_call.is_empty() {
-                    of += 1.0;
-                    k += f64::from(hit(p));
-                }
-            }
-        }
+        let snaps: Vec<bool> = (0..n)
+            .into_par_iter()
+            .flat_map_iter(|g| {
+                let mut s = GameSetup::new(&home, &t[0], Level::NFL, 9_000 + g);
+                s.keep = true;
+                let r = play_game(&s);
+                let his = |p: &&PlayRecord| {
+                    p.offense == 1
+                        && !p.excuse.any()
+                        && matches!(p.kind, PlayType::Run | PlayType::Pass | PlayType::Sack)
+                        && !p.defense_call.is_empty()
+                };
+                r.stats.plays.iter().filter(his).map(&hit).collect::<Vec<_>>()
+            })
+            .collect();
+        of += snaps.len();
+        k += snaps.iter().filter(|x| **x).count();
     }
-    k / of
+    k as f64 / of as f64
 }
 
 #[test]
@@ -120,17 +129,22 @@ fn the_weeks_answers_and_your_word_are_what_the_defense_plays() {
     let five = |p: &PlayRecord| {
         ["linebacker blitz", "DB blitz", "double-A blitz", "fire zone"].iter().any(|x| p.defense_call.contains(x))
     };
+    // 48 games a row: over 24 a share swings by a twentieth.
     let answer = |m: Option<f32>, r: Option<f32>| {
-        move |t: &mut GameTeam| t.prep.answers = [Answer { pkg: 0, man: m, rush: r }; 4]
+        move |t: &mut GameTeam| t.prep.answers = [Answer { pkg: 0, man: m, rush: r }; ANSWERS]
     };
     let rows = [
-        ("80% man against every group", 0.8, played(8, answer(Some(0.8), None), man)),
-        ("10% man", 0.1, played(8, answer(Some(0.1), None), man)),
-        ("60% five-man rush", 0.6, played(8, answer(None, Some(0.6)), five)),
-        ("5% five-man rush", 0.05, played(8, answer(None, Some(0.05)), five)),
-        ("a promise of 80% man", 0.85, played(8, |t| t.prep.keep.man = 0.8, man)),
-        ("60% single-high", 0.65, played(8, |t| t.prep.keep.one_high = 0.6, |p| cov(p).is_some_and(|c| c.high() == 1))),
-        ("30% robber", 0.35, played(8, |t| t.prep.keep.rob = 0.3, |p| cov(p) == Some(Coverage::Cover1Robber))),
+        ("80% man against every group", 0.8, played(16, answer(Some(0.8), None), man)),
+        ("10% man", 0.1, played(16, answer(Some(0.1), None), man)),
+        ("60% five-man rush", 0.6, played(16, answer(None, Some(0.6)), five)),
+        ("5% five-man rush", 0.05, played(16, answer(None, Some(0.05)), five)),
+        ("a promise of 80% man", 0.85, played(16, |t| t.prep.keep.man = 0.8, man)),
+        (
+            "60% single-high",
+            0.65,
+            played(16, |t| t.prep.keep.one_high = 0.6, |p| cov(p).is_some_and(|c| c.high() == 1)),
+        ),
+        ("30% robber", 0.35, played(16, |t| t.prep.keep.rob = 0.3, |p| cov(p) == Some(Coverage::Cover1Robber))),
     ];
     for (name, want, got) in rows {
         eprintln!("{name}: {got:.3}");

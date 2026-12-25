@@ -11,6 +11,8 @@ use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::rng::Rng;
 use crate::world::World;
 use crate::world::data::{AcademicTier, CollegeRow, Division};
+use crate::world::lower;
+use crate::world::program::{self, Program, division_scale};
 
 /// New programs a year (NFF, real).
 pub const PER_YEAR: f64 = 6.0;
@@ -20,6 +22,13 @@ pub const PER_YEAR: f64 = 6.0;
 /// Division I).
 pub const LEVELS: [(Division, f64); 5] =
     [(Division::NAIA, 0.32), (Division::D3, 0.30), (Division::D2, 0.18), (Division::FCS, 0.12), (Division::JUCO, 0.08)];
+
+/// How fast the chance that a college's board would have a team at all
+/// falls for each grade point it asks past its level's ordinary one:
+/// football brings students to schools that look for them, and of the 67
+/// that began or came back in 2005-2026 none asks a B+
+/// (`small_college_moves.csv`; proposed, not confirmed).
+pub const PICKY: f64 = 3.0;
 
 /// Seasons from the school's word to its build year and to its first
 /// games (UTSA hired Larry Coker in 2009 and played in 2011; Charlotte
@@ -77,17 +86,29 @@ pub fn generated(seed: u32) -> Vec<CollegeRow> {
     out
 }
 
+/// The fewest seasons a school that dropped football after 2026 stays
+/// without it before it can bring it back (UAB two, Azusa Pacific seven,
+/// most never).
+const AWAY: i32 = 4;
+
 /// A program that has never played or has stopped, free to start: dark
-/// this season and next, not already starting.
+/// this season and next, not already starting. A school that closed never
+/// is, and one that has just dropped football takes its time.
 fn free(w: &World, p: usize) -> bool {
     let prog = &w.programs[p];
     let y = w.year;
-    !prog.plays(y) && !prog.plays(y + 1) && !prog.plays(y + TO_FIRST) && w.new_teams.program(p).is_none()
+    let stopped = w.lower.stop(p);
+    !prog.plays(y)
+        && !prog.plays(y + 1)
+        && !prog.plays(y + TO_FIRST)
+        && w.new_teams.program(p).is_none_or(|n| stopped.is_some_and(|s| s.last >= n.first))
+        && !w.lower.closed(p)
+        && stopped.is_none_or(|s| y - s.last > AWAY)
 }
 
 /// Where a program could start: a Division I school (or a dropped Division
 /// I program) at FCS, the rest at their own level.
-fn fits(prog: &crate::world::program::Program, level: Division) -> bool {
+fn fits(prog: &Program, level: Division) -> bool {
     match level {
         Division::FCS => matches!(prog.division, Division::FBS | Division::FCS),
         d => prog.division == d,
@@ -102,11 +123,15 @@ pub(crate) fn year(w: &mut World) {
     let n = poisson(&mut rng, PER_YEAR);
     for _ in 0..n {
         let mut level = rng.weighted(&LEVELS);
-        let mut pool: Vec<usize> =
-            (0..w.programs.len()).filter(|&p| free(w, p) && fits(&w.programs[p], level)).collect();
+        // Whose board would have a team: any ordinary college's, seldom one
+        // that picks its students and needs no team to find them (`PICKY`).
+        let willing: Vec<usize> = (0..w.programs.len())
+            .filter(|&p| free(w, p) && rng.chance((-PICKY * lower::choosy(&w.programs[p])).exp()))
+            .collect();
+        let mut pool: Vec<usize> = willing.iter().copied().filter(|&p| fits(&w.programs[p], level)).collect();
         if pool.is_empty() {
             // The level's list has run out: another level's school starts.
-            pool = (0..w.programs.len()).filter(|&p| free(w, p)).collect();
+            pool = willing;
             let Some(&p) = pool.first() else { return };
             level =
                 if matches!(w.programs[p].division, Division::FBS) { Division::FCS } else { w.programs[p].division };
@@ -149,6 +174,22 @@ pub fn start(w: &mut World, p: usize, level: Division, build: i32, first: i32) {
         None => {}
     }
     prog.dark.retain(|d| d.0 != i32::MIN || d.1 != i32::MIN);
+    prog.stadium = prog.stadium.min(match level {
+        Division::FBS | Division::FCS => 15_000,
+        _ => 4_000,
+    });
+    // With no team it was read as an even one of its old level every year
+    // (`staff::update_programs`). Pacific, in Division I-A until 1995,
+    // comes back with an FCS school's name and buildings, and with the
+    // crowd those and its stadium draw.
+    let step = division_scale(level) / division_scale(prog.division);
+    if restart && step < 1.0 {
+        for part in [&mut prog.tradition, &mut prog.legacy, &mut prog.recent] {
+            *part *= step;
+        }
+        prog.facilities *= step.sqrt();
+        prog.fans = prog.fans.min(program::crowd_drawn(prog));
+    }
     prog.division = level;
     prog.conference = "Independent".to_string();
     prog.base = Some((level, "Independent".to_string()));
@@ -159,10 +200,6 @@ pub fn start(w: &mut World, p: usize, level: Division, build: i32, first: i32) {
         prog.tradition = 0.0;
         prog.legacy = 0.0;
     }
-    prog.stadium = prog.stadium.min(match level {
-        Division::FBS | Division::FCS => 15_000,
-        _ => 4_000,
-    });
     prog.story.push((year, if restart { "Brought football back".into() } else { "Started football".into() }));
     let name = prog.real_name.clone();
     w.new_teams.programs.push(super::NewProgram { program: p, announced: year, build, first, restart });

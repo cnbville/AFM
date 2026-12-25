@@ -8,14 +8,13 @@
 //! (`award_vote`, fitted to the AP's real voters). Sizes proposed, not
 //! confirmed.
 
-use std::collections::HashMap;
-
 use super::Status;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::game::stats::StatLine;
 use crate::positions::Position;
 use crate::world::award_vote::{MVP_WINS, PLAYER_WINS, Read, Season, is_defense, is_offense, read_seasons};
 use crate::world::coach::Employer;
+use crate::world::idmap::IdMap;
 use crate::world::{Stage, World};
 
 /// One record: the value, who holds it and since when.
@@ -66,7 +65,7 @@ pub struct NflBook {
     #[serde(default)]
     pub coach_awards: Vec<(i32, String, usize, String, usize)>,
     /// Career totals by player id, for the career records.
-    pub careers: HashMap<u32, StatLine>,
+    pub careers: IdMap<StatLine>,
 }
 
 /// The real NFL records before the 1984 season (from memory, to verify):

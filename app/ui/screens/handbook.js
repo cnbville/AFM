@@ -180,9 +180,11 @@ function hb8Pins() {
     el.insertAdjacentHTML("afterbegin", `<i class="hb8-pin">${i + 1}</i>`);
   });
 }
+// The help is there for the whole career, out of work too.
+const hb8On = () => !!S.status && !!(S.status.mine || S.status.you);
 // A look-over task ticks when its screen opens (H13).
 function hb8Seen() {
-  if (!HB8.week || !S.status || !S.status.mine) return;
+  if (!HB8.week || !hb8On()) return;
   api("l8_seen", { screen: S.route.screen }).then((r) => { if (r.ticked) HB8.week = null; }).catch(() => {});
 }
 async function hb8Week() {
@@ -194,7 +196,7 @@ async function hb8Week() {
   const after0 = afterRender;
   afterRender = function () {
     after0();
-    if (!S.status || !S.status.mine) return;
+    if (!hb8On()) return;
     hb8Q();
     hb8Pins();
     if (HB8.week === null) hb8Week().then(hb8Seen); else hb8Seen();
@@ -282,7 +284,7 @@ const HB8_HELP = [["full", "Full", "Your guided first week, first-time notes and
   const settings0 = screens.settings;
   screens.settings = async (a) => {
     const html = await settings0(a);
-    if (typeof html !== "string" || !S.status || !S.status.mine) return html;
+    if (typeof html !== "string" || !hb8On()) return html;
     let h;
     try { h = await api("l8_help"); } catch (e) { return html; }
     const seg = stSwitch('aria-label="Help"', HB8_HELP.map(([v, t]) => [v, t]), h.level, { act: "hb8help" });

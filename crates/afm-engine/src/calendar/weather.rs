@@ -696,9 +696,13 @@ pub fn hurricane_school_share(code: &str) -> f64 {
         _ => 0.6,
     }
 }
-/// Snow-belt states where a blizzard can stop a game (November to January).
-const BLIZZARD_STATES: [&str; 15] =
-    ["NY", "MI", "MN", "ND", "SD", "WI", "IA", "NE", "ME", "VT", "NH", "MA", "PA", "WY", "MT"];
+/// The share of snowing games between November and January the snow is too
+/// deep to play in: the roads, the stands and the crews are what stop it. The
+/// climate normals already say where it snows. At 8%, open-air NFL stadiums
+/// lose about one game in four seasons (Philadelphia 2010, Buffalo 2014,
+/// 2022 and the January 2024 wild card in 15), a state's high schools about
+/// one round a year somewhere in the country. Proposed, not confirmed.
+const BLIZZARD_SHARE: f64 = 0.08;
 
 /// One place's weather at one moment.
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -846,7 +850,7 @@ fn draw(seed: u64, state: usize, code: &str, town: Option<&TownNormals>, d: Date
     if block > 0.0 && uniform(key ^ 0x4C1, (day / 4) * 4) < block {
         severe = Some(Severe::Hurricane);
     }
-    if BLIZZARD_STATES.contains(&code) && matches!(m, 11 | 12 | 1) && snow && uniform(key ^ 0x4C2, day) < 0.08 {
+    if snow && matches!(m, 11 | 12 | 1) && uniform(key ^ 0x4C2, day) < BLIZZARD_SHARE {
         severe = Some(Severe::Blizzard);
     }
     Weather { temperature, dew_point: dew.min(temperature), wind, rain, snow, lightning, severe }

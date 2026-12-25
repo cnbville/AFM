@@ -6,8 +6,10 @@
 use afm_engine::text::upper_first;
 use std::collections::HashMap;
 
+use afm_engine::game::option::{self, Order};
+use afm_engine::game::playbook::RUN_CONCEPTS;
 use afm_engine::rng::Rng;
-use afm_engine::world::tape::{Snap, Tape};
+use afm_engine::world::tape::{self, Snap, Tape};
 use serde_json::{Value, json};
 
 /// Names of the players on a tape: id to (name, position).
@@ -746,6 +748,64 @@ impl Tagger {
     }
 }
 
+/// How many of their snaps are the option before the report opens with it
+/// (proposed, not confirmed).
+const OPTION_SHARE: f64 = 0.08;
+const OPTION_SNAPS: usize = 6;
+
+/// Whether an offense lives on the option by its film: its option snaps and
+/// all its snaps.
+pub fn options_on(snaps: &[&Snap]) -> (usize, bool) {
+    let n = snaps.iter().filter(|s| s.option.is_some_and(|o| option::is_option(o.play))).count();
+    (n, n >= OPTION_SNAPS && n as f64 >= OPTION_SHARE * snaps.len() as f64)
+}
+
+/// Their option as your staff tagged it: how often, which plays, where the
+/// ball goes and for how much, and how well their quarterback reads it.
+fn option_lines(off: &[&Snap], tag: &Tagger, tagged: f64) -> Vec<Value> {
+    if !options_on(off).1 {
+        return Vec::new();
+    }
+    let v: Vec<(&Snap, tape::OptionCut)> =
+        off.iter().filter_map(|&s| s.option.filter(|o| option::is_option(o.play)).map(|o| (s, o))).collect();
+    let n = v.len() as u32;
+    let mut lines = Vec::new();
+    let mut plays: Vec<(&str, u32)> = RUN_CONCEPTS
+        .iter()
+        .filter(|rc| option::is_option(**rc))
+        .map(|&rc| (rc.name(), v.iter().filter(|x| x.1.play == rc).count() as u32))
+        .filter(|x| x.1 > 0)
+        .collect();
+    plays.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let plays: Vec<String> = plays.iter().map(|(p, k)| format!("{p} ({k})")).collect();
+    lines.push(line(format!("On {}% of snaps: {}", pct(n, off.len() as u32), plays.join(", ")), n, tagged));
+    // Where it goes, and the yards a play each way.
+    let ways = [(Order::Give, "given to the dive"), (Order::Keep, "kept"), (Order::Pitch, "pitched")];
+    let (mut left, mut shares) = (100, Vec::new());
+    for (o, word) in ways {
+        let k: Vec<f64> = v.iter().filter(|x| x.1.went == o).map(|x| x.0.yards as f64).collect();
+        if k.is_empty() {
+            continue;
+        }
+        let q = tag.pct(word, k.len() as u32, n).min(left);
+        left -= q;
+        shares.push((word, q, k.iter().sum::<f64>() / k.len() as f64));
+    }
+    // The tags add up: what the counts missed goes to the way seen most.
+    if let Some(top) = shares.iter_mut().max_by_key(|x| x.1) {
+        top.1 += left;
+    }
+    let shares: Vec<String> = shares.iter().map(|(w, q, y)| format!("{w} {q}% ({y:.1} yards)")).collect();
+    lines.push(line(format!("The ball is {}", shares.join(", ")), n, tagged));
+    let read: Vec<bool> = v.iter().filter_map(|x| x.1.right).collect();
+    if !read.is_empty() {
+        let m = read.len() as u32;
+        let q = tag.pct("read right", read.iter().filter(|&&r| r).count() as u32, m);
+        lines.push(line(format!("Their quarterback reads it right {q}% of the time"), m, tagged));
+    }
+    lines
+}
+
 /// Your staff's report on `team` from its tapes this season (newest
 /// first, up to four), as good as the staff's film study (1-20).
 pub fn report(tapes: &[&Tape], team: usize, film_study: f64, seed: u32, n: &Names, out: Vec<Value>) -> Value {
@@ -775,6 +835,11 @@ pub fn report(tapes: &[&Tape], team: usize, film_study: f64, seed: u32, n: &Name
         }
     }
     let mut sections = Vec::new();
+    // The option, first when they live on it (option offense lane OP3).
+    let opt = option_lines(&off, &tag, tagged);
+    if !opt.is_empty() {
+        sections.push(json!({ "title": "The option", "unit": "Their offense", "lines": opt }));
+    }
     // Their offense: run and pass by down and distance.
     let mut lines = Vec::new();
     let split = |name: &str, f: &dyn Fn(&Snap) -> bool, lines: &mut Vec<Value>| {
@@ -1039,4 +1104,38 @@ pub fn report(tapes: &[&Tape], team: usize, film_study: f64, seed: u32, n: &Name
 /// "1 game", "3 games".
 fn count(k: usize, one: &str, many: &str) -> String {
     format!("{k} {}", if k == 1 { one } else { many })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use afm_engine::calendar::{Date, Level as Cal};
+    use afm_engine::game::OffScheme;
+    use afm_engine::game::flow::quick_game;
+    use afm_engine::game::synthetic::synthetic_team;
+    use afm_engine::player::Level;
+
+    /// Your staff's report on an option team opens with its option, and
+    /// another offense's never does (option offense lane OP3).
+    #[test]
+    fn an_option_teams_report_opens_with_the_option() {
+        let a = synthetic_team("A", Level::FBS, 0.0, OffScheme::Option, 11);
+        let b = synthetic_team("B", Level::FBS, 0.0, OffScheme::WestCoast, 22);
+        let g = quick_game(&a, &b, Level::FBS, 5);
+        let day = Date::ymd(2026, 9, 12);
+        let tape = Tape::of(day, Cal::College, [0, 1], ["A".into(), "B".into()], &g.stats, &Default::default());
+        let of = |team: usize| report(&[&tape], team, 20.0, 7, &Names::new(), Vec::new());
+        let ours = of(0);
+        let first = &ours["sections"][0];
+        assert_eq!(first["title"], "The option", "{ours}");
+        let lines = first["lines"].to_string();
+        for part in ["triple option", "given to the dive", "kept", "yards)", "reads it right"] {
+            assert!(lines.contains(part), "no '{part}' in {lines}");
+        }
+        assert!(!of(1).to_string().contains("The option"));
+        // Every group's looks have their row on film, the flexbone's too.
+        let snaps: Vec<&Snap> = tape.snaps.iter().filter(|s| s.off == 0 && s.kind <= 1).collect();
+        assert!(snaps.iter().any(|s| s.look.starts_with("flexbone")));
+        assert!(snaps.iter().all(|s| tape::look_index(&s.look).is_some()), "a look off the list");
+    }
 }

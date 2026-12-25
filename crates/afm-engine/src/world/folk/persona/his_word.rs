@@ -259,6 +259,14 @@ fn about(w: &World, x: &Word) -> String {
     }
 }
 
+/// His word to you for your screens (`holds::between`): the day he gave
+/// it, what he said he'd do and whether he did.
+pub fn to_you(w: &World, coach: usize) -> Vec<(Date, String, Option<bool>)> {
+    let his = |x: &&Word| x.coach == coach as u32;
+    let said = |x: &Word| format!("He gave you his word that {}", crate::world::pronoun::turn(&about(w, x)));
+    w.folk.live.persona.words.iter().filter(his).map(|x| (x.day, said(x), x.kept)).collect()
+}
+
 /// His history of words with you, for his card (item 18: whether he
 /// delivered colours your next talk with him).
 pub fn words(w: &World, coach: usize) -> Vec<String> {

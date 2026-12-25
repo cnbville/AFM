@@ -231,7 +231,7 @@ function cvCenter(s, lead, T, key, box) {
   const confirm = cvConfirm(s, T, b);
   const docs = (s.docs || []).map((d) => `<section class="cv-doc"><div class="cv-h">${esc(d.title)}</div>${d.note ? `<p class="cv-small">${cvT(d.note)}</p>` : ""}${stTable('class="plain"', `<tr>${d.cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>`, d.rows.map((r) => `<tr>${r.cells.map((c) => `<td>${cvT(c)}</td>`).join("")}</tr>`).join(""), { pin: 0, find: false })}</section>`).join("");
   const ended = s.done
-    ? `<section class="cv-end"><div class="cv-h">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${cvT(o)}</p>`).join("")}<div class="cv-acts">${s.next ? `<button type="button" class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button type="button" class="st-btn small glass" data-nav="people">Back to People</button></div></section>`
+    ? `<section class="cv-end"><div class="cv-h">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${cvT(o)}</p>`).join("")}<div class="cv-acts">${s.next ? `<button type="button" class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}${ppBack()}</div></section>`
     : "";
   const to = T.to && T.to.list ? keep("cvto:" + s.id, {}) : null;
   if (to && s.say && !to.who) to.who = T.to.list[0];

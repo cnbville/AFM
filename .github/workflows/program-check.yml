@@ -64,11 +64,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.ref || github.sha }}
+      # The compile script of this run's own commit: an arm's older commit
+      # may not have it.
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: false
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
         with:
           key: program-check-${{ matrix.ref || 'head' }}
-      - run: cargo build --release --bin star_mix
+      - run: ci/.github/scripts/compile_tools.sh --bin star_mix
       - run: mkdir -p tools && cp target/release/star_mix tools/
       - uses: actions/upload-artifact@v4
         with:
@@ -84,7 +91,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: program-check-reader
-      - run: cargo build --release -p afm-reader --bin afm_read
+      - run: .github/scripts/compile_tools.sh -p afm-reader --bin afm_read
       - run: mkdir -p tools && cp target/release/afm_read tools/
       - uses: actions/upload-artifact@v4
         with:

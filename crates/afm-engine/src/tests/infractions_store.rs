@@ -478,7 +478,16 @@ fn acts_nothing_can_reach_are_let_go_and_the_rest_keep_their_numbers() {
     knowers::lead(&mut w, named, Channel::Knower, None);
     let hidden = w.infractions.acts[recent as usize].clone();
     let size = w.infractions.acts.len();
-    inf::store::sweep(&mut w);
+    // A load lets nothing go: a world saved and opened again carries on as
+    // one that never stopped. Only a file from before the clearing does, once.
+    let held = w.infractions.acts.held();
+    inf::store::after_load(&mut w);
+    assert_eq!(w.infractions.acts.held(), held);
+    let before: inf::Infractions = serde_json::from_str("{}").unwrap();
+    assert!(before.uncleared && !inf::Infractions::new().uncleared);
+    w.infractions.uncleared = before.uncleared;
+    inf::store::after_load(&mut w);
+    assert!(!w.infractions.uncleared);
     let kept: Vec<u32> = w.infractions.acts.numbered().map(|x| x.0).collect();
     assert_eq!(kept, [still_there, yours, named, recent], "let go: the slip {slip} and the man who left {left}");
     assert_eq!(w.infractions.acts.len(), size, "the next act's number doesn't move");

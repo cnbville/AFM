@@ -218,6 +218,11 @@ fn about_name(w: &World, about: Option<(u8, u32)>) -> Option<Value> {
             json!({ "kind": "team", "ref": views::team_brief(w, t)["ref"], "name": views::team_name(w, t) })
         }
         mail::ABOUT_GAME => json!({ "kind": "game", "index": id, "name": "The game page" }),
+        // While it lies there.
+        mail::ABOUT_DEAL => {
+            use afm_engine::world::front_office::your_deal::{Which, table};
+            table(w, Which::Home).map(|_| json!({ "kind": "deal", "name": "the new deal" }))?
+        }
         _ => return None,
     })
 }

@@ -155,7 +155,10 @@ fn head_left(w: &mut World, t: TeamKey, c: usize, d: Date, filled: bool) {
     let stint = last_stint(w, c, t);
     let why = stint.as_ref().map_or("", |s| s.ended);
     let fired = why.starts_with("fired") || why.starts_with("not retained");
-    let done = why.contains("retired") || why.starts_with("walked away") || why.starts_with("stepped away");
+    let done = why.contains("retired")
+        || why.starts_with("walked away")
+        || why.starts_with("stepped away")
+        || why == crate::world::staff::teachers::ADMINISTRATION;
     let moved = why.starts_with("left for another job");
     let sc = s_coach(c);
     if fired {
@@ -372,7 +375,8 @@ fn candidates(w: &mut World, t: TeamKey, due: Date) {
             continue;
         }
         let here = crate::world::staff::employer_prestige(w, j.employer);
-        let score = co.reputation + 3.0 * co.recent.iter().rev().take(2).sum::<f64>();
+        let shown = crate::world::staff::lately(w, c);
+        let score = co.reputation + 3.0 * (shown[0] + shown[1]);
         let row = (score, c, at, here);
         match j.role {
             Role::HeadCoach => {

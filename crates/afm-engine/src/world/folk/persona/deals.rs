@@ -518,6 +518,14 @@ fn pressing(w: &World, offer: &Offer) -> bool {
     offer.until.is_some_and(|d| w.today.days_to(d) <= DEADLINE_DAYS)
 }
 
+/// A high school recruit's offer with a day on it (exploding offers): his
+/// until then. His family has the time you gave it and takes no days of its
+/// own on top, and what the day weighs with him is the date's own read
+/// (`world::deadlines`), on the day.
+fn his_until(w: &World, who: Who, offer: &Offer) -> bool {
+    offer.until.is_some() && matches!(who, Who::Recruit(i, _) if w.people[i].stage == Stage::HighSchool)
+}
+
 /// The bar's move under a pressing deadline: down for a modest man, up for
 /// a big ego.
 fn deadline_factor(w: &World, i: Option<usize>, offer: &Offer) -> f64 {
@@ -531,7 +539,7 @@ fn deadline_factor(w: &World, i: Option<usize>, offer: &Offer) -> f64 {
 /// handler, his agent. None when he decides himself or your deadline
 /// presses.
 fn takes_time(w: &World, who: Who, offer: &Offer) -> Option<Date> {
-    if pressing(w, offer) {
+    if pressing(w, offer) || his_until(w, who, offer) {
         return None;
     }
     let days = match who {
@@ -739,9 +747,10 @@ impl Deals<'_> {
         let read = |m: Option<f64>| offer_read::read(w, i, j, m, lift);
         let money = offer_money(offer);
         let Some(r) = read(money) else { return Weighed::No };
-        // A pressing deadline moves his bar: down for a modest kid, up for
-        // a big ego.
-        let squeeze = if pressing(w, offer) { DEADLINE_APPEAL * z(w, i, Trait::Ego) } else { 0.0 };
+        // A transfer's pressing deadline moves his bar: down for a modest
+        // man, up for a big ego. A recruit's day is weighed as a day.
+        let presses = pressing(w, offer) && !his_until(w, who, offer);
+        let squeeze = if presses { DEADLINE_APPEAL * z(w, i, Trait::Ego) } else { 0.0 };
         let margin = RECRUIT_MARGIN + squeeze;
         if r.leads(margin) {
             return Weighed::Yes;
@@ -867,7 +876,7 @@ impl Deals<'_> {
 fn market_top(w: &World, i: usize, j: usize, landed: bool) -> f64 {
     let p = &w.people[i];
     if offer_read::is_transfer(w, i) {
-        let race = crate::world::recruiting::portal_race_at(w, i, j, None);
+        let race = crate::world::recruiting::portal_race_at(w, i, j, None, false);
         let theirs = race.iter().filter(|r| r.0 != j).map(|r| r.2).fold(0.0, f64::max);
         let own = race.iter().find(|r| r.0 == j).map_or(0.0, |r| r.2);
         return if landed && theirs > 0.0 { theirs } else { theirs.max(own) };
@@ -1305,7 +1314,7 @@ pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
 /// race without you).
 pub fn rival_now(w: &World, i: usize, j: usize) -> Option<(usize, f64)> {
     if offer_read::is_transfer(w, i) {
-        let race = crate::world::recruiting::portal_race_at(w, i, j, None);
+        let race = crate::world::recruiting::portal_race_at(w, i, j, None, false);
         return race.iter().filter(|r| r.0 != j).map(|r| (r.0, r.1)).max_by(|x, y| x.1.total_cmp(&y.1));
     }
     best_school(w, i, j)

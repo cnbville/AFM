@@ -138,6 +138,14 @@ pub mod act {
     /// The first `target` players the mail names go on "my players".
     pub const LIST_FIRST: u8 = 9;
 
+    /// You do your head coach's wish for your side's plan his way (target:
+    /// the part of the plan, `game::week::Part`; `side_plan`).
+    pub const HIS_WAY: u8 = 15;
+    /// You make your case against it (target: the same).
+    pub const MAKE_CASE: u8 = 16;
+    /// You keep your own against his no (target: the same).
+    pub const KEEP_MINE: u8 = 17;
+
     /// Whether an answer only files the reply or adds names to a list.
     pub fn files_only(act: u8) -> bool {
         matches!(act, ACK | LIST_ALL | LIST_ONE | LIST_FIRST)
@@ -273,6 +281,11 @@ pub struct Reveal {
     /// known (a record, a first start), and in a save from before.
     #[serde(default)]
     pub at: Option<Moment>,
+    /// The key of the news that told it (`world::yours`), when that news
+    /// stops the clock: the moment brings you back, so it plays instead of
+    /// going into the recap (`Desk::stand`).
+    #[serde(default)]
+    pub news: String,
 }
 
 /// What happened while you were away (sanity check T4): the big moments of
@@ -438,15 +451,22 @@ impl Desk {
     /// the next stretch's as well.
     ///
     /// `news` is the news for you (`world::yours`): what was told in the
-    /// stretch the clock ran past goes into the recap with it.
+    /// stretch the clock ran past goes into the recap with it. News that
+    /// stopped the clock and has a moment of its own (a firing) is why you
+    /// are here, not something you missed: its moment plays, and the recap
+    /// leaves both out.
     pub fn stand(&mut self, now: Moment, next: Moment, section: Moment, news: &[super::yours::News]) {
         if let Some((left, then)) = self.stood
             && now > then
         {
-            let (away, here): (Vec<Reveal>, Vec<Reveal>) =
-                std::mem::take(&mut self.reveals).into_iter().partition(|r| r.at.is_none_or(|a| a < section));
+            let mut told: Vec<super::yours::News> =
+                news.iter().filter(|n| n.at > left && n.at <= now).cloned().collect();
+            let stopped = |r: &Reveal| told.iter().any(|n| n.key == r.news && n.weight == super::yours::Weight::Stop);
+            let (away, here): (Vec<Reveal>, Vec<Reveal>) = std::mem::take(&mut self.reveals)
+                .into_iter()
+                .partition(|r| r.at.is_none_or(|a| a < section) && !stopped(r));
+            told.retain(|n| !here.iter().any(|r| r.news == n.key));
             self.reveals = here;
-            let told: Vec<super::yours::News> = news.iter().filter(|n| n.at > left && n.at <= now).cloned().collect();
             if !away.is_empty() || !told.is_empty() {
                 match self.recap.as_mut().filter(|r| !r.seen) {
                     Some(r) => {

@@ -326,14 +326,18 @@ fn hearsay(w: &World, a: &Act, l: &Lead) -> f64 {
     {
         return 1.0;
     }
-    if unreached(a) && l.part != Some(Part::There) { 0.0 } else { CIRCUMSTANTIAL }
+    if unreached(w, a) && l.part != Some(Part::There) { 0.0 } else { CIRCUMSTANTIAL }
 }
 
 /// Tampering through a go-between the NCAA can't interview: an agent, a
-/// trainer or a former teammate, none of them bound by its rules.
-fn unreached(a: &Act) -> bool {
-    a.go_between && a.there.is_empty()
+/// trainer or a former teammate, none of them bound by its rules. The
+/// college sports law binds agents from the day it is signed, and most
+/// go-betweens are agents: what one says counts half then, as a booster's
+/// (proposed, not confirmed).
+fn unreached(w: &World, a: &Act) -> bool {
+    a.go_between && a.there.is_empty() && !a.date.is_some_and(|d| crate::world::sports_act::binds_agents(w, d))
 }
+
 /// The reasonable-person standard (item 15): tampering charged on
 /// circumstantial evidence, half the doubt gone.
 const REASONABLE: f64 = 0.5;
@@ -516,13 +520,14 @@ pub(crate) fn day(w: &mut World) {
 /// The season on takes its list of closed postseasons from the programs
 /// (`CollegeSeason::banned`, read by the standings, the bowls and the
 /// brackets) while a ruling can still close it (`next_postseason`), so a ban
-/// ruled in season is served in that season.
+/// ruled in season is served in that season. A school in the years after a
+/// move between levels is out of it the same way (`Program::shut_out`).
 pub(super) fn close_season(w: &mut World) {
     let from = next_postseason(w);
     let programs = &w.programs;
     if let Some(cs) = w.college.as_mut().filter(|cs| cs.year >= from) {
         for (b, p) in cs.banned.iter_mut().zip(programs) {
-            *b = p.era.banned(cs.year);
+            *b = p.shut_out(cs.year);
         }
     }
 }
@@ -717,7 +722,7 @@ fn sure_on(w: &World, k: u32, record: impl Fn(u32) -> f64) -> f64 {
             let doubt = matches!(a.rule, R::Tampering) && !super::passed(w, Pending::ReasonablePerson, w.today);
             let weight = match () {
                 _ if !doubt => 1.0,
-                _ if unreached(a) => 0.0,
+                _ if unreached(w, a) => 0.0,
                 _ => CIRCUMSTANTIAL,
             };
             e += (1.0 - e) * INTERVIEWS * weight;

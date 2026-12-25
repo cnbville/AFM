@@ -690,6 +690,11 @@ pub fn willing(w: &World, s: &Scene, r: &Request) -> Option<(Willing, String)> {
     }
 }
 
+/// The plain words for an offer he takes up and an ask he turns down, as
+/// the conversation says them (`talk::mod`).
+pub(super) const TAKES: &str = "He'd take that.";
+pub(super) const WONT: &str = "He won't do that.";
+
 /// Whether your offer is out to him.
 fn offered(w: &World, x: &With) -> bool {
     if x.transfer { front_office::portal::offered_to(w, x.id) } else { front_office::college::offered_here(w, x.id) }
@@ -807,6 +812,20 @@ pub fn path_words(w: &World, s: &Scene, x: &With, o: &Offer, asked: bool) -> Vec
         out.push("He doesn't say more than that yet: the door stays open.".into());
         return out;
     }
+    out.extend(path_wants(w, x, &path, level));
+    if !path.reachable {
+        out.push(match &next {
+            Some(n) => format!("Nothing more you could add would settle it today: he wants to hear {n} out first."),
+            None => "Nothing more you could add would settle it today: he wants to see his recruitment through.".into(),
+        });
+    }
+    out
+}
+
+/// What he'd want from you before he commits, the cheapest things first,
+/// at how much of it he says today ([`path_level`]).
+fn path_wants(w: &World, x: &With, path: &deals::CommitPath, level: i32) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
     if path.visit {
         out.push(if x.transfer {
             "He wants to see the campus first.".into()
@@ -833,13 +852,21 @@ pub fn path_words(w: &World, s: &Scene, x: &With, o: &Offer, asked: bool) -> Vec
             None => {}
         }
     }
-    if !path.reachable {
-        out.push(match &next {
-            Some(n) => format!("Nothing more you could add would settle it today: he wants to hear {n} out first."),
-            None => "Nothing more you could add would settle it today: he wants to see his recruitment through.".into(),
-        });
-    }
     out
+}
+
+/// What he'd still want from you before a day you name (exploding offers):
+/// the first two things on his path, when he says that much, and the same
+/// on the table as his ask.
+pub(super) fn wants_by(w: &World, s: &Scene, x: &With, o: &Offer) -> (Vec<String>, Option<Counter>) {
+    let Some(path) = deals::commit_path(w, Them::Player(x.id), o) else { return Default::default() };
+    let level = path_level(w, s, x);
+    if path.read.commits() || level < 0 {
+        return Default::default();
+    }
+    let mut wants = path_wants(w, x, &path, level);
+    wants.truncate(2);
+    (wants, path_counter(w, s, x, o))
 }
 
 /// What he named that you can say yes to (recruit negotiation, item 5): a
@@ -923,10 +950,7 @@ pub fn committed_to_you(w: &World, him: Them) -> bool {
 /// class is full of commitments (`college::no_place_for`). A plan full at
 /// his position never stops one you asked for (`college::commit_ready`).
 fn waits_words(w: &World, j: usize, id: u32, act: &str) -> String {
-    let why = front_office::index_of(w, id).and_then(|i| {
-        let pos = w.people[i].player.position;
-        front_office::college::no_place_for(w, j, id).map(|n| n.words(pos))
-    });
+    let why = front_office::college::no_place_words(w, j, id);
     format!("He'd {act}, but {}.", why.unwrap_or_else(|| "your class has no place for him yet".to_string()))
 }
 
@@ -1101,7 +1125,7 @@ fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<Stri
 /// calls this once it has played the acts): his asks with gives, a
 /// family's "let me think" waiting on your confirm, and what the desk
 /// decides about commit.
-pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
+pub fn turn(w: &World, s: &Scene, reading: &Reading, promises: &[PromiseRead], t: &mut Turn) {
     let Some(x) = with(w, s) else { return };
     let him = Them::Player(x.id);
     for a in &mut t.his_asks {
@@ -1112,6 +1136,9 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
             t.confirm.push(super::super::ear::Confirm::Offer(o.clone()));
         }
     }
+    // A day you need his answer by (exploding offers): what he'd do by then
+    // is his answer to the ask, in place of tonight's.
+    let dated = super::dates::turn(w, s, &x, reading, promises, t);
     // Where his answer leaves you (recruit negotiation, items 2, 5 and 6):
     // an offer that is his number to commit is a same-day yes; one that
     // leads his list short of it keeps the talk open, and he says honestly
@@ -1123,6 +1150,7 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
     // "What would it take for you to commit?" is answered as the ask is,
     // with what would get him there on the offer he holds (item 5).
     let asks_path = !asked
+        && !dated
         && took.is_none()
         && offered(w, &x)
         && reading
@@ -1147,12 +1175,12 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
                 if let Some((_, no)) = willing(w, s, &Request::Commit) {
                     t.say.released.retain(|x| *x != no);
                 }
-                if let Some(k) = t.say.released.iter().position(|x| x == "He won't do that.") {
+                if let Some(k) = t.say.released.iter().position(|x| x == WONT) {
                     t.say.released.remove(k);
                 }
             }
             t.say.released.push(commit_words(w, &x));
-        } else if !asked {
+        } else if !asked && !dated {
             t.say.released.extend(path_words(w, s, &x, &o, false));
             t.path_told = true;
             if t.counter.is_none() {
@@ -1262,7 +1290,9 @@ pub fn apply(w: &mut World, id: u32, t: &Turn, promises: &[PromiseRead], wants: 
     let facts: Vec<Stated> =
         t.claims.iter().filter(|(_, tr)| *tr == claims::Truth::Later).map(|(f, _)| f.clone()).collect();
     let standing = if promises.is_empty() { standing_promise(&x, &facts) } else { None };
-    for p in promises.iter().chain(standing.iter()) {
+    // One that hangs on a day is made with it, once you confirm the day.
+    let now = promises.iter().filter(|p| !super::dates::carries(t, p));
+    for p in now.chain(standing.iter()) {
         if let Some((what, belief)) = pitch::promise_typed(w, &s, p) {
             let words = if belief >= pledge::BELIEVES {
                 "They believe you. It binds you."
@@ -1273,6 +1303,9 @@ pub fn apply(w: &mut World, id: u32, t: &Turn, promises: &[PromiseRead], wants: 
         }
     }
     w.folk.scenes[k] = s;
+    // Talking with you, he or his people tell you the days other schools
+    // gave him.
+    crate::world::deadlines::talk::told_you(w, x.id);
 }
 
 /// Ends a recruit's talk from typed lines as the chips end it: what the

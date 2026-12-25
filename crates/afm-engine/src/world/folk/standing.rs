@@ -202,7 +202,10 @@ fn postseason(w: &World, team: Team, season: i32) -> Reading {
                     r.now = if picked {
                         format!("{wn}-{l} · picked for the postseason")
                     } else if banned {
-                        "Banned from the postseason".into()
+                        match w.programs[p].waiting.filter(|x| (x.0..=x.1).contains(&season)) {
+                            Some((_, last)) => format!("No postseason until {}: new at this level", last + 1),
+                            None => "Banned from the postseason".into(),
+                        }
                     } else {
                         format!("{wn}-{l} · left out")
                     };
@@ -490,10 +493,11 @@ pub fn reached(w: &World, team: Team, season: i32) -> (Vec<Rung>, bool) {
                 let over = cs.finished || r.national_title || (selected && !to_play && (!picked || lost_out));
                 (out, over)
             }
-            None => (
-                w.programs[p].seasons.iter().find(|s| s.year == season).map_or_else(Vec::new, bar::reached_college),
-                true,
-            ),
+            None => {
+                // A season nobody has scheduled yet has everything ahead of it.
+                let row = w.programs[p].seasons.iter().find(|s| s.year == season);
+                (row.map_or_else(Vec::new, bar::reached_college), row.is_some() || season < w.year)
+            }
         },
         Team::Nfl(t) => {
             let row = w.nfl_seasons.iter().rev().find(|x| x.year == season && x.team == t);

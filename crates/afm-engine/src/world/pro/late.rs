@@ -107,16 +107,16 @@ pub(crate) fn must_pay(w: &World, t: usize) -> f64 {
 /// and what it could turn into bonuses without filling next year's books
 /// (`market::borrowable`, the spring's own test).
 pub(crate) fn reach(w: &World, t: usize) -> f64 {
-    super::cap_room(w, t, w.year) - must_pay(w, t) + market::borrowable(w, t)
+    super::free_room(w, t, w.year) - must_pay(w, t) + market::borrowable(w, t)
 }
 
 /// Restructures what a signing with a first-year hit of `hit` needs past
 /// the club's room (`reach` counted it when the offer was made).
-fn make_room(w: &mut World, t: usize, d: Date, hit: f64) {
+pub(crate) fn make_room(w: &mut World, t: usize, d: Date, hit: f64) {
     if !money::cap_books(w.year) || fo::cap_lifted(w, t) || super::space(w, t, w.year) >= hit {
         return;
     }
-    let short = hit - (super::cap_room(w, t, w.year) - must_pay(w, t));
+    let short = hit - (super::free_room(w, t, w.year) - must_pay(w, t));
     if short > 0.0 {
         market::restructure_for(w, t, d, short);
     }
@@ -199,7 +199,17 @@ pub(crate) fn close(w: &mut World, i: usize, o: &Offer, d: Date, why: &str) {
             }
         }
     }
-    market::sign_offer(w, i, o, d, money::Kind::Veteran, why);
+    // Camp opens the new season's row on his page (`Person::row_age`), and
+    // a deal signed after it stands on that row beside next spring's: the
+    // note says when it was signed, so the two don't read as one summer.
+    let late = if d > w.dates.nfl_kickoff {
+        format!("during the season, {why}")
+    } else if d >= w.dates.veterans_report {
+        format!("in camp, {why}")
+    } else {
+        why.to_string()
+    };
+    market::sign_offer(w, i, o, d, money::Kind::Veteran, &late);
     w.market.year_mut(w.year).signed_new += 1;
 }
 
@@ -255,7 +265,7 @@ pub(crate) fn off_the_street(w: &World, t: usize, pos: crate::positions::Positio
         .collect();
     // The best first, the later one on a tie.
     men.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.0.cmp(&a.0)));
-    let room = super::cap_room(w, t, year);
+    let room = super::free_room(w, t, year);
     let pays =
         |x: &&(usize, f64, f64, f64)| x.2 <= x.3 * 1.05 || (room >= x.2 * left && market::worth(w, t, x.0).1 >= x.2);
     if let Some(x) = men.iter().find(pays) {

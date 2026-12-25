@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+"""The Mac's C compiler on the Linux machine that compiles the app
+(mac-compile.sh): zig, which carries the Mac's open C headers. The crates'
+build scripts name the chip the way Apple's compiler does; zig has its own
+names. Only a few crates have C in them (zstd, ring, mimalloc), nothing of
+the game's own."""
+
+import os
+import sys
+
+NAMES = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}
+chip = os.environ["MAC_CHIP"]
+kept = []
+words = iter(sys.argv[1:])
+for w in words:
+    if w.startswith("--target="):
+        chip = w.removeprefix("--target=").split("-")[0]
+    elif w in ("-arch", "-target"):
+        chip = next(words).split("-")[0]
+    elif w == "-isysroot":
+        next(words)
+    elif w.startswith(("-mmacosx-version-min", "-mmacos-version-min")):
+        pass  # the target below carries it
+    else:
+        kept.append(w)
+target = f"{NAMES[chip]}-macos.{os.environ['MACOSX_DEPLOYMENT_TARGET']}"
+zig = [sys.executable, "-m", "ziglang"]
+os.execv(zig[0], zig + ["cc", "-target", target, "-g0"] + kept)

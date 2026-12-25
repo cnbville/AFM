@@ -1013,7 +1013,7 @@ fn hs_offer(w: &mut World) {
         let role = Role::PositionCoach(w.coaches[me].came_up);
         let e = Employer::College(j);
         let prestige = crate::world::staff::employer_prestige(w, e);
-        crate::world::front_office::market::offer(w, e, role, prestige);
+        crate::world::front_office::market::offer(w, e, role, prestige, 0);
         let text = format!(
             "{} wants you on its staff while it recruits {}. The job's on the field, so the rules allow it.",
             w.program_name(j),

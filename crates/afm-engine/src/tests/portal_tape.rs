@@ -219,12 +219,12 @@ fn a_staff_half_the_size_watches_half_the_tape() {
 /// Lane J8: on a window's first day the tape comes in through the
 /// afternoon, a quarter of the day's hours at each of three steps and the
 /// last quarter at night, so the board fills as the day goes; the day's
-/// total is a day's.
+/// total is a day's, to the tape.
 #[test]
 fn an_opening_days_tape_comes_in_through_the_afternoon() {
     use crate::world::clock;
     use crate::world::portal_day;
-    let run = |opening: bool| -> Vec<usize> {
+    let run = |opening: bool| -> (Vec<usize>, usize) {
         let (mut w, mine, free, others) = world(6);
         if opening {
             let rule = clock::transfer_rule_of(&w, w.year);
@@ -247,10 +247,11 @@ fn an_opening_days_tape_comes_in_through_the_afternoon() {
         }
         portal_tape::day(&mut w, mine, today);
         seen.push(read(&w));
-        seen
+        (seen, w.scouting.dept.looks.values().map(|v| v.len()).sum())
     };
-    let ordinary = run(false);
-    let day = run(true);
+    let (ordinary, whole) = run(false);
+    let (day, parts) = run(true);
+    assert_eq!(parts, whole, "four parts of a day are a day's tapes: {day:?}");
     assert_eq!(ordinary[0], 0);
     assert_eq!(day[0], 0, "nothing is watched before the afternoon");
     assert!(day[1] > 0, "the first afternoon step watched some: {day:?}");

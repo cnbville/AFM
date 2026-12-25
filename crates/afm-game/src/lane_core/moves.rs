@@ -11,6 +11,8 @@
 //! on the list with `why`, in the words of the rule that makes the move, so
 //! it never drops out of a menu without a word (Cain, 2026-12-23).
 
+use afm_engine::calendar::short_text;
+use afm_engine::world::deadlines::yours;
 use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
@@ -309,6 +311,10 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         } else {
             ruled(mv("poffer", "Offer him a spot"), fc::portal_offer_rule(w, id))
         });
+        // His yes taken today past a full roster, as a recruit's is.
+        if t.is_some_and(|t| t.offered.is_some() && t.committed.is_none()) {
+            out.push(main(ruled(mv("pforce", "Force Sign"), portal::force_block(w, id).map_or(Ok(()), Err))));
+        }
         return;
     }
     // A recruit: a schoolboy, or a junior college player moving up.
@@ -349,6 +355,12 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         ruled(mv("offer", offer), fc::offer_rule(w, id))
     };
     out.push(main(offer));
+    // A day on his offer, or the one running: his file has the moves
+    // (`docs/design/exploding-offers.md`).
+    out.push(match yours::open(w, id) {
+        Some(x) => mv("date", format!("Your date: {}", short_text(x.by))),
+        None => ruled(mv("date", "Commit by a date"), yours::set_rule(w, id)),
+    });
     out.push(if board.is_none() {
         main(ruled(mv("board", "Add to the board"), open.clone()))
     } else {

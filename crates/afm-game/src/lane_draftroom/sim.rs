@@ -11,7 +11,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::DraftRun;
 use afm_engine::world::World;
 use afm_engine::world::draft_scale::{franchise_chance, worth};
-use afm_engine::world::scouting::med_news;
+use afm_engine::world::scouting::public::spring_news;
 
 /// How many drafts the staff runs.
 pub const RUNS: usize = 400;
@@ -92,8 +92,8 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
     // The public's grade on everyone in the class.
     let public: HashMap<usize, f64> = run.pool.iter().copied().collect();
     let cands: Vec<usize> = left.iter().map(|x| x.0).collect();
-    // Less what the news on his medicals costs him with the public.
-    let grade: Vec<f64> = left.iter().map(|x| x.1 - med_news::price(w, w.people[x.0].player.id)).collect();
+    // Moved by the spring's news on him, as the public's own order is.
+    let grade: Vec<f64> = left.iter().map(|x| x.1 + spring_news(w, w.people[x.0].player.id)).collect();
     let pos: Vec<Position> = cands.iter().map(|&i| w.people[i].player.position).collect();
     // What each slot's club would pay for each candidate over his grade: his
     // position's value there and the club's need, read once.

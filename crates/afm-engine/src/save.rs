@@ -65,6 +65,8 @@ const LEVEL: i32 = 3;
 /// enough that the packed pieces waiting to be written stay small.
 const PEOPLE_PIECES: usize = 128;
 const SEASON_PIECES: usize = 16;
+/// The rest's place in the table of parts.
+const REST: usize = 0;
 /// Bytes per entry in the table of parts.
 const ENTRY: usize = 32;
 
@@ -289,8 +291,11 @@ pub fn write_world(
     // part whole wherever the file has got to, and the table says where.
     // The queue to it is short, so few packed parts wait in memory. An
     // autosave runs this in a forked copy of the game, so the threads are a
-    // crew's (`crew`).
+    // crew's (`crew`). The rest is one part of several hundred MB: it packs
+    // into a file of its own and joins the save after the others, since an
+    // autosave would hold it in memory beside the game.
     let mut spots = vec![(0u64, 0u64); parts.len()];
+    let rest = Side::beside(path)?;
     let order: Vec<usize> = (0..parts.len()).collect();
     let race = Race::new(&order);
     let (tx, rx) = std::sync::mpsc::sync_channel::<(usize, Vec<u8>)>(2);
@@ -298,9 +303,14 @@ pub fn write_world(
         .map(|_| {
             // Each packer has a sender of its own: the queue ends with the
             // last of them.
-            let (tx, race, encode) = (tx.clone(), &race, &encode);
+            let (tx, race, encode, rest) = (tx.clone(), &race, &encode, &rest);
             Box::new(move || {
                 race.work(|i| {
+                    if i == REST {
+                        let mut z = zstd::Encoder::new(BufWriter::with_capacity(BUFFER, &rest.file), LEVEL)?;
+                        encode(i, &mut z)?;
+                        return z.finish()?.flush();
+                    }
                     let mut z = zstd::Encoder::new(Vec::new(), LEVEL)?;
                     encode(i, &mut z)?;
                     tx.send((i, z.finish()?)).map_err(|_| std::io::Error::other("the save's writer stopped"))
@@ -320,6 +330,11 @@ pub fn write_world(
         Ok(())
     })??;
     race.end()?;
+    let mut from = &rest.file;
+    let len = from.stream_position()?;
+    from.seek(SeekFrom::Start(0))?;
+    std::io::copy(&mut from, &mut file)?;
+    spots[REST] = (at, len);
     for (p, &(offset, len)) in parts.iter_mut().zip(&spots) {
         (p.offset, p.len) = (offset, len);
     }
@@ -333,6 +348,32 @@ pub fn write_world(
     file.seek(SeekFrom::Start(table_at))?;
     file.write_all(&table)?;
     file.flush()
+}
+
+/// A file that lives only while a save is written, beside it.
+struct Side {
+    file: std::fs::File,
+    path: std::path::PathBuf,
+}
+
+impl Side {
+    fn beside(save: &Path) -> std::io::Result<Side> {
+        let path = save.with_extension("rest");
+        let file = std::fs::File::options().read(true).write(true).create(true).truncate(true).open(&path)?;
+        // Off the disk's list at once where an open file allows it, so a
+        // save that is stopped halfway leaves nothing behind.
+        #[cfg(unix)]
+        std::fs::remove_file(&path)?;
+        Ok(Side { file, path })
+    }
+}
+
+impl Drop for Side {
+    fn drop(&mut self) {
+        if cfg!(not(unix)) {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
 }
 
 /// Reads a world file's header.
@@ -374,6 +415,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     };
     // The game keeps no trial game log.
     w.options.keep_game_log = false;
+    // A list read from a file has room for up to twice its rows. The coaches
+    // of thirty years keep room for a season or two more.
+    w.coaches.shrink_to(w.coaches.len() + w.coaches.len() / 16);
     // Coaches' pay from before it was kept in the year's own dollars.
     crate::world::staff::deals::into_year_money(&mut w);
     // Ground's areas come from the shared table, never the file.
@@ -402,7 +446,7 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A suspension from before its games were counted.
     crate::world::infractions::suspension::after_load(&mut w);
     // A file from before the acts nothing can reach were let go.
-    crate::world::infractions::store::sweep(&mut w);
+    crate::world::infractions::store::after_load(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);

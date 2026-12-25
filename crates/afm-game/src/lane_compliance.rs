@@ -36,6 +36,7 @@ use crate::lane_core::links;
 use crate::{Game, Reply};
 
 pub(crate) mod case_page;
+mod progress;
 mod seats;
 pub(crate) mod sits;
 mod world_cases;
@@ -456,6 +457,8 @@ fn limits(w: &World, j: usize) -> Vec<Value> {
             }
         }
     }
+    v.extend(progress::limits(w, j));
+    let mut add = |what: String, until: String, why: &str| v.push(json!({ "what": what, "until": until, "why": why }));
     if let Some(n) = case::visits_left_at(w, j, today) {
         let until = inf::cases_at(w, Org::Program(j))
             .flat_map(|(_, c)| &c.penalties)
@@ -605,6 +608,26 @@ fn rules(w: &World, bodies: &[Body]) -> Vec<Value> {
         .collect()
 }
 
+/// The college sports law's rules, once it is signed (`world::sports_act`):
+/// rows beside the NCAA's.
+fn law(w: &World) -> Vec<Value> {
+    afm_engine::world::sports_act::rules(w)
+        .into_iter()
+        .map(|r| {
+            json!({
+                "name": r.name,
+                "cite": "Protect College Sports Act",
+                "group": "The college sports law",
+                "what": r.what,
+                "costs": r.costs,
+                "binds": r.binds,
+                "new": null,
+                "idle": null,
+            })
+        })
+        .collect()
+}
+
 /// How a case runs at the NCAA today, a line a step.
 fn how_it_runs(w: &World) -> Vec<String> {
     let p = book::process(w.today);
@@ -681,6 +704,7 @@ fn view(w: &World) -> Value {
     };
     let at = Org::Program(j);
     let head = ground_staff::you_are_head(w);
+    let book_rules = [law(w), rules(w, &[Body::Ncaa, Body::Commission])].concat();
     json!({
         "level": "college",
         "suspension": sits::view(w),
@@ -697,9 +721,10 @@ fn view(w: &World) -> Value {
         "past": past(w, at),
         "record": record(w, j, head),
         "periods": periods(w),
-        "rules": rules(w, &[Body::Ncaa, Body::Commission]),
+        "rules": book_rules,
         "runs": how_it_runs(w),
         "coming": coming(w),
+        "progress": progress::view(w, j),
     })
 }
 
@@ -758,6 +783,41 @@ mod tests {
         // The rules of the day: the ghost transfer's from February 2026.
         let names: Vec<&str> = v["rules"].as_array().unwrap().iter().filter_map(|r| r["name"].as_str()).collect();
         assert!(names.contains(&"Tampering") && names.contains(&"Evading the cap"), "{names:?}");
+
+        // The progress rate: three bad years, the NCAA's ruling, and what it
+        // costs, on its own tab and among what holds you.
+        {
+            use afm_engine::world::apr::{Notice, Team, Year};
+            let w = g.wm().unwrap();
+            let j = week::seat_program(w).unwrap();
+            let y = w.today.year();
+            let kept = w.apr.clone();
+            w.apr.teams.resize_with(w.programs.len(), Team::default);
+            w.apr.teams[j].years = (y - 5..y - 1)
+                .map(|s| Year { season: s as i16, grades: (150, 170), back: (152, 168), ..Default::default() })
+                .collect();
+            w.apr.teams[j].notices = vec![Notice {
+                season: y as i16,
+                rate: 893,
+                two: 893,
+                years: 4,
+                level: 1,
+                ban: true,
+                ..Default::default()
+            }];
+            w.programs[j].era.apr = vec![afm_engine::world::apr::Ruling { season: y, level: 1, ban: true, cut: 0 }];
+            let v = ok(&mut g, "compliance", json!({}));
+            let p = &v["progress"];
+            assert_eq!((&p["line"], &p["last"]["rate"], &p["last"]["ban"]), (&json!(930), &json!(893), &json!(true)));
+            assert_eq!(p["years"][0]["rate"], 893, "{p}");
+            assert!(p["last"]["costs"].as_array().unwrap().len() == 2, "{p}");
+            assert!(
+                v["limits"].as_array().unwrap().iter().any(|l| l["what"].as_str().unwrap().contains("No postseason"))
+            );
+            let w = g.wm().unwrap();
+            w.apr = kept;
+            w.programs[j].era.apr.clear();
+        }
 
         // Backing the office asks first, then changes it.
         assert!(g.call("compliance_back", &json!({ "backing": "full" })).is_err(), "it hires people: it asks");

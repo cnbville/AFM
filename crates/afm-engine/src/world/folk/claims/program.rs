@@ -652,6 +652,8 @@ fn tenure(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let hot = crate::world::staff::hot_seat::unsure(w, hc);
     let seat = if interim {
         "interim"
+    } else if crate::world::staff::hot_seat::deal_ending(w, hc) {
+        "ending"
     } else if hot {
         "hot"
     } else if years < NEW_SEASONS {

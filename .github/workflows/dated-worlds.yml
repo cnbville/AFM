@@ -33,8 +33,8 @@ jobs:
         env:
           AFM_COMMIT: ${{ github.sha }}
         run: |
-          cargo build --release --bin afm_dated
-          cargo build --release --bin afm_world
+          .github/scripts/compile_tools.sh --bin afm_dated
+          .github/scripts/compile_tools.sh --bin afm_world
           mkdir -p tools && cp target/release/afm_dated target/release/afm_world tools/
       - uses: actions/upload-artifact@v4
         with:

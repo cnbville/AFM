@@ -5,12 +5,14 @@
 //! cost), read from the same functions, so the confirm and the screen
 //! never disagree. Wording is proposed, not confirmed.
 
+use afm_engine::calendar::text::date_words;
 use afm_engine::calendar::{Date, Moment, date_text};
 use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
+use afm_engine::world::deadlines::yours::{self, Ask};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
-use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons};
+use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons, your_deal as deal};
 use afm_engine::world::pro::{self, Status};
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{live, own};
@@ -94,9 +96,103 @@ pub fn recruit_offer(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Offer {} a {}?", name(w, id(a)), offer_word(w)),
         "The offer goes out today. He and his family hear it, and so do the schools after him.",
-        short(w, id(a)).unwrap_or_default(),
+        [short(w, id(a)), id(a).and_then(|id| again(w, id))].into_iter().flatten().collect::<Vec<_>>().join(" "),
         "You can pull it later, but a pulled offer costs you with him and his high school coach.",
         "Offer him",
+    )
+}
+
+/// What an offer to him says about your dates when the last one took his
+/// place away not long ago (`deadlines::yours::again`).
+fn again(w: &World, id: u32) -> Option<String> {
+    let by = yours::again(w, id)?;
+    Some(format!(
+        "You told him his place was gone after {}. Offering him again tells everyone your dates can be waited out.",
+        date_words(by)
+    ))
+}
+
+/// A day on his offer (`docs/design/exploding-offers.md`): what is his
+/// until then and what ends with it, how your staff sees it going, and
+/// what a day that moves costs. A day that can't be set asks nothing: the
+/// desk says why.
+pub fn recruit_date_set(w: &World, a: &Value) -> Option<Said> {
+    use crate::lane_frontoffice::dates::{ask_arg, day_arg};
+    let id = id(a)?;
+    let i = folk::person(w, id)?;
+    let (by, ask) = (day_arg(a).ok()?, ask_arg(a).ok()?);
+    let read = yours::preview(w, id, by, ask).ok()?;
+    let day = date_words(by);
+    let what = match ask {
+        Ask::Place => format!(
+            "He and his family hear it today. Your class holds his place until {day}, so no other yes takes it. Without his word by then your offer is gone, and his place goes to the next man."
+        ),
+        Ask::More { money, promise } => {
+            let two = afm_engine::world::ncaa::two_pots(w.today);
+            let up = money.map(|(s, c)| {
+                let (s0, c0) = fc::numbers(w, id);
+                format!(
+                    "Your number goes up to {} today, from {}.",
+                    nil_words(two, s.unwrap_or(0.0), c.unwrap_or(0.0)),
+                    nil_words(two, s0.unwrap_or(0.0), c0.unwrap_or(0.0))
+                )
+            });
+            let word = promise.map(|k| format!("You promise him {} today.", k.words(w.people[i].player.position)));
+            let ups: Vec<String> = [up, word].into_iter().flatten().collect();
+            let (good, off) = if ups.len() > 1 { ("Both are", "they are") } else { ("It is", "it is") };
+            format!(
+                "{} {good} good until {day}. Without his word by then {off} off the table, and your offer stands at what it was.",
+                ups.join(" ")
+            )
+        }
+    };
+    let cost =
+        [Some(format!("Your staff: {}", afm_engine::text::lower_first(&read.words))), read.cost, short(w, Some(id))]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+    said(
+        format!("Give {} until {day}?", name(w, Some(id))),
+        what,
+        cost,
+        "You can give him more time or take the day off again, but a date that moves is believed less the next time.",
+        "Set the date",
+    )
+}
+
+/// More time for him: nothing to ask when he asked for it himself.
+pub fn recruit_date_more(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let to = crate::lane_frontoffice::dates::day_arg(a).ok()?;
+    let x = yours::extend_rule(w, id).ok()?;
+    if yours::waits(w, &x) || to <= x.by || to > yours::last_day(w) {
+        return None;
+    }
+    said(
+        format!("Give {} until {} instead?", name(w, Some(id)), date_words(to)),
+        format!("Your date of {} moves back, and he has the days in between.", date_words(x.by)),
+        "Nobody asked you to move it: people see that your dates can, so the next one you name weighs less.",
+        "You can't move it forward again.",
+        "Give him the time",
+    )
+}
+
+/// Your day taken off his offer.
+pub fn recruit_date_off(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let x = yours::open(w, id)?;
+    let what = if x.is_extra() {
+        format!("Your offer stands as it is, {} with it, and he can take his time.", yours::what(&x.ends))
+    } else {
+        "He can take his time again, and your class no longer holds his place for him.".to_string()
+    };
+    said(
+        format!("Take the date off {}'s offer?", name(w, Some(id))),
+        what,
+        "You named a day and it meant nothing: the next one you name weighs less.",
+        "You can set a new date later.",
+        "Take it off",
     )
 }
 
@@ -303,7 +399,14 @@ pub fn recruit_pull(w: &World, a: &Value) -> Option<Said> {
     }
     let (title, what) = pull_words(free(w, id), 1);
     let title = title.replace("offer?", &format!("offer to {}?", name(w, Some(id))));
-    said(title, what, "", FINAL, "Pull it")
+    // A day of yours still runs on it.
+    let cost = yours::open(w, id).map_or(String::new(), |x| {
+        format!(
+            "You gave him until {}. Pulling it before then breaks your word, and your next dates are believed less.",
+            date_words(x.by)
+        )
+    });
+    said(title, what, cost, FINAL, "Pull it")
 }
 
 pub fn recruit_pull_many(w: &World, a: &Value) -> Option<Said> {
@@ -416,6 +519,34 @@ pub fn portal_offer(w: &World, a: &Value) -> Option<Said> {
         "",
         "You can pull it later, but a pulled offer costs you with him.",
         "Offer him",
+    )
+}
+
+/// Force Sign for a transfer (`portal::take_yes`): his yes taken today past
+/// a full roster, with what has to give before the season.
+pub fn portal_force(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::portal;
+    // Nothing to ask when he can't be taken: the command says why.
+    if portal::force_block(w, id(a)?).is_some() {
+        return None;
+    }
+    let cost = match portal::your_room(w) {
+        Some((n, limit)) if n >= limit => {
+            let over = n + 1 - limit;
+            format!(
+                "Your roster for next season goes to {} of {limit}. Nobody loses his place for him today, so {} to leave or be cut before the first game.",
+                n + 1,
+                noun(over, "man has", "men have"),
+            )
+        }
+        _ => "Your roster has a place for him: nothing has to give.".to_string(),
+    };
+    said(
+        format!("Force Sign {}?", name(w, id(a))),
+        "He says yes to you today and signs tonight.",
+        cost,
+        "Once he signs he is on your roster, and letting him go is a cut.",
+        "Force Sign",
     )
 }
 
@@ -1320,25 +1451,147 @@ pub fn eval_review_close(w: &World, _: &Value) -> Option<Said> {
     )
 }
 
+/// A deal on one of your tables in one line, as you'd sign it: its length
+/// and pay, what they'd owe you, and what you'd owe to leave.
+fn deal_line(p: &deal::Package, e: Employer) -> String {
+    let mut out = format!("{}.", afm_engine::text::upper_first(&deal::words::line(p, e)));
+    if p.exit > 0.0 {
+        out.push_str(&format!(
+            " Leave for another college or NFL job before it ends and your new team pays them {} of the rest.",
+            deal::words::percent(p.exit)
+        ));
+    }
+    out
+}
+
+/// The table a page's call is about: a team's offer, or the one at your own
+/// job.
+fn on_table(w: &World, a: &Value) -> Option<(deal::Which, deal::Table)> {
+    let at = crate::lane_frontoffice::your_deal::which(w, a).ok()?;
+    Some((at, deal::table(w, at)?))
+}
+
+/// The new deal at your own job, signed.
+pub fn your_deal_sign(w: &World, _: &Value) -> Option<Said> {
+    let t = deal::table(w, deal::Which::Home)?;
+    let at = market::employer_name(w, t.employer);
+    let what = if t.why == deal::Why::Tag {
+        format!("You're the {} at {at} from today, no longer the interim.", t.role.name())
+    } else {
+        "It takes the place of the deal you have now, from today.".into()
+    };
+    said(format!("Sign the new deal with {at}?"), what, deal_line(&t.now, t.employer), FINAL, "Sign it")
+}
+
+/// Walking off from the table at your own job. The tag's offer is the job
+/// itself; any other leaves you with the deal you have.
+pub fn your_deal_leave(w: &World, _: &Value) -> Option<Said> {
+    let t = deal::table(w, deal::Which::Home)?;
+    let at = market::employer_name(w, t.employer);
+    let man = deal::across(w, t.employer, t.role);
+    match t.why {
+        // This one can't be left: the game says so itself.
+        deal::Why::Expired => None,
+        deal::Why::Tag => said(
+            format!("Turn down the job at {at}?"),
+            "You leave today, out of work, and the school looks for its next head coach.",
+            "",
+            FINAL,
+            "Turn it down",
+        ),
+        _ => {
+            let through = w.coaches[market::me(w)?].contract.map_or(w.year, |k| k.through);
+            said(
+                "Leave the new deal unsigned?".into(),
+                format!("Your deal runs on as it is, through the {through} season."),
+                match t.why {
+                    deal::Why::Offer(_) => String::new(),
+                    _ => format!("{} offered it to you and won't like it.", man.name),
+                },
+                FINAL,
+                "Leave it",
+            )
+        }
+    }
+}
+
+/// Asking again after he said it was his last number: he may mean it. At
+/// your own job it costs you nothing you hold, so it asks nothing.
+pub fn your_deal_ask(w: &World, a: &Value) -> Option<Said> {
+    let (_, t) = on_table(w, a)?;
+    past_last(w, &t, "Ask again?", "Ask again")
+}
+
+/// The same when your agent does the asking.
+pub fn your_deal_finish(w: &World, a: &Value) -> Option<Said> {
+    let (_, t) = on_table(w, a)?;
+    let name = deal::agent::yours(w)?.0.name;
+    past_last(w, &t, &format!("Let {name} ask again?"), "Ask again")
+}
+
+fn past_last(w: &World, t: &deal::Table, title: &str, ok: &str) -> Option<Said> {
+    if !deal::talk::risky(t) {
+        return None;
+    }
+    let man = deal::across(w, t.employer, t.role);
+    let (he, his) = (man.pro().he(), man.pro().his());
+    let what = format!(
+        "{} said that was the end of it. If {he} meant it, {he} may take the job back and call the next name on {his} list.",
+        man.name
+    );
+    said(title.into(), what, "", FINAL, ok)
+}
+
+/// Letting your agent go.
+pub fn your_agent_drop(w: &World, _: &Value) -> Option<Said> {
+    let (x, _) = deal::agent::yours(w)?;
+    said(
+        format!("Let {} go?", x.name),
+        "You do your own talking until you hire another agent. The deals signed so far stay as they are.",
+        "",
+        "You can hire an agent again any day, but this one may say no.",
+        "Let go",
+    )
+}
+
 pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
     use afm_engine::world::infractions::arrive;
-    let o = w.career.as_ref()?.market.offers.get(num(a, "k")? as usize)?;
+    let k = num(a, "k")? as usize;
+    let o = w.career.as_ref()?.market.offers.get(k)?;
+    // The deal as it lies on the table, whatever you talked it to.
+    let t = deal::table(w, deal::Which::Offer(k))?;
     // A rules case there is yours from the day you start.
     let cases = arrive::org_of(o.employer).map_or(Vec::new(), |at| arrive::disclose(w, at, true));
     let cases =
         if cases.is_empty() { String::new() } else { format!(" You'd take over this too: {}", cases.join(" ")) };
+    let others = if w.career.as_ref()?.market.offers.len() > 1 { " Every other offer on the table goes." } else { "" };
     said(
         format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
-        match market::starts_on(w, o.employer, o.role) {
-            Some(d) => format!(
-                "You finish the school year first and start on {}. Every other offer on the table goes.{cases}",
-                date_text(d)
-            ),
-            None => format!("You leave your job today, and every other offer on the table goes.{cases}"),
+        match market::start_words(w, o.employer, o.role) {
+            Some(wait) => format!("{wait}{others}{cases}"),
+            None => match market::your_job(w) {
+                Some(j) => format!("You leave {} today.{others}{cases}", market::employer_name(w, j.employer)),
+                None => format!("You start today.{others}{cases}"),
+            },
         },
-        format!("{} a year for {}.", money(o.pay), noun(o.years as usize, "year", "years")),
+        deal_line(&t.now, t.employer),
         FINAL,
         "Take the job",
+    )
+}
+
+/// A job you turn down goes to the next name the same day.
+pub fn market_decline(w: &World, a: &Value) -> Option<Said> {
+    let o = w.career.as_ref()?.market.offers.get(num(a, "k")? as usize)?;
+    said(
+        format!("Turn down {}?", market::employer_name(w, o.employer)),
+        format!(
+            "The {} job goes to the next name on their list, and they won't call you again for 60 days.",
+            afm_engine::text::lower(&market::role_title(o.role))
+        ),
+        "",
+        FINAL,
+        "Turn it down",
     )
 }
 

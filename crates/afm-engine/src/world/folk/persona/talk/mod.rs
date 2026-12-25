@@ -48,6 +48,7 @@ pub mod wrap;
 pub mod year;
 
 // Facet lanes (N5a-N5e): each plays its own talks on this conversation.
+pub mod dates;
 pub mod hs_call;
 pub mod recruit;
 pub mod weigh;
@@ -705,7 +706,11 @@ impl Resolving for Conversation<'_> {
                 Act::Offer(o) if super::office::deals::not_a_deal(w, him, o) => {}
                 Act::Offer(o) => {
                     // The points made in this line count for its offer.
-                    let o = &super::terms::Offer { argued: argued.min(1.0) as f32, ..o.clone() };
+                    let mut o = super::terms::Offer { argued: argued.min(1.0) as f32, ..o.clone() };
+                    // A recruit's offer with a day on it is his until then
+                    // (exploding offers).
+                    dates::on_offer(w, s, reading, &mut o);
+                    let o = &o;
                     let wd = self.parts.valuing.weigh(w, him, o);
                     // A deal that asks something back is weighed as one
                     // (talk direction item 18): what he'd do in return is
@@ -723,7 +728,7 @@ impl Resolving for Conversation<'_> {
                         Weighed::Yes => {
                             t.confirm.push(Confirm::Offer(o.clone()));
                             if plain {
-                                t.say.released.push("He'd take that.".into());
+                                t.say.released.push(recruit::TAKES.into());
                             }
                             if let Some(words) = back_yes {
                                 t.say.released.push(words);
@@ -1018,7 +1023,7 @@ impl Resolving for Conversation<'_> {
                             if plain {
                                 t.say
                                     .released
-                                    .push(if room_ask { "They won't do that." } else { "He won't do that." }.into());
+                                    .push(if room_ask { "They won't do that." } else { recruit::WONT }.into());
                             }
                             // Asking a recruit again to commit costs you
                             // nothing (recruit negotiation, item 6): he
@@ -1050,6 +1055,9 @@ impl Resolving for Conversation<'_> {
                         t.say.released.push(crate::world::pronoun::of(w, him).say("You've put it to him: his call."));
                     }
                 }
+                // To a high school recruit a day is the desk's own
+                // (`dates::turn`).
+                Act::Deadline(_) if dates::day(w, s, reading).is_some() => {}
                 Act::Deadline(d) => {
                     if let Some((o, _)) = t.weighed.last_mut() {
                         o.until = Some(*d);
@@ -1629,7 +1637,7 @@ impl Resolving for Conversation<'_> {
             });
         }
         match (facet, s) {
-            (Facet::Recruit, Some(s)) => recruit::turn(w, s, reading, &mut t),
+            (Facet::Recruit, Some(s)) => recruit::turn(w, s, reading, &self.said.promises, &mut t),
             (Facet::HsCall, Some(s)) => hs_call::turn(w, s, reading, &mut t),
             _ => {}
         }
@@ -2015,17 +2023,41 @@ impl Resolving for Conversation<'_> {
         // Your plans for him (Cain 2026-12-22): kept with what they are
         // about, so one you don't do costs you; one the game can't judge he
         // only remembers.
-        if facet == Facet::Other
-            && !crowd
-            && let Them::Player(pid) | Them::Kin(pid, _) = him
-        {
-            let mut held = false;
-            for p in &self.said.plans {
-                held |= folk::plans::tell(w, pid, Some(p), &p.words).is_some();
+        // In a room each man it is about has it (2026-12-25); a recruit's
+        // waits until he is on your team; a coach on your staff holds you to
+        // his.
+        let planned = Some(t.planned.join("; ")).filter(|x| !x.is_empty());
+        match him {
+            _ if crowd => {
+                for p in &self.said.plans {
+                    let answered = t.crowd.as_ref().and_then(|c| c.answered.as_ref());
+                    let men = super::floor::covers(w, &room, answered, p.read.to, &p.read.kind, him);
+                    folk::plans::tell_room(w, &men, p);
+                }
             }
-            if !held && !t.planned.is_empty() {
-                folk::plans::tell(w, pid, None, &t.planned.join("; "));
+            Them::Player(pid) | Them::Kin(pid, _) if facet == Facet::Recruit => {
+                for p in &self.said.plans {
+                    folk::plans::tell_ahead(w, pid, p);
+                }
             }
+            Them::Player(pid) | Them::Kin(pid, _) if facet == Facet::Other => {
+                let held = self.said.plans.iter().filter(|p| folk::plans::tell(w, pid, Some(p), &p.words).is_some());
+                if held.count() == 0
+                    && let Some(words) = planned
+                {
+                    folk::plans::tell(w, pid, None, &words);
+                }
+            }
+            Them::Coach(c) if facet == Facet::Other => {
+                let held =
+                    self.said.plans.iter().filter(|p| folk::plans::tell_coach(w, c, Some(p), &p.words).is_some());
+                if held.count() == 0
+                    && let Some(words) = planned
+                {
+                    folk::plans::tell_coach(w, c, None, &words);
+                }
+            }
+            _ => {}
         }
         // A commitment he took: the goal on your boss's list, a booster's
         // promise on his want (`folk::commit`).
@@ -3272,11 +3304,9 @@ pub fn promise_home(w: &World, him: Them, p: &PromiseRead) -> Option<Home> {
         // carries one): P1 keeps it with him.
         Them::Kin(pid, _) => Some(Home::Player(pid)),
         // A coach on your staff: a stay, or a raise or a title.
-        Them::Coach(c) if super::makeup::kind(w, him) == Kind::Staff => match p.kind.as_str() {
-            "stay" => Some(Home::To(talks::PromiseTo::Coach(c), talks::PromiseKind::Stay)),
-            "contract" => Some(Home::To(talks::PromiseTo::Coach(c), talks::PromiseKind::Raise)),
-            _ => None,
-        },
+        Them::Coach(c) if super::makeup::kind(w, him) == Kind::Staff => {
+            talks::coach_kind(&p.kind).map(|k| Home::To(talks::PromiseTo::Coach(c), k))
+        }
         Them::Cast(r, n) if p.kind == "stay" && super::makeup::kind(w, him) == Kind::Boss => {
             Some(Home::To(talks::PromiseTo::Cast(r, n), talks::PromiseKind::Stay))
         }

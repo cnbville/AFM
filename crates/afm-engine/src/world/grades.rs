@@ -189,7 +189,7 @@ pub(crate) fn support_read(room: f64, staff: f64) -> f64 {
 
 /// Each program's academic support for its students at risk (under
 /// `AT_RISK_GPA`), then the rest.
-fn supports(w: &World) -> Vec<[f64; 2]> {
+pub(super) fn supports(w: &World) -> Vec<[f64; 2]> {
     use super::departments::{self as dp, Area};
     use super::people::Who;
     let mut counts = vec![[0usize; 2]; w.programs.len()];
@@ -209,7 +209,7 @@ fn supports(w: &World) -> Vec<[f64; 2]> {
         .collect()
 }
 
-fn support_for(sup: &[[f64; 2]], c: usize, p: &Person) -> f64 {
+pub(super) fn support_for(sup: &[[f64; 2]], c: usize, p: &Person) -> f64 {
     sup.get(c).map_or(0.5, |s| s[usize::from(p.bg.gpa >= AT_RISK_GPA)])
 }
 
@@ -928,4 +928,101 @@ pub fn report_line(w: &World, p: &Person) -> Option<String> {
         }
         _ => None,
     }
+}
+
+/// One line of a player's grades for his page.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SheetLine {
+    pub what: &'static str,
+    pub words: String,
+    /// Fine, a worry, or neither.
+    pub ok: Option<bool>,
+}
+
+/// A player's grades as his school's academic staff would lay them out for
+/// his head coach: his last term, the one he's in, his transcript against
+/// the line he needs, his hours this year and toward his degree, and where
+/// that leaves him. Every number is on his record already; his academic
+/// level, which his terms are drawn around, never shows. Empty past school.
+pub fn sheet(w: &World, p: &Person) -> Vec<SheetLine> {
+    use super::folk::grades_rule;
+    let mut out: Vec<SheetLine> = Vec::new();
+    let mut add = |what, words: String, ok| out.push(SheetLine { what, words, ok });
+    let now = grades_rule::standing(w, p, grades_rule::held(w, p.player.id));
+    let classes = |n: u8| if n == 1 { "1 class".to_string() } else { format!("{n} classes") };
+    let so_far = |(g, failing): (f64, u8)| match failing {
+        0 => (format!("A {g:.2} GPA so far"), Some(true)),
+        n => (format!("A {g:.2} GPA so far, failing {}", classes(n)), Some(false)),
+    };
+    if p.stage == Stage::HighSchool {
+        if let Some((words, ok)) = now.map(so_far) {
+            add("This grading period", words, ok);
+        }
+        return out;
+    }
+    if p.stage != Stage::College {
+        return out;
+    }
+    let season = academic_season(w);
+    let division = super::eligibility::division_of(p, &w.programs);
+    let years = super::eligibility::school_year(p, season);
+    match p.cal.term {
+        Some(t) => {
+            let year = t.season as i32 + i32::from(t.kind != TermKind::Fall);
+            let failed = match t.failed() {
+                0 => String::new(),
+                n => format!(", {} failed", classes(n)),
+            };
+            let name = crate::text::upper_first(t.kind.name());
+            let words = format!("{name} {year}: a {:.2} GPA, {} of {} hours passed{failed}", t.gpa, t.passed, t.took);
+            add("Last term", words, Some(t.failed() == 0));
+        }
+        None => add("Last term", "No college term finished yet".into(), None),
+    }
+    if let Some((words, ok)) = now.map(so_far) {
+        add("This term", words, ok);
+    }
+    if p.cal.graduated {
+        add("Degree", "He has his degree: only the term's hours count now".into(), Some(true));
+    } else if let Some(t) = p.cal.term {
+        let line = progress::line_after(division, season, years);
+        let words = if years >= 1 && line > 0.0 {
+            format!("A {:.2} GPA; he needs {line:.1} by next fall", t.cum)
+        } else {
+            format!("A {:.2} GPA", t.cum)
+        };
+        add("Transcript", words, Some(years < 1 || t.cum as f64 >= line));
+    }
+    let ask = progress::hours(division, season);
+    if let Some(t) = p.cal.term {
+        if t.season as i32 == season && ask.year > 0 {
+            // Short only once the year's two terms are in.
+            let ok = if t.year >= ask.year { Some(true) } else { (t.kind != TermKind::Fall).then_some(false) };
+            let words = format!("{} of the {} hours he has to pass over the fall and spring", t.year, ask.year);
+            add("This year", words, ok);
+        }
+        let on_record = (years - t.first as i32 + 1).max(0) as u16;
+        let need = ask.pace * on_record;
+        if need > 0 && !p.cal.graduated {
+            // After a fall term the spring is still to come: no worry while
+            // another load like it gets him there.
+            let spring = if t.kind == TermKind::Fall { t.took.max(12) as u16 } else { 0 };
+            let ok = if t.total >= need { Some(true) } else { (t.total + spring < need).then_some(false) };
+            add("Toward his degree", format!("{} hours; he needs {need} by next fall", t.total), ok);
+        } else if !p.cal.graduated {
+            add("Toward his degree", format!("{} hours", t.total), None);
+        }
+        if t.sits > 0 {
+            add(
+                "Ruled out before",
+                "Once for grades here: a second time ends his time at his school".into(),
+                Some(false),
+            );
+        }
+    }
+    match report_line(w, p) {
+        Some(x) => add("Where it leaves him", crate::text::upper_first(&x), Some(false)),
+        None => add("Where it leaves him", "Nothing stands against him".into(), Some(true)),
+    }
+    out
 }

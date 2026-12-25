@@ -29,6 +29,7 @@ use std::collections::{BTreeMap, HashMap};
 use crate::game::stats::{GameStats, PlayRecord, PlayType};
 
 use super::Level;
+use super::cells::Cells;
 
 /// Plays, yards, EPA, successes, first downs, touchdowns, turnovers, extra.
 pub type Situ = [f32; 8];
@@ -115,11 +116,7 @@ fn look(call: &str) -> (&'static str, &'static str, bool) {
     } else {
         "other"
     };
-    let motion = ["jet motion, ", "orbit motion, ", "motion across, ", "shift, "]
-        .into_iter()
-        .find(|m| call.contains(m))
-        .map_or("none", |m| m.trim_end_matches(", "));
-    (backfield, motion, call.contains(" with "))
+    (backfield, crate::game::playbook::motion_in(call), call.contains(" with "))
 }
 
 /// The keys one snap counts under, for both sides (`level`: the game's,
@@ -259,7 +256,7 @@ pub struct Season {
     pub losses: u32,
     pub points_for: u32,
     pub points_against: u32,
-    pub cells: BTreeMap<String, Situ>,
+    pub cells: Cells<Situ>,
     pub penalties: BTreeMap<String, (u32, f32)>,
     /// The season's sum of the games' advanced numbers, each side.
     pub adv: super::games::Adv,
@@ -277,7 +274,7 @@ pub struct Season {
 pub struct Last {
     pub date: i32,
     pub score: [i32; 2],
-    pub cells: BTreeMap<String, Situ>,
+    pub cells: Cells<Situ>,
     pub adv: super::games::Adv,
     pub adv_against: super::games::Adv,
 }
@@ -300,7 +297,7 @@ impl Season {
         s.losses = s.losses.saturating_sub((l.score[0] < l.score[1]) as u32);
         s.points_for = s.points_for.saturating_sub(l.score[0].max(0) as u32);
         s.points_against = s.points_against.saturating_sub(l.score[1].max(0) as u32);
-        for (k, v) in &l.cells {
+        for (k, v) in l.cells.iter() {
             if let Some(e) = s.cells.get_mut(k) {
                 for i in 0..8 {
                     e[i] -= v[i];
@@ -425,20 +422,13 @@ impl Open {
         s.points_for += score[0].max(0) as u32;
         s.points_against += score[1].max(0) as u32;
         let mut last = Last { date, score, adv: *adv[0], adv_against: *adv[1], ..Default::default() };
-        for (k, v) in g.cells {
-            // The key is copied only when the season hasn't had it yet.
-            let add = |e: &mut [f32; 8]| {
-                for i in 0..8 {
-                    e[i] += v[i];
-                }
-            };
-            if let Some(e) = s.cells.get_mut(&k) {
-                add(e);
-            } else {
-                add(s.cells.entry(k.clone()).or_insert([0.0; 8]));
+        for (k, v) in &g.cells {
+            let e = s.cells.row(k);
+            for i in 0..8 {
+                e[i] += v[i];
             }
-            last.cells.insert(k, v);
         }
+        last.cells = g.cells.into_iter().collect();
         s.last = Some(Box::new(last));
         for (k, (n, y)) in g.penalties {
             let e = s.penalties.entry(k).or_default();

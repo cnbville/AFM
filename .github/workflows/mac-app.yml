@@ -15,25 +15,25 @@ name: Mac app
 # running is never killed. A merge that arrives while its lane is busy waits,
 # and a newer merge in the same lane replaces the one that was waiting, so at
 # most two builds compile and at most two wait, and the waiting ones are the
-# newest merges (every build holds all earlier merges). Two builds use four of
-# the five Mac machines GitHub gives a public repository, plus one for a
-# bundle job. Each build only puts its dmg on its own release (app-<run>,
-# never marked latest). The last job, "publish", runs one at a time and moves
-# "latest" and the public downloads page to the highest finished build, never
-# back, so a lane that finishes late can never put an older build on top
+# newest merges (every build holds all earlier merges). A build compiles on
+# two Linux machines and needs one of GitHub's five Macs only for its bundle
+# job (2026-12-24; before, each build held two Macs for hours). Each build
+# only puts its dmg on its own release (app-<run>, never marked latest). The
+# last job, "publish", runs one at a time and moves "latest" and the public
+# downloads page to the highest finished build, never back, so a lane that
+# finishes late can never put an older build on top
 # (.github/scripts/mac-publish.sh). The one exception is a hold: a build
-# number in .github/app-hold keeps both on that build (app-hold.yml applies a
-# change to it at once). Once a run ends, "Mac patches" (mac-patches.yml)
-# adds its build's patches, outside the lanes, so an installed copy downloads
-# only what changed.
+# number in .github/app-hold keeps both on that build (app-hold.yml applies
+# a change to it at once). Once a run ends, "Mac patches" (mac-patches.yml)
+# adds its build's patches, outside the lanes, so an installed copy
+# downloads only what changed.
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-reader/**",
+    paths-ignore: ["docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-tools-tests/**", "crates/afm-reader/**",
       "crates/afm-reader-app/**", "reader/**", ".github/workflows/reader-app.yml",
       "data/real-world/ab_real.json", "data/real-world/scripts/**",
-      ".github/workflows/ci.yml", ".github/workflows/full-tests.yml", ".github/workflows/build-world.yml", ".github/workflows/mac-app.yml",
-      ".github/scripts/**", ".github/app-hold", ".github/workflows/app-hold.yml"]
+      ".github/**"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -41,24 +41,21 @@ concurrency:
   group: mac-app-build-${{ (endsWith(format('{0}', github.run_number), '0') || endsWith(format('{0}', github.run_number), '2') || endsWith(format('{0}', github.run_number), '4') || endsWith(format('{0}', github.run_number), '6') || endsWith(format('{0}', github.run_number), '8')) && 'a' || 'b' }}
   cancel-in-progress: false
 jobs:
-  # Each chip on its own machine at the same time. The engine is one big
-  # compile per chip (codegen-units = 1), so the two builds one after the
-  # other took 45 to 90 minutes. Both build on Apple silicon: the Intel one
-  # cross-compiles there, because GitHub's Intel Macs took 88 minutes for it.
+  # Each chip on its own Linux machine at the same time, all but the last step
+  # (2026-12-24, .github/scripts/mac-compile.sh). The engine is one big compile
+  # per chip (codegen-units = 1) and needs 20 to 25 GB of memory at its peak.
+  # GitHub's Macs have 7: there it took 45 minutes in October and 4 to 4.5
+  # hours by December, most of it waiting on the disk. A Linux machine has 16
+  # GB and takes about an hour, and the build no longer holds four of the five
+  # Macs. The compiler writes the same Mac code on either machine; only linking
+  # needs a Mac, and the bundle job does that.
   build:
     strategy:
       matrix:
         target: [aarch64-apple-darwin, x86_64-apple-darwin]
     name: build (${{ matrix.target }})
-    # macOS 15: GitHub retires its macOS 14 machines on 2026-11-02, and
-    # their scheduled brownouts before that cancel jobs (Mac app runs 304
-    # and 305 on 2026-10-30).
-    runs-on: macos-15
-    # A build takes about two hours now, so the old 120 minute limit killed
-    # run 526 at the end (Cain 2026-11-15). 360 is GitHub's own maximum for a
-    # hosted job: a build is never killed by a clock any more. Stop one by hand
-    # with Cancel workflow in Actions.
-    timeout-minutes: 360
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,6 +71,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # The C compiler for the few crates with C in them (mac/cc).
+      - run: pip install --user --break-system-packages ziglang==0.17.1
+      # As ci.yml: the build needs 20 to 25 GB at its peak.
+      - name: More swap
+        run: .github/scripts/more_swap.sh 16
       # The app carries its own entry on the What's new page: the merges since the
       # last shipped build, from the pull requests' Patch note sections (only the
       # working copy changes, nothing is committed; the "Patch notes" workflow
@@ -97,27 +99,26 @@ jobs:
       # signing key (secret TAURI_SIGNING_PRIVATE_KEY, public half in the
       # variable TAURI_UPDATER_PUBKEY), the app carries its public half and the
       # bundle job below makes the signed update the app downloads. Both jobs
-      # pass the same settings.
-      - name: Build the app
-        working-directory: app/src-tauri
+      # pass the same settings; only the bundle job has the key.
+      - name: Compile the app
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+          SIGNED: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
           PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
         run: |
           conf=$(jq -cn --arg v "0.2.${{ github.run_number }}" '{version: $v}')
-          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$PUBKEY" ]; then
+          if [ "$SIGNED" = true ] && [ -n "$PUBKEY" ]; then
             conf=$(echo "$conf" | jq -c --arg k "$PUBKEY" '. + {bundle: {createUpdaterArtifacts: true}, plugins: {updater: {pubkey: $k}}}')
           fi
-          npx --yes @tauri-apps/cli@^2 build --target ${{ matrix.target }} --no-bundle --config "$conf"
+          bash .github/scripts/mac-compile.sh app/src-tauri ${{ matrix.target }} afm-app-${{ matrix.target }}.tar.zst "$conf"
       - uses: actions/upload-artifact@v4
         with:
           name: afm-app-${{ matrix.target }}
-          path: app/src-tauri/target/${{ matrix.target }}/release/afm-app
+          path: afm-app-${{ matrix.target }}.tar.zst
           if-no-files-found: error
+          compression-level: 0
           retention-days: 3
-  # The two builds joined into one app (lipo), bundled, signed for updates and
-  # published.
+  # On a Mac: each chip's program linked (mac-link.sh), the two joined into one
+  # app (lipo), bundled, signed for updates and published.
   bundle:
     needs: build
     runs-on: macos-15
@@ -134,13 +135,11 @@ jobs:
         with:
           pattern: afm-app-*
           path: built
-      - name: Join the two builds
+      - name: Link the two builds and join them
         working-directory: app/src-tauri
         run: |
           for t in aarch64-apple-darwin x86_64-apple-darwin; do
-            mkdir -p target/$t/release
-            cp ../../built/afm-app-$t/afm-app target/$t/release/afm-app
-            chmod +x target/$t/release/afm-app
+            bash ../../.github/scripts/mac-link.sh ../../built/afm-app-$t/afm-app-$t.tar.zst target/$t/release/afm-app
           done
           mkdir -p target/universal-apple-darwin/release
           lipo -create -output target/universal-apple-darwin/release/afm-app \

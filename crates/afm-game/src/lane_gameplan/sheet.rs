@@ -5,14 +5,16 @@
 //! badly. You approve it part by part, edit a line, or send it back with a
 //! note; the bad-weather version sits beside it.
 
+use afm_engine::game::option::{self, Order};
 use afm_engine::game::playbook::{Backfield, Coverage, PASS_CONCEPTS, Pressure, RUN_CONCEPTS};
 use afm_engine::game::sheet;
 use afm_engine::training::seat::{SheetKind, SheetPlay};
 use afm_engine::world::World;
 use afm_engine::world::plans::{self, BREAKER, CUT, Entry, FAV, NOTES, PARTS, Play, WET, YOURS};
+use afm_engine::world::side_plan::WORK;
 use serde_json::{Value, json};
 
-use super::{coach_link, head, lvl, seat, team_link};
+use super::{SIDES, coach_link, lvl, may, may_json, seat, side_arg, team_link};
 use crate::Reply;
 use crate::lane_training::{backfield_of, personnel_of, set_of};
 use crate::views::date_text;
@@ -35,14 +37,6 @@ const GRID: [(u8, &str); 12] = [
     (sheet::FOUR_MINUTE, "Four-minute"),
     (sheet::TWO_MINUTE, "Two-minute"),
 ];
-
-fn side_arg(a: &Value) -> usize {
-    match a.get("side") {
-        Some(Value::String(s)) if s == "defense" => 1,
-        Some(Value::Number(n)) => n.as_u64().unwrap_or(0).min(1) as usize,
-        _ => 0,
-    }
-}
 
 fn back_words(b: Backfield) -> &'static str {
     match b {
@@ -74,7 +68,15 @@ fn play_json(w: &World, i: usize, e: &Entry) -> Value {
         }
         Play::Def(c, p) => (c.name().to_string(), p.name().to_string(), "def"),
     };
+    // An option: what you can order, and what you have.
+    let (order, orders) = match e.play {
+        Play::Off(SheetPlay { play: SheetKind::Run(r), order, .. }) => {
+            (order.map(|o| o.name()), option::orders(r).iter().map(|o| o.name()).collect::<Vec<_>>())
+        }
+        _ => (None, Vec::new()),
+    };
     json!({
+        "order": order, "orders": orders,
         "i": i, "name": name, "look": look, "kind": kind, "hash": hash,
         "fav": e.marks & FAV != 0, "breaker": e.marks & BREAKER != 0, "cut": e.marks & CUT != 0,
         "yours": e.marks & YOURS != 0, "wet": e.marks & WET != 0,
@@ -83,16 +85,19 @@ fn play_json(w: &World, i: usize, e: &Entry) -> Value {
 }
 
 pub(super) fn view(w: &mut World, a: &Value) -> Reply {
-    let side = side_arg(a);
+    let side = side_arg(w, a);
     let wet = a.get("wet").and_then(Value::as_bool).unwrap_or(false);
     let s = seat(w)?;
     let level = s.level;
     let qb = plans::starting_qb(&s.team, level);
+    // How closely your callers hold to the card, by the head coach's word on
+    // it (yours when you are the head coach).
+    let stick = s.team.staff.guide.stick.to.unwrap_or(0.85);
     drop(s);
     if !plans::ensure_draft(w) {
         return Ok(json!({
-            "has": false, "level": lvl(level), "head": w.seat_head(),
-            "why": "No game ahead on your schedule: your coordinators draft the sheet on plan day, the week of each game.",
+            "has": false, "level": lvl(level), "head": w.seat_head(), "may": may_json(w),
+            "why": "No game ahead on your schedule: the sheet is drafted on plan day, the week of each game.",
         }));
     }
     if wet {
@@ -115,6 +120,10 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
             })
             .collect()
     };
+    // A coordinator's own side: his position coaches draft it and he marks it
+    // ready; a head coach approves what his coordinators send him.
+    let own = !w.seat_head() && w.plan_sides()[side];
+    let (done, wait) = if own { ("Ready", "To check") } else { ("Approved", "Waiting") };
     let parts: Vec<Value> = PARTS
         .iter()
         .enumerate()
@@ -124,13 +133,13 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
             let ed = d.edits[side][pi];
             let state = match (st, ed) {
                 (_, _) if n == 0 => "Nothing in it".to_string(),
-                (1, _) => "Approved".to_string(),
+                (1, _) => done.to_string(),
                 (2, e) if e > 0 => format!("You edited {e}"),
                 (2, _) => "Redrafted".to_string(),
-                _ => "Waiting".to_string(),
+                _ => wait.to_string(),
             };
             let name = if side == 1 && pi == 5 { "Pressure package and two-point" } else { name };
-            json!({ "i": pi, "name": name, "n": n, "state": state, "approved": st == 1 || n == 0 })
+            json!({ "i": pi, "name": name, "n": n, "state": state, "approved": st == 1 || n == 0, "edited": st == 2 && ed > 0 })
         })
         .collect();
     let grid: Vec<Value> = GRID
@@ -152,10 +161,12 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
         .map(|(c, n, epa)| json!({ "name": PASS_CONCEPTS[c].name, "n": n, "epa": (epa / n as f64 * 100.0).round() / 100.0 }))
         .collect();
     let add = if side == 0 {
+        let groups = crate::lane_gameday::groups(lvl(level) == "nfl");
         json!({
             "runs": RUN_CONCEPTS.iter().enumerate().map(|(i, r)| json!({ "i": i, "name": r.name() })).collect::<Vec<_>>(),
             "passes": PASS_CONCEPTS.iter().enumerate().map(|(i, c)| json!({ "i": i, "name": c.name })).collect::<Vec<_>>(),
-            "personnels": ["11", "12", "21", "10", "22", "13"],
+            "personnels": groups,
+            "options": crate::lane_gameday::option_plays(&groups),
             "backfields": ["shotgun", "under center", "pistol"],
             "sets": ["doubles", "trips", "bunch", "stack", "empty", "wing"],
         })
@@ -166,8 +177,8 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
         })
     };
     Ok(json!({
-        "has": true, "level": lvl(level), "head": w.seat_head(),
-        "side": if side == 0 { "offense" } else { "defense" }, "wet": wet, "wet_n": wet_n,
+        "has": true, "level": lvl(level), "head": w.seat_head(), "may": may_json(w),
+        "side": SIDES[side], "wet": wet, "wet_n": wet_n, "plan": super::side::view(w),
         "game": date_text(d.game), "opp": team_link(w, level, d.opp), "opp_name": plans::team_name(w, level, d.opp),
         "drafted": date_text(d.drafted), "round": d.round, "by": by,
         "early": d.early_look(level), "plan_day": date_text(plans::plan_day(level, d.game)),
@@ -177,29 +188,35 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
         "notes": NOTES.iter().enumerate().filter(|(i, _)| if side == 0 { *i <= 4 } else { *i == 3 || *i >= 4 }).map(|(i, t)| json!({ "i": i, "text": t, "on": d.notes[side].contains(&(i as u8)) })).collect::<Vec<_>>(),
         "favourites": favs,
         "add": add,
-        "stick": super::pct(w.plans.guide.stick.to.unwrap_or(0.85)),
+        "stick": super::pct(stick),
     }))
 }
 
 pub(super) fn review(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
-    let side = side_arg(a);
+    let side = side_arg(w, a);
+    may(w, side)?;
     let part = a.get("part").and_then(Value::as_u64).map(|x| (x as usize).min(PARTS.len() - 1));
     let approve = a.get("approve").and_then(Value::as_bool).unwrap_or(true);
+    // One of a coordinator's mornings: the parts it covers, marked ready.
+    if let Some(day) = a.get("day").and_then(Value::as_u64) {
+        let (_, parts) = WORK.get(day as usize).ok_or("No such day.")?;
+        return parts.iter().try_for_each(|&p| plans::review(w, side, Some(p), true, Vec::new()));
+    }
     let notes: Vec<u8> = a
         .get("notes")
         .and_then(Value::as_array)
         .map(|v| v.iter().filter_map(|x| x.as_u64()).filter(|&x| (x as usize) < NOTES.len()).map(|x| x as u8).collect())
         .unwrap_or_default();
     if !approve && notes.is_empty() && part.is_none() {
-        return Err("Pick a note for your coordinator first.".into());
+        let who = if w.seat_head() { "coordinator" } else { "position coaches" };
+        return Err(format!("Pick a note for your {who} first."));
     }
     plans::review(w, side, part, approve, notes)
 }
 
 pub(super) fn edit(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
-    let side = side_arg(a);
+    let side = side_arg(w, a);
+    may(w, side)?;
     let i = a.get("i").and_then(Value::as_u64).ok_or("Missing play.")? as usize;
     let act = a.get("act").and_then(Value::as_str).ok_or("Missing act.")?;
     let add = match a.get("play") {
@@ -215,12 +232,15 @@ pub(super) fn edit(w: &mut World, a: &Value) -> Result<(), String> {
                     SheetKind::Pass(k as u16)
                 }
             };
+            let personnel = personnel_of(&s("personnel"));
+            crate::lane_training::runs_from(play, personnel)?;
             Play::Off(SheetPlay {
-                personnel: personnel_of(&s("personnel")),
+                personnel,
                 backfield: backfield_of(&s("backfield")),
                 set: set_of(&s("set")),
                 play,
                 hash: p.get("hash").and_then(Value::as_u64).unwrap_or(0).min(2) as u8,
+                order: crate::lane_training::order_of(play, &s("order"))?,
             })
         } else {
             let c = p.get("coverage").and_then(Value::as_u64).ok_or("Pick a coverage.")? as usize;
@@ -232,5 +252,12 @@ pub(super) fn edit(w: &mut World, a: &Value) -> Result<(), String> {
     // A change holds on the dry and the wet version unless you keep it to
     // the one on screen (lane J20).
     let both = !a.get("only").and_then(Value::as_bool).unwrap_or(false);
+    if act == "order" {
+        if side != 0 {
+            return Err("Only an option takes an order.".into());
+        }
+        let o = a.get("order").and_then(Value::as_str).unwrap_or("");
+        return plans::set_order(w, i, Order::of(o), both);
+    }
     plans::edit(w, side, i, act, add, both)
 }

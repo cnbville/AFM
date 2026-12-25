@@ -116,7 +116,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                 player(w, i, Voice::You, &mut out);
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, true, &mut out);
-            plans(w, id, Voice::You, &mut out);
+            plans(w, PromiseTo::Player(id), Voice::You, &mut out);
             if let Some(to) = folk::talks::move_agreed(w, id) {
                 out.push(format!(
                     "You told the coach yes when he asked you to move to {}. You haven't made the move yet",
@@ -141,7 +141,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::Son, ours, &mut out);
             if ours {
-                plans(w, id, Voice::Son, &mut out);
+                plans(w, PromiseTo::Player(id), Voice::Son, &mut out);
             }
         }
         (Kind::Recruit | Kind::Transfer, Them::Player(id)) => {
@@ -153,6 +153,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
         (Kind::Staff, Them::Coach(c)) => {
             staff(w, c, &mut out);
             promises(w, |to| *to == PromiseTo::Coach(c), Voice::You, true, &mut out);
+            plans(w, PromiseTo::Coach(c), Voice::You, &mut out);
             // His word to you and whether he delivered (talk direction
             // item 18).
             out.extend(super::super::his_word::words(w, c));
@@ -286,6 +287,7 @@ fn moment(w: &World, team: Team) -> Option<String> {
     // Its season is over: no game left and one played since the season began.
     let over = |from: Date| left.is_empty() && played(from);
     let following = || YearDates::new(d.season + 1);
+    let no_spring = |season: i32| matches!(team, Team::College(p) if crate::world::apr::loses_spring(w, p, season));
     // A college team whose games are played but whose season isn't: it waits
     // for its bowl, or for a playoff round that isn't set.
     let waits = match team {
@@ -318,6 +320,17 @@ fn moment(w: &World, team: Team) -> Option<String> {
             _ => "The season is over".into(),
         },
         Level::College => match () {
+            // A Level Two penalty for grades takes the spring (`apr`).
+            _ if over(d.fall_camp) && no_spring(d.season + 1) => {
+                "It's the winter offseason, with no spring practice coming: the NCAA took it for the team's grades"
+                    .into()
+            }
+            _ if t < d.fall_camp && no_spring(d.season) => {
+                format!(
+                    "It's the offseason, and the NCAA took spring practice away for the team's grades: fall camp opens {}",
+                    day(d.fall_camp)
+                )
+            }
             _ if over(d.fall_camp) => {
                 format!("It's the winter offseason: spring practice opens {}", day(following().spring_practice.0))
             }
@@ -885,9 +898,9 @@ fn promises(w: &World, to: impl Fn(&PromiseTo) -> bool, v: Voice, none: bool, ou
 
 /// The plans the coach told him (`folk::plans`), newest first, each with
 /// how it stands: he expects them, short of a promise.
-fn plans(w: &World, id: u32, v: Voice, out: &mut Vec<String>) {
+fn plans(w: &World, him: PromiseTo, v: Voice, out: &mut Vec<String>) {
     use crate::world::folk::plans::{self, End};
-    for x in plans::on_his_mind(w, id) {
+    for x in plans::on_his_mind(w, him) {
         let stands = match (x.end.map(|e| e.0), plans::state(w, x)) {
             (Some(End::Done), _) => "and it happened".to_string(),
             (Some(End::Changed), _) => format!("and later told {} face to face it had changed", v.him()),

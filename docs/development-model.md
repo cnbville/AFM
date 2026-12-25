@@ -1,7 +1,7 @@
 # Player development model
 
 How AFM players grow from 14-year-old freshmen into pros, and how they decline.
-Code: `crates/afm-engine/src/` (Rust). Real-world calibration checks: `crates/afm-tools/tests/national_class.rs`. The original TypeScript is kept in `legacy-ts/` for reference.
+Code: `crates/afm-engine/src/` (Rust). Real-world calibration checks: `crates/afm-tools-tests/tests/national_class.rs`. The original TypeScript is kept in `legacy-ts/` for reference.
 
 ## Ratings
 
@@ -16,7 +16,7 @@ Code: `crates/afm-engine/src/` (Rust). Real-world calibration checks: `crates/af
   - **Body first.** His adult frame comes from the real combine pooled over the positions high schools field: about three in ten have a lineman's build, the rest are lean, with height and weight tied together. Kids who top out below college football are shorter (`docs/reference/how-it-works/body.md`).
   - **Athletic traits from the body.** Speed, acceleration, agility, strength, jumping and stamina follow what bodies like his are like at the combine, plus his own explosiveness, hips and strength. A 300-pounder who is unusually explosive is an edge rusher's body.
   - **Skill leanings, independent of the body:** arm, touch, hands, route feel, ball skills, elusiveness, blocking feet, toughness, tackling, shedding, rush, cover instincts, a kicking leg (the rarest gift) and football IQ. A gift that shows in several attributes is a shared draw.
-  - **Talent** is how good he can become at the spot that suits him best (his natural position). The skills that spot needs rise together with talent, so a great player is good at everything his position asks. His natural spot is clearly his best one: skills only another position uses are trimmed until that position rates at least 5% lower.
+  - **Talent** is how good he can become at the spot that suits him best (his natural position). The skills that spot needs rise together with talent, so a great player is good at everything his position asks. His natural spot is clearly his best one: skills only another position uses give way until that position rates at least 5% lower, each by what that position asks of it, so a safety keeps his hands.
   - **The coach places him.** Each high school head coach places his incoming class (about 18 boys in the class sim, the real arrivals at each school in the world): best athletes first, each where the coach sees him fitting best, weighed against what the roster still needs, with the better athlete going to the harder spot within a family (tackle over guard, edge over tackle, corner over safety). A body that doesn't fit is a cost: nobody puts a 5'9" boy at tackle.
   - **Coaches see imperfectly.** A staff reads where a player is headed with errors set by its eye (coach skill) and shrinking as there is more film. The same staff keeps its misread from year to year. Early bloomers look faster and stronger to a less sharp eye.
   - **Positions change.** His high school coach looks again before each season, his college staff at signing and every spring, and pro scouts list him where they see him on Sundays. Moving brings his weight toward the new position's (within about 25 pounds) and goes on his card's position history.
