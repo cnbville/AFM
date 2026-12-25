@@ -334,6 +334,8 @@ An NFL career on a full-size world peaked at 6.4 GB, tight on an 8 GB Mac. Measu
 | The Friday signing stage, on top | 0.51 GB | 0.36 GB |
 | Writing a save, on top | 0.62 GB | 0.09 GB |
 | Highest resident memory | 6.31 GB | 5.60 GB |
+| Heap on signing day, 2 December, at its highest | 6.08 GB | 5.42 GB |
+| Highest resident memory to 2 December, no save | 6.37 GB | 5.70 GB |
 
 - **Stores by player** (`world/idmap.rs`, `IdMap`): the results ledgers, the college and high school season books and the NFL careers book keep their rows in pages of 64 ids, each as long as its rows. A hash table is a power of two in size with the rows inside, and holds two tables while it grows. A high school season line counts in 2-byte numbers, as the filed line always did.
 - **A team's situation counts** (`world/tally/cells.rs`, `Cells`): one sorted list a team, each key's text kept once.
