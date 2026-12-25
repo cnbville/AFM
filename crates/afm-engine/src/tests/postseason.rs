@@ -319,3 +319,100 @@ fn a_game_at_a_neutral_site_reads_neutral_for_both_sides() {
     let home = game(Level::HighSchool, [0, 1], false);
     assert_eq!((w.game_setting(&home, 0), w.game_setting(&home, 1)), ("at home".into(), "on the road".into()));
 }
+
+/// The bowls outside the playoff still to be played: place in `BOWLS`,
+/// sides.
+fn bowl_sides(w: &World) -> Vec<(usize, usize, usize)> {
+    w.college
+        .as_ref()
+        .unwrap()
+        .games
+        .iter()
+        .filter_map(|g| match g.kind {
+            GameKind::Bowl(k) if g.played.is_none() => Some((k, g.home, g.away)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_bowl_wants_a_new_guest_and_a_new_game() {
+    use crate::calendar::data::BOWLS;
+    use crate::world::bowls::Visit;
+    let first = bowl_sides(&picked(2026));
+    let small: Vec<_> = first.iter().copied().filter(|x| !BOWLS[x.0].major).collect();
+    assert!(small.len() > 20, "a full bowl season");
+    // The same December again, every bowl having had these guests the last
+    // two years.
+    let mut w = before_the_picks(2026);
+    let cs = w.college.as_mut().unwrap();
+    for year in [2024, 2025] {
+        cs.bowl_book.extend(small.iter().map(|&(k, a, b)| Visit { year, bowl: k as u8, teams: [a as u16, b as u16] }));
+    }
+    college::selection_day(&mut w);
+    let now = bowl_sides(&w);
+    let back = now.iter().filter(|x| !BOWLS[x.0].major).map(|&(k, a, b)| {
+        let old = small.iter().find(|o| o.0 == k);
+        [a, b].iter().filter(|t| old.is_some_and(|o| o.1 == **t || o.2 == **t)).count()
+    });
+    let back: usize = back.sum();
+    assert!(back * 5 < small.len() * 2, "{back} of {} guests came a third year in a row", small.len() * 2);
+    // Nobody plays twice, and no team below five wins plays.
+    let mut all: Vec<usize> = now.iter().flat_map(|x| [x.1, x.2]).collect();
+    let n = all.len();
+    all.sort_unstable();
+    all.dedup();
+    assert_eq!(all.len(), n, "one bowl a team");
+    let r = &w.college.as_ref().unwrap().results;
+    assert!(all.iter().all(|&t| r[t].wins >= 5));
+}
+
+#[test]
+fn you_may_turn_your_bowl_down_until_tuesday() {
+    use crate::world::bowls;
+    let mut w = picked(2026);
+    let (_, home, away) = *bowl_sides(&w).iter().find(|x| w.programs[x.1].power_four()).expect("a power team");
+    seated(&mut w, home);
+    let c = bowls::choice(&w, home).expect("your bowl is yours to turn down");
+    assert_eq!(c.against, away);
+    let sunday = w.today;
+    w.today = bowls::answer_by(&w).add(1);
+    assert!(bowls::choice(&w, home).is_none());
+    assert!(bowls::turn_down(&mut w, home).is_err(), "the day has passed");
+    w.today = sunday;
+
+    let by = bowls::turn_down(&mut w, home).expect("a team takes the place");
+    let sides = bowl_sides(&w);
+    assert!(!sides.iter().any(|x| x.1 == home || x.2 == home), "you stay home");
+    assert!(sides.iter().any(|x| (x.1 == by && x.2 == away) || (x.1 == away && x.2 == by)));
+    assert!(bowls::choice(&w, home).is_none(), "asked once");
+    let cs = w.college.as_ref().unwrap();
+    assert!(!cs.bowl_teams.contains(&home) && cs.bowl_teams.contains(&by));
+    assert_eq!(cs.turned_down.len(), 1);
+    assert!(w.calendar.on(w.today).iter().any(|e| e.text.contains("turns down")), "it makes the news");
+}
+
+#[test]
+fn schools_say_no_more_often_from_2025() {
+    let mut w = picked(2027);
+    w.seat = None;
+    let cs = w.college.as_ref().unwrap();
+    let (games, teams) = (cs.games.clone(), cs.bowl_teams.clone());
+    let mut nos = |played_in: i32| -> usize {
+        let mut n = 0;
+        for seed in 0..12 {
+            let cs = w.college.as_mut().unwrap();
+            (cs.games, cs.bowl_teams, cs.year) = (games.clone(), teams.clone(), played_in);
+            cs.turned_down.clear();
+            w.options.seed = seed;
+            crate::world::bowls::answers(&mut w);
+            n += w.college.as_ref().unwrap().turned_down.len();
+        }
+        n
+    };
+    // Nobody here lost his coach and no roster is hurt: only the snubbed and
+    // the odd tired room stay home.
+    let now = nos(2027);
+    assert!((1..=24).contains(&now), "{now} in twelve Decembers");
+    assert_eq!(nos(2015), 0, "unheard of before 2020");
+}

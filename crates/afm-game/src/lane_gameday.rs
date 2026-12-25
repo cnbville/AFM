@@ -25,7 +25,7 @@ use afm_engine::game::playbook::{
     PlayKind, Pressure, RUN_CONCEPTS, Set, Stunt, call_family,
 };
 use afm_engine::game::sim::out_for;
-use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
+use afm_engine::game::stats::{self, GameStats, PlayRecord, PlayType};
 use afm_engine::game::win_chance;
 use afm_engine::game::{GameResult, GameTeam};
 use afm_engine::world::World;
@@ -553,6 +553,8 @@ fn hub(w: &World) -> Value {
     json!({
         "has_game": true,
         "job": w.game_job().map(|j| json!({ "offense": j.offense, "defense": j.defense, "covers": w.your_controls() })),
+        // Suspended that day: who has it, and when you are back.
+        "sits": crate::lane_compliance::sits::on_game(w, n.date),
         "today": today,
         "date": views::date_text(n.date),
         "in": w.today.days_to(n.date),
@@ -573,6 +575,8 @@ fn hub(w: &World) -> Value {
         "weather": weather,
         "live": live,
         "can_kick_off": today && setup.is_some() && w.kickoff_come(),
+        // The call sheet's parts you haven't looked at, for the hand-over.
+        "unchecked": afm_engine::world::for_you::plan_waiting(w),
         "settings": settings,
         "rules": rules,
         "plan": {
@@ -694,7 +698,8 @@ fn weather_json(c: &afm_engine::game::Conditions, level: afm_engine::player::Lev
         afm_engine::player::Level::HS => 38.0,
         _ => 47.0,
     };
-    let along = c.wind_along;
+    // Along the field in mph: `wind_along` is the share of it.
+    let along = c.wind_along * c.wind;
     let cold = if c.temperature < 40.0 { (40.0 - c.temperature) / 10.0 } else { 0.0 };
     let alt = c.altitude / 1000.0;
     let with = (base + along.abs() * 0.6 - cold + alt).round();
@@ -1177,6 +1182,23 @@ fn pending_json(
             "kick_from": f.kick_from,
             "staff_try": f.staff_try,
         })),
+        // A flag on your try: what it leaves you.
+        "try_foul": p.try_foul.map(|f| json!({
+            "text": page::with_names(&format!("{} on #{}", f.kind.name(), f.player), names),
+            "theirs": f.theirs,
+            "two": f.two,
+            "good": f.good,
+            "carry": f.carry.map(|(yards, on)| json!({
+                "yards": yards,
+                "on": match on {
+                    live::TdFoulLater::Kickoff => "kickoff",
+                    live::TdFoulLater::Series => "series",
+                },
+            })),
+            "two_from": f.two_from,
+            "kick_from": f.kick_from,
+            "staff_keep": f.staff_keep,
+        })),
         "staff_onside": p.staff_onside,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
@@ -1197,7 +1219,7 @@ fn pending_json(
 /// the game.
 fn play_row(r: &PlayRecord, names: &film::Names, sides: &[String; 2], mine: usize, wp: f64) -> Value {
     let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
-    let downless = matches!(r.kind, PlayType::Kickoff | PlayType::ExtraPoint | PlayType::TwoPoint);
+    let downless = stats::downless(r);
     let off = r.offense.min(1);
     let key = r.touchdown
         || r.turnover
@@ -1245,7 +1267,7 @@ fn live_state(w: &mut World) -> Reply {
     let (level, teams, sides_names, date, mine) = (l.level, l.teams, l.names.clone(), l.date, l.game.ctl.team);
     let settings = l.game.ctl.settings;
     let rules_q = l.game.params.rules.quarter;
-    let cond = l.game.params.cond;
+    let kickoff = l.game.params.cond;
     let neutral = l.game.params.neutral;
     let take_next = l.game.ctl.take_next;
     let job = l.game.ctl.job.clone();
@@ -1255,6 +1277,8 @@ fn live_state(w: &mut World) -> Reply {
     let refs = [team_ref(level, teams[0]), team_ref(level, teams[1])];
     let names = names(w, &refs);
     let r = &step.result;
+    // The weather now: it can have turned since the kickoff.
+    let cond = r.stats.weather_at(u32::MAX, kickoff);
     let m = Wp::new(w, level, teams, date, neutral);
     let over = step.pending.is_none();
     let bar = live_wp(&m, &r.stats, &step, over);
@@ -1411,6 +1435,7 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
     let motion = match s("motion") {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,

@@ -53,7 +53,7 @@ use std::{io::Read, io::Write, os::unix::net::UnixStream};
 
 use serde_json::{Value, json};
 
-use crate::{Game, Reply, depth_plan, lane_faces, notebook, setup, tallies, world_log};
+use crate::{Game, Reply, lane_faces, papers, setup, tallies, world_log};
 
 /// How long a career plays between autosaves.
 pub const EVERY: Duration = Duration::from_secs(600);
@@ -87,6 +87,23 @@ mod sys {
     }
     pub const SIGKILL: i32 = 9;
     pub const EINTR: i32 = 4;
+}
+
+/// Whether a process number names one process. `kill` reads 0 as "my whole
+/// group", -1 as "everything this user runs" and any other negative number
+/// as another whole group, so only a number above 0 is ever sent to it.
+#[cfg(unix)]
+fn one_process(pid: i32) -> bool {
+    pid > 0
+}
+
+/// Ends one process at once; a number that names more than one is left alone.
+#[cfg(unix)]
+fn end_process(pid: i32) {
+    if one_process(pid) {
+        // SAFETY: SIGKILL to the one process with this number.
+        unsafe { sys::kill(pid, sys::SIGKILL) };
+    }
 }
 
 /// Where the last autosave stands.
@@ -170,6 +187,10 @@ fn is_idle_call(cmd: &str) -> bool {
                 | "update_pin_get"
                 | "versions_check"
                 | "versions_backup"
+                // They close the career; the next one's clock starts again.
+                | "open_world"
+                | "load"
+                | "play_on"
         )
 }
 
@@ -216,11 +237,9 @@ impl Autosave {
     pub fn cancel(&mut self) {
         let Ok(mut s) = self.shared.lock() else { return };
         if let Phase::Saving { pid, partial, .. } = s.phase.clone() {
+            // The child this game forked.
             #[cfg(unix)]
-            {
-                // SAFETY: SIGKILL to the child this game forked.
-                unsafe { sys::kill(pid, sys::SIGKILL) };
-            }
+            end_process(pid);
             let _ = pid;
             let _ = std::fs::remove_file(partial);
             s.token += 1;
@@ -247,6 +266,11 @@ impl Autosave {
             std::thread::sleep(Duration::from_millis(25));
         }
         t.elapsed()
+    }
+
+    /// Whether something was done that no whole save holds yet.
+    pub fn owed(&self) -> bool {
+        self.activity != self.saved_at || matches!(self.phase(), Phase::Saving { .. } | Phase::Failed { .. })
     }
 
     /// The answer the screens read.
@@ -322,14 +346,12 @@ pub fn tick(g: &mut Game) -> Reply {
 #[cfg(unix)]
 fn start(g: &mut Game, path: &Path) -> Result<(), String> {
     // What goes beside the save is taken at the same moment as the world.
-    let from = g.save_path.clone();
     if let Some(w) = g.world.as_mut() {
         world_log::on_save(w, path);
         tallies::on_save(w, path);
     }
     lane_faces::on_autosave(g, path);
-    notebook::on_autosave(&g.home, from.as_deref(), path);
-    depth_plan::on_autosave(&g.home, from.as_deref(), path);
+    papers::on_autosave(g, path);
 
     let w = g.world.as_ref().ok_or("No world is loaded.")?;
     fork_writer(&g.autosave.shared, path, || crate::files::write_world(w, path))
@@ -469,13 +491,25 @@ mod tests {
         assert_eq!(a.activity, a.saved_at);
     }
 
+    /// A process number nothing has: a test's save that no child writes.
+    const NOBODY: i32 = i32::MAX;
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_number_of_one_process_is_ever_ended() {
+        for whole_groups in [0, -1, -4242, i32::MIN] {
+            assert!(!one_process(whole_groups), "{whole_groups}");
+        }
+        assert!(one_process(4242) && one_process(NOBODY));
+    }
+
     #[test]
     fn days_wait_for_a_running_autosave() {
         let mut a = Autosave::default();
         // Nothing running: no wait.
         assert!(a.finish_first() < Duration::from_millis(20));
         // Running: the wait lasts until the waiter marks it written.
-        a.set(Phase::Saving { pid: -1, since: Instant::now(), partial: PathBuf::new() });
+        a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
         let shared = a.shared.clone();
         let done = std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(200));
@@ -499,7 +533,7 @@ mod tests {
         assert_eq!(a.status()["todo"], "Save by hand.");
         a.set(Phase::failed("It didn't finish.", BY_HAND, true));
         assert_eq!(a.status()["todo"], "Your last autosave is still there. Save by hand.");
-        a.set(Phase::Saving { pid: 1, since: Instant::now(), partial: PathBuf::new() });
+        a.set(Phase::Saving { pid: NOBODY, since: Instant::now(), partial: PathBuf::new() });
         assert_eq!(a.status()["state"], "saving");
     }
 
@@ -515,8 +549,7 @@ mod tests {
         if kill && let Phase::Saving { pid, .. } = a.phase() {
             // The system, not the game: the token stays, so it is told.
             std::thread::sleep(Duration::from_millis(100));
-            // SAFETY: SIGKILL to the child this test forked.
-            unsafe { sys::kill(pid, sys::SIGKILL) };
+            end_process(pid);
         }
         for _ in 0..400 {
             if !matches!(a.phase(), Phase::Saving { .. }) {

@@ -9,8 +9,8 @@
 //! projects, conference media deals after 2026 and realignment by media
 //! money, and the conference moves' own days (1a) and reach (1b).
 
-use super::data;
 use super::{Book, Line, Owner, Project, ProjectKind, Spread, dollars, draw, draw_normal, story};
+use super::{data, schools};
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
@@ -172,14 +172,18 @@ const DEAL_ENDS: [(&str, i32); 9] = [
 /// FBS, 2 FCS, 3 below.
 pub fn tier(w: &World, p: usize, year: i32) -> u8 {
     let prog = &w.programs[p];
-    match prog.division {
+    tier_in(prog.division, &prog.conference, &prog.real_name, year)
+}
+
+/// `tier` for a school by its division, conference and name.
+pub(crate) fn tier_in(division: Division, conference: &str, real_name: &str, year: i32) -> u8 {
+    match division {
         Division::FBS => {
-            let c = prog.conference.as_str();
-            let power = match c {
+            let power = match conference {
                 "SEC" | "Big Ten" | "Big 12" | "ACC" | "Big Eight" | "SWC" => true,
                 "Pac-12" | "Pac-10" => year <= 2023,
                 "Big East" => year <= 2012,
-                _ => prog.real_name == "Notre Dame",
+                _ => real_name == "Notre Dame",
             };
             if power { 0 } else { 1 }
         }
@@ -312,7 +316,7 @@ fn ticket(w: &World, p: usize, year: i32) -> f64 {
         0 => 22.0 + 60.0 * prog.fans * prog.fans,
         // A bigger conference's name sells its schedule: a Group of 5 school's
         // price rises with its conference's stature (`stature`).
-        1 => (14.0 + 20.0 * prog.fans) * (1.0 + STATURE_TICKETS * stature(prog, year)),
+        1 => (5.0 + 24.0 * prog.fans) * (1.0 + STATURE_TICKETS * stature(prog, year)),
         2 => 10.0 + 10.0 * prog.fans,
         _ => match prog.division {
             Division::D2 => 8.0,
@@ -340,12 +344,20 @@ pub fn stature(prog: &crate::world::program::Program, year: i32) -> f64 {
 const STATURE_TOP: f64 = 7.0e6;
 /// A Group of 5 school's licensing and sponsor money from a top conference
 /// name, 2024 dollars, and how much dearer its tickets run (the ratio at
-/// the top; real American and Mountain West schools sell sponsorships and
-/// seats for $6-10M and $9-12M against a Mid-American school's $3M and
-/// $3M: USA Today's NCAA finances and Knight-Newhouse, from memory;
-/// proposed, not confirmed).
-const STATURE_RIGHTS: f64 = 14.0e6;
-const STATURE_TICKETS: f64 = 0.35;
+/// the top). Sized with the other Group of 5 income lines on what those
+/// schools really earn: $13.1M in the lower half by budget and $28.6M in
+/// the upper in fiscal 2023 (the NCAA's 2024 Division I finances report),
+/// a median $1.6M of tickets, $4.2M of gifts and $4.2M from conference,
+/// NCAA, media and bowls in 2024 (Knight-Newhouse). Before 2026-12-24 the
+/// lower half earned $22M in 2024 dollars, half again too much. Proposed,
+/// not confirmed.
+const STATURE_RIGHTS: f64 = 12.0e6;
+const STATURE_TICKETS: f64 = 0.6;
+
+/// A Group of 5 school's NCAA money against the same school's in a power
+/// conference: its league earns few basketball tournament units to share.
+/// Proposed, not confirmed.
+const G5_UNITS: f64 = 0.6;
 
 /// Opens every department's books.
 pub(crate) fn open(w: &mut World) {
@@ -414,10 +426,10 @@ fn football_aid(prog: &crate::world::program::Program, year: i32) -> f64 {
 }
 
 /// A Group of 5 school's gifts against its collective's booster money
-/// (bug 150): its collective raises about $2.2M, real G5 donor
-/// contributions run about $4-8M (Knight-Newhouse, from memory). Proposed,
-/// not confirmed.
-const G5_GIFT_RATIO: f64 = 2.6;
+/// (bug 150): its collective raises about $2.2M, and the median Group of 5
+/// school's donors gave its department $4.2M in 2024 (Knight-Newhouse).
+/// Proposed, not confirmed.
+const G5_GIFT_RATIO: f64 = 2.0;
 
 /// The least a department spends on its other sports and offices a year,
 /// 2024 dollars: what it takes to field the sports its level must sponsor
@@ -439,12 +451,13 @@ fn spend_floor(t: u8, d: Division) -> f64 {
 }
 
 /// What a university gives its athletic department of its own accord, a
-/// year in 2024 dollars, by tier (Group of 5, FCS): the median school's sum
-/// and how far apart schools are (the spread of a log-normal draw). It is
-/// each university's own call (its board, its state's rules, how much it
-/// wants the exposure), so a school's draw holds for the life of the
-/// world. Sized on the NCAA's 2024 Division I finances report so that a
-/// world's departments, in budget order, get what the real ones do from
+/// year in 2024 dollars, by tier (Group of 5, FCS), where the real school's
+/// spending isn't known (`schools::School::given`; ten schools new to the
+/// level): the median school's sum and how far apart schools are (the
+/// spread of a log-normal draw). It is each university's own call (its
+/// board, its state's rules, how much it wants the exposure), so a school's
+/// draw holds for the life of the world. Sized on the NCAA's 2024 Division I
+/// finances report so that a world's departments, in budget order, get what the real ones do from
 /// the university and student fees together (total revenue less generated
 /// revenue, fiscal 2023): the FBS nonautonomy schools $22.6M in their lower
 /// half and $31.0M in their upper half (the FBS expense quartiles 4 and
@@ -452,17 +465,64 @@ fn spend_floor(t: u8, d: Division) -> f64 {
 /// up (logic lane L2; proposed, not confirmed).
 const UNIVERSITY_GIVES: [(f64, f64); 2] = [(17.0e6, 0.5), (15.0e6, 0.6)];
 
-/// What a school's university gives its athletic department a year of its
-/// own accord, in 2024 dollars (`UNIVERSITY_GIVES`). A Power 4 school's
-/// university gives only what covers a gap, and so do those below the
-/// FCS (`open_year`).
-fn university_support(w: &World, p: usize, t: u8) -> f64 {
+/// What a university gives athletics a year of its own accord, 2024
+/// dollars, where the real one's sum isn't known (`UNIVERSITY_GIVES`). A
+/// Power 4 school's university gives only what covers a gap, and so do
+/// those below the FCS (`open_year`).
+fn drawn_support(w: &World, p: usize, t: u8) -> f64 {
     let (mid, spread) = match t {
         1 => UNIVERSITY_GIVES[0],
         2 => UNIVERSITY_GIVES[1],
         _ => return 0.0,
     };
     mid * (spread * draw_normal(w, 0x5C0B, p as u64, 0)).exp()
+}
+
+/// A year at a Division I school costs more in 2024 dollars than in the
+/// 2018-19 prices of its row (`schools::School::cost`).
+const COST_SINCE: f64 = 1.15;
+
+/// The share of a department's scholarships that go to athletes from out of
+/// state: power conference schools recruit the country (proposed, not
+/// confirmed).
+const FROM_AWAY: [f64; 2] = [0.65, 0.5];
+
+/// A department's scholarships in every sport against football's: a power
+/// conference school sponsors more sports. With each school's own cost, the
+/// middle Group of 5 school gives about $8M, 17% of what it spends (the
+/// NCAA's 2024 Division I finances report); proposed, not confirmed.
+const ALL_SPORTS: [f64; 2] = [3.6, 3.2];
+
+/// What one full scholarship costs a school a year, in 2024 dollars: its own
+/// tuition, room and board, in-state and out; a flat figure below Division I
+/// and for the schools with no price on record.
+fn scholarship(prog: &crate::world::program::Program, t: u8) -> f64 {
+    let away = FROM_AWAY[(t > 0) as usize];
+    match schools::of(&prog.real_name).and_then(|s| s.cost) {
+        Some((home, out)) => (home * (1.0 - away) + out * away) * COST_SINCE,
+        None => 48_000.0,
+    }
+}
+
+/// The middle school's mean trip to a conference opponent, miles, by tier
+/// (the real schools' towns in their 2026 conferences).
+const TYPICAL_TRIP: [f64; 4] = [680.0, 650.0, 310.0, 190.0];
+
+/// How a program's travel compares with its tier's middle school, 1 at the
+/// middle: the third or so of its trips that leave the conference cost every
+/// school about the same, the rest go by how far its conference opponents
+/// are (Hawaii flies to every one; a Mid-American school rides a bus).
+fn trips(w: &World, p: usize, t: u8) -> f64 {
+    let here = crate::world::geo::place(w.programs[p].state, &w.programs[p].city);
+    let (sum, n) = (0..w.programs.len())
+        .filter(|&q| q != p && w.programs[q].plays(w.year) && w.programs[q].division == w.programs[p].division)
+        .filter(|&q| w.programs[q].conference == w.programs[p].conference)
+        .map(|q| crate::world::geo::place(w.programs[q].state, &w.programs[q].city))
+        .fold((0.0, 0), |(s, n), there| (s + crate::world::geo::miles_between(here, there), n + 1));
+    if n < 3 {
+        return 1.0;
+    }
+    0.35 + 0.65 * (sum / n as f64) / TYPICAL_TRIP[t.min(3) as usize]
 }
 
 /// The year's budget, set when the money year opens in July.
@@ -500,20 +560,27 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
         _ => 0.9,
     };
     b.l[GIFTS] = (prog.collective.boosters() * ratio * idx.min(1.2)) as f32;
-    b.l[NCAA] = data::ncaa_distribution(prog.division, dept.hoops as f64, year) as f32;
+    let units = if t == 1 { G5_UNITS } else { 1.0 };
+    b.l[NCAA] = (data::ncaa_distribution(prog.division, dept.hoops as f64, year) * units) as f32;
     b.l[LICENSING] = (match t {
         0 => 4.0e6 + 34.0e6 * fans.powf(1.6),
-        1 => 0.5e6 + 2.5e6 * fans + STATURE_RIGHTS * stature(prog, year).powf(1.3),
+        1 => 0.3e6 + 7.0e6 * fans.powi(3) + STATURE_RIGHTS * stature(prog, year).powf(1.7),
         2 => 0.2e6 + 0.8e6 * fans,
         _ => 0.03e6 + 0.1e6 * fans,
     } * idx) as f32;
     b.l[OTHER_SPORTS] = (match t {
         0 => 4.0e6 + 32.0e6 * dept.hoops as f64,
-        1 => 1.0e6 + 6.0e6 * dept.hoops as f64,
+        1 => 0.5e6 + 5.0e6 * dept.hoops as f64,
         2 => 0.4e6 + 2.0e6 * dept.hoops as f64,
         _ => 0.05e6 + 0.3e6 * dept.hoops as f64,
     } * idx) as f32;
-    b.l[STUDENT_FEES] = (prog.enrollment as f64 * dept.fee as f64 * data::hs_index(year)) as f32;
+    // A real school's row counts its fees in what the university gives, so
+    // the fee never brings in more than that (Liberty's 95,000 students,
+    // most of them online, pay no $300 a year for athletics).
+    let fees = prog.enrollment as f64 * dept.fee as f64 * data::hs_index(year);
+    let real = if matches!(t, 1 | 2) { schools::of(&prog.real_name).and_then(|s| s.given) } else { None };
+    let fees = real.map_or(fees, |g| fees.min(g * idx));
+    b.l[STUDENT_FEES] = fees as f32;
     // Money out: football first.
     let (pay, owed) = coach_money(w, p, year);
     b.l[COACHES] = pay as f32;
@@ -545,20 +612,16 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     // 12) come on top of the usual line.
     let raised = 1.0 + crate::world::folk::staffing::recruit_bonus(w, p);
     b.l[RECRUITING] = (earned * recruit_share * push * raised) as f32;
-    b.l[TRAVEL] = (travel * idx) as f32;
-    let coa = 48_000.0 * data::hs_index(year);
-    b.l[SCHOLARSHIPS] = (football_aid(prog, year) * coa * 3.2) as f32;
-    // A school that stayed out of the House settlement shares nothing
-    // (`ncaa::shares_revenue`: the service academies).
-    let opt = match t {
-        _ if !crate::world::ncaa::shares_revenue(prog, year) => 0.0,
-        0 => 0.95,
-        1 => 0.25 + 0.3 * fans,
-        _ => 0.0,
-    };
+    b.l[TRAVEL] = (travel * trips(w, p, t) * idx) as f32;
+    let every_sport = football_aid(prog, year) * ALL_SPORTS[(t > 0) as usize];
+    b.l[SCHOLARSHIPS] = (every_sport * scholarship(prog, t) * data::hs_index(year)) as f32;
+    // What it shares with its athletes, the figure its players are paid from
+    // (`ncaa::department_share`; a school that stayed out of the House
+    // settlement shares nothing).
+    let share = crate::world::ncaa::department_share(prog, year, w.year, earned / idx.max(0.05), &w.changes);
     // The college sports law's retention fund comes on top, once signed.
     let fund = crate::world::sports_act::department_fund(w, prog, year, earned);
-    b.l[REV_SHARE] = (data::share_cap(&w.changes, year) * opt + fund) as f32;
+    b.l[REV_SHARE] = (share + fund) as f32;
     if (2025..=2034).contains(&year) && matches!(prog.division, Division::FBS | Division::FCS) {
         b.l[HOUSE] = match t {
             0 => 2.5e6,
@@ -585,7 +648,7 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     b.l[GUARANTEES_OUT] = 0.0;
     // The other sports and the offices take what is left after football and
     // what the university gives. The university gives its own yearly sum
-    // (`university_support`), and it covers any gap down to the floor every
+    // (`schools::School::given`, or a draw), and it covers any gap down to the floor every
     // department carries (Title IX's women's sports, the NCAA's sport
     // minimums) up to its level's usual share (USA Today's NCAA finances:
     // Power 4 schools take little, most others half or more).
@@ -600,7 +663,7 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
         _ => 0.92,
     };
     let need = (floor - left).max(0.0);
-    let given = university_support(w, p, t) * idx;
+    let given = real.map_or_else(|| drawn_support(w, p, t), |g| g - fees / idx) * idx;
     let support = given.max(need.min(cap * (football + floor)));
     b.l[SUPPORT] = support as f32;
     let other = (left + support).max(floor * 0.8);
@@ -621,6 +684,16 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     d.attendance = 0;
 }
 
+/// Third-party money NIL Go turned down that the school pays instead (the
+/// new NIL scheme, item 11): the donors give it to the department, which
+/// shares it with the players, so both lines grow by it as it is paid.
+pub(crate) fn share_moved(w: &mut World, p: usize, amount: f64) {
+    if let Some(d) = w.finance.college.get_mut(p).filter(|d| d.now.year != 0) {
+        d.now.l[GIFTS] += amount as f32;
+        d.now.l[REV_SHARE] += amount as f32;
+    }
+}
+
 /// The most a program's spending level reads: 1 is a well-off program of
 /// its tier, the richest read above it (realism audit item 9 took away the
 /// tier top); a guard only, no program reaches it (proposed, not confirmed).
@@ -629,8 +702,10 @@ const LEVEL_MAX: f64 = 4.0;
 /// The share of what a department earns that goes to football's support
 /// staff and recruiting lines, by tier (Power, Group of 5, FCS, below):
 /// fitted on a world's books so the median program of each tier spends
-/// what it did under the old tier tops (proposed, not confirmed).
-const SPEND_SHARE: [(f64, f64); 4] = [(0.114, 0.024), (0.106, 0.017), (0.107, 0.023), (0.13, 0.026)];
+/// what it did under the old tier tops; the Group of 5's moved from 0.106
+/// and 0.017 when its income came down to real (2026-12-24), so the lines
+/// stay where they were (proposed, not confirmed).
+const SPEND_SHARE: [(f64, f64); 4] = [(0.114, 0.024), (0.126, 0.020), (0.107, 0.023), (0.13, 0.026)];
 
 /// What a department earns for a year's budget (item 9): the income lines
 /// on the books, less the university's support (it covers a gap, it isn't
@@ -839,6 +914,7 @@ pub(crate) fn money_year(w: &mut World) {
             run_deals(w, year);
         }
     }
+    deals::step_up(w);
     for p in 0..n {
         let prog = &w.programs[p];
         let price = ticket(w, p, year) as f32;

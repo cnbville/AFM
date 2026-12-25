@@ -76,8 +76,16 @@ fn sunset(month: u32) -> f64 {
     [17.3, 17.8, 18.4, 19.6, 20.1, 20.5, 20.4, 19.9, 19.2, 18.5, 17.0, 16.9][(month.clamp(1, 12) - 1) as usize]
 }
 
-/// The venue as the views draw it.
-pub fn venue(w: &World, level: CalLevel, date: Date, home: usize, setup: &ReplaySetup) -> Value {
+/// The venue as the views draw it, with the kickoff's weather and how it
+/// turned during the game (`skies`: from which play on).
+pub fn venue(
+    w: &World,
+    level: CalLevel,
+    date: Date,
+    home: usize,
+    setup: &ReplaySetup,
+    skies: &[afm_engine::game::stats::SkyNote],
+) -> Value {
     let cond = setup.cond;
     let (name, place, seats, shape, roof, surface, track, press_box, scoreboard) = match level {
         CalLevel::Nfl => {
@@ -227,6 +235,13 @@ pub fn venue(w: &World, level: CalLevel, date: Date, home: usize, setup: &Replay
         "wind_along": (cond.wind_along * 100.0).round() / 100.0,
         "rain": cond.rain,
         "snow": cond.snow,
+        "skies": skies.iter().map(|x| json!({
+            "from": x.from,
+            "wind": x.wind.round(),
+            "wind_along": (x.wind_along * 100.0).round() / 100.0,
+            "rain": x.rain,
+            "snow": x.snow,
+        })).collect::<Vec<_>>(),
         "officials": officials,
         "neutral": setup.neutral,
     })

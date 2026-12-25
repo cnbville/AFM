@@ -9,7 +9,8 @@
  *                (drag a man to a day) with the scenes at their hour.
  *
  * It reads `ground_week` and writes `ground_road_set`, `ground_road_clear`,
- * `ground_hand` and `ground_call` (lane G3). Rivals' dotted lines and each
+ * `ground_hand` and `ground_call` (lane G3); a coach calling back is taken
+ * with `takecall` (daystop.js). Rivals' dotted lines and each
  * front's sign-in sheet against its rival come with the race (lane G9); the
  * scenes play in lane G5, so each shows its one line. Every class is gw- so
  * the app's global names never restyle it. */
@@ -109,11 +110,35 @@ screens.groundweek = async () => {
       <div class="gw-two"><button class="st-btn primary" data-act="gwcall" data-who="${esc(oc.who)}">Call him</button><button class="st-btn glass" data-act="gwleave" data-who="${esc(oc.who)}">Leave it to ${esc(coLast)}</button></div>
       ${oc.more ? `<small class="gw-dim">${oc.more} more on your list this week.</small>` : ""}</section>` : "";
 
+  // ---- coaches calling you back ----
+  const back = x.waiting || [];
+  const backBox = back.length ? `<section class="${back.some((c) => c.on) ? "gw-dec" : "gw-pb"}"><div class="gw-lab${back.some((c) => c.on) ? " gold" : ""}">Calling you back</div>${back.map(gwBack).join("")}</section>` : "";
+
   // ---- the week, day by day ----
   const days = gwDays(x);
 
-  return `<div class="pad sl gw">${top}<div class="gw-grid"><div class="gw-col a">${letterBox}${roadBox}${hoursBox}</div><section class="gw-pb gw-boardbox"><div><div class="gw-lab">The board</div><b class="gw-h">${esc(gwHeadline(x))}</b></div>${board}</section><div class="gw-col c">${frontsBox}${callBox}</div></div>${days}</div>`;
+  return `<div class="pad sl gw">${top}<div class="gw-grid"><div class="gw-col a">${letterBox}${roadBox}${hoursBox}</div><section class="gw-pb gw-boardbox"><div><div class="gw-lab">The board</div><b class="gw-h">${esc(gwHeadline(x))}</b></div>${board}</section><div class="gw-col c">${backBox}${frontsBox}${callBox}</div></div>${days}</div>`;
 };
+
+// You ring someone: a head coach who picks up opens as a talk, as his call
+// back does; anyone else, and a message left, is a line.
+async function callHim(who) {
+  try {
+    const r = await api("ground_call", { who });
+    if (r.scene != null) { go("people_scene", { id: r.scene }); return true; }
+    toast(r.said);
+  } catch (e) { toast(e.message); }
+  return false;
+}
+
+// One coach calling you back: on the line now with his button, or when he
+// calls.
+function gwBack(c) {
+  const [kind, id] = c.who.split(":");
+  const when = c.on ? "On the line now" : c.gone ? "You missed him today" : `Calls ${c.day} at ${c.time}`;
+  const note = c.gone ? (c.again ? "He tries once more at his next free hour." : "He won't call again. You can call him.") : c.on ? callMissed(c) : "The day stops for his call.";
+  return `<div class="gw-back"><div><b><a data-go="groundperson" data-kind="${esc(kind)}" data-id="${esc(id)}">${esc(c.name)}</a></b> <span class="gw-chip sm">You: ${esc(c.level)}</span><p class="gw-why">${esc(c.where)} · ${esc(when)}. ${note}</p></div>${c.on ? `<button class="st-btn primary" data-act="takecall" data-id="${c.id}">Take the call</button>` : ""}</div>`;
+}
 
 function gwHeadline(x) {
   const n = x.fronts.length;
@@ -204,8 +229,7 @@ Object.assign(CORE_MORE, {
     refresh(el);
   },
   gwcall: async (el) => {
-    try { const r = await api("ground_call", { who: el.dataset.who }); if (r.said) toast(Array.isArray(r.said) ? r.said.join(" ") : r.said); } catch (e) { toast(e.message); }
-    refresh(el);
+    if (!await callHim(el.dataset.who)) refresh(el);
   },
   gwleave: (el) => { GW.hideCall = el.dataset.who; refresh(el); },
   gwcut: async (el) => {

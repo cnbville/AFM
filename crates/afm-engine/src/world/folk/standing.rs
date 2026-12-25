@@ -17,10 +17,12 @@
 
 use super::Team;
 use super::boss::{self, GoalKind, Pace};
-use super::facts;
+use super::{bar_goals, facts};
 use crate::calendar::{Date, YearDates, day_text};
 use crate::world::World;
 use crate::world::bar::{self, Rung};
+use crate::world::data::Division;
+use crate::world::schedule::field_day;
 use crate::world::scoreboard::{Reading, Scale};
 use crate::world::storylines::team_key;
 
@@ -55,6 +57,7 @@ fn window(w: &World, team: Team, season: i32) -> Option<(Date, Date)> {
 /// The goal as it stands on today's world. On and after the review day the
 /// reading is final: it is what the review judged.
 pub fn of(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {
+    let k = bar_goals::at_level(w, team, k);
     let mut r = read(w, team, k, season);
     // A playoff milestone still being played for stays open past the review
     // (an owner reviews on Black Monday, an AD in the first week of January):
@@ -280,6 +283,20 @@ fn postseason(w: &World, team: Team, season: i32) -> Reading {
     r
 }
 
+/// Where a college below the FBS stands for its division's playoff by the
+/// latest weekly ranking: in the field if it were picked today, at its edge,
+/// and its place in words. None in the FBS and before the first ranking.
+fn field_today(w: &World, team: Team, season: i32) -> Option<(bool, bool, String)> {
+    let Team::College(p) = team else { return None };
+    let poll = crate::world::college::division_poll_of(college_of(w, season)?, w.programs[p].division)?;
+    let name = poll.division.name();
+    let place = match poll.top.iter().position(|&t| t == p) {
+        Some(k) => format!("{} in the {name} ranking", super::persona::review::ordinal(k + 1)),
+        None => format!("outside the {name} top {}", poll.top.len()),
+    };
+    Some((poll.field.contains(&p), poll.edge.contains(&p), place))
+}
+
 /// Your high school state's bracket is out.
 fn hs_field_set(w: &World, h: usize) -> bool {
     let state = w.high_schools[h].state;
@@ -466,7 +483,10 @@ pub fn reached(w: &World, team: Team, season: i32) -> (Vec<Rung>, bool) {
                     .filter(|g| post(g.kind))
                     .any(|g| g.played.as_ref().is_some_and(|x| x.home_won != (g.home == p)));
                 let to_play = mine().any(|g| g.played.is_none());
-                let selected = w.today > on_dates(w, season, |y| y.selection_day);
+                // Below the FBS its division's field is picked weeks before;
+                // the Celebration Bowl's teams wait for selection day.
+                let division = cs.confs.get(p).map_or(w.programs[p].division, |c| c.0);
+                let selected = w.today > on_dates(w, season, |y| field_day(division, y)) && !w.awaiting_pick(p);
                 let over = cs.finished || r.national_title || (selected && !to_play && (!picked || lost_out));
                 (out, over)
             }
@@ -548,6 +568,14 @@ fn reach(w: &World, team: Team, season: i32, x: Rung) -> Reading {
         r.heading = true;
         r.close = true;
         r.now = format!("{wn}-{l} · still in the playoffs");
+    } else if x == Rung::Playoffs
+        && let Some((in_it, edge, place)) = field_today(w, team, season)
+    {
+        // Below the FBS the division's own ranking says who is in.
+        r.heading = in_it;
+        r.close = edge;
+        let word = if in_it { "in the field today" } else { "out of the field today" };
+        r.now = format!("{wn}-{l} · {place}, {word}");
     } else {
         let wins = bar::at(w, team).and_then(|(level, _)| {
             let worth = bar::ahead(w, level, season)[x.index()]?;
@@ -678,31 +706,55 @@ fn clean(w: &World, team: Team, season: i32) -> Reading {
     }
 }
 
-/// The most men ruled out for grades a grades goal allows.
-pub const GRADES_MOST: u32 = 2;
+/// The share of a roster a typical team has ruled out for grades, by level
+/// (`grades_check` on current rules, seed 839, scale 0.05; proposed, not
+/// confirmed). The NFL and other leagues set no grades goal.
+fn grades_typical(w: &World, team: Team) -> f64 {
+    match team {
+        Team::College(p) => match w.programs[p].division {
+            Division::FBS => 0.026,
+            Division::FCS => 0.029,
+            Division::D2 => 0.031,
+            Division::NAIA => 0.049,
+            Division::D3 => 0.040,
+            Division::JUCO => 0.074,
+        },
+        Team::High(_) => 0.014,
+        Team::Nfl(_) | Team::Other(_) => 0.0,
+    }
+}
 
-fn grades(w: &World, team: Team) -> Reading {
-    let n = team
-        .roster(w)
+/// The most men ruled out for grades a grades goal allows: one more than a
+/// typical team of your level and roster size has, so only a team clearly
+/// worse than most misses it.
+pub fn grades_most(w: &World, team: Team) -> u32 {
+    (grades_typical(w, team) * team.roster(w).len() as f64).round() as u32 + 1
+}
+
+/// The men on your roster your boss counts as ruled out for grades. A
+/// transfer sitting out his year sits under the transfer rules, not for
+/// grades (his `academic_sit` only keeps his season of eligibility).
+pub fn ruled_out_for_grades(w: &World, team: Team) -> u32 {
+    team.roster(w)
         .iter()
         .filter(|&&i| {
             let c = &w.people[i].cal;
-            c.academic_sit || c.fall_ineligible || c.hs_grade_out > 0
+            (c.academic_sit && !c.sitting_transfer) || c.fall_ineligible || c.hs_grade_out > 0
         })
-        .count() as u32;
-    let ok = n <= GRADES_MOST;
+        .count() as u32
+}
+
+fn grades(w: &World, team: Team) -> Reading {
+    let n = ruled_out_for_grades(w, team);
+    let most = grades_most(w, team);
+    let ok = n <= most;
     Reading {
         pass: ok,
         heading: ok,
-        close: n == GRADES_MOST || n == GRADES_MOST + 1,
+        close: n == most || n == most + 1,
         started: true,
-        now: format!("{n} ruled out · {GRADES_MOST} at most"),
-        scale: Some(Scale {
-            have: n as f64,
-            mark: GRADES_MOST as f64,
-            top: (n.max(GRADES_MOST) + 2) as f64,
-            low: true,
-        }),
+        now: format!("{n} ruled out · {most} at most"),
+        scale: Some(Scale { have: n as f64, mark: most as f64, top: (n.max(most) + 2) as f64, low: true }),
         ..Reading::default()
     }
 }
@@ -777,7 +829,7 @@ fn measure(w: &World, team: Team, season: i32, u: &super::usage::Usage, ahead: b
     let mut r = match u.what {
         _ if ahead => Reading { now: format!("The {season} season hasn't started"), ..Reading::default() },
         What::Wins if !u.most => wins(w, team, season, u.n.round().max(0.0) as u32),
-        What::Postseason => postseason(w, team, season),
+        What::Postseason => read(w, team, bar_goals::at_level(w, team, GoalKind::Postseason), season),
         What::Title => title(w, team, season),
         _ => {
             let v = super::terms::value(w, super::terms::Who::Team(team), u, season);

@@ -125,6 +125,36 @@
      "act": "end"
     }
    ]
+  },
+  {
+   "text": "Two of our receivers last fall were true freshmen, and they both started.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "young_players",
+     "speaks_to": "c2"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
+    }
+   ]
+  },
+  {
+   "text": "We won nine last year, and most of those kids are from around here.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "record",
+     "speaks_to": "c1|c2|c3"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
+    }
+   ]
   }
  ],
  "exploits": [

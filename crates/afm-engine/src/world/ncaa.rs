@@ -421,6 +421,13 @@ pub fn aid_kept(prog: &Program, season: i32) -> bool {
         || (season >= 2015 && prog.division == Division::FBS && prog.power_conference(season))
 }
 
+/// What a program's offer to a recruit is, by its name: a scholarship where
+/// it gives them, a roster place where it gives none (Division III, the Ivy
+/// League, the service academies: `no_aid_words`).
+pub fn offer_word(prog: &Program, season: i32) -> &'static str {
+    if no_aid_words(prog, season).is_none() { "scholarship" } else { "roster place" }
+}
+
 /// Why a program gives no athletic scholarships in a season, in the staff's
 /// words for the screens, or None where it gives them (`aid`; Division III
 /// gives none at all).
@@ -570,18 +577,48 @@ pub fn revenue_share(prog: &Program, year: i32, earned: f64, rules: &crate::cale
     if !shares_revenue(prog, year) {
         return 0.0;
     }
+    // The sizes below are 2025's dollars. They grow with college money, as
+    // the cap does: held flat, a Group of 5 school's share stood still while
+    // its budget grew by a third in eight years.
+    let index = super::finance::data::college_index;
+    let grown = index(year) / index(HOUSE_START);
     match prog.division {
         Division::FBS if prog.power_four() => FOOTBALL_SHARE * cap,
         Division::FBS if year == HOUSE_START => FOOTBALL_SHARE * 10.0e6 / 3.0,
-        Division::FBS => (G5_SHARE * (earned / G5_AT).powi(3)).clamp(G5_LOW, G5_HIGH),
-        _ => (FCS_SHARE * earned).clamp(0.1e6, 1.0e6),
+        Division::FBS => (G5_SHARE * (earned / G5_AT).powi(3)).clamp(G5_LOW, G5_HIGH) * grown,
+        _ => (FCS_SHARE * earned).clamp(0.1e6, 1.0e6) * grown,
     }
 }
 
-/// A Group of 5 school's football revenue share at $35M earned (item 3),
+/// What a school pays all its athletes in revenue share in money year
+/// `year`, its books' line: football's part (`revenue_share`) over
+/// football's share of the whole (`FOOTBALL_SHARE`). One figure for both,
+/// so the books pay what the players are paid: the pot set for the year
+/// where it is this year's (`w_year`, the world's), without the college
+/// sports law's retention fund, which the books add for every sport
+/// (`sports_act::department_fund`); else the year's rule on what the
+/// department earns. What NIL Go moved in during the year comes on top as
+/// it moves (`nil_bid::moved_in`).
+pub fn department_share(
+    prog: &Program,
+    year: i32,
+    w_year: i32,
+    earned: f64,
+    rules: &crate::calendar::ChangeState,
+) -> f64 {
+    if !shares_revenue(prog, year) {
+        return 0.0;
+    }
+    let c = &prog.collective;
+    let set = if year == w_year { (c.school - c.retention).max(0.0) } else { 0.0 };
+    (if set > 0.0 { set } else { revenue_share(prog, year, earned, rules) }) / FOOTBALL_SHARE
+}
+
+/// A Group of 5 school's football revenue share at $29M earned, about the
+/// middle one's (item 3; $35M before its books' income came down to real),
 /// and how it moves with the money.
 const G5_SHARE: f64 = 1.0e6;
-const G5_AT: f64 = 35.0e6;
+const G5_AT: f64 = 29.0e6;
 const G5_LOW: f64 = 0.3e6;
 const G5_HIGH: f64 = 3.0e6;
 /// An opted-in FCS program's share of what it earns (item 4).
@@ -591,10 +628,13 @@ const FCS_SHARE: f64 = 0.044;
 /// revenue share this money year (item 11): the room under the cap. A
 /// Power 4 school already shares the whole cap (football's 75% and the
 /// other sports' 25%), so it has none; a Group of 5 or opted-in FCS school
-/// sharing far less has the rest of the cap, less what moved already.
+/// sharing far less has the rest of the cap, less what moved already. A
+/// winter's deal pays from next July, when a Power 4 school shares that
+/// year's whole cap too: read against this year's share, the cap's yearly
+/// growth looked like room.
 pub fn share_room(prog: &Program, year: i32, rules: &crate::calendar::ChangeState) -> f64 {
     let Some(cap) = revenue_cap(rules, year) else { return 0.0 };
-    if !shares_revenue(prog, year) {
+    if !shares_revenue(prog, year) || prog.division == Division::FBS && prog.power_four() {
         return 0.0;
     }
     (cap - prog.collective.school / FOOTBALL_SHARE - prog.collective.moved).max(0.0)
@@ -642,6 +682,14 @@ pub fn nil_go_reviews(d: Date, deal: f64, year_total: f64) -> bool {
     } else {
         true
     }
+}
+
+/// The donors' part of a program's NIL money: what its collective has to
+/// spend, without the school's revenue share. The money year's budget holds
+/// both from the February it is set, so this takes the share out before its
+/// first 1 July too.
+pub fn donor_pot(prog: &Program, d: Date) -> f64 {
+    (prog.collective.budget - school_pot(prog, d).max(prog.collective.school)).max(0.0)
 }
 
 /// The school's own revenue share inside a program's NIL money on a day

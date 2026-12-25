@@ -1467,16 +1467,21 @@ fn power_season(w: &World, tier: Tier, state: Option<usize>) -> Arc<PowerSeason>
     kept(&POWER, (world_key(w) ^ (key_day as usize) << 8 ^ st as usize, level as u8, w.tally_open_season()), make)
 }
 
+fn plays_bowls(w: &World, tier: Tier, t: u32) -> bool {
+    tier == Tier::College && TeamRef::College(t as usize).plays_bowls(w)
+}
+
 fn rating_json(r: &Rating) -> Value {
     json!({ "overall": format!("{:+.1}", r.overall()), "off": format!("{:+.1}", r.off), "def": format!("{:+.1}", r.def), "v": r.overall() })
 }
 
-fn odds_json(o: &Odds) -> Value {
+/// `bowls`: its division plays bowls (the FBS), so six wins are a mark.
+fn odds_json(o: &Odds, bowls: bool) -> Value {
     let p = |v: f64| format!("{:.0}%", 100.0 * v);
     json!({
         "wins": format!("{:.1}", o.wins),
         "losses": format!("{:.1}", o.losses),
-        "bowl": p(o.bowl),
+        "bowl": bowls.then(|| p(o.bowl)),
         "league": p(o.league),
         "playoff": p(o.playoff),
         "bye": p(o.bye),
@@ -1533,7 +1538,7 @@ fn team_power(w: &World, tier: Tier, team: usize, year: i32) -> Value {
         "home": format!("{:.1}", ps.fit.home),
         "sigma": format!("{:.1}", ps.sigma),
         "coming": coming,
-        "odds": ps.odds.get(&t).map(odds_json),
+        "odds": ps.odds.get(&t).map(|o| odds_json(o, plays_bowls(w, tier, t))),
     })
 }
 
@@ -1802,7 +1807,7 @@ fn power_table(w: &World, tier: Tier, rows: &[&Sq], year: i32, state: Option<usi
             "record": rec.get(t).map(|x| format!("{}-{}", x.0, x.1)),
             "now": rating_json(r),
             "preseason": ps.preseason.get(t).map(rating_json),
-            "odds": ps.odds.get(t).map(odds_json),
+            "odds": ps.odds.get(t).map(|o| odds_json(o, plays_bowls(w, tier, *t))),
         })).collect::<Vec<_>>(),
     })
 }

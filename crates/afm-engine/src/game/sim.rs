@@ -108,6 +108,14 @@ pub struct Conditions {
     /// 0-1, on a snap: how unused the offense is to this cold (a warm
     /// climate or dome team in a freezing game); grip and throws suffer.
     pub cold_unused: f64,
+    /// 0-1, on a snap: legs still stiff from a lightning delay
+    /// (`flow::STIFF_SNAPS`); they strain more.
+    #[serde(default, skip_serializing_if = "limber")]
+    pub stiff: f64,
+}
+
+fn limber(stiff: &f64) -> bool {
+    *stiff == 0.0
 }
 
 impl Default for Conditions {
@@ -122,6 +130,7 @@ impl Default for Conditions {
             turf: false,
             crowd: 0.6,
             cold_unused: 0.0,
+            stiff: 0.0,
         }
     }
 }
@@ -760,6 +769,10 @@ pub enum FoulKind {
     /// the snapper in any kick formation; 15 yards and an automatic first
     /// down.
     RoughingSnapper,
+    /// A low block the season's rules don't allow (option offense OP1,
+    /// `option::low_block_ok`): 15 yards at every level, marked off as an
+    /// illegal block.
+    BelowWaist,
 }
 
 impl FoulKind {
@@ -790,6 +803,7 @@ impl FoulKind {
             FoulKind::RunningIntoKicker => "running into the kicker",
             FoulKind::RoughingKicker => "roughing the kicker",
             FoulKind::RoughingSnapper => "roughing the snapper",
+            FoulKind::BelowWaist => "illegal block below the waist",
         }
     }
     /// A personal foul: a hit the league office reviews for a fine, and
@@ -1107,6 +1121,8 @@ pub const PLANT_INJURIES: [(InjuryKind, f64); 19] = game_part(2);
 /// A collision's injury chance at a force of 1,700 and a share of 1
 /// (`Sim::injury_check`): the rate trial 9 finding 13 set for tackles alone.
 pub const HIT_RATE: f64 = 0.022;
+/// Seconds between a defender's tries at the carrier.
+pub const TRY_GAP: f64 = 0.7;
 /// Each collision's part in the game's injuries (engine gaps item 1), on
 /// its force. Tackles alone carried every one before, so backs took 35% of
 /// the injuries and offensive linemen 0.2% (real about 8% and 18%,
@@ -1265,6 +1281,9 @@ fn strain_sums() -> [MixSums; 2] {
     *SUMS.get_or_init(|| [mix_sums(&SPRINT_INJURIES), mix_sums(&PLANT_INJURIES)])
 }
 
+/// Legs gone cold in a lightning delay strain half again as often on the
+/// first snap back, fading over the next dozen (proposed, not confirmed).
+const STIFF_STRAIN: f64 = 0.5;
 /// Tired legs strain more than tired men get hurt in a collision (up to
 /// 90% more at the 0.25 energy floor, against 60%), as strains come late
 /// in halves. Proposed, not confirmed.
@@ -1383,6 +1402,12 @@ pub struct Notes {
     /// Laterals thrown on the play (engine gaps item 16).
     #[serde(default)]
     pub laterals: u8,
+    /// Low blocks thrown on the play and the men they put down
+    /// (`option::cut`).
+    #[serde(default)]
+    pub cuts: u8,
+    #[serde(default)]
+    pub cut_down: u8,
     /// Each pass rusher's first contact with a blocker (id, seconds after
     /// the snap): what the Data section reads as his get-off.
     #[serde(default)]
@@ -1879,6 +1904,10 @@ pub struct Sim<'a> {
     pub read_key: Option<usize>,
     pub read_sit: bool,
     pub read_at: f64,
+    /// The triple option or the midline as it runs (`option`).
+    pub opt: Option<super::option::OptionPlay>,
+    /// The low blocks open to this snap's offense (`option::cut`).
+    pub cuts: Option<super::option::Cuts>,
     /// On an RPO: the defender in conflict the quarterback reads
     /// (`scrimmage::rpo_plan`), whom the blocking leaves to the read, and
     /// whether his plan is to fit the run rather than stay under the throw.
@@ -1922,6 +1951,10 @@ pub struct Sim<'a> {
     /// (`Sim::reach_extra`), worked out on first use: they read only his
     /// player, the same all play. None until then.
     pub(crate) reach_memo: [std::cell::Cell<Option<(f64, f64, f64)>>; MAX_AGENTS],
+    /// The way the man with the ball has been running, this tick's first
+    /// (`Sim::sees_way`), and whose it is.
+    pub(crate) ways: [V2; WAYS],
+    pub(crate) ways_of: Option<usize>,
 }
 
 /// A new play's empty tendency memo (`Sim::tend_memo`).
@@ -2179,6 +2212,32 @@ const SHUFFLE_CUT: f64 = 0.005;
 /// Proposed, not confirmed.
 const SQUARE_UP: f64 = 0.7;
 
+/// How long a defender takes to see the runner's cut and go with it, in
+/// seconds (college long runs, 2026-12-24): `REACT` at a 75 in his read
+/// (half Play Recognition, half Pursuit), `REACT_READ` a point under it more
+/// and over it less, never under `REACT_MIN` nor over `REACT_MAX`. A
+/// defender's angle, and the shuffle that keeps him in front of the man, go
+/// to where the runner was heading that long ago (`Sim::sees_way`). A person
+/// needs a fifth to two fifths of a second for it, and the better he reads
+/// the game the less. He used to know the cut on the tick it was made,
+/// whatever his read, so no defender ever took a false step or a bad angle
+/// in the open field: of the college backs' runs that reached 10 yards 35%
+/// went on to 15 (real 50%, cfbfastR 2024) and 2.7% of all runs went 20 or
+/// more (real 3.8%), hardly more than the pros' 2.5% (real 2.3%). The
+/// college starter reads about 61 and the NFL's 83, so the college man goes
+/// with the cut 0.32 s after it and the pro 0.12 s. A kick's cover men are
+/// left out: each has his lane, which the pursuit doesn't keep, so with it
+/// one cut beat the whole unit (punt return touchdowns 2.4 times as often).
+/// Sized with the alley safety's fit (`scrimmage.rs`, `FIT_ALLEY`) on the
+/// FBS teams and NFL clubs of a world in October. Proposed, not confirmed.
+const REACT: f64 = 0.2;
+const REACT_READ: f64 = 0.01;
+const REACT_MIN: f64 = 0.06;
+const REACT_MAX: f64 = 0.5;
+/// How many ticks of the runner's way are kept: the longest reaction, and
+/// one more to read between two.
+const WAYS: usize = 7;
+
 /// The ball carrier's pace, a share of his top speed: one arm on the ball
 /// costs a sprinter 1-2% (Barr et al. 2015, international rugby players
 /// over 40 m). It was 0.95, so linebackers, who run about 2.5% under the
@@ -2354,7 +2413,7 @@ const SPACE_SHUFFLE: (f64, f64) = (3.0, 0.5);
 const SPACE_BEHIND: f64 = 0.5;
 
 /// From 0 at `lo` to 1 at `hi`, flat past either end.
-fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
+pub(super) fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
     clamp((v - lo) / (hi - lo), 0.0, 1.0)
 }
 
@@ -2421,6 +2480,15 @@ const FUMBLE_BS: f64 = 0.025;
 /// (1.13% and 0.75%). Proposed, not confirmed.
 const FRESH_CATCH: f64 = 0.5;
 const FRESH_CATCH_FUMBLE: f64 = 2.6;
+/// Hit that soon after the catch he hasn't turned upfield or got his feet
+/// under him (college long runs, 2026-12-24): he goes down this many times
+/// as readily once wrapped up, and his move to make a tackler miss is this
+/// many points short. He fought and dodged from the first tick like a
+/// runner with a head of steam, so 20% of catches gained nothing after the
+/// catch at either level (real NFL 25%) and too many went 1 to 4 (44%, real
+/// 34%). Proposed, not confirmed.
+const FRESH_CATCH_DOWN: f64 = 2.5;
+const FRESH_CATCH_MOVE: f64 = 20.0;
 
 /// The loose ball (engine gaps item 4), fitted on the NFL's real fumbles
 /// (nflverse 2021-25: the defense recovers 45%, advances 28% of its
@@ -2542,8 +2610,8 @@ pub static TRACE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool:
 /// tackler's block at that moment: free, on a block he isn't winning (w at
 /// 0 or below), and winning it at w up to 0.3, up to 0.6 and past it (read
 /// by `match_check` with `AFM_RUNDIAG`; lane SF3). A play a flag later wipes
-/// out counts too. The play log's blocks can't tell this: a block on record
-/// may have been picked up after the hit.
+/// out counts too. The play log's blocks can't tell this: the man on record
+/// in a block may have been put down in it before he got up for the hit.
 pub static FIRST_TACKLE_BLOCK: [std::sync::atomic::AtomicU64; 5] = [const { std::sync::atomic::AtomicU64::new(0) }; 5];
 
 /// Turns on the tackle debug counts (`FALL_NEAR`, `FIGHT_LEN`); `match_check`
@@ -2966,6 +3034,7 @@ impl<'a> Sim<'a> {
         // Moving players never moves the ball: the carrier is the same
         // before and after.
         let carrier = self.carrier();
+        self.keep_way(carrier);
         if n > MAX_AGENTS {
             for a in self.agents.iter_mut() {
                 step(a, t);
@@ -3186,7 +3255,18 @@ impl<'a> Sim<'a> {
         true
     }
 
+    /// Whether a blocker can still take `d`: on his feet, and not in on the
+    /// tackle already (minor bug 404). A man with his arms round the runner
+    /// is past blocking. Only `engaged` was asked, which a free tackler never
+    /// is, so a blocker went to him on one run in six and left the next man
+    /// coming alone. Whether he is in a block already is the caller's test: a
+    /// double team goes to a man who is.
+    pub fn blockable(&self, d: usize) -> bool {
+        self.agents[d].up(self.t) && !self.fight.contains(&d)
+    }
+
     pub fn engage(&mut self, b: usize, d: usize, pass: bool) {
+        debug_assert!(!self.fight.contains(&d), "a block on a man already making the tackle");
         if self.agents[d].engaged.is_some() {
             // Help on a block already going: a double team.
             let k = self.agents[d].engaged.unwrap();
@@ -4640,6 +4720,37 @@ impl<'a> Sim<'a> {
         }
     }
 
+    /// Keeps the way the man with the ball is running, a tick at a time. A
+    /// man who has just got it is expected to turn upfield, as everybody
+    /// going to him knows he will.
+    fn keep_way(&mut self, carrier: Option<usize>) {
+        if let Some(c) = carrier {
+            if self.ways_of != Some(c) {
+                let pace = self.agents[c].vel.len().max(1.0);
+                self.ways = [v2(self.goal * pace, 0.0); WAYS];
+            }
+            self.ways.rotate_right(1);
+            self.ways[0] = self.agents[c].vel;
+        }
+        self.ways_of = carrier;
+    }
+
+    /// The runner's velocity as defender `i` sees it: his speed now, on the
+    /// way he was heading when the defender last read him (`REACT`).
+    fn sees_way(&self, i: usize, c: usize) -> V2 {
+        let now = self.agents[c].vel;
+        let a = &self.agents[i];
+        if self.ways_of != Some(c) || a.label == "ST" {
+            return now;
+        }
+        let read = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit);
+        let ticks = clamp(REACT - REACT_READ * (read - 75.0), REACT_MIN, REACT_MAX) / DT;
+        let (k, part) = (ticks as usize, ticks.fract());
+        let then = self.ways[k].scale(1.0 - part) + self.ways[k + 1].scale(part);
+        // Standing still he has no way to read.
+        if then.len() <= 0.5 { now } else { then.norm().scale(now.len()) }
+    }
+
     /// Defenders take angles to the ball carrier (topic 2). Smart ones aim
     /// where he is going, the rest chase where he is; lazy ones ease off.
     pub fn pursue(&mut self, i: usize, c: usize) {
@@ -4668,6 +4779,8 @@ impl<'a> Sim<'a> {
             && cap >= 1.0
             && (cv.len() <= 0.5 || dist <= 0.1 || cv.norm().dot((a.pos - cp).scale(1.0 / dist)) > SQUARE_UP)
         {
+            // He mirrors the way he sees the runner going (`REACT`).
+            let cv = self.sees_way(i, c);
             // Breaking down is footwork and feel, not the tackle itself
             // (dynasty item 1: tackling now decides only the finish).
             let feet = 0.5 * a.a(Attr::Agility) + 0.3 * a.a(Attr::Tackling) + 0.2 * a.a(Attr::Pursuit);
@@ -4712,6 +4825,9 @@ impl<'a> Sim<'a> {
         }
         // The intercept point: where he can meet the runner at full speed.
         // Smart pursuers take most of that angle, others aim short of it.
+        // He runs at where the runner was heading when he last read him, so
+        // a cut leaves him on the old angle until he has seen it (`REACT`).
+        let cv = self.sees_way(i, c);
         let rel = cp - a.pos;
         let s = a.vmax.max(1.0);
         let (qa, qb, qc) = (cv.dot(cv) - s * s, 2.0 * rel.dot(cv), rel.dot(rel));
@@ -4785,7 +4901,7 @@ impl<'a> Sim<'a> {
             let d = &self.agents[i];
             // His last try is tested first: every test before a draw is
             // pure, so their order changes nothing.
-            if d.side == c_side || !d.up(t) || self.fight.contains(&i) || t - d.last_try < 0.7 {
+            if d.side == c_side || !d.up(t) || self.fight.contains(&i) || t - d.last_try < TRY_GAP {
                 continue;
             }
             let free_reach = if d.engaged.is_none() && in_space { self.open_reach } else { 1.6 };
@@ -4966,7 +5082,8 @@ impl<'a> Sim<'a> {
         } else {
             0.0
         };
-        let evade = own + was + self.link(c, &[Link::Sudden]) + cut;
+        let fresh = if t - self.caught < FRESH_CATCH { FRESH_CATCH_MOVE } else { 0.0 };
+        let evade = own + was + self.link(c, &[Link::Sudden]) + cut - fresh;
         let tackle = 0.6 * d.a(Attr::Tackling)
             + 0.2 * d.a(Attr::Agility)
             + 0.2 * d.a(Attr::Pursuit)
@@ -5234,6 +5351,9 @@ impl<'a> Sim<'a> {
             hold += d.mass * f.max(0.3);
         }
         hazard /= resist.max(0.4);
+        if t - self.caught < FRESH_CATCH {
+            hazard *= FRESH_CATCH_DOWN;
+        }
         let n = self.fight.len();
         // One man alone may lose his grip: a broken tackle.
         if n == 1 && t - self.fight_since > 0.15 {
@@ -6225,7 +6345,7 @@ impl<'a> Sim<'a> {
     fn hurt_as(&mut self, i: usize, kind: InjuryKind, cause: Cause) {
         let recovery = self.player(i).traits.recovery;
         // Some bodies heal faster (hidden recovery; proposed, not confirmed).
-        let mut weeks = injury_weeks_in(kind, injury_severe_level(self.level), self.rng) * (1.3 - 0.03 * recovery);
+        let mut weeks = injury_weeks_at(kind, self.level, self.rng) * (1.3 - 0.03 * recovery);
         if kind == InjuryKind::Concussion {
             weeks *= self.concussion.length;
         }
@@ -6302,6 +6422,7 @@ impl<'a> Sim<'a> {
     /// his proneness and the strength staff's guard. One draw a man.
     pub fn wear(&mut self) {
         let turf = if self.cond.turf { TURF_NON_CONTACT } else { 1.0 };
+        let stiff = 1.0 + STIFF_STRAIN * self.cond.stiff;
         let [sprint_sums, plant_sums] = strain_sums();
         let (sprint_total, plant_total) = (sprint_sums.total, plant_sums.total);
         let sev = injury_severe_level(self.level);
@@ -6332,7 +6453,7 @@ impl<'a> Sim<'a> {
                 (0.0, 0.0)
             };
             // The strength staff's guard on the strains, as in `guarded_mix`.
-            let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft;
+            let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft * stiff;
             let ps = base * SPRINT_RATE * sprint * sprint_sums.factor(soft, sev);
             let pp = base * PLANT_RATE * plant * plant_sums.factor(soft, sev);
             // The part he is playing hurt on, or came back from, goes again
@@ -6589,10 +6710,9 @@ pub fn complication(kind: InjuryKind, u: f64) -> f64 {
 /// aren't the ones a club leaves there but the ones who had surgery (one
 /// range of 6 to 32 weeks brought two thirds back). A torn ACL or
 /// Achilles, ribs, a bruise and a concussion have none (their own ranges
-/// are the whole of it; a concussion's long tail is its complication). The
-/// NFL only: college and high school injuries were sized on surveillance
-/// that counts every injury that cost a day, and their week-plus spread
-/// reads at real (`injury_severe_level`). Proposed, not confirmed: every
+/// are the whole of it; a concussion's long tail is its complication). In
+/// college and high school the same two grades are a share of the kind's
+/// injuries, not on top of them (`school_severe`). Proposed, not confirmed: every
 /// share and range, set so a world's reserve lists come to real by the week
 /// and by who comes back (`data/real-world/nfl_injured_lists.json`).
 pub const fn severe(k: InjuryKind) -> [(f64, f64, f64); 2] {
@@ -6620,8 +6740,82 @@ pub const fn severe_share(k: InjuryKind) -> f64 {
     partial.0 + surgery.0
 }
 
-/// How much of `severe` a level's games and practices carry: all of it in
-/// the pros, none below (see `severe`).
+/// The share of a kind's injuries that are each serious grade at a college,
+/// and at a high school: a partial tear, and one that needs an operation
+/// and months (their weeks are `severe`'s; the operation is the same).
+/// College and high school injuries were sized on surveillance that counts
+/// every injury that cost a day, the men who had surgery among them
+/// (`injury_severe_level`), so these come out of the kind's injuries and
+/// add none. Without them every shoulder, foot, neck and knee but a torn
+/// ACL ran its mild range, and nobody below the NFL had an operation on
+/// one. Proposed, not confirmed, every share. What they are set on:
+/// - College: the NCAA's knees that aren't an ACL are 72% MCLs, 22%
+///   meniscus tears and 6% PCLs (Loughran et al. 2019), most of the menisci
+///   trimmed and back in weeks, the rest repaired. One Division I team's 10
+///   seasons had 3.1 labral repairs, 3.0 meniscus trims, 2.4 ACLs and 1.5
+///   hip labral repairs a year among 25.4 operations (Mehran et al. 2016).
+///   9.9% of the NCAA's football shoulder injuries were operated on as they
+///   were reported (Gil et al. 2018), and 10.1% of the combine's men had
+///   had a labrum repaired. Fewer than 3% of the NCAA's high ankle sprains
+///   were operated on. About a third of its broken bones were (Cairns et
+///   al. 2018, from the shares over 21 days), a third of all of them hands,
+///   back soon after a plate. 22% of one team's hand injuries were.
+/// - High school: 6.5% of football's injuries need surgery (High School
+///   RIO 2025-26), 6% of shoulders and 16.1% of broken bones; half of the
+///   operations are knees, most of them ACLs (Rechel et al. 2011).
+pub const fn school_severe(k: InjuryKind, high: bool) -> [f64; 2] {
+    let [college, school] = match k {
+        InjuryKind::Knee => [[0.14, 0.08], [0.06, 0.04]],
+        InjuryKind::Shoulder => [[0.08, 0.20], [0.05, 0.06]],
+        InjuryKind::Foot => [[0.08, 0.16], [0.05, 0.06]],
+        InjuryKind::Hip => [[0.08, 0.15], [0.05, 0.03]],
+        InjuryKind::Neck => [[0.05, 0.05], [0.03, 0.02]],
+        InjuryKind::Back => [[0.04, 0.03], [0.03, 0.01]],
+        InjuryKind::HighAnkleSprain => [[0.08, 0.03], [0.05, 0.02]],
+        InjuryKind::AnkleSprain => [[0.02, 0.01], [0.01, 0.005]],
+        InjuryKind::Hand => [[0.08, 0.01], [0.04, 0.005]],
+        InjuryKind::Groin => [[0.04, 0.03], [0.02, 0.01]],
+        InjuryKind::Quad => [[0.04, 0.02], [0.02, 0.005]],
+        InjuryKind::Hamstring | InjuryKind::Calf => [[0.02, 0.01], [0.01, 0.003]],
+        InjuryKind::Fracture => [[0.0, 0.17], [0.0, 0.10]],
+        _ => [[0.0; 2]; 2],
+    };
+    if high { school } else { college }
+}
+
+/// Weeks out for an injury of `kind` at a level: a pro's reported injuries
+/// with the serious grades on top (`injury_weeks_in`), a college or high
+/// school player's with the serious grades among them (`school_severe`).
+pub fn injury_weeks_at(kind: InjuryKind, level: Level, rng: &mut Rng) -> f64 {
+    if level == Level::NFL {
+        return injury_weeks_in(kind, 1.0, rng);
+    }
+    let [partial, surgery] = school_severe(kind, level == Level::HS);
+    let r = rng.next();
+    if r >= partial + surgery {
+        return injury_weeks(kind, rng);
+    }
+    let grades = severe(kind);
+    graded_weeks(kind, if r < partial { grades[0] } else { grades[1] }, rng)
+}
+
+/// Whether an injury this long is one the surgeon sees (words only): a torn
+/// ACL or Achilles, or another kind out past its mild and partial grades
+/// (`severe`).
+pub fn needs_surgery(kind: InjuryKind, weeks: f64) -> bool {
+    matches!(kind, InjuryKind::Acl | InjuryKind::Achilles) || (severe(kind)[1].0 > 0.0 && weeks >= 13.0)
+}
+
+/// A serious grade's weeks, drawn low-heavy with its complication.
+fn graded_weeks(kind: InjuryKind, (_, lo, hi): (f64, f64, f64), rng: &mut Rng) -> f64 {
+    let u = rng.next();
+    (lo + (hi - lo) * u * u) * complication(kind, u)
+}
+
+/// How much of `severe` a level's games and practices carry on top of its
+/// other injuries: all of it in the pros, whose mild grades were sized on
+/// reports that leave these men out; none below, where they are among the
+/// injuries counted (`school_severe`).
 pub fn injury_severe_level(level: Level) -> f64 {
     if level == Level::NFL { 1.0 } else { 0.0 }
 }
@@ -6646,9 +6840,7 @@ pub fn injury_weeks_in(kind: InjuryKind, sev: f64, rng: &mut Rng) -> f64 {
         let grades = severe(kind);
         let r = rng.next() * (1.0 + share);
         if r < share {
-            let (_, lo, hi) = if r < sev * grades[0].0 { grades[0] } else { grades[1] };
-            let u = rng.next();
-            return (lo + (hi - lo) * u * u) * complication(kind, u);
+            return graded_weeks(kind, if r < sev * grades[0].0 { grades[0] } else { grades[1] }, rng);
         }
     }
     injury_weeks(kind, rng)

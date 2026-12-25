@@ -128,19 +128,19 @@ pub fn call_rule(w: &World, id: u32) -> Result<CallLimit, String> {
         return Err("You've called him today. Give him a day.".into());
     }
     let p = &w.people[i];
-    contact::call_rule(&w.dates, w.today, p.class_of, in_high_school(w, i), &calls)
+    contact::call_rule(w.programs[j].division, &w.dates, w.today, p.class_of, in_high_school(w, i), &calls)
 }
 
 /// Whether you may message him today: Ok with what a message is in the era.
 pub fn message_rule(w: &World, id: u32) -> Result<Medium, String> {
-    you(w)?;
+    let j = you(w)?;
     let i = super::person(w, id).ok_or("No such player.")?;
     reachable(w, i)?;
     if yours(w, id, MESSAGE).contains(&w.today) {
         return Err("You've written to him today.".into());
     }
     let p = &w.people[i];
-    contact::message_rule(w.today, p.class_of, in_high_school(w, i))
+    contact::message_rule(w.programs[j].division, w.today, p.class_of, in_high_school(w, i))
 }
 
 fn log(w: &mut World, id: u32, kind: u8) {
@@ -523,17 +523,49 @@ pub(crate) fn family_about(s: &Scene) -> Option<(Point, Group)> {
 // ---------------------------------------------------------------------------
 // AI staffs: the same talks in one step.
 
-/// An AI head coach's sit-down at the end of a recruit's official visit:
-/// his case in one step, a sit-down's points, folded into the school's
-/// case (each group at its best, under the one cap).
-pub(crate) fn ai_official_talk(w: &mut World, i: usize, j: usize, d: Date) {
-    let hc = w.programs[j].head_coach;
-    let seed = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ w.people[i].player.id as u64 ^ 0x0FF1;
-    let back = case::backing(w, i, j);
-    let c = case::one_step(w, i, j, hc, Ear::Decider, back, SIT_DOWN_EXCHANGES, 1.0, seed);
-    case::case_mut(w, i, j).merge(&c);
-    // His word, when his room allows it (promises lane P2).
-    super::ai_promise::recruit(w, i, j, Ear::Decider, seed);
+/// Where an AI head coach sits down with a recruit and whoever decides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SitDown {
+    /// The family's living room, in the contact periods.
+    Home,
+    /// His own office, at the end of an official visit.
+    Official,
+}
+
+/// The day's sit-downs, (recruit, program, where), in order: each head
+/// coach's case in one step, a sit-down's points read by his own recruiting,
+/// folded into the school's case (each group at its best, under the one
+/// cap), then his word, when his room allows it (promises lane P2).
+///
+/// What a school can back up reads its money against every rival's, so a
+/// Friday's visits read nearly every college roster. Every case and room is
+/// read before any is booked, on all cores and one read of the schools
+/// (`recruiting::PaidScope`): a booking writes the recruit's own cases and
+/// the promise book, which none of those reads looks at.
+pub(crate) fn sit_downs(w: &mut World, talks: &[(usize, usize, SitDown)], d: Date) {
+    if talks.is_empty() {
+        return;
+    }
+    let read = |w: &World, &(i, j, at): &(usize, usize, SitDown)| {
+        let salt = if at == SitDown::Official { 0x0FF1 } else { 0 };
+        let id = w.people[i].player.id as u64;
+        let seed = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ id ^ salt;
+        let back = case::backing(w, i, j);
+        let hc = w.programs[j].head_coach;
+        let c = case::one_step(w, i, j, hc, Ear::Decider, back, SIT_DOWN_EXCHANGES, 1.0, seed);
+        let room = super::ai_promise::may(w, i, j).then(|| crate::world::spot_room::room(w, i, j));
+        (i, j, seed, c, room)
+    };
+    let world: &World = w;
+    let paid = crate::world::recruiting::PaidScope::open(world);
+    let made: Vec<_> = talks.par_iter().map(|t| read(world, t)).collect();
+    drop(paid);
+    for (i, j, seed, c, room) in made {
+        case::case_mut(w, i, j).merge(&c);
+        if let Some(room) = room {
+            super::ai_promise::recruit_in(w, i, j, Ear::Decider, seed, room);
+        }
+    }
 }
 
 /// Each week, every staff's calls to the recruits it offered in the
@@ -559,7 +591,6 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
                 || p.cal.signed.is_some()
                 || p.class_of > sign_year + 1
                 || p.class_of < sign_year
-                || contact::call_rule(&world.dates, d, p.class_of, true, &[]).is_err()
             {
                 Vec::new()
             } else {
@@ -571,6 +602,9 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
                 schools
                     .into_iter()
                     .filter(|&j| Some(j) != mine && j < world.programs.len() && !banned[j])
+                    .filter(|&j| {
+                        contact::call_rule(world.programs[j].division, &world.dates, d, p.class_of, true, &[]).is_ok()
+                    })
                     .filter(|&j| {
                         key_uniform(world.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ 0xCA11, id)
                             < AI_CALL_WEEK

@@ -547,6 +547,9 @@ pub fn said(w: &World, i: usize, team: Team, exit: Exit) -> String {
         Exit::Graduated => format!("{name} has moved on from {here}."),
         Exit::Walked => format!("{name} left {here} as a free agent."),
         Exit::Away => format!("{name} has stepped away from football for now."),
+        Exit::Retired if let Some(e) = crate::world::career_end::ended(w, w.people[i].player.id) => {
+            format!("An injury ended {name}'s career: {}.", e.why())
+        }
         Exit::Retired if matches!(team, Team::College(_) | Team::High(_)) => format!("{name} has given up football."),
         Exit::Retired => format!("{name} has retired."),
         Exit::Gone => match now {
@@ -610,6 +613,7 @@ fn yours(w: &mut World, id: u32) {
     f.mine.unseen.retain(|x| x.0 != id);
     f.rules.council.retain(|&x| x != id);
     f.told.remove(&id);
+    f.moves_agreed.retain(|x| x.0 != id);
     f.live.persona.ready.retain(|r| r.player != id);
     if let Some(t) = f.takeover.as_mut() {
         t.risks.retain(|x| x.0 != id);

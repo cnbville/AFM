@@ -15,7 +15,7 @@ Object.assign(I, {
 Object.assign(CRUMBS, { school: "School office", squads: "Varsity and JV", area: "School and feeders", market: "Job market" });
 
 // Where each of the seat's screens leads (screens topic 17).
-GOTO.school = () => [["Varsity and JV", "squads"], ["School and feeders", "area"], ["Finances", "money"], ["Staff", "staff"], ["Schedule", "schedule"], ["Cases", "compliance_case"]];
+GOTO.school = () => [["Varsity and JV", "squads"], ["School and feeders", "area"], ["Finances", "money"], ["Staff", "staff"], ["Schedule", "schedule"], ["Compliance", "compliance"], ["Cases", "compliance_case"]];
 GOTO.squads = () => [["Depth chart", "depth"], ["Squad", "roster"], ["Schedule", "schedule"], ["School office", "school"]];
 GOTO.area = () => [["School office", "school"], ["Recruiting", "recruiting"], ["Standings", "standings"], ["Team page", "team"]];
 GOTO.market = () => [["Pick your next job", "jobpick"], ["Your profile", "you"], ["Inbox", "inbox"], ["News", "news"]];
@@ -271,11 +271,11 @@ function roadsPanel(r) {
   if (!r) return "";
   const btn = (road, t, more = "") => `<button class="st-btn small glass" data-fs="road" data-road="${road}"${more}>${esc(t)}</button>`;
   if (r.on === "retired") {
-    return `<div class="panel warm"><h2>You're retired <small>${r.since ? `since ${esc(r.since)}` : ""}</small></h2><p class="sub">No one calls you about jobs. You can come back any day.</p><div class="st-actions">${btn("look", "Come back to coaching")}</div></div>`;
+    return `<div class="panel warm"><h2>You're retired <small>${r.since ? `since ${esc(r.since)}` : ""}</small></h2><p class="sub">No one calls you about jobs. You can come back any day.</p>${r.exit ? `<p class="sub">${esc(r.exit)}</p>` : ""}<div class="st-actions">${btn("look", "Come back to coaching")}</div></div>`;
   }
   const row = (on, name, text, act) => `<div class="item"><span class="when">${on ? '<span class="st-pill good">Now</span>' : ""}</span><span><b>${esc(name)}</b><br><small class="sub">${text}</small></span>${act}</div>`;
   const posts = r.posts.map((p) => `<div class="item"><span class="when">${mark(p.team, 22)}</span><span>${teamLink(p.team)} <span class="sub">· ${esc(p.line)} · ${esc(p.room)} · ${money(p.pay)} a year</span><br><small class="sub">${esc(p.why)}</small></span>${btn("analyst", "Take the post", ` data-program="${p.team.ref.id}"`)}</div>`).join("");
-  return `<div class="fs-row"><div class="panel"><h2>Until the next job <small>what you do while you're out</small></h2><div class="items fs-roads">
+  return `<div class="fs-row"><div class="panel"><h2>Until the next job <small>what you do while you're out</small></h2>${r.exit ? `<p class="sub">${esc(r.exit)}</p>` : ""}<div class="items fs-roads">
       ${row(r.on === "look", "Wait for the next job", "Searches call you about the jobs you'd take. Your name fades a little each year out of football.", r.on === "look" ? "" : btn("look", "Take calls again"))}
       ${row(r.on === "tv", r.tv || "Television or radio", r.tv ? (r.tv === "On national television" ? "People see you every week, so your name doesn't fade. Searches still call you." : r.tv === "On a conference network" ? "Fans of the league see you every week, so your name fades half as fast. Searches still call you." : "The local broadcast. Your name still fades, but you stay around the game. Searches still call you.") : "No station calls yet: it takes a name from coaching above high school.", r.on === "tv" || !r.tv ? "" : btn("tv", "Go on the air"))}
       ${row(r.on === "year", "A year out", `Rest and time at home. No one calls you about jobs until ${esc(r.back)}.`, r.on === "year" ? "" : btn("year", "Take the year"))}

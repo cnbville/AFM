@@ -26,7 +26,8 @@ HAND = [
     ["FBS", "ACC", 2020, 2020, 10, "", "https://theacc.com/news/2020/7/29/general-acc-announces-plans-for-fall-2020-sports-competition.aspx"],
     ["FBS", "ACC", 2026, 2026, 9, "Boston College; Clemson; Florida State; Georgia Tech; North Carolina",
      "https://www.espn.com/college-football/story/_/id/47324492 and cfb_schedules 2026"],
-    ["FBS", "ACC", 2027, None, 9, "", "https://www.espn.com/college-football/story/_/id/47324492 (17 members: one a year plays eight)"],
+    ["FBS", "ACC", 2027, 2027, 9, "Clemson", "https://www.foxcarolina.com/2026/09/16/clemson-footballs-2027-conference-opponents-announced/"],
+    ["FBS", "ACC", 2028, None, 9, "", "https://www.espn.com/college-football/story/_/id/47324492 (17 members: one a year plays eight)"],
 ]
 SAME = {
     "ulmonroe": "ulm", "mississippi": "olemiss", "southernmississippi": "southernmiss", "massachusetts": "umass",

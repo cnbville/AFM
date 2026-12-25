@@ -90,6 +90,8 @@
   // ======================================================================
   // The game day screen: the week before your game and its morning.
   // ======================================================================
+  // "12 parts of it go in"
+  const unchecked = (n) => `${n} part${n === 1 ? "" : "s"} of the call sheet ${n === 1 ? "goes" : "go"} in`;
   const TOSS_WORDS = { receive: "Receive", defer: "Defer to the second half", kick: "Kick off", goal: "Take the wind", defense_first: "Defense first", offense_first: "Offense first" };
   const SIT = [["third_down", "3rd down"], ["fourth_down", "4th down"], ["red_zone", "Red zone"], ["goal_line", "Goal line"], ["two_minute", "Two-minute drill"], ["decisions", "Toss, tries, kicks, challenges"]];
 
@@ -114,8 +116,8 @@
     let action = "";
     if (live && !live.over) action = `<button class="st-btn primary" data-go="live">Back to the game · ${esc(live.quarter)} ${esc(live.clock)}</button>`;
     else if (live && live.over) action = `<button class="st-btn primary" data-go="live">The final whistle</button>`;
-    else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" title="Your staff coaches the whole game with your plan and rules; you see the result">Let the staff coach it</button>`;
-    else if (h.today && h.kick) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
+    else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" data-unchecked="${h.unchecked || 0}" title="${h.unchecked ? `Your staff coaches the whole game; ${unchecked(h.unchecked)} as they drew ${h.unchecked === 1 ? "it" : "them"}` : "Your staff coaches the whole game with your plan and rules; you see the result"}">Let the staff coach it</button>`;
+    else if (h.today && h.kick && !h.sits) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
     const wx = h.weather;
     const why = [h.name, ...(h.why || [])].filter(Boolean);
     const hero = `<div class="st-room gd-room"><i></i><i></i><i></i>
@@ -128,6 +130,7 @@
         </div>
         <div class="gd-meta">${why.map((w) => `<span class="st-pill">${esc(w)}</span>`).join("")}<span>${where}</span>
           ${wx ? `<span>${esc(wx.text)}${wx.crowd ? ` · crowd ${wx.crowd}%` : ""}</span>` : `<span class="muted">Weather and the kicking line come on game morning</span>`}</div>
+        ${h.sits ? `<p class="gd-note">You are suspended. ${rich(h.sits.who)} has this game${h.sits.back ? `, and you're back on ${esc(h.sits.back)}` : ""}. ${linkTo("compliance", {}, "See your suspension")}</p>` : ""}
         ${wx ? `<div class="gd-kicking">${wx.kicking.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
         ${action ? `<div class="st-actions">${action}</div>` : h.today ? "" : `<p class="gd-note">The film room and the plan are open all week. Continue stops on the morning of the game.</p>`}
       </div></div>`;
@@ -396,7 +399,9 @@
         case "gd-plan": if (d.v) await gdDo("gameday_plan", { [d.k]: d.v === "yes" ? true : d.v === "no" ? false : "staff" }); break;
         case "gd-kick": await kickoff(); break;
         case "gd-delegate": {
-          if (!(await sure("Hand the whole game to your staff?", "They coach it with your plan, your film study and your game rules. You see the result and the game page.", "Hand it over"))) break;
+          const open = Number(d.unchecked || 0);
+          const plan = open ? ` You haven't checked the whole plan: ${unchecked(open)} as your staff drew ${open === 1 ? "it" : "them"}.` : "";
+          if (!(await sure("Hand the whole game to your staff?", `They coach it with your plan, your film study and your game rules.${plan} You see the result and the game page.`, "Hand it over"))) break;
           // Not cont(): at the kickoff stop Continue opens the live game for you to call.
           showBusy("Your staff coaches the game…");
           try {
@@ -549,9 +554,12 @@
       const p = plays[i];
       const isNew = i >= plays.length - fresh;
       const order = isNew ? i - (plays.length - fresh) : 0;
-      for (const l of logs[p.n + 1] || []) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
+      // A line's number is the play it came after.
+      for (const l of logs[p.n] || []) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
       rows.push(feedRow(p, st, isNew, isNew ? Math.min(order, 12) * 110 : 0));
     }
+    // Before the kickoff: the toss, a held start.
+    if (plays.length <= 60) for (const l of (logs[0] || []).slice().reverse()) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
     return `<ul class="lv-feed">${rows.join("")}</ul>`;
   }
 
@@ -615,11 +623,16 @@
       // Their foul on the touchdown: on the try, or on what comes after it.
       const f = p.td_foul;
       const onTry = f && (LV.onTry == null ? f.staff_try : LV.onTry);
-      const from = (y) => (onTry ? `<small>from the ${y}-yard line</small>` : "");
+      // A flag on the try itself: it is played again, a kick or for two from
+      // the new spot, or the point of a good kick stays.
+      const t = p.try_foul;
+      const from = (y) => (onTry || t ? `<small>from the ${y}-yard line</small>` : "");
       const foul = f ? `<div class="lv-advice">Flag on the touchdown: <b>${esc(f.text)}</b>. ${f.later === "series" ? `Move their overtime series back ${f.yards} yards, or take it on the try, half the distance closer.` : `Take the ${f.yards} yards on the kickoff, or on the try, half the distance closer.`} Your staff would take it on ${f.staff_try ? "the try" : f.later === "series" ? "their series" : "the kickoff"}.</div>
         <div class="lv-row">${stSwitch('aria-label="Where to take the foul"', [[0, f.later === "series" ? "On their series" : "On the kickoff"], [1, "On the try"]], onTry ? 1 : 0, { act: "lv-tdfoul" })}</div>` : "";
-      head = `<div class="lv-ask"><span class="st-label">After the touchdown · ${v.score[mine]}-${v.score[1 - mine]}</span><h2>Kick or go for two?</h2></div>`;
-      body = `${advice}${foul}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>Kick the extra point</b>${from(f && f.kick_from)}${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${from(f && f.two_from)}${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
+      const kept = t && t.good && (t.carry ? `the ${t.carry.yards} yards go on ${t.carry.on === "series" ? "their overtime series" : "the kickoff"}` : "their foul is declined");
+      const flag = !t ? "" : `<div class="lv-advice">${t.good ? `The kick was good, with a flag on them: <b>${esc(t.text)}</b>. Keep the point and ${kept}, or take it off the board and go for two from closer.` : `Flag on ${t.theirs ? "them" : "you"}: <b>${esc(t.text)}</b>. The try is played again, a kick or for two.`}</div>`;
+      head = `<div class="lv-ask"><span class="st-label">${t ? "Flag on the try" : "After the touchdown"} · ${v.score[mine]}-${v.score[1 - mine]}</span><h2>${t && t.good ? "Keep the point or go for two?" : "Kick or go for two?"}</h2></div>`;
+      body = `${advice}${foul}${flag}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>${t && t.good ? "Keep the point" : "Kick the extra point"}</b>${t && t.good ? "" : from((t || f || {}).kick_from)}${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${from((t || f || {}).two_from)}${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
         ${two ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play</small></span></button></div>` : ""}`;
     } else if (p.ask === "defense") {
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your defense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, false))}</small></h2>${p.their_personnel ? `<div class="lv-pers">They sent on <b>${esc(p.their_personnel)}</b> personnel</div>` : ""}</div>`;

@@ -11,6 +11,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::DraftRun;
 use afm_engine::world::World;
 use afm_engine::world::draft_scale::{franchise_chance, worth};
+use afm_engine::world::scouting::med_news;
 
 /// How many drafts the staff runs.
 pub const RUNS: usize = 400;
@@ -61,6 +62,15 @@ pub fn need(w: &World, run: &DraftRun, club: usize, pos: Position) -> f64 {
     run.need_planned(w, club, pos, run.made_at(w, club, pos))
 }
 
+/// [`need`] as a pick in `round` reads it: late in the draft, the places
+/// behind the starters count too (`DraftRun::need_at_pick`).
+fn need_at_pick(w: &World, run: &DraftRun, club: usize, pos: Position, round: u32) -> f64 {
+    if w.nfl.get(club).is_none() {
+        return 0.0;
+    }
+    run.need_at_pick(w, club, pos, round)
+}
+
 /// The positions a club drafts for.
 pub const DRAFT_POS: [Position; 11] = {
     use Position::*;
@@ -79,31 +89,40 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
     let mut left: Vec<(usize, f64)> = run.pool.clone();
     left.sort_by_key(|x| run.public_rank.get(&x.0).copied().unwrap_or(usize::MAX));
     left.truncate(n);
+    // The public's grade on everyone in the class.
+    let public: HashMap<usize, f64> = run.pool.iter().copied().collect();
     let cands: Vec<usize> = left.iter().map(|x| x.0).collect();
-    let grade: Vec<f64> = left.iter().map(|x| x.1).collect();
+    // Less what the news on his medicals costs him with the public.
+    let grade: Vec<f64> = left.iter().map(|x| x.1 - med_news::price(w, w.people[x.0].player.id)).collect();
     let pos: Vec<Position> = cands.iter().map(|&i| w.people[i].player.position).collect();
     // What each slot's club would pay for each candidate over his grade: his
     // position's value there and the club's need, read once.
-    let mut needs: HashMap<(usize, usize), f64> = HashMap::new();
-    let mut need_of =
-        |club: usize, p: Position| *needs.entry((club, p.index())).or_insert_with(|| need(w, run, club, p));
+    let mut needs: HashMap<(usize, usize, u32), f64> = HashMap::new();
+    let mut need_of = |club: usize, p: Position, round: u32| {
+        *needs.entry((club, p.index(), round)).or_insert_with(|| need_at_pick(w, run, club, p, round))
+    };
     // The franchise chance: what a club without a quarterback of its own
     // adds to the best one left while none is taken.
     let mut wants_qb: Vec<Option<(u32, f64)>> = Vec::new();
     let mut extra: Vec<Vec<f64>> = Vec::new();
     for (k, &(club, round)) in run.board.iter().enumerate().take(upto).skip(from) {
-        wants_qb.push((round <= 2 && club != me).then(|| (round, need_of(club, Position::QB))));
+        wants_qb.push((round <= 2 && club != me).then(|| (round, need_of(club, Position::QB, round))));
         extra.push(
             (0..n)
                 .map(|j| {
                     let p = pos[j];
                     if p.is_specialist() {
                         // A kicker or a snapper goes only where he's needed, and late.
-                        if club != me && (round < 4 || need_of(club, p) <= 0.0) {
+                        if club != me && (round < 4 || need_of(club, p, round) <= 0.0) {
                             return -20.0;
                         }
                     }
-                    let nd = if club == me { 0.0 } else { need_of(club, p) };
+                    let mut nd = if club == me { 0.0 } else { need_of(club, p, round) };
+                    if p.is_specialist() {
+                        // As far as he is better than the man they'd sign
+                        // for nothing after the draft.
+                        nd = run.over_free_man(w, p, nd, grade[j], k as u32 + 1, |i| public.get(&i).copied());
+                    }
                     worth(p, grade[j], round, k as u32 + 1, nd, 1.0).total - grade[j]
                 })
                 .collect(),

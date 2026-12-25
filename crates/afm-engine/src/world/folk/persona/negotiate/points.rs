@@ -4,12 +4,13 @@
 //! spot, cut by how much of it his side shows wasn't on him, and kept for
 //! the season so the desk that prices him reads it (`pull`).
 //!
-//! - **His season** is the world's: a pro's last season with games
-//!   (`ProSeason.stats`), your own college player's lines in your games
-//!   kept whole this season (`World::seat_games`).
-//! - **The standard** is his peers' at his spot: every pro at his position
-//!   last season, or every man at his position in your games this season
-//!   (both sides), with enough of the stat's plays (`Stat::min`).
+//! - **His season** is the world's, whoever coached him: a pro's last
+//!   season with games (`ProSeason.stats`), a college player's from the
+//!   season's running book, or his last kept season (`World::stats`) while
+//!   this one is young.
+//! - **The standard** is his peers' at his spot that season: every pro at
+//!   his position, or every man at his position in his division, with
+//!   enough of the stat's plays (`Stat::min`).
 //! - **On him**: what his side reads for context from the same season
 //!   (interceptions against his turnover-worthy throws, a low completion
 //!   share against his expected completions, sacks against the pressure he
@@ -24,8 +25,10 @@ use super::super::memory::Point;
 use crate::game::stats::StatLine;
 use crate::positions::Position;
 use crate::world::World;
+use crate::world::data::Division;
+use crate::world::folk::Team;
 use crate::world::folk::claims::truth::Stated;
-use crate::world::folk::{Team, person};
+use crate::world::records::to_line;
 
 /// One strong true point (one spread under his peers, all on him) takes
 /// this share of the way from his ask to his market.
@@ -256,73 +259,92 @@ pub struct Read {
     pub back: Option<&'static str>,
 }
 
-/// The level his money season is read at, and his line.
+/// The fewest games a season under way needs before a money talk reads it
+/// rather than the one before (as a pro's `ProSeason`).
+const SEASON_GAMES: u32 = 4;
+
+/// The college season a money talk reads about him.
+struct Season {
+    line: StatLine,
+    division: Division,
+    /// The kept season's year, or None for the one under way.
+    kept: Option<i32>,
+    /// How far through a season it is, 0-1.
+    done: f64,
+}
+
+/// His college season from the world's books: this season's once he has
+/// `SEASON_GAMES` games in it, else his last one kept, else whatever he has
+/// of this one. None with no game.
+fn college_season(w: &World, i: usize) -> Option<Season> {
+    let id = w.people[i].player.id;
+    let now = w.college.as_ref().and_then(|c| c.book.get(&id)).filter(|l| l.games > 0);
+    let open = |l: &crate::world::records::BookLine| Season {
+        line: l.line.clone(),
+        division: w.programs[l.program].division,
+        kept: None,
+        done: (l.games as f64 / 12.0).min(1.0),
+    };
+    if let Some(l) = now.filter(|l| l.games >= SEASON_GAMES) {
+        return Some(open(l));
+    }
+    let last = w.stats.by_player.get(&id).and_then(|v| v.last()).map(|&k| &w.stats.seasons[k as usize]);
+    last.map(|r| Season { line: to_line(&r.s.to_array()), division: r.division, kept: Some(r.year.into()), done: 1.0 })
+        .or_else(|| now.map(open))
+}
+
+/// The line his money season is read at.
 fn season_line(w: &World, i: usize) -> Option<StatLine> {
-    let p = &w.people[i];
-    if let Some(c) = p.pro.as_ref() {
-        let s = c.seasons.iter().rev().find(|s| s.games >= 4)?;
-        return Some(s.stats.clone());
+    match w.people[i].pro.as_ref() {
+        Some(c) => c.seasons.iter().rev().find(|s| s.games >= SEASON_GAMES).map(|s| s.stats.clone()),
+        None => college_season(w, i).map(|s| s.line),
     }
-    let mut line = StatLine::default();
-    let id = p.player.id;
-    let mut any = false;
-    for g in season_games(w) {
-        for side in &g.stats.players {
-            if let Some(l) = side.get(&id) {
-                line.add(l);
-                any = true;
-            }
-        }
-    }
-    any.then_some(line)
 }
 
-/// Your college games this season (or last, before this one's first game):
-/// the season of your own college games (sanity check O2,
-/// `World::seat_season_played`).
-fn season_games(w: &World) -> impl Iterator<Item = &crate::world::seat::SeatGame> {
-    let college = crate::calendar::Level::College;
-    let season = w.seat_season_played(college, None);
-    w.seat_games.iter().filter(move |g| g.level == college && w.season_of(g.date) == season)
-}
-
-/// His peers' rates for a stat: every pro at his position last season, or
-/// every man at his position in your college games.
+/// His peers' rates for a stat, low to high: every pro at his position in
+/// his last season, or every man at his position in his division in the
+/// season `college_season` reads. Empty when nobody's season has the stat
+/// at all (a world file from before the book kept it).
 fn peers(w: &World, i: usize, s: &Stat) -> Vec<f64> {
     let p = &w.people[i];
     let pos = p.player.position;
     let mut v = Vec::new();
-    if let Some(year) = p.pro.as_ref().and_then(|c| c.seasons.iter().rev().find(|x| x.games >= 4)).map(|x| x.year) {
+    let mut add = |l: &StatLine, min: f64| {
+        let (_, rate, n) = (s.get)(l);
+        if n >= min {
+            v.push(rate);
+        }
+    };
+    if let Some(year) =
+        p.pro.as_ref().and_then(|c| c.seasons.iter().rev().find(|x| x.games >= SEASON_GAMES)).map(|x| x.year)
+    {
         for q in w.people.iter().filter(|q| q.player.position == pos) {
             if let Some(x) = q.pro.as_ref().and_then(|c| c.seasons.iter().rev().find(|x| x.year == year)) {
-                let (_, rate, n) = (s.get)(&x.stats);
-                if n >= s.min {
-                    v.push(rate);
+                add(&x.stats, s.min);
+            }
+        }
+    } else if let Some(his) = college_season(w, i) {
+        // A college season is a dozen games: half a pro season's plays, pro
+        // rata while it is under way.
+        let min = 0.5 * s.min * his.done;
+        match (his.kept, w.college.as_ref()) {
+            (Some(year), _) => {
+                for r in w.stats.year(year).iter().filter(|r| r.pos == pos && r.division == his.division) {
+                    add(&to_line(&r.s.to_array()), min);
                 }
             }
-        }
-    } else {
-        // Your games: your own men over the season, each opponent over the
-        // game or two he played you.
-        let mut lines: std::collections::HashMap<u32, (StatLine, u32)> = std::collections::HashMap::new();
-        for g in season_games(w) {
-            for side in &g.stats.players {
-                for (id, l) in side {
-                    let e = lines.entry(*id).or_default();
-                    e.0.add(l);
-                    e.1 += 1;
+            (None, Some(c)) => {
+                for l in c.book.values() {
+                    if l.pos == Some(pos) && w.programs[l.program].division == his.division {
+                        add(&l.line, min);
+                    }
                 }
             }
+            (None, None) => {}
         }
-        for (id, (l, games)) in &lines {
-            let at = person(w, *id).is_some_and(|j| w.people[j].player.position == pos);
-            let (_, rate, n) = (s.get)(l);
-            // A college season is a dozen games: half a season's plays,
-            // pro rata for the games he played you.
-            if at && n >= 0.5 * s.min * (*games as f64 / 12.0).min(1.0) {
-                v.push(rate);
-            }
-        }
+    }
+    if v.iter().all(|&x| x == 0.0) {
+        return Vec::new();
     }
     v.sort_by(f64::total_cmp);
     v

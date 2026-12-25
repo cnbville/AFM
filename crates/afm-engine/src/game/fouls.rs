@@ -47,7 +47,7 @@ pub struct Penalty {
 }
 
 /// The season a book is read in: 0 (a game with no season) reads as today.
-fn season(year: i32) -> i32 {
+pub(super) fn season(year: i32) -> i32 {
     if year == 0 { 2026 } else { year }
 }
 
@@ -61,6 +61,8 @@ pub fn penalty(book: Fouls, year: i32, kind: FoulKind, side: usize, crossed: boo
     let p = |yards: f64, first_down: bool| Penalty { yards, first_down, loss_of_down: false };
     match kind {
         K::OffensiveHolding | K::IllegalBlock => p(10.0, false),
+        // Fifteen yards at every level (option offense OP1).
+        K::BelowWaist => p(15.0, false),
         K::IllegalUseOfHands if side == 0 => p(10.0, false),
         // The defense's illegal hands: the NFL's 5 and a first down; in
         // college and high school it is holding's 10 (college's with a
@@ -221,6 +223,8 @@ pub struct Play {
     pub turnover: bool,
     /// A forward pass was thrown past the line.
     pub crossed: bool,
+    /// The play is a try after a touchdown.
+    pub trying: bool,
 }
 
 impl Play {
@@ -280,6 +284,9 @@ pub fn defense(rules: &Rules, f: &Foul, p: &Play) -> Marked {
                 Fouls::Nfl if at < p.goal => at,
                 Fouls::Nfl if p.los > p.goal - 2.0 => half(p.los, p.goal, p.goal),
                 Fouls::Nfl => p.goal - 1.0,
+                // On a try from on or inside the 3, half the distance
+                // wherever it was.
+                Fouls::Ncaa if p.trying && p.los >= p.goal - 3.0 => half(p.los, p.goal, p.goal),
                 // The spot of the foul up to 15 yards from the previous
                 // spot; in the end zone 15 yards or the 2, whichever comes
                 // first, and half the distance from on or inside the 2.
@@ -355,13 +362,13 @@ pub fn offense(rules: &Rules, f: &Foul, p: &Play) -> Marked {
                 Fouls::Ncaa | Fouls::Nfhs => at,
             }
         }
-        K::OffensiveHolding | K::IllegalUseOfHands | K::IllegalBlock => {
+        K::OffensiveHolding | K::IllegalUseOfHands | K::IllegalBlock | K::BelowWaist => {
             if f.at <= 0.0 {
                 return safety(m);
             }
             if f.at < p.los {
                 if book == Fouls::Nfhs && year < 2023 { f.at } else { p.los }
-            } else if p.run_beyond() && (p.run || f.kind == K::IllegalBlock) {
+            } else if p.run_beyond() && (p.run || matches!(f.kind, K::IllegalBlock | K::BelowWaist)) {
                 f.at.min(p.end)
             } else {
                 p.los
@@ -372,6 +379,49 @@ pub fn offense(rules: &Rules, f: &Foul, p: &Play) -> Marked {
     m.from = from;
     m.spot = half(from, pen.yards, 0.0);
     m
+}
+
+/// What the fouls on a try from scrimmage do to it (`try_ruling`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TryRuling {
+    /// The try stands as it ended.
+    Stands,
+    /// No points, and no second try: the offense's foul (by index) cost it
+    /// the down.
+    Off(usize),
+    /// Played again, from where this foul leaves it (by index); None: both
+    /// sides fouled, so from the same spot.
+    Again(Option<usize>),
+}
+
+/// The fouls on a try from scrimmage (real, the same at every level: NFL
+/// rule 11-3-3, NCAA 8-3-3 and 8-3-4, NFHS 8-3), each by its side (0 the
+/// side trying, 1 the defense) and as marked off; `good`: the try scored.
+/// Fouls by both sides: played again. The defense's: a good try stands, a
+/// failed one is played again, whatever the defense did with the ball. The
+/// offense's: a good try comes off and is played again farther back (no
+/// second try after a loss of down); on a failed one it changes nothing.
+/// `goal`-ward is up, so the defense's worst foul is the highest spot and
+/// the offense's the lowest.
+pub fn try_ruling(fouls: &[(usize, Marked)], good: bool) -> TryRuling {
+    let by = |side: usize| fouls.iter().enumerate().filter(move |x| x.1.0 == side).map(|x| (x.0, x.1.1));
+    let (ours, theirs) = (by(0).next().is_some(), by(1).next().is_some());
+    let worst = |side: usize, up: f64| by(side).max_by(|a, b| (up * a.1.spot).total_cmp(&(up * b.1.spot))).map(|x| x.0);
+    match (ours, theirs) {
+        (true, true) => TryRuling::Again(None),
+        (false, true) if !good => TryRuling::Again(worst(1, 1.0)),
+        (true, false) if good => match by(0).find(|x| x.1.loss_of_down || x.1.safety) {
+            Some((k, _)) => TryRuling::Off(k),
+            None => TryRuling::Again(worst(0, -1.0)),
+        },
+        _ => TryRuling::Stands,
+    }
+}
+
+/// A try's spot after a foul (both in yards from the goal line): the
+/// offense's moves it back, the defense's up, half the distance at most.
+pub fn try_spot(from: f64, yards: f64, by_defense: bool) -> f64 {
+    if by_defense { from - yards.min(from / 2.0) } else { from + yards }
 }
 
 /// Where the other team takes over after a missed field goal it didn't

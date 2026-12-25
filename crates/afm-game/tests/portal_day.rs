@@ -203,6 +203,14 @@ fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
     assert_eq!(n("let_go"), 1, "{t}");
     assert!(n("handed") >= 1, "{t}");
     assert!(t["waiting"].as_u64().unwrap() >= 1, "the rest wait for tomorrow: {t}");
+
+    // The next morning the window is still open, and the page says so.
+    let open = world(&g).today;
+    g.world.as_mut().unwrap().today = open.add(1);
+    let b = ok(&mut g, "portal_day_board", json!({}));
+    assert_eq!(b["day"], json!(false));
+    assert_eq!(b["running"]["name"], json!("winter window"), "{b}");
+    assert!(b["next"]["date"].is_string(), "next winter's window: {b}");
     let _ = std::fs::remove_dir_all(dir);
 }
 

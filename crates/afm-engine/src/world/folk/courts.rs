@@ -211,7 +211,7 @@ fn mirror(w: &mut World) {
 
 /// Opens a case for a college or high school player of yours whose trouble
 /// is a police matter (the night's roll, `offfield::Kind::police`).
-pub(crate) fn amateur(w: &mut World, i: usize, what: &str, nth: i32) {
+pub fn amateur(w: &mut World, i: usize, what: &str, nth: i32) {
     let police =
         what.contains("arrest") || what.contains("DUI") || what.contains("theft") || what.contains("drug case");
     if !police {

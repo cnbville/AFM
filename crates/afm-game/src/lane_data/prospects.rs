@@ -540,7 +540,7 @@ fn college_card(w: &World, k: usize) -> Value {
     } else {
         None
     };
-    let ours = w.scouting.board.order.iter().position(|&x| x == id).map(|r| r + 1);
+    let ours = board::yours(w).iter().position(|&x| x == id).map(|r| r + 1);
     json!({
         "kind": "college",
         "seasons": seasons,
@@ -832,7 +832,7 @@ fn college_list(w: &World, pos: Option<Position>) -> Value {
         .flat_map(|&(_, k)| career_now(w, w.people[k].player.id, &now).into_iter().map(|r| (r.program, r.year)))
         .collect();
     let totals = team_totals(w, &keys, &now);
-    let ours: HashMap<u32, usize> = w.scouting.board.order.iter().enumerate().map(|(n, &id)| (id, n + 1)).collect();
+    let ours: HashMap<u32, usize> = board::yours(w).into_iter().enumerate().map(|(n, id)| (id, n + 1)).collect();
     let rows: Vec<Value> = picked
         .iter()
         .map(|&(r, k)| {

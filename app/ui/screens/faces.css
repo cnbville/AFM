@@ -25,7 +25,8 @@
   object-position: 50% 22%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); background: #23262e; }
 .fce-ini { font-size: 10px; font-weight: 800; color: #fff; letter-spacing: .02em; }
 .fce-dz { position: relative; overflow: hidden; }
-.fce-dz img { position: absolute; width: 180%; left: -40%; top: -16%; }
+/* His face from crown to chin: 340 of the drawn head's 480 x 576. */
+.fce-dz img { position: absolute; width: 141%; left: -20.5%; top: -14%; }
 
 /* The crop box. */
 .overlay .box.fce-crop { width: min(720px, calc(100vw - 48px)); }
@@ -37,3 +38,25 @@
 
 /* The import review. */
 .fce-thumb { width: 40px; height: 50px; object-fit: cover; border-radius: 6px; display: block; }
+
+/* A made portrait (screens/portraits.js) has a little more ground over the
+   head than a drawn one, so a list's dot sits lower on it. It opens large
+   from the player page. */
+.fce-made img { top: -21%; }
+.face .fce-open { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: none; cursor: zoom-in; }
+.face .fce-open:focus-visible { outline: 2px solid var(--fg); outline-offset: -3px; }
+.overlay.fce-large .box { width: auto; padding: 14px; }
+.fce-large img { display: block; height: min(76vh, 1120px); max-width: calc(100vw - 76px); aspect-ratio: 4 / 5; object-fit: cover; border-radius: 12px; }
+.fce-large .ask-actions { justify-content: space-between; align-items: center; }
+
+/* The one man a side panel is about. */
+.fce-slot.fce-big { width: 76px; height: 76px; margin: 0 0 8px; }
+.fce-big .fce-dot { width: 76px; height: 76px; font-size: 24px; }
+
+/* Head and shoulders on a card (the trade screen's players): the whole drawn
+   picture, square, sitting on the card's bottom edge. */
+.fce-slot.fce-card { flex: none; align-self: end; width: 48px; height: 56px; margin: 0; }
+.fce-card .fce-dot { width: 100%; height: 100%; border-radius: 0; background: none; box-shadow: none; }
+.fce-card .fce-dz img { width: 100%; left: 0; top: 0; }
+.fce-card .fce-ini { border-radius: 10px; width: 40px; height: 40px; margin: 8px 4px; font-size: 12px; }
+.fce-card img.fce-dot { object-fit: cover; object-position: 50% 15%; border-radius: 8px; }

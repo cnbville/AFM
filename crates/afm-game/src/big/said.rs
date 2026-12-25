@@ -6,6 +6,7 @@
 //! never disagree. Wording is proposed, not confirmed.
 
 use afm_engine::calendar::{Date, Moment, date_text};
+use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
@@ -81,11 +82,17 @@ fn noun(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
+/// What your college offers a recruit: a scholarship, or a roster place where
+/// the school gives none.
+fn offer_word(w: &World) -> &'static str {
+    w.seat_college().map_or("scholarship", |j| fc::offer_word(w, j))
+}
+
 // --- The college desk ------------------------------------------------------------------------
 
 pub fn recruit_offer(w: &World, a: &Value) -> Option<Said> {
     said(
-        format!("Offer {} a scholarship?", name(w, id(a))),
+        format!("Offer {} a {}?", name(w, id(a)), offer_word(w)),
         "The offer goes out today. He and his family hear it, and so do the schools after him.",
         short(w, id(a)).unwrap_or_default(),
         "You can pull it later, but a pulled offer costs you with him and his high school coach.",
@@ -149,6 +156,43 @@ pub fn asking_hand(w: &World, _a: &Value) -> Option<Said> {
     )
 }
 
+/// The new position a `practice_plan` call puts on his plan, when it isn't
+/// there yet: None for the rest of his plan and for keeping him where he is.
+pub fn new_spot(w: &World, a: &Value) -> Option<u8> {
+    let (id, to) = (id(a)?, a.get("moving")?.as_str()?);
+    let to = Position::ALL.iter().position(|p| p.name() == to)?;
+    let now = w.people[folk::person(w, id)?].player.position as usize;
+    let on = w.training.plan_of(id).moving.is_some_and(|m| m.0 as usize == to);
+    (to != now && !on && w.may_plan(id)).then_some(to as u8)
+}
+
+/// A move to a new position on his practice plan that goes back on a
+/// promise you gave him, or changes a plan you told him, and that he never
+/// said yes to: the promises are named (`parts::warn`).
+pub fn plan_move(w: &World, a: &Value) -> Option<Said> {
+    let (man, to) = (id(a)?, new_spot(w, a)?);
+    let word = super::word(w, "practice_plan", a);
+    let plan = talks::spot_plan_against(w, man, to);
+    if word.is_empty() && plan.is_none() {
+        return None;
+    }
+    let who = name(w, Some(man));
+    let cost = match (&plan, word.is_empty()) {
+        (Some(p), _) => format!("You told him the plan was {p}. This changes it, and he counted on it."),
+        (None, false) => "Once he has made the move, he judges your promise by where he plays.".into(),
+        (None, true) => String::new(),
+    };
+    let spot = folk::claims::words::spot(Position::ALL[to as usize]);
+    said(
+        format!("Move {who} to {spot}?"),
+        "He hasn't said yes to it. Ask him in a one-on-one first: if he agrees, the move goes back on nothing.",
+        cost,
+        "You can take the move off his plan until he has made it.",
+        "Move him",
+    )
+    .map(|s| Said { word, ..s })
+}
+
 pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
     let n = ids(a).len();
     if n == 1 {
@@ -169,7 +213,7 @@ pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
         ),
     };
     said(
-        format!("Offer {} a scholarship?", noun(n, "recruit", "recruits")),
+        format!("Offer {} a {}?", noun(n, "recruit", "recruits"), offer_word(w)),
         "Each offer goes out today. The recruits and their families hear it, and so do the schools after them.",
         cost,
         "You can pull them later, but a pulled offer costs you with him and his high school coach.",
@@ -457,7 +501,7 @@ pub fn redshirt_set(w: &World, a: &Value) -> Option<Said> {
     let on = a.get("on").and_then(Value::as_bool).unwrap_or(true);
     let who = name(w, Some(id));
     let r = redshirt::read(w, id).ok();
-    let (games, four) = r.as_ref().map_or((0, false), |r| (r.games, r.four));
+    let (games, free) = r.as_ref().map_or((0, 0), |r| (r.games, r.free));
     let what = if on {
         let played = if games > 0 {
             format!("He has played {}. ", noun(games as usize, "game", "games"))
@@ -466,10 +510,14 @@ pub fn redshirt_set(w: &World, a: &Value) -> Option<Said> {
         };
         format!(
             "{played}{}",
-            if four { "He can play four games in all and keep the year." } else { "Any game now costs him the year." }
+            if free > 0 {
+                format!("He can play {free} games in all and keep the year.")
+            } else {
+                "Any game now costs him the year.".to_string()
+            }
         )
-    } else if four {
-        "Four games or fewer and he still keeps his redshirt year; a fifth costs it.".to_string()
+    } else if free > 0 {
+        format!("{free} games or fewer and he still keeps his redshirt year; one more costs it.")
     } else {
         "His first game costs his redshirt year.".to_string()
     };
@@ -653,7 +701,8 @@ pub fn fo_restructure(w: &World, a: &Value) -> Option<Said> {
 }
 
 /// What releasing him costs today, in words, as the game books it: dead
-/// money this year and next, what it saves, and a hurt player's settlement.
+/// money this year and next, what it saves, a veteran's termination pay, and
+/// a hurt player's settlement.
 fn release_cost(w: &World, a: &Value, june1: bool) -> String {
     let i = pro_index(w, a);
     let cap = i.and_then(|i| crate::lane_frontoffice::nfl::cap_moves(w, i));
@@ -678,6 +727,17 @@ fn release_cost(w: &World, a: &Value, june1: bool) -> String {
             money(s.abs())
         )
     };
+    if f("termination") >= 1.0 {
+        cost += &format!(
+            " {} of that is termination pay: with four seasons in the league, he's owed it once you let him go in season.",
+            money(f("termination"))
+        );
+    } else if f("locks") >= 1.0 && w.today >= w.dates.cutdown.date {
+        cost += &format!(
+            " On your roster for the first game, he'd be owed {} more of his salary if you let him go later.",
+            money(f("locks"))
+        );
+    }
     if let Some((owed, weeks)) = i.and_then(|i| nfl::settlement_due(w, i)).filter(|x| x.0 >= 1.0) {
         cost += &format!(
             " He's hurt: his injury settlement adds {} for {weeks} week{}.",
@@ -723,10 +783,23 @@ fn side(w: &World, a: &Value, players: &str, picks: &str) -> String {
 
 pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
     let other = club(w, num(a, "team"));
+    // The condition on one of your picks, as the trade itself reads it.
+    let cond = crate::lane_frontoffice::nfl::proposal(w, a).ok().and_then(|p| p.conditional).map_or(
+        String::new(),
+        |(pk, c, pid)| {
+            format!(
+                " Your {} round {} pick moves up a round {} ({}).",
+                pk.year,
+                pk.round,
+                c.words(),
+                name(w, Some(pid))
+            )
+        },
+    );
     said(
         format!("Propose this trade to the {other}?"),
         format!(
-            "If they say yes, it's done today: you give {} and get {}.",
+            "If they say yes, it's done today: you give {} and get {}.{cond}",
             side(w, a, "give_players", "give_picks"),
             side(w, a, "get_players", "get_picks")
         ),
@@ -1067,6 +1140,31 @@ fn hs_recommend(w: &World, a: &Value, who: afm_engine::world::hs_assistants::Who
     )
 }
 
+/// A man you suspended indefinitely, back before his court day: the games he
+/// has sat against what the charge usually costs. Nothing to ask when he
+/// can't be taken back today (the command says why).
+pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let r = folk::arrests::can_return(w, id).ok()?;
+    let sat = match r.sat {
+        Some(0) => " No game has come up since you suspended him.".to_string(),
+        Some(n) => format!(" He has sat {}.", noun(n as usize, "game", "games")),
+        None => String::new(),
+    };
+    let back = if r.weighed.is_some() {
+        "His court day still comes to you, and the games he sat count toward that ruling."
+    } else {
+        FINAL
+    };
+    said(
+        format!("Reinstate {}?", name(w, Some(id))),
+        format!("He's back with the team and can play from today.{sat}"),
+        r.weighed.unwrap_or_default(),
+        back,
+        "Reinstate him",
+    )
+}
+
 /// Letting a man on your high school staff go.
 pub fn hs_let_go(w: &World, a: &Value) -> Option<Said> {
     let slot = num(a, "slot")? as u32;
@@ -1249,7 +1347,10 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
 
 /// What ends with your job the day you give it up, then what it costs you.
 fn leaving(w: &World) -> Option<(String, String)> {
-    use afm_engine::world::staff::roads::{self, Moment as When};
+    use afm_engine::world::staff::{
+        deals,
+        roads::{self, Moment as When},
+    };
     let me = market::me(w)?;
     let job = market::your_job(w)?;
     let head = job.role == Role::HeadCoach;
@@ -1269,11 +1370,15 @@ fn leaving(w: &World) -> Option<(String, String)> {
     let mut cost = Vec::new();
     let pay = folk::hiring::pay_now(w, me);
     if pay > 0.0 {
-        let through = afm_engine::world::staff::deals::of(w, me).map(|k| k.through);
+        let through = deals::of(w, me).map(|k| k.through);
         cost.push(match through.filter(|t| *t >= w.year) {
             Some(t) => format!("You give up {} a year through {t}; nobody owes you the rest.", money(pay)),
             None => format!("You give up {} a year.", money(pay)),
         });
+    }
+    // Leaving first doesn't get him out of his deal.
+    if let Some(x) = deals::leaving(w, me) {
+        cost.push(deals::exit_words(w, &x));
     }
     match roads::moment(w, folk::Team::from_employer(job.employer)) {
         When::Offseason => {}
@@ -1804,7 +1909,7 @@ pub fn recruit_promise(w: &World, a: &Value) -> Option<Said> {
         before?;
         return said(
             format!("Take back your money for {who}?"),
-            "He and his family hear it today: your offer is the scholarship alone.",
+            format!("He and his family hear it today: your offer is the {} alone.", offer_word(w)),
             heed,
             "You can promise money again later; he hears every change.",
             "Take it back",
@@ -2024,7 +2129,7 @@ pub fn nil_term(w: &World, a: &Value) -> Option<Said> {
     let year = fc::deals_year(w);
     if years < 2
         || fc::contract_of(w, id).is_some()
-        || (afm_engine::world::eligibility::seasons_left(&w.people[i], w.programs[j].division, year) as u8) < years
+        || (afm_engine::world::eligibility::seasons_open(w, &w.people[i], w.programs[j].division, year) as u8) < years
         || nil_bid::term_taken(nil_bid::guarantee(&w.people[i]), years) < 2
     {
         return None;

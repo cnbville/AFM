@@ -10,6 +10,11 @@
 //! 28), and every year after 2025 unless it has ended; one inside a league
 //! when the league's schedule has it, which is every year too unless the
 //! real league lets it rotate.
+//!
+//! The opponents and sites the real schools have published for 2026 and
+//! later (`future_games.csv`) are played as published: the contracts through
+//! the books (`deals::publish`), the league games through the rotation
+//! (`league_rota::Form::published`). Their dates are the world's own.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -93,6 +98,9 @@ pub struct Played {
     pub indoor: bool,
     /// Minutes of lightning delay (A37).
     pub delay: u32,
+    /// Whether that delay ended the game early or put its rest off a day.
+    #[serde(default)]
+    pub finish: crate::game::stats::Finish,
     /// Moved from its first date by severe weather (A38).
     pub moved: bool,
     /// Never played (a no contest).
@@ -194,14 +202,29 @@ pub fn games_target(d: Division, season: i32) -> u32 {
     }
 }
 
-/// The last regular-season Saturday a division plays, as an index into `cfb_weeks`.
-pub fn last_week(d: Division, y: &YearDates) -> usize {
-    let end = match d {
+/// The Saturday a division's regular season ends. Below the FBS its playoff
+/// field is picked the day after (`clock::afternoon`).
+pub fn regular_end(d: Division, y: &YearDates) -> Date {
+    match d {
         Division::FBS => y.fbs_regular_end,
         Division::FCS => y.fcs_regular_end,
         Division::D2 | Division::NAIA | Division::D3 => y.d2_regular_end,
         Division::JUCO => y.juco_regular_end,
-    };
+    }
+}
+
+/// The day a division picks its playoff field: selection day for the FBS,
+/// below it the Sunday its regular season ends.
+pub fn field_day(d: Division, y: &YearDates) -> Date {
+    match d {
+        Division::FBS => y.selection_day,
+        d => regular_end(d, y).add(1),
+    }
+}
+
+/// The last regular-season Saturday a division plays, as an index into `cfb_weeks`.
+pub fn last_week(d: Division, y: &YearDates) -> usize {
+    let end = regular_end(d, y);
     y.cfb_weeks.iter().rposition(|&w| w <= end).unwrap_or(y.cfb_weeks.len() - 1)
 }
 
@@ -291,6 +314,9 @@ struct Builder<'a> {
     count: Vec<u32>,
     home: Vec<u32>,
     games: Vec<Game>,
+    /// The neutral sites of the games the real schools published this
+    /// season, by pair (the lower id first).
+    sites: HashMap<(usize, usize), Site>,
 }
 
 impl Builder<'_> {
@@ -330,6 +356,9 @@ impl Builder<'_> {
                     indoor: town == "New Orleans",
                 });
             }
+        }
+        if let Some(&site) = self.sites.get(&(a.min(b), a.max(b))) {
+            g.site = Some(site);
         }
         let code = self.w.states[self.w.programs[home].state].code.clone();
         g.kickoff = kickoff(&code, self.key(home as u64 ^ 0x4B1C, date.0 as u64), rivalry.is_some());
@@ -391,6 +420,14 @@ impl Builder<'_> {
         }
         None
     }
+    /// The week a game under contract goes in: the first in `order` both have
+    /// open. A contract is played, so with none free for both the games in
+    /// the way move to weeks their own sides have open.
+    fn contract_week(&mut self, order: Vec<usize>, home: usize, away: usize, last: usize) -> Option<usize> {
+        let both = |wk: &usize| *wk < self.y.cfb_weeks.len() && self.free(home, *wk) && self.free(away, *wk);
+        let open = order.into_iter().find(both);
+        open.or_else(|| self.make_room(home, away)).or_else(|| self.swap_weeks(home, away, last))
+    }
     /// Moves a game to another week, with a kickoff time of its own there.
     fn redate(&mut self, k: usize, to: usize) {
         let date = self.y.cfb_weeks[to];
@@ -401,13 +438,13 @@ impl Builder<'_> {
         g.date = date;
         g.kickoff = kick;
     }
-    /// A week for a league game when moving one or two games in the way
+    /// A week for a league game or a contract when moving one or two games in the way
     /// doesn't open one: two weeks change places along a chain of games
     /// (its opponent's opponent, and so on), as a league whose members play
     /// nearly every one of its weeks needs (the NSIC). Rivalries keep their
     /// dates.
     fn swap_weeks(&mut self, a: usize, c: usize, last: usize) -> Option<usize> {
-        let from_week = self.first(a);
+        let from_week = self.first(a).max(self.first(c));
         let open = |b: &Self, p: usize| (from_week..=last).filter(|&wk| b.free(p, wk)).collect::<Vec<usize>>();
         for (from, to) in [(a, c), (c, a)] {
             for &x in &open(self, from) {
@@ -450,6 +487,43 @@ impl Builder<'_> {
         }
         None
     }
+    /// An FCS visitor for an FBS school that has none under contract: the
+    /// nearest with a date, one trip to the FBS each and seldom a second.
+    fn buy_fcs(&mut self, i: usize, fcs: &[usize], last: usize) -> bool {
+        let w = self.w;
+        let trips = |j: usize| self.opp[j].iter().filter(|&&q| w.programs[q].division == Division::FBS).count();
+        let mut cands: Vec<(f64, usize)> = fcs
+            .iter()
+            .copied()
+            .filter(|&j| trips(j) < 2 && self.count[j] < MOST_GAMES && !self.opp[i].contains(&j))
+            .map(|j| {
+                let miles = geo::miles(w.programs[i].state, w.programs[j].state);
+                let noise = self.key(i as u64 * 31 + j as u64, self.season as u64);
+                (miles + 900.0 * noise + 2000.0 * trips(j) as f64, j)
+            })
+            .collect();
+        cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+        for (_, j) in cands.into_iter().take(12) {
+            let order = self.week_order(i, j, false, last);
+            if let Some(wk) = order.into_iter().find(|&wk| self.free(i, wk) && self.free(j, wk)) {
+                self.add(i, j, Some(wk), self.y.cfb_weeks[wk], true, false, None);
+                return true;
+            }
+        }
+        false
+    }
+    /// Whether a Power 4 school is short of the playoff's qualifying standard
+    /// so far (`rules::QUALIFYING_GAMES`: league games, Power 4 schools and
+    /// Notre Dame).
+    fn qualifying_short(&self, p: usize) -> bool {
+        let counts = |q: &&usize| super::finance::college::tier(self.w, **q, self.season) == 0;
+        super::deals::qualifying_need(self.w, p, self.season) > 0
+            && (self.opp[p].iter().filter(counts).count() as u32) < crate::calendar::rules::QUALIFYING_GAMES
+    }
+    /// Whether a program has a full season of home games (`deals::home_most`).
+    fn home_full(&self, p: usize) -> bool {
+        self.w.programs[p].division == Division::FBS && self.home[p] >= super::deals::home_most(self.w, p, self.season)
+    }
     /// Who hosts a non-conference game: the bigger program, which buys the
     /// game (realism audit item 19: a Power 4 school doesn't go to a Group
     /// of 5 school's stadium without a return game, and the late fill has
@@ -461,9 +535,12 @@ impl Builder<'_> {
         let (ta, tb) = (tier(self.w, a, self.season), tier(self.w, b, self.season));
         if ta != tb {
             let (big, small) = if ta < tb { (a, b) } else { (b, a) };
-            let full = self.home[big] >= super::deals::home_most(self.w, big, self.season)
-                && self.home[small] < self.home[big];
+            let full = self.home_full(big) && self.home[small] < self.home[big];
             return (big == a) != full;
+        }
+        let full = |p: usize| self.home_full(p);
+        if full(a) != full(b) {
+            return full(b);
         }
         let ahead = |p: usize| 2 * self.home[p] as i32 - self.count[p] as i32;
         if ahead(a) != ahead(b) {
@@ -708,6 +785,12 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
     let np = w.programs.len();
     let nw = y.cfb_weeks.len();
     let seed = w.options.seed as u64 ^ ((season as u64) << 24) ^ 0x5C4E_D01E;
+    let by_name: HashMap<&str, usize> = w.programs.iter().map(|p| (p.real_name.as_str(), p.id)).collect();
+    let sites = super::data::published(season).iter().filter_map(|g| {
+        let (a, c) = (*by_name.get(g.home)?, *by_name.get(g.away)?);
+        let s = &super::deals::SITES[super::deals::site_of(g)? as usize];
+        Some(((a.min(c), a.max(c)), Site { state: geo::state_index(s.state)?, town: s.town, indoor: s.indoor }))
+    });
     let mut b = Builder {
         w,
         y,
@@ -718,8 +801,8 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         count: vec![0; np],
         home: vec![0; np],
         games: Vec::new(),
+        sites: sites.collect(),
     };
-    let by_name: HashMap<&str, usize> = w.programs.iter().map(|p| (p.real_name.as_str(), p.id)).collect();
     // From 2027 a Group of 6 league that keeps its title game plays it on
     // the regular season's last Saturday, so its members finish a week
     // early: each gives up one of its two open weeks (Cain 2026-12-10).
@@ -756,6 +839,9 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
     // --- Rivalries in their slots (A28) ----------------------------------------------
     let mut rivalry_week_taken = vec![false; np];
     let mut flex: Vec<(bool, usize, usize, usize)> = Vec::new();
+    // The ones outside a league whose week is taken (USC meets UCLA that
+    // weekend, not Notre Dame): played on another, once the leagues are in.
+    let mut moved: Vec<(usize, usize, usize)> = Vec::new();
     for (k, r) in RIVALRIES.iter().enumerate() {
         let (Some(&a), Some(&c)) = (by_name.get(r.a), by_name.get(r.b)) else { continue };
         let (pa, pc) = (&w.programs[a], &w.programs[c]);
@@ -786,6 +872,8 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                 if rivalry_week_taken[a] || rivalry_week_taken[c] || !b.free(a, last) || !b.free(c, last) {
                     if same_conf {
                         flex.push((home_first, a, c, k));
+                    } else {
+                        moved.push(if home_first { (a, c, k) } else { (c, a, k) });
                     }
                     continue;
                 }
@@ -802,6 +890,8 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                     b.add(a, c, Some(wk), y.cfb_weeks[wk], home_first, same_conf, Some(k));
                 } else if same_conf {
                     flex.push((home_first, a, c, k));
+                } else {
+                    moved.push(if home_first { (a, c, k) } else { (c, a, k) });
                 }
             }
         }
@@ -833,6 +923,15 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
     // runs past its games (a school that changed conferences since signing
     // plays its new league's schedule and drops what doesn't fit).
     let room = |b: &Builder, x: usize| -> bool { b.count[x] < games_target(w.programs[x].division, season) };
+    for (home, away, k) in moved {
+        if b.opp[home].contains(&away) || !room(&b, home) || !room(&b, away) {
+            continue;
+        }
+        let last = last_week(w.programs[home].division, y).min(last_week(w.programs[away].division, y));
+        if let Some(wk) = b.contract_week(b.week_order(home, away, true, last), home, away, last) {
+            b.add(home, away, Some(wk), y.cfb_weeks[wk], true, false, Some(k));
+        }
+    }
     // Non-conference games you booked years ahead (update 2, L10); a
     // neutral-site one is a contract below.
     for (home, away) in super::legacy::college::booked_games(w, season) {
@@ -847,8 +946,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         }
         let last = last_week(w.programs[home].division, y).min(last_week(w.programs[away].division, y));
         let order = b.week_order(home, away, false, last);
-        let wk = order.into_iter().find(|&wk| b.free(home, wk) && b.free(away, wk)).or_else(|| b.make_room(home, away));
-        if let Some(wk) = wk {
+        if let Some(wk) = b.contract_week(order, home, away, last) {
             b.add(home, away, Some(wk), y.cfb_weeks[wk], true, false, None);
         }
     }
@@ -856,7 +954,7 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
     // ago, played now. A neutral-site kickoff game opens the season; the
     // rest go where both have the date.
     let mut deals: Vec<&super::deals::Deal> = super::deals::for_season(w, season).collect();
-    deals.sort_by_key(|d| (d.kind != super::deals::DealKind::Neutral, d.home, d.away));
+    deals.sort_by_key(|d| (d.kind != super::deals::DealKind::Neutral, !d.published, d.home, d.away));
     for d in deals {
         let (home, away) = (d.home, d.away);
         if home >= np || away >= np || b.opp[home].contains(&away) {
@@ -874,14 +972,12 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
             Some(_) => vec![1, 2],
             None => b.week_order(home, away, false, last),
         };
-        // A contract is played: with no week free for both, a league game in
-        // the way moves to a week its own sides have open.
-        let wk = order
-            .into_iter()
-            .find(|&wk| wk < nw && b.free(home, wk) && b.free(away, wk))
-            .or_else(|| b.make_room(home, away));
-        if let Some(wk) = wk {
-            b.add(home, away, Some(wk), y.cfb_weeks[wk], true, false, None);
+        if let Some(wk) = b.contract_week(order, home, away, last) {
+            // A series the rivals took up again after years apart.
+            let rival = |r: &crate::calendar::data::Rivalry| {
+                (r.a == ph.real_name && r.b == pa.real_name) || (r.a == pa.real_name && r.b == ph.real_name)
+            };
+            b.add(home, away, Some(wk), y.cfb_weeks[wk], true, false, RIVALRIES.iter().position(rival));
             if let Some(s) = d.site.and_then(|k| super::deals::SITES.get(k as usize)) {
                 let g = b.games.last_mut().unwrap();
                 g.site = Some(Site { state: geo::state_index(s.state).unwrap_or(0), town: s.town, indoor: s.indoor });
@@ -895,16 +991,11 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         let members: Vec<usize> =
             w.programs.iter().filter(|p| p.division == division && p.fields_games(season)).map(|p| p.id).collect();
         // --- FBS buy games: most FBS teams host one FCS opponent ------------------------
+        let visits = |p: &&super::program::Program| p.division == Division::FCS && p.fields_games(season);
+        let fcs: Vec<usize> = w.programs.iter().filter(visits).map(|p| p.id).collect();
         if division == Division::FBS {
-            let fcs: Vec<usize> = w
-                .programs
-                .iter()
-                .filter(|p| p.division == Division::FCS && p.fields_games(season))
-                .map(|p| p.id)
-                .collect();
             // The FCS schools' league games are already in, so a buy game
             // never pushes one past 12 games (one FBS opponent each, rarely two).
-            let mut bought = vec![0u32; np];
             for &i in &members {
                 let wants = super::deals::hosts_fcs(w, i, season);
                 if b.count[i] >= target || !wants || b.home[i] >= super::deals::home_most(w, i, season) {
@@ -914,36 +1005,21 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                 if b.opp[i].iter().any(|&j| w.programs[j].division == Division::FCS) {
                     continue;
                 }
-                let mut cands: Vec<(f64, usize)> = fcs
-                    .iter()
-                    .copied()
-                    .filter(|&j| bought[j] == 0 && b.count[j] < MOST_GAMES)
-                    .map(|j| {
-                        let miles = geo::miles(w.programs[i].state, w.programs[j].state);
-                        (miles + 900.0 * b.key(i as u64 * 31 + j as u64, season as u64), j)
-                    })
-                    .collect();
-                cands.sort_by(|x, y| x.0.total_cmp(&y.0));
-                for (_, j) in cands.into_iter().take(12) {
-                    let order = b.week_order(i, j, false, last);
-                    if let Some(wk) = order.into_iter().find(|&wk| b.free(i, wk) && b.free(j, wk)) {
-                        let date = y.cfb_weeks[wk];
-                        b.add(i, j, Some(wk), date, true, false, None);
-                        bought[j] += 1;
-                        break;
-                    }
-                }
+                b.buy_fcs(i, &fcs, last);
             }
         }
         // --- Non-conference games, then a last fill ---------------------------------------
         for pass in 0..2 {
             let mut order: Vec<usize> = members.iter().copied().filter(|&i| b.count[i] < target).collect();
             // An independent has the most dates to fill and picks first,
-            // while the others still have theirs.
+            // while the others still have theirs; then the Power 4 schools
+            // short of the qualifying standard, before a smaller school
+            // takes the date they need.
             let alone = |p: usize| !independent(&w.programs[p].conference);
             order.sort_by(|&x, &y| {
                 let key = |p: usize| b.key(p as u64 ^ pass, 11);
-                alone(x).cmp(&alone(y)).then(key(x).total_cmp(&key(y)))
+                let met = |p: usize| !b.qualifying_short(p);
+                alone(x).cmp(&alone(y)).then(met(x).cmp(&met(y))).then(key(x).total_cmp(&key(y)))
             });
             for i in order {
                 while b.count[i] < target {
@@ -967,16 +1043,16 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                             // qualifying standard looks for Power 4 schools
                             // and Notre Dame first.
                             let power = tier(w, i, season) == 0 && tier(w, j, season) == 0;
-                            let need = super::deals::qualifying_need(w, i, season);
-                            let short = need > 0
-                                && (b.opp[i].iter().filter(|&&q| tier(w, q, season) == 0).count() as u32) < need;
+                            let short = b.qualifying_short(i);
                             let far = match (short, tier(w, j, season) == 0) {
                                 (true, true) => -3000.0,
                                 (true, false) => 3000.0,
                                 _ if power && pass == 0 => 1500.0,
                                 _ => 0.0,
                             };
-                            (miles + far + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
+                            // One of the two has to host it.
+                            let full = if b.home_full(i) && b.home_full(j) { 4000.0 } else { 0.0 };
+                            (miles + far + full + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
                         })
                         .collect();
                     cands.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -991,6 +1067,13 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                         break;
                     }
                 }
+            }
+        }
+        // An FBS school no other has a date for hosts an FCS school. With
+        // its home games full it plays one game short rather, never two.
+        if division == Division::FBS {
+            for &i in &members {
+                while b.count[i] + u32::from(b.home_full(i)) < target && b.buy_fcs(i, &fcs, last) {}
             }
         }
     }

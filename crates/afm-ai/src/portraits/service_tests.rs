@@ -116,3 +116,34 @@ fn an_answer_cut_short_or_late_is_unclear_and_nobody_there_is_not() {
     let nobody = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
     assert!(matches!(ask(&format!("http://{nobody}")), Err(Fault::Offline(_))));
 }
+
+/// The one real portrait (about 4.3 cents). Ignored, so CI never runs it.
+/// The game folder must hold one portrait waiting, asked for by the game's
+/// own page, and the worker takes that single step and no other:
+///
+/// `AFM_PORTRAITS_REAL=<game folder> cargo test -p afm-ai real_portrait -- --ignored --nocapture`
+///
+/// A thread machine's proxy puts the key in itself, so the one sent here is
+/// a stand-in. Nothing of it is printed.
+#[test]
+#[ignore = "pays for one real portrait; run alone with AFM_PORTRAITS_REAL set"]
+fn real_portrait() {
+    let Ok(home) = std::env::var("AFM_PORTRAITS_REAL") else {
+        println!("skipped: AFM_PORTRAITS_REAL is empty");
+        return;
+    };
+    assert!(!faking(), "the pretend service is on");
+    let f = Folder::of(std::path::Path::new(&home));
+    let jobs = f.waiting();
+    assert_eq!(jobs.len(), 1, "one portrait may wait here, so only one is paid for");
+    let painter = OpenAi::new(PaintKey::parse(KEY).unwrap()).with_proxy_from_env();
+    let from = std::time::Instant::now();
+    worker::Worker::new(f.clone(), Some(Box::new(painter))).step();
+    let state = worker::State::read(&f);
+    println!("{:.1} s, now {} {}", from.elapsed().as_secs_f64(), state.doing, state.note);
+    let book = Book::read(&f.book()).unwrap();
+    for it in book.items() {
+        println!("{it:?}");
+    }
+    assert!(f.has(&jobs[0].1.pic) && f.waiting().is_empty());
+}

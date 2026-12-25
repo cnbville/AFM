@@ -179,6 +179,14 @@ fn the_key_stays_between_the_app_and_the_worker() {
         assert!(v.contains("\"set\":true") && !v.contains(KEY));
     }
     assert_eq!(keys.0.lock().unwrap().1, 1);
+    // Turned off by somebody who had them on: the Keychain is left alone at
+    // the next start, until the portraits' own card is opened.
+    Folder::of(&h).set(&Settings { on: false, agreed: vec!["5/c1".into()], ..Settings::default() }).unwrap();
+    let mut s = studio(&h, Box::new(keys.clone()));
+    call(&mut s, "portraits_status", json!({})).unwrap();
+    assert_eq!(keys.0.lock().unwrap().1, 1);
+    assert!(call(&mut s, "portraits_status", json!({ "card": true })).unwrap().contains("\"set\":true"));
+    assert_eq!(keys.0.lock().unwrap().1, 2);
     let v = call(&mut s, "portraits_key_clear", json!({})).unwrap();
     assert!(v.contains("\"set\":false"));
     assert_eq!(keys.0.lock().unwrap().0, None);

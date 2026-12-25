@@ -29,6 +29,7 @@ use afm_engine::calendar::infractions::{self as book, Body, Grade};
 use afm_engine::world::World;
 use afm_engine::world::data::Division;
 use afm_engine::world::infractions as inf;
+use afm_engine::world::infractions::store::{Gone, Place};
 use std::fmt::Write;
 
 /// The real targets, read once.
@@ -79,6 +80,8 @@ pub struct Measure {
     /// every case.
     pub acts: usize,
     pub acts_out: usize,
+    /// The acts still held one by one; the rest are counted in `gone`.
+    pub acts_held: usize,
     pub all_cases: usize,
     /// Lane IF2, the acts people choose: by rule, (rule, college, NFL,
     /// high school), in the book's order.
@@ -250,19 +253,7 @@ pub const WHO: [&str; 11] = [
 ];
 
 fn who(p: &inf::Party) -> usize {
-    match p {
-        inf::Party::You => 0,
-        inf::Party::Coach(_) => 1,
-        inf::Party::Aide(..) | inf::Party::Assistant(_) => 2,
-        inf::Party::Player(_) => 3,
-        inf::Party::Family(_) => 4,
-        inf::Party::Donor(_) => 5,
-        inf::Party::Booster(_) => 6,
-        inf::Party::Agent(_) => 7,
-        inf::Party::Collective(_) => 8,
-        inf::Party::Gm(_) => 9,
-        _ => 10,
-    }
+    inf::store::doer(p) as usize
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -320,6 +311,7 @@ pub fn measure(w: &World) -> Measure {
         practice_cases: inf::your_practice_cases(w).count(),
         acts: w.infractions.acts.len(),
         acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
+        acts_held: w.infractions.acts.held(),
         all_cases: w.infractions.cases.len(),
         years: years_of(w),
         schools: schools_of(w),
@@ -367,6 +359,11 @@ fn schools_of(w: &World) -> Vec<SchoolRow> {
             && let Some(k) = row(a.year)
         {
             rows[k].acts += 1;
+        }
+    }
+    for g in w.infractions.gone.iter().filter(|g| g.place == Place::School) {
+        if let Some(k) = row(g.year) {
+            rows[k].acts += g.n as usize;
         }
     }
     for (m, l) in w.infractions.leads.iter().enumerate() {
@@ -501,6 +498,11 @@ fn clubs_of(w: &World) -> Vec<ClubRow> {
     for a in w.infractions.acts.iter().filter(|a| club(a.at)) {
         if let Some(k) = row(a.year) {
             rows[k].acts += 1;
+        }
+    }
+    for g in w.infractions.gone.iter().filter(|g| g.place == Place::Club) {
+        if let Some(k) = row(g.year) {
+            rows[k].acts += g.n as usize;
         }
     }
     for (m, l) in w.infractions.leads.iter().enumerate() {
@@ -651,6 +653,89 @@ fn years_of(w: &World) -> Vec<YearRow> {
     rows
 }
 
+/// The College Sports Commission's world, by calendar year from 2025: the
+/// deals NIL Go refused, what the people around them did, and the cases
+/// (`world::infractions::refused`), beside the real numbers.
+pub fn commission_text(w: &World, r: &serde_json::Value) -> String {
+    use afm_engine::calendar::infractions::RuleId as R;
+    use afm_engine::world::infractions::{Penalty as P, case::Path, case::Stage, refused};
+    use std::collections::BTreeSet;
+    let mut s = String::from(
+        "## The College Sports Commission by year\n\n| year | deals refused | schools around the cap (men, $M) | schools with a donor who pays (men, $M) | to the arbiter (won) | cap cases opened | deal cases opened | closed, nothing proven | warned | to the NCAA | fined | at the arbiter |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n",
+    );
+    for year in 2025..=w.today.year() {
+        let t = w.infractions.refused.years.iter().find(|t| t.year == year).copied().unwrap_or_default();
+        let side = |rule: R| {
+            let v: Vec<_> = w
+                .infractions
+                .acts
+                .iter()
+                .filter(|a| a.rule == rule && a.date.is_some_and(|d| d.year() == year))
+                .filter(|a| rule == R::CapEvasion || matches!(a.by, inf::Party::Donor(_)))
+                .collect();
+            let at: BTreeSet<usize> =
+                v.iter().filter_map(|a| if let inf::Org::Program(j) = a.at { Some(j) } else { None }).collect();
+            format!("{} ({}, {:.1})", at.len(), v.len(), v.iter().map(|a| a.dollars).sum::<f64>() / 1e6)
+        };
+        let mut n = [0usize; 7];
+        for c in w.infractions.cases.iter().filter(|c| c.forum == inf::Forum::Rules(Body::Commission)) {
+            let Some(st) = c.steps.as_ref() else { continue };
+            // A case that proved nothing holds no act any more, so its length
+            // says which it was: the cap ones run eight months or more.
+            let cap = c.acts.iter().any(|&k| w.infractions.acts[k as usize].rule == R::CapEvasion)
+                || c.acts.is_empty() && c.opened.is_some_and(|o| o.days_to(st.next) > 200);
+            if c.opened.is_some_and(|d| d.year() == year) {
+                n[if cap { 0 } else { 1 }] += 1;
+                n[2] += (st.stage == Stage::Closed) as usize;
+                n[6] += (st.path == Some(Path::Arbiter)) as usize;
+            }
+            if c.decided.is_some_and(|d| d.year() == year) {
+                n[3] += c.penalties.iter().any(|p| matches!(p, P::Warning)) as usize;
+                n[4] += c.penalties.iter().any(|p| matches!(p, P::Referral)) as usize;
+                n[5] += c.penalties.iter().any(|p| matches!(p, P::Fine { .. })) as usize;
+            }
+        }
+        let _ = writeln!(
+            s,
+            "| {year} | {} | {} | {} | {} ({}) | {} | {} | {} | {} | {} | {} | {} |",
+            t.refused,
+            side(R::CapEvasion),
+            side(R::UnclearedDeal),
+            t.appeals,
+            t.won,
+            n[0],
+            n[1],
+            n[2],
+            n[3],
+            n[4],
+            n[5],
+            n[6]
+        );
+    }
+    let who = refused::who_would(w);
+    let would: Vec<_> = who.iter().filter(|x| x.share).collect();
+    let _ = writeln!(
+        s,
+        "\nToday, of {} FBS schools at the cap: {} have a head coach who would go around it, {} a donor who would pay a refused deal.",
+        would.len(),
+        would.iter().filter(|x| x.hides).count(),
+        would.iter().filter(|x| x.donor).count()
+    );
+    let a = &r["commission"];
+    let _ = writeln!(
+        s,
+        "Real, July 2025 to October 2026: {} to {} schools under long looks over the cap, none ruled on; letters to about {} over unreported deals, most with no discipline; {} of {} refused at the arbiter, {} of {} rulings for the athletes.\n",
+        f(a, &["cap", "schools_under_long_investigation_low"]),
+        f(a, &["cap", "schools_under_long_investigation_high"]),
+        f(a, &["unreported_deals", "schools_asked"]),
+        f(a, &["arbitration", "asked"]),
+        f(a, &["arbitration", "refused_then"]),
+        f(a, &["arbitration", "for_the_athletes"]),
+        f(a, &["arbitration", "rulings"])
+    );
+    s
+}
+
 /// Lane IF5's rows: the college desks' cases.
 fn desks_of(w: &World) -> Measure {
     use afm_engine::calendar::infractions::Grade;
@@ -747,9 +832,12 @@ fn desks_of(w: &World) -> Measure {
     m
 }
 
-/// Lane IF2's rows: every act in the store by rule, level, who and era.
+/// Lane IF2's rows: every act there has been, the ones let go with them
+/// (`store::Gone`), by rule, level, who and era.
 fn acts_of(w: &World) -> Measure {
     let acts = &w.infractions.acts;
+    let gone =
+        |f: &dyn Fn(&Gone) -> bool| w.infractions.gone.iter().filter(|g| f(g)).map(|g| g.n as usize).sum::<usize>();
     let mut by_rule: Vec<(&'static str, usize, usize, usize)> = Vec::new();
     for r in book::RULES {
         let mut row = (r.name, 0, 0, 0);
@@ -758,6 +846,13 @@ fn acts_of(w: &World) -> Measure {
                 inf::Org::Program(_) => row.1 += 1,
                 inf::Org::Club(_) => row.2 += 1,
                 inf::Org::School(_) => row.3 += 1,
+            }
+        }
+        for g in w.infractions.gone.iter().filter(|g| g.rule == r.id) {
+            match g.place {
+                Place::DivisionOne | Place::College => row.1 += g.n as usize,
+                Place::Club => row.2 += g.n as usize,
+                Place::School => row.3 += g.n as usize,
             }
         }
         if row.1 + row.2 + row.3 > 0 {
@@ -774,14 +869,23 @@ fn acts_of(w: &World) -> Measure {
             by_era[e] += 1;
         }
     }
+    for g in &w.infractions.gone {
+        by_who[g.by as usize] += g.n as usize;
+        if matches!(g.place, Place::DivisionOne | Place::College)
+            && let Some(e) = ERAS.iter().position(|&(_, from, to)| g.year >= from && g.year < to)
+        {
+            by_era[e] += g.n as usize;
+        }
+    }
     let d1 = |a: &inf::Act| matches!(a.at, inf::Org::Program(j) if matches!(w.programs.get(j).map(|p| p.division), Some(Division::FBS | Division::FCS)));
     Measure {
         by_rule,
         by_who,
         by_era,
-        mistakes: acts.iter().filter(|a| !a.willful).count(),
-        willful: acts.iter().filter(|a| a.willful).count(),
-        mistakes_d1: acts.iter().filter(|a| !a.willful && d1(a)).count(),
+        mistakes: acts.iter().filter(|a| !a.willful).count() + gone(&|g| !g.willful),
+        willful: acts.iter().filter(|a| a.willful).count() + gone(&|g| g.willful),
+        mistakes_d1: acts.iter().filter(|a| !a.willful && d1(a)).count()
+            + gone(&|g| !g.willful && g.place == Place::DivisionOne),
         going: acts.iter().filter(|a| a.goes_on).count(),
         passed: w.infractions.passed.iter().map(|&(p, d)| (p.name(), d)).collect(),
         ..leads_of(w)
@@ -810,7 +914,7 @@ fn leads_of(w: &World) -> Measure {
     months.sort_unstable();
     let today = w.today;
     let (mut serious_old, mut serious_out, mut mistakes_old, mut mistakes_out) = (0, 0, 0, 0);
-    for (k, a) in acts.iter().enumerate() {
+    for (k, a) in acts.numbered().map(|(k, a)| (k as usize, a)) {
         if a.by == inf::Party::You || a.date.is_none() {
             continue;
         }
@@ -823,6 +927,14 @@ fn leads_of(w: &World) -> Measure {
         if !a.willful && d.days_to(today) >= 365 {
             mistakes_old += 1;
             mistakes_out += out_in(1) as usize;
+        }
+    }
+    // The ones let go never came out, and are older than either limit.
+    for g in &w.infractions.gone {
+        if !g.willful {
+            mistakes_old += g.n as usize;
+        } else if book::rule(g.rule).weight != book::Weight::Minor {
+            serious_old += g.n as usize;
         }
     }
     Measure {
@@ -1086,7 +1198,11 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     let _ = writeln!(s, "- transfers steered to your high school: {}", m.steered);
     let _ = writeln!(s, "- agents' first words: {} ({} leaked to the league)", m.first_words, m.league_cases);
     let _ = writeln!(s, "- your practice cases: {}", m.practice_cases);
-    let _ = writeln!(s, "- the one store: {} acts ({} came out), {} cases", m.acts, m.acts_out, m.all_cases);
+    let _ = writeln!(
+        s,
+        "- the one store: {} acts ({} came out, {} still held), {} cases",
+        m.acts, m.acts_out, m.acts_held, m.all_cases
+    );
     let _ = writeln!(s, "\n## Acts people chose (lane IF2; hidden until found)");
     let _ = writeln!(
         s,
@@ -1406,7 +1522,7 @@ pub fn write_rows(w: &World, dir: &std::path::Path) -> std::io::Result<()> {
     let mut s = String::from(
         "act,rule,weight,year,date,div,place,by,willful,dollars,head,staff,knowers,out,case,goes_on,covers\n",
     );
-    for (k, a) in w.infractions.acts.iter().enumerate() {
+    for (k, a) in w.infractions.acts.numbered() {
         let by = format!("{:?}", a.by);
         let by = by.split(['(', ' ', '{']).next().unwrap_or("");
         let _ = writeln!(

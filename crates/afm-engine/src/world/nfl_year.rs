@@ -45,6 +45,13 @@ pub(crate) struct NflSeason {
     pub div_wins: Vec<u32>,
     /// Strength in standard deviations and staff quality, read at kickoff.
     pub z: Vec<f64>,
+    /// The same read of today's rosters, taken again each Tuesday of the
+    /// season (`read_now`): who has gone to injured reserve, been traded or
+    /// come back. The front offices' playoff odds read it
+    /// (`pro::bargain::race`); the games and the betting lines keep `z`.
+    /// Empty before the first Tuesday and in a save from before.
+    #[serde(default)]
+    pub now: Vec<f64>,
     pub staff: Vec<f64>,
     pub expect: Vec<f64>,
     pub started: bool,
@@ -1371,7 +1378,6 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
         );
     }
     if d == y.top30_deadline {
-        super::pro::scouts::spring(w);
         post(w, d, Kind::Deadline, Loudness::Small, "NFL: top-30 visits", "Deadline for top-30 visits.");
     }
     if d == y.offseason_new_coach {
@@ -2321,19 +2327,32 @@ fn win_totals(w: &mut World, d: Date) {
     post(w, d, Kind::News, Loudness::Small, "betting (A45)", text);
 }
 
-/// Each club's strength and staff as the season kicks off.
-pub(crate) fn read_strengths(w: &mut World) {
+/// Each club's roster today in standard deviations from the league's mean.
+fn roster_z(w: &World) -> Vec<f64> {
     let n = w.nfl.len();
-    let active = w.nfl_season.as_ref().unwrap().active.clone();
+    let active = &w.nfl_season.as_ref().unwrap().active;
     let strength: Vec<f64> = w.nfl.iter().map(|t| t.strength()).collect();
     let on: Vec<f64> = (0..n).filter(|&t| active[t]).map(|t| strength[t]).collect();
     let m = on.len().max(1) as f64;
     let mean = on.iter().sum::<f64>() / m;
     let sd = (on.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / m).sqrt().max(0.5);
-    let z: Vec<f64> = (0..n).map(|t| if active[t] { (strength[t] - mean) / sd } else { 0.0 }).collect();
+    (0..n).map(|t| if active[t] { (strength[t] - mean) / sd } else { 0.0 }).collect()
+}
+
+/// Each club's roster read again, each Tuesday of the season.
+pub(crate) fn read_now(w: &mut World) {
+    let now = roster_z(w);
+    w.nfl_season.as_mut().unwrap().now = now;
+}
+
+/// Each club's strength and staff as the season kicks off.
+pub(crate) fn read_strengths(w: &mut World) {
+    let n = w.nfl.len();
+    let z = roster_z(w);
     let staff: Vec<f64> = w.nfl.iter().map(|t| (t.coaching - 13.0) / 2.5).collect();
     let s = w.nfl_season.as_mut().unwrap();
     s.z = z;
+    s.now = Vec::new();
     s.staff = staff;
     s.expect = vec![0.0; n];
 }
@@ -2568,6 +2587,11 @@ fn play_day(w: &mut World, d: Date, t: u16) {
         if let Some(g) = game {
             season_mood::played(w, &g, Some(&season_mood::shares(&o.0)));
         }
+    }
+    // Who was on each club's list for it: the playoffs' pay reads the games.
+    for (f, o) in fixtures.iter().zip(&outcomes) {
+        let up = o.as_ref().map_or(Vec::new(), |x| super::pro::playoff_pay::called_up(w, &x.1));
+        super::pro::playoff_pay::listed(w, &[f.home, f.away], &up);
     }
     w.log.nfl_games += todays.len() as u32;
     // The gate at each home stadium, and each game against its line (C8).
@@ -2927,6 +2951,8 @@ fn play_round(w: &mut World, round: u32, d: Date) {
     }
     let year = s.year;
     *w.nfl_season.as_mut().unwrap() = s;
+    let up = game.first().and_then(|g| g.as_ref()).map_or(Vec::new(), |g| super::pro::playoff_pay::called_up(w, &g.1));
+    super::pro::playoff_pay::game(w, 4, [a, b], a_wins, &up);
     // Each club's season against its bar (lane PB1).
     super::bar::book_nfl(w, year);
     w.log.nfl_games += 1;
@@ -3010,6 +3036,8 @@ fn play_round_games(w: &mut World, d: Date, t: u16) {
     }
     let mut s = s.clone();
     let mut results = Vec::new();
+    // Each game over: its round, its clubs and whether the host won.
+    let mut over: Vec<(u32, [usize; 2], bool)> = Vec::new();
     let mut left = Vec::new();
     // Each game as its two rooms take it, and its place in `outcomes`.
     use super::folk::season_mood;
@@ -3086,6 +3114,7 @@ fn play_round_games(w: &mut World, d: Date, t: u16) {
         s.out_round[l] = round;
         s.round_next[c].push(wn);
         results.push((round, wn, l, at));
+        over.push((round, [hi, lo], hi_wins));
     }
     s.round_games = left;
     if s.round_games.is_empty() {
@@ -3097,7 +3126,17 @@ fn play_round_games(w: &mut World, d: Date, t: u16) {
         }
     }
     w.log.nfl_games += results.len() as u32;
+    let wild_card_over = s.round_games.is_empty() && over.iter().any(|g| g.0 == 1);
     *w.nfl_season.as_mut().unwrap() = s;
+    // The league pays the men of both clubs, and the clubs with the week off.
+    for (round, teams, home_won) in over {
+        let o = today.iter().position(|g| [g.2, g.3] == teams).and_then(|k| outcomes[k].as_ref());
+        let up = o.map_or(Vec::new(), |x| super::pro::playoff_pay::called_up(w, &x.1));
+        super::pro::playoff_pay::game(w, round, teams, home_won, &up);
+    }
+    if wild_card_over {
+        super::pro::playoff_pay::byes(w);
+    }
     for (g, o) in felt {
         let shares = o.and_then(|k| outcomes[k].as_ref()).map(|x| season_mood::shares(&x.0));
         season_mood::played(w, &g, shares.as_ref());

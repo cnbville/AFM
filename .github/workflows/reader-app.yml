@@ -140,12 +140,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          tag="reader-${{ github.run_number }}"
-          gh release create "$tag" reader/src-tauri/target/universal-apple-darwin/release/bundle/dmg/AFM_World_Reader_universal.dmg \
-            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false \
-            --title "AFM World Reader for Mac (build ${{ github.run_number }})" \
-            --notes "The world reader for macOS, one app for Apple silicon and Intel. A debug tool, never part of the game. Unsigned: the first time, right-click it and choose Open."
+          bash .github/scripts/build-release.sh "reader-${{ github.run_number }}" "${{ github.sha }}" \
+            "AFM World Reader for Mac (build ${{ github.run_number }})" \
+            "The world reader for macOS, one app for Apple silicon and Intel. A debug tool, never part of the game. Unsigned: the first time, right-click it and choose Open." \
+            reader/src-tauri/target/universal-apple-darwin/release/bundle/dmg/AFM_World_Reader_universal.dmg
       # On main, the newest reader also goes to the public downloads page
       # (cnbville/afm-worlds, release "reader-latest"): a download link that
       # needs no GitHub sign-in, and latest.json, where the installed reader

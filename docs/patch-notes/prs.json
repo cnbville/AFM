@@ -4453,6 +4453,21 @@
   "title": "Your camp draws by your name",
   "tldr": "Your June camp now fills up by your name: the bigger you get, the more kids come, and from further away. Look for the unknown kid who shows up and runs."
  },
+ "1370": {
+  "auto": false,
+  "bullets": [
+   "Your boss tells you what he expects, what would be a good year and what would be a special one.",
+   "Only what he expects counts against you. Missing a special year costs nothing.",
+   "Beat the bar and he calls you in to talk about a new deal, money, facilities or your staff.",
+   "The press, recruits, players and donors judge you against your own program's history, so seven wins mean something different at every school.",
+   "Raise expectations in public and you'll be held to them."
+  ],
+  "h": "76b79b7d5a03",
+  "look": "your boss's goals before the season.",
+  "players": true,
+  "title": "Goals that fit your program",
+  "tldr": "Your boss now sets goals from what your program really lives up to, and a season that beats them earns you something. Win more than anyone expected and ask for your reward."
+ },
  "1371": {
   "auto": false,
   "bullets": [
@@ -4667,6 +4682,21 @@
   "title": "Watch your practices, period by period",
   "tldr": "You can now watch any team period of your practices, or open its summary to see who won it. A new table shows how far this week's installs have come."
  },
+ "1388": {
+  "auto": false,
+  "bullets": [
+   "Fouls by the defense on a touchdown are no longer thrown away.",
+   "You choose where the yards go: the extra point or two-point try from half the distance, or the kickoff.",
+   "In college and high school overtime you can make their next series start farther back instead.",
+   "Rival coaches choose the way real ones do, and the rules follow the level and the season you play in.",
+   "The play-by-play says who fouled and where the yards went."
+  ],
+  "h": "ac6390159837",
+  "look": "a live game where they rough your quarterback on a touchdown throw.",
+  "players": true,
+  "title": "A defensive foul on a touchdown is enforced on the try, the kickoff or the next series",
+  "tldr": "A late hit on your touchdown now costs them. Take the yards on the try and go for two from the 1, or push their return back on the kickoff."
+ },
  "1389": {
   "auto": false,
   "bullets": [
@@ -4777,6 +4807,21 @@
   "players": false,
   "title": "Make the test league play like worlds",
   "tldr": ""
+ },
+ "1397": {
+  "auto": false,
+  "bullets": [
+   "A team down a touchdown in overtime goes for it on fourth down and never kicks its season away.",
+   "An interception or kick returned for a touchdown in overtime ends the game on the spot.",
+   "No more extra points once the game is won.",
+   "Your fourth-down chart and your staff's advice now work in overtime and know what you need.",
+   "Time of possession reads right after an overtime game."
+  ],
+  "h": "4b929de2957f",
+  "look": "any overtime game you take the calls in, on fourth down.",
+  "players": true,
+  "title": "Make overtime play by its real rules",
+  "tldr": "Overtime now plays like the real thing. A team that's behind fights for the points it needs until the last snap."
  },
  "1398": {
   "auto": false,
@@ -4978,6 +5023,21 @@
   "title": "Fix the high school career crash on visit weekends",
   "tldr": "High school careers no longer crash on official visit weekends."
  },
+ "1412": {
+  "auto": false,
+  "bullets": [
+   "College and high school tacklers finish their tackles, so running backs no longer gain a yard too much every time they touch the ball.",
+   "Quarterbacks throw the screen before the rush gets there, and the ones who feel pressure do it best.",
+   "Quarterbacks in your league are judged against each other, so a good college passer sees the blitz in time.",
+   "Short tosses to backs and receivers are caught as often as they should be.",
+   "Interceptions happen as often as in real college and pro games."
+  ],
+  "h": "5c932a574655",
+  "look": "your team's rushing yards a carry, sacks and interceptions on the Data page.",
+  "players": true,
+  "title": "Bring college runs, sacks, short throws and picks to real",
+  "tldr": "College football plays more like the real thing: runs have to be earned, quarterbacks get rid of screens in time and turnovers count again."
+ },
  "1413": {
   "auto": false,
   "bullets": [
@@ -5005,6 +5065,20 @@
   "title": "Never drop an open meeting from the meeting list",
   "tldr": "Meetings on your calendar now always come. A busy stretch of calls can no longer erase your first team meeting or a ruling you owe."
  },
+ "1415": {
+  "auto": false,
+  "bullets": [
+   "A starter who may leave for more money or a bigger school now counts as a spot you may need to fill.",
+   "Backups and redshirts are read man by man too, not all the same.",
+   "The read is your staff's best guess: coaches who know their players well see it coming sooner.",
+   "Other schools plan their classes the same way."
+  ],
+  "h": "a6a6ee09357b",
+  "look": "your recruiting board's places left and needs by position during the season.",
+  "players": true,
+  "title": "Staffs plan ahead for players who may leave",
+  "tldr": "Your staff now plans your recruiting class around the players who are likely to leave, starters included. When a restless starter may be gone by January, his spot shows up as a need while there is still time to fill it."
+ },
  "1416": {
   "auto": false,
   "bullets": [
@@ -5018,6 +5092,21 @@
   "players": true,
   "title": "Head coaches who call their own plays",
   "tldr": "Other teams' head coaches now call plays themselves, the way about 20 of the NFL's 32 really do, and they can take over or give up the calls in the middle of a bad season."
+ },
+ "1417": {
+  "auto": false,
+  "bullets": [
+   "A new Lineup panel at every stop and at halftime shows your men and their day so far. Sit someone for a series or the rest of the game, choose who takes his place, or put him back in.",
+   "Your staff tells you when it wants a change and why. Make it, or keep him in.",
+   "AI coaches pull a quarterback about as often as real ones do, mostly from halftime on and nearly always when they are behind.",
+   "A back who loses the ball may sit a series, and a corner who keeps getting beaten may lose his place.",
+   "Players remember it. A benching a player earned stings less than one he didn't, and the man who came in is glad you trusted him."
+  ],
+  "h": "bf5b96ac1d9a",
+  "look": "the Lineup panel under Sideline the next time you call a game yourself.",
+  "players": true,
+  "title": "Change your lineup during a game",
+  "tldr": "You can now bench a struggling player, switch quarterbacks, rest a tired starter or give a young player snaps while the game is being played. The coaches across from you do it too."
  },
  "1418": {
   "auto": false,
@@ -5047,6 +5136,20 @@
   "players": true,
   "title": "Recruits switch schools all year",
   "tldr": "Recruiting stays alive from spring to signing day: committed kids can be won, and yours have to be kept."
+ },
+ "1420": {
+  "auto": false,
+  "bullets": [
+   "A top recruit isn't scared off by a big room of players he's better than.",
+   "A senior ahead of him counts as one season in his way, not his whole career.",
+   "Confident recruits shrug off a close rival. Unsure ones worry about him.",
+   "Transfers judge a new school's depth chart the same way."
+  ],
+  "h": "623df3a8bb58",
+  "look": "a five-star's race page at a school with a deep but weaker room at his position.",
+  "players": true,
+  "title": "Make recruits choose by the room at their spot (room read RR2)",
+  "tldr": "Recruits now pick schools by how they really stack up against the players at their position, the same way they talk about it."
  },
  "1421": {
   "auto": false,
@@ -5175,6 +5278,20 @@
   "title": "Big leagues invite the right schools; dead leagues draw nobody",
   "tldr": "Conference realignment now works like the real thing: leagues choose the schools that win, draw viewers and fit their map, and leagues that no longer play football stop pulling schools in."
  },
+ "1430": {
+  "auto": false,
+  "bullets": [
+   "Your personnel staff reads every lead's reel on Mondays and tells you who clears your level.",
+   "A short list of the best twelve, each with why: the read, who told you, your class's need and the clock.",
+   "Every lead in one table you can filter by your staff's read, position, class and who told you, search and sort.",
+   "A senior's next step no longer sends you to a June camp after he has left school."
+  ],
+  "h": "dbc30a2f61c5",
+  "look": "Ground, Leads, on your first winter.",
+  "players": true,
+  "title": "Ground's Leads page: your staff sorts the pile and brings a short list",
+  "tldr": "Your staff now sorts your Ground leads for you and brings a short list with a reason for each name, and the Leads page opens on a real lead."
+ },
  "1431": {
   "auto": false,
   "bullets": [
@@ -5299,6 +5416,21 @@
   "players": true,
   "title": "Run 7-on-7 and one-on-ones as the drills they are",
   "tldr": "Practice drills now run like real ones: 7-on-7 is skill players only with nobody rushing, and one-on-ones put one man against one man."
+ },
+ "1440": {
+  "auto": false,
+  "bullets": [
+   "Every page that shows your roster against the limit uses one number and one sentence, and opens the same page.",
+   "The page names everyone who doesn't count and why: men in the portal, in their last season, exempt under the House settlement and more.",
+   "If the NCAA took places away, you see how many, through which season and when it was ruled.",
+   "Your staff lists who has to go and why. Keep a man, plan his cut or cut him now. If you are still over the evening before your first game, your staff cuts to the limit by that list.",
+   "A walk-on starter can get his scholarship even when the roster is full."
+  ],
+  "h": "336521aa28d3",
+  "look": "Your team, Roster count.",
+  "players": true,
+  "title": "One roster count, and who has to go",
+  "tldr": "Your roster count now reads the same on every page, and a new Roster count page shows exactly who counts, why your limit is what it is and who your staff would cut. Open it whenever a page says you are over."
  },
  "1441": {
   "auto": false,
@@ -5438,6 +5570,48 @@
   "title": "Make coaches' pay and buyouts real money",
   "tldr": "Coaches' contracts are now real money. Your whole staff's pay is on your books, and hiring or firing a coach costs what it costs in real life."
  },
+ "1451": {
+  "auto": false,
+  "bullets": [
+   "Parents, grandparents and trainers want what their own life makes them want: money when it's tight, a son close to home, a degree, their old school.",
+   "They sometimes want a different school than he does, and how much they count depends on the family and the boy.",
+   "In talks and calls both sides say so, and once you know who decides, his file shows what the family wants.",
+   "After a campus visit your staff tells you when the family saw it differently than he did."
+  ],
+  "h": "9b8fb5a876b7",
+  "look": "ask a recruit's family who has the final say.",
+  "players": true,
+  "title": "Let families disagree with their son",
+  "tldr": "Recruits' families now have minds of their own. Find out who wants what before signing day."
+ },
+ "1452": {
+  "auto": false,
+  "bullets": [
+   "NFL and high school head coaches talk to their two unhappiest players every week of the season.",
+   "A coach who reads people well usually helps. One who doesn't can make it worse.",
+   "When a player is traded, cut or moves on, the friends he leaves behind feel it on every college and NFL team.",
+   "If you work under a head coach, you can see when his talk lifted or upset one of your players."
+  ],
+  "h": "45c1a011072c",
+  "look": "the reasons behind a player's mood while you're an assistant.",
+  "players": true,
+  "title": "Coaches everywhere look after their players",
+  "tldr": "Head coaches in the NFL and high school now sit down with their unhappy players, and losing a close friend is felt on every team, so other teams' locker rooms feel as alive as yours."
+ },
+ "1453": {
+  "auto": false,
+  "bullets": [
+   "Choose Save and close or Close without saving, with the time of your last save.",
+   "The close button, ⌘Q and Restart now ask first too.",
+   "Starting a new career no longer asks twice.",
+   "Loading your own save never writes over it first."
+  ],
+  "h": "9704972df032",
+  "look": "press ⌘Q in the middle of a career.",
+  "players": true,
+  "title": "Ask once, and offer to save, when a career closes",
+  "tldr": "Closing your career now asks once and can save for you. If a save fails, your career stays open and tells you why."
+ },
  "1454": {
   "auto": false,
   "bullets": [
@@ -5477,6 +5651,19 @@
   "title": "Projections and mock drafts value positions like the clubs' boards",
   "tldr": "Mock drafts and projected rounds now value positions the way NFL clubs do. Use them to judge where your prospect or your draft target will really go."
  },
+ "1457": {
+  "auto": false,
+  "bullets": [
+   "A player's hover card goes away when the page changes, his row goes or something opens over it.",
+   "The Inbox names the filters that hide your mail and offers \"Clear filters\".",
+   "The squad, boards, player finder, recruit search and other filtered lists do the same."
+  ],
+  "h": "840a83148f7d",
+  "look": "the Inbox with a filter and a search that match nothing.",
+  "players": true,
+  "title": "Filters that say so",
+  "tldr": "Hover cards now leave when their page does, and an empty list tells you which filters emptied it, with one button to clear them."
+ },
  "1458": {
   "auto": false,
   "bullets": [
@@ -5491,6 +5678,65 @@
   "players": true,
   "title": "The case you walk into",
   "tldr": "Take over a program in trouble and the trouble is now yours to handle. You hear about it before you sign, and you get a real say in how it ends."
+ },
+ "1459": {
+  "auto": false,
+  "bullets": [
+   "Name the new spot in a talk and it is logged as a move, with a day it has to be done by.",
+   "Making the move earns his trust. Never making it breaks the promise.",
+   "A move still on his practice plan when the day comes gets the time to finish.",
+   "If he agrees to a move, an older promise that he stays put no longer counts against you.",
+   "His other promises follow him to the new spot, so a promised start still counts there."
+  ],
+  "h": "b5582db7475b",
+  "look": "a one-on-one with a player you want at another position, then his promises on the People screen.",
+  "players": true,
+  "title": "Promise a position change and keep it",
+  "tldr": "Promise a player a new position and moving him now keeps your word. Tell him he stays where he is, and that is what he holds you to."
+ },
+ "1461": {
+  "auto": false,
+  "bullets": [
+   "Players at every school can lose someone, have a parent fall ill or get homesick, at real rates.",
+   "A transfer may leave to be closer to home, and he says so.",
+   "A recruit with trouble at home cares more about staying near it, so distance can win or lose him.",
+   "Your recruiter may hear about it first and write you a memo.",
+   "Your own players still tell you themselves, once they trust you."
+  ],
+  "h": "9bd8ca75e932",
+  "look": "the transfer portal's reasons, and your inbox for news about recruits on your board.",
+  "players": true,
+  "title": "Give every player real life events",
+  "tldr": "Life now happens to every player in the country, not only to yours. A sick parent or a hard first fall away from home can bring a player back closer to his family."
+ },
+ "1462": {
+  "auto": false,
+  "bullets": [
+   "Promises of two-high, single-high, robber or man coverage are kept in full.",
+   "Your weekly answers to an opponent's groups (how much man, how often five or more rush) are played as you set them.",
+   "Your coordinator drafts his call sheet to your word and never swaps it out.",
+   "He still makes his own call at the goal line, on short yardage and when protecting a lead, and those snaps no longer count against a promise.",
+   "Promise a quarterback no designed runs and none are called."
+  ],
+  "h": "176ea1da3352",
+  "look": "the game plan's \"Their personnel, our answer\", then the coverages in your next game.",
+  "players": true,
+  "title": "Your defense plays the coverage you asked for",
+  "tldr": "Your word on coverage now holds on the field: ask for 95% two-high and your defense plays 95% two-high, rain or shine."
+ },
+ "1463": {
+  "auto": false,
+  "bullets": [
+   "Official visit days no longer slow down as more schools get punished by the NCAA.",
+   "Every day of a college career takes a little less time.",
+   "A recruit's page opens faster when your own program is under a visit cut.",
+   "Nothing about recruiting itself changed."
+  ],
+  "h": "2340f654a56e",
+  "look": "press Continue through a week with official visits.",
+  "players": true,
+  "title": "Make official visit days fast",
+  "tldr": "Continue moves faster through recruiting season. Try it on a visit weekend in the fall."
  },
  "1464": {
   "auto": false,
@@ -5522,6 +5768,50 @@
   "title": "Every infractions case in one place",
   "tldr": "You can now look up every infractions case in the world, from NCAA decisions to NFL and state rulings. See who paid what price, and what still hangs over a rival."
  },
+ "1467": {
+  "auto": false,
+  "bullets": [
+   "Force Sign works past your staff's plan at his position and past a full class, and he keeps his place through signing day.",
+   "Before you confirm, you see how far over the class goes and how many players have to leave or be cut.",
+   "Your staff now goes up to two past its plan at a position for a better recruit, so fewer yeses wait while you have places.",
+   "The letter, your to-do list and the board now say whether the class is full or the call is simply yours."
+  ],
+  "h": "183bca5ffe00",
+  "look": "More, then Force Sign, on a recruit whose yes waits; or the waiting list at the top of your recruiting board.",
+  "players": true,
+  "title": "Force Sign: take a ready recruit past the plan or a full class",
+  "tldr": "You decide who joins your class. Press More, then Force Sign on any recruit who is ready to say yes, and he commits on the spot."
+ },
+ "1468": {
+  "auto": false,
+  "bullets": [
+   "Every head coach has a habit: how much of his class he wants from the portal.",
+   "A new head coach turns over far more of his roster, and one who stays leans more on high schoolers each year.",
+   "A recruit good enough to play right away can still take a place a school was saving.",
+   "Power conference schools now bring in about 22 transfers a year, up from 8, close to real life.",
+   "Your own class stays yours to plan."
+  ],
+  "h": "1a16e7810c76",
+  "look": "the transfer portal in January, and rivals' classes on signing day.",
+  "players": true,
+  "title": "Coaches build through the portal their own way",
+  "tldr": "College staffs now save room for transfers the way their head coach likes to build. Some schools reload in January, others grow their own."
+ },
+ "1469": {
+  "auto": false,
+  "bullets": [
+   "A team down a field goal with a minute left kicks when it is in range and goes for it when it isn't, instead of punting the game away.",
+   "Teams down two scores no longer gamble early, and go for it far more once time runs short.",
+   "Fourth and a long yard is judged as what it is, not as fourth and 3.",
+   "Bold head coaches go for it clearly more often than careful ones, and a strong offense or a weak kicker changes the call too.",
+   "Your analyst's win chances and your fourth-down chart now count the score, the clock and the timeouts."
+  ],
+  "h": "37a980f6079b",
+  "look": "a close game's last two minutes, and the analyst's line on your next fourth down.",
+  "players": true,
+  "title": "Call fourth downs by the score, the clock and the exact yards",
+  "tldr": "Fourth downs are called like real ones: teams play the first quarter like a first quarter, and with the game on the line they do what keeps it alive."
+ },
  "1470": {
   "auto": false,
   "bullets": [],
@@ -5530,6 +5820,35 @@
   "players": false,
   "title": "Trace: why the best Group of 5 teams aren't as good as real ones",
   "tldr": ""
+ },
+ "1471": {
+  "auto": false,
+  "bullets": [
+   "College players only know what they heard in the locker room, so the number can be off.",
+   "NFL contracts are public, so a pro knows exactly.",
+   "Greedy or proud players mind it most. Loyal men and leaders let it go.",
+   "Your staff tells you whose money is bothering him, and you can open the talk with it.",
+   "A raise, or the other man leaving, ends it."
+  ],
+  "h": "6bf731f66117",
+  "look": "an unhappy starter's page after fall camp, then ask him about it.",
+  "players": true,
+  "title": "Make teammates' pay matter in the room",
+  "tldr": "Players now notice what the man beside them makes. A starter who hears a backup is getting far more money can sour on it, and you can sit down with him about it."
+ },
+ "1472": {
+  "auto": false,
+  "bullets": [
+   "Running back rooms are back to a normal size, and receiver rooms are full again.",
+   "A coach moves the player who gains most from a switch, then looks at the room again before moving anyone else.",
+   "About one returning college player in twenty now changes position in a year, as in real life. It had been about one in eight.",
+   "Linebacker, tight end and safety rooms sit closer to real rosters too."
+  ],
+  "h": "50a2d66d49a1",
+  "look": "any college roster by position after fall camp, and your own players' position history.",
+  "players": true,
+  "title": "Bring running back numbers back to real",
+  "tldr": "College rosters carry the right number of players at every position again, and coaches stop shuffling whole groups between positions every fall."
  },
  "1473": {
   "auto": false,
@@ -5545,6 +5864,726 @@
   "players": true,
   "title": "Fill NFL injured reserve like real",
   "tldr": "NFL injured reserve now fills up like the real thing, so depth and the injured list matter from week 1 to week 18."
+ },
+ "1482": {
+  "auto": false,
+  "bullets": [
+   "A Cut player button sits beside More on every player of yours, in college and the NFL.",
+   "Pick today, or after the season for a college player. He isn't told until the day.",
+   "The game always asks first and says what the cut costs.",
+   "When a cut can't be made, the button is greyed out and says why."
+  ],
+  "h": "ab41cc695d7d",
+  "look": "the page of any player on your roster.",
+  "players": true,
+  "title": "Cut player button on a player's page",
+  "tldr": "You can now cut a player straight from his page."
+ },
+ "1484": {
+  "auto": false,
+  "bullets": [
+   "Every button says what it asks: \"Where you stand\", \"Staff money\", \"Booster backing\", \"The rules\", \"Wrap it up\".",
+   "Your athletic director answers what's allowed right now instead of dodging it.",
+   "Your doctor gives you a hurt player's chart in one clear answer.",
+   "A booster tells you how he sees the program."
+  ],
+  "h": "4f3c8ade0e8f",
+  "look": "a sit-down with your athletic director.",
+  "players": true,
+  "title": "Name every sit-down choice and answer in plain words",
+  "tldr": "Sit-downs with your boss, staff, doctor and boosters now show real choices and real answers when live talks are off."
+ },
+ "1485": {
+  "auto": false,
+  "bullets": [
+   "Lose your job and everything stops that day, even on holiday, with your boss's reasons and what you are still owed.",
+   "As an interim you get a real offer to sign, push for more, or turn down. Home shows your interim status until then.",
+   "A new athletic director sits down with you first, and you decide whether last summer's goals still count.",
+   "Goals you talked down show what they were and what they are now, and a boss you just met no longer \"loses patience\" on day one.",
+   "The job market tells you when a seat waits for its head coach, and a high school coach finishes the school year before a new job starts."
+  ],
+  "h": "13daa6afcd27",
+  "look": "your boss's card on Home, and the goals on the People page.",
+  "players": true,
+  "title": "Your job, told to your face",
+  "tldr": "Big news about your own job now reaches you in person, and you get a say. Take a college job in the summer and see what your athletic director offers you in December."
+ },
+ "1486": {
+  "auto": false,
+  "bullets": [
+   "After the draft you get one letter on your players nobody picked: who signed where, and whose football is over.",
+   "A player's page says why clubs passed on him, such as doctors failing his physical or worries about his character.",
+   "Club doctors now judge an old injury by how it healed, so clubs disagree on a hurt prospect as real ones do.",
+   "Only doctors who examined a player can fail him."
+  ],
+  "h": "6633886c6ca4",
+  "look": "the letter \"Our players nobody drafted\" after the draft, then the page of anyone in it.",
+  "players": true,
+  "title": "Why nobody drafted him",
+  "tldr": "When one of your players goes undrafted, you now hear what happened to him and why. Old injuries that healed no longer end a good prospect's career."
+ },
+ "1487": {
+  "auto": false,
+  "bullets": [
+   "A player who leaves your team for a junior college plays a fall there before a four-year school can sign him.",
+   "Junior colleges take only players with one season or less behind them, as the real rule says.",
+   "Signing day classes no longer fill up with last year's roster.",
+   "Find recruits and your board list only true junior college players."
+  ],
+  "h": "08c5efd26400",
+  "look": "Signing day, and a player's Career tab",
+  "players": true,
+  "title": "Junior college moves take a real season",
+  "tldr": "Players who drop down to a junior college now stay and play there before they can move back up."
+ },
+ "1488": {
+  "auto": false,
+  "bullets": [
+   "How breaks happen, who finds out and what your part is.",
+   "What high school, college and the NFL each do differently.",
+   "On the Compliance, Cases and Infractions screens, the ? points out what each part shows."
+  ],
+  "h": "318cece2fda8",
+  "look": "the ? on the Infractions screen in Data.",
+  "players": true,
+  "title": "A Handbook page on rules and infractions",
+  "tldr": "The Handbook now explains how rules, cases and penalties work at every level. The ? on the compliance and case screens opens it beside you."
+ },
+ "1489": {
+  "auto": false,
+  "bullets": [
+   "The bracket shows every seed, bye, date and place from the day it is set.",
+   "With a bye or after a playoff win, the top bar, Home, your calendar and your schedule show the round you wait for.",
+   "Bowls and title games are called by their name and city, not \"at home\" or \"on the road\".",
+   "Your athletic director reviews the season after your last game, and the season card counts your real quality wins.",
+   "A Group of 6 title game you may turn down is a row on your schedule."
+  ],
+  "h": "a341aaff6025",
+  "look": "Standings, Playoffs, on Selection Sunday.",
+  "players": true,
+  "title": "The playoffs, shown right",
+  "tldr": "The playoff bracket is complete from Selection Sunday, and every screen now knows your next playoff game, where it is and what it's called. Selection Sunday is big news in your inbox."
+ },
+ "1490": {
+  "auto": false,
+  "bullets": [
+   "Lighter skin no longer looks grey, and brows and beards match a man's hair.",
+   "Afros, locs and other tall hair fit in the picture.",
+   "Hairlines and beards have soft, natural edges, and stubble blends into the skin.",
+   "Scars, broken noses, earrings and neck tattoos now show on the head.",
+   "Heads are drawn again as you come across them, so your players keep their own faces."
+  ],
+  "h": "8c7910019d6d",
+  "look": "a player page, or your roster with pictures on.",
+  "players": true,
+  "title": "Better player heads",
+  "tldr": "Player heads look a lot more natural: real skin tones, real hair colours and nobody's hair cut off at the top. Open your roster and look at a few familiar faces."
+ },
+ "1491": {
+  "auto": false,
+  "bullets": [
+   "The game plays the world on to 1 January for you, once, and keeps your coach and the club you picked.",
+   "The played-on world is saved next to the summer one, so the next NFL career in it opens right away.",
+   "Assistant jobs in the NFL, expansion clubs and the other pro leagues work the same way.",
+   "College, high school and starting without a job keep their July start.",
+   "An NFL job's file on 1 January shows this season's record and the coming combine, free agency and draft dates."
+  ],
+  "h": "9ff66368e118",
+  "look": "start a new career in a summer world and pick any NFL club.",
+  "players": true,
+  "title": "Start NFL jobs in a summer world on 1 January",
+  "tldr": "Pick an NFL job in a summer world and your career now starts on 1 January, with the whole offseason ahead of you. College jobs still start in the summer."
+ },
+ "1492": {
+  "auto": false,
+  "bullets": [
+   "Press ? on any screen to read how it works without leaving it.",
+   "New Handbook pages for the screens that had none.",
+   "On screens with tabs, the ? follows the tab you're on.",
+   "The page on game day talks is back."
+  ],
+  "h": "20abdf0941ab",
+  "look": "the ? on Donors, Walk-ons or Standings.",
+  "players": true,
+  "title": "Help that matches the screen",
+  "tldr": "The ? on every screen now opens the help for that screen. The Handbook has new pages on Ground, donors and facilities, walk-ons, roster moves, standings, your career and more."
+ },
+ "1493": {
+  "auto": false,
+  "bullets": [
+   "High school head coaches everywhere now have a tree of their own.",
+   "A coordinator who becomes a head coach shows who he learned under.",
+   "Your current save gets this too: assistants join the coach they started under.",
+   "Your own coordinators no longer show twice on your tree."
+  ],
+  "h": "04629ec25371",
+  "look": "any high school head coach's page.",
+  "players": true,
+  "title": "Put high school assistants on their head coach's coaching tree",
+  "tldr": "Coaching trees now reach down to high school. Every high school coordinator belongs to the head coach who hired him, so you can follow a coach's men from Friday nights to the college game."
+ },
+ "1494": {
+  "auto": false,
+  "bullets": [
+   "Loading an autosave shows all your photos and logos, and saving afterwards keeps them.",
+   "Renaming or deleting a save no longer takes them from the autosave you still have.",
+   "Photos you added while playing from an autosave are brought back into your career.",
+   "The copy made before going back to an older version now includes them."
+  ],
+  "h": "fa863e95d508",
+  "look": "load an autosave and open a player you gave a photo.",
+  "players": true,
+  "title": "Your photos stay with your career",
+  "tldr": "Your own player photos and logos now stay with your career, whichever save you open."
+ },
+ "1495": {
+  "auto": false,
+  "bullets": [
+   "Long road trips are rare: a power conference team almost never plays three road games in a row, and smaller schools do as often as in real life.",
+   "Power conference teams play six or seven home games in nearly every season.",
+   "Home-and-home series start at the school that needs the home game.",
+   "Notre Dame now plays a real mix of home and road games against power conference opponents.",
+   "A season already under way keeps its dates; the next one uses the new schedule."
+  ],
+  "h": "fba374290daf",
+  "look": "the Schedule page once your next season is set.",
+  "players": true,
+  "title": "Balanced college schedules",
+  "tldr": "College schedules now flow like real ones, with home and road games mixed through the fall. Open your next season's schedule and see the difference."
+ },
+ "1496": {
+  "auto": false,
+  "bullets": [
+   "Recommend a coach from his own page, the right-click menu or an interview.",
+   "His page shows the stipend, what he'd teach, and anything that stands in the way before you ask.",
+   "The school needs a teaching opening in his subject; a coach with no high school background can only come for the stipend.",
+   "Coaches in a job can say yes, for a coordinator's seat or a position room, but nobody leaves his team in the middle of a season.",
+   "Every no gives its reason, such as a step down, a pay cut or a son in his senior year."
+  ],
+  "h": "7c44fee7b936",
+  "look": "a coach's page while you run a high school, under the jobs open on your staff.",
+  "players": true,
+  "title": "Hire any coach onto your high school staff from his page, with a reason when it's a no",
+  "tldr": "As a high school head coach you can now go after any coach you like, not just the ones who applied. He weighs the job himself, and if it's a no you're told why."
+ },
+ "1497": {
+  "auto": false,
+  "bullets": [
+   "Your director of compliance brings you the Commission's letter, and you say what the staff tells it.",
+   "The player who was paid can give the money back, sit until it's settled or keep playing. He can say no.",
+   "You accept the finding or take it to a neutral arbiter, who can throw out thin proof.",
+   "Reporting it yourself, cooperating and getting the money back all make the ruling lighter. A lie goes to the NCAA.",
+   "Take over a school with an open Commission case and it is yours to answer."
+  ],
+  "h": "f0e64f491453",
+  "look": "Compliance, then the case, the next time a deal goes out without clearance.",
+  "players": true,
+  "title": "Your part in College Sports Commission cases",
+  "tldr": "When the College Sports Commission asks about a deal at your school, you now run the response. Get the player to give the money back and you can keep him on the field."
+ },
+ "1498": {
+  "auto": false,
+  "bullets": [
+   "Your season is measured on its record when the postseason is closed, and your boss says so at the review.",
+   "Computer coaches are judged the same way, in college and high school.",
+   "Losing under a ban still counts against you.",
+   "A ban handed down during a season now applies to that season's postseason."
+  ],
+  "h": "aaadd0e2b3b4",
+  "look": "your season review after a year without a postseason.",
+  "players": true,
+  "title": "Banned years are judged on the field",
+  "tldr": "A postseason ban no longer counts as a missed bowl when your job is judged. Win your games in a banned year and your boss, the donors and the press give you credit for them."
+ },
+ "1499": {
+  "auto": false,
+  "bullets": [
+   "Fringes are cut level above the brows and no longer hang down between the eyes.",
+   "Hair in a man bun is pulled back cleanly, with no loose hairs on the forehead.",
+   "Older players' beards are described with the grey you can see in them."
+  ],
+  "h": "6113b809c878",
+  "look": "a player page of anyone with a short crop.",
+  "players": true,
+  "title": "Tidier haircuts",
+  "tldr": "Short haircuts look like real haircuts now, so your players' faces are easier to see. Have a look at anyone with a fringe."
+ },
+ "1500": {
+  "auto": false,
+  "bullets": [
+   "One week a team leans on two tight ends and runs from under center, the next it spreads you out from the gun.",
+   "Defenses change too: more man and more blitzes against one team, more zone against another.",
+   "Creative coordinators change more than careful ones, so scouting last week's film tells you less about them.",
+   "Your own identity, promises and standing calls still come first."
+  ],
+  "h": "3f267383618f",
+  "look": "the new \"What changes this week\" lines on your Game plan screen.",
+  "players": true,
+  "title": "Game plans that change from week to week",
+  "tldr": "Game plans now change from week to week. Every coordinator, yours included, studies the opponent and decides what to show more and less of this Saturday."
+ },
+ "1501": {
+  "auto": false,
+  "bullets": [
+   "A save made in the summer could crash while loading.",
+   "It happened when an interim NFL head coach was still on the books from the season before.",
+   "Nothing in your save was lost: the same file opens now."
+  ],
+  "h": "b5f634f038f7",
+  "look": "load a save from June or July that wouldn't open.",
+  "players": true,
+  "title": "Open an offseason save with an interim NFL coach",
+  "tldr": "Every offseason save opens again, also when an NFL club is still run by an interim head coach."
+ },
+ "1502": {
+  "auto": false,
+  "bullets": [
+   "Leaderboards for receiving, passing, rushing, pass rush, coverage, blocking, special teams and more, each with its qualifying minimum.",
+   "A stat finder: stack conditions, rank by any of 171 numbers, add columns, save searches and export the list.",
+   "Kickers and punters are in the class too.",
+   "The public rank shows only for men on the public's published board."
+  ],
+  "h": "5d09a9758ff2",
+  "look": "Data, then Draft data, then open a leaderboard's full list.",
+  "players": true,
+  "title": "Draft data: the coming NFL draft's whole class",
+  "tldr": "Draft data now lists the whole coming NFL draft class, every eligible and declared college player with his numbers, so you can find the producers the public board hasn't caught up with."
+ },
+ "1503": {
+  "auto": false,
+  "bullets": [
+   "After a benching, each coaching staff decides who starts next week, in the NFL, college and high school.",
+   "A quarterback who has started all season is likelier to get his job back than one who just won it.",
+   "A good day in relief, or a win, helps the new man keep the job.",
+   "Your own quarterback order always stands. Your staff tells you who it would start."
+  ],
+  "h": "5e08ae177165",
+  "look": "the news the day after your quarterback, or a rival's, is pulled.",
+  "players": true,
+  "title": "A benched quarterback can lose his job",
+  "tldr": "Pulling a quarterback now matters past the final whistle: the man who came in can keep the job, as in real life."
+ },
+ "1504": {
+  "auto": false,
+  "bullets": [],
+  "h": "168b5ccd0093",
+  "look": "",
+  "players": false,
+  "title": "Portraits step 3: the library, the worker and the monthly limit",
+  "tldr": ""
+ },
+ "1505": {
+  "auto": false,
+  "bullets": [
+   "Cut a player in October and he keeps the money he earned. Your club saves only the weeks still to come.",
+   "Sign a player in December and he costs a few weeks of salary, not a full year.",
+   "Trade for a player and each club pays its own weeks, even if he moves twice.",
+   "Career earnings now match the season by season list, and earned incentives reach the player.",
+   "Your save carries over: earnings that didn't add up are repaired when you load it."
+  ],
+  "h": "8b1766f256aa",
+  "look": "your cap page during the season, and any veteran's career earnings.",
+  "players": true,
+  "title": "NFL players are paid week by week",
+  "tldr": "NFL players now get paid week by week, like in real life, so cap room, cash and career earnings are right all season long."
+ },
+ "1506": {
+  "auto": false,
+  "bullets": [],
+  "h": "888c97ba3d7a",
+  "look": "",
+  "players": false,
+  "title": "Pin the Rust version in every workflow",
+  "tldr": ""
+ },
+ "1507": {
+  "auto": false,
+  "bullets": [
+   "Ask from the Trades page or the player's Roster menu.",
+   "Clubs answer with players, picks, conditional picks or a new contract for him.",
+   "Counter an offer, or tell a GM a rival offers more.",
+   "Your cap is checked before you say yes, and the confirmation shows what the trade costs.",
+   "Trades now close at 4 PM ET on deadline day, and Continue stops an hour before."
+  ],
+  "h": "93be3b99d513",
+  "look": "Trades, then Trade finder.",
+  "players": true,
+  "title": "Shop a player to all NFL teams from the trade finder",
+  "tldr": "Shop a player to all 31 other clubs at once and get their offers within a few hours. Compare them side by side and bargain with the clubs you like."
+ },
+ "1508": {
+  "auto": false,
+  "bullets": [
+   "His coach, trainer or old teammate quotes the time that is really out on him.",
+   "Every lead's card says how it was clocked, and that hand times run about a quarter of a second fast.",
+   "When your camp times him on the laser, his coach's hand time is judged fairly, not as if it were a laser time.",
+   "Find recruits shows the same forty and track times as the player's page."
+  ],
+  "h": "ea12b888e398",
+  "look": "Ground, Leads, any lead his coach gave you.",
+  "players": true,
+  "title": "Quote a lead's real forty, with how it was clocked",
+  "tldr": "A lead's forty now matches everywhere, and you can see whether it was run on a laser or timed by hand."
+ },
+ "1509": {
+  "auto": false,
+  "bullets": [
+   "Classes are scored the way the real recruiting services do it: ten four-stars beat twenty two-stars.",
+   "Your rank no longer drops when your best signees move onto campus in January.",
+   "Your boss's class goal, the recruiting board, the signing day page and the Data section all show the same place.",
+   "Saved careers get their past classes ranked again the new way when you load them."
+  ],
+  "h": "9545913f2b71",
+  "look": "your class rank on the recruiting board next to your boss's class goal.",
+  "players": true,
+  "title": "Rank recruiting classes by one formula everywhere",
+  "tldr": "Your recruiting class now has one rank, the same on every page, and great recruits count for more than a big pile of signees."
+ },
+ "1510": {
+  "auto": false,
+  "bullets": [
+   "The first talk with the staff you took over seats each assistant, and you can ask any of them a question by name.",
+   "In a position room your coach there backs you up in front of his players, or cuts in if things between you have gone bad.",
+   "If a room has no coach, the coordinator on that side runs it.",
+   "At a full team meeting your whole staff stands along the wall.",
+   "A position coach who moves up to coordinator remembers how you treated him."
+  ],
+  "h": "8dbe730cd075",
+  "look": "the holdover staff meeting in your first days at a high school, then call one position room together.",
+  "players": true,
+  "title": "Seat your high school position coaches in the staff talk and their rooms",
+  "tldr": "Your high school coaches now show up to your meetings. The staff you inherit is in the room by name, and every position room has its coach at the board."
+ },
+ "1512": {
+  "auto": false,
+  "bullets": [],
+  "h": "c8da5138ff9c",
+  "look": "",
+  "players": false,
+  "title": "Fix the lints Rust 1.101.0 adds",
+  "tldr": ""
+ },
+ "1513": {
+  "auto": false,
+  "bullets": [
+   "Contracts, buyouts and news about coaches show that year's money, not 2024's.",
+   "An athletic director far into your career sees the full price of firing a coach.",
+   "Assistants who re-sign get what the job pays now, not what it paid years ago.",
+   "Your saves carry over: every deal is converted once when you load."
+  ],
+  "h": "6ce607f090e3",
+  "look": "Your career, the Contract tab, and the Staff screen.",
+  "players": true,
+  "title": "Coach deals in that year's dollars, so a firing is weighed at its real cost",
+  "tldr": "Coach contracts and buyouts now move with the times. Schools weigh a firing against what it really costs that year."
+ },
+ "1515": {
+  "auto": false,
+  "bullets": [
+   "A coach knows his own unit's numbers: a true one helps your case, a made-up one costs you trust.",
+   "An agent knows which clubs have called on his player, so you can't bluff him about the market.",
+   "Tell your boss other schools want you and he has to take your word for it. If it isn't true, he finds out later.",
+   "At a press conference, firing back at your critics goes down better when your record backs you.",
+   "A stat about a player's role no longer turns into haggling over his price."
+  ],
+  "h": "ddbca1cb34b4",
+  "look": "sit down with a coordinator and argue your case with last season's points per game.",
+  "players": true,
+  "title": "Weigh what you say to staff, bosses, agents, GMs and the press (WA5)",
+  "tldr": "What you say to your coaches, your boss, agents and other clubs now gets checked against what they really know. Bring real numbers and you'll get further."
+ },
+ "1516": {
+  "auto": false,
+  "bullets": [
+   "A man out for the season by the day before your first game takes no place under the limit.",
+   "He can still rehab with the team, but he can't play again until next season, bowls and playoffs included.",
+   "If he might be back for the postseason, you can hold his place on the Roster count page.",
+   "Other schools now cut down the day before their first game instead of at the start of fall camp."
+  ],
+  "h": "86101539dcec",
+  "look": "Your team, Roster count.",
+  "players": true,
+  "title": "Injuries free a roster place",
+  "tldr": "A player whose season is over before your first game no longer costs you a healthy one. His place under the roster limit opens up."
+ },
+ "1517": {
+  "auto": false,
+  "bullets": [
+   "A late August opener counts toward a suspension, and an open week doesn't.",
+   "A coach who leaves with games to serve sits them at the next college that hires him as head coach.",
+   "Some schools sit their own coach once he's charged, and those games come off the final ruling.",
+   "Refuse the College Sports Commission's questions and you sit until you answer them.",
+   "At a high school with no coordinator, the assistant who led the team gets the games on his record."
+  ],
+  "h": "131f7bb9e76a",
+  "look": "a case page's penalties, and a coach's record after his suspension.",
+  "players": true,
+  "title": "Suspended coaches miss the right games",
+  "tldr": "A suspended college head coach now misses exactly the games he was given, wherever he coaches next. Schools and conferences can also sit a coach themselves."
+ },
+ "1518": {
+  "auto": false,
+  "bullets": [
+   "A club that drafts a quarterback early no longer takes a second one later the same night.",
+   "A club with a young Pro Bowl quarterback no longer spends an early pick on another.",
+   "Free agency no longer piles dozens of veterans or a crowd of quarterbacks onto one club before the draft.",
+   "Clubs with no kicker or punter now find the money to sign one.",
+   "The draft carries on even when a club runs out of men it wants."
+  ],
+  "h": "052ffc3c980b",
+  "look": "the draft results and every club's roster on draft morning.",
+  "players": true,
+  "title": "Draft and free agency read the club's own plans (Codex's NFL-001 redone on main)",
+  "tldr": "NFL clubs now draft and sign like real front offices: they plan around the picks they already made, keep room for their rookies and stop collecting quarterbacks."
+ },
+ "1520": {
+  "auto": false,
+  "bullets": [
+   "Punts bounce, get downed, sail out of bounds or are fair caught, and about a third come back.",
+   "Extra points in college go in about 97% of the time, and long field goals are blocked far less often.",
+   "Your returner's judgment, hands and nerve decide what he fields, what he lets bounce and when he signals.",
+   "Your punter's leg, placement and nerve decide how far, how high and how close to the sideline he punts.",
+   "Kickoff returns have a lane to run to behind a real wall of blockers, so a few go all the way."
+  ],
+  "h": "4fadc020c797",
+  "look": "any game's play by play after a punt or a kickoff, and the return numbers in the Data section.",
+  "players": true,
+  "title": "Bring college punts, extra points and kickoff returns to real",
+  "tldr": "Kicking plays like real football now: fewer punts come back, extra points go through, and a kickoff return can break open."
+ },
+ "1521": {
+  "auto": false,
+  "bullets": [
+   "Air Raid and spread teams have two tight end sets too, as real ones do.",
+   "Coaches match their groups to the moment: three receivers on third and long, heavier sets when protecting a late lead.",
+   "Three receivers now stay on the field for about half of short-yardage plays, as in the NFL.",
+   "Every play caller has his own taste for tight ends, so teams differ more by who calls the plays.",
+   "Running into heavier boxes brings NFL yards a carry closer to real."
+  ],
+  "h": "edb7de3f82dd",
+  "look": "your second tight end's snaps, and the offense's personnel in the Data section.",
+  "players": true,
+  "title": "Two tight ends like real offenses",
+  "tldr": "NFL and college offenses now use two and three tight ends as often as real ones, in every system, so your second tight end earns real snaps."
+ },
+ "1524": {
+  "auto": false,
+  "bullets": [
+   "Days in the summer and fall no longer hang while the recruiting world works in the background.",
+   "Recruits, offers and transfers behave exactly as before."
+  ],
+  "h": "15fc56bce8a3",
+  "look": "press Continue through a July week as a college head coach.",
+  "players": true,
+  "title": "Make college career days quick again",
+  "tldr": "Playing on from day to day in a college career is quick again."
+ },
+ "1525": {
+  "auto": false,
+  "bullets": [],
+  "h": "3b7d4f7174f3",
+  "look": "",
+  "players": false,
+  "title": "Trace the endless high school title runs",
+  "tldr": ""
+ },
+ "1529": {
+  "auto": false,
+  "bullets": [
+   "The Super Bowl and games abroad no longer read as home or road games in recaps and schedules.",
+   "Recruits and players no longer talk about a neutral game as if it were at home or away.",
+   "The playoff résumé shows the team's ranking and wins from the whole season, whoever coached it.",
+   "Player splits list neutral-site games on their own line."
+  ],
+  "h": "c0694f1b1771",
+  "look": "your playoff résumé after taking a job in January.",
+  "players": true,
+  "title": "Treat neutral-site games as neutral everywhere",
+  "tldr": "Neutral-site games now read as neutral, and a coach hired in January sees the team's real playoff résumé."
+ },
+ "1530": {
+  "auto": false,
+  "bullets": [
+   "About 6,000 high school games are played every fall Friday, and they now finish sooner.",
+   "The win chance behind every fourth down is worked out much faster, with the same number.",
+   "States that kick off together are now played together, so your Mac's cores never sit waiting.",
+   "Your worlds and saves play on exactly as they did before."
+  ],
+  "h": "8582c5585d99",
+  "look": "press Continue on a Friday in September.",
+  "players": true,
+  "title": "Fall Fridays go by faster",
+  "tldr": "High school Fridays, the longest days of the season, pass faster. Every result stays exactly the same."
+ },
+ "1531": {
+  "auto": false,
+  "bullets": [
+   "Through 2026 only a few top-level games are played in Week 0, as in real life, with Hawaii nearly always in one.",
+   "From 2027 every top-level team can open that weekend, and it is called Week 1.",
+   "The second tier starts together from 2026 and plays 12 games a season.",
+   "With the longer season, top-level teams have two open weeks to rest and prepare.",
+   "A season already under way keeps its dates; the next one uses the new start."
+  ],
+  "h": "14a4df71df38",
+  "look": "the Schedule page once your next season is set.",
+  "players": true,
+  "title": "College seasons start on time",
+  "tldr": "College football now starts when it really does. Week 0 is a handful of games again, and from 2027 the whole country kicks off together a week earlier."
+ },
+ "1533": {
+  "auto": false,
+  "bullets": [],
+  "h": "ac4889bbfc33",
+  "look": "",
+  "players": false,
+  "title": "Give the college test world real rosters",
+  "tldr": ""
+ },
+ "1534": {
+  "auto": false,
+  "bullets": [
+   "Each man's portrait is made from his drawn head, so it is still the same face. About 4.3 cents each, about $4.50 for a full college roster.",
+   "You set a monthly limit. It starts at $10, and nothing is made past it.",
+   "Portraits show on player pages, in your lists and beside the depth chart. Click one to see it large.",
+   "In an NFL camp you pay only for the men who would make the team.",
+   "Without a key or the internet, every player keeps his drawn head, and those now sit better in the small round pictures."
+  ],
+  "h": "df0cb4242332",
+  "look": "Settings, \"Portraits of your team\".",
+  "players": true,
+  "title": "Portraits of your team",
+  "tldr": "Your own players can now have portraits that look like real team photos. Switch it on in Settings with your own OpenAI key, and you see the price before anything is paid."
+ },
+ "1537": {
+  "auto": false,
+  "bullets": [
+   "A coach who can drive to your school keeps his house, so his family no longer holds him back.",
+   "A job far away still means moving his home, and he tells you about how many miles.",
+   "High school teams hire more of their coaches from nearby, as in real life.",
+   "High school head coaches bring in men who learned under them.",
+   "Coaches who don't teach apply only where the state allows it, so not at Texas public schools."
+  ],
+  "h": "bebd688af343",
+  "look": "ask a coach from a nearby school to join your staff, then one from across the state, and compare what each says.",
+  "players": true,
+  "title": "Weigh a coach's move by the miles, so high schools hire nearby",
+  "tldr": "Coaches now think about how far a job really is. A good coach across town is much easier to bring to your high school."
+ },
+ "1538": {
+  "auto": false,
+  "bullets": [
+   "Every staff follows how its quarterback has played over his recent games.",
+   "The backup, the time of year and the head coach's eye all count, and a first-round pick gets more patience.",
+   "A high pick waiting behind a struggling veteran gets his chance sooner.",
+   "A starter who was out hurt gets his job back when he is healthy.",
+   "Your own quarterback order always stands. Your staff tells you what it would do."
+  ],
+  "h": "203ab7248891",
+  "look": "the news the day after a team's third or fourth poor game in a row.",
+  "players": true,
+  "title": "Staffs bench struggling quarterbacks between games",
+  "tldr": "Coaching staffs now bench a quarterback who has struggled for weeks, not only one who falls apart during a game. Watch the depth charts of losing teams change as the season goes on."
+ },
+ "1550": {
+  "auto": false,
+  "bullets": [
+   "A two-point shootout now counts the two points a defense scores by running a turnover back. Run back the first team's try and you've won.",
+   "College teams open on time again. Before, a few sat idle through early September and then played 12 weeks in a row.",
+   "Film now shows how well a blitzing linebacker or defensive back holds up against a double team."
+  ],
+  "h": "f79e6da4f1a7",
+  "look": "a college game that goes to a third overtime.",
+  "players": true,
+  "title": "Get main's engine checks green: overtime ties, late openers, a doubled blitzer's anchor",
+  "tldr": "College overtime always finds a winner, and college teams open their seasons on time again."
+ },
+ "1552": {
+  "auto": false,
+  "bullets": [],
+  "h": "04cd5a5dac91",
+  "look": "",
+  "players": false,
+  "title": "Design the NFL scouting season (proposed)",
+  "tldr": ""
+ },
+ "1553": {
+  "auto": false,
+  "bullets": [],
+  "h": "78f527b55897",
+  "look": "",
+  "players": false,
+  "title": "Docs: the spring game design, agreed",
+  "tldr": ""
+ },
+ "1554": {
+  "auto": false,
+  "bullets": [],
+  "h": "753b4bff8a7a",
+  "look": "",
+  "players": false,
+  "title": "Design: Army, Navy and Air Force run the option",
+  "tldr": ""
+ },
+ "1556": {
+  "auto": false,
+  "bullets": [
+   "A ninth league game no longer costs a school its FCS visitor. About five in six Power 4 schools host one.",
+   "Eight home games in a season are rare now, about one Power 4 school in thirty. Seven is the usual most.",
+   "When a league adds a game, a school drops the kind of opponent it has too many of.",
+   "Notre Dame always fills its twelve games."
+  ],
+  "h": "ad7d8abd020b",
+  "look": "a Power 4 team's schedule from 2026 on.",
+  "players": true,
+  "title": "College schedules look like real ones",
+  "tldr": "Power 4 schools host an FCS team nearly every fall again, and home schedules come out as full as real ones."
+ },
+ "1557": {
+  "auto": false,
+  "bullets": [
+   "Names you put on your top-30 visit list go first, and your staff fills the open places.",
+   "Take a player off the private workout or medical recheck list and it's called off.",
+   "A workout or recheck you ask for from a player's file now shows on your pre-draft lists.",
+   "The Pre-draft page tells you how many places your staff will fill, and when."
+  ],
+  "h": "d4e6f2bcfa08",
+  "look": "Pre-draft, with one name on your top-30 visit list.",
+  "players": true,
+  "title": "Keep your staff's top-30 visits when you choose, and call off a workout you take off the list",
+  "tldr": "Pick the prospects you want to see and your scouts still bring in the rest: your top-30 visits are always a full 30."
+ },
+ "1558": {
+  "auto": false,
+  "bullets": [],
+  "h": "ae06317e61a0",
+  "look": "",
+  "players": false,
+  "title": "Design: the coordinator's desk",
+  "tldr": ""
+ },
+ "1559": {
+  "auto": false,
+  "bullets": [
+   "Asking \"Why that one?\" about your athletic director's goal keeps every answer open.",
+   "Having a booster meet a coaching candidate over lunch no longer ends the interview, and it doesn't use up one of your questions.",
+   "An interview never offers a question you already asked.",
+   "At the spring game, the coaches' suite stays open after you sit with a family.",
+   "A visit to a high school with no head coach tells you the job is open."
+  ],
+  "h": "9a78382467ec",
+  "look": "your athletic director's talk the day after signing day.",
+  "players": true,
+  "title": "Keep every talk going after you ask a question",
+  "tldr": "Talks no longer run dry when you ask a question. You can ask your athletic director why he picked a goal and still answer him."
+ },
+ "1560": {
+  "auto": true,
+  "bullets": [],
+  "h": "d7cc4700dce9",
+  "look": "",
+  "players": true,
+  "title": "GAPS: trim the old sanity-check summaries to what is still open",
+  "tldr": "Trims the six old seed 402 sanity-check summaries in GAPS.md to what is still open, checked against the code (piece 43 of the final college list)."
  },
  "318": {
   "auto": true,

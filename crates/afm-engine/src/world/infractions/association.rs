@@ -245,9 +245,14 @@ fn prune(w: &mut World) {
     w.infractions.held = held;
 }
 
+/// The last day an association can take a break up.
+pub fn last_day(a: &Act) -> Date {
+    super::knowers::when(a).add(365 * LIMIT_YEARS)
+}
+
 /// Whether a break is recent enough for an association to take up.
 fn in_time(a: &Act, today: Date) -> bool {
-    super::knowers::when(a).add(365 * LIMIT_YEARS) >= today
+    last_day(a) >= today
 }
 
 /// The `n`th lead, when it is about a high school: most start a case.
@@ -266,11 +271,10 @@ pub(super) fn intake(w: &mut World, n: usize) {
     }
     // The same man's other breaks there come in with it.
     let by = a.by;
-    for (k, x) in w.infractions.acts.iter().enumerate().rev() {
+    for (k, x) in w.infractions.acts.numbered().rev() {
         if x.year + LIMIT_YEARS < w.year {
             break;
         }
-        let k = k as u32;
         if x.by == by && x.at == Org::School(h) && x.case.is_none() && !acts.contains(&k) && in_time(x, today) {
             acts.push(k);
         }

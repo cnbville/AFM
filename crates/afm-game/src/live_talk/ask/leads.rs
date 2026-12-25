@@ -77,7 +77,7 @@ fn known(w: &World, me: TeamRef) -> HashSet<u32> {
         out.extend(c.desk.listed.iter().map(|l| l.id));
     }
     out.extend(w.front_office.college.board.iter().map(|t| t.id));
-    out.extend(w.scouting.board.order.iter().copied());
+    out.extend(afm_engine::world::scouting::board::yours(w));
     out
 }
 

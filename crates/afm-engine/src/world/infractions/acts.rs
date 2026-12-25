@@ -36,7 +36,7 @@ use std::collections::HashMap;
 
 use super::{Act, Aide, Gain, Org, Party, act};
 use crate::calendar::infractions::{self as book, Day, HOUSE_FROM, Pending, RuleId, day};
-use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::calendar::{Date, Event, Kind, Level, Loudness, has_calendar};
 use crate::world::coach::Group;
 use crate::world::data::Division;
 use crate::world::folk::Team;
@@ -66,7 +66,7 @@ fn careless(m: &Makeup) -> f64 {
     (-1.2 * Makeup::z(m.professionalism)).exp().min(LEAN_CAP)
 }
 
-fn coach_lean(w: &World, c: usize) -> f64 {
+pub(super) fn coach_lean(w: &World, c: usize) -> f64 {
     lean(&makeup::makeup(w, Them::Coach(c)))
 }
 
@@ -75,7 +75,7 @@ fn coach_lean(w: &World, c: usize) -> f64 {
 /// again).
 const HOT: f64 = 1.5;
 
-fn hot(w: &World, coach: Option<usize>) -> f64 {
+pub(super) fn hot(w: &World, coach: Option<usize>) -> f64 {
     match coach {
         Some(c) if crate::world::staff::hot_seat::on(w, c) => HOT,
         _ => 1.0,
@@ -89,7 +89,7 @@ fn hot(w: &World, coach: Option<usize>) -> f64 {
 const RIVAL_PUSH: f64 = 0.3;
 
 /// Programs with a donor who pays, by conference.
-fn conference_payers(w: &World) -> HashMap<String, u32> {
+pub(super) fn conference_payers(w: &World) -> HashMap<String, u32> {
     let mut m: HashMap<String, u32> = HashMap::new();
     for p in &w.programs {
         if p.era.rogue.is_some() {
@@ -99,7 +99,7 @@ fn conference_payers(w: &World) -> HashMap<String, u32> {
     m
 }
 
-fn rivals_push(w: &World, j: usize, payers: &HashMap<String, u32>) -> f64 {
+pub(super) fn rivals_push(w: &World, j: usize, payers: &HashMap<String, u32>) -> f64 {
     let prog = &w.programs[j];
     let mut n = payers.get(&prog.conference).copied().unwrap_or(0);
     if prog.era.rogue.is_some() {
@@ -166,7 +166,7 @@ fn ncaa(d: Division) -> bool {
 }
 
 /// Your program, when you run it: an assistant's staff acts like any other.
-fn your_program(w: &World) -> Option<usize> {
+pub(super) fn your_program(w: &World) -> Option<usize> {
     match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
@@ -231,13 +231,13 @@ const STAFF_TIE: f64 = 0.5;
 
 /// A donor's own lean to pay: low honesty and a meddler's want for a say
 /// push him, and so does his bond with the school.
-fn donor_lean(d: &crate::world::capital::donors::Donor) -> f64 {
+pub(super) fn donor_lean(d: &crate::world::capital::donors::Donor) -> f64 {
     let z = |v: f32| (v as f64 - 10.0) / 10.0;
     ((-3.0 * z(d.honesty) + 2.0 * z(d.meddling)).exp() * (0.5 + d.affinity as f64)).min(LEAN_CAP)
 }
 
 /// What a donor can pay a year, in 2026 dollars.
-fn pot_of(d: &crate::world::capital::donors::Donor, year: i32) -> f64 {
+pub(super) fn pot_of(d: &crate::world::capital::donors::Donor, year: i32) -> f64 {
     (PAYER_SHARE * d.capacity / crate::world::capital::donors::dollars(year)).min(PAYER_POT_MAX)
 }
 
@@ -497,7 +497,10 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
             a.head = hc;
             a.what.push(
                 match rule {
-                    RuleId::ImpermissibleContact => "a call, a text or a contact outside the recruiting calendar",
+                    RuleId::ImpermissibleContact if has_calendar(prog.division) => {
+                        "a call, a text or a contact outside the recruiting calendar"
+                    }
+                    RuleId::ImpermissibleContact => "a contact with a recruit the rules didn't allow",
                     RuleId::ExtraBenefit => "a small benefit a player shouldn't have had",
                     RuleId::IneligiblePlayer => "a player who played before he was certified",
                     RuleId::CountableHours => "practice past the week's hours",
@@ -525,7 +528,7 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
                 continue;
             }
             let l = coach_lean(w, c) * push;
-            if u1 < CONTACT_WILLFUL * l {
+            if has_calendar(prog.division) && u1 < CONTACT_WILLFUL * l {
                 let mut a = new_act(w, RuleId::ImpermissibleContact, org, Party::Coach(c), past_year(w, s ^ 0x22, ck));
                 a.head = hc;
                 a.what.push("contact with a recruit he knew the calendar didn't allow".into());
@@ -547,7 +550,7 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
         if let Some(c) = hc.filter(|_| !hc_you && mine != Some(j)) {
             let ck = key << 32 ^ c as u64;
             let l = coach_lean(w, c) * hot(w, hc);
-            if key_uniform(s ^ 0x30, ck) < HC_CONTACT * l {
+            if has_calendar(prog.division) && key_uniform(s ^ 0x30, ck) < HC_CONTACT * l {
                 let mut a = new_act(w, RuleId::ImpermissibleContact, org, Party::Coach(c), past_year(w, s ^ 0x31, ck));
                 a.head = hc;
                 a.what.push("the head coach's own contact with recruits in a dead period".into());
@@ -623,11 +626,9 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
 fn schemes(w: &mut World) {
     let today = w.today;
     let s = seed(w, 0x5C);
-    for k in 0..w.infractions.acts.len() {
+    let going: Vec<usize> = w.infractions.acts.numbered().filter(|x| x.1.goes_on).map(|x| x.0 as usize).collect();
+    for k in going {
         let a = &w.infractions.acts[k];
-        if !a.goes_on {
-            continue;
-        }
         let still = match a.at {
             Org::Program(j) => a.head.is_some() && a.head == w.programs[j].head_coach,
             Org::Club(t) => a.head.is_some() && a.head == w.nfl[t].head_coach,
@@ -949,41 +950,6 @@ fn nil_inducement(w: &World, i: usize, j: usize, gross: f64, gained: Gain, k: u6
     a
 }
 
-/// A deal NIL Go refused that wasn't moved into the revenue share: the
-/// program's donor who pays covers it outside NIL Go, when his money
-/// reaches.
-pub(crate) fn refused_paid(
-    w: &mut World,
-    i: usize,
-    j: usize,
-    coll: f64,
-    r: &crate::world::nil_bid::Review,
-    gained: Gain,
-) {
-    if !r.denied || your_program(w) == Some(j) {
-        return;
-    }
-    let unpaid = coll - r.cleared - r.moved;
-    if unpaid < 600.0 {
-        return;
-    }
-    let Some((donor, pot)) = w.programs[j].era.rogue.as_ref().and_then(|x| x.donor.map(|d| (d, x.pot))) else {
-        return;
-    };
-    if pot < unpaid {
-        return;
-    }
-    let id = w.people[i].player.id;
-    let mut a = Act::new(w, RuleId::UnclearedDeal, Org::Program(j), Party::Donor(donor));
-    a.other = Some(Party::Player(id));
-    a.there = vec![Party::Collective(j)];
-    a.head = w.programs[j].head_coach;
-    a.dollars = unpaid;
-    a.gained = gained;
-    a.what.push("the part NIL Go refused, paid outside it".into());
-    act(w, a);
-}
-
 /// A transfer reached before he entered is tampering: by the staff that
 /// landed him, at this chance for an ordinary coach and a starter in the
 /// NIL era (proposed, not confirmed: coaches say nearly every big move is
@@ -1008,7 +974,7 @@ fn go_between(nil: bool) -> f64 {
 /// (`case::review`).
 pub(crate) fn off_the_books(w: &mut World) {
     let base = w.options.seed as u64 ^ 0x1F2_0000 ^ 0x5A;
-    for a in &mut w.infractions.acts {
+    for a in w.infractions.acts.iter_mut() {
         let (RuleId::Tampering, Party::Coach(_), Some(Party::Player(id)), Gain::Moved) =
             (a.rule, a.by, a.other, a.gained)
         else {
