@@ -748,6 +748,7 @@ fn recap_json(w: &World, r: &Recap) -> Value {
     }
     groups.push(news(Group::Staff));
     groups.push(also("staff", also_title("staff")));
+    groups.push(news(Group::Missed));
     groups.extend(kinds.iter().filter(|k| !matches!(**k, "title" | "fired" | "hire")).map(|k| moments(k)));
     groups.extend([also("lapsed", also_title("lapsed")), also("elsewhere", also_title("elsewhere"))]);
     let groups: Vec<Value> = groups.into_iter().flatten().collect();
@@ -764,7 +765,14 @@ const FOLD_NAMES: usize = 12;
 /// A news group's rows, oldest first (`world::yours`): each named row, and
 /// the lesser ones folded into one when the group runs long.
 fn news_rows(w: &World, r: &Recap, g: afm_engine::world::yours::Group) -> Vec<Value> {
-    let mut list: Vec<&afm_engine::world::yours::News> = r.news.iter().filter(|n| n.group == g).collect();
+    use afm_engine::world::yours::Group;
+    // A target's moment in this recap ("Chose another school") says it with
+    // why and a page to play: his line here would be the same news twice.
+    let played = |n: &afm_engine::world::yours::News| {
+        n.group == Group::Missed
+            && r.reveals.iter().any(|x| x.kind == "miss" && x.about.is_some() && x.about == n.about)
+    };
+    let mut list: Vec<&afm_engine::world::yours::News> = r.news.iter().filter(|n| n.group == g && !played(n)).collect();
     list.sort_by_key(|n| n.at);
     let fold = list.len() > FOLD_PAST && list.iter().filter(|n| n.rank > 0).count() > 1;
     let row = |n: &afm_engine::world::yours::News| {
