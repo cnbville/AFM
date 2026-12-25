@@ -7193,6 +7193,76 @@ Real FBS counts read the play text, which leaves out returns of no yards the box
 
 **What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.
 
+## Defenses answer a repeated pass (2026-12-24)
+
+**The problem.** An offense could call the same pass that works all game. Slant-flat on two dropbacks in three gained +0.18 EPA a call the first time and +0.15 after the twentieth (NFL test league, 600 games).
+
+**The cause.** A staff kept only how often each pass was called, film and today in one pile, and one sum of what all their passes had gained. What each play did today was never kept. So the calls hardly leaned, and the men on the field read the play's routes the twentieth time as they had the first.
+
+**What real teams do** (nflverse play-by-play with participation, NFL 2022-25, 67,140 targets, `data/real-world/repeat_pass.json`, `scripts/repeat_pass.py`; no open file charts the concept, so the route of the man thrown to stands for it):
+
+- A route that worked today is no gift the next time: +0.027 EPA for each EPA it had gained (0.012 either way), against +0.069 for the rest of today's passing.
+- Offenses hardly go back to it for having worked: +0.016 of its usual share for each EPA (0.012).
+- The calls answer a little. For a point of EPA a dropback, outs and flats bring 9 points more two-high, slants, crosses and hitches 5 points more man, deep routes and screens 3 to 5 points fewer five-man rushes.
+
+**The fix** (`game/repeat.rs`; every size proposed, not confirmed). Each staff logs today's passes one by one. From them its coordinator reads how likely each play is to come again and how much it has hurt. No count sets it off. His Adaptation decides what he takes in during the series; by the next it has been drawn up on the bench. His Reading decides whether he places the play, and how much of one lucky long gain he believes. Then:
+
+- **The calls** lean to the coverage and rush the call table says give this play up least. The head coach's standing calls and the call sheet still hold.
+- **The help** leans to the man who did the damage and to where he has been breaking.
+- **The men** sit on its routes and read the breaks up to 0.6 s sooner, and jump them more. On the straight part of a route a zone man stays where he always plays it (`scrimmage::read_told`): reading that sooner too ran the deep men five yards deeper, and the curl and the dig in front of them opened. A man who sits on one play is beaten by the others, so he plays the odds: he gives it a twentieth of himself at one pass in five, two thirds at half of them.
+- **The price:** a route that starts the same and breaks another way beats him by as much, and what the call and the help leave is open.
+- **The offense answers back:** its coordinator sees what they sit on, leaves it for a while and calls the plays that start like it.
+
+Your own coordinators do both, tell you when it starts to matter, and a play's why says so.
+
+**Results: one play over and over** (`AFM_SPAM="slant-flat:0.7" AFM_GASH=file.csv match_check <level> 600 7`; the same games with the day's log off > on; EPA a call, 0.01 to 0.02 either way on all calls, 0.02 to 0.04 on a part of them):
+
+| | NFL | FBS | High school |
+|---|---|---|---|
+| Slant-flat on two dropbacks in three, all calls | +0.153 > +0.086 | +0.167 > +0.096 | +0.221 > +0.205 |
+| its first call | +0.180 > +0.169 | +0.328 > +0.336 | +0.285 > +0.316 |
+| its 16th to 20th | +0.138 > +0.050 | +0.187 > +0.105 | +0.273 > +0.202 |
+| the third of the staffs with the best defensive callers, from the 7th on | +0.137 > +0.041 | +0.082 > +0.001 | +0.249 > +0.197 |
+| the third with the worst | +0.128 > +0.054 | +0.172 > +0.091 | +0.206 > +0.182 |
+| their other passes | +0.008 > +0.044 | -0.043 > +0.011 | +0.005 > +0.017 |
+| Curl-flat on two in three, all calls | -0.105 > -0.180 | -0.085 > -0.141 | -0.124 > -0.170 |
+| Slant-flat on one dropback in three, all calls | +0.167 > +0.156 | +0.152 > +0.157 | +0.234 > +0.215 |
+
+So a play mixed in with the rest stays a good play, a play leaned on wears out, and what they left open pays the offense back. A better caller stops more of it in the NFL and FBS, though at the size of the noise.
+
+On the field alone (an NFL test league of 8 teams, 1,200 snaps a play and coverage in Cover 1, 3 and 4, yards a snap less 25 for a turnover, 0.2 to 0.4 either way each): men told the play they get give up 4.6 against 5.5 on curl-flat, 6.5 against 7.5 on slant-flat, 6.8 against 8.3 on Y-cross and 4.8 against 5.0 on dagger; told smash instead they give up 6.6 on curl-flat.
+
+**Results: normal games** (`match_check <level> 3000 7`, log off > on):
+
+| | NFL | real NFL | FBS | High school |
+|---|---|---|---|---|
+| Points a team game | 24.62 > 24.47 | 22.51 | 24.86 > 24.99 | 22.75 > 22.71 |
+| Yards an attempt | 7.24 > 7.20 | 7.05 | 7.15 > 7.17 | 7.19 > 7.18 |
+| Two-high share | 42.5% > 42.7% | 41.6% | 44.9% > 44.9% | 45.0% > 44.9% |
+| Man share | 33.9% > 34.6% | 37.6% | 34.0% > 34.4% | 31.0% > 31.3% |
+| Five or more rushers | 27.0% > 27.4% | 26.5% | 29.7% > 29.8% | 28.2% > 28.2% |
+
+No pass call's share moves more than 0.1 points at any level. On the real fit, for the NFL: a route's own results today carry over at +0.010 > +0.015 (real +0.027), two-high against outs and flats that hurt +0.007 > +0.029 (+0.094), man against slants, crosses and hitches +0.019 > +0.020 (+0.052), five rushers against deep routes -0.024 > -0.027 (-0.032) and screens -0.026 > -0.039 (-0.047). Two-high against deep routes that hurt was already past real and rose: +0.113 > +0.127 (+0.030). College and high school have no participation data, so both are read beside the NFL.
+
+**With the college long runs in.** The two tables above were read before the college long runs (PR 1522) came in. Read again with them (same games, same way), it holds:
+
+| EPA a call, log off > on | NFL | FBS | High school |
+|---|---|---|---|
+| Slant-flat on two dropbacks in three, all calls | +0.149 > +0.072 | +0.173 > +0.115 | +0.245 > +0.222 |
+| its 16th to 20th | +0.144 > +0.040 | +0.192 > +0.095 | +0.222 > +0.199 |
+| their other passes | +0.026 > +0.063 | +0.025 > +0.050 | +0.044 > +0.074 |
+| Curl-flat on two in three, all calls | -0.097 > -0.181 | -0.082 > -0.099 | -0.092 > -0.119 |
+| Slant-flat on one dropback in three, all calls | +0.152 > +0.124 | +0.197 > +0.159 | +0.243 > +0.259 |
+| **Normal games:** points a team game (real 22.51, about 27.0, about 26.4) | 24.42 > 24.45 | 27.02 > 27.24 | 25.72 > 26.07 |
+| yards an attempt (NFL real 7.05) | 7.18 > 7.20 | 7.45 > 7.42 | 7.78 > 7.80 |
+| two-high share | 43.9% > 44.1% | 45.7% > 45.8% | 45.5% > 45.4% |
+| man share | 33.2% > 33.6% | 32.9% > 33.4% | 30.7% > 30.7% |
+| five or more rushers | 25.8% > 25.9% | 28.1% > 28.1% | 27.5% > 27.4% |
+
+No pass call's share moves more than 0.06 points.
+
+**What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.22. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`). High school defenses take away the least.
+
 ## The option's plays (2026-12-24)
 
 Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Force run the triple option. The engine had one play with that name, and it was a zone read with its pitch man on the wrong side: traced with `play_trace`, 1 in 300 was pitched.
