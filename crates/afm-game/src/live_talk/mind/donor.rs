@@ -182,8 +182,8 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
         && m.collective
     {
         sit.push(format!(
-            "The program's collective pays its players for their name, image and likeness. It has {} to spend this money year.",
-            dollars(prog.collective.budget)
+            "The program's collective pays its players for their name, image and likeness. It has {} from donors to spend this money year.",
+            dollars(afm_engine::world::ncaa::donor_pot(prog, w.today))
         ));
     }
     if let Some(k) = afm_engine::world::capital::drive::open_drive(&w.capital, p)
