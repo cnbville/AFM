@@ -294,3 +294,43 @@ fn a_cut_filed_for_the_cutdown_names_your_word() {
     assert_eq!(word.len(), 1, "{v}");
     assert!(word[0].as_str().unwrap().contains(&name), "{v}");
 }
+
+/// The Rules tab on an arrest: the ruling waits at the top of your rulings,
+/// then stands in the list beside the team-rule ones; a man suspended
+/// indefinitely shows what ends it in place of a date, and taking him back
+/// asks first.
+#[test]
+fn an_arrest_ruling_shows_on_the_rules_tab_and_its_suspension_ends_there() {
+    let (mut w, _, ids) = world(2);
+    let who = ids[0];
+    let i = afm_engine::world::folk::person(&w, who).unwrap();
+    afm_engine::world::folk::courts::amateur(&mut w, i, "a DUI", 1);
+    let s = w.folk.scenes.iter().find(|s| s.a == who as u64 && !s.done).cloned().expect("it comes to you");
+    w.today = s.date;
+    let mut g = game_with(w);
+    let r = ok(&mut g, "people_rules", json!({}));
+    assert_eq!(rows(&r, "waiting").len(), 1, "{r}");
+    assert_eq!(r["waiting"][0]["id"], s.id);
+    assert!(rows(&r, "rulings").is_empty());
+
+    afm_engine::world::folk::scene::open(g.world.as_mut().unwrap(), s.id).unwrap();
+    afm_engine::world::folk::scene::answer(g.world.as_mut().unwrap(), s.id, 520).unwrap();
+    let r = ok(&mut g, "people_rules", json!({}));
+    assert!(rows(&r, "waiting").is_empty(), "ruled");
+    let row = &r["rulings"][0];
+    assert_eq!(
+        (row["rule"].as_str(), row["response"].as_str()),
+        (Some("A DUI"), Some("suspended indefinitely")),
+        "{row}"
+    );
+    let out = &r["out"][0];
+    assert_eq!((&out["id"], &out["through"], &out["back"]), (&json!(who), &Value::Null, &json!(true)), "{out}");
+    assert!(out["until"].as_str().unwrap().contains("reinstate"), "{out}");
+
+    let e = g.call("people_reinstate", &json!({ "id": who })).unwrap_err();
+    assert!(e.contains("Reinstate"), "it asks first: {e}");
+    let r = ok(&mut g, "people_reinstate", json!({ "id": who, "confirmed": true }));
+    assert!(rows(&r, "out").is_empty() && r["said"].as_str().unwrap().contains("reinstated"), "{r}");
+    assert_eq!(r["rulings"][0]["response"], "reinstated");
+    assert_eq!(rows(&r, "rulings").len(), 2);
+}

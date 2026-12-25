@@ -132,6 +132,7 @@ pub const TABLE: &[Big] = &[
     big("cfl_auto", Kind::Roster, said::cfl_auto),
     big("cfl_offer", Kind::Roster, said::cfl_offer),
     // Your staff: hires, raises and your own job.
+    big("people_reinstate", Kind::Roster, said::reinstate),
     big("people_offer", Kind::Staff, said::staff_offer),
     big("hiring_offer", Kind::Staff, said::staff_offer),
     big("people_raise", Kind::Contract, said::people_raise),
