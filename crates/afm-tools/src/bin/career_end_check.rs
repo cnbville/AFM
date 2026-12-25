@@ -184,9 +184,9 @@ fn main() {
     let mut totals: BTreeMap<(String, i32), [f64; 5]> = BTreeMap::new();
     let mut by_kind: BTreeMap<(String, &str), [f64; 5]> = BTreeMap::new();
     for ((level, year, kind), v) in &lengths {
-        for k in 0..5 {
-            totals.entry((level.clone(), *year)).or_default()[k] += v[k];
-            by_kind.entry((level.clone(), kind)).or_default()[k] += v[k];
+        for (k, n) in v.iter().enumerate() {
+            totals.entry((level.clone(), *year)).or_default()[k] += n;
+            by_kind.entry((level.clone(), kind)).or_default()[k] += n;
         }
     }
     for ((level, year), v) in &totals {
