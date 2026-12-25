@@ -1,0 +1,221 @@
+{
+ "source": "nflverse play-by-play and participation, regular seasons 2022-2025 (dropbacks)",
+ "note": "each number is [size, standard error]; what it is, and how it is made, is in scripts/repeat_pass.py",
+ "targets": 67140,
+ "games": 1087,
+ "routes": {
+  "hitch": 0.177,
+  "in": 0.086,
+  "screen": 0.105,
+  "out": 0.238,
+  "slant": 0.064,
+  "go": 0.087,
+  "post": 0.048,
+  "flat": 0.073,
+  "corner": 0.04,
+  "cross": 0.082
+ },
+ "next": {
+  "epa, 1 or more today": {
+   "targets": 48715,
+   "same": [
+    0.0267,
+    0.0124
+   ],
+   "other": [
+    0.0689,
+    0.0189
+   ],
+   "overuse": [
+    -0.0717,
+    0.0758
+   ],
+   "offense": [
+    0.2308,
+    0.0483
+   ],
+   "defense": [
+    0.1632,
+    0.0505
+   ]
+  },
+  "yards, 1 or more today": {
+   "targets": 48715,
+   "same": [
+    0.2503,
+    0.0957
+   ],
+   "other": [
+    0.6495,
+    0.14
+   ],
+   "overuse": [
+    -0.3621,
+    0.539
+   ],
+   "offense": [
+    2.0166,
+    0.366
+   ],
+   "defense": [
+    1.2246,
+    0.3787
+   ]
+  },
+  "epa, 2 or more today": {
+   "targets": 34583,
+   "same": [
+    0.036,
+    0.0156
+   ],
+   "other": [
+    0.0579,
+    0.0219
+   ],
+   "overuse": [
+    -0.0659,
+    0.0857
+   ],
+   "offense": [
+    0.1742,
+    0.0592
+   ],
+   "defense": [
+    0.0908,
+    0.0601
+   ]
+  },
+  "yards, 2 or more today": {
+   "targets": 34583,
+   "same": [
+    0.3324,
+    0.1161
+   ],
+   "other": [
+    0.7314,
+    0.1534
+   ],
+   "overuse": [
+    -0.3302,
+    0.5856
+   ],
+   "offense": [
+    1.7711,
+    0.4382
+   ],
+   "defense": [
+    1.057,
+    0.4478
+   ]
+  }
+ },
+ "back": {
+  "worked": [
+   0.0159,
+   0.012
+  ],
+  "used": [
+   0.7648,
+   0.0429
+  ],
+  "usual": [
+   0.8375,
+   0.0158
+  ]
+ },
+ "answers": {
+  "two-high": {
+   "share": 0.416,
+   "slants, crosses, hitches": [
+    -0.0058,
+    0.021
+   ],
+   "gos, posts, corners": [
+    0.0295,
+    0.0191
+   ],
+   "outs, flats": [
+    0.0935,
+    0.0227
+   ],
+   "digs": [
+    0.0359,
+    0.0315
+   ],
+   "screens": [
+    0.0323,
+    0.0391
+   ],
+   "no route": [
+    0.0355,
+    0.0216
+   ],
+   "so far": [
+    0.3359,
+    0.0146
+   ]
+  },
+  "man": {
+   "share": 0.376,
+   "slants, crosses, hitches": [
+    0.0519,
+    0.0189
+   ],
+   "gos, posts, corners": [
+    -0.0254,
+    0.0174
+   ],
+   "outs, flats": [
+    -0.0254,
+    0.021
+   ],
+   "digs": [
+    0.0055,
+    0.0283
+   ],
+   "screens": [
+    -0.014,
+    0.0366
+   ],
+   "no route": [
+    -0.0189,
+    0.0199
+   ],
+   "so far": [
+    0.3998,
+    0.0147
+   ]
+  },
+  "five or more rushers": {
+   "share": 0.265,
+   "slants, crosses, hitches": [
+    -0.0123,
+    0.0176
+   ],
+   "gos, posts, corners": [
+    -0.0323,
+    0.0169
+   ],
+   "outs, flats": [
+    0.0026,
+    0.0197
+   ],
+   "digs": [
+    -0.0304,
+    0.0266
+   ],
+   "screens": [
+    -0.047,
+    0.0339
+   ],
+   "no route": [
+    0.0193,
+    0.0186
+   ],
+   "so far": [
+    0.3286,
+    0.0156
+   ]
+  }
+ }
+}

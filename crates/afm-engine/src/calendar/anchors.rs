@@ -200,6 +200,17 @@ pub fn early_signing(s: i32) -> Option<Date> {
     }
 }
 
+/// February's national signing day, the first Wednesday, of a season's class.
+pub fn signing_day(season: i32) -> Date {
+    Date::nth_weekday(season + 1, 2, Weekday::Wed, 1)
+}
+
+/// The day a summer's freshmen enroll, the first Monday of June: the last
+/// late signing day of the class that finished school that spring.
+pub fn summer_enrollment(year: i32) -> Date {
+    Date::nth_weekday(year, 6, Weekday::Mon, 1)
+}
+
 /// Labor Day: the first Monday of September.
 pub fn labor_day(y: i32) -> Date {
     Date::nth_weekday(y, 9, Weekday::Mon, 1)
@@ -255,6 +266,13 @@ pub fn conference_championships(season: i32) -> Date {
 /// Thanksgiving: the fourth Thursday of November.
 pub fn thanksgiving(y: i32) -> Date {
     Date::nth_weekday(y, 11, Weekday::Thu, 4)
+}
+
+/// The last regular Saturday of Division II, Division III and the NAIA: 12
+/// days before Thanksgiving. Until it their staffs coach; after it they
+/// recruit (`world::small_college`).
+pub fn small_college_end(season: i32) -> Date {
+    thanksgiving(season).add(-12)
 }
 
 /// The NFL season opener: the Thursday after Labor Day.
@@ -675,7 +693,7 @@ impl YearDates {
         let declare_deadline = if s + 1 == 2026 { Date::ymd(2026, 1, 14) } else { Date::ymd(s + 1, 1, 15) };
         // February signing is the first Wednesday of February.
         let early_signing = early_signing(s);
-        let signing_day = Date::nth_weekday(s + 1, 2, Weekday::Wed, 1);
+        let signing_day = signing_day(s);
 
         YearDates {
             season: s,
@@ -784,7 +802,7 @@ impl YearDates {
             juco_title,
             fbs_regular_end: rivalry,
             fcs_regular_end: rivalry.add(-7),
-            d2_regular_end: tg.add(-12),
+            d2_regular_end: small_college_end(s),
             juco_regular_end: Date::nth_weekday(s, 11, Weekday::Sat, 2),
             spring_semester: Date::ymd(s + 1, 1, 12),
             spring_practice: (Date::nth_weekday(s, 3, Weekday::Mon, 1), Date::nth_weekday(s, 4, Weekday::Sat, 3)),
@@ -804,7 +822,7 @@ impl YearDates {
             early_signing,
             signing_day,
             early_enrollment: Date::ymd(s + 1, 1, 10),
-            summer_enrollment: Date::nth_weekday(s, 6, Weekday::Mon, 1),
+            summer_enrollment: summer_enrollment(s),
             hs_school_start: Date::nth_weekday(s, 8, Weekday::Mon, 2),
             junior_days: (Date::ymd(s, 2, 1).max(start), Date::ymd(s, 3, 31)),
             all_american_bowl: all_american_bowl(s),
