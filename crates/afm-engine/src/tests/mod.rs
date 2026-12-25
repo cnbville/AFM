@@ -5,6 +5,7 @@ mod after_meeting;
 mod ai_head_talks;
 mod ai_promises;
 mod answers;
+mod apr;
 mod aptitude;
 mod assignments;
 mod assistants;
@@ -418,4 +419,5 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         .collect()
 }
 mod your_camp;
+mod your_deal;
 mod yours;

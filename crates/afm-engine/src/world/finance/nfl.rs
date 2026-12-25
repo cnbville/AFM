@@ -551,7 +551,7 @@ pub(crate) fn month(w: &mut World, m: u32) {
 /// The assistants' pool inside the coaches' line, before any raise from your
 /// owner: every assistant, the two coordinators at their jobs' usual pay
 /// included.
-fn assistant_pool(w: &World, t: usize, year: i32) -> f64 {
+pub(crate) fn assistant_pool(w: &World, t: usize, year: i32) -> f64 {
     22.0e6 * data::nfl_pay_index(year) * (0.8 + 0.4 * spend_level(w, t))
 }
 
