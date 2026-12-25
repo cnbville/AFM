@@ -1,0 +1,29 @@
+seed 907, 4 years of history, scale 1
+season 2010 in 389 s (6 min so far), 835964 people
+season 2011 in 329 s (12 min so far), 872477 people
+season 2012 in 417 s (19 min so far), 1125616 people
+season 2013 in 433 s (26 min so far), 1130071 people
+season 2014 in 527 s (35 min so far), 1146992 people
+season 2015 in 479 s (43 min so far), 910789 people
+season 2016 in 470 s (51 min so far), 898103 people
+season 2017 in 490 s (59 min so far), 1150892 people
+season 2018 in 590 s (69 min so far), 1163480 people
+season 2019 in 616 s (79 min so far), 1170120 people
+season 2020 in 613 s (89 min so far), 910138 people
+season 2021 in 543 s (98 min so far), 906896 people
+season 2022 in 655 s (109 min so far), 903842 people
+season 2023 in 680 s (120 min so far), 907383 people
+season 2024 in 721 s (133 min so far), 907014 people
+season 2025 in 737 s (145 min so far), 908426 people
+history done on 2026-02-09 (7 s to write)
+  programs_2026.csv: 1181 rows
+  signees.csv: 41027 rows
+  alumni.csv: 4791 rows
+  class 2026: 3246 FBS scholarship signees, ceiling bar 52.3, median ceiling 62.5
+    top 10: 247 scholarship signees, 66% from out of state
+    11-25: 357 scholarship signees, 75% from out of state
+    26-65: 820 scholarship signees, 75% from out of state
+    66+: 1822 scholarship signees, 62% from out of state
+    raw kids (ceiling at the median FBS signee's or better, 2 stars or fewer): 2129, 4% signed at FBS, 81% anywhere
+  class_2026.csv: 32802 rows
+rows for 2026 in 0 s
