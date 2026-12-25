@@ -1,0 +1,16 @@
+name: Fork park check (temporary)
+on:
+  push:
+    branches: [claude/project-thread-7dubbr]
+    paths: [".github/fork-park-check/**", ".github/workflows/fork-park-check.yml"]
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.100.1 --profile minimal && rustup default 1.100.1
+      - run: uname -m && sw_vers && cargo run --release --manifest-path .github/fork-park-check/Cargo.toml
