@@ -1076,3 +1076,66 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
         hs.on_engine = false;
     }
 }
+
+/// The colleges' years without their games (`realign_check`'s quick mode;
+/// trial tooling only): each summer's moves on the money year's day,
+/// made-up results that hold from year to year as real ones do, the boards
+/// that end football in December, and the new football year's switches and
+/// starts. Nothing else of the world moves, so only who changes league or
+/// level, starts and stops can be read from it.
+pub fn lower_years(w: &mut World, years: u32) {
+    use crate::calendar::Date;
+    use crate::world::finance::{college, draw_normal, realign};
+    use crate::world::lower;
+    use crate::world::program::{ProgramSeason, SeasonTotals};
+    for _ in 0..years {
+        let year = w.year;
+        w.today = Date::ymd(year, 7, 1);
+        if year >= 2027 {
+            realign::realign(w, year);
+        }
+        lower::summer(w, year);
+        for p in 0..w.programs.len() {
+            if !w.programs[p].fields_games(year) || w.programs[p].seasons.last().is_some_and(|s| s.year >= year) {
+                continue;
+            }
+            let new = !w.programs[p].seasons.iter().any(|s| s.year == year - 1);
+            let form = lower::form(&w.programs[p]).clamp(0.03, 0.97);
+            // One level up a team meets better ones for a year.
+            let moved = w.lower.moved.iter().rev().find(|m| m.program == p && m.season == year);
+            let step = moved.map_or(0.0, |m| if m.to < m.from { -0.6 } else { 0.6 });
+            let z = 0.8 * (form / (1.0 - form)).ln() / 1.7 + 0.6 * draw_normal(w, 0x7E57, p as u64, year) + step
+                - if new { 0.7 } else { 0.0 };
+            let share = 1.0 / (1.0 + (-1.7 * z).exp());
+            let wins = (share * 11.0).round() as u32;
+            let prog = &mut w.programs[p];
+            prog.seasons.push(ProgramSeason {
+                year,
+                wins,
+                losses: 11 - wins,
+                conference_title: false,
+                national_title: false,
+                coach: prog.head_coach,
+                strength: 0.0,
+                totals: SeasonTotals::default(),
+                conference_won: None,
+                conference: Some(prog.conference.clone()),
+                division: Some(prog.division),
+                points: [0; 2],
+                share: Some(share),
+                vacated: 0,
+                post: Default::default(),
+                sides: None,
+                rooms: None,
+            });
+        }
+        w.today = Date::ymd(year, 12, 5);
+        lower::stops::decide(w, year);
+        lower::stops::farewell(w);
+        w.year += 1;
+        w.today = Date::ymd(w.year, 2, 15);
+        college::switch(w);
+        crate::world::program::apply_history(w);
+        crate::world::new_teams::year_start(w);
+    }
+}
