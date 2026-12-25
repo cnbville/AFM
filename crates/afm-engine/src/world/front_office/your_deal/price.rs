@@ -452,7 +452,8 @@ pub fn paid_lately(w: &World, team: Team, mark: GoalKind) -> Option<(usize, usiz
 /// by five of what its level's teams do.
 fn chance(w: &World, team: Team, mark: GoalKind, season: i32) -> f64 {
     match mark {
-        GoalKind::Grades => 0.7,
+        // Only a team clearly worse than most misses it.
+        GoalKind::Grades => 0.8,
         GoalKind::BeatRival => 0.5,
         m => {
             let share = bar_goals::worth(w, team, m, season).map_or(0.05, |x| 0.5f64.powf(x));

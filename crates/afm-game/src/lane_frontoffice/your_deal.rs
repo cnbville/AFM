@@ -11,7 +11,8 @@
 use afm_engine::numbers::money_full;
 use afm_engine::world::World;
 use afm_engine::world::coach::{Employer, Role};
-use afm_engine::world::folk::Team;
+use afm_engine::world::folk::boss::GoalKind;
+use afm_engine::world::folk::{Team, standing};
 use afm_engine::world::front_office::market;
 use afm_engine::world::front_office::your_deal::kept::{self, Live, Project};
 use afm_engine::world::front_office::your_deal::{
@@ -518,6 +519,7 @@ fn bonuses_json(w: &World, t: &Table, usual: &Package) -> Vec<Value> {
         .map(|b| {
             json!({
                 "label": words::mark_name(team, b.mark),
+                "rule": rule(w, team, b.mark),
                 "now": b.pays,
                 "usual": of(usual, b),
                 "ask": of(ask, b),
@@ -527,6 +529,11 @@ fn bonuses_json(w: &World, t: &Table, usual: &Package) -> Vec<Value> {
             })
         })
         .collect()
+}
+
+/// What a mark asks for, where its name doesn't say it.
+fn rule(w: &World, team: Team, mark: GoalKind) -> Option<String> {
+    (mark == GoalKind::Grades).then(|| format!("{} at most ruled out for them", standing::grades_most(w, team)))
 }
 
 /// How often the program has got to a mark: "4 of the last 10 seasons".
@@ -748,6 +755,7 @@ fn season_json(w: &World, l: &Live) -> Value {
         .map(|s| {
             json!({
                 "label": s.name,
+                "rule": rule(w, team, s.mark),
                 "pays": s.pays,
                 "state": s.state,
                 "paid": s.paid.map(|x| x.0),

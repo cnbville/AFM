@@ -19,7 +19,7 @@ Now the offer is the whole deal, on a table. What you sign is what you get.
 | If they let you go | college | The share of the rest they owe you, paid month by month. The NFL owes all of it, by the league's custom. |
 | If you leave | college | The share of the rest your next college or NFL team pays them. At most half. |
 | Offset | college | Whether a new job's pay comes off what they owe you. |
-| Bonuses | college, NFL | Paid the day the season gets there: a bowl, the conference title game, the conference title, the playoff and each round of it, the title, every player eligible. One step of a ladder pays, the deepest. |
+| Bonuses | college, NFL | Paid the day the season gets there: a bowl, the conference title game, the conference title, the playoff and each round of it, the title, the team's grades. One step of a ladder pays, the deepest. |
 | Extra year | college head coach | A season with so many wins adds a year, never past the longest deal the job signs. |
 | Staff money | college and NFL head coach | Up to 30% more for your staff, from the first day. At a high school it is one more paid assistant. |
 | Building project | head coach | Started within a year. If it isn't, you owe nothing for leaving. At a high school the board takes a bond to the town. |
