@@ -3775,7 +3775,7 @@ fn role_name(r: Role) -> &'static str {
 }
 
 /// Training (section 6b topic 5): each of your players and his plan's
-/// focus, with the skills his position uses most to pick from.
+/// focus, with every rating his position uses to pick from.
 pub fn training(w: &World) -> Value {
     let Some(t) = mine(w) else { return json!({ "rows": [] }) };
     let reader = reader_key(w);
@@ -3785,18 +3785,12 @@ pub fn training(w: &World) -> Value {
             let p = &w.people[k];
             let mut v = row(w, k, t, true, reader);
             let pos = p.player.position;
-            let mut opts: Vec<(f64, afm_engine::attributes::Attr)> = afm_engine::attributes::Attr::ALL
-                .iter()
-                .map(|&a| (afm_engine::positions::weight(pos, a), a))
-                .filter(|&(x, a)| x > 0.0 && crate::lane_training::craft::drillable(w, a).is_ok())
-                .collect();
-            opts.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut opts = crate::lane_training::focus_options(pos, w.open_development());
+            opts.retain(|o| o["stuck"] == json!(false));
             v["focus"] = json!(w.focus_of(p.player.id).map(|a| a.key()));
             // An assistant plans only his own job's players (lane 10).
             v["may_plan"] = json!(w.may_plan(p.player.id));
-            v["options"] = json!(
-                opts.iter().take(14).map(|(_, a)| json!({ "key": a.key(), "label": a.label() })).collect::<Vec<_>>()
-            );
+            v["options"] = json!(opts);
             (pos.index(), v)
         })
         .collect();

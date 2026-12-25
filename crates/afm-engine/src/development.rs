@@ -594,6 +594,34 @@ fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr
     profile.decline_age + longevity + if physical { pos_offset.clamp(-1.5, 1.5) } else { pos_offset }
 }
 
+/// Where age has a man on a rating, for the screens' reasons.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AgeOn {
+    /// It still grows.
+    Growing,
+    /// His growing years for it are all but over.
+    Grown,
+    /// Age takes from it at the coming step.
+    Falling,
+}
+
+/// Where age has him on a rating `ahead` years from now.
+pub fn age_on(p: &Player, key: Attr, ahead: u32) -> AgeOn {
+    let age = f64::from(p.age + ahead);
+    if declines(p.position, p.longevity, key, age) {
+        AgeOn::Falling
+    } else if growth_age_factor(age - p.bloom, key.profile().growth_window) < 0.4 {
+        AgeOn::Grown
+    } else {
+        AgeOn::Growing
+    }
+}
+
+/// The age a rating usually starts to fall at a position.
+pub fn usual_decline_age(position: crate::positions::Position, key: Attr) -> f64 {
+    decline_onset(position, 0.0, key)
+}
+
 /// Positions a player really moves to from each spot (update 3, A6): what
 /// they ask overlaps with his, so those skills keep growing, the way a
 /// quarterback who becomes a receiver still has the hands he built
