@@ -16,6 +16,7 @@ pub mod availability;
 pub mod award_vote;
 pub mod background;
 pub mod bar;
+pub mod bowls;
 pub mod broadcast;
 pub mod buildings;
 pub mod capital;

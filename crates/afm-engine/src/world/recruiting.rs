@@ -453,7 +453,7 @@ fn exhausted(p: &Person, programs: &[Program], draft_year: i32) -> bool {
 }
 
 /// How many picks the public's projected rounds are cut from.
-fn read_slots(w: &World) -> usize {
+pub(crate) fn read_slots(w: &World) -> usize {
     (PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize
 }
 

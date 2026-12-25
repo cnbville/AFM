@@ -38,7 +38,7 @@
 mod selection;
 mod watch;
 
-pub use selection::news as selection_news;
+pub use selection::{late as selection_late, news as selection_news};
 pub use watch::watch;
 
 use super::World;
