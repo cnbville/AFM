@@ -526,16 +526,6 @@ impl GrowthCtx {
         pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.morale_mult
     }
 
-    /// The level he plays at.
-    pub(crate) fn tier(&self) -> crate::training::rules::Tier {
-        use crate::training::rules::Tier;
-        match (self.hs, self.college) {
-            (true, _) => Tier::High,
-            (_, true) => Tier::College,
-            _ => Tier::Pro,
-        }
-    }
-
     /// The share of a starter's season this year opened on: last season's
     /// for a man whose games don't land one by one, else none.
     pub(crate) fn played(&self) -> f64 {
