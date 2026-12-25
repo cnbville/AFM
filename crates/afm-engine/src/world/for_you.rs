@@ -22,9 +22,10 @@
 //! - a decision of yours coming due: the first stop of the day it lapses,
 //!   and its last stop before it lapses (holiday mode's rule, so none passes
 //!   silently);
-//! - an answer you are waiting for coming back: how the players you put an
-//!   NIL number to took it, your staff's answer to a question you sent, a
-//!   club's answer on the trade finder (`answers`);
+//! - an answer you are waiting for coming back (`world::waiting_on`, the one
+//!   list of them): how the players you put an NIL number to took it, your
+//!   staff's answer to a question you sent, a club's answer on the trade
+//!   finder, a coach's or a free agent's word on your offer (`answers`);
 //! - your draft war room (or the CFL's) going live;
 //! - your job lost or changed on the way: a firing comes with no meeting
 //!   and no decision of its own (`front_office::market::left`);
@@ -58,10 +59,13 @@
 use super::World;
 use super::coach::Role;
 use super::decisions::{self, Decision, Source};
+use super::folk::persona::Them;
 use super::folk::persona::draft::scouts::Question;
+use super::folk::persona::talk::channels;
 use super::folk::scene;
 use super::front_office::finder::State;
 use super::plans;
+use super::waiting_on;
 use crate::calendar::{Date, Level, Moment, Zone, zone};
 
 /// The longest the gear runs with nothing of yours: a month, holiday
@@ -76,8 +80,8 @@ pub struct Start {
     /// The ones that lapse before the first stop the gear can reach: they
     /// were on your pinned row as you pressed and lapse on the first leg.
     seen: Vec<Source>,
-    /// The questions you sent your staff that wait for an answer.
-    asked: Vec<Question>,
+    /// What you were waiting on (`waiting_on::open`).
+    waits: Vec<waiting_on::Source>,
     /// The clubs on the trade finder whose answer you wait for.
     bids: Vec<usize>,
     /// Your job as you pressed (`job_of`).
@@ -94,7 +98,7 @@ impl Start {
         Start {
             seen: open.iter().filter(|x| x.by.is_some_and(|b| b <= first)).map(|x| x.source).collect(),
             open: open.into_iter().map(|x| x.source).collect(),
-            asked: w.folk.live.persona.draft.questions.iter().filter(|q| !q.done).copied().collect(),
+            waits: waiting_on::open(w).into_iter().map(|x| x.source).collect(),
             bids: w.front_office.trades.shop.as_ref().map_or(Vec::new(), |s| {
                 s.bids.iter().filter(|b| matches!(b.state, State::Waiting)).map(|b| b.club).collect()
             }),
@@ -268,7 +272,8 @@ pub fn plan_here(w: &World) -> Option<String> {
 /// to now: how the players took your NIL numbers (each answer comes back
 /// at the section after you set it, `front_office::college::remember`),
 /// your staff's answers to the questions you sent, the clubs' answers on
-/// the trade finder.
+/// the trade finder, and the word of anyone else you had an offer out to
+/// (a coach, a free agent, a man who took it home).
 fn answers(w: &World, start: &Start, from: Moment) -> Vec<String> {
     let now = w.now();
     let mut why = Vec::new();
@@ -279,7 +284,8 @@ fn answers(w: &World, start: &Start, from: Moment) -> Vec<String> {
         n => why.push(format!("{n} answers to your NIL numbers are back.")),
     }
     for q in w.folk.live.persona.draft.questions.iter().filter(|q| q.done) {
-        if start.asked.iter().any(|a| Question { done: true, ..*a } == *q) {
+        let sent = |a: &waiting_on::Source| matches!(a, waiting_on::Source::Question(a) if Question { done: true, ..*a } == *q);
+        if start.waits.iter().any(sent) {
             let name = super::marks::name_of(w, q.id).unwrap_or_else(|| "a player".to_string());
             why.push(format!("Your staff's answer on {name} is in."));
         }
@@ -292,6 +298,21 @@ fn answers(w: &World, start: &Start, from: Moment) -> Vec<String> {
         } else {
             for b in s.bids.iter().filter(|b| start.bids.contains(&b.club) && b.state != State::Waiting) {
                 why.push(format!("The {} answered on the trade finder.", w.nfl[b.club].name));
+            }
+        }
+    }
+    // Your offers out: gone off the list, his answer is in.
+    let offer = |s: &waiting_on::Source| match *s {
+        waiting_on::Source::Coach(c) => Some(Them::Coach(c)),
+        waiting_on::Source::FreeAgent(id) => Some(Them::Player(id)),
+        waiting_on::Source::Owed(who) => Some(who),
+        _ => None,
+    };
+    if start.waits.iter().any(|s| offer(s).is_some()) {
+        let now: Vec<_> = waiting_on::open(w).into_iter().map(|x| x.source).collect();
+        for s in start.waits.iter().filter(|s| !now.contains(s)) {
+            if let Some(who) = offer(s) {
+                why.push(format!("{} has answered your offer.", channels::name(w, who)));
             }
         }
     }

@@ -48,6 +48,7 @@ pub mod gametalk;
 pub mod grades_rule;
 pub mod handoff;
 pub mod hiring;
+pub mod holds;
 pub mod install_meet;
 pub mod job;
 pub mod juniors;

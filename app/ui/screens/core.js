@@ -2264,6 +2264,7 @@ screens.home = async () => {
   // the week lasts, in place of the Needs you panel, whose rows it holds.
   const fw = x.first_week && typeof fwPath === "function" ? `<div class="pad fw-pad">${fwPath(x.first_week)}</div>` : "";
   const needs = fw ? "" : `<div class="panel"><h2>Needs you <small>${x.needs && x.needs.length ? `${x.needs.length} open · <a class="link" data-go="inbox" data-args='{"show":"need"}'>all of them</a>` : "what waits on your call"}</small></h2>${needsHtml(x.needs || [], 6)}</div>`;
+  const waits = (x.waiting_on || []).length ? `<div class="panel"><h2>You're waiting on <small>${x.waiting_on.length}</small></h2>${waitsHtml(x.waiting_on, 5)}</div>` : "";
   return `${fw}${car}<div class="pad home">
     ${gotoLine([[S.status.needs ? `Inbox · ${S.status.needs} need you` : "Inbox", "inbox"], ["Calendar", "calendar"], ["Squad", "roster"], ["Standings", "standings"], ["History", "history"], ["News", "news"], ["My players", "myplayers"]])}
     ${typeof lifeStrip === "function" && x.life ? lifeStrip(x.life) : ""}
@@ -2277,6 +2278,7 @@ screens.home = async () => {
       </div>
       <div class="col">
         ${needs}
+        ${waits}
         <div class="panel"><h2>The next seven days</h2>${week}</div>
         <div class="panel"><h2>${esc(boss.role)}</h2>${bossCard}</div>
         <div class="panel"><h2>${esc(x.team.name)} in words</h2><div class="words">${x.words.map((w) => `<p>${rich(w)}</p>`).join("")}</div></div>
@@ -2762,7 +2764,7 @@ screens.coach = async (a) => {
   } else if (tab === "Profile") {
     body = `<div class="grid2"><div class="panel"><h2>Who ${he} is</h2><div class="kv"><dt>Age</dt><dd>${c.age}</dd><dt>Standing</dt><dd>${esc(c.reputation)}${c.standing_among ? ` <small class="muted">${esc(c.standing_among)}</small>` : ""}</dd>${c.renown ? `<dt>Name</dt><dd>${esc(c.renown)}</dd>` : ""}<dt>Came up as</dt><dd>${esc(c.came_up)}</dd>${c.calls ? `<dt>Calls plays</dt><dd>${esc(c.calls)}</dd>` : ""}<dt>As a player</dt><dd>${c.played ? esc(c.played.replace(/^Played: /, "")) : c.ex_pro ? "Played pro" : "Didn't play college football"}</dd><dt>Titles</dt><dd>${c.titles}</dd>${c.ats ? `<dt>Against the spread</dt><dd>${esc(c.ats)}</dd>` : ""}${c.mentor_line ? `<dt>Learned under</dt><dd>${rich(c.mentor_line)}</dd>` : ""}${c.voice ? `<dt>How you come across</dt><dd>${esc(c.voice)}</dd>` : ""}</div></div>
       ${(c.closest || []).length ? `<div class="panel"><h2>Closest to ${him}</h2><div class="items">${c.closest.map((r) => `<div class="item"><span class="when">${esc(r.step)}</span><span>${playerLink(r.id, r.name)} <small class="sub">${esc(r.pos)}</small></span></div>`).join("")}</div></div>` : ""}
-      <div class="panel"><h2>Contract <small>as reported</small></h2>${c.contract ? `<div class="st-tiles"><div><b>${money(c.contract.salary)}</b><small>a year</small></div><div><b>${c.contract.through}</b><small>through</small></div><div><b>${c.contract.buyout > 0 ? money(c.contract.buyout) : "None"}</b><small>buyout now</small></div></div>` : stEmpty("", "No contract reported.")}</div></div>`;
+      <div class="panel"><h2>Contract <small>as reported</small></h2>${c.contract ? `<div class="st-tiles"><div><b>${money(c.contract.salary)}</b><small>a year</small></div><div><b>${c.contract.through}</b><small>through</small></div><div><b>${c.contract.buyout > 0 ? money(c.contract.buyout) : "None"}</b><small>buyout now</small></div></div>` : stEmpty("", "No contract reported.")}</div>${c.holds && typeof ppCoachHolds === "function" ? ppCoachHolds(c.holds) : ""}</div>`;
   } else if (tab === "Recruiting record") {
     // His calls on recruits for you (lane 7, SK30): whom he wanted, whom he
     // passed on, and how they turned out three years on.
@@ -2813,6 +2815,7 @@ screens.you = async (a) => {
   } else if (tab === "Contract") {
     const c = y.contract;
     body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div>${c.exit > 0 ? `<div><b>${money(c.exit)}</b><small>what a new school pays to get you</small></div>` : ""}<div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", S.status && S.status.seat && S.status.seat.out_of_work ? "No contract while you have no job." : "No written contract: high school coaches work year to year.");
+    if (y.stand && typeof ppStand === "function") body += ppStand(y.stand, "Where your job stands", "as your staff would tell you", "What holds it", "What puts it at risk");
     if (y.exit) body += `<div class="panel"><h2>The deal you left</h2><p class="sub">${esc(y.exit)}</p></div>`;
     if (typeof leaveJob === "function") body += leaveJob();
   } else if (tab === "Coaching tree") {

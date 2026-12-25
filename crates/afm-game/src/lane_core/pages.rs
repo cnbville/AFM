@@ -315,6 +315,8 @@ pub fn dashboard(w: &World) -> Value {
         // what happens if you leave it. In your first week the path holds
         // it, so Home shows the path in its place.
         "needs": super::needs::rows(w),
+        // The other side of the desk: what you're waiting on.
+        "waiting_on": crate::lane_people::holds::waiting(w),
         // Yours this week (J23): what is yours to do and not yet done,
         // each with its door. Nothing on it stops Continue.
         "levers": super::levers::row(w),
@@ -1841,6 +1843,8 @@ pub fn coach_page(w: &World, c: usize) -> Result<Value, String> {
     } else {
         Vec::new()
     });
+    // What he holds, for the men on your staff.
+    v["holds"] = crate::lane_people::holds::coach(w, c);
     v["mentor_line"] = json!(co.mentor.and_then(|m| w.coaches.get(m)).map(|m| links::coach(m.id, &m.name)));
     // How you come across (coach voice): the words for your read, from your
     // lines and the reputation you came in with. Yours only.
@@ -1907,6 +1911,8 @@ pub fn career_page(w: &World) -> Value {
     let co = &w.coaches[c.coach];
     v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c.coach).round(), "exit": deals::exit_owed(w, c.coach, Role::HeadCoach).round(), "buyout_share": k.buyout_share })));
     v["exit"] = json!(crate::lane_frontoffice::setup::exit_line(w, c.coach));
+    // Where your job stands, as your staff would tell you.
+    v["stand"] = crate::lane_people::holds::you(w);
     v["mentor"] =
         json!(co.mentor.and_then(|m| w.coaches.get(m)).map(
             |m| json!({ "id": m.id, "name": m.name, "job": views::coach(w, m.id).ok().map(|x| x["job"].clone()) })

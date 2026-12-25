@@ -1,5 +1,7 @@
 # People: how it works today
 
+What your own people hold, and where your own job stands, on their pages (`folk/holds.rs`, final college pass piece 72) over main b5f4bacb on 2026-12-25, before it merged.
+
 Home visits on each school's own recruiting calendar, and college calls to a high school coach in any period built over main b4d0847 on 2026-12-24, before it merged.
 
 Life events for every player in the world (`folk/life.rs`, `background::HomeNews`, gap 10) over main f62eaf0 on 2026-12-23, before it merged.
@@ -1365,6 +1367,17 @@ Three letters offer to leave a word with your players to your staff. Before J13 
 
 A letter the people system files for a meeting (a player who asks for time, a rule broken, a second opinion) has no answers of its own, so the inbox counts it as "Needs you" while its scene is open and either stops the clock or asks for your call (`crates/afm-game/src/lane_core/desk.rs`, `needs_you`, `scene_waits`). A player's ask about his future is also filed under Portal (`world/folk/letters.rs`, `for_scene`). See [inbox.md](inbox.md).
 
+
+## What your own people hold, on screen (final college pass piece 72)
+
+Before, the read of who needs whom (`persona/talk/leverage.rs`) and what a man remembers had one reader, his own card in a talk, so no screen could show them. `world/folk/holds.rs` now reads the same `leverage::read` for your screens, with every line turned to your side (`world/pronoun.rs`, `turn`: his "you" becomes "he", and "he", which was you, becomes "you"). It stores nothing and moves nothing.
+
+- What does a coach's page show? For a man on your own staff, on his Profile tab (`folk/holds.rs`, `coach`): whether he needs you more, you need him more or it's about even, what is on his side, what is against him, and the money and market behind it. Below it what you promised him when he was hired, your open promises, his word to you, the asks still open between you and what he remembers (`between`, `promised`; `persona/his_word.rs`, `to_you`).
+- What does a player's page show? The same on the People tab of a man on your own roster (`player`). An agent, a parent or another team's man isn't read here.
+- Where does my own job stand? On the Boss tab, and on Your career > Contract (`you`): your boss's side of the same read, turned to you. His security word is still the headline; this says what is behind it.
+- Can it give a secret away? No score, chance or rating is shown, only the lines and who needs whom. A homesick man's line shows only once you know of it (`life::known_event`).
+- What does he remember? The last of each kind (a dodge, a word in anger, an apology, a lie he caught), with its date, for a year (`REMEMBERED` 365).
+- Which sizes are unconfirmed? The two marks for "needs you more" and "you need him more" (`MORE` 1.1, `LESS` 0.9) and the year: proposed, not confirmed.
 
 ## Related pages
 

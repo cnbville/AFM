@@ -1318,6 +1318,12 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
                         json!({
                             "p": link(i),
                             "why": if low { format!("{gpa:.2} GPA") } else { "First semester".to_string() },
+                            // His last term and his hours this year.
+                            "terms": afm_engine::world::grades::sheet(w, p)
+                                .into_iter()
+                                .filter(|l| matches!(l.what, "Last term" | "This year" | "This grading period"))
+                                .map(|l| l.words)
+                                .collect::<Vec<_>>(),
                             "risk": gpa < line - 0.3,
                         }),
                     )
