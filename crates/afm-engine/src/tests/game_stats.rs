@@ -106,7 +106,7 @@ fn tackles_and_losses_are_kept_like_a_box_score() {
         let pro = crate::game::rules::helper_form(level);
         let teams = synthetic_league(level, 32, 7);
         let (mut shared, mut inches, mut helpers, mut shared_losses) = (0, 0, 0, 0);
-        for g in 0..24 {
+        for g in 0..48 {
             let h = (g * 7) % 32;
             let a = (g * 13 + 5) % 32;
             let a = if a == h { (a + 1) % 32 } else { a };
@@ -162,13 +162,14 @@ fn tackles_and_losses_are_kept_like_a_box_score() {
             }
         }
         // Both cases have to come up.
-        assert!(shared >= 200, "{level:?}: only {shared} shared tackles in 24 games");
-        assert!(inches >= 10, "{level:?}: only {inches} losses under half a yard in 24 games");
+        assert!(shared >= 400, "{level:?}: only {shared} shared tackles in 48 games");
+        assert!(inches >= 20, "{level:?}: only {inches} losses under half a yard in 48 games");
         // The pro book names helpers and writes its shared losses; the
         // college book has neither.
         if pro {
-            assert!(helpers >= 60, "{level:?}: only {helpers} helpers in 24 games");
-            assert!(shared_losses >= 5, "{level:?}: only {shared_losses} shared losses in 24 games");
+            assert!(helpers >= 120, "{level:?}: only {helpers} helpers in 48 games");
+            // About 21 of them; 24 games gave as few as 4.
+            assert!(shared_losses >= 10, "{level:?}: only {shared_losses} shared losses in 48 games");
         } else {
             assert_eq!(helpers, 0, "{level:?}: a helper in a book with no line for him");
         }

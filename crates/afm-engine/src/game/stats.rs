@@ -163,6 +163,11 @@ pub struct PlayRecord {
     /// frames only; never written (`film::tape`, `Notes::fought`).
     #[serde(skip)]
     pub fought: Vec<u32>,
+    /// The blockers whose Discipline the play read as they were first
+    /// beaten, on plays that keep frames only; never written (`film::tape`,
+    /// `Notes::beaten`).
+    #[serde(skip)]
+    pub beaten: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -433,6 +438,7 @@ impl PlayRecord {
             doubled: Vec::new(),
             motor: Vec::new(),
             fought: Vec::new(),
+            beaten: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
