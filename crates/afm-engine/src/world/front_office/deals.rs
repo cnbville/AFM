@@ -782,7 +782,7 @@ fn book(w: &mut World, me: usize, p: &Proposal, agreed: bool) {
     }
     let big = moved.iter().any(|&(i, _, _)| pro::market::consensus(w, i) >= 82.0);
     let (loud, line) = if agreed {
-        (Loudness::Small, format!("Official with the new league year: {}{}", text[..1].to_lowercase(), &text[1..]))
+        (Loudness::Small, format!("Official with the new league year: {}", crate::text::lower_first(&text)))
     } else {
         (if big { Loudness::Big } else { Loudness::Medium }, text.clone())
     };

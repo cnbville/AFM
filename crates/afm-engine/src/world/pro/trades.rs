@@ -1396,7 +1396,7 @@ pub(crate) fn execute(
         Loudness::Medium
     };
     let news = match others {
-        _ if booked => format!("Official with the new league year: {}{}", text[..1].to_lowercase(), &text[1..]),
+        _ if booked => format!("Official with the new league year: {}", crate::text::lower_first(&text)),
         [] => text.clone(),
         [a] => format!("{text} The {} bid for him too.", w.nfl[*a].name),
         [a, b, ..] => format!("{text} The {} and the {} bid for him too.", w.nfl[*a].name, w.nfl[*b].name),
