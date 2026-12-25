@@ -44,7 +44,7 @@ jobs:
         env:
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release --bin commit_check --bin play_on
+        run: .github/scripts/compile_tools.sh --bin commit_check --bin play_on
       - name: Download the world
         env:
           GH_TOKEN: ${{ github.token }}

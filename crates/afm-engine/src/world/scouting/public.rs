@@ -8,9 +8,10 @@
 //!
 //! A desk's read of a player is the public grade plus the desk's lasting
 //! lean on him (keyed by desk and player, so it never moves without a new
-//! look) and the week's noise, tilted by its bias, less what the news on his
-//! medicals costs him (`med_news`). Only the latest board
-//! and mock of each desk and the weekly consensus top 50 are kept.
+//! look) and its passing doubt (`drift`), tilted by its bias, moved by the
+//! spring's news: his published workout (`workouts`) and his medicals
+//! (`med_news`). Only the latest board and mock of each desk and the weekly
+//! consensus top 50 are kept.
 
 use std::collections::HashMap;
 
@@ -181,23 +182,45 @@ pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &s
     public_score(w, i).map(|s| s + desk_eye(w, desk, i, week, f))
 }
 
-/// Where the public's read puts a man: December's, less what the news on his
-/// medicals costs him (`med_news::price`). The clubs' boards read
-/// December's own and their own doctors.
+/// What the spring's news has done to a man with the public, in grade
+/// points: his published workout (`workouts::lift`), less what's out on his
+/// medicals (`med_news::price`). Every public board, mock and rank adds it
+/// to December's read.
+pub fn spring_news(w: &World, id: u32) -> f64 {
+    super::workouts::lift(w, id) - super::med_news::price(w, id)
+}
+
+/// Where the public's read puts a man: December's, moved by the spring's
+/// news ([`spring_news`]). The clubs' boards read December's own, their own
+/// files of the workouts and their own doctors.
 pub fn public_score(w: &World, i: usize) -> Option<f64> {
     let p = &w.people[i];
-    p.cal.draft_read.map(|r| r.score - super::med_news::price(w, p.player.id))
+    p.cal.draft_read.map(|r| r.score + spring_news(w, p.player.id))
+}
+
+/// How many weeks a desk takes to come round to a new second thought on a
+/// man. Proposed, not confirmed.
+const DRIFT_WEEKS: i32 = 8;
+
+/// A desk's passing doubt on a man this week, a standard normal that moves
+/// slowly from one draw to the next. Drawn new each week, it moved a man in
+/// the top 40 a third of his place with no news at all; an analyst's board
+/// changes little until something happens.
+fn drift(key: u64, id: u64, week: i32) -> f64 {
+    let (k, f) = (week.div_euclid(DRIFT_WEEKS), week.rem_euclid(DRIFT_WEEKS) as f64 / DRIFT_WEEKS as f64);
+    let at = |k: i32| key_normal(key ^ (k as u64) << 30, id);
+    (at(k) * (1.0 - f) + at(k + 1) * f) / (1.0 - f).hypot(f)
 }
 
 /// How far a desk's read of a prospect is from the public's, in grade
-/// points: its lasting lean on him and the week's noise, tilted by its bias
+/// points: its lasting lean on him and its passing doubt, tilted by its bias
 /// by a little.
 fn desk_eye(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> f64 {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let sd = 1.4 - 0.04 * desk.skill as f64;
     let lean = key_normal(desk.key ^ 0x1EA4, id);
-    let noise = key_normal(desk.key ^ 0x0153 ^ (week as u64) << 30, id);
+    let noise = drift(desk.key ^ 0x0153, id, week);
     let mut g = 3.5 * sd * (0.8 * lean + 0.35 * noise);
     // Prestige is kept on 0-1 (F3: it was read against 60, so the lean
     // never fired).
@@ -209,7 +232,8 @@ fn desk_eye(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Foo
     g += match desk.lean {
         Lean::BigPrograms if big => 1.0,
         Lean::Size => 0.8 * z_size,
-        Lean::Viral => 0.6 * clamp((p.player.attributes.get(crate::attributes::Attr::Speed) - 75.0) / 8.0, -1.5, 1.5),
+        // The clip everyone shares is a published workout.
+        Lean::Viral => 0.6 * clamp(3.0 * super::workouts::of(w, p.player.id).map_or(0.0, |x| x.stock), -1.5, 1.5),
         // Minor bug 28: his production read, not a clamped rating: his
         // production grade over his last two seasons against an average
         // starter's 60, a point of lean for each 10 (none without a grade).
@@ -457,6 +481,32 @@ pub fn consensus(w: &World) -> Option<Vec<u32>> {
     s.weekly.last().map(|x| still_in(w, &x.1))
 }
 
+/// The desks' boards put together: a point for each place a man is ahead of
+/// a board's 101st, the most first.
+fn combined(boards: &[(u8, Date, Vec<u32>)]) -> Vec<u32> {
+    let mut tally: std::collections::BTreeMap<u32, usize> = std::collections::BTreeMap::new();
+    for (_, _, b) in boards {
+        for (r, id) in b.iter().enumerate() {
+            *tally.entry(*id).or_default() += 100 - r;
+        }
+    }
+    let mut v: Vec<(usize, u32)> = tally.into_iter().map(|(id, n)| (n, id)).collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.into_iter().map(|x| x.1).collect()
+}
+
+/// The consensus as deep as the desks' boards go: the published top 50,
+/// then everyone else on a board, by the same count. A man who slips off
+/// the 50 is 55th by the desks that rank him, not wherever the public's
+/// score alone has him.
+pub fn deep_consensus(w: &World) -> Vec<u32> {
+    let Some(mut top) = consensus(w) else { return Vec::new() };
+    let named: std::collections::HashSet<u32> = top.iter().copied().collect();
+    let rest: Vec<u32> = combined(&w.scouting.public.boards).into_iter().filter(|id| !named.contains(id)).collect();
+    top.extend(still_in(w, &rest));
+    top
+}
+
 /// A published list without the men who have gone back to school since.
 fn still_in(w: &World, list: &[u32]) -> Vec<u32> {
     let window = Window::of(w);
@@ -543,8 +593,8 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
         .filter_map(|(i, f)| {
             let p = &w.people[*i];
             let pos = pro_spot(p);
-            let news = super::med_news::price(w, p.player.id);
-            let g = scale.grade(pos, p.cal.draft_read?.grade) - news + desk_eye(w, desk, *i, week, f);
+            let news = spring_news(w, p.player.id);
+            let g = scale.grade(pos, p.cal.draft_read?.grade) + news + desk_eye(w, desk, *i, week, f);
             Some((scale.score(pos, g), g, pos, *i))
         })
         .collect();
@@ -638,19 +688,14 @@ pub(crate) fn day(w: &mut World, d: Date) {
         !desks.is_empty() && (board_day || !super::super::nfl_year::mock_order(w).unwrap_or_default().is_empty());
     let tapes = if reads { tapes(w, &pool) } else { Vec::new() };
     if board_day {
-        let mut tally: HashMap<u32, f64> = HashMap::new();
         for (k, desk) in &desks {
             let b = big_board_with(w, desk, &tapes, week);
-            for (r, id) in b.iter().enumerate() {
-                *tally.entry(*id).or_default() += 100.0 - r as f64;
-            }
             let s = &mut w.scouting.public;
             s.boards.retain(|x| x.0 != *k);
             s.boards.push((*k, d, b));
         }
-        let mut cons: Vec<(f64, u32)> = tally.into_iter().map(|(id, v)| (v, id)).collect();
-        cons.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        let top: Vec<u32> = cons.into_iter().take(50).map(|x| x.1).collect();
+        let mut top = combined(&w.scouting.public.boards);
+        top.truncate(50);
         risers_and_fallers(w, d, &top);
         w.scouting.public.weekly.push((d, top));
         if w.scouting.public.weekly.len() > 30 {

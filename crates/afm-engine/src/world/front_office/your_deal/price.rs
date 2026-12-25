@@ -297,6 +297,9 @@ pub struct Price {
     say: f64,
     chances: Vec<Chance>,
     wins: Vec<f64>,
+    /// The most a buyout can come to, in years of pay
+    /// (`sports_act::cap_years`).
+    cap: f64,
 }
 
 impl Price {
@@ -338,6 +341,7 @@ impl Price {
             say: line * (SAY[0] + (SAY[1] - SAY[0]) * b.meddling / 20.0),
             chances,
             wins: (0..=17).map(|n| wins_chance(w, team, n)).collect(),
+            cap: crate::world::sports_act::cap_years(w, e).unwrap_or(f64::INFINITY),
         }
     }
 
@@ -350,8 +354,9 @@ impl Price {
         let (mut owed, mut back) = (0.0, 0.0);
         for t in 1..=p.years.max(1) {
             let left = y - f64::from(t) + adds * f64::from(t - 1);
-            owed += there * self.fired * left;
-            back += stays * self.away * left;
+            // Past the law's cap a bigger share of the rest pays no more.
+            owed += there * self.fired * left.min(self.cap / p.buyout);
+            back += stays * self.away * left.min(self.cap / p.exit);
             there *= 1.0 - self.fired;
             stays *= 1.0 - self.away;
         }

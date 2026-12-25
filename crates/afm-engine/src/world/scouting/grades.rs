@@ -248,7 +248,12 @@ fn college_worth(w: &World, i: usize, before: i32) -> f64 {
     if let Some(h) = w.stats.honors.get(&p.player.id) {
         v += 4.0 * h.conference_worth();
         v += 12.0 * h.all_america.iter().filter(|x| x.0 < before).count() as f64;
-        v += 8.0 * h.awards.iter().filter(|x| x.0 < before).count() as f64;
+        v += h
+            .awards
+            .iter()
+            .filter(|x| x.0 < before)
+            .map(|x| 8.0 * crate::world::prizes::trophy_share(x.1))
+            .sum::<f64>();
     }
     if let Some((y, round, _, _)) = p.pro.as_ref().and_then(|c| c.draft)
         && y <= before

@@ -1060,9 +1060,9 @@ pub(crate) fn combine_invites(w: &mut World) {
 /// The combine (A10, A11): the measurements and interviews go into every
 /// club's file (section 7, topic 10: the flat grade shift is gone, so a
 /// club that knew a player learns little and one that didn't learns a
-/// lot). The best testers at each position make the news.
+/// lot), the results come out to the public (`scouting::workouts`), and the
+/// best testers at each position make the news.
 pub(crate) fn combine(w: &mut World) {
-    use crate::attributes::Attr;
     let invited: Vec<usize> = (0..w.people.len())
         .filter(|&i| w.people[i].cal.combine_invite && w.people[i].stage == Stage::Declared)
         .collect();
@@ -1078,35 +1078,42 @@ pub(crate) fn combine(w: &mut World) {
             w.log_why(super::wlog::Why::Combine { id: p.player.id, program: p.college, skipped, expected });
         }
     }
-    let test = |p: &Person| {
-        let a = &p.player.attributes;
-        (a.get(Attr::Speed) + a.get(Attr::Acceleration) + a.get(Attr::Agility) + a.get(Attr::Strength)) / 4.0
-    };
-    let mut by_pos: std::collections::HashMap<Position, Vec<f64>> = std::collections::HashMap::new();
-    for &i in &invited {
-        by_pos.entry(w.people[i].player.position).or_default().push(test(&w.people[i]));
+    super::scouting::workouts::combine(w, &invited);
+    best_testers(w, &invited);
+}
+
+/// The combine's best testers by their published results: the note on each
+/// man far over his position's others there, and the one whose day moved him
+/// most in the news.
+fn best_testers(w: &mut World, invited: &[usize]) {
+    use super::scouting::workouts;
+    let days: Vec<(usize, workouts::Workout)> =
+        invited.iter().filter_map(|&i| Some((i, *workouts::of(w, w.people[i].player.id)?))).collect();
+    let mut by_pos = [const { Vec::new() }; crate::positions::POSITION_COUNT];
+    for (_, x) in &days {
+        by_pos[x.pos.index()].push(x.worth());
     }
-    let stats: std::collections::HashMap<Position, (f64, f64)> = by_pos
-        .into_iter()
-        .map(|(k, v)| {
-            let m = v.iter().sum::<f64>() / v.len() as f64;
-            let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64).sqrt().max(0.5);
-            (k, (m, sd))
-        })
-        .collect();
-    let mut risers = Vec::new();
-    for &i in &invited {
+    let norms = by_pos.map(|v: Vec<f64>| {
+        let m = v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let var = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64;
+        (m, var.sqrt().max(0.1))
+    });
+    let mut best: Option<(usize, workouts::Workout)> = None;
+    for (i, x) in days {
+        let (m, sd) = norms[x.pos.index()];
+        if (x.worth() - m) / sd < 1.8 {
+            continue;
+        }
         let p = &mut w.people[i];
-        let (m, sd) = stats[&p.player.position];
-        if (test(p) - m) / sd >= 1.8 {
-            risers.push(i);
-            let age = p.row_age();
-            p.note(format!("Tested among the best at his position at the combine at {age}."));
+        let age = p.row_age();
+        p.note(format!("Tested among the best at his position at the combine at {age}."));
+        if best.as_ref().is_none_or(|b| x.stock > b.1.stock) {
+            best = Some((i, x));
         }
     }
-    if let Some(&i) = risers.first() {
+    if let Some((i, x)) = best {
         let p = &w.people[i];
-        let text = format!("{} lights up the combine.", p.name);
+        let text = format!("{} lights up the combine: {}.", p.name, workouts::headline(&x, true));
         let e = Event::new(w.today, CalLevel::Nfl, Kind::News, Loudness::Small, text).person(p.player.id, &p.name);
         w.calendar.post(e);
     }
@@ -1637,11 +1644,11 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     // (section 7, topic 9); the public grade only fills in what it barely saw.
     let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
     super::scouting::predraft::on_boards(w, &board, &mut boards);
-    // The public's order prices each position and the news on his medicals,
-    // as its boards did all spring.
-    let news = |i: usize| super::scouting::med_news::price(w, w.people[i].player.id);
+    // The public's order prices each position and the spring's news on him
+    // (his workout, his medicals), as its boards did all spring.
+    let news = |i: usize| super::scouting::public::spring_news(w, w.people[i].player.id);
     let mut by_score: Vec<(usize, f64)> =
-        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g - news(i)))).collect();
+        pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g + news(i)))).collect();
     by_score.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let public_rank = super::pro::scouts::public_ranks(&by_score);
     let places = super::scouting::places(w);
@@ -5172,13 +5179,13 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 16 ^ 0xDEC0;
     let school = w.programs[prog].real_name.clone();
     let pstate = w.programs[prog].state;
-    // Who reopens, read on all cores (each by his own key), then applied in order.
+    // Who reopens, each by his own key, then applied in order.
     let reopens: Vec<(usize, u8)> = w
-        .people
-        .par_iter()
-        .enumerate()
-        .filter_map(|(i, p)| {
-            if p.stage != Stage::HighSchool || p.cal.signed.is_some() || p.cal.commit.is_none_or(|c| c.0 != prog) {
+        .kept_commits(&[prog])
+        .into_iter()
+        .filter_map(|i| {
+            let p = &w.people[i];
+            if p.stage != Stage::HighSchool || p.cal.signed.is_some() {
                 return None;
             }
             let stars = recruiting_stars(p);
@@ -5221,7 +5228,9 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
     // signing period to national signing day the ones who ask are mostly
     // let out, as schools do since the NLI ended (proposed, not confirmed).
     if signees_waiting(w, d) {
-        let asks: Vec<usize> = (0..w.people.len())
+        let asks: Vec<usize> = w
+            .kept_signees(prog)
+            .into_iter()
             .filter(|&i| {
                 let p = &w.people[i];
                 matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
@@ -5459,6 +5468,7 @@ pub(crate) fn commit_now(w: &mut World, i: usize, j: usize, d: Date, walk_on: bo
     // Why it wasn't you, for your desk, before his word changes.
     fo::signing_day::chose(w, i, j);
     w.kept.note_day(d, i);
+    w.kept.note_commit(i, j);
     let p = &mut w.people[i];
     p.cal.commit = Some((j, d, walk_on));
     // A flip is counted as a flip, as signing day counts one, not as a
@@ -11268,27 +11278,13 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
     if !super::ncaa::takes_transfers(&w.programs[b]) {
         return;
     }
-    // Both sides as he can see them: no one's ratings (Cain 2026-12-12).
-    let unproven = super::nil_bid::Unproven::read(w);
-    let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
-    // The new school's players who return, best first, by position.
-    let mut depth: [Vec<f64>; POSITION_COUNT] = Default::default();
-    for p in w.people.iter() {
-        if p.stage == Stage::College
-            && p.college == Some(b)
-            && p.cal.portal.is_none()
-            && p.cal.declare_plan != Some(true)
-            && !super::college::no_season_left(p, div_b, label)
-        {
-            depth[p.player.position.index()].push(perf_of(p));
-        }
-    }
-    let today = w.today;
-    let mut follows: Vec<(usize, f32, f64)> = Vec::new();
-    for (i, p) in w.people.iter().enumerate() {
-        if p.stage != Stage::College
-            || p.college != Some(a)
-            || (p.cal.lean <= 0.0 && p.cal.portal.is_none())
+    // The players close to him first, from his old program's own list
+    // (`kept_college`): most coaches move with nobody close enough to
+    // follow, and nothing below is read for them.
+    let mut close: Vec<(usize, f32)> = Vec::new();
+    for i in w.kept_college(&[a]) {
+        let p = &w.people[i];
+        if (p.cal.lean <= 0.0 && p.cal.portal.is_none())
             || p.cal.declare_plan == Some(true)
             || super::college::no_season_left(p, div_a, label)
         {
@@ -11300,9 +11296,31 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
         } else {
             super::folk::takeover::tie_to_old(w, i, Some(coach))
         };
-        if tie < FOLLOW_TIE {
-            continue;
+        if tie >= FOLLOW_TIE {
+            close.push((i, tie));
         }
+    }
+    if close.is_empty() {
+        return;
+    }
+    // Both sides as he can see them: no one's ratings (Cain 2026-12-12).
+    let unproven = super::nil_bid::Unproven::read(w);
+    let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
+    // The new school's players who return, best first, by position.
+    let mut depth: [Vec<f64>; POSITION_COUNT] = Default::default();
+    for i in w.kept_college(&[b]) {
+        let p = &w.people[i];
+        if p.cal.portal.is_none()
+            && p.cal.declare_plan != Some(true)
+            && !super::college::no_season_left(p, div_b, label)
+        {
+            depth[p.player.position.index()].push(perf_of(p));
+        }
+    }
+    let today = w.today;
+    let mut follows: Vec<(usize, f32, f64)> = Vec::new();
+    for (i, tie) in close {
+        let p = &w.people[i];
         let pos = p.player.position;
         let perf = perf_of(p) - competition_discount(div_a) + competition_discount(div_b);
         let ahead = depth[pos.index()].iter().filter(|&&v| v >= perf).count();

@@ -405,11 +405,11 @@ fn story(c: &Ctx) -> (String, String) {
         );
         droughts.push((no_win, format!("{} straight seasons without a winning record.", word(no_win)), then));
     }
-    if matches!(c.lv, Lv::College) {
+    if matches!(c.lv, Lv::College) && ten_counts(c) {
         let no_ten = since(&|x| x.w >= 10);
         if no_ten >= 8 {
             let then = s.iter().rev().find(|x| x.w >= 10).map_or_else(
-                || format!("Not once since {first}."),
+                || format!("No ten-win season on record since {first}."),
                 |x| format!("The last ten-win year was {} under {} in {}.", x.rec(), c.coach_name(x.coach), x.year),
             );
             droughts.push((no_ten, format!("{no_ten} seasons without ten wins."), then));
@@ -419,7 +419,7 @@ fn story(c: &Ctx) -> (String, String) {
         let out = since(&|x| x.round > 0);
         if out >= 4 {
             let then = s.iter().rev().find(|x| x.round > 0).map_or_else(
-                || format!("Not once since {first}."),
+                || format!("No playoff season on record since {first}."),
                 |x| format!("The last playoff year was {}, {}.", x.year, x.rec()),
             );
             droughts.push((out, format!("{out} seasons without the playoffs."), then));
@@ -641,7 +641,7 @@ fn road(c: &Ctx) -> Vec<Value> {
 }
 
 fn expectation(c: &Ctx) -> Option<String> {
-    crate::setup::expectation(c.w, c.me)
+    Some(super::mail::expectation(c.w, c.me)).filter(|x| !x.is_empty())
 }
 
 /// The rival line under what's asked of you: the series at college and high
@@ -1000,6 +1000,14 @@ fn season_games(c: &Ctx) -> u32 {
     c.prev().last().map_or(12, |s| s.w + s.l + s.t)
 }
 
+/// Whether ten wins is a mark for this team: its usual season over the last
+/// ten years has at least 11 games. A junior college plays nine.
+fn ten_counts(c: &Ctx) -> bool {
+    let mut games: Vec<u32> = c.seasons.iter().rev().take(10).map(|s| s.w + s.l + s.t).collect();
+    games.sort_unstable();
+    games.get(games.len() / 2).is_none_or(|&n| n >= 11)
+}
+
 /// A season-mark's state: done by one of your seasons or this one, missed
 /// when this season can't reach it any more.
 fn mark_state(c: &Ctx, wins: Option<u32>, f: &dyn Fn(&Season) -> bool) -> (&'static str, Option<String>) {
@@ -1057,7 +1065,7 @@ fn marks(c: &Ctx) -> Vec<Mark> {
                 push(r.n, &r.t, r.l, (r.state, None), r.wins);
             }
             let ten = last_when(&|s| s.w >= 10);
-            if prev.last().is_some_and(|s| s.w < 10) {
+            if ten_counts(c) && prev.last().is_some_and(|s| s.w < 10) {
                 let best_since = ten.map(|t| prev.iter().filter(|s| s.year > t.year).map(|s| s.w).max().unwrap_or(0));
                 let extra =
                     best_since.filter(|&b| b > 0).map(|b| format!(" Nobody since has topped {b}.")).unwrap_or_default();
@@ -1086,7 +1094,12 @@ fn marks(c: &Ctx) -> Vec<Mark> {
                 "A conference title",
                 match conf.last() {
                     Some(s) => format!("The last came in {} under {}.", s.year, c.coach_name(s.coach)),
-                    None => format!("None in {} years. {} coaches tried.", prev.len(), word(coaches)),
+                    None => format!(
+                        "None in {} years. {} coach{} tried.",
+                        prev.len(),
+                        word(coaches),
+                        if coaches == 1 { "" } else { "es" }
+                    ),
                 },
                 (st, None),
                 None,
@@ -1613,7 +1626,10 @@ fn story_slide(c: &Ctx) -> Value {
     match c.lv {
         Lv::College => {
             let n10 = since(&|s| s.w >= 10);
-            stings.push(if n10 > 0 {
+            let best = c.seasons.iter().rev().max_by_key(|s| s.w);
+            stings.push(if let Some(b) = best.filter(|_| !ten_counts(c)) {
+                (b.rec(), format!("the best year, {}", b.year))
+            } else if n10 > 0 {
                 (n10.to_string(), "seasons without ten wins".into())
             } else {
                 (c.seasons.iter().filter(|s| s.w >= 10).count().to_string(), format!("ten-win seasons since {first}"))

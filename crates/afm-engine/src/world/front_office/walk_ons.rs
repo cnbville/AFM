@@ -150,10 +150,9 @@ pub fn scholarship_words(w: &World, id: u32) -> Result<String, String> {
     } else {
         format!("He takes one of your {limit} scholarships: {} left after him.", limit - on_aid - 1)
     };
-    let pays = if ncaa::aid_kept(&w.programs[j], w.dates.season) {
-        "He keeps it while he stays in school (the power conferences' 2015 rule)."
-    } else {
-        "It's a one-year award you can renew."
+    let pays = match crate::world::sports_act::aid_rule(w, j) {
+        Some(rule) => format!("He keeps it while he stays in school ({rule})."),
+        None => "It's a one-year award you can renew.".to_string(),
     };
     Ok(format!("He stops paying his own way from this term. {left} {pays}"))
 }

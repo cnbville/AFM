@@ -148,7 +148,7 @@ pub(crate) struct Facts {
 pub(crate) fn facts(w: &World, p: &Person, round: f64, draft_year: i32) -> Facts {
     let t = &p.player.personality.traits;
     let nil = if super::ncaa::nil_era(draft_year - 1) && p.nil_income > 0.0 {
-        p.nil_income / slot_value(draft_year, round).max(1.0)
+        super::sports_act::kept_income(w, p) / slot_value(draft_year, round).max(1.0)
     } else {
         0.0
     };

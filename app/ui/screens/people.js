@@ -38,6 +38,13 @@ const ppHours = (h) => (h == null ? "" : `${Math.round(h * 10) / 10} h`);
 // Where a promise stands, as a tag (sanity check J5): behind, owed and
 // broken in the live colour, kept in gold, waiting, paused and closed quiet.
 const PP_WORD_CLS = { behind: "due", owed: "due", broken: "due", kept: "gold", on_track: "", missed: "", paused: "soft", waiting: "soft", closed: "soft" };
+// Out of a closed talk: your people, or the job market while you have no
+// team (People needs one).
+function ppBack() {
+  const people = S.status && S.status.mine;
+  return `<button type="button" class="st-btn small glass" data-nav="${people ? "people" : "home"}">${people ? "Back to People" : "Back to the job market"}</button>`;
+}
+
 function ppWordTag(p) {
   const s = p.state || (p.quiet ? "closed" : p.kept === true ? "kept" : p.kept === false ? "broken" : "waiting");
   return `<span class="tag ${PP_WORD_CLS[s] ?? "soft"}">${esc(p.stateName || ppCap(s.replace("_", " ")))}</span>`;
@@ -66,7 +73,7 @@ function ppWordRow(p) {
 function ppPlanRow(p, named) {
   const what = p.what ? esc(named ? p.what : ppCap(p.what)) : `\u201c${esc(p.words)}\u201d`;
   const said = p.what && p.words ? `<br><span class="small">You said: \u201c${esc(p.words)}\u201d</span>` : "";
-  const days = `Told him ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
+  const days = `Told ${p.men > 1 ? "them" : "him"} ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
   return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${named && p.who ? `${rich(p.who)}: ` : ""}${what}${said}<br><span class="small muted">${days}</span></span></div>`;
 }
 function ppMoodDot(v) {
@@ -261,7 +268,7 @@ async function ppBoss() {
 // him, what your job covers, and a word with him.
 function ppHeadCoach(b) {
   const c = b.boss;
-  return `<div class="grid2"><div class="col"><section class="panel pp-person"><div class="pp-person-top">${face({ name: c.name, colors: null }, 64)}<div><div class="st-label">${esc(c.title)}</div><p class="bigline">${rich(c.link)}</p><p class="muted small">${c.age} · in the job since ${c.since} · ${rich(b.team.link)}</p></div></div>
+  return `<div class="grid2"><div class="col"><section class="panel pp-person"><div class="pp-person-top">${face({ name: c.name, colors: null }, 64)}<div><div class="st-label">${esc(c.title)}</div><p class="bigline">${rich(c.link)}</p><p class="muted small">${c.age} · in the job, ${sinceYear(c.since)} · ${rich(b.team.link)}</p></div></div>
       <div class="kv"><dt>Where you stand</dt><dd>${esc(c.trust.words)}</dd><dt>Your job covers</dt><dd>${esc(b.controls)}</dd></div>
       <div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet">Ask him for a word</button>${ydDoor(b.deal)}</div></section></div>
     <div class="col"><section class="panel"><h2>Whose call it is</h2><p>The staff, the team’s rules, discipline, the press and the people above are his. If you see something you’d do differently, tell him.</p></section></div></div>`;
@@ -351,7 +358,7 @@ screens.people_scene = async (a) => {
   }).join("");
   const docs = s.docs.map((d) => `<section class="pp-doc"><h3>${esc(d.title)}</h3>${d.note ? `<p class="muted small">${rich(d.note)}</p>` : ""}${stTable("", `<tr>${d.cols.map((c, i) => `<th class="${i === 0 || i === d.cols.length - 1 ? "l" : "l"}">${esc(c)}</th>`).join("")}</tr>`, `${d.rows.map((r) => `<tr>${r.cells.map((c) => `<td class="l wrap">${rich(c)}</td>`).join("")}</tr>`).join("")}`)}</section>`).join("");
   const outcome = s.done
-    ? `<section class="pp-end"><div class="st-label">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("")}<div class="pp-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button class="st-btn small glass" data-nav="people">Back to People</button></div></section>`
+    ? `<section class="pp-end"><div class="st-label">${s.handed ? `Handed to ${esc(s.handed)}` : "How it went"}</div>${(s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("")}<div class="pp-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}${ppBack()}</div></section>`
     : "";
   // Your moves.
   let moves = "";

@@ -1370,8 +1370,7 @@ pub(crate) fn world_game(
         let (name, id, pos) = (w.people[i].name.clone(), w.people[i].player.id, w.people[i].player.position);
         let club = team_name(w, t);
         let size = if d >= 2.0 * BIG_GAME { "a big step" } else { "a step" };
-        let text =
-            format!("{name} ({}) had the game of his season for {club}: his {} took {size}.", pos.name(), r.name());
+        let text = format!("{name} ({}) had a game to build on for {club}: his {} took {size}.", pos.name(), r.name());
         let e = news(w, cal, Loudness::Small, Some(t), text).person(id, &name);
         post(w, e);
     }

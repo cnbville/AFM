@@ -59,7 +59,8 @@ pub const MISSING_MAX: usize = 40;
 
 /// A promise on one fact as the ear heard it: codes the game resolved from
 /// the ear's labels, for the game to check (`draft`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct FactRead {
     /// The ear's key: one of `EAR_FACTS`.
     pub key: String,

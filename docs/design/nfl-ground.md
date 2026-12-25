@@ -144,7 +144,7 @@ One thread each, in this order. Sizes get set and measured in each lane.
 |---|---|---|
 | NF1 (built 2026-12-24) | The year on its real days, all 32 clubs, two classes at once | Files on draft morning match look for look; draft position shares, trades and boards don't move |
 | NF2 (built 2026-12-25) | Pools, jobs, one man's move on the board | Tests |
-| NF3 | Schools: standing, the day's stops, leads | Reads narrow exactly as the same looks do today |
+| NF3 (built 2026-12-25) | Schools: standing, the day's stops, leads | Reads narrow exactly as the same looks do today |
 | NF4 | Visits and workouts as bookings, your staff filling what you leave | 30 out of town, every club |
 | NF5 | Agents from January, calls both ways, the range in the odds | How far agents' ranges miss, by honesty; clubs' behaviour unchanged when you never call |
 | NF6 | Cases, the room, the red star | No case ever moves a rating; how often the room turns |
@@ -204,6 +204,41 @@ What NF8's screens call:
 | "Add to a pool" on any list and his page | `pool_for`, `pool_add` |
 
 For the lanes before it: a man in one of your pools is `Pools::has` (NF5's deadline day), the open jobs he could fill are `jobs::for_man` (NF6's cases), and where a lost man went is on the pool's list of men who are gone (NF7).
+
+### NF3 built (2026-12-25)
+
+A day at a school (`world/scouting/schools.rs`) and its commands (`crates/afm-game/src/lane_schools.rs`). How it works is in `docs/reference/how-it-works/scouting.md`, "A day at a school". Its screens come with NF8, so no player can plan a day yet.
+
+- **Reads narrow exactly as the same looks do today.** The film room files your film look, practice your practice look, and the people answer as a source you phone does. A test plays a day, files the same looks and calls by hand on a second copy, and every man's file is the same to the last digit (`tests/schools.rs`).
+- **Standing never narrows a read.** It opens doors, and a coach who trusts you drops his sales talk.
+- **What else moves for the other clubs:** a club's leaked interest is half believed when nobody there has seen the man in person. All 32 clubs' scouts call at nearly every listed man in the fall, so this reaches few men.
+
+Rules picked in the build, proposed, not confirmed:
+
+1. A day is six hours: film room 3 hours, practice 2.5, a position coach or a position meeting 1, the trainer, strength coach, academic adviser and pro liaison half an hour each. Each stop costs the same hours of your week.
+2. A day covers the men in the coming draft's class who are on a list of yours: your club's spring list or files, your pools, your board, your players. The film room gets to nine of them, twenty minutes a man, your own names first and then by public rank.
+3. An underclassman scouts may not ask about is on tape only.
+4. In the fall you go once, on a weekday of the bye week. From January to June you go on any weekday once your season is over, but not in combine week, during the draft or in July.
+5. Schools practice for scouts on Tuesday, Wednesday and Thursday while they still play. From January to June there is no practice and no position meeting.
+6. Standing runs from 0 to 100 on college Ground's four steps: 10 to start, up to 60 for your area scout's people there (his contacts, times how long the staff has been in place against his own years; a third of it outlasts a firing; 0.8 at FCS, 0.6 below), up to 30 for one coach there who knows you or a coordinator of yours, and 8 to 15 for each day of your own, 45 at most.
+7. 15% of head coaches keep practice closed to a club they don't trust, and 25% keep every door open (10 points of standing each way).
+8. The trainer talks, and a position meeting lets you in, from Known. At Trusted a position coach says it straight, warns you off a man and brings up one of his own your lists don't have.
+9. At practice one man you didn't come for can jump out: your eye has to catch a skill that is a standout for a draft prospect.
+10. The press or an agent sees you there for a man 15% of the time, as on a practice trip, three men a day at most.
+11. A day you plan and don't play runs by itself as planned. What you skip, your area scout asks on his own call.
+12. If you leave the club, days you hadn't had yet are off. Your names and what your own visits did for you go with you.
+
+What NF8's screens call:
+
+| Screen | Commands |
+|---|---|
+| Schools | `schools` |
+| A school, "Who you can see" | `school` |
+| Plan or change the day | `school_plan`, `school_cancel` |
+| A day at a school | `school_day`, `school_stop`, `school_who`, `school_leave` |
+| The man you didn't come for | `school_leads`, `school_lead` |
+
+For the lanes after it: `schools::standing` is any club's standing at a school, for NF4's visits and NF8's map; `schools::seen_live` says whether a club has seen a man in person; `Schools::leads` with nothing done yet are open names for NF5's weekly meeting.
 
 ## 12. Cain's four answers (2026-12-24, "agree on all")
 

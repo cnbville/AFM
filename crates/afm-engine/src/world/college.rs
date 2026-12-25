@@ -1981,7 +1981,7 @@ pub(crate) fn rank_of(cs: &CollegeSeason, division: Division, t: usize) -> Optio
 /// year: seven games in, an FBS team with two losses at most in the top 15,
 /// a team below it in the field its committee would pick today or at its
 /// edge.
-fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
+pub(crate) fn contends(cs: &CollegeSeason, division: Division, t: usize) -> bool {
     let r = &cs.results[t];
     r.games() >= 7
         && match division {
@@ -4823,13 +4823,12 @@ pub(crate) const COACH_GONE: &str = "his head coach is gone";
 /// bug 15, Cain's item 7, 2026-11-13): [`coach_gone_factor`].
 pub(crate) fn coach_gone(w: &mut World, prog: usize, coach: usize) {
     let today = w.today;
-    let pushes: Vec<(usize, f64)> = (0..w.people.len())
+    let pushes: Vec<(usize, f64)> = w
+        .kept_college(&[prog])
+        .into_iter()
         .filter(|&i| {
             let p = &w.people[i];
-            p.stage == Stage::College
-                && p.college == Some(prog)
-                && p.cal.lean > 0.0
-                && !p.cal.lean_events.iter().any(|e| e.1 == COACH_GONE)
+            p.cal.lean > 0.0 && !p.cal.lean_events.iter().any(|e| e.1 == COACH_GONE)
         })
         .map(|i| (i, coach_gone_factor(super::folk::takeover::tie_to_old(w, i, Some(coach)))))
         .collect();

@@ -112,7 +112,7 @@ jobs:
           AFM_COMMIT: ${{ github.sha }}
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release -p afm-tools --bin match_check
+        run: .github/scripts/compile_tools.sh -p afm-tools --bin match_check
       - name: Play the clubs
         env:
           GAMES: ${{ inputs.creep_games }}

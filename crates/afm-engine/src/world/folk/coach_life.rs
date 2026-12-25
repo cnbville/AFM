@@ -461,7 +461,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
 /// The stress he has carried, for the roll: the kept weeks and today's,
 /// or before his first week turned (a world from before this lane) the
 /// job's own weight.
-fn carried(w: &World, co: &Coach, job: Job) -> f32 {
+pub(crate) fn carried(w: &World, co: &Coach, job: Job) -> f32 {
     if co.strain.set { co.strain.carried() } else { you::job_weight(w, job.employer) * you::role_share(job.role) }
 }
 
