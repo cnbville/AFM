@@ -1089,6 +1089,7 @@ async function runMove(m, who, at) {
     case "visit_plan":
     case "nil":
     case "file": return go("recruit_file", { id });
+    case "date": return go("recruit_file", { id, at: "date" });
     case "squad": return moveDo("set_squad", { id, squad: m.squad });
     case "call": return go("colleges_calling", { call: id });
     case "ask": return moveMenu(at, "Ask your staff for", m.kinds.map((k) => [k, k]), (k) => moveDo("scout_ask", { id, kind: k }));

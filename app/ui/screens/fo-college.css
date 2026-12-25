@@ -133,6 +133,13 @@
 .fc-vset { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .fc-vdone { flex: 1; display: flex; align-items: center; gap: 6px; color: var(--fg); }
 .fc-vset st-menu { min-width: 0; flex: 1; }
+/* A date on his offer: the coordinator's read before you set it, and the
+   other schools' dates you know of. */
+.fc-dread { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--fill-1); font-size: 13px; line-height: 1.45; color: var(--fg2); }
+.fc-dread .fc-interest { font-size: 15px; }
+.fc-rdates { display: grid; gap: 6px; font-size: 13px; color: var(--fg2); }
+.fc-rdates > div { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+#fc-date .fc-interest { font-size: 15.5px; }
 .fc-inv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
 .fc-inv label { display: grid; gap: 4px; min-width: 0; }
 .fc-inv st-menu { width: 100%; min-width: 0; }
