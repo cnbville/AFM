@@ -1480,10 +1480,11 @@ impl World {
 /// team keeps its desk. Each seat store says in its comment whose it is.
 /// The program's stay with the program and close here: the old job's mail
 /// is filed under its team (read, out of the unread count, cleared on its
-/// own day), Ground's program stores and the program's people go, and the
-/// stories whose only tie was the team let you go. Yours come with you:
-/// your notes, "my players", your watches, your finds, your own people and
-/// roots, and the stories that cast you by name. Last, the people side
+/// own day), Ground's program stores and the program's people go, your word
+/// on an NFL club's open jobs stays with the club, and the stories whose
+/// only tie was the team let you go. Yours come with you: your notes, "my
+/// players", your scouting pools, your watches, your finds, your own people
+/// and roots, and the stories that cast you by name. Last, the people side
 /// changes hands the same way (`folk::job`): the old job's meetings,
 /// goals, asks, cases and the rest stay with it, and your time at the job
 /// counts from the new one's first day.
@@ -1509,6 +1510,7 @@ pub(crate) fn job_changed(w: &mut World) {
         if seeded.is_some() && seeded != super::ground::ai::seat_college(w) {
             super::ground::close(w);
         }
+        super::scouting::jobs::left(w);
         super::storylines::seat_changed(w);
         super::folk::you::job_changed(w);
     }
