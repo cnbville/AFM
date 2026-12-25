@@ -231,6 +231,7 @@ pub const WORLD_STORES: &[&str] = &[
     "searches",
     "deals",
     "realign",
+    "lower",
     "portal_pending",
     "portal_market",
     "announcements",
@@ -263,6 +264,7 @@ pub fn world_store(w: &crate::world::World, name: &str) -> Option<serde_json::Va
         "searches" => json(&w.searches),
         "deals" => json(&w.deals),
         "realign" => json(&w.realign),
+        "lower" => json(&w.lower),
         "portal_pending" => json(&w.portal_pending),
         "portal_market" => json(&w.portal_market),
         "announcements" => json(&w.announcements),
@@ -1159,6 +1161,123 @@ fn rest_games(w: &mut crate::world::World, k: usize, games: &[usize]) -> Vec<Res
 pub fn hs_stand_in(w: &mut crate::world::World) {
     if let Some(hs) = &mut w.hs_season {
         hs.on_engine = false;
+    }
+}
+
+/// What a college below the FBS makes of its own league and of the best
+/// other one that would have it (`league_reads`; trial tooling only).
+pub struct LeagueRead {
+    pub program: usize,
+    pub now: f64,
+    /// Mean miles to its league mates.
+    pub miles: f64,
+    pub best: Option<(String, f64)>,
+}
+
+/// Every college's read of its league this summer, below the FBS.
+pub fn league_reads(w: &World) -> Vec<LeagueRead> {
+    use crate::world::lower::{self, leagues};
+    let read = lower::Read::new(w);
+    let next = w.year + 1;
+    (0..w.programs.len())
+        .filter(|&p| w.programs[p].division != crate::world::data::Division::FBS && w.programs[p].fields_games(next))
+        .map(|p| {
+            let (now, own) = leagues::worth(w, &read, p, next);
+            let best = leagues::place(w, &read, p, w.programs[p].division, next, 0.0, &[]);
+            LeagueRead { program: p, now, miles: own.map_or(0.0, |f| f.miles), best: best.map(|b| (b.0, b.1.school())) }
+        })
+        .collect()
+}
+
+/// A college below the FBS whose board could end its football this season:
+/// the yearly chance that it closes and that it only drops the team, with
+/// its reasons (trial tooling only).
+pub struct StopRead {
+    pub program: usize,
+    pub closes: f64,
+    pub cuts: f64,
+    pub why: Vec<String>,
+}
+
+/// How each program below the FBS stands with its own board.
+pub fn stop_reads(w: &World) -> Vec<StopRead> {
+    use crate::world::lower::{self, stops};
+    let read = lower::Read::new(w);
+    let lv = stops::Levels::new(w, w.year);
+    (0..w.programs.len())
+        .filter_map(|p| {
+            let r = stops::risk(w, &read, &lv, p, w.year)?;
+            Some(StopRead { program: p, closes: r.closes, cuts: r.cuts, why: r.reasons() })
+        })
+        .collect()
+}
+
+/// The colleges' years without their games (`realign_check`'s quick mode;
+/// trial tooling only): each summer's moves on the money year's day,
+/// made-up results that hold from year to year as real ones do, the boards
+/// that end football in December, and the new football year's switches and
+/// starts. Nothing else of the world moves, so only who changes league or
+/// level, starts and stops can be read from it.
+pub fn lower_years(w: &mut World, years: u32) {
+    use crate::calendar::Date;
+    use crate::world::finance::{college, draw_normal};
+    use crate::world::lower;
+    use crate::world::program::{ProgramSeason, SeasonTotals};
+    crate::world::finance::ensure(w);
+    // A world as built stands on the football year's first day, its work
+    // still to do.
+    let start = |w: &mut World| {
+        w.today = Date::ymd(w.year, 2, 15);
+        college::switch(w);
+        crate::world::program::apply_history(w);
+        crate::world::new_teams::year_start(w);
+    };
+    if w.today <= w.dates.start {
+        start(w);
+    }
+    for _ in 0..years {
+        let year = w.year;
+        w.today = Date::ymd(year, 7, 1);
+        college::money_year(w);
+        for p in 0..w.programs.len() {
+            if !w.programs[p].fields_games(year) || w.programs[p].seasons.last().is_some_and(|s| s.year >= year) {
+                continue;
+            }
+            let new = !w.programs[p].seasons.iter().any(|s| s.year == year - 1);
+            let form = lower::form(&w.programs[p]).clamp(0.03, 0.97);
+            // One level up a team meets better ones for a year.
+            let moved = w.lower.moved.iter().rev().find(|m| m.program == p && m.season == year);
+            let step = moved.map_or(0.0, |m| if m.to < m.from { -0.6 } else { 0.6 });
+            let z = 0.8 * (form / (1.0 - form)).ln() / 1.7 + 0.6 * draw_normal(w, 0x7E57, p as u64, year) + step
+                - if new { 0.7 } else { 0.0 };
+            let share = 1.0 / (1.0 + (-1.7 * z).exp());
+            let wins = (share * 11.0).round() as u32;
+            let prog = &mut w.programs[p];
+            prog.seasons.push(ProgramSeason {
+                year,
+                wins,
+                losses: 11 - wins,
+                conference_title: false,
+                national_title: false,
+                coach: prog.head_coach,
+                strength: 0.0,
+                totals: SeasonTotals::default(),
+                conference_won: None,
+                conference: Some(prog.conference.clone()),
+                division: Some(prog.division),
+                points: [0; 2],
+                share: Some(share),
+                vacated: 0,
+                post: Default::default(),
+                sides: None,
+                rooms: None,
+            });
+        }
+        w.today = Date::ymd(year, 12, 5);
+        lower::stops::decide(w, year);
+        lower::stops::farewell(w);
+        w.year += 1;
+        start(w);
     }
 }
 
