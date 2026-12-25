@@ -332,6 +332,7 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
                 i,
                 if v == Voice::You { super::year::Who::You } else { super::year::Who::Son },
             ));
+            out.extend(crate::world::bowl_talk::words(w, p.player.id, &v.are(), v.your()));
             if p.cal.opted_out {
                 out.push(format!("{} opted out of the bowl game to get ready for the draft", v.have()));
             }

@@ -27,7 +27,7 @@
 //! your own camp draws, a host in each, a weekday each, and the men. You
 //! can add one for any area and drop any (`add`, `drop`).
 //!
-//! Your seat only: AI staffs work satellite camps with lane NR15. Every
+//! AI staffs work them by the same rules (`ground::channels`, NR15). Every
 //! size here is the build's pick, proposed, not confirmed.
 
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,7 @@ pub const MOST: usize = 3;
 pub const MEN: usize = 2;
 /// The last day of June a satellite camp is held: the official visits'
 /// weekends and the summer dead period take the rest.
-const LAST_DAY: u32 = 25;
+pub(crate) const LAST_DAY: u32 = 25;
 /// Keeps the satellite's draws apart from your own camp's.
 const SALT: u64 = 0x5A7E_0010;
 
@@ -381,7 +381,7 @@ pub fn names(w: &World, men: &[u32]) -> String {
 }
 
 fn last(name: &str) -> &str {
-    name.rsplit(' ').next().unwrap_or(name)
+    crate::world::names::surname_of(name)
 }
 
 /// The kids expected at a satellite camp (people index, chance), for the
@@ -393,7 +393,7 @@ pub fn expected(w: &World, s: &Satellite) -> Vec<(usize, f64)> {
 /// The groups each man coaches at the camp: his own room's, and for a man
 /// with no room of his own (a coordinator, the head coach) the groups no
 /// other man there covers. (man, groups).
-fn groups(w: &World, prog: usize, men: &[u32]) -> Vec<Option<u32>> {
+pub(crate) fn groups(w: &World, prog: usize, men: &[u32]) -> Vec<Option<u32>> {
     let p = &w.programs[prog];
     let mut by: Vec<Option<u32>> =
         (0..Group::ALL.len()).map(|g| p.position_coaches[g].map(|c| c as u32).filter(|c| men.contains(c))).collect();

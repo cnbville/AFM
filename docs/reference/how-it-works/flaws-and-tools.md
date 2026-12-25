@@ -1,6 +1,6 @@
 # Flaws and tools: how it works today
 
-Checked against main at 700398e on 2026-11-15 (only real weeks count for your plan; individual practice PR 4: the Development tab; PR 3, working on them, at 05f50b1; PR 2, the engine layer, at 1bb7575). Every size on this page is proposed, not confirmed.
+The renamed flaw "Rushes without a plan" and the practice news lines over main f6a05a12 on 2026-12-24, before it merged. Checked against main at 700398e on 2026-11-15 (only real weeks count for your plan; individual practice PR 4: the Development tab; PR 3, working on them, at 05f50b1; PR 2, the engine layer, at 1bb7575). Every size on this page is proposed, not confirmed.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
 
@@ -32,7 +32,7 @@ Receivers and tight ends: Rounds his breaks (Route Running, outs and comebacks);
 
 Blockers (`game/sim.rs`, `block_craft`, `update_blocks`, `lands_block`): Oversets (Pass Blocking, against speed and the counter); Catches instead of punching (Anchor, against power); Over his toes (Run Blocking, against a finesse defender); High pad level (Run Blocking, short yardage and double teams); Heavy feet on the climb (Blocking in Space, landing a block on a linebacker); Re-fits his hands (Hand Use, a pass rep past 0.3 that started to go wrong).
 
-Pass rushers (`rush_craft`, `update_blocks`, `anchor`): No plan and Real counter (Finesse Rush, the counter's chance and its edge); High pad level (Anchor, against the double team); Lets the blocker into his chest (Block Shedding, the run shed); Eyes in the backfield (Play Recognition, his read on traps and misdirection, `game/scrimmage.rs`, read times); Long arm (Power Rush, in full against a shorter-armed blocker); Spin (Finesse Rush, in full against a tackle who oversets).
+Pass rushers (`rush_craft`, `update_blocks`, `anchor`): Rushes without a plan and Real counter (Finesse Rush, the counter's chance and its edge); High pad level (Anchor, against the double team); Lets the blocker into his chest (Block Shedding, the run shed); Eyes in the backfield (Play Recognition, his read on traps and misdirection, `game/scrimmage.rs`, read times); Long arm (Power Rush, in full against a shorter-armed blocker); Spin (Finesse Rush, in full against a tackle who oversets).
 
 Linebackers: Catches blocks and Shock and shed (Block Shedding, a linebacker on a lineman in the run game, `rush_craft`); Overruns the ball (Pursuit, his pursuit angle, `pursue_cap`); No depth in his drop (Zone Coverage, a ball behind him in zone, `catch_point`); Loses the back on the wheel (Man Coverage, a back's deep route, `route_craft`); A-gap rip (Blitzing, rushing against a guard, `rush_craft`).
 
