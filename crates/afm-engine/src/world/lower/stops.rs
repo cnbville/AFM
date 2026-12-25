@@ -45,16 +45,16 @@ pub struct Stop {
 fn cut_rate(d: Division) -> f64 {
     match d {
         Division::FBS => 0.0,
-        Division::FCS => 0.0020,
-        Division::D2 => 0.0045,
+        Division::FCS => 0.0008,
+        Division::D2 => 0.0037,
         Division::NAIA => 0.0038,
         Division::D3 => 0.0020,
-        Division::JUCO => 0.0095,
+        Division::JUCO => 0.0220,
     }
 }
 
 /// The yearly chance a private college of 1,000 students closes.
-pub const CLOSE: f64 = 0.013;
+pub const CLOSE: f64 = 0.005;
 /// How fast that falls with its size and with how it picks its students
 /// (`choosy`: a selective college has money and more who want in than
 /// places), and how much losses in students add.
@@ -65,8 +65,8 @@ pub const CLOSE_FALL: f64 = 3.0;
 /// students' fall, its results, the crowd at its games against its level's
 /// middle one (the FCS schools that stopped, from La Salle to Hofstra, had
 /// stadiums half the size of the level's), the miles past its level's
-/// reach, what its school pays for each student against its level, a year
-/// alone and a league short of members.
+/// reach, what its school pays for its teams against others its size, a
+/// year alone and a league short of members.
 pub const CUT_SIZE: f64 = 0.4;
 pub const CUT_FALL: f64 = 2.5;
 pub const CUT_FORM: f64 = 3.0;
@@ -75,8 +75,9 @@ pub const CUT_FAR: f64 = 0.8;
 pub const CUT_COST: f64 = 0.35;
 pub const CUT_ALONE: f64 = 1.8;
 pub const CUT_SHORT: f64 = 1.5;
-/// A school of the Ivy League or the NESCAC: none has dropped football
-/// since they began (1956 and 1971), the league plays it together.
+/// A school of the Ivy League, the NESCAC or Mississippi's community college
+/// league: none of the 32 dropped football in 2005-2026, the league plays it
+/// together.
 pub const CUT_TIED: f64 = 0.1;
 /// A program in its first four seasons: its school has just paid for it.
 pub const CUT_NEW: f64 = 0.4;
@@ -107,10 +108,11 @@ impl Risk {
     }
 }
 
-/// What the read needs of the whole level: the middle of what a school
-/// puts into its teams for each student, and of the crowds.
+/// What the read needs of the whole level: what its schools put into their
+/// teams by size (the straight line through both on a log scale: where it
+/// starts and how steep it is), and the middle of the crowds.
 pub(crate) struct Levels {
-    cost: [f64; data::DIVISION_COUNT],
+    cost: [(f64, f64); data::DIVISION_COUNT],
     crowd: [f64; data::DIVISION_COUNT],
 }
 
@@ -120,30 +122,50 @@ fn crowd(p: &Program) -> f64 {
     p.crowd_seats() as f64 * (0.27 + 0.62 * p.fans + 0.12 * p.recent)
 }
 
-/// What a school puts into its teams for each student this year (0 when
+/// What a school puts into its teams this year out of its own money (0 when
 /// its books aren't open).
 fn cost(w: &World, p: usize) -> f64 {
-    let n = w.programs[p].enrollment.max(200) as f64;
-    w.finance.college.get(p).map_or(0.0, |d| (d.budget.l[college::SUPPORT] as f64).max(0.0) / n)
+    w.finance.college.get(p).map_or(0.0, |d| (d.budget.l[college::SUPPORT] as f64).max(0.0))
+}
+
+fn students(p: &Program) -> f64 {
+    p.enrollment.max(150) as f64
 }
 
 impl Levels {
     pub(crate) fn new(w: &World, season: i32) -> Self {
-        let middle = |d: Division, of: &dyn Fn(usize) -> f64| {
-            let mut v: Vec<f64> = (0..w.programs.len())
-                .filter(|&p| w.programs[p].division == d && w.programs[p].plays(season))
-                .map(of)
-                .filter(|&x| x > 0.0)
-                .collect();
-            v.sort_by(f64::total_cmp);
-            v.get(v.len() / 2).copied().unwrap_or(0.0)
-        };
-        let mut lv = Levels { cost: [0.0; data::DIVISION_COUNT], crowd: [0.0; data::DIVISION_COUNT] };
+        let mut lv = Levels { cost: [(0.0, 0.0); data::DIVISION_COUNT], crowd: [0.0; data::DIVISION_COUNT] };
         for d in super::LEVELS {
-            lv.cost[d as usize] = middle(d, &|p| cost(w, p));
-            lv.crowd[d as usize] = middle(d, &|p| crowd(&w.programs[p]));
+            let play = |p: &&Program| p.division == d && p.plays(season);
+            let mut crowds: Vec<f64> = w.programs.iter().filter(play).map(crowd).filter(|&x| x > 0.0).collect();
+            crowds.sort_by(f64::total_cmp);
+            lv.crowd[d as usize] = crowds.get(crowds.len() / 2).copied().unwrap_or(0.0);
+            // In the order of the programs, so the sums are the same each run.
+            let pays: Vec<(f64, f64)> = w
+                .programs
+                .iter()
+                .filter(play)
+                .map(|p| (students(p).ln(), cost(w, p.id)))
+                .filter(|x| x.1 > 0.0)
+                .map(|x| (x.0, x.1.ln()))
+                .collect();
+            let n = pays.len().max(1) as f64;
+            let (mx, my) = pays.iter().fold((0.0, 0.0), |a, x| (a.0 + x.0 / n, a.1 + x.1 / n));
+            let (over, under) =
+                pays.iter().fold((0.0, 0.0), |a, x| (a.0 + (x.0 - mx) * (x.1 - my), a.1 + (x.0 - mx).powi(2)));
+            let steep = if under > 0.0 { over / under } else { 0.0 };
+            lv.cost[d as usize] = (my - steep * mx, steep);
         }
         lv
+    }
+
+    /// What a school pays for its teams against the others of its level and
+    /// size (1 the usual).
+    fn heavy(&self, w: &World, p: usize) -> f64 {
+        let prog = &w.programs[p];
+        let (at, steep) = self.cost[prog.division as usize];
+        let mine = cost(w, p);
+        if mine > 0.0 && at != 0.0 { mine / (at + steep * students(prog).ln()).exp() } else { 1.0 }
     }
 }
 
@@ -173,7 +195,7 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
         return None;
     }
     let mut out = Risk::default();
-    let students = prog.enrollment.max(150) as f64;
+    let students = students(prog);
     let then = w.lower.students.get(p).copied().unwrap_or(prog.enrollment).max(150) as f64;
     let fall = (then / students).ln().max(0.0);
     let number = |n: f64| {
@@ -229,16 +251,12 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
                 .push(((CUT_FAR * f.far).exp(), format!("its league mates are {} miles away on average", number(f.miles))));
         }
     }
-    let typical = lv.cost[d as usize];
-    let mine = cost(w, p);
-    if typical > 0.0 && mine > 0.0 {
-        let heavy = clamp((mine / typical).powf(CUT_COST), 0.5, 3.0);
-        parts.push((heavy, "the school pays more for its teams than others its size".to_string()));
-    }
+    let heavy = clamp(lv.heavy(w, p).powf(CUT_COST), 0.5, 2.0);
+    parts.push((heavy, "the school pays more for its teams than others its size".to_string()));
     // A winner with a name at its level has friends on the board.
     let name = 1.3 - 0.8 * clamp(prog.prestige_rel, 0.0, 1.0);
     let new = if running(prog, season) <= 4 { CUT_NEW } else { 1.0 };
-    let tied = if matches!(prog.conference.as_str(), "Ivy" | "NESCAC") { CUT_TIED } else { 1.0 };
+    let tied = if matches!(prog.conference.as_str(), "Ivy" | "NESCAC" | "MACCC") { CUT_TIED } else { 1.0 };
     out.cuts = (cut_rate(d) * name * new * tied * parts.iter().map(|x| x.0).product::<f64>()).min(0.25);
     out.why = parts.into_iter().filter(|x| x.0 > 1.15).map(|(x, text)| (out.cuts * x.ln(), text)).collect();
     out.why.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));

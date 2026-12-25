@@ -1,8 +1,8 @@
 # New teams: how it works today
 
-Checked against main at (lane 10 branch, next update) on 2026-10-29.
+Checked against main at (lane 10 branch, next update) on 2026-10-29; "Colleges that drop football" on 2026-12-25 (thread "Let small colleges change leagues or drop football"), before it merged.
 
-NFL expansion clubs, colleges that start or restart football, and new high schools after 2026 (SK68), and a ground zero start at one of them. Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
+NFL expansion clubs, colleges that start, restart or drop football, and new high schools after 2026 (SK68), and a ground zero start at one of them. Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
 
 ## Quick answers
 
@@ -16,6 +16,8 @@ NFL expansion clubs, colleges that start or restart football, and new high schoo
 - Where do they pick in the draft? Two new clubs pick first and last, swapping each round (1995); one new club picks first (2002) (`world/franchise.rs`, `round_order`, `first_draft_in`).
 - How often does a college add football? A Poisson draw of 6 a year (NFF), from 2027: NAIA 0.32, Division III 0.30, Division II 0.18, FCS 0.12, junior college 0.08 (`world/new_teams/college.rs`, `PER_YEAR`, `LEVELS`, `year`).
 - Which college? A school with no team now or for two seasons, at that level (a Division I school starts at FCS), weighted by the square root of enrollment; 152 real colleges without football and 130 generated small colleges in growing states wait dark from the start (`data/real-world/college_candidates.csv`, `generated`, `World::empty`).
+- Does a new program find a league? Yes: it asks the best one near it most summers ([conferences.md](conferences.md), "Leagues and levels below the FBS"). Before 2026-12-25 it played on as an independent for good.
+- Can a college drop football? Yes, below the FBS, since 2026-12-25: about six a year ("Colleges that drop football" below). One that only dropped it can start again; one that closed can't.
 - What is the build year? The season after the word: the team signs, practices and has a squad, and plays no games (`Program::build_year`, `fields_games`; `world/schedule.rs` reads `fields_games`).
 - How does a build-year team get players? Its class signs as any program's; on summer enrollment day walk-on tryouts take the best seniors nobody signed, including those the last signing stage sent home (+6 for home state), and up to 12 junior college players with a season behind them (+3 home state) until the squad is 75% of its level's full squad (`tryouts`, `BUILD_SQUAD`, `JUCO_FINDS`).
 - How often does a high school open? Per state a Poisson draw of public schools × the state's yearly school-age growth (all of it goes into new buildings), where that growth is (2010-20 Census growth − 8.8) / 1000, never below 0 (`world/new_teams/school.rs`, `GROWTH`, `YOUNG_GAP`, `NEW_BUILDING_SHARE`, `young_growth`, `year`).
@@ -35,6 +37,18 @@ NFL expansion clubs, colleges that start or restart football, and new high schoo
 - A start ends the program's dark years at the build year, sets its level, makes it an independent, caps its stadium (15,000 Division I, 4,000 below), wipes its tradition unless it is coming back, and posts the news (`world/new_teams/college.rs`, `start`).
 - The build year is one season: word in year Y, build year Y+1, games Y+2 (`TO_BUILD`, `TO_FIRST`). A ground zero start builds this season and plays next (`ground_zero::college`).
 
+## Colleges that drop football (`world/lower/stops.rs`)
+
+Each December, once the regular season is over, every board below the FBS weighs its program (`decide`). The sizes are proposed, not confirmed; the real stops they were set by are in `data/real-world/small_college_moves.json`.
+
+- **The school closes** (`CLOSE`): only private ones. The chance grows as a school gets smaller and as its students fall, and it falls fast for a college that picks its students. A public school never closes (`public`, `data/real-world/state_colleges.csv`).
+- **Football alone goes** (`cut_rate`, by level): a small school for its level, falling students, three losing seasons, few people at its games, long trips, no league or one that is short, and a school that pays more for its teams than others its size. A known name counts against it, and a program in its first four seasons is left alone.
+- **Who hardly ever cuts it:** the Ivy League, the NESCAC and Mississippi's junior colleges (`CUT_TIED`): none of the 32 did in 2005-2026.
+- **Students** drift every year (`lower/mod.rs`): high school graduates fall 13% from 2025 to 2041, the big schools keep theirs and the small private ones pay for it.
+- **What happens the same day** (`farewell`): the news with its two biggest reasons, the school's commits and signees are free, and its later games come off the books.
+- **After that:** its players enter the winter window as men whose program was dropped and can play at once elsewhere; its coaches are out of work when the football year turns; it signs nobody.
+- **Your own school:** a letter in July when the board has real questions (`warn_you`), and one that holds the clock when it stops (`tell_you_stop`). You and your staff are paid through the winter and out of work in February.
+
 ## New high schools
 
 - A new school opens in its parent's town with 40% of its enrollment, a new building (resources 0.55 × the parent's + 0.3, 0.3-0.95), a prestige of 0.12-0.20 (never above the parent's), the nearest classification by size, and no district until the next realignment (`world/new_teams/school.rs`, `open`).
@@ -50,6 +64,7 @@ NFL expansion clubs, colleges that start or restart football, and new high schoo
 
 - `world/new_teams/nfl.rs`: `MARKETS`, `VOTE_ODDS`, `OWNER_YES`, `LEAD`, `FEE_MULTIPLE`, `MAX_TAKEN`, `HAUL_CAP`, `open_count`.
 - `world/new_teams/college.rs`: `PER_YEAR`, `LEVELS`, `TO_BUILD`, `TO_FIRST`, `BUILD_SQUAD`, `JUCO_FINDS`, `generated` (130).
+- `world/lower/stops.rs`: `cut_rate`, `CLOSE`, the `CUT_` sizes.
 - `world/new_teams/school.rs`: `GROWTH`, `YOUNG_GAP`, `NEW_BUILDING_SHARE`, `ZONE_SHARE`, `JUNIOR_MOVE`, `MIN_PARENT`.
 - `crates/afm-game/src/lane_groundzero.rs`: `PITCHES`.
 

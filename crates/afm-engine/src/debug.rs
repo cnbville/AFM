@@ -1101,6 +1101,29 @@ pub fn league_reads(w: &World) -> Vec<LeagueRead> {
         .collect()
 }
 
+/// A college below the FBS whose board could end its football this season:
+/// the yearly chance that it closes and that it only drops the team, with
+/// its reasons (trial tooling only).
+pub struct StopRead {
+    pub program: usize,
+    pub closes: f64,
+    pub cuts: f64,
+    pub why: Vec<String>,
+}
+
+/// How each program below the FBS stands with its own board.
+pub fn stop_reads(w: &World) -> Vec<StopRead> {
+    use crate::world::lower::{self, stops};
+    let read = lower::Read::new(w);
+    let lv = stops::Levels::new(w, w.year);
+    (0..w.programs.len())
+        .filter_map(|p| {
+            let r = stops::risk(w, &read, &lv, p, w.year)?;
+            Some(StopRead { program: p, closes: r.closes, cuts: r.cuts, why: r.reasons() })
+        })
+        .collect()
+}
+
 /// The colleges' years without their games (`realign_check`'s quick mode;
 /// trial tooling only): each summer's moves on the money year's day,
 /// made-up results that hold from year to year as real ones do, the boards

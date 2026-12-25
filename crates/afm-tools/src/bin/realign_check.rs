@@ -533,4 +533,28 @@ fn below_reads(w: &World) {
             println!("    {} ({}, far {:.2}): {:.2}, the {name} {v:.2}", p.real_name, p.conference, r.far, r.now);
         }
     }
+    let stops = afm_engine::debug::stop_reads(w);
+    println!("\nwhose boards are closest to ending football in {} (a yearly chance: closing + dropping it):", w.year);
+    for d in [Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO] {
+        let mut mine: Vec<&afm_engine::debug::StopRead> =
+            stops.iter().filter(|r| w.programs[r.program].division == d).collect();
+        mine.sort_by(|a, b| (b.closes + b.cuts).total_cmp(&(a.closes + a.cuts)).then(a.program.cmp(&b.program)));
+        let sum = |f: &dyn Fn(&afm_engine::debug::StopRead) -> f64| mine.iter().map(|r| f(r)).sum::<f64>();
+        println!("  {}: {:.2} close and {:.2} drop it a season", d.name(), sum(&|r| r.closes), sum(&|r| r.cuts));
+        let line = |r: &afm_engine::debug::StopRead| {
+            let p = &w.programs[r.program];
+            println!(
+                "    {:.1}% + {:.1}% {} ({}, {} students, {} seats): {}",
+                100.0 * r.closes,
+                100.0 * r.cuts,
+                p.real_name,
+                p.conference,
+                p.enrollment,
+                p.crowd_seats(),
+                r.why.join("; ")
+            );
+        };
+        mine.iter().take(12).for_each(|r| line(r));
+        println!("    the safest: {}", mine.iter().rev().take(8).map(|r| w.programs[r.program].real_name.as_str()).collect::<Vec<_>>().join(", "));
+    }
 }

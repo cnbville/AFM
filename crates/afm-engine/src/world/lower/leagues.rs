@@ -30,8 +30,14 @@ use crate::world::program::division_era_name;
 /// to win and no playoff place by right.
 pub const ALONE: f64 = 0.35;
 /// What a school must gain to leave its league: the exit fee, the trophies
-/// and the friends it leaves.
-pub const COST: f64 = 0.15;
+/// and the friends it leaves. An FCS school can move its football alone (the
+/// Missouri Valley's, the CAA's and the Pioneer League play with schools of
+/// other leagues); a Division III school moves everything it plays, and
+/// though it has the most leagues within a bus ride it changes least (2.7%
+/// of them a season, the FCS 3.1%).
+pub const COST: f64 = 0.12;
+pub const COST_FCS: f64 = 0.08;
+pub const COST_D3: f64 = 0.18;
 /// The read a league's members need to invite a school: ordinarily, plus
 /// `CROWDED` for each member past `FULL`; one member over the least it
 /// needs; and at or under it.
@@ -46,10 +52,10 @@ pub const WELCOME: f64 = 0.2;
 /// The chance a league shops in a summer: short of the members it needs,
 /// at just that many, one over, it lost one this summer, and otherwise.
 pub const SHOP_SHORT: f64 = 1.0;
-pub const SHOP_EDGE: f64 = 0.6;
-pub const SHOP_THIN: f64 = 0.3;
-pub const SHOP_LOST: f64 = 0.45;
-pub const SHOP_IDLE: f64 = 0.07;
+pub const SHOP_EDGE: f64 = 0.8;
+pub const SHOP_THIN: f64 = 0.5;
+pub const SHOP_LOST: f64 = 0.8;
+pub const SHOP_IDLE: f64 = 0.25;
 /// The seasons a school stays put after a move, and the chance it hears a
 /// league out inside them.
 pub const SETTLED: i32 = 4;
@@ -64,14 +70,15 @@ pub const LOOK: f64 = 0.15;
 pub const LOOK_COST: f64 = 0.25;
 /// The chance a league short of members for a second summer folds.
 pub const FOLD: f64 = 0.6;
-/// Under this a league is open to a new one of neighbours, and the chance
-/// a group that would all gain starts it.
-pub const OPEN: f64 = 0.75;
-pub const FOUND: f64 = 0.5;
+/// A school whose league is worth less than this to it (one of neighbours
+/// like itself is 1) is open to starting a new one, and the chance a group
+/// that would all gain does.
+pub const OPEN: f64 = 1.0;
+pub const FOUND: f64 = 0.8;
 /// What a new league must be worth over the old ones: to every founder, and
 /// on average (they pay to move together, and each has a say in the rules).
-const EACH_GAINS: f64 = 0.0;
-const ALL_GAIN: f64 = 0.08;
+const EACH_GAINS: f64 = 0.02;
+const ALL_GAIN: f64 = 0.12;
 
 /// The read a league's members need to take a school in.
 pub(crate) fn bar(d: Division, n: usize) -> f64 {
@@ -189,6 +196,14 @@ fn shop(w: &mut World, read: &Read, d: Division, year: i32, pass: u64, gone: &[S
     took
 }
 
+fn cost(d: Division) -> f64 {
+    match d {
+        Division::FCS => COST_FCS,
+        Division::D3 => COST_D3,
+        _ => COST,
+    }
+}
+
 /// Whether a school at this level could be asked at all this summer.
 fn askable(w: &World, d: Division, p: usize, next: i32) -> bool {
     let prog = &w.programs[p];
@@ -211,7 +226,7 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
         }
         if let Some(f) = seat(w, p) {
             let gain = f.school() - worth(w, read, p, next).0;
-            if gain >= COST {
+            if gain >= cost(d) {
                 asked.push((f.members() + 0.5 * gain, p));
             }
         }
@@ -226,7 +241,7 @@ fn invite(w: &mut World, read: &Read, d: Division, name: &str, year: i32, room: 
         let Some(f) = seat(w, p) else { continue };
         let (now, own) = worth(w, read, p, next);
         let gain = f.school() - now;
-        let mut yes = if gain < COST { 0.0 } else { (0.35 + 1.5 * (gain - COST)).min(0.85) };
+        let mut yes = if gain < cost(d) { 0.0 } else { (0.35 + 1.5 * (gain - cost(d))).min(0.85) };
         if read.stay(p, year) <= SETTLED && now >= ALONE {
             yes *= RESTLESS;
         }
@@ -554,9 +569,7 @@ fn found(
             continue;
         }
         let v = worth(w, read, p, next).0;
-        // A big league's outer schools split off before they pay to leave.
-        let crowded = sizes.get(conf.as_str()).copied().unwrap_or(0) + 1 >= most(d);
-        if v < OPEN || crowded && v < 0.95 {
+        if v < OPEN {
             pool.push((v, p));
         }
     }

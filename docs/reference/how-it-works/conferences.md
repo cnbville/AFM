@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late"), "Who comes to town" over main 40fb483 the same day (thread "Give college seasons their real length").
+"Leagues and levels below the FBS" checked on 2026-12-25 (thread "Let small colleges change leagues or drop football"), before it merged. Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late"), "Who comes to town" over main 40fb483 the same day (thread "Give college seasons their real length").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -14,12 +14,13 @@ Who changes FBS conference after 2026, what the networks pay for a school, and w
 - Does a big league ever take a school from below that has played worse than its weakest member? No: that school's bar is out of reach (`realign::case`). Between power leagues and below them it only costs the read.
 - How many does it take? Up to four when it refills (under eight or a member lost), else two, and never past 18 members for a power league or 14 for the others (`realign::realign`, `POWER_MOST`, `OTHER_MOST`).
 - Does a school ever say no? Yes. A power school never steps down; a school from below says yes to a power league 95% of the time; any other move needs more pay after the exit fee, or (inside the Group of 5) a league much nearer home for about the same money (`realign::yes_chance`).
-- Can an FCS school be invited? Only by a league under eight members, which fills from below; its results read at 0.6 of an FBS season's (`realign::form`, `FCS_FORM`).
+- Can an FCS school be invited? Yes. A league under eight members fills from below; its results read at 0.6 of an FBS season's (`realign::form`, `FCS_FORM`). Since 2026-12-25 any league outside the power four also asks one when it has lost a member, is under twelve or simply has room (`world/lower/levels.rs`, `to_fbs`): the FCS school its members read best, if it has 10,000 seats and clears the bar. It says yes seven times in ten and pays the NCAA's 5 million dollar fee.
 - Does a league of dropped programs still draw schools? No. A dropped program keeps its last conference (Wichita State's 1985 Missouri Valley, Pacific's Big West), but only schools that play count as members; a league with none holds no deal (`college::football_members`, `open_deals`, `run_deals`).
 - Is Notre Dame ever invited? No: it stays independent (`realign::realign`).
 - What does the brand page (L7) read? The same case: its target is the next level's league that reads you best, and "would vote you in" is that league's bar (`legacy/college.rs`, `target_conf`, `brand_vs`).
 - What happens to an older file's deals? Their price per unit of pull is refit once on load on today's values, so what each league is paid today doesn't move (`college::reprice_deals`, `Deal::by_share`).
 
+- Do leagues below the FBS change? Yes, since 2026-12-25, at every level: schools change league, leagues begin and end, and schools move up or down a level ("Leagues and levels below the FBS" below). Before that nothing below the FBS ever moved after 2026.
 - Who does a school play in its league? The opponents its league plays every year, then the ones it has waited longest for, so no pair waits longer than the rotation needs ("League schedules" below). Before 2026-12-23 the open games were drawn at random each year.
 
 ## League rules by year (`world/league_rules.rs`)
@@ -63,6 +64,29 @@ Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 19
 In a league whose opponents change every year, nine games in ten go to the other school and the tenth stays, to keep home and road games even; the real leagues plan their sites years ahead and do a little better.
 
 Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after.
+
+## Leagues and levels below the FBS (`world/lower/`)
+
+Each July from 2026, once the FBS leagues are done (`lower::summer`, on the money year's day): the levels first, then each level's leagues. A move is said that day and takes effect with the next football year. The design and its measures: `docs/design/small-colleges.md`. Every size is proposed, not confirmed.
+
+- **What is a league worth to a school?** One read (`mod.rs`, `Fit`, `school`): 1 is a league of neighbours like itself.
+  - Off it: the mean miles past what the level's teams travel easily (FCS 350, Division II and NAIA 220, Division III and junior colleges 150; `reach`), members twice its size or half of it, admissions apart from its own, and every member the league lacks for a playoff place (`THIN`).
+  - On it: rivals and old league mates (`TIE`), the members' names (`RANK`), a playoff place for the champion (`BID`), and a league of its own kind (`KIN`: the Black colleges' leagues, the Pioneer League for teams without scholarships, the Patriot League for colleges that pick their students).
+  - The rest of the school (`rest`): what its basketball, its other teams, its president and its alumni make of the league. The game plays none of that, so it is the school's own draw, held for eight years. The real leagues of 2026 start on the good side of it.
+- **What do a league's members read in a school?** The same miles, ties, size and academics, its results against theirs and its name against theirs (`members`). A league short of members asks for less (`BAR`, `BAR_THIN`, `BAR_SHORT`).
+- **When does a league shop?** Always when it is short of the members a playoff place takes (six; four among the junior colleges), four summers in five at just that many or after it lost one, half the time with one more, else one in four (`leagues.rs`, `shop_chance`).
+- **When does a school leave?** When the new league is worth enough more to it (`COST`; an FCS school needs less, it can move its football alone, a Division III school more, it moves everything). For four seasons after a move it hardly listens (`SETTLED`).
+- **When does a league end?** When it is still short a second summer, or down to two (`fold`). Its schools go together into another league where they fit, two short leagues that fit go on as one under the bigger one's name, or each finds its own.
+- **When does one begin?** When six or more neighbours would all gain by a league of their own and none of their old ones falls short for it (`found`). It takes a name of its part of the country.
+- **Does an independent find a league?** Most summers it asks the best one near it that would have it (`ask`), so a new program is seldom alone for long.
+- **Who never moves?** The Ivy League, the NESCAC, the WIAC and California's junior college leagues (`closed_league`).
+- **Who goes up?** Below the FBS a school whose size and results stand out at its level (`levels.rs`, `UP`), or one a league short of members calls up (`call_up`). A selective college stays in Division III. Up to the FBS: the quick answer above.
+- **Who goes down?** A small school that loses, and seldom (`DOWN`). FBS schools don't.
+- **How often can a school change level?** Once in eight years, after five seasons of games (`rooted`).
+- **What does a new level cost?** Its real transition without a postseason (`wait`): two seasons in Division II, three in the FCS (four from Division III) and three in Division III, none in the NAIA. A school on its way to the FBS sits out its last FCS season and can play for a bowl at once up there, as the NCAA decided in June 2026. The real moves of 2022-2026 are in theirs too (`real_wait`).
+- **Which real moves are still to come?** Valdosta State, Vermont State Castleton, Andrew and Faulkner for 2027 and Texas Wesleyan for 2028, as announced (`ANNOUNCED`).
+- **Is each reason said?** Yes: the news, the school's page and the letter to you name the part of the read that gained it the most (`reason`).
+- **Where do I see it?** The college news, the Money screen's list of the year's moves by level, and a letter that holds the clock when it is your school (`tell_you`).
 
 ## When the games are played (`world/season_dates.rs`)
 

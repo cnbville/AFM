@@ -196,8 +196,8 @@ const UP: [(Division, Division, f64); 6] = [
     (Division::D3, Division::FCS, 0.0001),
     (Division::NAIA, Division::D2, 0.0050),
     (Division::D3, Division::D2, 0.0012),
-    (Division::JUCO, Division::D2, 0.015),
-    (Division::JUCO, Division::NAIA, 0.015),
+    (Division::JUCO, Division::D2, 0.03),
+    (Division::JUCO, Division::NAIA, 0.03),
 ];
 /// How the chance grows with a school's size against its level's middle
 /// one, and with its results: Division II's movers to the FCS were 2.3
@@ -222,9 +222,9 @@ const DOWN: [(Division, Division, f64); 6] = [
     (Division::FCS, Division::D2, 0.0005),
     (Division::FCS, Division::D3, 0.0004),
     (Division::D2, Division::NAIA, 0.0005),
-    (Division::D2, Division::D3, 0.0005),
-    (Division::NAIA, Division::D3, 0.0022),
-    (Division::D3, Division::NAIA, 0.0012),
+    (Division::D2, Division::D3, 0.0010),
+    (Division::NAIA, Division::D3, 0.0066),
+    (Division::D3, Division::NAIA, 0.0016),
 ];
 pub const DOWN_SIZE: f64 = 1.1;
 pub const DOWN_FORM: f64 = 2.5;
@@ -303,7 +303,7 @@ pub(crate) fn climb(w: &mut World, read: &Read, to: Division, year: i32) {
 
 /// How ready a school is to come up when a league asks it: `CALLED` times
 /// the chance it would start the climb itself, up to `CALL_YES`.
-pub const CALLED: f64 = 45.0;
+pub const CALLED: f64 = 20.0;
 pub const CALL_YES: f64 = 0.7;
 
 /// A league short of members asks the schools below that are ready to come

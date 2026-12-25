@@ -16,11 +16,14 @@ use crate::world::program;
 use crate::world::recruiting;
 use crate::world::seat::Job;
 use crate::world::yours::{News, Weight};
-use crate::world::{Signed, Stage, World, WorldOptions};
+use crate::world::{SPIN_UP_YEARS, Signed, Stage, World, WorldOptions};
 
+/// The colleges with nobody in them, at the start of a season.
 fn world(year: i32) -> World {
-    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: year, ..Default::default() });
+    let start_year = year + SPIN_UP_YEARS as i32;
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year, ..Default::default() });
     crate::world::finance::ensure(&mut w);
+    assert_eq!(w.year, year);
     w
 }
 
@@ -216,13 +219,16 @@ fn a_move_costs_its_real_years() {
     }
 }
 
-/// A world that takes over in 2026 finds the real moves of that year in
-/// their transitions, also one loaded from an older file.
+/// A world played through 2024 and 2025 finds the schools that really moved
+/// in their transitions in 2026, also when it loads from an older file.
 #[test]
 fn the_real_moves_of_2026_sit_out() {
-    let mut w = world(2026);
-    w.today = Date::ymd(2026, 2, 15);
-    program::apply_history(&mut w);
+    let mut w = world(2024);
+    for y in 2024..=2026 {
+        w.year = y;
+        w.today = Date::ymd(y, 2, 15);
+        program::apply_history(&mut w);
+    }
     let out = ["West Georgia", "West Florida", "New Haven", "Mercyhurst", "Saint Francis (PA)"];
     let open = ["North Dakota State", "Montana", "Mount Union"];
     let check = |w: &World, when: &str| {

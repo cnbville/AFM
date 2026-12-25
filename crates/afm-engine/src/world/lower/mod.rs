@@ -326,7 +326,7 @@ pub const THIN: f64 = 0.8;
 /// On the school's side for what the rest of the school makes of a league,
 /// for one spread of it: its basketball and its other teams, its president
 /// and its alumni, none of which the game plays.
-pub const REST: f64 = 0.1;
+pub const REST: f64 = 0.15;
 
 /// The miles a league's trips cost nothing at a level, and the miles past
 /// them that make the read's `far` 1: an FCS team flies, a Division III
