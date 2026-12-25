@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 44 more",
+    notes: [
+      "High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.",
+      "Texas has about one in six of the country's high school players, twice as many as before.",
+      "A Texas program carries about 140 boys, one in Pennsylvania or New York about 50.",
+      "The best recruits still come from each state at their real rate: the extra Texans are mostly ordinary players.",
+      "Your save picks this up with each new class of freshmen, so its high schools fill in over four years. A new world has it from day one.",
+      "NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay.",
+    ],
+  },
+  {
     v: "0.2.1349", date: "25 Dec", title: "Army, Navy and Air Force run the option and 8 more",
     notes: [
       "When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot.",
