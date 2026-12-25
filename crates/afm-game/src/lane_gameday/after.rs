@@ -65,7 +65,7 @@ fn last(w: &World) -> Option<(usize, &SeatGame, usize, TeamRef)> {
 /// tab, Home's link, the stop card after "Finish the day").
 pub(crate) fn open(w: &World) -> Option<Value> {
     let (k, g, _, _) = last(w)?;
-    Some(json!({ "index": k, "date": g.date.0, "game": date_text(g.date) }))
+    Some(json!({ "index": k, "date": g.date.0, "game": date_text(g.date), "tab": TAB }))
 }
 
 fn back_text(days: i32) -> String {

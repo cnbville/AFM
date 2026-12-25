@@ -72,6 +72,10 @@ fn results(w: &mut World, wins: u32, losses: u32) {
             rested: Vec::new(),
         });
     }
+    // The world's own results, which the pace reads.
+    let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(w));
+    (c.results[p].wins, c.results[p].losses) = (wins, losses);
+    w.college = Some(c);
 }
 
 /// One of your games against a team, as the legacy keeps it.

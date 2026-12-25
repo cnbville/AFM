@@ -96,6 +96,8 @@ pub fn three_wide(o: OffScheme) -> f64 {
         OffScheme::WideZone => 0.5,
         OffScheme::PowerGap => 0.4,
         OffScheme::WingT => 0.1,
+        // The flexbone: two split ends and two slotbacks.
+        OffScheme::Option => 0.05,
     }
 }
 
