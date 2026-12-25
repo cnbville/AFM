@@ -33,6 +33,9 @@ fn main() {
     let stop: Option<usize> = args.get(3).and_then(|s| s.parse().ok());
     println!("stands {:?}, year {}", w.today, w.year);
     books(&w);
+    for year in w.year - 2..w.year {
+        playoffs(&w, year);
+    }
     w.options.engine_from = Some(2100);
     let last = w.year + seasons;
     // Regular-season Sundays each man was on a club, and where he began.
@@ -91,11 +94,29 @@ fn main() {
     println!("{:.0} s", t0.elapsed().as_secs_f64());
 }
 
+/// The league's playoff money in a season: who got it, by how much.
+fn playoffs(w: &World, year: i32) {
+    let mut n: BTreeMap<u32, u32> = BTreeMap::new();
+    for c in w.people.iter().filter_map(|p| p.pro.as_ref()) {
+        let Some(s) = c.seasons.iter().rev().find(|s| s.year == year && s.postseason > 0.0) else { continue };
+        *n.entry(s.postseason as u32).or_default() += 1;
+    }
+    let men: u32 = n.values().sum();
+    let all: f64 = n.iter().map(|(x, k)| *x as f64 * *k as f64).sum();
+    println!("{year} playoff money from the league: {men} men, ${:.1}M", all / 1e6);
+    let mut top: Vec<_> = n.into_iter().collect();
+    top.sort_by_key(|x| std::cmp::Reverse(x.1));
+    let line: Vec<String> = top.iter().take(12).map(|(x, k)| format!("{k} got ${:.1}K", *x as f64 / 1e3)).collect();
+    println!("  {}", line.join(", "));
+}
+
 /// Careers against their seasons.
 fn books(w: &World) {
     let (mut n, mut off, mut more, mut less) = (0, 0, 0.0, 0.0);
     for c in w.people.iter().filter(|p| p.stage == Stage::Pro).filter_map(|p| p.pro.as_ref()) {
-        let rows = c.seasons.iter().map(|s| s.pay).sum::<f64>() + c.other.iter().map(|s| s.pay as f64).sum::<f64>();
+        let rows = c.seasons.iter().map(|s| s.pay).sum::<f64>()
+            + c.other.iter().map(|s| s.pay as f64).sum::<f64>()
+            + c.early.map_or(0.0, |e| e.1);
         n += 1;
         let gap = c.earnings - rows;
         if gap.abs() > 5.0 {
@@ -138,19 +159,7 @@ fn room(w: &World, week: usize) {
 /// The season's pay by weeks on a club, once it is over.
 fn season_pay(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
     println!("\n== the {year} season's pay ==");
-    let shares: Vec<f64> = w
-        .people
-        .iter()
-        .filter_map(|p| p.pro.as_ref()?.seasons.iter().rev().find(|s| s.year == year))
-        .map(|s| f64::from(s.postseason))
-        .filter(|x| *x > 0.0)
-        .collect();
-    println!(
-        "playoff money from the league: {} men, ${:.1}M in all, ${:.0}K the most",
-        shares.len(),
-        shares.iter().sum::<f64>() / 1e6,
-        shares.iter().fold(0.0, |a: f64, b| a.max(*b)) / 1e3
-    );
+    playoffs(w, year);
     println!("weeks on a club   men   paid nothing   middle pay   what the minimum earns in the middle week count");
     let least = money::minimum(year, 0);
     for (a, b) in [(1u32, 4u32), (5, 9), (10, 14), (15, 17), (18, 18)] {
