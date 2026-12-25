@@ -779,6 +779,18 @@ Cain, 2026-12-24, 20:01 UTC, to all four: "yes". The design is `docs/design/coor
 3. College position coaches get it too: their room, numbers and goals, no call sheet.
 4. The screen follows the mock-up (https://claude.ai/artifact/KkuyhU4xZ8V4ecacAqzH75).
 
+## 65. Exploding offers (thread "Add commit-by deadlines to offers", 2026-12-25)
+
+Cain asked for it as its own update on 2026-12-05. Built on the night of 2026-12-25 under Cain's proxy ("You get proxy over everything in order to keep stuff running"). The design is `docs/design/exploding-offers.md`. Every pick and size is Claude's: proposed, not confirmed.
+
+1. A date ends his place, or only what was added for it (a bigger number, a promise on his role).
+2. He never says yes to a school that isn't first with him. A date lowers the lead that school needs; pride, short notice, a family that wants time and the visits he hasn't had raise it.
+3. On the day the offer really ends, unless you gave more time. He or his family may ask for it once, and you answer.
+4. Your class holds his place while the day runs.
+5. A yes he was pushed into is softer for two months.
+6. AI staffs set, move, keep and let slide their own on the same rules, and you hear of a rival's date in time to act.
+7. High school recruits only: a transfer's window is his clock.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
