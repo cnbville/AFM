@@ -827,8 +827,15 @@ pub fn scout_file(w: &World, id: u32) -> Reply {
     .map(|mut v: Value| {
         v["film_now"] = film_now.unwrap_or(Value::Null);
         v["medical_news"] = json!(sc::med_news::words(w, id));
+        v["workout_news"] = workout_news(w, id);
         v
     })
+}
+
+/// What his published workout did to him with the public: which way, and
+/// the results behind it. Null when it's nothing to talk about.
+pub(crate) fn workout_news(w: &World, id: u32) -> Value {
+    json!(sc::workouts::words(w, id).map(|(up, said)| json!({ "up": up, "said": said })))
 }
 
 /// The looks you can ask your staff for on this player, by your seat.
@@ -1494,10 +1501,11 @@ fn instruct(w: &mut World, args: &Value) -> Result<(), String> {
 pub fn public_boards(w: &World) -> Value {
     let year = w.year;
     let s = &w.scouting.public;
-    // His line, with what's out on his medicals.
+    // His line, with what's out on his medicals and his workout.
     let name = |id: u32| {
         let mut r = row(w, sc::place(w, id)?);
         r["medical"] = json!(sc::med_news::words(w, id));
+        r["workout"] = workout_news(w, id);
         Some(r)
     };
     let desks: Vec<Value> = w
@@ -2082,6 +2090,18 @@ pub fn predraft_view(w: &World) -> Reply {
             Some(json!({ "player": row(w, i), "said": sc::med_news::words(w, id)? }))
         })
         .collect();
+    // The workouts the public talks about: the men on its published board
+    // they moved furthest.
+    let ranks = sc::board::published_ranks(w);
+    let movers: Vec<Value> = sc::workouts::movers(w)
+        .into_iter()
+        .filter_map(|(id, up)| {
+            let rank = ranks.get(&id)? + 1;
+            let i = sc::place(w, id)?;
+            Some(json!({ "player": row(w, i), "up": up, "public": rank, "said": sc::workouts::words(w, id)?.1 }))
+        })
+        .take(WORKOUT_MOVERS)
+        .collect();
     let refuses: Vec<Value> = pd
         .refuses
         .iter()
@@ -2121,9 +2141,12 @@ pub fn predraft_view(w: &World) -> Reply {
         ["The draft", date_text(dates.draft[0].date)],
     ]);
     Ok(
-        json!({ "choices": choices, "leaks": leaks, "medicals": medicals, "refuses": refuses, "lists": lists, "calendar": cal, "board": draft_board(w)? }),
+        json!({ "choices": choices, "leaks": leaks, "medicals": medicals, "workouts": movers, "refuses": refuses, "lists": lists, "calendar": cal, "board": draft_board(w)? }),
     )
 }
+
+/// How many workout movers the pre-draft page lists.
+const WORKOUT_MOVERS: usize = 12;
 
 // --- Pro scouting (scouting topic 13) ----------------------------------------------------
 

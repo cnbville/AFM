@@ -166,7 +166,7 @@ pub fn view(w: &World) -> Reply {
                     let (lo, hi) = (r.saturating_sub(1).max(1), (r + 1).min(8));
                     if r >= 8 { "Free agent".to_string() } else if hi >= 8 { format!("Round {lo} or later") } else { format!("Rounds {lo}-{hi}") }
                 }),
-                "public": pub_rank, "mock": mock, "medical": this_cycle.then(|| med_news::words(w, id)).flatten(), "invites": invites, "read": range(read), "staff": staff,
+                "public": pub_rank, "mock": mock, "medical": this_cycle.then(|| med_news::words(w, id)).flatten(), "workout": this_cycle.then(|| crate::lane_scouting::workout_news(w, id)), "invites": invites, "read": range(read), "staff": staff,
                 "team": views::team_of(w, p).map(|t| team_brief(w, t)),
             }),
         ));

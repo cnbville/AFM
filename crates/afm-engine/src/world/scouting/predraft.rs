@@ -51,6 +51,9 @@ pub struct PreDraft {
     /// Clubs' doctors' words on prospects that came out (`med_news`).
     #[serde(default)]
     pub medicals: Vec<super::med_news::MedicalWord>,
+    /// The prospects' published workouts, by player id (`workouts`).
+    #[serde(default)]
+    pub workouts: std::collections::BTreeMap<u32, super::workouts::Workout>,
 }
 
 /// Your war room's lists.

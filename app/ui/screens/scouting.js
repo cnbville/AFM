@@ -198,6 +198,7 @@ function scFileSummary(f) {
     b.rank ? `<li><b>Your board: No. ${b.rank}</b>${b.tier ? `, tier ${b.tier}` : ""}.</li>` : "",
     b.public ? `<li><b>The public: No. ${b.public}.</b> ${b.rank ? (Math.abs(b.public - b.rank) >= Math.max(12, Math.round(b.rank * 0.35)) ? (b.public > b.rank ? "You are out on a limb: higher on him than the public." : "You are out on a limb: lower on him than the public.") : "Close to your own order.") : ""}</li>` : "",
     f.stars ? `<li><b>The services: ${f.stars}★.</b> ${s.role ? `Your staff: ${esc(s.role)}.` : ""}</li>` : "",
+    f.workout_news ? `<li><b>Workout:</b> ${esc(f.workout_news.said)}</li>` : "",
     f.medical_news ? `<li><b>Medical news:</b> ${esc(f.medical_news)}</li>` : "",
     f.choices && f.choices.length ? `<li><b>His choices:</b> ${esc(f.choices.join(", "))}.</li>` : "",
   ].filter(Boolean).join("");
@@ -302,6 +303,7 @@ function scFileHist(f) {
       <dt>The public</dt><dd>${b.public ? `No. ${b.public}` : f.stars ? `${f.stars}★` : "Unranked"}</dd>
       ${b.dnd ? `<dt>Do not draft</dt><dd>${esc(b.dnd)}</dd>` : ""}
       ${(b.lists || []).length ? `<dt>Your lists</dt><dd>${esc(b.lists.join(", "))}</dd>` : ""}
+      ${f.workout_news ? `<dt>Workout</dt><dd>${esc(f.workout_news.said)}</dd>` : ""}
       ${f.medical_news ? `<dt>Medical news</dt><dd>${esc(f.medical_news)}</dd>` : ""}
       ${f.choices.length ? `<dt>His choices</dt><dd>${esc(f.choices.join(", "))}</dd>` : ""}
       ${f.followers ? `<dt>Followers</dt><dd>${esc(f.followers)}</dd>` : ""}
@@ -462,7 +464,7 @@ function scLookback(lb, nfl) {
 function scPublic(p, nfl) {
   const k = keep("sc-pub", { desk: null });
   const desk = p.desks.find((d) => d.k === k.desk) || p.desks[0];
-  const prow = (r, i, moves) => `<div class="sc-prow"><b class="st-cond">${i + 1}</b><span>${scName(r.id, r.name)} <small class="sub">${esc(r.pos)} · ${esc(r.school)}</small>${r.medical ? `<small class="sc-med" title="${esc(r.medical)}">${esc(r.medical)}</small>` : ""}</span>${moves && moves[i] != null && moves[i] !== 0 ? `<span class="sc-move ${moves[i] > 0 ? "up" : "down"}">${moves[i] > 0 ? "▲" : "▼"}${Math.abs(moves[i])}</span>` : "<span></span>"}</div>`;
+  const prow = (r, i, moves) => `<div class="sc-prow"><b class="st-cond">${i + 1}</b><span>${scName(r.id, r.name)} <small class="sub">${esc(r.pos)} · ${esc(r.school)}</small>${r.workout ? `<small class="sc-med" title="${esc(r.workout.said)}">${esc(r.workout.said)}</small>` : ""}${r.medical ? `<small class="sc-med" title="${esc(r.medical)}">${esc(r.medical)}</small>` : ""}</span>${moves && moves[i] != null && moves[i] !== 0 ? `<span class="sc-move ${moves[i] > 0 ? "up" : "down"}">${moves[i] > 0 ? "▲" : "▼"}${Math.abs(moves[i])}</span>` : "<span></span>"}</div>`;
   const cards = p.desks.map((d) => `<button class="sc-desk ${desk && desk.k === d.k ? "on" : ""}" data-act="sc-desk" data-k="${d.k}"><span class="st-label">${esc(d.kind)}</span><b>${esc(d.name)}</b><small>${esc(d.outlet)} · since ${d.since}</small><span class="sc-dim">Leans: ${esc(d.lean)}</span><span class="sc-dim">${d.record.drafts ? `${d.record.exact} exact, ${d.record.within3} within three, over ${scPlural(d.record.drafts, "draft")}` : "No track record yet"}</span>${d.grades && d.grades.classes ? `<span class="sc-dim">Draft grades: ${d.grades.held} of ${d.grades.classes} held up three years on</span>` : ""}</button>`).join("");
   return `<div class="sc-desks">${cards || scEmpty("No public desks are active this year.")}</div>
     <div class="grid3">
@@ -618,6 +620,7 @@ screens.predraft = async () => {
       <div class="sc-row2">${stMenu('id="sc-leak" aria-label="Which player"', top.map((r) => [r.id, `${r.rank}. ${r.name} · ${r.pos}`]))}</div>
       <div class="sc-row2"><button class="st-btn small glass" data-act="sc-leak" data-real="1">Leak real interest</button><button class="st-btn small glass" data-act="sc-leak" data-real="0">Plant a smokescreen</button></div></div>`)}
     <div class="panel warm"><h2>What's out there <small>${x.leaks.length}</small></h2>${x.leaks.length ? `<div class="items">${x.leaks.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${teamLink(l.team)} on ${scName(l.player.id, l.player.name)} <small class="sub">· ${esc(l.player.pos)}</small> <span class="st-pill ${l.yours ? "gold" : /real/.test(l.read) ? "good" : ""}">${esc(l.read)}</span></span></div>`).join("")}</div>` : scEmpty("No leaks yet. They pick up in the last weeks.")}</div>
+    <div class="panel warm"><h2>Moved by their workouts <small>${x.workouts.length}</small></h2>${x.workouts.length ? `<div class="items">${x.workouts.map((r) => `<div class="item"><span class="when">${esc(r.player.pos)}</span><span>${scName(r.player.id, r.player.name)} <small class="sub">· ${esc(r.player.school)}</small> <span class="st-pill ${r.up ? "good" : ""}">Public No. ${r.public}</span> ${esc(r.said)}</span></div>`).join("")}</div>` : scEmpty("Nobody yet. The public boards move on the combine and the pro days.")}</div>
     <div class="panel warm"><h2>Medical worries <small>${x.medicals.length}</small></h2>${x.medicals.length ? `<div class="items">${x.medicals.map((r) => `<div class="item"><span class="when">${esc(r.player.pos)}</span><span>${scName(r.player.id, r.player.name)} <small class="sub">· ${esc(r.player.school)}</small> · ${esc(r.said)}</span></div>`).join("")}</div>` : scEmpty("Nothing out yet. Word on clubs' medical checks gets out after the combine.")}</div>
     <div class="panel warm"><h2>Staying in school or declared</h2>${x.choices.length ? `<div class="items">${x.choices.map((r) => `<div class="item"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small> · ${esc(r.choices.join(", "))}</span></div>`).join("")}</div>` : scEmpty("No choices made yet.")}</div>
     ${x.refuses.length ? `<div class="panel warm"><h2>Won't play for</h2><div class="items">${x.refuses.map((r) => `<div class="item"><span class="when">${esc(r.player.pos)}</span><span>${scName(r.player.id, r.player.name)} won't play for ${teamLink(r.team)}</span></div>`).join("")}</div></div>` : ""}</div></div>
