@@ -231,6 +231,17 @@ pub struct MayList {
     pub invited: Vec<u32>,
 }
 
+/// Someone whose level with your staff changed between two mornings.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Moved {
+    pub who: Who,
+    /// His level yesterday morning and this morning (`Level as u8`).
+    pub from: u8,
+    pub to: u8,
+    /// Why he stands where he does ("four visits this year").
+    pub why: String,
+}
+
 /// Your week's store, on `Ground.week`.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
@@ -253,8 +264,9 @@ pub struct Week {
     pub board: Vec<u32>,
     /// Each person's level this morning (the morning map).
     pub levels: Vec<(Who, u8)>,
-    /// The morning map's overnight lines and their day.
-    pub overnight: Vec<String>,
+    /// Who warmed or cooled to your staff overnight (the morning map), and
+    /// the morning it was read.
+    pub moved: Vec<Moved>,
     pub overnight_day: Option<Date>,
     pub may: MayList,
     pub(crate) next_id: u32,

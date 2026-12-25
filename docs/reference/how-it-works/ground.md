@@ -20,6 +20,8 @@ The kids who reach out as leads (national recruiting NR7: `How::Reached`, `scout
 
 A coach's call back taken from the stop card, Ground's week and his page (`scenes::take_call`, `phone::line`; `daystop.js`, `dsCaller`) added over main 93cfc8c on 2026-12-24, before it merged.
 
+Your day beside the map and a coach who picks up your call (`week/phone.rs`, `morning`, `road_day`, `Reached`; `scenes::ring`; `ground.js`, `gdDay`) added over main 105a6646 on 2026-12-25, before it merged.
+
 Big news about your own job (college pass piece 7: `front_office/parting.rs`, `folk/boss_moments.rs`, `market::morning`) added over main 2762c18 on 2026-12-24, before it merged.
 
 National recruiting lane NR4 (junior college and prep school coaches call about their kids moving up, the staffs they trust with them first: `movers.rs`, `How::Moving`) checked over main 3d16f8c on 2026-12-10, before it merged.
@@ -468,7 +470,9 @@ Every size here is the build's pick unless the spec gave it, proposed, not confi
 
 ### The day (on the six-part day)
 
-- **5 AM, the morning map** (GR15): levels reached and lost since yesterday's morning with everyone your seat keeps a memory with, yesterday's road by man ("Davis in Gwinnett: 4 schools, 7 recruits seen") and calls you missed (`phone::morning`; `Week.overnight`).
+- **5 AM, the morning map** (GR15): who reached a level and who slipped from one since yesterday's morning, with everyone your seat keeps a memory with, each with why he stands there (`phone::morning`; `Week.moved`, `standing::why`). A man your staff deals with for the first time is compared with where your program's own ties had him, so one who knew you already isn't news.
+- **Your day, beside the map** (2026-12-25; `ground_day`; `ground.js`, `gdDay`): the map's side has two tabs, Your day and Areas. Your day has a coach on the line now, Overnight (yesterday's missed calls with Call him, who slipped, who warmed, each with why), Today (what has happened by now, `phone::has_come`, and what is still to come), the road man by man with his night call (yesterday's until today's schools are made, `phone::road_day`) and Lately. When someone moved or you missed a call, the 5 AM stop card has a Ground line with "See why" (`lane_groundweek::morning_line`).
+- **You call him and he picks up** (2026-12-25): a head coach opens as the same talk his call back opens as, with one contact counted (`scenes::ring`; `phone::call` says whether he picked up, `Reached`). Once a week a man: a second call that week is a quick word. A counselor's or a trainer's call is the contact alone.
 - **Monday, the week turns** (GR47): the coordinator drafts the plan and writes the Monday letter (`plan::turn`). The plan is drafted the first time it is asked for in a week too (`plan::ensure`).
 - **The in-flight list** (GR12): your men on the road (their night calls), coaches calling back with their hour, your staff's film queue with its date, your asks for a live look, what you host this week, the May list (`phone::in_flight`).
 - **7 to 10 PM, the night calls** (GR13): each man out that day, 25 minutes apart from 7 PM, in his own words: his schools, who he saw, where he stands with the coaches (`phone::night_call`).
