@@ -762,7 +762,6 @@ impl Market {
         let pos = p.player.position;
         let k = pos.index();
         let stars = super::recruiting::recruiting_stars(p);
-        let slots = crate::league::depth_slots(pos).starters;
         let medians = &self.medians;
         // A transfer who hasn't played here yet is read in the place he
         // landed in (`nil_role`, cleared at fall camp).
@@ -786,7 +785,7 @@ impl Market {
             let d = prog.division;
             let at = perf - super::recruiting::competition_discount(from) + super::recruiting::competition_discount(d);
             let ahead = self.depth[r][k].partition_point(|&v| v >= at);
-            let role = super::recruiting::role_at(ahead, slots);
+            let role = super::recruiting::role_at(ahead, prog.installed.places(pos).starters);
             if role == PlayingTime::Backup {
                 continue;
             }

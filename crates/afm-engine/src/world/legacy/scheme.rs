@@ -12,7 +12,7 @@ use crate::world::World;
 use crate::world::coach::Employer;
 use crate::world::stories::TeamKey;
 use crate::world::storylines::catalogue::{K, Rating};
-use crate::world::systems::{FRONTS, OFFENSES, SHELLS};
+use crate::world::systems::{FRONTS, Kind, OFFENSES, PerSystem, SHELLS};
 
 /// Your scheme as the world reads it.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -96,13 +96,13 @@ pub fn words(fp: [u8; 3]) -> String {
     format!("{}, {front}, {}", off_word(fp[0] as usize), shell_word(fp[2] as usize))
 }
 
-/// The systems a coach knows best (how a high school staff installs).
-fn best_known(know: &[f64; 11]) -> [u8; 3] {
-    let best = |r: std::ops::Range<usize>| {
-        let start = r.start;
-        r.max_by(|&a, &b| know[a].total_cmp(&know[b])).map_or(0, |x| x - start) as u8
-    };
-    [best(0..5), best(5..7), best(7..11)]
+/// The common systems a coach knows best (how a high school staff
+/// installs).
+fn best_known(know: &PerSystem) -> [u8; 3] {
+    Kind::ALL.map(|kind| {
+        let v = kind.common().iter().enumerate();
+        v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0) as u8
+    })
 }
 
 /// A team's systems this season.
@@ -206,7 +206,7 @@ fn name_for(w: &World, team: TeamKey, fp: [u8; 3], offense: bool) -> String {
     // "Allen Cover 3", "Seattle Cover 3": a city for a pro club.
     let school = crate::world::stories::short_name(w, team);
     let me = super::you(w).map_or(String::new(), |x| w.coaches[x.0].name.clone());
-    let surname = me.split_whitespace().last().unwrap_or("").to_string();
+    let surname = crate::world::names::surname_of(&me).to_string();
     let u = crate::world::season::key_uniform(w.options.seed as u64 ^ 0x5C4E, code(team) ^ fp[0] as u64);
     if u < 0.5 || surname.is_empty() { format!("{school} {side}") } else { format!("{surname}'s {side}") }
 }
@@ -335,11 +335,8 @@ pub(crate) fn season(w: &mut World) {
     w.legacy.scheme.spread.push(sp);
     // The pull: coaches near you learn it from film, faster when you win;
     // your tree and your clinics' coaches faster still.
-    let slots: Vec<usize> = if named.offense {
-        vec![named.fp[0] as usize, 7 + named.fp[2] as usize]
-    } else {
-        vec![5 + named.fp[1] as usize, 7 + named.fp[2] as usize]
-    };
+    let side = if named.offense { Kind::Offense } else { Kind::Front };
+    let slots = [side, Kind::Shell].map(|k| k.slot(named.fp[k as usize] as usize));
     let film = 0.02 * (pct - 0.5).max(0.0) * 2.0;
     let mut learners: Vec<(usize, f64)> = Vec::new();
     for t in near(w, team) {

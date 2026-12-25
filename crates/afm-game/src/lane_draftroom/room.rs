@@ -73,7 +73,7 @@ fn director(w: &World, t: usize) -> String {
 }
 
 fn last_name(n: &str) -> &str {
-    n.rsplit(' ').next().unwrap_or(n)
+    afm_engine::world::names::surname_of(n)
 }
 
 pub fn view(w: &World) -> Reply {

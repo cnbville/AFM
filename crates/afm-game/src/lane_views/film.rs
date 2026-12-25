@@ -426,7 +426,7 @@ impl Film {
             "hash": self.setup.rules.hash,
             "mine": self.mine,
             "teams": teams,
-            "venue": venue::venue(w, self.cal, self.date, self.teams[0], &self.setup),
+            "venue": venue::venue(w, self.cal, self.date, self.teams[0], &self.setup, &s.skies),
             "players": players,
             "plays": plays,
             "quarters": s.quarters,
@@ -1652,7 +1652,7 @@ impl Film {
         let name = |id: u32| {
             self.bodies
                 .get(&id)
-                .map_or(format!("#{id}"), |b| format!("#{} {}", b.num, b.name.split(' ').next_back().unwrap_or("")))
+                .map_or(format!("#{id}"), |b| format!("#{} {}", b.num, afm_engine::world::names::surname_of(&b.name)))
         };
         // At practice the defense runs to the ball; the offense has it.
         let loafs = clip.loafs(self, self.mine.unwrap_or(1));

@@ -13,7 +13,7 @@
 //! Power Four, 60% played fewer games than the year before, 16% more and one
 //! in ten not at all; of all FBS transfers 46% played more, 36% fewer.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::time::Instant;
 
@@ -98,6 +98,8 @@ fn main() {
     let mut ends: BTreeMap<usize, [usize; 6]> = BTreeMap::new();
     let mut after: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
     let mut landed: HashMap<u32, Landed> = HashMap::new();
+    // Every man a staff has watched since the start.
+    let mut tapes: Vec<HashSet<u32>> = vec![HashSet::new(); w.programs.len()];
     let mut seen_records = w.recruiting_log.portal.len();
     let mut times: Vec<(String, f64, usize)> = Vec::new();
     for _ in 0..days {
@@ -106,6 +108,9 @@ fn main() {
         let mut morning: HashMap<u32, (f64, HashMap<usize, f64>)> = HashMap::new();
         for m in &men {
             let p = &w.people[m.person];
+            for r in &m.reads {
+                tapes[r.0].insert(p.player.id);
+            }
             let due = p.cal.portal.is_some_and(|e| e.decide_by <= today);
             let (Some(c), true) = (p.college, due) else { continue };
             let looking = p.cal.portal.is_some_and(|e| e.looking);
@@ -177,6 +182,16 @@ fn main() {
             a.0 as f64 / *n as f64,
             a.1
         );
+    }
+    println!("\n== how many men a staff watched (lowest, a tenth, middle, nine tenths, most) ==");
+    let mut by: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for (j, t) in tapes.iter().enumerate().filter(|x| !x.1.is_empty()) {
+        by.entry(tier(&w, j)).or_default().push(t.len());
+    }
+    for (t, v) in &mut by {
+        v.sort_unstable();
+        let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+        println!("{}: {} staffs; {}, {}, {}, {}, {}", TIERS[*t], v.len(), at(0.0), at(0.1), at(0.5), at(0.9), at(1.0));
     }
     println!("\n== where they went (Power 4, rest of FBS, FCS, below, junior college, none or back) ==");
     for (t, x) in &ends {

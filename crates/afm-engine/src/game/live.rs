@@ -18,6 +18,7 @@ use super::playbook::{DefCall, OffCall, Personnel};
 use super::roster::GameTeam;
 use super::rules::Rules;
 use super::sim::Conditions;
+use crate::calendar::sky::Sky;
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
@@ -858,6 +859,9 @@ pub(crate) fn ai_ot_toss(level: Level, rng: &mut Rng) -> TossChoice {
 pub struct Params {
     pub rules: Rules,
     pub cond: Conditions,
+    /// How the weather turns during it.
+    #[serde(default)]
+    pub sky: Sky,
     pub seed: u64,
     pub neutral: bool,
     pub playoff: bool,
@@ -886,6 +890,7 @@ impl Params {
         Params {
             rules: s.rules,
             cond: s.cond,
+            sky: s.sky,
             seed: s.seed,
             neutral: s.neutral,
             playoff: s.playoff,
@@ -902,6 +907,7 @@ impl Params {
         let mut s = GameSetup::new(home, away, self.rules.level, self.seed);
         s.rules = self.rules;
         s.cond = self.cond;
+        s.sky = self.sky;
         s.neutral = self.neutral;
         s.playoff = self.playoff;
         s.two_way_margin = self.two_way_margin;

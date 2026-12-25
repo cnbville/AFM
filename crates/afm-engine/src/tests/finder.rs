@@ -498,7 +498,7 @@ fn before_the_season_a_club_buys_on_the_leagues_cap_not_its_reserve() {
 #[test]
 fn your_scouts_and_your_ask_read_each_club_on_its_own_chart() {
     // You price picks on the flat chart, every buyer on the classic one: a
-    // late second is 270 points to him and 980 to you.
+    // late fifth is about 30 points to him and 100 to you.
     let mut w = world();
     let me = mine(&w);
     for t in 0..w.clubs.len() {
@@ -506,15 +506,15 @@ fn your_scouts_and_your_ask_read_each_club_on_its_own_chart() {
     }
     w.today = w.dates.trade_deadline.date;
     let men = shoppable(&w);
-    // A club that would pay a second isn't lost because its points are fewer.
-    let second = finder::ask_points(&w, me, men[0], finder::Ask::Round(2));
-    let theirs = finder::ask_points(&w, (me + 1) % 32, men[0], finder::Ask::Round(2));
-    assert!(theirs < 0.6 * second);
+    // A club that would pay a fifth isn't lost because its points are fewer.
+    let fifth = finder::ask_points(&w, me, men[0], finder::Ask::Round(5));
+    let theirs = finder::ask_points(&w, (me + 1) % 32, men[0], finder::Ask::Round(5));
+    assert!(theirs < 0.6 * fifth, "{theirs} {fifth}");
     let heard = men.iter().any(|&i| {
         let id = w.people[i].player.id;
-        finder::reads(&w, id, finder::Ask::Round(2), 0.0, false).unwrap().iter().any(|r| {
+        finder::reads(&w, id, finder::Ask::Round(5), 0.0, false).unwrap().iter().any(|r| {
             let pts = trades::player_points(&w, r.club, i);
-            r.pass.is_none() && pts > theirs && pts < 0.6 * second
+            r.pass.is_none() && pts > theirs && pts < 0.6 * fifth
         })
     });
     assert!(heard);
@@ -556,6 +556,83 @@ fn trades_shut_at_the_deadlines_own_hour() {
 }
 
 #[test]
+fn an_ai_seller_calls_around_and_the_best_bid_wins() {
+    let mut w = world();
+    let me = mine(&w);
+    w.today = w.dates.trade_deadline.date;
+    let d = w.today;
+    let men: Vec<(usize, usize)> = crate::world::franchise::active_teams_in(&w, w.year)
+        .into_iter()
+        .filter(|&t| t != me)
+        .flat_map(|t| w.clubs[t].roster.iter().map(move |&i| (t, i)))
+        .filter(|&(t, i)| bargain::movable(&w, t, i))
+        .collect();
+    let (mut sold, mut heard) = (0, 0);
+    for (seller, i) in men {
+        if w.people[i].pro.as_ref().and_then(|c| c.team) != Some(seller) {
+            continue;
+        }
+        let Some(caller) = trades::shopped(&w, d, me, seller, i).last().map(|b| b.club) else { continue };
+        // The club that would pay least is the one that calls.
+        let bids = trades::shopped(&w, d, caller, seller, i);
+        if bids.len() < 2 {
+            continue;
+        }
+        heard += 1;
+        assert!(bids.iter().all(|b| b.club != seller && b.club != me));
+        assert!(bids.windows(2).all(|x| x[0].best.worth >= x[1].best.worth), "not best first");
+        assert!(bids.iter().all(|b| b.top >= trades::asking(&w, b.club, seller, i)));
+        let ask = trades::asking(&w, caller, seller, i);
+        let deals = w.market.picks.trades.len();
+        if trades::close_deal(&mut w, d, trades::Window::Deadline, caller, seller, i, ask) {
+            // He goes to the club that bids most, whoever called.
+            assert_eq!(w.market.picks.trades.len(), deals + 1);
+            assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(bids[0].club));
+            sold += 1;
+        }
+        if sold >= 5 {
+            break;
+        }
+    }
+    assert!(sold >= 3, "{sold} sold of {heard} with two clubs in on them");
+}
+
+#[test]
+fn a_draft_is_worth_the_same_on_either_chart() {
+    // One currency: 224 picks add up alike, so a man's price in points buys
+    // about the same picks from any GM.
+    let sum = |classic: bool| (1..=224).map(|p| trades::chart(classic, p as f64)).sum::<f64>();
+    let (classic, flat) = (sum(true), sum(false));
+    assert!((classic / flat - 1.0).abs() < 0.001, "{classic} {flat}");
+    // The flat chart still puts less on the top and more on the end.
+    assert!(trades::chart(false, 1.0) < 0.5 * trades::chart(true, 1.0));
+    assert!(trades::chart(false, 200.0) > 2.0 * trades::chart(true, 200.0));
+}
+
+#[test]
+fn a_buyer_pays_little_for_what_it_alone_sees() {
+    let w = world();
+    let me = mine(&w);
+    let clubs: Vec<usize> =
+        crate::world::franchise::active_teams_in(&w, w.year).into_iter().filter(|&t| t != me).collect();
+    let (mut held, mut men) = (0, 0);
+    for i in shoppable(&w).into_iter().take(25) {
+        // Each club's whole read, and what it would pay (none of them his own).
+        let mut read: Vec<(f64, usize)> = clubs.iter().map(|&t| (trades::points_doubted(&w, t, i), t)).collect();
+        read.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mid, (top, t)) = (read[read.len() / 2].0, read[read.len() - 1]);
+        let pays = trades::player_points(&w, t, i);
+        assert!(pays <= top + 1e-6 && pays >= mid - 1e-6, "{pays} of {top}, the league {mid}");
+        assert!(pays - mid <= 0.5 * (top - mid) + 1e-6, "{pays} of {top}, the league {mid}");
+        held += (pays < top - 1.0) as u32;
+        men += 1;
+        // His own club goes by its own read alone.
+        assert!(trades::player_points(&w, me, i) >= trades::points_doubted(&w, me, i) - 1e-6);
+    }
+    assert!(held * 2 > men, "{held} of {men}");
+}
+
+#[test]
 fn the_trade_screens_books_are_the_ones_the_rules_read() {
     // NFL-003: both cap panels come from one reader, `deals::books`, which
     // `deals::check` holds each club to; each man's share is
@@ -591,4 +668,47 @@ fn the_trade_screens_books_are_the_ones_the_rules_read() {
     assert!(after.room_after < -1.0);
     let err = deals::check(&w, me, &p, &at).unwrap_err();
     assert!(err.contains("over the cap"), "{err}");
+}
+
+#[test]
+fn a_man_others_want_costs_what_they_would_pay() {
+    // A man a club gives as payment, or one you ask for, is priced at what
+    // the other clubs would pay when that beats his own club's read.
+    let w = world();
+    let me = mine(&w);
+    let (mut men, mut dearer, mut refused) = (0, 0, 0);
+    for t in crate::world::franchise::active_teams_in(&w, w.year).into_iter().filter(|&t| t != me) {
+        for &i in &w.clubs[t].roster {
+            if !bargain::movable(&w, t, i) || deals::waives_not(&w, i, t, me) {
+                continue;
+            }
+            men += 1;
+            let own = trades::player_points(&w, t, i) + bargain::sunk_bonus(&w, i);
+            let price = trades::parting(&w, t, me, i);
+            assert!(price >= own - 1e-6, "{price} under his own club's {own}");
+            let need = deals::margin(&w, t, me);
+            if price < own + 200.0 || refused >= 3 {
+                continue;
+            }
+            dearer += 1;
+            // One pick that meets his club's own price and not the others'.
+            let Some(pick) = deals::picks_of(&w, me).into_iter().find(|p| {
+                let v = deals::pick_points(&w, t, p);
+                v >= own + need && v < price + need
+            }) else {
+                continue;
+            };
+            let p = deals::Proposal {
+                other: t,
+                give: deals::Side { players: vec![], picks: vec![pick] },
+                get: deals::Side { players: vec![w.people[i].player.id], picks: vec![] },
+                conditional: None,
+            };
+            let Ok(a) = deals::evaluate(&w, &p) else { continue };
+            assert!(!a.accept, "{}", a.text);
+            assert!(a.text.contains("Other clubs would give us more"), "{}", a.text);
+            refused += 1;
+        }
+    }
+    assert!(refused > 0, "{dearer} of {men} dearer to the others, none asked for");
 }

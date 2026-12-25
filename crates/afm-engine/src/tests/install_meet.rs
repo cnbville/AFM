@@ -11,7 +11,8 @@ use crate::world::decisions::{self, Source};
 use crate::world::folk::install_meet::{self, MEET_AHEAD, SET_AHEAD};
 use crate::world::folk::scene::{self, Kind};
 use crate::world::front_office::Duty;
-use crate::world::systems::{self, FRONTS, Kind as SysKind, OFFENSES, SHELLS};
+use crate::world::option_staff;
+use crate::world::systems::{self, FRONTS, Kind as SysKind, OFFENSES, OPTION, SHELLS};
 
 use super::legacy;
 
@@ -152,7 +153,9 @@ fn the_nfl_and_a_high_school_get_the_meeting_before_their_own_install() {
     let (id, install) = set(&mut w);
     assert_eq!(install, w.season_dates(w.season_of(install)).league_year.date);
     let off = w.clubs[t].installed.off;
-    let want = other(OFFENSES.len(), off);
+    // No option in the pros.
+    let want = other(SysKind::Offense.common().len(), off);
+    assert_eq!(install_meet::read(&w, SysKind::Offense).unwrap().read.len(), SysKind::Offense.common().len());
     hold(&mut w, id, [Some(want), None, None]);
     w.today = install;
     crate::world::pro::league_year(&mut w, install);
@@ -169,4 +172,42 @@ fn the_nfl_and_a_high_school_get_the_meeting_before_their_own_install() {
     w.today = install;
     crate::world::hs_year::camp_install(&mut w);
     assert_eq!(w.plans.hs_install.map(|x| x.1.shell), Some(want), "your coverage went in at camp");
+}
+
+/// Air Force with its coordinator from the option while it runs something
+/// else, as a file from before the option loads (`option_staff::after_load`).
+fn academy_without_it() -> (World, usize) {
+    let mut w = legacy::seat("college");
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    assert!(crate::world::ncaa::service_academy(&w.programs[p]));
+    let oc = w.programs[p].oc.expect("a coordinator");
+    assert!(option_staff::from_it(&w, oc), "an academy's coordinator comes from it");
+    w.programs[p].installed.off = 4;
+    (w, p)
+}
+
+#[test]
+fn at_your_academy_the_option_is_offered_and_goes_in_only_when_you_say_so() {
+    // Your coordinator would put it in; you don't answer: your offense stays,
+    // and the morning report says so.
+    let (mut w, p) = academy_without_it();
+    let (id, install) = set(&mut w);
+    w.today = install.add(-MEET_AHEAD);
+    assert_eq!(install_meet::read(&w, SysKind::Offense).unwrap().pick, OPTION, "his case is the option");
+    scene::hand(&mut w, id).expect("handed");
+    w.today = install;
+    systems::spring_install(&mut w);
+    assert_eq!(w.programs[p].installed.off, 4, "never put in for you");
+    let act = w.front_office.report.on(install).find(|a| a.duty == Duty::Install).expect("a line in the report");
+    assert!(act.why.contains("only when you say so"), "{}", act.why);
+
+    // Said at the meeting, it goes in, at the cost of learning it.
+    let (mut w, p) = academy_without_it();
+    let (id, install) = set(&mut w);
+    let s = hold(&mut w, id, [Some(OPTION), None, None]);
+    assert!(s.outcome.iter().any(|o| o.contains(&install_meet::name(SysKind::Offense, OPTION))), "{:?}", s.outcome);
+    w.today = install;
+    systems::spring_install(&mut w);
+    assert_eq!(w.programs[p].installed.off, OPTION, "it went in on your word");
+    assert!(w.programs[p].installed.off_known < 1.0, "a new offense to learn");
 }

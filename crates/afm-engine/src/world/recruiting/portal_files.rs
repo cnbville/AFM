@@ -33,7 +33,7 @@ use rayon::prelude::*;
 use super::{NATIONAL, PortalMarket, Why, competition_discount, counted_rosters, goes, in_reach, plays_far_down};
 use super::{portal_left, transfer_level};
 use crate::calendar::Date;
-use crate::positions::POSITION_COUNT;
+use crate::positions::{POSITION_COUNT, Position};
 use crate::world::coach::Group;
 use crate::world::data::Division;
 use crate::world::scouting::file::{Norms, Reader, now_read};
@@ -119,9 +119,9 @@ struct Man {
     /// The school he leaves.
     c: usize,
     from: Division,
+    pos: Position,
     k: usize,
     group: Group,
-    slots: usize,
     why: Why,
     serious: bool,
     /// His season as everyone reads it and how far off that may be.
@@ -164,9 +164,9 @@ fn pool(w: &World, mk: &PortalMarket, d: Date) -> Vec<Man> {
                 id: p.player.id,
                 c,
                 from,
+                pos,
                 k,
                 group: Group::of(pos),
-                slots: crate::league::depth_slots(pos).starters,
                 why: Why::from_reason(e.why),
                 serious: mk.serious.contains(&i),
                 play,
@@ -223,7 +223,8 @@ fn listed(n: &Night, j: usize, files: &[File]) -> Vec<Listed> {
             let file = files.binary_search_by_key(&m.id, |f| f.id).ok().map(|x| &files[x]);
             let (grade, sd) = file.map_or((m.play, m.off), |f| (f.grade as f64, f.sd as f64));
             let play = grade - competition_discount(m.from) + competition_discount(d);
-            let over = mk.makes(j, m.k, play, deep * m.slots).min(mk.clears(level, m.k, play, m.left));
+            let two = deep * prog.installed.places(m.pos).starters;
+            let over = mk.makes(j, m.k, play, two).min(mk.clears(level, m.k, play, m.left));
             let tie = n.ties.contains(&(m.id, j));
             if !tie {
                 let far = d as usize >= m.from as usize + 2 && !m.down && m.why != Why::Dismissed;
