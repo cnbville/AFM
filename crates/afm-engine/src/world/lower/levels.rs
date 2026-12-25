@@ -98,6 +98,11 @@ const ANNOUNCED: [(&str, i32, Division, &str); 5] = [
     ("Texas Wesleyan", 2028, Division::D2, "LSC"),
 ];
 
+/// Whether a school has a real move ahead of it past next season.
+pub(super) fn promised(name: &str, year: i32) -> bool {
+    ANNOUNCED.iter().any(|x| x.0 == name && x.1 > year + 1)
+}
+
 /// The real moves already announced for next season, on the summer's day.
 pub(crate) fn announced(w: &mut World, year: i32) {
     for (name, season, d, conf) in ANNOUNCED {
@@ -116,12 +121,17 @@ pub(crate) fn announced(w: &mut World, year: i32) {
 }
 
 /// The chance an FBS league outside the power four asks an FCS school in a
-/// summer: it lost a member this summer or last, and otherwise.
-pub const STEP_LOST: f64 = 0.5;
-pub const STEP_IDLE: f64 = 0.16;
+/// summer: it lost a member this summer or last, it is under a dozen, and
+/// otherwise.
+pub const STEP_LOST: f64 = 0.8;
+pub const STEP_SHORT: f64 = 0.5;
+pub const STEP_IDLE: f64 = 0.2;
+/// Twelve: two halves of six and a title game, what a league builds back to
+/// (CUSA from five schools in 2022 to twelve in 2025).
+const STEP_FULL: usize = 12;
 /// The members' read an FCS school needs (`realign::case`, 1 an average
 /// member of the league).
-pub const STEP_BAR: f64 = 0.7;
+pub const STEP_BAR: f64 = 0.55;
 /// The seats it needs: the smallest stadiums among the schools that came
 /// up held about 10,000 (Jacksonville State 24,000, Kennesaw State 10,200).
 pub const STEP_SEATS: u32 = 10_000;
@@ -152,9 +162,13 @@ pub(crate) fn to_fbs(w: &mut World, year: i32) {
         .filter(|(n, c)| (8..realign::OTHER_MOST).contains(n) && !realign::power(c, year))
         .collect();
     leagues.sort();
-    for (_, c) in leagues {
-        let lost = realign::lost_one(w, &c, year);
-        if draw(w, 0x2EC0, key(Division::FBS, &c), year) >= if lost { STEP_LOST } else { STEP_IDLE } {
+    for (n, c) in leagues {
+        let chance = match realign::lost_one(w, &c, year) {
+            true => STEP_LOST,
+            false if n < STEP_FULL => STEP_SHORT,
+            false => STEP_IDLE,
+        };
+        if draw(w, 0x2EC0, key(Division::FBS, &c), year) >= chance {
             continue;
         }
         let mut best: Option<(f64, usize)> = None;

@@ -17,7 +17,7 @@
 //! (`new_teams::college`); one that closed can't.
 
 use super::leagues::worth;
-use super::{Read, closed_league, least, members};
+use super::{Read, closed_league, least, members, next_home};
 use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
@@ -62,16 +62,22 @@ pub const CLOSE_SIZE: f64 = 2.5;
 pub const CLOSE_BAR: f64 = 4.0;
 pub const CLOSE_FALL: f64 = 3.0;
 /// The parts of a cut: its size against its level's middle school, its
-/// students' fall, its results, the miles past its level's reach, what its
-/// school pays for each student against its level, a year alone and a
-/// league short of members.
+/// students' fall, its results, the crowd at its games against its level's
+/// middle one (the FCS schools that stopped, from La Salle to Hofstra, had
+/// stadiums half the size of the level's), the miles past its level's
+/// reach, what its school pays for each student against its level, a year
+/// alone and a league short of members.
 pub const CUT_SIZE: f64 = 0.4;
 pub const CUT_FALL: f64 = 2.5;
 pub const CUT_FORM: f64 = 3.0;
+pub const CUT_CROWD: f64 = 1.2;
 pub const CUT_FAR: f64 = 0.8;
-pub const CUT_COST: f64 = 0.7;
+pub const CUT_COST: f64 = 0.35;
 pub const CUT_ALONE: f64 = 1.8;
 pub const CUT_SHORT: f64 = 1.5;
+/// A school of the Ivy League or the NESCAC: none has dropped football
+/// since they began (1956 and 1971), the league plays it together.
+pub const CUT_TIED: f64 = 0.1;
 /// A program in its first four seasons: its school has just paid for it.
 pub const CUT_NEW: f64 = 0.4;
 
@@ -81,7 +87,10 @@ pub struct Risk {
     /// The yearly chance the school closes, and that it only drops football.
     pub closes: f64,
     pub cuts: f64,
-    /// Its reasons with their weight in the chance, the biggest first.
+    /// Why the school itself would close (None at a public one).
+    pub school: Option<String>,
+    /// What speaks against its football, with its weight in the chance,
+    /// the biggest first.
     pub why: Vec<(f64, String)>,
 }
 
@@ -89,12 +98,26 @@ impl Risk {
     pub fn total(&self) -> f64 {
         self.closes + self.cuts
     }
+
+    /// Its two biggest reasons, the school's own first when a closing is
+    /// the likelier end.
+    pub fn reasons(&self) -> Vec<String> {
+        let school = self.school.iter().filter(|_| self.closes > self.cuts).cloned();
+        school.chain(self.why.iter().map(|x| x.1.clone())).take(2).collect()
+    }
 }
 
 /// What the read needs of the whole level: the middle of what a school
-/// puts into its teams for each student.
+/// puts into its teams for each student, and of the crowds.
 pub(crate) struct Levels {
-    cost: [f64; crate::world::data::DIVISION_COUNT],
+    cost: [f64; data::DIVISION_COUNT],
+    crowd: [f64; data::DIVISION_COUNT],
+}
+
+/// The people at an ordinary home game: the school's own part of the
+/// game's gates (`finance::college`, `crowd`).
+fn crowd(p: &Program) -> f64 {
+    p.crowd_seats() as f64 * (0.27 + 0.62 * p.fans + 0.12 * p.recent)
 }
 
 /// What a school puts into its teams for each student this year (0 when
@@ -106,17 +129,21 @@ fn cost(w: &World, p: usize) -> f64 {
 
 impl Levels {
     pub(crate) fn new(w: &World, season: i32) -> Self {
-        let mut cost_of = [0.0; crate::world::data::DIVISION_COUNT];
-        for d in super::LEVELS {
+        let middle = |d: Division, of: &dyn Fn(usize) -> f64| {
             let mut v: Vec<f64> = (0..w.programs.len())
                 .filter(|&p| w.programs[p].division == d && w.programs[p].plays(season))
-                .map(|p| cost(w, p))
-                .filter(|&c| c > 0.0)
+                .map(of)
+                .filter(|&x| x > 0.0)
                 .collect();
             v.sort_by(f64::total_cmp);
-            cost_of[d as usize] = v.get(v.len() / 2).copied().unwrap_or(0.0);
+            v.get(v.len() / 2).copied().unwrap_or(0.0)
+        };
+        let mut lv = Levels { cost: [0.0; data::DIVISION_COUNT], crowd: [0.0; data::DIVISION_COUNT] };
+        for d in super::LEVELS {
+            lv.cost[d as usize] = middle(d, &|p| cost(w, p));
+            lv.crowd[d as usize] = middle(d, &|p| crowd(&w.programs[p]));
         }
-        Levels { cost: cost_of }
+        lv
     }
 }
 
@@ -161,12 +188,11 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     if !public(prog) {
         let small = (CLOSE_SIZE * (1000f64.ln() - students.ln())).exp().min(5.0);
         out.closes = CLOSE * small * (CLOSE_FALL * fall).exp() * (-CLOSE_BAR * super::choosy(prog)).exp();
-        let why = match &fell {
+        out.school = Some(match &fell {
             Some(f) => f.clone(),
             None if students < 1500.0 => format!("it has only {} students", number(students)),
             None => format!("its {} students no longer pay for what it owes", number(students)),
-        };
-        out.why.push((out.closes, why));
+        });
     }
 
     // Football alone.
@@ -181,19 +207,26 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     let (won, lost) = recent.iter().fold((0, 0), |a, s| (a.0 + s.wins, a.1 + s.losses));
     let losing = (CUT_FORM * (0.5 - form)).exp();
     parts.push((losing, format!("it has won {won} of its last {} games", won + lost)));
-    let alone = prog.conference.contains("Independent");
+    let (mid, mine) = (lv.crowd[d as usize], crowd(prog));
+    if mid > 0.0 && mine > 0.0 {
+        let few = clamp((mid / mine).powf(CUT_CROWD), 0.3, 2.5);
+        parts.push((few, format!("only {} people come to an ordinary home game", number(mine))));
+    }
+    // Its league next season, with the moves already announced.
+    let (at, conf) = next_home(w, p);
+    let alone = conf.contains("Independent");
     if alone {
         parts.push((CUT_ALONE, "it has no league and a schedule to fill every year".to_string()));
-    } else if !closed_league(&prog.conference) {
-        let n = members(w, d, &prog.conference, season).len();
-        if n < least(d) {
-            parts.push((CUT_SHORT, format!("the {} is down to {n} members", prog.conference)));
+    } else if !closed_league(conf) {
+        let n = members(w, at, conf, season + 1).len();
+        if n < least(at) {
+            parts.push((CUT_SHORT, format!("the {conf} is down to {n} members")));
         }
-        if let (_, Some(f)) = worth(w, read, p, season)
+        if let (_, Some(f)) = worth(w, read, p, season + 1)
             && f.far > 0.3
         {
-            let miles = ((f.miles / 10.0).round() * 10.0) as i64;
-            parts.push(((CUT_FAR * f.far).exp(), format!("its league mates are {miles} miles away on average")));
+            parts
+                .push(((CUT_FAR * f.far).exp(), format!("its league mates are {} miles away on average", number(f.miles))));
         }
     }
     let typical = lv.cost[d as usize];
@@ -205,12 +238,9 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     // A winner with a name at its level has friends on the board.
     let name = 1.3 - 0.8 * clamp(prog.prestige_rel, 0.0, 1.0);
     let new = if running(prog, season) <= 4 { CUT_NEW } else { 1.0 };
-    out.cuts = (cut_rate(d) * name * new * parts.iter().map(|x| x.0).product::<f64>()).min(0.25);
-    for (x, text) in parts {
-        if x > 1.15 && !out.why.iter().any(|y| y.1 == text) {
-            out.why.push((out.cuts * x.ln(), text));
-        }
-    }
+    let tied = if matches!(prog.conference.as_str(), "Ivy" | "NESCAC") { CUT_TIED } else { 1.0 };
+    out.cuts = (cut_rate(d) * name * new * tied * parts.iter().map(|x| x.0).product::<f64>()).min(0.25);
+    out.why = parts.into_iter().filter(|x| x.0 > 1.15).map(|(x, text)| (out.cuts * x.ln(), text)).collect();
     out.why.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     Some(out)
 }
@@ -229,13 +259,11 @@ pub(crate) fn decide(w: &mut World, season: i32) {
         }
         let closes = draw(w, 0x2ED1, p as u64, season) * r.total() < r.closes;
         let prog = &w.programs[p];
-        // A closing is about the school; a cut is about its football too.
-        let school = |t: &str| t.contains("students");
-        let mut why: Vec<String> = r.why.iter().filter(|x| !closes || school(&x.1)).map(|x| x.1.clone()).collect();
-        why.dedup();
-        why.truncate(if closes { 1 } else { 2 });
+        // A closing is about the school, a cut about its football.
+        let mut why: Vec<String> =
+            if closes { r.school.into_iter().collect() } else { r.why.into_iter().take(2).map(|x| x.1).collect() };
         if why.is_empty() {
-            why.push("the school no longer wants to pay for it".to_string());
+            why.push("the board wants the money for the rest of the school".to_string());
         }
         stops.push(Stop { program: p, division: prog.division, conference: prog.conference.clone(), last: season, closes, why });
     }

@@ -399,12 +399,21 @@ fn league(w: &World, args: &Value) -> Value {
             .iter()
             .map(|d| json!({ "conference": d.conference, "per_school": est(d.per_school as f64), "until": d.until }))
             .collect();
-        let moves: Vec<Value> = w
+        // The leagues that end or begin first, then the schools' moves from
+        // the top level down: about thirty a year at every level.
+        let mut moves: Vec<(usize, Value)> = w
             .calendar
             .all()
             .filter(|e| e.rule == college::MOVE_RULE || college::officially(&e.text).is_some() && e.level == afm_engine::calendar::Level::College)
-            .map(|e| json!({ "date": date_text(e.when.date), "text": e.text, "team": e.program.map(|p| team_brief(w, TeamRef::College(p))) }))
+            .map(|e| {
+                let d = e.program.map(|p| w.programs[p].division);
+                let v = json!({ "date": date_text(e.when.date), "text": e.text, "level": d.map(|d| d.name()),
+                    "team": e.program.map(|p| team_brief(w, TeamRef::College(p))) });
+                (d.map_or(0, |d| 1 + d as usize), v)
+            })
             .collect();
+        moves.sort_by_key(|m| m.0);
+        let moves: Vec<Value> = moves.into_iter().map(|m| m.1).collect();
         return json!({ "level": "college", "year": year, "rows": rows, "deals": deals, "moves": moves });
     }
     let rows: Vec<Value> = w

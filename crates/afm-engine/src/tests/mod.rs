@@ -300,6 +300,7 @@ mod second_long;
 mod senior_enrollment;
 mod service_academies;
 mod side_read;
+mod small_colleges;
 mod speed_size;
 mod split_build;
 mod sports_act;

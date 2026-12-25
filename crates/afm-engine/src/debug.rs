@@ -1113,14 +1113,15 @@ pub fn lower_years(w: &mut World, years: u32) {
     use crate::world::lower;
     use crate::world::program::{ProgramSeason, SeasonTotals};
     crate::world::finance::ensure(w);
-    // A world as built stands on 1 January: its football year's start first.
+    // A world as built stands on the football year's first day, its work
+    // still to do.
     let start = |w: &mut World| {
         w.today = Date::ymd(w.year, 2, 15);
         college::switch(w);
         crate::world::program::apply_history(w);
         crate::world::new_teams::year_start(w);
     };
-    if w.today < w.dates.start {
+    if w.today <= w.dates.start {
         start(w);
     }
     for _ in 0..years {

@@ -68,6 +68,10 @@ pub const FOLD: f64 = 0.6;
 /// a group that would all gain starts it.
 pub const OPEN: f64 = 0.75;
 pub const FOUND: f64 = 0.5;
+/// What a new league must be worth over the old ones: to every founder, and
+/// on average (they pay to move together, and each has a say in the rules).
+const EACH_GAINS: f64 = 0.0;
+const ALL_GAIN: f64 = 0.08;
 
 /// The read a league's members need to take a school in.
 pub(crate) fn bar(d: Division, n: usize) -> f64 {
@@ -272,6 +276,8 @@ fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit
         (super::TIE * (new.ties.min(3) as f64 - o.ties.min(3) as f64), 3),
         (super::SIZE * (o.size - new.size), 4),
         (super::BARS * (o.bars - new.bars), 5),
+        (super::REST * (new.rest - o.rest), 6),
+        (super::THIN * (o.thin - new.thin), 7),
     ];
     let best = gains.iter().fold((0.0, 9), |b, &x| if x.0 > b.0 { x } else { b });
     match best {
@@ -284,7 +290,14 @@ fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit
         (_, 2) => format!("The {to} is the stronger league, with bigger crowds and better teams than the {from}."),
         (_, 3) => format!("It knows {} of the {} schools from old rivalries and leagues.", count(new.ties as usize), whose(to)),
         (_, 4) => format!("The {} schools are closer to its own size.", whose(to)),
-        _ => format!("The {} schools are closer to its own academics.", whose(to)),
+        (_, 5) => format!("The {} schools are closer to its own academics.", whose(to)),
+        (_, 7) => format!("The {from} is short of schools and may not last; the {to} has {n}."),
+        // What the game doesn't play (`super::rest`), said one of three ways.
+        _ => match (p + to.len()) % 3 {
+            0 => format!("Its other teams gain the most: the {to} is the better home for them."),
+            1 => format!("Its basketball teams get the better league out of it, and football goes along."),
+            _ => format!("Its alumni and its new students come from where the {to} plays."),
+        },
     }
 }
 
@@ -571,7 +584,7 @@ fn found(
                 *k += 1;
             }
             group.push((v, q));
-            if group.len() <= least(d) {
+            if group.len() < least(d) {
                 continue;
             }
             let ids: Vec<usize> = group.iter().map(|x| x.1).collect();
@@ -582,7 +595,7 @@ fn found(
             let mean = gains.iter().sum::<f64>() / gains.len() as f64;
             let worst = gains.iter().copied().fold(f64::INFINITY, f64::min);
             let score = mean * (gains.len() as f64).sqrt();
-            if worst >= 0.05 && mean >= COST && best.as_ref().is_none_or(|b| score > b.0) {
+            if worst >= EACH_GAINS && mean >= ALL_GAIN && best.as_ref().is_none_or(|b| score > b.0) {
                 best = Some((score, ids));
             }
             if group.len() >= least(d) + 3 {

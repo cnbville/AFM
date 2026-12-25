@@ -288,6 +288,10 @@ pub struct Fit {
     pub bid: bool,
     /// Whether it is of the league's own kind (`kin`).
     pub kin: bool,
+    /// What the rest of the school makes of the league (`rest`).
+    pub rest: f64,
+    /// The share of the members it needs that it lacks with the school in.
+    pub thin: f64,
 }
 
 /// Off the read at the most for the miles: every team of the school plays
@@ -316,6 +320,13 @@ pub const NAME: f64 = 0.3;
 /// Pioneer League, a selective college in the Patriot League. Few others
 /// are like it.
 pub const KIN: f64 = 0.25;
+/// Off the read for a league short of members, for all it needs missing:
+/// a league of four fills four Saturdays and may be gone in a year.
+pub const THIN: f64 = 0.8;
+/// On the school's side for what the rest of the school makes of a league,
+/// for one spread of it: its basketball and its other teams, its president
+/// and its alumni, none of which the game plays.
+pub const REST: f64 = 0.1;
 
 /// The miles a league's trips cost nothing at a level, and the miles past
 /// them that make the read's `far` 1: an FCS team flies, a Division III
@@ -341,6 +352,8 @@ impl Fit {
             + RANK * self.rank
             + if self.bid { BID } else { 0.0 }
             + if self.kin { KIN } else { 0.0 }
+            + REST * self.rest
+            - THIN * self.thin
     }
 
     /// How the league's members read the school.
@@ -385,7 +398,25 @@ pub(crate) fn fit(
         mine: read.name[p],
         bid: has_bid(d, name, m.len() + 1, season),
         kin: kin(w, read, p, name),
+        rest: rest(w, p, d, name, season),
+        thin: least(d).saturating_sub(m.len() + 1) as f64 / least(d) as f64,
     })
+}
+
+/// What the rest of a school makes of a league (0 the usual): its own draw,
+/// which holds for eight years, so a school doesn't change its mind every
+/// summer. The schools that start a league (no name yet) want it, and the
+/// real leagues of 2026 are the ones their schools had picked: until its
+/// first new look a school's own is worth at least the usual to it.
+fn rest(w: &World, p: usize, d: Division, name: &str, season: i32) -> f64 {
+    if name.is_empty() {
+        return 1.0;
+    }
+    let today = data::HISTORY_LAST + 1;
+    let era = |y: i32| (y + (p % 8) as i32).div_euclid(8);
+    let x = draw_normal(w, 0x2EE0, key(d, name) ^ (p as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15), era(season));
+    let picked = era(season) == era(today) && w.programs[p].base.as_ref().is_some_and(|b| b.0 == d && b.1 == name);
+    if picked { x.abs() } else { x }
 }
 
 /// Whether a league is one of a school's own kind that few others share.
@@ -421,12 +452,11 @@ pub(crate) fn has_bid(d: Division, name: &str, members: usize, season: i32) -> b
 }
 
 /// The members a league needs: under them its champion loses its place in
-/// the playoffs (six at most levels, seven in Division III) or, among the
-/// junior colleges, there is hardly a league left to win.
+/// the playoffs (`calendar::rules::automatic_bid`) or, among the junior
+/// colleges, there is hardly a league left to win.
 pub fn least(d: Division) -> usize {
     match d {
         Division::FBS => 8,
-        Division::D3 => 7,
         Division::JUCO => 4,
         _ => 6,
     }
@@ -492,9 +522,10 @@ pub(crate) fn next_home(w: &World, p: usize) -> (Division, &str) {
     }
 }
 
-/// Whether a school has announced its next home already.
+/// Whether a school has announced its next home already, for next season
+/// or, a real move, a later one.
 pub(crate) fn moving(w: &World, p: usize) -> bool {
-    w.realign.iter().any(|r| r.0 == p)
+    w.realign.iter().any(|r| r.0 == p) || levels::promised(&w.programs[p].real_name, w.year)
 }
 
 /// The leagues at a level as they will stand next season, by name: every
@@ -641,7 +672,7 @@ fn warn_you(w: &mut World, read: &Read, year: i32) {
     let Some(Team::College(p)) = Team::seat(w) else { return };
     let lv = stops::Levels::new(w, year);
     let Some(r) = stops::risk(w, read, &lv, p, year).filter(|r| r.total() >= WARN) else { return };
-    let why: Vec<String> = r.why.iter().take(2).map(|x| x.1.clone()).collect();
+    let why = r.reasons();
     if why.is_empty() {
         return;
     }

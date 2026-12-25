@@ -246,8 +246,10 @@ pub fn cccaa_region(conf: &str) -> Option<bool> {
 /// - Division II: every league of six or more from 2025, when the 32-team
 ///   field replaced earned access (2025 NCAA Convention). Before it the
 ///   field was the regional rankings' best alone.
-/// - Division III: every league of seven or more from 1999 (Pool A);
-///   independents and smaller leagues go in among the at-large places.
+/// - Division III: every league of seven or more from 1999 (Pool A), of six
+///   or more from 2022 (the NCAA Convention's vote that January; the April
+///   2026 football committee gave the ASC, SCAC and UMAC their places with
+///   six); independents and smaller leagues go in among the at-large places.
 /// - NAIA: every league of six or more; before 2023 only a champion inside
 ///   the final poll's top 20 (`naia_rank_bar`).
 /// - Junior colleges: none (the NJCAA's field is the final poll's best).
@@ -270,7 +272,7 @@ pub fn automatic_bid(division: Division, conf: &str, members: usize, season: i32
                 }
         }
         Division::D2 => season >= 2025 && members >= 6,
-        Division::D3 => season >= 1999 && members >= 7,
+        Division::D3 => season >= 1999 && members >= if season >= 2022 { 6 } else { 7 },
         Division::NAIA => members >= 6,
     }
 }
