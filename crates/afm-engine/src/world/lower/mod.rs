@@ -346,21 +346,28 @@ pub fn reach(d: Division) -> (f64, f64) {
 
 /// Off the read for each doubling of size past the first, from the real
 /// leagues of 2026 (`data/real-world/scripts/league_fit.py`): a doubling
-/// keeps schools apart as 60 to 90 miles do, and as 390 in the FCS.
+/// keeps schools apart as 50 to 110 miles do, and as 240 in the FCS.
 fn other_size(d: Division) -> f64 {
-    if d == Division::FCS { 0.2 } else { 0.08 }
+    match d {
+        Division::FCS => 0.13,
+        Division::D2 => 0.10,
+        _ => 0.07,
+    }
 }
 
 /// Off the read for a league all of the other kind, a private college
 /// among state colleges or the reverse: 24 of Division III's 29 leagues are
 /// all private but for one school at most, and three all public. From the
-/// same fit: it weighs as much as 150 miles in Division III, 60 in Division
-/// II and 350 in the FCS and the NAIA.
+/// same fit: it weighs as much as 130 miles in Division III, 70 in Division
+/// II and 170 in the FCS; the NAIA's schools, nearly all private, mind it
+/// the most.
 fn other_kind(d: Division) -> f64 {
     match d {
-        Division::D2 => 0.05,
+        Division::FCS => 0.10,
+        Division::D2 => 0.06,
+        Division::NAIA => 0.20,
         Division::JUCO => 0.0,
-        _ => 0.19,
+        _ => 0.16,
     }
 }
 

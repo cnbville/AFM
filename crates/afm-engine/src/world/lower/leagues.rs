@@ -22,6 +22,7 @@ use super::{
     Fit, LeagueEvent, Read, closed_league, fit, key, least, members, most, moving, next_home, standing, takes,
 };
 use crate::calendar::{Event, Kind, Level, Loudness};
+use crate::numbers::num;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::finance::{college::MOVE_RULE, draw};
@@ -37,9 +38,9 @@ pub const ALONE: f64 = 0.35;
 /// other leagues); a Division III school moves everything it plays, and
 /// though it has the most leagues within a bus ride it changes least (2.7%
 /// of them a season, the FCS 3.1%).
-pub const COST: f64 = 0.12;
-pub const COST_FCS: f64 = 0.08;
-pub const COST_D3: f64 = 0.23;
+pub const COST: f64 = 0.10;
+pub const COST_FCS: f64 = 0.07;
+pub const COST_D3: f64 = 0.25;
 /// The read a league's members need to invite a school: ordinarily, plus
 /// `CROWDED` for each member past `FULL`; one member over the least it
 /// needs; and at or under it.
@@ -80,7 +81,7 @@ pub const FOUND: f64 = 0.8;
 /// What a new league must be worth over the old ones: to every founder, and
 /// on average (they pay to move together, and each has a say in the rules).
 const EACH_GAINS: f64 = 0.02;
-const ALL_GAIN: f64 = 0.12;
+const ALL_GAIN: f64 = 0.14;
 
 /// The read a league's members need to take a school in.
 pub(crate) fn bar(d: Division, n: usize) -> f64 {
@@ -298,7 +299,7 @@ const SAID: f64 = 0.04;
 /// Why it moves, in one plain sentence: the league's need, or the part of
 /// the read (`Fit::school`) that gains it the most.
 fn reason(w: &World, p: usize, d: Division, to: &str, n: usize, own: Option<&Fit>, new: &Fit) -> String {
-    let miles = |x: f64| ((x / 10.0).round() * 10.0).max(10.0) as i64;
+    let miles = |x: f64| num(((x / 10.0).round() * 10.0).max(10.0) as i64);
     let from = &w.programs[p].conference;
     let need = n < least(d);
     let Some(o) = own else {
@@ -666,7 +667,7 @@ fn found(w: &mut World, read: &Read, d: Division, year: i32, gone: &[String], ou
         let why = format!(
             "It starts the league with {} others, {} miles away on average.",
             count(others.len()),
-            ((miles / 10.0).round() * 10.0).max(10.0) as i64
+            num(((miles / 10.0).round() * 10.0).max(10.0) as i64)
         );
         go(w, p, d, name, why);
     }

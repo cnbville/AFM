@@ -16,6 +16,7 @@
 
 use super::leagues::{self, go, place};
 use super::{Fit, Read, closed_league, fit, key, least, members, moving, next_home, takes};
+use crate::numbers::num;
 use crate::rng::clamp;
 use crate::world::World;
 use crate::world::data::{self, Division};
@@ -192,12 +193,12 @@ pub(crate) fn to_fbs(w: &mut World, year: i32) {
 /// The climbs below the FBS: from, to and the chance in a year of a school
 /// of its level's middle size and results.
 const UP: [(Division, Division, f64); 6] = [
-    (Division::D2, Division::FCS, 0.0036),
+    (Division::D2, Division::FCS, 0.0030),
     (Division::D3, Division::FCS, 0.0001),
     (Division::NAIA, Division::D2, 0.0050),
-    (Division::D3, Division::D2, 0.0012),
-    (Division::JUCO, Division::D2, 0.03),
-    (Division::JUCO, Division::NAIA, 0.03),
+    (Division::D3, Division::D2, 0.0016),
+    (Division::JUCO, Division::D2, 0.04),
+    (Division::JUCO, Division::NAIA, 0.04),
 ];
 /// How the chance grows with a school's size against its level's middle
 /// one, and with its results: Division II's movers to the FCS were 2.3
@@ -222,9 +223,9 @@ const DOWN: [(Division, Division, f64); 6] = [
     (Division::FCS, Division::D2, 0.0005),
     (Division::FCS, Division::D3, 0.0004),
     (Division::D2, Division::NAIA, 0.0005),
-    (Division::D2, Division::D3, 0.0010),
-    (Division::NAIA, Division::D3, 0.0050),
-    (Division::D3, Division::NAIA, 0.0016),
+    (Division::D2, Division::D3, 0.0007),
+    (Division::NAIA, Division::D3, 0.0044),
+    (Division::D3, Division::NAIA, 0.0014),
 ];
 pub const DOWN_SIZE: f64 = 1.1;
 pub const DOWN_FORM: f64 = 2.5;
@@ -349,9 +350,7 @@ pub(crate) fn call_up(w: &mut World, read: &Read, to: Division, name: &str, year
 
 /// Why it goes up: the league's need, its students and its results.
 fn case_for(w: &World, read: &Read, p: usize, need: Option<(&str, usize)>) -> String {
-    let n = w.programs[p].enrollment;
-    let students = format!("{},{:03}", n / 1000, n % 1000);
-    let students = if n < 1000 { n.to_string() } else { students };
+    let students = num(w.programs[p].enrollment as i64);
     let mine = match read.form(p) {
         f if f >= 0.6 => format!("It has {students} students and has been one of its level's better teams."),
         f if f >= 0.45 => format!("It has {students} students and has held its own at its level."),
@@ -389,7 +388,10 @@ pub(crate) fn step_down(w: &mut World, read: &Read, year: i32) {
             let why = if read.form(p) < 0.35 {
                 "It has lost most of its games there for three seasons.".to_string()
             } else if read.size(p) < middle(d) - 0.5 {
-                format!("With {} students it is one of the level's smaller schools.", w.programs[p].enrollment)
+                format!(
+                    "With {} students it is one of the level's smaller schools.",
+                    num(w.programs[p].enrollment as i64)
+                )
             } else {
                 "The school wants a level its budget can carry.".to_string()
             };

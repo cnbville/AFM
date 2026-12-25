@@ -23,6 +23,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 DATA = HERE.parent
 GEO = HERE.parents[2] / "crates/afm-engine/src/world/geo.rs"
 LEVELS = ("FCS", "D2", "NAIA", "D3")
+# Leagues with a rule of their own for who gets in (`closed_league`, `kin`):
+# they say nothing of what the others weigh.
+OWN_RULE = {"Ivy", "PFL", "Patriot", "SWAC", "MEAC", "CIAA", "SIAC", "NESCAC", "WIAC"}
 
 
 def rows(name):
@@ -51,6 +54,8 @@ def schools():
     for r in rows("colleges.csv") + rows("colleges_lower.csv"):
         where = at.get((r["state"], r["city"]))
         if r["division"] not in LEVELS or where is None or "Independent" in r["conference"]:
+            continue
+        if r["conference"] in OWN_RULE:
             continue
         size = math.log2(max(200.0, float(r["enrollment"] or 2000)))
         kind = "State" in r["name"] or r["name"] in public

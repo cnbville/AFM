@@ -37,7 +37,7 @@ What the real stops say:
 |---|---|
 | Miles | mean miles to the members, by level: an FCS team flies, a Division III team rides a bus |
 | Ties | members it has a rivalry or years in a league with |
-| Size, kind and academics | how far it is from the members' students and admissions, and how many are state colleges to a private one or the reverse. In the real leagues of 2026 a Division III school rides 150 miles farther to be among its own kind and 60 for each doubling of size |
+| Size, kind and academics | how far it is from the members' students and admissions, and how many are state colleges to a private one or the reverse. In the real leagues of 2026 a Division III school rides 130 miles farther to be among its own kind and 50 for each doubling of size |
 | Names and results | the members' names for the school; the school's results and name for the members |
 | The playoff place | whether the league's champion has one with it in |
 | Its own kind | Black colleges, non-scholarship teams (the Pioneer League), selective colleges (the Patriot League) |

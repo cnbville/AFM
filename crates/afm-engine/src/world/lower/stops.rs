@@ -19,6 +19,7 @@
 use super::leagues::worth;
 use super::{Read, closed_league, least, members, next_home};
 use crate::calendar::{Event, Kind, Level, Loudness};
+use crate::numbers::num;
 use crate::rng::clamp;
 use crate::world::World;
 use crate::world::data::{self, Division};
@@ -198,10 +199,8 @@ pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -
     let students = students(prog);
     let then = w.lower.students.get(p).copied().unwrap_or(prog.enrollment).max(150) as f64;
     let fall = (then / students).ln().max(0.0);
-    let number = |n: f64| {
-        let n = (n / 10.0).round() as u32 * 10;
-        if n >= 1000 { format!("{},{:03}", n / 1000, n % 1000) } else { n.to_string() }
-    };
+    // Every count to the nearest ten.
+    let number = |n: f64| num((n / 10.0).round() as i64 * 10);
     let fell = (fall > 0.08).then(|| {
         format!("its students have fallen from {} to {} since {}", number(then), number(students), w.lower.since)
     });
