@@ -235,7 +235,7 @@ struct Cand {
 fn candidates(w: &World, cs: &CollegeSeason, division: Division) -> Vec<Cand> {
     let mut raw: Vec<Season> = Vec::new();
     if cs.on_engine {
-        for (&id, b) in &cs.book {
+        for (id, b) in cs.book.iter() {
             let Some(pos) = b.pos else { continue };
             if w.programs[b.program].division != division || b.games == 0 || b.games * 2 < cs.results[b.program].games()
             {

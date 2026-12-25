@@ -4102,6 +4102,7 @@ impl<'a> Game<'a> {
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
         r.fought = kr.notes.fought.clone();
+        r.beaten = kr.notes.beaten.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -5187,6 +5188,7 @@ impl<'a> Game<'a> {
         r.doubled = b.notes.doubled.clone();
         r.motor = b.notes.motor.clone();
         r.fought = b.notes.fought.clone();
+        r.beaten = b.notes.beaten.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -7112,6 +7114,7 @@ impl<'a> Game<'a> {
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
         r.fought = kr.notes.fought.clone();
+        r.beaten = kr.notes.beaten.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
@@ -8201,6 +8204,7 @@ impl<'a> Game<'a> {
         if leak > 0.0 && self.rng.chance(leak) {
             dctx.tip = if call.kind.is_run() { -1.0 } else { 1.0 };
         }
+        self.sides[1 - o].mem.opp_series = self.stats.team[o].drives as u16;
         let mut dcall =
             calling::call_defense(&staff_d, &self.sides[1 - o].mem, &sit, &call.formation, &dctx, &mut self.rng);
         // Your defensive call sheet (update 2, G8), inside the
@@ -8716,6 +8720,7 @@ impl<'a> Game<'a> {
                 let rate = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, c);
                 scrimmage::passing_down(rate, c)
             },
+            watch: self.watching(d, call.formation.look()),
         };
         let snap = Snap {
             teams: [&self.sides[o].team.players, &self.sides[d].team.players],
@@ -9367,6 +9372,7 @@ impl<'a> Game<'a> {
         r.doubled = res.notes.doubled.clone();
         r.motor = res.notes.motor.clone();
         r.fought = res.notes.fought.clone();
+        r.beaten = res.notes.beaten.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
@@ -9382,7 +9388,12 @@ impl<'a> Game<'a> {
         r.fumbled = res.notes.fumbled;
         r.fumble = res.notes.fumble;
         r.recovered = res.notes.recovered.map(|x| x.1);
+        // The blocks, with what a lost one cost: its man got to the passer.
         r.blocks = res.notes.blocks.clone();
+        for k in 0..r.blocks.len() {
+            r.blocks[k].5 = r.gave_up(&r.blocks[k]);
+        }
+        r.help = res.notes.help.clone();
         r.rush_wins = res.notes.rush_wins.clone();
         r.rush_moves = res.notes.rush_moves.clone();
         r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
@@ -9899,6 +9910,27 @@ impl<'a> Game<'a> {
                 m.run_res[rc as usize][0] += epa_est;
                 m.run_res[rc as usize][1] += 1.0;
             }
+            // The pass they saw (`repeat`), and what the offense's booth
+            // saw them sit on.
+            let threw = match call.kind {
+                PlayKind::Pass(i) => Some(i),
+                PlayKind::Rpo(_, i) if r.kind != PlayType::Run => Some(i),
+                _ => None,
+            };
+            let on = self.watching(d, look);
+            if let Some(i) = threw {
+                super::repeat::notice(&mut self.sides[o].mem, &on);
+                self.sat_notes(o, &on);
+                let men = &self.sides[o].team.players;
+                let target = r.target.and_then(|id| men.iter().position(|p| p.id == id)).map(|k| k as u16);
+                self.sides[d].mem.opp_pass_log.push(super::repeat::Seen {
+                    concept: super::playbook::film_concept(i) as u8,
+                    look: look as u16,
+                    series: self.stats.team[o].drives as u16,
+                    epa: epa_est as f32,
+                    target,
+                });
+            }
             let md = &mut self.sides[d].mem;
             if let Some(x) = md.opp_tell.get_mut(look) {
                 let [v, more] = super::guess::lesson(&self.guessed, pass_look == 0);
@@ -10374,10 +10406,15 @@ impl<'a> Game<'a> {
                 w = format!("{} by {}{} for {}", what, c, pitched, yd(r.yards));
                 if r.yards <= 0.0 {
                     if let Some(t) = r.tacklers.first() {
-                        let shed = res.notes.blocks.iter().find(|b| b.1 == *t && !b.3);
-                        match shed {
-                            Some(b) => w.push_str(&format!(": {} shed {} and made the stop.", label(*t), label(b.0))),
-                            None => w.push_str(&format!(": {} came free and made the stop.", label(*t))),
+                        let on = |lost: bool| res.notes.blocks.iter().find(|b| b.1 == *t && b.3 != lost);
+                        match (on(true), on(false)) {
+                            (Some(b), _) => {
+                                w.push_str(&format!(": {} shed {} and made the stop.", label(*t), label(b.0)))
+                            }
+                            (_, Some(b)) => {
+                                w.push_str(&format!(": {} made the stop out of {}'s block.", label(*t), label(b.0)))
+                            }
+                            _ => w.push_str(&format!(": {} came free and made the stop.", label(*t))),
                         }
                     } else {
                         w.push('.');
@@ -10452,6 +10489,9 @@ impl<'a> Game<'a> {
                 w.push_str(&format!(" The safety had walked down, {} in the box.", r.box_count));
             }
         }
+        if let Some(more) = self.sat_words(r, res, call) {
+            w.push_str(&more);
+        }
         if !res.notes.busts.is_empty() {
             w.push_str(&format!(" Busted assignment: {}.", label(res.notes.busts[0])));
         }
@@ -10525,6 +10565,73 @@ impl<'a> Game<'a> {
     /// since you last decided (the 2D view of the play you just called).
     fn recording(&self) -> bool {
         self.s.record || self.ctl.as_ref().is_some_and(|c| c.record_from > 0 && self.n >= c.record_from)
+    }
+
+    /// The passes `team`'s coordinator has told his men to expect from this
+    /// look (`repeat`).
+    fn watching(&self, team: usize, look: usize) -> [Option<super::repeat::Watch>; 2] {
+        let side = &self.sides[team];
+        super::repeat::watch(&super::repeat::expect(&side.mem, &side.team.staff.defense, look))
+    }
+
+    /// What the defense sitting on a pass did to this one, for the play's
+    /// why (`repeat`): it had seen the play and stopped it, or it sat on
+    /// another and the man broke the other way.
+    fn sat_words(&self, r: &PlayRecord, res: &SnapResult, call: &OffCall) -> Option<String> {
+        use super::playbook::film_concept;
+        use super::repeat::{SAT_WORDS, sooner};
+        let (PlayKind::Pass(i) | PlayKind::Rpo(_, i)) = call.kind else { return None };
+        if r.kind == PlayType::Run {
+            return None;
+        }
+        let d = 1 - r.offense;
+        let on = self.watching(d, call.formation.look());
+        let w = on.iter().flatten().find(|w| w.sure >= SAT_WORDS)?;
+        let name = |k: usize| PASS_CONCEPTS[k].name;
+        if w.concept as usize == film_concept(i) {
+            let n = self.sides[d].mem.opp_pass_log.iter().filter(|s| s.concept == w.concept).count();
+            (r.yards < 4.0 || r.turnover)
+                .then(|| format!(" They had seen the {} {n} times today and sat on it.", name(i)))
+        } else {
+            // The man thrown to ran another route than the one they sat on.
+            let id = res.target?;
+            let at = r.on_field[0].iter().position(|&x| x == id).and_then(|k| r.roles[0].get(k))?;
+            let role = call.formation.personnel.roles().iter().copied().find(|x| *x as u8 == *at)?;
+            let ran = super::playbook::route_in(pass_concept(i), &call.formation, role);
+            let fooled = sooner(&[Some(*w), None], &call.formation, role, ran) < 0.0;
+            (fooled && r.yards >= 10.0)
+                .then(|| format!(" They were sitting on the {}, and he broke another way.", name(w.concept as usize)))
+        }
+    }
+
+    /// Your staff's word when a pass has been seen enough to matter: your
+    /// defense told to expect it, or theirs sitting on yours. Once a play.
+    fn sat_notes(&mut self, o: usize, on: &[Option<super::repeat::Watch>; 2]) {
+        use super::repeat::{SAT_WORDS, counter};
+        let Some(w) = on.iter().flatten().find(|w| w.sure >= SAT_WORDS).copied() else { return };
+        let (k, d) = (w.concept as usize, 1 - o);
+        let name = PASS_CONCEPTS[k].name;
+        let team = if self.user_is(d) { d } else { o };
+        if !self.user_is(team) || self.sides[team].mem.sat_told.contains(&w.concept) {
+            return;
+        }
+        if team == d {
+            let n = self.sides[d].mem.opp_pass_log.iter().filter(|s| s.concept == w.concept).count();
+            self.log(d, format!("Your coordinator has told the defense to expect the {name}: they have called it {n} times. A route that starts like it and breaks another way will hurt more."));
+        } else {
+            let c = &self.sides[o].team.staff.offense;
+            if self.sides[o].mem.sat_on[k] as f64 * (c.reading + c.adaptation) / 40.0 < SAT_WORDS / 3.0 {
+                return;
+            }
+            self.log(
+                o,
+                format!(
+                    "Your coordinator sees them sitting on the {name}. The {} starts like it and breaks another way.",
+                    PASS_CONCEPTS[counter(k)].name
+                ),
+            );
+        }
+        self.sides[team].mem.sat_told.push(w.concept);
     }
 
     fn log(&mut self, team: usize, what: String) {
@@ -11809,6 +11916,25 @@ pub fn trace_snap_at(
     let mut g = bare_game(&setup, off, def, los, seed);
     g.down = down;
     g.togo = togo;
+    g.run_scrimmage_call(call, Some(dcall))
+}
+
+/// Tests only: `trace_snap_opt` against a defense that has seen these passes
+/// today (`repeat`).
+#[cfg(test)]
+pub(crate) fn snap_having_seen(
+    off: &GameTeam,
+    def: &GameTeam,
+    level: Level,
+    call: OffCall,
+    dcall: DefCall,
+    seen: Vec<super::repeat::Seen>,
+    seed: u64,
+) -> PlayRecord {
+    let setup = GameSetup::new(off, def, level, seed);
+    let mut g = bare_game(&setup, off, def, 35.0, seed);
+    g.sides[1].mem.opp_series = seen.iter().map(|s| s.series).max().unwrap_or(0) + 1;
+    g.sides[1].mem.opp_pass_log = seen;
     g.run_scrimmage_call(call, Some(dcall))
 }
 

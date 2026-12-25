@@ -1,11 +1,14 @@
 /* Compliance (infractions lane IS1; docs/design/infractions.md IN4, IN14).
- * Your college's compliance office on three tabs:
+ * Your college's compliance office on four tabs:
  *
  *   The office   its director and staff, how much you back it, what it
  *                watches and what it has reported itself.
  *   Your risks   what waits for you, cases still open, breaks you know of
  *                that are not out, what earlier cases hold you to, and what
  *                the school's record would bring to a new case.
+ *   Progress rate  the NCAA's Academic Progress Rate: its last ruling, the
+ *                next one as it stands, the years behind it and who cost
+ *                points (FBS and FCS).
  *   The rules    the recruiting calendar's periods, how a case runs, and
  *                your era's rules in plain words.
  *
@@ -14,7 +17,7 @@
  * earlier rulings hold them to and what the association or the league
  * office asks. At every seat your own suspension stands above the tabs.
  *
- *   compliance   { tab } opens a tab ("office", "risks", "rules").
+ *   compliance   { tab } opens a tab ("office", "risks", "progress", "rules").
  *
  * It reads `compliance` (lane_compliance.rs), which sends only what you
  * would know, and sets the backing with `compliance_back` (a big action:
@@ -29,7 +32,7 @@ CRUMBS.compliance = "Compliance";
 GOTO.compliance = () => [["Cases", "compliance_case"], ...(seatKind() === "hs" ? [["School office", "school"]] : []), ["Staff", "people_staff"], ["Calendar", "calendar"], ["Finances", "money"], ["Infractions elsewhere", "infractions"]];
 
 const CMPL_TABS = {
-  college: [["office", "The office"], ["risks", "Your risks"], ["rules", "The rules"]],
+  college: [["office", "The office"], ["risks", "Your risks"], ["progress", "Progress rate"], ["rules", "The rules"]],
   hs: [["risks", "Where you stand"], ["rules", "The rules"]],
   nfl: [["risks", "Where you stand"], ["office", "The office"], ["rules", "The rules"]],
 };
@@ -40,13 +43,13 @@ screens.compliance = async (args) => {
   if (x.none) return `<div class="pad cmpl"><section class="panel">${stEmpty("", esc(x.none))}</section></div>`;
   const K = keep("compliance", {});
   if (args && args.tab && args.tab !== K.arg) { K.tab = args.tab; K.arg = args.tab; }
-  const list = CMPL_TABS[x.level];
+  const list = CMPL_TABS[x.level].filter(([k]) => k !== "progress" || x.progress);
   const tab = list.some(([k]) => k === K.tab) ? K.tab : list[0][0];
   const waits = x.waiting.length;
   const tabs = stTabs('aria-label="Compliance"', list.map(([k, n]) => [k, n, { badge: k === "risks" && waits ? waits : null }]), tab, { act: "cmpltab" });
   const college = x.level === "college";
   const talk = college && x.head ? '<button type="button" class="st-btn small glass" data-act="cmpltalk">Talk to the director</button>' : "";
-  const body = tab === "risks" ? (college ? cmplRisks(x) : cmplStand(x)) : tab === "rules" ? (college ? cmplRules(x) : cmplBook(x)) : college ? cmplOffice(x) : cmplClubOffice(x);
+  const body = tab === "progress" ? cmplProgress(x.progress) : tab === "risks" ? (college ? cmplRisks(x) : cmplStand(x)) : tab === "rules" ? (college ? cmplRules(x) : cmplBook(x)) : college ? cmplOffice(x) : cmplClubOffice(x);
   return `<div class="pad cmpl">${pageHead({ kicker: esc(x.program), title: "Compliance", actions: talk, goto: gotoFor("compliance", args, x) })}${x.suspension.map(cmplSits).join("")}${tabs}${body}</div>`;
 };
 
@@ -147,7 +150,7 @@ const cmplPast = (x) => (x.past.length
 function cmplRisks(x) {
   return `${cmplWaiting(x)}<div class="cmpl-two">
       <section class="panel cmpl-p">${cmplHead("Open cases")}${cmplOpen(x, "No case is open at the program.")}</section>
-      <section class="panel cmpl-p">${cmplHead("What holds you today", "From earlier cases")}${cmplLimits(x.limits)}</section>
+      <section class="panel cmpl-p">${cmplHead("What holds you today", "From earlier cases and your players' grades")}${cmplLimits(x.limits)}</section>
     </div>
     <section class="panel cmpl-p">${cmplHead("What you know that isn't out", "Only what you did, or were told")}${cmplKnown(x.known)}</section>
     <section class="panel cmpl-p">${cmplHead("If a case opened today", "What the school's record would bring to it")}${cmplRecord(x.record)}</section>
@@ -198,6 +201,55 @@ function cmplRecord(r) {
   const list = (name, v, cls, none) => `<div class="cmpl-side ${cls}"><h3>${name}</h3>${v.length ? `<ul>${v.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="cmpl-dim">${none}</p>`}</div>`;
   return `<div class="cmpl-three">${list("For the school", r.for, "", "Nothing yet")}${list("Against it", r.against, "bad", "Nothing")}${list("What would help", r.missing, "", "Nothing more: the record is as good as it gets")}</div>
     ${r.answers ? `<p class="cmpl-line">If someone on your staff breaks a rule and you knew nothing of it: <b>${esc(r.answers.charAt(0).toLowerCase() + r.answers.slice(1))}</b>. A head coach is held responsible unless you can show you taught the rules and watched.</p>` : ""}`;
+}
+
+// ---------- the progress rate ----------
+/* The NCAA's Academic Progress Rate (world/apr.rs): each scholarship man
+ * earns a point a term for passing and one for coming back or graduating.
+ * Under the line over four years costs practice time and the postseason. */
+function cmplProgress(p) {
+  const under = (v) => (v != null && v < p.line ? " cmpl-bad" : "");
+  const rate = (v) => `<b class="${under(v).trim()}">${v}</b>`;
+  const st = p.standing;
+  const where = st ? `${st.tied ? "Tied for " : ""}${ordinal(st.rank)} of ${st.of} in the ${esc(st.conference)}, which averages ${st.average}` : "";
+  const takes = (r) => (r.costs.length ? `<ul class="cmpl-steps">${r.costs.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : `<p class="cmpl-line">No penalty.</p>`)
+    + (r.relief ? `<p class="cmpl-dim">It keeps the postseason: ${esc(r.relief)}.</p>` : "");
+  const last = p.last
+    ? `<div class="cmpl-big">${rate(p.last.rate)}<span>For the ${p.last.season} season. The line is ${p.line}</span></div>${takes(p.last)}`
+    : stEmpty("small", "The NCAA hasn't ruled on your program yet.", `It rules once three years are counted. Your first ruling can come in May ${p.first}.`);
+  const n = p.next;
+  const next = n
+    ? `<div class="cmpl-big">${rate(n.four)}<span>${n.years < 4 ? `Over ${cmplN(n.years, "year", "years")}` : "Over four years"}. The last two average ${n.two}</span></div>${n.years < 3
+      ? `<p class="cmpl-line">No penalty can come before three years are counted, in May ${p.first}.</p>`
+      : `${takes(n.ruling)}${n.judged !== n.four && n.four < p.line ? `<p class="cmpl-dim">With ${n.years < 4 ? "three years counted" : "a squad this small"}, the NCAA reads the best your rate could be: ${n.judged}.</p>` : ""}`}`
+    : stEmpty("small", "Nothing is counted for it yet.", "The first points go on the books when a term's grades are in.");
+  const years = [...p.running.map((y) => ({ ...y, open: true })), ...p.years];
+  const part = (v) => `<td data-v="${v[1] ? v[0] / v[1] : 0}">${v[0]} of ${v[1]}</td>`;
+  const table = years.length
+    ? stTable('class="plain" data-key="complrate"', '<tr><th class="l">Year</th><th>Rate</th><th>Passed</th><th>Came back or graduated</th><th>Points lost</th></tr>',
+      years.map((y) => `<tr><td class="l">${esc(y.year)}${y.open ? ' <small class="cmpl-dim">so far</small>' : ""}</td><td class="${under(y.rate).trim()}">${y.rate}</td>${part(y.grades)}${part(y.back)}<td>${y.lost}</td></tr>`).join(""),
+      { text: true, find: false, cols: false, pin: 1 })
+    : stEmpty("small", "No year is counted yet.", "The count starts at the next term's census date.");
+  const lost = p.lost.length
+    ? stTable('class="plain" data-key="compllost"', '<tr><th class="l">Player</th><th class="l">Term</th><th class="l">What happened</th><th>Points</th></tr>',
+      p.lost.map((l) => `<tr><td class="l"><b>${rich(l.who)}</b></td><td class="l" data-v="${l.sort}">${esc(l.when)}</td><td class="l wrap">${esc(l.why)}</td><td>${l.points}</td></tr>`).join(""),
+      { text: true, noun: ["player", "players"], cols: false, pin: 1 })
+    : stEmpty("small", "Nobody has cost the program a point.");
+  const past = p.past.length ? `<section class="panel cmpl-p">${cmplHead("Earlier penalties")}${p.past.map((r) => `<div class="cmpl-item bad"><b>${r.season}, a rate of ${r.rate}</b><p>${r.costs.map(esc).join(" ")}</p></div>`).join("")}</section>` : "";
+  const how = [
+    `Every scholarship player can earn two points a term: one for passing, one for coming back or graduating. The rate is the share earned, out of 1,000.`,
+    `Under ${p.line} over four years, the team loses the postseason, 4 of its 20 practice hours a week and a second day a week.`,
+    `Under it again, the team loses spring practice, the spring game and half its winter hours too. Three clean years wipe that.`,
+    `A player who transfers in good standing or signs as a pro costs nothing. One who fails, or leaves without his degree, does.`,
+    `A last two years of 950 or better keeps a repeat team in the postseason.`,
+  ];
+  return `<div class="cmpl-two">
+      <section class="panel cmpl-p">${cmplHead("The NCAA's last ruling", where)}${last}</section>
+      <section class="panel cmpl-p">${cmplHead("The next one as it stands", `${esc(p.ruled_on)}, for the ${p.served} season`)}${next}</section>
+    </div>
+    <section class="panel cmpl-p">${cmplHead("Year by year", "The last four finished years count")}${table}</section>
+    <section class="panel cmpl-p">${cmplHead("Who cost points")}${lost}</section>${past}
+    <section class="panel cmpl-p">${cmplHead("How it works")}<ol class="cmpl-steps">${how.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></section>`;
 }
 
 // ---------- the rules ----------
@@ -261,7 +313,7 @@ screens.compliance_case = async (args) => {
     <div class="cmpl-two"><section class="panel cmpl-p">${cmplHead("Timeline")}${cmplTimeline(x.timeline)}</section>
       <section class="panel cmpl-p">${cmplHead("Your choices", "What you did in it, and the meetings it brought you")}${cmplChoices(x)}</section></div>
     <section class="panel cmpl-p">${cmplHead("The allegations", x.allegations.decided ? "What was found" : x.allegations.rows.some((r) => r.firm) ? `What it charges, and how firm each one is as the ${x.level === "nfl" ? "club" : "school"}'s counsel reads the record` : "What it is looking into")}${cmplAlleged(x)}</section>
-    <section class="panel cmpl-p">${cmplHead("The people")}${cmplPeopleCase(x.people, x.level)}</section>
+    <section class="panel cmpl-p">${cmplHead("The people")}${cmplPeopleCase(x.people, x.level, x.forum)}</section>
     ${x.factors ? `<section class="panel cmpl-p">${cmplHead("What the decision weighed")}<div class="cmpl-three"><div class="cmpl-side"><h3>For the school</h3>${x.factors.for.length ? `<ul>${x.factors.for.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div><div class="cmpl-side bad"><h3>Against it</h3>${x.factors.against.length ? `<ul>${x.factors.against.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div></div></section>` : ""}
     <section class="panel cmpl-p">${cmplHead("The penalties", "Each one and where it lands")}${cmplPenalties(x)}</section></div>`;
 };
@@ -304,13 +356,13 @@ function cmplAlleged(x) {
   return `${kinds}${rows}${unseen}${charges}${none}`;
 }
 
-function cmplPeopleCase(p, level) {
+function cmplPeopleCase(p, level, forum) {
   const across = p.across.map((m) => `<div class="cmpl-man"><b>${esc(m.name)}</b><span>${esc(m.role)}</span><small></small></div>`).join("");
   const inv = p.involved.length ? `<div class="cmpl-grp"><h3>In it</h3>${p.involved.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>${esc(m.part.charAt(0).toUpperCase() + m.part.slice(1))}</small></span></div>`).join("")}</div>` : "";
   const you = p.you ? `<div class="cmpl-row"><span><b>You</b><small>Your interview${p.you.when ? `, ${esc(p.you.when)}` : ""}</small></span><span class="cmpl-until">${esc(p.you.said)}</span></div>` : "";
   const ivs = p.interviews.length
     ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}${p.interviews.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>About ${esc(m.about)}: ${esc(m.part)}${m.inside ? ", still with you" : `, gone from the ${level === "nfl" ? "club" : level === "hs" ? "school" : "program"}`}</small></span><span class="cmpl-until${m.true ? "" : " cmpl-bad"}">${esc(m.said)}</span></div>`).join("")}</div>`
-    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record once the ${x.forum === "The College Sports Commission" ? "finding" : "notice of allegations"} is in.</p></div>` : "";
+    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record once the ${forum === "The College Sports Commission" ? "finding" : "notice of allegations"} is in.</p></div>` : "";
   return `<div class="cmpl-men">${across}</div>${inv}${ivs}`;
 }
 

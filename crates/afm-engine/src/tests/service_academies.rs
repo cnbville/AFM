@@ -389,6 +389,7 @@ fn an_academys_class_plan_counts_the_cadets_who_resign() {
         q.college_seasons = 0;
         q.redshirt_used = false;
         q.last_role = Some(crate::player::PlayingTime::Redshirt);
+        crate::world::eligibility::mark_cadet(&mut w.people[i], &w.programs);
         w.programs[mine].roster.push(i);
     }
     let back: std::collections::HashMap<u32, f64> =
@@ -400,11 +401,10 @@ fn an_academys_class_plan_counts_the_cadets_who_resign() {
     assert!((read(plebe) - camps(plebe)).abs() < 1e-9, "the plebe back {} against {}", read(plebe), camps(plebe));
     assert!((read(soph) - camps(soph)).abs() < 1e-9, "the sophomore back {} against {}", read(soph), camps(soph));
     assert!(read(plebe) < 0.95, "a redshirt plebe is not read as sure to be back");
-    assert!(
-        (read(junior) - 1.0).abs() < 1e-9,
-        "a junior owes his service and declares no early draft: back {}",
-        read(junior)
-    );
+    // A junior owes his service and declares no early draft: he is back for
+    // his fourth year, and graduates after it.
+    let stays = if first == sign_year { 1.0 } else { 0.0 };
+    assert!((read(junior) - stays).abs() < 1e-9, "the junior back {} against {stays}", read(junior));
 }
 
 /// A cadet graduates in four years: his academy's clock ends with his

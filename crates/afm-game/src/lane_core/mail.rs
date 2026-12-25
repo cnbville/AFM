@@ -35,6 +35,7 @@ use afm_engine::world::{Stage, World};
 
 use super::links::{self, Linker};
 use super::people::{self, Job};
+use crate::lane_gameplan::side;
 use crate::lane_help;
 use crate::views::{self, TeamRef};
 
@@ -101,6 +102,9 @@ pub mod act {
     /// `target` players) are the engine's: a letter whose answers are all
     /// of these never waits on you (`world::decisions`).
     pub use afm_engine::world::desk::act::{ACK, LIST_ALL, LIST_FIRST, LIST_ONE};
+    /// Your answers to your head coach's wish for your side's plan (target:
+    /// the part of the plan), the engine's too (`side_plan`).
+    pub use afm_engine::world::desk::act::{HIS_WAY, KEEP_MINE, MAKE_CASE};
     /// You call the player (target): his mood rises and his trust in you a little.
     pub const CALL: u8 = 1;
     /// A short note to the player (target): his mood rises a little.
@@ -150,6 +154,7 @@ pub const ABOUT_PLAYER: u8 = 0;
 pub const ABOUT_COACH: u8 = 1;
 pub const ABOUT_TEAM: u8 = 2;
 pub const ABOUT_GAME: u8 = 3;
+pub const ABOUT_DEAL: u8 = afm_engine::world::yours::ABOUT_DEAL;
 
 /// A team as one number (for `about`).
 pub fn team_code(t: TeamRef) -> u32 {
@@ -2599,6 +2604,17 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         }
         (m.answers.get(k).cloned().ok_or("No such answer.")?, m.ids.clone())
     };
+    // Your head coach's wish for your side's plan: the engine files your
+    // answer on his letter, and it may wait for you again.
+    let say = match a.act {
+        act::HIS_WAY => Some(side::Say::HisWay),
+        act::MAKE_CASE => Some(side::Say::Case),
+        act::KEEP_MINE => Some(side::Say::Keep),
+        _ => None,
+    };
+    if let Some(say) = say {
+        return side::answer(w, a.target, say).map(|_| ());
+    }
     let lift = |w: &mut World, pid: u32, mood: f32, trust: f32| {
         if let Some(i) = views::person_index(w, pid) {
             let coach = w.career.as_ref().map(|c| c.coach as u32);

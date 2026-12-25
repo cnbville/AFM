@@ -465,8 +465,10 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
-    // Your job market is right before you're up: offers that ran out are gone.
+    // Your job market and your own deal are right before you're up: offers
+    // that ran out are gone, a deal left lying is signed.
     super::front_office::market::morning(w, d);
+    super::front_office::your_deal::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {
@@ -530,6 +532,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // sits for grades.
         let short = super::grades::summer(w);
         w.log.spring_ineligible += short;
+        // The spring's last word on each program's progress rate.
+        super::apr::camp_grades(w);
         // Who leaves for grades rather than sit again (`grades::ruled_out`).
         let (juco, done) = super::grades::ruled_out(w);
         w.log.grades_to_juco += juco;
@@ -544,6 +548,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         college::finals_week(w);
     }
     hs_year::dawn(w, d);
+    // The Academic Progress Rate's census dates and the NCAA's May ruling.
+    timed("progress rate", || super::apr::day(w, d));
     // Each league's own typical men for its play callers' lean (realism
     // audit, the run lean): worked out before the first game that reads
     // them, and kept with the season.

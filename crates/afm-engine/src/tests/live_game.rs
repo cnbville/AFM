@@ -193,8 +193,15 @@ fn a_flag_on_your_try_is_yours_to_answer() {
             assert_eq!(p.ask, Ask::Pat);
             assert!(p.td_foul.is_none() && !p.off_options.is_empty());
             let n = step.result.stats.plays.len();
+            // The plays after your answer. The next try can draw a flag of
+            // its own and stop the game before it is in the book (a good
+            // kick, their foul): the staff answers that one.
             let next = |two: bool| {
-                let r = live.clone().answer(Input::Pat { two, offense: None, on_try: None });
+                let mut on = live.clone();
+                let mut r = on.answer(Input::Pat { two, offense: None, on_try: None });
+                while r.result.stats.plays.len() == n && r.pending.is_some() {
+                    r = on.answer(Input::Staff);
+                }
                 r.result.stats.plays[n..].to_vec()
             };
             let (went, not) = (next(true), next(false));
@@ -493,7 +500,8 @@ fn changes_during_the_game(seed: u64) -> bool {
 /// staff and it's made, keep him in and it isn't. A man who was sat for the
 /// game stays off the field, on every team, as long as anyone else at his
 /// position can go: a field goal's wall takes three tight ends, so the last
-/// one left blocks on it, sat or not.
+/// one left blocks on it, sat or not. And while the man who took his place is
+/// hurt, he fills in for him (`Side::covers`).
 #[test]
 fn your_staff_asks_before_it_benches_a_man() {
     use crate::game::pull::{Change, Span};
@@ -523,8 +531,9 @@ fn your_staff_asks_before_it_benches_a_man() {
                     .filter(|p| p.position == pos && p.id != n.out)
                     .all(|p| r.on_field[side(r)].contains(&p.id) || hurt(p.id, r.n))
             };
+            let covers = |r: &crate::game::stats::PlayRecord| hurt(n.inn.unwrap(), r.n);
             let played = |r: &&crate::game::stats::PlayRecord| r.on_field[side(r)].contains(&n.out);
-            let on = whole.stats.plays.iter().filter(later).filter(played).filter(|r| !needed(r)).count();
+            let on = whole.stats.plays.iter().filter(later).filter(played).filter(|r| !needed(r) && !covers(r)).count();
             assert_eq!(on, 0, "{:?} is on the field after he was sat", n);
         }
         if asked || !whole.stats.subs.iter().any(|n| n.team == 0) {

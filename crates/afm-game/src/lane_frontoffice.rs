@@ -2,7 +2,7 @@
 //! Each desk answers its own commands and returns None for any other:
 //! the NFL desk (contracts, tags, free agency, trades, the 53, the cap),
 //! the college desk (board, offers, visits, portal, NIL), the high school
-//! seat, and the setup's leftovers.
+//! seat, the setup's leftovers, and your own contract.
 
 use afm_engine::world::World;
 use serde_json::{Value, json};
@@ -24,6 +24,7 @@ pub(crate) mod pulls;
 pub mod school;
 pub mod setup;
 pub(crate) mod stand;
+pub mod your_deal;
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     nfl::call(game, cmd, args)
@@ -31,6 +32,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         .or_else(|| college::call(game, cmd, args))
         .or_else(|| school::call(game, cmd, args))
         .or_else(|| setup::call(game, cmd, args))
+        .or_else(|| your_deal::call(game, cmd, args))
 }
 
 /// What your staff did in your name, newest first (sanity check J10): each

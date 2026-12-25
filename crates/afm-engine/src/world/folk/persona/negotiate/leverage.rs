@@ -465,7 +465,7 @@ fn bidders(w: &World, i: usize, t: usize, kind: TalkKind, ideal: &market::Ideal)
             .filter(|&o| market::make_offer(w, o, i, ideal, 20, 0.0, year).is_some())
             .count(),
         TalkKind::ReSign | TalkKind::Extension => {
-            let cap_year = if kind == TalkKind::Extension { year + 1 } else { year };
+            let cap_year = if kind == TalkKind::Extension { market::extension_start(w, i) } else { year };
             (0..w.nfl.len())
                 .filter(|&o| o != t && market::make_offer(w, o, i, ideal, 30, 0.0, cap_year).is_some())
                 .count()

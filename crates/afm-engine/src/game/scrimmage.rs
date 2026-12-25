@@ -329,6 +329,9 @@ pub struct Tactics {
     /// D3, `passing_down`), 0-1.
     #[serde(default)]
     pub pass_down: f64,
+    /// The passes the defense was told to expect (`repeat::watch`).
+    #[serde(default)]
+    pub watch: [Option<super::repeat::Watch>; 2],
     /// The staff teaches the low block (option offense OP1): only an option
     /// staff does (`option::cut`).
     #[serde(default)]
@@ -376,6 +379,7 @@ impl Default for Tactics {
             qb_legs: 0.0,
             feed_ref: None,
             pass_down: 0.0,
+            watch: [None; 2],
             cut: false,
         }
     }
@@ -844,8 +848,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         press: 0.0,
         designed_run: false,
         lane: None,
+        lane_at: f64::INFINITY,
         clock_run: s.clock_run,
         bites: Vec::new(),
+        sooner: [0.0; super::sim::MAX_AGENTS],
         triggers: Vec::new(),
         two_gap: s.two_gap,
         pass_down: s.tac.pass_down,
@@ -1786,6 +1792,13 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         _ => {}
     }
 
+    // The linebackers read their keys: each has his own gap of the run.
+    if sim.designed_run
+        && let Some(hole) = aim
+    {
+        key_gaps(&mut sim, off_n, hole.y, s.call.dir);
+    }
+
     // ------------------------------------------------------------- the snap
     // Every snap can go wrong (engine gaps item 5): under center the
     // exchange, the quarterback's hands most, the center's a little; in
@@ -1988,7 +2001,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.agents[i].climb = None;
                 continue;
             }
-            let Some(h) = e.helper else { continue };
+            if e.helper.is_none() {
+                continue;
+            }
             if !sim.agents[lb].up(t) || sim.agents[lb].engaged.is_some() {
                 // His linebacker is taken: he stays on the double team.
                 sim.agents[i].climb = None;
@@ -1998,11 +2013,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let lbp = sim.agents[lb].pos;
             let downhill = (lbp.x - los) * sim.goal < 2.0 || lbp.dist(sim.agents[i].pos) < 2.5;
             if (e.w < -0.15 && held > 0.35) || held > 1.0 || downhill {
-                if e.blocker == i {
-                    sim.eng[k].blocker = h;
-                }
-                sim.eng[k].helper = None;
-                sim.agents[i].engaged = None;
+                sim.leave_double(k, i);
                 sim.agents[i].climb = None;
                 sim.agents[i].job = Job::RunBlock { target: Some(lb), pull: false };
             }
@@ -2194,6 +2205,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             sim.read_at = t;
                         }
                         if zone_read_keep {
+                            sim.lane_at = t;
                             sim.agents[qb].job = Job::Carrier;
                             sim.ball = Ball::Held(qb);
                             sim.progress = sim.agents[qb].pos.x;
@@ -3397,16 +3409,34 @@ const FORCE_WIDE: f64 = 4.0;
 /// in October, real 10.4%). Now he runs the alley as a real one does: he
 /// fits at 7.75, attacks once the back is 2.75 past the line and comes at
 /// full speed (10 or more 10.5%). The run he misses has fewer men behind it
-/// (`sim.rs`, `REACT`).
+/// (`sim.rs`, `REACT`). That was sized on a safety who lost his fit 5 yards
+/// from the line and ran at the line whoever had the ball (`FIT_BACK`): kept
+/// to the end of the run, the alley at 7.75 and 2.75 held the NFL clubs'
+/// backs to 4.17 a carry (real 4.36) with safeties still ending 27.5% of
+/// their runs (19.3%), so he waits at 10.5 until the back is 4.5 past the
+/// line, and the men in front of him have the first yards. A corner keeps
+/// the 7.75 and 2.75 (`FIT_CORNER`): he comes from outside, where nobody is
+/// in front of him (blocks and tackles, 2026-12-25; proposed, not
+/// confirmed).
 const FIT_LAST: (f64, f64, f64) = (7.0, 13.0, 0.3);
 const FIT_AWAY: (f64, f64, f64) = (6.5, 12.0, 0.4);
-const FIT_ALLEY: (f64, f64, f64) = (2.75, 7.75, 1.0);
+const FIT_ALLEY: (f64, f64, f64) = (4.5, 10.5, 1.0);
+const FIT_CORNER: (f64, f64, f64) = (2.75, 7.75, 1.0);
 const FIT_DOWNHILL: f64 = 0.1;
 /// A back rolled down into the box comes to his fit at this share.
 const BOX_SHARE: f64 = 0.6;
 /// A back rolled down into the box (minor bug 136): the runner's depth past
-/// the line when he attacks, and the depth he fits at until then.
-const BOX_FIT: (f64, f64) = (1.5, 4.5);
+/// the line when he attacks, and the depth he fits at until then. They were
+/// 1.5 and 4.5, but only until he came within 5 yards of the line: there he
+/// lost the fit and ran at the line at full speed (`FIT_BACK`). He keeps
+/// it now, at the depth where the linebackers' runs come to him, and short
+/// of the sticks on third and fourth down as they are (`stop_short`;
+/// blocks and tackles, 2026-12-25; proposed, not confirmed).
+const BOX_FIT: (f64, f64) = (0.5, 3.0);
+/// The goal line this near (yards of room for a fit) squeezes every back's
+/// alignment down to the line, so he takes his fit however near it he
+/// stands (goal-line runs, `goal_short`).
+const SQUEEZED: f64 = 4.5;
 
 /// A deep back's run fit (`FIT_LAST`, `FIT_AWAY`, `FIT_ALLEY`): his job in
 /// the call and where the runner is, `cp`, against him at `me`.
@@ -3419,8 +3449,10 @@ fn deep_fit(sim: &Sim, i: usize, s: &Snap, cp: V2, me: V2, post: bool) -> (f64, 
         FIT_LAST
     } else if away && safety {
         FIT_AWAY
-    } else {
+    } else if safety {
         FIT_ALLEY
+    } else {
+        FIT_CORNER
     };
     let downhill = if safety { sim.lean(i, Tend::Downhill) } else { 0.0 };
     (wait, fill, share + FIT_DOWNHILL * downhill)
@@ -4212,6 +4244,7 @@ fn assign_defense(
             }
         }
     }
+    sit_on_play(sim, s, roles, off_n);
     // Bunch and stack (topic 1): stacked receivers pick man defenders off
     // each other, unless the defenders banjo (switch by an in-out rule),
     // which smart ones do. A man trailing a receiver in motion across starts
@@ -4884,8 +4917,7 @@ fn late_help(sim: &mut Sim, off_n: usize) {
                 && sq_lt(sim.agents[x.defender].pos.dist_sq(me), LATE_REACH)
         });
         if trouble {
-            sim.eng[k].helper = None;
-            sim.agents[i].engaged = None;
+            sim.leave_double(k, i);
             sim.agents[i].job = Job::PassBlock { target: None };
         }
     }
@@ -5994,8 +6026,11 @@ const CHUCK: f64 = 0.4;
 
 /// The share of the blocks in the back a blocker is placed to throw that
 /// he throws (his Discipline and Blocking in Space move it), and the share
-/// of those the crew sees and flags (EG5; proposed, not confirmed).
-const IBB_THROW: f64 = 0.021;
+/// of those the crew sees and flags (EG5; proposed, not confirmed). The
+/// first was 0.021 until the line ran to a thrown ball, which puts more
+/// blockers behind a man in the open; a return's own share (`RET_IBB`) rose
+/// by as much, so its blocks in the back are the same.
+const IBB_THROW: f64 = 0.013;
 const IBB_SEEN: f64 = 0.5;
 
 pub(crate) fn escort(sim: &mut Sim, i: usize) {
@@ -7275,9 +7310,14 @@ fn typical_field_read(sim: &Sim) -> f64 {
 
 /// Seconds sooner a defender breaks on a throw for his job's coverage (Man
 /// or Zone) about his level's typical starter at his position
-/// (`BALL_COVER`).
+/// (`BALL_COVER`). A man rushing the passer covers nobody: he turns for a
+/// ball he sees leave by his read of the play alone, unless he read the
+/// screen and peeled off for the back.
 fn ball_cover(sim: &Sim, d: usize) -> f64 {
     let a = &sim.agents[d];
+    if matches!(a.job, Job::Rush { .. }) && !a.smell {
+        return 0.0;
+    }
     let which = if matches!(a.job, Job::Man { .. }) { Attr::ManCoverage } else { Attr::ZoneCoverage };
     BALL_COVER * (a.a(which) - super::synthetic::typical_starter(sim.level, sim.player(d).position, which)) / 10.0
 }
@@ -10429,10 +10469,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                 // own depth is past the goal line, so each keeps his fit in
                 // the call rather than running at the ball (goal-line runs,
                 // `goal_short`).
-                let squeezed = goal_short(s) < BOX_FIT.1;
+                let squeezed = goal_short(s) < SQUEEZED;
                 let deep = matches!(job, Job::Zone { deep: true, .. })
                     || (me.x - s.los) * sim.goal > 9.0
-                    || (back && ((me.x - s.los) * sim.goal > 5.0 || squeezed));
+                    || (back && ((me.x - s.los) * sim.goal > 5.0 || squeezed || sim.agents[i].fit == FIT_BACK));
                 // A corner in man stays on his receiver (who may be faking a
                 // route or blocking him) until the runner is clearly through.
                 // When his man blocks instead of running a route, that is his
@@ -10451,18 +10491,17 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let pr = sim.agents[i].a(Attr::PlayRecognition);
                     // A safety with a deep zone is the last line.
                     let post = matches!(job, Job::Zone { deep: true, .. });
+                    // He keeps his fit to the end of the run, however near
+                    // the line it takes him (`FIT_BACK`).
+                    if back {
+                        sim.agents[i].fit = FIT_BACK;
+                    }
                     // A back rolled down into the box (inside 7 yards and 7.5
                     // to the side of the ball, the box count) is an extra run
-                    // fitter: he fits at 4.5 yards and attacks once the
-                    // runner is 1.5 past the line. He fitted at 6.5 like any
+                    // fitter (`BOX_FIT`). He fitted at 6.5 like any
                     // safety, so an eighth man in the box changed little
                     // (minor bug 136: 8-man boxes on neutral downs 3.85 a
                     // carry against 4.11 with 6, real 4.27 against 4.75).
-                    // The others fit at 9.75 and attack at 4.75: at 6.5 and
-                    // 2.5 they made 42% of first tackles, at 6.7 yards (real
-                    // 29%, at 7.0; PFF roles, nflverse 2021-24), at 8.5 and
-                    // 3.5 38%, and now 34% with the linebackers' fills
-                    // (bugs 292 and 305; proposed, not confirmed).
                     // The force (minor bug 253): a back on the side the run
                     // goes wide to, once the runner is `FORCE_WIDE` yards
                     // outside the ball on his side, takes the box fit and
@@ -10490,8 +10529,10 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let (wait, fill) = if sim.agents[i].misfit { (wait + 2.0, fill + 2.0) } else { (wait, fill) };
                     // The goal line is the last line: no back fits behind
                     // it, he meets the runner short of it (goal-line runs,
-                    // `goal_short`).
-                    let (wait, fill) = (wait.min(goal_short(s)), fill.min(goal_short(s)));
+                    // `goal_short`), and a man in the box short of the
+                    // sticks too.
+                    let short = if boxed { stop_short(s) } else { goal_short(s) };
+                    let (wait, fill) = (wait.min(short), fill.min(short));
                     let through = (cp.x - s.los) * sim.goal > wait - 0.02 * (pr - 50.0);
                     // Only a corner holds his outside leverage out wide; a
                     // safety comes down to fill the alley.
@@ -10526,19 +10567,18 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // nearly on him, from farther if he flies downhill (he
                     // went from four yards, and with backs at the real pace
                     // linebackers made 9.6 tackles for loss a season, real
-                    // 5.3; proposed, not confirmed). He fills to 2.6 yards
-                    // past the line, where the runner meets him after the
-                    // line has moved: filling to half a yard he met the back
-                    // at the line, so linebackers' stops gained 1.5 yards,
-                    // real 3.7 (minor bug 164), and at 2 yards his stops
-                    // came too short once he slipped more blocks (bug 305;
-                    // proposed, not confirmed).
+                    // 5.3; proposed, not confirmed). His keys give him his
+                    // own gap (`key_gaps`): he fills it at the line, or
+                    // waits behind it for the cutback, until he sees the
+                    // back leave it (`Sim::lane_at`, `Sim::read_lag`), and
+                    // then he goes with him.
                     // A run more than 3 yards wide of him and going away: he
                     // flows over the top at full speed to where it turns up,
                     // holding his depth, so his speed is his range (L2,
                     // bug 306). On third and fourth down short he fills and
                     // flows short of the sticks (`lb_fill`).
-                    let (fill, hold) = lb_fill(s);
+                    let fit = sim.agents[i].fit;
+                    let (fill, hold) = lb_fill(s, fit);
                     // A misfit fills the wrong gap and sits in it until the
                     // runner is through the line (`misfit_gap`).
                     if sim.agents[i].misfit {
@@ -10549,11 +10589,12 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     let cv = sim.agents[c].vel;
                     let wide = (cp.y - me.y).abs() > 3.0;
                     if wide && cv.y * (cp.y - me.y).signum() > 1.5 {
-                        sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold.min(2.0)));
+                        sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold));
                         return;
                     }
-                    let aim = v2(s.los + sim.goal * fill, me.y + clamp(cp.y - me.y, -2.5, 2.5));
-                    sim.go_to(i, aim, 1.0);
+                    let keyed = matches!(fit, FIT_GAP | FIT_CUTBACK) && sim.t < sim.lane_at + sim.read_lag(i);
+                    let y = if keyed { sim.agents[i].gap_y } else { me.y + clamp(cp.y - me.y, -2.5, 2.5) };
+                    sim.go_to(i, v2(s.los + sim.goal * fill, y), 1.0);
                 } else if sim.agents[i].label == "LB" && (s.los - cp.x) * sim.goal > 0.0 {
                     // A misfit stays in the gap he took, even with the runner
                     // near him (he isn't where the runner goes).
@@ -10563,10 +10604,11 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                         return;
                     }
                     // Nearly on him with the runner still behind the line:
-                    // he takes his angle but holds 2.1 yards past the line
+                    // he takes his angle but holds half a yard past the line
                     // and lets the runner come (he chased him into the
-                    // backfield; minor bug 164; 1.5 before bug 305).
-                    sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * lb_fill(s).1));
+                    // backfield; minor bug 164).
+                    let (_, hold) = lb_fill(s, sim.agents[i].fit);
+                    sim.pursue_cap(i, c, 1.0, Some(s.los + sim.goal * hold));
                 } else if back {
                     // A back near the line takes his angle to the runner but
                     // holds at the line and lets him come, as a linebacker
@@ -10621,9 +10663,8 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
 }
 
 /// How far past the line a linebacker fills to on a run, and how far past
-/// it he holds once he is nearly on the runner (yards). He fills to 2.6,
-/// where the runner meets him after the line has moved, and holds at 2.1
-/// (minor bug 164, bug 305). On third and fourth down he plays the sticks:
+/// it he holds once he is nearly on the runner (yards, by his fit:
+/// `LB_FILL`, `LB_HOLD`). On third and fourth down he plays the sticks:
 /// he fills and holds a quarter yard short of the line to gain when that is
 /// nearer, so the tackle he makes there is a stop (lane SF9, scheme-fit
 /// item 8). Filling to 2.6 on third and 1, he met the back past the line to
@@ -10632,12 +10673,23 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
 /// make 66.9% (to go 1: 69.9%, real 69.1%; to go 2: 58.7%, real 60.8%;
 /// proposed, not confirmed). Quarterbacks' sneaks barely move (88.8% to
 /// 88.2%, real 85.2%).
-fn lb_fill(s: &Snap) -> (f64, f64) {
+fn lb_fill(s: &Snap, fit: u8) -> (f64, f64) {
+    let (fill, hold) = match fit {
+        FIT_CUTBACK => (LB_CUTBACK, LB_HOLD),
+        FIT_FLOW => (LB_CUTBACK, LB_FLOW),
+        _ => (LB_FILL, LB_HOLD),
+    };
     // The goal line is a line to gain on every down (goal-line runs): on
     // first and second and goal he filled 2.6 yards past the line, in the
     // end zone, and the runner scored or fell forward past him.
-    let short = if s.down < 3 { goal_short(s) } else { goal_short(s).min(s.togo - LB_STICKS).max(0.0) };
-    (LB_FILL.min(short), LB_HOLD.min(short))
+    let short = stop_short(s);
+    (fill.min(short), hold.min(short))
+}
+/// How far past the line a run fit can meet the runner and still make a
+/// stop: short of the goal line on every down and of the line to gain on
+/// third and fourth.
+fn stop_short(s: &Snap) -> f64 {
+    if s.down < 3 { goal_short(s) } else { goal_short(s).min(s.togo - LB_STICKS).max(0.0) }
 }
 /// How far past the line a run fit can meet the runner and still stop him
 /// short of the goal line: the goal a quarter yard nearer (`LB_STICKS`), the
@@ -10653,6 +10705,69 @@ fn lb_fill(s: &Snap) -> (f64, f64) {
 fn goal_short(s: &Snap) -> f64 {
     (goal() - s.los - LB_STICKS).max(0.0)
 }
+/// The run fits a man takes (`Agent::fit`): a back's from depth, a
+/// linebacker's gap at the line, the cutback man's, and a linebacker's who
+/// goes with the ball (the option). A man keeps his to the end of the run.
+/// A back's used to be asked for tick by tick, only while he stood more than
+/// 5 yards past the line, so a safety rolled down (7 to 9 yards deep) lost
+/// it on his way to it and ran at the line at full speed as a man with no
+/// fit does, while the linebackers waited 2.6 yards back: safeties made 22%
+/// of the stops for no gain on an NFL world's clubs (real 12%) and
+/// linebackers 9% (26%), and 8 of the 10 leading tacklers were safeties
+/// (blocks and tackles, 2026-12-25).
+const FIT_BACK: u8 = 1;
+const FIT_GAP: u8 = 2;
+const FIT_CUTBACK: u8 = 3;
+const FIT_FLOW: u8 = 4;
+
+/// The gaps the linebackers fit on a designed run, handed out at the snap
+/// by where they stand across the field: what a linebacker's keys (the
+/// guards and the back's first steps) tell him is where the run is called.
+/// The three lanes a back can take (`sim.rs`, `carry`) are the three gaps
+/// to fill: the man farthest to the run's side has the bounce outside the
+/// called hole, the next man the hole, and the last man the cutback behind
+/// it, a step slower. Two linebackers have the hole and the cutback, one
+/// the hole.
+///
+/// The triple option and the midline have no called hole: the reads settle
+/// which of three men carries it. A linebacker plays the part he has there
+/// (`option::play_duty`), and without one, or once he has seen where the
+/// ball went, he waits where the cutback man does and goes with the ball.
+/// With gaps by the fullback's hole the dive gained 4.2 yards (3.3 without)
+/// and the pitch 11.0 (9.8), and the option offense 5.9 a carry (5.5; real
+/// academies 5.3).
+fn key_gaps(sim: &mut Sim, off_n: usize, hole: f64, dir: f64) {
+    let mut lbs: Vec<usize> = (off_n..sim.agents.len())
+        .filter(|&i| sim.agents[i].label == "LB" && matches!(sim.agents[i].job, Job::Man { .. } | Job::Zone { .. }))
+        .collect();
+    if sim.opt.is_some() {
+        for i in lbs {
+            sim.agents[i].fit = FIT_FLOW;
+        }
+        return;
+    }
+    lbs.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).total_cmp(&(sim.agents[a].pos.y * dir)));
+    let out = if hole >= sim.mood.snap_y { 1.0 } else { -1.0 };
+    let gaps = [
+        (hole + super::sim::BOUNCE_LANE * out, FIT_GAP),
+        (hole, FIT_GAP),
+        (hole - super::sim::BEND_LANE * out, FIT_CUTBACK),
+    ];
+    let gaps = match lbs.len() {
+        1 => &gaps[1..2],
+        2 => &gaps[1..],
+        _ => &gaps[..],
+    };
+    for (k, i) in lbs.into_iter().enumerate() {
+        let (gap, fit) = gaps[k.min(gaps.len() - 1)];
+        sim.agents[i].fit = fit;
+        // A man who misreads it finds his own wrong gap (`misfit_gap`).
+        if !sim.agents[i].misfit {
+            sim.agents[i].gap_y = gap;
+        }
+    }
+}
+
 /// Where a linebacker who misread his fit fills (realism audit item 3, the
 /// second level): half a yard past the line in the gap `MISFIT_GAP` past
 /// the runner on his first look at the run, or the false way on
@@ -10674,9 +10789,19 @@ fn misfit_gap(sim: &mut Sim, i: usize, s: &Snap, cp: V2) -> V2 {
 /// confirmed).
 const MISFIT_GAP: f64 = 2.5;
 
-/// A linebacker's fill and hold past the line (minor bug 164, bug 305).
-const LB_FILL: f64 = 2.6;
-const LB_HOLD: f64 = 2.1;
+/// A linebacker's fill and hold past the line, and where the cutback man
+/// waits (yards). He met the back at the line at half a yard and his stops
+/// gained 1.5 yards (real 3.7; minor bug 164), so every linebacker waited at
+/// 2.6 and 2.1 (bug 305), the depth the runner reaches once the line has
+/// moved, and seldom met anyone at the line. With a gap each (`key_gaps`)
+/// only the man at the hole or the bounce fills to the line and the cutback
+/// man keeps the 2.6 (blocks and tackles, 2026-12-25; proposed, not
+/// confirmed). `LB_FLOW` is the hold of a man who goes with the ball on the
+/// option.
+const LB_FILL: f64 = 1.0;
+const LB_HOLD: f64 = 0.5;
+const LB_CUTBACK: f64 = 2.6;
+const LB_FLOW: f64 = 2.0;
 /// How far short of the line to gain he plays on third and fourth down
 /// (lane SF9; proposed, not confirmed).
 const LB_STICKS: f64 = 0.25;
@@ -10730,7 +10855,11 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
         return None;
     }
     let lean = sim.lean(i, Tend::JumpRoutes);
-    if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean), 0.0, 0.9) {
+    // Told to expect a route, he goes for it more, and guesses right when it
+    // is the one he gets (`repeat`).
+    let told = sim.sooner[w];
+    let eager = JUMP_TOLD * told.abs();
+    if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean) * (1.0 + eager), 0.0, 0.9) {
         return None;
     }
     let antic = sim.agents[i].a(Attr::Anticipation);
@@ -10747,7 +10876,11 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
     let fooled_by = s.tac.double_moves > 0.0 || sim.fake.is_some() || is_rpo_half(p.concept);
     let peeks = if fooled_by { sim.craft_at(i, crate::craft::Craft::Peeks) } else { 0.0 };
     let antic = antic + stare + bait + peeks;
-    let p_right = clamp(0.35 + 0.012 * (antic - 60.0) + 0.006 * (pr - 60.0) - 0.25 * s.tac.double_moves, 0.1, 0.9);
+    let p_right = clamp(
+        0.35 + 0.012 * (antic - 60.0) + 0.006 * (pr - 60.0) - 0.25 * s.tac.double_moves + JUMP_RIGHT * told,
+        0.1,
+        0.9,
+    );
     let right = play_draw(sim, i, 2) < p_right;
     let id = sim.agents[i].id;
     if sim.notes.tend.jump.is_none() {
@@ -10774,6 +10907,93 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
         *settle = false;
     }
     Some(guess)
+}
+
+/// How much more often a man jumps a route he was told to expect, and how
+/// much more often he is right, a second sooner that he reads it
+/// (`repeat::sooner`; proposed, not confirmed).
+const JUMP_TOLD: f64 = 10.0;
+const JUMP_RIGHT: f64 = 2.0;
+
+/// Seconds sooner (below nothing, later) defender `d` reads receiver `r`'s
+/// route from the plays the staff told him to expect (`repeat`): a man who
+/// knows the game makes more of it, and is fooled by less.
+fn told(sim: &Sim, d: usize, r: usize) -> f64 {
+    let x = sim.sooner[r];
+    if x == 0.0 {
+        return 0.0;
+    }
+    let ts = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::PlayRecognition);
+    let knows = clamp((sim.agents[d].a(Attr::PlayRecognition) - ts) / 40.0, -0.6, 0.6);
+    x * if x > 0.0 { 1.0 + knows } else { 1.0 - knows }
+}
+
+/// Where a zone defender plays receiver `r`, and the way he takes him to be
+/// going, when he reads him `lead` seconds ahead (below nothing, behind)
+/// and was `told` his route: he reads the break that much sooner, and on
+/// the straight part he stays where he always plays it, as a man defender's
+/// mirror does. Told wrong, he goes on the old way that much longer.
+/// (Reading the straight part sooner too ran a deep man five yards deeper
+/// and opened the curl and the dig in front of him.)
+fn read_told(sim: &Sim, trail: &Trails, r: usize, lead: f64, told: f64) -> (V2, V2) {
+    let at = lead + told;
+    let (p, v) = if at < 0.0 && trail.ticks > 0 {
+        trail.at(trail.ticks - 1 - ((-at / DT).round() as usize).min(trail.ticks - 1), r)
+    } else {
+        let (p, dir) = route_ahead(sim, r, at.max(0.0));
+        (p, dir.scale(sim.agents[r].vel.len()))
+    };
+    (p - v.scale(told), v)
+}
+
+/// The plays the defense was told to expect (`repeat::watch`): how much
+/// sooner it reads each receiver's route, and the help that shades to where
+/// the play has hurt it. The deep man nearest the receiver who did it leans
+/// across to him (a bracket you ordered on him already does), and the
+/// underneath man nearest where he would break leans there.
+fn sit_on_play(sim: &mut Sim, s: &Snap, roles: &[Option<ORole>], off_n: usize) {
+    use super::repeat::{HELP_DEEP, HELP_NEAR, HELP_UNDER, sooner};
+    let (PlayKind::Pass(c) | PlayKind::Rpo(_, c)) = s.call.kind else { return };
+    if s.tac.watch.iter().all(|w| w.is_none()) {
+        return;
+    }
+    let f = s.call.formation;
+    let concept = pass_concept(c);
+    for i in 0..off_n {
+        if let Some(r) = roles[i] {
+            sim.sooner[i] = sooner(&s.tac.watch, &f, r, route_in(concept, &f, r));
+        }
+    }
+    for w in s.tac.watch.iter().flatten() {
+        let Some(b) = w.man.and_then(|p| (0..off_n).find(|&k| sim.agents[k].p == p)) else { continue };
+        let Some(role) = roles[b] else { continue };
+        let at = sim.agents[b].pos;
+        let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
+        let (pts, _) = route_in(&PASS_CONCEPTS[w.concept as usize], &f, role).points(at, s.los, out);
+        let Some(&brk) = pts.first() else { continue };
+        let near = |sim: &Sim, is_deep: bool, to: V2| {
+            (off_n..sim.agents.len())
+                .filter_map(|i| match sim.agents[i].job {
+                    Job::Zone { deep, spot, .. } if deep == is_deep => {
+                        Some((i, (spot.y - to.y).abs() + (spot.x - to.x).abs() * (!is_deep) as u8 as f64))
+                    }
+                    _ => None,
+                })
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+        };
+        if s.tac.bracket != w.man
+            && let Some((h, _)) = near(sim, true, at)
+            && let Job::Zone { spot, .. } = &mut sim.agents[h].job
+        {
+            spot.y += HELP_DEEP * w.sure * (at.y - spot.y);
+        }
+        if let Some((h, d)) = near(sim, false, brk)
+            && let Job::Zone { spot, .. } = &mut sim.agents[h].job
+        {
+            let pull = HELP_UNDER * w.sure * (-(d / HELP_NEAR).powi(2)).exp();
+            *spot = *spot + (brk - *spot).scale(pull);
+        }
+    }
 }
 
 /// A route jumper who guessed wrong keeps going for the break he guessed
@@ -10803,7 +11023,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // As it goes he sits on the break sooner.
             let open = clamp((end_line() - sim.agents[target].pos.x - 1.0) / END_LINE_ROOM, 0.0, 1.0);
             let shut = 1.0 - open;
-            let lag = lag - END_LINE_SIT * shut;
+            let lag = lag - END_LINE_SIT * shut - told(sim, i, target);
             // He mirrors where he last saw his man going (topic 2): when the
             // receiver breaks, he is late by his reaction time.
             let now = sim.agents[target].vel.len();
@@ -10910,7 +11130,10 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 // far ahead, or a beat behind him, where the man was and the
                 // way he was going then, not his break since.
                 let lead_r = if deep { lead - zone_stem(sim, i, r) } else { 0.0 };
-                let (ap, av) = if lead_r < 0.0 && trail.ticks > 0 {
+                let told = if deep { told(sim, i, r) } else { 0.0 };
+                let (ap, av) = if told != 0.0 {
+                    read_told(sim, trail, r, lead_r, told)
+                } else if lead_r < 0.0 && trail.ticks > 0 {
                     let k = ((-lead_r / DT).round() as usize).min(trail.ticks - 1);
                     trail.at(trail.ticks - 1 - k, r)
                 } else if lead_r != 0.0 {
@@ -11052,7 +11275,14 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
-                let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };
+                let told = told(sim, i, r);
+                let (rp, rv) = if told != 0.0 {
+                    read_told(sim, trail, r, -lag, told)
+                } else if n > 0 {
+                    trail.at(n - 1 - k, r)
+                } else {
+                    (sim.agents[r].pos, sim.agents[r].vel)
+                };
                 let under = rp + (q - rp).norm().scale(1.3);
                 let lim = width / 2.0 + 3.0;
                 let floor = if rp.x > s.los + 3.5 { s.los } else { (spot.x - 3.0).max(s.los + 2.0) };
