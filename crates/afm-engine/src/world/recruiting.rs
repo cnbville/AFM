@@ -839,6 +839,31 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                     p.note(format!("At {age} he chose to come back for his extra COVID year."));
                     continue;
                 }
+                // The fifth season (five-in-five, `extra_year`): he says
+                // whether he plays it once his team's season is over, from
+                // New Year's Day, before the window opens for him.
+                let stops = !senior
+                    && p.cal.declare_plan != Some(true)
+                    && super::extra_year::has_choice(p, division, year)
+                    && (phase == Declare::Deadline || date.year() == draft_year && !playing.contains(&c))
+                    && key_uniform(seed ^ 0xF1_F7, p.player.id as u64) >= super::extra_year::chance(p);
+                if stops {
+                    let id = p.player.id;
+                    if p.last_role == Some(PlayingTime::Starter) || fo::program(w) == Some(c) {
+                        events.push((
+                            c,
+                            format!("{} of {} won't play his fifth season.", p.name, w.programs[c].real_name),
+                            Loudness::Small,
+                            id,
+                            p.name.clone(),
+                        ));
+                    }
+                    let p = &mut w.people[i];
+                    p.stage = Stage::Declared;
+                    let age = p.row_age();
+                    p.note(format!("At {age} he passed on his fifth season, and his college career ended."));
+                    continue;
+                }
                 if senior || declines {
                     if phase == Declare::Deadline {
                         let p = &mut w.people[i];
@@ -2884,6 +2909,9 @@ struct RosterRead {
     draft_settled: bool,
     /// The winter transfer window is still to come.
     window_ahead: bool,
+    /// The men with a fifth season to take or leave have still to choose
+    /// (`extra_year`): from New Year's Day on those still here play on.
+    choice_ahead: bool,
 }
 
 /// The season before a class's fall, as a roster read counts it.
@@ -2921,7 +2949,13 @@ impl RosterRead {
         // FBS leavers a roster where 28 entered, so the rest of the class
         // waited for February (minor bug 384's lane).
         let portal_era = era_factor(label, w.changes.rules(label).transfer);
-        RosterRead { portal_era, played: Played::Settled, draft_settled: true, window_ahead: false }
+        RosterRead {
+            portal_era,
+            played: Played::Settled,
+            draft_settled: true,
+            window_ahead: false,
+            choice_ahead: false,
+        }
     }
 
     /// The read on today's date (your desk's class plan, minor bug 424):
@@ -2958,6 +2992,7 @@ impl RosterRead {
             read.draft_settled = w.today > d.declare_deadline;
             read.window_ahead = w.today < d.portal_open;
         }
+        read.choice_ahead = w.today < Date::ymd(sign_year, 1, 1);
         read
     }
 
@@ -3167,6 +3202,12 @@ fn gone(
         free(sign_year + 1).then_some(read.portal_era),
         Word { told: false, ..word },
     );
+    // The fifth season he can take or leave (`extra_year`).
+    let plays_on = |fall: i32| {
+        if super::extra_year::has_choice(p, d, fall - 1) { super::extra_year::expected(word.role) } else { 1.0 }
+    };
+    let next = if read.choice_ahead { 1.0 - (1.0 - next) * plays_on(sign_year) } else { next };
+    let after = 1.0 - (1.0 - after) * plays_on(sign_year + 1);
     let (next, after) = if academy {
         // The fall camps from today's to the class's fall, then the next.
         let first = if read.played == Played::Ahead { sign_year - 1 } else { sign_year };
@@ -10069,7 +10110,15 @@ pub(crate) struct PortalMarket {
     /// before it reads none until its window closes.
     #[serde(default)]
     lifts: super::nil_bid::Lifts,
-    floors: [[f64; POSITION_COUNT]; DIVISION_COUNT],
+    /// What a staff asks of a transfer at each kind of school and spot
+    /// (`DepthBars`); an older save reads none until its rooms are read again.
+    #[serde(default)]
+    bars: DepthBars,
+    /// The least worth the staffs of each Division I level call a man for,
+    /// by who is in the portal and the places left (`market_cuts`); an older
+    /// save reads none until its next portal day.
+    #[serde(default)]
+    cuts: [Option<f64>; 3],
     open: Vec<[usize; POSITION_COUNT]>,
     backups_best: Vec<[f64; POSITION_COUNT]>,
     depth: Vec<Vec<Vec<f64>>>,
@@ -11016,15 +11065,11 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
     }
     let mut medians = [[99.0; POSITION_COUNT]; DIVISION_COUNT];
-    // The weakest quarter of a level's starters: a program at the bottom of
-    // a level still takes an entrant who would play for it.
-    let mut floors = [[99.0; POSITION_COUNT]; DIVISION_COUNT];
     for (d, list) in starters.iter_mut().enumerate() {
         for (k, v) in list.iter_mut().enumerate() {
             v.sort_by(|a, b| a.total_cmp(b));
             if !v.is_empty() {
                 medians[d][k] = v[v.len() / 2];
-                floors[d][k] = v[v.len() / 4];
             }
         }
     }
@@ -11506,14 +11551,15 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     w.calendar.post(Event::new(today, CalLevel::College, Kind::Window, loud, text).rule("NCAA: transfer window"));
     // The market every entrant shops in.
     let pn = w.programs.len();
-    let MarketRooms { open, backups_best, depth, view, nil_pool, unproven } = market_rooms(w, &leaving);
+    let MarketRooms { open, backups_best, depth, view, nil_pool, unproven, bars } = market_rooms(w, &leaving);
     let mut market = PortalMarket {
         label,
         season: label + 1,
         serious,
         medians,
         lifts: bid_lifts(w),
-        floors,
+        bars,
+        cuts: [None; 3],
         open,
         backups_best,
         depth,
@@ -11540,6 +11586,11 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     w.portal_market = Some(market);
     let asked: std::collections::HashSet<usize> = ask.iter().map(|x| x.0).collect();
     w.portal_pending.extend(entrants.iter().map(|e| e.0).filter(|i| !asked.contains(i)));
+    let counted = counted_rosters(w, label + 1);
+    let cuts = w.portal_market.as_ref().map(|m| market_cuts(w, m, &counted));
+    if let (Some(m), Some(cuts)) = (w.portal_market.as_mut(), cuts) {
+        m.cuts = cuts;
+    }
     ask_first(w, ask);
 }
 
@@ -11553,6 +11604,119 @@ struct MarketRooms {
     view: RosterView,
     nil_pool: Vec<f64>,
     unproven: super::nil_bid::Unproven,
+    bars: DepthBars,
+}
+
+/// The kinds of school a transfer's play is measured at: the divisions, and
+/// FBS's power conferences apart from the rest of it.
+const TRANSFER_LEVELS: usize = DIVISION_COUNT + 1;
+
+fn transfer_level(prog: &Program, year: i32) -> usize {
+    if prog.division == Division::FBS && prog.power_conference(year) { DIVISION_COUNT } else { prog.division as usize }
+}
+
+/// What a staff asks of a transfer: to be as good as the depth schools like
+/// it have at his spot, its backups and rotation men. Most transfers come as
+/// depth. Until 2026-12-24 the bar was the weakest quarter of a division's
+/// starters, one bar for all of FBS, for everyone: a Power 4 school's own
+/// backups fell under it, five FCS entrants in six had no staff in
+/// Division I after them, and Power 4 schools called next to no young man.
+/// A man with one season left has to beat the typical man there today; one
+/// with more has time to, so he has to belong with the lower half. Sizes
+/// proposed, not confirmed.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+struct DepthBars {
+    /// By level and spot: the lower quarter and the middle of the depth.
+    by: Vec<[[f32; 2]; POSITION_COUNT]>,
+    /// What a season adds to a Division I man's play, by the last two each
+    /// of them showed.
+    climb: f64,
+}
+
+impl DepthBars {
+    /// From each level's depth by play. Where a level has nobody at a spot
+    /// there is no depth to compare him with, and no staff calls him on it.
+    fn new(mut depth: Vec<[Vec<f64>; POSITION_COUNT]>, climb: f64) -> DepthBars {
+        let at = |v: &[f64], q: usize| v.get(v.len() * q / 4).map_or(99.0, |&x| x as f32);
+        let by = depth
+            .iter_mut()
+            .map(|spots| {
+                std::array::from_fn(|k| {
+                    let v = &mut spots[k];
+                    v.sort_by(|a, b| a.total_cmp(b));
+                    [at(v, 1), at(v, 2)]
+                })
+            })
+            .collect();
+        DepthBars { by, climb }
+    }
+
+    /// The least play a school of `level` takes at spot `k` from a man with
+    /// `left` seasons to play.
+    fn at(&self, level: usize, k: usize, left: u32) -> f64 {
+        self.by.get(level).map_or(f64::NEG_INFINITY, |b| b[k][(left < 2) as usize] as f64)
+    }
+
+    /// What a man is worth to a school of `level` at spot `k`, over the
+    /// typical depth there: his play and what he adds on average over the
+    /// `left` seasons he would be there, as a staff grades a recruit
+    /// (`jan_worth`).
+    fn worth(&self, level: usize, k: usize, play: f64, left: u32) -> f64 {
+        let typical = self.by.get(level).map_or(0.0, |b| b[k][1] as f64);
+        play + self.climb * 0.5 * left.saturating_sub(1) as f64 - typical
+    }
+}
+
+/// Division I's levels, the best first: the power conferences, the rest of
+/// FBS and FCS, whose staffs work the whole country's portal (`in_reach`).
+const NATIONAL: [usize; 3] = [DIVISION_COUNT, Division::FBS as usize, Division::FCS as usize];
+
+/// How many men the staffs of a level call for each place there and above it:
+/// some of the men they call go elsewhere. Proposed, not confirmed.
+const CALLS_A_PLACE: f64 = 1.3;
+
+/// How good a man the staffs of each Division I level hold out for today: a
+/// staff knows who is in the portal and how many places schools like it and
+/// better ones have left, and doesn't spend one on a man while better men
+/// are there for it. Until 2026-12-24 no staff compared entrants: whoever
+/// cleared its bar and decided first took the place, and Division II's
+/// standouts, whose raw play put them first in line, took five to six places
+/// at every FBS school (real one or two) while Power 4 backups found none.
+/// None where the places outnumber the men.
+fn market_cuts(w: &World, mk: &PortalMarket, counted: &[usize]) -> [Option<f64>; 3] {
+    let mut places = [0usize; 3];
+    for (j, prog) in w.programs.iter().enumerate() {
+        let level = transfer_level(prog, w.year);
+        let Some(l) = NATIONAL.iter().position(|&x| x == level) else { continue };
+        if prog.plays(mk.season) && super::ncaa::takes_transfers(prog) {
+            places[l] += super::ncaa::roster_limits(prog, mk.season).0.saturating_sub(counted[j]);
+        }
+    }
+    let men: Vec<(usize, f64, u32)> = w
+        .portal_pending
+        .par_iter()
+        .filter_map(|&i| {
+            let p = &w.people[i];
+            let from = w.programs[p.college?].division;
+            let play = super::nil_bid::market_read(w, p, &mk.unproven) - competition_discount(from);
+            Some((p.player.position.index(), play, portal_left(w, mk, i)))
+        })
+        .collect();
+    cut_by_level(&mk.bars, places, &men)
+}
+
+/// The cuts for these `men` (spot, play less his old level's discount, seasons
+/// left) and the places each level has left.
+fn cut_by_level(bars: &DepthBars, places: [usize; 3], men: &[(usize, f64, u32)]) -> [Option<f64>; 3] {
+    let mut called = 0.0;
+    std::array::from_fn(|l| {
+        called += places[l] as f64 * CALLS_A_PLACE;
+        let level = NATIONAL[l];
+        let here = competition_discount(if l == 2 { Division::FCS } else { Division::FBS });
+        let mut worth: Vec<f64> = men.iter().map(|&(k, play, left)| bars.worth(level, k, play + here, left)).collect();
+        worth.sort_by(|a, b| b.total_cmp(a));
+        worth.get(called as usize).copied()
+    })
 }
 
 fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> MarketRooms {
@@ -11564,7 +11728,11 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
     let mut open = vec![[0usize; POSITION_COUNT]; pn];
     let mut backups_best = vec![[f64::NEG_INFINITY; POSITION_COUNT]; pn];
     let mut depth: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); POSITION_COUNT]; pn];
+    let mut level: Vec<[Vec<f64>; POSITION_COUNT]> = vec![Default::default(); TRANSFER_LEVELS];
+    // What a season adds, over the Division I men with two to compare.
+    let mut climb = (0.0, 0usize);
     for (j, prog) in w.programs.iter().enumerate() {
+        let tier = transfer_level(prog, w.year);
         let mut returning = [0usize; POSITION_COUNT];
         for &i in prog.roster.iter().filter(|i| !leaving.contains(i)) {
             let p = &w.people[i];
@@ -11574,6 +11742,16 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
                 returning[k] += 1;
             } else {
                 backups_best[j][k] = backups_best[j][k].max(perf_of(p));
+            }
+            if matches!(p.last_role, Some(PlayingTime::Backup | PlayingTime::Rotation)) {
+                level[tier][k].push(perf_of(p));
+            }
+            if matches!(prog.division, Division::FBS | Division::FCS) {
+                let mut shown =
+                    p.player.history.iter().rev().filter(|h| h.level.is_college()).filter_map(|h| h.performance.get());
+                if let (Some(now), Some(then)) = (shown.next(), shown.next()) {
+                    climb = (climb.0 + now - then, climb.1 + 1);
+                }
             }
         }
         for pos in Position::ALL {
@@ -11589,7 +11767,15 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
     view.read_public(w, leaving, super::eligibility::next_season(w));
     let nil_medians = nil_medians(w);
     let nil_pool: Vec<f64> = (0..pn).map(|j| nil_pool(w, j, leaving, &nil_medians)).collect();
-    MarketRooms { open, backups_best, depth, view, nil_pool, unproven }
+    MarketRooms {
+        open,
+        backups_best,
+        depth,
+        view,
+        nil_pool,
+        unproven,
+        bars: DepthBars::new(level, climb.0 / climb.1.max(1) as f64),
+    }
 }
 
 /// The portal market read again from today's rosters (minor bug 337):
@@ -11612,6 +11798,7 @@ pub(crate) fn refresh_market(w: &mut World) {
         m.view = rooms.view;
         m.nil_pool = rooms.nil_pool;
         m.unproven = rooms.unproven;
+        m.bars = rooms.bars;
         m.keep_filled();
     }
 }
@@ -11631,11 +11818,19 @@ pub(crate) fn signing_room(w: &World, i: usize, j: usize) -> f64 {
 /// have no public read: they are read once as the file loads.
 pub(crate) fn market_after_load(w: &mut World) {
     let Some(mk) = w.portal_market.as_ref() else { return };
+    let leaving: std::collections::HashSet<usize> =
+        w.people.iter().enumerate().filter(|(_, p)| p.cal.portal.is_some()).map(|(i, _)| i).collect();
+    // From before 2026-12-24: the bar a transfer has to clear.
+    if mk.bars.by.is_empty() {
+        let bars = market_rooms(w, &leaving).bars;
+        if let Some(m) = w.portal_market.as_mut() {
+            m.bars = bars;
+        }
+    }
+    let Some(mk) = w.portal_market.as_ref() else { return };
     if mk.view.public.len() == w.programs.len() {
         return;
     }
-    let leaving: std::collections::HashSet<usize> =
-        w.people.iter().enumerate().filter(|(_, p)| p.cal.portal.is_some()).map(|(i, _)| i).collect();
     let mut view = mk.view.clone();
     view.read_public(w, &leaving, super::eligibility::next_season(w));
     if let Some(m) = w.portal_market.as_mut() {
@@ -11739,9 +11934,9 @@ fn suitors(
     let pos = p0.player.position;
     let k = pos.index();
     let perf = super::nil_bid::market_read(w, p0, &mk.unproven);
-    let (medians, floors) = (mk.medians, mk.floors);
+    let medians = mk.medians;
     let median = |d: Division| medians[d as usize][k];
-    let floor = |d: Division| floors[d as usize][k];
+    let left = portal_left(w, mk, i);
     let slots = |j: usize| w.programs[j].installed.places(pos).starters;
     let (counted, today_adds, bonds, pwant, norms, season) = (s.counted, s.adds, s.bonds, s.pwant, s.norms, s.season);
     // Sandbox mode (test switches): your offers land past your roster
@@ -11789,7 +11984,8 @@ fn suitors(
                         Why::Cut => d as usize >= from as usize,
                         Why::MoveUp => (d as usize) < from as usize,
                         Why::ProgramDropped => true,
-                        _ => d as usize >= from as usize || d == Division::FBS,
+                        // Anyone else plays where his play is good enough.
+                        _ => true,
                     };
                 if !allowed {
                     return None;
@@ -11899,23 +12095,29 @@ fn suitors(
                     Why::Cut => d as usize >= from as usize,
                     Why::MoveUp => (d as usize) < from as usize,
                     Why::ProgramDropped => true,
-                    _ => d as usize >= from as usize || d == Division::FBS,
+                    // Anyone else plays where his play is good enough.
+                    _ => true,
                 };
-            // The bar is the weakest quarter of the level's starters, not
-            // the middle (part B 10: real FBS entrants land at FBS about
-            // half the time, mostly as depth at a program a notch down;
-            // the median bar sent four in five down a level). Your staff's
-            // board has its own bar, from its reads.
+            // As good as the depth of schools like it (`DepthBars`). Your
+            // staff's board has its own bar, from its reads.
+            // Division I's staffs hold out for the best the portal has for
+            // their places (`market_cuts`).
+            let level = transfer_level(&wr.programs[j], wr.year);
             let floored = board.is_none()
                 && bond == 0.0
-                && perf + 2.0 < floor(d) - if d as usize > from as usize { 3.0 } else { 0.0 };
+                && (perf < mk.bars.at(level, k, left)
+                    || NATIONAL
+                        .iter()
+                        .position(|&x| x == level)
+                        .and_then(|l| mk.cuts[l])
+                        .is_some_and(|cut| mk.bars.worth(level, k, perf, left) < cut));
             if !allowed || floored {
                 return None;
             }
             let p = &wr.people[i];
             // Nobody signs a man who would sit out the last season he has
             // (the college sports law, `sports_act::sits`).
-            if super::sports_act::sits(wr, p, d) && portal_left(wr, mk, i) < 2 {
+            if super::sports_act::sits(wr, p, d) && left < 2 {
                 return None;
             }
             let role = role_at(ahead, slots(j));
@@ -12538,11 +12740,13 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
     let pwant = fo::college::portal_wants(w);
     // Those who told you yes sign first: the places they were promised
     // are theirs before anyone else's decision takes one. Then the best
-    // first, by his season as the market reads it.
+    // first, by his season as the market reads it at the FBS (a small
+    // college man's less its discount, as every staff reads him).
     let read: std::collections::HashMap<usize, f64> =
         due.iter().map(|&i| (i, super::nil_bid::market_read(w, &w.people[i], &market.unproven))).collect();
     let yes = |i: usize| yours_in(pwant.as_ref(), w.people[i].player.id).1.is_some();
-    due.sort_by(|&a, &b| yes(b).cmp(&yes(a)).then(read[&b].total_cmp(&read[&a])).then(a.cmp(&b)));
+    let seen = |i: usize| read[&i] - w.people[i].college.map_or(0.0, |c| competition_discount(w.programs[c].division));
+    due.sort_by(|&a, &b| yes(b).cmp(&yes(a)).then(seen(b).total_cmp(&seen(a))).then(a.cmp(&b)));
     let pn = w.programs.len();
     let season = market.season;
     let one_time = w.changes.rules(season).one_time_transfer;
@@ -12551,6 +12755,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
     // rosters already, so only the day's own add to it (the market's `adds`
     // keeps the whole cycle's, for its cap of ten).
     let mut counted = counted_rosters(w, season);
+    market.cuts = market_cuts(w, &market, &counted);
     let mut held = super::portal_room::Held::of(w, season);
     let mut today_adds = vec![0usize; pn];
     let seed = w.options.seed as u64 ^ ((market.label as u64) << 24) ^ 0xFA11;
@@ -15540,6 +15745,37 @@ mod tests {
             1.0,
             "his fifth season is to come"
         );
+    }
+
+    /// Division I's staffs call the best men their places can take: with
+    /// more men in the portal than places the cut keeps the weak ones out,
+    /// and a small college man's play counts less than an FBS man's.
+    #[test]
+    fn staffs_call_the_best_men_the_portal_has_for_their_places() {
+        let depth = |x: f64| std::array::from_fn(|_| vec![x - 5.0, x - 2.0, x, x + 2.0, x + 5.0]);
+        let mut levels: Vec<[Vec<f64>; POSITION_COUNT]> = vec![Default::default(); TRANSFER_LEVELS];
+        levels[Division::FBS as usize] = depth(50.0);
+        levels[Division::FCS as usize] = depth(44.0);
+        levels[DIVISION_COUNT] = depth(54.0);
+        let bars = DepthBars::new(levels, 3.0);
+        let fbs = Division::FBS as usize;
+        assert!(bars.at(fbs, 0, 2) < bars.at(fbs, 0, 1), "a man for one season must be as good as the middle");
+        assert!(bars.at(DIVISION_COUNT, 0, 2) > bars.at(fbs, 0, 2), "a power conference asks more");
+        assert!(bars.worth(fbs, 0, 50.0, 3) > bars.worth(fbs, 0, 50.0, 1), "seasons left are worth something");
+
+        // Forty Division II men who played better on paper than thirty FBS
+        // men did: read against the FBS they are no better.
+        let d2 = 51.0 - competition_discount(Division::D2);
+        let men: Vec<(usize, f64, u32)> = (0..70).map(|n| if n < 30 { (0, 49.0, 2) } else { (0, d2, 2) }).collect();
+        assert_eq!(cut_by_level(&bars, [100, 100, 100], &men), [None; 3], "more places than men: no cut");
+        let [p4, rest, fcs] = cut_by_level(&bars, [5, 10, 40], &men);
+        assert_eq!(rest, Some(bars.worth(fbs, 0, 49.0, 2)), "15 places call 19 men, all of them FBS men");
+        assert_eq!(p4, Some(bars.worth(DIVISION_COUNT, 0, 49.0, 2)));
+        // 55 places call 71 men: everyone.
+        assert_eq!(fcs, None);
+        assert!(bars.worth(fbs, 0, d2, 2) < rest.unwrap(), "no FBS staff calls the Division II men");
+        let more = cut_by_level(&bars, [5, 30, 40], &men);
+        assert_eq!(more[1], Some(bars.worth(fbs, 0, d2, 2)), "35 places call 45 men, the small college men too");
     }
 
     /// The January room (Cain 2026-12-10): before the winter window a class
