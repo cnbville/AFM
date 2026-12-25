@@ -139,11 +139,60 @@ fn the_draft_room_and_the_outlook() {
     // The same room gives the same mock.
     assert_eq!(ok(&mut g, "dr_room", json!({}))["dr"], r["dr"]);
     let first = r["staff_pick"]["id"].as_u64().unwrap();
+    // Your pools and your open jobs (NFL Ground lane NF2) that evening: the
+    // man your staff would take and two others in a pool, which changes
+    // nothing on the board.
+    let read = |g: &mut Game, cmd: &str, args: Value| {
+        let v = ok(g, cmd, args);
+        nothing_hidden(cmd, &v, "");
+        v
+    };
+    let others: Vec<u64> = r["dr"]["cards"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["gone"].is_null() && c["id"].as_u64() != Some(first))
+        .take(2)
+        .map(|c| c["id"].as_u64().unwrap())
+        .collect();
+    let men = [others[0], first, others[1]];
+    let pool = ok(&mut g, "pool_make", json!({ "name": "Thursday", "ids": men }))["pool"].clone();
+    ok(&mut g, "pool_move", json!({ "pool": pool, "id": others[1], "to": 1 }));
+    assert_eq!(room(&mut g)["dr"], r["dr"], "a pool never moves the board or the staff's pick");
+    let v = read(&mut g, "pool", json!({ "pool": pool }));
+    let order: Vec<u64> = v["rows"].as_array().unwrap().iter().map(|m| m["id"].as_u64().unwrap()).collect();
+    assert_eq!(order, [others[1], others[0], first]);
+    assert!(v["rows"].as_array().unwrap().iter().all(|m| m["board"]["rank"].as_u64().is_some()), "{}", v["rows"]);
+    read(&mut g, "pool_for", json!({ "id": first }));
+    let jobs = read(&mut g, "team_jobs", json!({}));
+    let open = jobs["open"].as_u64().unwrap();
+    println!("open jobs on draft night: {open}");
+    for j in jobs["jobs"].as_array().unwrap().iter().filter(|j| j["open"] == json!(true)) {
+        println!("  {} {} asks {}: {}", j["key"], j["words"], j["asks"], j["why"]);
+    }
+    let need = |r: &Value, pos: &Value| {
+        let needs = r["dr"]["needs"].as_array().unwrap();
+        needs.iter().find(|n| n["pos"] == *pos).map_or(0.0, |n| n["v"].as_f64().unwrap())
+    };
+    let before = r;
     ok(&mut g, "draft_pick", json!({ "confirmed": true, "id": first }));
     // Between picks: chances below 100 for some, the mock strip filled.
     let r = room(&mut g);
     let mine = r["dr"]["cards"].as_array().unwrap().iter().find(|c| c["id"].as_u64() == Some(first)).cloned();
-    assert!(mine.is_some_and(|c| c["gone"]["team"]["mine"] == json!(true)), "your pick stays on the board, struck");
+    assert!(
+        mine.as_ref().is_some_and(|c| c["gone"]["team"]["mine"] == json!(true)),
+        "your pick stays on the board, struck"
+    );
+    // He is the plan for one job, and his position no longer asks for him.
+    let pos = &mine.unwrap()["pos"];
+    let plan_for = |jobs: &Value, id: u64| -> Vec<Value> {
+        let jobs = jobs["jobs"].as_array().unwrap();
+        jobs.iter().filter(|j| j["drafted"]["id"].as_u64() == Some(id)).cloned().collect()
+    };
+    let his = plan_for(&read(&mut g, "team_jobs", json!({})), first);
+    assert_eq!(his.len(), 1, "{his:?}");
+    assert_eq!((&his[0]["pos"], &his[0]["open"]), (pos, &json!(false)));
+    assert!(need(&r, pos) <= need(&before, pos), "{} then {}", before["dr"]["needs"], r["dr"]["needs"]);
     if r["dr"]["target"].as_u64().is_some_and(|t| t > r["next"].as_u64().unwrap()) {
         assert!(!r["dr"]["strip"].as_array().unwrap().is_empty(), "{}", r["dr"]);
         let some_below =
@@ -165,7 +214,20 @@ fn the_draft_room_and_the_outlook() {
         guard += 1;
     }
     assert!(r["rush"].as_bool().unwrap(), "every pick is in");
+    // Your men have joined the roster by now and are still each the plan
+    // for one job at most.
+    let jobs = read(&mut g, "team_jobs", json!({}));
+    assert_eq!(plan_for(&jobs, first).len(), 1);
+    let plans: Vec<u64> = jobs["jobs"].as_array().unwrap().iter().filter_map(|j| j["drafted"]["id"].as_u64()).collect();
+    let one_each: std::collections::HashSet<&u64> = plans.iter().collect();
+    assert_eq!(one_each.len(), plans.len(), "{plans:?}");
     ok(&mut g, "draft_rush", json!({ "confirmed": true }));
+    // The draft is over: he is on your list of men who are gone, as yours,
+    // and the jobs read the new depth chart.
+    let v = read(&mut g, "pool", json!({ "pool": pool }));
+    let gone = v["gone"].as_array().unwrap().iter().find(|m| m["id"].as_u64() == Some(first)).cloned();
+    assert!(gone.is_some_and(|m| m["drafted"]["mine"] == json!(true)), "{}", v["gone"]);
+    assert!(plan_for(&read(&mut g, "team_jobs", json!({})), first).is_empty());
 
     // A high school: its former players after the draft (a fresh career
     // on the world as it was: its last draft is the one before).

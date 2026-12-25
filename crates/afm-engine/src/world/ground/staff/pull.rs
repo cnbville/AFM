@@ -15,7 +15,8 @@
 //! flight costs what it costs: half its first day to the airport here, and
 //! the week's road money for the fare (`beats::propose`).
 //!
-//! Only your seat reads it, so a world with no career plays the same.
+//! `read` is your seat's; every AI staff reads the map by the same parts
+//! (`Everyone`, national recruiting NR15).
 //! Every size is the build's pick, proposed, not confirmed, unless it
 //! names a real source.
 
@@ -119,16 +120,18 @@ fn last_class(w: &World) -> i32 {
     crate::world::front_office::college::next_class(w) - 1
 }
 
-/// Every area's worth to your program (the plan's value before the
-/// board's need there).
-pub fn read(w: &World, prog: usize) -> Read {
-    let n = areas::table().len();
-    let p = &w.programs[prog];
-    let level = ai::class_of(p.division);
+/// The typical kid of the last four classes and how he reads each program.
+struct Typical {
+    /// Each program's level and name as he reads them (and as a 5-star does).
+    ln: Vec<[f64; 2]>,
+    /// His want to play close to home, and his pull to stay in his state as
+    /// that want carries it (recruit weights lane RW3).
+    close: f64,
+    stay: f64,
+}
+
+fn typical_kid(w: &World) -> Typical {
     let year = w.year;
-    // The typical kid's wants (his decider's) and his pull to stay in his
-    // state as his home want carries it (lane RW3), from the last four
-    // classes.
     let (mut sum, mut k) = ([0.0f64; 4], 0.0f64);
     for q in w.people.iter().filter(|q| q.class_of >= year - 3 && q.class_of <= year) {
         let x = &q.family.decider_wants;
@@ -141,9 +144,7 @@ pub fn read(w: &World, prog: usize) -> Read {
     // Without people, the draws' own means (`background`, `World::add_class`).
     let typical = |i: usize, or: f64| if k > 0.0 { sum[i] / k } else { or };
     let (prestige, development) = (typical(0, 0.2), typical(1, 0.2));
-    let (close, stay) = (typical(2, 0.16), typical(3, 0.14));
-    // Each program's level and name as that kid reads them (and a 5-star).
-    let ln: Vec<[f64; 2]> = w
+    let ln = w
         .programs
         .iter()
         .map(|q| {
@@ -151,6 +152,98 @@ pub fn read(w: &World, prog: usize) -> Read {
             [r(false), r(true)]
         })
         .collect();
+    Typical { ln, close: typical(2, 0.16), stay: typical(3, 0.14) }
+}
+
+/// How much home still pulls a kid of each star count.
+fn fades() -> [f64; 6] {
+    std::array::from_fn(|s| recruiting::home_fade(AWAY_OFFERS[s]))
+}
+
+/// The chance a kid takes a school that reads this much better to him than
+/// the one he'd usually sign with.
+fn chance(better: f64) -> f64 {
+    1.0 / (1.0 + (-better / SPREAD).exp())
+}
+
+/// What a trip leaves of its days once a flight's half day at the airport
+/// is off.
+fn airport(t: areas::Trip) -> f64 {
+    if t.flight() { 1.0 - 0.5 / TRIP_DAYS } else { 1.0 }
+}
+
+/// Every AI staff's read of the map at once (national recruiting NR15), by
+/// the same parts as your coordinator's: the talent of the last four
+/// classes at the staff's level, by stars, times the program's pull there
+/// (its level and name, the miles from the area's middle to its campus,
+/// home and its footprint), and a flight's time to the airport.
+pub(crate) struct Everyone {
+    ln: Vec<[f64; 2]>,
+    close: f64,
+    stay: f64,
+    fade: [f64; 6],
+    /// What the school a kid of each star count usually signs with is worth
+    /// to him, by talent class.
+    them: [[f64; 6]; 4],
+}
+
+impl Everyone {
+    pub(crate) fn read(w: &World) -> Everyone {
+        let Typical { ln, close, stay } = typical_kid(w);
+        let mut tier = [[(0.0f64, 0.0f64); 6]; 4];
+        for kid in kids(w) {
+            let s = (kid.stars as usize).min(5);
+            if let Some(q) = kid.signed.and_then(|j| w.programs.get(j)) {
+                let t = &mut tier[ai::class_of(q.division)][s];
+                t.0 += ln[q.id][usize::from(s == 5)];
+                t.1 += 1.0;
+            }
+        }
+        let mut all = [[(0.0f64, 0.0f64); 2]; 4];
+        for (j, q) in w.programs.iter().enumerate().filter(|x| x.1.plays(w.year)) {
+            for (five, a) in all[ai::class_of(q.division)].iter_mut().enumerate() {
+                a.0 += ln[j][five];
+                a.1 += 1.0;
+            }
+        }
+        let them = std::array::from_fn(|c| {
+            std::array::from_fn(|s| {
+                let (sum, n) = if tier[c][s].1 > 0.0 { tier[c][s] } else { all[c][usize::from(s == 5)] };
+                if n > 0.0 { sum / n } else { 0.0 }
+            })
+        });
+        Everyone { ln, close, stay, fade: fades(), them }
+    }
+
+    /// What a place's kids are worth to a program: `stars` its recruits of
+    /// the last four classes by stars, `at` where it is.
+    pub(crate) fn worth(&self, w: &World, prog: usize, stars: &[f64; 6], state: usize, at: (f64, f64)) -> f64 {
+        let p = &w.programs[prog];
+        let class = ai::class_of(p.division);
+        let miles = recruiting::campus_miles(at, p);
+        let home = if state == p.state { 1.0 } else { 0.0 };
+        let near = self.close * (recruiting::closeness(miles) - recruiting::closeness(TYPICAL_MILES))
+            + self.stay * (home - IN_STATE);
+        let foot = FOOT_PULL * p.footprint[state.min(50)];
+        let sum: f64 = (0..6)
+            .filter(|&s| stars[s] > 0.0)
+            .map(|s| {
+                let name = self.ln[prog][usize::from(s == 5)] - self.them[class][s];
+                stars[s] * f64::from(ai::talent_weight(class, s as u8)) * chance(name + self.fade[s] * near + foot)
+            })
+            .sum();
+        sum * airport(areas::trip(at, areas::campus(w, prog)))
+    }
+}
+
+/// Every area's worth to your program (the plan's value before the
+/// board's need there).
+pub fn read(w: &World, prog: usize) -> Read {
+    let n = areas::table().len();
+    let p = &w.programs[prog];
+    let level = ai::class_of(p.division);
+    let year = w.year;
+    let Typical { ln, close, stay } = typical_kid(w);
     // Who signs each star count at your level, the talent at each
     // position, and the last class's signees by area.
     let mut tier = [(0.0f64, 0.0f64); 6];
@@ -195,7 +288,7 @@ pub fn read(w: &World, prog: usize) -> Read {
         let them = if tier[s].1 > 0.0 { tier[s].0 / tier[s].1 } else { typical_school[five] };
         ln[prog][five] - them
     });
-    let fade: [f64; 6] = std::array::from_fn(|s| recruiting::home_fade(AWAY_OFFERS[s]));
+    let fade = fades();
     // The positions your class needs, against their share of the talent.
     let need = crate::world::front_office::college::outlook(w, prog).need;
     let need_all: usize = need.iter().sum();
@@ -227,7 +320,7 @@ pub fn read(w: &World, prog: usize) -> Read {
     for kid in kids(w) {
         let Some(&(near, ties)) = parts.get(kid.hs) else { continue };
         let s = (kid.stars as usize).min(5);
-        let pull = 1.0 / (1.0 + (-(name[s] + fade[s] * near + ties) / SPREAD).exp());
+        let pull = chance(name[s] + fade[s] * near + ties);
         let weight = f64::from(ai::talent_weight(level, kid.stars)) * pos_w[kid.pos.min(POSITION_COUNT - 1)];
         let school = &w.high_schools[kid.hs];
         value[school.ground_area as usize] += weight * pull;
@@ -235,9 +328,7 @@ pub fn read(w: &World, prog: usize) -> Read {
             *power.entry(kid.hs).or_default() += weight * pull;
         }
     }
-    let trips: Vec<f64> = (0..n)
-        .map(|a| if areas::trip_to_area(w, prog, a as u16).flight() { 1.0 - 0.5 / TRIP_DAYS } else { 1.0 })
-        .collect();
+    let trips: Vec<f64> = (0..n).map(|a| airport(areas::trip_to_area(w, prog, a as u16))).collect();
     for (a, v) in value.iter_mut().enumerate() {
         *v *= SCALE * trips[a];
     }

@@ -85,7 +85,7 @@ screens.warroom = async () => {
       <button class="dr-sc-main" ${s.guess ? `data-act="drsel" data-id="${s.guess.id}"` : "disabled"} aria-label="Pick ${s.pick}">
         <span class="dr-sc-h"><b>${s.pick} · ${drShort(s.team)}</b></span>
         <span class="dr-sc-n">${s.on_clock ? '<span class="dr-tag">on the clock</span> · ' : ""}${s.needs.length ? "needs " + s.needs.map(esc).join(" · ") : "no clear need"}</span>
-        <span class="dr-sc-p">${s.guess ? `<b>${esc(s.guess.name.split(" ").slice(-1)[0])}</b><small>${esc(s.guess.pos)}</small><i>${s.guess.share}%</i>` : '<span class="dr-dim">–</span>'}</span>
+        <span class="dr-sc-p">${s.guess ? `<b>${esc(surname(s.guess.name))}</b><small>${esc(s.guess.pos)}</small><i>${s.guess.share}%</i>` : '<span class="dr-dim">–</span>'}</span>
       </button>
       ${w.on_clock || s.on_clock ? "" : `<button class="dr-price" data-act="sc-quote" data-slot="${s.slot}" title="Ask what moving up to ${s.pick} costs">Price</button>`}
     </div>`).join("");

@@ -378,11 +378,11 @@ fn draw(w: &mut World) {
             if p.family.older_brother_at.is_none() || p.class_of < year {
                 continue;
             }
-            let last = p.name.split_whitespace().last().unwrap_or("");
+            let last = crate::world::names::surname_of(&p.name);
             if let Some(&j) = live.iter().find(|&&j| {
                 j != i
                     && w.people[j].hs == p.hs
-                    && w.people[j].name.ends_with(last)
+                    && crate::world::names::surname_of(&w.people[j].name) == last
                     && w.people[j].class_of < p.class_of
             }) {
                 let (a, b) = (w.people[j].player.id, p.player.id);

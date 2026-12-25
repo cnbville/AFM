@@ -701,7 +701,7 @@ pub fn after_days(w: &mut World) {
 
 fn your_names(w: &World) -> (String, String, String) {
     let Some(c) = &w.career else { return ("Coach".into(), "Head coach".into(), String::new()) };
-    let last = c.you.name.split_whitespace().last().unwrap_or("").to_string();
+    let last = afm_engine::world::names::surname_of(&c.you.name).to_string();
     let title = afm_engine::world::front_office::market::your_title(w)
         .map_or_else(|| "head coach".into(), |t| afm_engine::text::lower(&t));
     (format!("Coach {last}"), format!("{}, {title}", c.you.name), c.you.name.clone())

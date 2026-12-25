@@ -851,7 +851,7 @@ fn named_play(w: &mut World, ctx: &GameCtx, s: &GameStats, who: &std::collection
     if let Some(sid) = second
         && let Some(&si) = who.get(&sid)
     {
-        let last2 = w.people[si].name.split_whitespace().last().unwrap_or("").to_string();
+        let last2 = crate::world::names::surname_of(&w.people[si].name).to_string();
         f = f.set("last2", last2);
     }
     let month = crate::calendar::month_name(w.today.month());
@@ -1214,7 +1214,7 @@ fn units(w: &mut World, level: Level) {
         }
         let mut f = team_fill(w, t, Fill::new());
         if let Some(c) = head_coach_name(w, t) {
-            f = f.set("coach_last", c.split_whitespace().last().unwrap_or("").to_string());
+            f = f.set("coach_last", crate::world::names::surname_of(&c).to_string());
         }
         let Some(name) = make_name(w, &format!("nick.unit.{unit}"), &f) else { continue };
         w.stories.units.push(UnitName {
@@ -1298,7 +1298,7 @@ fn coaches(w: &mut World, level: Level) {
             if you { w.career.as_ref().map(|x| x.you.name.clone()) } else { w.coaches.get(c).map(|x| x.name.clone()) };
         let Some(full) = name else { continue };
         let first = full.split_whitespace().next().unwrap_or("").to_string();
-        let last = full.split_whitespace().last().unwrap_or("").to_string();
+        let last = crate::world::names::surname_of(&full).to_string();
         let f = team_fill(w, t, Fill::new()).set("first", first).set("last", last).set("name", full.clone());
         let Some(nick) = make_name(w, &format!("nick.coach.{theme}"), &f) else { continue };
         let mocking = matches!(theme, "conservative" | "chokes");

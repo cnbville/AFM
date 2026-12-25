@@ -314,7 +314,7 @@ pub fn tree(w: &World) -> Option<Tree> {
         }
         _ => 0,
     };
-    let rival = gen1.iter().find(|n| n.rival).map(|n| n.name.split_whitespace().last().unwrap_or("").to_string());
+    let rival = gen1.iter().find(|n| n.rival).map(|n| crate::world::names::surname_of(&n.name).to_string());
     Some(Tree { mentors, you, gen1, gen2, head_coaches, coordinators, wins, titles, comp_picks, rival })
 }
 
