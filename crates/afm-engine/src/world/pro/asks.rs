@@ -350,6 +350,13 @@ fn plays_there(w: &World, b: usize, i: usize) -> bool {
     above < s.starters + s.rotation
 }
 
+/// Whether man `i` would go to club `b`: one tired of losing won't join a
+/// club that isn't trying to win.
+pub(crate) fn would_join(w: &World, i: usize, b: usize) -> bool {
+    let losing = w.people[i].pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == Reason::Losing);
+    !losing || w.clubs[b].office.mode != Mode::Rebuild
+}
+
 /// Every man who could ask today with his club, his case and how many
 /// clubs would play him, for the measure (`ask_check`).
 pub fn cases(w: &World) -> Vec<(usize, usize, Case, usize)> {
@@ -630,12 +637,11 @@ pub struct Calls {
 }
 
 pub fn calls(w: &World, d: Date, seller: usize, i: usize) -> Calls {
-    let losing = w.people[i].pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == Reason::Losing);
     let mut x = Calls { ask: super::bargain::reservation(w, seller, i).max(1.0), top: f64::MIN, ..Calls::default() };
     for b in crate::world::franchise::active_teams_in(w, w.year) {
         if b == seller
             || fo::yours(w, b, Duty::Trades)
-            || losing && w.clubs[b].office.mode == Mode::Rebuild
+            || !would_join(w, i, b)
             || !plays_there(w, b, i)
             // His no-trade clause lets him pick among them.
             || fo::deals::waives_not(w, i, seller, b)

@@ -175,8 +175,8 @@ pub fn ask_points(w: &World, me: usize, i: usize, ask: Ask) -> f64 {
 
 /// Your asking price as club `t` reads it: a round you ask for is a pick it
 /// would give up, so it prices that pick on its own chart (a late first is
-/// 590 points on the classic chart and 1,400 on the flatter one, and he is
-/// worth the same number to it on either).
+/// 590 points on the classic chart and 493 on the flatter one, a mid fifth
+/// 32 and 106, and he is worth the same number to it on either).
 fn ask_of(w: &World, me: usize, t: usize, i: usize, ask: Ask) -> f64 {
     ask_points(w, if matches!(ask, Ask::Round(_)) { t } else { me }, i, ask)
 }

@@ -1074,3 +1074,11 @@ pub fn hs_stand_in(w: &mut crate::world::World) {
         hs.on_engine = false;
     }
 }
+
+/// One AI trade window opened today, as deadline week's or a Tuesday's in
+/// the season (`trade_check`; trial tooling only).
+pub fn trade_window(w: &mut crate::world::World, deadline: bool) {
+    use crate::world::pro::trades::{self, Window};
+    let d = w.today;
+    trades::trade_window(w, d, if deadline { Window::Deadline } else { Window::Season });
+}
