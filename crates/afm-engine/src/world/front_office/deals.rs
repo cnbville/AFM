@@ -717,7 +717,15 @@ pub(crate) fn execute(w: &mut World, me: usize, p: &Proposal) {
     }
     let player = p.get.players.first().or(p.give.players.first()).copied().unwrap_or(0);
     let picks: Vec<(i32, u32, usize)> = p.give.picks.iter().map(|x| (x.year, x.round, x.orig)).collect();
-    w.market.picks.trades.push(trades::Trade { date: d, buyer: me, seller: o, player, picks, text: text.clone() });
+    w.market.picks.trades.push(trades::Trade {
+        date: d,
+        buyer: me,
+        seller: o,
+        player,
+        picks,
+        change: None,
+        text: text.clone(),
+    });
     w.front_office.trades.made.push((d, text.clone()));
     if w.front_office.trades.made.len() > 60 {
         w.front_office.trades.made.remove(0);

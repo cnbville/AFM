@@ -17,7 +17,6 @@ use crate::league::depth_slots;
 use crate::positions::Position;
 use crate::rng::clamp;
 use crate::world::World;
-use crate::world::front_office::deals::Pick;
 use crate::world::season::key_uniform;
 use std::collections::HashMap;
 
@@ -51,6 +50,9 @@ pub struct Trade {
     pub player: u32,
     /// (draft year, round, original team) from buyer to seller.
     pub picks: Vec<(i32, u32, usize)>,
+    /// The seller's later pick that went to the buyer with him.
+    #[serde(default)]
+    pub change: Option<(i32, u32, usize)>,
     pub text: String,
 }
 
@@ -897,7 +899,6 @@ pub struct Bidder {
 pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Vec<Bidder> {
     use crate::world::front_office::{Duty, deals, yours};
     let reach = 0.5 + 0.5 * super::bargain::style(w, seller).deals;
-    let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
     let id = w.people[i].player.id as u64;
     let mut bids: Vec<Bidder> = Vec::new();
     for b in super::super::franchise::active_teams_in(w, w.year) {
@@ -919,6 +920,8 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
             continue;
         }
         let least = 0.95 * read_by(w, seller, ask);
+        let lim =
+            super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least, settle: false };
         if let Some(best) = super::bargain::build(w, b, seller, i, read_by(w, b, top), lim).filter(|p| p.worth >= least)
         {
             bids.push(Bidder { club: b, top, best });
@@ -955,7 +958,6 @@ pub(crate) fn close_deal(
         return false;
     }
     let yours = crate::world::front_office::yours(w, seller, crate::world::front_office::Duty::Trades);
-    let lim = super::bargain::Limits { back: !yours, draft_only: None, cond: !yours, swap: !yours };
     let bids = if yours { vec![] } else { shopped(w, d, buyer, seller, i) };
     let buyer = bids.first().map_or(buyer, |b| b.club);
     let ask = if bids.is_empty() { ask } else { asking(w, buyer, seller, i) };
@@ -968,6 +970,9 @@ pub(crate) fn close_deal(
     let rival = bids.get(1).map_or(0.0, |b| 1.03 * super::bargain::priced(w, buyer, i, &b.best));
     let price = split.max(rival).min(top);
     let least = (0.95 * read_by(w, seller, ask)).max(bids.get(1).map_or(0.0, |b| b.best.worth));
+    // A call to your club brings picks alone, near the price.
+    let ai = !yours;
+    let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least, settle: ai };
     let built = super::bargain::build(w, buyer, seller, i, price, lim).filter(|p| p.worth >= least);
     // His picks come in steps: when none lands between, his best offer.
     let Some(mut pk) = built.or_else(|| bids.first().map(|b| b.best.clone())) else {
@@ -982,41 +987,28 @@ pub(crate) fn close_deal(
         w.market.year_mut(year).trade_funnel[5] += 1;
         return false;
     }
-    // The physical reads his record (TF15): a failed one voids the
-    // deal; a new finding takes the cheapest pick off, and the seller
-    // goes on if what's left still meets its walk-away.
-    match super::bargain::exam(w, buyer, i, d.0 as u64).0 {
-        super::bargain::Exam::Failed => {
-            let who = super::describe(w, i);
-            post(
-                w,
-                d,
-                Some(seller),
-                Some(i),
-                Loudness::Medium,
-                Kind::Transfer,
-                format!("A trade for {who} is voided after a failed physical."),
-            );
-            return false;
-        }
-        super::bargain::Exam::Revised if pk.picks.len() > 1 => {
-            let k = (0..pk.picks.len())
-                .min_by(|&a, &b| {
-                    crate::world::front_office::deals::pick_points(w, seller, &pk.picks[a])
-                        .total_cmp(&crate::world::front_office::deals::pick_points(w, seller, &pk.picks[b]))
-                })
-                .unwrap();
-            let cut = crate::world::front_office::deals::pick_points(w, seller, &pk.picks[k]);
-            if pk.worth - cut < read_by(w, seller, super::bargain::reservation(w, seller, i)) {
-                return false;
-            }
-            pk.worth -= cut;
-            pk.picks.remove(k);
-            if pk.cond.is_some_and(|c| !pk.picks.contains(&c.0)) {
-                pk.cond = None;
-            }
-        }
-        _ => {}
+    // The physical reads his record (TF15): a failed one voids the deal; a
+    // new finding has the buyer pay less (`reread`), and the seller goes on
+    // if that still meets its walk-away.
+    let (verdict, now) = super::bargain::exam(w, buyer, i, d.0 as u64);
+    if verdict == super::bargain::Exam::Failed {
+        let who = super::describe(w, i);
+        post(
+            w,
+            d,
+            Some(seller),
+            Some(i),
+            Loudness::Medium,
+            Kind::Transfer,
+            format!("A trade for {who} is voided after a failed physical."),
+        );
+        return false;
+    }
+    if verdict == super::bargain::Exam::Revised && !pk.picks.is_empty() {
+        let least = read_by(w, seller, super::bargain::reservation(w, seller, i));
+        let lim = super::bargain::Limits { least, ..lim };
+        let Some(less) = super::bargain::reread(w, (buyer, seller), i, &pk, now, &lim) else { return false };
+        pk = less;
     }
     // A call to your club waits for your answer (lane 10).
     if yours {
@@ -1088,13 +1080,15 @@ pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut 
         if key_uniform(w.options.seed as u64 ^ 0xDE97 ^ d.0 as u64, i as u64) < 0.35 {
             continue;
         }
-        let most = read_by(w, buyer, player_price(w, buyer, i).max(LATE_PICK));
-        let Some(picks) = package(w, buyer, seller, read_by(w, seller, pays)) else { continue };
-        if picks.iter().map(|p| pick_value(w, buyer, p.0, p.1, p.2)).sum::<f64>() > most * 1.08 {
-            continue;
-        }
+        let most = 1.08 * read_by(w, buyer, player_price(w, buyer, i).max(LATE_PICK));
+        let least = read_by(w, seller, pays);
+        let lim = super::bargain::Limits { change: true, least, settle: true, ..Default::default() };
+        let Some(paid) = super::bargain::few(w, (buyer, seller), read_by(w, buyer, pays), most, &lim) else { continue };
         let pk = super::bargain::Package {
-            picks: picks.into_iter().map(|(year, round, orig)| Pick { year, round, orig, comp: false }).collect(),
+            picks: paid.picks,
+            change: paid.change,
+            cost: paid.cost,
+            worth: paid.worth,
             ..Default::default()
         };
         execute(w, d, buyer, seller, i, &pk, Window::Offseason, &[]);
@@ -1216,51 +1210,6 @@ pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
     }
 }
 
-/// Picks offered (year, round, original team) and their cost to the buyer.
-type Package = (Vec<(i32, u32, usize)>, f64);
-
-/// The buyer's picks that meet the seller's ask on the seller's chart at
-/// the lowest cost on the buyer's own: the cheapest single pick, else the
-/// cheapest pair, over the next three drafts.
-pub(crate) fn package(w: &World, buyer: usize, seller: usize, ask: f64) -> Option<Vec<(i32, u32, usize)>> {
-    let year = w.year;
-    let first = if w.today < w.dates.draft[0].date { year } else { year + 1 };
-    let teams = w.nfl.len();
-    let mut own: Vec<((i32, u32, usize), f64, f64)> = Vec::new();
-    for y in first..first + 3 {
-        for round in 1..=7u32 {
-            for orig in 0..teams {
-                if w.market.picks.owner_of(y, round, orig) != buyer
-                    || !super::super::franchise::active_in(w, orig, y.min(year + 1))
-                {
-                    continue;
-                }
-                let vs = pick_value(w, seller, y, round, orig);
-                let vb = pick_value(w, buyer, y, round, orig);
-                own.push(((y, round, orig), vs, vb));
-            }
-        }
-    }
-    let single = own.iter().filter(|x| x.1 >= ask).min_by(|a, b| a.2.total_cmp(&b.2)).map(|x| (vec![x.0], x.2));
-    let mut pair: Option<Package> = None;
-    for a in 0..own.len() {
-        for b in a + 1..own.len() {
-            if own[a].1 + own[b].1 >= ask {
-                let cost = own[a].2 + own[b].2;
-                if pair.as_ref().is_none_or(|p| cost < p.1) {
-                    pair = Some((vec![own[a].0, own[b].0], cost));
-                }
-            }
-        }
-    }
-    match (single, pair) {
-        (Some(s), Some(p)) => Some(if s.1 <= p.1 { s.0 } else { p.0 }),
-        (Some(s), None) => Some(s.0),
-        (None, Some(p)) => Some(p.0),
-        _ => None,
-    }
-}
-
 /// How much being traded away stings (update 3, F6; section 6 topic 2):
 /// a veteran of two or more years there who didn't ask out, less than a
 /// cut since he keeps his deal (proposed, not confirmed: three quarters of
@@ -1276,11 +1225,11 @@ pub(crate) fn trade_hurt(w: &World, i: usize, from: usize) -> f64 {
 }
 
 /// An AI trade on the books (TF20): the player to the buyer, its package
-/// to the seller (picks, a player back, a swap of this year's picks, a
-/// condition on a later pick), each player's bonus left on the cap of the
-/// club he leaves. `others` bid for him too, best first.
+/// to the seller (picks, a player back, a condition on a later pick), a
+/// later pick of the seller's with the player, each player's bonus left on
+/// the cap of the club he leaves. `others` bid for him too, best first.
 #[allow(clippy::too_many_arguments)]
-fn execute(
+pub(crate) fn execute(
     w: &mut World,
     d: Date,
     buyer: usize,
@@ -1306,7 +1255,8 @@ fn execute(
     // who got the better of whom.
     let got = league_price(w, seller, i).max(0.0);
     let given = picks.iter().map(|p| league_pick(w, p.0, p.1)).sum::<f64>()
-        + back.iter().map(|&j| league_price(w, buyer, j).max(0.0)).sum::<f64>();
+        + back.iter().map(|&j| league_price(w, buyer, j).max(0.0)).sum::<f64>()
+        - pk.change.map_or(0.0, |p| league_pick(w, p.year, p.round));
     // The seller keeps the bonus already paid: its remaining proration
     // accelerates onto the seller's cap; the buyer takes the salary.
     for &(j, from) in std::iter::once(&(i, seller)).chain(back.iter().map(|j| (*j, buyer)).collect::<Vec<_>>().iter()) {
@@ -1328,9 +1278,8 @@ fn execute(
     for p in &pk.picks {
         deals::move_pick(w, p, seller);
     }
-    if let Some((mine, theirs)) = pk.swap {
-        deals::move_pick(w, &mine, buyer);
-        deals::move_pick(w, &theirs, seller);
+    if let Some(p) = pk.change {
+        deals::move_pick(w, &p, buyer);
     }
     if let Some((p, cond)) = pk.cond {
         let player = w.people[i].player.id;
@@ -1372,9 +1321,7 @@ fn execute(
             pk.cond.filter(|c| c.0 == *p).map_or(String::new(), |(_, c)| format!(" (a round higher {})", c.words()));
         format!("a {} round {} pick{c}", p.year, p.round)
     }));
-    if let Some((_, theirs)) = pk.swap {
-        what.push(format!("a swap of {} round {} picks", theirs.year, theirs.round));
-    }
+    let with = pk.change.map_or(String::new(), |p| format!(" and a {} round {} pick", p.year, p.round));
     let list = match what.len() {
         0 => String::new(),
         1 => what[0].clone(),
@@ -1383,7 +1330,7 @@ fn execute(
             format!("{} and {last}", what.join(", "))
         }
     };
-    let text = format!("The {from} trade {who} to the {to} for {list}.");
+    let text = format!("The {from} trade {who}{with} to the {to} for {list}.");
     let loud = if fair >= 82.0 { Loudness::Big } else { Loudness::Medium };
     let news = match others {
         [] => text.clone(),
@@ -1425,7 +1372,7 @@ fn execute(
     }
     let my = w.market.year_mut(year);
     my.trades += 1;
-    my.picks_traded += picks.len() as u32;
+    my.picks_traded += (picks.len() + pk.change.is_some() as usize) as u32;
     if window == Window::Deadline {
         my.deadline_trades += 1;
     }
@@ -1440,7 +1387,8 @@ fn execute(
         w.market.year_mut(year).asks_traded += 1;
     }
     let player = w.people[i].player.id;
-    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, text });
+    let change = pk.change.map(|p| (p.year, p.round, p.orig));
+    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, change, text });
 }
 
 /// A shopping effort that leaks (topic 6 question 4): the player hears it;

@@ -114,7 +114,8 @@ fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
     for x in &made {
         // What each side was worth to the buyer that morning.
         let i = crate::world::front_office::index_of(&morning, x.player).unwrap();
-        let paid: f64 = x.picks.iter().map(|p| trades::pick_value(&morning, x.buyer, p.0, p.1, p.2)).sum();
+        let read = |p: &(i32, u32, usize)| trades::pick_value(&morning, x.buyer, p.0, p.1, p.2);
+        let paid = x.picks.iter().map(read).sum::<f64>() - x.change.as_ref().map_or(0.0, read);
         let price = trades::player_price(&morning, x.buyer, i).max(trades::LATE_PICK);
         let worth = trades::read_by(&morning, x.buyer, price);
         assert!(paid > 0.0 && paid <= 1.2 * worth, "{paid} paid for {worth}");
@@ -182,4 +183,128 @@ fn ordinary_men_in_one_offer_dont_come_to_a_first() {
         tried += 1;
     }
     assert!(tried > 0, "no offer to ask about");
+}
+
+/// Every pair of clubs a few places apart, as buyer and seller.
+fn pairs(w: &World) -> Vec<(usize, usize)> {
+    let all = clubs(w);
+    let at = |k: usize| all[k % all.len()];
+    (0..all.len()).flat_map(|k| [3, 7, 11, 16].map(|n| (at(k), at(k + n)))).collect()
+}
+
+#[test]
+fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let next = w.year + 1;
+    let (mut one, mut change, mut two) = (0, 0, 0);
+    for (b, s) in pairs(&w) {
+        for price in [8.0, 12.0, 20.0, 28.0, 40.0] {
+            let aim = trades::read_by(&w, b, price);
+            let lim = bargain::Limits { change: true, ..Default::default() };
+            let Some(p) = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim) else { continue };
+            assert!(p.cost >= 0.75 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
+            assert!(p.picks.iter().all(|x| x.year <= next + 1 && deals::owns(&w, b, x)), "{:?}", p.picks);
+            match (p.picks.len(), p.change) {
+                (1, None) => one += 1,
+                (1, Some(c)) => {
+                    // A late pick of the seller's in the same draft, worth
+                    // less than the one it is the change on.
+                    assert!(c.round >= 5 && c.year == p.picks[0].year && deals::owns(&w, s, &c), "{c:?}");
+                    assert!(deals::pick_points(&w, b, &c) < deals::pick_points(&w, b, &p.picks[0]));
+                    change += 1;
+                }
+                (2, None) => two += 1,
+                x => panic!("{x:?}"),
+            }
+        }
+    }
+    assert!(one > change && change > two, "{one} for one pick, {change} with one back, {two} for two");
+}
+
+#[test]
+fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let next = w.year + 1;
+    let mut two = 0;
+    for (b, s) in pairs(&w) {
+        for price in [60.0, 120.0, 250.0, 420.0] {
+            let aim = trades::read_by(&w, b, price);
+            // Two clubs settling: from the seller's least up, but counted out.
+            let lim = bargain::Limits { change: true, settle: true, ..Default::default() };
+            let Some(p) = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim) else { continue };
+            assert!(p.cost >= 0.92 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
+            assert!(p.picks.len() == 1 || p.picks.iter().any(|x| x.year == next), "{:?}", p.picks);
+            two += (p.picks.len() == 2) as u32;
+        }
+        // No two picks pay for a star: a pile does.
+        let aim = trades::read_by(&w, b, 4000.0);
+        let lim = bargain::Limits { change: true, ..Default::default() };
+        assert_eq!(bargain::few(&w, (b, s), aim, 1.08 * aim, &lim), None);
+        let i = w.clubs[s].roster[0];
+        let pk = bargain::build(&w, b, s, i, aim, lim).unwrap();
+        assert!(pk.picks.len() > 2 && pk.change.is_none(), "{pk:?}");
+    }
+    assert!(two > 0, "never two picks");
+}
+
+#[test]
+fn the_seller_sees_its_least_on_its_own_chart() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let (b, s) = pairs(&w)[0];
+    // The buyer reads late picks high, the seller low.
+    w.clubs[b].office.gm.classic_chart = false;
+    w.clubs[s].office.gm.classic_chart = true;
+    for price in [20.0, 60.0, 200.0] {
+        let aim = trades::read_by(&w, b, 1.5 * price);
+        let lim = bargain::Limits { change: true, least: price, settle: true, ..Default::default() };
+        let p = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim).expect("picks for him");
+        let worth = p.picks.iter().map(|x| deals::pick_points(&w, s, x)).sum::<f64>()
+            - p.change.map_or(0.0, |x| deals::pick_points(&w, s, &x));
+        assert!((worth - p.worth).abs() < 1e-6 && worth >= price, "{worth} for {price}");
+    }
+}
+
+#[test]
+fn the_pick_back_goes_with_the_man_and_onto_the_books() {
+    let mut w = world();
+    let (b, s) = pairs(&w)[0];
+    let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+    let year = w.year + 1;
+    let (sixth, seventh) =
+        (deals::Pick { year, round: 6, orig: b, comp: false }, deals::Pick { year, round: 7, orig: s, comp: false });
+    let pk = bargain::Package { picks: vec![sixth], change: Some(seventh), ..Default::default() };
+    let (d, before) = (w.today, w.market.year_mut(w.year).picks_traded);
+    trades::execute(&mut w, d, b, s, i, &pk, trades::Window::Season, &[]);
+    assert!(w.clubs[b].roster.contains(&i));
+    assert!(deals::owns(&w, s, &sixth) && deals::owns(&w, b, &seventh));
+    let x = w.market.picks.trades.last().unwrap();
+    assert_eq!((x.picks.as_slice(), x.change), ([(year, 6, b)].as_slice(), Some((year, 7, s))));
+    assert!(x.text.contains(&format!(" and a {year} round 7 pick to the ")), "{}", x.text);
+    assert_eq!(w.market.year_mut(w.year).picks_traded, before + 2);
+}
+
+#[test]
+fn a_new_finding_makes_one_pick_a_smaller_one() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let mut cheaper = 0;
+    for (b, s) in pairs(&w) {
+        let i = *w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)).unwrap();
+        let now = bargain::doctors(&w, b, i).max(0.6) + 1.0;
+        for price in [20.0, 76.0] {
+            let aim = trades::read_by(&w, b, price);
+            let lim = bargain::Limits { change: true, ..Default::default() };
+            let Some(pk) = bargain::build(&w, b, s, i, aim, lim) else { continue };
+            let Some(less) = bargain::reread(&w, (b, s), i, &pk, now, &lim) else { continue };
+            assert!(less.cost < pk.cost && !less.picks.is_empty(), "{pk:?} to {less:?}");
+            // A seller who won't go lower hears no new offer.
+            let firm = bargain::Limits { least: 10.0 * pk.worth, ..lim };
+            assert_eq!(bargain::reread(&w, (b, s), i, &pk, now, &firm), None);
+            cheaper += 1;
+        }
+    }
+    assert!(cheaper > 0, "nothing smaller to offer");
 }
