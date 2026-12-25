@@ -93,6 +93,9 @@ pub struct Played {
     pub indoor: bool,
     /// Minutes of lightning delay (A37).
     pub delay: u32,
+    /// Whether that delay ended the game early or put its rest off a day.
+    #[serde(default)]
+    pub finish: crate::game::stats::Finish,
     /// Moved from its first date by severe weather (A38).
     pub moved: bool,
     /// Never played (a no contest).
