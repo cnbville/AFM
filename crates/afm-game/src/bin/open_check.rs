@@ -14,11 +14,15 @@
 //! hours men put in on their own, what they are worth to what they learn and
 //! what moves them (`training::hours`).
 //!
-//! `open_check <world file> <standard|open> <seasons> [csv] [men.csv]`: one
-//! arm; run both, side by side, on the same file. `men.csv` gets every man of
-//! every January 1, with the stars he was signed on and where he was drafted
+//! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]`:
+//! one arm; run both, side by side, on the same file. `men.csv` gets every man
+//! of every January 1, with the stars he was signed on and where he was drafted
 //! (0 and 0 if he wasn't). Games are on the stand-in. The world file is only
-//! read. A scale 0.05 world holds about 100 draft picks' worth of talent in
+//! read. `keep` is a folder: the world as it stands on every fifth January 1
+//! and on the last goes there (`<date>.afmworld`), for `match_check` to play
+//! its clubs on the engine (`AFM_AB_WORLD`): what a rule does to the games
+//! shows only once the whole league grew up under it. An empty name skips a
+//! file. A scale 0.05 world holds about 100 draft picks' worth of talent in
 //! the real 224, so read the draft against the other arm, never against real.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -212,7 +216,7 @@ const STARTER: f64 = 72.0;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv]";
+    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]";
     let world = std::path::Path::new(a.get(1).expect(usage));
     let open = match a.get(2).map(String::as_str) {
         Some("open") => true,
@@ -220,7 +224,8 @@ fn main() {
         _ => panic!("{usage}"),
     };
     let seasons: usize = a.get(3).and_then(|s| s.parse().ok()).expect(usage);
-    let mut csv = a.get(4).map(|to| std::fs::File::create(to).expect("the csv"));
+    let out = |n: usize| a.get(n).filter(|to| !to.is_empty());
+    let mut csv = out(4).map(|to| std::fs::File::create(to).expect("the csv"));
     if let Some(f) = &mut csv {
         writeln!(
             f,
@@ -228,9 +233,13 @@ fn main() {
         )
         .unwrap();
     }
-    let mut each = a.get(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
+    let mut each = out(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
     if let Some(f) = &mut each {
         writeln!(f, "date,id,level,age,pos,overall,skills,body,stars,drafted,pick").unwrap();
+    }
+    let keep = out(6).map(std::path::PathBuf::from);
+    if let Some(dir) = &keep {
+        std::fs::create_dir_all(dir).expect("the folder to keep worlds in");
     }
     let arm = if open { "open" } else { "standard" };
     let dir = std::env::temp_dir().join(format!("afm-open-check-{}", std::process::id()));
@@ -361,6 +370,13 @@ fn main() {
         }
         if !first {
             left -= 1;
+        }
+        if let Some(dir) = &keep
+            && !first
+            && (left == 0 || (seasons - left).is_multiple_of(5))
+        {
+            let to = dir.join(format!("{}.afmworld", w.today));
+            afm_engine::save::write_world(w, &to, "open_check", "open_check", None).expect("write the world");
         }
         first = false;
         before = now;
