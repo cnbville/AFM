@@ -419,6 +419,12 @@ fn the_road_shows_once_the_day_has_come() {
     at(&mut w, 19 * 60);
     let road = phone::road_day(&w, tue);
     assert!(!road.is_empty() && road.iter().all(|r| r.schools > 0));
+    // A man who has called in is no longer a call to come.
+    let coming = |w: &World| phone::in_flight(w).iter().filter(|f| f.lands.contains("night call")).count();
+    at(&mut w, 18 * 60);
+    assert!(coming(&w) > 0);
+    at(&mut w, 22 * 60);
+    assert_eq!(coming(&w), 0, "every man has called in by 10 PM");
     // The next morning it is yesterday's road, whole.
     run(&mut w, mon.add(2), 1);
     assert_eq!(phone::road_day(&w, tue), road);

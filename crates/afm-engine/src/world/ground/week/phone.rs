@@ -627,7 +627,13 @@ pub fn in_flight(w: &World) -> Vec<Flight> {
     if let Some(m) = week.monday {
         let k = m.days_to(d);
         if (0..7).contains(&k) {
-            for r in week.roads.iter().filter(|r| r.days & (1 << k) != 0) {
+            // Until he has called in.
+            let called = |man: u32| {
+                week.log
+                    .iter()
+                    .any(|x| x.kind == DoneKind::NightCall && x.date == d && x.man == Some(man) && has_come(w, x))
+            };
+            for r in week.roads.iter().filter(|r| r.days & (1 << k) != 0 && !called(r.man)) {
                 v.push(Flight {
                     what: format!(
                         "{} in {}",
