@@ -166,6 +166,17 @@ impl WeekPlan {
         [self.heavy, self.gun, self.motion, self.man, self.rush][p as usize]
     }
 
+    /// One part's lean in steps (`Part::says`): 1 is the typical week's
+    /// change, before it is rounded to words (`level`).
+    pub(crate) fn steps(&self, p: Part) -> f64 {
+        self.part(p) / p.size()
+    }
+
+    /// The plan with one part moved by `steps`.
+    pub(crate) fn push(&mut self, p: Part, steps: f64) {
+        *self.part_mut(p) += steps * p.size();
+    }
+
     fn part_mut(&mut self, p: Part) -> &mut f64 {
         match p {
             Part::Heavy => &mut self.heavy,
@@ -179,15 +190,7 @@ impl WeekPlan {
     /// How big one part's change is, in steps (`Part::says`): 0 is a week
     /// like any other.
     pub fn level(&self, p: Part) -> i8 {
-        let x = self.part(p) / p.size();
-        let n = if x.abs() < SAID {
-            0
-        } else if x.abs() < FAR {
-            1
-        } else {
-            2
-        };
-        if x < 0.0 { -n } else { n }
+        step_of(self.steps(p))
     }
 
     /// The plan with the head coach's own say on this game in place of his
@@ -207,6 +210,18 @@ impl WeekPlan {
 /// and to be told as a big one.
 const SAID: f64 = 0.7;
 const FAR: f64 = 1.5;
+
+/// A lean in steps as the step it is told as, -2 to 2.
+pub(crate) fn step_of(x: f64) -> i8 {
+    let n = if x.abs() < SAID {
+        0
+    } else if x.abs() < FAR {
+        1
+    } else {
+        2
+    };
+    if x < 0.0 { -n } else { n }
+}
 
 /// The five things a week's plan leans on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -366,6 +381,19 @@ impl Why {
             out.push(format!("The rest is {who}'s own idea."));
         }
         out.join(" ")
+    }
+
+    /// The strongest thing their film says for more (`up`) or for less of a
+    /// part, with its size in steps: None when nothing on it does.
+    pub(crate) fn film(&self, p: Part, up: bool) -> Option<(f64, String)> {
+        let way = if up { 1.0 } else { -1.0 };
+        self.reads[p as usize]
+            .iter()
+            .filter(|(c, _)| *c != Cause::With)
+            .map(|&(c, r)| (way * r / p.size(), c))
+            .filter(|(x, _)| *x >= REASON)
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(x, c)| (x, self.fact(c, p, up)))
     }
 
     fn fact(&self, c: Cause, p: Part, up: bool) -> String {

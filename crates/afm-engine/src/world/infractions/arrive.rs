@@ -227,7 +227,10 @@ pub(super) fn body_name(x: &Case) -> &'static str {
 pub fn closed_through(w: &World, team: Team) -> Option<i32> {
     match team {
         Team::College(j) => {
-            let until = w.programs.get(j)?.era.ban_until;
+            let era = &w.programs.get(j)?.era;
+            // A penalty for the players' grades closes one season (`apr`).
+            let grades = era.apr.iter().filter(|r| r.ban).map(|r| r.season).max().unwrap_or(0);
+            let until = era.ban_until.max(grades);
             (until >= case::next_postseason(w)).then_some(until)
         }
         Team::High(h) => {
@@ -273,9 +276,18 @@ pub fn running(w: &World, at: Org) -> Vec<String> {
     if let Some((what, d)) = probation {
         v.push(format!("On {what} until {}.", date_words_year(d)));
     }
-    if let Some(y) = closed_through(w, team_of(at)) {
+    let grades = match at {
+        Org::Program(j) => w.programs[j].era.progress(case::next_postseason(w)).filter(|r| r.ban || r.level > 0),
+        _ => None,
+    };
+    let by_case = !matches!(at, Org::Program(j) if w.programs[j].era.ban_until < case::next_postseason(w));
+    if let Some(y) = closed_through(w, team_of(at)).filter(|_| by_case) {
         let what = if matches!(at, Org::School(_)) { "No playoffs" } else { "No postseason" };
         v.push(format!("{what} through the {y} season."));
+    }
+    if let Some(r) = grades {
+        let what = if r.ban { "No postseason and less practice" } else { "Less practice" };
+        v.push(format!("{what} in {} for the players' grades (the NCAA's Academic Progress Rate).", r.season));
     }
     if let Org::Program(j) = at {
         let era = &w.programs[j].era;
@@ -313,11 +325,14 @@ pub fn running(w: &World, at: Org) -> Vec<String> {
 /// job (`disclose` reads the whole store for each place).
 pub fn places(w: &World) -> HashSet<Org> {
     let recent = w.today.add(-365 * 12);
+    let season = case::next_postseason(w);
     w.infractions
         .open
         .iter()
         .map(|&c| w.infractions.cases[c as usize].at)
         .chain(w.infractions.cases.iter().filter(|x| x.ruled && x.decided.is_some_and(|d| d >= recent)).map(|x| x.at))
+        // A penalty for the players' grades is no case (`apr`).
+        .chain((0..w.programs.len()).filter(|&j| w.programs[j].era.progress(season).is_some()).map(Org::Program))
         .collect()
 }
 

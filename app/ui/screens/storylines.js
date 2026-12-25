@@ -336,7 +336,7 @@ screens.jobpick = async (a) => {
     : slEmpty("Nothing is being said about it: a calm job, judged as usual.");
   const terms = J.terms.map((t) => `<div class="sl-of"><span class="muted">${esc(t.k)}</span><b>${esc(t.a)}</b><span class="muted">${esc(t.b)}</span></div>`).join("");
   const act = J.offer
-    ? `<button class="st-btn primary" data-fs="accept" data-k="${J.k}">Take the job</button><button class="st-btn glass" data-fs="decline" data-k="${J.k}">Pass</button>`
+    ? `<button class="st-btn primary" data-fs="accept" data-k="${J.k}">Take the job</button>${J.ref ? ydGo("yourdeal", { team: J.ref }, "Talk terms") : ""}<button class="st-btn glass" data-fs="decline" data-k="${J.k}">Pass</button>`
     : J.ref ? `<button class="st-btn primary" data-fs="apply" data-kind="${J.ref.kind}" data-id="${J.ref.id}" data-role="${esc(J.role_key)}">Put your name in</button>` : "";
   return `<div class="pad sl">
     <header class="sl-head"><div class="sl-head-copy"><span class="st-label">${esc(x.ctx)}</span><h1 class="sl-h1">Pick your next job</h1></div><div class="sl-head-act">${linkTo("market", {}, "The job market", "st-btn glass")}</div></header>${gotoFor("jobpick")}

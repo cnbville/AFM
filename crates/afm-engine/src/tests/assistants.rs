@@ -22,7 +22,7 @@ use crate::world::scouting::{live, predraft, pro, readers, satellite};
 use crate::world::staff_read;
 
 /// Your seat in `role` at a team of `level` whose head job another man has.
-fn assistant(level: &str, role: Role) -> (World, usize, usize) {
+pub(super) fn assistant(level: &str, role: Role) -> (World, usize, usize) {
     let mut w = seat(level);
     let you = w.career.as_ref().unwrap().coach;
     let mine = w.coaches[you].job.unwrap().employer;

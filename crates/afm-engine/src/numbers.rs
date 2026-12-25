@@ -14,7 +14,8 @@
 //! - Money as people say it, in what someone says in a talk: the same sizes
 //!   as the short form, in words: "$8,500", "$450,000", "$12.5 million",
 //!   "$1.25 billion" (`money_said`). The talks' number check reads
-//!   "million", never "M", so a talk card keeps the words.
+//!   "million", never "M", so a talk card keeps the words. A contract's own
+//!   sums keep the second decimal: "$5.65 million" (`money_deal`).
 //! - A crowd of people, short: "8,500", "45K", "1.2M" (`count_short`);
 //!   as people say it, "45,000", "1.2 million" (`count_said`).
 //!
@@ -183,6 +184,18 @@ pub fn money_said(v: f64) -> String {
     }
 }
 
+/// A sum in a contract as people say it, to the ten thousand dollars a deal
+/// is written in: "$5.65 million", "$6 million", "$450,000". One decimal
+/// would make $5.7 million of the first.
+pub fn money_deal(v: f64) -> String {
+    if !(1e6..9.9999e8).contains(&v.abs()) {
+        return money_said(v);
+    }
+    let t = fixed(v.abs() / 1e6, 2);
+    let body = t.trim_end_matches('0').trim_end_matches('.');
+    format!("{}${body} million", sign(v, body, false))
+}
+
 /// A crowd of people as people say it, at the short form's sizes:
 /// "8,500", "45,000", "1.2 million".
 pub fn count_said(v: f64) -> String {
@@ -221,6 +234,7 @@ mod tests {
                 "moneyFull" => money_full(v, d),
                 "countShort" => count_short(v),
                 "moneySaid" => money_said(v),
+                "moneyDeal" => money_deal(v),
                 "countSaid" => count_said(v),
                 other => panic!("unknown form {other}"),
             };
