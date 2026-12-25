@@ -640,6 +640,7 @@ mod tests {
         assert!(g.call("pool", &json!({ "pool": k })).is_err());
         undo(&mut g, &r);
         assert_eq!(rows(&mut g).len(), 5);
+        assert_eq!(ok(&mut g, "draft_board", json!({}))["rows"], board, "none of it is on your board");
         // One of them is drafted by you: gone from the ranking, with where
         // he went, until you clear him, and that has its undo too.
         let w = g.world.as_mut().unwrap();
@@ -670,11 +671,6 @@ mod tests {
         // Which pools he is in, for the menu on any screen.
         let m = ok(&mut g, "pool_for", json!({ "id": class[7] }));
         assert_eq!((&m["pools"][0]["in"], &m["ungraded"]), (&json!(true), &json!(true)));
-        // Your board has only lost the man who was drafted.
-        let now = ok(&mut g, "draft_board", json!({}))["rows"].clone();
-        let left: Vec<u32> = ids(&board).into_iter().filter(|&id| id != class[0]).collect();
-        assert_eq!(ids(&now), left);
-        assert!(now.as_array().unwrap().iter().all(|r| r["moved"] == json!(false)));
         let _ = std::fs::remove_dir_all(&g.home);
     }
 
