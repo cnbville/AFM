@@ -50,6 +50,9 @@ pub(super) fn book(scheme: OffScheme, level: Level, players: u8) -> Book {
         return &[(P10, 0.4), (P11, 6.0)];
     }
     match (level, scheme) {
+        // The option lives in the flexbone, with a second back and a tight
+        // end in for it now and then (lane OP1; proposed, not confirmed).
+        (_, Option) => &[(Flex, 9.0), (P21, 1.0)],
         (_, WingT) => &[(P21, 5.0), (P22, 2.0), (P12, 3.0)],
         (Level::HS, AirRaid) => &[(P10, 4.0), (P11, 6.0)],
         (Level::HS, WestCoast) => &[(P11, 6.0), (P12, 2.5), (P21, 1.5)],

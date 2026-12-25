@@ -120,6 +120,20 @@ fn coordinator(w: &mut World, from: i32) -> usize {
     c
 }
 
+/// Hired once the season was on, you are asked about the record the team
+/// has, not the games you were there for.
+#[test]
+fn the_record_is_the_seasons_though_you_came_after_it_began() {
+    let mut w = seat("college");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(&w));
+    c.year = w.year;
+    (c.results[mine].wins, c.results[mine].losses) = (5, 2);
+    w.college = Some(c);
+    assert!(w.seat_games.is_empty(), "no game under you");
+    assert_eq!(crate::world::folk::facts::record_now(&w, crate::world::folk::Team::College(mine)), (5, 2));
+}
+
 #[test]
 fn a_coordinator_knows_a_season_played_before_you_came() {
     let mut w = seat("college");
