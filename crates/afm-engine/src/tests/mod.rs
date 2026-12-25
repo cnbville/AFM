@@ -82,6 +82,7 @@ mod frame_tilt;
 mod fresh_talks;
 mod front_office;
 mod game_injuries;
+mod game_sky;
 mod game_stats;
 mod gameday_room;
 mod gameplan;

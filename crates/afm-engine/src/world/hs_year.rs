@@ -1894,6 +1894,31 @@ fn hs_conditions(
     }
 }
 
+/// How that night's weather turns: when the rain comes and goes, and the
+/// lightning delays. A final at a neutral site (`final_game`) reads the
+/// state's weather, as its conditions do.
+pub(crate) fn hs_sky(
+    w: &World,
+    [h, a]: [usize; 2],
+    wx: &crate::calendar::weather::Weather,
+    along: f64,
+    date: Date,
+    final_game: bool,
+) -> crate::calendar::sky::Sky {
+    let school = &w.high_schools[h];
+    let slot = crate::calendar::sky::Slot {
+        seed: w.options.seed as u64,
+        key: week_key(h, a) ^ 2 << 40,
+        level: crate::player::Level::HS,
+        state: school.state,
+        code: &w.states[school.state].code,
+        town: (!final_game).then_some(&school.town),
+        date,
+        hour: 19.0,
+    };
+    crate::calendar::sky::game_sky(&slot, wx, along)
+}
+
 /// The day a school brings into a game (dialogue D4): the crosstown rival
 /// is the one game that means more; the playoffs the engine reads itself.
 fn hs_day(w: &World, h: usize, opp: usize, dressed: &GameTeam) -> crate::game::talk::Day {
@@ -1950,6 +1975,7 @@ pub(crate) fn seat_setup(w: &World, me: usize) -> Option<super::live_seat::SeatS
     );
     setup.rules = rules;
     setup.cond = hs_conditions(w, h, &wx, seed, key);
+    setup.sky = hs_sky(w, [h, a], &wx, setup.cond.wind_along, d, final_game);
     // The season, as the day's game has it (minor bug 364).
     setup.year = w.year;
     setup.neutral = final_game;
@@ -2061,6 +2087,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
         );
         setup.rules = rules;
         setup.cond = cond;
+        setup.sky = hs_sky(world, [h, a], wx, cond.wind_along, day, final_game);
         setup.year = world.year;
         setup.neutral = final_game;
         setup.playoff = week >= world.hs_season.as_ref().unwrap().states[s].weeks.len();

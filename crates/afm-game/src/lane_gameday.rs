@@ -696,7 +696,8 @@ fn weather_json(c: &afm_engine::game::Conditions, level: afm_engine::player::Lev
         afm_engine::player::Level::HS => 38.0,
         _ => 47.0,
     };
-    let along = c.wind_along;
+    // Along the field in mph: `wind_along` is the share of it.
+    let along = c.wind_along * c.wind;
     let cold = if c.temperature < 40.0 { (40.0 - c.temperature) / 10.0 } else { 0.0 };
     let alt = c.altitude / 1000.0;
     let with = (base + along.abs() * 0.6 - cold + alt).round();
@@ -1264,7 +1265,7 @@ fn live_state(w: &mut World) -> Reply {
     let (level, teams, sides_names, date, mine) = (l.level, l.teams, l.names.clone(), l.date, l.game.ctl.team);
     let settings = l.game.ctl.settings;
     let rules_q = l.game.params.rules.quarter;
-    let cond = l.game.params.cond;
+    let kickoff = l.game.params.cond;
     let neutral = l.game.params.neutral;
     let take_next = l.game.ctl.take_next;
     let job = l.game.ctl.job.clone();
@@ -1274,6 +1275,8 @@ fn live_state(w: &mut World) -> Reply {
     let refs = [team_ref(level, teams[0]), team_ref(level, teams[1])];
     let names = names(w, &refs);
     let r = &step.result;
+    // The weather now: it can have turned since the kickoff.
+    let cond = r.stats.weather_at(u32::MAX, kickoff);
     let m = Wp::new(w, level, teams, date, neutral);
     let over = step.pending.is_none();
     let bar = live_wp(&m, &r.stats, &step, over);

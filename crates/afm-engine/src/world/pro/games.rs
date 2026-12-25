@@ -12,6 +12,7 @@ use super::{Status, depth_slots};
 use crate::attributes::Attr;
 use crate::calendar::Moment;
 use crate::calendar::data::et_offset;
+use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::weather_in;
 use crate::game::playbook::{FAMILY_COUNT, Family};
 use crate::game::{Caller, Conditions, GamePlayer, GameResult, GameTeam, Staff as GameStaff, Venue, quick_game_in};
@@ -468,6 +469,22 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
         turf: if neutral { closed } else { crate::world::finance::nfl::turf(w, home, year) },
         ..Conditions::default()
     };
+    // When in the game the rain comes and goes, and the lightning.
+    let sky = if neutral || closed {
+        Sky::default()
+    } else {
+        let slot = Slot {
+            seed,
+            key: (home as u64) << 8 ^ away as u64 ^ 1 << 32,
+            level: crate::player::Level::NFL,
+            state,
+            code,
+            town: Some(&town),
+            date: at.date,
+            hour: at.minute as f64 / 60.0 - et_offset(code) as f64,
+        };
+        sky::game_sky(&slot, &wx, along)
+    };
     // Travel (proposed, not confirmed: the college rule's weights): miles,
     // time zones and a body clock kickoff.
     let home_of = |t: usize| franchise::era_in(w, t, year.min(franchise::PRESENT)).map_or("NY", |e| e.state);
@@ -497,6 +514,7 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
     };
     Venue {
         cond,
+        sky,
         neutral,
         wear: [wear_of(home), wear_of(away)],
         cold_unused: [cold_of(home), cold_of(away)],
@@ -673,6 +691,7 @@ pub(crate) fn seat_setup(w: &World, f: &Fixture) -> Option<super::super::live_se
     setup.playoff = f.playoff;
     setup.year = v.year;
     setup.cond = v.cond;
+    setup.sky = v.sky;
     setup.neutral = v.neutral;
     setup.wear = v.wear;
     setup.cold_unused = v.cold_unused;

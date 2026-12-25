@@ -18,6 +18,7 @@ use super::nfl_year::NflSeason;
 use super::schedule::GameKind;
 use super::season::key_uniform;
 use crate::calendar::{Date, Level};
+use crate::game::stats::Finish;
 
 /// Seasons of your own kept whole (the oldest go first).
 const KEEP_SEASONS: usize = 40;
@@ -247,6 +248,16 @@ pub fn weather_text(temperature: f64, wind: f64, rain: bool, snow: bool, indoor:
     format!("{:.0}°{sky}{wind}", temperature)
 }
 
+/// What a lightning delay did to a game, after its weather's words.
+pub fn delay_text(minutes: u32, finish: Finish) -> String {
+    match (minutes, finish) {
+        (0, _) => String::new(),
+        (m, Finish::SameDay) => format!(", {m} min lightning delay"),
+        (_, Finish::NextDay) => ", stopped by lightning and finished the next day".to_string(),
+        (_, Finish::Called) => ", ended early by lightning".to_string(),
+    }
+}
+
 /// A W-L-T line as counted from results: +1 to the right slot.
 fn tally(r: &mut [u32; 3], mine: u32, theirs: u32) {
     if mine > theirs {
@@ -453,13 +464,10 @@ fn college_page(w: &World, cs: &CollegeSeason, polls: &[Poll], p: usize) -> Seas
             .or_else(|| g.site.and_then(|s| site_stadium(s.town, year)).map(str::to_string));
         let x = played(g);
         let indoor = x.map_or(g.site.is_some_and(|s| s.indoor), |x| x.indoor);
-        let weather = g.played.filter(|x| !x.cancelled).map(|x| {
-            let mut t = weather_text(x.temperature, x.wind, x.rain, x.snow, x.indoor);
-            if x.delay > 0 {
-                t.push_str(&format!(", {} min lightning delay", x.delay));
-            }
-            t
-        });
+        let weather = g
+            .played
+            .filter(|x| !x.cancelled)
+            .map(|x| weather_text(x.temperature, x.wind, x.rain, x.snow, x.indoor) + &delay_text(x.delay, x.finish));
         let score = x.map(|x| if home { [x.score[0], x.score[1]] } else { [x.score[1], x.score[0]] });
         // The line once it closed, or the week's line from the Sunday before.
         let line = g
@@ -695,7 +703,9 @@ fn nfl_page(w: &World, s: &NflSeason, t: usize) -> SeasonPage {
         let neutral = sl.site.is_some();
         let weather = sl.played.then(|| {
             let v = super::pro::games::venue(w, h, a, sl.at, neutral, 0.0);
+            // The NFL finishes a held game the same night.
             weather_text(v.cond.temperature, v.cond.wind, v.cond.rain, v.cond.snow, v.indoor)
+                + &delay_text(v.sky.delay(), Default::default())
         });
         let score = sl.score.map(|[x, y]| if home { [x, y] } else { [y, x] });
         let tv = super::broadcast::nfl(&super::broadcast::NflGame {
@@ -1152,8 +1162,13 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
         let host = if home { h } else { opp };
         let hostx = &w.high_schools[host];
         let playoff = k.is_none();
-        let wx =
-            crate::calendar::weather::weather_in(w.options.seed as u64, school.state, &code, &hostx.town, date, 19);
+        let neutral = playoff && st.rounds.last() == Some(&date);
+        // The night's weather as the game had it: a final's is the state's.
+        let wx = if neutral {
+            crate::calendar::weather::weather_at(w.options.seed as u64, school.state, &code, date, 19)
+        } else {
+            crate::calendar::weather::weather_in(w.options.seed as u64, school.state, &code, &hostx.town, date, 19)
+        };
         let done = date < w.today || seat_games.iter().any(|x| x.date == date);
         let kept = seat_games.iter().find(|x| x.date == date);
         let score = kept.map(|x| {
@@ -1180,7 +1195,6 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
             });
         }
         let ki = k.unwrap_or(weeks.len());
-        let neutral = playoff && st.rounds.last() == Some(&date);
         let played = score.is_some() || won.is_some();
         let crowd = if played {
             hs_crowd(w, host, if home { opp } else { h }, date, rival, playoff, (wx.temperature, wx.rain))
@@ -1207,7 +1221,19 @@ fn hs_page(w: &World, h: usize) -> Option<SeasonPage> {
             site: None,
             site_stadium: None,
             indoor: false,
-            weather: (done && played).then(|| weather_text(wx.temperature, wx.wind, wx.rain, wx.snow, false)),
+            weather: (done && played).then(|| {
+                let (delay, finish) = match kept {
+                    Some(x) => (x.stats.delay(), x.stats.finish()),
+                    None => {
+                        let away = if home { opp } else { h };
+                        let sky = super::hs_year::hs_sky(w, [host, away], &wx, 0.0, date, neutral);
+                        // Whether they agreed to end it isn't kept.
+                        let next = if sky.suspended() { Finish::NextDay } else { Finish::SameDay };
+                        (sky.delay(), next)
+                    }
+                };
+                weather_text(wx.temperature, wx.wind, wx.rain, wx.snow, false) + &delay_text(delay, finish)
+            }),
             line: None,
             score,
             won,

@@ -108,6 +108,14 @@ pub struct Conditions {
     /// 0-1, on a snap: how unused the offense is to this cold (a warm
     /// climate or dome team in a freezing game); grip and throws suffer.
     pub cold_unused: f64,
+    /// 0-1, on a snap: legs still stiff from a lightning delay
+    /// (`flow::STIFF_SNAPS`); they strain more.
+    #[serde(default, skip_serializing_if = "limber")]
+    pub stiff: f64,
+}
+
+fn limber(stiff: &f64) -> bool {
+    *stiff == 0.0
 }
 
 impl Default for Conditions {
@@ -122,6 +130,7 @@ impl Default for Conditions {
             turf: false,
             crowd: 0.6,
             cold_unused: 0.0,
+            stiff: 0.0,
         }
     }
 }
@@ -1272,6 +1281,9 @@ fn strain_sums() -> [MixSums; 2] {
     *SUMS.get_or_init(|| [mix_sums(&SPRINT_INJURIES), mix_sums(&PLANT_INJURIES)])
 }
 
+/// Legs gone cold in a lightning delay strain half again as often on the
+/// first snap back, fading over the next dozen (proposed, not confirmed).
+const STIFF_STRAIN: f64 = 0.5;
 /// Tired legs strain more than tired men get hurt in a collision (up to
 /// 90% more at the 0.25 energy floor, against 60%), as strains come late
 /// in halves. Proposed, not confirmed.
@@ -6410,6 +6422,7 @@ impl<'a> Sim<'a> {
     /// his proneness and the strength staff's guard. One draw a man.
     pub fn wear(&mut self) {
         let turf = if self.cond.turf { TURF_NON_CONTACT } else { 1.0 };
+        let stiff = 1.0 + STIFF_STRAIN * self.cond.stiff;
         let [sprint_sums, plant_sums] = strain_sums();
         let (sprint_total, plant_total) = (sprint_sums.total, plant_sums.total);
         let sev = injury_severe_level(self.level);
@@ -6440,7 +6453,7 @@ impl<'a> Sim<'a> {
                 (0.0, 0.0)
             };
             // The strength staff's guard on the strains, as in `guarded_mix`.
-            let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft;
+            let base = self.injury_scale * prone * (1.0 + NC_TIRED * tired) * turf * heft * stiff;
             let ps = base * SPRINT_RATE * sprint * sprint_sums.factor(soft, sev);
             let pp = base * PLANT_RATE * plant * plant_sums.factor(soft, sev);
             // The part he is playing hurt on, or came back from, goes again

@@ -553,9 +553,12 @@
       const p = plays[i];
       const isNew = i >= plays.length - fresh;
       const order = isNew ? i - (plays.length - fresh) : 0;
-      for (const l of logs[p.n + 1] || []) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
+      // A line's number is the play it came after.
+      for (const l of logs[p.n] || []) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
       rows.push(feedRow(p, st, isNew, isNew ? Math.min(order, 12) * 110 : 0));
     }
+    // Before the kickoff: the toss, a held start.
+    if (plays.length <= 60) for (const l of (logs[0] || []).slice().reverse()) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
     return `<ul class="lv-feed">${rows.join("")}</ul>`;
   }
 
