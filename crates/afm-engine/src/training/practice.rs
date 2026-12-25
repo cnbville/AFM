@@ -830,8 +830,15 @@ fn pairs<'a>(plays: impl IntoIterator<Item = &'a PlayRecord>, least: u32) -> Vec
         }
     };
     for r in plays {
-        for &(blk, def, _, won, _, _) in &r.blocks {
-            if won { add(blk, def) } else { add(def, blk) }
+        for blk in r.blockers() {
+            for def in r.blocked_men() {
+                // One battle a snap, his own blocks only: a double team is
+                // no one-on-one.
+                let mut on = r.blocks.iter().filter(|b| b.0 == blk && b.1 == def).peekable();
+                if on.peek().is_some() {
+                    if on.all(|b| r.block_held(b)) { add(blk, def) } else { add(def, blk) }
+                }
+            }
         }
         if let (Some(t), Some(d)) = (r.target, r.defender) {
             if r.complete { add(t, d) } else { add(d, t) }
