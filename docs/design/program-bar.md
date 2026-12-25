@@ -556,7 +556,7 @@ Thread "Stop high school coaches getting fired so often". High school head coach
 
 +1.0 is the winter of 2025-26; 0.0 and +0.2 are the winters of 2025-26 and 2026-27. Real counts in `data/real-world/hs_coach_changes.json`. The FBS, the smaller colleges and the NFL have their own sizes and are untouched. Proposed, not confirmed.
 
-**What is left.** Head coaches almost never leave to run a school or simply stop coaching. In Texas at least 18 of 235 changes in 2025 went to a school administration job. With those exits the filled jobs would sit inside the real range at the same firing rate.
+**What is left.** Head coaches almost never leave to run a school or simply stop coaching. In Texas at least 18 of 235 changes in 2025 went to a school administration job. With those exits the filled jobs would sit nearer Texas's and Florida's at the same firing rate.
 
 ## Lanes (agreed 2026-12-20)
 
