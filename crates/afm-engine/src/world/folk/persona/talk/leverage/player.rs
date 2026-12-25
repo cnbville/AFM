@@ -751,12 +751,16 @@ fn say(w: &World, i: usize, case: Hand, recruited: bool, sheet: &Sheet, f: &mut 
 fn needs(w: &World, i: usize, team: Team, road: Road, starter: bool, sheet: &Sheet, f: &mut Vec<Factor>) {
     let p = &w.people[i];
     if let Some(pt) = sheet.get(K::Grades) {
-        let side = if pt.is("line", "under") { "under" } else { "near" };
+        // The line is academic support's at-risk mark, not the NCAA's.
+        let side = if pt.is("line", "under") { "under" } else { "close to" };
         push(
             f,
             Part::Needs,
             -NEEDS_BY,
-            format!("your grades are {side} the eligibility line: you need to stay eligible"),
+            format!(
+                "your grades are {side} the {:.1} where academic support starts to worry: you need to stay eligible",
+                claims::GRADE_LINE
+            ),
         );
     }
     if sheet.has(K::Homesick) {

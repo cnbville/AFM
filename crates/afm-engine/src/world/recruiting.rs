@@ -2417,6 +2417,7 @@ pub(crate) fn commit_picks(w: &mut World, run: &mut DraftRun) {
             seller,
             player: u32::MAX,
             picks,
+            change: None,
             text: text.clone(),
         });
         let my = w.market.year_mut(draft_year);

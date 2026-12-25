@@ -127,10 +127,18 @@ screens.squads = async () => {
 
 // ---------- the player page's School tab (screens topic 5, tab 8) ----------
 // One of your players: the team he plays on, his grade, what keeps him
-// eligible, and the same Move to as Varsity and JV.
+// eligible, and the same Move to as Varsity and JV. A college player's is
+// his term grades and hours, line by line.
+async function fsGrades(p) {
+  let x;
+  try { x = await api("school_grades", { id: p.id }); } catch (e) { return panelFailed(e); }
+  const rows = x.rows.map((e) => `<div class="item"><span class="when">${esc(e.what)}</span><span>${e.ok == null ? "" : `<span class="dot ${e.ok ? "good" : "bad"}"></span>`}${esc(e.words)}</span></div>`).join("");
+  return `<div class="panel"><h2>Grades <small>as your academic staff has them</small></h2>${x.sits ? `<p><span class="tag due">Sitting</span> ${esc(x.sits)}</p>` : ""}<div class="items">${rows}</div><p class="sub">${linkTo("people", { tab: "Rules" }, "Your grades rule")}</p></div>`;
+}
 playerTab("School", {
-  show: (p) => !!p.mine && !!(p.team && p.team.ref && p.team.ref.kind === "hs"),
+  show: (p) => !!p.mine && !!(p.team && p.team.ref && (p.team.ref.kind === "hs" || p.team.ref.kind === "college")),
   draw: async (p) => {
+    if (p.team.ref.kind === "college") return fsGrades(p);
     let x;
     try { x = await api("school_player", { id: p.id }); } catch (e) { return panelFailed(e); }
     const teamName = (c) => (c === "jv" ? "JV" : c[0].toUpperCase() + c.slice(1));
