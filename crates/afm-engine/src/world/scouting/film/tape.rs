@@ -1140,13 +1140,11 @@ fn grade_of(r: &PlayRecord, me: u32, role: Role) -> i8 {
                 0
             }
         }
-        Role::PassPro | Role::RunBlock => {
-            match his_block(r, me, role) {
-                Some(b) if b.held => 1,
-                Some(_) => -1,
-                None => 0,
-            }
-        }
+        Role::PassPro | Role::RunBlock => match his_block(r, me, role) {
+            Some(b) if b.held => 1,
+            Some(_) => -1,
+            None => 0,
+        },
         Role::Rusher => {
             if r.sackers.contains(&me) || r.pressures.contains(&me) || r.rush_wins.iter().any(|x| x.0 == me) {
                 1

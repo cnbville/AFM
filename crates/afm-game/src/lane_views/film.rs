@@ -1678,8 +1678,10 @@ impl Film {
                 // many men he took in turn (`PlayRecord::block_rep`).
                 for b in &r.blocks {
                     let held = r.block_held(b);
+                    // A low block is over as it lands.
+                    let secs = if b.4 > 0.0 { format!(" ({:.1} s)", b.4) } else { String::new() };
                     if b.0 == id && held {
-                        notes.push(format!("Won his block on {} ({:.1} s)", name(b.1), b.4));
+                        notes.push(format!("Won his block on {}{secs}", name(b.1)));
                     } else if b.0 == id {
                         let cost = if r.gave_up(b) { ", gave up pressure" } else { "" };
                         notes.push(format!("Beaten by {}{cost}", name(b.1)));

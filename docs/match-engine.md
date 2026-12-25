@@ -7177,3 +7177,39 @@ Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Fo
 **High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
 
 **Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
+
+## Every block on the play record (2026-12-25)
+
+The last college pass asked for it ("Blocks released without a shed are missing from the play record"). The Data section's block stats, the grades, the film page, growth from results and the engine tools all read the blocks kept on each play, and half of them weren't there.
+
+**The cause.** A block was written down only when its man shed it, when he was put on the ground in it, or when the whistle found it still on (`Sim::release`, `close_blocks`). Every other end left nothing: a receiver's block the runner went past, a screen blocker letting go, a block on a man who went down, the first man of a combination block climbing to the linebacker. The second man of a double team was never written at all, and neither were the option's low blocks.
+
+**The fix.** One writer, called once for each man as he leaves a block, whatever ended it (`game/sim.rs`, `log_block`; `leave_double` for a man coming off a double team, `log_low_block` for a low block). The first blocker's row is in `PlayRecord::blocks`, his helper's in `PlayRecord::help`.
+
+**A snap counts once.** With every block kept, a guard who takes the tackle and then climbs to the linebacker has two rows. Charting counts snaps, not blocks, so every reader now asks the record for his snap (`game/stats.rs`, `block_rep` for the blocker, `beat_block` and `beat_pass_block` for the man on him):
+
+- He wins a run snap when he loses none of his blocks and his man doesn't make the tackle within 3 yards of the line (ESPN's run stop win).
+- He wins a pass snap when every block lasts to its end or 2.5 seconds (ESPN's pass block win) and none gives up a pressure.
+- A pressure, hit or sack is charged once, to the man whose rusher it was, never to the helper.
+
+**What is on the record now** (2,720 games of world 659's NFL clubs in October, a run by a back):
+
+| Blocks nobody shed, a run | Before | Now |
+|---|---|---|
+| On corners and safeties | 1.75 | 5.43 |
+| On linebackers | 1.08 | 2.32 |
+| On the defensive line | 3.00 | 3.54 |
+
+First full read of who wins, a snap at a time (`AFM_RUNDIAG=1 match_check nfl`):
+
+| Snaps won by the blocker | Run | Pass |
+|---|---|---|
+| Tackles | 87.8% | 84.4% |
+| Guards and centers | 78.8% | 90.2% |
+| Tight ends | 77.6% | 90.0% |
+| Receivers | 95.6% | |
+| Line and tight ends together | 81.6% | 87.9% |
+
+ESPN's teams won 71% to 72% of their run blocks on average in 2024 and the best one 75%, so the front seven loses too many of its blocks on runs.
+
+**The games.** The blocks are written, not read, while a play runs, with one exception: a staff counts the sacks and pressures a lineman gave up today when it thinks about benching him (`game/pull.rs`), and a lost block that was missing now counts. So points (26.8 a team game), yards a run (4.57) and tackles (61.8) stay where they were, and only a game with such a benching differs. Plays kept before this date hold the old rows, and their readers still work.

@@ -4362,6 +4362,12 @@ impl<'a> Sim<'a> {
         if own { self.notes.blocks.push(row) } else { self.notes.help.push(row) }
     }
 
+    /// A low block (`option::cut`) is over as it lands: on the record like
+    /// any other, won when it put the man down.
+    pub fn log_low_block(&mut self, b: usize, d: usize, down: bool) {
+        self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, down, 0.0, false));
+    }
+
     /// One of the two men on a double team comes off it (a combination
     /// block's climb, help called to a block in trouble): his part goes on
     /// the record and the other man has the block.

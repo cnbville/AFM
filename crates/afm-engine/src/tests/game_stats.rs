@@ -295,7 +295,10 @@ fn a_blocking_snap_counts_once() {
     r.help = vec![(lt, dt, false, true, 1.0, false)];
     let (g, t) = (line(&r, 0, lg), line(&r, 0, lt));
     assert_eq!((g.rb_snaps, g.rb_wins, t.rb_snaps, t.rb_wins), (1, 0, 1, 1));
-    assert_eq!((r.beat_block(dt, false), r.beat_block(lb, false), r.beat_block(edge, false)), (Some(false), Some(true), None));
+    assert_eq!(
+        (r.beat_block(dt, false), r.beat_block(lb, false), r.beat_block(edge, false)),
+        (Some(false), Some(true), None)
+    );
     // The man he has makes the stop at the line anyway: neither won it.
     r.yards = 1.0;
     r.tacklers = vec![dt];
@@ -325,7 +328,10 @@ fn a_blocking_snap_counts_once() {
     assert_eq!([rush(dt), rush(edge)], [(1, 1, 1), (1, 0, 1)]);
     // Held to 2.5 seconds with nobody home, the snap is his.
     r.pressures.clear();
-    assert_eq!(r.block_rep(lt, true), Some(BlockRep { held: false, win: true, pressure: false, hit: false, sack: false }));
+    assert_eq!(
+        r.block_rep(lt, true),
+        Some(BlockRep { held: false, win: true, pressure: false, hit: false, sack: false })
+    );
 }
 
 /// The unlock (developer's loop DL12): the block that sprang a long
