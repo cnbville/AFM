@@ -10,7 +10,7 @@ use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
 use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::{Stage, World};
-use afm_engine::world::{class_rank, counts};
+use afm_engine::world::{class_rank, counts, small_college};
 
 use super::super::people::Job;
 use super::{PLAYERS, Pen, RECRUITING};
@@ -93,13 +93,30 @@ pub(super) fn notice(pen: &mut Pen, d: Date, day: Day, ranked: Option<&str>) {
         (Day::SigningDay, TeamRef::HighSchool(_)) => ("signing|day", Job::Operations),
         _ => return,
     };
+    // Division I's days in December: a smaller school's class signs from
+    // February on (`small_college`).
+    let behind = match pen.me {
+        TeamRef::College(p) => Some(w.programs[p].division).filter(|&d| small_college::signs_from_february(d)),
+        _ => None,
+    };
     let mut subject = match day {
+        Day::EarlyPeriod if behind.is_some() => "Division I signs its recruits from today".to_string(),
         Day::EarlyPeriod => "Early signing period opens today".to_string(),
         Day::SigningDay => "National signing day is today".to_string(),
     };
+    let small = behind.is_some_and(small_college::late);
     let mut body = vec![match day {
+        Day::EarlyPeriod if behind.is_some() => format!(
+            "{}, Division I's early signing period opens today. Our class signs from national signing day on.{}",
+            pen.dear,
+            if small { " A junior college player can sign with us now." } else { "" }
+        ),
         Day::EarlyPeriod => format!(
             "{}, the early signing period opens today. Recruits who are ready can sign now; everyone else has until national signing day.",
+            pen.dear
+        ),
+        Day::SigningDay if small => format!(
+            "{}, national signing day is today. Most of our class signs now; the recruits who aren't sure yet choose through the spring, and each Wednesday until summer enrollment is another signing day.",
             pen.dear
         ),
         Day::SigningDay => format!(
