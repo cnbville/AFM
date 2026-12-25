@@ -144,18 +144,19 @@ pub fn leverage(w: &World, seller: usize, i: usize) -> (f64, Vec<&'static str>) 
     (1.0 - keep, why)
 }
 
-/// The seller's walk-away price as the league reads it: his value to the
-/// seller less what the seller can't hold out for, and the signing bonus it
-/// has just paid him (`sunk_bonus`).
+/// The seller's walk-away price as the league reads it, in picks: his price
+/// to the seller less what the seller can't hold out for, and the signing
+/// bonus it has just paid him (`sunk_bonus`).
 pub fn reservation(w: &World, seller: usize, i: usize) -> f64 {
-    let own = super::trades::player_points(w, seller, i);
+    let own = super::trades::player_price(w, seller, i);
     let own = if own <= 0.0 { own } else { own * (1.0 - leverage(w, seller, i).0) };
     own + sunk_bonus(w, i)
 }
 
 /// The signing bonus of a deal signed this league year that a club would
-/// keep on its books for seasons he plays elsewhere, in chart points: this
-/// season's share still to come and every later year's. A club that has just
+/// keep on its books for seasons he plays elsewhere, in picks
+/// (`trades::money_price`): this season's share still to come and every later
+/// year's. A club that has just
 /// paid it wants it back in the price, so a one-year deal moves easily and a
 /// big new one hardly ever, as in real life. Nothing for a rookie, whose
 /// slot sets his bonus, and nothing once the league year turns: an older
@@ -169,7 +170,7 @@ pub fn sunk_bonus(w: &World, i: usize) -> f64 {
     let left = 1.0 - super::trades::paid_share(w, w.today);
     let share = |y: &money::Year| if y.year == year { left } else { 1.0 };
     let kept: f64 = k.years.iter().filter(|y| y.year >= year).map(|y| y.proration * share(y)).sum();
-    10_000.0 * kept / money::price_cap(year)
+    super::trades::money_price(w, kept)
 }
 
 /// Whether a club would trade a man this soon after he came. One it traded
@@ -199,10 +200,10 @@ pub fn keeps(s: Style) -> f64 {
     0.3 + 0.4 * s.haggle
 }
 
-/// What a buyer aims to pay without a rival pushing him: the seller's
-/// walk-away plus the part of the gap he gives up.
+/// What a buyer aims to pay without a rival pushing him, on his own chart:
+/// the seller's walk-away plus the part of the gap he gives up.
 pub fn aim(w: &World, buyer: usize, seller: usize, i: usize, top: f64) -> f64 {
-    let r = reservation(w, seller, i).max(0.0);
+    let r = super::trades::read_by(w, buyer, reservation(w, seller, i).max(0.0));
     let k = keeps(style(w, buyer));
     if top > r { r + (top - r) * (1.0 - k) } else { top * (1.0 - 0.5 * k) }
 }
@@ -318,18 +319,20 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
             if money::capped(year) && !fits(j) {
                 continue;
             }
-            let own = super::trades::player_points(w, buyer, j) + sunk_bonus(w, j);
-            if own < -20.0 || own > 0.6 * value {
+            let read = |price: f64| super::trades::read_by(w, buyer, price);
+            let own = super::trades::player_price(w, buyer, j) + sunk_bonus(w, j);
+            if own < -20.0 || read(own) > 0.6 * value {
                 continue;
             }
-            let vs = super::trades::player_points(w, seller, j);
-            if vs - own < 60.0 {
+            // Worth a late pick more to the seller than he costs the buyer.
+            let vs = super::trades::player_price(w, seller, j);
+            if vs - own.max(0.0) < super::trades::LATE_PICK {
                 continue;
             }
             // The buyer counts him at what the others would pay for him, and
             // the seller must want him at that price.
-            let vb = super::trades::parting(w, buyer, seller, j);
-            if vb > 0.6 * value || vs < vb {
+            let vb = super::trades::parting_price(w, buyer, seller, j);
+            if read(vb) > 0.6 * value || vs < vb {
                 continue;
             }
             if best.is_none_or(|b| vs - vb > b.2 - b.1) {
@@ -338,9 +341,10 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         }
         if let Some((j, vb, vs)) = best {
             pk.back.push(w.people[j].player.id);
-            left -= vb.max(0.0);
-            pk.cost += vb.max(0.0);
-            pk.worth += vs;
+            let costs = super::trades::read_by(w, buyer, vb.max(0.0));
+            left -= costs;
+            pk.cost += costs;
+            pk.worth += super::trades::read_by(w, seller, vs);
         }
     }
     let mut avail: Vec<(Pick, f64)> = deals::picks_of(w, buyer)
@@ -367,12 +371,12 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         pk.worth += deals::pick_points(w, seller, &p);
         pk.picks.push(p);
         let smallest = avail.iter().map(|x| x.1).fold(f64::MAX, f64::min);
-        if left < 15.0 || left < 0.35 * smallest {
+        if left < super::trades::LATE_PICK || left < 0.35 * smallest {
             break;
         }
     }
     // A condition on one of his later picks: what it's likely to become.
-    if lim.cond && left > 15.0 {
+    if lim.cond && left > super::trades::LATE_PICK {
         let mut best: Option<(Pick, Condition, f64)> = None;
         for p in pk.picks.iter().filter(|p| p.round >= 2 && p.year > year && !p.comp) {
             let up = Pick { round: p.round - 1, ..*p };
@@ -399,7 +403,11 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
     }
     // A swap of this year's picks once the order is set: his earlier pick
     // in a round for the seller's later one.
-    if lim.swap && left > 15.0 && w.today < w.dates.draft[0].date && lim.draft_only.is_none_or(|y| y == year) {
+    if lim.swap
+        && left > super::trades::LATE_PICK
+        && w.today < w.dates.draft[0].date
+        && lim.draft_only.is_none_or(|y| y == year)
+    {
         let mut best: Option<(Pick, Pick, f64)> = None;
         for round in 2..=crate::world::franchise::draft_rounds(year) {
             let theirs = Pick { year, round, orig: buyer, comp: false };

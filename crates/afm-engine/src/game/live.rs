@@ -336,6 +336,11 @@ pub enum Input {
     /// unsportsmanlike flag on your sideline, 15 yards from the succeeding
     /// spot; the snap then asks again.
     BenchFlag,
+    /// The night's weather won't let the game finish: end it there with the
+    /// score as it is (true), or finish it another day.
+    EndEarly(bool),
+    /// The next day: play the rest.
+    Resume,
     /// A change of your lineup (topics 5 and 8, `pull`): sit a man, put one
     /// back, or turn down your staff's change; the snap asks again.
     Lineup(super::pull::Change),
@@ -353,6 +358,11 @@ pub enum Ask {
     Toss,
     Challenge,
     Halftime,
+    /// Too late to go on after a lightning delay, and the other side would
+    /// end it here: do you?
+    EndEarly,
+    /// Stopped for the night: the rest is played the next day.
+    Overnight,
 }
 
 /// What the game knows when it stops, for the screen: the scoreboard,
@@ -445,6 +455,9 @@ pub struct Pending {
     #[serde(default)]
     pub try_foul: Option<TryFoulOffer>,
     pub staff_onside: bool,
+    /// Whether your staff would end it early (`Ask::EndEarly`).
+    #[serde(default)]
+    pub staff_end: bool,
     pub staff_toss: Option<TossChoice>,
     pub staff_challenge: bool,
     /// This snap may be a free kick at the posts after the fair catch.
@@ -529,6 +542,10 @@ pub struct Control {
     /// Points before this one never stop again (settings changed later
     /// don't move an answered game).
     pub frontier: u32,
+    /// Play straight through a night lightning stopped it (the day's books
+    /// and the film want the whole game).
+    #[serde(default)]
+    pub through: bool,
     /// Stop at the next snap whatever the settings (the take-over key).
     pub take_next: bool,
     /// Keep the tracking of plays from this number on (the 2D view of the
@@ -599,6 +616,10 @@ impl Control {
     /// Does this point stop for you (only at or past the frontier)?
     pub(crate) fn stops(&self, ask: Ask, c: &StopCtx) -> bool {
         let s = &self.settings;
+        // Everybody goes home for the night, whoever calls the snaps.
+        if ask == Ask::Overnight {
+            return !self.through;
+        }
         if s.stop == StopMode::Off {
             return false;
         }
@@ -610,7 +631,7 @@ impl Control {
                 && (s.stop == StopMode::EverySnap || s.situations.decisions);
         }
         match ask {
-            Ask::Toss | Ask::Halftime => true,
+            Ask::Toss | Ask::Halftime | Ask::EndEarly | Ask::Overnight => true,
             // Two-point tries in the second half (and any touchdown with
             // a foul to place), onside kicks when you
             // trail late, and every challenge you could throw; all of them
@@ -978,6 +999,12 @@ impl LiveGame {
         self.run()
     }
 
+    /// Your staff plays on to where lightning stops it for the night.
+    pub fn to_the_night(&mut self) {
+        self.ctl.frontier = u32::MAX;
+        self.ctl.take_next = false;
+    }
+
     pub fn over(&mut self) -> bool {
         self.run().pending.is_none()
     }
@@ -985,6 +1012,7 @@ impl LiveGame {
     /// Hand the rest of the game to the staff and play it out.
     pub fn finish(&mut self) -> GameResult {
         self.ctl.settings.stop = StopMode::Off;
+        self.ctl.through = true;
         self.ctl.take_next = false;
         self.run_keep(true).result
     }

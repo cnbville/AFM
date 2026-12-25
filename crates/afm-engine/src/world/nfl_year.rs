@@ -106,6 +106,9 @@ pub(crate) struct NflSeason {
     /// the young quarterbacks tried (`rest`).
     #[serde(default)]
     pub stretch: super::rest::Stretch,
+    /// The playoff games a storm moved (`storms`): the round, the host.
+    #[serde(default)]
+    pub round_storms: Vec<(u32, usize, super::storms::Storm)>,
 }
 
 /// A playoff game once played: its round (1 wild card .. 4 the Super
@@ -163,6 +166,9 @@ pub(crate) struct Slot {
     /// The crowd (later extras topic 1).
     #[serde(default)]
     pub attendance: u32,
+    /// The storm that moved it (`storms`).
+    #[serde(default)]
+    pub storm: Option<super::storms::Storm>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1830,7 +1836,7 @@ fn real_schedule(w: &World, season: i32, n_weeks: usize) -> Option<WeekSlots> {
             }
         };
         weeks.get_mut(k)?.push((home, away));
-        slots[k].push(Slot { at, window, site, played: false, score: None, line: None, attendance: 0 });
+        slots[k].push(Slot { at, window, site, played: false, score: None, line: None, attendance: 0, storm: None });
     }
     (weeks.iter().map(|v| v.len()).sum::<usize>() > 0).then_some((weeks, slots))
 }
@@ -2010,7 +2016,8 @@ fn formula_slots(w: &mut World, season: i32, seed: u64) {
         let mut slot: Vec<Option<Slot>> = vec![None; games.len()];
         let mut set = |taken: &mut Vec<bool>, g: usize, at: Moment, window: Window, site: Option<String>| {
             taken[g] = true;
-            slot[g] = Some(Slot { at, window, site, played: false, score: None, line: None, attendance: 0 });
+            slot[g] =
+                Some(Slot { at, window, site, played: false, score: None, line: None, attendance: 0, storm: None });
         };
         // The best game still open, by appeal; `pred` limits the choice.
         let best = |taken: &Vec<bool>, pred: &dyn Fn(&(usize, usize)) -> bool| -> Option<usize> {
@@ -2411,7 +2418,7 @@ fn preseason_gates(w: &mut World, k: usize, d: Date) {
 
 /// A week's lines (C8): a spread and a total on every game, from the win
 /// chance the world reads off both rosters and staffs, and home field.
-fn hang_lines(w: &mut World, k: usize) {
+pub(crate) fn hang_lines(w: &mut World, k: usize) {
     let Some(s) = w.nfl_season.as_ref() else { return };
     let Some(week) = s.weeks.get(k) else { return };
     let lines: Vec<(usize, [f32; 2])> = week

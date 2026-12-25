@@ -220,6 +220,10 @@ pub struct PortalTarget {
     /// (`portal::stand`), kept for the why when he picks someone else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stand: Option<Stand>,
+    /// You took him past a full roster ("Force Sign", `portal::take_yes`):
+    /// your offer counts as a place he has.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub forced: bool,
 }
 
 /// Where you stand with a transfer, reason by reason (Cain 2026-11-14:
@@ -340,6 +344,10 @@ pub struct CollegeDesk {
     /// for one (lane J7, `class_places::close_day`).
     #[serde(skip_serializing_if = "super::class_places::Book::is_empty")]
     pub class_places: super::class_places::Book,
+    /// Your last signing days as their letters left them, and why each
+    /// recruit you offered chose another school (`signing_day`).
+    #[serde(skip_serializing_if = "super::signing_day::Book::is_empty")]
+    pub sign_days: super::signing_day::Book,
     /// Quiet NIL cuts (summer start, section 9): next July's deal cut on
     /// the desk today, kept from him until his season is over.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -503,6 +511,11 @@ fn need(w: &World, d: Duty) -> Result<usize, String> {
     .into())
 }
 
+/// The recruits whose offer you pulled.
+pub(crate) fn pulled(w: &World) -> std::collections::HashSet<u32> {
+    w.front_office.college.board.iter().filter(|t| t.pulled.is_some()).map(|t| t.id).collect()
+}
+
 /// Your board for a signing stage. Whoever holds the board, only the
 /// offers you made or signed go out (SK26); the fill switch is your
 /// standing word to your coordinator for the open spots.
@@ -564,6 +577,8 @@ pub(crate) struct PortalOffer {
     pub case: crate::world::folk::case::Case,
     pub visited: bool,
     pub committed: bool,
+    /// He has a place whatever your roster holds (`portal::take_yes`).
+    pub forced: bool,
 }
 
 pub(crate) struct PortalWants {
@@ -607,6 +622,7 @@ pub(crate) fn portal_wants(w: &World) -> Option<PortalWants> {
                     case: super::portal::case_now(t),
                     visited: super::portal::visited(t),
                     committed: t.committed.is_some(),
+                    forced: t.forced,
                 },
             )
         })
@@ -1075,7 +1091,15 @@ pub(crate) fn went_back(w: &mut World, men: &[usize]) {
 /// After a signing stage: your coordinator's offers go on your board with
 /// his reason, the commitments he told there was no place (J16) are off
 /// it, and every offer of yours stays on the recruit's list.
-pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], told: &[u32], final_day: bool) {
+/// `signing_day`: the coordinator's offers went out on a signing morning.
+pub(crate) fn after_stage(
+    w: &mut World,
+    j: usize,
+    coordinator: &[u32],
+    told: &[u32],
+    final_day: bool,
+    signing_day: bool,
+) {
     let today = w.today;
     if !told.is_empty() {
         told_no_place(w, j, told);
@@ -1150,11 +1174,19 @@ pub(crate) fn after_stage(w: &mut World, j: usize, coordinator: &[u32], told: &[
         }
         if added > 0 {
             let who = coordinator_name(w, j);
+            // On a signing day the men he offers can't sign the same morning
+            // (`recruiting::run_signing_stage`): the next one is theirs, and
+            // yours to settle first.
+            let when = if signing_day {
+                " None of them signs today: pull the ones you don't want before the next signing day."
+            } else {
+                ""
+            };
             tell(
                 w,
                 today,
                 format!(
-                    "{who} offered {} where your board left spots open. They're on your board, marked as his. His offers carry no NIL money: set yours in each recruit's file.",
+                    "{who} offered {} where your board left spots open. They're on your board, marked as his. His offers carry no NIL money: set yours in each recruit's file.{when}",
                     count(added, "recruit")
                 ),
                 false,
@@ -4171,6 +4203,7 @@ pub(crate) fn portal_target(w: &mut World, id: u32) -> Result<&mut PortalTarget,
             called: None,
             case: Default::default(),
             stand: None,
+            forced: false,
         });
     }
     Ok(desk.portal.iter_mut().find(|t| t.id == id).unwrap())

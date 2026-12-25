@@ -15,6 +15,7 @@ use super::season::{key_normal, key_uniform};
 use super::systems::{FRONTS, Kind, OFFENSES, PerSystem, SHELLS, SLOTS};
 use crate::calendar::Level;
 use crate::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
+use crate::game::playbook::Personnel;
 use crate::game::{GameTeam, OffScheme, Shell};
 use crate::rng::clamp;
 
@@ -165,6 +166,9 @@ pub fn fit_level(mut g: Guidelines, level: Level) -> Guidelines {
         || pro && g.system.to == Some(OffScheme::Option)
     {
         g.system = Want::default();
+    }
+    if pro && g.personnel.to == Some(Personnel::Flex) {
+        g.personnel = Want::default();
     }
     if pro && g.front.to.is_some_and(|b| b.nickel_base()) {
         g.front = Want::default();

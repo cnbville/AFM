@@ -1101,8 +1101,8 @@ fn top_lines(stats: &crate::game::stats::GameStats, side: usize) -> Vec<(u32, St
 /// districts schedule them). Sub-varsity games run on the engine with
 /// 10-minute quarters and the NFHS running clock. They are your school's
 /// alone: nothing else in the world reads them.
-fn sub_games(w: &mut World, h: usize, week: usize, friday: Date, d: Date) {
-    let Some(f) = w.hs_fixtures(h).into_iter().find(|f| f.date == friday) else { return };
+fn sub_games(w: &mut World, h: usize, week: usize, d: Date) {
+    let Some(f) = w.hs_fixtures(h).into_iter().find(|f| f.week == week) else { return };
     let opp = if f.home == h { f.away } else { f.home };
     let home = f.home != h;
     let (jv, fr) = fields(w, h);
@@ -1996,7 +1996,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // Thursday: JV and freshman games.
     if let Some(k) = weeks.iter().position(|&f| f.add(-1) == d) {
-        sub_games(w, h, k, weeks[k], d);
+        sub_games(w, h, k, d);
         if k >= 1 {
             ready_to_move_up(w, h, d);
         }

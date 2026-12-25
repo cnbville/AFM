@@ -1222,12 +1222,18 @@ pub fn lower_years(w: &mut World, years: u32) {
     }
 }
 
-/// One AI trade window opened today, as deadline week's or a Tuesday's in
-/// the season (`trade_check`; trial tooling only).
-pub fn trade_window(w: &mut crate::world::World, deadline: bool) {
+/// One AI trade window opened today, as deadline week's, a Tuesday's in the
+/// season or one of the offseason's, cutdown week's depth trades with it in
+/// its week (`trade_check`; trial tooling only).
+pub fn trade_window(w: &mut crate::world::World, kind: &str) {
     use crate::world::pro::trades::{self, Window};
     let d = w.today;
-    trades::trade_window(w, d, if deadline { Window::Deadline } else { Window::Season });
+    let window = match kind {
+        "offseason" => Window::Offseason,
+        "season" => Window::Season,
+        _ => Window::Deadline,
+    };
+    trades::trade_window(w, d, window);
 }
 
 /// A free agent as the market sees him, for the free agency check

@@ -430,14 +430,17 @@ fn opponents(w: &World, kin: Kin, salt: u64) -> Vec<(String, GameTeam)> {
     let mut picks: Vec<usize> = match kin {
         Kin::School(h) => {
             let me = &w.high_schools[h];
-            (0..w.high_schools.len())
-                .filter(|&o| {
-                    o != h
-                        && w.high_schools[o].state == me.state
-                        && (w.high_schools[o].classification as i64 - me.classification as i64).abs() <= 1
-                        && !w.high_schools[o].roster.is_empty()
-                })
-                .collect()
+            let state: Vec<usize> = (0..w.high_schools.len())
+                .filter(|&o| o != h && w.high_schools[o].state == me.state && !w.high_schools[o].roster.is_empty())
+                .collect();
+            // Schools within a class of his; a state too small to have
+            // three plays across its classes, as real small states do.
+            let near: Vec<usize> = state
+                .iter()
+                .copied()
+                .filter(|&o| (w.high_schools[o].classification as i64 - me.classification as i64).abs() <= 1)
+                .collect();
+            if near.len() >= 3 { near } else { state }
         }
         Kin::Program(c) => {
             let me = &w.programs[c];
@@ -1994,6 +1997,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if !db_or_lb {
                 v.push(Anticipation);
             }
+            // Off his block after a thrown ball, he judges where it comes
+            // down like anyone else (`PlayRecord::tracked`).
+            if r.tracked.contains(&me) {
+                v.push(BallTracking);
+            }
             // His plan picks the move by his finesse and his power on every
             // rush (`rush_power`).
             v.extend([PlayRecognition, Agility, Acceleration, LowerBody, Balance, HandUse, BlockShedding]);
@@ -2092,8 +2100,21 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // His break on the throw and his read of the route (`ball_cover`,
             // `route_ahead`), the bodies between him and the ball.
             v.extend([Acceleration, Agility, Anticipation, FootballIq, Traffic]);
+            // The ball in the air: how soon he reads the throw, in man too
+            // (`Agent::ball_react`), how he judges where it comes down and
+            // finds it over his shoulder (`PlayRecord::tracked`,
+            // `scrimmage::judged`, `find_ball`).
+            if r.tracked.contains(&me) {
+                v.extend([PlayRecognition, BallTracking]);
+            }
+            // A hand on it: whether he holds it is his own hands
+            // (`scrimmage::holds`).
+            let touched = r.pbu == Some(me) || r.interceptor == Some(me);
+            if touched {
+                v.push(Catching);
+            }
             // At the catch point: the ball in the air between two men.
-            if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
+            if touched || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
             // His tackle, made or missed: the tackle fight reads his
@@ -2132,6 +2153,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // His feet and his read of the routes and the passer, and the
             // rally to the catch.
             v.extend([Agility, Acceleration, Anticipation, FootballIq, Traffic, Pursuit]);
+            // The ball in the air, wherever it goes: his angle to it is his
+            // read of where it comes down (`PlayRecord::tracked`).
+            if r.tracked.contains(&me) {
+                v.push(BallTracking);
+            }
             if tackle_try {
                 v.extend([Tackling, LowerBody]);
             } else if broke {

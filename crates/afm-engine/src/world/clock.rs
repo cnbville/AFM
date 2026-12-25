@@ -389,6 +389,8 @@ fn run_step(w: &mut World, t: u16) {
     crate::training::days::practice_at(w, d, t);
     match t {
         hour::DAWN => {
+            // The games a storm moves, before anything reads the day's.
+            timed("storms", || super::storms::morning(w, d));
             dawn(w, d, &y);
             // What each college game means, once before any kickoff.
             college::day_stakes(w, d);

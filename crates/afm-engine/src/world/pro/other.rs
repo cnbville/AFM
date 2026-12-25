@@ -1662,6 +1662,7 @@ pub(crate) fn seat_setup(w: &World) -> Option<crate::world::live_seat::SeatSetup
     setup.cold_unused = v.cold_unused;
     let params = crate::game::live::Params::of(&setup);
     Some(crate::world::live_seat::SeatSetup {
+        begun: None,
         level: crate::calendar::Level::Other,
         teams: [h as usize, a as usize],
         names: [name(h as usize, year).to_string(), name(a as usize, year).to_string()],

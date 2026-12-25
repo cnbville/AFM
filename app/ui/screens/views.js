@@ -27,6 +27,7 @@
     replay: true, // big plays replay from a second angle (3D)
     trails: true,
     sep: true,
+    reads: true, // 2D: the men the quarterback reads on an option
     names: false,
     officials: true,
     tiles: true,
@@ -854,6 +855,7 @@ function paintField(film, opts = {}) {
       const order = men.slice().sort((a, b) => a.y - b.y);
       for (const m of order) this.man(g, m, c, film, ys, dim && m.i !== p.isolate, st);
       if (SET.sep && c.target != null) this.separation(g, c, st, ys);
+      if (SET.reads && c.option) this.reads(g, c, st, ys);
       this.ball(g, st.ball, ys);
       // Flags on the turf.
       for (const o of st.crew) {
@@ -1095,10 +1097,38 @@ function paintField(film, opts = {}) {
       g.fill();
       g.restore();
     }
+    // An option's reads: a dashed ring on the man he reads until he has
+    // read him, then green when he read him right and red when he didn't,
+    // with what the man took and what the quarterback did. Ordered from the
+    // sideline he reads nobody, so it stays white.
+    reads(g, c, st, ys) {
+      if (st.t < 0) return;
+      let from = 0;
+      for (const r of c.option.reads) {
+        const m = st.men[c.ids.indexOf(r.id)];
+        const read = st.t >= r.t;
+        if (m && st.t >= from) {
+          const col = !read || c.option.order ? "255,255,255" : r.right ? "48,209,88" : "255,55,95";
+          g.strokeStyle = `rgba(${col},.95)`;
+          g.lineWidth = Math.max(0.12, 2.4 * ys);
+          if (!read) g.setLineDash([0.45, 0.35]);
+          g.beginPath();
+          g.arc(m.x, m.y, 1.7, 0, Math.PI * 2);
+          g.stroke();
+          g.setLineDash([]);
+          if (!read) this.tag(g, m, `Read ${r.k}`, ys);
+          else if (st.t < r.t + 2) this.tag(g, m, readWords(c.option, r), ys);
+        }
+        from = r.t;
+      }
+    }
     nameTag(g, m, c, film, ys) {
       const pl = film.players.get(c.ids[m.i]);
       if (!pl) return;
-      const text = `#${pl.num} ${pl.name} · ${pl.pos} · ${ACT_WORDS[m.act] || ""}`;
+      this.tag(g, m, `#${pl.num} ${pl.name} · ${pl.pos} · ${ACT_WORDS[m.act] || ""}`, ys);
+    }
+    // A line of text over a man, upright at any camera.
+    tag(g, m, text, ys) {
       g.save();
       g.translate(m.x, m.y - 2.1);
       g.rotate(-this.cam.rot);
@@ -1117,6 +1147,10 @@ function paintField(film, opts = {}) {
       g.restore();
     }
   }
+
+  // One read in a few words: what the man took and what came of it.
+  const DID = { give: "gave it", keep: "kept it", pitch: "pitched it" };
+  const readWords = (o, r) => `Took ${r.took} · ${o.order ? `ordered ${o.order}` : `${DID[r.did]}: ${r.right ? "right" : "wrong"}`}`;
 
   // ---------------------------------------------------------------- drawings
   // One drawing on the turf, in yards: a line, an arrow, a circle or a

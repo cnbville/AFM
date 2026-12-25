@@ -2119,11 +2119,13 @@ impl World {
         }
         // A file from when each state's boys followed its count of programs
         // draws its next classes by the boys who really play there. The boys
-        // already in school stay where they are.
+        // already in school stay where they are. One from when every state's
+        // schools were drawn at the same sizes takes the real ones too.
         if self.mix_rev < super::MIX_REV {
             for (info, real) in self.states.iter_mut().zip(super::state_share::all()) {
                 info.class_share = real.boys;
             }
+            super::school_sizes::after_load(self);
             self.mix_rev = super::MIX_REV;
         }
         super::program::admissions_after_load(self);
@@ -2133,13 +2135,18 @@ impl World {
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he
         // weighs today and how tall he is stay.
+        // A file from when a boy lost the skills his spot doesn't use: each
+        // man gets his own back, so a safety has hands.
         if self.frame_rev < super::FRAME_REV {
-            let pounds = self.frame_rev < 1;
+            let (pounds, inches) = (self.frame_rev < 1, self.frame_rev < 2);
             for p in self.people.iter_mut() {
                 if pounds {
                     crate::athlete::frame_after_load(&mut p.player);
                 }
-                crate::athlete::frame_height_after_load(&mut p.player);
+                if inches {
+                    crate::athlete::frame_height_after_load(&mut p.player);
+                }
+                crate::athlete::skills_after_load(&mut p.player);
             }
             self.frame_rev = super::FRAME_REV;
         }

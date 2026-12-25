@@ -6648,6 +6648,20 @@
   "title": "Flags on the try count",
   "tldr": "A penalty on a two-point try or an extra point is now enforced the way the real rules do it, and you decide what to do with it."
  },
+ "1542": {
+  "auto": false,
+  "bullets": [
+   "A yes to a new position now counts in every one-on-one, in high school, college and the NFL.",
+   "Once he agrees, you can put the move on his practice plan right from the talk.",
+   "If he says no later, or you promise him he stays, his yes is gone and you need to ask again.",
+   "The practice plan now warns you before a new position breaks a promise you made him."
+  ],
+  "h": "0851b523ab2f",
+  "look": "a player's Development tab, \"Learn a new position\".",
+  "players": true,
+  "title": "His yes to a new position counts",
+  "tldr": "When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot."
+ },
  "1543": {
   "auto": false,
   "bullets": [
@@ -7026,6 +7040,15 @@
   "title": "Speed up days with recruiting visits",
   "tldr": "Fall weekends with recruiting visits play faster."
  },
+ "1574": {
+  "auto": false,
+  "bullets": [],
+  "h": "10ad93a05aa3",
+  "look": "",
+  "players": false,
+  "title": "Make Mac builds publish every time",
+  "tldr": ""
+ },
  "1575": {
   "auto": false,
   "bullets": [
@@ -7123,6 +7146,21 @@
   "title": "Both clubs' cap in your trades, this year and next (NFL-003 part 1)",
   "tldr": "Your trades before the season now read the cap the way the league does, so a deal the cap allows is no longer turned down."
  },
+ "1584": {
+  "auto": false,
+  "bullets": [
+   "Reinstate a suspended player on the Rules tab any day while his case runs.",
+   "You see how many games he has sat and how that fits the charge before you decide.",
+   "Bring him back too soon and the room notices; his court day still counts the games he missed.",
+   "Arrests waiting for your ruling sit at the top of \"Your rulings\".",
+   "Tell the press he's suspended indefinitely and it now holds until you say otherwise."
+  ],
+  "h": "311160723349",
+  "look": "People, the Rules tab, \"Sitting now\" and \"Your rulings\".",
+  "players": true,
+  "title": "Show arrest rulings with your other rulings, and reinstate a suspended man before his court day",
+  "tldr": "You decide when a man you suspended indefinitely comes back, and every arrest ruling now stands beside your other rulings."
+ },
  "1585": {
   "auto": false,
   "bullets": [
@@ -7153,6 +7191,19 @@
   "title": "Throw NFL deep balls with a real arc so NFL scoring comes down",
   "tldr": "NFL games score closer to real ones, because deep passes now have to be dropped over the coverage instead of being fired in flat."
  },
+ "1588": {
+  "auto": false,
+  "bullets": [
+   "The coaches who ring you about kids are gathered into one list each Monday.",
+   "Several commitments on the same day come in one letter, with a row for each recruit.",
+   "From that letter you can call every one of them, send each a note, or leave it to your staff."
+  ],
+  "h": "6931d9399fdb",
+  "look": "your inbox on a Monday, and after a junior day.",
+  "players": true,
+  "title": "Fewer letters, same news",
+  "tldr": "The week's calls about recruits arrive as one list, and a big commitment day is one letter."
+ },
  "1589": {
   "auto": false,
   "bullets": [
@@ -7167,6 +7218,21 @@
   "players": true,
   "title": "Bowls picked the real way",
   "tldr": "Bowls pick the team that fits them, teams and players can say no, and the playoff committee notices a lost quarterback."
+ },
+ "1590": {
+  "auto": false,
+  "bullets": [
+   "The map has a new Your day tab: who moved overnight and why, the calls you missed, and what is still to come.",
+   "Your men's road is there too, man by man, with what each said on his night call.",
+   "The morning stop card names who moved and whose call you missed, with a way to see why.",
+   "A head coach who picks up your call now opens the same talk as when he calls you back. One full talk a week each.",
+   "Missed a call? Call him back from the same list."
+  ],
+  "h": "5172e68b9e15",
+  "look": "Ground, The map, Your day.",
+  "players": true,
+  "title": "Your day on the Ground map",
+  "tldr": "Every morning the Ground map now tells you who warmed to you, who slipped and why. When a coach picks up your call, you get the full talk."
  },
  "1592": {
   "auto": false,
@@ -7183,6 +7249,35 @@
   "title": "The new NFL trade screen: both clubs side by side (NFL-003 part 2)",
   "tldr": "Trading in the NFL now happens on one screen with both clubs side by side. You can see each club's cap this year and next before you ask."
  },
+ "1594": {
+  "auto": false,
+  "bullets": [
+   "Army, Navy and Air Force run the ball on about four plays in five, and each staff has its own mix of under center and shotgun. Navy adds the Wing-T.",
+   "The offense follows its coaches. A school that hires an option coach may start running it, and one that loses him may drop it.",
+   "Option schools carry more running backs and linemen and fewer receivers, and they look for quarterbacks who can run.",
+   "Coaching an academy? Your staff offers you the option at the spring install meeting. It goes in only if you say yes."
+  ],
+  "h": "93703a89921d",
+  "look": "Navy's or Army's depth chart and box scores next season, and your own schedule for a week against one of them.",
+  "players": true,
+  "title": "Army, Navy and Air Force run the option",
+  "tldr": "The service academies now play the triple option every week, the way they do in real life. In your current save they switch next spring."
+ },
+ "1595": {
+  "auto": false,
+  "bullets": [
+   "When a starter is healthy again, his staff weighs both men instead of handing the job straight back.",
+   "A long absence, a new starter who plays well and a winning team all help the man who filled in. A settled star is still very safe.",
+   "It counts at every position, in high school, college and the pros.",
+   "Your staff tells you the day he is healthy when it wants to stay with the new man. An order you set yourself always stands.",
+   "He can win the job back later when the new man slips."
+  ],
+  "h": "cda8436da142",
+  "look": "your depth chart the week an injured starter returns.",
+  "players": true,
+  "title": "A hurt starter has to win his job back",
+  "tldr": "An injury can now open a door: the man who fills in can play well enough to keep the job. Your staff makes the case, and your depth chart has the last word."
+ },
  "1596": {
   "auto": false,
   "bullets": [
@@ -7197,6 +7292,59 @@
   "players": true,
   "title": "Let college and high school injuries need surgery",
   "tldr": "College and high school players can now suffer the injuries that need surgery, so losing a man for the season is no longer only about torn ACLs."
+ },
+ "1598": {
+  "auto": false,
+  "bullets": [],
+  "h": "b92a6f9f9cc5",
+  "look": "",
+  "players": false,
+  "title": "Write the extra swap file once, so GitHub's test machines stop freezing",
+  "tldr": ""
+ },
+ "1600": {
+  "auto": false,
+  "bullets": [
+   "The grades goal allows more players ruled out on big college rosters than before.",
+   "Transfers sitting out their year no longer count against you.",
+   "Your boss says the number in the goals meeting."
+  ],
+  "h": "731692c8824e",
+  "look": "the grades goal on your scoreboard.",
+  "players": true,
+  "title": "Make your boss's grades goal fair",
+  "tldr": "Your boss now asks for a fair number of eligible players, based on your level and the size of your roster."
+ },
+ "1601": {
+  "auto": false,
+  "bullets": [
+   "All of 2026's opponents are the real ones, at the real stadiums.",
+   "From 2027 to 2037 the games schools have already signed and announced are on the books, and your athletic director fills the rest.",
+   "League opponents the SEC, Big Ten, Big 12 and ACC have announced are played as announced.",
+   "USC and Notre Dame get their game again once the series is back.",
+   "Smaller schools play seven home games about as often as they really do.",
+   "A career still in its 2025 or 2026 season gets the announced games when you load it. The games you booked yourself stay."
+  ],
+  "h": "86292828f14e",
+  "look": "the seasons ahead on your Schedule screen.",
+  "players": true,
+  "title": "The real future schedules",
+  "tldr": "Your school's real future opponents are on its schedule. The 2026 season is the real one, and the years after it start from the games the schools have already announced."
+ },
+ "1607": {
+  "auto": false,
+  "bullets": [
+   "Rain and snow come and go during a game, and your play calls, throws and kicks change with them.",
+   "Lightning stops play in college, the NFL and high school until 30 minutes after the last strike.",
+   "After a delay both teams are fresh, but legs are stiff for the first snaps and some fans have gone home.",
+   "A college or high school game that runs too late is finished the next day, or ends there if the lead is safe.",
+   "The schedule, the live game and the film view show when the weather turned."
+  ],
+  "h": "f38e8bc876bf",
+  "look": "a warm September game with rain on the way, and the lines between the plays.",
+  "players": true,
+  "title": "Weather that changes during games",
+  "tldr": "The weather can now change in the middle of a game. Rain starts and stops, the wind turns, and lightning can clear the field at every level."
  },
  "318": {
   "auto": true,
