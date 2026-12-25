@@ -143,9 +143,11 @@ pub const STEP_FEE: f64 = 5.0e6;
 pub const STEP_YES: f64 = 0.7;
 
 /// Whether an FCS school could go up at all: its stadium, a league that
-/// gives scholarships, and its own two seasons behind it.
+/// gives scholarships, and two seasons of games behind it (Charlotte
+/// played its first two, 2013 and 2014, before Conference USA).
 pub(crate) fn could_step(p: &Program, year: i32) -> bool {
     p.division == Division::FCS
+        && (year - 2..year).all(|y| p.plays(y))
         && p.stadium >= STEP_SEATS
         && !matches!(p.conference.as_str(), "Ivy" | "PFL" | "SWAC" | "MEAC" | "Patriot")
         && !p.in_transition(year + 1)
@@ -205,9 +207,8 @@ const UP: [(Division, Division, f64); 6] = [
 /// times the middle size, and won 60% of their games.
 pub const UP_SIZE: f64 = 1.4;
 pub const UP_FORM: f64 = 2.5;
-/// How fast the chance to leave Division III falls for each grade point a
-/// college asks past the level's ordinary one: the selective ones play
-/// there because it gives no scholarships.
+/// How fast a college's chance to change level falls for each grade point
+/// it asks past its level's ordinary one (`leaves`).
 pub const STAYS: f64 = 4.0;
 /// The fewest students a school goes up with.
 fn floor(to: Division) -> u32 {
@@ -260,9 +261,17 @@ fn rooted(w: &World, p: usize, year: i32) -> bool {
 const COULD_GROW: [&str; 6] =
     ["Community Christian (MI)", "Georgia Military", "Hocking", "Louisburg", "Northeastern Oklahoma A&M", "Snow"];
 
-/// A Division III college's own part in the chance it leaves (`STAYS`).
-fn leaves(p: &Program) -> f64 {
-    if p.division == Division::D3 { (-STAYS * super::choosy(p)).exp() } else { 1.0 }
+/// A selective college's own part in the chance that it goes to a level
+/// (`STAYS`). It plays in Division III because that gives no scholarships,
+/// and one from above never picks the schools of Division II or the NAIA,
+/// which take nearly all who ask: Birmingham-Southern (2007) and Centenary
+/// (2011) left Division I for Division III. A federal academy stays.
+pub(crate) fn leaves(p: &Program, to: Division) -> f64 {
+    if super::federal(p) {
+        return 0.0;
+    }
+    let held = p.division == Division::D3 || matches!(to, Division::D2 | Division::NAIA);
+    if held { (-STAYS * super::choosy(p)).exp() } else { 1.0 }
 }
 
 /// The chance in a year that a school starts the climb to a level.
@@ -276,7 +285,7 @@ fn pull(w: &World, read: &Read, p: usize, to: Division) -> f64 {
         return 0.0;
     }
     let size = clamp((UP_SIZE * (read.size(p) - middle(prog.division))).exp(), 0.05, 6.0);
-    rate * size * (UP_FORM * (read.form(p) - 0.5)).exp() * leaves(prog)
+    rate * size * (UP_FORM * (read.form(p) - 0.5)).exp() * leaves(prog, to)
 }
 
 /// The schools below that start the climb to a level this summer and find
@@ -380,7 +389,7 @@ pub(crate) fn step_down(w: &mut World, read: &Read, year: i32) {
             }
             let small = clamp((DOWN_SIZE * (middle(d) - read.size(p))).exp(), 0.1, 6.0);
             let losing = (DOWN_FORM * (0.5 - read.form(p))).exp();
-            let chance = rate * small * losing * leaves(prog);
+            let chance = rate * small * losing * leaves(prog, to);
             if draw(w, 0x2ECB + to as u64, p as u64, year) >= chance || !rooted(w, p, year) {
                 continue;
             }

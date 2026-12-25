@@ -552,11 +552,12 @@ pub(crate) fn published_from(season: i32) -> impl Iterator<Item = &'static Publi
 }
 
 /// Programs that played since 1984 and have since dropped football, with
-/// their first span's division and conference (`college_history_dropped.csv`).
+/// their first span's division and conference and their students today
+/// (`college_history_dropped.csv`).
 pub static DROPPED_COLLEGES: LazyLock<Vec<CollegeRow>> = LazyLock::new(|| {
     let t = Table::parse(COLLEGE_DROPPED_CSV);
-    let (name, div, conf, city, state) =
-        (t.col("name"), t.col("division"), t.col("conference"), t.col("city"), t.col("state"));
+    let (name, div, conf, city, state, enr) =
+        (t.col("name"), t.col("division"), t.col("conference"), t.col("city"), t.col("state"), t.col("enrollment"));
     let mut out: Vec<CollegeRow> = Vec::new();
     for r in &t.rows {
         if out.iter().any(|c| c.name == r[name]) {
@@ -569,7 +570,7 @@ pub static DROPPED_COLLEGES: LazyLock<Vec<CollegeRow>> = LazyLock::new(|| {
             conference: r[conf].clone(),
             city: r[city].clone(),
             state: r[state].clone(),
-            enrollment: 8000,
+            enrollment: r[enr].parse().unwrap_or(8000),
             national_titles: 0,
             last_5yr_win_pct: None,
             stadium_capacity: None,

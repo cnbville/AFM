@@ -213,12 +213,12 @@ fn running(p: &Program, season: i32) -> i32 {
 }
 
 /// How likely a program is to stop after this season, and why. None at a
-/// school that isn't read: the FBS, one in its build year, one that has
-/// said its last season already.
+/// school that isn't read: the FBS, a federal academy, one in its build
+/// year, one that has said its last season already.
 pub(crate) fn risk(w: &World, read: &Read, lv: &Levels, p: usize, season: i32) -> Option<Risk> {
     let prog = &w.programs[p];
     let d = prog.division;
-    if d == Division::FBS || !prog.fields_games(season) || !prog.plays(season + 1) {
+    if d == Division::FBS || super::federal(prog) || !prog.fields_games(season) || !prog.plays(season + 1) {
         return None;
     }
     let mut out = Risk::default();

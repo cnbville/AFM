@@ -553,7 +553,7 @@ pub const RECORD_STATS: [(&str, f64); 4] =
 /// Admissions bars of academically strict Division I programs (proposed, not confirmed:
 /// schools don't publish football admission floors; these follow their
 /// reputations). Every other one sits at the NCAA floor.
-const STRICT_ADMISSIONS: [(&str, f64); 26] = [
+const STRICT_ADMISSIONS: [(&str, f64); 33] = [
     ("Stanford", 3.6),
     ("Northwestern", 3.5),
     ("Duke", 3.4),
@@ -580,13 +580,22 @@ const STRICT_ADMISSIONS: [(&str, f64); 26] = [
     ("Lehigh", 3.2),
     ("Bucknell", 3.3),
     ("Georgetown", 3.3),
+    // Without a team today (`college_candidates.csv`): what they would ask
+    // of one.
+    ("UC San Diego", 3.2),
+    ("UC Santa Barbara", 3.2),
+    ("UC Irvine", 3.2),
+    ("Binghamton", 3.1),
+    ("UC Riverside", 3.0),
+    ("Santa Clara", 3.0),
+    ("George Washington", 3.0),
 ];
 
 /// Division III's own bars above `D3_BAR`, by the schools' standing: the
 /// NCAA sets no academic line there, so each school's admissions office
 /// does, and the most selective ones hold athletes close to it (proposed,
 /// not confirmed, like the list above).
-const D3_ADMISSIONS: [(&str, f64); 64] = [
+const D3_ADMISSIONS: [(&str, f64); 77] = [
     ("MIT", 3.7),
     ("Chicago", 3.6),
     ("Johns Hopkins", 3.6),
@@ -651,6 +660,20 @@ const D3_ADMISSIONS: [(&str, f64); 64] = [
     ("Randolph-Macon", 2.8),
     ("Christopher Newport", 2.8),
     ("Wisconsin-La Crosse", 2.8),
+    // Without a team today, as above.
+    ("Caltech", 3.8),
+    ("NYU", 3.6),
+    ("Emory", 3.6),
+    ("Brandeis", 3.4),
+    ("Vassar", 3.4),
+    ("Colorado College", 3.4),
+    ("Babson", 3.3),
+    ("Stevens", 3.3),
+    ("Skidmore", 3.2),
+    ("Whitman", 3.1),
+    ("UC Santa Cruz", 3.1),
+    ("Emerson", 3.0),
+    ("SUNY Geneseo", 3.0),
 ];
 
 /// What an ordinary Division III school asks: these colleges take most who
@@ -690,12 +713,16 @@ pub enum Admit {
 }
 
 /// A file from before Division III and the NAIA had admissions bars gets
-/// them, and the strict ones their national reach.
+/// them, and the strict ones their national reach. A selective college that
+/// has never had a team reads today's bar too (`new_teams::college` asks).
 pub(crate) fn admissions_after_load(w: &mut super::World) {
     let (overflow, year) = (w.overflow, w.year);
     for p in w.programs.iter_mut() {
-        if p.admissions_bar <= 0.0 && matches!(p.division, Division::D3 | Division::NAIA) {
-            (p.admissions_bar, p.special_admits) = admissions(p.division, &p.conference, &p.real_name);
+        let bars = admissions(p.division, &p.conference, &p.real_name);
+        let none = p.admissions_bar <= 0.0 && matches!(p.division, Division::D3 | Division::NAIA);
+        let no_team = p.seasons.is_empty() && !p.plays(year) && p.admissions_bar < bars.0;
+        if none || no_team {
+            (p.admissions_bar, p.special_admits) = bars;
             rebuild_footprint(p, &overflow, year);
         }
     }
@@ -1176,6 +1203,10 @@ pub fn national_reach(p: &Program) -> f64 {
 /// The service academies: every recruit is nominated from his own
 /// congressional district, so they draw from the whole country.
 pub const SERVICE_ACADEMIES: [&str; 3] = ["Army", "Navy", "Air Force"];
+
+/// The federal academies that play in Division III. The country pays for
+/// them as it does for Army and sets their size by law.
+pub const SMALL_ACADEMIES: [&str; 2] = ["Coast Guard", "Merchant Marine"];
 
 /// How far a school reads the country for recruits who clear its own
 /// admissions bar, 0-1 (minor bug 256): the service academies all of it,

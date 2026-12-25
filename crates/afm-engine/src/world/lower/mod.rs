@@ -151,6 +151,12 @@ pub(crate) fn choosy(p: &Program) -> f64 {
     bar_at(p, p.division) - usual_bar(p.division)
 }
 
+/// A federal academy: the country pays for it and sets its size by law, so
+/// it keeps its level, its students and its football whatever the times.
+pub(crate) fn federal(p: &Program) -> bool {
+    crate::world::program::SMALL_ACADEMIES.contains(&p.real_name.as_str())
+}
+
 /// Leagues that take nobody new and that nobody leaves: the Ivy League (its
 /// eight since 1956), the NESCAC, Wisconsin's state universities' WIAC and
 /// California's junior college leagues, which the state deals out.
@@ -752,10 +758,10 @@ pub const CLIFF: f64 = 0.006;
 pub const BIG_PULL: f64 = 0.004;
 pub const OWN_LUCK: f64 = 0.025;
 
-/// A year's change in the students of every college below the FBS: its
-/// state's young people, the end of the boom in births, the pull of bigger
-/// schools and its own luck. A small college whose numbers fall for years
-/// is the one that closes (`stops`).
+/// A year's change in the students of every college below the FBS but the
+/// federal academies: its state's young people, the end of the boom in
+/// births, the pull of bigger schools and its own luck. A small college
+/// whose numbers fall for years is the one that closes (`stops`).
 fn students(w: &mut World, year: i32) {
     if w.lower.students.is_empty() {
         w.lower.students = w.programs.iter().map(|p| p.enrollment).collect();
@@ -763,7 +769,7 @@ fn students(w: &mut World, year: i32) {
     }
     for p in 0..w.programs.len() {
         let prog = &w.programs[p];
-        if prog.division == Division::FBS || prog.enrollment == 0 {
+        if prog.division == Division::FBS || prog.enrollment == 0 || federal(prog) {
             continue;
         }
         let young = crate::world::new_teams::school::young_change(prog.state);

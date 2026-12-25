@@ -2,7 +2,8 @@
 //! school with no league finds one near it, a league short of members
 //! refills or ends, two far leagues never go on as one, the leagues that
 //! take nobody stay as they are, a move costs its real years without a
-//! postseason, and a school that drops football lets everyone go.
+//! postseason, a school that drops football lets everyone go, and who
+//! starts, keeps or ends it follows what the school is.
 
 use super::legacy::{seat, you};
 use crate::calendar::Date;
@@ -14,6 +15,7 @@ use crate::world::data::Division;
 use crate::world::finance::college;
 use crate::world::front_office::market;
 use crate::world::lower::{self, Read, closed_league, leagues, least, levels, members, most, next_home, stops, takes};
+use crate::world::new_teams;
 use crate::world::people::Staffer;
 use crate::world::program;
 use crate::world::recruiting;
@@ -399,4 +401,92 @@ fn a_closed_school_stays_closed() {
         crate::world::new_teams::year_start(&mut w);
         assert!(!w.programs[p].plays(y), "it plays in {y}");
     }
+}
+
+/// A selective college from Division I may go to Division III, never to
+/// the levels that take nearly all who ask, and Division III's own stay.
+/// The federal academies keep their level, their students and their
+/// football.
+#[test]
+fn selective_colleges_and_academies_stay_what_they_are() {
+    let mut w = world(2030);
+    let leaves = |w: &World, name: &str, to| levels::leaves(&w.programs[find(w, name)], to);
+    for name in ["Holy Cross", "Bucknell", "Richmond"] {
+        assert!(leaves(&w, name, Division::D2) < 0.1, "{name} goes to Division II");
+        assert_eq!(leaves(&w, name, Division::D3), 1.0, "{name}");
+    }
+    assert_eq!(leaves(&w, "Murray State", Division::D2), 1.0);
+    assert_eq!(leaves(&w, "Carthage", Division::NAIA), 1.0);
+    for to in [Division::NAIA, Division::D2, Division::FCS] {
+        assert!(leaves(&w, "MIT", to) < 0.05);
+    }
+
+    let academies = program::SMALL_ACADEMIES.map(|n| find(&w, n));
+    let read = Read::new(&w);
+    let lv = stops::Levels::new(&w, 2030);
+    let had = academies.map(|p| w.programs[p].enrollment);
+    for p in academies {
+        assert!(stops::risk(&w, &read, &lv, p, 2030).is_none());
+        for to in lower::LEVELS {
+            assert_eq!(levels::leaves(&w.programs[p], to), 0.0);
+        }
+    }
+    assert!(stops::risk(&w, &read, &lv, find(&w, "Carthage"), 2030).is_some());
+    play(&mut w, 3);
+    assert_eq!(academies.map(|p| w.programs[p].enrollment), had, "Congress sets their size");
+    assert_ne!(w.programs[find(&w, "Carthage")].enrollment, world(2030).programs[find(&w, "Carthage")].enrollment);
+}
+
+/// Colleges that pick their students hardly start football: in 40 years of
+/// starts next to none asks a B+, though an even draw by size would have
+/// brought one in eight. Every college that dropped it has its real size.
+#[test]
+fn colleges_that_look_for_students_start_football() {
+    let mut w = world(2030);
+    let strict = |w: &World, p: usize| w.programs[p].admissions_bar >= 3.3;
+    assert!(strict(&w, find(&w, "Caltech")) && strict(&w, find(&w, "Emory")));
+    let mut began: Vec<usize> = Vec::new();
+    for y in 2031..2071 {
+        w.year = y;
+        w.today = Date::ymd(y, 2, 15);
+        let before = w.new_teams.programs.len();
+        new_teams::college::year(&mut w);
+        began.extend(w.new_teams.programs[before..].iter().map(|n| n.program));
+    }
+    let picky = began.iter().filter(|&&p| strict(&w, p)).count();
+    assert!(began.len() > 150 && picky * 40 < began.len(), "{picky} of {}", began.len());
+    assert_eq!(w.programs[find(&w, "Morris Brown")].enrollment, 432);
+    // A file from before the bars of colleges without a team gets them.
+    let p = find(&w, "Brandeis");
+    let new = w.new_teams.programs.iter().any(|n| n.program == p);
+    if !new {
+        let bar = w.programs[p].admissions_bar;
+        w.programs[p].admissions_bar = 2.5;
+        program::admissions_after_load(&mut w);
+        assert_eq!(w.programs[p].admissions_bar, bar);
+    }
+}
+
+/// Pacific played in Division I-A until 1995. When it comes back it starts
+/// as an FCS team does, and no FBS league asks before it has played two
+/// seasons.
+#[test]
+fn a_team_that_comes_back_starts_over() {
+    let mut w = world(2030);
+    let p = find(&w, "Pacific");
+    let was = (w.programs[p].fans, w.programs[p].tradition, w.programs[p].recent);
+    assert_eq!(w.programs[p].division, Division::FBS);
+    new_teams::college::start(&mut w, p, Division::FCS, 2031, 2032);
+    let now = &w.programs[p];
+    assert_eq!(now.division, Division::FCS);
+    assert!(now.fans < 0.7 * was.0 && now.tradition < 0.5 * was.1 && now.recent < 0.5 * was.2);
+    let fans: Vec<f64> =
+        w.programs.iter().filter(|q| q.division == Division::FCS && q.plays(2030)).map(|q| q.fans).collect();
+    let mean = fans.iter().sum::<f64>() / fans.len() as f64;
+    assert!((now.fans / mean - 1.0).abs() < 0.35, "{:.2} against {mean:.2}", now.fans);
+
+    let q = &mut w.programs[p];
+    (q.stadium, q.conference) = (20_000, "Big Sky".to_string());
+    let asks: Vec<bool> = (2031..=2035).map(|y| levels::could_step(&w.programs[p], y)).collect();
+    assert_eq!(asks, [false, false, false, true, true], "two seasons, 2032 and 2033, come first");
 }

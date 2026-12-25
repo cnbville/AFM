@@ -11,6 +11,8 @@ use crate::calendar::{Event, Kind, Level, Loudness};
 use crate::rng::Rng;
 use crate::world::World;
 use crate::world::data::{AcademicTier, CollegeRow, Division};
+use crate::world::lower;
+use crate::world::program::{Program, division_scale};
 
 /// New programs a year (NFF, real).
 pub const PER_YEAR: f64 = 6.0;
@@ -20,6 +22,12 @@ pub const PER_YEAR: f64 = 6.0;
 /// Division I).
 pub const LEVELS: [(Division, f64); 5] =
     [(Division::NAIA, 0.32), (Division::D3, 0.30), (Division::D2, 0.18), (Division::FCS, 0.12), (Division::JUCO, 0.08)];
+
+/// How fast a college's part in who starts falls for each grade point it
+/// asks past its level's ordinary one: football brings students to schools
+/// that look for them, and of the 67 that began or came back in 2005-2026
+/// none asks a B+ (`small_college_moves.csv`; proposed, not confirmed).
+pub const PICKY: f64 = 3.0;
 
 /// Seasons from the school's word to its build year and to its first
 /// games (UTSA hired Larry Coker in 2009 and played in 2011; Charlotte
@@ -99,7 +107,7 @@ fn free(w: &World, p: usize) -> bool {
 
 /// Where a program could start: a Division I school (or a dropped Division
 /// I program) at FCS, the rest at their own level.
-fn fits(prog: &crate::world::program::Program, level: Division) -> bool {
+fn fits(prog: &Program, level: Division) -> bool {
     match level {
         Division::FCS => matches!(prog.division, Division::FBS | Division::FCS),
         d => prog.division == d,
@@ -125,8 +133,10 @@ pub(crate) fn year(w: &mut World) {
             pool.retain(|&q| fits(&w.programs[q], level));
         }
         // A bigger school has the students and the money to add football
-        // (proposed, not confirmed: weight by enrollment).
-        let weights: Vec<(usize, f64)> = pool.iter().map(|&p| (p, (w.programs[p].enrollment as f64).sqrt())).collect();
+        // (proposed, not confirmed: weight by enrollment), and one that
+        // picks its students needs no team to find them (`PICKY`).
+        let wants = |p: &Program| (p.enrollment as f64).sqrt() * (-PICKY * lower::choosy(p)).exp();
+        let weights: Vec<(usize, f64)> = pool.iter().map(|&p| (p, wants(&w.programs[p]))).collect();
         if weights.is_empty() {
             continue;
         }
@@ -161,6 +171,17 @@ pub fn start(w: &mut World, p: usize, level: Division, build: i32, first: i32) {
         None => {}
     }
     prog.dark.retain(|d| d.0 != i32::MIN || d.1 != i32::MIN);
+    // With no team it was read as an even one of its old level every year
+    // (`staff::update_programs`). Pacific, in Division I-A until 1995,
+    // comes back with an FCS school's name and crowds.
+    let step = division_scale(level) / division_scale(prog.division);
+    if restart && step < 1.0 {
+        for part in [&mut prog.tradition, &mut prog.legacy, &mut prog.recent] {
+            *part *= step;
+        }
+        prog.facilities *= step.sqrt();
+        prog.fans *= step.sqrt();
+    }
     prog.division = level;
     prog.conference = "Independent".to_string();
     prog.base = Some((level, "Independent".to_string()));
