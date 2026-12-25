@@ -14,6 +14,11 @@
 //! - `Stop`: also stops Continue, Next for you and a holiday at the stop
 //!   after it is told, with its words as the reason.
 //!
+//! News can also stop Next for you alone (`News::gear`): big enough that you
+//! would want the day to pause, not to bring you back from a holiday. A
+//! target of your own who picks another school is the first (his memo
+//! already comes from your personnel staff, so it has no letter here).
+//!
 //! Each piece of news has a `key`: telling the same key again replaces the
 //! words and the moment and keeps the heavier weight, so a later part (an
 //! interim decision meeting, a ruling) can make a line the watcher wrote
@@ -23,8 +28,8 @@
 //! your team with what it saw last and tells your games with your record,
 //! long injuries, the players who entered the portal, left or joined, your
 //! staff's changes and your job's (your deal, the interim tag, your
-//! athletic director). At college it also tells the day your postseason is
-//! picked (`selection`). It only reads the world and writes this store, so
+//! athletic director) and your own targets who chose another school. At
+//! college it also tells the day your postseason is picked (`selection`). It only reads the world and writes this store, so
 //! the world plays the same with or without it.
 //!
 //! Proposed, not confirmed: the weights, the groups' order and what the
@@ -57,10 +62,13 @@ pub enum Group {
     Job,
     /// The men on your staff who came and went.
     Staff,
+    /// Your own recruiting targets who chose another school.
+    Missed,
 }
 
 impl Group {
-    pub const ALL: [Group; 6] = [Group::Results, Group::Hurt, Group::Lost, Group::Gained, Group::Job, Group::Staff];
+    pub const ALL: [Group; 7] =
+        [Group::Results, Group::Hurt, Group::Lost, Group::Gained, Group::Job, Group::Staff, Group::Missed];
 
     /// The key the screens group by.
     pub fn key(self) -> &'static str {
@@ -71,6 +79,7 @@ impl Group {
             Group::Gained => "joined",
             Group::Job => "job",
             Group::Staff => "coaches",
+            Group::Missed => "missed",
         }
     }
 
@@ -83,6 +92,7 @@ impl Group {
             Group::Gained => "Joined your team",
             Group::Job => "Your job",
             Group::Staff => "Your staff changed",
+            Group::Missed => "Your targets who chose another school",
         }
     }
 
@@ -95,6 +105,7 @@ impl Group {
             Group::Gained => "In",
             Group::Job => "Job",
             Group::Staff => "Staff",
+            Group::Missed => "Missed",
         }
     }
 }
@@ -181,6 +192,9 @@ pub struct News {
     /// the school or club that let you go.
     #[serde(default)]
     pub team: Option<super::folk::Team>,
+    /// Next for you stands for it, whatever its weight; a holiday plays on.
+    #[serde(default)]
+    pub gear: bool,
 }
 
 impl News {
@@ -198,6 +212,7 @@ impl News {
             about: None,
             letter: None,
             team: None,
+            gear: false,
         }
     }
 
@@ -228,6 +243,12 @@ impl News {
 
     pub fn letter(mut self, letter: Letter) -> News {
         self.letter = Some(letter);
+        self
+    }
+
+    /// Next for you stands for it; a holiday plays on.
+    pub fn gear(mut self) -> News {
+        self.gear = true;
         self
     }
 
@@ -281,11 +302,20 @@ fn put(y: &mut Yours, n: News) {
 }
 
 /// The news that stops the clock, told after `from` up to `to`, in words:
-/// Continue's card, Next for you and a holiday's return read it.
+/// a holiday's return reads it (Next for you: `gear_stops`).
 pub fn stops(w: &World, from: Moment, to: Moment) -> Vec<String> {
     w.career
         .as_ref()
         .map(|c| c.yours.between(from, to).filter(|n| n.weight == Weight::Stop).map(News::plain).collect())
+        .unwrap_or_default()
+}
+
+/// The news Next for you stands for, told after `from` up to `to`, in words:
+/// what stops the clock for everyone, and what stops only it (`News::gear`).
+pub fn gear_stops(w: &World, from: Moment, to: Moment) -> Vec<String> {
+    w.career
+        .as_ref()
+        .map(|c| c.yours.between(from, to).filter(|n| n.weight == Weight::Stop || n.gear).map(News::plain).collect())
         .unwrap_or_default()
 }
 
@@ -329,6 +359,7 @@ mod tests {
             about: None,
             letter: None,
             team: None,
+            gear: false,
         }
     }
 

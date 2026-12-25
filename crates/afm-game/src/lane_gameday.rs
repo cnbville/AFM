@@ -573,6 +573,8 @@ fn hub(w: &World) -> Value {
         "weather": weather,
         "live": live,
         "can_kick_off": today && setup.is_some() && w.kickoff_come(),
+        // The call sheet's parts you haven't looked at, for the hand-over.
+        "unchecked": afm_engine::world::for_you::plan_waiting(w),
         "settings": settings,
         "rules": rules,
         "plan": {
