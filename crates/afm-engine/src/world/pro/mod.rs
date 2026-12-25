@@ -846,45 +846,71 @@ pub(crate) fn next_in(w: &World, t: usize, year: i32) -> f64 {
     hits[TOP_51]
 }
 
+/// The unused room a club carries into league year `year`: this year's from
+/// last season's books, and next year's only once this season's books have
+/// closed (`black_monday`), since until then nobody knows what will be left.
+/// This year's carryover is spent this year or carried on as part of what is
+/// left; it is never next year's too. Before, `space` added it to every year,
+/// so a club that brought in $60M read $60M more room next year than it had.
+pub fn carried_into(w: &World, t: usize, year: i32) -> f64 {
+    let c = &w.clubs[t];
+    if year == w.year {
+        return c.carryover;
+    }
+    match c.unused {
+        Some((y, room)) if y == w.year && year == y + 1 => carries_over(year, room),
+        _ => 0.0,
+    }
+}
+
+/// What of the room left at the end of league year `year - 1` comes along:
+/// all of it from 2011 (real), nothing from a year without a cap.
+fn carries_over(year: i32, room: f64) -> f64 {
+    if year >= 2011 && money::capped(year - 1) { room } else { 0.0 }
+}
+
 /// The cap space a team has in a league year (the carryover added). With
 /// no cap, the owner's budget plays the part: about the league's average
 /// payroll, more for a free-spending owner (proposed, not confirmed). In
 /// the uncapped 2010 owners budgeted on the 2009 cap, the free spenders
 /// over it and the thrifty under (trial 7 finding 5; proposed, not
-/// confirmed: 2% of it a point of the owner's spending from 10).
+/// confirmed: 2% of it a point of the owner's spending from 10). What the
+/// club has agreed with free agents and not signed yet is spent
+/// (`market::agreed`), and while only the top 51 count it keeps room for
+/// what counts from the first game (`season_reserve`).
 pub fn space(w: &World, t: usize, year: i32) -> f64 {
+    free_room(w, t, year) - season_reserve(w, year)
+}
+
+/// The room club `t` can still spend: the league's (`cap_room`) less what it
+/// has agreed to.
+pub(crate) fn free_room(w: &World, t: usize, year: i32) -> f64 {
+    cap_room(w, t, year) - market::agreed(w, t, year)
+}
+
+/// The room the league's rules leave a team: the cap and what it carried
+/// in, less its books today. Your own moves are checked against this (the
+/// league stops you only at the cap); the reserve in `space` is a staff's
+/// prudence, shown to you as advice.
+pub fn cap_room(w: &World, t: usize, year: i32) -> f64 {
     let cap = money::price_cap(year);
     let spend = 0.02 * (w.nfl[t].owner - 10.0);
     let room = if money::capped(year) {
-        cap + w.clubs[t].carryover
+        cap + carried_into(w, t, year)
     } else if money::cap_books(year) {
-        money::price_cap(year - 1) * (1.0 + spend) + w.clubs[t].carryover
+        money::price_cap(year - 1) * (1.0 + spend) + carried_into(w, t, year)
     } else {
         cap * (0.95 + spend)
     };
-    // While only the top 51 count, a team keeps room for what counts from
-    // the first game: the rest of the 53, the practice squad and injury
-    // replacements (proposed, not confirmed: 5% of the cap).
-    let reserve = if money::cap_books(year) && (year > w.year || (year == w.year && w.today < w.dates.nfl_kickoff)) {
-        cap * IN_SEASON_RESERVE
-    } else {
-        0.0
-    };
-    room - reserve - payroll(w, t, year)
+    room - payroll(w, t, year)
 }
 
-/// See `space`.
+/// See `season_reserve`.
 const IN_SEASON_RESERVE: f64 = 0.05;
 
-/// The room the league's rules leave a team: `space` without the reserve
-/// the AI's cap managers keep for the season. Your own moves are checked
-/// against this (the league stops you only at the cap); the reserve is a
-/// staff's prudence, shown to you as advice.
-pub fn cap_room(w: &World, t: usize, year: i32) -> f64 {
-    space(w, t, year) + season_reserve(w, year)
-}
-
-/// What `space` holds back for the season in a league year.
+/// What `space` holds back in a league year while only the top 51 count, for
+/// what counts from the first game: the rest of the 53, the practice squad
+/// and injury replacements (proposed, not confirmed: 5% of the cap).
 pub fn season_reserve(w: &World, year: i32) -> f64 {
     if money::cap_books(year) && (year > w.year || (year == w.year && w.today < w.dates.nfl_kickoff)) {
         money::price_cap(year) * IN_SEASON_RESERVE
@@ -1650,6 +1676,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 super::clock::timed("pro sheets", || market::offer_sheets(w, d));
                 changed = true;
             }
+            // The league's check, from the first evening of the league year.
+            changed |= market::under_the_cap(w, d);
         }
         hour::SHOW => {
             // The Hall of Fame class is named the Saturday before the Super Bowl,
@@ -1938,10 +1966,9 @@ pub(crate) fn weekly(w: &World, i: usize) -> f64 {
 /// so his charge stays on that year's books.
 fn set_carryover(w: &mut World) {
     let year = w.year;
-    let prev = year - 1;
     for t in 0..w.clubs.len() {
         w.clubs[t].carryover = match w.clubs[t].unused {
-            Some((y, room)) if year >= 2011 && y == prev && money::capped(prev) => room,
+            Some((y, room)) if y == year - 1 => carries_over(year, room),
             _ => 0.0,
         };
     }

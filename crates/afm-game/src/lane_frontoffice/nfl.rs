@@ -465,7 +465,7 @@ fn cap_sheet(w: &World) -> Reply {
             "year": y, "cap": money::price_cap(y).round(),
             "committed": committed.round(), "all": all.round(),
             "dead": w.clubs[t].dead_in(y).round(),
-            "carryover": if y == year { w.clubs[t].carryover.round() } else { 0.0 },
+            "carryover": pro::carried_into(w, t, y).round(),
             "room": pro::cap_room(w, t, y).round(),
             "reserve": pro::season_reserve(w, y).round(),
             // Void years that land on this year's cap at the league year.
@@ -1116,7 +1116,7 @@ fn books_json(w: &World, b: &deals::Books) -> Value {
         "kept_paid": r(b.kept_paid), "kept_bonus": r(b.kept_bonus), "taken_on": r(b.taken_on),
         "committed_after": r(b.committed_after), "change": r(b.change), "room_after": r(b.room_after),
         "next": {
-            "year": w.year + 1, "limit": r(b.next_limit), "committed": r(b.next_committed),
+            "year": w.year + 1, "limit": r(b.next_limit), "carryover": r(b.next_carryover), "committed": r(b.next_committed),
             "kept_bonus": r(b.next_kept_bonus), "change": r(b.next_change), "room_after": r(b.next_room_after),
         },
     })

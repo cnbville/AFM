@@ -45,7 +45,9 @@ fn main() {
     let days: u32 = args[2].parse().expect("days");
     let mut rows = args.get(3).filter(|x| *x != "-").map(|f| std::fs::File::create(f).expect("rows file"));
     println!("stands {:?}, year {}", w.today, w.year);
+    history(&w);
     clubs(&w);
+    let mut caps = Caps::read(&w);
     // Each man's club and deal when last looked at.
     let mut was = deals(&w);
     let mut kept = args.get(4);
@@ -89,8 +91,117 @@ fn main() {
             spent(&w, year);
         }
         w.advance_day();
+        caps.day(&w);
     }
+    caps.total();
     println!("{:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// Every opening day the world has kept: payroll over the cap with its
+/// carryover, dead money and what was carried in, as shares of the cap.
+fn history(w: &World) {
+    println!("opening days (least, middle, most, % of the cap): used of cap and carryover | dead | carried in");
+    for m in w.market.years.iter().filter(|m| m.cap_use[2] > 0.0) {
+        let show = |v: [f64; 3]| v.map(|x| format!("{:.0}", x * 100.0)).join(" ");
+        println!("  {}: {} | {} | {}", m.year, show(m.cap_use), show(m.dead), show(m.carryover));
+    }
+}
+
+/// The clubs over the cap between the new league year and the Super Bowl,
+/// day by day, with what put each one there. Real clubs must be under from
+/// the first minute of the league year to its last.
+struct Caps {
+    today: Vec<Club>,
+    /// Club-days over the cap, the clubs, and the furthest over.
+    days: u32,
+    who: std::collections::BTreeSet<(i32, usize)>,
+    worst: f64,
+}
+
+#[derive(Default)]
+struct Club {
+    room: f64,
+    hits: BTreeMap<u32, (f64, String)>,
+    dead: BTreeMap<String, f64>,
+}
+
+impl Club {
+    fn read(w: &World, t: usize) -> Club {
+        let year = w.year;
+        let mut dead = BTreeMap::new();
+        for x in w.clubs[t].dead.iter().filter(|x| x.year == year) {
+            *dead.entry(format!("{:?}", x.why)).or_default() += x.amount;
+        }
+        let hits = w.clubs[t].roster.iter().filter_map(|&i| {
+            let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
+            (k.team == t && k.last_year() >= year).then(|| {
+                (w.people[i].player.id, (k.cap_hit(year), format!("{} {:?}", w.people[i].player.position, k.kind)))
+            })
+        });
+        Club { room: pro::cap_room(w, t, year), hits: hits.collect(), dead }
+    }
+}
+
+impl Caps {
+    fn read(w: &World) -> Caps {
+        let today = (0..w.clubs.len()).map(|t| Club::read(w, t)).collect();
+        Caps { today, days: 0, who: Default::default(), worst: 0.0 }
+    }
+
+    fn day(&mut self, w: &World) {
+        let now: Vec<Club> = (0..w.clubs.len()).map(|t| Club::read(w, t)).collect();
+        let was = std::mem::replace(&mut self.today, now);
+        // Read at midnight: the day just played is the one before.
+        if w.today <= w.dates.league_year.date || w.today > w.dates.super_bowl || !money::capped(w.year) {
+            return;
+        }
+        let cap = money::price_cap(w.year);
+        for (t, (a, b)) in was.iter().zip(&self.today).enumerate() {
+            if b.room >= -1.0 {
+                continue;
+            }
+            self.days += 1;
+            self.who.insert((w.year, t));
+            self.worst = self.worst.min(b.room / cap);
+            if a.room - b.room < 0.0005 * cap {
+                continue;
+            }
+            let mut why = Vec::new();
+            for (id, (hit, who)) in &b.hits {
+                let old = a.hits.get(id).map(|x| x.0);
+                if (hit - old.unwrap_or(0.0)).abs() > 1.0 {
+                    let from = old.map_or("in at".to_string(), |x| format!("{:.2} to", x / cap * 100.0));
+                    why.push(format!("{who} {from} {:.2}", hit / cap * 100.0));
+                }
+            }
+            for (_, (hit, who)) in a.hits.iter().filter(|x| !b.hits.contains_key(x.0)) {
+                why.push(format!("{who} out {:.2}", hit / cap * 100.0));
+            }
+            for (k, v) in &b.dead {
+                let more = v - a.dead.get(k).copied().unwrap_or(0.0);
+                if more.abs() > 1.0 {
+                    why.push(format!("dead {k} {:+.2}", more / cap * 100.0));
+                }
+            }
+            println!(
+                "OVER {:?} {}: room {:.2}% to {:.2}%: {}",
+                w.today.add(-1),
+                w.nfl[t].name,
+                a.room / cap * 100.0,
+                b.room / cap * 100.0,
+                why.join("; ")
+            );
+        }
+    }
+
+    fn total(&self) {
+        println!(
+            "\nover the cap between the league year and the Super Bowl: {} clubs in a season, {} club-days, {:.2}% of the cap at worst",
+            self.who.len(),
+            self.days,
+            -self.worst * 100.0
+        );
+    }
 }
 
 type Deal = (Option<usize>, i32, f64, u32, String);
