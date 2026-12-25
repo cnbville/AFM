@@ -124,7 +124,8 @@ fn the_public_hears_the_clubs_doctors() {
         p.stage = Stage::Declared;
         p.pro = None;
         p.cal.combine_invite = true;
-        p.cal.draft_read = Some(DraftRead { grade: 90.0 - k as f64, score: 90.0 - k as f64, round: 1 });
+        let grade = 90.0 - k as f64;
+        p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 1, ..Default::default() });
         let look = scouts::Look { who: 0, kind: scouts::LookKind::School, date: w.today.add(-60) };
         let id = w.people[i].player.id;
         for c in &mut w.clubs {
