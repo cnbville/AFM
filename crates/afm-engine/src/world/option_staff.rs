@@ -332,14 +332,18 @@ pub(crate) fn schools() -> impl Iterator<Item = &'static str> {
     RAN_IT.iter().map(|r| r.school)
 }
 
-/// Puts the option where it really was this season: at the schools that ran
-/// it the men who teach the offense come from it, and at every other college
-/// they have another. It is set before the world's first season, and again
-/// when its recorded history begins (`World::start_recording`), whatever the
-/// spin-up's searches made of it. From then on it moves with the coaches.
+/// Puts the option where it really was this season: the schools that ran it
+/// have it in, taught by men who come from it, and at every other college
+/// the men have another offense. It is set before the world's first season,
+/// and again when its recorded history begins (`World::start_recording`),
+/// whatever the spin-up's searches made of it. From then on it moves with
+/// the coaches.
 pub(crate) fn start(w: &mut World) {
     for p in 0..w.programs.len() {
         let wing = ran_in(&w.programs[p], w.year);
+        if wing.is_some() {
+            w.programs[p].installed.off = OPTION;
+        }
         for c in offense_staff(&w.programs[p]) {
             let his = from_it(w, c);
             match wing {
