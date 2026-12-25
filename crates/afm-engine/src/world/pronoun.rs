@@ -318,6 +318,103 @@ fn they(text: &str) -> String {
     tokens.into_iter().map(|t| t.1).collect()
 }
 
+/// The words after a "you" that make it the one doing something, as he
+/// does it ("you miss home" is "he misses home"), past "are", "have" and
+/// the rest of `VERBS`. After any other word a "you" is the one it's done
+/// to ("few schools would come after you").
+const DOES: [(&str, &str); 25] = [
+    ("miss", "misses"),
+    ("sit", "sits"),
+    ("put", "puts"),
+    ("owe", "owes"),
+    ("can", "can"),
+    ("could", "could"),
+    ("did", "did"),
+    ("didn't", "didn't"),
+    ("had", "had"),
+    ("broke", "broke"),
+    ("lost", "lost"),
+    ("won", "won"),
+    ("made", "made"),
+    ("got", "got"),
+    ("met", "met"),
+    ("missed", "missed"),
+    ("started", "started"),
+    ("redshirted", "redshirted"),
+    ("came", "came"),
+    ("went", "went"),
+    ("hired", "hired"),
+    ("asked", "asked"),
+    ("turned", "turned"),
+    ("took", "took"),
+    ("hoped", "hoped"),
+];
+
+/// Words a "you" follows only as the one it's done to, whatever comes
+/// next: "letting you go", "players like you get".
+const TO_YOU: [&str; 6] = ["letting", "like", "for", "with", "after", "behind"];
+
+/// A line written to a man about himself, with you as "he", turned round
+/// for your screens: he is "he" and you are "you" ("you've lost your job
+/// and he needs you on the field" is "he has lost his job and you need him
+/// on the field"). What a man holds is worked out in his own words
+/// (`folk::persona::talk::leverage`), so a screen shows the same read
+/// through this one door. "Himself", and a "his" that closes a phrase, are
+/// someone else's and stay.
+pub fn turn(text: &str) -> String {
+    let is_word = |c: char| c.is_alphabetic() || c == '\'' || c == '\u{2019}';
+    let mut tokens: Vec<(bool, String)> = Vec::new();
+    for ch in text.chars() {
+        let w = is_word(ch);
+        match tokens.last_mut() {
+            Some((kind, s)) if *kind == w => s.push(ch),
+            _ => tokens.push((w, ch.to_string())),
+        }
+    }
+    let low = |k: usize| tokens[k].1.replace('\u{2019}', "'").to_lowercase();
+    // The word right after token `k`, when only a space stands between.
+    let after = |k: usize| if k + 2 < tokens.len() && tokens[k + 1].1 == " " { low(k + 2) } else { Default::default() };
+    let before = |k: usize| if k >= 2 && tokens[k - 1].1 == " " { low(k - 2) } else { Default::default() };
+    let his =
+        |v: &str| VERBS.iter().find(|x| x.1 == v).map(|x| x.0).or_else(|| DOES.iter().find(|x| x.0 == v).map(|x| x.1));
+    let mut out: Vec<String> = tokens.iter().map(|t| t.1.clone()).collect();
+    for k in (0..tokens.len()).filter(|&k| tokens[k].0) {
+        let (word, next) = (low(k), after(k));
+        let mut verb: Option<&str> = None;
+        let new = match word.as_str() {
+            "you" => match his(&next).filter(|_| !TO_YOU.contains(&before(k).as_str())) {
+                Some(v) => {
+                    verb = Some(v);
+                    "he"
+                }
+                None => "him",
+            },
+            "you're" => "he's",
+            "you've" => "he has",
+            "you'd" => "he'd",
+            "you'll" => "he'll",
+            "your" => "his",
+            "he" => {
+                verb = VERBS.iter().find(|x| x.0 == next).map(|x| x.1);
+                "you"
+            }
+            "him" => "you",
+            "his" if !next.is_empty() => "your",
+            "he's" if DONE.contains(&next.as_str()) => "you've",
+            "he's" => "you're",
+            "he'd" => "you'd",
+            "he'll" => "you'll",
+            _ => continue,
+        };
+        out[k] =
+            if word != tokens[k].1.replace('\u{2019}', "'") { crate::text::upper_first(new) } else { new.to_string() };
+        if let Some(v) = verb {
+            out[k + 2] = v.to_string();
+        }
+    }
+    out.concat()
+}
+
 /// Swaps whole words (a contraction's "he" in "he's" too).
 fn swap(text: &str, f: impl Fn(&str) -> Option<&'static str>) -> String {
     let mut out = String::with_capacity(text.len() + 8);

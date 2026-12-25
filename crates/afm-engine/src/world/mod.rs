@@ -167,6 +167,7 @@ pub mod trends;
 pub mod under_limit;
 pub mod units;
 pub mod voters;
+pub mod waiting_on;
 mod which_season;
 pub(crate) mod who_leaves;
 pub mod wlog;

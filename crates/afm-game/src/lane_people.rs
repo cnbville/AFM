@@ -29,6 +29,7 @@ use serde_json::{Value, json};
 use crate::views::date_text;
 use crate::{Game, Reply};
 
+pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
@@ -868,6 +869,7 @@ fn agenda(w: &World) -> Value {
         "run": Team::run(w).is_some(),
         "expectation": w.folk.mine.expectation,
         "waiting": waiting.iter().map(|s| scene_brief(w, s)).collect::<Vec<_>>(),
+        "waitingOn": holds::waiting(w),
         "recent": recent,
         "goals": goals,
         "promises": promises,
@@ -1158,6 +1160,8 @@ fn player(w: &World, id: u32) -> Reply {
         "plans": plans(w, Some(id)),
         // Your staff's sense of what's on his mind, only for your own players
         // (what your position coach would tell you).
+        // What he holds, and what he has asked for or remembers.
+        "stand": if mine { holds::player(w, id) } else { Value::Null },
         "staffSays": if mine { Some(upper_first(&worry)) } else { None },
         "ear": ear,
         // His bonds with his coaches (coach and player bonds): yours with
@@ -1465,6 +1469,7 @@ fn boss_page(w: &World) -> Value {
         "meetings": meetings,
         "others": others,
         "canRequest": can,
+        "stand": holds::you(w),
         "deal": crate::lane_frontoffice::your_deal::door_json(w),
     })
 }
