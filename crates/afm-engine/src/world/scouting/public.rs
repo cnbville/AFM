@@ -16,7 +16,9 @@
 use std::collections::HashMap;
 
 use crate::calendar::{Date, Weekday};
+use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::world::draft_scale::{DraftScale, franchise_chance, pro_spot, worth};
 use crate::world::season::key_normal;
 use crate::world::{Person, Stage, World};
 
@@ -99,8 +101,13 @@ pub struct Season {
     pub mocks: Vec<(u8, Date, Vec<u32>)>,
     /// The weekly consensus top 50: date, ids.
     pub weekly: Vec<(Date, Vec<u32>)>,
-    /// Each prospect's best spot in this season's mocks (player id, pick).
-    pub best_mock: HashMap<u32, u16>,
+    /// The reading of the latest boards ([`Reading::standing`]). Kept past
+    /// the draft for the desks' grades of the clubs' classes (`grades`): by
+    /// then the clubs have filled the places it priced. None before the
+    /// season's first board, once the class is read again, and in a save made
+    /// before 2026-12-25.
+    #[serde(default)]
+    pub reading: Option<Reading>,
     /// Last draft's mocks scored: desk, exact hits, within three, of how many.
     pub scored: Vec<(u8, u16, u16, u16)>,
 }
@@ -167,21 +174,6 @@ pub fn draft_year(w: &World) -> i32 {
     if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 }
 }
 
-/// A desk's grade of a draft prospect on its board: where the public's read
-/// puts him, his position priced as the clubs price it (`draft_scale`),
-/// moved by how the desk sees him ([`desk_eye`]).
-pub fn desk_grade(w: &World, desk: &Desk, i: usize, week: i32) -> Option<f64> {
-    w.people[i].cal.draft_read?;
-    desk_grade_with(w, desk, i, week, &super::footage::footage(w, i))
-}
-
-/// `desk_grade` with his tape already read (`footage::footage`). The tape
-/// is read on the calling thread: its units' cache is the thread's own
-/// (world speed lane).
-pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Footage) -> Option<f64> {
-    public_score(w, i).map(|s| s + desk_eye(w, desk, i, week, f))
-}
-
 /// What the spring's news has done to a man with the public, in grade
 /// points: his published workout (`workouts::lift`), less what's out on his
 /// medicals (`med_news::price`). Every public board, mock and rank adds it
@@ -190,12 +182,68 @@ pub fn spring_news(w: &World, id: u32) -> f64 {
     super::workouts::lift(w, id) - super::med_news::price(w, id)
 }
 
-/// Where the public's read puts a man: December's, moved by the spring's
-/// news ([`spring_news`]). The clubs' boards read December's own, their own
-/// files of the workouts and their own doctors.
-pub fn public_score(w: &World, i: usize) -> Option<f64> {
-    let p = &w.people[i];
-    p.cal.draft_read.map(|r| r.score + spring_news(w, p.player.id))
+/// The public's read of the class on one day: December's raw grades on the
+/// draft's scale as the class and the league's open places stand that day
+/// (`draft_scale`), moved by the spring's news ([`spring_news`]). Every
+/// desk's board and mock and the public's ranks read a man through the same
+/// one, so where he is ranked and where he is mocked never price his
+/// position on two different days. The clubs' boards read December's raw
+/// grades, their own files of the workouts and their own doctors.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Reading {
+    scale: DraftScale,
+}
+
+impl Reading {
+    /// Today's, on the men of `pool` with a read.
+    pub fn of(w: &World, pool: &[usize]) -> Reading {
+        let class: Vec<(Position, f64)> = pool
+            .iter()
+            .filter_map(|&i| w.people[i].cal.draft_read.map(|r| (pro_spot(&w.people[i]), r.grade)))
+            .collect();
+        Reading { scale: DraftScale::of(w, &class, super::board::coming_slots(w).len()) }
+    }
+
+    /// The one the desks' latest boards were drawn on, which stands until
+    /// their next: a mock and the ranks between two boards price a position
+    /// as the boards do. Read anew each time, the week contracts run out put
+    /// 13 quarterbacks in Thursday's first rounds, men Tuesday's boards had
+    /// past 100th. Today's where no board has been drawn since the class was
+    /// last read.
+    pub fn standing(w: &World, pool: &[usize]) -> Reading {
+        let s = &w.scouting.public;
+        match &s.reading {
+            Some(r) if s.year == draft_year(w) => r.clone(),
+            _ => Reading::of(w, pool),
+        }
+    }
+
+    /// His grade on the scale with the news on him.
+    fn grade(&self, w: &World, i: usize) -> Option<f64> {
+        let p = &w.people[i];
+        p.cal.draft_read.map(|r| self.scale.grade(pro_spot(p), r.grade) + spring_news(w, p.player.id))
+    }
+
+    /// Where the public's read puts him: his grade and what his position is
+    /// worth there.
+    pub fn score(&self, w: &World, i: usize) -> Option<f64> {
+        self.grade(w, i).map(|g| self.scale.score(pro_spot(&w.people[i]), g))
+    }
+
+    /// A desk's own read of him ([`desk_eye`]): his place on its board and
+    /// his grade. The tape is read on the calling thread: its units' cache
+    /// is the thread's own (world speed lane).
+    pub(super) fn by_desk(
+        &self,
+        w: &World,
+        desk: &Desk,
+        i: usize,
+        week: i32,
+        f: &super::footage::Footage,
+    ) -> Option<(f64, f64)> {
+        let g = self.grade(w, i)? + desk_eye(w, desk, i, week, f);
+        Some((self.scale.score(pro_spot(&w.people[i]), g), g))
+    }
 }
 
 /// How many weeks a desk takes to come round to a new second thought on a
@@ -534,7 +582,7 @@ pub(crate) fn board_before(w: &World, before: &(Date, Vec<u32>), date: Date) -> 
 
 /// A desk's big board: the top 100 by its read.
 pub fn big_board(w: &World, desk: &Desk, pool: &[usize], week: i32) -> Vec<u32> {
-    big_board_with(w, desk, &tapes(w, pool), week)
+    big_board_with(w, desk, &Reading::of(w, pool), &tapes(w, pool), week)
 }
 
 /// The pool's tapes, read on the calling thread, for the boards and mocks:
@@ -548,11 +596,17 @@ pub(super) fn tapes(w: &World, pool: &[usize]) -> Vec<(usize, super::footage::Fo
 
 /// `big_board` from the tapes: every grade on all cores, kept in pool
 /// order (world speed lane).
-fn big_board_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)], week: i32) -> Vec<u32> {
+fn big_board_with(
+    w: &World,
+    desk: &Desk,
+    reading: &Reading,
+    tapes: &[(usize, super::footage::Footage)],
+    week: i32,
+) -> Vec<u32> {
     use rayon::prelude::*;
     let mut v: Vec<(f64, u32)> = tapes
         .par_iter()
-        .filter_map(|(i, f)| desk_grade_with(w, desk, *i, week, f).map(|g| (g, w.people[*i].player.id)))
+        .filter_map(|(i, f)| reading.by_desk(w, desk, *i, week, f).map(|x| (x.0, w.people[*i].player.id)))
         .collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.truncate(100);
@@ -569,33 +623,30 @@ pub fn mock(w: &World, desk: &Desk, pool: &[usize], week: i32, picks: usize) -> 
     if super::super::nfl_year::mock_order(w).unwrap_or_default().is_empty() {
         return Vec::new();
     }
-    mock_with(w, desk, &tapes(w, pool), week, picks)
+    mock_with(w, desk, &Reading::of(w, pool), &tapes(w, pool), week, picks)
 }
 
 /// `mock` from the tapes, its grades on all cores (world speed lane).
-fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)], week: i32, picks: usize) -> Vec<u32> {
-    use crate::positions::Position;
-    use crate::world::draft_scale::{DraftScale, franchise_chance, pro_spot, worth};
+fn mock_with(
+    w: &World,
+    desk: &Desk,
+    reading: &Reading,
+    tapes: &[(usize, super::footage::Footage)],
+    week: i32,
+    picks: usize,
+) -> Vec<u32> {
     use rayon::prelude::*;
     let order = super::super::nfl_year::mock_order(w).unwrap_or_default();
     if order.is_empty() {
         return Vec::new();
     }
     let slots = super::board::slots_from(w, order);
-    let class: Vec<(Position, f64)> = tapes
-        .iter()
-        .filter_map(|(i, _)| w.people[*i].cal.draft_read.map(|r| (pro_spot(&w.people[*i]), r.grade)))
-        .collect();
-    let scale = DraftScale::of(w, &class, slots.len());
     // His place on the desk's board, his grade on the scale, his position.
     let mut cands: Vec<(f64, f64, Position, usize)> = tapes
         .par_iter()
         .filter_map(|(i, f)| {
-            let p = &w.people[*i];
-            let pos = pro_spot(p);
-            let news = spring_news(w, p.player.id);
-            let g = scale.grade(pos, p.cal.draft_read?.grade) + news + desk_eye(w, desk, *i, week, f);
-            Some((scale.score(pos, g), g, pos, *i))
+            let (place, g) = reading.by_desk(w, desk, *i, week, f)?;
+            Some((place, g, pro_spot(&w.people[*i]), *i))
         })
         .collect();
     cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.3.cmp(&b.3)));
@@ -636,6 +687,44 @@ fn mock_with(w: &World, desk: &Desk, tapes: &[(usize, super::footage::Footage)],
         *mocked.entry((t, pos)).or_default() += 1;
         first_qb &= pos != Position::QB;
         out.push(w.people[i].player.id);
+    }
+    out
+}
+
+/// Where the desks' mocks have a man today.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MockSpot {
+    /// His earliest and his latest pick among the desks that mock him.
+    pub first: u16,
+    pub last: u16,
+    /// How many desks mock him, of how many with a mock out.
+    pub desks: u8,
+    pub of: u8,
+}
+
+impl MockSpot {
+    /// "12" or "12-19".
+    pub fn text(self) -> String {
+        if self.first == self.last { self.first.to_string() } else { format!("{}-{}", self.first, self.last) }
+    }
+}
+
+/// Each man's spot in the desks' latest mocks for the coming draft (player
+/// id). Only the mocks that stand today: a man a desk had in round one in
+/// December and has dropped since is no longer mocked there.
+pub fn mock_spots(w: &World) -> HashMap<u32, MockSpot> {
+    let s = &w.scouting.public;
+    let mut out: HashMap<u32, MockSpot> = HashMap::new();
+    if s.year != draft_year(w) {
+        return out;
+    }
+    let of = s.mocks.iter().filter(|m| !m.2.is_empty()).count() as u8;
+    for (_, _, ids) in &s.mocks {
+        for (k, &id) in ids.iter().enumerate() {
+            let pick = k as u16 + 1;
+            let e = out.entry(id).or_insert(MockSpot { first: pick, last: pick, desks: 0, of });
+            (e.first, e.last, e.desks) = (e.first.min(pick), e.last.max(pick), e.desks + 1);
+        }
     }
     out
 }
@@ -687,9 +776,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
     let reads =
         !desks.is_empty() && (board_day || !super::super::nfl_year::mock_order(w).unwrap_or_default().is_empty());
     let tapes = if reads { tapes(w, &pool) } else { Vec::new() };
+    let reading = if board_day { Reading::of(w, &pool) } else { Reading::standing(w, &pool) };
+    w.scouting.public.reading = Some(reading.clone());
     if board_day {
         for (k, desk) in &desks {
-            let b = big_board_with(w, desk, &tapes, week);
+            let b = big_board_with(w, desk, &reading, &tapes, week);
             let s = &mut w.scouting.public;
             s.boards.retain(|x| x.0 != *k);
             s.boards.push((*k, d, b));
@@ -709,12 +800,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
         let teams = crate::world::franchise::active_teams_in(w, dy).len().max(1);
         for (k, desk) in &desks {
             let n = if last_week { 2 * teams } else { teams };
-            let mk = mock_with(w, desk, &tapes, week, n);
+            let mk = mock_with(w, desk, &reading, &tapes, week, n);
             let s = &mut w.scouting.public;
-            for (pick, id) in mk.iter().enumerate() {
-                let e = s.best_mock.entry(*id).or_insert(u16::MAX);
-                *e = (*e).min(pick as u16 + 1);
-            }
             s.mocks.retain(|x| x.0 != *k);
             s.mocks.push((*k, d, mk));
         }

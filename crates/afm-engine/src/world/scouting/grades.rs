@@ -374,15 +374,15 @@ fn weekend(w: &mut World, year: i32) {
     if !desks.is_empty() {
         let pool: Vec<usize> = drafted.iter().map(|x| x.0).collect();
         let tapes = super::public::tapes(w, &pool);
+        // The desks' reading before the draft.
+        let reading = w.scouting.public.reading.clone().unwrap_or_else(|| super::public::Reading::of(w, &pool));
         let week = w.dates.draft[0].date.0 / 7;
         let mut sum = vec![0.0f64; clubs.len()];
         for (k, desk) in &desks {
             // The desk's grade of each man; one it never graded sits at
             // his own pick.
-            let grade: std::collections::HashMap<usize, f64> = tapes
-                .iter()
-                .filter_map(|(i, f)| super::public::desk_grade_with(w, desk, *i, week, f).map(|g| (*i, g)))
-                .collect();
+            let grade: std::collections::HashMap<usize, f64> =
+                tapes.iter().filter_map(|(i, f)| reading.by_desk(w, desk, *i, week, f).map(|g| (*i, g.0))).collect();
             let graded: Vec<usize> = drafted.iter().map(|x| x.0).filter(|i| grade.contains_key(i)).collect();
             let at = places_of(&graded.iter().map(|i| grade[i]).collect::<Vec<_>>());
             let slots: Vec<f64> = {
