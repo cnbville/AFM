@@ -1307,7 +1307,14 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
         let want = list.len().max(wanted(pos));
         let mut merged: Vec<(f64, usize)> = list
             .iter()
-            .map(|&i| (ps[i].overall_at(pos) - if ps[i].position == pos { 0.0 } else { ps[i].cross_cost(pos) }, i))
+            // His practice week counts here too, as on the list itself.
+            .map(|&i| {
+                (
+                    ps[i].overall_at(pos)
+                        + if ps[i].position == pos { ps[i].impression } else { -ps[i].cross_cost(pos) },
+                    i,
+                )
+            })
             .chain(extra.into_iter().take(starters(pos)))
             .collect();
         merged.sort_by(|a, b| b.0.total_cmp(&a.0));

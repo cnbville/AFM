@@ -12,7 +12,7 @@ A trade's cost for both clubs (`trades::trade_cost`) and the player's money tabs
 
 Both clubs' books in your trades (`deals::books`, `deals::read`, `pro::payroll_after`, the trade screen's cap panels, NFL-003) added over main 5d7b80de on 2026-12-24; the screen itself (`screens.fo_trades`) over main 71017cd2 on 2026-12-25.
 
-The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching" and "Changes between games".
+The man who took the quarterback's job after a benching first on the club's depth chart (`pro::order_depth`, `world/qb_job.rs`) added over main a5781b7 on 2026-12-24, before it merged; a starter back from injury behind the man who kept his place (`world/fill_in.rs`) over main 71017cd2 on 2026-12-25, before it merged. How it works: [match-engine.md](match-engine.md), "Who starts the week after a benching" and "Changes between games".
 
 Your roster in season (`roster::cuts_made`, `to_squad`, `bring_back`, `squad::settlement`) added over main 7842e1d on 2026-12-23, before it merged.
 
