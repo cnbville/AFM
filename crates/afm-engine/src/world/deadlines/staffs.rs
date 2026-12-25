@@ -82,7 +82,8 @@ fn level(d: Division) -> f64 {
 /// The week's new dates (each summer signing stage, once its commitments are
 /// known).
 pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
-    if rows.is_empty() || !staffs_on() {
+    let often = often();
+    if rows.is_empty() || often <= 0.0 {
         return;
     }
     let d = w.today;
@@ -112,8 +113,11 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
                 let hosted = p.cal.visits.iter().any(|v| {
                     v.0 == r.prog && v.2 == crate::world::Visit::Official && (0..=21).contains(&v.1.days_to(d))
                 });
-                let base =
-                    level * (0.7 * lean[r.prog]).exp() * if hosted { 1.8 } else { 1.0 } * if other { 2.0 } else { 1.0 };
+                let base = often
+                    * level
+                    * (0.7 * lean[r.prog]).exp()
+                    * if hosted { 1.8 } else { 1.0 }
+                    * if other { 2.0 } else { 1.0 };
                 let close = r.next.map_or(0.0, |n| (-n.1.max(0.0) / CLOSE).exp());
                 let place = PLACE_WEEK
                     * base
@@ -300,12 +304,12 @@ pub(super) fn says_yes(w: &mut World, i: usize, x: &Deadline, d: Date) {
     }
     w.log.bar_commits += 1;
     let x = last_on(w, x.id, x.prog).copied().unwrap_or(*x);
-    let words = pressed_words(w, i, &x, d);
+    let words = pressed_words(w, &x, d);
     w.people[i].note(words);
 }
 
 /// How his yes came, for his story: on his own or with the clock running.
-pub(crate) fn pressed_words(w: &World, i: usize, x: &Deadline, d: Date) -> String {
+pub(crate) fn pressed_words(w: &World, x: &Deadline, d: Date) -> String {
     let school = w.program_name(x.prog);
     let by = date_words(x.by);
     let last = d >= x.by;
@@ -317,7 +321,6 @@ pub(crate) fn pressed_words(w: &World, i: usize, x: &Deadline, d: Date) -> Strin
             _ => format!("{school} {what} {by}, and he didn't want to lose it: he said yes {when}."),
         }
     } else {
-        let _ = i;
         format!("{school} {what} {by}; he said yes {when}.")
     }
 }

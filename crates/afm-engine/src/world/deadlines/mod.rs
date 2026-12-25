@@ -222,12 +222,17 @@ impl Store {
     }
 }
 
-/// The measure's switch (tooling only): `AFM_DATES=off` builds the world
-/// without a date on any AI offer.
-pub(crate) fn staffs_on() -> bool {
-    static ON: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| std::env::var("AFM_DATES").map_or(true, |v| v != "off"));
-    *ON
+/// How many times as often AI staffs name a day than they do in the game:
+/// 1, but for the measure's switch (tooling only): `AFM_DATES=off` builds
+/// the world without a date on any AI offer, `AFM_DATES=2` with twice the
+/// chance.
+pub(crate) fn often() -> f64 {
+    static OFTEN: std::sync::LazyLock<f64> = std::sync::LazyLock::new(|| match std::env::var("AFM_DATES") {
+        Ok(v) if v == "off" => 0.0,
+        Ok(v) => v.parse().unwrap_or(1.0),
+        Err(_) => 1.0,
+    });
+    *OFTEN
 }
 
 // --- What the rest of recruiting reads -----------------------------------------------------
@@ -548,6 +553,17 @@ pub(crate) fn committed(w: &mut World, i: usize, j: usize, d: Date) {
     }
     if yes {
         count(w, j, Counted::Yes);
+    }
+}
+
+/// The offers of these programs to him are gone for another reason (an
+/// injury, trouble): a day on one of them has nothing left to end.
+pub(crate) fn offers_ended(w: &mut World, id: u32, from: &[usize], d: Date) {
+    let a = w.deadlines.dates.partition_point(|x| x.id < id);
+    for x in w.deadlines.dates[a..].iter_mut().take_while(|x| x.id == id) {
+        if x.open() && from.contains(&x.prog) {
+            x.state = State::Off(d);
+        }
     }
 }
 

@@ -5,8 +5,12 @@
 //! signed, with the reason on his card; at the end it prints, by the
 //! school's level and by his stars, how many commitments broke and in
 //! which month, beside the real shares in `data/real-world/decommits.json`.
+//! Then the days staffs put on their offers (exploding offers,
+//! `world/deadlines`): how many a program set, what came of each, and how
+//! the commitments given under one held beside the rest.
 //!
 //! `commit_check <world file> <days> [rows.csv] [world file to write]`.
+//! `AFM_DATES=off` plays the world without a day on any AI offer.
 //! `AFM_LIFT=1` ends the NCAA penalties the world carries first: worlds
 //! built 2026-12-11 to 12-21 have nearly every FBS program under a ban.
 
@@ -208,5 +212,110 @@ fn report(w: &World, rows: &[Row]) {
     println!("\nbroken by month:");
     for ((at, y, m), n) in &months {
         println!("  {at} {y}-{m:02}: {n}");
+    }
+    let mut on: BTreeMap<(&str, i32, u32), u32> = BTreeMap::new();
+    for r in rows.iter().filter(|r| !r.walk_on && matches!(r.what, "commit" | "flip")) {
+        *on.entry((LEVELS[level(w, r.to)], r.day.year(), r.day.month())).or_default() += 1;
+    }
+    println!("\ngiven by month:");
+    for ((at, y, m), n) in &on {
+        println!("  {at} {y}-{m:02}: {n}");
+    }
+    dates(w, rows);
+}
+
+/// The days staffs put on their offers in the window, and what they came to.
+fn dates(w: &World, rows: &[Row]) {
+    use afm_engine::world::deadlines::{Deadline, State};
+    let all: Vec<&Deadline> = w.deadlines.dates.iter().collect();
+    println!("\ndays on offers: {} kept in the world", all.len());
+    if all.is_empty() {
+        return;
+    }
+    let playing = |k: usize| w.programs.iter().filter(|p| p.plays(w.year) && level(w, Some(p.id)) == k).count();
+    println!(
+        "  level: programs, set (a program), of them for the extra, yes, gone, slid, off, elsewhere, still open; moved back; days given; pressed yeses"
+    );
+    for (k, name) in LEVELS.iter().enumerate().take(4) {
+        let v: Vec<&&Deadline> = all.iter().filter(|x| level(w, Some(x.prog)) == k).collect();
+        if v.is_empty() {
+            continue;
+        }
+        let n = |f: &dyn Fn(&Deadline) -> bool| v.iter().filter(|x| f(x)).count();
+        let progs = playing(k).max(1);
+        println!(
+            "  {name}: {progs}, {} ({:.1}), {}, {}, {}, {}, {}, {}, {}; {}; {:.1}; {}",
+            v.len(),
+            v.len() as f64 / progs as f64,
+            n(&|x| x.is_extra()),
+            n(&|x| matches!(x.state, State::Yes(_))),
+            n(&|x| matches!(x.state, State::Gone(_))),
+            n(&|x| matches!(x.state, State::Slid(_))),
+            n(&|x| matches!(x.state, State::Off(_))),
+            n(&|x| matches!(x.state, State::Elsewhere(_))),
+            n(&|x| x.open()),
+            n(&|x| x.more > 0),
+            v.iter().map(|x| x.set.days_to(x.by) as f64).sum::<f64>() / v.len() as f64,
+            n(&|x| x.soft >= 0.35),
+        );
+    }
+    let at: HashMap<u32, usize> = w.people.iter().enumerate().map(|(i, p)| (p.player.id, i)).collect();
+    let mut stars = [[0u32; 3]; 6];
+    let mut months: BTreeMap<(i32, u32), u32> = BTreeMap::new();
+    for x in all.iter().filter(|x| level(w, Some(x.prog)) < 2) {
+        *months.entry((x.set.year(), x.set.month())).or_default() += 1;
+        let Some(&i) = at.get(&x.id) else { continue };
+        let s = &mut stars[stars_of(&w.people[i]).min(5) as usize];
+        s[0] += 1;
+        s[1] += matches!(x.state, State::Yes(_)) as u32;
+        s[2] += matches!(x.state, State::Gone(_)) as u32;
+    }
+    println!("  FBS by stars: set, yes, gone");
+    for (k, s) in stars.iter().enumerate().filter(|(_, s)| s[0] > 0) {
+        println!("    {k}-star: {}, {}, {}", s[0], s[1], s[2]);
+    }
+    println!(
+        "  FBS set by month: {}",
+        months.iter().map(|((y, m), n)| format!("{y}-{m:02} {n}")).collect::<Vec<_>>().join(", ")
+    );
+    // The commitments that ended, by whether he gave his word under a day.
+    let under = |r: &Row| {
+        r.from.is_some_and(|j| w.deadlines.of(r.id).iter().any(|x| x.prog == j && matches!(x.state, State::Yes(_))))
+    };
+    println!("  scholarship commitments ended, broken (share), by whether he gave his word under a day:");
+    for (k, name) in LEVELS.iter().enumerate().take(4) {
+        for (dated, what) in [(true, "under a day"), (false, "on his own")] {
+            let v: Vec<&Row> = rows
+                .iter()
+                .filter(|r| !r.walk_on && r.from.is_some() && level(w, r.from) == k && under(r) == dated)
+                .collect();
+            if v.is_empty() {
+                continue;
+            }
+            let broke = v.iter().filter(|r| r.what != "signed").count();
+            println!("    {name} {what}: {}, {broke} ({:.1}%)", v.len(), 100.0 * broke as f64 / v.len() as f64);
+        }
+    }
+    println!("  examples:");
+    for x in all.iter().filter(|x| level(w, Some(x.prog)) < 2).step_by((all.len() / 25).max(1)).take(25) {
+        let Some(&i) = at.get(&x.id) else { continue };
+        let p = &w.people[i];
+        println!(
+            "    {} ({}-star {}) {}: {} to {}{}, {:?}; {}",
+            p.name,
+            stars_of(p),
+            p.player.position,
+            w.program_name(x.prog),
+            afm_engine::calendar::date_text(x.set),
+            afm_engine::calendar::date_text(x.by),
+            if x.is_extra() { " (its best number)" } else { "" },
+            x.state,
+            p.notes
+                .iter()
+                .rev()
+                .find(|n| n.contains(w.program_name(x.prog)))
+                .map(|n| n.to_string())
+                .unwrap_or_default()
+        );
     }
 }

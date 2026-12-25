@@ -8556,7 +8556,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // The offers a staff could put a day on this week (exploding offers),
     // read here on its own board: who is behind him, and how many places
     // are left at the spot that no commitment holds.
-    let datable: Vec<super::deadlines::staffs::Row> = if summer && super::deadlines::staffs_on() {
+    let datable: Vec<super::deadlines::staffs::Row> = if summer && super::deadlines::often() > 0.0 {
         let mut held_at = vec![[0usize; POSITION_COUNT]; pn];
         for r in &pool {
             let p = &w.people[r.person];
