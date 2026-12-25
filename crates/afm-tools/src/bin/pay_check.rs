@@ -121,6 +121,15 @@ fn books(w: &World) {
         let gap = c.earnings - rows;
         if gap.abs() > 5.0 {
             off += 1;
+            if off <= 5 {
+                let rows: Vec<_> = c.seasons.iter().map(|s| (s.year, s.pay, s.postseason)).collect();
+                println!(
+                    "  apart by ${gap:.0}: {:?}, early {:?}, other {}, rows {rows:?}",
+                    c.status,
+                    c.early,
+                    c.other.len()
+                );
+            }
             if gap > 0.0 { more += gap } else { less -= gap }
         }
     }
