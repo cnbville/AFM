@@ -417,7 +417,7 @@ pub(crate) fn held(w: &World, e: Employer, r: Role) -> bool {
 /// Moeller let Gerry Faust go to Notre Dame and Southlake Carroll let Todd
 /// Dodge go to North Texas (proposed, not confirmed).
 ///
-/// The college sports law holds a man on an FBS staff to his team's season
+/// The college sports law holds an FBS head coach or coordinator to his team's season
 /// before a head job at another school (`sports_act::coach_held_until`).
 pub fn starts_on(w: &World, e: Employer, r: Role) -> Option<Date> {
     if let Some(d) = law_holds(w, e, r) {
