@@ -9910,6 +9910,9 @@ impl<'a> Game<'a> {
             };
             let on = self.watching(d, look);
             if let Some(i) = threw {
+                let did = &mut self.sides[o].mem.pass_res[super::playbook::film_concept(i)];
+                did[0] += (epa_est > 0.0) as u8 as f64;
+                did[1] += 1.0;
                 super::repeat::notice(&mut self.sides[o].mem, &on);
                 self.sat_notes(o, &on);
                 let men = &self.sides[o].team.players;

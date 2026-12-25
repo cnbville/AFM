@@ -302,6 +302,24 @@ pub fn notice(mem: &mut Memory, on: &[Option<Watch>; 2]) {
     }
 }
 
+/// How far a coordinator of Adaptation 20 goes back to a pass that has gained
+/// on every call today, on the log of its weight; the share of calls that
+/// gain, and the calls' worth of it his read starts from.
+const RIDE: f64 = 0.5;
+const GAINS: f64 = 0.47;
+const RIDE_PRIOR: f64 = 1.0;
+
+/// The offense's lean on a library pass concept's weight, from what it has
+/// done today: up for one that keeps gaining, down for one that doesn't.
+pub fn ride(mem: &Memory, c: &Caller, concept: usize) -> f64 {
+    use super::week::knob;
+    let [gained, calls] = mem.pass_res[concept];
+    if calls == 0.0 {
+        return 0.0;
+    }
+    from_to((0.0, knob(1, RIDE)), c.adaptation) * (gained - GAINS * calls) / (calls + knob(2, RIDE_PRIOR))
+}
+
 /// How far a coordinator who sees everything leaves a play they sit on, and
 /// goes to the ones off the same stems, on the log of its weight.
 const COUNTER: f64 = 3.0;

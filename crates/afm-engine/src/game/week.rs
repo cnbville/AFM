@@ -35,7 +35,7 @@
 //! it (`Why`): the same reads the plan is made from, never a second story.
 
 use super::calling::{Film, Lean, film_pass_expected};
-use super::playbook::{Coverage, Personnel};
+use super::playbook::{Coverage, PASS_CONCEPTS, Personnel};
 use super::roster::{Caller, Staff};
 use super::roster_fit::DefFit;
 use super::stats::{PlayRecord, PlayType};
@@ -57,6 +57,10 @@ pub struct WeekPlan {
     pub man: f64,
     /// A blitz call.
     pub rush: f64,
+    /// The passes he builds the week around: how far each library concept's
+    /// weight leans, in `PASS_CONCEPTS` order.
+    #[serde(deserialize_with = "super::calling::padded")]
+    pub passes: [f32; PASS_CONCEPTS.len()],
 }
 
 /// The week's own call at creativity 10, on the log odds, sized on the NFL
@@ -66,12 +70,23 @@ const OWN_GUN: f64 = 0.55;
 const OWN_MOTION: f64 = 0.25;
 const OWN_MAN: f64 = 0.27;
 const OWN_RUSH: f64 = 0.3;
+const OWN_PASS: f64 = 0.5;
 
 /// Two ideas that go together: a week of heavy groups is a week under
 /// center (the gun's share of the tight ends' idea), and a week of man is a
 /// week of blitzes.
 const GUN_WITH_HEAVY: f64 = -0.3;
 const RUSH_WITH_MAN: f64 = 0.55;
+
+/// TEMPORARY sizing knobs.
+pub fn knob(k: usize, d: f64) -> f64 {
+    static T: std::sync::OnceLock<[Option<f64>; 8]> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        ["AFM_IDEA", "AFM_RIDE", "AFM_RIDE_PRIOR", "AFM_RIDE_KIND", "AFM_K4", "AFM_K5", "AFM_K6", "AFM_K7"]
+            .map(|n| std::env::var(n).ok().and_then(|v| v.parse().ok()))
+    })[k]
+        .unwrap_or(d)
+}
 
 /// How wide his week's call is by his creativity, as the box plan's: 0.5 at
 /// 0, 1 at 10, 1.5 at 20.
@@ -119,12 +134,16 @@ impl WeekPlan {
         let mut idea = || rng.normal(0.0, 1.0);
         let (heavy, gun, motion, cover, rush) = (idea(), idea(), idea(), idea(), idea());
         let with = |r: f64, a: f64, b: f64| r * a + (1.0 - r * r).sqrt() * b;
+        // The passes he features, each its own idea, on a stream of their
+        // own so the five above stay the week's they were.
+        let mut idea = Rng::new(rng.clone().next_u32() ^ 0x71C4_2D93);
         let plan = WeekPlan {
             heavy: HEAVY_BLITZ * blitz + HEAVY_SOFT * soft + OWN_HEAVY * o * heavy,
             gun: GUN_SOFT * soft + OWN_GUN * o * with(GUN_WITH_HEAVY, heavy, gun),
             motion: MOTION_MAN * man + OWN_MOTION * o * motion,
             man: OWN_MAN * d * cover,
             rush: RUSH_PASS * pass + OWN_RUSH * d * with(RUSH_WITH_MAN, cover, rush),
+            passes: std::array::from_fn(|_| (knob(0, OWN_PASS) * o * idea.normal(0.0, 1.0)) as f32),
         };
         let why = Why {
             reads: [

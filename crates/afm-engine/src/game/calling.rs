@@ -46,7 +46,7 @@ pub struct Film {
 
 /// An array saved before its list grew (run concepts, lane OP1) reads as it
 /// was, with nothing yet at the new places.
-fn padded<'de, D, T, const N: usize>(d: D) -> Result<[T; N], D::Error>
+pub(super) fn padded<'de, D, T, const N: usize>(d: D) -> Result<[T; N], D::Error>
 where
     D: serde::Deserializer<'de>,
     T: serde::Deserialize<'de> + Copy + Default,
@@ -64,6 +64,10 @@ where
     let mut v: Vec<T> = serde::Deserialize::deserialize(d)?;
     v.resize(v.len().max(LOOK_COUNT), T::default());
     Ok(v)
+}
+
+fn no_passes() -> [[f64; 2]; PASS_CONCEPTS.len()] {
+    [[0.0; 2]; PASS_CONCEPTS.len()]
 }
 
 fn no_fakes() -> Vec<f32> {
@@ -364,6 +368,10 @@ pub struct Memory {
     pub run_res: [[f64; 2]; RUN_CONCEPTS.len()],
     #[serde(deserialize_with = "padded")]
     pub opp_run_res: [[f64; 2]; RUN_CONCEPTS.len()],
+    /// What each pass concept has done for this offense today: how many of
+    /// its calls gained, and its calls (`repeat::ride`).
+    #[serde(default = "no_passes", deserialize_with = "padded")]
+    pub pass_res: [[f64; 2]; PASS_CONCEPTS.len()],
     /// Snaps of film studied on the other side (topic 7.7: little early in
     /// the season, a lot by the playoffs).
     pub film: f64,
@@ -404,6 +412,7 @@ impl Default for Memory {
             own_look: vec![[0.0; 2]; LOOK_COUNT],
             run_res: [[0.0; 2]; RUN_CONCEPTS.len()],
             opp_run_res: [[0.0; 2]; RUN_CONCEPTS.len()],
+            pass_res: no_passes(),
             film: 0.0,
             plan: Plan::default(),
             opp_scheme: None,
@@ -2500,9 +2509,12 @@ fn concept_weights(
             let faked = fake && takes_fake(&PASS_CONCEPTS[like]);
             let mine = if faked { ctx.fit.fake[like] } else { ctx.fit.pass[like] } as f64;
             w *= (tr * (ev[like] - mean) + cr * mine).exp();
-            // Away from the play the defense has been sitting on, and to
-            // the ones that start like it (`repeat`).
-            w *= super::repeat::answer_back(mem, c, i).exp();
+            // The passes his week is built around (`week`).
+            w *= (mem.plan.week.passes[like] as f64).exp();
+            // Back to the ones that have worked today, away from the play
+            // the defense has been sitting on, and to the ones that start
+            // like it (`repeat`).
+            w *= (super::repeat::ride(mem, c, like) + super::repeat::answer_back(mem, c, i)).exp();
             // Third and fourth down (topic 6.2): a caller who knows the
             // situation calls routes that reach the sticks.
             if sticks {
