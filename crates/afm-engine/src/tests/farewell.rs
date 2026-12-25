@@ -5,6 +5,7 @@
 //! committee asks its own questions.
 
 use super::legacy::seat;
+use crate::calendar::Date;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
@@ -105,17 +106,15 @@ fn the_staff_you_leave_know_you() {
         })
         .map(|k| k.id)
         .collect();
+    // Let go in December, that season played.
+    w.today = Date::ymd(w.year, 12, 5);
     leave(&mut w, c, "fired");
     let known = &w.career.as_ref().unwrap().known;
     for id in &staff {
         assert!(known.iter().any(|k| k.coach == *id && k.mate), "{} coached with you", w.coaches[*id].name);
     }
-    // An older save fills them in on load, from a career that began before
-    // that season.
-    let year_ago = w.today.add(-365);
-    let k = w.career.as_mut().unwrap();
-    k.started = year_ago;
-    k.known.retain(|k| !k.mate);
+    // An older save fills them in on load.
+    w.career.as_mut().unwrap().known.retain(|k| !k.mate);
     market::known_after_load(&mut w);
     let known = &w.career.as_ref().unwrap().known;
     assert!(staff.iter().all(|id| known.iter().any(|k| k.coach == *id)));
