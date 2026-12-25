@@ -244,6 +244,7 @@ mod played_words;
 mod playing_time_grade;
 mod playoff_pay;
 mod polls;
+mod pools;
 mod portal_day;
 mod portal_landings;
 mod portal_recruiting;
