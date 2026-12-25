@@ -547,8 +547,9 @@ pub fn behind(a: &Asked) -> Vec<&'static str> {
 
 /// What a wish would do to the plan, before you say yes to it.
 pub fn his_way_does(x: &Wish) -> String {
+    let back = if x.to == 0 { " back" } else { "" };
     format!(
-        "The plan goes to {}. The parts of your call sheet you haven't marked ready are drafted again.",
+        "The plan goes{back} to {}. The parts of your call sheet you haven't marked ready are drafted again.",
         has(x.part, x.to)
     )
 }
