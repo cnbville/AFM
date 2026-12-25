@@ -25,6 +25,7 @@ pub mod other;
 pub mod owners;
 pub(crate) mod passed_over;
 pub mod pay;
+pub mod playoff_pay;
 pub mod release;
 pub mod role;
 pub mod roles;
@@ -75,8 +76,11 @@ pub struct ProSeason {
     /// inactive) or on reserve, as the CBA counts an accrued season.
     #[serde(default)]
     pub full_pay_weeks: u32,
-    /// Cash paid this league year.
+    /// Cash paid this league year, the playoffs' included.
     pub pay: f64,
+    /// The league's playoff money inside `pay` (`playoff_pay`).
+    #[serde(default, skip_serializing_if = "no_money")]
+    pub postseason: f32,
     pub pro_bowl: bool,
     /// 1 first team, 2 second team.
     pub all_pro: u8,
@@ -102,6 +106,10 @@ pub struct ProSeason {
     /// for a row from before, which never counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field_starts: Option<u32>,
+}
+
+fn no_money(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl ProSeason {
@@ -381,6 +389,10 @@ pub struct Club {
     /// Guaranteed salary and termination pay still owed to men it let go.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub owes: Vec<pay::Owed>,
+    /// Games each man (by player id) has been on its active or inactive
+    /// list this season, for the playoffs' pay (`playoff_pay`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listed: Vec<(u32, u8)>,
 }
 
 /// Why a team carries dead money.
@@ -1699,6 +1711,7 @@ pub(crate) fn league_year(w: &mut World, d: Date) {
         c.installed = inst;
         c.film.fade(if new_coach { 0.1 } else { 0.3 });
         c.ir_used = 0;
+        c.listed.clear();
     }
     // The reserve lists end with the season (trial 8 finding 1: a healed
     // player whose team had no returns left sat on reserve for years). A

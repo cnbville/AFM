@@ -26,7 +26,7 @@
 //!   or leaves on his own.
 //!
 //! AI staffs promise recruits by the same pull and belief, with their head
-//! coach's own trail name (`ai_promise::recruit`, the promises design's
+//! coach's own trail name (`ai_promise::recruit_in`, the promises design's
 //! section 10, lane P2). Every size here is Claude's (proposed, not
 //! confirmed).
 
