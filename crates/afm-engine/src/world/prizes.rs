@@ -8,10 +8,10 @@
 //! **Coaches.** A vote reads what voters see: how much a team won, how far
 //! it rose on last season and where it is ranked, for the man who led the
 //! season (`led`). The sizes are a conditional logit on the real winners:
-//! 237 league coaches of the year 2003-2025, the AP's and the AFCA's of
+//! 207 league coaches of the year 2003-2025, the AP's and the AFCA's of
 //! 2003-2025 (`data/real-world/coach_awards.json`,
 //! `scripts/coach_awards.py`). Real votes aren't won by the best case every
-//! time (the top case wins half of the league votes), so each vote keeps
+//! time (the top case wins 57% of the league votes), so each vote keeps
 //! the logit's own luck.
 //!
 //! **Players.** A trophy open to every position reads a season as the
@@ -226,7 +226,7 @@ pub fn words(w: &World, x: &Won) -> String {
             format!("{league} {name}")
         }
         (Prize::AfcaCoach | Prize::AfcaAssistant, _) => {
-            format!("{name} ({})", Division::ALL.get(x.class as usize).map_or("", |d| d.name()))
+            format!("{name} ({})", Division::ALL.get(x.class as usize).map_or("", |d| division_name(*d)))
         }
         (Prize::StateCoach, Employer::HighSchool(h)) => {
             format!("{} {} {name}", state(w, w.high_schools[h].state), class_name(w, h, x.class as u32))
@@ -235,6 +235,14 @@ pub fn words(w: &World, x: &Won) -> String {
             format!("Gatorade {} Player of the Year", state(w, w.high_schools[h].state))
         }
         _ => name.to_string(),
+    }
+}
+
+fn division_name(d: Division) -> &'static str {
+    match d {
+        Division::D2 => "Division II",
+        Division::D3 => "Division III",
+        _ => d.name(),
     }
 }
 
@@ -261,8 +269,9 @@ struct Ballots {
     title: f64,
 }
 
-/// The leagues' own (237 real winners; the best case won half of the votes).
-const LEAGUE: Ballots = Ballots { share: 5.4, rise: 4.0, rank: 0.0, title: 0.0 };
+/// The leagues' own (207 real winners, one of them with a losing record; the
+/// best case won 57% of the votes).
+const LEAGUE: Ballots = Ballots { share: 8.1, rise: 5.4, rank: 0.0, title: 0.0 };
 /// The AP's (22 real winners; the top case won 64%).
 const AP: Ballots = Ballots { share: 9.8, rise: 10.0, rank: 5.8, title: 0.0 };
 /// The AFCA's in the FBS (22 real winners, 55%).
@@ -328,6 +337,21 @@ fn elect(w: &World, prize: Prize, field: u64, cases: &[Case], b: Ballots) -> Opt
     cases.iter().copied().max_by(|x, y| score(x).total_cmp(&score(y)).then(y.team.cmp(&x.team)))
 }
 
+/// The man a season belongs to. Once its row is booked that is the row's:
+/// the national votes come after December's hires, and the man hired since
+/// coached none of its games.
+fn led_by(w: &World, e: Employer, t: &TeamResult) -> Option<usize> {
+    let year = w.year;
+    let booked = match e {
+        Employer::College(p) => w.programs[p].seasons.iter().rev().find(|s| s.year == year).and_then(|s| s.coach),
+        Employer::HighSchool(h) => {
+            w.high_schools[h].seasons.iter().rev().find(|s| s.year == year).and_then(|s| s.coach)
+        }
+        _ => None,
+    };
+    booked.or_else(|| led::season_coach(w, e, year, t.into()))
+}
+
 /// A season's case for the man who led it: a coach fired in November keeps
 /// the games he led, and another man's games count for neither.
 fn case(w: &World, e: Employer, team: usize, t: &TeamResult, before: Option<(u32, u32)>, league: bool) -> Option<Case> {
@@ -335,7 +359,7 @@ fn case(w: &World, e: Employer, team: usize, t: &TeamResult, before: Option<(u32
         return None;
     }
     let year = w.year;
-    let coach = led::season_coach(w, e, year, t.into())?;
+    let coach = led_by(w, e, t)?;
     let all = t.win_pct() - led::others_share(w, e, year, coach, t.games() as f64);
     let games = t.conf_wins + t.conf_losses;
     let share = if league && games > 0 { t.conf_wins as f64 / games as f64 } else { all };
@@ -388,9 +412,7 @@ fn coordinators(w: &World) -> Vec<(usize, usize, f64)> {
     let mut unit: BTreeMap<usize, (usize, f64)> = BTreeMap::new();
     for b in w.stats.buzz.iter().rev().take_while(|b| b.year == year) {
         let led = w.programs[b.program].seasons.iter().rev().find(|s| s.year == year).and_then(|s| s.coach);
-        if w.programs[b.program].division == Division::FBS
-            && led != Some(b.coach)
-            && w.programs[b.program].head_coach != Some(b.coach)
+        if w.programs[b.program].division == Division::FBS && led.or(w.programs[b.program].head_coach) != Some(b.coach)
         {
             let e = unit.entry(b.coach).or_insert((b.program, b.pct));
             e.1 = e.1.max(b.pct);
@@ -439,7 +461,9 @@ fn broyles(w: &World) -> Vec<Case> {
         })
         .collect();
     field.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.coach.cmp(&b.1.coach)));
-    field.into_iter().map(|x| x.1).collect()
+    // A school puts up one of its assistants.
+    let mut schools = HashSet::new();
+    field.into_iter().map(|x| x.1).filter(|c| schools.insert(c.team)).collect()
 }
 
 /// The AFCA's assistant of a division: service to one program, character
@@ -905,7 +929,9 @@ fn name_winners(w: &mut World, d: Date) {
         let award = x.prize.name(x.year as i32);
         let what = match x.prize {
             Prize::AfcaCoach | Prize::AfcaAssistant => {
-                format!("the {award} in the {}", Division::ALL[x.class as usize].name())
+                let division = Division::ALL[x.class as usize];
+                let the = if matches!(division, Division::D2 | Division::D3) { "" } else { "the " };
+                format!("the {award} in {the}{}", division_name(division))
             }
             _ => format!("the {award}"),
         };

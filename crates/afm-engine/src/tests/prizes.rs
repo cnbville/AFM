@@ -93,6 +93,12 @@ fn assistants_awards_go_to_assistants() {
         let Who::Coach(c) = x.who else { panic!() };
         assert!(!matches!(w.coaches[c as usize].job.unwrap().role, Role::HeadCoach), "{x:?}");
     }
+    // Each school puts up one man.
+    let named_on = Date::nth_weekday(w.dates.season, 12, Weekday::Sat, 2).add(-4);
+    let said = w.calendar.on(named_on).iter().find(|e| e.text.starts_with("Broyles Award finalists")).unwrap();
+    let schools: std::collections::BTreeSet<_> = w.programs.iter().map(|p| w.program_name(p.id)).collect();
+    let named = schools.iter().filter(|s| said.text.contains(&format!("({s})"))).count();
+    assert_eq!(named, said.text.matches('(').count().min(5), "{}", said.text);
 }
 
 /// The vote reads the season: the one coach at 12-0 in a division where
@@ -119,6 +125,50 @@ fn the_vote_follows_the_season_played() {
     }
     let his = hits.remove(&best).unwrap_or(0);
     assert!(his >= 6 && hits.values().all(|n| *n <= 2), "{his} of 20, then {hits:?}");
+}
+
+/// The national votes come after December's hires: a school's new man
+/// doesn't win for the season the man before him led.
+#[test]
+fn a_december_hire_wins_nothing_for_the_season_before_him() {
+    let mut w = season();
+    let fbs = teams(&w, Division::FBS);
+    for &p in &fbs {
+        result(&mut w, p, 1);
+    }
+    let (best, other) = (fbs[1], fbs[2]);
+    result(&mut w, best, 12);
+    let old = w.programs[best].head_coach.unwrap();
+    college::record_regular_season(&mut w);
+    // The hire of the week after, from a school that lost its games.
+    let new = w.programs[other].head_coach.take().unwrap();
+    w.programs[best].head_coach = Some(new);
+    winter(&mut w);
+    for p in [Prize::ApCoach, Prize::AfcaCoach] {
+        let x = won(&w, p).into_iter().find(|x| x.class == Division::FBS as u8).unwrap();
+        assert_eq!((x.at, x.who), (Employer::College(best), Who::Coach(old as u32)), "{p:?}");
+    }
+}
+
+/// Few real coaches win their league's vote with a losing record (one of
+/// 207 since 2003).
+#[test]
+fn a_losing_season_seldom_wins_the_league() {
+    let mut w = season();
+    let base = w.options.seed;
+    let (mut votes, mut losing) = (0, 0);
+    for k in 0..8 {
+        w.options.seed = base + k * 7919;
+        w.prizes = Default::default();
+        winter(&mut w);
+        for x in won(&w, Prize::LeagueCoach) {
+            let Employer::College(p) = x.at else { panic!() };
+            let r = &w.college.as_ref().unwrap().results[p];
+            votes += 1;
+            losing += usize::from(r.wins < r.losses);
+        }
+    }
+    assert!(votes > 40 && losing * 10 < votes, "{losing} of {votes}");
 }
 
 /// An award lifts a coach's standing and name; a national one more than a
