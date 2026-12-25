@@ -151,7 +151,7 @@ fn the_option(g: &mut Game) {
     let k = menu["runs"].as_array().unwrap().iter().find(|r| r["name"] == "triple option").unwrap()["i"].clone();
     let play = |group: &str, order: &str| json!({ "kind": "run", "k": k, "personnel": group, "backfield": "under center", "set": "doubles", "order": order });
     let add = |group: &str, order: &str| json!({ "side": "offense", "i": 0, "act": "add", "play": play(group, order) });
-    assert!(g.call("dp_sheet_edit", &add("10", "")).is_err(), "10 personnel has no pitch man");
+    assert!(g.call("dp_sheet_edit", &add("12", "")).is_err(), "12 personnel has no pitch man");
     assert!(g.call("dp_sheet_edit", &add("flexbone", "punt")).is_err(), "no such order");
     let sheet = ok(g, "dp_sheet_edit", add("flexbone", "pitch"));
     let mine = |s: &Value| {

@@ -33,8 +33,10 @@ fn snaps(rc: RunConcept, order: Option<Order>, n: u64) -> Vec<(PlayRecord, Optio
         .collect()
 }
 
+/// How many of the snaps that came to the option (a fumbled snap never
+/// does) are so.
 fn count(all: &[(PlayRecord, Option<Position>)], f: impl Fn(&PlayRecord, Option<Position>) -> bool) -> usize {
-    all.iter().filter(|(r, p)| f(r, *p)).count()
+    all.iter().filter(|x| x.0.option.is_some()).filter(|(r, p)| f(r, *p)).count()
 }
 
 /// Ordered to give, the back always has it; ordered to keep, the
@@ -123,7 +125,7 @@ fn an_order_belongs_to_its_play() {
 #[test]
 fn a_sheet_from_before_still_reads() {
     assert!(run_fits(Personnel::Flex, RunConcept::TripleOption) && run_fits(Personnel::Flex, RunConcept::RocketToss));
-    assert!(!run_fits(Personnel::P10, RunConcept::TripleOption));
+    assert!(!run_fits(Personnel::P12, RunConcept::TripleOption));
     let old = (Personnel::Flex, Backfield::UnderCenter, Set::Doubles, PlayKind::Run(RunConcept::TripleOption));
     let call: SheetCall = rmp_serde::from_slice(&rmp_serde::to_vec_named(&old).unwrap()).unwrap();
     assert_eq!(call, SheetCall(old.0, old.1, old.2, old.3, None));
