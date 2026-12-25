@@ -11,7 +11,7 @@
 //! on the list with `why`, in the words of the rule that makes the move, so
 //! it never drops out of a menu without a word (Cain, 2026-12-23).
 
-use afm_engine::world::folk::reach;
+use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
 use afm_engine::world::front_office::{deals, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
@@ -95,6 +95,10 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     if own && p.stage != Stage::Done {
         out.push(main(mv("talk", "Talk to him")));
+    }
+    // Out until you say so: your word that he is back.
+    if own && w.seat_head() && arrests::indefinite(w, id) {
+        out.push(ruled(main(mv("reinstate", "Reinstate him")), arrests::can_return(w, id).map(|_| ())));
     }
     match seat {
         Some(TeamRef::Nfl(_)) => nfl_moves(w, k, own, &mut out),

@@ -731,7 +731,17 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
         if c.out_weeks > 0 {
             return format!("Injured, {} wk", c.out_weeks);
         }
-        return hurt.unwrap_or_else(|| s.to_string());
+        if let Some(h) = hurt {
+            return h;
+        }
+        // Held out by the league, his club or your ruling.
+        if let Some(i) = person_index(w, p.player.id)
+            && let Some(o) = afm_engine::world::availability::out(w, i)
+        {
+            return afm_engine::world::folk::offfield::status(w, p.player.id)
+                .unwrap_or_else(|| afm_engine::text::upper_first(&o.why));
+        }
+        return s.to_string();
     }
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);

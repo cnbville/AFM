@@ -296,7 +296,14 @@ fn parent_call(w: &mut World, who: u32) -> Scene {
 fn rule_broken(w: &mut World, i: usize, response: Response) {
     let today = w.today;
     let who = id(w, i);
-    w.folk.rules.rulings.push(Ruling { date: today.add(-3), id: who, kind: RuleKind::Curfew, response, star: false });
+    w.folk.rules.rulings.push(Ruling {
+        date: today.add(-3),
+        id: who,
+        kind: RuleKind::Curfew,
+        response,
+        star: false,
+        held: 0,
+    });
 }
 
 #[test]

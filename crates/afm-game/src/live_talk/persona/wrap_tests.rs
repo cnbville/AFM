@@ -465,3 +465,26 @@ fn a_meeting_dismissed_is_handed_on() {
     let rows = ok(&mut g, "needs", json!({}))["rows"].as_array().cloned().unwrap_or_default();
     assert!(rows.iter().all(|r| r["id"].as_u64() != Some(id as u64)), "off the list");
 }
+
+/// "You're back" in the meeting that rules on his arrest is that meeting's
+/// own answer: he plays while the case runs.
+#[test]
+fn youre_back_in_the_arrest_meeting_is_its_ruling() {
+    use afm_engine::world::folk::rules::Response;
+    use afm_engine::world::folk::{arrests, courts, person, scene};
+    let (mut g, f, him) = game("wrap-back", true);
+    let f = f.unwrap();
+    let w = g.world.as_mut().unwrap();
+    let i = person(w, him).unwrap();
+    courts::amateur(w, i, "a DUI", 1);
+    let s = w.folk.scenes.iter().find(|s| s.a == him as u64 && s.b == arrests::ARREST && !s.done).cloned().unwrap();
+    w.today = s.date;
+    scene::open(w, s.id).unwrap();
+    f.push(EAR, Ok(ear(vec![act("do", "reinstate", "none", "p1")], vec![], false)));
+    f.push(VOICE, Ok(voice("Thank you, Coach.", "")));
+    let v = say(&mut g, s.id, "You're with the team. You're playing.");
+    ok(&mut g, "talk_confirm", v["confirm"][0]["args"].clone());
+    assert!(scene_of(&g, s.id).done, "the meeting ruled");
+    let r = g.world.as_ref().unwrap().folk.rules.arrests.last().unwrap();
+    assert_eq!((r.id, r.response), (him, Response::Wait));
+}

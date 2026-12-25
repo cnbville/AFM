@@ -65,6 +65,7 @@ pub mod persona;
 pub mod pitch;
 pub mod plans;
 pub mod pledge;
+pub(crate) mod podium;
 pub mod press;
 pub mod program_family;
 pub mod promise;

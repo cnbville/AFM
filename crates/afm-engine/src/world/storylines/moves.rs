@@ -24,6 +24,7 @@ use crate::calendar::{Date, Level};
 use crate::player::Trait;
 use crate::world::World;
 use crate::world::folk::cast::{self, Role};
+use crate::world::folk::podium;
 use crate::world::folk::scene::{self, Kind, Pick, Scene};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo, Reason};
 use crate::world::pro::possessive;
@@ -286,6 +287,22 @@ fn sit(w: &World, s: &Story) -> Sit {
 
 fn kind(s: &Story) -> Option<K> {
     K::ALL.get(s.kind as usize).copied()
+}
+
+/// The suspension of its lead you can announce in a story about his conduct,
+/// when there is one to give: a story your team already ruled on has had its
+/// answer, unless a police case is still running.
+fn suspension(w: &World, s: &Story) -> Option<podium::Word> {
+    let about = match kind(s)? {
+        K::Arrest => podium::About::Case,
+        K::TeamRules => podium::About::Rule,
+        K::SocialStorm => podium::About::Post,
+        _ => return None,
+    };
+    if about != podium::About::Case && super::decided::settled(s) {
+        return None;
+    }
+    podium::word(w, s.lead_player()?, about)
 }
 
 /// The answers a story allows you, said in public (`press`) or in a story
@@ -770,11 +787,12 @@ pub(crate) fn menu(w: &mut World, s: &Story, press: bool) -> Vec<Opt> {
             }
             _ => {
                 v.push((Quiet, "\"We're aware of it. It's being handled internally.\"".into(), "The standard line."));
-                v.push((
-                    Warn,
-                    format!("\"{lead} is suspended indefinitely. We hold our players to a standard.\""),
-                    "Firm in public; he hears it from the TV first.",
-                ));
+                // The suspension you announce is your ruling (`podium`); when
+                // there is none to give, the firm answer promises none.
+                v.push(match suspension(w, s) {
+                    Some(x) => (Warn, format!("\"{}\"", x.line(&lead)), podium::HINT),
+                    None => (Warn, format!("\"{}\"", podium::firm(&lead)), podium::HINT_FIRM),
+                });
                 v.push((
                     Back,
                     format!("\"{lead} is a good kid. Let the process play out.\""),
@@ -1262,9 +1280,15 @@ fn make_with(
     if !s.phase.open() {
         return Vec::new();
     }
+    // The suspension he announced, when these are its words.
+    let suspends = (mv == Move::Warn)
+        .then(|| suspension(w, &s))
+        .flatten()
+        .filter(|x| said == format!("\"{}\"", x.line(&name(w, s.lead_player()))));
     // The same line twice in a week is no new move: nothing comes of it.
     // (A talk you held is a new move every time: it is the man's answer.)
     if talked.is_none()
+        && suspends.is_none()
         && s.beats.iter().any(|b| b.by == Voice::You && b.date.days_to(w.today) < 7 && b.text.ends_with(said))
     {
         return vec!["You said that this week already; nothing new comes of it.".into()];
@@ -1430,11 +1454,17 @@ fn make_with(
             }
         }
         Move::Warn => {
+            // He hears it from the TV. What a suspension itself does to him
+            // and to your name is the ruling's (`podium::carry`, below).
             if let Some(a) = lead {
                 bump_trust(w, a, -0.08);
-                talks::mood_event(w, a, Reason::Discipline, -0.1);
+                if suspends.is_none() {
+                    talks::mood_event(w, a, Reason::Discipline, -0.1);
+                }
             }
-            w.folk.mine.hard = (w.folk.mine.hard + 0.06).min(1.0);
+            if suspends.is_none() {
+                w.folk.mine.hard = (w.folk.mine.hard + 0.06).min(1.0);
+            }
         }
         // A talk you held already moved him (trust and mood, in the talk).
         Move::Private if talked.is_some() => {}
@@ -1498,6 +1528,10 @@ fn make_with(
         for r in cast::all(w, t, Role::Reporter) {
             w.folk.mine.nudge(r.key(), writers);
         }
+    }
+    // Last, since the ruling may end the story.
+    if let (Some(x), Some(a)) = (suspends, lead) {
+        out.extend(podium::carry(w, a, x));
     }
     out
 }

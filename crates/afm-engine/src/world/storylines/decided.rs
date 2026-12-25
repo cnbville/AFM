@@ -66,6 +66,8 @@ pub enum Next {
     Case,
     /// His team has ruled and he plays: his next game.
     Plays,
+    /// He sits until his coach takes him back, with no case to wait on.
+    Word,
 }
 
 impl Next {
@@ -167,6 +169,12 @@ pub(crate) fn ruled(w: &mut World, team: Team, id: u32, resp: Response, why: Why
             told |= heard(w, sid);
             continue;
         }
+        // Taken back: the story of the rule he broke is over.
+        if off && s.kind == K::TeamRules.id() && resp == Response::Reinstate {
+            super::close(w, sid, "reinstated", Some(text.clone()));
+            told |= heard(w, sid);
+            continue;
+        }
         if !off && noted(s, me, today) {
             continue;
         }
@@ -219,6 +227,8 @@ pub(crate) fn held(w: &mut World, team: Team, id: u32) -> bool {
 fn next_of(resp: Response, why: Why, until: Option<Date>) -> Next {
     match resp {
         Response::Wait if matches!(why, Why::Court { .. }) => Next::Plays,
+        Response::Indefinite if matches!(why, Why::Rule(_)) => Next::Word,
+        Response::Reinstate if matches!(why, Why::Rule(_)) => Next::Plays,
         Response::Indefinite | Response::Wait | Response::Reinstate => Next::Case,
         Response::BenchGame | Response::Suspend(_) => until.map_or(Next::Plays, Next::Back),
         _ => Next::Plays,
@@ -243,6 +253,7 @@ fn record(w: &World, i: usize, team: TeamKey, resp: Response, why: Why, level: L
         Response::BenchGame => format!("{here} sat {name} for a game{over}."),
         Response::BenchStart => format!("{here} benched {name} for the start of the next game{over}."),
         Response::Indefinite => format!("{here} suspended {name} indefinitely{over}."),
+        Response::Reinstate if matches!(why, Why::Rule(_)) => format!("{here} reinstated {name}."),
         Response::Reinstate => format!("{here} reinstated {name}, with his case still open."),
         Response::Dismiss if nfl => format!("{here} released {name}{over}."),
         Response::Dismiss => format!("{here} dismissed {name}{over}."),
@@ -437,6 +448,7 @@ pub(crate) fn staff(w: &mut World, employer: Employer) {
 /// What comes next for a story a decision moved on, from the newest beat
 /// with a `Next`: his return while he sits, else the courts' next step
 /// while his case is open, else the league at a club, else his next game.
+/// A suspension over a rule he broke ends on his coach's word alone.
 /// None: nothing was decided on it yet (the family's own line).
 pub(crate) fn after(w: &World, s: &Story) -> Option<(String, Option<Date>)> {
     let next = s.beats.iter().rev().map(|b| b.next).find(|n| !n.is_none())?;
@@ -446,6 +458,9 @@ pub(crate) fn after(w: &World, s: &Story) -> Option<(String, Option<Date>)> {
         && d >= today
     {
         return Some((format!("{his} return"), Some(d)));
+    }
+    if next == Next::Word {
+        return Some((format!("{his} coach's word on {his} return"), None));
     }
     if let Some(c) = case(w, s) {
         return Some((case_words(c.step, his), Some(c.next).filter(|&d| d >= today)));
