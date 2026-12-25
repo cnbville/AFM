@@ -41,7 +41,80 @@ fn main() {
     rosters(&w);
     yearly(&w);
     careers(&w);
+    progress(&w);
     high_school(&w);
+}
+
+/// The Academic Progress Rate (`world::apr`): each closed year's points by
+/// division against the NCAA's own report (May 2026: four-year averages FBS
+/// 971 and FCS 959, eligibility 967 and 955, retention 972 and 960), what
+/// cost them, how far apart teams are past the luck of their size, and the
+/// rulings.
+fn progress(w: &World) {
+    use afm_engine::world::apr::{self, Year};
+    println!("\n## The Academic Progress Rate");
+    let teams = |d: Division| (0..w.programs.len()).filter(move |&j| w.programs[j].division == d);
+    for (d, name) in [(Division::FBS, "FBS"), (Division::FCS, "FCS")] {
+        let all: Vec<(usize, Year)> = teams(d)
+            .filter_map(|j| Some((j, w.apr.teams.get(j)?)))
+            .flat_map(|(j, t)| t.years.iter().map(move |y| (j, *y)))
+            .collect();
+        let seasons: std::collections::BTreeSet<i16> = all.iter().map(|x| x.1.season).collect();
+        for s in seasons {
+            let v: Vec<Year> = all.iter().filter(|x| x.1.season == s).map(|x| x.1).collect();
+            let sum = |f: fn(&Year) -> (u16, u16)| {
+                let (a, b) = v.iter().map(f).fold((0u32, 0u32), |a, x| (a.0 + x.0 as u32, a.1 + x.1 as u32));
+                1000.0 * a as f64 / b.max(1) as f64
+            };
+            let rates: Vec<f64> = v.iter().filter_map(|y| y.rate().map(f64::from)).collect();
+            let luck: Vec<f64> = v
+                .iter()
+                .filter(|y| y.possible() > 0)
+                .map(|y| {
+                    let p = y.earned() as f64 / y.possible() as f64;
+                    1e6 * p * (1.0 - p) / y.possible() as f64
+                })
+                .collect();
+            println!(
+                "{name} {s}: teams {} points a team {:.0} | rate {:.0} (sd {:.1}, luck {:.1}) eligibility {:.0} return {:.0} | 0-for-2 a team {:.2}, degrees {:.2}, gone without {:.2}",
+                v.len(),
+                mean(&v.iter().map(|y| y.possible() as f64).collect::<Vec<_>>()),
+                mean(&rates),
+                sd(&rates),
+                mean(&luck).sqrt(),
+                sum(|y| y.grades),
+                sum(|y| y.back),
+                mean(&v.iter().map(|y| y.zeros as f64).collect::<Vec<_>>()),
+                mean(&v.iter().map(|y| y.degrees as f64).collect::<Vec<_>>()),
+                mean(&v.iter().map(|y| y.no_degree as f64).collect::<Vec<_>>()),
+            );
+        }
+        let possible: u32 = all.iter().map(|x| x.1.possible()).sum();
+        let mut causes: BTreeMap<String, u32> = BTreeMap::new();
+        for j in teams(d) {
+            for l in w.apr.teams.get(j).into_iter().flat_map(|t| &t.lost) {
+                *causes.entry(format!("{} ({:?}, {:?})", l.why(), l.kind, l.kept)).or_default() += l.points();
+            }
+        }
+        for (why, n) in causes {
+            println!("  {:>6.2} points a 1,000: {why}", 1000.0 * n as f64 / possible.max(1) as f64);
+        }
+        let mut last: Vec<(u32, String, String)> = Vec::new();
+        for j in teams(d) {
+            for n in w.apr.teams.get(j).into_iter().flat_map(|t| &t.notices) {
+                if !apr::costs_words(n).is_empty() {
+                    let text = format!("level {} ban {} cut {} {:?}", n.level, n.ban, n.cut, n.relief);
+                    last.push((n.season as u32, w.programs[j].real_name.clone(), format!("{} {text}", n.rate)));
+                }
+            }
+        }
+        last.sort();
+        let ruled: usize = teams(d).filter(|&j| apr::public_rate(w, j).is_some()).count();
+        println!("  rulings: {ruled} teams have a rate, {} penalties in all", last.len());
+        for (s, team, what) in last.iter().rev().take(25) {
+            println!("    {s} {team}: {what}");
+        }
+    }
 }
 
 /// Falls each man has been ruled out of for grades over his college

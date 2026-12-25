@@ -136,6 +136,22 @@ fn in_pool(w: &World, t: usize, conf: &str, year: i32) -> bool {
     p.conference == conf || conf == "ACC" && year >= 2014 && p.real_name == "Notre Dame"
 }
 
+/// Five-win teams, given in the committee's order, as the NCAA asks them:
+/// by their four-year Academic Progress Rate (`apr`) since the 2015 season,
+/// one without a rate last, and in the committee's order before it. From
+/// 2026 the bowl's own league may first send any of its own at 930 or
+/// better. Each: the team, whether it is in the bowl's league, its rate.
+pub(crate) fn by_rate(year: i32, mut teams: Vec<(usize, bool, Option<u32>)>) -> Vec<usize> {
+    if year >= RATE_ORDER {
+        teams.sort_by_key(|&(_, league, rate)| {
+            let own = year >= OWN_LEAGUE_FIRST && league && rate.is_some_and(|r| r >= super::apr::LINE);
+            // The league sends the one it likes, the country goes by rate.
+            (!own, (!own).then_some(std::cmp::Reverse(rate)))
+        });
+    }
+    teams.into_iter().map(|t| t.0).collect()
+}
+
 impl<'a> Draw<'a> {
     pub(crate) fn new(
         w: &'a World,
@@ -227,26 +243,12 @@ impl<'a> Draw<'a> {
             .map(|(t, _)| t)
     }
 
-    /// The five-win teams that could fill a place, in the order the NCAA
-    /// asks them: by their four-year Academic Progress Rate since the 2015
-    /// season, by the committee's order before it or without a rate. From
-    /// 2026 a bowl's own league (`conf`) may first send any of its own with
-    /// a rate of 930 or better (`apr`).
+    /// The five-win teams that could fill a place of `conf`'s, in the order
+    /// they are asked (`by_rate`).
     fn short_order(&self, conf: &str) -> Vec<usize> {
         let (w, year) = (self.w, self.cs.year);
-        let mut v: Vec<usize> = self.ranked.iter().copied().filter(|&t| self.cs.results[t].wins == 5).collect();
-        if year < RATE_ORDER {
-            return v;
-        }
-        let rate = |t: usize| super::apr::public_rate(w, t);
-        v.sort_by_key(|&t| {
-            let own = year >= OWN_LEAGUE_FIRST
-                && in_pool(w, t, conf, year)
-                && rate(t).is_some_and(|r| r >= super::apr::LINE);
-            // The league sends the one it likes, the country goes by rate.
-            (!own, if own { None } else { Some(std::cmp::Reverse(rate(t))) })
-        });
-        v
+        let teams = self.ranked.iter().copied().filter(|&t| self.cs.results[t].wins == 5);
+        by_rate(year, teams.map(|t| (t, in_pool(w, t, conf, year), super::apr::public_rate(w, t))).collect())
     }
 
     /// Anyone left for bowl `k`, whose place was `conf`'s: teams with the

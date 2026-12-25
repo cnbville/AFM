@@ -1019,3 +1019,29 @@ pub fn running(w: &World, j: usize) -> Vec<(Year, Vec<(Row, TermKind)>)> {
     out.retain(|x| x.0.possible() > 0);
     out
 }
+
+/// The next May ruling as it stands: the numbers with the terms counted so
+/// far, and what they would bring. None before a year is behind them.
+pub fn forecast(w: &World, j: usize) -> Option<(Numbers, Notice)> {
+    let served = w.today.year() + i32::from(w.today >= notice_day(w.today.year()));
+    let division = w.programs.get(j)?.division;
+    if !counts(division) {
+        return None;
+    }
+    let mut team = w.apr.teams.get(j).cloned().unwrap_or_default();
+    team.years.extend(running(w, j).into_iter().map(|x| x.0));
+    let n = numbers(&team, served)?;
+    Some((n, rule(&n, served, &team.notices, division == Division::FBS, poor(w)[j])))
+}
+
+/// The first May that can rule on program `j`: three years after its points
+/// begin.
+pub fn first_ruling(w: &World, j: usize) -> i32 {
+    let kept = w.apr.teams.get(j).and_then(|t| t.years.first()).map(|y| i32::from(y.season));
+    let open = w.apr.open.iter().find(|c| c.rows.iter().any(|r| r.team as usize == j)).map(|c| i32::from(c.season));
+    let y = w.today.year();
+    // The next census opens a year's spring count in January, a new year's in
+    // September.
+    let next = if w.today < spring_census(y) { y - 1 } else { y };
+    kept.or(open).unwrap_or(next) + YEARS_JUDGED as i32 + 1
+}

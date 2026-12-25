@@ -5,6 +5,7 @@ mod after_meeting;
 mod ai_head_talks;
 mod ai_promises;
 mod answers;
+mod apr;
 mod aptitude;
 mod assignments;
 mod assistants;
