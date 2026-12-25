@@ -46,6 +46,7 @@
 //! from the first recorded season, as the record books do.
 
 pub mod calls;
+pub mod cells;
 pub mod classes;
 pub mod cold;
 pub mod decide;

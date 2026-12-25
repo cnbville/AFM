@@ -688,23 +688,42 @@ fn fleece_book(w: &mut World) {
     }
 }
 
-/// Whether both clubs' caps take a trade of player `i` on day `d`. The
-/// buyer takes only the pay still to come (bug 123), under the league's
-/// cap: before the first game the top 51, without the reserve the staffs
-/// hold back for signings (minor bug 87: every club sat below that reserve
-/// in camp, so no player was traded from the draft to September; real 30 a
-/// year, trades.csv 2021-2025). The seller must stay under the cap too
-/// (real): the bonus it keeps and the pay it has handed out stay on its cap
-/// as his cap number comes off.
+/// Whether both clubs' caps take a trade of player `i` on day `d`: the
+/// league's own rule (`room_after`), the one your trades are held to
+/// (`deals::books`), without the reserve the staffs hold back for signings
+/// (minor bug 87: every club sat below that reserve in camp, so no player
+/// was traded from the draft to September; real 30 a year, trades.csv
+/// 2021-2025).
+///
+/// Before, the AI's trades took his whole pay off the buyer's room and gave
+/// all of it back to the seller, even while only the 51 biggest hits count:
+/// a buyer was refused a man who pushes another off its count, and a seller
+/// could end over the cap, because the next man's hit comes onto its count
+/// in his place.
 pub(crate) fn cap_fits(w: &World, d: Date, buyer: usize, seller: usize, i: usize) -> bool {
-    let year = w.year;
-    let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return false };
-    let left = left_to_pay(k, year, paid_share(w, d));
-    if cap_room(w, buyer, year) < left {
+    if w.people[i].pro.as_ref().is_none_or(|c| c.contract.is_none()) {
         return false;
     }
-    let paid = k.cap_hit(year) - k.year(year).map_or(0.0, |x| x.proration) - left;
-    cap_room(w, seller, year) + k.cap_hit(year) >= kept_bonus(k, year, super::after_june1(w, d)).0 + paid
+    // What a club has agreed with a free agent is spent too.
+    let after = |t, gone: &[usize], inn: &[usize]| room_after(w, d, t, gone, inn) - super::market::agreed(w, t, w.year);
+    after(buyer, &[], &[i]) >= -1.0 && after(seller, &[i], &[]) >= -1.0
+}
+
+/// Club `t`'s room this league year under the league's cap once a trade on
+/// day `d` has taken the men `gone` off its books and put the men `inn` on
+/// them. It takes on the pay still to come of the men it gets and keeps, of
+/// the men it sends, the bonus and the pay it has handed out (`trade_cost`);
+/// what counts is read on the rule of 51 until the first game
+/// (`pro::payroll_after`).
+pub(crate) fn room_after(w: &World, d: Date, t: usize, gone: &[usize], inn: &[usize]) -> f64 {
+    let year = w.year;
+    let cost = |i: &usize| {
+        let k = w.people[*i].pro.as_ref().and_then(|c| c.contract.as_ref());
+        k.map_or(TradeCost::default(), |k| trade_cost(w, k, d))
+    };
+    let hits: Vec<f64> = inn.iter().map(|i| cost(i).buyer).collect();
+    let kept: f64 = gone.iter().map(|i| cost(i).seller_now).sum();
+    cap_room(w, t, year) + super::payroll(w, t, year) - super::payroll_after(w, t, year, gone, &hits) - kept
 }
 
 /// The least a club asks for a man it would trade, in chart points: about
@@ -892,14 +911,13 @@ pub(crate) fn close_deal(
 /// 2021-2025). Each club offers its best man past its usual count at his
 /// spot; the buyer is the club he helps most, grading 2+ above its worst
 /// man there among its usual count (or filling an empty place), when he
-/// is worth as much to it as the man he pushes out, and fits its cap with
-/// that man's pay gone: a better player for the same money (a fringe player's surplus is about nothing anywhere,
+/// is worth as much to it as the man he pushes out and both caps take the
+/// trade (`cap_fits`; a fringe player's surplus is about nothing anywhere,
 /// so the seller's price alone found no buyer). The price is the seller's
 /// value of him, so a fringe player goes for the buyer's cheapest late
 /// pick. Talks fail as in any window; each club buys one a window.
 fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>) {
     use crate::world::front_office::{Duty, yours};
-    let year = w.year;
     let mut bought: Vec<usize> = Vec::new();
     for &seller in teams {
         if yours(w, seller, Duty::Trades) {
@@ -911,8 +929,8 @@ fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>)
             let slots = depth_slots(pos).roster;
             for &i in w.clubs[seller].depth[pos.index()].iter().skip(slots) {
                 let c = w.people[i].pro.as_ref().unwrap();
-                let Some(k) = c.contract.as_ref().filter(|k| !k.no_trade && k.team == seller) else { continue };
-                if moved.contains(&i)
+                if c.contract.as_ref().is_none_or(|k| k.no_trade || k.team != seller)
+                    || moved.contains(&i)
                     || w.clubs[seller].office.owner.pet == Some(i)
                     || c.status != Status::Roster
                     || c.out_weeks > 0
@@ -921,7 +939,6 @@ fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>)
                     continue;
                 }
                 let ask = (points_doubted(w, seller, i) + super::bargain::sunk_bonus(w, i)).max(0.5);
-                let left = left_to_pay(k, year, paid_share(w, d));
                 for &buyer in teams {
                     if buyer == seller || bought.contains(&buyer) || yours(w, buyer, Duty::Trades) {
                         continue;
@@ -936,16 +953,7 @@ fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut Vec<usize>)
                             .fold((f64::MAX, None), |a, b| if b.0 < a.0 { b } else { a })
                     };
                     let gain = super::grade(w, buyer, i) - worst;
-                    // The man he pushes out is cut at cutdown, so his pay
-                    // still to come that isn't guaranteed is room too.
-                    let freed = out.and_then(|j| w.people[j].pro.as_ref()).and_then(|c| c.contract.as_ref()).map_or(
-                        0.0,
-                        |kj| {
-                            let g = kj.year(year).map_or(0.0, |y| y.guaranteed);
-                            (left_to_pay(kj, year, paid_share(w, d)) - g).max(0.0)
-                        },
-                    );
-                    if gain < 2.0 || best.is_some_and(|b| gain <= b.0) || cap_room(w, buyer, year) + freed < left {
+                    if gain < 2.0 || best.is_some_and(|b| gain <= b.0) || !cap_fits(w, d, buyer, seller, i) {
                         continue;
                     }
                     if player_points(w, buyer, i) >= out.map_or(0.0, |j| player_points(w, buyer, j)) {

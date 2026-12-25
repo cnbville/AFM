@@ -5,10 +5,10 @@
 //! next morning, and both stop Continue, Next for you and a holiday
 //! (`world::yours`).
 //!
-//! The offer: his terms are on the table (`Career::tag`), you can sign, ask
-//! for more once, or turn the job down. A strong season gets a raise and a
-//! year more; a close call gets the same offer again. Skip it and your
-//! agent signs what he offered.
+//! The offer: his terms are on the table (`Career::tag`), you can sign, talk
+//! terms (`front_office::your_deal`), or turn the job down. A strong season
+//! has more in it; a close call hardly any. Skip it and it's signed as he
+//! offered it.
 //!
 //! A new athletic director didn't hire you: what his predecessor asked of
 //! you stands until you two talk about it. A patient one drops the
@@ -20,10 +20,10 @@ use super::boss::{self, GoalKind};
 use super::cast::Cast;
 use super::scene::{Doc, DocRow, Kind, Scene};
 use super::{Team, scene, standing};
-use crate::numbers::money_said;
+use crate::numbers::money_deal;
 use crate::world::World;
 use crate::world::coach::Contract;
-use crate::world::front_office::market;
+use crate::world::front_office::{market, your_deal};
 use crate::world::staff::{deals, interim, roads};
 use crate::world::yours::{self, From, Group, Letter, News, Weight};
 
@@ -40,12 +40,6 @@ const FRESH: u32 = 106;
 const NEEDS: u32 = 107;
 const DONE: u32 = 108;
 
-/// The keep chance from which he pays to be sure of you: past even odds,
-/// his mind was made up before the last game.
-const WANTED: f64 = 0.6;
-/// The raise he finds when you ask, and the years more with it.
-const RAISE: f64 = 1.1;
-const YEARS: i32 = 1;
 /// His patience (1-20) from which he starts you afresh, the goals
 /// meeting's own line (`boss::ask_time`).
 const PATIENT: f64 = 11.0;
@@ -68,7 +62,7 @@ pub fn offer(w: &World) -> Option<(Contract, f64)> {
 }
 
 fn terms(k: &Contract) -> String {
-    format!("{} a year through the {} season", money_said(k.salary), k.through)
+    format!("{} a year through the {} season", money_deal(k.salary), k.through)
 }
 
 fn meeting(w: &World, code: i64, title: &str, days: i32) -> Scene {
@@ -86,6 +80,7 @@ fn meeting(w: &World, code: i64, title: &str, days: i32) -> Scene {
 /// He wants you for good: the offer goes on the table and the meeting on
 /// tomorrow's calendar. `keep` is how sure he was.
 pub(crate) fn offer_job(w: &mut World, deal: Contract, keep: f64, record: &str) {
+    let deal = your_deal::price::written(deal);
     if let Some(k) = w.career.as_mut() {
         k.tag = Some((deal, keep));
     }
@@ -101,7 +96,7 @@ pub(crate) fn offer_job(w: &mut World, deal: Contract, keep: f64, record: &str) 
 }
 
 /// The key the watcher tells the tag's end under, so it is told once.
-fn key(w: &World) -> String {
+pub(crate) fn key(w: &World) -> String {
     format!("job:interim:{}", w.season_of(w.today))
 }
 
@@ -124,7 +119,7 @@ pub(crate) fn letter(w: &World, s: &Scene, when: &str) -> Vec<String> {
         vec!["Coach, I've seen enough. I want you to be our head coach, without the word in front of it.".into()];
     if let Some((k, _)) = offer(w) {
         v.push(format!("My offer is {}. Come by{when} and give me your answer.", terms(&k)));
-        v.push("If I don't see you, I'll take it that your agent signs it as it stands.".into());
+        v.push("If I don't see you, I'll take it you're happy with it, and it's signed as it stands.".into());
     }
     v
 }
@@ -151,7 +146,7 @@ fn terms_doc(w: &World, k: &Contract, title: &str) -> Doc {
         cols: vec!["".into(), "This season".into(), "The offer".into()],
         rows: vec![
             row("Job", "Interim head coach".into(), "Head coach".into()),
-            row("Pay a year", was(&|k| money_said(k.salary)), money_said(k.salary)),
+            row("Pay a year", was(&|k| money_deal(k.salary)), money_deal(k.salary)),
             row("Through", was(&|k| k.through.to_string()), k.through.to_string()),
         ],
     }
@@ -168,10 +163,10 @@ fn tag_picks(s: &mut Scene, more: bool) {
     if more {
         s.pick(
             MORE,
-            "\"I want the job. I want it at the going rate.\"",
-            "Ask for more",
+            "\"I want the job. Let's talk about the terms.\"",
+            "Talk terms",
             "firm",
-            "He reads your season again. If he was close to letting you go, the offer stays as it is. You ask once.",
+            "The whole deal goes on the table: pay, years, buyouts, bonuses, your staff. If it was close for him, there isn't much more in it.",
         );
     }
     s.pick(
@@ -183,17 +178,39 @@ fn tag_picks(s: &mut Scene, more: bool) {
     );
 }
 
-/// Signs what he offered: the tag is off and the news runs.
+/// Signs what he offered: the deal his table opens with, so one signed in
+/// his office holds all that one signed at the table does.
 fn sign(w: &mut World) -> Option<Contract> {
-    let (k, _) = offer(w)?;
-    let me = w.career.as_ref()?.coach;
+    let (k, keep) = offer(w)?;
+    if !your_deal::home::tag(w, k, keep) {
+        return None;
+    }
+    your_deal::home::sign(w).ok()?;
+    Some(k)
+}
+
+/// The tag comes off on this deal, the one he offered or the one you talked
+/// him to.
+pub(crate) fn tag_signed(w: &mut World, k: Contract) {
+    let Some(me) = w.career.as_ref().map(|c| c.coach) else { return };
     deals::write(w, me, k);
     if let Some(c) = w.career.as_mut() {
         c.tag = None;
         c.interim = None;
     }
     interim::tag_off(w, me, k.through);
-    Some(k)
+}
+
+/// You don't take the job for good: you're out of it today, and he starts a
+/// search.
+pub(crate) fn tag_declined(w: &mut World) -> String {
+    if let Some(me) = w.career.as_ref().map(|c| c.coach) {
+        if let Some(c) = w.career.as_mut() {
+            c.tag = None;
+        }
+        roads::walk_away(w, me, roads::DECLINED);
+    }
+    "You turned the job down. You're out of work, and the school is looking for its next coach.".into()
 }
 
 fn tag_answer(w: &mut World, s: &mut Scene, b: &Cast, code: u32) {
@@ -207,36 +224,25 @@ fn tag_answer(w: &mut World, s: &mut Scene, b: &Cast, code: u32) {
             s.outcome.push(format!("You signed: head coach, {}.", terms(&k)));
         }
         MORE => {
-            let Some((mut k, keep)) = offer(w) else {
+            let Some((k, keep)) = offer(w) else {
                 s.end();
                 return;
             };
-            if keep >= WANTED {
-                k.salary *= RAISE;
-                k.through += YEARS;
-                if let Some(c) = w.career.as_mut() {
-                    c.tag = Some((k, keep));
-                }
-                s.docs.push(terms_doc(w, &k, "His new offer"));
-                s.them(&b.name, "I don't want to lose you over that. This is as far as I go.", None);
-                s.outcome.push(format!("He raised his offer: {}.", terms(&k)));
-            } else {
-                s.them(&b.name, "This was a close call, and you should know that. The offer is the offer.", None);
-                s.outcome.push("You asked for more. He didn't move: it was a close call for him.".into());
+            if !your_deal::home::tag(w, k, keep) {
+                tag_picks(s, false);
+                return;
             }
-            tag_picks(s, false);
-            return;
+            s.them(
+                &b.name,
+                "All right. Take it with you, mark up what you need, and tell me. I'd like it settled this week.",
+                None,
+            );
+            s.outcome.push("His offer is on your table: talk terms, sign it or turn it down under Your career. If you do nothing it's signed as it lies.".into());
         }
         _ => {
-            let Some(me) = w.career.as_ref().map(|c| c.coach) else { return };
             s.them(&b.name, "I'm sorry to hear it. I'd have liked to see what you'd build here.", None);
-            s.outcome.push(
-                "You turned the job down. You're out of work, and the school is looking for its next coach.".into(),
-            );
-            if let Some(c) = w.career.as_mut() {
-                c.tag = None;
-            }
-            roads::walk_away(w, me, roads::DECLINED);
+            let said = tag_declined(w);
+            s.outcome.push(said);
         }
     }
     s.end();
@@ -422,8 +428,8 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, team: Team, b: &Cast, code: u
     }
 }
 
-/// You didn't come. The offer: your agent signs it as it stands. A new
-/// boss: the list stands, and he remembers it.
+/// You didn't come. The offer: it's signed as it stands. A new boss: the
+/// list stands, and he remembers it.
 pub(crate) fn hand(w: &mut World, s: &mut Scene, b: &Cast) {
     if s.c == NEW_BOSS {
         w.folk.mine.nudge(b.key(), -0.06);
@@ -432,24 +438,26 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene, b: &Cast) {
         return;
     }
     let Some(k) = sign(w) else { return };
-    s.handed = Some("your agent, who signed it".into());
-    s.outcome.push(format!("Your agent signed the offer as it stood: head coach, {}.", terms(&k)));
-    let n = News::new(w, key(w), Group::Job, "The interim tag is off: your agent signed for you")
+    let agent = your_deal::agent::working(w).map(|a| a.name.clone());
+    s.handed =
+        Some(agent.map_or("nobody: it was signed as it stood".into(), |a| format!("{a}, your agent, who signed it")));
+    s.outcome.push(format!("The offer was signed as it stood: head coach, {}.", terms(&k)));
+    let n = News::new(w, key(w), Group::Job, "The interim tag is off: the offer is signed")
         .note(format!("{}.", crate::text::upper_first(&terms(&k))))
         .weight(Weight::Letter)
         .letter(Letter {
             from: From::Boss,
             subject: "You're our head coach".into(),
             body: vec![
-                format!("We missed each other, so your agent signed for you: {}.", terms(&k)),
+                format!("We missed each other, so the deal went through as I offered it: {}.", terms(&k)),
                 "The interim tag is off as of today. Congratulations, Coach.".into(),
             ],
         });
     yours::tell(w, n);
 }
 
-/// The world moved your deal (an extension after your review): a letter
-/// with the old terms beside the new. Your agent signed it.
+/// The world moved your deal with no talk about it: a letter with the old
+/// terms beside the new.
 pub(crate) fn deal_moved(w: &mut World, c: usize, old: Contract) {
     let Some(new) = w.coaches[c].contract.filter(|_| market::is_you(w, c)) else { return };
     if new.through == old.through && (new.salary - old.salary).abs() < 1.0 {
@@ -457,9 +465,9 @@ pub(crate) fn deal_moved(w: &mut World, c: usize, old: Contract) {
     }
     let raise = new.salary > old.salary + 1.0;
     let pay = if raise {
-        format!("Your pay goes from {} to {} a year.", money_said(old.salary), money_said(new.salary))
+        format!("Your pay goes from {} to {} a year.", money_deal(old.salary), money_deal(new.salary))
     } else {
-        format!("Your pay stays at {} a year.", money_said(new.salary))
+        format!("Your pay stays at {} a year.", money_deal(new.salary))
     };
     let n = News::new(w, format!("job:deal:{}", new.through), Group::Job, format!("Your deal now runs through {}", new.through))
         .note(format!("It ran through {}. {pay}", old.through))
@@ -471,7 +479,7 @@ pub(crate) fn deal_moved(w: &mut World, c: usize, old: Contract) {
                 format!("Coach, your deal ran through {}. It now runs through {}.", old.through, new.through),
                 pay.clone(),
                 if raise {
-                    "You earned it this season. Your agent went over it and signed.".into()
+                    "You earned it this season.".into()
                 } else {
                     "I don't want anyone asking how long you'll be here. The money is the same, and next season has to be better.".into()
                 },

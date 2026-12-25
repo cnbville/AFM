@@ -265,7 +265,8 @@ pub fn dashboard(w: &World) -> Value {
     let boss_mail = w.career.as_ref().and_then(|c| {
         c.desk.mails.iter().rev().find(|m| m.from == boss_name && matches!(m.head, Head::School | Head::Club))
     });
-    // Your job when it isn't settled: the interim's tag, or his offer.
+    // Your job when it isn't settled: the interim's tag, or his offer, or a
+    // new deal waiting for your answer.
     let interim = w.career.as_ref().filter(|k| afm_engine::world::staff::interim::is_interim(w, k.coach)).map(|_| {
         if afm_engine::world::folk::boss_moments::offer(w).is_some() {
             "Interim head coach. The offer to take the tag off waits for your answer."
@@ -273,8 +274,13 @@ pub fn dashboard(w: &World) -> Value {
             "Interim head coach. The athletic director decides on the job after the regular season."
         }
     });
+    let deal = {
+        use afm_engine::world::front_office::your_deal::{Which, table};
+        table(w, Which::Home).map(|t| format!("A new deal lies on your table until {}.", date_text(t.until)))
+    };
     let boss = json!({
-        "job": interim,
+        "job": deal.clone().or(interim.map(String::from)),
+        "deal": deal.is_some(),
         "name": boss_name,
         "role": boss_role,
         "subject": boss_mail.map(|m| m.subject.clone()),
@@ -1906,7 +1912,9 @@ pub fn career_page(w: &World) -> Value {
     let mut v = views::you(w);
     let co = &w.coaches[c.coach];
     v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c.coach).round(), "exit": deals::exit_owed(w, c.coach, Role::HeadCoach).round(), "buyout_share": k.buyout_share })));
+    v["deal"] = crate::lane_frontoffice::your_deal::mine_json(w);
     v["exit"] = json!(crate::lane_frontoffice::setup::exit_line(w, c.coach));
+    v["owed"] = json!(crate::lane_frontoffice::setup::owed_lines(w, c.coach));
     v["mentor"] =
         json!(co.mentor.and_then(|m| w.coaches.get(m)).map(
             |m| json!({ "id": m.id, "name": m.name, "job": views::coach(w, m.id).ok().map(|x| x["job"].clone()) })

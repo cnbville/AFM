@@ -286,6 +286,7 @@ fn moment(w: &World, team: Team) -> Option<String> {
     // Its season is over: no game left and one played since the season began.
     let over = |from: Date| left.is_empty() && played(from);
     let following = || YearDates::new(d.season + 1);
+    let no_spring = |season: i32| matches!(team, Team::College(p) if crate::world::apr::loses_spring(w, p, season));
     // A college team whose games are played but whose season isn't: it waits
     // for its bowl, or for a playoff round that isn't set.
     let waits = match team {
@@ -318,6 +319,17 @@ fn moment(w: &World, team: Team) -> Option<String> {
             _ => "The season is over".into(),
         },
         Level::College => match () {
+            // A Level Two penalty for grades takes the spring (`apr`).
+            _ if over(d.fall_camp) && no_spring(d.season + 1) => {
+                "It's the winter offseason, with no spring practice coming: the NCAA took it for the team's grades"
+                    .into()
+            }
+            _ if t < d.fall_camp && no_spring(d.season) => {
+                format!(
+                    "It's the offseason, and the NCAA took spring practice away for the team's grades: fall camp opens {}",
+                    day(d.fall_camp)
+                )
+            }
             _ if over(d.fall_camp) => {
                 format!("It's the winter offseason: spring practice opens {}", day(following().spring_practice.0))
             }

@@ -9461,7 +9461,12 @@ impl<'a> Game<'a> {
         r.fumbled = res.notes.fumbled;
         r.fumble = res.notes.fumble;
         r.recovered = res.notes.recovered.map(|x| x.1);
+        // The blocks, with what a lost one cost: its man got to the passer.
         r.blocks = res.notes.blocks.clone();
+        for k in 0..r.blocks.len() {
+            r.blocks[k].5 = r.gave_up(&r.blocks[k]);
+        }
+        r.help = res.notes.help.clone();
         r.rush_wins = res.notes.rush_wins.clone();
         r.rush_moves = res.notes.rush_moves.clone();
         r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
@@ -10502,10 +10507,15 @@ impl<'a> Game<'a> {
                 w = format!("{} by {}{} for {}", what, c, pitched, yd(r.yards));
                 if r.yards <= 0.0 {
                     if let Some(t) = r.tacklers.first() {
-                        let shed = res.notes.blocks.iter().find(|b| b.1 == *t && !b.3);
-                        match shed {
-                            Some(b) => w.push_str(&format!(": {} shed {} and made the stop.", label(*t), label(b.0))),
-                            None => w.push_str(&format!(": {} came free and made the stop.", label(*t))),
+                        let on = |lost: bool| res.notes.blocks.iter().find(|b| b.1 == *t && b.3 != lost);
+                        match (on(true), on(false)) {
+                            (Some(b), _) => {
+                                w.push_str(&format!(": {} shed {} and made the stop.", label(*t), label(b.0)))
+                            }
+                            (_, Some(b)) => {
+                                w.push_str(&format!(": {} made the stop out of {}'s block.", label(*t), label(b.0)))
+                            }
+                            _ => w.push_str(&format!(": {} came free and made the stop.", label(*t))),
                         }
                     } else {
                         w.push('.');

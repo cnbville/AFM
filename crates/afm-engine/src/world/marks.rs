@@ -1852,7 +1852,7 @@ pub fn season_now(w: &World, tier: Tier, state: Option<usize>) -> Vec<NowLine> {
     match tier {
         Tier::College => {
             if let Some(cs) = w.college.as_ref() {
-                for (&id, b) in &cs.book {
+                for (id, b) in cs.book.iter() {
                     let Some(pos) = b.pos.or_else(|| person(w, id).map(|k| w.people[k].player.position)) else {
                         continue;
                     };

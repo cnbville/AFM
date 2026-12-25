@@ -172,9 +172,7 @@ fn the_tallies_only_watch_and_add_up() {
         teams += 1;
         let snaps = t.get("o|kind|run")[0] + t.get("o|kind|pass")[0];
         assert!(snaps > 0.0 && t.get("d|kind|pass")[0] > 0.0, "team {} {}", t.level, t.team);
-        assert!(
-            t.cells.keys().any(|k| k.starts_with("o|personnel|")) && t.cells.keys().any(|k| k.starts_with("d|box|"))
-        );
+        assert!(t.cells.under("o|personnel|").next().is_some() && t.cells.under("d|box|").next().is_some());
         assert!(t.games > 0 && t.wins + t.losses <= t.games);
         // The charting delay's last game stays out of the files.
         assert!(t.last.is_none(), "team {} {} kept its last game", t.level, t.team);
@@ -230,8 +228,8 @@ fn the_tallies_only_watch_and_add_up() {
         let n = |k: &str| t.get(k)[0] as u32;
         assert_eq!(n("o|fourth|go"), c.sum.went, "team {} {} went", c.level, c.team);
         assert_eq!(n("o|fourth|go") + n("o|fourth|punt") + n("o|fourth|fg"), c.sum.fourths);
-        cc |= t.cells.keys().any(|k| k.starts_with("o|cc|"));
-        garbage |= t.cells.keys().any(|k| k.starts_with("o|garbage|"));
+        cc |= t.cells.under("o|cc|").next().is_some();
+        garbage |= t.cells.under("o|garbage|").next().is_some();
         let f: Vec<&tally::calls::Fourth> = c.fourths.iter().collect();
         let tr: Vec<&tally::calls::Try> = c.tries.iter().collect();
         let (sum, grid) = tally::calls::sums_of(&f, &tr);

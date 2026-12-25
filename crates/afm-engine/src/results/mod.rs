@@ -60,6 +60,7 @@ use crate::game::{GamePlayer, GameTeam};
 use crate::player::{Level, Player};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::world::idmap::IdMap;
 
 /// How many skill reads there are.
 pub const READS: usize = 30;
@@ -299,21 +300,20 @@ pub fn trials(r: &PlayRecord, level: Level, out: &mut Vec<Trial>) {
             if r.kind == PlayType::Pass {
                 pass_trials(r, level, &mut put);
             }
-            // The rush and the protection.
-            for &(b, def, pass, won, secs, _) in &r.blocks {
-                if !pass {
+            // The rush and the protection, a snap at a time
+            // (`PlayRecord::block_rep`).
+            for b in r.blockers() {
+                let Some(rep) = r.block_rep(b, true) else { continue };
+                put(b, Read::PassBlock, -(rep.pressure as u8 as f64), 0.0);
+                let power = |d: u32| r.rush_wins.iter().any(|w| w.0 == d && w.1 == Move::Power);
+                let lost = r.blocks.iter().chain(&r.help).filter(|x| x.0 == b && x.2 && !x.3);
+                let power_loss = lost.into_iter().any(|x| power(x.1));
+                put(b, Read::Anchor, -(power_loss as u8 as f64), 0.0);
+            }
+            for d in r.blocked_men() {
+                if r.beat_block(d, true).is_none() {
                     continue;
                 }
-                let gave = !won && (r.pressures.contains(&def) || r.sackers.contains(&def));
-                put(b, Read::PassBlock, -(gave as u8 as f64), 0.0);
-                let power_loss = !won && r.rush_wins.iter().any(|w| w.0 == def && w.1 == Move::Power);
-                put(b, Read::Anchor, -(power_loss as u8 as f64), 0.0);
-                let _ = secs;
-            }
-            let mut rushers: Vec<u32> = r.blocks.iter().filter(|b| b.2).map(|b| b.1).collect();
-            rushers.sort_unstable();
-            rushers.dedup();
-            for d in rushers {
                 let power = r.rush_wins.iter().any(|w| w.0 == d && w.1 == Move::Power);
                 let finesse = r.rush_wins.iter().any(|w| w.0 == d && w.1 != Move::Power);
                 put(d, Read::PowerRush, power as u8 as f64, 0.0);
@@ -343,12 +343,15 @@ pub fn trials(r: &PlayRecord, level: Level, out: &mut Vec<Trial>) {
                 put(c, Read::Broken, r.missed_tackles.iter().filter(|m| m.1 == c).count() as f64, 0.0);
                 touch(r, c, &mut put);
             }
-            for &(b, def, pass, won, _, _) in &r.blocks {
-                if pass {
-                    continue;
+            for b in r.blockers() {
+                if let Some(rep) = r.block_rep(b, false) {
+                    put(b, Read::RunBlock, rep.win as u8 as f64, 0.0);
                 }
-                put(b, Read::RunBlock, won as u8 as f64, 0.0);
-                put(def, Read::Shed, (!won) as u8 as f64, 0.0);
+            }
+            for d in r.blocked_men() {
+                if let Some(beat) = r.beat_block(d, false) {
+                    put(d, Read::Shed, beat as u8 as f64, 0.0);
+                }
             }
             // Run stops: every defender on the field gets a trial.
             let stop = !r.success();
@@ -928,6 +931,8 @@ pub fn apply_in(
         let k = match l.reads.iter().position(|e| e.read == read as u8) {
             Some(k) => k,
             None => {
+                // One more at a time: a million players keep a list each.
+                l.reads.reserve_exact(1);
                 l.reads.push(Entry { read: read as u8, ..Entry::default() });
                 l.reads.len() - 1
             }
@@ -1073,7 +1078,7 @@ pub fn close(p: &mut Player, l: &Ledger) {
 /// far per read and position (`centre`), saved with the world.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Book {
-    pub ledgers: HashMap<u32, Ledger>,
+    pub ledgers: IdMap<Ledger>,
     #[serde(default)]
     pub league: HashMap<u32, League>,
 }
