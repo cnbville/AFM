@@ -283,7 +283,8 @@ pub fn movable(w: &World, t: usize, i: usize) -> bool {
 
 /// The buyer's package worth `value` on his own chart, built from what the
 /// seller values most for what it costs him: a player back he values less
-/// than the seller would at a spot the seller needs, then his picks, the
+/// than the seller would at a spot the seller needs, priced at no less than
+/// the rest of the league would pay (`trades::parting`), then his picks, the
 /// nearest draft's biggest that fits first, then a condition or a swap for
 /// what's left.
 pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: Limits) -> Option<Package> {
@@ -317,12 +318,18 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
             if money::capped(year) && !fits(j) {
                 continue;
             }
-            let vb = super::trades::player_points(w, buyer, j) + sunk_bonus(w, j);
-            if vb < -20.0 || vb > 0.6 * value {
+            let own = super::trades::player_points(w, buyer, j) + sunk_bonus(w, j);
+            if own < -20.0 || own > 0.6 * value {
                 continue;
             }
             let vs = super::trades::player_points(w, seller, j);
-            if vs - vb < 60.0 {
+            if vs - own < 60.0 {
+                continue;
+            }
+            // The buyer counts him at what the others would pay for him, and
+            // the seller must want him at that price.
+            let vb = super::trades::parting(w, buyer, seller, j);
+            if vb > 0.6 * value || vs < vb {
                 continue;
             }
             if best.is_none_or(|b| vs - vb > b.2 - b.1) {

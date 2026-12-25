@@ -1084,7 +1084,7 @@ impl<'a> Side<'a> {
         let pos = self.team.players[i].position;
         let list = self.depth.list(pos);
         let at = list.iter().position(|&j| j == i)?;
-        let from = crate::league::depth_slots(pos).starters.max(at + 1);
+        let from = self.team.places(pos).starters.max(at + 1);
         list.iter().skip(from).copied().find(|&j| self.can_go(j))
     }
 
@@ -1336,7 +1336,7 @@ impl<'a> Side<'a> {
     /// Whether a player starts at his own position.
     fn starts(&self, i: usize) -> bool {
         let pos = self.team.players[i].position;
-        self.depth.list(pos).iter().take(crate::league::depth_slots(pos).starters).any(|&j| j == i)
+        self.depth.list(pos).iter().take(self.team.places(pos).starters).any(|&j| j == i)
     }
 
     /// A coverage or return unit's men at a spot (part C 3): the backups
@@ -12682,7 +12682,7 @@ impl Game<'_> {
             let gap = next.map_or(0.0, |j| side.rating(i, pos) - side.rating(j, pos));
             let list = side.depth.list(pos);
             let rank = list.iter().position(|&j| j == i).unwrap_or(usize::MAX);
-            let slots = crate::league::depth_slots(pos);
+            let slots = side.team.places(pos);
             let mut offer = |span, why, inn: Option<usize>| {
                 let inn = inn.map(|j| side.team.players[j].id);
                 offers.push(Offer { out: p.id, inn, span, why, today: t });
@@ -12886,7 +12886,7 @@ impl Game<'_> {
                     id: p.id,
                     pos,
                     rank: rank as u8,
-                    starter: rank < crate::league::depth_slots(pos).starters,
+                    starter: rank < side.team.places(pos).starters,
                     energy: side.energy[i] as f32,
                     state,
                     today: side.today[i],

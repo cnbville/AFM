@@ -500,9 +500,17 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         let chance = met_chance(w, me, i, cond);
         gets += chance * (pick_points(w, o, &up) - pick_points(w, o, &pk));
     }
-    // It also wants back the signing bonus it has just paid a man you ask for.
-    let paid: f64 = p.get.players.iter().filter_map(|id| at.get(id)).map(|&i| bargain::sunk_bonus(w, i)).sum();
-    let gives = side_points(w, o, &p.get, &at) + paid;
+    // A man you ask for costs what the other clubs would pay for him when
+    // that is more than his own club makes of him, and the signing bonus it
+    // has just paid him.
+    let asked: Vec<usize> = p.get.players.iter().filter_map(|id| at.get(id)).copied().collect();
+    let men: Vec<(usize, f64, f64)> = asked
+        .iter()
+        .map(|&i| (i, trades::parting(w, o, me, i), player_points(w, o, i) + bargain::sunk_bonus(w, i)))
+        .collect();
+    let picks: f64 = p.get.picks.iter().map(|x| pick_points(w, o, x)).sum();
+    let gives = picks + men.iter().map(|m| m.1).sum::<f64>();
+    let own = picks + men.iter().map(|m| m.2).sum::<f64>();
     let need = margin(w, o, me);
     let yours = (side_points(w, me, &p.give, &at), side_points(w, me, &p.get, &at));
     // No-trade clauses: a player can waive his for a better club.
@@ -549,12 +557,20 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         }
     }
     let far = gives > 0.0 && gets < gives * 0.5;
+    // Your offer beats his own price, not the other clubs': he says so.
+    let others = men.iter().max_by(|a, b| (a.1 - a.2).total_cmp(&(b.1 - b.2))).filter(|_| gets - own >= need).map_or(
+        String::new(),
+        |m| {
+            let name = &w.people[m.0].name;
+            format!("Other clubs would give us more for {name}. ")
+        },
+    );
     Ok(match best {
         Some((extra, _)) if !far => {
             let words: Vec<String> = extra.iter().map(|x| pick_words(w, x)).collect();
             Answer {
                 accept: false,
-                text: format!("{gm_name}, the {team} GM: \"Add {} and we have a deal.\"", words.join(" and ")),
+                text: format!("{gm_name}, the {team} GM: \"{others}Add {} and we have a deal.\"", words.join(" and ")),
                 counter: Some(extra),
                 points: yours,
                 far: false,
@@ -563,7 +579,7 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         _ => Answer {
             accept: false,
             text: format!(
-                "{gm_name}, the {team} GM: \"{}\"",
+                "{gm_name}, the {team} GM: \"{others}{}\"",
                 if far {
                     "That isn't close. We'd be giving you a lot more than we get."
                 } else {

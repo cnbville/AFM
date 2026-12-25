@@ -4,11 +4,14 @@
 //! test league's teams, and each row of the spec's table prints beside the
 //! academies' real one and the same team with its old offense. Then the same
 //! games with a quarterback who reads better and worse, and what each play
-//! gives.
+//! gives. The mixes are the flavors a staff can have (lane OP2,
+//! `option::Mix`): the 1990s' under center, today's half from the gun, and
+//! Navy's with the Wing-T.
 //! Usage: option_check [games] [seed] [arm]
-//! `arm`: all (default), option, plain, readers.
+//! `arm`: all (default), option, plain, readers, mixes.
 
 use afm_engine::attributes::Attr;
+use afm_engine::game::option::Mix;
 use afm_engine::game::stats::{GameStats, PlayRecord, PlayType};
 use afm_engine::game::{GameTeam, OffScheme, quick_game};
 use afm_engine::player::Level;
@@ -302,6 +305,17 @@ fn main() {
     }
     if arm == "all" || arm == "plain" {
         table("the same men in the spread option", &play(&team(OffScheme::SpreadOption, 0.0), &league, games, seed));
+    }
+    if arm == "all" || arm == "mixes" {
+        for (n, gun, wing) in [
+            ("under center", 0.05, 0.0),
+            ("half from the gun", 0.5, 0.0),
+            ("half from the gun and the Wing-T", 0.5, 0.35),
+        ] {
+            let mut t = team(OffScheme::Option, 0.0);
+            t.staff.option = Mix { gun, wing };
+            table(n, &play(&t, &league, games, seed));
+        }
     }
     if arm == "all" || arm == "readers" {
         for (n, v) in [("reads 15 worse", -15.0), ("reads 15 better", 15.0)] {
