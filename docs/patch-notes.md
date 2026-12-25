@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1395 (25 Dec, shipped): high school names change during careers (PR #1526)
+**TLDR:** High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.
+- Every career starts with today's real powers on top. (PR #1526)
+- From there each school's name follows its wins, playoff runs and state titles. (PR #1526)
+- A new power takes years to build, and an old one lives on its tradition for a while. (PR #1526)
+- Each state keeps about the same number of big-name programs. Who they are changes. (PR #1526)
+- Look at: your state's top high schools ten years into a career. (PR #1526)
+- Docs and tooling merged too, no game change: Compare two players in the A/B tool (PR #1660).
+
 ## 0.2.1394 (25 Dec, shipped): your old club keeps its draft board (PR #1659)
 **TLDR:** Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.
 - Your old club keeps its draft board, tiers, do-not-draft list and visit lists. (PR #1659)

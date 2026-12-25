@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1395", date: "25 Dec", title: "High school names change during careers",
+    notes: [
+      "High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.",
+      "Every career starts with today's real powers on top.",
+      "From there each school's name follows its wins, playoff runs and state titles.",
+      "A new power takes years to build, and an old one lives on its tradition for a while.",
+      "Each state keeps about the same number of big-name programs. Who they are changes.",
+    ],
+  },
+  {
     v: "0.2.1394", date: "25 Dec", title: "Your old club keeps its draft board",
     notes: [
       "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.",

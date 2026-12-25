@@ -6447,6 +6447,20 @@
   "title": "Trace the endless high school title runs",
   "tldr": ""
  },
+ "1526": {
+  "auto": false,
+  "bullets": [
+   "Every career starts with today's real powers on top.",
+   "From there each school's name follows its wins, playoff runs and state titles.",
+   "A new power takes years to build, and an old one lives on its tradition for a while.",
+   "Each state keeps about the same number of big-name programs. Who they are changes."
+  ],
+  "h": "a64cb485a2ee",
+  "look": "your state's top high schools ten years into a career.",
+  "players": true,
+  "title": "High school names change during careers",
+  "tldr": "High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades."
+ },
  "1527": {
   "auto": false,
   "bullets": [
@@ -8196,6 +8210,15 @@
   "players": true,
   "title": "Your old club keeps its draft board",
   "tldr": "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along."
+ },
+ "1660": {
+  "auto": false,
+  "bullets": [],
+  "h": "fd5cfb78e8a8",
+  "look": "",
+  "players": false,
+  "title": "Compare two players in the A/B tool",
+  "tldr": ""
  },
  "318": {
   "auto": true,
