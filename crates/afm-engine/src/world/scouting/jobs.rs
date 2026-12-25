@@ -27,6 +27,9 @@ use crate::world::norms::Marks;
 /// How long a job in your own words can be.
 pub const WORDS: usize = 80;
 
+/// What an assistant hears is his head coach's to change (`Team::to_run`).
+pub const WHAT: &str = "The list of needs";
+
 /// The first place behind the starters at each position a club keeps depth
 /// at: key, position, words.
 pub const BEHIND: [(&str, Position, &str); 11] = {
@@ -95,8 +98,7 @@ pub struct Job {
     /// average man does.
     pub chart: bool,
     /// The man you drafted for it in the draft under way (his place in the
-    /// people list): one for the job that asked most at his position, the
-    /// next one for the next.
+    /// people list, `list`).
     pub drafted: Option<usize>,
     pub said: Option<Say>,
 }
@@ -168,9 +170,24 @@ fn marks_behind(map: &Map, pos: Position, lines: &[f64]) -> Option<(Marks, usize
     Some((marks, k))
 }
 
+/// The men your club has drafted in the draft under way, in the order they
+/// went: place in the people list and round.
+fn drafted(w: &World, map: &Map) -> Vec<(usize, u32)> {
+    let (crate::world::folk::Team::Nfl(t), Some(l)) = (map.team, &w.scouting.live) else { return Vec::new() };
+    let round = |pick: u32| l.run.board.get(pick as usize - 1).map_or(7, |s| s.1);
+    l.run.picked.iter().filter(|x| x.2 == t).map(|x| (x.0, round(x.1))).collect()
+}
+
 /// Your club's jobs on its needs map, the starting spots first, then the
 /// places behind them, each with what you said.
 pub fn list(w: &World, map: &Map) -> Vec<Job> {
+    // The men you have drafted join the roster as each night ends. Until
+    // the draft is over each is the plan for a job and not yet the man who
+    // has it, so the jobs read the club without them.
+    let new = drafted(w, map);
+    let ids: Vec<usize> = new.iter().map(|x| x.0).collect();
+    let before = map.men.iter().any(|m| ids.contains(&m.i)).then(|| map.without(&ids));
+    let map = before.as_ref().unwrap_or(map);
     let settled = needs::need("Average");
     let falls = [map.coming, map.coming + 1];
     let said = |key: &str| w.scouting.jobs.says.iter().find(|s| s.key == key).cloned();
@@ -213,18 +230,22 @@ pub fn list(w: &World, map: &Map) -> Vec<Job> {
             said: said(key),
         });
     }
-    // The men you have drafted so far: each is the plan for the job that
-    // asks most at his position, as the draft counts them
-    // (`career::need_planned`).
-    if let (crate::world::folk::Team::Nfl(t), Some(l)) = (map.team, &w.scouting.live) {
-        for &(i, _, _, _) in l.run.picked.iter().filter(|x| x.2 == t) {
-            let pos = w.people[i].player.position;
-            let mut left: Vec<&mut Job> = out.iter_mut().filter(|j| j.pos == pos && j.drafted.is_none()).collect();
-            // The first in the list's order on a tie.
-            left.sort_by(|a, b| b.need.total_cmp(&a.need));
-            if let Some(j) = left.into_iter().next() {
-                j.drafted = Some(i);
-            }
+    // A man from the rounds clubs draft to start is the plan for the job
+    // that asks most at his position, as the clubs themselves count it
+    // (`career::need_planned`). One from the rounds after is for the place
+    // behind the starters: a tackle in the sixth doesn't settle an empty
+    // left side. A kicker has nobody behind him.
+    for (i, round) in new {
+        let pos = w.people[i].player.position;
+        let starts = crate::career::drafts_starters(round) || !BEHIND.iter().any(|b| b.1 == pos);
+        let mut left: Vec<&mut Job> = out
+            .iter_mut()
+            .filter(|j| j.pos == pos && j.drafted.is_none() && (starts || j.spot.is_none()))
+            .collect();
+        // The first in the list's order on a tie.
+        left.sort_by(|a, b| b.need.total_cmp(&a.need));
+        if let Some(j) = left.into_iter().next() {
+            j.drafted = Some(i);
         }
     }
     out
@@ -239,11 +260,15 @@ pub fn now(w: &World) -> Vec<Job> {
     needs::seat_map(w).map_or(Vec::new(), |m| list(w, &m))
 }
 
-/// The open jobs a man could fill, the one that asks most first: the ones
-/// at his position, where the clubs read him.
+/// Whether a man plays where a job is: at the position the clubs read him
+/// at, which can be another than his college one.
+pub fn plays_there(w: &World, j: &Job, i: usize) -> bool {
+    j.pos == crate::world::draft_scale::pro_spot(&w.people[i])
+}
+
+/// The open jobs a man could fill, the one that asks most first.
 pub fn for_man<'a>(w: &World, jobs: &'a [Job], i: usize) -> Vec<&'a Job> {
-    let pos = crate::world::draft_scale::pro_spot(&w.people[i]);
-    let mut v: Vec<&Job> = jobs.iter().filter(|j| j.pos == pos && j.open()).collect();
+    let mut v: Vec<&Job> = jobs.iter().filter(|j| j.open() && plays_there(w, j, i)).collect();
     v.sort_by(|a, b| b.asks().total_cmp(&a.asks()));
     v
 }
@@ -251,7 +276,7 @@ pub fn for_man<'a>(w: &World, jobs: &'a [Job], i: usize) -> Vec<&'a Job> {
 /// What you said about a job, a row for it if you hadn't yet.
 fn say<'a>(w: &'a mut World, key: &str) -> Result<&'a mut Say, String> {
     club(w)?;
-    crate::world::folk::Team::to_run(w, "The list of needs")?;
+    crate::world::folk::Team::to_run(w, WHAT)?;
     if !SPOTS.iter().any(|s| s.0 == key) && !BEHIND.iter().any(|s| s.0 == key) {
         return Err("Your club has no such job.".into());
     }

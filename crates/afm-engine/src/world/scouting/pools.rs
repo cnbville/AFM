@@ -39,7 +39,7 @@ pub struct Pools {
 }
 
 /// One pool: its men in your order, best first.
-#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pool {
     pub id: u32,
     pub name: String,
@@ -69,6 +69,12 @@ impl Pool {
     pub fn holds(&self, man: u32) -> bool {
         self.men.iter().any(|m| m.id == man)
     }
+
+    /// Puts a man back where he stood on the list (the screens' undo).
+    pub fn put_back(&mut self, at: usize, m: Member) {
+        self.men.retain(|x| x.id != m.id);
+        self.men.insert(at.min(self.men.len()), m);
+    }
 }
 
 impl Pools {
@@ -86,12 +92,10 @@ impl Pools {
         self.with(man).next().is_some()
     }
 
-    /// Puts a pool back as it stood (the screens' undo): over the one it
-    /// was, or at its old place if you had taken it away.
-    pub fn restore(&mut self, at: usize, pool: Pool) {
-        match self.list.iter_mut().find(|p| p.id == pool.id) {
-            Some(p) => *p = pool,
-            None => self.list.insert(at.min(self.list.len()), pool),
+    /// Puts a pool you took away back at its old place (the screens' undo).
+    pub fn put_back(&mut self, at: usize, pool: Pool) {
+        if self.get(pool.id).is_none() {
+            self.list.insert(at.min(self.list.len()), pool);
         }
     }
 }

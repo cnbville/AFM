@@ -220,6 +220,7 @@ pub fn staff_read(w: &World, staff: Staff, i: usize) -> Read {
 
 /// A man the map counts: his read carried to each of the three falls
 /// (None: gone by then), and why he goes.
+#[derive(Clone)]
 pub struct Man {
     /// His place in the people list.
     pub i: usize,
@@ -242,6 +243,7 @@ pub struct Man {
 /// A man in the transfer portal: the reads he would have carried had he
 /// stayed, why he would have gone anyway, the reason he gave, and whether
 /// he plays his team's playoff run out before he goes.
+#[derive(Clone)]
 pub struct InPortal {
     pub stay: [Option<f64>; 3],
     pub stay_gone: Option<(usize, String)>,
@@ -463,6 +465,7 @@ pub struct Tools<'a> {
 }
 
 /// One team's needs map.
+#[derive(Clone)]
 pub struct Map {
     pub team: Team,
     /// Now, next fall and two falls out.
@@ -514,6 +517,17 @@ impl Map {
             .filter_map(|j| self.men[j].vals[n].map(|v| (j, v)))
             .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
             .map(|x| x.0)
+    }
+
+    /// The map as it would stand without some of its men (places in the
+    /// people list). Everyone keeps his place in `men`.
+    pub fn without(&self, out: &[usize]) -> Map {
+        let mut m = self.clone();
+        for x in m.men.iter_mut().filter(|x| out.contains(&x.i)) {
+            x.vals = [None; 3];
+        }
+        m.starters = pick_starters(&m.men, &m.order, &|j, n| m.men[j].vals[n]);
+        m
     }
 
     /// The positions the map calls weak in the fall still to come (a hole
