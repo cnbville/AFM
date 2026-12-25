@@ -417,6 +417,15 @@ impl LeagueMen {
         let c = if f == WEIGHT { ROW - 1 } else { f as usize };
         self.men.get(slot as usize * ROW + c).map(|&v| v as f64)
     }
+
+    /// The Discipline of the league's typical starter: the mean over the men
+    /// who play most snaps, without the fullback and the second and third
+    /// tight ends (`Crew::standard`).
+    pub fn discipline(&self) -> Option<f64> {
+        let on = Slot::ALL.into_iter().filter(|s| !matches!(s, Slot::Fb | Slot::Te2 | Slot::Te3));
+        let men: Option<Vec<f64>> = on.map(|s| self.get(s, Attr::Discipline.index() as u8)).collect();
+        men.map(|m| m.iter().sum::<f64>() / m.len() as f64)
+    }
 }
 
 // ------------------------------------------------------------------ cells
@@ -702,6 +711,35 @@ pub fn depth_men(team: &super::roster::GameTeam, depth: &super::roster::Depth) -
         .chain(depth.list(Position::TE).iter().skip(1))
         .copied()
         .max_by(|&a, &b| team.players[a].spot_r[fb].total_cmp(&team.players[b].spot_r[fb]));
+    m
+}
+
+/// The defense's men the same way: the line by the depth chart, the
+/// linebackers, corners and safeties by the jobs the game names them to
+/// with everyone fresh (`flow::seating`).
+pub fn depth_men_def(team: &super::roster::GameTeam, depth: &super::roster::Depth, level: Level) -> Men {
+    use Slot as S;
+    let mut m: Men = [None; SLOTS];
+    for (pos, slots) in [(Position::EDGE, [S::Edge1, S::Edge2]), (Position::DT, [S::Dt1, S::Dt2])] {
+        for (k, s) in slots.into_iter().enumerate() {
+            m[s as usize] = depth.list(pos).get(k).copied();
+        }
+    }
+    let named = super::flow::seating(team, level);
+    let jobs = [
+        (S::Sam, "SAM", 0),
+        (S::Mike, "MIKE", 0),
+        (S::Will, "WILL", 0),
+        (S::Cb1, "CB", 0),
+        (S::Cb2, "CB", 1),
+        (S::Nb, "NICKEL", 0),
+        (S::Fs, "FS", 0),
+        (S::Ss, "SS", 0),
+    ];
+    for (s, job, nth) in jobs {
+        let id = named.at(job, nth);
+        m[s as usize] = team.players.iter().position(|p| Some(p.id) == id);
+    }
     m
 }
 

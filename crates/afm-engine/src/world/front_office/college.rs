@@ -1054,6 +1054,40 @@ fn promised(t: &Target) -> Option<(f64, f64)> {
     (t.nil.is_some() || t.nil_coll.is_some()).then(|| (t.nil.unwrap_or(0.0), t.nil_coll.unwrap_or(0.0)))
 }
 
+/// The junior college men who had your offer on signing day and went back
+/// for the season they have left there (`juco_road`), in one letter.
+pub(crate) fn went_back(w: &mut World, men: &[usize]) {
+    let line = |i: usize| {
+        let p = &w.people[i];
+        (
+            format!("{} ({})", p.name, p.player.position),
+            p.college.map_or(String::new(), |c| w.program_name(c).to_string()),
+        )
+    };
+    let text = match men {
+        [] => return,
+        &[i] => {
+            let (who, school) = line(i);
+            format!(
+                "{who} turned down your offer and goes back to {school} for the season he has left there. He can move up next winter."
+            )
+        }
+        _ => {
+            let names: Vec<String> =
+                men.iter().take(6).map(|&i| line(i)).map(|(who, at)| format!("{who}, {at}")).collect();
+            let more = if men.len() > 6 { format!("; and {} more", men.len() - 6) } else { String::new() };
+            format!(
+                "{} turned down your offers and go back for the season they have left there: {}{more}. They can move up next winter.",
+                count(men.len(), "junior college player"),
+                names.join("; ")
+            )
+        }
+    };
+    let schools: Vec<usize> = men.iter().take(6).filter_map(|&i| w.people[i].college).collect();
+    note(w, text.clone(), (men.len() == 1).then(|| w.people[men[0]].player.id));
+    super::tell_links(w, w.today, text, false, &men[..men.len().min(6)], &schools);
+}
+
 /// After a signing stage: your coordinator's offers go on your board with
 /// his reason, the commitments he told there was no place (J16) are off
 /// it, and every offer of yours stays on the recruit's list.

@@ -465,8 +465,10 @@ fn end_day(w: &mut World) {
 fn dawn(w: &mut World, d: Date, y: &YearDates) {
     // The world log's snapshots of the key dates, before anything acts.
     super::wlog::day(w, d);
-    // Your job market is right before you're up: offers that ran out are gone.
+    // Your job market and your own deal are right before you're up: offers
+    // that ran out are gone, a deal left lying is signed.
     super::front_office::market::morning(w, d);
+    super::front_office::your_deal::morning(w, d);
     // A war room left open (a day passed without finishing the draft): the
     // staff finish it on the board.
     if super::scouting::live::holds(w) {
@@ -530,6 +532,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // sits for grades.
         let short = super::grades::summer(w);
         w.log.spring_ineligible += short;
+        // The spring's last word on each program's progress rate.
+        super::apr::camp_grades(w);
         // Who leaves for grades rather than sit again (`grades::ruled_out`).
         let (juco, done) = super::grades::ruled_out(w);
         w.log.grades_to_juco += juco;
@@ -544,6 +548,8 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         college::finals_week(w);
     }
     hs_year::dawn(w, d);
+    // The Academic Progress Rate's census dates and the NCAA's May ruling.
+    timed("progress rate", || super::apr::day(w, d));
     // Each league's own typical men for its play callers' lean (realism
     // audit, the run lean): worked out before the first game that reads
     // them, and kept with the season.
@@ -1635,6 +1641,39 @@ mod tests {
         let (high, late, none) = (share(1..=3), share(4..=7), share(8..=8));
         assert!(high > late && late > none, "by the board: {high:.2}, {late:.2}, {none:.2}");
         assert_eq!(w.log.opt_outs as usize, outs.len());
+    }
+
+    /// Juniors who stay in school don't push the seniors behind them down
+    /// the board their opt-outs go by.
+    #[test]
+    fn men_who_stay_push_nobody_down_a_round() {
+        let mut w = small();
+        w.add_class_aged(17);
+        w.options.scale = 0.25;
+        let c = w.programs.iter().find(|p| p.division == super::Division::FBS).unwrap().id;
+        let men: Vec<usize> =
+            (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).take(160).collect();
+        // Every other man, from the best read down, is a junior who stays.
+        for (k, &i) in men.iter().enumerate() {
+            let p = &mut w.people[i];
+            p.stage = super::super::Stage::College;
+            p.college = Some(c);
+            p.class_of = if k % 2 == 0 { w.year } else { w.year - 5 };
+            p.college_seasons = if k % 2 == 0 { 1 } else { 9 };
+            p.cal.declare_plan = Some(false);
+            p.cal.draft_read = Some(super::super::DraftRead { grade: 60.0, score: -(k as f64), round: 8 });
+        }
+        let year = w.year;
+        let rounds = college::leaving_rounds(&w, year);
+        assert_eq!(rounds.len(), 80, "only the seniors leave");
+        let slots = super::super::recruiting::read_slots(&w);
+        for (place, &i) in men.iter().skip(1).step_by(2).enumerate() {
+            let want = if place < slots { crate::career::draft_round(place as u32 + 1, slots as u32) } else { 8 };
+            assert_eq!(rounds.get(&i), Some(&want), "senior {place}");
+        }
+        // One of the juniors plans to go: he takes his place on the board.
+        w.people[men[0]].cal.declare_plan = Some(true);
+        assert_eq!(college::leaving_rounds(&w, year).get(&men[0]), Some(&1));
     }
 
     /// A seat at `level` whose town is in `zone`.

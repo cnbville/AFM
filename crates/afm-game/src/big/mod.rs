@@ -146,6 +146,12 @@ pub const TABLE: &[Big] = &[
     big("eval_let_go", Kind::Staff, said::eval_let_go),
     big("eval_review_close", Kind::Staff, said::eval_review_close),
     big("market_accept", Kind::Staff, said::market_accept),
+    big("market_decline", Kind::Staff, said::market_decline),
+    big("your_deal_sign", Kind::Staff, said::your_deal_sign),
+    big("your_deal_leave", Kind::Staff, said::your_deal_leave),
+    big("your_deal_ask", Kind::Staff, said::your_deal_ask),
+    big("your_deal_finish", Kind::Staff, said::your_deal_finish),
+    big("your_agent_drop", Kind::Staff, said::your_agent_drop),
     big("career_resign", Kind::Staff, said::career_resign),
     big("career_retire", Kind::Staff, said::career_retire),
     big("career_road", Kind::Staff, said::career_road),
@@ -264,6 +270,7 @@ pub fn consequence(w: &World, cmd: &str, args: &Value) -> Option<(&'static Big, 
 pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
     use afm_engine::world::folk::parts::warn::{self, Act};
     use afm_engine::world::folk::scene::Kind as Meet;
+    use afm_engine::world::front_office::your_deal as deal;
     let num = |k: &str| args.get(k).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())));
     let id = num("id").map(|x| x as u32);
     let acts: Vec<Act> = match cmd {
@@ -297,6 +304,10 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
             .collect(),
         "practice_plan" => id.zip(said::new_spot(w, args)).map(|(i, to)| Act::Move(i, to)).into_iter().collect(),
         "market_accept" | "career_resign" | "career_retire" => vec![Act::Leave],
+        // An interim's offer is the job itself: turned down, you're gone.
+        "your_deal_leave" if deal::table(w, deal::Which::Home).is_some_and(|t| t.why == deal::Why::Tag) => {
+            vec![Act::Leave]
+        }
         "people_answer" => {
             let (sid, code) = (num("id").unwrap_or(0) as u32, num("code").unwrap_or(0) as u32);
             w.folk

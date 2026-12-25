@@ -93,6 +93,9 @@ pub(crate) enum Wait {
     February,
     /// He asked for more time.
     Time,
+    /// A small college signs its high schoolers from February on
+    /// (`small_college::signs_from_february`).
+    Level,
     /// February came and no scholarship place reached him.
     LeftOver,
 }
@@ -292,6 +295,7 @@ fn wait_words(w: &World, j: usize, i: usize, wait: Wait, rival: Option<usize>) -
         (_, Wait::Show) => "His family is saving the signature for a show in February.".to_string(),
         (_, Wait::February) => "He always meant to sign in February.".to_string(),
         (_, Wait::Time) => "He and his family asked for more time.".to_string(),
+        (_, Wait::Level) => "Your level signs its high school class from February on.".to_string(),
         (_, Wait::LeftOver) => "No scholarship place was left for him when the letters landed.".to_string(),
     };
     if let Some(r) = rival {

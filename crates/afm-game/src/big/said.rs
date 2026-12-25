@@ -10,7 +10,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
-use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons};
+use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons, your_deal as deal};
 use afm_engine::world::pro::{self, Status};
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{live, own};
@@ -1351,25 +1351,147 @@ pub fn eval_review_close(w: &World, _: &Value) -> Option<Said> {
     )
 }
 
+/// A deal on one of your tables in one line, as you'd sign it: its length
+/// and pay, what they'd owe you, and what you'd owe to leave.
+fn deal_line(p: &deal::Package, e: Employer) -> String {
+    let mut out = format!("{}.", afm_engine::text::upper_first(&deal::words::line(p, e)));
+    if p.exit > 0.0 {
+        out.push_str(&format!(
+            " Leave for another college or NFL job before it ends and your new team pays them {} of the rest.",
+            deal::words::percent(p.exit)
+        ));
+    }
+    out
+}
+
+/// The table a page's call is about: a team's offer, or the one at your own
+/// job.
+fn on_table(w: &World, a: &Value) -> Option<(deal::Which, deal::Table)> {
+    let at = crate::lane_frontoffice::your_deal::which(w, a).ok()?;
+    Some((at, deal::table(w, at)?))
+}
+
+/// The new deal at your own job, signed.
+pub fn your_deal_sign(w: &World, _: &Value) -> Option<Said> {
+    let t = deal::table(w, deal::Which::Home)?;
+    let at = market::employer_name(w, t.employer);
+    let what = if t.why == deal::Why::Tag {
+        format!("You're the {} at {at} from today, no longer the interim.", t.role.name())
+    } else {
+        "It takes the place of the deal you have now, from today.".into()
+    };
+    said(format!("Sign the new deal with {at}?"), what, deal_line(&t.now, t.employer), FINAL, "Sign it")
+}
+
+/// Walking off from the table at your own job. The tag's offer is the job
+/// itself; any other leaves you with the deal you have.
+pub fn your_deal_leave(w: &World, _: &Value) -> Option<Said> {
+    let t = deal::table(w, deal::Which::Home)?;
+    let at = market::employer_name(w, t.employer);
+    let man = deal::across(w, t.employer, t.role);
+    match t.why {
+        // This one can't be left: the game says so itself.
+        deal::Why::Expired => None,
+        deal::Why::Tag => said(
+            format!("Turn down the job at {at}?"),
+            "You leave today, out of work, and the school looks for its next head coach.",
+            "",
+            FINAL,
+            "Turn it down",
+        ),
+        _ => {
+            let through = w.coaches[market::me(w)?].contract.map_or(w.year, |k| k.through);
+            said(
+                "Leave the new deal unsigned?".into(),
+                format!("Your deal runs on as it is, through the {through} season."),
+                match t.why {
+                    deal::Why::Offer(_) => String::new(),
+                    _ => format!("{} offered it to you and won't like it.", man.name),
+                },
+                FINAL,
+                "Leave it",
+            )
+        }
+    }
+}
+
+/// Asking again after he said it was his last number: he may mean it. At
+/// your own job it costs you nothing you hold, so it asks nothing.
+pub fn your_deal_ask(w: &World, a: &Value) -> Option<Said> {
+    let (_, t) = on_table(w, a)?;
+    past_last(w, &t, "Ask again?", "Ask again")
+}
+
+/// The same when your agent does the asking.
+pub fn your_deal_finish(w: &World, a: &Value) -> Option<Said> {
+    let (_, t) = on_table(w, a)?;
+    let name = deal::agent::yours(w)?.0.name;
+    past_last(w, &t, &format!("Let {name} ask again?"), "Ask again")
+}
+
+fn past_last(w: &World, t: &deal::Table, title: &str, ok: &str) -> Option<Said> {
+    if !deal::talk::risky(t) {
+        return None;
+    }
+    let man = deal::across(w, t.employer, t.role);
+    let (he, his) = (man.pro().he(), man.pro().his());
+    let what = format!(
+        "{} said that was the end of it. If {he} meant it, {he} may take the job back and call the next name on {his} list.",
+        man.name
+    );
+    said(title.into(), what, "", FINAL, ok)
+}
+
+/// Letting your agent go.
+pub fn your_agent_drop(w: &World, _: &Value) -> Option<Said> {
+    let (x, _) = deal::agent::yours(w)?;
+    said(
+        format!("Let {} go?", x.name),
+        "You do your own talking until you hire another agent. The deals signed so far stay as they are.",
+        "",
+        "You can hire an agent again any day, but this one may say no.",
+        "Let go",
+    )
+}
+
 pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
     use afm_engine::world::infractions::arrive;
-    let o = w.career.as_ref()?.market.offers.get(num(a, "k")? as usize)?;
+    let k = num(a, "k")? as usize;
+    let o = w.career.as_ref()?.market.offers.get(k)?;
+    // The deal as it lies on the table, whatever you talked it to.
+    let t = deal::table(w, deal::Which::Offer(k))?;
     // A rules case there is yours from the day you start.
     let cases = arrive::org_of(o.employer).map_or(Vec::new(), |at| arrive::disclose(w, at, true));
     let cases =
         if cases.is_empty() { String::new() } else { format!(" You'd take over this too: {}", cases.join(" ")) };
+    let others = if w.career.as_ref()?.market.offers.len() > 1 { " Every other offer on the table goes." } else { "" };
     said(
         format!("Take the {} job at {}?", afm_engine::text::lower(o.role.name()), market::employer_name(w, o.employer)),
         match market::starts_on(w, o.employer, o.role) {
-            Some(d) => format!(
-                "You finish the school year first and start on {}. Every other offer on the table goes.{cases}",
-                date_text(d)
-            ),
-            None => format!("You leave your job today, and every other offer on the table goes.{cases}"),
+            Some(d) => format!("You finish the school year first and start on {}.{others}{cases}", date_text(d)),
+            None => match market::your_job(w) {
+                Some(j) => format!("You leave {} today.{others}{cases}", market::employer_name(w, j.employer)),
+                None => format!("You start today.{others}{cases}"),
+            },
         },
-        format!("{} a year for {}.", money(o.pay), noun(o.years as usize, "year", "years")),
+        deal_line(&t.now, t.employer),
         FINAL,
         "Take the job",
+    )
+}
+
+/// A job you turn down goes to the next name the same day.
+pub fn market_decline(w: &World, a: &Value) -> Option<Said> {
+    let o = w.career.as_ref()?.market.offers.get(num(a, "k")? as usize)?;
+    said(
+        format!("Turn down {}?", market::employer_name(w, o.employer)),
+        format!(
+            "The {} job goes to the next name on their list.",
+            afm_engine::text::lower(&market::role_title(o.role))
+        ),
+        "",
+        FINAL,
+        "Turn it down",
     )
 }
 

@@ -1442,7 +1442,7 @@ function letterHtml(m) {
 }
 function letterSide(m, pane) {
   const about = m.about;
-  const aboutBtn = about ? (about.kind === "player" ? `<button class="st-btn glass" data-act="letterabout" data-go2="player" data-id="${about.id}">Open ${esc(about.name)}</button>` : about.kind === "team" ? `<button class="st-btn glass" data-act="letterabout" data-go2="team" data-args='${esc(JSON.stringify(about.ref))}'>Open ${esc(about.name)}</button>` : about.kind === "game" ? `<button class="st-btn glass" data-act="letterabout" data-go2="game" data-args='${esc(JSON.stringify({ index: about.index }))}'>Open the game page</button>` : about.kind === "coach" ? `<button class="st-btn glass" data-act="letterabout" data-go2="coach" data-id="${about.id}">Open ${esc(about.name)}</button>` : "") : "";
+  const aboutBtn = about ? (about.kind === "player" ? `<button class="st-btn glass" data-act="letterabout" data-go2="player" data-id="${about.id}">Open ${esc(about.name)}</button>` : about.kind === "team" ? `<button class="st-btn glass" data-act="letterabout" data-go2="team" data-args='${esc(JSON.stringify(about.ref))}'>Open ${esc(about.name)}</button>` : about.kind === "game" ? `<button class="st-btn glass" data-act="letterabout" data-go2="game" data-args='${esc(JSON.stringify({ index: about.index }))}'>Open the game page</button>` : about.kind === "coach" ? `<button class="st-btn glass" data-act="letterabout" data-go2="coach" data-id="${about.id}">Open ${esc(about.name)}</button>` : about.kind === "deal" ? `<button class="st-btn primary" data-act="letterabout" data-go2="yourdeal" data-args="{}">Open ${esc(about.name)}</button>` : "") : "";
   const answers = m.answers.length
     ? `<div class="lt-answers"><div class="st-label">${m.answered != null ? "Your answer" : "Answer"}${m.answer_by && m.answered == null ? ` · by ${esc(m.answer_by)}` : ""}</div>${m.answers.map((a, i) => `<button class="ans ${m.answered === i ? "picked" : ""}" data-act="answer" data-i="${i}" ${m.answered != null ? "disabled" : ""}><b>${esc(a.label)}</b><small>${esc(a.does)}</small></button>`).join("")}</div>`
     : "";
@@ -2263,7 +2263,7 @@ screens.home = async () => {
     }).join("")}</div>`
     : stEmpty("", "Nobody on your list yet.", "Right-click any name, or use \"Add to my players\" on a player's page.", { label: "Open the player finder", screen: "finder" });
   const boss = x.boss;
-  const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.job ? `<div><small>${esc(boss.job)}</small></div>` : ""}${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
+  const bossCard = `<div class="boss">${face({ name: boss.name }, 44)}<div><b>${esc(boss.name)}</b><small>${esc(boss.role)}${boss.date ? " · " + esc(boss.date) : ""}</small>${boss.job ? `<div><small>${esc(boss.job)}${boss.deal ? ` ${linkTo("yourdeal", {}, "Read it")}` : ""}</small></div>` : ""}${boss.line ? `<p>"${esc(boss.line)}"</p>` : '<p class="muted">Nothing from him lately.</p>'}${boss.mail ? `<a class="link small" data-act="openmail" data-id="${boss.mail}">Read the letter</a>` : ""}</div></div>`;
   const mail = x.mail.length ? `<div class="mlist compact">${x.mail.map(mailRow).join("")}</div>` : stEmpty("", "Nothing in the inbox.", "Mail lands here as the days pass.", { label: "See what is coming", screen: "calendar" });
   // Your first week as a path (sanity check H2, firstweek.js): on top while
   // the week lasts, in place of the Needs you panel, whose rows it holds.
@@ -2821,9 +2821,7 @@ screens.you = async (a) => {
       <div class="grid2"><div class="panel"><h2>The rest</h2>${[["Scheme", y.scheme], ["Game management", y.game_management], ...(x ? [["Play calling", x.play_calling], ["In-game adaptation", x.adaptation]] : []), ["Motivation", y.motivation], ["Discipline", y.discipline], ["Relationships", y.relationships], ["Recruiting", y.recruiting], ...(x ? [["Evaluation", x.evaluation]] : []), ["Network", y.network], ...(x ? [["Negotiating", x.negotiating]] : [])].filter((r) => r[1] != null).map(([t, v]) => row(t, v)).join("")}</div>
       ${y.style ? `<div class="panel"><h2>Your coaching style <small>1-20</small></h2>${STYLE.map(([k, t, lo, hi]) => `<div class="attr"><span>${esc(t)} <small class="sub">${esc(lo)} to ${esc(hi)}</small></span><span class="rg"><span class="t"><i style="left:0;width:${(y.style[k] / 20) * 100}%;background:${rateColor(y.style[k] * 5)}"></i></span><b>${Math.round(y.style[k])}</b></span></div>`).join("")}</div>` : ""}</div>${typeof youLife === "function" ? youLife(y) : ""}`;
   } else if (tab === "Contract") {
-    const c = y.contract;
-    body = c ? `<div class="panel"><h2>Your contract</h2><div class="st-tiles"><div><b>${money(c.salary)}</b><small>a year</small></div><div><b>${c.through}</b><small>through</small></div><div><b>${money(c.buyout)}</b><small>what firing you costs now</small></div>${c.exit > 0 ? `<div><b>${money(c.exit)}</b><small>what a new school pays to get you</small></div>` : ""}<div><b>${Math.round((c.buyout_share || 0) * 100)}%</b><small>of what's left is guaranteed</small></div></div><p class="sub">Your boss reads your contract with your results: a big buyout buys patience, a small one doesn't.</p></div>` : stEmpty("", S.status && S.status.seat && S.status.seat.out_of_work ? "No contract while you have no job." : "No written contract: high school coaches work year to year.");
-    if (y.exit) body += `<div class="panel"><h2>The deal you left</h2><p class="sub">${esc(y.exit)}</p></div>`;
+    body = await ydContract(y);
     if (typeof leaveJob === "function") body += leaveJob();
   } else if (tab === "Coaching tree") {
     body = `<div class="panel"><h2>Coaches who learned under you</h2>${treeHtml(y.tree, "Nobody has come up under you yet. Assistants who work for you a few years join your tree when they move on.")}</div>`;
@@ -3365,7 +3363,7 @@ const CORE_MORE = {
   },
   ywrow: (el) => leverSet(el.dataset.k, "row", "Back on the row."),
   ywwet: () => {
-    const k = keep("dpsheet", { side: "offense", wet: false });
+    const k = keep("dpsheet", { side: null, wet: false });
     k.wet = true;
     go("plans", { tab: "Call sheet" });
   },

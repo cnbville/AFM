@@ -12,6 +12,7 @@
 //! game is decided from the two teams' starters, with home field and luck.
 
 pub mod analytics;
+pub mod apr;
 pub mod availability;
 pub mod award_vote;
 pub mod background;
@@ -46,6 +47,7 @@ pub mod editor;
 pub mod eligibility;
 pub(crate) mod elsewhere;
 pub mod ethnicity;
+pub(crate) mod extra_year;
 pub mod fame;
 pub mod family_say;
 pub mod fill_in;
@@ -75,6 +77,7 @@ pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
 pub mod infractions;
+pub(crate) mod juco_road;
 pub mod kept;
 pub(crate) mod league_rota;
 pub mod league_rules;
@@ -138,6 +141,8 @@ pub mod season_page;
 pub mod seat;
 pub mod seat_names;
 pub mod sections;
+pub mod side_plan;
+pub mod small_college;
 pub mod sports_act;
 pub mod staff;
 pub mod staff_read;
@@ -1439,6 +1444,10 @@ pub struct World {
     /// ladder of milestones (the program's bar, lane PB1, `bar`).
     #[serde(default)]
     pub bars: bar::Bars,
+    /// Division I's Academic Progress Rate: each program's points by year,
+    /// the terms being counted and the NCAA's rulings (`apr`).
+    #[serde(default)]
+    pub apr: apr::Apr,
     /// The games this season and last that a stand-in led, or a man who left
     /// his job in season (`led`).
     #[serde(default)]
@@ -2145,6 +2154,7 @@ impl World {
             capital: Default::default(),
             infractions: infractions::Infractions::new(),
             bars: Default::default(),
+            apr: Default::default(),
             led: Vec::new(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
