@@ -1533,7 +1533,7 @@ const FINDS_DEPTH: [f64; 7] = [0.0, 0.0, 0.0, 0.91, 0.84, 0.64, 0.45];
 /// corner and the third safety half the time, the backup quarterback one
 /// snap in seven, the third one hardly ever. Kickers, punters and long
 /// snappers have nobody behind them.
-fn backup_snaps(pos: Position) -> &'static [f64] {
+pub(crate) fn backup_snaps(pos: Position) -> &'static [f64] {
     match pos {
         Position::QB => &[0.15, 0.03],
         Position::RB => &[0.39, 0.27, 0.16],

@@ -694,6 +694,13 @@ pub struct CalMore {
 }
 crate::world::stored::blank!(CalMore);
 
+/// Makes every blank part's one value (`stored`): `save::ready`.
+pub(crate) fn ready_blanks() {
+    <Later as stored::Blank>::blank();
+    <CalMore as stored::Blank>::blank();
+    coach::blank_work();
+}
+
 impl std::ops::Deref for PersonCal {
     type Target = CalMore;
     #[inline]

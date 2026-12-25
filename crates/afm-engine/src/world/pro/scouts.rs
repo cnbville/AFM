@@ -2323,6 +2323,8 @@ pub(crate) fn after_rush(w: &mut World) {
     let mut board = std::mem::take(&mut w.scouting.board);
     board.turn(w.year + 1, |id| w.person_at(id).is_some_and(|i| w.people[i].stage == Stage::College));
     w.scouting.board = board;
+    crate::world::scouting::pools::turn(w);
+    crate::world::scouting::jobs::turn(w);
     // The draft is over: the departments get ready for next year's.
     let next = w.year + 1;
     staff(w, true, next);
