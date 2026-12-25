@@ -78,8 +78,6 @@ fn every_spot_is_lined_up_by_rating() {
 }
 
 /// Cain's yes of 2026-12-24: about a fifth between two typical players.
-/// This little world drew its pros at random, so on average they work less
-/// than men who earned their place (`PRO_DRIVE`).
 #[test]
 fn own_hours_put_a_fifth_between_two_typical_pros() {
     let w = legacy::seat("nfl");
@@ -89,8 +87,32 @@ fn own_hours_put_a_fifth_between_two_typical_pros() {
     let n = pros.len() as f64;
     let mean = pros.iter().sum::<f64>() / n;
     let sd = (pros.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt();
-    assert!((0.8..1.0).contains(&mean), "{mean}");
+    assert!((0.95..1.08).contains(&mean), "{mean}");
     assert!((0.15..0.25).contains(&(sd / mean)), "{sd} around {mean}");
+}
+
+/// The ones who worked are the ones who made it, so the higher the level the
+/// harder its usual man works. His hours count beside those men's: a league
+/// of hard workers learns no faster than another, and the man the rest of
+/// his league has caught up with learns less than he did.
+#[test]
+fn a_man_works_beside_his_own_level() {
+    let mut w = legacy::seat("nfl");
+    let pros: Vec<usize> =
+        (0..w.people.len()).filter(|&i| level(&w.people[i], &w.programs) == Some(Level::NFL)).collect();
+    let league = |w: &World| {
+        let all = everyone(w);
+        let his = |i: usize| all[i].unwrap().worth();
+        (pros.iter().map(|&i| his(i)).sum::<f64>() / pros.len() as f64, his(pros[0]))
+    };
+    let (before, usual_then) = (league(&w), usual(&w)[Level::NFL as usize]);
+    for &i in &pros[1..] {
+        w.people[i].player.personality.work_ethic += 3.0;
+    }
+    let (after, usual_now) = (league(&w), usual(&w)[Level::NFL as usize]);
+    assert!((after.0 - before.0).abs() < 0.02, "{before:?} to {after:?}");
+    assert!(after.1 < before.1 - 0.05, "{before:?} to {after:?}");
+    assert!((usual_now - usual_then - 0.26).abs() < 0.01, "{usual_then} to {usual_now}");
 }
 
 #[test]

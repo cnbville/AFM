@@ -405,12 +405,17 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         return;
     }
     let open = w.open_development();
-    if let Some(career) = w.career.as_mut().filter(|c| c.open_development) {
-        if career.last_instruction.is_some_and(|paid| paid >= d) {
+    let mut usual = super::hours::GROWN;
+    if open {
+        if w.career.as_ref().and_then(|c| c.last_instruction).is_some_and(|paid| paid >= d) {
             return;
         }
-        career.last_instruction = Some(d);
-        career.open_sessions.clear();
+        usual = super::hours::usual(w);
+        if let Some(career) = w.career.as_mut() {
+            career.last_instruction = Some(d);
+            career.open_sessions.clear();
+            career.usual_drive = Some(usual);
+        }
         super::lived::training_room(w, d);
     }
     let y = w.dates.clone();
@@ -827,6 +832,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         tier,
                         year,
                         super::hours::Life {
+                            usual: super::hours::level(p, programs).map_or(0.0, |l| usual[l as usize].into()),
                             spot: spots[i],
                             home: homes.get(&p.player.id).copied().unwrap_or(0.0),
                             sport: sport.is_some(),

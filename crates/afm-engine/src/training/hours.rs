@@ -19,11 +19,12 @@ use super::rules::Tier;
 use super::seat;
 use crate::calendar::Date;
 use crate::calendar::text::date_text;
-use crate::player::{Personality, Trait};
+use crate::player::{Level, Personality, Trait};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::world::folk::Team;
 use crate::world::folk::life::Event;
 use crate::world::people::Why;
+use crate::world::program::Program;
 use crate::world::{Person, Stage, World};
 use rayon::prelude::*;
 use std::collections::HashMap;
@@ -48,17 +49,56 @@ pub fn worth(hours: f64) -> f64 {
     (hours.clamp(LEAST.ln(), MOST.ln()) / 2.0).exp()
 }
 
-/// How far past a high school's or college's typical man the typical pro's
-/// drive stands: the ones who worked are the ones who made it (read on two
-/// worlds' NFL rosters).
-pub(crate) const PRO_DRIVE: f64 = 0.26;
-
-/// Where his hours start: his work ethic, and a little his
-/// professionalism, beside the typical man's of his level.
-pub fn natural(p: &Personality, tier: Tier) -> f64 {
+/// Where his hours start, beside a man of middling drive: his work ethic,
+/// and a little his professionalism.
+pub fn natural(p: &Personality) -> f64 {
     let drive = (p.work_ethic - 10.0) / 3.5;
     let habits = (p.traits.get(Trait::Professionalism) - 10.0) / 3.5;
-    0.3 * drive + 0.1 * habits - if tier == Tier::Pro { PRO_DRIVE } else { 0.0 }
+    0.3 * drive + 0.1 * habits
+}
+
+/// The usual man's `natural` at each level, by `Level`.
+pub type Usual = [f32; 5];
+
+/// That in a league whose players all grew up in an open career: the ones
+/// who worked are the ones who made it, more so at every step up (a
+/// full-size world played twelve seasons on). A forecast and a year no
+/// calendar plays read it; the world's weeks read its own men (`usual`).
+pub(crate) const GROWN: Usual = [0.0, 0.3, 0.25, 0.23, 0.64];
+
+/// What a man's own hours are worth at a level by his makeup alone, in a
+/// league that grew up this way.
+pub(crate) fn usual_worth(p: &Personality, level: Level) -> f64 {
+    worth(natural(p) - f64::from(GROWN[level as usize]))
+}
+
+/// The usual man's `natural` at each level today. His hours count beside
+/// theirs, so a level learns at its own pace whoever makes it there.
+pub(crate) fn usual(w: &World) -> Usual {
+    let mut sums = [(0.0, 0.0); 5];
+    for p in &w.people {
+        if let Some(level) = level(p, &w.programs) {
+            let (sum, men) = &mut sums[level as usize];
+            *sum += natural(&p.player.personality);
+            *men += 1.0;
+        }
+    }
+    std::array::from_fn(|k| if sums[k].1 > 0.0 { (sums[k].0 / sums[k].1) as f32 } else { GROWN[k] })
+}
+
+/// The usual man's `natural` at this man's level, as of this week.
+pub(super) fn beside(w: &World, p: &Person) -> f64 {
+    let usual = w.career.as_ref().and_then(|c| c.usual_drive).unwrap_or(GROWN);
+    level(p, &w.programs).map_or(0.0, |l| usual[l as usize].into())
+}
+
+/// The level a man plays at, by his team.
+pub(super) fn level(p: &Person, programs: &[Program]) -> Option<Level> {
+    Some(match team(p)? {
+        Team::High(_) => Level::HS,
+        Team::College(c) => crate::world::division_level(programs[c].division),
+        Team::Nfl(_) | Team::Other(_) => Level::NFL,
+    })
 }
 
 /// His place at his spot: whether he has a job, and how far (rating points)
@@ -241,6 +281,8 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
 /// What his world brings to a man's own hours this week, beside his drive.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Life {
+    /// The usual man's `natural` at his level (`usual`).
+    pub usual: f64,
     pub spot: Option<Spot>,
     /// What goes on at home takes this much (`homes`).
     pub home: f64,
@@ -257,7 +299,7 @@ pub(crate) struct Life {
 pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
     let mut parts = [0.0; CAUSES];
     let mut set = |c: Cause, v: f64| parts[c as usize] = v;
-    set(Cause::Drive, natural(&p.player.personality, tier));
+    set(Cause::Drive, natural(&p.player.personality) - life.usual);
     if let Some(s) = life.spot {
         // The job brings the work with it; a man close behind or just ahead
         // brings more; a man far from the field lets it go.
@@ -293,15 +335,17 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
 /// what his makeup, his spot, his home, his mood and his contract bring,
 /// without your talks, his plan or another sport (`open_check` reads it).
 pub fn everyone(w: &World) -> Vec<Option<Own>> {
-    let (spots, homes) = (spots(w), homes(w, w.today));
+    let (spots, homes, usual) = (spots(w), homes(w, w.today), usual(w));
     let one = |(i, p): (usize, &Person)| {
-        let tier = match place(team(p)?).0 {
-            0 => Tier::High,
-            1 => Tier::College,
-            _ => Tier::Pro,
+        let level = level(p, &w.programs)?;
+        let tier = match level {
+            Level::HS => Tier::High,
+            Level::NFL => Tier::Pro,
+            _ => Tier::College,
         };
         let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
-        Some(read(p, tier, w.year, Life { spot: spots[i], home, ..Default::default() }))
+        let life = Life { usual: usual[level as usize].into(), spot: spots[i], home, ..Default::default() };
+        Some(read(p, tier, w.year, life))
     };
     w.people.par_iter().enumerate().map(one).collect()
 }

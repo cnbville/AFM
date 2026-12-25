@@ -365,7 +365,7 @@ pub(crate) fn skill_week(
 /// one goes: everyday work, his own hours, and his focus or his staff's
 /// drill.
 pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; FAMILIES], plan: Option<Focus>) {
-    let own = hours::worth(hours::natural(&p.personality, g.tier()));
+    let own = hours::usual_worth(&p.personality, g.level);
     everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default() });
     let plan = plan.unwrap_or_else(|| Focus::new(staff_drill(p), FOCUS_MINUTES));
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);

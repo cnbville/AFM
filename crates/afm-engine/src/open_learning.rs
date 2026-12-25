@@ -81,27 +81,30 @@ pub const FADE_YEAR: f64 = 2.5;
 const COACHES: f64 = 0.2;
 
 /// How fast a college man learns from 19 to 30 on, against one of 20. Read
-/// where `SPOT_YEAR` was: through college a year at every age adds what it
-/// does in a standard career. From 22 on it adds a little less, since the
-/// draft here finds more of the men who are ready: a league whose players
-/// all grew up this way is as good as a standard one. Proposed, not
-/// confirmed.
-const PACE: [f64; 12] = [1.06, 1.01, 0.91, 0.81, 0.72, 0.66, 0.62, 0.58, 0.53, 0.51, 0.47, 0.44];
+/// where `SPOT_YEAR` was and on a world played twelve seasons on under both
+/// rules: through college a year at every age adds what it does in a standard
+/// career. From 22 on it adds a little less, since the draft here finds more
+/// of the men who are ready: a league whose players all grew up this way is
+/// as good as a standard one. Proposed, not confirmed.
+const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0.51, 0.47, 0.44];
 
 /// How fast he learns at his age and level, the same for everybody: full
 /// speed through 19, falling fastest from 20 to 24, half of it from 28. A
 /// high school's practices are shorter than a college's. The college levels
 /// are about even, since each one's coaches count against its own usual
-/// staff (`teaching`), and the pros have few practices in pads but nothing
-/// else to do. Read on full-size worlds under both rules, three seasons
-/// each: through college a year adds what it does in a standard career.
+/// staff (`teaching`) and each man's own hours against its usual man's
+/// (`training::hours::usual`), and the pros have few practices in pads but
+/// nothing else to do. Read on a full-size world played twelve seasons on
+/// under both rules, the first three of them on three worlds: a year adds
+/// what it does in a standard career, and the level stays where a standard
+/// league's is once everyone in it grew up this way.
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
-        Level::HS => 0.82,
-        Level::FBS => 1.05,
-        Level::FCS => 1.03,
-        Level::SmallCollege => 1.0,
-        Level::NFL => 0.98,
+        Level::HS => 0.785,
+        Level::FBS => 1.07,
+        Level::FCS => 1.02,
+        Level::SmallCollege => 0.94,
+        Level::NFL => 1.0,
     };
     let at = (age.clamp(19, 30) - 19) as usize;
     PACE[at] * level

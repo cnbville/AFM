@@ -22,7 +22,7 @@ use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::training::Family;
-use crate::training::hours::{PRO_DRIVE, natural, worth};
+use crate::training::hours::{GROWN, usual_worth, worth};
 use crate::training::instruction::{drill_at, lesson_family};
 use crate::training::lived::{asks, settles, usual_year};
 use crate::training::rules::Tier;
@@ -44,10 +44,11 @@ fn usual_gain(level: Level, age: u32) -> f64 {
     // The first college years teach most.
     let young = 0.075 * (23.0 - age).clamp(0.0, 5.0).powi(2);
     match level {
-        Level::HS => 2.05,
+        Level::HS => 1.9,
         Level::NFL => (0.2 * (27.6 - age)).clamp(-0.6, 1.3),
-        Level::FBS => 2.1 + young,
-        _ => 1.4 + young,
+        Level::FBS => 1.95 + young,
+        Level::FCS => 1.55 + young,
+        Level::SmallCollege => 1.1 + young,
     }
 }
 
@@ -157,17 +158,18 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         18..=21 => Tier::College,
         _ => Tier::Pro,
     };
-    let own = |tier| worth(natural(&p.personality, tier));
-    // What moves his hours today, past where his makeup puts them.
-    let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
-    // The usual man of his level puts in fewer hours than the usual pro.
-    let usual = |tier| if tier == Tier::Pro && now != Tier::Pro { (-PRO_DRIVE / 2.0).exp() } else { 1.0 };
     let level_at = |tier| match tier {
         Tier::High => Level::HS,
         Tier::College if level.is_college() => level,
         Tier::College => Level::FBS,
         Tier::Pro => Level::NFL,
     };
+    let own = |tier| usual_worth(&p.personality, level_at(tier));
+    // What moves his hours today, past where his makeup puts them.
+    let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
+    // The usual man of his level puts in fewer hours than the usual one of
+    // the next.
+    let usual = |tier| worth(f64::from(GROWN[level_at(now) as usize] - GROWN[level_at(tier) as usize]));
     let past = p.learning.map_or_else(Default::default, |l| l.past());
     let mut a =
         Ahead { now: 0.0, later: 0.0, snaps: 0.0, ripe: 0.0, his: 0.0, time: 0.0, catches_up: 0.0, settles: 0.0 };

@@ -27,6 +27,11 @@ on:
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth)"
         default: "4"
+      rules:
+        description: "The careers to play (growth)"
+        type: choice
+        options: [both, standard, open]
+        default: both
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -34,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.check == 'growth' && '["standard", "open"]' || '["draft"]') }}
+        arm: ${{ fromJSON(inputs.check != 'growth' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
     defaults:

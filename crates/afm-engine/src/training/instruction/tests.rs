@@ -245,7 +245,10 @@ fn receiver(rating: f64) -> (crate::world::World, usize) {
     use crate::player::Trait;
     use crate::world::Stage;
     let mut w = crate::tests::legacy::seat("college");
-    w.career.as_mut().unwrap().open_development = true;
+    let career = w.career.as_mut().unwrap();
+    career.open_development = true;
+    // He works as hard as the usual man of his level.
+    career.usual_drive = Some([0.0; 5]);
     let school = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(18);
     let i = (0..w.people.len())

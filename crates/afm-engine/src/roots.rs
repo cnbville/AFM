@@ -26,6 +26,7 @@ use crate::open_learning::{drilled, teachable};
 use crate::player::{Player, ProspectOptions, generate_prospect};
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::rng::{Rng, clamp};
+use crate::training::instruction::lesson_family;
 use crate::training::sports::{Sport, Sports};
 use crate::world::background::Bloodline;
 use std::sync::LazyLock;
@@ -74,6 +75,13 @@ const PLAYS_UP: f64 = 0.6;
 /// How far apart two players' skills stand at 14, between an open class and
 /// the standard one a career's players come from.
 const APART: f64 = 4.7;
+
+/// What a standard career still has coming to a boy before his first high
+/// school season, as a share of how far he stands from the usual boy of his
+/// spot and age, and how fast that runs out over his four seasons
+/// (`keep_promise`).
+const TO_COME: f64 = 0.55;
+const RUNS_OUT: f64 = 1.8;
 
 /// How much of what puts him ahead goes for the ratings no drill moves too
 /// (`training::lived`): a boy who played more and better has been through
@@ -317,6 +325,32 @@ pub(crate) fn stand<'a>(players: impl Iterator<Item = &'a Player>) -> Vec<f64> {
         *s = (s.0 + craft, s.1 + 1.0);
     }
     men.into_iter().map(|((spot, age), craft)| craft - sums[spot][age].0 / sums[spot][age].1).collect()
+}
+
+/// In a standard career the best boys pull away from their class all the way
+/// to 18, each toward a ceiling of his own. An open career has none, so a boy
+/// who is in high school on the day it starts has what was still to come in
+/// his skills from that day on: the most before his first season, nothing
+/// after his last. So the classes already there come out as far apart as the
+/// ones who grow up after them (classes of 250,000 switched over at 14, 15,
+/// 16 and 17). His seasons so far move with him.
+pub(crate) fn keep_promise(p: &mut Player, stands: f64) {
+    let open = if p.train.pending() { 1.0 - p.train.landed(lesson_family(p)) } else { 0.0 };
+    let left = 1.0 - (f64::from(p.age) - open - f64::from(LATEST)) / 4.0;
+    if left <= 0.0 {
+        return;
+    }
+    let more = TO_COME * left.min(1.0).powf(RUNS_OUT) * stands;
+    let before = p.overall();
+    for a in Attr::ALL.into_iter().filter(|&a| drilled(a)) {
+        p.attributes.set(a, clamp(p.attributes.get(a) + more, MIN_RATING, RATING_BOUND));
+    }
+    let moved = p.overall() - before;
+    for season in &mut p.history {
+        season.overall_start += moved;
+        season.overall += moved;
+        season.performance = season.performance.get().map(|v| v + moved).into();
+    }
 }
 
 /// The past of a man who already plays when an open career starts: his

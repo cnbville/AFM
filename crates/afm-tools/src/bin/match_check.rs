@@ -447,15 +447,17 @@ fn main() {
     let games: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(200);
     let seed: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(1);
     let pbp = args.get(4).is_some_and(|s| s == "pbp");
-    // AFM_AB_WORLD=<world file> at the NFL: the world's 32 clubs as they
+    // AFM_AB_WORLD=<world file> at the NFL: the world's clubs as they
     // would dress today, on the same schedule as the synthetic league (as
     // `ab_check` and `fit_check` read it).
     let (mut teams, sched) = match (std::env::var("AFM_ROSTERS"), std::env::var("AFM_AB_WORLD")) {
         (Ok(path), _) => world_rosters(&path, level, seed),
         (_, Ok(path)) if level.is_college() || level == Level::HS => world_division(&path, division, level, seed),
         (_, Ok(path)) if level == Level::NFL => {
-            let w = kept_teams(|| afm_tools::ab::world_nfl_teams(&path)).0;
-            assert_eq!(w.len(), 32, "a world with 32 NFL clubs");
+            // A league that has grown plays its first 32 clubs.
+            let mut w = kept_teams(|| afm_tools::ab::world_nfl_teams(&path)).0;
+            assert!(w.len() >= 32, "a world with 32 NFL clubs");
+            w.truncate(32);
             (w, Vec::new())
         }
         _ => (test_league(level, 32, seed), Vec::new()),

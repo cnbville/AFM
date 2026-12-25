@@ -80,7 +80,7 @@ fn what_anyone_can_see_moves_it() {
     // Twice the hours of his own for three years, not for life.
     let works = of(&|id| {
         let mut p = opened(senior(id), 14.0, PlayingTime::Rotation);
-        let usual = worth(natural(&p.personality, Tier::College));
+        let usual = usual_worth(&p.personality, Level::FBS);
         p.learning.as_mut().unwrap().keep_own(usual * worth(2f64.ln()));
         ahead_of(&p)
     });

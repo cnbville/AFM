@@ -2516,12 +2516,16 @@ impl World {
     }
 
     /// Your career starts with Open development (Cain, 2026-12-24): from
-    /// today every player learns without a ceiling. The ratings he has stay,
-    /// a past is drawn to fit them, and a skill project of the years before
-    /// ends, so it takes none of his coaches' time.
+    /// today every player learns without a ceiling. The ratings he has stay
+    /// (a boy in high school gets what his ceiling still had coming, spread
+    /// over his class: `roots::keep_promise`), a past is drawn to fit them,
+    /// and a skill project of the years before ends, so it takes none of his
+    /// coaches' time.
     pub fn start_open_development(&mut self) {
+        let usual = crate::training::hours::usual(self);
         let Some(career) = &mut self.career else { return };
         career.open_development = true;
+        career.usual_drive = Some(usual);
         for p in &mut self.people {
             crate::progression::end_project(&mut p.player);
         }
@@ -2529,6 +2533,7 @@ impl World {
         let states = &self.states;
         self.people.par_iter_mut().zip(stands).for_each(|(p, stands)| {
             roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, p.sports, stands);
+            roots::keep_promise(&mut p.player, stands);
         });
     }
 

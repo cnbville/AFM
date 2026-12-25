@@ -2,7 +2,9 @@
 //! hidden.
 
 use super::*;
+use crate::development::{SeasonContext, develop_season};
 use crate::open_learning::{FocusHistory, lived};
+use crate::player::{Level, PlayingTime};
 use crate::training::sports::draw;
 
 fn boys(n: u32) -> Vec<Player> {
@@ -194,4 +196,41 @@ fn a_grown_players_past_fits_him() {
     let gap = |age| began(age, -4.0) - began(age, 4.0);
     assert!(gap(15) > 1.5, "{}", gap(15));
     assert!((0.0..0.5).contains(&gap(27)), "{}", gap(27));
+}
+
+/// A boy in high school when the career starts has what a standard one still
+/// had coming in his skills, most of it before his first season, and his
+/// seasons so far move with him. His body stays as it is, and a man past
+/// high school too.
+#[test]
+fn a_boy_in_school_keeps_what_was_to_come() {
+    let boys = boys(2000);
+    let stands = stand(boys.iter());
+    let spread = |xs: &[f64]| (xs.iter().map(|x| x * x).sum::<f64>() / xs.len() as f64).sqrt();
+    let apart = |age: u32| {
+        let now: Vec<f64> = boys
+            .iter()
+            .zip(&stands)
+            .map(|(old, &stands)| {
+                let mut p = old.clone();
+                p.age = age;
+                keep_promise(&mut p, stands);
+                assert_eq!(body(p.position, &p.attributes), body(p.position, &old.attributes));
+                stands + craft(p.position, &p.attributes) - craft(p.position, &old.attributes)
+            })
+            .collect();
+        spread(&now) / spread(&stands)
+    };
+    for (age, more) in [(14, 0.55), (15, 0.33), (16, 0.16), (17, 0.045), (18, 0.0), (20, 0.0)] {
+        assert!((apart(age) - 1.0 - more).abs() < 0.03, "{age}: {}", apart(age));
+    }
+    let mut p = boys[0].clone();
+    let year = SeasonContext::new(Level::HS, 12.0, PlayingTime::Starter);
+    develop_season(&mut p, &year, &mut Rng::new("promise"));
+    let (before, last) = (p.overall(), p.history.last().unwrap().clone());
+    keep_promise(&mut p, 10.0);
+    let (moved, now) = (p.overall() - before, p.history.last().unwrap());
+    assert!(moved > 1.0, "{moved}");
+    assert!((now.overall_start - last.overall_start - moved).abs() < 1e-9);
+    assert!((now.overall - last.overall - moved).abs() < 1e-9);
 }

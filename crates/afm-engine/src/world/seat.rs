@@ -1373,6 +1373,7 @@ impl World {
             open_development: false,
             open_sessions: Vec::new(),
             last_instruction: None,
+            usual_drive: None,
             you: Me::from(you.clone()),
             coach: id,
             job,
@@ -1538,6 +1539,10 @@ pub struct Career {
     pub open_sessions: Vec<crate::training::instruction::Receipt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_instruction: Option<Date>,
+    /// An open career: how hard the usual man of each level works on his own
+    /// as of this week (`training::hours::usual`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usual_drive: Option<crate::training::hours::Usual>,
     /// Who you are. Your ratings are on your coach record (`coach`).
     pub you: Me,
     pub coach: usize,
