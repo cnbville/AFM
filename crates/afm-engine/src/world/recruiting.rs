@@ -8307,8 +8307,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
         for (i, board) in by_pos.iter().enumerate() {
             let reach = super::juco_road::REACH * plans[j].scholarship[i] as f64;
-            for &(k, ..) in board.iter().take(reach as usize).filter(|x| pool[x.0].juco_mover) {
-                staffs[k] += 1;
+            for x in board.iter().take(reach as usize).filter(|x| pool[x.k()].juco_mover) {
+                staffs[x.k()] += 1;
             }
         }
     }
