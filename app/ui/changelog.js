@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1398", date: "25 Dec", title: "Players know what your staff saw them do",
+    notes: [
+      "Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.",
+      "Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it.",
+      "He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there.",
+      "He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL.",
+      "A broken team rule that waits on your ruling is on his mind too.",
+      "His family hears what your staff saw, never what he told someone in private.",
+    ],
+  },
+  {
     v: "0.2.1397", date: "25 Dec", title: "Stop autosaves crashing on a Mac",
     notes: [
       "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs.",

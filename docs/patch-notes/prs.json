@@ -8247,6 +8247,21 @@
   "title": "Stop autosaves crashing on a Mac",
   "tldr": "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs."
  },
+ "1662": {
+  "auto": false,
+  "bullets": [
+   "Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it.",
+   "He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there.",
+   "He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL.",
+   "A broken team rule that waits on your ruling is on his mind too.",
+   "His family hears what your staff saw, never what he told someone in private."
+  ],
+  "h": "03f64390655c",
+  "look": "the stop card, then Check in or a one-on-one with the player it names.",
+  "players": true,
+  "title": "Players know what your staff saw them do",
+  "tldr": "Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it."
+ },
  "318": {
   "auto": true,
   "bullets": [],

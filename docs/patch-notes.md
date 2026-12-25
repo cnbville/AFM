@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1398 (25 Dec, shipped): players know what your staff saw them do (PR #1662)
+**TLDR:** Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.
+- Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it. (PR #1662)
+- He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there. (PR #1662)
+- He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL. (PR #1662)
+- A broken team rule that waits on your ruling is on his mind too. (PR #1662)
+- His family hears what your staff saw, never what he told someone in private. (PR #1662)
+- Look at: the stop card, then Check in or a one-on-one with the player it names. (PR #1662)
+
 ## 0.2.1397 (25 Dec, shipped): stop autosaves crashing on a Mac (PR #1661)
 **TLDR:** Autosaves no longer make macOS show "afm-app quit unexpectedly" on some Macs.
 - The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost. (PR #1661)
