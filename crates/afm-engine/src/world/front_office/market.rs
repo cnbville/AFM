@@ -934,6 +934,9 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     super::super::finance::hs::open_seat(w);
     w.prune_tapes();
     move_family(w, e);
+    // The old club's draft board, lists and staff work stay there, before
+    // the new job's own file comes in.
+    crate::world::scouting::handover::changed(w);
     // A college job comes with the program's recruiting file (minor bug 248),
     // and with the portal open, its staff's portal board (lane J11).
     crate::world::scouting::dept::inherit(w);

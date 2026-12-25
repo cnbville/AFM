@@ -1450,6 +1450,8 @@ impl World {
         super::college::settle_for_new_career(self);
         // Your first two weeks: the meetings of a new job (takeover).
         super::folk::takeover::begin(self);
+        // Whose scouting it is from here on.
+        super::scouting::handover::changed(self);
         // The program's recruiting file stays with it (minor bug 248).
         super::scouting::dept::inherit(self);
         // An NFL job comes with the club's pro department and its film
@@ -1476,8 +1478,9 @@ impl World {
 /// The program's stay with the program and close here: the old job's mail
 /// is filed under its team (read, out of the unread count, cleared on its
 /// own day), Ground's program stores and the program's people go, your word
-/// on an NFL club's open jobs stays with the club, and the stories whose
-/// only tie was the team let you go. Yours come with you: your notes, "my
+/// on an NFL club's open jobs stays with the club, so do its draft board,
+/// its war room's lists and what its staff saw (`scouting::handover`), and
+/// the stories whose only tie was the team let you go. Yours come with you: your notes, "my
 /// players", your scouting pools, your watches, your finds, your own people
 /// and roots, and the stories that cast you by name. Last, the people side
 /// changes hands the same way (`folk::job`): the old job's meetings,
@@ -1486,6 +1489,10 @@ impl World {
 pub(crate) fn job_changed(w: &mut World) {
     let now = super::folk::Team::seat(w);
     let today = w.today;
+    // Out of work, the scouting lets go here (a hire did it before the new
+    // job's file came in); the draft's war room at a club you left, always.
+    super::scouting::handover::changed(w);
+    super::scouting::handover::leave_draft(w);
     let Some(c) = w.career.as_mut() else { return };
     let desk = &mut c.desk;
     let new = super::desk::DeskOf::of(now);

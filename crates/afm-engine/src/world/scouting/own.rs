@@ -243,6 +243,22 @@ pub fn sign(w: &mut World, k: usize, place: Option<u8>) -> Result<String, String
     Ok(format!("{name} signs with you from 1 June."))
 }
 
+/// Each scout's record from your look-backs, kept with him.
+fn keep_record(r: &super::lookback::Records, scouts: &mut [Scout]) {
+    for (k, s) in scouts.iter_mut().enumerate() {
+        let (held, high, low) = super::lookback::record_of(r, k as u32);
+        s.held = s.held.max(held as u16);
+        s.missed = s.missed.max((high + low) as u16);
+    }
+}
+
+/// You leave club `t`: its scouts keep the record they made with you.
+pub(super) fn keep_records(w: &mut World, t: usize) {
+    if let Some(c) = w.clubs.get_mut(t) {
+        keep_record(&w.scouting.records, &mut c.scouts);
+    }
+}
+
 fn scout_sizes(w: &World, t: usize) -> (usize, usize) {
     let areas = w.clubs[t].scouts.iter().filter(|s| s.role == Role::Area).count();
     let nats = w.clubs[t].scouts.iter().filter(|s| s.role == Role::National).count() + 1;
@@ -267,12 +283,7 @@ pub fn close_review(w: &mut World) -> Result<String, String> {
     let mut changed: Vec<u8> = Vec::new();
     let mut left: Vec<String> = Vec::new();
     let mut out = Vec::new();
-    // His record from your look-backs, kept with him.
-    for (k, s) in scouts.iter_mut().enumerate() {
-        let (held, high, low) = super::lookback::record_of(&w.scouting.records, k as u32);
-        s.held = s.held.max(held as u16);
-        s.missed = s.missed.max((high + low) as u16);
-    }
+    keep_record(&w.scouting.records, &mut scouts);
     let promoted_dir = r
         .calls
         .iter()

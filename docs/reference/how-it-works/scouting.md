@@ -1,5 +1,7 @@
 # Scouting: how it works today
 
+Your old job's board, lists and staff work staying behind when you change jobs (`scouting/handover.rs`) over main 4cbef525 on 2026-12-25, before it merged.
+
 A former scout's sources read from his old place alone (`first_region`) over main abb78470 on 2026-12-25, before it merged.
 
 Medical news in the desks' grades (`scouting/med_news.rs`) added over main abb9980 on 2026-12-24, before it merged.
@@ -304,6 +306,18 @@ How an AI club reads its file (`world/pro/scouts.rs`, `read`, `eye`). Same lean-
 - A category nobody saw gets a prior of 9 × visibility; potential nobody read gets (3 + 7 × plasticity) × 1.6 × visibility.
 - Your NFL seat's file screen uses `readers.rs` (coach eye = `evaluation()`), while its draft board grades come from this `scouts::read` (coach eye = teaching). The two can differ for the same coach.
 
+## When you change jobs
+
+The old club's (or school's) scouting stays there and yours comes with you (`world/scouting/handover.rs`, `hand_over`; `tests/scouting_moves.rs`). `Scouting.of` says whose department, board and lists the store holds. `changed` runs at every move: from `market::hired` before the new job's own file comes in (`dept::inherit`, `pro::take_over`), from `seat::job_changed` when you are out of work, and from `start_career_as`. A promotion at the same team changes nothing. Before 2026-12-25 all of it followed you, and the old staff's looks read as the new staff's, since a look keeps only the reader's place on a staff. Which is whose is Claude's reading of real life (proposed, not confirmed).
+
+- **What stays with the old job?** The draft board: your moves, tiers, do-not-draft list and undrafted offers. The war room's lists (visits, interviews, workouts, rechecks) and supplemental bids. Every look its staff took, its assignments, instructions, asks, areas, sweeps, board meetings, minimums, scouting service, tryouts, your film queue, and the questions you sent its people to find out. A college's personnel hires and how open its practices were.
+- **The May review?** It closes with your job: the club's scouts stay on, a man you had signed from 1 June is free again (`Scouting.market`), and each scout keeps the record he made with you (`own::keep_records`).
+- **What comes with me?** Your pools, notes, stars and "my players"; every look of your own, private workouts you ran as head coach included (they were filed under the head coach's place and turn into yours); your film reports, visits, interviews and sources; your word with NFL clubs, your eye, and your look-backs. The look-backs drop the old staff's names, so the new club's scouts no longer start with the old ones' hits and misses.
+- **What if I leave during the draft?** The club makes the rest of its picks as the other clubs do (`leave_draft`): from the next night on, or at once on the last day.
+- **A family I talked to about my old high school?** Its answer no longer brings the boy to your new school (`Pitch.done`).
+- **A save from before?** `handover::after_load`: what carries a date goes by the first day of the job you have now. What only an NFL club keeps goes when you aren't at one. At a second NFL club nothing tells your old board from new work on it, so it stays until the draft, which clears every board (`board::turn`).
+- **Undo** never puts the old club's board back at the new one (`big/undo.rs`, `Stash::DraftPlace`).
+
 ## Your own scouting pools
 
 Lists of men you name and order yourself, at an NFL club (`world/scouting/pools.rs`, `Pools`, kept on `Scouting.pools`; the commands in `crates/afm-game/src/lane_pools.rs`). NFL Ground lane NF2 (`docs/design/nfl-ground.md`, section 4), added over main 28eef41 on 2026-12-25. No screen lists them yet: Cain's pool screens are lane NF8. Sizes and rules below are proposed, not confirmed.
@@ -313,7 +327,7 @@ Lists of men you name and order yourself, at an NFL club (`world/scouting/pools.
 - What does ranking a man do? Only he moves, among the men still in play (`place`). A new man goes in at the bottom.
 - Does a pool ever make a pick? No. Nothing in it touches the draft board, a grade or a look, and nothing on draft night reads it (`tests/pools.rs`, `a_pool_never_makes_a_pick`: the board, its grades and what your staff would pick are the same with a man at the top of every pool).
 - Who is gone? A man out of football, and one who has turned pro since he went in (`gone`). He leaves the ranking and stays on the pool's list of men who are gone, with the club, the round and the pick, until the draft after his (`turn`, run with the rush's end) or until you clear him (`clear`). A man who goes back to school stays in play for his next draft. A pro you put in as a pro stays while he plays.
-- Do they come with you to another club? Yes, they are your notebook. What you said about the old club's jobs stays there (`jobs::left`, from `seat.rs`, `job_changed`).
+- Do they come with you to another club? Yes, they are your notebook. What you said about the old club's jobs stays there (`jobs::left`, from `seat.rs`, `job_changed`). So does its draft board ("When you change jobs" above).
 - Who can keep them? Anyone at an NFL club, an assistant too.
 - Can I take a change back? Taking a man out, moving him, clearing the men who are gone and taking a pool away each offer Undo, which puts back only what that change took (`big/undo.rs`, `Stash::PoolMen`, `PoolPlace`, `Pool`).
 
