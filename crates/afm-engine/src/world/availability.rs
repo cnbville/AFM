@@ -134,7 +134,16 @@ pub fn out(w: &World, i: usize) -> Option<Out> {
                     return Some(Out::new(Bar::Hurt, format!("injured, {} wk", c.out_weeks)));
                 }
                 if c.suspended > 0 {
-                    return Some(Out::new(Bar::Suspended, format!("suspended by the league, {} games", c.suspended)));
+                    // One count holds the league's games and his club's.
+                    let club = folk::leaving::club_games(w, id) >= c.suspended;
+                    let yours = club && folk::Team::run(w).is_some_and(|t| t.roster(w).contains(&i));
+                    let by = match (yours, club) {
+                        (true, _) => "you",
+                        (_, true) => "his club",
+                        _ => "the league",
+                    };
+                    let games = super::news::count(c.suspended, "game");
+                    return Some(Out::new(Bar::Suspended, format!("suspended by {by}, {games} to sit")));
                 }
                 if c.exempt > 0 {
                     return Some(Out::new(Bar::Suspended, "on the commissioner's exempt list"));
@@ -162,7 +171,7 @@ fn sitting(w: &World, id: u32, d: Date) -> Option<Out> {
     }
     if let Some(x) = w.folk.out.iter().filter(|x| x.0 == id && x.1 >= d).max_by_key(|x| x.1) {
         let why = if x.2.is_empty() { "sitting by a team rule".to_string() } else { x.2.clone() };
-        let ends = match folk::arrests::open_ended(w, &why) {
+        let ends = match folk::arrests::open_ended(w, id, &why) {
             // "held out by your staff until you rule on his arrest" says it.
             Some(_) if why == folk::arrests::HELD => String::new(),
             Some(until) => format!(", {until}"),

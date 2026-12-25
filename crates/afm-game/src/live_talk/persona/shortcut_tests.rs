@@ -120,3 +120,33 @@ fn what_hes_after_sharpens_as_he_opens_up() {
     let rank = |s: &str| ["An early read", "A fair read", "A good read"].iter().position(|x| s.starts_with(x)).unwrap();
     assert!(rank(&later[0]) > rank(&first[0]), "{first:?} then {later:?}");
 }
+
+/// Your word that he is back is the reinstatement itself: the ear hears it
+/// as the action, one confirm card says what it comes to, and he plays.
+#[test]
+fn telling_a_suspended_man_hes_back_ends_his_suspension() {
+    use afm_engine::world::folk::{arrests, courts, person, rules, scene};
+    let (mut g, f, him) = game("shortcut-back", true);
+    let f = f.unwrap();
+    let mut a = act("do", "reinstate", "none", "p1");
+    a["words"] = json!("You're back with us today.");
+    // Suspended after his arrest.
+    let w = g.world.as_mut().unwrap();
+    let i = person(w, him).unwrap();
+    courts::amateur(w, i, "a DUI", 1);
+    let s = w.folk.scenes.iter().find(|s| s.a == him as u64 && s.b == arrests::ARREST && !s.done).cloned().unwrap();
+    w.today = s.date;
+    scene::open(w, s.id).unwrap();
+    scene::answer(w, s.id, 520).unwrap();
+    assert!(rules::sitting(w, him, w.today));
+    let id = talk(&mut g, him, "role");
+    let v = line(&mut g, &f, id, ear(vec![a], vec![], false), "You're back with us today.");
+    let c = the_card(&v);
+    let words = c.to_string();
+    assert!(words.contains("back?") && words.contains("can play from today") && words.contains("court day"), "{c}");
+    assert!(rules::sitting(g.world.as_ref().unwrap(), him, s.date), "nothing before the confirm");
+    let r = ok(&mut g, "talk_confirm", c["args"].clone());
+    assert!(narrated(&r, "is reinstated"), "{r}");
+    let w = g.world.as_ref().unwrap();
+    assert!(!rules::sitting(w, him, w.today), "he plays");
+}

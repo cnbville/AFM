@@ -295,7 +295,9 @@ fn rule_break(r: &Reader, m: &Man) -> Option<Point> {
                 .state("again", yes_no(v.prior > 0)),
         );
     }
-    let mine: Vec<_> = w.folk.rules.rulings.iter().filter(|x| x.id == m.id).collect();
+    // Taking him back is no break of his.
+    let mine: Vec<_> =
+        w.folk.rules.rulings.iter().filter(|x| x.id == m.id && x.response != Response::Reinstate).collect();
     let last = mine.last()?;
     Some(
         Point::new(Kind::RuleBreak)

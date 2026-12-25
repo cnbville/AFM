@@ -240,6 +240,7 @@ fn the_real_reason_on_your_own_words_stays_open_and_is_told() {
         kind: crate::world::folk::rules::RuleKind::Curfew,
         response: crate::world::folk::rules::Response::Running,
         star: false,
+        held: 0,
     });
     w.today = w.today.add(2);
     let n = w.folk.promises.len();

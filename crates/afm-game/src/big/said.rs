@@ -1271,8 +1271,8 @@ fn hs_recommend(w: &World, a: &Value, who: afm_engine::world::hs_assistants::Who
     )
 }
 
-/// A man you suspended indefinitely, back before his court day: the games he
-/// has sat against what the charge usually costs. Nothing to ask when he
+/// A man you suspended indefinitely, taken back: the games he has sat against
+/// what he did usually costs. Nothing to ask when he
 /// can't be taken back today (the command says why).
 pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
     let id = id(a)?;
@@ -1282,11 +1282,8 @@ pub fn reinstate(w: &World, a: &Value) -> Option<Said> {
         Some(n) => format!(" He has sat {}.", noun(n as usize, "game", "games")),
         None => String::new(),
     };
-    let back = if r.weighed.is_some() {
-        "His court day still comes to you, and the games he sat count toward that ruling."
-    } else {
-        FINAL
-    };
+    let back =
+        if r.case { "His court day still comes to you, and the games he sat count toward that ruling." } else { FINAL };
     said(
         format!("Reinstate {}?", name(w, Some(id))),
         format!("He's back with the team and can play from today.{sat}"),

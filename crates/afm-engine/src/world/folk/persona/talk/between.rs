@@ -1072,12 +1072,19 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             Response::Dismiss => "the coach dismissed you".into(),
             Response::Council => "the coach let the leadership council decide".into(),
             Response::Indefinite => "the coach suspended you indefinitely".into(),
+            Response::Reinstate if matches!(r.over, Broke::Rule { .. }) => "the coach took you back".into(),
             Response::Reinstate => "the coach took you back before your case was settled".into(),
             Response::Wait => "the coach let you keep playing while your case runs".into(),
         };
         let when = upper_first(&when(w, r.date));
         out.push(match r.over {
-            Broke::Rule(kind) => {
+            // Taken back is no new break of the rule.
+            Broke::Rule { kind, held } if r.response == Response::Reinstate => format!(
+                "{when} {did} from the suspension over {}, after {}",
+                crate::text::lower_first(kind.name()),
+                crate::world::news::count(held as u32, "game")
+            ),
+            Broke::Rule { kind, .. } => {
                 format!("{when} you broke the team rule on {}, and {did}", crate::text::lower_first(kind.name()))
             }
             Broke::Arrest { charge, court: false, .. } => format!("{when} the coach ruled on {charge}: {did}"),
@@ -1088,7 +1095,9 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
     if sits.is_some_and(|x| x.2 == arrests::HELD) {
         out.push("The coach's staff is holding you out of games until the coach rules on your arrest".into());
     } else if let Some(x) = sits.filter(|x| x.2.starts_with(arrests::INDEFINITELY)) {
-        out.push(format!("The coach has you out until he takes you back or your case is settled: {}", x.2));
+        let ends = arrests::open_ended(w, id, &x.2).is_some_and(|e| e.contains("case"));
+        let or = if ends { " or your case is settled" } else { "" };
+        out.push(format!("The coach has you out until he takes you back{or}: {}", x.2));
     } else if let Some((_, through, why)) = sits
         && (why.contains("by you") || why.contains("suspended"))
     {

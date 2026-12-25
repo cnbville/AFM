@@ -13,7 +13,7 @@
 
 use afm_engine::calendar::short_text;
 use afm_engine::world::deadlines::yours;
-use afm_engine::world::folk::reach;
+use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
 use afm_engine::world::front_office::{deals, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
@@ -97,6 +97,10 @@ pub fn player(w: &World, id: u32) -> Vec<Value> {
     let mut out: Vec<Value> = Vec::new();
     if own && p.stage != Stage::Done {
         out.push(main(mv("talk", "Talk to him")));
+    }
+    // Out until you say so: your word that he is back.
+    if own && w.seat_head() && arrests::indefinite(w, id) {
+        out.push(ruled(main(mv("reinstate", "Reinstate him")), arrests::can_return(w, id).map(|_| ())));
     }
     match seat {
         Some(TeamRef::Nfl(_)) => nfl_moves(w, k, own, &mut out),

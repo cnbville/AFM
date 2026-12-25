@@ -311,7 +311,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_room" => Ok(room(w)),
         "people_rules" => Ok(rules(w)),
         "people_rules_set" => rules_set(w, args),
-        // A man you suspended indefinitely, back before his court day.
+        // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
@@ -1097,12 +1097,13 @@ fn player(w: &World, id: u32) -> Reply {
         .filter_map(|(o, words)| folk::person(w, o).map(|j| json!({ "link": folk::player_link(w, j), "words": words })))
         .collect();
     let line = w.folk.lines.iter().find(|x| x.0 == id).map(|x| x.1.words());
-    let out = w
-        .folk
-        .out
-        .iter()
-        .find(|x| x.0 == id && x.1 >= w.today)
-        .map(|x| format!("{} (through {})", x.2, date_text(x.1)));
+    let out =
+        w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today).map(|x| match folk::arrests::open_ended(w, id, &x.2) {
+            // No last day: what ends it, unless the words say so themselves.
+            Some(_) if x.2 == folk::arrests::HELD => x.2.clone(),
+            Some(until) => format!("{}, {until}", x.2),
+            None => format!("{} (through {})", x.2, date_text(x.1)),
+        });
     // Your word to him, each with where it stands (sanity check J5).
     let promises: Vec<Value> = w
         .folk
@@ -1246,7 +1247,7 @@ fn rules(w: &World) -> Value {
         .take(60)
         .map(|r| {
             let (rule, held) = match r.over {
-                Broke::Rule(kind) => (kind.name().to_string(), 0),
+                Broke::Rule { kind, held } => (kind.name().to_string(), held),
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
@@ -1280,7 +1281,7 @@ fn rules(w: &World) -> Value {
             // Your men only: a league's sit goes with a man who left
             // (sanity check J4); one in the portal is still yours, marked.
             folk::person(w, x.0).filter(|&i| folk::leaving::on_books(w, i, team)).map(|i| {
-                let until = folk::arrests::open_ended(w, &x.2);
+                let until = folk::arrests::open_ended(w, x.0, &x.2);
                 // A man held for your ruling: the meeting to rule in.
                 let scene = w.folk.scenes.iter().find(|s| s.a == x.0 as u64 && folk::arrests::is_held(w, s));
                 json!({

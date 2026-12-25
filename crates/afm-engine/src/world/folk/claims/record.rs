@@ -187,17 +187,18 @@ pub fn record(w: &World, i: usize) -> Vec<Entry> {
     let id = p.player.id;
     let rulings = w.folk.rules.answers_on(id);
     for (k, r) in rulings.iter().enumerate() {
-        // The games he had already sat for the case by an arrest's ruling.
-        let (sat, case) = match r.over {
-            Broke::Arrest { held, case, .. } => (held, Some(case)),
-            Broke::Rule(_) => (0, None),
-        };
+        // The games he had already sat by the ruling.
+        let (Broke::Arrest { held: sat, .. } | Broke::Rule { held: sat, .. }) = r.over;
         // An indefinite suspension you ended is the entry you ended it on,
         // with the games it came to.
-        let ended = case.is_some()
-            && rulings[k + 1..].iter().any(|x| {
-                x.response == Response::Reinstate && matches!(x.over, Broke::Arrest { case: c, .. } if Some(c) == case)
-            });
+        let ended = rulings[k + 1..].iter().any(|x| {
+            x.response == Response::Reinstate
+                && match (x.over, r.over) {
+                    (Broke::Arrest { case: a, .. }, Broke::Arrest { case: b, .. }) => a == b,
+                    (Broke::Rule { kind: a, .. }, Broke::Rule { kind: b, .. }) => a == b,
+                    _ => false,
+                }
+        });
         let games = match r.response {
             Response::BenchGame => sat.max(1),
             Response::Suspend(n) => sat.max(n),

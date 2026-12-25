@@ -1314,7 +1314,7 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
 /// What your team rules say comes next for an arrest: your book's conduct
 /// rule as your staff would rule it (`rules::staff_response`).
 pub fn book_says(w: &World, id: u32, level: Level) -> String {
-    let prior = w.folk.rules.rulings.iter().filter(|r| r.id == id).count().min(2) as u8;
+    let prior = rules::breaks(w, id).min(2);
     rules::staff_response(w.folk.rules.strict(RuleKind::Conduct) + prior, level).words(level)
 }
 
