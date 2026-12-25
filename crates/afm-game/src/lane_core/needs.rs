@@ -7,6 +7,7 @@
 use afm_engine::calendar::zone;
 use afm_engine::world::World;
 use afm_engine::world::decisions::{self, Decision, Source};
+use afm_engine::world::folk::Team;
 use serde_json::{Value, json};
 
 use crate::views;
@@ -34,6 +35,14 @@ fn link(w: &World, d: &Decision, v: &mut Value) {
         }
         Source::ClassOver => v["go"] = json!("recruit_board"),
         Source::RosterOver => v["go"] = json!("rostercount"),
+        Source::YourDeal => v["go"] = json!("yourdeal"),
+        Source::JobOffer(team) => {
+            v["go"] = json!("yourdeal");
+            let at = w.career.as_ref().and_then(|c| {
+                c.market.offers.iter().find(|o| Team::from_employer(o.employer).key() == team).map(|o| o.employer)
+            });
+            v["args"] = json!({ "team": at.map(|e| views::employer_brief(w, e)["ref"].clone()) });
+        }
     }
 }
 
@@ -49,6 +58,8 @@ pub fn key(s: Source) -> String {
         Source::ClassPlace(id) => format!("place:{id}"),
         Source::ClassOver => "over".into(),
         Source::RosterOver => "roster".into(),
+        Source::YourDeal => "deal".into(),
+        Source::JobOffer(team) => format!("job:{team}"),
     }
 }
 
@@ -68,6 +79,8 @@ fn source(k: &str) -> Option<Source> {
         "place" => Source::ClassPlace(n()? as u32),
         "over" => Source::ClassOver,
         "roster" => Source::RosterOver,
+        "deal" => Source::YourDeal,
+        "job" => Source::JobOffer(n()? as u64),
         _ => return None,
     })
 }

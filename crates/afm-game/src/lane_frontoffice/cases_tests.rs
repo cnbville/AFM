@@ -87,6 +87,7 @@ fn the_job_says_so_before_you_sign_and_your_mail_after() {
     w.start_career(&you(), Job::College(a), 7);
     let today = w.today;
     w.career.as_mut().unwrap().market.offers.push(Offer {
+        table: None,
         employer: Employer::College(b),
         role: Role::HeadCoach,
         prestige: 0.5,

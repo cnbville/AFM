@@ -1,0 +1,29 @@
+/* Your own contract (yourdeal.js): the table a deal lies on, its lines on
+   the job market's cards and the Contract tab of Your career. The figures'
+   look is the player contract's (contract.css), his words the front
+   office's (fo-nfl.css). */
+.ydeal { container-type: inline-size; font-variant-numeric: tabular-nums; }
+.yd-head { display: flex; align-items: center; gap: 16px; }
+.yd-headcopy { flex: 1; min-width: 0; }
+.yd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 16px; align-items: start; }
+.yd-col { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.ydeal .panel { align-content: start; }
+.ydeal .panel p { margin: 0; font-size: 13.5px; line-height: 1.45; }
+.ydeal td b { font-weight: 650; }
+.ydeal td small, .yd-list dd small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; line-height: 1.35; color: var(--fg3); }
+.ydeal td small.yd-low, .fs-offer .yd-low { color: var(--gold); }
+.ydeal td small.yd-good { color: var(--good); }
+.ydeal tr.yd-on { --st-mark: var(--gold); }
+.yd-sum { width: 124px; border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 10px; padding: 7px 10px; font: inherit; font-size: 13.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+td.num .yd-sum { text-align: right; }
+.yd-sum:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.yd-speaks { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--fg2); }
+.yd-whose { margin-right: 2px; font-size: inherit; color: var(--fg2); }
+.yd-lead { display: grid; gap: 6px; justify-items: start; }
+.yd-end { padding-top: 14px; border-top: 1px solid var(--hair); }
+.yd-list > div { align-items: baseline; }
+.fs-offer .yd-low { font-size: 13px; }
+.ctr .yd-facts-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ctr .yd-facts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 940px) { .yd-grid { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 865px) { .ctr .yd-facts-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

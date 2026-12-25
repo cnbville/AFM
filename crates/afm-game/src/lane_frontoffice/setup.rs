@@ -65,7 +65,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
 // Reading jobs and roles from the page
 // ---------------------------------------------------------------------------
 
-fn employer(w: &World, v: &Value) -> Result<Employer, String> {
+pub(super) fn employer(w: &World, v: &Value) -> Result<Employer, String> {
     let id = v.get("id").and_then(Value::as_u64).ok_or("Missing the team.")? as usize;
     match v.get("kind").and_then(Value::as_str) {
         Some("hs") if id < w.high_schools.len() => Ok(Employer::HighSchool(id)),
@@ -546,6 +546,13 @@ fn cycle_words(w: &World) -> Vec<Value> {
     ]
 }
 
+/// A team's rules cases: a school that wants you tells you what it knows, an
+/// opening only what is public (`infractions::arrive`).
+pub(super) fn cases(w: &World, e: Employer, asked: bool) -> Vec<String> {
+    use afm_engine::world::infractions::arrive;
+    arrive::org_of(e).map_or(Vec::new(), |at| arrive::disclose(w, at, asked))
+}
+
 pub(crate) fn market_view(w: &World) -> Value {
     let Some(c) = &w.career else { return Value::Null };
     let m = &c.market;
@@ -555,12 +562,6 @@ pub(crate) fn market_view(w: &World) -> Value {
     let i = &m.interest;
     // The searches' own test, so the page shows what they'd call you about.
     let fits = |e: Employer, r: Role| market::interest_fits(w, i, e, r);
-    // Its rules cases: a school that wants you tells you what it knows, an
-    // opening only what is public (`infractions::arrive`).
-    let cases = |e: Employer, asked: bool| {
-        use afm_engine::world::infractions::arrive;
-        arrive::org_of(e).map_or(Vec::new(), |at| arrive::disclose(w, at, asked))
-    };
     let prestige = |e: Employer| match e {
         Employer::HighSchool(s) => w.high_schools[s].prestige * 0.35,
         Employer::College(p) => 0.2 + 0.5 * w.programs[p].prestige,
@@ -582,7 +583,7 @@ pub(crate) fn market_view(w: &World) -> Value {
                 json!({
                     "team": employer_json(w, o.employer),
                     "line": line,
-                    "cases": cases(o.employer, false),
+                    "cases": cases(w, o.employer, false),
                     "role": market::role_title(o.role),
                     "role_key": role_key(o.role),
                     "decides": o.decides.map(date_text),
@@ -604,10 +605,10 @@ pub(crate) fn market_view(w: &World) -> Value {
                 "k": k,
                 "team": employer_json(w, o.employer),
                 "line": crate::views::employer_line(w, o.employer),
-                "cases": cases(o.employer, true),
+                "cases": cases(w, o.employer, true),
                 "role": market::role_title(o.role),
-                "pay": o.pay,
-                "years": o.years,
+                // The whole deal on the table, and what lies badly in it.
+                "deal": super::your_deal::brief_json(w, k),
                 "why": o.why,
                 "family": o.family,
                 "made": date_text(o.made),

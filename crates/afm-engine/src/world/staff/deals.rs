@@ -41,8 +41,8 @@
 //! all read that one number.
 //!
 //! The terms a deal gets are the world's usual ones for the job
-//! ([`terms`]). A deal whose terms were agreed at a table (your own staff's
-//! today, your own contract once that is negotiated) is written over them
+//! ([`terms`]). A deal whose terms were agreed at a table (your own staff's,
+//! and your own contract: `front_office::your_deal`) is written over them
 //! with [`write`].
 //!
 //! Sizes are proposed, not confirmed, except where a source is named.
@@ -319,6 +319,13 @@ pub(crate) fn terms(w: &World, c: usize, e: Employer, role: Role, years: i32) ->
 /// followed the whole market).
 const YEARLY_STEP: f64 = 1.035;
 
+/// The raise a deal here carries each 1 July past its first season
+/// ([`step_up`]), for a page that shows the deal: none outside the power
+/// conferences.
+pub fn yearly_step(w: &World, e: Employer) -> Option<f64> {
+    matches!(e, Employer::College(p) if power(w, p)).then_some(YEARLY_STEP - 1.0)
+}
+
 /// Each 1 July, before the books open: every coach at a power conference
 /// school past his first season there gets his deal's yearly step.
 pub(crate) fn step_up(w: &mut World) {
@@ -538,6 +545,20 @@ fn post(w: &mut World, e: Employer, amount: f64) {
             }
         }
         _ => {}
+    }
+}
+
+/// A bonus your own deal pays today, on the coaches' line of the books.
+pub(crate) fn bonus_paid(w: &mut World, e: Employer, amount: f64) {
+    let m = w.today.month();
+    match e {
+        Employer::College(p) => {
+            if let Some(d) = w.finance.college.get_mut(p) {
+                d.now.l[college::COACHES] += amount as f32;
+                d.cash_month(m, -(amount as f32));
+            }
+        }
+        _ => post(w, e, amount),
     }
 }
 
