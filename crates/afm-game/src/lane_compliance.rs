@@ -962,16 +962,6 @@ mod tests {
         let v = ok(&mut g, "compliance", json!({}));
         assert!(v["level"] == "college" && v["suspension"].as_array().unwrap().is_empty(), "{v}");
 
-        // A high school seat and an NFL one, on the same world.
-        for (level, job) in [("hs", json!({ "level": "hs" })), ("nfl", json!({ "level": "nfl" }))] {
-            ok(&mut g, "load", json!({ "path": fresh }));
-            let job = ok(&mut g, "jobs", job)["jobs"][0]["ref"].clone();
-            let start = json!({ "name": "Test Coach", "age": 35, "background": "hs_coach", "job": job, "seed": 5 });
-            ok(&mut g, "start_career", start);
-            ok(&mut g, "holiday", json!({ "days": 3 }));
-            suspended_at(&mut g, level);
-        }
-
         // A compliance meeting opens its case, once you know of one.
         {
             let w = g.wm().unwrap();
@@ -1029,6 +1019,15 @@ mod tests {
         assert!(!x.to_string().contains("notice of allegations"), "{x}");
         let (x, out) = read(Stage::Resolution, Some(case::Path::Arbiter));
         assert!(x["stands"] == "Before the neutral arbiter" && out, "{x}");
+        // A high school seat and an NFL one, on the same world.
+        for (level, job) in [("hs", json!({ "level": "hs" })), ("nfl", json!({ "level": "nfl" }))] {
+            ok(&mut g, "load", json!({ "path": fresh }));
+            let job = ok(&mut g, "jobs", job)["jobs"][0]["ref"].clone();
+            let start = json!({ "name": "Test Coach", "age": 35, "background": "hs_coach", "job": job, "seed": 5 });
+            ok(&mut g, "start_career", start);
+            ok(&mut g, "holiday", json!({ "days": 3 }));
+            suspended_at(&mut g, level);
+        }
         let _ = std::fs::remove_dir_all(dir);
     }
 
