@@ -211,10 +211,7 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
         }
     }
     let committed = pro::payroll(w, t, year);
-    // A carryover is this league year's only (`pro::set_carryover`): a later
-    // year's books don't have it yet.
-    let carry_out = if year > first { club.carryover } else { 0.0 };
-    let room = pro::cap_room(w, t, year) - carry_out;
+    let room = pro::cap_room(w, t, year);
     // Before the draft, the rookies you will sign: each pick's first-year
     // cap hit at its slot, from last season's final order (set once the
     // Super Bowl is played); compensatory picks at the end of their round.
@@ -261,7 +258,7 @@ fn nfl(w: &World, t: usize, args: &Value) -> Reply {
         // what's committed.
         "cap": (room + committed).round(),
         "leagueCap": cap.round(),
-        "carry": if capped && year == first { club.carryover.round() } else { 0.0 },
+        "carry": if capped { pro::carried_into(w, t, year).round() } else { 0.0 },
         "committed": committed.round(),
         "space": room.round(),
         "rookies": rookies.round(),

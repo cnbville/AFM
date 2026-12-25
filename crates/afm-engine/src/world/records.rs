@@ -12,6 +12,7 @@
 use std::collections::HashMap;
 
 use super::data::Division;
+use super::idmap::IdMap;
 use super::{Stage, World};
 use crate::calendar::{Event, Kind, Level as CalLevel, Loudness};
 use crate::game::stats::StatLine;
@@ -922,22 +923,19 @@ pub fn set_footprints(recs: &mut [SeasonRecord]) {
 }
 
 /// The season's records from the in-season book, footprints set.
-pub(crate) fn season_records(w: &World, year: i32, book: &HashMap<u32, BookLine>) -> Vec<SeasonRecord> {
-    let mut ids: Vec<&u32> = book.keys().collect();
-    ids.sort();
+pub(crate) fn season_records(w: &World, year: i32, book: &IdMap<BookLine>) -> Vec<SeasonRecord> {
     // Each division's average opponent strength.
     let mut div_sum = [(0.0, 0.0); super::data::DIVISION_COUNT];
-    for l in ids.iter().map(|id| &book[*id]) {
+    for l in book.values() {
         if l.games > 0 {
             let d = w.programs[l.program].division as usize;
             div_sum[d].0 += l.opp_strength / l.games as f64;
             div_sum[d].1 += 1.0;
         }
     }
-    let mut recs: Vec<SeasonRecord> = ids
-        .into_iter()
-        .filter_map(|&id| {
-            let l = &book[&id];
+    let mut recs: Vec<SeasonRecord> = book
+        .iter()
+        .filter_map(|(id, l)| {
             let pos = l.pos?;
             if l.games == 0 {
                 return None;

@@ -47,6 +47,7 @@ pub mod editor;
 pub mod eligibility;
 pub(crate) mod elsewhere;
 pub mod ethnicity;
+pub(crate) mod extra_year;
 pub mod fame;
 pub mod family_say;
 pub mod fill_in;
@@ -75,6 +76,7 @@ pub(crate) mod hs_staff;
 pub(crate) mod hs_transfer;
 pub mod hs_year;
 pub mod hunt;
+pub(crate) mod idmap;
 pub mod infractions;
 pub(crate) mod juco_road;
 pub mod kept;
@@ -2764,14 +2766,12 @@ impl World {
             .collect();
         // A man who left football has no next checkpoint to close his
         // season's results at, so his ledger goes with him instead of
-        // waiting a year for the sweep (memory diet item 11). The map is
-        // handed its room back after.
+        // waiting a year for the sweep (memory diet item 11).
         for (p, m) in self.people.iter().zip(&map) {
             if m.is_none() {
                 self.results.ledgers.remove(&p.player.id);
             }
         }
-        self.results.ledgers.shrink_to_fit();
         // The stories they are in keep their names, and so do your games.
         storylines::keep_names(self, &map);
         // The portal entrants still shopping past signing day (minor bug 337).

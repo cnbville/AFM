@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 
 use super::coach::TitleKind;
 use super::high_school::HsSeason;
+use super::idmap::IdMap;
 use super::recruiting::film_raw;
 use super::season::{self, TeamResult, key_normal, key_uniform, win_chance};
 use super::{Stage, World};
@@ -140,13 +141,25 @@ impl HsLine {
     }
 }
 
-/// A season's line while it is played.
+/// A season's line while it is played, in the same small numbers his filed
+/// line keeps (`HsLine::s`): every player in the country has one.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct HsAcc {
     school: u32,
     pos: Position,
     games: u8,
-    s: [i32; HS_STAT_COUNT],
+    s: [i16; HS_STAT_COUNT],
+}
+
+impl HsAcc {
+    fn counts(&self) -> [i32; HS_STAT_COUNT] {
+        self.s.map(i32::from)
+    }
+}
+
+/// A count as a high school line keeps it.
+fn small(v: i32) -> i16 {
+    v.clamp(i16::MIN as i32, i16::MAX as i32) as i16
 }
 
 /// How many of his school's games so far a quarterback has been its passer,
@@ -154,7 +167,7 @@ struct HsAcc {
 /// starts).
 pub(crate) fn passing_share(w: &World, h: usize, i: usize) -> f64 {
     let Some(hs) = w.hs_season.as_ref() else { return 0.0 };
-    let line = |j: usize| hs.book.get(&j).filter(|e| e.school == h as u32);
+    let line = |j: usize| hs.book.get(&(j as u32)).filter(|e| e.school == h as u32);
     let att = |j: usize| line(j).map_or(0, |e| e.s[HsStat::Att as usize]) as f64;
     let men = w.high_schools[h].roster.iter().filter(|&&j| w.people[j].player.position == Position::QB);
     let all: f64 = men.map(|&j| att(j)).sum();
@@ -173,19 +186,19 @@ pub(crate) fn running_in(
         .iter()
         .flat_map(|hs| hs.book.iter())
         .filter(move |(_, e)| state.is_none_or(|st| w.high_schools[e.school as usize].state == st))
-        .map(|(&i, e)| (i, e.school as usize, e.pos, e.games, e.s))
+        .map(|(i, e)| (i as usize, e.school as usize, e.pos, e.games, e.counts()))
 }
 
 /// His season so far: his school and counts (the record store's running
 /// totals).
 pub(crate) fn running(w: &World, i: usize) -> Option<(usize, [i32; HS_STAT_COUNT])> {
-    w.hs_season.as_ref()?.book.get(&i).map(|e| (e.school as usize, e.s))
+    w.hs_season.as_ref()?.book.get(&(i as u32)).map(|e| (e.school as usize, e.counts()))
 }
 
 /// His season so far with its position and games, until his state's final
 /// files it (`records::season_so_far`).
 pub(crate) fn running_line(w: &World, i: usize) -> Option<(Position, u8, [i32; HS_STAT_COUNT])> {
-    w.hs_season.as_ref()?.book.get(&i).map(|e| (e.pos, e.games, e.s))
+    w.hs_season.as_ref()?.book.get(&(i as u32)).map(|e| (e.pos, e.games, e.counts()))
 }
 
 pub(crate) fn hs_counts(l: &crate::game::stats::StatLine) -> [i32; HS_STAT_COUNT] {
@@ -285,7 +298,7 @@ pub(crate) fn season_men(w: &World, s: usize) -> Vec<SeasonMan> {
             }
             continue;
         }
-        if let Some(e) = hs.book.get(&i) {
+        if let Some(e) = hs.book.get(&(i as u32)) {
             let half = |k: HsStat| {
                 let v = e.s[k as usize] as f64;
                 if matches!(k, HsStat::Tfl | HsStat::Sacks) { v / 2.0 } else { v }
@@ -372,7 +385,7 @@ pub(crate) struct HsSeasonState {
     #[serde(default)]
     sat_weeks: HashMap<usize, u32>,
     /// The season's lines so far, by person.
-    book: HashMap<usize, HsAcc>,
+    book: IdMap<HsAcc>,
     /// Each school's district this season (U-d), by school id.
     #[serde(default)]
     district: Vec<u32>,
@@ -636,7 +649,7 @@ pub(crate) fn new_season(w: &World) -> HsSeasonState {
         on_engine: hs_on_engine(w, year),
         grade_weeks: HashMap::new(),
         sat_weeks: HashMap::new(),
-        book: HashMap::new(),
+        book: IdMap::new(),
         district,
         played: Vec::new(),
         brackets: Vec::new(),
@@ -2353,11 +2366,15 @@ fn engine_games(w: &mut World, bill: &Bill, day: Date, played: &mut Played) -> V
         for (side, school) in [(0usize, h), (1usize, a)] {
             for &(i, c, on) in &g.lines[side] {
                 let pos = w.people[i].player.position;
-                let e =
-                    hs.book.entry(i).or_insert(HsAcc { school: school as u32, pos, games: 0, s: [0; HS_STAT_COUNT] });
+                let e = hs.book.entry(i as u32).or_insert(HsAcc {
+                    school: school as u32,
+                    pos,
+                    games: 0,
+                    s: [0; HS_STAT_COUNT],
+                });
                 e.games = e.games.saturating_add(on as u8);
                 for (x, y) in e.s.iter_mut().zip(c) {
-                    *x += y;
+                    *x = small(i32::from(*x) + y);
                 }
             }
         }
@@ -2902,15 +2919,14 @@ fn file_lines(w: &mut World, s: usize) {
     let hs = w.hs_season.as_mut().unwrap();
     let mut mine: Vec<(usize, HsAcc)> = Vec::new();
     let schools = &w.high_schools;
-    hs.book.retain(|&i, e| {
+    hs.book.retain(|i, e| {
         if schools[e.school as usize].state == s {
-            mine.push((i, e.clone()));
+            mine.push((i as usize, e.clone()));
             false
         } else {
             true
         }
     });
-    mine.sort_by_key(|x| x.0);
     let mut filed: Vec<(usize, HsLine)> = Vec::with_capacity(mine.len());
     for (i, e) in mine {
         if e.games == 0 {
@@ -2921,7 +2937,7 @@ fn file_lines(w: &mut World, s: usize) {
             school: e.school,
             pos: e.pos,
             games: e.games,
-            s: e.s.map(|v| v.clamp(i16::MIN as i32, i16::MAX as i32) as i16),
+            s: e.s,
             listed: {
                 let (ht, wt) = super::scouting::file::listed(&w.people[i].player);
                 super::scouting::file::pack_listing(ht, wt)

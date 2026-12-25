@@ -107,8 +107,8 @@ pub fn key(level: Level, team: u32) -> u64 {
 fn style_side(t: &teams::Season, p: &str) -> [f32; STYLE.len()] {
     let mut out = [0f32; STYLE.len()];
     let mut add = |k: usize, v: f32| out[k] += v;
-    for (key, c) in t.cells.range(p.to_string()..) {
-        let Some(rest) = key.strip_prefix(p) else { break };
+    for (key, c) in t.cells.under(p) {
+        let rest = &key[p.len()..];
         let plays = c[0];
         let parts: Vec<&str> = rest.split('|').collect();
         match parts.as_slice() {
@@ -241,7 +241,7 @@ mod tests {
         let mut put = |k: &str, n: f32| {
             let mut c = teams::Situ::default();
             c[0] = n;
-            t.cells.insert(k.to_string(), c);
+            t.cells.insert(k, c);
         };
         put("o|kind|run", 60.0);
         put("o|kind|pass", 70.0);

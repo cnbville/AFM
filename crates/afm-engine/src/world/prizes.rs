@@ -603,7 +603,7 @@ struct Man {
 fn seasons(w: &World, cs: &CollegeSeason, d: Division, by_id: &HashMap<u32, usize>) -> Vec<Man> {
     let mut men: Vec<(u32, usize, usize, Season)> = Vec::new();
     if cs.on_engine {
-        for (&id, b) in &cs.book {
+        for (id, b) in cs.book.iter() {
             let (Some(pos), Some(&i)) = (b.pos, by_id.get(&id)) else { continue };
             if w.programs[b.program].division == d && b.games > 0 && b.games * 2 >= cs.results[b.program].games() {
                 men.push((id, i, b.program, Season::of(&b.line, pos, 0.0)));
