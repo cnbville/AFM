@@ -295,12 +295,17 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
     let mut left = value;
     let mut pk = Package::default();
     if lim.back {
-        let share = super::trades::paid_share(w, w.today);
-        let his = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-        // Your own cap is the league's; an AI seller keeps its reserve.
+        // Both caps are read as in any trade, on the rule of 51 with the bonus
+        // each club keeps (`trades::room_after`). Your own cap is the
+        // league's; an AI seller doesn't go into its reserve for the man
+        // coming back.
         let yours = crate::world::front_office::club(w) == Some(seller);
-        let mine = if yours { super::cap_room(w, seller, year) } else { space(w, seller, year) };
-        let room = mine + his.map_or(0.0, |k| super::trades::left_to_pay(k, year, share));
+        let reserve = if yours { 0.0 } else { super::cap_room(w, seller, year) - space(w, seller, year) };
+        let least = reserve.min(super::cap_room(w, seller, year)) - 1.0;
+        let fits = |j: usize| {
+            super::trades::room_after(w, w.today, seller, &[i], &[j]) >= least
+                && super::trades::room_after(w, w.today, buyer, &[j], &[i]) >= -1.0
+        };
         let mut best: Option<(usize, f64, f64)> = None;
         for &j in &w.clubs[buyer].roster {
             if j == i || !movable(w, buyer, j) {
@@ -310,8 +315,7 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
             if pos.is_specialist() || crate::career::need(&w.nfl[seller], pos) < 1.0 {
                 continue;
             }
-            let k = w.people[j].pro.as_ref().unwrap().contract.as_ref().unwrap();
-            if money::capped(year) && super::trades::left_to_pay(k, year, share) > room {
+            if money::capped(year) && !fits(j) {
                 continue;
             }
             let own = super::trades::player_points(w, buyer, j) + sunk_bonus(w, j);
