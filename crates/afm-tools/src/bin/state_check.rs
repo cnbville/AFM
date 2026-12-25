@@ -5,14 +5,15 @@
 //! (`data/real-world/hs_participation.csv`), boys a school, how good its
 //! typical boy is, and its share of the class's best 2.2% and best 0.1% by
 //! hidden potential (tooling only) against real Division I players and
-//! draft picks. Scale 1 takes about half a minute on 4 cores.
+//! draft picks; then each state's school sizes against its real ones
+//! (`world/school_sizes.rs`). Scale 1 takes about half a minute on 4 cores.
 //!
 //! `state_check world <world file>`: the same on a built world, with the
 //! home states of the men on its FBS and FCS rosters against the 2025 ones
 //! (`data/real-world/college_home_states.csv`).
 
 use afm_engine::world::data::{Division, STATES};
-use afm_engine::world::{Person, Stage, World, WorldOptions, geo, state_share};
+use afm_engine::world::{Person, Stage, World, WorldOptions, geo, school_sizes, state_share};
 
 const ROSTERS: &str = include_str!("../../../../data/real-world/college_home_states.csv");
 const N: usize = 51;
@@ -53,6 +54,7 @@ fn report(w: &World, colleges: bool) {
         at[p.hs] += 1;
         by_class.entry(p.class_of).or_default().push((v, p.home_state));
     }
+    let at_school = at.clone();
     let (mut best, mut top) = (vec![0.0; N], vec![0.0; N]);
     for class in by_class.values_mut() {
         class.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -111,6 +113,53 @@ fn report(w: &World, colleges: bool) {
     println!("best 2.2% against real DI players: {:.1} points in the wrong state", off(&best_p, &real_p));
     if colleges {
         println!("DI rosters against real: {:.1} points in the wrong state", off(&roster_p, &real_p));
+    }
+    println!(
+        "students a school (public, not a named top program): world 10th 50th 90th mean, real | boys of ten who play at schools under 254, 254-1,314, 1,315 and more"
+    );
+    let mut order: Vec<&afm_engine::world::data::StateRow> = STATES.iter().collect();
+    order.sort_by_key(|a| std::cmp::Reverse(a.boys));
+    for r in order {
+        let Some(s) = geo::state_index(&r.code) else { continue };
+        let mut n: Vec<u32> = w.states[s]
+            .schools
+            .iter()
+            .map(|&h| &w.high_schools[h])
+            .filter(|h| !h.private && !h.real)
+            .map(|h| h.enrollment)
+            .collect();
+        n.sort_unstable();
+        let (Some(real), false) = (school_sizes::of(&r.code), n.is_empty()) else { continue };
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let world: Vec<f64> = n.iter().map(|&x| f64::from(x)).collect();
+        let steps: Vec<f64> = (0..200).map(|k| f64::from(real.at((f64::from(k) + 0.5) / 200.0))).collect();
+        let share = |lo: u32, hi: u32| {
+            let list: Vec<usize> = w.states[s]
+                .schools
+                .iter()
+                .copied()
+                .filter(|&h| (lo..hi).contains(&w.high_schools[h].enrollment))
+                .collect();
+            let boys: f64 = list.iter().map(|&h| f64::from(at_school[h])).sum();
+            let students: f64 = list.iter().map(|&h| f64::from(w.high_schools[h].enrollment)).sum();
+            if list.is_empty() { "   -".to_string() } else { format!("{:4.1}", 20.0 * boys / students) }
+        };
+        let q = |f: f64| n[((n.len() - 1) as f64 * f) as usize];
+        println!(
+            "{:5} | {:4} {:4} {:4} {:4.0} | {:4} {:4} {:4} {:4.0} | {} {} {}",
+            r.code,
+            q(0.1),
+            q(0.5),
+            q(0.9),
+            mean(&world),
+            real.at(0.1),
+            real.at(0.5),
+            real.at(0.9),
+            mean(&steps),
+            share(0, 254),
+            share(254, 1315),
+            share(1315, u32::MAX),
+        );
     }
     at.sort_unstable();
     let q = |f: f64| at[((at.len() - 1) as f64 * f) as usize];
