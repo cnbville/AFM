@@ -320,8 +320,9 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
             if own < -20.0 || read(own) > 0.6 * value {
                 continue;
             }
+            // Worth a late pick more to the seller than he costs the buyer.
             let vs = super::trades::player_price(w, seller, j);
-            if vs - own < 60.0 {
+            if vs - own.max(0.0) < super::trades::LATE_PICK {
                 continue;
             }
             // The buyer counts him at what the others would pay for him, and

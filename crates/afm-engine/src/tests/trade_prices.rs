@@ -129,6 +129,29 @@ fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
 }
 
 #[test]
+fn a_man_goes_back_when_he_is_worth_a_late_pick_more_to_the_seller() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let lim = bargain::Limits { back: true, ..Default::default() };
+    let all = clubs(&w);
+    let mut back = 0;
+    for (k, &s) in all.iter().enumerate() {
+        let Some(&i) = w.clubs[s].roster.iter().find(|&&i| bargain::movable(&w, s, i)) else { continue };
+        for n in 1..5 {
+            let b = all[(k + 7 * n) % all.len()];
+            let Some(pk) = bargain::build(&w, b, s, i, 300.0, lim) else { continue };
+            for &id in &pk.back {
+                let j = crate::world::front_office::index_of(&w, id).unwrap();
+                let (theirs, his) = (trades::player_price(&w, s, j), trades::player_price(&w, b, j).max(0.0));
+                assert!(theirs - his >= trades::LATE_PICK - 1e-6, "{theirs} to the seller, {his} to the buyer");
+                back += 1;
+            }
+        }
+    }
+    assert!(back > 0, "no man goes back");
+}
+
+#[test]
 fn ordinary_men_in_one_offer_dont_come_to_a_first() {
     // A GM on the flat chart, where a sixth is 116 points and a first 581.
     let mut w = world();
