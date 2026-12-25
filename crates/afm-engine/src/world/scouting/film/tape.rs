@@ -1991,10 +1991,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             v.extend([PlayRecognition, Agility, Acceleration, LowerBody, Balance, HandUse, BlockShedding]);
             v.extend([FinesseRush, PowerRush, Pursuit]);
             if db_or_lb {
-                // A blitzer a back picks up plays off him with his body, and
-                // he still sees the throw and breaks on it as the zone man
-                // he would have been (`ball_cover`).
-                v.extend([Strength, Traffic, FootballIq, ZoneCoverage]);
+                // A blitzer a back picks up plays off him with his body.
+                v.extend([Strength, Traffic, FootballIq]);
             }
             // A man doubled holds his ground (`anchor`), a blitzing back or
             // linebacker as much as a lineman.

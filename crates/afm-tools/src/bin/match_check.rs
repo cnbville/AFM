@@ -3673,6 +3673,11 @@ struct DefReal {
     sacks: ([f64; 9], [(f64, f64); 4]),
     tfl: ([f64; 9], [(f64, f64); 4]),
     tackles: ([f64; 9], [(f64, f64); 4]),
+    /// The NFL's ladders with every man on the field for 17 full games
+    /// (sacks, tackles for loss, tackles; empty at FBS: no snap counts):
+    /// the read-out's starters never miss a game, so these are the ones to
+    /// read them against.
+    full: [Option<String>; 3],
     /// A team's tackles by rank, over a season and within one game.
     season_ranks: String,
     game_ranks: String,
@@ -4037,6 +4042,14 @@ impl DefReal {
             sacks: (ladder("sacks"), over("sacks", [10.0, 12.0, 15.0, 20.0])),
             tfl: (ladder("tfl"), over("tfl", [15.0, 20.0, 25.0, 30.0])),
             tackles: (ladder("tackles"), over("tackles", [100.0, 120.0, 130.0, 150.0])),
+            full: ["sacks", "tfl", "tackles"].map(|k| {
+                let x = &v["ladder_17_full_games"];
+                x[k].is_array().then(|| {
+                    let marks = x["a_year_at_or_over"][k].as_object().into_iter().flatten();
+                    let over = marks.map(|(m, n)| format!("{m}: {:.1}", f(n))).collect::<Vec<_>>().join(", ");
+                    format!("{} | at or over {over}", line(&x[k], 1))
+                })
+            }),
             season_ranks: format!(
                 "{name}: {} | the top 11 {:.3}, 12-22 {:.3}, the rest {:.3} | men with a tackle {:.1}",
                 line(&sr["ranks_1_11"], 3),
@@ -4664,7 +4677,7 @@ fn defenders_read(
         ("tackles for loss", |v| v.tfl, real.tfl.0, real.tfl.1),
         ("tackles", |v| v.tackles(), real.tackles.0, real.tackles.1),
     ];
-    for (name, f, real_ranks, real_over) in stats {
+    for ((name, f, real_ranks, real_over), full_games) in stats.into_iter().zip(&real.full) {
         // The nth best a year, averaged over the years.
         let mut rung = [0.0f64; 9];
         let mut over = [0.0f64; 4];
@@ -4698,6 +4711,9 @@ fn defenders_read(
             line(&rung),
             line(&real_ranks)
         );
+        if let Some(x) = full_games {
+            println!("  real men over 17 full games: {x}");
+        }
         println!(
             "{name}: a year at or over {} | real {} | the best season {best:.1} | a team leader's share {:.3}, the 90th percentile {:.3}, the most {:.3}; his count {:.1}",
             real_over.iter().zip(&over).map(|(r, o)| format!("{:.0}: {o:.1}", r.0)).collect::<Vec<_>>().join(", "),
@@ -7127,6 +7143,9 @@ fn gaps_counts(
     let mut fum = [0.0f64; 3];
     // Penalties by kind: [flagged, accepted].
     let mut pens: BTreeMap<String, [f64; 2]> = BTreeMap::new();
+    // Offensive holding on a dropback and on a designed run: the plays, the
+    // flags and the accepted ones.
+    let mut holds = [[0.0_f64; 3]; 2];
     // Fumbles by kind: [fumbles, lost].
     let mut fcat: BTreeMap<String, [f64; 2]> = BTreeMap::new();
     // Fumbles by nflverse's kinds and precedence (engine gaps items 4-7; the
@@ -7306,6 +7325,17 @@ fn gaps_counts(
             }
             if p.kind == PT::FieldGoal && p.kick_distance >= 50.0 && p.kick_good {
                 kk[13] += 1.0;
+            }
+            let snap = match p.kind {
+                PT::Pass | PT::Sack | PT::Scramble => Some(0),
+                PT::Run => Some(1),
+                _ => None,
+            };
+            if let Some(k) = snap {
+                let held = p.penalties.iter().filter(|f| f.0 == FoulKind::OffensiveHolding);
+                holds[k][0] += 1.0;
+                holds[k][1] += held.clone().count() as f64;
+                holds[k][2] += held.filter(|f| f.4).count() as f64;
             }
             for f in &p.penalties {
                 let e = pens.entry(f.0.name().to_string()).or_default();
@@ -7852,6 +7882,14 @@ fn gaps_counts(
     for (k, e) in pv {
         println!("  {k:<32} {:.3} {:.3}", e[0] / tg, e[1] / tg);
     }
+    // Real: nflverse 2023-24, every offensive holding in the play text, by the
+    // play it was called on (no-plays too).
+    let held = |h: [f64; 3]| [h[1] / h[0].max(1.0), h[2] / h[0].max(1.0)].map(|x| 100.0 * x);
+    let (pass, run) = (held(holds[0]), held(holds[1]));
+    println!(
+        "offensive holding a 100 dropbacks {:.2} flagged, {:.2} accepted; a 100 designed runs {:.2}, {:.2} (real NFL 2023-24 1.50 1.14; 2.18 2.01)",
+        pass[0], pass[1], run[0], run[1]
+    );
     println!(
         "last snap of a half (Q2 any, Q4 down 0-8): {} snaps, TD {:.3}",
         last_n[0],
