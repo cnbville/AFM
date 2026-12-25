@@ -259,6 +259,20 @@
       if (this.panel === "plays" || this.panel === "cuts") this.drawPanel();
     }
 
+    // The weather snap `n` was played in: the field and the 3D sky are drawn
+    // again when it turned since the last snap shown.
+    sky(n) {
+      const v = this.film.ix.venue;
+      if (!v.skies || !v.skies.length) return;
+      v.kick = v.kick || { wind: v.wind, wind_along: v.wind_along, rain: v.rain, snow: v.snow };
+      const now = v.skies.filter((x) => x.from <= n).pop() || v.kick;
+      if (now.rain === v.rain && now.snow === v.snow && now.wind === v.wind) return;
+      Object.assign(v, { wind: now.wind, wind_along: now.wind_along, rain: now.rain, snow: now.snow });
+      this.film.fieldCanvas3d = this.film.fieldCanvas3dNext = null;
+      this.film.fieldCanvas = V.paintField(this.film);
+      if (this.view) this.view.rebuild = true;
+    }
+
     // ---------- moving between snaps
     async goTo(i, o = {}) {
       if (!this.list.length) return;
@@ -280,6 +294,7 @@
       clearTimeout(slow);
       wait.hidden = true;
       if (tok !== this.loadTok || this.dead) return;
+      this.sky(n);
       this.clip = c;
       this.st = null;
       this.t = o.t != null ? Math.max(c.t0, Math.min(c.t1, o.t)) : c.t0;

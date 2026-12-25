@@ -89,7 +89,7 @@ fn player_id(w: &World, keys: &EarKeys, tag: Option<&str>) -> Option<(u32, usize
 }
 
 fn first(name: &str) -> String {
-    folk::plain(name).split_whitespace().last().unwrap_or("him").to_string()
+    afm_engine::world::names::surname_of(&folk::plain(name)).to_string()
 }
 
 /// The skill a project's words name, among his position's.

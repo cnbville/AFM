@@ -302,10 +302,15 @@ pub(crate) fn week(w: &mut World, roster: &[usize], minutes: &HashMap<usize, (f6
             let Some((before, after)) = crate::craft::work_week(&mut w.people[i].player, c, &t) else { continue };
             if after > before {
                 // He feels it (topic 8.4).
-                let what = c.name().to_lowercase();
-                let line = match after {
-                    Stage::Games => format!("says the work on {what} is holding up in games"),
-                    _ => format!("is showing the work on {what} in practice"),
+                let what = c.name();
+                // A flaw fades, a tool arrives. Told by his coach, so it
+                // reads in spring as it does in November.
+                let flaw = c.info().kind == crate::craft::Kind::Flaw;
+                let line = match (after, flaw) {
+                    (Stage::Games, true) => format!("has fixed a flaw for good: \"{what}\""),
+                    (Stage::Games, false) => format!("has a new tool ready for games: \"{what}\""),
+                    (_, true) => format!("is working a flaw out of his game: \"{what}\" shows up less in practice"),
+                    (_, false) => format!("is showing a new tool in practice: \"{what}\""),
                 };
                 notes.push((id, line));
                 if after == Stage::Games {

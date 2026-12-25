@@ -1,6 +1,6 @@
 # Tendencies: how it works today
 
-Checked against main at 2a6e50c with update 3 lanes 1 (the age-14 centres) and 3 on 2026-10-28. The Scramble habit in the spy (minor bug 289) checked over main 460d534 on 2026-11-07. The age-14 centres re-measured over main 349eefb on 2026-11-19. The scouted read's film count (minor bug 382) checked over main 2ecb250 on 2026-11-13. Coach fire's habits and the flinch (`docs/design/coach-fire.md`) checked over main b9fa58d on 2026-11-17, before it merged.
+Checked against main at 2a6e50c with update 3 lanes 1 (the age-14 centres) and 3 on 2026-10-28. The Scramble habit in the spy (minor bug 289) checked over main 460d534 on 2026-11-07. The age-14 centres re-measured over main 349eefb on 2026-11-19. The scouted read's film count (minor bug 382) checked over main 2ecb250 on 2026-11-13. Coach fire's habits and the flinch (`docs/design/coach-fire.md`) checked over main b9fa58d on 2026-11-17, before it merged. The triple option's Scramble target (option offense lane OP2) added over main b5f4bacb on 2026-12-25, before it merged.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
 
@@ -99,7 +99,7 @@ For each tendency with an ideal: `gap = ideal - centre - v`; `beyond = max(|gap|
   - Patience and Upfield: no style pull.
 - Mould factor `2^((mould - 10.5) / 9.5)`: 0.5 at 1, 1.0 at 10.5, 2.0 at 20. It scales the pull only, not the harm fix.
 - Blend: unit style = head coach + (coordinator - head coach) / 3 per setting (`Style::blend`). Development uses the blend (college `world/season.rs`, `develop`; NFL `world/pro/mod.rs`, `camp`); high school uses the head coach alone. In games `GameStaff.style` is the head coach's alone (`world/season.rs`, `world/hs_year.rs`, `world/pro/games.rs`).
-- Scheme targets (`scheme_target`): Hold: West Coast 7.5, Air Raid 9.0, Wide Zone and Power Gap 13.0. Gunslinger: West Coast 8.5, Wide Zone and Power Gap 12.0. Scramble: Spread Option 13.5. Upfield and Downhill: 4-3 front 12.5, 3-4 front 8.5. Wing-T and the rest: none.
+- Scheme targets (`scheme_target`): Hold: West Coast 7.5, Air Raid 9.0, Wide Zone and Power Gap 13.0. Gunslinger: West Coast 8.5, Wide Zone and Power Gap 12.0. Scramble: Spread Option and the triple option 13.5. Upfield and Downhill: 4-3 front 12.5, 3-4 front 8.5. Wing-T and the rest: none.
 - AI coach style (`world/coach.rs`, `Coach::style`): risk = ambition; freedom = clamp(21 - discipline + freedom_norm + 1.5 n, 1, 20); physical = clamp(10.5 + 0.4 (temper - 10) + 2.5 n); ball hunting = clamp(10.5 + 3 n); mould = clamp(10.5 - 0.25 (relationships - 10) + 2.5 n); n are keyed normals per coach. `freedom_norm` = the average discipline of head coaches at his level minus 10.5, recomputed at each development step (`world/coach.rs`, `set_freedom_norms`).
 
 ## Instructions and obedience

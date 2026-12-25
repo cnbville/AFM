@@ -137,7 +137,7 @@ pub struct Visit {
 }
 
 fn last_name(full: &str) -> &str {
-    full.rsplit(' ').next().unwrap_or(full)
+    crate::world::names::surname_of(full)
 }
 
 /// The college program a coach works for now.

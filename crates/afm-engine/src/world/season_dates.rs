@@ -150,8 +150,10 @@ pub(super) struct Side {
     pub habits: &'static Habits,
 }
 
-/// How many times each game is tried in another week.
-const TRIES: usize = 40;
+/// How many times each game is tried in another week. At 40 the dates hadn't
+/// always settled: twelve dealings of the 2027 season left nine schools
+/// opening a week late, three of them in one dealing; at 120 three.
+const TRIES: usize = 120;
 /// The share of the tries while the dates still settle, and how loose
 /// they are at the start (1: the odds as they are).
 const SETTLING: f32 = 0.4;

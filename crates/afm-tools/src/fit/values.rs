@@ -29,13 +29,20 @@
 //! then writes `<out>/fit_values.csv` (the table) and `<out>/raw.csv`
 //! (every system's own slope and its noise, before pooling). Copy the
 //! table to `crates/afm-engine/data/fit_values.csv`.
+//!
+//! `fit_check option <fbs> [games] [seed] [out]` (option offense OP2)
+//! prices the triple option alone, by the same paired games with only the
+//! offense's men moved, and writes its rows (`<out>/option_values.csv`) to
+//! put at the end of the table. The five common offenses keep their
+//! weights: the option was measured after them, and a kind's shared weight
+//! stays theirs.
 
 use std::path::Path;
 use std::time::Instant;
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::guide::Guidelines;
-use afm_engine::game::roster::{Caller, GameTeam};
+use afm_engine::game::roster::{Caller, GameTeam, OffScheme};
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
 use afm_engine::world::systems::{FRONTS, OFFENSES, SHELLS};
@@ -287,33 +294,49 @@ pub fn moved_team(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize, s
     let mut r = Draw(game_seed(seed, g) ^ 0x5F11_7A1E_0000_0000);
     let mut dev = Vec::new();
     for offense in [true, false] {
-        for &rname in MOVED.iter().filter(|r| offense_role(r) == offense) {
-            let k = b.at[role(rname)];
-            let feats = watched(rname);
-            let before = t.players[k].clone();
-            let knobs: Vec<Knob> = feats
-                .iter()
-                .map(|&f| {
-                    if f == WEIGHT {
-                        Knob::Set(Part::Weight, before.weight * (1.0 + sign * WEIGHT_SPREAD * (2.0 * r.u() - 1.0)))
-                    } else {
-                        Knob::Rating(Attr::ALL[f as usize], sign * SPREAD * (2.0 * r.u() - 1.0))
-                    }
-                })
-                .collect();
-            change_one(&mut t.players[k], &base[0].people[k], &knobs, level);
-            let gp = &t.players[k];
-            for &f in &feats {
-                dev.push(if f == WEIGHT {
-                    gp.weight - before.weight
-                } else {
-                    let a = Attr::ALL[f as usize];
-                    gp.attrs.get(a) - before.attrs.get(a)
-                });
-            }
-        }
+        move_men(&mut t, base, b, level, &mut r, sign, offense, &mut dev);
     }
     (t, dev)
+}
+
+/// Moves every watched man on one side of team 0, and puts each pair's
+/// change on `dev`.
+#[allow(clippy::too_many_arguments)]
+fn move_men(
+    t: &mut GameTeam,
+    base: &[Squad],
+    b: &Base,
+    level: Level,
+    r: &mut Draw,
+    sign: f64,
+    offense: bool,
+    dev: &mut Vec<f64>,
+) {
+    for &rname in MOVED.iter().filter(|r| offense_role(r) == offense) {
+        let k = b.at[role(rname)];
+        let feats = watched(rname);
+        let before = t.players[k].clone();
+        let knobs: Vec<Knob> = feats
+            .iter()
+            .map(|&f| {
+                if f == WEIGHT {
+                    Knob::Set(Part::Weight, before.weight * (1.0 + sign * WEIGHT_SPREAD * (2.0 * r.u() - 1.0)))
+                } else {
+                    Knob::Rating(Attr::ALL[f as usize], sign * SPREAD * (2.0 * r.u() - 1.0))
+                }
+            })
+            .collect();
+        change_one(&mut t.players[k], &base[0].people[k], &knobs, level);
+        let gp = &t.players[k];
+        for &f in &feats {
+            dev.push(if f == WEIGHT {
+                gp.weight - before.weight
+            } else {
+                let a = Attr::ALL[f as usize];
+                gp.attrs.get(a) - before.attrs.get(a)
+            });
+        }
+    }
 }
 
 /// One game's row: team 0's points for and against, the opponent and
@@ -324,10 +347,15 @@ fn play(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize) -> Vec<f32>
     let k = g / 2;
     let sign = if g.is_multiple_of(2) { 1.0 } else { -1.0 };
     let (t0, dev) = moved_team(base, b, level, seed, k, sign);
+    row_of(base, &t0, &dev, level, seed, k)
+}
+
+/// Team 0's game `k` against the league, as a row: `play`'s.
+fn row_of(base: &[Squad], t0: &GameTeam, dev: &[f64], level: Level, seed: u32, k: usize) -> Vec<f32> {
     let n = base.len();
     let opp = 1 + (k / 2) % (n - 1);
     let home = k.is_multiple_of(2);
-    let (h, a) = if home { (&t0, &base[opp].team) } else { (&base[opp].team, &t0) };
+    let (h, a) = if home { (t0, &base[opp].team) } else { (&base[opp].team, t0) };
     let venue =
         Venue { cond: Conditions { crowd: 0.65, ..Conditions::default() }, wear: [0.0, 0.012], ..Venue::default() };
     let res = quick_game_in(h, a, level, game_seed(seed, k), Default::default(), venue);
@@ -340,6 +368,85 @@ fn play(base: &[Squad], b: &Base, level: Level, seed: u32, g: usize) -> Vec<f32>
 
 /// The leading columns of a row before the pairs.
 const HEAD: usize = 4;
+
+/// The world's table as it stands, for the common offenses' shared weights.
+const TABLE: &str = include_str!("../../../afm-engine/data/fit_values.csv");
+
+/// What the five common offenses pay a man's feature on average, by the
+/// world's table.
+fn common_weight(role: &str, feature: &str) -> f64 {
+    let own = format!("{:?}", OffScheme::Option);
+    let of = TABLE.lines().skip(1).filter_map(|l| {
+        let f: Vec<&str> = l.split(',').map(str::trim).collect();
+        (f.len() == 4 && f[1] == role && f[2] == feature && f[0] != own).then(|| f[3].parse::<f64>().ok()).flatten()
+    });
+    let v: Vec<f64> = of.collect();
+    if v.is_empty() { 0.0 } else { v.iter().sum::<f64>() / v.len() as f64 }
+}
+
+/// The triple option's rows (option offense OP2): team 0 runs it on every
+/// game with only its offense's men moved, in pairs as `play`'s, and each
+/// rating's slope is the option's own unless it stands within its noise (5%)
+/// of what the common offenses pay on average, then theirs; past it, pulled
+/// toward theirs by its noise (as `pool` does with a system of the five).
+pub fn run_option(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {
+    if games < 2 || !games.is_multiple_of(2) {
+        return Err(format!("games come in pairs: an even count, not {games}"));
+    }
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let pp = pairs(true);
+    let (base, _) = league(level, seed);
+    let b = base_team(&base[0], level);
+    let t0 = Instant::now();
+    let done = std::sync::atomic::AtomicUsize::new(0);
+    let rows: Vec<Vec<f32>> = (0..games)
+        .into_par_iter()
+        .map(|g| {
+            let (k, sign) = (g / 2, if g.is_multiple_of(2) { 1.0 } else { -1.0 });
+            let mut t = b.team.clone();
+            t.staff.off_scheme = OffScheme::Option;
+            t.staff.guide = Guidelines::default();
+            t.staff.offense = Caller::average();
+            t.staff.defense = Caller::average();
+            let mut r = Draw(game_seed(seed, k) ^ 0x5F11_7A1E_0000_0001);
+            let mut dev = Vec::new();
+            move_men(&mut t, &base, &b, level, &mut r, sign, true, &mut dev);
+            let row = row_of(&base, &t, &dev, level, seed, k);
+            let d = done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            if d.is_multiple_of(5_000) {
+                let el = t0.elapsed().as_secs_f64();
+                eprintln!("{d} games [{:.0} s, eta {:.0} min]", el, el / d as f64 * (games - d) as f64 / 60.0);
+            }
+            row
+        })
+        .collect();
+    let half = |k: usize, c: usize| (rows[2 * k][c] as f64 - rows[2 * k + 1][c] as f64) / 2.0;
+    let n = games / 2;
+    let y: Vec<f64> = (0..n).map(|k| half(k, 0)).collect();
+    let x: Vec<Vec<f64>> = (0..n).map(|k| (HEAD..HEAD + pp.len()).map(|c| half(k, c)).collect()).collect();
+    let (slope, se) = within_fit(&x, &y, &vec![0; n]);
+    let points = rows.iter().map(|r| r[0] as f64).sum::<f64>() / games as f64;
+    let against = rows.iter().map(|r| r[1] as f64).sum::<f64>() / games as f64;
+    eprintln!("the option: {n} pairs of games, {points:.2} points a game, {against:.2} against");
+    let name = format!("{:?}", OffScheme::Option);
+    let mut table = Vec::new();
+    let mut raw = vec!["system,role,feature,slope,se,common,weight".to_string()];
+    for (j, &(r, f)) in pp.iter().enumerate() {
+        let feature = feature_name(f);
+        let common = common_weight(r, &feature);
+        let (d, v) = (slope[j] - common, se[j] * se[j]);
+        let w = if d * d <= chi2_95(1.0) * v { common } else { common + d * (1.0 - v / (d * d)) };
+        // A rating neither they nor the option pay past its noise reads
+        // nothing, as in `pool`.
+        let w = if common == 0.0 && slope[j].abs() < KEEP * se[j] { 0.0 } else { w };
+        table.push(format!("{name},{r},{feature},{w:.6}"));
+        raw.push(format!("{name},{r},{feature},{:.6},{:.6},{common:.6},{w:.6}", slope[j], se[j]));
+    }
+    std::fs::write(out.join("option_values.csv"), table.join("\n") + "\n").map_err(|e| e.to_string())?;
+    std::fs::write(out.join("option_raw.csv"), raw.join("\n") + "\n").map_err(|e| e.to_string())?;
+    eprintln!("wrote {} [{:.0} s]", out.join("option_values.csv").display(), t0.elapsed().as_secs_f64());
+    Ok(())
+}
 
 /// Plays the games into `out/rows.f32` (kept if there) and fits the table.
 pub fn run(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {

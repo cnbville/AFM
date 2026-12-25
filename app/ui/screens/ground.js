@@ -5,7 +5,10 @@
  *                  area, fog where your ground hasn't opened it, your signees,
  *                  the areas' legends and rivals' pipelines, what people kept
  *                  of you lately, and the area you pick: who leads it, you,
- *                  its people by name.
+ *                  its people by name. Beside the map, "Your day" (GR12-GR15):
+ *                  who warmed or cooled overnight and why, the calls you
+ *                  missed, your men's road, what is still to come; "Areas":
+ *                  the area you pick and the state's list.
  *   groundschool   a school as a place: its colors, people, where its kids
  *                  went, its seasons and the kids you have signed from it.
  *
@@ -52,7 +55,7 @@ const gdIni = (name, size = 28) => `<span class="grd-ini" style="--s:${size}px">
 const gdLayers = () => keep("gdlayers", { owners: true, pins: true, pipes: true });
 
 screens.ground = async (args) => {
-  const x = await api("ground_map", { state: args && args.state, area: args && args.area });
+  const [x, day] = await Promise.all([api("ground_map", { state: args && args.state, area: args && args.area }), api("ground_day", {})]);
   const art = await gdArt(x.state.code);
   title("The map", x.state.name);
   const L = gdLayers();
@@ -129,14 +132,62 @@ screens.ground = async (args) => {
 
   // ---- the side ----
   const lately = x.lately.length ? x.lately.map((m) => `<div class="grd-row" ${m.school != null ? `data-go="groundschool" data-id="${m.school}"` : ""}>${gdIni(m.name, 30)}<div><b class="${m.good ? "" : "amber"}">${esc(m.name)}</b><small>${esc(m.role)}: “${esc(m.words)}”</small></div></div>`).join("") : stEmpty("", `Quiet since ${esc(x.since)}. Nobody on your ground has said anything new.`);
-  const head = `<section class="grd-pb"><h2>Lately <small>${x.lately.length ? `${x.lately.length} since ${esc(x.since)}` : "what people kept of you"}</small></h2><div class="grd-rows">${lately}</div></section>`;
+  const heard = `<section class="grd-pb"><h2>Lately <small>${x.lately.length ? `${x.lately.length} since ${esc(x.since)}` : "what people kept of you"}</small></h2><div class="grd-rows">${lately}</div></section>`;
   const picked = x.detail ? gdDetail(x, x.detail, areas[x.picked]) : "";
   const list = `<section class="grd-pb grd-list"><h2>${esc(x.state.name)} <small>${x.areas.length} area${x.areas.length === 1 ? "" : "s"}</small></h2><div class="grd-rows tight">${[...x.areas].sort((a, b) => b.you.level.points - a.you.level.points).map((a) => `<div class="grd-row${a.code === sel ? " pick" : ""}" data-act="gdarea" data-area="${esc(a.code)}"><span class="grd-sw" style="background:${a.leader ? gdTone(a.leader.colors[0], 0.9) : "transparent"}"></span><div><b>${esc(a.name)}</b><small>${a.leader ? `${a.leader.yours ? "Yours" : esc(a.leader.name)}${a.leader.contested ? ", contested" : ""}` : "Nobody leads it"}</small></div>${gdLv(a.you.level, a.you.level.n ? "you" : "")}</div>`).join("")}</div></section>`;
 
+  // Your day first; an area you click, or another state, opens its own side.
+  const side = args && args.side ? args.side : args && (args.area || args.state) ? "areas" : "day";
+  const tabs = stTabs('aria-label="Beside the map"', [["day", "Your day"], ["areas", "Areas"]], side, { act: "gdside" });
+
   const states = stMenu('class="grd-state" aria-label="State"', x.states.map((s) => [s.code, s.name]), x.state.code);
   const topbar = `<div class="grd-top"><div><h1>${esc(x.today)}</h1><small>${esc(x.period.name)}: ${esc(x.period.note)}</small></div><div class="grd-sp"></div>${x.state.yours ? "" : `<button class="st-btn small glass" data-act="gdhome">Back to your state</button>`}<label class="grd-pick"><span class="st-label">Looking at</span>${states}</label></div>`;
-  return `<div class="pad sl grd">${topbar}<div class="grd-body"><div class="grd-left">${art ? map : stEmpty("", `No map is drawn for ${esc(x.state.name)} yet.`)}</div><aside class="grd-side">${head}${picked}${list}</aside></div></div>`;
+  return `<div class="pad sl grd">${topbar}<div class="grd-body"><div class="grd-left">${art ? map : stEmpty("", `No map is drawn for ${esc(x.state.name)} yet.`)}</div><aside class="grd-side">${tabs}${side === "day" ? `${gdDay(day)}${heard}` : `${picked}${list}`}</aside></div></div>`;
 };
+
+// A list that runs long shows its first rows and a button for the rest.
+function gdMore(key, rows, n) {
+  if (rows.length <= n || keep("gdmore", {})[key]) return rows.join("");
+  return `${rows.slice(0, n).join("")}<button type="button" class="st-btn small glass" data-act="gdmore" data-k="${key}">Show all ${rows.length}</button>`;
+}
+// A person's name as the door to his page, from a "coach:12" key.
+const gdName = (who, name, cls = "") => {
+  const [kind, id] = who.split(":");
+  return `<a class="${cls}" data-go="groundperson" data-kind="${esc(kind)}" data-id="${esc(id)}">${esc(name)}</a>`;
+};
+
+// Your day on Ground (GR12-GR15): the morning's news, then the day as it
+// goes. Gold for the one coach on the line, amber for who slipped and whom
+// you missed.
+function gdDay(d) {
+  if (!d) return "";
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const row = (left, name, small, right = "") => `<div class="grd-row still">${left}<div>${name}<small>${small}</small></div>${right}</div>`;
+  const time = (t) => `<span class="grd-t tn">${esc(t)}</span>`;
+
+  const on = d.waiting.filter((c) => c.on).map((c) => row(gdIni(c.name, 30), `<b>${gdName(c.who, c.name)}</b>`, `${esc(c.where)}. ${callMissed(c)}`, `<button class="st-btn small primary" data-act="takecall" data-id="${c.id}">Take the call</button>`));
+  const line = on.length ? `<section class="grd-pb gold"><h2>On the line now</h2><div class="grd-rows">${on.join("")}</div></section>` : "";
+
+  const LV = { Stranger: 0, Known: 1, Trusted: 2, Home: 3 };
+  const moved = d.moved.map((m) => row(gdIni(m.name, 30), `<b>${gdName(m.who, m.name, m.up ? "" : "amber")}</b>`, `${esc(m.where)}. ${m.up ? "Up" : "Slipped"} from ${esc(m.from)}${m.why ? `: ${esc(m.why)}` : ""}.`, gdLv({ name: m.to, n: LV[m.to] }, LV[m.to] ? "you" : "")));
+  const missed = d.missed.map((c) => row(gdIni(c.name, 30), `<b>${gdName(c.who, c.name, "amber")}</b>`, `${esc(c.where)}. He called back at ${esc(c.time)} yesterday and you missed him. He won't call again.`, d.off ? "" : `<button class="st-btn small glass" data-act="gwcall" data-who="${esc(c.who)}">Call him</button>`));
+  const ups = d.moved.filter((m) => m.up).length, downs = d.moved.length - ups;
+  const sum = [ups ? `${ups} up` : "", downs ? `${downs} slipped` : "", missed.length ? `${n(missed.length, "call", "calls")} missed` : ""].filter(Boolean).join(", ");
+  const night = `<section class="grd-pb"><h2>Overnight <small>${sum || "since yesterday morning"}</small></h2>${moved.length || missed.length ? `<div class="grd-rows">${missed.join("")}${gdMore("moved", moved, 8)}</div>` : stEmpty("", "Nobody on your ground moved a level, and you missed no calls.")}</section>`;
+
+  // The road is today's once your men have made their schools, else yesterday's.
+  const now = d.road_today.length > 0;
+  const road = (now ? d.road_today : d.road).map((r) => {
+    const call = d.night_calls.find((c) => c.man === r.man && c.today === now && c.come);
+    return row(gdIni(r.name, 30), `<b>${esc(r.name)} in ${esc(r.area.name)}</b>`, `${n(r.schools, "school", "schools")}, ${n(r.kids, "recruit", "recruits")} seen.${call ? ` “${esc(call.said)}”` : ""}`);
+  });
+  const roads = road.length ? `<section class="grd-pb"><h2>On the road <small>${now ? "today" : `yesterday, ${esc(d.yesterday)}`}</small></h2><div class="grd-rows">${gdMore("road", road, 6)}</div></section>` : "";
+
+  const done = d.today.map((t) => row(time(t.time), "", t.who ? gdName(t.who, t.text) : esc(t.text)));
+  const next = d.in_flight.map((f) => row("", `<b>${esc(f.what)}</b>`, esc(f.lands.charAt(0).toUpperCase() + f.lands.slice(1))));
+  const today = `<section class="grd-pb"><h2>Today <small>${esc(d.clock)}</small></h2>${d.off ? '<p class="grd-note">You are off this week. Your coordinator holds the phones.</p>' : ""}${done.length ? `<div class="grd-rows">${gdMore("today", done, 8)}</div>` : ""}<div class="grd-lab2">Still to come</div>${next.length ? `<div class="grd-rows">${gdMore("next", next, 6)}</div>` : stEmpty("", "You are waiting on nothing. A coach you call, a man on the road or tape you asked for shows here.", "", { screen: "groundweek", label: "Plan the week" })}</section>`;
+  return line + night + today + roads;
+}
 
 function gdDetail(x, d, a) {
   const lead = d.lead
@@ -185,9 +236,14 @@ const teamLinkById = (w) => `<a data-go="team" data-kind="college" data-id="${w.
 // Layers, areas and the state picker.
 Object.assign(CORE_MORE, {
   gdarea: (el) => {
-    S.route.args = { ...S.route.args, area: el.dataset.area };
+    S.route.args = { ...S.route.args, area: el.dataset.area, side: "areas" };
     refresh(el);
   },
+  gdside: (el) => {
+    S.route.args = { ...S.route.args, side: el.dataset.v };
+    refresh(el);
+  },
+  gdmore: (el) => { keep("gdmore", {})[el.dataset.k] = true; refresh(el); },
   gdlayer: (el) => {
     const L = gdLayers();
     L[el.dataset.k] = !L[el.dataset.k];
@@ -198,7 +254,7 @@ Object.assign(CORE_MORE, {
 document.addEventListener("change", (ev) => {
   const el = ev.target.closest && ev.target.closest(".grd-state");
   if (!el) return;
-  S.route.args = { state: el.value };
+  S.route.args = { state: el.value, side: "areas" };
   refresh(el);
 });
 document.addEventListener("keydown", (ev) => {

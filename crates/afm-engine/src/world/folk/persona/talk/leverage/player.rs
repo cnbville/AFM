@@ -599,7 +599,8 @@ fn your_way_out(w: &World, i: usize, team: Team, road: Road, starter: bool, shee
             team.roster(w).into_iter().filter(|&j| j != i && w.people[j].player.position == pos).collect();
         others.sort_by(|&a, &b| ov(b).total_cmp(&ov(a)).then(a.cmp(&b)));
         // The men who start beside him at his spot aren't behind him.
-        let next = others.get(crate::game::roster::starters(pos).saturating_sub(1)).copied();
+        let starters = crate::world::folk::parts::catalogue::places(w, team, pos).starters;
+        let next = others.get(starters.saturating_sub(1)).copied();
         match next {
             Some(j) if ov(j) >= ov(i) - PUSHED_WITHIN => push(
                 f,

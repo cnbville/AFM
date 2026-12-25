@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::combines::{self, Mark, Stop};
+use super::scouting::camp::June;
 use super::season::{key_normal, key_uniform};
 use super::{Person, Stage, World};
 use crate::attributes::Attr;
@@ -580,18 +581,12 @@ pub(crate) fn june_camps(p: &Person, year: i32) -> Option<f64> {
 }
 
 /// The colleges' June camps (S6d): every June day some kids go to a camp,
-/// at a school that offered them or one in their state; a school far away
-/// takes a family that can afford the trip. Your own camps are your staff's
-/// (`scouting::dept`), so they are left out here.
+/// the school picked by its name, how near it is, what the trip costs his
+/// family and who has offered him (national recruiting NR15, `June`). Your
+/// own camps are your staff's (`scouting::dept`), so they are left out here.
 fn camps(w: &mut World, d: Date) {
     let key = camp_key(w, d);
-    let yours = camp_yours(w);
-    let mut in_state: Vec<Vec<usize>> = vec![Vec::new(); w.states.len()];
-    for (j, g) in w.programs.iter().enumerate() {
-        if camp_host_ok(g) && Some(j) != yours {
-            in_state[g.state].push(j);
-        }
-    }
+    let june = June::read(w, camp_yours(w));
     // Each kid's choice is keyed by the day and his id: found on all cores,
     // kept in person order (world speed lane).
     use rayon::prelude::*;
@@ -600,11 +595,13 @@ fn camps(w: &mut World, d: Date) {
         .par_iter()
         .enumerate()
         .with_min_len(4096)
-        .filter_map(|(i, p)| camp_host(w, p, d, yours, &in_state[p.home_state]).map(|h| (i, h)))
+        .filter_map(|(i, p)| camp_host(w, p, d, &june).map(|h| (i, h)))
         .collect();
     for (i, host) in goes {
         test(w, i, At::Camp(host as u16), d, key ^ 4, &[]);
     }
+    // The satellite camps AI staffs work today (national recruiting NR15).
+    super::ground::channels::satellites_day(w, d);
 }
 
 fn camp_key(w: &World, d: Date) -> u64 {
@@ -625,34 +622,15 @@ pub(crate) fn camp_host_ok(g: &super::Program) -> bool {
 }
 
 /// The camp a kid goes to on a June day, if any: `camps`' own rule, given
-/// the camp programs in his home state (yours left out).
-pub(crate) fn camp_host(w: &World, p: &Person, d: Date, yours: Option<usize>, in_state: &[usize]) -> Option<usize> {
+/// the schools that hold them (`June`, yours left out).
+pub(crate) fn camp_host(w: &World, p: &Person, d: Date, june: &June) -> Option<usize> {
     let key = camp_key(w, d);
     let age = camp_age(p, d.year())?;
     let id = p.player.id as u64;
     if key_uniform(key, id) >= camps_wanted(p, age) / 30.0 {
         return None;
     }
-    let offers: Vec<usize> = p
-        .cal
-        .offers
-        .iter()
-        .copied()
-        .chain(p.cal.early_offers.iter().map(|o| o.0))
-        .filter(|&j| Some(j) != yours)
-        .collect();
-    let host = if !offers.is_empty() && key_uniform(key ^ 1, id) < 0.6 {
-        offers[(key_uniform(key ^ 2, id) * offers.len() as f64) as usize % offers.len()]
-    } else {
-        if in_state.is_empty() {
-            return None;
-        }
-        in_state[(key_uniform(key ^ 3, id) * in_state.len() as f64) as usize % in_state.len()]
-    };
-    if super::geo::miles(w.programs[host].state, p.home_state) > 400.0 && p.bg.money < 0.5 {
-        return None;
-    }
-    Some(host)
+    june.pick(w, p, key_uniform(key ^ 1, id), key_uniform(key ^ 2, id))
 }
 
 /// Your camp's laser times (minor bug 23: stored the day he runs them).

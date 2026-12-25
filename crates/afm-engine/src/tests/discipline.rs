@@ -629,3 +629,104 @@ fn an_incident_from_before_your_job_is_no_new_arrest() {
     courts::opens(&mut w);
     assert_eq!(w.folk.courts.open.len(), n, "and nothing the next night");
 }
+
+/// The day after your team's `n`th game from today.
+fn past_games(w: &mut World, p: usize, n: usize) {
+    if w.college.is_none() {
+        w.college = Some(crate::world::college::new_season(w));
+    }
+    let today = w.today;
+    let next: Vec<Date> = crate::world::folk::facts::team_games(w, Team::College(p))
+        .iter()
+        .map(|g| g.0)
+        .filter(|&d| d >= today)
+        .take(n)
+        .collect();
+    assert_eq!(next.len(), n, "the season has games ahead");
+    w.today = next[n - 1].add(1);
+}
+
+/// His case settles today, and the court day meeting opens.
+fn court_day(w: &mut World, who: u32, how: &str, o: Outcome) -> Scene {
+    let k = w.folk.courts.open.iter().position(|c| c.id == who).unwrap();
+    let c = w.folk.courts.open.remove(k);
+    let opened = c.opened;
+    w.folk.courts.closed.push(Case { step: Step::Closed, outcome: Some(how.into()), ..c });
+    arrests::settled(w, who, opened, o);
+    let s = w.folk.scenes.iter().find(|s| s.b == arrests::COURT && s.a == who as u64).cloned().unwrap();
+    scene::open(w, s.id).unwrap()
+}
+
+/// "He's out until you reinstate him or the court is done with it": you can
+/// take him back while his case runs. He plays again, the room sees the
+/// games he sat as the measure, and the court day counts them.
+#[test]
+fn a_man_suspended_indefinitely_comes_back_when_you_say_so() {
+    let (mut w, p, v) = room(3);
+    let who = id(&w, v[0]);
+    let s = arrested(&mut w, v[0], "an arrest after a fight");
+    assert!(arrests::can_return(&w, who).is_err(), "nothing to end before you rule");
+    scene::answer(&mut w, s.id, 520).unwrap();
+    assert_eq!(arrests::can_return(&w, who).unwrap().sat, Some(0));
+    past_games(&mut w, p, 2);
+    assert!(rules::sitting(&w, who, w.today));
+    let back = arrests::can_return(&w, who).unwrap();
+    assert_eq!(back.sat, Some(2));
+    assert!(back.weighed.as_deref().unwrap().contains("Fits"), "a fight is two games: {:?}", back.weighed);
+    let (mood, room) = (w.people[v[0]].mood, w.people[v[1]].trust);
+    let said = arrests::reinstate(&mut w, who).unwrap();
+    assert!(said.contains("reinstated after 2 games"), "{said}");
+    assert!(!rules::sitting(&w, who, w.today), "he plays: {:?}", w.folk.out);
+    assert!(w.people[v[0]].mood > mood, "relief");
+    assert_eq!(w.people[v[1]].trust, room, "two games for a fight: the room takes it as it is");
+    assert!(arrests::reinstate(&mut w, who).is_err(), "once");
+    // Your rulings, both of them, beside each other.
+    let mine: Vec<Response> = w.folk.rules.answers_on(who).iter().map(|a| a.response).collect();
+    assert_eq!(mine, vec![Response::Indefinite, Response::Reinstate]);
+    // A game he plays isn't one he sat: the court day still counts two.
+    past_games(&mut w, p, 1);
+    let court = court_day(&mut w, who, "pleaded", Outcome::Pleaded);
+    let text = text_of(&court);
+    assert!(text.contains("took him back") && text.contains("He sat 2 games"), "{text}");
+    assert!(court.picks[0].hint.contains("Fits"), "he has served it: {}", court.picks[0].hint);
+}
+
+/// Back before he has missed a game reads as a soft ruling, and once his
+/// court day is waiting the ruling is made there.
+#[test]
+fn a_man_back_too_soon_costs_the_rooms_trust() {
+    let (mut w, _, v) = room(3);
+    let who = id(&w, v[0]);
+    let s = arrested(&mut w, v[0], "an arrest after a fight");
+    scene::answer(&mut w, s.id, 520).unwrap();
+    assert!(arrests::can_return(&w, who).unwrap().weighed.unwrap().contains("under"));
+    let room = w.people[v[1]].trust;
+    let said = arrests::reinstate(&mut w, who).unwrap();
+    assert!(said.contains("without missing a game") && said.contains("how soon"), "{said}");
+    assert!(w.people[v[1]].trust < room, "the room sees it");
+
+    let other = id(&w, v[2]);
+    let s = arrested(&mut w, v[2], "a DUI");
+    scene::answer(&mut w, s.id, 520).unwrap();
+    court_day(&mut w, other, "dropped", Outcome::Dropped);
+    let e = arrests::reinstate(&mut w, other).unwrap_err();
+    assert!(e.contains("court day"), "{e}");
+}
+
+/// "He's suspended indefinitely" at the podium is the ruling: it goes on
+/// file, closes the arrest meeting you hadn't got to and lasts until you
+/// take him back.
+#[test]
+fn suspending_him_at_the_podium_is_your_ruling() {
+    let (mut w, p, v) = room(2);
+    let who = id(&w, v[0]);
+    let s = arrest_filed(&mut w, v[0], "a DUI");
+    w.today = s.date;
+    arrests::said_out(&mut w, Team::College(p), who);
+    assert!(w.folk.scenes.iter().find(|x| x.id == s.id).unwrap().done, "you have ruled");
+    let r = w.folk.rules.arrests.last().unwrap();
+    assert_eq!((r.id, r.response, r.court), (who, Response::Indefinite, false));
+    past_games(&mut w, p, 3);
+    assert!(rules::sitting(&w, who, w.today), "no date ends it");
+    assert!(arrests::reinstate(&mut w, who).unwrap().contains("after 3 games"));
+}

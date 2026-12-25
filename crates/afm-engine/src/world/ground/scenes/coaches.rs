@@ -290,7 +290,11 @@ fn clinic_crowd(w: &World, prog: usize, d: Date) -> Vec<Who> {
 /// program's prestige and your name.
 pub fn clinic_reach(w: &World, prog: usize) -> f64 {
     let name = (crate::world::folk::facts::your_name(w) / 20.0).clamp(0.0, 1.0);
-    let draw = (1.0 - CLINIC_NAME) * prestige(w, prog) + CLINIC_NAME * name;
+    clinic_miles((1.0 - CLINIC_NAME) * prestige(w, prog) + CLINIC_NAME * name)
+}
+
+/// The same for a name this big (0-1).
+pub(crate) fn clinic_miles(draw: f64) -> f64 {
     CLINIC_REACH.0 + (CLINIC_REACH.1 - CLINIC_REACH.0) * draw
 }
 
@@ -299,11 +303,12 @@ pub fn clinic_reach(w: &World, prog: usize) -> f64 {
 fn knows(w: &World, prog: usize, who: Who, topic: u8) -> f64 {
     let Who::Coach(c) = who else { return 0.0 };
     let Some(coach) = w.coaches.get(c as usize) else { return 0.0 };
+    use crate::world::systems::Kind;
     let k = coach.system_know();
     let inst = &w.programs[prog].installed;
     match topic {
-        1 => k[inst.off.min(4)],
-        2 => 0.5 * (k[5 + inst.front.min(1)] + k[7 + inst.shell.min(3)]),
+        1 => k[inst.slot(Kind::Offense)],
+        2 => 0.5 * (k[inst.slot(Kind::Front)] + k[inst.slot(Kind::Shell)]),
         _ => 0.0,
     }
 }

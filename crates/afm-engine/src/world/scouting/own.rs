@@ -1937,7 +1937,9 @@ fn hold_meeting(w: &mut World, d: Date, kind: &str) {
         let codes = readers::evidence(w, staff, id).2;
         let code = |r: usize| codes.get(r).copied().unwrap_or(0);
         let conviction = match staff {
-            Staff::Club(t) => w.clubs[t].scouts.get(code(by.0) as usize).map_or(0, |s| s.conviction),
+            Staff::Club(t) => {
+                u8::try_from(code(by.0)).ok().and_then(|k| w.clubs[t].scout(k)).map_or(0, |s| s.conviction)
+            }
             _ => 0,
         };
         let range =

@@ -901,7 +901,7 @@ fn numbers_line(t: &tape::Tape, cut: Cut, ks: &[usize], pos: Position, who: &str
         s.ints += x.ints;
         s.td += x.td;
     }
-    let first = who.split_whitespace().last().unwrap_or(who);
+    let first = crate::world::names::surname_of(who);
     let what = crate::text::lower(cut.words(pos));
     let body = match pos {
         Position::QB => {
@@ -1014,7 +1014,7 @@ pub fn call(w: &mut World, pick: u8) -> Result<(), String> {
 }
 
 fn first_name(n: &str) -> String {
-    n.split_whitespace().last().unwrap_or(n).to_string()
+    crate::world::names::surname_of(n).to_string()
 }
 
 /// What your eye catches on the snap as it plays out (SK43), what the

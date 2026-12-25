@@ -3,6 +3,7 @@
 
 use crate::attributes::{Attr, Attributes};
 use crate::body::body_now;
+use crate::league::{DepthSlots, depth_slots, option_slots};
 use crate::player::{GameTraits, Level, Personality, Player};
 use crate::positions::{POSITION_COUNT, Position, overall_for};
 use crate::rng::clamp;
@@ -356,9 +357,9 @@ pub enum OffScheme {
     /// High school wing-T: misdirection runs, little passing.
     WingT,
     /// The triple option from the flexbone (Army, Navy, Air Force; option
-    /// offense lane OP1): the fullback, the quarterback and the slotbacks
-    /// carry it, with a throw now and then. No world team installs it until
-    /// the option lane's second step.
+    /// offense): the fullback, the quarterback and the slotbacks carry it,
+    /// with a throw now and then. Only a coach who comes from it installs it
+    /// (`world::option_staff`).
     Option,
 }
 
@@ -519,6 +520,9 @@ pub struct Staff {
     /// (`bold`).
     #[serde(default)]
     pub head: Option<Bold>,
+    /// How it plays the option, when that is its offense.
+    #[serde(default)]
+    pub option: super::option::Mix,
 }
 
 fn ten() -> f64 {
@@ -560,6 +564,7 @@ impl Staff {
             dime: 0.0,
             tight: 0.0,
             kick_lean: 0.0,
+            option: Default::default(),
             head: None,
         }
     }
@@ -933,6 +938,11 @@ impl Prep {
 pub const INSTALL: f64 = 0.75;
 
 impl GameTeam {
+    /// The places at a spot on its depth chart, by the offense it runs.
+    pub fn places(&self, pos: Position) -> DepthSlots {
+        if self.staff.off_scheme == OffScheme::Option { option_slots(pos) } else { depth_slots(pos) }
+    }
+
     /// Its quarterbacks and how its staff rates them this week, the
     /// practice week with it (`staff_depth_chart`).
     pub fn quarterbacks(&self) -> Vec<(u32, f64)> {
@@ -1307,7 +1317,14 @@ fn staff_depth_chart(team: &GameTeam, two_way_margin: f64) -> Depth {
         let want = list.len().max(wanted(pos));
         let mut merged: Vec<(f64, usize)> = list
             .iter()
-            .map(|&i| (ps[i].overall_at(pos) - if ps[i].position == pos { 0.0 } else { ps[i].cross_cost(pos) }, i))
+            // His practice week counts here too, as on the list itself.
+            .map(|&i| {
+                (
+                    ps[i].overall_at(pos)
+                        + if ps[i].position == pos { ps[i].impression } else { -ps[i].cross_cost(pos) },
+                    i,
+                )
+            })
             .chain(extra.into_iter().take(starters(pos)))
             .collect();
         merged.sort_by(|a, b| b.0.total_cmp(&a.0));

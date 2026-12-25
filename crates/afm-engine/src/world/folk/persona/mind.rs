@@ -51,10 +51,14 @@ pub enum Move {
     SetGoal,
     /// Your boss: grants what you asked.
     Grant,
+    /// Your player headed for the draft: plays in the bowl.
+    PlayBowl,
+    /// Your player headed for the draft: sits the bowl out.
+    SkipBowl,
 }
 
 impl Move {
-    pub const ALL: [Move; 12] = [
+    pub const ALL: [Move; 14] = [
         Move::Stay,
         Move::Go,
         Move::Wait,
@@ -67,6 +71,8 @@ impl Move {
         Move::TakeGoal,
         Move::SetGoal,
         Move::Grant,
+        Move::PlayBowl,
+        Move::SkipBowl,
     ];
 
     /// The word the mind returns for it.
@@ -84,6 +90,8 @@ impl Move {
             Move::TakeGoal => "take_goal",
             Move::SetGoal => "set_goal",
             Move::Grant => "grant",
+            Move::PlayBowl => "play_bowl",
+            Move::SkipBowl => "skip_bowl",
         }
     }
 
@@ -111,6 +119,8 @@ impl Move {
             Move::TakeGoal => "you take his aim as a goal he will be judged on",
             Move::SetGoal => "you set a goal of your own for him",
             Move::Grant => "you grant what he asked",
+            Move::PlayBowl => "you decide to play in the game with your team",
+            Move::SkipBowl => "you decide to sit the game out",
         }
     }
 
@@ -127,12 +137,14 @@ impl Move {
     /// A move he acts on, so a word he took it on can't be taken back
     /// without going back on it (section 7, point 3).
     pub fn acts(self) -> bool {
-        matches!(self, Move::Stay | Move::Give | Move::GiveYearly | Move::Pledge | Move::TakeGoal)
+        matches!(self, Move::Stay | Move::PlayBowl | Move::Give | Move::GiveYearly | Move::Pledge | Move::TakeGoal)
     }
 }
 
 /// Your player's moves (6.3).
 pub const PLAYER_MOVES: [Move; 4] = [Move::Stay, Move::Go, Move::Wait, Move::Ask];
+/// The moves of your player who thinks of sitting out the bowl.
+pub const BOWL_MOVES: [Move; 3] = [Move::PlayBowl, Move::SkipBowl, Move::Ask];
 /// A donor's moves (6.3; MT1 builds what the world does with them).
 pub const DONOR_MOVES: [Move; 5] = [Move::Give, Move::GiveYearly, Move::Pledge, Move::HoldOff, Move::Refuse];
 /// Your boss's moves (6.3; MT3).
@@ -157,6 +169,16 @@ pub struct Window {
     pub what: String,
     pub opens: Date,
     pub closes: Date,
+}
+
+impl Window {
+    /// Its days, for the dates he knows.
+    pub fn dates(&self) -> String {
+        if self.key.starts_with(crate::world::bowl_talk::WINDOW) {
+            return format!("{}. You give your answer by {}.", self.what, spoken(self.closes));
+        }
+        format!("{} opens {} and closes {}.", self.what, spoken(self.opens), spoken(self.closes))
+    }
 }
 
 /// A donor's means and what his money can go to (lane MT1, section 9):

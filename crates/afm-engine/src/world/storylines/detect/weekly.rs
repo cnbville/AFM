@@ -1004,6 +1004,62 @@ fn turnaround(w: &mut World, t: TeamKey) {
     }
 }
 
+/// The share of a room that has to say the same thing before it is the
+/// reason the room turned (proposed, not confirmed).
+const ROOM_SAYS: f64 = 0.12;
+
+/// Why a room has turned on its head coach, as a reporter would write it:
+/// what most of its men hold against him since he came, else the season
+/// they are having under him, else what they say about their football. None
+/// when nothing has happened under him.
+pub(crate) fn room_cause(w: &World, t: TeamKey, c: usize) -> Option<String> {
+    use crate::world::people::Why;
+    let team = crate::world::storylines::folk_team(t);
+    let roster = team.roster(w);
+    if roster.is_empty() {
+        return None;
+    }
+    let need = ((roster.len() as f64 * ROOM_SAYS).ceil() as usize).max(3);
+    let last = crate::world::names::surname_of(&w.coaches[c].name).to_string();
+    let name = tname(w, t);
+    let new = tenure(w, c) <= 0;
+    // He came this year: only what happened since counts against him.
+    let from = match w.folk.mine.since {
+        Some(d) if new && crate::world::stories::seat_coach(w) == Some(c) => d,
+        _ if new => Date::ymd(w.year, 1, 1),
+        _ => w.today.add(-365),
+    };
+    let mut said: std::collections::BTreeMap<&'static str, usize> = std::collections::BTreeMap::new();
+    for &i in &roster {
+        if let Some(words) = crate::world::folk::talks::holds(w, w.people[i].player.id, from) {
+            *said.entry(words).or_default() += 1;
+        }
+    }
+    if let Some((words, n)) = said.into_iter().max_by_key(|x| (x.1, x.0))
+        && n >= need
+    {
+        return Some(format!("Players at {name} have turned on {last}, and they give a reason: {words}."));
+    }
+    let games = played(w, t);
+    let (wins, losses) = record_now(w, t);
+    if games >= 3 && losses > wins {
+        return Some(format!("{name} is {wins}-{losses}, and the losing has split the room {last} runs."));
+    }
+    // What they say about their own football needs football under him.
+    if games < 3 && new {
+        return None;
+    }
+    let count = |y: Why| roster.iter().filter(|&&i| w.people[i].mood_why == y as u8).count();
+    let (n, words) = [
+        (count(Why::Coach), "they say they don't trust him"),
+        (count(Why::Role), "too many of them are unhappy with how little they play"),
+        (count(Why::Money), "money has come between them"),
+    ]
+    .into_iter()
+    .max_by_key(|x| x.0)?;
+    (n >= need).then(|| format!("Players at {name} have turned on {last}: {words}."))
+}
+
 /// A room turning (the team's mood) and fans losing patience.
 fn room_and_fans(w: &mut World, t: TeamKey) {
     let year = w.year;
@@ -1015,8 +1071,15 @@ fn room_and_fans(w: &mut World, t: TeamKey) {
     if let Some(c) = head(w, t) {
         let subject = s_coach(c);
         if mood < -0.4 {
-            let s = coach_spot(w, K::RoomRift, c, t);
-            tell(w, s);
+            // Nobody asks whether a coach has lost his room without saying
+            // what happened in it: a sour room with no cause under him (one
+            // he walked into, say) is no story yet.
+            if open_id(w, K::RoomRift, subject).is_none()
+                && let Some(why) = room_cause(w, t, c)
+            {
+                let s = coach_spot(w, K::RoomRift, c, t).fact(why, 2.0);
+                tell(w, s);
+            }
         } else if mood > -0.1
             && let Some(id) = open_id(w, K::RoomRift, subject)
         {

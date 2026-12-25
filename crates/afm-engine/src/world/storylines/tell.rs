@@ -59,7 +59,7 @@ fn name_of(w: &World, who: Who) -> Option<Name> {
         Who::Parent(id) => {
             let i = super::pi(w, id)?;
             let p = &w.people[i];
-            let last = p.name.split_whitespace().last().unwrap_or("").to_string();
+            let last = crate::world::names::surname_of(&p.name).to_string();
             Some(Name {
                 full: format!("{} father", crate::world::pro::possessive(&last)),
                 last: last.clone(),
@@ -118,11 +118,14 @@ pub(crate) fn fill(w: &World, s: &Story) -> Fill {
     // played (Friday nights in high school, a pro game's own day).
     let level = if s.level == Level::Recruiting { Level::Recruiting } else { s.team.map_or(s.level, |t| t.level()) };
     f = match level {
-        Level::HighSchool => f.set("at_hs", "").set("amateur", ""),
-        Level::College => f.set("at_college", "").set("amateur", "").set("not_hs", ""),
-        Level::Recruiting => f.set("amateur", ""),
-        _ => f.set("at_pro", "").set("not_hs", ""),
+        Level::HighSchool => f.tag("at_hs").tag("amateur"),
+        Level::College => f.tag("at_college").tag("amateur").tag("not_hs"),
+        Level::Recruiting => f.tag("amateur"),
+        _ => f.tag("at_pro").tag("not_hs"),
     };
+    // When it is told: a line about a game or a week of practice needs its
+    // level's season on ({in_season}).
+    f = if super::detect::in_season(w, level) { f.tag("in_season") } else { f.tag("off_season") };
     let usual = match level {
         Level::HighSchool => "Friday",
         Level::Nfl | Level::Other => "Sunday",
@@ -202,7 +205,7 @@ pub(crate) fn fill(w: &World, s: &Story) -> Fill {
     f = numbers(w, s, f);
     // A Hall of Fame candidate long gone from the world's people.
     if f.get("lead").is_none() && !s.word.is_empty() && s.kind == K::HallCall.id() {
-        let last = s.word.split_whitespace().last().unwrap_or("").to_string();
+        let last = crate::world::names::surname_of(&s.word).to_string();
         f = f.set("lead", s.word.clone()).set("lead_last", last);
     }
     if let Some(t) = s.team {
@@ -419,10 +422,37 @@ pub(crate) fn record_now(w: &World, t: TeamKey) -> (u32, u32) {
     crate::world::folk::facts::record_now(w, super::folk_team(t))
 }
 
+/// Whose lines a story may borrow past its own kind's.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shared {
+    /// Its family's, then any story's.
+    Family,
+    /// Any story's only: off the field, but nobody did anything wrong.
+    Any,
+    /// None but its own kind's: a death in the family.
+    Own,
+}
+
+/// The off-field family holds both the men in trouble and the men who are
+/// not. Its shared lines were written for the first (callers who want him
+/// gone, an apology, discipline), so the others never borrow them.
+fn shared(s: &Story) -> Shared {
+    match K::ALL.get(s.kind as usize) {
+        Some(K::FamilyLoss) => Shared::Own,
+        Some(K::Academics | K::PublicFeud | K::NilDispute | K::SecondOpinion | K::RoomRift) => Shared::Any,
+        _ => Shared::Family,
+    }
+}
+
 /// The keys a beat's line is looked for under, most specific first.
 fn keys(s: &Story, what: BeatKind, extra: Option<&str>) -> Vec<String> {
     let def = s.def();
     let fam = def.family.key();
+    let (family, any) = match shared(s) {
+        Shared::Family => (true, true),
+        Shared::Any => (false, true),
+        Shared::Own => (false, false),
+    };
     let b = what.key();
     let mut v = Vec::with_capacity(6);
     match what {
@@ -439,12 +469,20 @@ fn keys(s: &Story, what: BeatKind, extra: Option<&str>) -> Vec<String> {
         _ => {
             if let Some(x) = extra {
                 v.push(format!("sl.{}.{b}.{x}", def.key));
-                v.push(format!("sl.{fam}.{b}.{x}"));
-                v.push(format!("sl.any.{b}.{x}"));
+                if family {
+                    v.push(format!("sl.{fam}.{b}.{x}"));
+                }
+                if any {
+                    v.push(format!("sl.any.{b}.{x}"));
+                }
             }
             v.push(format!("sl.{}.{b}", def.key));
-            v.push(format!("sl.{fam}.{b}"));
-            v.push(format!("sl.any.{b}"));
+            if family {
+                v.push(format!("sl.{fam}.{b}"));
+            }
+            if any {
+                v.push(format!("sl.any.{b}"));
+            }
         }
     }
     v
@@ -517,6 +555,9 @@ pub(crate) fn text(w: &mut World, id: u32, what: BeatKind, by: Voice) -> String 
 fn plain(s: &Story, what: BeatKind, _by: Voice, f: &Fill) -> String {
     let q = f.get("question").unwrap_or("").to_string();
     let team = f.get("team").unwrap_or("the team");
+    if shared(s) == Shared::Own {
+        return format!("{} and his family are still getting through it.", f.get("lead").unwrap_or("He"));
+    }
     match what {
         BeatKind::Spark | BeatKind::Seed => format!("{q} The question is out in the open now."),
         BeatKind::Peak => format!("It comes to a head this week: {}", question_from(s, f, true)),
@@ -550,6 +591,19 @@ fn loudness(s: &Story, what: BeatKind) -> Option<Loudness> {
     }
 }
 
+/// A beat's text as the news carries it. On the story's own page the title
+/// says whose story it is; on the feed the line stands alone, so one that
+/// names nobody in the story carries its question, which does.
+pub(crate) fn on_feed(w: &World, s: &Story, text: &str) -> String {
+    let names = s.cast.iter().filter_map(|m| name_in(w, s, m.who)).any(|n| text.contains(&n.last));
+    let teams = [s.team, s.other].into_iter().flatten().any(|t| text.contains(&short_name(w, t)));
+    if names || teams {
+        return text.to_string();
+    }
+    let q = question(w, s);
+    if q.is_empty() || text.contains(&q) { text.to_string() } else { format!("{q} {text}") }
+}
+
 /// Posts the story's newest beat on the calendar, with its names linked.
 pub(crate) fn post_beat(w: &mut World, id: u32) {
     let Some(s) = w.storylines.get(id).cloned() else { return };
@@ -563,7 +617,8 @@ pub(crate) fn post_beat(w: &mut World, id: u32) {
     let rumor =
         matches!(b.what, BeatKind::Leak) || (!s.def().public && matches!(b.what, BeatKind::Spark | BeatKind::Report));
     let mut e =
-        Event::new(w.today, level, if rumor { Kind::Whisper } else { Kind::News }, loud, b.text.clone()).rule(RULE);
+        Event::new(w.today, level, if rumor { Kind::Whisper } else { Kind::News }, loud, on_feed(w, &s, &b.text))
+            .rule(RULE);
     e = link_names(w, &s, e);
     if b.what == BeatKind::Resolve && s.peak_heat >= 85.0 {
         e = e.memorable();
@@ -823,11 +878,14 @@ pub(crate) fn quote(w: &mut World, s: &Story, part: Part) -> Option<String> {
         _ => "decider",
     };
     let tone = if s.def().tone < 0 { "down" } else { "up" };
-    let keys = [
-        format!("story.quote.{fam}.{part_key}.{tone}"),
-        format!("story.quote.{fam}.{part_key}"),
-        format!("story.quote.any.{part_key}"),
-    ];
+    let any = format!("story.quote.any.{part_key}");
+    let keys = match shared(s) {
+        Shared::Own => vec![format!("story.quote.{}.{part_key}", s.def().key)],
+        Shared::Any => vec![any],
+        Shared::Family => {
+            vec![format!("story.quote.{fam}.{part_key}.{tone}"), format!("story.quote.{fam}.{part_key}"), any]
+        }
+    };
     let seed = (w.folk.base as u64) << 16 ^ (s.id as u64) << 4 ^ s.beats.len() as u64;
     let mut pen = Pen::take(w, seed);
     let mut said = String::new();

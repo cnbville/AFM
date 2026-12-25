@@ -12,6 +12,7 @@ use super::{Status, depth_slots};
 use crate::attributes::Attr;
 use crate::calendar::Moment;
 use crate::calendar::data::et_offset;
+use crate::calendar::sky::{self, Sky, Slot};
 use crate::calendar::weather::weather_in;
 use crate::game::playbook::{FAMILY_COUNT, Family};
 use crate::game::{Caller, Conditions, GamePlayer, GameResult, GameTeam, Staff as GameStaff, Venue, quick_game_in};
@@ -336,8 +337,8 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         tm.name.to_string(),
         players,
         GameStaff {
-            offense: caller(oc_call, inst.off),
-            defense: caller(dc_call, 7 + inst.shell),
+            offense: caller(oc_call, inst.slot(crate::world::systems::Kind::Offense)),
+            defense: caller(dc_call, inst.slot(crate::world::systems::Kind::Shell)),
             game_management: hc.map_or(10.0, |a| a.game_management),
             strictness: hc.map_or(10.0, |a| a.discipline),
             off_scheme: inst.offense(),
@@ -354,6 +355,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
             tight: oc_call.map_or(0.0, |c| key_normal(0x41CB, c as u64)),
             // The head coach's kickoff habit, kept for his career.
             kick_lean: head.map_or(0.0, |c| key_normal(0x41CA, c as u64)),
+            option: Default::default(),
             year: w.year,
             film_study,
             install,
@@ -468,6 +470,22 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
         turf: if neutral { closed } else { crate::world::finance::nfl::turf(w, home, year) },
         ..Conditions::default()
     };
+    // When in the game the rain comes and goes, and the lightning.
+    let sky = if neutral || closed {
+        Sky::default()
+    } else {
+        let slot = Slot {
+            seed,
+            key: (home as u64) << 8 ^ away as u64 ^ 1 << 32,
+            level: crate::player::Level::NFL,
+            state,
+            code,
+            town: Some(&town),
+            date: at.date,
+            hour: at.minute as f64 / 60.0 - et_offset(code) as f64,
+        };
+        sky::game_sky(&slot, &wx, along)
+    };
     // Travel (proposed, not confirmed: the college rule's weights): miles,
     // time zones and a body clock kickoff.
     let home_of = |t: usize| franchise::era_in(w, t, year.min(franchise::PRESENT)).map_or("NY", |e| e.state);
@@ -497,6 +515,7 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
     };
     Venue {
         cond,
+        sky,
         neutral,
         wear: [wear_of(home), wear_of(away)],
         cold_unused: [cold_of(home), cold_of(away)],
@@ -673,6 +692,7 @@ pub(crate) fn seat_setup(w: &World, f: &Fixture) -> Option<super::super::live_se
     setup.playoff = f.playoff;
     setup.year = v.year;
     setup.cond = v.cond;
+    setup.sky = v.sky;
     setup.neutral = v.neutral;
     setup.wear = v.wear;
     setup.cold_unused = v.cold_unused;
@@ -941,7 +961,7 @@ pub(crate) fn record(
     seat_hurt(w, crate::calendar::Level::Nfl, teams, &r.injuries);
     // Who has the quarterback's job after a benching.
     for (side, t) in teams.into_iter().enumerate() {
-        let day = crate::world::qb_job::day(&r.stats, side, &sides[side].team.quarterbacks());
+        let day = crate::world::qb_job::team_day(&r.stats, side, &sides[side].team, crate::player::Level::NFL);
         crate::world::qb_job::after_game(w, crate::world::stories::TeamKey::Nfl(t as u16), &day);
     }
     let _ = Stage::Pro;

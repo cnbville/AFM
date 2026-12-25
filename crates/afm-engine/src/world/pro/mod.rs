@@ -637,6 +637,19 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
         }
         depth[pos.index()].push((i, v));
     }
+    // A starter back from injury whose place the other man kept
+    // (`world::fill_in`).
+    for (out, man) in super::fill_in::behind(w, super::stories::TeamKey::Nfl(t as u16)) {
+        let at = |id: u32| {
+            let find = |v: &Vec<(usize, f64)>| v.iter().position(|x| w.people[x.0].player.id == id);
+            depth.iter().enumerate().find_map(|(p, v)| find(v).map(|k| (p, k)))
+        };
+        if let (Some(o), Some(m)) = (at(out), at(man))
+            && o.0 == m.0
+        {
+            depth[o.0][o.1].1 = depth[o.0][o.1].1.min(depth[m.0][m.1].1 - 0.01);
+        }
+    }
     let club = &mut w.clubs[t];
     club.depth = depth
         .into_iter()
@@ -889,10 +902,10 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
     let mut rng = Rng::new(seed);
     let id = w.next_person;
     w.next_person += 1;
-    // His home: a state by its share of talent, a high school there.
+    // His home: a state by its share of the drafted players, a high school there.
     let weights: Vec<(usize, f64)> = (0..w.states.len())
         .filter(|&s| !w.states[s].schools.is_empty())
-        .map(|s| (s, w.states[s].class_share))
+        .map(|s| (s, crate::world::state_share::of(s).pros))
         .collect();
     let state = rng.weighted(&weights);
     let schools = &w.states[state].schools;
