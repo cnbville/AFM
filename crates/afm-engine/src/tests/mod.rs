@@ -52,6 +52,7 @@ mod database_sweep;
 mod dating;
 mod deal_leverage;
 mod decide;
+mod deep_arc;
 mod depth;
 mod develop_goal;
 mod developer;
