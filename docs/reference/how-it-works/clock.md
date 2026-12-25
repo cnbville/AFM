@@ -1,7 +1,5 @@
 # The clock: how it works today
 
-What you are waiting on, one list for the agenda, Home and Next for you (`world/waiting_on.rs`, final college pass piece 72) over main b5f4bacb on 2026-12-25, before it merged.
-
 The January turn: a team in its playoff keeps its classes and numbers, and next fall's plan counts a season once (final college pass piece 5, 2026-12-25, over main 2c2d3dc, before it merged).
 
 Next for you stopping for the week's plan, the morning after and your own targets, and a long press you can watch and stop (final college list, piece 38; 2026-12-24, over main 40fb483, before it merged).
@@ -9,6 +7,8 @@ Next for you stopping for the week's plan, the morning after and your own target
 High school states played side by side on a Friday (2026-12-24, over main 72385ab, before it merged).
 
 The next date and Home's road leave out other schools' paperwork (`views.rs`, `your_date`), and the holiday dialog lists the meetings with your boss before they are filed (`big_days::ahead`, `boss::ahead`) (played year, piece 73) over main f6a05a12 on 2026-12-24, before it merged.
+
+What you are waiting on, one list for the agenda, Home and Next for you (`world/waiting_on.rs`, final college pass piece 72) over main b5f4bacb on 2026-12-25, before it merged.
 
 What Game day says on a playoff bye, and the next date while you are still in the playoff, over main 2762c18 on 2026-12-24, before it merged. Open meetings never dropped from the list (screen gaps 12-22, gap 3; 2026-12-23, over main 73e52df, before it merged).
 

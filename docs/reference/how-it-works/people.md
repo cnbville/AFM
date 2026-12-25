@@ -1,7 +1,5 @@
 # People: how it works today
 
-What your own people hold, and where your own job stands, on their pages (`folk/holds.rs`, final college pass piece 72) over main b5f4bacb on 2026-12-25, before it merged.
-
 Arrest rulings on the Rules tab and a man you suspended indefinitely taken back before his court day (`arrests::reinstate`, `Rulebook::answers`) added over main b431350d on 2026-12-25, before it merged.
 
 Home visits on each school's own recruiting calendar, and college calls to a high school coach in any period built over main b4d0847 on 2026-12-24, before it merged.
@@ -9,6 +7,8 @@ Home visits on each school's own recruiting calendar, and college calls to a hig
 Words and reasons on screen (played year, piece 73: the staff meeting's reasons, `case_from`; the locker room's cause, `room_cause`; whose words a story may borrow, `storylines/tell.rs`, `shared`; the news line's name, `on_feed`) added over main f6a05a12 on 2026-12-24, before it merged.
 
 Life events for every player in the world (`folk/life.rs`, `background::HomeNews`, gap 10) over main f62eaf0 on 2026-12-23, before it merged.
+
+What your own people hold, and where your own job stands, on their pages (`folk/holds.rs`, final college pass piece 72) over main b5f4bacb on 2026-12-25, before it merged.
 
 Every AI head coach's talks with unhappy players and friends leaving on every roster (people gap 14: `world/folk/talks.rs`, `ai_talks`; `world/folk/ties.rs`, `week`) added over main 70b9711 on 2026-12-23, before it merged.
 
