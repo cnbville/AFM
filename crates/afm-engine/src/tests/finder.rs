@@ -12,7 +12,7 @@ use crate::world::pro::{self, DeadWhy, bargain, market, trades};
 /// A new world's NFL, a few days into the league year. Its deals were all
 /// written this year, as if just signed: book them a year back, so the
 /// rule against trading a free agent signed this year doesn't stop all.
-fn world() -> World {
+pub(super) fn world() -> World {
     let mut w = seat("nfl");
     w.today = w.dates.league_year.date.add(2);
     let year = w.year;
@@ -24,7 +24,7 @@ fn world() -> World {
     w
 }
 
-fn mine(w: &World) -> usize {
+pub(super) fn mine(w: &World) -> usize {
     w.seat.and_then(|s| s.nfl_team).unwrap()
 }
 
@@ -226,7 +226,7 @@ fn a_shop_runs_over_days_and_a_deal_closes_through_the_physical() {
         .filter(|&o| o != t && o != club)
         .min_by(|&a, &b| finder::believable(&w, club, a, i).total_cmp(&finder::believable(&w, club, b, i)))
         .unwrap();
-    let before = deals::margin(&w, club, t);
+    let before = deals::margin(&w, club, t, 200.0);
     let mut caught = false;
     for _ in 0..6 {
         if w.front_office
@@ -248,7 +248,7 @@ fn a_shop_runs_over_days_and_a_deal_closes_through_the_physical() {
         w.today = w.today.add(1);
     }
     if caught {
-        assert!(deals::margin(&w, club, t) > before);
+        assert!(deals::margin(&w, club, t, 200.0) > before);
     }
     // Accept the best offer still standing: it closes through the physical.
     w.front_office.trades.distrust.clear();
@@ -599,8 +599,7 @@ fn an_ai_seller_calls_around_and_the_best_bid_wins() {
 
 #[test]
 fn a_draft_is_worth_the_same_on_either_chart() {
-    // One currency: 224 picks add up alike, so a man's price in points buys
-    // about the same picks from any GM.
+    // One currency: 224 picks add up alike.
     let sum = |classic: bool| (1..=224).map(|p| trades::chart(classic, p as f64)).sum::<f64>();
     let (classic, flat) = (sum(true), sum(false));
     assert!((classic / flat - 1.0).abs() < 0.001, "{classic} {flat}");
@@ -618,16 +617,16 @@ fn a_buyer_pays_little_for_what_it_alone_sees() {
     let (mut held, mut men) = (0, 0);
     for i in shoppable(&w).into_iter().take(25) {
         // Each club's whole read, and what it would pay (none of them his own).
-        let mut read: Vec<(f64, usize)> = clubs.iter().map(|&t| (trades::points_doubted(&w, t, i), t)).collect();
+        let mut read: Vec<(f64, usize)> = clubs.iter().map(|&t| (trades::price(&w, t, i), t)).collect();
         read.sort_by(|a, b| a.0.total_cmp(&b.0));
         let (mid, (top, t)) = (read[read.len() / 2].0, read[read.len() - 1]);
-        let pays = trades::player_points(&w, t, i);
+        let pays = trades::player_price(&w, t, i);
         assert!(pays <= top + 1e-6 && pays >= mid - 1e-6, "{pays} of {top}, the league {mid}");
         assert!(pays - mid <= 0.5 * (top - mid) + 1e-6, "{pays} of {top}, the league {mid}");
         held += (pays < top - 1.0) as u32;
         men += 1;
         // His own club goes by its own read alone.
-        assert!(trades::player_points(&w, me, i) >= trades::points_doubted(&w, me, i) - 1e-6);
+        assert_eq!(trades::player_price(&w, me, i), trades::price(&w, me, i));
     }
     assert!(held * 2 > men, "{held} of {men}");
 }
@@ -683,11 +682,12 @@ fn a_man_others_want_costs_what_they_would_pay() {
                 continue;
             }
             men += 1;
-            let own = trades::player_points(&w, t, i) + bargain::sunk_bonus(&w, i);
+            // Both on his club's own chart, to be set against your pick.
+            let own = trades::read_by(&w, t, trades::player_price(&w, t, i) + bargain::sunk_bonus(&w, i));
             let price = trades::parting(&w, t, me, i);
             assert!(price >= own - 1e-6, "{price} under his own club's {own}");
-            let need = deals::margin(&w, t, me);
-            if price < own + 200.0 || refused >= 3 {
+            let need = deals::margin(&w, t, me, price);
+            if price < own + 60.0 || refused >= 3 {
                 continue;
             }
             dearer += 1;

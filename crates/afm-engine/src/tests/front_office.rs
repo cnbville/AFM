@@ -1095,17 +1095,15 @@ fn a_fresh_pick_is_worth_his_slot_until_he_plays() {
         k.kind = money::Kind::Rookie;
     }
     assert_eq!(trades::unproven(&w, i), 1.0);
-    // Another club on the same chart pays his slot, whatever its own read.
+    // Another club pays his slot, whatever its own read.
     let o = *teams.iter().find(|&&o| o != t).unwrap();
-    w.clubs[o].office.gm.classic_chart = w.clubs[t].office.gm.classic_chart;
     // Each club's doctors read his record their own way.
     let clean = |w: &World, c: usize| 1.0 - pro::bargain::health_cut(pro::bargain::doctors(w, c, i));
-    let theirs = trades::player_points(&w, o, i) / clean(&w, o);
-    let ours = trades::player_points(&w, t, i) / clean(&w, t);
+    let theirs = trades::player_price(&w, o, i) / clean(&w, o);
+    let ours = trades::player_price(&w, t, i) / clean(&w, t);
     assert!(theirs > 0.0, "{theirs}");
-    // His own club believes in its pick, unless it is about to cut him.
+    // His own club believes in its pick.
     assert!((ours / theirs - trades::BELIEF).abs() < 0.01, "{ours} against {theirs}");
-    assert!((trades::points_doubted(&w, t, i) / clean(&w, t) - theirs).abs() < 1.0);
     // A starter's season of snaps proves him: his worth is his play's.
     let c = w.people[i].pro.as_mut().unwrap();
     c.seasons.push(pro::ProSeason { year, snaps: [900, 0, 0], ..Default::default() });

@@ -40,7 +40,8 @@
 //! place of the days it plays nothing: for every man off his club's
 //! starting places, whether some other club's points for him clear the
 //! seller's ask today, by drafts since his.
-//! `window [n]` opens today's deadline-week trade window n times (6 unless
+//! `window [n] [deadline|season|offseason]` opens one of today's trade
+//! windows, deadline week's unless another is named, n times (6 unless
 //! given), the calls drawn again each time, and prints what every man went
 //! for: a change of price on a written world in a minute. `market` prints
 //! each man of 26 or more with his club's ask, how many clubs would bid and
@@ -119,7 +120,7 @@ fn main() {
         return;
     }
     if a[2] == "window" {
-        window(&mut w, a.get(3).and_then(|n| n.parse().ok()).unwrap_or(6));
+        window(&mut w, a.get(3).and_then(|n| n.parse().ok()).unwrap_or(6), a.get(4).map_or("deadline", |k| k.as_str()));
         return;
     }
     let days: u32 = a[2].parse().expect("days");
@@ -312,7 +313,6 @@ fn main() {
 /// clear the seller's ask (its walk-away, at least 30, and 5% more), by
 /// drafts since his: what the market would sell if every club called.
 fn probe(w: &World) {
-    use afm_engine::world::front_office::deals;
     use afm_engine::world::pro::{Status, bargain, office::Mode};
     let year = w.year;
     let last = last_draft(w);
@@ -341,11 +341,11 @@ fn probe(w: &World) {
                     None => 4,
                 };
                 men[g] += 1;
-                let ask = bargain::reservation(w, t, i).max(30.0) * 1.05;
+                let ask = bargain::reservation(w, t, i).max(8.0) * 1.05;
                 let Some((o, best)) = clubs
                     .iter()
                     .filter(|&&o| o != t && w.clubs[o].office.mode != Mode::Rebuild)
-                    .map(|&o| (o, deals::player_points(w, o, i)))
+                    .map(|&o| (o, trades::player_price(w, o, i)))
                     .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
                 else {
                     continue;
@@ -357,9 +357,10 @@ fn probe(w: &World) {
                 // The package at the middle of the gap, as the window builds
                 // it, must be worth 95% of the ask on the seller's chart.
                 let lim = bargain::Limits { back: true, draft_only: None, cond: true, swap: true };
+                let read = |c: usize, price: f64| trades::on_chart(w.clubs[c].office.gm.classic_chart, price);
                 let price = ask + (best - ask) * 0.5;
-                let Some(pk) = bargain::build(w, o, t, i, price, lim) else { continue };
-                if pk.worth >= ask * 0.95 {
+                let Some(pk) = bargain::build(w, o, t, i, read(o, price), lim) else { continue };
+                if pk.worth >= read(t, ask) * 0.95 {
                     sold[g] += 1;
                     over[g].push(best - ask);
                     let firsts = pk.picks.iter().filter(|p| p.round == 1).count();
@@ -408,7 +409,7 @@ fn market(w: &World) {
                 k.last_year() - w.year,
                 w.clubs[t].office.mode,
                 w.clubs[t].office.gm.classic_chart,
-                afm_engine::world::front_office::deals::player_points(w, t, i),
+                trades::player_price(w, t, i),
                 bargain::reservation(w, t, i),
                 bids.len(),
                 bids.first().map_or(0.0, |b| b.top),
@@ -420,15 +421,15 @@ fn market(w: &World) {
     }
 }
 
-/// Today's deadline-week window opened `n` times over, the calls drawn
-/// again each time, and what the men went for.
-fn window(w: &mut World, n: u32) {
+/// One of today's windows opened `n` times over, the calls drawn again each
+/// time, and what the men went for.
+fn window(w: &mut World, n: u32, kind: &str) {
     let own = w.options.seed;
     let next = last_draft(w) + 1;
     let from = w.market.picks.trades.len();
     for s in 0..n {
         w.options.seed = own ^ (s << 16);
-        afm_engine::debug::trade_window(w, true);
+        afm_engine::debug::trade_window(w, kind);
     }
     w.options.seed = own;
     let all = w.market.picks.trades[from..].to_vec();
