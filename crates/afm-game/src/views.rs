@@ -653,9 +653,11 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
 }
 
 /// Whether he has no college eligibility left (`eligibility::out_of_eligibility`):
-/// every screen that lists him shows his class in red (Cain 2026-12-12).
+/// every screen that lists him shows his class in red (Cain 2026-12-12). A
+/// senior still in his playoff has this season left until his last game.
 pub(crate) fn spent(w: &World, p: &Person) -> bool {
-    afm_engine::world::eligibility::out_of_eligibility(w, p)
+    use afm_engine::world::eligibility as el;
+    el::out_of_eligibility(w, p) && el::season_in_play(w, p).is_none()
 }
 
 pub(crate) fn level_of(w: &World, p: &Person) -> Level {
@@ -807,15 +809,17 @@ pub(crate) fn role_words(r: PlayingTime) -> &'static str {
 /// A season row's role in words: high school has no redshirt, so a
 /// Redshirt there is a transfer's year sat out.
 ///
-/// The `k`th row of his record, read at its own season: from 2026 a
-/// Division I row's redshirt is a backup (`eligibility::label_row_role`).
+/// The `k`th row of his record, read at its own season: where every year
+/// counts a redshirt is a backup (`eligibility::label_row_role`).
 pub(crate) fn row_role(w: &World, p: &Person, k: usize) -> &'static str {
     let h = &p.player.history[k];
     if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt {
         return "Sat out";
     }
     let season = crate::lane_squadboards::arc::record_season(w, p, k);
-    role_words(afm_engine::world::eligibility::label_row_role(p, k, season))
+    // The row says only "below Division I": his coaches' book has the school.
+    let below = p.college_staff.iter().find(|s| s.0 == season).and_then(|s| w.programs.get(s.1)).map(|g| g.division);
+    role_words(afm_engine::world::eligibility::label_row_role(p, k, season, below))
 }
 
 pub(crate) fn person_index(w: &World, id: u32) -> Option<usize> {

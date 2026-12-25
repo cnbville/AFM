@@ -21,6 +21,7 @@ pub mod guess;
 pub mod guide;
 pub mod kicking;
 pub mod live;
+pub mod option;
 pub mod playbook;
 pub mod pose;
 pub mod pull;

@@ -6967,6 +6967,48 @@ Tried and dropped: the reaction on speed as well as direction (FBS 5.70 a carry)
 
 The trial patch and the raw read-outs are in the project folder at `afm/bug-404/`.
 
+## The NFL's deep ball gets an arc (NFL scoring, 2026-12-25)
+
+**Where the extra points came from.** World 659's NFL clubs in October 2025 scored 26.8 points a team game (real 22.5). Their plays and real ones (nflverse 2024-25) were priced on one expected-points model fitted on 2022-24, regulation only. Points a team game over real:
+
+| | before | after |
+|---|---|---|
+| Passes | +1.33 | -0.21 |
+| Runs | +0.57 | +0.75 |
+| Sacks | +0.34 | +0.30 |
+| Scrambles | -0.53 | -0.47 |
+| All plays | +1.72 | +0.38 |
+| Drive starts (11.3 drives, real 10.5, and better spots) | +1.61 | +1.61 |
+| Penalties between plays and field goals | +0.26 | +0.19 |
+
+Throws of 20 yards or more in the air were the biggest single piece: +1.6 alone.
+
+**The cause.** Every ball came out at the passer's best speed, whatever its length. The typical NFL starter threw a 43-yard ball at 58 mph, about 20 degrees up, so it was there before the coverage could close, and he was the one passer whose deep miss had nothing added for the air under the ball. College and high school arms can only get it there with an arc, so their deep balls were at real and the NFL's were not.
+
+**The fix** (`game/scrimmage.rs`):
+- From 25 yards away, fully by 35, a passer throws it no flatter than 25 degrees (`ball_speed`, `DEEP_ARC`, `ARC_FROM`, `ARC_FULL`). A 43-yard NFL ball leaves at 50 mph; passers throw 45 to 50 mph over a game and 54 to 58 at best (`docs/research/throw-speed.md`, a weak source). The passer's window reads the same flight, so he sees the time the coverage has. His arm still drives anything shorter and still sets how far he can throw.
+- The miss along a long ball's line is a quarter wider for the league's typical starter at every level (`throw`, `AIR_MISS`), and 1% less a point of Arm Strength over him. It was read against the typical pro at every level, so a typical college starter had that quarter already.
+
+**What it does** (the same teams; NFL 2,720 games, FBS and high school 2,000, seed 1; before is main 2c2d3dc, after is this lane over main 1b5f371):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points a team game | 26.8 | 25.4 | 22.5 | 28.2 | 27.9 | 27.0 | 25.7 | 25.8 | 26.4 |
+| Yards an attempt | 7.31 | 6.98 | 7.05 | 7.45 | 7.37 | 7.29 | 7.56 | 7.66 | 7.85 |
+| Completion | 65.4% | 64.3% | 64.5% | 60.4% | 60.1% | 60.6% | 60.3% | 60.7% | 56.3% |
+| Throws of 20+ yards, completed | 45.1% | 37.9% | 37.9% | 36.2% | 34.9% | 35.9% | 26.5% | 28.5% | |
+| Share of throws, throwaways out | 12.1% | 11.6% | 11.2% | 14.5% | 14.7% | 13.7% | 12.4% | 12.2% | |
+| Third downs made | 41.6% | 40.5% | 39.8% | | | | | | |
+| Picks a team game | 0.77 | 0.83 | 0.76 | 0.84 | 0.88 | 0.80 | 0.68 | 0.66 | |
+| Designed runs of 20+ | 3.0% | 3.0% | | 4.0% | 4.0% | | 5.0% | 4.9% | |
+
+**Left:**
+- NFL clubs still score 2.9 too many. Most of it is now 0.8 more drives a team game and better starting spots (+1.6). Runs outside the tackles are the next piece; fixed alone they are worth about 0.4 to 0.5.
+- Deep balls 20 to 30 yards out are broken up more (25%, real 15% to 18%) and fall untouched less (26% to 29%, real 36% to 42%) than real, so NFL picks run 0.07 a team game high. In man coverage the deep ball is still completed 44% of the time, in zone 35%.
+- The play values and the fitted models (expected completion among them) are not measured again: the college pass measures them once, after its last engine piece.
+
+Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-scoring/`.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
@@ -7170,3 +7212,38 @@ No pass call's share moves more than 0.1 points at any level. On the real fit, f
 No pass call's share moves more than 0.06 points.
 
 **What is left.** Real offenses feature some routes for a day: a route's share of today's throws so far carries on at 0.76, here 0.22. The two-high answer to deep balls is four times real, from the older lean on today's deep EPA (`call_defense`, `deep_hurting`). High school defenses take away the least.
+
+## The option's plays (2026-12-24)
+
+Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Force run the triple option. The engine had one play with that name, and it was a zone read with its pitch man on the wrong side: traced with `play_trace`, 1 in 300 was pitched.
+
+**What was built** (`game/option.rs`; how each part works is in `docs/reference/how-it-works/match-engine.md`, "The triple option"). The flexbone, the triple option with two reads to one side, the midline, the rocket toss, the quarterback following the fullback, throws off the same look, low blocks by each season's rules, and a job for each defender: dive, quarterback or pitch. Every size is proposed, not confirmed.
+
+**What it measures** (`option_check 400 1`: one average FBS team with the option on the test league's schedule, 400 games, against Army, Navy and Air Force 2014-25 from cfbfastR; "the same men" is that team in the spread option):
+
+| | Option | Same men, spread option | Academies | FBS |
+|---|---|---|---|---|
+| Pass plays, share | 18.7% | 44.5% | 16-23% | 49% |
+| Down 9 or more | 20.6% | 49.9% | 19-36% | |
+| Third and 7 or more | 39.7% | 70.8% | 42-63% | |
+| Rushing yards a game | 298 | 185 | 241-328 | 167 |
+| Yards a carry | 5.49 | 4.91 | 5.3 | 5.0 |
+| Runs that lose yards | 9.2% | 11.6% | 6.6% | 10.2% |
+| Runs of 10 or more | 15.6% | 12.8% | 11-13% | 14.7% |
+| Runs of 20 or more | 3.7% | 3.2% | 3.2-3.7% | 4.1% |
+| Quarterback's share of carries | 38.1% | 38.8% | 41% | 21% |
+| Yards a pass play | 6.2 | 5.9 | 8.1 | 6.7 |
+| Drives a game | 11.6 | 12.6 | 10.1 | 11.7 |
+| Plays a game | 66.6 | 67.3 | 63-68 | 68 |
+| Goes on fourth and 1 to 3 | 62.0% | 50.1% | 63% | 47% |
+| Points a drive (a check, not a target) | 2.18 | 1.99 | 2.8 | 2.2 |
+
+- The triple option gains 5.9 to 6.4 yards. The pitch comes on 26% to 38% of them, the quarterback keeps 22% to 33%. The rocket toss gains 7.2 to 7.5, the midline 4.3 to 4.6 from under center (2.8 to 3.1 from the gun), the quarterback's follow 3.6 to 4.3.
+- The reads matter: the same quarterback with Decisions and Play Recognition 15 lower gains 5.34 yards a carry and scores 24.0 points; 15 higher 5.70 and 27.0 (400 games each, seed 3).
+- The team is an average one. With men 4 points better at every rating it gains 6.2 a carry, 8.5 a pass play and 3.2 points a drive; with men 3 points worse 4.6, 5.2 and 1.3 (200 games each).
+
+**Every other offense plays the same games.** `engine_hash 200 1` against a clean build of main 4b280a3: in 200 NFL and 200 FBS games every play, injury, flag and decision is the same (one word is new: a speed option that was pitched now says so in its play text). Two averages had to change for that. The box a defense plans for its opponent averages how well his men fit each run, and the two new runs counted as zeros until the table prices them (`OffFit::runs_over_passes`); the film study's count errors drew once a look, so looks nobody lined up in now draw nothing. High school games change, because their triple option is the new play.
+
+**High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
+
+**Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.

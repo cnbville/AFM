@@ -26,24 +26,25 @@ function ctrEarnings(p) {
   const rows = f.history;
   const nfl = rows.filter((r) => r.league === "NFL");
   const peak = Math.max(0, ...rows.map((r) => r.pay));
+  const playoffs = rows.reduce((n, r) => n + r.postseason, 0);
   const best = [...rows].reverse().find((r) => peak > 0 && r.pay === peak);
   const facts = `<div class="panel ctr-facts">
     ${ctrFact("Pro since", f.first_year, f.draft ? `Round ${f.draft.round} · No. ${f.draft.pick}` : f.undrafted ? "Undrafted" : "Draft record unavailable")}
     ${ctrFact("First NFL appearance", f.debut ?? "—", f.debut ? "First season with a game" : "No NFL game yet")}
-    ${ctrFact("Career earnings", ctrCash(f.earnings), "Everything he has been paid")}
+    ${ctrFact("Career earnings", ctrCash(f.earnings), playoffs ? `${ctrCash(playoffs)} of it for the playoffs` : "Everything he has been paid")}
     ${ctrFact("Highest season", ctrCash(best ? best.pay : null), best ? `${best.year} · ${ctrClubs(best)}` : "Nothing paid yet")}
   </div>`;
   const body = [...rows].reverse().map((r) => `<tr${r.year === f.year && r.league === "NFL" ? ' class="on"' : ""}><td class="l"><b>${r.year}</b></td><td class="l">${esc(ctrClubs(r))}${r.league !== "NFL" ? ` <span class="muted">${esc(r.league)}</span>` : ""}${r.early ? ' <span class="muted">before the season</span>' : ""}</td>
-      <td>${r.games}</td><td>${r.starts}</td><td>${r.weeks || "—"}</td><td>${r.ps || "—"}</td><td>${r.ir || "—"}</td>
+      <td>${r.games}</td><td>${r.starts}</td><td>${r.weeks || "—"}</td><td>${r.ps || "—"}</td><td>${r.ir || "—"}</td><td>${r.postseason ? ctrCash(r.postseason) : "—"}</td>
       <td><span class="ctr-pay"><i aria-hidden="true" style="--share:${peak ? (100 * Math.max(0, r.pay)) / peak : 0}%"></i>${ctrCash(r.pay)}</span></td><td>${ctrCash(r.total)}</td></tr>`).join("");
   const ledger = body
-    ? stTable('class="dense" data-key="player-pay"', '<tr><th class="l">Season</th><th class="l">Clubs</th><th>Games</th><th>Starts</th><th>Full pay wks</th><th>PS wks</th><th>IR wks</th><th>Paid</th><th>Running total</th></tr>', body, { cols: false, find: false })
+    ? stTable('class="dense" data-key="player-pay"', '<tr><th class="l">Season</th><th class="l">Clubs</th><th>Games</th><th>Starts</th><th>Full pay wks</th><th>PS wks</th><th>IR wks</th><th>Playoffs</th><th>Paid</th><th>Running total</th></tr>', body, { cols: false, find: false })
     : stEmpty("", "No pay yet.", "His first check comes with his first week on a club's books, or a bonus when he signs.");
   const gap = Math.abs(f.earnings - f.recorded) >= 1;
   const missing = nfl.length && nfl[0].year > f.first_year;
   return `<div class="ctr">${facts}
     <section class="panel"><h2>Season by season <small>Through ${esc(f.today)}</small></h2>${ledger}
-    <p class="ctr-note">Paid is what he was really handed that season: his weekly checks, bonuses when they came due, less fines and games he was suspended without pay. Clubs lists every club he played for that season, in order.${missing ? ` His seasons before ${nfl[0].year} came before the world's records.` : ""}${gap ? ` The seasons add to ${ctrCash(f.recorded)}; his career total counts ${ctrCash(f.earnings - f.recorded)} more from seasons before the world's records.` : ""}</p></section>
+    <p class="ctr-note">Paid is what he was really handed that season: his weekly checks, bonuses when they came due, less fines and games he was suspended without pay. Playoffs is the part of it the league paid him for playoff games: a set amount a round, the same for every man who qualifies, and on no club's cap. Clubs lists every club he played for that season, in order.${missing ? ` His seasons before ${nfl[0].year} came before the world's records.` : ""}${gap ? ` The seasons add to ${ctrCash(f.recorded)}; his career total counts ${ctrCash(f.earnings - f.recorded)} more from seasons before the world's records.` : ""}</p></section>
     <div class="ctr-grid">
       ${ctrPanel("League entry", ctrLine("Entry", ctrEntry(f)) + ctrLine("First club", f.first_club || "Unknown") + ctrLine("Status", f.status))}
       ${ctrPanel("Service time", ctrLine("Accrued seasons", f.accrued) + ctrLine("Credited seasons", f.credited) + (f.tags ? ctrLine("Times tagged", f.tags) : ""), "Accrued seasons decide his free agency: four make him unrestricted. Credited seasons set his minimum salary and count toward his pension.")}

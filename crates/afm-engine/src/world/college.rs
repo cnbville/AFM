@@ -252,6 +252,11 @@ pub(crate) struct CollegeSeason {
     /// morning of a career that starts before it (minor bug 426).
     #[serde(default)]
     pub settled: Option<Date>,
+    /// The men of the teams still playing whom that count left without a
+    /// season (a redshirt kept, a hardship): their rosters list them as
+    /// before it until the team is done (`eligibility::class_now`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sat: Vec<u32>,
     /// Regular-season wins and losses already credited to head coaches.
     pub credited: Vec<(u32, u32)>,
     /// Titles already credited to a head coach who left before the season
@@ -397,6 +402,7 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         champions: [None; DIVISION_COUNT],
         finished: false,
         settled: None,
+        sat: Vec::new(),
         credited: vec![(0, 0); np],
         title_credited: Vec::new(),
         awards: Vec::new(),
@@ -716,16 +722,18 @@ fn camp_redshirt(p: &super::Person) -> bool {
         && !p.cal.academic_sit
 }
 
-/// The camp redshirts a staff keeps off the field today (F14). Before 2018
-/// any game cost a redshirt his year, so a staff did not play one; from
-/// 2018 it plays him in up to four games and stops there (settle_eligibility).
-/// A redshirt whose year is already gone, or who still has games under the
-/// four-game rule, costs nothing today and is never held. When absences
+/// The camp redshirts a staff keeps off the field today (F14). Where any
+/// game costs a redshirt his year a staff does not play one; where the
+/// division gives him free games (`eligibility::free_games`) it plays him in
+/// those and stops there (settle_eligibility). A redshirt whose year is
+/// already gone, or who still has free games, costs nothing today and is
+/// never held. The NAIA counts any playoff game as a season, so there a
+/// redshirt has none left once its bracket is drawn. When absences
 /// leave his position short of its two-deep even with those, the best of
 /// the rest play, only as many as fill it, whatever it costs (pulling the
 /// redshirt).
 pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
-    let four = w.rules.four_game_redshirt;
+    let naia_playoffs = cs.brackets.iter().any(|b| b.division == Division::NAIA);
     // Each program on its own, on all cores (world speed lane): the set is
     // the same whatever the order.
     let held: Vec<Vec<u32>> = w
@@ -733,13 +741,13 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
         .par_iter()
         .map(|prog| {
             let mut held = Vec::new();
-            // Five years to play five (S11): every year counts, so nobody is
-            // held out to save one.
-            if super::eligibility::five_in_five(w.year, prog.division) {
+            // Five years to play five (S11), and Division III: every year
+            // counts, so nobody is held out to save one.
+            if super::eligibility::every_year_counts(w.year, prog.division) {
                 return held;
             }
             let mut able = [0usize; crate::positions::POSITION_COUNT];
-            let mut planned: Vec<(crate::positions::Position, f64, u32)> = Vec::new();
+            let mut planned: Vec<(crate::positions::Position, f64, u32, u32)> = Vec::new();
             for &i in &prog.roster {
                 let p = &w.people[i];
                 if p.stage != Stage::College
@@ -749,7 +757,8 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
                     continue;
                 }
                 if camp_redshirt(p) {
-                    planned.push((p.player.position, p.player.overall(), p.player.id));
+                    let free = super::eligibility::free_games_of(p, w.year, prog.division);
+                    planned.push((p.player.position, p.player.overall(), p.player.id, free));
                 } else {
                     able[p.player.position.index()] += 1;
                 }
@@ -757,14 +766,15 @@ pub(crate) fn held_redshirts(w: &World, cs: &CollegeSeason) -> HashSet<u32> {
             if planned.is_empty() {
                 return held;
             }
-            // First those who cost nothing today: the year already counts (any
-            // game before 2018, five or more from 2018), or games are left
-            // under the four-game rule.
+            // First those who cost nothing today: the year already counts
+            // (more games than his division lets him have), or free games
+            // are left.
             let mut rest = Vec::new();
-            for (pos, ov, id) in planned {
+            for (pos, ov, id, free) in planned {
                 let games = cs.snaps.get(&id).map_or(0, |s| s.1);
-                let gone = games > 0 && (!four || games > 4);
-                if gone || (four && games < 4) {
+                let gone = games > free;
+                let left = games < free && !(naia_playoffs && prog.division == Division::NAIA);
+                if gone || left {
                     able[pos.index()] += 1;
                 } else {
                     rest.push((pos, ov, id));
@@ -4269,9 +4279,10 @@ pub(crate) fn real_role(started: u32, played: u32, team_games: u32, share: f64) 
 }
 
 /// Whether this season counts against a player's eligibility, settled when
-/// the portal opens (January 2): a redshirt can play four games and keep the
-/// year from 2018 on; a redshirt trick keeps it by stopping at four. Before
-/// 2018 any game a redshirt played cost him the year. A season without a
+/// the portal opens (January 2): a redshirt can play the games his division
+/// gives him (`eligibility::free_games`: four in Division I from 2018) and
+/// keep the year; a redshirt trick keeps it by stopping there. Where it
+/// gives none any game a redshirt played cost him the year. A season without a
 /// game is never a season of competition: a player who never got in uses
 /// his redshirt year if he still has it, in every era.
 ///
@@ -4279,8 +4290,9 @@ pub(crate) fn real_role(started: u32, played: u32, team_games: u32, share: f64) 
 /// with no more than three games or 30% of his team's played, is a medical
 /// hardship and doesn't count; two seasons lost to injury earn a sixth year
 /// on the clock. The 2020 season counted for nobody and added a year to
-/// everyone's clock. From 2026-27 Division I counts every year on a roster
-/// (five years to play five, S11): no redshirts, no hardship waivers.
+/// everyone's clock. Under the five-year model (Division I and II from
+/// 2026-27, S11) every year on a roster counts: no redshirts, no hardship
+/// waivers. Division III has no redshirts either, but keeps the hardship.
 pub(crate) fn settle_eligibility(w: &mut World) {
     use super::eligibility as el;
     let Some(cs) = w.college.as_ref() else { return };
@@ -4288,13 +4300,21 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         return;
     }
     let season = cs.year;
-    let four = w.rules.four_game_redshirt;
     let on_engine = cs.on_engine;
     let games: HashMap<u32, u32> = cs.snaps.iter().map(|(&id, s)| (id, s.1)).collect();
     let team_games: Vec<u32> = cs.results.iter().map(|r| r.games()).collect();
     // The team he played his games for: a December transfer has moved on by now.
     let prog_of: HashMap<u32, usize> = cs.lines.iter().map(|(&id, l)| (id, l.program)).collect();
     let seed = w.options.seed as u64 ^ ((cs.year as u64) << 24) ^ 0x5E77;
+    // The men of the teams still playing, with the seasons they had used.
+    let on: Vec<bool> = (0..w.programs.len()).map(|t| playing_on(cs, t)).collect();
+    let before: Vec<(usize, u32)> = (season != el::COVID_SEASON)
+        .then(|| w.programs.iter().enumerate().filter(|(t, _)| on[*t]).flat_map(|(_, x)| x.roster.iter().copied()))
+        .into_iter()
+        .flatten()
+        .filter(|&i| w.people[i].stage == Stage::College)
+        .map(|i| (i, w.people[i].college_seasons))
+        .collect();
     let programs = &w.programs;
     let mut kept = 0u32;
     let mut hardships = 0u32;
@@ -4327,15 +4347,16 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             }
             continue;
         }
-        // Five years to play five (Division I from 2026-27): every year on a
+        // Five years to play five (`five_in_five`): every year on a
         // roster is one of his five, played or not, hurt or not.
         if el::five_in_five(season, division) {
             p.cal.count_pending = false;
             p.college_seasons += 1;
             continue;
         }
-        // A redshirt from fall camp who got into games: past four (any game
-        // before 2018) the season counts after all.
+        let free = el::free_games_of(p, season, division);
+        // A redshirt from fall camp who got into games: past the ones his
+        // division gives him the season counts after all.
         if !p.cal.count_pending {
             let camp_redshirt = p.last_role == Some(PlayingTime::Redshirt) && !p.cal.academic_sit && p.redshirt_used;
             // A redshirt year an injury took is a season lost to it (toward a sixth year).
@@ -4347,7 +4368,7 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             }
             let age = p.row_age();
             let games = if played == 1 { "game" } else { "games" };
-            let burned = !four || played > 4;
+            let burned = played > free;
             let hardship = burned && played <= el::hardship_games(team) && el::hurt_most_of_season(p);
             if hardship {
                 // Hurt early after a few games: a medical hardship keeps the year.
@@ -4362,7 +4383,7 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             } else {
                 kept += 1;
                 p.note(format!(
-                    "Played in {played} {games} at {age} and kept his redshirt year under the four-game rule."
+                    "Played in {played} {games} at {age} and kept his redshirt year: the rule lets him have {free}."
                 ));
             }
             played_as_redshirt(p, burned && !hardship, seed);
@@ -4370,9 +4391,10 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         }
         p.cal.count_pending = false;
         let hurt = el::hurt_most_of_season(p);
-        if on_engine && !p.redshirt_used && (played == 0 || four && played <= 4) {
+        let may_save = !el::every_year_counts(season, division);
+        if on_engine && may_save && !p.redshirt_used && played <= free {
             p.redshirt_used = true;
-            if four {
+            if free > 0 {
                 kept += 1;
             }
             if hurt {
@@ -4380,7 +4402,10 @@ pub(crate) fn settle_eligibility(w: &mut World) {
             }
             if p.cal.redshirt_trick {
                 let age = p.row_age();
-                p.note(format!("Stopped playing after four games at {age} to keep his redshirt year."));
+                let n = crate::world::news::count(free, "game");
+                p.note(format!(
+                    "Stopped playing at {age} with no more than {n} behind him, to keep his redshirt year."
+                ));
             }
         } else if on_engine && hurt && played <= el::hardship_games(team) {
             // A medical hardship (Bylaw 12.8.4): hurt in the first half of
@@ -4415,8 +4440,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     w.log.medical_hardships += hardships;
     w.log.sixth_years += sixth;
     let today = w.today;
+    let sat = before.into_iter().filter(|&(i, had)| w.people[i].college_seasons == had);
+    let sat: Vec<u32> = sat.map(|(i, _)| w.people[i].player.id).collect();
     if let Some(cs) = w.college.as_mut() {
         cs.settled = Some(today);
+        cs.sat = sat;
     }
 }
 
@@ -4500,11 +4528,12 @@ fn played_as_redshirt(p: &mut super::Person, burned: bool, seed: u64) {
 const REDSHIRT_TRICK_LEAN: f64 = 0.3;
 
 /// The redshirt trick (topic 3): a player who knows he is leaving stops
-/// playing after four games to keep the year (2018 on). Checked the Sunday
+/// playing while the season's games are still free (four in Division I, 2018
+/// to 2025, `eligibility::free_games`) to keep the year. Checked the Sunday
 /// after the fourth week of games.
 pub(crate) fn redshirt_trick(w: &mut World) {
     let Some(cs) = w.college.as_ref() else { return };
-    if !w.rules.four_game_redshirt || !cs.on_engine {
+    if !cs.on_engine {
         return;
     }
     let mut stop = Vec::new();
@@ -4516,7 +4545,11 @@ pub(crate) fn redshirt_trick(w: &mut World) {
         if p.college_seasons >= 2
             && p.cal.lean > REDSHIRT_TRICK_LEAN
             && matches!(p.last_role, Some(PlayingTime::Backup | PlayingTime::Rotation))
-            && cs.snaps.get(&p.player.id).is_some_and(|s| s.1 <= 4)
+            && cs.snaps.get(&p.player.id).is_some_and(|s| {
+                let free =
+                    super::eligibility::free_games_of(p, cs.year, super::eligibility::division_of(p, &w.programs));
+                free > 0 && s.1 <= free
+            })
         {
             stop.push(p.player.id);
         }
@@ -4541,6 +4574,15 @@ pub(crate) fn redshirt_trick(w: &mut World) {
 pub(crate) fn still_playing(cs: &CollegeSeason, t: usize) -> bool {
     cs.games.iter().any(|g| g.played.is_none() && g.involves(t))
         || cs.brackets.iter().any(|b| b.champion.is_none() && b.slots.contains(&Some(t)))
+}
+
+/// Whether a team is still playing in January (`still_playing`, but not
+/// once it is knocked out), read from the end of the schedule, where the
+/// postseason's games are: every row of a roster asks it.
+pub(crate) fn playing_on(cs: &CollegeSeason, t: usize) -> bool {
+    use super::schedule::GameKind;
+    cs.games.iter().rev().take_while(|g| g.kind != GameKind::Regular).any(|g| g.played.is_none() && g.involves(t))
+        || super::postseason::alive(cs, t).is_some()
 }
 
 /// Whether an FBS team is still alive for the national title: a playoff or

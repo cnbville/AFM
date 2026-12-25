@@ -8,6 +8,7 @@
 
 use crate::training::rules::Tier;
 use crate::training::seat::{eligibility_line, study_flag};
+use crate::world::data::Division;
 use crate::world::eligibility::{school_year, years_on_team};
 use crate::world::{Person, Stage, World, WorldOptions};
 
@@ -66,16 +67,22 @@ fn the_study_hall_line_reads_his_year_in_school() {
     p.college_seasons = 1;
     let year = school_year(&p, 2026);
     assert_eq!(year, 3);
-    assert_eq!(eligibility_line(Tier::College, year), 1.9);
-    assert!(study_flag(Tier::College, 1.85, year, false));
-    assert!(!study_flag(Tier::College, 1.95, year, false));
+    let fbs = Some(Division::FBS);
+    assert_eq!(eligibility_line(Tier::College, fbs, 2026, year), 1.9);
+    assert!(study_flag(Tier::College, fbs, 2026, 1.85, year, false));
+    assert!(!study_flag(Tier::College, fbs, 2026, 1.95, year, false));
     // A freshman's first term is flagged whatever his GPA; a redshirt in
     // his second year with no season played is not.
-    assert_eq!(eligibility_line(Tier::College, 1), 2.3);
-    assert!(study_flag(Tier::College, 3.5, 1, true));
-    assert!(!study_flag(Tier::College, 3.5, 2, false));
-    assert!(!study_flag(Tier::Pro, 0.5, 1, true));
-    assert_eq!(eligibility_line(Tier::High, 4), 2.0);
+    assert_eq!(eligibility_line(Tier::College, fbs, 2026, 1), 2.3);
+    assert!(study_flag(Tier::College, fbs, 2026, 3.5, 1, true));
+    assert!(!study_flag(Tier::College, fbs, 2026, 3.5, 2, false));
+    assert!(!study_flag(Tier::Pro, None, 2026, 0.5, 1, true));
+    // Division II asks a flat 2.0 after his first year, and 2.2 to start.
+    let d2 = Some(Division::D2);
+    assert_eq!(eligibility_line(Tier::College, d2, 2026, 1), 2.2);
+    assert_eq!(eligibility_line(Tier::College, d2, 2026, 2), 2.0);
+    assert_eq!(eligibility_line(Tier::College, Some(Division::D3), 2026, 1), 2.0);
+    assert_eq!(eligibility_line(Tier::High, None, 2026, 4), 2.0);
 }
 
 #[test]
