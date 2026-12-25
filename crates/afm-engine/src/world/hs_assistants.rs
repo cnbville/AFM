@@ -560,9 +560,13 @@ pub(crate) fn led(w: &mut World, wins: u32, losses: u32) {
     }
 }
 
-/// The stipends your school pays: its staff's size (`hs_staff::staff_size`).
+/// The stipends your school pays: its staff's size (`hs_staff::staff_size`),
+/// and one more where your principal found the money for it, in your deal or
+/// since (`folk::boss::more_staff_money`).
 pub fn stipends(w: &World, h: usize) -> usize {
-    super::hs_staff::staff_size(&w.high_schools[h])
+    let mine = super::folk::Team::run(w) == Some(super::folk::Team::High(h));
+    let more = mine && w.folk.staff.pool_bonus > 0.0;
+    super::hs_staff::staff_size(&w.high_schools[h]) + usize::from(more)
 }
 
 /// The open jobs on your high school staff: a coordinator's seat the

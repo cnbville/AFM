@@ -41,8 +41,8 @@
 //! all read that one number.
 //!
 //! The terms a deal gets are the world's usual ones for the job
-//! ([`terms`]). A deal whose terms were agreed at a table (your own staff's
-//! today, your own contract once that is negotiated) is written over them
+//! ([`terms`]). A deal whose terms were agreed at a table (your own staff's,
+//! and your own contract: `front_office::your_deal`) is written over them
 //! with [`write`].
 //!
 //! Sizes are proposed, not confirmed, except where a source is named.
@@ -538,6 +538,20 @@ fn post(w: &mut World, e: Employer, amount: f64) {
             }
         }
         _ => {}
+    }
+}
+
+/// A bonus your own deal pays today, on the coaches' line of the books.
+pub(crate) fn bonus_paid(w: &mut World, e: Employer, amount: f64) {
+    let m = w.today.month();
+    match e {
+        Employer::College(p) => {
+            if let Some(d) = w.finance.college.get_mut(p) {
+                d.now.l[college::COACHES] += amount as f32;
+                d.cash_month(m, -(amount as f32));
+            }
+        }
+        _ => post(w, e, amount),
     }
 }
 

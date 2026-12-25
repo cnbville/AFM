@@ -379,6 +379,17 @@ fn old_mates(w: &mut World) {
     }
 }
 
+/// How you know the agent of your playing days.
+const OLD_AGENT: &str = "your agent when you played";
+
+/// The agent who looked after you as a pro, if he is still in your phone.
+pub(crate) fn your_old_agent(w: &World) -> Option<usize> {
+    w.folk.network.contacts.iter().find_map(|x| match x.other {
+        Some(Other::Agent(a)) if x.how == OLD_AGENT => Some(a),
+        _ => None,
+    })
+}
+
 /// Your agent from your playing days (C13, C19; proposed, not confirmed:
 /// warmth 0.6, the agent most of your NFL teammates had, else one by your
 /// name), the agents your NFL club trusts (0.15 + 0.4 × its trust, from a
@@ -404,7 +415,7 @@ fn agents_and_ads(w: &mut World, team: Team) {
             Some(k) if counts[k] > 0 => k,
             _ => (super::roll(w, 0xA6E7, you as u64) * n as f64) as usize % n,
         };
-        add(w, Whom::Other(Other::Agent(a)), 0.6, "your agent when you played".into(), true);
+        add(w, Whom::Other(Other::Agent(a)), 0.6, OLD_AGENT.into(), true);
     }
     if let Team::Nfl(t) = team {
         let trusted: Vec<(usize, f64)> = w

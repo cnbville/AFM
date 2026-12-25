@@ -33,6 +33,7 @@ pub mod reserve;
 pub mod roster;
 pub mod school;
 pub mod walk_ons;
+pub mod your_deal;
 
 use super::World;
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment};
@@ -454,6 +455,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     college::day(w, d);
     school::day(w, d);
     market::day(w, d);
+    your_deal::day(w, d);
     race::day(w, d);
     planned::day(w, d);
 }

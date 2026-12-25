@@ -84,6 +84,10 @@ pub struct Offer {
     pub why: String,
     /// What it means for your family, in words.
     pub family: String,
+    /// The whole deal as it lies on the table, and the talk about it
+    /// (`your_deal`; none in a save from before you could talk terms).
+    #[serde(default)]
+    pub table: Option<super::your_deal::Table>,
 }
 
 /// Your market: what you want, your applications, offers, the jobs you
@@ -445,6 +449,7 @@ pub(crate) fn morning(w: &mut World, d: Date) {
         c.market.signed = None;
     }
     super::super::staff::take_job(w, e, r);
+    super::your_deal::signed_new(w, &s.offer);
     log(w, format!("Started as {} at {name}.", r.name()));
     let n = News::new(
         w,
@@ -616,26 +621,25 @@ pub fn family_words(w: &World, e: Employer) -> String {
     }
 }
 
-/// You are the search's pick: the job waits for your answer (three days,
-/// five for a high school, whose board meets weekly).
-pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
+/// You are the search's pick, at this place on its list (0 its first name):
+/// the job waits for your answer (three days, five for a high school, whose
+/// board meets weekly), and its whole deal lies on a table you can talk
+/// about (`your_deal`). A college or a club prices you as it prices any
+/// coach it wants (`pay::offer`).
+pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64, rank: usize) {
     let today = w.today;
     let until = today.add(if matches!(e, Employer::HighSchool(_)) { 5 } else { 3 });
-    let pay = super::super::staff::pay_for(w, e, r);
-    let years = match (e, r) {
-        (Employer::HighSchool(_), _) => 1,
-        (Employer::College(_), Role::HeadCoach) => 5,
-        (Employer::College(_), Role::OffensiveCoordinator | Role::DefensiveCoordinator) => 3,
-        (Employer::College(_), _) => 2,
-        (Employer::Nfl(_), Role::HeadCoach) => 5,
-        (Employer::Nfl(_), _) => 3,
-        (Employer::Other(_), Role::HeadCoach) => 3,
-        (Employer::Other(_), _) => 2,
+    let line = super::super::staff::pay_for(w, e, r);
+    let pay = match (e, me(w)) {
+        (Employer::College(_) | Employer::Nfl(_), Some(c)) => super::super::staff::pay::offer(w, c, e, r, rank),
+        _ => line,
     };
     // A head job that is volatile now pays for it (update 2, S10): a
-    // guaranteed year more, and a bigger buyout when you sign.
+    // guaranteed year more and a bigger buyout are in the opening deal.
     let hazard = if r == Role::HeadCoach { crate::world::storylines::credit::hazard(w, e) } else { None };
-    let years = years + hazard.map_or(0, |h| h.0);
+    let first = super::your_deal::price::opening(w, e, r, pay, None);
+    let (pay, years) = (first.salary, first.years);
+    let table = super::your_deal::table_for(w, e, r, first, rank, today, until);
     let Some(c) = w.career.as_ref() else { return };
     let hc = match e {
         Employer::College(p) => w.programs[p].head_coach,
@@ -687,6 +691,7 @@ pub(crate) fn offer(w: &mut World, e: Employer, r: Role, prestige: f64) {
             years,
             why: { crate::text::upper_first(&why.join("; ")) + "." },
             family,
+            table: Some(table),
         });
         k.market.applied.retain(|x| !(x.0 == e && x.1 == r));
     }
@@ -725,6 +730,7 @@ pub fn accept(w: &mut World, k: usize) -> Result<String, String> {
     }
     if starts.is_none() {
         super::super::staff::take_job(w, o.employer, o.role);
+        super::your_deal::signed_new(w, &o);
     }
     // Every other offer is turned down, and its job goes to the next name.
     for x in rest.into_iter().filter(|x| !(x.employer == o.employer && x.role == o.role)) {
@@ -775,6 +781,16 @@ pub fn decline(w: &mut World, k: usize) -> Result<String, String> {
         Some(n) => format!("You turned it down. {name} hired {n} instead."),
         None => format!("You turned it down. {name} keeps looking."),
     })
+}
+
+/// They took the offer back: you pushed past their last number, and the job
+/// goes to the next name on the list.
+pub(crate) fn withdrawn(w: &mut World, k: usize) {
+    let Some(c) = w.career.as_mut().filter(|c| k < c.market.offers.len()) else { return };
+    let o = c.market.offers.remove(k);
+    let name = employer_name(w, o.employer);
+    log(w, format!("{name} took back the {} offer and called the next name.", o.role.name()));
+    pass(w, &o);
 }
 
 /// A job open now: a college search under way, or a seat nobody holds.
