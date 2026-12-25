@@ -192,7 +192,7 @@ fn an_academys_search_puts_the_men_who_run_it_first() {
     let other = find(&w, "Purdue");
     let man = w.programs[find(&w, "Navy")].oc.expect("a coordinator");
     let plain = w.programs[other].oc.expect("a coordinator");
-    let at = |w: &World, c: usize, p: usize, r: Role| opt::edge(w, c, Employer::College(p), r);
+    let at = |w: &World, c: usize, p: usize, r: Role| opt::edge(w, c, Employer::College(p), r, 0.0);
     assert!(at(&w, man, army, Role::HeadCoach) > 0.0 && at(&w, plain, army, Role::HeadCoach) == 0.0);
     assert!(at(&w, man, army, Role::OffensiveCoordinator) > 0.0);
     assert!(at(&w, man, army, Role::PositionCoach(Group::OL)) > 0.0);
@@ -200,6 +200,17 @@ fn an_academys_search_puts_the_men_who_run_it_first() {
     assert!(at(&w, man, other, Role::HeadCoach) < 0.0 && at(&w, plain, other, Role::HeadCoach) == 0.0);
     assert_eq!(at(&w, man, army, Role::DefensiveCoordinator), 0.0);
     assert!(opt::men(&w, Employer::College(army), Role::HeadCoach).contains(&man));
+    // But not the head coach of a rival academy, in the job or out of it.
+    let navy = find(&w, "Navy");
+    let rival = w.programs[navy].head_coach.expect("a head coach");
+    for _ in 0..2 {
+        assert_eq!(at(&w, rival, army, Role::HeadCoach), 0.0);
+        assert!(!opt::men(&w, Employer::College(army), Role::HeadCoach).contains(&rival));
+        if w.coaches[rival].job.is_some() {
+            staff::leave(&mut w, rival, "fired");
+        }
+    }
+    staff::fill_now(&mut w, Employer::College(navy), Role::HeadCoach, 0.5);
 
     // Search after search at the three: most hire a man from it, and what
     // he runs follows from who was hired.
@@ -225,6 +236,28 @@ fn an_academys_search_puts_the_men_who_run_it_first() {
         }
     }
     assert!(from * 2 > n, "{from} of {n} searches hired a man from the option");
+}
+
+#[test]
+fn an_option_school_carries_on_with_it_when_its_head_coach_left_on_his_own() {
+    // What Nebraska's search gives a man from the option and one who isn't,
+    // and whether it calls them by name.
+    let after = |why: &'static str| {
+        let mut w = world(1996);
+        let p = find(&w, "Nebraska");
+        let man = w.programs[find(&w, "Rice")].oc.expect("a coordinator");
+        let plain = w.programs[find(&w, "Purdue")].oc.expect("a coordinator");
+        let old = w.programs[p].head_coach.expect("a head coach");
+        staff::leave(&mut w, old, why);
+        let e = Employer::College(p);
+        let carry = staff::carry_on(&w, e);
+        let at = |c: usize| opt::edge(&w, c, e, Role::HeadCoach, carry);
+        (at(man), at(plain), opt::calls_them(&w, e, Role::HeadCoach))
+    };
+    let (his, other, calls) = after("left for another job");
+    assert!(his > 0.0 && other == 0.0 && calls);
+    // After a firing it wants a change.
+    assert_eq!(after("fired"), (0.0, 0.0, false));
 }
 
 #[test]
@@ -329,6 +362,16 @@ fn an_academys_head_coach_from_the_defense_keeps_the_option_and_one_with_his_own
     w.programs[navy].installed.by = [Some(oc); 3];
     systems::spring_install(&mut w);
     assert!(opt::runs_it(&w.programs[navy]), "his coordinator runs it");
+    w.programs[navy].oc = None;
+    systems::spring_install(&mut w);
+    assert!(opt::runs_it(&w.programs[navy]), "and it stays in while that job is open");
+    // A defensive man who comes from it puts it in himself.
+    w.coaches[head].systems.option = w.coaches[oc].systems.option;
+    w.programs[navy].installed.off = 0;
+    systems::spring_install(&mut w);
+    assert!(!opt::leaves_it(&w, head) && opt::runs_it(&w.programs[navy]), "he comes from it");
+    w.coaches[head].systems.option = None;
+    w.programs[navy].oc = Some(oc);
     // One who came up on offense runs his own, as at Army from 2000.
     w.coaches[head].came_up = Group::QB;
     assert!(!opt::seeks_it(&w, navy));

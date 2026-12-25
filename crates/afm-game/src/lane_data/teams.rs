@@ -847,7 +847,7 @@ fn tend_rows(me: &Sq, g: &Group) -> Vec<Value> {
 /// A cell's plays summed over its kinds (`o|personnel|11|run` and `|pass`).
 fn cells_by(t: &teams::Season, prefix: &str) -> Vec<(String, [f32; 8], [f32; 8])> {
     let mut m: std::collections::BTreeMap<String, ([f32; 8], [f32; 8])> = Default::default();
-    for (k, v) in &t.cells {
+    for (k, v) in t.cells.iter() {
         let Some(rest) = k.strip_prefix(prefix) else { continue };
         let (name, kind) = match rest.rsplit_once('|') {
             Some((n, k)) => (n.to_string(), k),
@@ -921,7 +921,7 @@ pub(super) fn tendencies(w: &World, tier: Tier, team: usize, year: i32, me: &Sq,
     });
     // The defense's calls: the coverage named first ("Cover 3, four-man rush").
     let mut cov: BTreeMap<String, f64> = BTreeMap::new();
-    for (k, v) in &t.cells {
+    for (k, v) in t.cells.iter() {
         if let Some(rest) = k.strip_prefix("d|defense|")
             && let Some((call, kind)) = rest.rsplit_once('|')
             && kind == "pass"
@@ -970,7 +970,7 @@ pub(super) fn tendencies(w: &World, tier: Tier, team: usize, year: i32, me: &Sq,
 fn loaded(t: &teams::Season, side: &str) -> Option<String> {
     let mut all = 0.0;
     let mut eight = 0.0;
-    for (k, v) in &t.cells {
+    for (k, v) in t.cells.iter() {
         if let Some(rest) = k.strip_prefix(&format!("{side}|box|"))
             && let Some(n) = rest.strip_suffix("|run")
         {
@@ -985,7 +985,7 @@ fn loaded(t: &teams::Season, side: &str) -> Option<String> {
 
 fn box_rows(t: &teams::Season) -> Vec<Value> {
     let mut by: std::collections::BTreeMap<u8, [f64; 3]> = Default::default();
-    for (k, v) in &t.cells {
+    for (k, v) in t.cells.iter() {
         if let Some(rest) = k.strip_prefix("d|box|")
             && let Some((n, kind)) = rest.rsplit_once('|')
             && let Ok(n) = n.parse::<u8>()

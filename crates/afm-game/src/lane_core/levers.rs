@@ -20,6 +20,7 @@ use afm_engine::world::folk::scene::Kind;
 use afm_engine::world::folk::{Team, talks};
 use afm_engine::world::plans::{self, WET, YOURS};
 use afm_engine::world::scouting::film::time;
+use afm_engine::world::{for_you, side_plan};
 use serde_json::{Value, json};
 
 use crate::Reply;
@@ -49,6 +50,8 @@ struct Week {
     /// Plan day has come: the game's week, with its film and plan.
     plan_week: bool,
     head: bool,
+    /// The sides of the plan that are yours: a coordinator's own.
+    sides: [bool; 2],
     /// The staff that got the team here prepares and calls its games.
     interim: bool,
     monday: Date,
@@ -65,6 +68,7 @@ fn week(w: &World) -> Option<Week> {
         opp: plans::team_name(w, next.level, next.opp),
         plan_week: w.today >= plans::plan_day(next.level, next.date),
         head: w.seat_head(),
+        sides: w.plan_sides(),
         interim: w.seat_interim().is_some(),
         monday: time::monday(w.today),
         season: w.season_now(),
@@ -182,7 +186,35 @@ pub fn plan_changes(w: &World, game: Date) -> usize {
 /// game rules (a lever of their own).
 const PLAN_PARTS: usize = 8;
 
+/// A coordinator's: what of his own side still waits for him, and what his
+/// head coach wants in it first (`side_plan`).
+fn own_side(w: &World, wk: &Week) -> Lever {
+    let lever = |state: String, why: String, used: bool| Lever { k: PLAN, state, why, used };
+    if let Some((a, x)) = side_plan::waiting(w) {
+        let by = x.due.add(-1).weekday().name();
+        return lever(side_plan::title(w, a, x), format!("Do it his way or make your case by {by}."), false);
+    }
+    let reads = side_plan::yours(w).map_or(String::new(), |(_, hc)| {
+        let last = afm_engine::world::names::surname_of(&w.coaches[hc].name);
+        format!(" {last} reads the whole plan on {}.", side_plan::days(w, &wk.next).sign.weekday().name())
+    });
+    if w.plans.draft.as_ref().is_none_or(|d| d.game != wk.next.date || d.opp != wk.next.opp) {
+        return lever("Not drawn up yet".into(), format!("Your position coaches draft it overnight.{reads}"), false);
+    }
+    match for_you::plan_waiting(w) {
+        0 => lever("Your side is ready".into(), format!("Every part has had your look.{reads}"), true),
+        n => lever(
+            format!("{n} of {} parts to check", plans::PARTS.len()),
+            format!("What you leave goes in as your position coaches drew it.{reads}"),
+            false,
+        ),
+    }
+}
+
 fn plan(w: &World, wk: &Week) -> Lever {
+    if !wk.head {
+        return own_side(w, wk);
+    }
     let game = wk.next.date;
     let changed = plan_changes(w, game);
     let locked = w.plans.week.game == Some(game) && w.plans.week.locked;
@@ -245,10 +277,12 @@ fn rules(w: &World, wk: &Week) -> Lever {
     Lever { k: RULES, state, why, used: false }
 }
 
-/// The bad-weather sheet: None when this week's draft has none.
+/// The bad-weather sheet of the sides that are yours: None when this week's
+/// draft has none.
 fn wet(w: &World, wk: &Week) -> Option<Lever> {
     let d = w.plans.draft.as_ref().filter(|d| d.game == wk.next.date && d.opp == wk.next.opp)?;
-    let wet: Vec<_> = d.off.iter().chain(&d.def).filter(|e| e.marks & WET != 0).collect();
+    let mine = [&d.off, &d.def].into_iter().zip(wk.sides).filter(|x| x.1);
+    let wet: Vec<_> = mine.flat_map(|x| x.0).filter(|e| e.marks & WET != 0).collect();
     if wet.is_empty() {
         return None;
     }
@@ -272,9 +306,11 @@ pub fn row(w: &World) -> Value {
     }
     if wk.plan_week {
         all.extend(film(w, &wk));
-        if wk.head && !wk.interim {
+        if wk.sides.contains(&true) && !wk.interim {
             all.push(plan(w, &wk));
-            all.push(rules(w, &wk));
+            if wk.head {
+                all.push(rules(w, &wk));
+            }
             all.extend(wet(w, &wk));
         }
     }
@@ -308,7 +344,11 @@ pub fn row(w: &World) -> Value {
         format!("game week · {}, {} · nothing here stops Continue", wk.opp, day_text(wk.next.date))
     };
     let opens = (!wk.plan_week).then(|| {
-        let what = if wk.head && !wk.interim { "film, the plan, game rules and the wet sheet" } else { "film" };
+        let what = match (wk.sides.contains(&true) && !wk.interim, wk.head) {
+            (true, true) => "film, the plan, game rules and the wet sheet",
+            (true, false) => "film, your side of the plan and the wet sheet",
+            _ => "film",
+        };
         format!(
             "The {} week opens on plan day, {}: {what} come back then.",
             wk.opp,

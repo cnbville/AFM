@@ -121,7 +121,7 @@ fn trust_and_a_winning_home_school_lower_his_number() {
 /// played: what his season says is read from the world.
 fn game(w: &mut World, p: usize, lines: Vec<(u32, StatLine)>) {
     let mut c = w.college.take().unwrap_or_else(|| crate::world::college::new_season(w));
-    c.book.clear();
+    c.book = Default::default();
     for (id, line) in lines {
         let pos = w.people.iter().find(|q| q.player.id == id).map(|q| q.player.position);
         c.book.insert(id, crate::world::records::BookLine { program: p, line, pos, games: 12, ..Default::default() });
@@ -292,7 +292,9 @@ fn a_point_early_in_the_season_reads_last_years_book() {
         w.stats.by_player.entry(r.id).or_default().push(w.stats.seasons.len() as u32);
         w.stats.seasons.push(r);
     }
-    for l in w.college.as_mut().unwrap().book.values_mut() {
+    let book = &mut w.college.as_mut().unwrap().book;
+    for id in book.keys().collect::<Vec<_>>() {
+        let l = book.get_mut(&id).unwrap();
         l.games = 1;
         l.line = hands(4, 0);
     }
