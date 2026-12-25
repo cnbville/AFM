@@ -584,6 +584,9 @@ mod tests {
             let grade = 80.0 - k as f64;
             p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 3 });
         }
+        // Nobody has looked at any of them yet.
+        w.scouting.dept.looks.clear();
+        w.clubs[t].files.clear();
         let ids = class.iter().map(|&i| w.people[i].player.id).collect();
         let home = std::env::temp_dir().join(format!("afm-pools-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);

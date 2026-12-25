@@ -182,8 +182,8 @@ Your pools (`world/scouting/pools.rs`), your club's jobs with your word on top (
 
 Rules picked in the build, proposed, not confirmed:
 
-1. A job is open when it asks for more than one an average man has (45 of 100, on the needs map's verdicts).
-2. The first place behind the starters at eleven positions is a job too (the swing tackle, the third safety), by how much such a man plays.
+1. A starting job is open when nobody good enough has it next fall: a hole, a thin man with none better due the year after, or an average man who is gone by then (60 of 100 on the draft room's scale). At eight clubs of a generated league that is 8 jobs in the middle on draft day and 13 in October.
+2. The first place behind the starters at eleven positions is a job too (the swing tackle, the third safety), open when it is thin or empty. It asks for less, by how much such a man plays.
 3. A man from rounds 1-3 settles the starting job that asks most at his position. A later one settles only the place behind the starters.
 4. What you close, open or call a luxury holds until that draft is over. Your words for a job stay.
 5. A closed job says so when it asks for more than on the day you closed it.

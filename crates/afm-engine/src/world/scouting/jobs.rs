@@ -29,6 +29,13 @@ use crate::world::norms::Marks;
 /// How long a job in your own words can be.
 pub const WORDS: usize = 80;
 
+/// How much a job asks for (0-100) before it is open. A starting job gets
+/// there with nobody good enough in the fall still to come: a hole, a thin
+/// man with none better due the year after, or an average one who is gone by
+/// then. A solid starter in the last year of his deal leaves no open job
+/// yet. A place behind the starters gets there thin or empty.
+pub const OPEN: f64 = 60.0;
+
 /// What an assistant hears is his head coach's to change (`Team::to_run`).
 pub const WHAT: &str = "The list of needs";
 
@@ -96,8 +103,7 @@ pub struct Job {
     pub verdicts: [&'static str; 2],
     /// How much the depth chart asks for a new man, 0-100.
     pub need: f64,
-    /// The depth chart calls it open: it asks for more than a job held by an
-    /// average man does.
+    /// The depth chart calls it open (`OPEN`).
     pub chart: bool,
     /// The man you drafted for it in the draft under way (his place in the
     /// people list, `list`).
@@ -197,7 +203,6 @@ pub fn before_draft<'a>(w: &World, map: &'a Map) -> Cow<'a, Map> {
 pub fn list(w: &World, map: &Map) -> Vec<Job> {
     let new = drafted(w, map);
     let map = &*before_draft(w, map);
-    let settled = needs::need("Average");
     let falls = [map.coming, map.coming + 1];
     let said = |key: &str| w.scouting.jobs.says.iter().find(|s| s.key == key).cloned();
     let mut out: Vec<Job> = Vec::with_capacity(SPOTS.len() + BEHIND.len());
@@ -211,7 +216,7 @@ pub fn list(w: &World, map: &Map) -> Vec<Job> {
             men: falls.map(|n| map.starters[k][n]),
             verdicts: falls.map(|n| map.verdict(k, n)),
             need,
-            chart: need > settled,
+            chart: need >= OPEN,
             drafted: None,
             said: said(s.0),
         });
@@ -234,7 +239,7 @@ pub fn list(w: &World, map: &Map) -> Vec<Job> {
             men,
             verdicts,
             need: short * plays,
-            chart: short > settled,
+            chart: short >= OPEN,
             drafted: None,
             said: said(key),
         });

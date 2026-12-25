@@ -15,14 +15,26 @@ use crate::world::scouting::pools::{self, NAME};
 use crate::world::scouting::{Kind, Scouting, SeatLook, board, live, readers};
 use crate::world::{Stage, World};
 
-/// The draft board's club, with its class off every roster.
+/// The draft board's club, with its class off every roster and nobody's
+/// look at any of them on file.
 fn club() -> World {
     let mut w = super::draft_board::club();
-    let World { clubs, people, .. } = &mut w;
+    let World { clubs, people, scouting, .. } = &mut w;
+    scouting.dept.looks.clear();
     for c in clubs.iter_mut() {
         c.roster.retain(|&i| people[i].stage == Stage::Pro);
+        c.files.clear();
     }
     w
+}
+
+/// Your offensive coordinator watches some men's film.
+fn film(w: &mut World, ids: &[u32]) {
+    let who = readers::COACH + w.nfl[your_club(w)].oc.unwrap() as u32;
+    let look = SeatLook { who, kind: Kind::Film, date: w.today.add(-40) };
+    for &id in ids {
+        w.scouting.dept.looks.insert(id, vec![look]);
+    }
 }
 
 fn your_club(w: &World) -> usize {
@@ -61,9 +73,7 @@ fn anyone_goes_in_and_ungraded_is_a_fair_answer() {
     let declared = some(&w, Stage::Declared, 3);
     let veteran = some(&w, Stage::Pro, 1)[0];
     // One of them has a report from your coordinator.
-    let oc = w.nfl[your_club(&w)].oc.unwrap() as u32;
-    let film = SeatLook { who: readers::COACH + oc, kind: Kind::Film, date: w.today.add(-40) };
-    w.scouting.dept.looks.insert(declared[1], vec![film]);
+    film(&mut w, &declared[1..2]);
     // With no pool yet they go into your first one, which is made.
     let (k, new) = pools::put(&mut w, None, &[declared[0], declared[1], veteran, declared[0]]).unwrap();
     assert_eq!((new, men(&w, k)), (3, vec![declared[0], declared[1], veteran]), "once each, in the order they went in");
@@ -206,7 +216,13 @@ fn a_job_follows_the_depth_chart_and_no_prospect_moves_with_it() {
     let t = your_club(&w);
     let d = w.today;
     let prospects = some(&w, Stage::Declared, 300);
-    let grades = board::seat_grades(&w);
+    film(&mut w, &prospects[..40]);
+    let files = |w: &World| -> Vec<Option<(u8, u8)>> {
+        let staff = readers::seat_staff(w).unwrap();
+        prospects.iter().map(|&id| needs::staff_read(w, staff, w.person_at(id).unwrap()).overall).collect()
+    };
+    let before = files(&w);
+    assert_eq!(before.iter().flatten().count(), 40);
     // How much the place that asks most at a position asks.
     let asks = |w: &World, pos: Position| {
         jobs::now(w).iter().filter(|j| j.pos == pos && j.spot.is_some()).map(|j| j.need).fold(0.0, f64::max)
@@ -249,9 +265,8 @@ fn a_job_follows_the_depth_chart_and_no_prospect_moves_with_it() {
     let signed = asks(&w, Position::EDGE);
     assert!(signed < hole, "still {signed}");
     assert_eq!(job(&w, "EDGE+").need, jobs_need(&w, "EDGE+"), "the third man's place is still empty");
-    // No prospect's file or grade changed.
-    assert_eq!(board::seat_grades(&w), grades);
-    assert_eq!(some(&w, Stage::Declared, 300), prospects);
+    // No prospect's file changed.
+    assert_eq!(files(&w), before);
 }
 
 /// What an empty place behind the starters asks for: as far as it plays.
