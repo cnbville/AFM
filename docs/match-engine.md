@@ -7386,7 +7386,7 @@ The first three hid each other, which is why each fix alone failed before (2026-
 | Tackles a team game: line, linebackers, backs | 15.0, 17.3, 29.4 | 16.0, 18.7, 26.8 | 17.6, 17.5, 26.5 | 15.2, 20.4, 29.3 | 16.8, 19.9, 27.7 | 16.2, 21.2, 27.0 | | |
 | Tackle seasons a year: 1st, 5th, 10th, 50th | 205, 173, 162, 132 | 213, 180, 168, 128 | 187, 170, 156, 118 | 199, 170, 159, 135 | 220, 173, 156, 131 | 160, 134, 126, 102 | | |
 
-The rusher's Zone Coverage and the option's linebackers came after this read-out. The same games with both: NFL 24.45 points and 4.38 yards a carry, FBS 27.02 and 5.14, high school 25.36 and 5.73, and the rest of the table within noise of it.
+The rusher's Zone Coverage and the option's linebackers came after this read-out. The same games with both: NFL 24.45 points and 4.38 yards a carry, FBS 27.02 and 5.14, high school 25.36 and 5.73, and the rest of the table within noise of it. Joined with the NFL drives lane (above: the clock until the man is down, kickoffs, the officials' typical man) they give NFL 24.26 and 4.39, FBS 26.68 and 5.13, high school 24.58 and 5.66. On 5,000 other high school games points went from 25.69 to 25.25 with this lane and 24.54 with both (real 25.9), so high school now scores about 5% under real.
 
 Tackle credits a 100 snaps on runs, the NFL clubs: linebackers 19.0 (15.3 before, real 18.9), safeties 13.4 (17.6; 12.0), edges 12.0 (11.3; 12.6 for ends and 14.2 for outside linebackers), inside linemen 12.7 (12.8; 14.0), corners 5.2 (5.4; 6.4).
 
