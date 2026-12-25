@@ -641,6 +641,18 @@ impl OffFit {
         f
     }
 
+    /// How much more these men gain running than throwing: the mean of the
+    /// runs the table prices less the mean of the passes. A run the table
+    /// has no row for yet (the midline and the rocket toss, option offense
+    /// OP1) says nothing of the men, so it isn't counted as a zero.
+    pub fn runs_over_passes(&self) -> f64 {
+        let priced = |k: &usize| !table().cells[Cell::Run(*k).id()].is_empty();
+        let runs: Vec<f64> = (0..RUN_N).filter(priced).map(|k| self.run[k] as f64).collect();
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let passes = self.pass.map(|x| x as f64);
+        mean(&runs) - mean(&passes)
+    }
+
     /// A group's runs or passes (zero for a group the table doesn't weigh).
     pub fn group_of(&self, p: Personnel, pass: bool) -> f64 {
         GROUPS.iter().position(|&g| g == p).map_or(0.0, |g| self.group[g][pass as usize] as f64)

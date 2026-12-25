@@ -2341,6 +2341,8 @@ fn kick_sim<'a>(
         gap_run: None,
         fake: None,
         read_key: None,
+        opt: None,
+        cuts: None,
         read_sit: false,
         rpo_key: None,
         rpo_fit: false,

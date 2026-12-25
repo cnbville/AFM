@@ -119,11 +119,11 @@ pub fn clock_minutes(year: i32, round: u32) -> u32 {
     }
 }
 
-/// Opens the war room on draft day when your seat is at an NFL club that
-/// drafts this year. The AI picks run up to your first turn. Returns false
-/// (the draft runs whole) without such a seat.
+/// Opens the war room on draft day when you run an NFL club that drafts
+/// this year. The AI picks run up to your first turn. Returns false (the
+/// draft runs whole) without one: an assistant's club picks on its own.
 pub(crate) fn start(w: &mut World, run: &mut DraftRun) -> bool {
-    let Some(team) = w.seat.filter(|s| s.level == crate::calendar::Level::Nfl).and_then(|s| s.nfl_team) else {
+    let Some(team) = super::readers::seat_front_office(w) else {
         return false;
     };
     // A club without a pick this year watches the draft on television.
