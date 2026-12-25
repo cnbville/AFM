@@ -38,6 +38,12 @@ pub struct Visit {
     pub teams: [u16; 2],
 }
 
+/// The first season five-win teams filled bowls by their Academic Progress
+/// Rate, and the first in which a bowl's own league may send one of its own
+/// before the rate decides.
+const RATE_ORDER: i32 = 2015;
+const OWN_LEAGUE_FIRST: i32 = 2026;
+
 /// Seasons a bowl's guests are remembered.
 const VISITS_KEPT: i32 = 4;
 
@@ -128,6 +134,22 @@ fn pair(a: usize, b: usize) -> (usize, usize) {
 fn in_pool(w: &World, t: usize, conf: &str, year: i32) -> bool {
     let p = &w.programs[t];
     p.conference == conf || conf == "ACC" && year >= 2014 && p.real_name == "Notre Dame"
+}
+
+/// Five-win teams, given in the committee's order, as the NCAA asks them:
+/// by their four-year Academic Progress Rate (`apr`) since the 2015 season,
+/// one without a rate last, and in the committee's order before it. From
+/// 2026 the bowl's own league may first send any of its own at 930 or
+/// better. Each: the team, whether it is in the bowl's league, its rate.
+pub(crate) fn by_rate(year: i32, mut teams: Vec<(usize, bool, Option<u32>)>) -> Vec<usize> {
+    if year >= RATE_ORDER {
+        teams.sort_by_key(|&(_, league, rate)| {
+            let own = year >= OWN_LEAGUE_FIRST && league && rate.is_some_and(|r| r >= super::apr::LINE);
+            // The league sends the one it likes, the country goes by rate.
+            (!own, (!own).then_some(std::cmp::Reverse(rate)))
+        });
+    }
+    teams.into_iter().map(|t| t.0).collect()
 }
 
 impl<'a> Draw<'a> {
@@ -221,9 +243,17 @@ impl<'a> Draw<'a> {
             .map(|(t, _)| t)
     }
 
-    /// Anyone left for bowl `k`: teams with the wins, then five-win teams,
-    /// who may say no.
-    fn left_over(&self, k: usize, taken: &HashSet<usize>, opp: Option<usize>) -> Option<usize> {
+    /// The five-win teams that could fill a place of `conf`'s, in the order
+    /// they are asked (`by_rate`).
+    fn short_order(&self, conf: &str) -> Vec<usize> {
+        let (w, year) = (self.w, self.cs.year);
+        let teams = self.ranked.iter().copied().filter(|&t| self.cs.results[t].wins == 5);
+        by_rate(year, teams.map(|t| (t, in_pool(w, t, conf, year), super::apr::public_rate(w, t))).collect())
+    }
+
+    /// Anyone left for bowl `k`, whose place was `conf`'s: teams with the
+    /// wins, then five-win teams, who may say no.
+    fn left_over(&self, k: usize, conf: &str, taken: &HashSet<usize>, opp: Option<usize>) -> Option<usize> {
         let w = self.w;
         let ok = |t: usize, wins: std::ops::RangeInclusive<u32>| {
             self.free(t, taken)
@@ -235,11 +265,8 @@ impl<'a> Draw<'a> {
             let short = |t: &usize| ok(*t, 5..=5);
             let says_yes = |t: &usize| w.runs_program(*t) || !short_says_no(w, self.cs.year, *t);
             // With no yes left a league leans on the first of them.
-            self.ranked
-                .iter()
-                .copied()
-                .find(|t| short(t) && says_yes(t))
-                .or_else(|| self.ranked.iter().copied().find(short))
+            let order = self.short_order(conf);
+            order.iter().copied().find(|t| short(t) && says_yes(t)).or_else(|| order.iter().copied().find(short))
         })
     }
 
@@ -258,7 +285,7 @@ impl<'a> Draw<'a> {
         for (k, s) in slots.iter_mut() {
             for side in 0..2 {
                 if s[side].is_none() {
-                    s[side] = self.left_over(*k, taken, s[1 - side]);
+                    s[side] = self.left_over(*k, BOWLS[*k].ties[side], taken, s[1 - side]);
                     taken.extend(s[side]);
                 }
             }
@@ -409,7 +436,7 @@ fn swap(w: &mut World, t: usize, why: No) -> Result<usize, String> {
     taken.extend(cs.turned_down.iter().map(|x| x.team as usize));
     taken.insert(t);
     let by = Draw::new(w, cs, &ranked, &pos)
-        .left_over(bowl, &taken, Some(against))
+        .left_over(bowl, &w.programs[t].conference, &taken, Some(against))
         .ok_or("No team is left to take the place, so your league holds you to the game.")?;
     let fined = fine(w, t, year);
     let wins = |t: usize| format!("{}-{}", cs.results[t].wins, cs.results[t].losses);

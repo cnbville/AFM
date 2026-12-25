@@ -3365,7 +3365,7 @@ const CORE_MORE = {
   },
   ywrow: (el) => leverSet(el.dataset.k, "row", "Back on the row."),
   ywwet: () => {
-    const k = keep("dpsheet", { side: "offense", wet: false });
+    const k = keep("dpsheet", { side: null, wet: false });
     k.wet = true;
     go("plans", { tab: "Call sheet" });
   },

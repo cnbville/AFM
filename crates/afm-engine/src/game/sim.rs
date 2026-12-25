@@ -1893,6 +1893,9 @@ pub struct Sim<'a> {
     /// Route jumpers who guessed wrong: who, the spot he broke for, and
     /// when.
     pub bites: Vec<(usize, V2, f64)>,
+    /// Seconds sooner the defense reads each receiver's route, by agent,
+    /// from the plays it was told to expect (`repeat::sooner`).
+    pub sooner: [f64; MAX_AGENTS],
     /// Deep men who read the passer's throwing motion (scheme-fit item 13):
     /// who, the receiver the motion was for, when, and the spot he broke for
     /// (None when it was out of his range, so he played on).
