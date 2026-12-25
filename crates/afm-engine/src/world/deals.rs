@@ -543,6 +543,32 @@ pub(crate) fn top_up(w: &mut World) {
     }
 }
 
+/// A program that plays its last season, or leaves Division I, plays none of
+/// the games it had under contract after `season`: they are off for both
+/// sides, so the other school fills its date again. The opponents of your
+/// own games that fell through, with their seasons.
+pub(crate) fn call_off(w: &mut World, p: usize, season: i32) -> Vec<(i32, usize)> {
+    let you = match super::folk::Team::run(w) {
+        Some(super::folk::Team::College(j)) if j != p => Some(j),
+        _ => None,
+    };
+    let mut lost: Vec<(i32, usize)> = Vec::new();
+    for d in w.deals.iter().filter(|d| d.year > season && (d.home == p || d.away == p)) {
+        if you.is_some_and(|j| d.home == j || d.away == j) {
+            lost.push((d.year, p));
+        }
+    }
+    w.deals.retain(|d| !(d.year > season && (d.home == p || d.away == p)));
+    for b in w.legacy.college.booked.iter().filter(|b| b.year > season && b.opp == p) {
+        if you == Some(b.program) && !lost.contains(&(b.year, p)) {
+            lost.push((b.year, p));
+        }
+    }
+    w.legacy.college.booked.retain(|b| !(b.year > season && (b.program == p || b.opp == p)));
+    lost.sort_unstable();
+    lost
+}
+
 /// Whether the real schools' published lists are still to go on the books:
 /// from the season before the first they cover, once, up to the season they
 /// were read in. A career further on has made its own books.

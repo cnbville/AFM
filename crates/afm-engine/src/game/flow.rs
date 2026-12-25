@@ -679,6 +679,25 @@ pub const CHECK_OFF: f64 = 8.0;
 const STIFF_SNAPS: u32 = 12;
 const SAFE_LEAD: f64 = 1.6;
 
+/// A field after the rain (`Conditions::soaked`): how wet the ball still
+/// plays when it stops, against a ball in the rain, on grass and on turf
+/// (which drains, and is brushed), and the snaps it takes to dry to a third
+/// of that: about an hour and a half on grass and 20 minutes on turf, at a
+/// snap every 70 seconds or so. Proposed, not confirmed.
+const DAMP_GRASS: (f64, f64) = (0.6, 75.0);
+const DAMP_TURF: (f64, f64) = (0.4, 17.0);
+
+/// How a game that can't go on tonight ends there.
+#[derive(Clone, Copy, PartialEq)]
+enum Stopped {
+    /// Both teams agree that it is decided.
+    Agreed,
+    /// Nobody can come back, and it is past halftime.
+    Stands,
+    /// Nobody can come back, and it counts for nobody.
+    NoContest,
+}
+
 /// A man off the field being looked at who goes back in (engine gaps item
 /// 3): he goes back in after the game's play `at`; he came off after play
 /// `from`; his entry in the game's injury list, or its concussion checks.
@@ -1930,20 +1949,21 @@ impl<'a> Side<'a> {
 
     /// The holder for a kick: the depth chart's (the punter, or the backup
     /// quarterback); if he is hurt, kicking or snapping, a quarterback (the
-    /// backup first), else the surest hands left.
+    /// backup first), else the surest hands left. A man sat for the game
+    /// holds only when none of the others can: the chart lists him behind
+    /// the man who took his place (`reseat`), so he reads as the backup.
     fn holder(&self, kicker: usize, snapper: usize) -> usize {
         let free = |i: usize| !self.out[i] && i != kicker && i != snapper;
-        if free(self.depth.holder) {
-            return self.depth.holder;
-        }
         let ps = &self.team.players;
         let qbs = self.depth.list(Position::QB);
         let hands = |i: usize| ps[i].a(Attr::Catching) + ps[i].a(Attr::Concentration);
-        qbs.iter()
-            .skip(1)
-            .chain(qbs.iter().take(1))
+        let mut order = vec![self.depth.holder];
+        order.extend(qbs.iter().skip(1).chain(qbs.iter().take(1)));
+        order
+            .iter()
             .copied()
-            .find(|&i| free(i))
+            .find(|&i| free(i) && !self.sat[i])
+            .or_else(|| order.iter().copied().find(|&i| free(i)))
             .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| hands(a).total_cmp(&hands(b))))
             .unwrap_or(self.depth.holder)
     }
@@ -1968,6 +1988,8 @@ struct Game<'a> {
     /// gone cold in a lightning delay are warm again.
     turned: usize,
     warm_by: u32,
+    /// How wet the field was when the rain stopped, and the snap it did.
+    damp: (f64, u32),
     sides: [Side<'a>; 2],
     rng: Rng,
     crew: Crew,
@@ -2406,6 +2428,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         cond: setup.cond,
         turned: 0,
         warm_by: 0,
+        damp: (0.0, 0),
         sides,
         rng,
         crew,
@@ -2516,7 +2539,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     g.eye = live::draw_eye(&mut g.refs);
     g.challenges = [g.replay.challenges; 2];
     let drawn = if g.rng.chance(0.5) { 0 } else { 1 };
-    g.receive_first = g.coin_toss(drawn);
+    // No toss for a game called off before it.
+    g.receive_first = if g.over { drawn } else { g.coin_toss(drawn) };
     let kick_from = setup.rules.kickoff_from;
     g.next = Next::Kickoff { team: 1 - g.receive_first, from: kick_from, onside: false };
     g.stats.quarters.push([0, 0]);
@@ -2527,9 +2551,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
             break;
         }
         g.sky_turns();
-        if g.over {
+        if g.over || g.paused {
             break;
         }
+        g.field_dries();
         g.sideline_returns();
         match g.next {
             Next::Kickoff { team, from, onside } => g.kickoff(team, from, onside),
@@ -3259,13 +3284,27 @@ impl<'a> Game<'a> {
             let before = self.cond;
             self.cond = t.over(before);
             let next_day = t.resume == Resume::Tomorrow;
-            let called = next_day && self.agree_to_end();
+            let ends = self.stopped_for_good(t.resume);
+            if next_day && ends.is_none() {
+                self.sleep_on_it();
+            }
+            if self.paused {
+                return;
+            }
+            // Rain leaves the field wet, one that came and went while they
+            // waited too; by the next day it is dry again.
+            let falls = |c: &Conditions| c.rain || c.snow;
+            let rained = falls(&before) || t.hold > 0;
+            let (damp, _) = if self.cond.turf { DAMP_TURF } else { DAMP_GRASS };
+            self.damp = (if rained && !falls(&self.cond) && !next_day { damp } else { 0.0 }, self.n);
+            self.cond.soaked = self.damp.0;
+            let called = ends.is_some();
             if t.hold > 0 && !called {
                 self.lightning_delay(t.hold as f64, next_day);
             }
             // The weather they kick off in isn't news.
             if t.hold > 0 || self.n > 0 {
-                self.sky_words(before, t.hold, next_day, called);
+                self.sky_words(before, t.hold, next_day, ends);
             }
             self.stats.skies.push(SkyNote {
                 from: self.n + 1,
@@ -3277,6 +3316,8 @@ impl<'a> Game<'a> {
                 hold: t.hold,
                 next_day: next_day && !called,
                 called: called.then_some((self.quarter, self.clock.max(0.0) as f32)),
+                void: ends == Some(Stopped::NoContest),
+                soaked: self.cond.soaked as f32,
             });
             if called {
                 self.stats.timeouts_left[1] = [self.sides[0].timeouts, self.sides[1].timeouts];
@@ -3286,15 +3327,57 @@ impl<'a> Game<'a> {
         }
     }
 
-    /// A game that can't go on tonight ends there when both teams agree
-    /// (NCAA 3-3-3, NFHS 3-1-4): past halftime with the lead safe, outside
-    /// the playoffs.
-    fn agree_to_end(&self) -> bool {
-        let lead = self.diff(0).abs();
-        !self.s.playoff
-            && !self.ot
-            && self.played_share() >= 0.5
-            && garbage::comeback_z(lead, self.game_left(), 4.0 * self.rules().quarter) >= SAFE_LEAD
+    /// The field dries from the snap the rain stopped.
+    fn field_dries(&mut self) {
+        let (damp, from) = self.damp;
+        if damp > 0.0 {
+            let (_, snaps) = if self.cond.turf { DAMP_TURF } else { DAMP_GRASS };
+            self.cond.soaked = damp * (-((self.n - from) as f64) / snaps).exp();
+        }
+    }
+
+    /// Whether a game that can't go on tonight ends there (NCAA 3-3-3, NFHS
+    /// 3-1-4). With nobody to come back for it, the score stands from
+    /// halftime on; before it, or level, it is a no contest. Otherwise it
+    /// takes both teams: past halftime and outside the playoffs, a staff
+    /// agrees once the lead is safe, and one that leads always does. Yours
+    /// is your call wherever the other side would.
+    fn stopped_for_good(&mut self, resume: Resume) -> Option<Stopped> {
+        let lead = self.diff(0);
+        let counts = self.played_share() >= 0.5 && lead != 0;
+        match resume {
+            Resume::Tonight => None,
+            Resume::Never => Some(if counts { Stopped::Stands } else { Stopped::NoContest }),
+            Resume::Tomorrow if !counts || self.ot || self.s.playoff => None,
+            Resume::Tomorrow => {
+                let z = garbage::comeback_z(lead.abs(), self.game_left(), 4.0 * self.rules().quarter);
+                let safe = z >= SAFE_LEAD;
+                let k = self.ctl_team();
+                let asked = if k < 2 && (safe || self.diff(k) < 0) { self.ask(Ask::EndEarly, false) } else { None };
+                if self.probe == Some(Ask::EndEarly) {
+                    let mut p = self.pending(Ask::EndEarly);
+                    p.staff_end = safe;
+                    self.hold(p);
+                    return None;
+                }
+                let ends = match asked {
+                    Some(Input::EndEarly(yes)) => yes,
+                    _ => safe,
+                };
+                ends.then_some(Stopped::Agreed)
+            }
+        }
+    }
+
+    /// Your live game stops until the next day.
+    fn sleep_on_it(&mut self) {
+        if self.paused {
+            return;
+        }
+        self.ask(Ask::Overnight, false);
+        if self.probe == Some(Ask::Overnight) {
+            self.hold(self.pending(Ask::Overnight));
+        }
     }
 
     /// What a lightning delay does: everyone is rested, the men the trainers
@@ -3316,16 +3399,18 @@ impl<'a> Game<'a> {
     }
 
     /// The turn in words, on the game's log.
-    fn sky_words(&mut self, before: Conditions, hold: u16, next_day: bool, called: bool) {
+    fn sky_words(&mut self, before: Conditions, hold: u16, next_day: bool, ends: Option<Stopped>) {
         let now = self.cond;
         let start = if self.n == 0 { "The kickoff is held" } else { "Play is stopped" };
-        if called {
-            self.log(
-                0,
-                format!(
-                    "Lightning nearby. {start}, and after {hold} minutes both teams agree to end it: the score stands."
-                ),
-            );
+        if let Some(how) = ends {
+            let how = match how {
+                Stopped::Agreed => "both teams agree to end it: the score stands.",
+                Stopped::Stands => "it's too late to go on, and they can't come back for the rest: the score stands.",
+                Stopped::NoContest => {
+                    "it's too late to go on, and they can't come back for the rest: it's a no contest."
+                }
+            };
+            self.log(0, format!("Lightning nearby. {start}, and after {hold} minutes {how}"));
             return;
         }
         let sky = |c: &Conditions| if c.snow { "snow" } else { "rain" };
@@ -3343,7 +3428,8 @@ impl<'a> Game<'a> {
         let wind = format!("Wind {:.0} mph, {:.0} degrees.", now.wind, now.temperature);
         let what = match (was, wet) {
             (false, true) => format!("It starts to {}.", sky(&now)),
-            (true, false) => format!("The {} stops.", sky(&before)),
+            (true, false) if now.turf => format!("The {} stops.", sky(&before)),
+            (true, false) => format!("The {} stops. The grass is still wet.", sky(&before)),
             _ => "A front comes through and the wind changes.".to_string(),
         };
         self.log(0, format!("{what} {wind}"));
@@ -3358,13 +3444,7 @@ impl<'a> Game<'a> {
     fn weather_lean(&self) -> f64 {
         let c = &self.cond;
         let wind = 0.007 * (c.wind - 13.0).max(0.0);
-        let sky = if c.snow {
-            0.08
-        } else if c.rain {
-            0.04
-        } else {
-            0.0
-        };
+        let sky = if c.snow { 0.08 } else { 0.04 * c.wet() };
         wind.max(sky)
     }
 
@@ -5065,6 +5145,8 @@ impl<'a> Game<'a> {
             &mut self.rng,
         );
         r.kicker = Some(ps[k].id);
+        r.snapper = Some(ps[sn].id);
+        r.holder = Some(ps[h].id);
         r.kick_distance = dist;
         r.kick_good = fg.made;
         r.blocked = fg.blocked;
@@ -7073,6 +7155,7 @@ impl<'a> Game<'a> {
         #[cfg(any(test, feature = "engine-reads"))]
         super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
+        r.snapper = Some(kt.kick[sn].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         if let Some(f) = at_snap {
             kr.kick_fouls.insert(0, f);
@@ -9398,12 +9481,14 @@ impl<'a> Game<'a> {
         r.rush_moves = res.notes.rush_moves.clone();
         r.eyes_on_blitz = res.notes.eyes_on_blitz.clone();
         r.manned = res.notes.manned.clone();
+        r.tracked = res.notes.tracked.clone();
         r.weighed = res.notes.weighed.clone();
         r.craft = res.notes.craft.clone();
         r.line = res.notes.chart.clone();
         r.tend = res.notes.tend;
         r.fire = res.notes.fire.clone();
         r.busts = res.notes.busts.clone();
+        r.option = res.notes.option.clone();
         r.injuries = res.notes.injuries.clone();
         r.top_speed = res
             .notes
@@ -10523,6 +10608,19 @@ pub(crate) fn kick_unit_men(team: &GameTeam, out: &[usize]) -> [usize; 3] {
     [side.fg_kicker(), side.punter(), side.snapper()]
 }
 
+/// Tests only: who holds a team's kicks with the players at `out` hurt and
+/// each man in `sat` benched for the game, for the man beside him.
+#[cfg(test)]
+pub(crate) fn kick_holder(team: &GameTeam, out: &[usize], sat: &[(usize, usize)]) -> usize {
+    let mut side = Side::new(team, 99.0, 3);
+    for &i in out {
+        side.out[i] = true;
+    }
+    side.subs.extend(sat.iter().map(|&(out, inn)| Sub { out, inn: Some(inn), until: None, note: 0 }));
+    side.reseat();
+    side.holder(side.fg_kicker(), side.snapper())
+}
+
 /// Tests only: the men who start at their own position on a healthy team.
 #[cfg(test)]
 pub(crate) fn starters_of(team: &GameTeam) -> Vec<usize> {
@@ -10669,7 +10767,9 @@ impl<'a> Game<'a> {
         if let Some(i) = ctl.input_at(a) {
             return Some(i.clone());
         }
-        if a < ctl.frontier || !(again || ctl.stops(ask, &sc)) {
+        // The night's stop holds even when your staff has the snaps up to it
+        // (`LiveGame::to_the_night`).
+        if a < ctl.frontier && ask != Ask::Overnight || !(again || ctl.stops(ask, &sc)) {
             return None;
         }
         ctl.pause_at = Some(a);
@@ -10758,6 +10858,7 @@ impl<'a> Game<'a> {
             td_foul: self.td_offer.filter(|_| ask == Ask::Pat),
             try_foul: self.try_offer.filter(|_| ask == Ask::Pat),
             staff_onside: false,
+            staff_end: false,
             staff_toss: None,
             staff_challenge: false,
             free_kick: false,
@@ -11784,6 +11885,7 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         cond: setup.cond,
         turned: 0,
         warm_by: 0,
+        damp: (0.0, 0),
         sides: [Side::new(off, 99.0, 3), Side::new(def, 99.0, 3)],
         rng: Rng::new(seed as u32),
         crew: Crew { holding: 1.0, pass_interference: 1.0, pre_snap: 0.0, personal: 1.0, standard: 0.0 },

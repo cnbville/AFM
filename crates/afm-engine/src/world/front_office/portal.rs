@@ -338,6 +338,56 @@ pub(crate) fn check(w: &mut World, id: u32) -> Option<String> {
     Some(text)
 }
 
+/// Why you can't take a transfer's yes yourself today (`take_yes`), or None
+/// when he waits only for your word.
+pub fn force_block(w: &World, id: u32) -> Option<String> {
+    let Some(j) = program(w) else { return Some("You have no college job.".into()) };
+    let Some(i) = index_of(w, id) else { return Some("No such player.".into()) };
+    if let Err(why) = super::college::may_transfer(w, i, j) {
+        return Some(why);
+    }
+    let Some(t) = target(w, id).filter(|t| t.offered.is_some()) else {
+        return Some("He doesn't hold your offer.".into());
+    };
+    if t.committed.is_some() {
+        return Some("He's told you yes already. He signs tonight.".into());
+    }
+    if !shopping(w, i) {
+        return Some("He isn't in the portal today.".into());
+    }
+    let yes = super::offer_read::with_a_place(w, i, j).is_some_and(|r| r.commits());
+    (!yes).then(|| "He isn't ready to say yes today.".into())
+}
+
+/// Force Sign for a transfer, as `college::take_yes` is for a recruit: a man
+/// who would say yes if you had a place says it today, whoever works your
+/// portal. Past a full roster he opens a place of his own, so no commitment
+/// of yours loses his, and the roster is yours to bring under its limit
+/// before the season. A man who isn't ready to say yes is never forced.
+pub fn take_yes(w: &mut World, id: u32) -> Result<String, String> {
+    if let Some(why) = force_block(w, id) {
+        return Err(why);
+    }
+    let full = your_room(w).is_some_and(|(n, limit)| n >= limit);
+    if let Some(t) = target_mut(w, id) {
+        t.forced = full;
+    }
+    let j = program(w).ok_or("You have no college job.")?;
+    // The class he joins is the one your board is filling until it signs.
+    let same_fall = rec::portal_season(w) == Some(rec::next_class(w));
+    let opens = full && same_fall && crate::world::counts::places_left(w, j).open == 0;
+    let Some(text) = check(w, id) else {
+        if let Some(t) = target_mut(w, id) {
+            t.forced = false;
+        }
+        return Err("He isn't ready to say yes today.".into());
+    };
+    if opens {
+        super::class_places::force(w, id, true);
+    }
+    Ok(text)
+}
+
 /// Whether your offer is out to a transfer (lane N5a).
 pub(crate) fn offered_to(w: &World, id: u32) -> bool {
     target(w, id).is_some_and(|t| t.offered.is_some())

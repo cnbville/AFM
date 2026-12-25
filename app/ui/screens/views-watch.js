@@ -425,7 +425,7 @@
       const calls = [p.call && `<b>${esc(off.short || off.name)}:</b> ${esc(p.call)}`, p.defcall && `<b>${esc(ix.teams[1 - p.off].short || ix.teams[1 - p.off].name)}:</b> ${esc(p.defcall)}`].filter(Boolean).join(" · ");
       const epa = ix.practice || p.kind === "Kickoff" || p.kind === "ExtraPoint" ? "" : `<span class="vw-epa ${p.epa > 0 ? "up" : p.epa < 0 ? "down" : ""}" title="Expected points added for ${esc(off.name)}">${signed(p.epa, 2)} EPA</span>`;
       const pos = this.list.length > 1 ? `<span class="vw-of">${this.pos + 1} of ${this.list.length}${this.listName ? " · " + esc(this.listName) : ""}</span>` : "";
-      this.$(".vw-cap").innerHTML = `<div class="vw-cap-text">${esc(p.text)}</div><div class="vw-cap-sub">${calls}${p.why ? ` <em>${esc(p.why)}</em>` : ""} ${epa} ${pos}</div>`;
+      this.$(".vw-cap").innerHTML = `<div class="vw-cap-text">${esc(p.text)}</div><div class="vw-cap-sub">${calls}${p.read ? ` <span class="vw-read">${esc(p.read)}</span>` : ""}${p.why ? ` <em>${esc(p.why)}</em>` : ""} ${epa} ${pos}</div>`;
     }
     showCard(on) {
       const el = this.$(".vw-card");
@@ -490,6 +490,9 @@
       if (t >= 0 && ng.blitz) chips.push(["Blitz", true]);
       if (t >= 0 && ng.pa) chips.push(["Play action", false]);
       if (t >= 0 && ng.pressured && c.throwAt != null && t >= c.throwAt - 0.4) chips.push(["Pressured", true]);
+      const o = c.option;
+      if (o && o.order && t >= 0) chips.push([`Ordered: ${o.order}`, false]);
+      else if (o) for (const r of o.reads) if (t >= r.t) chips.push([`${o.reads.length > 1 ? `Read ${r.k}` : "Read"}: ${r.right ? "right" : "wrong"}`, !r.right]);
       this.tilesTo(el, tiles.slice(0, 3), chips);
     }
     // The tiles stay put while their numbers change: a tile is built (and
@@ -601,6 +604,7 @@
       if (c.t0 < 0) mk.push([0, "snap", "The snap"]);
       if (c.throwAt != null) mk.push([c.throwAt, "throw", "The throw"]);
       if (c.catchAt != null) mk.push([c.catchAt, "catch", "The ball arrives"]);
+      for (const r of (c.option || { reads: [] }).reads) mk.push([r.t, "read", `Read ${r.k}: he took ${r.took}`]);
       for (const f of c.flags || []) mk.push([f.t, "flag", "Flag: " + f.what]);
       for (const m of this.marks) if (m.play === c.n) mk.push([m.t, "mark", "Your drawing"]);
       box.innerHTML = mk.filter((m) => m[0] >= c.t0 && m[0] <= c.t1).map(([t, k, tip]) => `<i class="vw-mk ${k}" style="left:${at(t)}%" title="${esc(tip)}"></i>`).join("");
@@ -819,6 +823,7 @@
         ["pers", "Personnel", (p) => (p.tags.personnel && p.tags.unit === "scrimmage" ? p.tags.personnel : "")],
         ["form", "Formation", (p) => (p.tags.unit === "scrimmage" ? p.tags.formation : "")],
         ["type", "Play", (p) => (p.tags.run_pass ? (p.tags.pa ? "Play action" : p.tags.run_pass === "run" ? "Run" : "Pass") : "")],
+        ["read", "Option read", (p) => ({ ordered: "Ordered", "right read": "Read right", "wrong read": "Read wrong", "nobody to read": "Nobody to read" })[p.tags.read] || ""],
         ["cover", "Coverage", (p) => (p.tags.unit === "scrimmage" ? p.tags.cover : "")],
         ["rush", "Pressure", (p) => (p.tags.unit === "scrimmage" ? (p.tags.blitz ? "Blitz" : p.tags.rush || "") : "")],
         ["result", "Result", (p) => p.tags.result],
@@ -935,6 +940,7 @@
           ${sw("figures", "Figures instead of dots", "Top-down players sized by their bodies")}
           ${sw("trails", "Route trails", "Each receiver's path since the snap, the target's in gold")}
           ${sw("sep", "Separation ring", "Around the target: green open, gold close, red covered")}
+          ${sw("reads", "Option reads", "The men the quarterback reads: green when he read them right, red when he didn't")}
           ${sw("officials", "Officials and the chain crew", "")}
           ${sw("tiles", "Tracking numbers", "Time to throw, air yards, separation, speed")}
           ${sw("marks", "Your drawings", "")}

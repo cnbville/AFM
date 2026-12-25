@@ -25,6 +25,7 @@ use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::coach::Employer;
 use afm_engine::world::desk::Reveal;
+use afm_engine::world::front_office::signing_day;
 use afm_engine::world::marks::Tier;
 use afm_engine::world::records::{Book, RECORD_STATS, Scope};
 
@@ -140,15 +141,24 @@ pub(super) fn commit(w: &World, me: TeamRef, k: usize, mine: usize, d: Date, hs:
 /// why-lines of the lost race.
 pub(super) fn miss(w: &World, k: usize, chosen: usize, mine: usize, d: Date) -> Reveal {
     let p = &w.people[k];
-    let why: Vec<String> = crate::lane_help::pick_why(w, k, chosen, Some(mine)).into_iter().take(3).collect();
+    let mut why: Vec<String> = crate::lane_help::pick_why(w, k, chosen, Some(mine)).into_iter().take(3).collect();
     let school = w.program_name(chosen).to_string();
+    let lost = signing_day::loss(w, p.player.id).filter(|l| l.to == chosen);
+    let kind = lost.map(|l| l.kind).unwrap_or_default();
+    // The verdict says it already.
+    why.retain(|x| lost.is_none_or(|l| l.why != *x));
     Reveal {
         date: d,
         kind: "miss".into(),
-        kicker: "He chose another school".into(),
+        kicker: if kind == signing_day::Kind::Flipped { "He flipped from you" } else { "He chose another school" }
+            .into(),
         name: p.name.clone(),
         sub: format!("{} \u{b7} {} \u{b7} {}", p.player.position.name(), views::hometown(w, p), w.school_name(p.hs)),
-        verdict: format!("{school} won him. You were in the race."),
+        // The one thing that decided it, as your desk kept it when he chose.
+        verdict: match lost {
+            Some(l) => l.why.clone(),
+            None => format!("{school} won him."),
+        },
         about: Some((ABOUT_PLAYER, p.player.id)),
         colors: views::team_colors(w, TeamRef::College(chosen)),
         quiet: true,

@@ -684,7 +684,11 @@ pub struct Letter {
 /// program, or holding your offer, or on your recruiting board or your
 /// players list, or a player of your high school; yours first.
 pub fn letters(w: &World) -> Vec<Letter> {
-    let d = w.today;
+    letters_on(w, w.today)
+}
+
+/// The letters of day `d`, as [`letters`] reads today's.
+pub fn letters_on(w: &World, d: Date) -> Vec<Letter> {
     let mine = match readers::seat_staff(w) {
         Some(Staff::Program(c)) => Some(c),
         _ => None,
@@ -727,6 +731,18 @@ pub fn letters_at(w: &World) -> crate::calendar::Moment {
 pub fn signing_today(w: &World) -> bool {
     let d = w.today;
     w.dates.signing_day == d || w.dates.early_signing == Some(d)
+}
+
+/// The last signing day before today (the early period's first day or
+/// February's), of this football year or the one before.
+pub fn last_signing(w: &World) -> Option<Date> {
+    let y = [Some(&w.dates), w.prev_dates.as_ref()];
+    y.into_iter()
+        .flatten()
+        .flat_map(|y| [Some(y.signing_day), y.early_signing])
+        .flatten()
+        .filter(|&d| d < w.today)
+        .max()
 }
 
 /// The combine's workout groups by day (2022 on: defensive line and

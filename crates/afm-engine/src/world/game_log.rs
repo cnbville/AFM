@@ -255,11 +255,7 @@ fn call_look(call: &str) -> (&'static str, &'static str, bool) {
     } else {
         "other"
     };
-    let motion = ["jet motion, ", "orbit motion, ", "motion across, ", "shift, "]
-        .into_iter()
-        .find(|m| call.contains(m))
-        .map_or("none", |m| m.trim_end_matches(", "));
-    (backfield, motion, call.contains(" with "))
+    (backfield, crate::game::playbook::motion_in(call), call.contains(" with "))
 }
 
 /// Context one play's keys need from the whole game.

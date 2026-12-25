@@ -2119,17 +2119,24 @@ impl World {
             self.mix_rev = super::MIX_REV;
         }
         super::program::admissions_after_load(self);
+        super::program::students_after_load(self);
+        super::lower::levels::waiting_after_load(self);
         // A file from when talent at 14 set a boy's pounds: his frame comes
         // back to what it is without his talent in it. A file from before
         // a frame kept its own height: the same for his inches. What he
         // weighs today and how tall he is stay.
+        // A file from when a boy lost the skills his spot doesn't use: each
+        // man gets his own back, so a safety has hands.
         if self.frame_rev < super::FRAME_REV {
-            let pounds = self.frame_rev < 1;
+            let (pounds, inches) = (self.frame_rev < 1, self.frame_rev < 2);
             for p in self.people.iter_mut() {
                 if pounds {
                     crate::athlete::frame_after_load(&mut p.player);
                 }
-                crate::athlete::frame_height_after_load(&mut p.player);
+                if inches {
+                    crate::athlete::frame_height_after_load(&mut p.player);
+                }
+                crate::athlete::skills_after_load(&mut p.player);
             }
             self.frame_rev = super::FRAME_REV;
         }
@@ -2241,6 +2248,9 @@ impl World {
         super::capital::rooms::after_load(self);
         // A file from before the support departments staffs them once.
         super::departments::ensure(self);
+        // A file with the portal open from before every staff kept its own
+        // reads of the men in it.
+        super::recruiting::portal_files::after_load(self);
         // A save from after an expansion club joined may hold agents who
         // don't know it yet.
         let clubs = self.nfl.len();

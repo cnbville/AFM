@@ -389,6 +389,8 @@ fn run_step(w: &mut World, t: u16) {
     crate::training::days::practice_at(w, d, t);
     match t {
         hour::DAWN => {
+            // The games a storm moves, before anything reads the day's.
+            timed("storms", || super::storms::morning(w, d));
             dawn(w, d, &y);
             // What each college game means, once before any kickoff.
             college::day_stakes(w, d);
@@ -859,7 +861,12 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
 /// The Sunday after rivalry week's book: programs dropping football, the
 /// regular season's records, the title games or the champions.
 fn fbs_regular_end(w: &mut World) {
-    super::program::announce_drops(w);
+    // Which colleges stop after this season: the real ones to 2025 in
+    // the history file, the world's own boards after.
+    if w.year > super::data::HISTORY_LAST {
+        super::lower::stops::decide(w, w.year);
+    }
+    super::lower::stops::farewell(w);
     college::record_regular_season(w);
     college::regular_season_end(w, Division::FBS);
 }

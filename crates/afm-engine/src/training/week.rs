@@ -383,12 +383,14 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     let mut nfl_games: HashMap<usize, Vec<Date>> = HashMap::new();
     if let Some(s) = w.nfl_season.as_ref() {
         for (k, wk) in s.weeks.iter().enumerate() {
-            if let Some(&sun) = y.nfl_weeks.get(k)
-                && next(sun)
-            {
-                for &(a, b) in wk {
-                    nfl_games.entry(a).or_default().push(sun);
-                    nfl_games.entry(b).or_default().push(sun);
+            let Some(&sun) = y.nfl_weeks.get(k) else { continue };
+            for (g, &(a, b)) in wk.iter().enumerate() {
+                // A game a storm put off is played on its new day.
+                let moved = s.slots.get(k).and_then(|v| v.get(g)).filter(|x| x.storm.is_some()).map(|x| x.at.date);
+                let day = moved.unwrap_or(sun);
+                if next(day) {
+                    nfl_games.entry(a).or_default().push(day);
+                    nfl_games.entry(b).or_default().push(day);
                 }
             }
         }

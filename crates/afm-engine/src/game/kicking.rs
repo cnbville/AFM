@@ -179,7 +179,8 @@ const MISHIT: f64 = 0.039;
 /// High snaps in the wet (individual practice): in rain or snow the
 /// snapper's skill reads the flaw lower (five rating points a step).
 fn wet_snaps(snapper: &GamePlayer, cond: &Conditions, level: Level) -> f64 {
-    if cond.rain || cond.snow { snapper.craft_vs(crate::craft::Craft::WetSnaps, level, 0.0) / 5.0 } else { 0.0 }
+    let wet = cond.wet();
+    if wet > 0.0 { wet * snapper.craft_vs(crate::craft::Craft::WetSnaps, level, 0.0) / 5.0 } else { 0.0 }
 }
 
 /// A kicker's accuracy on a field goal of this distance: short kick
@@ -263,10 +264,7 @@ fn leg(kicker: &GamePlayer, power: Attr, base: f64, per: f64, cond: &Conditions,
     d *= 1.0 + 0.000015 * cond.altitude;
     d *= 1.0 - 0.0018 * (55.0 - cond.temperature).max(0.0);
     d += 0.35 * cond.wind * along;
-    if cond.rain || cond.snow {
-        d *= 0.96;
-    }
-    d
+    d * cond.wet_times(0.96)
 }
 
 /// A kickoff's carry for his leg (yards in the air with the weather,
