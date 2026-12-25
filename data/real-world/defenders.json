@@ -584,6 +584,74 @@
    },
    "note": "a_team_game is tackles, sacks, tackles for loss; 3-4 edges are listed LB"
   },
+  "ladder_17_full_games": {
+   "note": "Men with eight or more games at 60% or more of the defense's snaps: what they did a game in those, taken 17 times.",
+   "men": 306.8,
+   "ranks": [
+    1,
+    2,
+    3,
+    5,
+    10,
+    25,
+    50,
+    100,
+    200
+   ],
+   "sacks": [
+    22.27,
+    17.44,
+    15.93,
+    14.46,
+    12.48,
+    9.37,
+    6.26,
+    2.75,
+    0.0
+   ],
+   "tfl": [
+    24.75,
+    22.83,
+    21.91,
+    19.24,
+    17.62,
+    13.79,
+    10.59,
+    7.11,
+    2.62
+   ],
+   "tackles": [
+    187.26,
+    180.92,
+    175.31,
+    170.16,
+    156.4,
+    135.28,
+    117.68,
+    93.5,
+    63.43
+   ],
+   "a_year_at_or_over": {
+    "sacks": {
+     "10": 20.75,
+     "12": 10.25,
+     "15": 3.5,
+     "20": 0.5
+    },
+    "tfl": {
+     "15": 17.75,
+     "20": 3.25,
+     "25": 0.25,
+     "30": 0.0
+    },
+    "tackles": {
+     "100": 82.75,
+     "120": 47.0,
+     "130": 31.25,
+     "150": 12.0
+    }
+   }
+  },
   "snap_share_by_rank_in_a_game": {
    "DE": {
     "ranks_1_6": [
