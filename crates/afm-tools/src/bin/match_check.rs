@@ -3605,6 +3605,7 @@ fn main() {
     if std::env::var("AFM_RUNDIAG").is_ok() {
         let pairs: Vec<(usize, usize)> = (0..games).map(pair).collect();
         run_diag(&results, &pos_of, &pairs, &teams);
+        block_rates(&results, &pos_of);
         // Each level's own real run-length curve (engine gaps item 29): the
         // NFL's for the NFL alone, cfbfastR's for FBS and FCS, none below.
         let real_key = match level {
@@ -5344,7 +5345,7 @@ fn defenders_plays(
                     m.drops += 1;
                     if p.rushed >> k & 1 == 1 {
                         m.rush += 1;
-                        let win = p.blocks.iter().any(|b| b.1 == id && b.2 && !b.3 && b.4 < 2.5);
+                        let win = p.beat_pass_block(id);
                         let sack = if p.sackers.iter().take(2).any(|&s| s == id) { share } else { 0.0 };
                         m.wins += win as u32;
                         m.press += p.pressures.contains(&id) as u32;
@@ -10457,6 +10458,70 @@ fn sf9_diag(
     }
 }
 
+/// How often each group has a block on the play's record and wins it, a snap
+/// at a time as charting counts them (`PlayRecord::block_rep`), on backs'
+/// designed runs and on dropbacks: the blockers' share of snaps with one,
+/// won and (on the pass) a pressure given up; the defenders' share with a
+/// block on them and beaten. ESPN's run block win rate put 2024's best
+/// teams at 75% and its best run stop win rate at 41%.
+fn block_rates(
+    results: &[afm_engine::game::GameResult],
+    pos_of: &std::collections::HashMap<u32, afm_engine::positions::Position>,
+) {
+    use afm_engine::positions::Position as P;
+    const G: [P; 5] = [P::OT, P::IOL, P::TE, P::WR, P::RB];
+    const D: [P; 5] = [P::EDGE, P::DT, P::LB, P::CB, P::S];
+    // Run or pass, group: [snaps, with a block, won or beaten, pressures].
+    let mut off = [[[0.0f64; 4]; 5]; 2];
+    let mut def = [[[0.0f64; 4]; 5]; 2];
+    let mut plays = [0.0f64; 2];
+    for p in results.iter().flat_map(|r| &r.stats.plays).filter(|p| !p.nullified) {
+        let pass = match p.kind {
+            PlayType::Run if p.call.contains("kneel") || p.call.contains("sneak") => continue,
+            PlayType::Run if p.carrier.and_then(|c| pos_of.get(&c)) == Some(&P::RB) => false,
+            PlayType::Pass | PlayType::Sack | PlayType::Scramble => true,
+            _ => continue,
+        };
+        plays[pass as usize] += 1.0;
+        let at = |id: &u32, of: &[P; 5]| pos_of.get(id).and_then(|x| of.iter().position(|g| g == x));
+        for id in p.on_field[0].iter().filter(|&&id| p.carrier != Some(id) || pass) {
+            let Some(g) = at(id, &G) else { continue };
+            let e = &mut off[pass as usize][g];
+            e[0] += 1.0;
+            if let Some(x) = p.block_rep(*id, pass) {
+                e[1] += 1.0;
+                e[2] += f64::from(x.win);
+                e[3] += f64::from(x.pressure);
+            }
+        }
+        for id in &p.on_field[1] {
+            let Some(g) = at(id, &D) else { continue };
+            let e = &mut def[pass as usize][g];
+            e[0] += 1.0;
+            if let Some(beat) = p.beat_block(*id, pass) {
+                e[1] += 1.0;
+                e[2] += f64::from(if pass { p.beat_pass_block(*id) } else { beat });
+            }
+        }
+    }
+    println!("\nBlocks on the record, a snap at a time (snaps a play, share with a block, of those won)");
+    for (k, kind) in ["run", "pass"].into_iter().enumerate() {
+        let cell = |e: &[f64; 4], x: &P, pr: bool| {
+            let m = e[1].max(1.0);
+            let give = if pr { format!(" pressure {:.3}", e[3] / m) } else { String::new() };
+            format!("{x:?} {:.2} {:.3} {:.3}{give}", e[0] / plays[k].max(1.0), e[1] / e[0].max(1.0), e[2] / m)
+        };
+        let o: Vec<String> = off[k].iter().zip(&G).map(|(e, x)| cell(e, x, k == 1)).collect();
+        let d: Vec<String> = def[k].iter().zip(&D).map(|(e, x)| cell(e, x, false)).collect();
+        let line = |v: &[[f64; 4]; 5], n: usize| {
+            let (a, w) = v[..n].iter().fold((0.0, 0.0), |s, e| (s.0 + e[1], s.1 + e[2]));
+            w / a.max(1.0)
+        };
+        println!("  {kind} blockers: {} | line and tight ends won {:.3}", o.join(", "), line(&off[k], 3));
+        println!("  {kind} blocked: {} | the front beat {:.3}", d.join(", "), line(&def[k], 3));
+    }
+}
+
 /// AFM_RUNDIAG=1: where backs' designed runs are stopped and by whom
 /// (minor bug 164).
 fn run_diag(
@@ -10675,8 +10740,8 @@ fn run_diag(
             }
             // The first tackler's run blocks on record (scheme-fit item 7,
             // the audit's count): one he never shed (still on it at the
-            // whistle, or put down in it; before minor bug 404 also one a
-            // blocker began after his hit), one he shed, or none. Who was on a block at the hit itself is
+            // whistle, put down in it, or left once the runner was by), one
+            // he shed, or none. Who was on a block at the hit itself is
             // `sim::FIRST_TACKLE_BLOCK`.
             if let Some(&d) = p.tacklers.first() {
                 let held = p.blocks.iter().any(|b| b.1 == d && !b.2 && b.3);
@@ -10797,7 +10862,7 @@ fn run_diag(
     let h: Vec<String> = hist.iter().enumerate().map(|(i, v)| format!("{}:{:.3}", i as i32 - 3, v / n)).collect();
     println!("  yards (floor, -3..12+): {}", h.join(" "));
     for (k, v) in &held_to_end {
-        println!("  blocked to the whistle or pancaked: {k} {:.2} a run", v / n);
+        println!("  blocks never shed: {k} {:.2} a run", v / n);
     }
     for (k, v) in shed_by.iter().filter(|x| *x.1 / n > 0.02) {
         println!("  shed {k:<16} {:.3} a run", v / n);
@@ -11045,7 +11110,7 @@ fn run_diag(
         sd(&ybc)
     );
     println!(
-        "  first tackles on backs' runs, his blocks on record: one he never shed (on it at the whistle, or put down) {:.3}, one he shed {:.3}",
+        "  first tackles on backs' runs, his blocks on record: one he never shed {:.3}, one he shed {:.3}",
         ftk_blk[1] / ftk_blk[0].max(1.0),
         ftk_blk[2] / ftk_blk[0].max(1.0)
     );

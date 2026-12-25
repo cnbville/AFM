@@ -1908,7 +1908,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.agents[i].climb = None;
                 continue;
             }
-            let Some(h) = e.helper else { continue };
+            if e.helper.is_none() {
+                continue;
+            }
             if !sim.agents[lb].up(t) || sim.agents[lb].engaged.is_some() {
                 // His linebacker is taken: he stays on the double team.
                 sim.agents[i].climb = None;
@@ -1918,11 +1920,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let lbp = sim.agents[lb].pos;
             let downhill = (lbp.x - los) * sim.goal < 2.0 || lbp.dist(sim.agents[i].pos) < 2.5;
             if (e.w < -0.15 && held > 0.35) || held > 1.0 || downhill {
-                if e.blocker == i {
-                    sim.eng[k].blocker = h;
-                }
-                sim.eng[k].helper = None;
-                sim.agents[i].engaged = None;
+                sim.leave_double(k, i);
                 sim.agents[i].climb = None;
                 sim.agents[i].job = Job::RunBlock { target: Some(lb), pull: false };
             }
@@ -4752,8 +4750,7 @@ fn late_help(sim: &mut Sim, off_n: usize) {
                 && sq_lt(sim.agents[x.defender].pos.dist_sq(me), LATE_REACH)
         });
         if trouble {
-            sim.eng[k].helper = None;
-            sim.agents[i].engaged = None;
+            sim.leave_double(k, i);
             sim.agents[i].job = Job::PassBlock { target: None };
         }
     }

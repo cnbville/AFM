@@ -552,7 +552,7 @@ impl Usage {
                         }
                         What::Routes => {
                             if off && dropback(r) && on(r, 0) {
-                                let blocked = r.blocks.iter().any(|b| b.0 == id && b.2);
+                                let blocked = r.block_rep(id, true).is_some();
                                 let kept = chart.is_some_and(|c| c.reps.iter().any(|x| x.blocker == id && x.pass()));
                                 add(!blocked && !kept, true);
                             }

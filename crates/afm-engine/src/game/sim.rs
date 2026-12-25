@@ -1410,8 +1410,14 @@ pub struct Notes {
     /// out of bounds first.
     #[serde(default)]
     pub fumble: Option<FumbleNote>,
-    /// Blocks: (blocker, defender, pass, won, time held, gave up pressure).
-    pub blocks: Vec<(u32, u32, bool, bool, f64, bool)>,
+    /// Every block (`Sim::log_block`): (blocker, defender, pass, won,
+    /// seconds, gave up pressure; the last is written on the play's record,
+    /// once the play says who got to the passer).
+    pub blocks: Vec<super::stats::Block>,
+    /// The second man of each double team, his part of the block the same
+    /// way: the man in it was the first blocker's.
+    #[serde(default)]
+    pub help: Vec<super::stats::Block>,
     /// Rush wins inside 2.5 s, with the move.
     pub rush_wins: Vec<(u32, Move, f64)>,
     /// Every move a pass rusher tried, his counter too, on plays that keep
@@ -4155,7 +4161,6 @@ impl<'a> Sim<'a> {
                     // While he is down the block still holds him (DL12).
                     self.notes.floored.push((d, b));
                     self.release(k);
-                    self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, true, t - e.start, false));
                     continue;
                 }
                 self.eng[k].w = -1.0;
@@ -4319,18 +4324,53 @@ impl<'a> Sim<'a> {
         self.t >= a.recover_at && a.pos.dist(q) + 0.5 < self.agents[d].pos.dist(q)
     }
 
+    /// Whether the blocker has the block as it stands: his man never got off
+    /// it and isn't beating him (`w` under 0.6).
+    fn block_won(&self, k: usize) -> bool {
+        let e = &self.eng[k];
+        e.shed_at.is_none() && e.w < 0.6
+    }
+
+    /// Writes one man's part of a block to the play's record as he leaves
+    /// it: who it was on, whether it was won and how long it had lasted;
+    /// `own` is false for the second man of a double team. Every block comes
+    /// through here once for each man on it, whatever ended it: only a shed
+    /// and the whistle used to write one, so a stalk block the carrier ran
+    /// past, a block on a man who went down, a screen blocker's release and
+    /// a combination block a man climbed off were on no record.
+    fn log_block(&mut self, k: usize, b: usize, own: bool) {
+        let won = self.block_won(k);
+        let e = &self.eng[k];
+        let row = (self.agents[b].id, self.agents[e.defender].id, e.pass, won, self.t - e.start, false);
+        if own { self.notes.blocks.push(row) } else { self.notes.help.push(row) }
+    }
+
+    /// One of the two men on a double team comes off it (a combination
+    /// block's climb, help called to a block in trouble): his part goes on
+    /// the record and the other man has the block.
+    pub fn leave_double(&mut self, k: usize, i: usize) {
+        let Some(h) = self.eng[k].helper else { return };
+        let own = self.eng[k].blocker == i;
+        self.log_block(k, i, own);
+        if own {
+            self.eng[k].blocker = h;
+        }
+        self.eng[k].helper = None;
+        self.agents[i].engaged = None;
+    }
+
     pub fn release(&mut self, k: usize) {
-        {
-            let e = &self.eng[k];
-            let won = e.shed_at.is_none() && e.w < 0.6;
-            self.block_tags(k, won);
+        let won = self.block_won(k);
+        self.block_tags(k, won);
+        let (b, h) = (self.eng[k].blocker, self.eng[k].helper);
+        self.log_block(k, b, true);
+        if let Some(h) = h {
+            self.log_block(k, h, false);
         }
         let e = &mut self.eng[k];
         e.over = true;
-        let (b, d, h) = (e.blocker, e.defender, e.helper);
+        let d = e.defender;
         let t = self.t - e.start;
-        let won = e.shed_at.is_none();
-        let pass = e.pass;
         if let Some(c) = self.notes.chart.as_mut() {
             let who = [(self.agents[b].id, self.agents[b].label), (self.agents[d].id, self.agents[d].label)];
             c.reps.push(super::chart::Rep::of(e, who, self.agents[d].down_until > self.t, t));
@@ -4340,19 +4380,12 @@ impl<'a> Sim<'a> {
         if let Some(h) = h {
             self.agents[h].engaged = None;
         }
-        if e.shed_at.is_some() {
-            let (bid, did) = (self.agents[b].id, self.agents[d].id);
-            self.notes.blocks.push((bid, did, pass, won, t, false));
-        }
     }
 
-    /// End every block still going (play over), crediting the blockers.
+    /// End every block still going: the play is over.
     pub fn close_blocks(&mut self) {
         for k in 0..self.eng.len() {
             if !self.eng[k].over {
-                let e = self.eng[k].clone();
-                let (bid, did) = (self.agents[e.blocker].id, self.agents[e.defender].id);
-                self.notes.blocks.push((bid, did, e.pass, e.w < 0.6, self.t - e.start, false));
                 self.release(k);
             }
         }

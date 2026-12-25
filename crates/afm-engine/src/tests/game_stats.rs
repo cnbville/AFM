@@ -235,6 +235,99 @@ fn a_sack_or_a_hit_is_a_pressure_on_his_line() {
     assert!(free >= 30, "only {free} rushes nobody blocked in 18 games");
 }
 
+/// Every block is on the play log however it ended: each rep the line chart
+/// draws has its row. The log kept only the blocks a man shed and those
+/// still on at the whistle, so a stalk block the carrier ran past, a screen
+/// blocker's release, a block on a man who went down and a combination
+/// block a man climbed off were on no record.
+#[test]
+fn every_block_is_on_the_play_log() {
+    use crate::game::chart::Rep;
+    use crate::game::{GameSetup, play_game};
+    let teams = synthetic_league(Level::NFL, 4, 41);
+    let (mut reps, mut climbs, mut help) = (0, 0, 0);
+    for g in 0..4u64 {
+        let mut s = GameSetup::new(&teams[g as usize], &teams[(g as usize + 1) % 4], Level::NFL, 5_100 + g);
+        s.keep = true;
+        for r in &play_game(&s).stats.plays {
+            let Some(chart) = &r.line else { continue };
+            let row = |b: u32, d: u32, pass: bool, secs: f64| (b, d, pass, Rep::tenths(secs));
+            let mut rows: Vec<_> = r.blocks.iter().map(|b| row(b.0, b.1, b.2, b.4)).collect();
+            for x in &chart.reps {
+                let at = rows.iter().position(|&y| y == (x.blocker, x.defender, x.pass(), x.t));
+                let at = at.unwrap_or_else(|| panic!("game {g} play {}: {x:?} is on no record, {rows:?}", r.n));
+                rows.swap_remove(at);
+                reps += 1;
+                help += x.double() as usize;
+            }
+            // What is left is the first man of a double team coming off it.
+            climbs += rows.len();
+        }
+    }
+    assert!(reps > 2_000 && climbs > 20 && help > 100, "{reps} blocks, {climbs} climbs, {help} double teams");
+}
+
+/// A man's snap counts once however many men he blocked in turn, as
+/// charting counts it: a block a man climbs off to lose the next is a lost
+/// snap, a pass block that lasts 2.5 seconds is won, and a pressure is
+/// charged once and to the man whose rusher it was, not to his help.
+#[test]
+fn a_blocking_snap_counts_once() {
+    use crate::game::stats::{BlockRep, GameStats, PlayRecord, PlayType};
+    let (lg, lt, rb, dt, lb, edge) = (50, 51, 52, 60, 61, 62);
+    let play = |kind: PlayType| {
+        let mut r = PlayRecord::new(1, 1, 600.0, 0, kind);
+        r.on_field = [vec![lg, lt, rb], vec![dt, lb, edge]];
+        r
+    };
+    let line = |r: &PlayRecord, side: usize, id: u32| {
+        let mut s = GameStats::default();
+        s.book(r);
+        s.players[side].get(&id).cloned().unwrap_or_default()
+    };
+
+    // A combination block on a run: he has the tackle, then loses the
+    // linebacker. His help on the end is a snap of its own man's.
+    let mut r = play(PlayType::Run);
+    r.carrier = Some(rb);
+    r.yards = 6.0;
+    r.blocks = vec![(lg, dt, false, true, 1.0, false), (lg, lb, false, false, 0.8, false)];
+    r.help = vec![(lt, dt, false, true, 1.0, false)];
+    let (g, t) = (line(&r, 0, lg), line(&r, 0, lt));
+    assert_eq!((g.rb_snaps, g.rb_wins, t.rb_snaps, t.rb_wins), (1, 0, 1, 1));
+    assert_eq!((r.beat_block(dt, false), r.beat_block(lb, false), r.beat_block(edge, false)), (Some(false), Some(true), None));
+    // The man he has makes the stop at the line anyway: neither won it.
+    r.yards = 1.0;
+    r.tacklers = vec![dt];
+    assert_eq!((line(&r, 0, lt).rb_wins, r.beat_block(dt, false)), (0, Some(true)));
+
+    // A rusher beats a double team and sacks him; the tackle held the end
+    // three seconds before he came off and hurried it too.
+    let mut r = play(PlayType::Sack);
+    r.sackers = vec![dt];
+    r.pressures = vec![dt, edge];
+    r.rushed = 0b101;
+    r.blocks = vec![(lg, dt, true, false, 1.9, true), (lt, edge, true, false, 3.0, true)];
+    r.help = vec![(rb, dt, true, false, 1.9, false)];
+    let lost = BlockRep { held: false, win: false, pressure: true, hit: false, sack: true };
+    assert_eq!(r.block_rep(lg, true), Some(lost));
+    assert_eq!(r.block_rep(rb, true), Some(BlockRep { pressure: false, sack: false, ..lost }));
+    assert_eq!(r.block_rep(lt, true), Some(BlockRep { sack: false, ..lost }));
+    let at = |id: u32| {
+        let l = line(&r, 0, id);
+        (l.pb_snaps, l.pb_wins, l.pressures_allowed, l.sacks_allowed)
+    };
+    assert_eq!([at(lg), at(rb), at(lt)], [(1, 0, 1, 1.0), (1, 0, 0, 0.0), (1, 0, 1, 0.0)]);
+    let rush = |id: u32| {
+        let l = line(&r, 1, id);
+        (l.rush_snaps, l.rush_wins, l.pressures)
+    };
+    assert_eq!([rush(dt), rush(edge)], [(1, 1, 1), (1, 0, 1)]);
+    // Held to 2.5 seconds with nobody home, the snap is his.
+    r.pressures.clear();
+    assert_eq!(r.block_rep(lt, true), Some(BlockRep { held: false, win: true, pressure: false, hit: false, sack: false }));
+}
+
 /// The unlock (developer's loop DL12): the block that sprang a long
 /// designed run is an offensive man's on a run of 10 yards or more, double
 /// teams and chips are drawn only on dropbacks, and each man's line adds up

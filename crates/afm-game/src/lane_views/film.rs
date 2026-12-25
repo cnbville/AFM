@@ -1674,31 +1674,35 @@ impl Film {
                     assignment = -1;
                     g -= 1.0;
                 }
-                for &(b, d, pass, won, held, pressure) in &r.blocks {
-                    if b == id {
-                        if won {
-                            technique = technique.max(1);
-                            g += if pass { 0.15 } else { 0.35 };
-                            notes.push(format!("Won his block on {} ({:.1} s)", name(d), held));
-                        } else {
-                            technique = -1;
-                            g -= if pressure { 0.7 } else { 0.4 };
-                            notes.push(format!(
-                                "Beaten by {}{}",
-                                name(d),
-                                if pressure { ", gave up pressure" } else { "" }
-                            ));
-                        }
-                    } else if d == id {
-                        if won {
-                            technique = -1;
-                            g -= 0.3;
-                            notes.push(format!("Blocked by {}", name(b)));
-                        } else {
-                            technique = technique.max(1);
-                            g += 0.4;
-                            notes.push(format!("Beat {}", name(b)));
-                        }
+                // A note on every block, and one mark for the snap however
+                // many men he took in turn (`PlayRecord::block_rep`).
+                for b in &r.blocks {
+                    let held = r.block_held(b);
+                    if b.0 == id && held {
+                        notes.push(format!("Won his block on {} ({:.1} s)", name(b.1), b.4));
+                    } else if b.0 == id {
+                        let cost = if r.gave_up(b) { ", gave up pressure" } else { "" };
+                        notes.push(format!("Beaten by {}{cost}", name(b.1)));
+                    } else if b.1 == id {
+                        notes.push(format!("{} {}", if held { "Blocked by" } else { "Beat" }, name(b.0)));
+                    }
+                }
+                for b in r.help.iter().filter(|b| b.0 == id) {
+                    notes.push(format!("Double teamed {} ({:.1} s)", name(b.1), b.4));
+                }
+                for pass in [true, false] {
+                    if let Some(x) = r.block_rep(id, pass) {
+                        technique = if x.held { technique.max(1) } else { -1 };
+                        g += match x.held {
+                            true if pass => 0.15,
+                            true => 0.35,
+                            false if x.pressure => -0.7,
+                            false => -0.4,
+                        };
+                    }
+                    if let Some(beat) = r.beat_block(id, pass) {
+                        technique = if beat { technique.max(1) } else { -1 };
+                        g += if beat { 0.4 } else { -0.3 };
                     }
                 }
                 for &(who, mv, t) in &r.rush_wins {
