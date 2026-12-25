@@ -11,6 +11,7 @@ use crate::world::folk::bar_goals::{self, EXPECTED, GOOD, SPECIAL};
 use crate::world::folk::boss::{self, Goal, GoalKind};
 use crate::world::folk::scene::{Kind, Scene};
 use crate::world::folk::{Team, scene};
+use crate::world::front_office::your_deal::{self, Which};
 use crate::world::program::Post;
 use crate::world::staff::{hot_seat, pay};
 
@@ -188,10 +189,13 @@ fn he_puts_one_thing_behind_a_good_year() {
     let picks: Vec<u32> = here(&w).picks.iter().map(|x| x.code).collect();
     assert!(picks.len() >= 3, "a choice: {picks:?}");
     scene::answer(&mut w, id, 85).unwrap();
-    let k = w.coaches[you].contract.unwrap();
-    assert_eq!(k.through, year + 4, "two more years");
-    assert!(k.salary > 1.1e6);
     assert!(here(&w).done, "one thing for a good year");
+    assert_eq!(w.coaches[you].contract.unwrap().through, year + 2, "nothing is signed yet");
+    let t = your_deal::table(&w, Which::Home).unwrap();
+    assert_eq!(your_deal::through(&w, &t, t.now.years), year + 4, "two more years on the table");
+    your_deal::sign(&mut w, Which::Home).unwrap();
+    let k = w.coaches[you].contract.unwrap();
+    assert!(k.through == year + 4 && k.salary >= 1.0e6, "{k:?}");
 }
 
 #[test]

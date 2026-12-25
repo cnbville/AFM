@@ -29,7 +29,7 @@ name: Mac app
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-reader/**",
+    paths-ignore: ["docs/**", "**/*.md", "tools/**", "legacy-ts/**", "crates/afm-tools/**", "crates/afm-tools-tests/**", "crates/afm-reader/**",
       "crates/afm-reader-app/**", "reader/**", ".github/workflows/reader-app.yml",
       "data/real-world/ab_real.json", "data/real-world/scripts/**",
       ".github/**"]

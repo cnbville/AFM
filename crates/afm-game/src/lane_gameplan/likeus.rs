@@ -12,7 +12,7 @@ use afm_engine::world::plans::{self, Play, WET};
 use afm_engine::world::tape::{Snap, Tape};
 use serde_json::{Value, json};
 
-use super::{head, is_pass, is_snap, lvl, pct, season_games, seat, team_link};
+use super::{SIDES, is_pass, is_snap, lvl, may, may_json, pct, season_games, seat, side_arg, team_link};
 use crate::Reply;
 use crate::lane_training::{backfield_of, personnel_of, set_of};
 use crate::views::date_text;
@@ -86,7 +86,7 @@ fn per(v: &[&Snap], of: &dyn Fn(&Snap) -> bool) -> Option<f64> {
 
 pub(super) fn view(w: &World, a: &Value) -> Reply {
     let s = seat(w)?;
-    let defenses = a.get("side").and_then(Value::as_str) == Some("defense");
+    let defenses = side_arg(w, a) == 1;
     let Some(next) = plans::next_game(w) else {
         return Ok(json!({ "has": false, "level": lvl(s.level), "why": crate::lane_gameday::no_game(w) }));
     };
@@ -301,8 +301,8 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
     let (oc, _) = plans::callers(w);
     let by = if defenses { dc } else { oc };
     Ok(json!({
-        "has": true, "level": lvl(s.level), "head": w.seat_head(),
-        "side": if defenses { "defense" } else { "offense" },
+        "has": true, "level": lvl(s.level), "head": w.seat_head(), "may": may_json(w),
+        "side": SIDES[usize::from(defenses)],
         "opp": team_link(w, s.level, opp), "opp_name": opp_name,
         "tapes": tapes.len(), "like_n": like.len(), "ours": ours.is_some(),
         "rows": cmp, "games": games_json, "worked": worked, "half": half,
@@ -360,7 +360,7 @@ fn sheet_play_of(name: &str, look: &str) -> Option<SheetPlay> {
 /// Your coordinator's suggestion taken: the play goes on the first-down
 /// list, from either hash, dry and wet (lane J20).
 pub(super) fn add(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
+    may(w, 0)?;
     let name = a.get("name").and_then(Value::as_str).ok_or("Missing play.")?;
     let look = a.get("look").and_then(Value::as_str).unwrap_or("11 gun doubles");
     let p = sheet_play_of(name, look).ok_or("That play isn't in your playbook.")?;

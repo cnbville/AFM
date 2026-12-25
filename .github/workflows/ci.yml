@@ -167,7 +167,10 @@ jobs:
         run: python3 .github/scripts/heavy_step.py --engine-built -- cargo build --workspace --lib --profile test $ENGINE_LEAN
       # Every unit test but the engine's and afm-ai's (the other half runs
       # those) and the quick integration tests. A test that builds a world
-      # goes in SKIPS and runs in full-tests.yml.
+      # goes in SKIPS and runs in full-tests.yml. The tools' tests are in
+      # their own package (crates/afm-tools-tests): cargo builds every
+      # program of a package whose integration tests it builds, and afm-tools
+      # has more than 120, each linked with the engine.
       - name: Quick tests
         run: >-
           python3 .github/scripts/heavy_step.py --engine-built --
@@ -282,6 +285,15 @@ jobs:
             echo "::error::Compile tools with .github/scripts/compile_tools.sh, never with cargo itself: it takes the same arguments, makes swap and keeps memory free for the machine"
             exit 1
           }
+      # A test file back in crates/afm-tools/tests would make every check
+      # build all of afm-tools' programs again (crates/afm-tools-tests/Cargo.toml).
+      - name: The tools' tests stay out of the programs' package
+        run: |
+          if [ -d crates/afm-tools/tests ]; then
+            ls crates/afm-tools/tests
+            echo "::error::Move these files to crates/afm-tools-tests/tests: in crates/afm-tools they make every check build all of its programs"
+            exit 1
+          fi
       # Every menu on the screens is Showtime's <st-menu>, built by stMenu():
       # no browser dropdown (<select>) comes back on any screen, and
       # Showtime's script and styles stay one file wherever a page loads them
