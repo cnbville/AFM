@@ -268,6 +268,20 @@ jobs:
             echo "::error::Workflows must all name one Rust version, such as dtolnay/rust-toolchain@1.100.1"
             exit 1
           }
+      # Every workflow compiles its tools with compile_tools.sh, which makes
+      # swap and keeps memory free for the machine: a job that uses all of it
+      # can freeze one of GitHub's Amazon machines for good, with no log
+      # (.github/scripts/more_swap.sh). afm-patch is let through, because
+      # there is no engine in it.
+      - name: Every tool is compiled with memory to spare
+        run: |
+          bare=$(grep -rnE '^[^#]*\bcargo (build|run|test|install)\b.*--release' .github/workflows .github/scripts |
+            grep -vE 'heavy_step\.py|-p afm-patch ' || true)
+          [ -z "$bare" ] || {
+            echo "$bare"
+            echo "::error::Compile tools with .github/scripts/compile_tools.sh, never with cargo itself: it takes the same arguments, makes swap and keeps memory free for the machine"
+            exit 1
+          }
       # Every menu on the screens is Showtime's <st-menu>, built by stMenu():
       # no browser dropdown (<select>) comes back on any screen, and
       # Showtime's script and styles stay one file wherever a page loads them

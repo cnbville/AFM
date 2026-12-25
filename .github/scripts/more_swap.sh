@@ -3,15 +3,21 @@
 #
 #     .github/scripts/more_swap.sh <GB>
 #
-# Every block of the file is written once here, before memory runs short, and
-# never only reserved (`fallocate`). About one in six of our machines is at
-# Amazon, where the disk is a device-mapper snapshot that needs new memory
-# for the first write to each block. With a reserved file, a page going to
-# swap is that first write, made just when no memory is left: the disk waits
-# for memory and memory for the disk. The machine freezes, and 45 minutes
-# later GitHub calls it lost ("lost communication with the server"), with no
-# log: 74 test jobs ended like that from 2026-12-12 to 2026-12-25.
+# About one in six of our machines is at Amazon, where the disk is a
+# device-mapper snapshot that needs new memory for the first write to each
+# block of any file. When a job has used up the memory, that write waits for
+# memory and every other write waits behind it, the pages going to swap too.
+# The machine freezes, and 45 minutes later GitHub calls it lost ("lost
+# communication with the server"), with no log: 74 test jobs ended like that
+# from 2026-12-12 to 2026-12-25.
 # https://github.com/actions/runner-images/issues/15576
+#
+# So every block of this file is written once here, while memory is free, and
+# never only reserved (`fallocate`): each page going to a reserved file is
+# such a first write. That alone doesn't save a machine. Three of three froze
+# with a written file on 2026-12-25, under a program that held 18.5 GB and
+# wrote 20 GB of new files. What the disk needs is memory that stays free, so
+# every heavy command runs inside heavy_step.py's fence as well.
 set -euo pipefail
 
 gb=$1

@@ -31,7 +31,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
       - name: Compile the reader
-        run: cargo build --release -p afm-reader --bin afm_read
+        run: .github/scripts/compile_tools.sh -p afm-reader --bin afm_read
       - name: Download the book
         env:
           GH_TOKEN: ${{ github.token }}
