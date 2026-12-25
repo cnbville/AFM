@@ -38,7 +38,7 @@ use afm_engine::game::roster::{Caller, GameTeam, depth_chart};
 use afm_engine::game::synthetic::typical_craft;
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
-use afm_engine::world::systems::{FRONTS, OFFENSES, SHELLS};
+use afm_engine::world::systems::{FRONTS, Kind, OFFENSES, SHELLS};
 use rayon::prelude::*;
 use serde_json::{Value, json};
 
@@ -655,7 +655,7 @@ fn write_level(cx: &Read, out: &Path) -> Result<(), String> {
                 sr.systems.iter().filter(|x| x.0 == kind).map(|x| (x.1, &x.2)).collect();
             fits.sort_by_key(|x| x.0);
             let want = match kind {
-                "offense" => OFFENSES.len(),
+                "offense" => Kind::Offense.common().len(),
                 "front" => FRONTS.len(),
                 _ => SHELLS.len(),
             };

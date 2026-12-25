@@ -1613,7 +1613,12 @@ fn story_slide(c: &Ctx) -> Value {
     };
     let level_line = views::team_line(w, c.me);
     let place = venue(w, c.me).1;
-    let mine = c.before < c.seasons.len() || c.in_season();
+    // Yours once a season you were hired to coach is on the books, whoever
+    // the record credits it to (a man who takes over from an interim in
+    // August finds most of its games on the interim's record).
+    let hired = c.you.and_then(|y| w.coaches.get(y)).and_then(|x| x.job).map(|j| j.first).filter(|&y| y > 0);
+    let coached = hired.is_some_and(|y| c.seasons.last().is_some_and(|s| s.year >= y));
+    let mine = c.before < c.seasons.len() || c.in_season() || coached;
 
     // Three big numbers.
     let since = |f: &dyn Fn(&Season) -> bool| c.seasons.iter().rev().take_while(|x| !f(x)).count();
@@ -1791,7 +1796,7 @@ fn starters(c: &Ctx) -> Vec<usize> {
     let depth = w.seat_game_depth();
     let mut out: Vec<usize> = Vec::new();
     for &pos in Position::ALL.iter() {
-        let n = afm_engine::game::roster::starters(pos).max(1) as usize;
+        let n = afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters.max(1);
         // Last season's starters until this season's games begin, then the depth chart's.
         let mut here: Vec<usize> = if c.in_season() {
             Vec::new()

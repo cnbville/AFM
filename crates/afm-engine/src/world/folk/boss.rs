@@ -2199,6 +2199,32 @@ pub fn meeting_days(w: &World, team: Team, season: i32) -> Option<(Date, Date, D
     }))
 }
 
+/// Your boss's meetings after today, up to and including `until`, before
+/// they are filed (`day` files each the day before): its day, its title and
+/// whether it stops your day. A holiday reads them, so it can say which
+/// ones you'd miss.
+pub fn ahead(w: &World, until: Date) -> Vec<(Date, &'static str, bool)> {
+    let (Some(team), Some(since)) = (Team::run(w), w.folk.mine.since) else { return Vec::new() };
+    let mut v: Vec<(Date, &'static str, bool)> = Vec::new();
+    for season in [w.year, w.year + 1] {
+        let Some((pre, mid, post)) = meeting_days(w, team, season) else { continue };
+        v.push((pre, "The season's goals", true));
+        v.push((mid, "The midseason check-in", false));
+        v.push((post, "The season review", true));
+    }
+    // The filing day counts, as `day` does.
+    v.retain(|x| since.days_to(x.0) > 20);
+    v.extend(crate::world::ground::campaign::talk_ahead(w).map(|d| (d, crate::world::ground::campaign::TALK, true)));
+    v.retain(|x| {
+        x.0 > w.today
+            && x.0 <= until
+            && !w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.date == x.0 && s.title == x.1)
+    });
+    v.sort_by_key(|x| x.0);
+    v.dedup();
+    v
+}
+
 /// The meetings on the calendar: before the season, at midseason and after
 /// the last game.
 pub(crate) fn day(w: &mut World, d: Date) {

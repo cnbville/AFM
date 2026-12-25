@@ -5298,6 +5298,14 @@ It's not personal with {lead_last}. It's just the job. ~ player pro
 
 # ---------------------------------------------------------------- off the field
 
+# A death in his family: his own lines only, never an apology's
+# (tell.rs, `quote`).
+@key story.quote.family_loss.lead
+Thank you for all the messages. My family has felt every one of them. ~ player
+I know what they'd want me to do. I'm going to do it. ~ player
+My teammates have been there every day. I won't forget that. ~ player
+I'm with my family right now. That's where I need to be. ~ player
+
 @key story.quote.offfield.lead
 I can't comment right now. ~ player
 I'm cooperating with everything. ~ player
@@ -5380,9 +5388,6 @@ I've learned a lot. I'm a better person for it. ~ player
 I'm thankful for everybody who stuck with me. ~ player
 He's handled it the right way. ~ coach
 He's earned his way back. ~ coach
-Thank you for all the messages. My family has felt every one of them. ~ player
-I'm playing for my family this week. ~ player
-I know what they'd want me to do. I'm going to do it. ~ player
 It hasn't really hit me yet. I think it will. ~ player
 I'll be with my family for a few days. Football will be here when I get back. ~ player
 Coach told me to take whatever time I need. That meant a lot. ~ player

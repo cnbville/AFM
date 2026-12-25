@@ -81,6 +81,9 @@ pub(crate) struct Form {
     /// Its rotating games change every year, instead of a home game and a
     /// return the year after.
     pub single: bool,
+    /// The season's opponents the league has already announced, with who
+    /// hosts (`data::published`): they stand before everything else.
+    pub published: BTreeMap<Pair, Fixed>,
     /// Its divisions, by name; none without them. Every member of one plays
     /// the others every year.
     pub divisions: Vec<(String, Vec<usize>)>,
@@ -132,7 +135,19 @@ pub(crate) fn form(w: &World, league: &str, members: &[usize], games: &[u32], se
     } else {
         yearly = inside;
     }
-    Form { yearly, single: rows.iter().any(|r| r.kind == LeagueKind::Single), divisions }
+    let published = super::data::published(season)
+        .iter()
+        .filter(|g| g.league)
+        .filter_map(|g| {
+            let (&host, &guest) = (id.get(g.home)?, id.get(g.away)?);
+            // Two schools who moved to a new league together leave the old
+            // one's schedule behind.
+            let ours = |p: usize| w.programs[p].base.as_ref().is_some_and(|b| b.1 == league);
+            (ours(host) && ours(guest))
+                .then(|| (pair(host, guest), Fixed { host, neutral: super::deals::site_of(g).is_some() }))
+        })
+        .collect();
+    Form { yearly, single: rows.iter().any(|r| r.kind == LeagueKind::Single), published, divisions }
 }
 
 /// The league's divisions with the members it has now: a school that joined
@@ -200,11 +215,12 @@ pub(crate) fn season_games(
             fixed.insert(e, Fixed { host, neutral: r.neutral.is_some() });
         }
     }
+    fixed.extend(form.published.iter().map(|(&p, &f)| (p, f)));
     hosts(members, &edges, form, &fixed, season, met, seed)
 }
 
 /// A game whose site isn't the league's to rotate.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Fixed {
     /// Its host, in name only at a neutral site.
     pub host: usize,
@@ -216,14 +232,19 @@ pub(crate) fn rivalry_host(a: &'static str, b: &'static str, season: i32) -> &'s
     if (season % 2 == 0) == rivalry_even_host(a, b, season) { a } else { b }
 }
 
-/// What playing a pair this season is worth: a yearly game above all, then
+/// What playing a pair this season is worth: a game the league has already
+/// announced above all, then a yearly one, then
 /// the return of a first game last season, then the longest wait. A pair
 /// that has never met comes before any wait.
 fn worth(p: Pair, season: i32, form: &Form, met: &Meetings) -> i64 {
+    const ANNOUNCED: u32 = 22;
     const YEARLY: u32 = 21;
     const RETURN: u32 = 20;
     const NEVER: u32 = 19;
     const LONGEST: i32 = 18;
+    if form.published.contains_key(&p) {
+        return 4i64.pow(ANNOUNCED);
+    }
     if form.yearly.contains(&p) {
         return 4i64.pow(YEARLY);
     }

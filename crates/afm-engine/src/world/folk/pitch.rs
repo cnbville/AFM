@@ -348,7 +348,7 @@ fn first(n: &str) -> String {
 fn base(w: &World, t: &Talk) -> Facts {
     let p = &w.people[t.i];
     let me = scene::your_name(w);
-    let last = me.split_whitespace().last().unwrap_or(&me).to_string();
+    let last = crate::world::names::surname_of(&me).to_string();
     Facts::new()
         .with("name", first(&p.name))
         .with("team", w.program_name(t.j).to_string())

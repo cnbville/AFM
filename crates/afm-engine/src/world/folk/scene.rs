@@ -716,6 +716,11 @@ fn add_with(w: &mut World, mut s: Scene, letter: bool) -> u32 {
     w.folk.next_scene += 1;
     s.id = w.folk.next_scene;
     s.team = s.team.or(Team::seat(w));
+    // You are in every scene of yours: nobody across the table from you,
+    // and nobody "also in the room", is you.
+    if let Some(me) = crate::world::stories::seat_coach(w) {
+        s.who.retain(|x| *x != Who::Coach(me));
+    }
     s.born = Some(step_now(w));
     if s.minute.is_none() {
         s.minute = hour_in(&s.place).or_else(|| default_hour(w, &s));

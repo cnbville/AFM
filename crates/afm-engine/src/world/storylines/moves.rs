@@ -160,7 +160,7 @@ impl Move {
 /// people in it. How well it lands still depends on the truth and on you.
 pub fn chips(w: &World, s: &Story, mv: Move) -> Vec<(String, u8)> {
     let f = super::tell::fill(w, s);
-    let first = |k: &str| f.get(k).map(|n| n.split_whitespace().last().unwrap_or(n).to_string());
+    let first = |k: &str| f.get(k).map(|n| crate::world::names::surname_of(n).to_string());
     // Trust and mood move only for players (`make`), so only they get a chip.
     let lead = s.lead_player().and_then(|_| first("lead"));
     let rival = s.rival_player().and_then(|_| first("rival"));
@@ -1741,6 +1741,10 @@ pub(crate) fn open(w: &mut World, sc: &mut Scene) {
 
 /// What the public thinks, in words.
 pub fn public_read(w: &World, s: &Story) -> String {
+    // Nobody takes sides on a death in a man's family.
+    if s.kind == K::FamilyLoss.id() {
+        return "Everyone is giving him and his family room.".to_string();
+    }
     let sp = super::view::split(w, s);
     let (yes, no) = (s.belief > 0.35, s.belief < -0.35);
     // Which way people think it goes, in the question's own terms: the
@@ -1763,6 +1767,16 @@ pub fn public_read(w: &World, s: &Story) -> String {
         Family::Seat | Family::Wanted | Family::Leaving if yes => "Most think he goes".to_string(),
         Family::Seat | Family::Wanted | Family::Leaving if no => "Most think he stays".to_string(),
         Family::Seat | Family::Wanted | Family::Leaving => "Nobody knows if he stays".to_string(),
+        _ if s.kind == K::RoomRift.id() && yes => "Most think the room is lost".to_string(),
+        _ if s.kind == K::RoomRift.id() && no => "Most think the room holds together".to_string(),
+        _ if s.kind == K::Academics.id() && yes => "Most expect him to miss time".to_string(),
+        _ if s.kind == K::Academics.id() && no => "Most expect the grades to come through".to_string(),
+        _ if [K::PublicFeud, K::NilDispute, K::SecondOpinion].iter().any(|k| s.kind == k.id()) && yes => {
+            "Most expect it to end badly".to_string()
+        }
+        _ if [K::PublicFeud, K::NilDispute, K::SecondOpinion].iter().any(|k| s.kind == k.id()) && no => {
+            "Most expect them to work it out".to_string()
+        }
         Family::OffField if yes => "Most expect the program to act".to_string(),
         Family::OffField if no => "Most expect it to blow over".to_string(),
         _ if yes => "Most expect it to happen".to_string(),

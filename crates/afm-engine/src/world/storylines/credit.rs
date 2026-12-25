@@ -616,7 +616,7 @@ pub fn member_name_in(w: &World, s: &Story, who: super::Who) -> Option<String> {
     use super::Who;
     member_name(w, who).or_else(|| match who {
         Who::Parent(id) => s.names.iter().find(|x| x.0 == Who::Player(id)).map(|x| {
-            let last = x.1.split_whitespace().last().unwrap_or("his");
+            let last = crate::world::names::surname_of(&x.1);
             format!("{} family", crate::world::pro::possessive(last))
         }),
         _ => s.names.iter().find(|x| x.0 == who).map(|x| x.1.clone()),
@@ -631,7 +631,7 @@ pub fn member_name(w: &World, who: super::Who) -> Option<String> {
         Who::Team(t) => Some(crate::world::stories::short_name(w, t)),
         Who::Boss(t) => Some(crate::world::folk::boss::boss(w, super::folk_team(t)).name),
         Who::Parent(id) => super::pi(w, id).map(|i| {
-            let last = w.people[i].name.split_whitespace().last().unwrap_or("").to_string();
+            let last = crate::world::names::surname_of(&w.people[i].name).to_string();
             if last.is_empty() {
                 "his family".to_string()
             } else {

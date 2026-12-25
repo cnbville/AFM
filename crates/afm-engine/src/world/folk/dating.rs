@@ -473,7 +473,7 @@ fn draw(w: &World, d: Date, how: Met, r: &mut Rng) -> Seeing {
     let from = if r.chance(0.5) {
         if r.chance(0.5) { town.clone() } else { yp::place_in(w, town.state, r) }
     } else {
-        let s = yp::any_state(w, r);
+        let s = yp::any_state(r);
         yp::place_in(w, s, r)
     };
     let level = w.seat_team().map(|x| x.0);
@@ -556,7 +556,7 @@ fn story(w: &World, d: Date, how: Met, first: &str, she: bool, r: &mut Rng) -> S
                     format!("Back home, {} set you up with {first}, a friend of a friend.", f.first)
                 }
                 (Some(c), _) if r.chance(0.6) => {
-                    let last = w.coaches[c].name.split_whitespace().last().unwrap_or("").to_string();
+                    let last = crate::world::names::surname_of(&w.coaches[c].name).to_string();
                     format!("Coach {last}'s wife set you up with {first}, a friend of hers.")
                 }
                 _ => format!("Friends in town introduced you to {first}."),

@@ -37,6 +37,10 @@ pub struct State {
     pub called: Option<Date>,
     /// The last game a staff meeting followed (D12).
     pub met: Option<Date>,
+    /// The last change that went in, whole or half: his case and its day.
+    /// He gives it time (`CASE_RESTS`) before he brings the same one again.
+    #[serde(default)]
+    pub changed: Option<(u8, Date)>,
 }
 
 /// What you told a college staff about a player (D9).
@@ -153,7 +157,7 @@ pub(crate) fn home_visit_off(w: &mut World, id: u32, why: &str) {
 }
 
 fn last_name(n: &str) -> &str {
-    n.split_whitespace().last().unwrap_or(n)
+    crate::world::names::surname_of(n)
 }
 
 /// Who decides in his family, in words.
@@ -1305,48 +1309,49 @@ pub(crate) fn interview_bonus(w: &World, e: Employer, r: Role) -> f64 {
 // ---------------------------------------------------------------------------
 // D12: the weekly staff meeting.
 
+/// A win by three scores or more leaves nobody asking for a change.
+const EASY_WIN: i32 = 17;
+/// A change is for the next game: with none inside two weeks (the season
+/// over, a bowl a month off) nobody asks for one.
+const CASE_AHEAD: i32 = 14;
+/// Days a change that went in gets before the same coordinator asks for
+/// more of it: three games.
+const CASE_RESTS: i32 = 21;
+
 /// The case a coordinator brings after a game, from what he saw in it:
-/// the coordinator, the case and his unit's points.
-fn case_from(w: &World, g: &crate::world::seat::SeatGame, me: usize) -> Option<(usize, u8, i32)> {
+/// the coordinator, the case and his unit's points. He needs a reason:
+/// his unit fell short (28 or more allowed; under 28 scored) and its own
+/// numbers say what would help. A game won going away gives none.
+pub(crate) fn case_from(w: &World, g: &crate::world::seat::SeatGame, me: usize) -> Option<(usize, u8, i32)> {
     let team = Team::seat(w)?;
     let [oc, dc] = super::gametalk::coordinators(w, team);
     let side = if g.teams[0] == me { 0 } else { 1 };
     let them = 1 - side;
     let st = &g.stats;
+    let [allowed, scored] = [st.score[them], st.score[side]];
+    if scored - allowed >= EASY_WIN {
+        return None;
+    }
     let ours = &st.team[side];
     let theirs = &st.team[them];
     let carries = ours.plays.saturating_sub(ours.dropbacks).max(1) as f64;
     let ypc = ours.rush_yards / carries;
     let run_share = carries / ours.plays.max(1) as f64;
     let pressure = theirs.pressures as f64 / theirs.dropbacks.max(1) as f64;
-    let big_allowed = theirs.explosive;
-    let allowed = st.score[them];
-    let scored = st.score[side];
-    let bad_d = allowed >= 28;
-    if bad_d && let Some(c) = dc {
-        return Some(if pressure < 0.28 {
-            (c, 0, allowed)
-        } else if big_allowed >= 6 {
-            (c, 1, allowed)
-        } else {
-            (c, 0, allowed)
-        });
-    }
-    if let Some(c) = oc {
-        if ypc >= 5.0 && run_share < 0.48 {
-            return Some((c, 2, scored));
-        }
-        if ypc < 3.3 && run_share > 0.45 {
-            return Some((c, 3, scored));
-        }
-    }
-    None
+    // Changed lately: he lets it work before he asks for the same again.
+    let fresh = |kind: u8| w.folk.dialogue.changed.is_none_or(|(k, d)| k != kind || d.days_to(w.today) >= CASE_RESTS);
+    let defense = [(pressure < 0.28, 0), (theirs.explosive >= 6, 1)];
+    let offense = [(ypc >= 5.0 && run_share < 0.48, 2), (ypc < 3.3 && run_share > 0.45, 3)];
+    let pick = |cases: [(bool, u8); 2]| cases.into_iter().find(|&(why, kind)| why && fresh(kind)).map(|x| x.1);
+    let dc_case = dc.filter(|_| allowed >= 28).and_then(|c| Some((c, pick(defense)?, allowed)));
+    dc_case.or_else(|| oc.filter(|_| scored < 28).and_then(|c| Some((c, pick(offense)?, scored))))
 }
 
 /// The morning after each of your games the staff meets (college on
-/// Sunday, the NFL on Monday, a high school on Saturday): your
-/// coordinator's case waits for you, and the last case is checked against
-/// the game.
+/// Sunday, the NFL on Monday, a high school on Saturday): a coordinator
+/// with a reason for a change has his case waiting for you when there is
+/// a next game to change it for, and the last case is checked against the
+/// game.
 pub(crate) fn staff_meeting_day(w: &mut World, d: Date) {
     if w.career.as_ref().is_some_and(|c| c.role.is_some()) {
         return;
@@ -1359,6 +1364,10 @@ pub(crate) fn staff_meeting_day(w: &mut World, d: Date) {
     let g = g.clone();
     w.folk.dialogue.met = Some(g.date);
     check_case(w, &g, me);
+    let ahead = crate::world::plans::upcoming(w).into_iter().find(|n| n.date > g.date);
+    if ahead.is_none_or(|n| d.days_to(n.date) > CASE_AHEAD) {
+        return;
+    }
     let Some((coach, kind, before)) = case_from(w, &g, me) else { return };
     // The morning after the game (this step runs before the day's games).
     let date = g.date.add(1);
@@ -1579,6 +1588,7 @@ fn meeting_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         shift_plan(w, m, 1.0);
     } else if said < 2 {
         shift_plan(w, kind, if said == 0 { 1.0 } else { 0.5 });
+        w.folk.dialogue.changed = Some((kind, w.today));
     }
     w.folk.dialogue.case = Some(Case { coach: c, kind, said, date: w.today, before: s.c as i32, mine });
     s.you(&scene::your_name(w), picked.label.trim_matches('"'));
@@ -1602,6 +1612,7 @@ fn meeting_hand(w: &mut World, s: &mut Scene) {
     // half of what he asked.
     let kind = (s.b as u8).min(3);
     shift_plan(w, kind, 0.5);
+    w.folk.dialogue.changed = Some((kind, w.today));
     w.folk.dialogue.case =
         Some(Case { coach: s.a as usize, kind, said: 1, date: w.today, before: s.c as i32, mine: None });
     s.handed = Some("your assistant head coach".into());

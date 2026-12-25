@@ -113,7 +113,7 @@
       this.players = new Map();
       for (const p of index.players) {
         const [id, side, num, pos, name, ht, wt, arm, skin] = p;
-        this.players.set(id, { id, side, num, pos, name, ht, wt, arm, skin, last: String(name).split(" ").slice(-1)[0] });
+        this.players.set(id, { id, side, num, pos, name, ht, wt, arm, skin, last: Stringsurname(name) });
       }
       this.uni = uniforms(index.teams);
       this.byN = new Map(index.plays.map((p, i) => [p.n, i]));
