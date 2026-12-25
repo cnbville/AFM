@@ -1949,20 +1949,21 @@ impl<'a> Side<'a> {
 
     /// The holder for a kick: the depth chart's (the punter, or the backup
     /// quarterback); if he is hurt, kicking or snapping, a quarterback (the
-    /// backup first), else the surest hands left.
+    /// backup first), else the surest hands left. A man sat for the game
+    /// holds only when none of the others can: the chart lists him behind
+    /// the man who took his place (`reseat`), so he reads as the backup.
     fn holder(&self, kicker: usize, snapper: usize) -> usize {
         let free = |i: usize| !self.out[i] && i != kicker && i != snapper;
-        if free(self.depth.holder) {
-            return self.depth.holder;
-        }
         let ps = &self.team.players;
         let qbs = self.depth.list(Position::QB);
         let hands = |i: usize| ps[i].a(Attr::Catching) + ps[i].a(Attr::Concentration);
-        qbs.iter()
-            .skip(1)
-            .chain(qbs.iter().take(1))
+        let mut order = vec![self.depth.holder];
+        order.extend(qbs.iter().skip(1).chain(qbs.iter().take(1)));
+        order
+            .iter()
             .copied()
-            .find(|&i| free(i))
+            .find(|&i| free(i) && !self.sat[i])
+            .or_else(|| order.iter().copied().find(|&i| free(i)))
             .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| hands(a).total_cmp(&hands(b))))
             .unwrap_or(self.depth.holder)
     }
@@ -4181,6 +4182,7 @@ impl<'a> Game<'a> {
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
         r.fought = kr.notes.fought.clone();
+        r.beaten = kr.notes.beaten.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -5143,6 +5145,8 @@ impl<'a> Game<'a> {
             &mut self.rng,
         );
         r.kicker = Some(ps[k].id);
+        r.snapper = Some(ps[sn].id);
+        r.holder = Some(ps[h].id);
         r.kick_distance = dist;
         r.kick_good = fg.made;
         r.blocked = fg.blocked;
@@ -5266,6 +5270,7 @@ impl<'a> Game<'a> {
         r.doubled = b.notes.doubled.clone();
         r.motor = b.notes.motor.clone();
         r.fought = b.notes.fought.clone();
+        r.beaten = b.notes.beaten.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -7150,6 +7155,7 @@ impl<'a> Game<'a> {
         #[cfg(any(test, feature = "engine-reads"))]
         super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
+        r.snapper = Some(kt.kick[sn].id);
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         if let Some(f) = at_snap {
             kr.kick_fouls.insert(0, f);
@@ -7191,6 +7197,7 @@ impl<'a> Game<'a> {
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
         r.fought = kr.notes.fought.clone();
+        r.beaten = kr.notes.beaten.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
@@ -9448,6 +9455,7 @@ impl<'a> Game<'a> {
         r.doubled = res.notes.doubled.clone();
         r.motor = res.notes.motor.clone();
         r.fought = res.notes.fought.clone();
+        r.beaten = res.notes.beaten.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
@@ -10596,6 +10604,19 @@ pub(crate) fn kick_unit_men(team: &GameTeam, out: &[usize]) -> [usize; 3] {
         side.out[i] = true;
     }
     [side.fg_kicker(), side.punter(), side.snapper()]
+}
+
+/// Tests only: who holds a team's kicks with the players at `out` hurt and
+/// each man in `sat` benched for the game, for the man beside him.
+#[cfg(test)]
+pub(crate) fn kick_holder(team: &GameTeam, out: &[usize], sat: &[(usize, usize)]) -> usize {
+    let mut side = Side::new(team, 99.0, 3);
+    for &i in out {
+        side.out[i] = true;
+    }
+    side.subs.extend(sat.iter().map(|&(out, inn)| Sub { out, inn: Some(inn), until: None, note: 0 }));
+    side.reseat();
+    side.holder(side.fg_kicker(), side.snapper())
 }
 
 /// Tests only: the men who start at their own position on a healthy team.
