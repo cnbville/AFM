@@ -456,7 +456,8 @@ screens.people_staff = async (a) => {
   // him what he thinks.
   const psTabs = x.run ? PS_TABS : PS_TABS.filter((t) => t !== "Hiring");
   const tab = tabOf("pstab", psTabs, was ? { ...a, tab: was } : a);
-  title("Your staff", tab);
+  const psName = x.run ? "Your staff" : "The staff";
+  title(psName, tab);
   let body = "";
   if (tab === "Quality") {
     body = await rrQuality();
@@ -515,7 +516,7 @@ screens.people_staff = async (a) => {
     const hsOpen = x.openings.length ? ` · open: ${x.openings.map((o) => esc(o.name.toLowerCase())).join(", ")} <a class="link" data-act="tab" data-key="pstab" data-t="Hiring">fill ›</a>` : "";
     const hsPanel = x.level === "hs" ? `<section class="panel"><h2>Your high school staff <small>${st ? `${st.used} of ${st.paid} stipends` : x.hs.length}${hsOpen}</small></h2>${table("ps-hs", hsCols, x.hs, { empty: "Nobody on your staff: every stipend is open.", tools: false })}</section>` : "";
     const whose = x.run ? "" : `<p class="muted">Hiring, pay and letting a coach go are ${esc(x.headCoach)}’s calls. Your job covers ${esc(x.controls)}.</p>`;
-    body = whose + hsPanel + (x.level === "hs" ? "" : `<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches you let go: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: "No assistants." })}</section>`) + `
+    body = whose + hsPanel + (x.level === "hs" ? "" : `<section class="panel"><h2>${x.run ? "Your assistants" : "The staff"} <small>${x.rows.length}${x.owed ? ` · still owed to coaches ${x.run ? "you let go" : "let go"}: ${esc(x.owed)}` : ""}</small></h2>${table("ps-staff", cols, x.rows, { empty: "No assistants." })}</section>`) + `
       ${juniors}<section class="panel"><h2>Support staff and the rest of the building</h2>${table("ps-support", [{ k: "title", t: "Job", l: true }, { k: "name", t: "Name", l: true, f: (r) => (r.link ? rich(r.link) : esc(r.name)) }, { k: "age", t: "Age" }, { k: "since", t: "Since" }, { k: "subject", t: "Teaches", l: true, f: (r) => esc(r.subject || "") }, { k: "pay", t: "Pay" }], x.support, { tools: false, empty: "Nobody on file." })}</section>`;
   } else if (tab === "Hiring") {
     body = x.level === "hs" ? await hrHsSearch(x) : await hrSearch(x);
@@ -523,7 +524,7 @@ screens.people_staff = async (a) => {
     body = await hrWatch();
   }
   const act = `${linkTo("people", {}, "Meetings ›")}${x.run ? '<button class="st-btn small primary" data-act="tab" data-key="pstab" data-t="Hiring">Find a coach</button>' : '<button class="st-btn small primary" data-act="ppbossmeet">Ask your head coach for a word</button>'}`;
-  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", psTabs, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: psName, actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", psTabs, tab)}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people_staff = () => [["People", "people"], ["Planned moves", "planned"], ["Network", "people", { tab: "Network" }], ["Your profile", "you"]];
 {

@@ -68,12 +68,12 @@ screens.portalday = async () => {
       ${fitRows ? `<div class="sg-sec"><span class="st-label">Fits what we need</span><ul class="st-feed sg-list">${fitRows}</ul></div>` : ""}
       ${waitRows ? `<div class="sg-sec"><span class="st-label">Your staff has not seen him yet</span><ul class="st-feed sg-list">${waitRows}</ul></div>` : ""}
       <div class="sg-dim sg-foot">Your staff watches the tape through the afternoon; a read turns a man into a fit or not.</div>
-      <div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Open the portal desk</button></div></div>`;
+      <div class="sg-go">${linkTo("portal_desk", {}, "Open the portal desk", "st-btn small glass")}</div></div>`;
   const targetRows = targets.map((r) => pdRow(r, `<span class="sg-r"><small title="${esc(r.lean)}">${esc(r.lean)}</small>${r.rivals && r.rivals.length ? `<small>Also: ${esc(r.rivals.join(", "))}</small>` : ""}</span>`)).join("");
   const targetCol = `<div class="st-glass sg-col"><h2>Your targets <small>${targets.length} shopping</small></h2>
       ${targetRows ? `<ul class="st-feed sg-list">${targetRows}</ul>` : '<div class="sg-dim sg-pad">No target of yours is shopping. Add men from the portal desk.</div>'}</div>`;
   return room(`<div class="sg-top"><div><span class="st-label">${esc(x.school)} · ${esc(x.clock)}</span><h1 class="st-wide sg-h">Portal opening day</h1></div>
-      <div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Portal desk</button><button class="st-btn small glass" data-go="inbox">Inbox</button></div></div>
+      <div class="sg-go">${linkTo("portal_desk", {}, "Portal desk", "st-btn small glass")}<button class="st-btn small glass" data-go="inbox">Inbox</button></div></div>
     ${now}
     <div class="sg-cols pdy-cols">${askedCol}${poolCol}${targetCol}</div>`);
 };

@@ -98,7 +98,9 @@ fn talk_json(w: &World, s: &Scene) -> Value {
 }
 
 fn board(w: &World) -> Value {
-    let Some(TeamRef::College(j)) = views::mine(w) else {
+    // The day is the head coach's (`portal_day::opening`): an assistant's
+    // page says so, never that no window opens.
+    let Some(TeamRef::College(j)) = views::mine(w).filter(|_| w.seat_head()) else {
         return json!({ "seat": "none" });
     };
     let open = portal_day::opening(w, w.today);
