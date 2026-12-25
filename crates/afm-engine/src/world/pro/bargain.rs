@@ -290,12 +290,32 @@ pub struct Paid {
     pub worth: f64,
 }
 
-/// The fewest picks with which a club pays a price of `aim` points on its
-/// own chart, `most` at the most: one pick that comes near it, the next
-/// draft's or else the one's after; else a better pick with a late one of the
-/// seller's in the same draft back; else two, one of them in the next draft.
-/// For a man worth a fourth or more (`COUNTED`) the nearer of those last two
-/// to the price. `None` when nothing that simple comes to it: a star's price.
+/// What picks come to on club `t`'s chart, from its points for each, once a
+/// pick of its trade partner's goes back. The best of them and the one back
+/// are read as the one pick they come to: a fourth for a man and a sixth is a
+/// late fourth to every GM. More picks are added up as his chart has them.
+///
+/// Before, the points of the pick back came off on each chart. On the flat
+/// one a fourth less a sixth is 96, near a seventh's 84, so its GMs, two in
+/// three, gave a fourth and took a sixth back for a man worth a seventh.
+fn less_back(w: &World, t: usize, picks: &[f64], back: Option<f64>) -> f64 {
+    use super::trades::{in_picks, read_by};
+    let all: f64 = picks.iter().sum();
+    let best = picks.iter().copied().fold(0.0, f64::max);
+    back.map_or(all, |c| all - best + read_by(w, t, in_picks(w, t, best) - in_picks(w, t, c)))
+}
+
+/// The fewest picks with which a club pays a price: one that comes near it,
+/// the next draft's or else the one's after; else the smallest better pick
+/// that does with a late one of the seller's in the same draft back; else
+/// two, one of them in the next draft. For a man worth a fourth or more
+/// (`COUNTED`) the nearer of those last two. `None` when nothing that simple
+/// comes to it: a star's price.
+///
+/// `aim`, and `most` it pays at the most, are prices in picks, so near is the
+/// same thing to every GM: on the flat chart a sixth is a third more than a
+/// seventh, 116 and 84, and it goes for two and a half times as much, 20 and
+/// 8. The seller's least is on its own chart.
 ///
 /// Real clubs, one man for picks from July to the deadline, 2016-2025 (277
 /// trades, nflverse `trades.csv`): of 232 men worth less than a fourth 62%
@@ -319,20 +339,25 @@ pub fn few(w: &World, (buyer, seller): (usize, usize), aim: f64, most: f64, lim:
             .map(|p| (p, deals::pick_points(w, buyer, &p), deals::pick_points(w, seller, &p)))
             .collect()
     };
-    let paid = |picks: &[&Read], back: Option<&Read>| Paid {
-        picks: picks.iter().map(|x| x.0).collect(),
-        change: back.map(|x| x.0),
-        cost: picks.iter().map(|x| x.1).sum::<f64>() - back.map_or(0.0, |x| x.1),
-        worth: picks.iter().map(|x| x.2).sum::<f64>() - back.map_or(0.0, |x| x.2),
+    let paid = |picks: &[&Read], back: Option<&Read>| {
+        let (costs, worths): (Vec<f64>, Vec<f64>) = picks.iter().map(|x| (x.1, x.2)).unzip();
+        Paid {
+            picks: picks.iter().map(|x| x.0).collect(),
+            change: back.map(|x| x.0),
+            cost: less_back(w, buyer, &costs, back.map(|x| x.1)),
+            worth: less_back(w, seller, &worths, back.map(|x| x.2)),
+        }
     };
-    let counted = aim >= super::trades::read_by(w, buyer, COUNTED);
+    let counted = aim >= COUNTED;
     let floor = aim * if counted { 0.92 } else { 0.85 };
-    let off = |p: &Paid| (p.cost - aim).abs();
+    let price = |p: &Paid| super::trades::in_picks(w, buyer, p.cost);
+    let off = |p: &Paid| (price(p) - aim).abs();
     let nearest = |all: &mut dyn Iterator<Item = Paid>| {
-        all.filter(|p| p.cost >= floor && p.cost <= most && p.worth >= lim.least)
+        all.filter(|p| (floor..=most).contains(&price(p)) && p.worth >= lim.least)
             .min_by(|a, b| off(a).total_cmp(&off(b)))
     };
-    let mine = read(buyer);
+    let mut mine = read(buyer);
+    mine.sort_by(|a, b| a.1.total_cmp(&b.1));
     let of = |y: i32| mine.iter().filter(move |x| x.0.year == y);
     let one = years.iter().find_map(|&y| nearest(&mut of(y).map(|x| paid(&[x], None))));
     if one.is_some() {
@@ -342,11 +367,7 @@ pub fn few(w: &World, (buyer, seller): (usize, usize), aim: f64, most: f64, lim:
     let late = |p: &Pick| p.round + CHANGE_ROUNDS > crate::world::franchise::draft_rounds(p.year);
     let changed = years.iter().find_map(|&y| {
         let back = || theirs.iter().filter(|c| c.0.year == y && late(&c.0));
-        nearest(
-            &mut of(y)
-                .flat_map(|x| back().filter(|c| c.1 < x.1).map(move |c| (x, c)))
-                .map(|(x, c)| paid(&[x], Some(c))),
-        )
+        of(y).find_map(|x| nearest(&mut back().filter(|c| c.1 < x.1).map(|c| paid(&[x], Some(c)))))
     });
     if changed.is_some() && !counted {
         return changed;
@@ -456,7 +477,8 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
         || left >= super::trades::read_by(w, buyer, super::trades::LATE_PICK)
         || pk.worth < lim.least;
     let rest = Limits { least: lim.least - pk.worth, ..lim };
-    let simple = if owes { few(w, (buyer, seller), left, 1.08 * left, &rest) } else { None };
+    let price = super::trades::in_picks(w, buyer, left);
+    let simple = if owes { few(w, (buyer, seller), price, 1.08 * price, &rest) } else { None };
     if let Some(p) = &simple {
         avail.retain(|x| !p.picks.contains(&x.0));
         left -= p.cost;
@@ -517,7 +539,7 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
 /// or how a rival GM who hears of it reads it.
 pub fn priced(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
     let pts = |p: &Pick| deals::pick_points(w, t, p);
-    let picks: f64 = pk.picks.iter().map(pts).sum();
+    let picks = less_back(w, t, &pk.picks.iter().map(pts).collect::<Vec<_>>(), pk.change.as_ref().map(pts));
     let back: f64 = pk
         .back
         .iter()
@@ -528,7 +550,7 @@ pub fn priced(w: &World, t: usize, i: usize, pk: &Package) -> f64 {
         let up = Pick { round: p.round - 1, ..p };
         deals::met_chance(w, t, i, c) * (pts(&up) - pts(&p))
     });
-    picks + back + cond - pk.change.map_or(0.0, |p| pts(&p))
+    picks + back + cond
 }
 
 /// What the buyer pays once his doctors found something new (`exam`, their
@@ -556,12 +578,15 @@ pub fn reread(
     } else {
         let at = |t: usize| {
             let pts = |p: &Pick| deals::pick_points(w, t, p);
-            pk.picks.iter().map(pts).sum::<f64>() - pk.change.map_or(0.0, |p| pts(&p))
+            less_back(w, t, &pk.picks.iter().map(pts).collect::<Vec<_>>(), pk.change.as_ref().map(pts))
         };
         let (cost, worth) = (at(buyer), at(seller));
+        // His price falls by what the new read takes off him.
         let keeps = (1.0 - health_cut(now)) / (1.0 - health_cut(doctors(w, buyer, i)));
+        let price = |points: f64| super::trades::in_picks(w, buyer, points);
         let rest = Limits { least: lim.least - (pk.worth - worth), ..*lim };
-        let p = few(w, (buyer, seller), cost - pk.cost * (1.0 - keeps), 0.98 * cost, &rest)?;
+        let aim = price(cost) - price(pk.cost) * (1.0 - keeps);
+        let p = few(w, (buyer, seller), aim, 0.98 * price(cost), &rest)?;
         less.cost += p.cost - cost;
         less.worth += p.worth - worth;
         (less.picks, less.change, less.cond) = (p.picks, p.change, None);

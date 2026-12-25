@@ -260,22 +260,41 @@ pub fn on_chart(classic: bool, price: f64) -> f64 {
     if classic {
         return price;
     }
-    let (p, first, last) = (price.abs(), CLASSIC[0], CLASSIC[CLASSIC.len() - 1]);
-    let pts = if p >= first.1 {
-        p / first.1 * chart(false, first.0)
-    } else if p <= last.1 {
-        p / last.1 * chart(false, last.0)
-    } else {
-        let k = CLASSIC.iter().position(|x| x.1 <= p).unwrap_or(1).max(1);
-        let ((a, va), (b, vb)) = (CLASSIC[k - 1], CLASSIC[k]);
-        chart(false, a + (va - p) / (va - vb) * (b - a))
-    };
-    pts.copysign(price)
+    (FLAT_POINT * across(&CLASSIC, &SURPLUS, price.abs())).copysign(price)
+}
+
+/// A GM's points on his own chart back in picks (`on_chart` the other way
+/// round): 116 on the flat chart is a sixth, 20.
+pub fn off_chart(classic: bool, points: f64) -> f64 {
+    if classic {
+        return points;
+    }
+    across(&SURPLUS, &CLASSIC, points.abs() / FLAT_POINT).copysign(points)
+}
+
+/// What table `to` gives the pick that table `from` gives `value`; past
+/// either end it moves in step with that end.
+fn across(from: &[(f64, f64)], to: &[(f64, f64)], value: f64) -> f64 {
+    let (most, least) = (from[0].1, from[from.len() - 1].1);
+    if value >= most {
+        return value / most * to[0].1;
+    }
+    if value <= least {
+        return value / least * to[to.len() - 1].1;
+    }
+    let k = from.iter().position(|x| x.1 <= value).unwrap_or(1).max(1);
+    let ((a, va), (b, vb)) = (from[k - 1], from[k]);
+    chart_at(to, a + (va - value) / (va - vb) * (b - a))
 }
 
 /// A man's price in picks as club `t` reads it (`on_chart`).
 pub(crate) fn read_by(w: &World, t: usize, price: f64) -> f64 {
     on_chart(w.clubs[t].office.gm.classic_chart, price)
+}
+
+/// Club `t`'s points on its own chart back in picks (`off_chart`).
+pub(crate) fn in_picks(w: &World, t: usize, points: f64) -> f64 {
+    off_chart(w.clubs[t].office.gm.classic_chart, points)
 }
 
 /// The flat chart as published, the first pick at 3,000 (draft night's mix
@@ -919,7 +938,7 @@ pub fn shopped(w: &World, d: Date, caller: usize, seller: usize, i: usize) -> Ve
         if top < ask {
             continue;
         }
-        let least = 0.95 * read_by(w, seller, ask);
+        let least = read_by(w, seller, 0.95 * ask);
         let lim = super::bargain::Limits { back: true, draft_only: None, cond: true, change: true, least };
         if let Some(best) = super::bargain::build(w, b, seller, i, read_by(w, b, top), lim).filter(|p| p.worth >= least)
         {
@@ -966,9 +985,10 @@ pub(crate) fn close_deal(
     let low = read_by(w, buyer, ask);
     let split = low + (top - low) * clamp(0.5 + 0.3 * (ss.haggle - sb.haggle), 0.2, 0.8);
     // The next club's best offer, as the winner prices it: he beats it.
-    let rival = bids.get(1).map_or(0.0, |b| 1.03 * super::bargain::priced(w, buyer, i, &b.best));
+    let next = |b: &Bidder| in_picks(w, buyer, super::bargain::priced(w, buyer, i, &b.best));
+    let rival = bids.get(1).map_or(0.0, |b| read_by(w, buyer, 1.03 * next(b)));
     let price = split.max(rival).min(top);
-    let least = (0.95 * read_by(w, seller, ask)).max(bids.get(1).map_or(0.0, |b| b.best.worth));
+    let least = read_by(w, seller, 0.95 * ask).max(bids.get(1).map_or(0.0, |b| b.best.worth));
     // A call to your club brings picks alone.
     let ai = !yours;
     let lim = super::bargain::Limits { back: ai, draft_only: None, cond: ai, change: ai, least };
@@ -1079,13 +1099,11 @@ pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut 
         if key_uniform(w.options.seed as u64 ^ 0xDE97 ^ d.0 as u64, i as u64) < 0.35 {
             continue;
         }
-        // A late pick is the smallest coin; past the price he goes no higher
-        // than what the man is worth to him.
-        let on = |price: f64| read_by(w, buyer, price.max(LATE_PICK));
-        let (aim, top) = (read_by(w, buyer, pays), 1.08 * on(player_price(w, buyer, i)));
-        let lim = super::bargain::Limits { change: true, least: read_by(w, seller, pays), ..Default::default() };
-        let few = |most: f64| super::bargain::few(w, (buyer, seller), aim, most, &lim);
-        let Some(paid) = few(top.min(1.08 * on(pays))).or_else(|| few(top)) else { continue };
+        // A late pick is the smallest coin. His club, which would cut him,
+        // takes what comes to the price.
+        let lim = super::bargain::Limits { change: true, ..Default::default() };
+        let most = 1.08 * pays.max(LATE_PICK);
+        let Some(paid) = super::bargain::few(w, (buyer, seller), pays, most, &lim) else { continue };
         let pk = super::bargain::Package {
             picks: paid.picks,
             change: paid.change,

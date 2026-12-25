@@ -28,9 +28,16 @@ fn a_man_costs_the_same_pick_on_either_chart() {
         assert!((flat - trades::chart(false, pick)).abs() < 1e-6, "pick {pick}: {flat}");
         assert_eq!(trades::on_chart(false, -price), -flat);
     }
-    // A dearer man is dearer on both, past the last pick too.
+    // A dearer man is dearer on both, past the last pick too, and the points
+    // read back as his price.
     let all: Vec<f64> = (0..400).map(|k| trades::on_chart(false, 10.0 * k as f64)).collect();
     assert!(all.windows(2).all(|x| x[0] < x[1]));
+    for price in [-20.0, 0.0, 0.2, 0.7, 5.0, 20.0, 116.0, 333.0, 2999.0, 5000.0] {
+        for classic in [true, false] {
+            let back = trades::off_chart(classic, trades::on_chart(classic, price));
+            assert!((back - price).abs() < 1e-6, "{price} came back as {back}");
+        }
+    }
     // Men in one deal are priced together: five who each go for a sixth are
     // a fourth, where five sixths on the flat chart are a first.
     let sixth = trades::chart(true, 176.0);
@@ -114,11 +121,15 @@ fn a_man_about_to_be_cut_never_costs_more_than_he_is_worth_to_the_buyer() {
     for x in &made {
         // What each side was worth to the buyer that morning.
         let i = crate::world::front_office::index_of(&morning, x.player).unwrap();
-        let read = |p: &(i32, u32, usize)| trades::pick_value(&morning, x.buyer, p.0, p.1, p.2);
-        let paid = x.picks.iter().map(read).sum::<f64>() - x.change.as_ref().map_or(0.0, read);
+        let pick = |p: &(i32, u32, usize)| deals::Pick { year: p.0, round: p.1, orig: p.2, comp: false };
+        let pk = bargain::Package {
+            picks: x.picks.iter().map(pick).collect(),
+            change: x.change.as_ref().map(pick),
+            ..Default::default()
+        };
+        let paid = trades::in_picks(&morning, x.buyer, bargain::priced(&morning, x.buyer, i, &pk));
         let price = trades::player_price(&morning, x.buyer, i).max(trades::LATE_PICK);
-        let worth = trades::read_by(&morning, x.buyer, price);
-        assert!(paid > 0.0 && paid <= 1.2 * worth, "{paid} paid for {worth}");
+        assert!(paid > 0.0 && paid <= 1.2 * price, "{paid} paid for {price}");
         // A club keeps the man it just drafted, on its squad if not its 53.
         let c = morning.people[i].pro.as_ref().unwrap();
         assert!(c.draft.map_or(c.first_year, |x| x.0) != morning.year, "a rookie sold at cutdown");
@@ -200,10 +211,10 @@ fn a_cheap_man_goes_for_one_pick_or_a_better_one_with_a_late_one_back() {
     let (mut one, mut change, mut two) = (0, 0, 0);
     for (b, s) in pairs(&w) {
         for price in [8.0, 12.0, 20.0, 28.0, 40.0] {
-            let aim = trades::read_by(&w, b, price);
             let lim = bargain::Limits { change: true, ..Default::default() };
-            let Some(p) = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim) else { continue };
-            assert!(p.cost >= 0.85 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
+            let Some(p) = bargain::few(&w, (b, s), price, 1.08 * price, &lim) else { continue };
+            let cost = trades::in_picks(&w, b, p.cost);
+            assert!(cost >= 0.85 * price && cost <= 1.08 * price, "{cost} for {price}");
             assert!(p.picks.iter().all(|x| x.year <= next + 1 && deals::owns(&w, b, x)), "{:?}", p.picks);
             match (p.picks.len(), p.change) {
                 (1, None) => one += 1,
@@ -230,40 +241,69 @@ fn a_dearer_mans_picks_come_to_his_price_and_a_stars_are_a_pile() {
     let mut two = 0;
     for (b, s) in pairs(&w) {
         for price in [60.0, 120.0, 250.0, 420.0] {
-            let aim = trades::read_by(&w, b, price);
             let lim = bargain::Limits { change: true, ..Default::default() };
-            let Some(p) = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim) else { continue };
-            assert!(p.cost >= 0.92 * aim && p.cost <= 1.08 * aim, "{} for {aim}", p.cost);
+            let Some(p) = bargain::few(&w, (b, s), price, 1.08 * price, &lim) else { continue };
+            let cost = trades::in_picks(&w, b, p.cost);
+            assert!(cost >= 0.92 * price && cost <= 1.08 * price, "{cost} for {price}");
             assert!(p.picks.len() == 1 || p.picks.iter().any(|x| x.year == next), "{:?}", p.picks);
             two += (p.picks.len() == 2) as u32;
         }
         // No two picks pay for a star: a pile does.
-        let aim = trades::read_by(&w, b, 4000.0);
         let lim = bargain::Limits { change: true, ..Default::default() };
-        assert_eq!(bargain::few(&w, (b, s), aim, 1.08 * aim, &lim), None);
+        assert_eq!(bargain::few(&w, (b, s), 4000.0, 4320.0, &lim), None);
         let i = w.clubs[s].roster[0];
-        let pk = bargain::build(&w, b, s, i, aim, lim).unwrap();
+        let pk = bargain::build(&w, b, s, i, trades::read_by(&w, b, 4000.0), lim).unwrap();
         assert!(pk.picks.len() > 2 && pk.change.is_none(), "{pk:?}");
     }
     assert!(two > 0, "never two picks");
 }
 
 #[test]
-fn the_seller_sees_its_least_on_its_own_chart() {
+fn a_better_pick_with_one_back_is_the_one_pick_it_comes_to() {
     let mut w = world();
     w.today = w.dates.trade_deadline.date;
     let (b, s) = pairs(&w)[0];
-    // The buyer reads late picks high, the seller low.
-    w.clubs[b].office.gm.classic_chart = false;
-    w.clubs[s].office.gm.classic_chart = true;
-    for price in [20.0, 60.0, 200.0] {
-        let aim = trades::read_by(&w, b, 1.5 * price);
-        let lim = bargain::Limits { change: true, least: price, ..Default::default() };
-        let p = bargain::few(&w, (b, s), aim, 1.08 * aim, &lim).expect("picks for him");
-        let worth = p.picks.iter().map(|x| deals::pick_points(&w, s, x)).sum::<f64>()
-            - p.change.map_or(0.0, |x| deals::pick_points(&w, s, &x));
-        assert!((worth - p.worth).abs() < 1e-6 && worth >= price, "{worth} for {price}");
+    // A pick a draft further off is worth little to him.
+    w.clubs[b].office.mode = Mode::Contend;
+    w.clubs[b].office.owner.trust = 0.5;
+    let year = w.year + 1;
+    let pick = |round, orig| deals::Pick { year, round, orig, comp: false };
+    for classic in [true, false] {
+        w.clubs[b].office.gm.classic_chart = classic;
+        let at = |round| trades::in_picks(&w, b, deals::pick_points(&w, b, &pick(round, b)));
+        // Between a seventh and a sixth: a sixth for him and a seventh back,
+        // on the flat chart too, where a fourth less a sixth is as many points.
+        let price = at(6) - at(7);
+        let lim = bargain::Limits { change: true, ..Default::default() };
+        let p = bargain::few(&w, (b, s), price, 1.08 * price, &lim).expect("picks for him");
+        assert_eq!((p.picks, p.change), (vec![pick(6, b)], Some(pick(7, s))));
+        assert!((trades::in_picks(&w, b, p.cost) - price).abs() < 1e-6, "{} for {price}", p.cost);
+        // Two picks are added up as his chart has them.
+        let pk = bargain::Package { picks: vec![pick(4, b), pick(5, b)], ..Default::default() };
+        let both: f64 = pk.picks.iter().map(|x| deals::pick_points(&w, b, x)).sum();
+        assert!((bargain::priced(&w, b, w.clubs[s].roster[0], &pk) - both).abs() < 1e-9);
     }
+}
+
+#[test]
+fn the_seller_sees_its_least_on_its_own_chart() {
+    let mut w = world();
+    w.today = w.dates.trade_deadline.date;
+    let mut paid = 0;
+    for (b, s) in pairs(&w) {
+        // The buyer reads late picks high, the seller low.
+        w.clubs[b].office.gm.classic_chart = false;
+        w.clubs[s].office.gm.classic_chart = true;
+        for price in [20.0, 60.0, 200.0] {
+            let lim = bargain::Limits { change: true, least: price, ..Default::default() };
+            let Some(p) = bargain::few(&w, (b, s), 1.5 * price, 1.62 * price, &lim) else { continue };
+            let worth = p.picks.iter().map(|x| deals::pick_points(&w, s, x)).sum::<f64>()
+                - p.change.map_or(0.0, |x| deals::pick_points(&w, s, &x));
+            assert!((worth - p.worth).abs() < 1e-6 && worth >= price, "{worth} for {price}");
+            paid += 1;
+        }
+    }
+    assert!(paid > 0, "no picks for him");
 }
 
 #[test]
