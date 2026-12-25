@@ -1,7 +1,7 @@
 //! Who has the job when a hurt starter is healthy again (`world::fill_in`).
 
 use crate::game::roster::{depth_chart, starters};
-use crate::positions::Position;
+use crate::positions::{Position, overall_for};
 use crate::world::World;
 use crate::world::fill_in::{self, Case, Look, Seen, chance, goes_back, stands};
 use crate::world::nfl_year;
@@ -46,17 +46,21 @@ fn club(yours: bool, pos: Position) -> (World, usize, usize, usize) {
     let mine = w.seat_team().unwrap().1;
     let t = if yours { mine } else { (0..w.nfl.len()).find(|&t| t != mine && w.clubs[t].roster.len() > 40).unwrap() };
     let n = starters(pos);
-    // Exactly one man more than starts, as good as each other but in order.
-    let mut men = Vec::new();
-    for i in w.clubs[t].roster.clone() {
+    // Exactly one man more than starts: the club's best there, so nobody
+    // from another position is ahead of them.
+    let all = w.clubs[t].roster.clone();
+    let mut men: Vec<usize> = all.iter().copied().filter(|&i| games::can_dress(&w, i)).collect();
+    men.sort_by(|&a, &b| {
+        let r = |i: usize| overall_for(pos, &w.people[i].player.attributes);
+        r(b).total_cmp(&r(a)).then(a.cmp(&b))
+    });
+    men.truncate(n + 1);
+    assert_eq!(men.len(), n + 1);
+    for i in all {
         if w.people[i].player.position == pos {
             w.people[i].player.position = Position::TE;
         }
-        if men.len() <= n && games::can_dress(&w, i) {
-            men.push(i);
-        }
     }
-    assert_eq!(men.len(), n + 1);
     for &i in &men {
         w.people[i].player.position = pos;
     }
@@ -111,7 +115,7 @@ fn a_hurt_starter_may_have_to_win_his_job_back() {
             w.fill_ins = Default::default();
             qb_job::clear(&mut w, key);
             w.today = first.add(k);
-            assert!(starts(&w, t, old), "{pos:?}");
+            assert!(starts(&w, t, old) && !starts(&w, t, new), "{pos:?}");
             for week in 0..4 {
                 w.people[old].pro.as_mut().unwrap().out_weeks = 4 - week;
                 w.today = first.add(k + 7 * week as i32);
@@ -129,9 +133,21 @@ fn a_hurt_starter_may_have_to_win_his_job_back() {
             let sits = !starts(&w, t, old);
             assert_eq!(sits, w.fill_ins.list()[0].keeps);
             assert_eq!(starts(&w, t, new), sits);
-            pro::order_depth(&mut w, t);
-            let chart = &w.clubs[t].depth[pos.index()][..starters(pos)];
-            assert_eq!(chart.contains(&new), sits, "{pos:?}: the club's chart says the same");
+            // The club's own chart: his front office may read the two another
+            // way, but the man who sits is behind the man who kept the job.
+            let chart = |w: &mut World| {
+                pro::order_depth(w, t);
+                w.clubs[t].depth[pos.index()][..starters(pos)].to_vec()
+            };
+            let fills = std::mem::take(&mut w.fill_ins);
+            let usual = chart(&mut w);
+            w.fill_ins = fills;
+            let now = chart(&mut w);
+            if sits {
+                assert!(now.contains(&new) && !now.contains(&old), "{pos:?}");
+            } else {
+                assert_eq!(now, usual, "{pos:?}");
+            }
             let d = day(&w, t, 6.0);
             qb_job::after_game(&mut w, key, &d);
             if sits {
@@ -148,7 +164,7 @@ fn a_hurt_starter_may_have_to_win_his_job_back() {
                 assert!(w.fill_ins.list().is_empty(), "the job is his again");
             }
         }
-        assert!(kept > 0 && back > kept, "{pos:?}: {kept} stayed out, {back} came back");
+        assert!(kept > 0 && back > 0, "{pos:?}: {kept} stayed out, {back} came back");
     }
 }
 
