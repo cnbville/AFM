@@ -22,7 +22,7 @@ Files: `world/apr.rs` (all of it), `world/ncaa.rs` (`ProgramEra::apr`, `banned`,
 ## The ruling
 
 - When? The third Tuesday of May (`notice_day`), for the season that follows, on the four school years that ended the summer before (`notices`, `numbers`). May 2026 rules the 2026 season on 2021-22 to 2024-25.
-- The line? 930 over four years (`below`). For 2012 and 2013 it was 900, or 930 over two years; for 2014, 930 or 940. Fewer than three years of points: no ruling. Three years: judged on the best the rate could be at 95% (`squad_size`).
+- The line? 930 over four years (`below`). For 2012 and 2013 it was 900, or 930 over two years; for 2014, 930 or 940. Fewer than three years of points: no ruling. Three years, or a squad so small that four years hold fewer than 240 points: judged on the best the rate could be at 95% (`squad_size`).
 - The first time under it? No postseason, and in season 16 hours a week for 20 and two days off for one (level 1). Again: also no spring practice or spring game the next spring, and 4 hours a week in winter for 8 (level 2). Three clean years wipe the level (`carried`). Real rules had a third level from 2012 to 2015; it isn't built.
 - What saves the postseason? (`rule`, `Relief`) For a repeat team, 950 over the last two years, which also keeps it at level 1. For the fifth of FCS programs with the least money (`poor`): once, graduating half its men; twice in five years, a rate that is getting better. For anyone once in five years: a waiver, when the newest year is 945 or better and 10 better than the one before.
 - The pandemic? No penalties for the seasons 2021 to 2023, and nobody lost a postseason in 2020 or 2024.
@@ -47,9 +47,9 @@ Measured on 2026-12-25 with `grades_check world <file> <days>` on a small world 
 
 | | World, 2025-26 | Real, 2020-21 to 2024-25 |
 |---|---|---|
-| FBS rate | 971 | 962 to 977, average 971 |
-| FCS rate | 962 | 950 to 964, average 959 |
-| FBS grades points, return points | 976, 972 | 967, 972 (four years) |
+| FBS rate | 973 | 962 to 977, average 971 |
+| FCS rate | 963 | 950 to 964, average 959 |
+| FBS grades points, return points | 977, 974 | 967, 972 (four years) |
 | FCS grades points, return points | 972, 959 | 955, 960 (four years) |
 
 The year after reads 10 to 18 higher: from 2026 every player has five seasons in five years, so for one year almost nobody runs out of football. Before the sizes were set the world stood at 984 to 990: men who left school for good still passed their last classes. The grades of men on the team weren't touched, so a few more points for grades are lost in real life than here.

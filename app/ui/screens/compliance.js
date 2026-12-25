@@ -221,7 +221,7 @@ function cmplProgress(p) {
   const next = n
     ? `<div class="cmpl-big">${rate(n.four)}<span>${n.years < 4 ? `Over ${cmplN(n.years, "year", "years")}` : "Over four years"}. The last two average ${n.two}</span></div>${n.years < 3
       ? `<p class="cmpl-line">No penalty can come before three years are counted, in May ${p.first}.</p>`
-      : `${takes(n.ruling)}${n.years < 4 && n.four < p.line ? `<p class="cmpl-dim">With three years counted, the NCAA reads the best your rate could be: ${n.judged}.</p>` : ""}`}`
+      : `${takes(n.ruling)}${n.judged !== n.four && n.four < p.line ? `<p class="cmpl-dim">With ${n.years < 4 ? "three years counted" : "a squad this small"}, the NCAA reads the best your rate could be: ${n.judged}.</p>` : ""}`}`
     : stEmpty("small", "Nothing is counted for it yet.", "The first points go on the books when a term's grades are in.");
   const years = [...p.running.map((y) => ({ ...y, open: true })), ...p.years];
   const part = (v) => `<td data-v="${v[1] ? v[0] / v[1] : 0}">${v[0]} of ${v[1]}</td>`;

@@ -732,8 +732,8 @@ fn cost(r: &Row, season: i32) -> bool {
 /// What a team's rate is judged on.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Numbers {
-    /// The four-year rate, and with fewer than four years behind it the
-    /// upper bound the NCAA judges on (`squad_size`).
+    /// The four-year rate, and with fewer than four years or a small squad
+    /// behind it the upper bound the NCAA judges on (`squad_size`).
     pub four: u32,
     pub judged: u32,
     pub two: u32,
@@ -745,7 +745,12 @@ pub struct Numbers {
     pub degrees: f64,
 }
 
-/// Fewer than four years of points can't say how good a team is: it is
+/// Points possible over the four years of a squad of thirty men: about two
+/// years each, four points a year.
+const SMALL_SQUAD: u32 = 240;
+
+/// Fewer than four years of points, or a squad of fewer than thirty men
+/// over the four (`SMALL_SQUAD`), can't say how good a team is: it is
 /// judged on the upper edge of what its rate could be (95%, the NCAA's
 /// squad-size adjustment).
 fn squad_size(earned: u32, possible: u32) -> u32 {
@@ -768,7 +773,7 @@ pub fn numbers(team: &Team, served: i32) -> Option<Numbers> {
     let (d, left) = years.iter().fold((0u32, 0u32), |a, y| (a.0 + u32::from(y.degrees), a.1 + u32::from(y.no_degree)));
     Some(Numbers {
         four,
-        judged: if years.len() < 4 { squad_size(e, n) } else { four },
+        judged: if years.len() < 4 || n < SMALL_SQUAD { squad_size(e, n) } else { four },
         two: rate(two.0, two.1)?,
         last: newest.rate()?,
         before: years.len().checked_sub(2).and_then(|k| years[k].rate()).unwrap_or(0),
