@@ -1961,11 +1961,14 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             p.player.train.add_focus_minutes(f.minutes);
         }
         let prev = super::prep::latest(&p.player.train);
+        // Rehab is no poor effort: a week he was out hurt, this one or the
+        // last, never counts toward "two weeks running".
+        let hurt_run = pr.status == super::prep::Status::Out || super::prep::was_out(&p.player.train);
         super::prep::record(&mut p.player, pr.word, pr.mental);
         if pr.status == super::prep::Status::Out {
             super::prep::mark_out(&mut p.player.train);
         }
-        if (1..=2).contains(&pr.word) && (1..=2).contains(&prev) {
+        if !hurt_run && (1..=2).contains(&pr.word) && (1..=2).contains(&prev) {
             let word = crate::text::lower(super::prep::WORDS[pr.word as usize]);
             notes.push((id, "position", format!("has been {word} two weeks running: {}", pr.why())));
         }

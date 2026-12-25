@@ -239,8 +239,17 @@ pub fn covers(region: u8, areas: usize) -> Vec<u8> {
     } else if region < REGIONS {
         vec![region]
     } else {
-        vec![SPLIT[(region - REGIONS) as usize % SPLIT.len()]]
+        vec![first_region(region)]
     }
+}
+
+/// The region an area scout's sources are in: the first his place covers.
+/// It is the same in every department that has his place (`covers`), so it
+/// is read from the place alone. A man who has left keeps his place while
+/// his old club's department grows or shrinks after him, and today's count
+/// of area scouts can have no such place.
+pub(crate) fn first_region(region: u8) -> u8 {
+    if region < REGIONS { region } else { SPLIT[(region - REGIONS) as usize % SPLIT.len()] }
 }
 
 /// The eight scouting regions a club splits the country into.
@@ -838,10 +847,8 @@ fn eye(w: &World, t: usize, who: u8, group: usize) -> Eye {
                 say: (0.8 + 0.02 * s.conviction as f64) * if s.role == Role::Director { 1.2 } else { 1.0 },
                 bias: Some(s.bias),
                 home: s.home,
-                contacts: (s.role == Role::Area && s.contacts > 0.0).then(|| {
-                    let areas = club.scouts.iter().filter(|x| x.role == Role::Area).count();
-                    (covers(s.region, areas)[0], s.contacts as f64)
-                }),
+                contacts: (s.role == Role::Area && s.contacts > 0.0)
+                    .then(|| (first_region(s.region), s.contacts as f64)),
             }
         }
     }
@@ -2302,6 +2309,8 @@ pub(crate) fn after_rush(w: &mut World) {
     let mut board = std::mem::take(&mut w.scouting.board);
     board.turn(w.year + 1, |id| w.person_at(id).is_some_and(|i| w.people[i].stage == Stage::College));
     w.scouting.board = board;
+    crate::world::scouting::pools::turn(w);
+    crate::world::scouting::jobs::turn(w);
     // The draft is over: the departments get ready for next year's.
     let next = w.year + 1;
     staff(w, true, next);

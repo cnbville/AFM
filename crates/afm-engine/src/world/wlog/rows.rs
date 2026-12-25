@@ -468,6 +468,7 @@ fn exit_why(p: &Person) -> (&'static str, Option<&str>) {
         ("Went undrafted and unsigned", "undrafted and unsigned"),
         ("junior college years ran out", "JUCO years ran out"),
         ("Never earned a move up from JUCO", "no move up from JUCO"),
+        (crate::world::juco_road::ONLY_DIV3, "only Division III after JUCO"),
         ("prep school year didn't bring an offer", "no offer after prep school"),
         ("no program would take him", "a serious incident"),
         ("found no school and left football", "portal: no new school"),

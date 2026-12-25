@@ -3169,19 +3169,20 @@ fn main() {
     // and the score before it, for the drives and quarters read; then its
     // distance, first down, completion, pick, lost fumble, air yards,
     // yards after the catch, throwaway, nullified, kick good, touchback,
-    // kick distance and return. `to` also marks a missed or blocked field
+    // kick distance and return, and last the fair catches, the blocked kicks
+    // and the accepted fouls. `to` also marks a missed or blocked field
     // goal and a kick turned over: count turnovers on `int` and `fum`.
     if let Ok(f) = std::env::var("AFM_PLAYLOG") {
         use std::fmt::Write as _;
         let mut out = String::from(
-            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep\n",
+            "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret,blitz,man,hit,press,ttt,scr,rushers,pa,call,box,bc,dcall,pers,oob,dur,drop,pbu,sep,fc,blk,pens\n",
         );
         for (g, r) in results.iter().enumerate() {
             let (h, a) = pair(g);
             for pl in &r.stats.plays {
                 let _ = writeln!(
                     out,
-                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1}",
+                    "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.2},{},{},{},{},{},{:.1},{},{},{},{},{},{},{:.1},{},{},{}",
                     pl.quarter,
                     pl.clock,
                     pl.offense,
@@ -3224,7 +3225,10 @@ fn main() {
                     pl.duration,
                     pl.drop as u8,
                     pl.pbu.is_some() as u8,
-                    pl.separation
+                    pl.separation,
+                    pl.fair_catch as u8,
+                    pl.blocked as u8,
+                    pl.penalties.iter().filter(|p| p.4).count()
                 );
             }
         }
