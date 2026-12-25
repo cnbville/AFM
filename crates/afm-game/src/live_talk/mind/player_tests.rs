@@ -12,10 +12,12 @@ use std::time::{Duration, Instant};
 use afm_ai::Fake;
 use afm_ai::fake::body;
 use afm_engine::player::PlayingTime;
+use afm_engine::positions::Position;
 use afm_engine::world::data::Division;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::mind::{Move, Source, WordState};
 use afm_engine::world::folk::persona::mind_player::{self as mp, Call};
+use afm_engine::world::folk::talks::{self, PromiseKind, PromiseTo};
 use afm_engine::world::seat::{Job, You};
 use afm_engine::world::{Stage, World, WorldOptions, portal_windows_for};
 use serde_json::{Value, json};
@@ -416,6 +418,54 @@ fn a_plan_he_quotes_is_one_he_counts_on() {
     assert_eq!(trust(&g, him), 0.55, "his trust moves at the talk's end, by where he stands");
 }
 
+/// His yes to a new position is kept as every other talk keeps it, and the
+/// move is offered on a card; his no takes it back. Until he agrees, the
+/// practice plan asks first when the move breaks your word to him.
+#[test]
+fn his_yes_to_a_new_position_is_kept_and_his_plan_reads_it() {
+    let (mut g, f, him) = game("new-position");
+    let i = g.world.as_ref().unwrap().people.iter().position(|p| p.player.id == him).unwrap();
+    let w = g.world.as_mut().unwrap();
+    afm_engine::athlete::set_position(&mut w.people[i].player, Position::LB);
+    talks::promise(w, PromiseTo::Player(him), PromiseKind::Position(Position::LB as u8), 0);
+    // Never asked: the plan asks before it goes back on your promise.
+    let plan = json!({ "id": him, "moving": "S" });
+    let e = g.call("practice_plan", &plan).unwrap_err();
+    let c = serde_json::from_str::<Value>(&e).unwrap()["confirm"].clone();
+    assert_eq!((c["cmd"].as_str(), c["word"].as_array().map(Vec::len)), (Some("practice_plan"), Some(1)), "{c}");
+    assert_eq!(g.world.as_ref().unwrap().training.plan_of(him).moving, None);
+    ok(&mut g, "practice_plan", json!({ "id": him, "rest": 1 }));
+    // Thinking about it is neither a yes nor a no.
+    let id = talk(&mut g, him);
+    push(&f, &record("Let me think on it, Coach.", Value::Null, Value::Null, ("same", "none")));
+    say(&mut g, id, "I want you to play safety for us. What do you say?");
+    assert!(g.world.as_ref().unwrap().folk.moves_agreed.is_empty());
+    let answer = |line: &str, a: &str| {
+        let mut v = record(line, Value::Null, Value::Null, ("same", "none"));
+        v["new_position"] = json!({ "position": "safety", "answer": a });
+        v
+    };
+    push(&f, &answer("Okay, Coach. I'll play safety.", "yes"));
+    let v = say(&mut g, id, "You'd be on the field from day one.");
+    assert!(v["heard"].as_str().unwrap().contains("He said yes to moving to safety."), "{v}");
+    assert!(v["confirm"].as_array().unwrap().iter().any(|c| c["cmd"] == "talk_confirm"), "{v}");
+    let agreed = |g: &Game| talks::move_agreed(g.world.as_ref().unwrap(), him);
+    assert_eq!(agreed(&g), Some(Position::S));
+    // He changes his mind: the plan asks again.
+    push(&f, &answer("I can't do it, Coach. I'm a linebacker.", "no"));
+    let v = say(&mut g, id, "So we're good?");
+    assert!(v["heard"].as_str().unwrap().contains("He took back his yes to moving to safety."), "{v}");
+    assert_eq!(agreed(&g), None);
+    assert!(g.call("practice_plan", &plan).is_err());
+    // Yes again: the move saves with nothing to ask.
+    push(&f, &answer("Alright. Safety it is.", "yes"));
+    say(&mut g, id, "I need you there, son.");
+    ok(&mut g, "practice_plan", plan);
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.plan_of(him).moving.map(|m| m.0), Some(Position::S as u8));
+    assert_eq!(w.folk.moves_agreed, vec![(him, Position::S as u8)]);
+}
+
 #[test]
 fn an_action_that_cant_run_is_said_and_he_hears_why() {
     let (mut g, f, him) = game("cant");
@@ -687,4 +737,64 @@ fn real_player_mind() {
     }
     println!("portal call: {:?}", mp::call(w, him));
     println!("\nPICTURE:\n{}", super::picture_text(w, him));
+}
+
+/// Asked to play another position on the real model: he answers in his own
+/// words, and what he said on it reads as a yes, a no or neither. Run with
+/// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 cargo test -p afm-game --lib real_new_position -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_new_position() {
+    use afm_ai::{Key, Real};
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    let talks_of: [(&str, &[&str]); 3] = [
+        (
+            "agrees",
+            &[
+                "Good to see you. Sit down.",
+                "You're third string at linebacker and that room is full for two years. I think you can play safety for us, and you'd be in the rotation this fall. Would you make that move?",
+                "Coach Miller will work with you every day. So is that a yes?",
+            ],
+        ),
+        (
+            "refuses",
+            &[
+                "I'm moving you to offensive guard. You'd have to put on 80 pounds and you'd be on the scout team for two years. You good with that?",
+            ],
+        ),
+        ("no move", &["How's school going?", "Good. Are you ready for spring ball?"]),
+    ];
+    for (name, lines) in talks_of {
+        let (mut g, _, him) = game("real-new-position");
+        let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
+        let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
+        g.ai.use_real_for_tests(Arc::new(if proxy { real.with_proxy_from_env() } else { real }));
+        g.ai.minds = true;
+        let w = g.world.as_mut().unwrap();
+        let i = w.people.iter().position(|p| p.player.id == him).unwrap();
+        afm_engine::athlete::set_position(&mut w.people[i].player, Position::LB);
+        talks::promise(w, PromiseTo::Player(him), PromiseKind::Position(Position::LB as u8), 0);
+        let id = talk(&mut g, him);
+        println!("\n== {name}");
+        for l in lines {
+            let t = ok(&mut g, "people_say", json!({ "id": id, "text": l }))["ticket"].as_u64().unwrap();
+            let start = Instant::now();
+            let v = loop {
+                let v = ok(&mut g, "ai_poll", json!({ "ticket": t }));
+                if v["state"] != "wait" || start.elapsed() > Duration::from_secs(120) {
+                    break v;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            };
+            let w = g.world.as_ref().unwrap();
+            let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap();
+            println!("COACH: {l}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
+            println!("state: {} heard: {} agreed: {:?}", v["state"], v["heard"], talks::move_agreed(w, him));
+            println!("cards: {}", v["confirm"]);
+        }
+    }
 }

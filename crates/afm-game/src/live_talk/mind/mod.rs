@@ -20,9 +20,11 @@
 //! with MT1. Sizes are proposed, not confirmed.
 
 use afm_ai::{Client, Cut, Failure, Request, Turn};
+use afm_engine::positions::Position;
+use afm_engine::world::folk::claims::words::spot;
 use afm_engine::world::folk::persona::mind::{
     By, CONDITIONS, CameAcross, Checked, CoachWord, Conflict, Decided, Dir, Frame, Minds, MoneySaid, Record, Source,
-    Standing, WaitFor, check, spoken,
+    SpotAnswer, Standing, WaitFor, check, spoken,
 };
 use serde_json::{Value, json};
 
@@ -85,7 +87,7 @@ Private things in your picture stay yours unless you would choose to tell them. 
 
 A turn that starts with [From the game] is not the coach speaking. It tells you something that happened, a date, or a fact your last answer got wrong; take it as true. When it says a day you were waiting for has come or something changed, and there is no coach line, think again as this man: your line is what you say or do now, or empty if you do nothing yet.
 
-Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). Coach_does is null unless the coach's latest line says he is doing something about you himself, now or as settled (your scholarship, your training, your position, your place on the depth chart, your redshirt), whether or not it is a promise; then it holds those exact words from his line. Weighing it or saying he might is not doing it. Coach_plan, when your record has it, is null unless the coach's latest line tells you what he means to do with you or for you as his plan, short of his word, or that a plan he told you has changed; then it holds those exact words from his line. A hope, a maybe or something he is weighing is not his plan, and nor is what he asks of you. My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
+Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). Coach_does is null unless the coach's latest line says he is doing something about you himself, now or as settled (your scholarship, your training, your position, your place on the depth chart, your redshirt), whether or not it is a promise; then it holds those exact words from his line. Weighing it or saying he might is not doing it. Coach_plan, when your record has it, is null unless the coach's latest line tells you what he means to do with you or for you as his plan, short of his word, or that a plan he told you has changed; then it holds those exact words from his line. A hope, a maybe or something he is weighing is not his plan, and nor is what he asks of you. New_position, when your record has it, is null unless in this line you answer the coach on playing a different position: yes when you agree to it, whether he asked you or told you, no when you turn it down or take back a yes. Wanting to think about it, asking about it, or agreeing only if you get something first is neither. My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
 
 /// The rule for a player whose own hours are his to change (open careers),
 /// after `MIND_RULES`: a standard career's rules stay as they are.
@@ -128,10 +130,17 @@ impl Kind {
 /// will sign, if that is his word.
 pub fn schema_for(kind: Kind) -> Value {
     let mut v = schema();
-    // Your plans are for your own players.
+    // Your plans, and where he plays, are for your own players.
     if kind != Kind::Donor {
         v["properties"]["coach_plan"] = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
-        v["required"].as_array_mut().expect("required").push(json!("coach_plan"));
+        let spots: Vec<&str> = Position::ALL.iter().map(|p| spot(*p)).collect();
+        v["properties"]["new_position"] = json!({"anyOf": [
+            {"type": "object", "additionalProperties": false, "required": ["position", "answer"],
+             "properties": {"position": {"type": "string", "enum": spots},
+                "answer": {"type": "string", "enum": ["yes", "no"]}}},
+            {"type": "null"}]});
+        let need = v["required"].as_array_mut().expect("required");
+        need.extend([json!("coach_plan"), json!("new_position")]);
     }
     if kind == Kind::OpenPlayer {
         v["properties"]["own_work"] =
@@ -388,6 +397,11 @@ pub fn parse(v: &Value) -> Option<Record> {
             "less" => Some(false),
             _ => None,
         },
+        new_position: v.get("new_position").filter(|x| x.is_object()).and_then(|x| {
+            let said = text(x, "position");
+            let to = Position::ALL.into_iter().find(|p| spot(*p) == said)?;
+            Some(SpotAnswer { to, yes: text(x, "answer") == "yes" })
+        }),
         my_word: opt_text(v, "my_word"),
         claims: v
             .get("claims")

@@ -6,6 +6,7 @@
 //! never disagree. Wording is proposed, not confirmed.
 
 use afm_engine::calendar::{Date, Moment, date_text};
+use afm_engine::positions::Position;
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
@@ -153,6 +154,43 @@ pub fn asking_hand(w: &World, _a: &Value) -> Option<Said> {
         FINAL,
         "Hand them on",
     )
+}
+
+/// The new position a `practice_plan` call puts on his plan, when it isn't
+/// there yet: None for the rest of his plan and for keeping him where he is.
+pub fn new_spot(w: &World, a: &Value) -> Option<u8> {
+    let (id, to) = (id(a)?, a.get("moving")?.as_str()?);
+    let to = Position::ALL.iter().position(|p| p.name() == to)?;
+    let now = w.people[folk::person(w, id)?].player.position as usize;
+    let on = w.training.plan_of(id).moving.is_some_and(|m| m.0 as usize == to);
+    (to != now && !on && w.may_plan(id)).then_some(to as u8)
+}
+
+/// A move to a new position on his practice plan that goes back on a
+/// promise you gave him, or changes a plan you told him, and that he never
+/// said yes to: the promises are named (`parts::warn`).
+pub fn plan_move(w: &World, a: &Value) -> Option<Said> {
+    let (man, to) = (id(a)?, new_spot(w, a)?);
+    let word = super::word(w, "practice_plan", a);
+    let plan = talks::spot_plan_against(w, man, to);
+    if word.is_empty() && plan.is_none() {
+        return None;
+    }
+    let who = name(w, Some(man));
+    let cost = match (&plan, word.is_empty()) {
+        (Some(p), _) => format!("You told him the plan was {p}. This changes it, and he counted on it."),
+        (None, false) => "Once he has made the move, he judges your promise by where he plays.".into(),
+        (None, true) => String::new(),
+    };
+    let spot = folk::claims::words::spot(Position::ALL[to as usize]);
+    said(
+        format!("Move {who} to {spot}?"),
+        "He hasn't said yes to it. Ask him in a one-on-one first: if he agrees, the move goes back on nothing.",
+        cost,
+        "You can take the move off his plan until he has made it.",
+        "Move him",
+    )
+    .map(|s| Said { word, ..s })
 }
 
 pub fn recruit_offer_many(w: &World, a: &Value) -> Option<Said> {
@@ -745,10 +783,23 @@ fn side(w: &World, a: &Value, players: &str, picks: &str) -> String {
 
 pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
     let other = club(w, num(a, "team"));
+    // The condition on one of your picks, as the trade itself reads it.
+    let cond = crate::lane_frontoffice::nfl::proposal(w, a).ok().and_then(|p| p.conditional).map_or(
+        String::new(),
+        |(pk, c, pid)| {
+            format!(
+                " Your {} round {} pick moves up a round {} ({}).",
+                pk.year,
+                pk.round,
+                c.words(),
+                name(w, Some(pid))
+            )
+        },
+    );
     said(
         format!("Propose this trade to the {other}?"),
         format!(
-            "If they say yes, it's done today: you give {} and get {}.",
+            "If they say yes, it's done today: you give {} and get {}.{cond}",
             side(w, a, "give_players", "give_picks"),
             side(w, a, "get_players", "get_picks")
         ),

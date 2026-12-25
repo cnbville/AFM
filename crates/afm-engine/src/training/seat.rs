@@ -2540,7 +2540,12 @@ pub(crate) fn game_injuries(
                 date,
                 inj.id,
                 "trainers",
-                format!("[[p:{}|{name}]] was hurt{again} in the game ({}{same}): out {long}.", inj.id, inj.kind.name()),
+                format!(
+                    "[[p:{}|{name}]] was hurt{again} in the game ({}{same}): {}out {long}.",
+                    inj.id,
+                    inj.kind.name(),
+                    if crate::game::sim::needs_surgery(inj.kind, inj.weeks) { "he needs surgery, " } else { "" }
+                ),
             );
         } else {
             w.training.note_other_hurt(inj.id, back, inj.kind);
@@ -3049,6 +3054,19 @@ pub fn weak_practice_kind(
     rng.weighted(&crate::game::sim::weak_mix(&practice_mix(contact, soft, guard), weak).0)
 }
 
+/// How long a practice injury keeps him out, before his own healing: the
+/// weeks a game injury has at his level, surgery among them
+/// (`sim::school_severe`).
+pub fn injury_weeks(tier: Tier, kind: InjuryKind, rng: &mut Rng) -> f64 {
+    use crate::player::Level as L;
+    let level = match tier {
+        Tier::High => L::HS,
+        Tier::College => L::FBS,
+        Tier::Pro => L::NFL,
+    };
+    crate::game::sim::injury_weeks_at(kind, level, rng)
+}
+
 /// The days of a week with field work, Monday first (bit k); a game day's
 /// walkthrough is not a practice.
 pub fn field_days(wk: &Week) -> u8 {
@@ -3144,7 +3162,7 @@ fn practice_injuries(
             continue;
         }
         let kind = weak_practice_kind(&mut rng, contact, soft, guard, weak);
-        let weeks = crate::game::sim::injury_weeks(kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
+        let weeks = injury_weeks(st.tier, kind, &mut rng) * (1.3 - 0.03 * p.player.game.recovery);
         let (weeks, again) = crate::game::sim::again_weeks(weak, kind, weeks);
         let days = (weeks * 7.0).round().max(1.0) as i32;
         // A day the week practices (the six-part day: it shows when that
@@ -3155,11 +3173,11 @@ fn practice_injuries(
         let at = super::days::seat_practice_end(w, d.add(day));
         let hurt = Hurt { id, kind: Some(kind), from: d.add(day), until: d.add(day + days), how: "practice".into() };
         let note = format!(
-            "{name} hurt in practice: {}{}, out about {} day{}.",
+            "{name} hurt in practice: {}{}, {}out about {}.",
             kind.name(),
             if again.is_some() { " again" } else { "" },
-            days,
-            if days == 1 { "" } else { "s" }
+            if crate::game::sim::needs_surgery(kind, weeks) { "needs surgery, " } else { "" },
+            crate::game::sim::out_for(days)
         );
         w.training.pending.push((at, hurt, note));
         n += 1;

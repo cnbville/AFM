@@ -26,13 +26,15 @@
 //!   in the unit you said; a word the world can't judge goes on the
 //!   missing-facts list. Taken back before he acted on it, it's gone;
 //!   after, it breaks as going back on your word.
+//! - **His yes to a new position** (`spot_answer`): kept as every other
+//!   talk keeps it, so a move he agreed to is never forced on him.
 //! - **The talk's end** (`finish`): trust moved once, to where he says he
 //!   stands (`mind::trust_after`), and his mood the same way, in place of
 //!   the old line-by-line hits and the manner table.
 //!
 //! Sizes are proposed, not confirmed.
 
-use super::mind::{By, Dir, Event, Minds, Move, PLAYER_MOVES, Source, Window, WordState, trust_after};
+use super::mind::{By, Dir, Event, Minds, Move, PLAYER_MOVES, Source, SpotAnswer, Window, WordState, trust_after};
 use super::terms::Request;
 use super::{Them, asks};
 use crate::calendar::Date;
@@ -205,6 +207,25 @@ pub fn owns_his_hours(w: &World, id: u32) -> bool {
 pub fn own_work(w: &mut World, id: u32, more: bool) -> Option<String> {
     let how = asks::effort(w, Them::Player(id), &Request::OwnWork(String::new()));
     crate::training::hours::moved_by_talk(w, id, asks::own_work(more, how))
+}
+
+/// His answer to playing another position, kept where every talk keeps it
+/// (`Folk.moves_agreed`): a yes stands until the move is made, he takes it
+/// back, or you tell him he stays. Returns what "Heard as" says of it.
+pub fn spot_answer(w: &mut World, id: u32, a: SpotAnswer) -> Option<String> {
+    let i = folk::person(w, id)?;
+    if w.people[i].player.position == a.to {
+        return None;
+    }
+    let spot = folk::claims::words::spot(a.to);
+    Some(if a.yes {
+        talks::agreed_to_move(w, id, a.to as u8);
+        format!("He said yes to moving to {spot}.")
+    } else if talks::refused_move(w, id, a.to as u8) {
+        format!("He took back his yes to moving to {spot}.")
+    } else {
+        format!("He said no to moving to {spot}.")
+    })
 }
 
 /// The promise on the ledger a word was read onto: at its place if it's

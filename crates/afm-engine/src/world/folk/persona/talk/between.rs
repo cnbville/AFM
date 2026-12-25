@@ -117,6 +117,12 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
             }
             promises(w, |to| *to == PromiseTo::Player(id), Voice::You, true, &mut out);
             plans(w, id, Voice::You, &mut out);
+            if let Some(to) = folk::talks::move_agreed(w, id) {
+                out.push(format!(
+                    "You told the coach yes when he asked you to move to {}. You haven't made the move yet",
+                    words::spot(to)
+                ));
+            }
             if let Some(d) = w.folk.mine.told_straight.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
                 out.push(format!(
                     "{} the coach told you straight what he could and couldn't promise you",
