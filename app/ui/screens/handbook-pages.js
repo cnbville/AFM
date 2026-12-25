@@ -290,6 +290,7 @@ hbAdd({
     ["Rules belong to their time", "State associations, the NCAA and the NFL each run their own book, and it changes with the era. From July 2025 the College Sports Commission also rules on the revenue cap and outside deals."],
     ["People break them", "Coaches, players, boosters and agents act from their makeup and the pressure on them. A choice such as going after another school's player, or hearing an agent's number early, says first which rule it breaks, how it's graded and who would know."],
     ["Someone knows", "Whoever knows keeps it or tells, by his own reasons and ties. Paper trails, the press, the law and rivals find some anyway. Not every break leads to a case, and not every charge can be proven."],
+    ["Grades count for the team", "In the FBS and FCS each scholarship player earns points for passing and for staying or graduating. A four-year rate under 930 costs the team its postseason and practice hours, whatever its record."],
     ["A case, and your part", "You answer for what you did or knew: tell the truth or don't, accept a ruling or fight it. A lie or a cover-up that's proven makes it far worse, and your boss thinks less of you."],
   ],
   lv: {

@@ -20,6 +20,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [scouting.md](scouting.md) | What a staff knows: noise, who reads what and how the reads are weighed, ranges, potential hints |
 | [draft.md](draft.md) | NFL draft value and boards, declaring, combine effects, the live draft, undrafted, rookie deals |
 | [recruiting.md](recruiting.md) | Stars and rankings, offers, what a recruit weighs, visits, signing, the portal, NIL |
+| [academic-progress-rate.md](academic-progress-rate.md) | The NCAA's Academic Progress Rate: what it counts, the May ruling by season, practice and postseason penalties, five-win bowl teams |
 | [staff-and-coaches.md](staff-and-coaches.md) | Coach and staff ratings, what each role affects, the ladder, hiring and firing, job security |
 | [clock.md](clock.md) | The six-part day: the day's steps in clock order, the sections and where Continue stops, live moments, your seat's time zone, when results and lines show, practice and meeting hours, the draft's three nights |
 | [dates.md](dates.md) | Dates and hours as text: the one helper in the calendar, its forms ("Wed 4 Mar", "4 March", "7:30 PM"), the year where it matters, talk days against today, the ISO data form the screens parse |

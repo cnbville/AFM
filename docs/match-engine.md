@@ -35,7 +35,7 @@ Code: `roster.rs` (`depth_chart`) and `flow.rs` (`fg_kicker`, `punter`, `kickoff
 
 ## Calibration (development only)
 
-The checks compare synthetic-league games to real 2021-25 play-by-play. They never feed back into the game. Run `cargo run --release --bin match_check -- nfl 400` (or `fbs`, `hs`). The automatic version is `crates/afm-tools/tests/match_engine.rs`, with wide bands.
+The checks compare synthetic-league games to real 2021-25 play-by-play. They never feed back into the game. Run `cargo run --release --bin match_check -- nfl 400` (or `fbs`, `hs`). The automatic version is `crates/afm-tools-tests/tests/match_engine.rs`, with wide bands.
 
 Latest numbers (400 games each, 2026-10-14, after the physics fixes; the figures before them are in brackets):
 

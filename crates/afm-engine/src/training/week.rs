@@ -63,6 +63,8 @@ pub struct Frames {
     pub pro: Frame,
     pub pro_weeks: [u8; BLOCKS],
     pub states: Vec<(Frame, [u8; BLOCKS], &'static str, bool)>,
+    /// The programs under a practice penalty (`world::apr`), their own year.
+    pub cut: std::collections::BTreeMap<usize, (Frame, [u8; BLOCKS])>,
 }
 
 impl Frames {
@@ -76,7 +78,19 @@ impl Frames {
                 (f, f.weeks(), code, heat)
             })
             .collect();
-        Frames { college, college_weeks, pro, pro_weeks: pro.weeks(), states }
+        let cut = (0..w.programs.len())
+            .filter(|&c| practice_cut(w, c, y.season) != (0, 0))
+            .map(|c| {
+                let f = program_frame(w, y, c);
+                (c, (f, f.weeks()))
+            })
+            .collect();
+        Frames { college, college_weeks, pro, pro_weeks: pro.weeks(), states, cut }
+    }
+
+    /// A program's own year: its division's, less what a penalty takes.
+    pub fn program(&self, c: usize, d: Division) -> (&Frame, &[u8; BLOCKS]) {
+        self.cut.get(&c).map_or_else(|| self.division(d), |x| (&x.0, &x.1))
     }
 
     pub fn division(&self, d: Division) -> (&Frame, &[u8; BLOCKS]) {
@@ -87,6 +101,20 @@ impl Frames {
 /// The college divisions in `Frames::college` order.
 const DIVISIONS: [Division; 6] =
     [Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO];
+
+/// A program's practice penalty for a low Academic Progress Rate
+/// (`world::apr`) in the football year of `season`: until summer the last
+/// season's ruling still holds, from the season on this one's.
+pub fn practice_cut(w: &World, c: usize, season: i32) -> (u8, u8) {
+    let era = &w.programs[c].era;
+    let spring = era.practice_cut(season - 1);
+    (if spring >= 2 { spring } else { 0 }, era.practice_cut(season))
+}
+
+/// Program `c`'s frame for the football year of `y`.
+pub fn program_frame(w: &World, y: &YearDates, c: usize) -> Frame {
+    division_frame(y, w.programs[c].division).cut(practice_cut(w, c, y.season))
+}
 
 /// A college division's frame for the football year of `y`.
 pub fn division_frame(y: &YearDates, d: Division) -> Frame {
@@ -126,7 +154,7 @@ pub fn books(f: &Frame, monday: Date, state: &str, heat: bool) -> [Book; 7] {
     std::array::from_fn(|k| {
         let d = monday.add(k as i32);
         let b = f.block(d);
-        Book { big: f.big, ..book(f.tier, b, f.season, camp_day(f, d), state, heat) }
+        Book { big: f.big, ..book(f.tier, b, f.season, camp_day(f, d), state, heat) }.cut(f.cut_on(b, d))
     })
 }
 
@@ -234,7 +262,7 @@ fn work_out_for(
     if heat {
         heat_cut(&mut wk, hot);
     }
-    let nk = staff_week(tier, f, monday, games, bowl, state, heat, &|s| neutral(tier, s));
+    let nk = staff_week(tier, &f.whole(), monday, games, bowl, state, heat, &|s| neutral(tier, s));
     let mut team = team_week(f, block, &bk, &wk, &nk);
     if open && !team.own {
         let camp = block == Block::Camp;
@@ -367,6 +395,8 @@ struct Key {
     style: u8,
     mask: u8,
     bowl: bool,
+    /// A practice penalty (`practice_cut`).
+    cut: (u8, u8),
 }
 
 /// Monday: plan every team's week and land the growth it earned.
@@ -443,6 +473,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             style: bucket(&style_of(p.head_coach)),
             mask: college_games.get(&c).map_or(0, |g| mask(g)),
             bowl: bowl[c],
+            cut: practice_cut(w, c, y.season),
         })
         .collect();
     let club_key: Vec<Key> = (0..w.nfl.len())
@@ -452,6 +483,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             style: bucket(&style_of(w.nfl[t].head_coach)),
             mask: nfl_games.get(&t).map_or(0, |g| mask(g)),
             bowl: false,
+            cut: (0, 0),
         })
         .collect();
     let school_key: Vec<Key> = w
@@ -464,10 +496,11 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             style: bucket(&style_of(h.coach)),
             mask: state_games.get(h.state).map_or(0, |g| mask(g)),
             bowl: false,
+            cut: (0, 0),
         })
         .collect();
     keys.extend(prog_key.iter().chain(club_key.iter()).chain(school_key.iter()).copied());
-    keys.sort_by_key(|k| (k.tier, k.unit, k.style, k.mask, k.bowl));
+    keys.sort_by_key(|k| (k.tier, k.unit, k.style, k.mask, k.bowl, k.cut));
     keys.dedup();
     // Each heat-rule state's hot days this week (update 3, F9).
     let hot: Vec<u8> = frames
@@ -487,7 +520,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                     work_out_for(Tier::High, f, d, &st, &games, false, code, *heat, hot[k.unit as usize], open).0
                 }
                 1 => {
-                    let f = &frames.college[k.unit as usize];
+                    let f = &frames.college[k.unit as usize].cut(k.cut);
                     work_out_for(Tier::College, f, d, &st, &games, k.bowl, "", false, 0, open).0
                 }
                 _ => work_out_for(Tier::Pro, &frames.pro, d, &st, &games, false, "", false, 0, open).0,
@@ -613,7 +646,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 }
                 Stage::College => {
                     let c = p.college?;
-                    let (f, wk) = frames.division(programs[c].division);
+                    let (f, wk) = frames.program(c, programs[c].division);
                     (f, wk, worked.get(&prog_key[c]), Role::of(p.player.position, p.last_role))
                 }
                 Stage::Declared => {
@@ -737,7 +770,15 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             if !p.player.train.pending() {
                 return star.then_some(i);
             }
-            let base = weekly_base(frame, weeks, block);
+            // What the year has to give reads the whole year: a penalty's
+            // lost practice shows in the work against it (`work_out`).
+            let base = match p.college.filter(|_| p.stage == Stage::College) {
+                Some(c) => {
+                    let (f, wk) = frames.division(programs[c].division);
+                    weekly_base(f, wk, block_of_week(f, d))
+                }
+                None => weekly_base(frame, weeks, block),
+            };
             let mut staged = p.player.train;
             let b = cover(&mut staged, &base);
             let own = |p: &crate::world::Person| {

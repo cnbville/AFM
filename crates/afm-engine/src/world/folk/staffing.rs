@@ -1732,6 +1732,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
         let mut short: Vec<usize> = Vec::new();
         for c in 0..w.coaches.len() {
             let Some(job) = w.coaches[c].job.filter(|j| j.role != Role::HeadCoach) else { continue };
+            // Yours is talked out with your head coach
+            // (`front_office::your_deal::home`).
+            if crate::world::front_office::market::is_you(w, c) {
+                continue;
+            }
             let Some(k) = w.coaches[c].deal().copied().filter(|k| k.through < year) else { continue };
             let my = Some(job.employer) == mine;
             let usual = deals::length(w, c, job.employer, job.role);

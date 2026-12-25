@@ -1,7 +1,7 @@
 # Player development model
 
 How AFM players grow from 14-year-old freshmen into pros, and how they decline.
-Code: `crates/afm-engine/src/` (Rust). Real-world calibration checks: `crates/afm-tools/tests/national_class.rs`. The original TypeScript is kept in `legacy-ts/` for reference.
+Code: `crates/afm-engine/src/` (Rust). Real-world calibration checks: `crates/afm-tools-tests/tests/national_class.rs`. The original TypeScript is kept in `legacy-ts/` for reference.
 
 ## Ratings
 

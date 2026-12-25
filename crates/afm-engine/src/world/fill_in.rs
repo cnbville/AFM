@@ -32,7 +32,7 @@ use super::qb_job::{self, falls};
 use super::stories::{self, TeamKey};
 use super::storylines::detect;
 use crate::calendar::{Date, Loudness};
-use crate::game::roster::{Depth, starters};
+use crate::game::roster::Depth;
 use crate::game::stats::StatLine;
 use crate::game::{GameStats, GameTeam};
 use crate::positions::Position;
@@ -123,7 +123,7 @@ pub fn look(s: &GameStats, side: usize, team: &GameTeam, chart: &Depth) -> Look 
             id: p.id,
             pos: p.position,
             rated: p.overall_at(p.position) + p.impression,
-            start: chart.list(p.position).iter().take(starters(p.position)).any(|&i| i == k),
+            start: chart.list(p.position).iter().take(team.places(p.position).starters).any(|&i| i == k),
             snaps: l.map_or(0, |l| snaps(p.position, l)),
             film: l.map_or(0.0, |l| l.grade_sum as f32),
         }

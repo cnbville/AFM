@@ -5035,6 +5035,7 @@ pub(crate) fn finals_week(w: &mut World) {
 /// players are judged by their own rules.
 pub(crate) fn spring_term_check(w: &mut World) {
     let flagged = super::grades::spring_check(w);
+    super::apr::spring_grades(w);
     w.log.spring_ineligible += flagged;
 }
 
@@ -5048,6 +5049,7 @@ fn fall_term_check(w: &mut World) {
         None => vec![false; w.programs.len()],
     };
     let flagged = super::grades::fall_check(w, &playing);
+    super::apr::fall_grades(w);
     w.log.fall_ineligible += flagged.len() as u32;
     if let Some(cs) = w.college.as_mut() {
         for (id, _) in flagged.into_iter().filter(|f| f.1) {
@@ -5093,6 +5095,21 @@ pub(crate) fn december_graduation(w: &mut World) {
     }
 }
 
+/// The draw behind a year's May degrees.
+pub(crate) fn may_seed(w: &World) -> u64 {
+    w.options.seed as u64 ^ (w.year as u64) << 20 ^ 0x3A76
+}
+
+/// The chance a player ends a year in school with his degree in May.
+pub(crate) fn may_chance(years: i32, gpa: f64) -> f64 {
+    match years {
+        ..=3 => 0.0,
+        _ if gpa < 2.0 => 0.0,
+        4 => clamp(0.45 + 0.25 * (gpa - 2.0), 0.0, 0.9),
+        _ => 0.85,
+    }
+}
+
 /// Spring commencement in May (part B 36), where most players graduate:
 /// at the end of a fourth or fifth year, by his grades. A graduate with a
 /// season left may then move as a graduate transfer (`portal_open`).
@@ -5100,7 +5117,7 @@ pub(crate) fn december_graduation(w: &mut World) {
 /// fifth-year players with a 2.0 or better.
 pub(crate) fn may_graduation(w: &mut World) {
     let year = w.year;
-    let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ 0x3A76;
+    let seed = may_seed(w);
     let mut n = 0;
     let mut grads: Vec<u32> = Vec::new();
     for p in w.people.iter_mut() {
@@ -5108,12 +5125,7 @@ pub(crate) fn may_graduation(w: &mut World) {
             continue;
         }
         let years = super::eligibility::school_year(p, year) - 1;
-        let chance = match years {
-            ..=3 => 0.0,
-            4 => clamp(0.45 + 0.25 * (p.bg.gpa - 2.0), 0.0, 0.9) * (p.bg.gpa >= 2.0) as u8 as f64,
-            _ => 0.85 * (p.bg.gpa >= 2.0) as u8 as f64,
-        };
-        if key_uniform(seed, p.player.id as u64) >= chance {
+        if key_uniform(seed, p.player.id as u64) >= may_chance(years, p.bg.gpa) {
             continue;
         }
         p.cal.graduated = true;
@@ -5126,6 +5138,8 @@ pub(crate) fn may_graduation(w: &mut World) {
     w.log.graduates += n;
     // The coaches who come to see him walk (coach and player bonds).
     super::folk::bonds::graduation(w, &grads);
+    // The men whose playing days are over walk too (`apr`).
+    super::apr::commencement(w);
 }
 
 /// Your college game today as the day will play it (section 9): both

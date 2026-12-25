@@ -382,7 +382,7 @@ fn agent(w: &World, a: usize, him: Them, room: &Room) -> Who {
         2 => "a mid-size agency",
         _ => "your own small shop",
     };
-    let clients = match ag.clients {
+    let clients = match crate::world::pro::market::clients(w)[a] {
         0 => "no other clients right now".to_string(),
         1 => "one client".to_string(),
         n => format!("{n} clients"),

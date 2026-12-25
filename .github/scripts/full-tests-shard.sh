@@ -35,7 +35,7 @@ SCREENS_3=(gameday screens_core screens_twice seats live_core) # seed 11, and 12
 SCREENS_4=(capital_campus_screen capital_donors_screen ground_person_screen ground_rival_screen ground_staff_screen ground_week_screen summer_start) # seeds 22, 23, and the 2025 summer world (tests/common::summer_world)
 # screens-5 is every other file, so a new file lands there.
 
-# tools/tests/world.rs: three tests build worlds of their own, the other
+# afm-tools-tests/tests/world.rs: three tests build worlds of their own, the other
 # fourteen share one full-size world (built once inside the job).
 WORLD_OWN_1=(a_seed_gives_the_same_world_on_any_core_count)
 WORLD_OWN_2=(a_history_through_the_expansion_years_runs a_saved_world_plays_on_identically)
@@ -63,7 +63,7 @@ tools_rest() {
     d=${d%/}
     [ "$d" = crates/afm-game ] && continue
     for n in $(test_files "$d"); do
-      [ "$d/$n" = crates/afm-tools/world ] || printf '%s\n' "$n"
+      [ "$d/$n" = crates/afm-tools-tests/world ] || printf '%s\n' "$n"
     done
   done
 }
