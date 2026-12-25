@@ -25,6 +25,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use afm_ai::{Failure, Request};
+use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::folk;
 use afm_engine::world::folk::persona::Them;
@@ -34,6 +35,7 @@ use afm_engine::world::folk::persona::mind_player as mp;
 use afm_engine::world::folk::persona::room::{Channel, Room};
 use afm_engine::world::folk::persona::speech;
 use afm_engine::world::folk::persona::talk::{self, between, channels, leverage, standing, who};
+use afm_engine::world::folk::persona::terms::Request as Ask;
 use afm_engine::world::folk::scene::{Kind, Scene};
 use serde_json::{Value, json};
 
@@ -98,7 +100,7 @@ fn yours(w: &World, id: u32) -> bool {
 /// The talk's frame: today, what he can decide, the dates he knows, the
 /// window, the names in his picture and your lines so far.
 pub fn frame(w: &World, id: u32, coach_lines: Vec<String>) -> Frame {
-    let window = mp::portal_window(w);
+    let window = mp::window_for(w, id);
     let moves = folk::person(w, id).map_or_else(Vec::new, |i| mp::moves(w, i, window.as_ref()));
     Frame {
         with: Them::Player(id),
@@ -212,10 +214,15 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     for wd in m.words.iter().filter(|x| x.with == him && x.state == WordState::WentBack) {
         btw.push(format!("The coach went back on his word to you: {}", quoted(&wd.quote)));
     }
-    if let Some(win) = mp::portal_window(w)
+    if let Some(win) = mp::window_for(w, id)
         && let Some(d) = m.current(him, Some(win.key.as_str()))
     {
-        let mut x = format!("On {} you decided to {} for this window", spoken(d.day), d.mv.key());
+        let what = match d.mv {
+            Move::PlayBowl => "play in the game".to_string(),
+            Move::SkipBowl => "sit the game out".to_string(),
+            mv => format!("{} for this window", mv.key()),
+        };
+        let mut x = format!("On {} you decided to {what}", spoken(d.day));
         if let Some(wt) = d.wait.as_ref() {
             x.push_str(&format!(", waiting to see {} until {}", clause(&wt.to_see), spoken(wt.last)));
         }
@@ -246,6 +253,12 @@ fn rules(w: &World, id: u32) -> String {
     ];
     if folk::person(w, id).is_some_and(|i| !mp::can_move(w, i)) {
         out.push("Staying or transferring isn't open to you right now.".to_string());
+    }
+    if afm_engine::world::bowl_talk::doubt(w, id).is_some() {
+        out.push(
+            "Sitting out a bowl to get ready for the draft is your own choice. It costs you no scholarship, and many players headed for the draft do it."
+                .to_string(),
+        );
     }
     out.join("\n")
 }
@@ -460,6 +473,12 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
         carry_out(w, line.him, d);
     }
     let mut heard = booked_words(w, &turn, ready.not_done.as_deref());
+    // His yes or no to another position, before anything you do about him in
+    // this line is read against your word.
+    let answer = ready.checked.rec.new_position.filter(|_| !turn.stale);
+    if let (Them::Player(pid), Some(a)) = (line.him, answer) {
+        heard.extend(mp::spot_answer(w, pid, a));
+    }
     // A donor's word is judged by the world on a recruit signing, or kept
     // as said (lane MT1): no ledger read.
     let Them::Player(pid) = line.him else {
@@ -485,7 +504,16 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
         .and_then(|wk| ledger_mark(g.world.as_ref()?, wk as usize))
         .into_iter()
         .collect();
-    let said = Said { id: line.id, text: line.text, pid, word, condition, marks, plan };
+    let said = Said {
+        id: line.id,
+        text: line.text,
+        pid,
+        word,
+        condition,
+        marks,
+        plan,
+        agreed: answer.filter(|a| a.yes).map(|a| a.to),
+    };
     match (quote, does) {
         (Some(q), does) => {
             let Some((req, keys)) = ear_on(g, said.id, &q) else {
@@ -532,6 +560,8 @@ struct Said {
     marks: Vec<Value>,
     /// Your plan as he quoted it, still to read.
     plan: Option<String>,
+    /// The new position he said yes to in this line.
+    agreed: Option<Position>,
 }
 
 /// Whether one quote's words sit inside another's.
@@ -649,10 +679,19 @@ fn finish(
     g: &mut Game,
     said: Said,
     read: Option<Option<afm_engine::world::folk::scene::PromiseRead>>,
-    acts: Vec<Result<afm_engine::world::folk::persona::ear::Action, (String, String)>>,
+    mut acts: Vec<Result<afm_engine::world::folk::persona::ear::Action, (String, String)>>,
     mut heard: Vec<String>,
 ) -> Value {
     let acting = acts.iter().any(Result::is_ok);
+    // A move he said yes to is offered on a card, as an ask he agrees to is
+    // on every other talk, unless it's on his plan or already on the table.
+    if let (Some(to), Some(w)) = (said.agreed, g.world.as_ref())
+        && w.training.plan_of(said.pid).moving.is_none_or(|m| m.0 != to as u8)
+        && !acts.iter().flatten().any(|a| a.key == "move_position")
+        && let Some(a) = actions::of_request(w, Them::Player(said.pid), &Ask::Position(to as u8))
+    {
+        acts.push(Ok(a));
+    }
     let marks = match (said.word, read) {
         (Some(wk), Some(read)) => word_onto_ledger(g, said.id, wk, read, &said.condition, acting, &mut heard),
         _ => said.marks,
@@ -794,6 +833,8 @@ fn booked_words(w: &World, t: &afm_engine::world::folk::persona::mind::Turn, not
             out.push(match (d.mv, d.wait.as_ref()) {
                 (Move::Stay, _) => "He decided: he stays through this window.".to_string(),
                 (Move::Go, _) => "He decided: he enters the transfer portal.".to_string(),
+                (Move::PlayBowl, _) => "He decided: he plays in the game.".to_string(),
+                (Move::SkipBowl, _) => "He decided: he sits the game out.".to_string(),
                 (Move::Wait, Some(wt)) if wt.passes => {
                     format!("He decided to wait to see {}, and passes on this window.", clause(&wt.to_see))
                 }
@@ -1021,7 +1062,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
         "decision": decision,
         "coach_word": word,
         "coach_does": null,
-        "coach_plan": null,
+        "coach_plan": null, "new_position": null,
         "my_word": null,
         "claims": [],
         "standing": { "trust": "higher", "trust_by": "a little", "mood": "same", "mood_by": "none" },
@@ -1033,7 +1074,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
 
 fn wake_stand_in() -> Value {
     json!({
-        "line": "", "note": "I thought it over.", "decision": null, "coach_word": null, "coach_does": null, "coach_plan": null, "my_word": null,
+        "line": "", "note": "I thought it over.", "decision": null, "coach_word": null, "coach_does": null, "coach_plan": null, "new_position": null, "my_word": null,
         "claims": [], "standing": { "trust": "same", "trust_by": "none", "mood": "same", "mood_by": "none" },
         "motive": null,
         "came_across": { "heat": "calm", "language": "clean", "aimed_at": "the work", "care": "none", "style": "told" }

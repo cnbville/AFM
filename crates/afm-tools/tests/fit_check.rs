@@ -16,7 +16,7 @@ use afm_engine::player::{Level, Player, ProspectOptions, generate_prospect};
 use afm_engine::positions::{Position, overall_for};
 use afm_engine::rng::Rng;
 use afm_engine::spots::{SPOT_COUNT, Spot};
-use afm_engine::world::systems::{JobNorm, SystemNorms, fit_job, fits, job_weights};
+use afm_engine::world::systems::{JobNorm, OPTION_SLOT, SLOTS, SystemNorms, fit_job, fits, job_weights};
 use afm_tools::ab::Part;
 use afm_tools::fit::{self, ROLES, Setup, read};
 
@@ -193,7 +193,7 @@ fn the_fit_reads_the_shape_of_his_game() {
             let job = |x: &Player| fit_job(&x.attributes, x.body.weight, x.body.height, pos);
             if job(&p) == job(&q) {
                 let g = fits(&q, pos, &norms);
-                for s in 0..11 {
+                for s in 0..SLOTS {
                     assert!((f[s] - g[s]).abs() < 1e-4, "{pos:?} slot {s}: {} against {}", f[s], g[s]);
                 }
             }
@@ -222,6 +222,11 @@ fn the_fit_reads_the_shape_of_his_game() {
         };
         for &(a, b) in ranges {
             assert!((a..b).any(|s| !job_weights(job, s).is_empty()), "{job:?} has no weights in slots {a}-{b}");
+        }
+        // The triple option, measured after the others, prices every job on
+        // its side too.
+        if ranges == [(0, 5)] {
+            assert!(!job_weights(job, OPTION_SLOT).is_empty(), "{job:?} has no weights in the option");
         }
     }
 }

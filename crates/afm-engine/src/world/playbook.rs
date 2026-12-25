@@ -60,8 +60,7 @@ pub fn carry(w: &super::World, old: &Installed, new: &Installed, employer: Emplo
     for kind in [Kind::Offense, Kind::Front, Kind::Shell] {
         let k = kind as usize;
         let Some(was) = old.by[k] else { continue };
-        let start = kind.range().start;
-        let (cur, pick) = (old.slot(kind) - start, new.slot(kind) - start);
+        let (cur, pick) = (old.at(kind), new.at(kind));
         let c = if cur != pick {
             overlap(kind, cur, pick)
         } else {

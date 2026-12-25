@@ -283,7 +283,7 @@ pub(crate) fn names(w: &mut World, start: usize) {
                 .min_by_key(|&i| (w.people[i].player.id as u64 ^ key).wrapping_mul(0x9E37_79B9_7F4A_7C15))
         };
         let Some(i) = pick(true).or_else(|| pick(false)) else { continue };
-        let surname = who.split_whitespace().last().unwrap_or("").to_string();
+        let surname = crate::world::names::surname_of(&who).to_string();
         let first = w.people[i].name.split_whitespace().next().unwrap_or("").to_string();
         let id = w.people[i].player.id;
         // A son named for his father, like Marvin Harrison Jr. (about one in

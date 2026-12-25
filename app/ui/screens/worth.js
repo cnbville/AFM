@@ -29,8 +29,8 @@ function pwvLadder(x) {
   const lo = Math.min(0, x.range[0], x.pts == null ? 0 : x.pts);
   const max = Math.max(top * 1.12, x.range[1] * 1.05, x.pts == null ? 0 : x.pts * 1.05);
   const pc = (v) => Math.max(0, Math.min(100, ((v - lo) / (max - lo)) * 100));
-  const band = `<i class="pwv-band${x.pts != null ? " truth-hide" : ""}" style="left:${pc(x.range[0])}%;width:${Math.max(1.5, pc(x.range[1]) - pc(x.range[0]))}%"><b>${esc(x.name.split(" ").slice(-1)[0])}</b></i>`;
-  const tick = x.pts != null ? `<i class="pwv-tick truth-only" style="left:${pc(x.pts)}%"><b>${esc(x.name.split(" ").slice(-1)[0])}</b></i>` : "";
+  const band = `<i class="pwv-band${x.pts != null ? " truth-hide" : ""}" style="left:${pc(x.range[0])}%;width:${Math.max(1.5, pc(x.range[1]) - pc(x.range[0]))}%"><b>${esc(surname(x.name))}</b></i>`;
+  const tick = x.pts != null ? `<i class="pwv-tick truth-only" style="left:${pc(x.pts)}%"><b>${esc(surname(x.name))}</b></i>` : "";
   const marks = L.marks.map((m) => `<span style="left:${pc(m.at)}%">${m.at === 0 ? "0" : pwvF1(m.at)} ${esc(m.label)}</span><u style="left:${pc(m.at)}%"></u>`).join("");
   return `<div><h3 class="pwv-h">Where that sits among ${esc(L.among)}</h3><div class="pwv-lad"><div class="pwv-tr"><i class="pwv-zero" style="left:${pc(0)}%"></i>${band}${tick}</div><div class="pwv-ax">${marks}</div></div></div>`;
 }

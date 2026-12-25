@@ -117,7 +117,7 @@
     if (live && !live.over) action = `<button class="st-btn primary" data-go="live">Back to the game · ${esc(live.quarter)} ${esc(live.clock)}</button>`;
     else if (live && live.over) action = `<button class="st-btn primary" data-go="live">The final whistle</button>`;
     else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" data-unchecked="${h.unchecked || 0}" title="${h.unchecked ? `Your staff coaches the whole game; ${unchecked(h.unchecked)} as they drew ${h.unchecked === 1 ? "it" : "them"}` : "Your staff coaches the whole game with your plan and rules; you see the result"}">Let the staff coach it</button>`;
-    else if (h.today && h.kick) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
+    else if (h.today && h.kick && !h.sits) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
     const wx = h.weather;
     const why = [h.name, ...(h.why || [])].filter(Boolean);
     const hero = `<div class="st-room gd-room"><i></i><i></i><i></i>
@@ -130,6 +130,7 @@
         </div>
         <div class="gd-meta">${why.map((w) => `<span class="st-pill">${esc(w)}</span>`).join("")}<span>${where}</span>
           ${wx ? `<span>${esc(wx.text)}${wx.crowd ? ` · crowd ${wx.crowd}%` : ""}</span>` : `<span class="muted">Weather and the kicking line come on game morning</span>`}</div>
+        ${h.sits ? `<p class="gd-note">You are suspended. ${rich(h.sits.who)} has this game${h.sits.back ? `, and you're back on ${esc(h.sits.back)}` : ""}. ${linkTo("compliance", {}, "See your suspension")}</p>` : ""}
         ${wx ? `<div class="gd-kicking">${wx.kicking.map((k) => `<span>${esc(k)}</span>`).join("")}</div>` : ""}
         ${action ? `<div class="st-actions">${action}</div>` : h.today ? "" : `<p class="gd-note">The film room and the plan are open all week. Continue stops on the morning of the game.</p>`}
       </div></div>`;
@@ -553,9 +554,12 @@
       const p = plays[i];
       const isNew = i >= plays.length - fresh;
       const order = isNew ? i - (plays.length - fresh) : 0;
-      for (const l of logs[p.n + 1] || []) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
+      // A line's number is the play it came after.
+      for (const l of logs[p.n] || []) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
       rows.push(feedRow(p, st, isNew, isNew ? Math.min(order, 12) * 110 : 0));
     }
+    // Before the kickoff: the toss, a held start.
+    if (plays.length <= 60) for (const l of (logs[0] || []).slice().reverse()) rows.push(`<li class="log"><span></span><div>${esc(l.text)}</div><span></span></li>`);
     return `<ul class="lv-feed">${rows.join("")}</ul>`;
   }
 

@@ -123,7 +123,12 @@ fn you_decide_from_her_flags() {
         let d = w.today;
         gr::check(&mut w, d, false)
     };
-    assert!(pulled.is_empty() && flagged.len() == 5 && w.folk.rules.held.is_empty());
+    assert!(pulled.is_empty() && w.folk.rules.held.is_empty());
+    // She flags the five, and of the men already on the roster only one who
+    // reads behind too.
+    assert!(weak.iter().all(|&i| flagged.contains(&id(&w, i))));
+    let behind = |x: u32| w.people.iter().find(|p| p.player.id == x).and_then(|p| gr::behind(&w, p, false));
+    assert!(flagged.iter().all(|&x| behind(x) == Some(true)));
     let a = id(&w, weak[0]);
     gr::decide(&mut w, a, true).unwrap();
     assert!(gr::sits_practice(&w, a) && !w.folk.rules.flagged.contains(&a));

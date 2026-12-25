@@ -7177,3 +7177,23 @@ Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Fo
 **High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
 
 **Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
+
+## Weather that changes during a game (2026-12-25)
+
+**The cause.** A game's weather was one draw at the kickoff, kept for the whole game (`GameSetup::cond`), and nothing in the engine could change it. Lightning only wrote a number of minutes on a college game's record. "About 55% chance of rain in a 3-hour window" was played as rain on every snap.
+
+**What was built** (`calendar/sky.rs`; `game/flow.rs`, `sky_turns`, `lightning_delay`, `agree_to_end`; how it works in `docs/reference/how-it-works/match-engine.md`, "Weather that changes during a game"). Every size is proposed, not confirmed.
+
+**What it measures** (`sky::tests`: 44,928 games a level in 24 states over 24 seasons, September to November):
+
+| | FBS | High school | NFL | Real |
+|---|---|---|---|---|
+| Games stopped by lightning | 2.0% | 2.1% | 2.1% | 23 a year, mostly college: 1.5% of FBS and FCS games, 2.7% if all were FBS |
+| Under an hour and a half | 57% | 57% | 59% | most |
+| Longest | 330 min | 330 min | 330 min | 348 min |
+| Held before the kickoff | 31% | 38% | 33% | 26% |
+| Not finished that night | 9% | 18% | 0% | 14%, mostly college |
+
+Real delays: Holle and Flanagan's count of 136 games changed by lightning in 2010-2015, and their conference poster (about 66 delays during games, 34 late starts, 12 at halftime, 18 never restarted), both read through search results, not in full. The rules: NCAA lightning guideline and rule 3-3-3, NFHS guidelines (October 2024) and rule 3-1-4 as the Ohio and Arizona associations quote it.
+
+**Games whose weather holds play as before.** The turns are drawn from their own keys, and a game without one takes no new path in the engine: weather due after the final whistle leaves every play the same (`tests/game_sky.rs`).

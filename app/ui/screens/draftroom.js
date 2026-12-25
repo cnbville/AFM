@@ -85,7 +85,7 @@ screens.warroom = async () => {
       <button class="dr-sc-main" ${s.guess ? `data-act="drsel" data-id="${s.guess.id}"` : "disabled"} aria-label="Pick ${s.pick}">
         <span class="dr-sc-h"><b>${s.pick} · ${drShort(s.team)}</b></span>
         <span class="dr-sc-n">${s.on_clock ? '<span class="dr-tag">on the clock</span> · ' : ""}${s.needs.length ? "needs " + s.needs.map(esc).join(" · ") : "no clear need"}</span>
-        <span class="dr-sc-p">${s.guess ? `<b>${esc(s.guess.name.split(" ").slice(-1)[0])}</b><small>${esc(s.guess.pos)}</small><i>${s.guess.share}%</i>` : '<span class="dr-dim">–</span>'}</span>
+        <span class="dr-sc-p">${s.guess ? `<b>${esc(surname(s.guess.name))}</b><small>${esc(s.guess.pos)}</small><i>${s.guess.share}%</i>` : '<span class="dr-dim">–</span>'}</span>
       </button>
       ${w.on_clock || s.on_clock ? "" : `<button class="dr-price" data-act="sc-quote" data-slot="${s.slot}" title="Ask what moving up to ${s.pick} costs">Price</button>`}
     </div>`).join("");
@@ -237,7 +237,7 @@ screens.draftoutlook = async () => {
       <span><b class="dr-ow ${/Round 1/.test(r.outlook) ? "gold" : /Free|Return|early/.test(r.outlook) ? "dim" : ""}">${esc(r.outlook)}</b><small class="dr-dim" title="${esc(r.status)}">${esc(r.status)}</small></span>
       <span>${r.draft ? `${mark(r.draft.team, 22)} ${teamLink(r.draft.team)}` : r.advisory ? `<b>${esc(r.advisory)}</b><small class="dr-dim">advisory committee</small>` : '<span class="dr-dim">–</span>'}</span>
       <span>${r.scouts ? `<b>${esc(r.scouts)}</b><small class="dr-dim">NFL scouts' word</small>` : '<span class="dr-dim">–</span>'}</span>
-      <span>${r.public ? `<b>${drOrd(r.public)}</b><small class="dr-dim">public${r.mock ? ` · mock ${r.mock}` : ""}</small>` : r.mock ? `<b>Mock ${r.mock}</b><small class="dr-dim">best mock</small>` : '<span class="dr-dim">–</span>'}</span>
+      <span>${r.public ? `<b>${drOrd(r.public)}</b><small class="dr-dim">public${r.mock ? ` · mock ${r.mock}` : ""}</small>` : r.mock ? `<b>Mock ${r.mock}</b><small class="dr-dim">best mock</small>` : '<span class="dr-dim">–</span>'}${r.medical ? `<small class="dr-dim" title="${esc(r.medical)}">Medical worry</small>` : ""}</span>
       <span>${range(r.read, hs ? "the public read" : "your staff", { p: r.id, k: "ovr" })}${r.staff ? `<small class="dr-dim">${esc(r.staff)}</small>` : ""}</span>
     </div>`;
   const secs = groups.map(([g, name]) => {

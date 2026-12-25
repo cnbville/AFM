@@ -171,8 +171,8 @@ function attrWorthCard(a, p, st) {
   const body = wv.body && wv.body.length ? `<div class="at-wvbody truth-only">${wv.body.map((b) => `<span>${esc(b.label)} <b>${attrPts(b.ten)}</b></span>`).join("")}</div>` : "";
   let cmp = "";
   if (st.with && wv.compare) {
-    const c = wv.compare, them = st.with.name, me = p.name.split(" ").slice(-1)[0];
-    const who = c.ahead === "him" ? me : them.split(" ").slice(-1)[0];
+    const c = wv.compare, them = st.with.name, me = surname(p.name);
+    const who = c.ahead === "him" ? me : surname(them);
     const word = c.word === "About the same" ? `About the same worth at ${esc(job)} on your reads` : `${esc(who)} gives you ${c.word === "A lot" ? "a lot" : "some"} more at ${esc(job)} on your reads`;
     cmp = `<div class="at-wvcmp"><span${c.net == null ? "" : ' class="truth-hide"'}>${word}</span>${c.net == null ? "" : `<span class="truth-only"><b>${attrPts(c.net)}</b> points a game for ${esc(me)} over ${esc(them)} at ${esc(job)}, split skill by skill on each row</span>`}</div>`;
   }
@@ -282,7 +282,7 @@ async function attrTab(p) {
   const cmpBtn = `<button class="tbtn${st.with ? " on" : ""}" data-act="attrwith" data-id="${p.id}">${st.with ? `Compare with ${esc(st.with.name)} ×` : "Compare with…"}</button>`;
   const sw = st.with ? "" : `<button class="at-tgl" role="switch" aria-checked="${st.coach}" data-act="attrcoach" title="Show your ${staffWord}' read beside your own"><span class="sw${st.coach ? " on" : ""}"></span>${p.mine ? "Coaches" : "Scouts"}' read</button>`;
   const grad = [attrRgb(-0.75), attrRgb(-0.4), attrRgb(0)], grad2 = [attrRgb(0), attrRgb(1)];
-  const legend = `<div class="at-lg"><div class="lgr">${st.with ? `<span><i class="p"></i>${esc(p.name.split(" ").slice(-1)[0])}</span><span><i class="m"></i>${esc(st.with.name.split(" ").slice(-1)[0])}</span>` : `<span><i class="p"></i>Your read</span><span><i class="o"></i>Your ${staffWord}' read</span>`}<span><i class="s"></i>Starter mark</span><span><i class="e"></i>Elite mark</span></div>${ATTR_TRUTH_KEY}<div class="lgr"><span>Below a backup${attrLegendGrad(grad[0], grad[2], grad[1])}Starter${attrLegendGrad(grad2[0], grad2[1])}Elite</span></div></div>`;
+  const legend = `<div class="at-lg"><div class="lgr">${st.with ? `<span><i class="p"></i>${esc(surname(p.name))}</span><span><i class="m"></i>${esc(surname(st.with.name))}</span>` : `<span><i class="p"></i>Your read</span><span><i class="o"></i>Your ${staffWord}' read</span>`}<span><i class="s"></i>Starter mark</span><span><i class="e"></i>Elite mark</span></div>${ATTR_TRUTH_KEY}<div class="lgr"><span>Below a backup${attrLegendGrad(grad[0], grad[2], grad[1])}Starter${attrLegendGrad(grad2[0], grad2[1])}Elite</span></div></div>`;
   const tb = `<div class="at-tb">${seg}${cmpBtn}${sw}${legend}</div>`;
 
   let strip = "";

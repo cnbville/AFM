@@ -1193,7 +1193,9 @@ impl Resolving for Conversation<'_> {
         // decision in this line that says the opposite of an open promise
         // of yours breaks it now; he's told, and he raises it.
         if let Some(i) = yours_across(w, him, s) {
-            let against = Against::read(w, i, &acts, &facts);
+            let mut against = Against::read(w, i, &acts, &facts);
+            // A move he says yes to in this very line is his too.
+            against.moved.retain(|p| !t.asked.iter().any(|x| x.0 == Request::Position(*p) && x.1 == Willing::Yes));
             // Asking him to move isn't going back on your word: his no
             // leaves him where you promised, and his yes is his.
             if let Some(Request::Position(to)) =
@@ -2094,10 +2096,15 @@ impl Resolving for Conversation<'_> {
                 }
             }
         }
-        // A move to a new spot he said yes to is his as much as yours.
+        // A move to a new spot he said yes to is his as much as yours, until
+        // he says no to it.
         for (r, wl, _) in t.asked.iter().filter(|_| !in_group) {
-            if let (super::terms::Request::Position(to), Willing::Yes, Them::Player(pid)) = (r, wl, him) {
-                talks::agreed_to_move(w, pid, *to);
+            if let (super::terms::Request::Position(to), Them::Player(pid)) = (r, him) {
+                match wl {
+                    Willing::Yes => talks::agreed_to_move(w, pid, *to),
+                    Willing::No => _ = talks::refused_move(w, pid, *to),
+                    _ => {}
+                }
             }
         }
         // An ask put to someone else in the room: his answer, and what he
@@ -2618,6 +2625,8 @@ impl Against {
                     Act::Decision(Decision::PositionMoved(p)) => Some(*p),
                     _ => None,
                 })
+                // Making a move he wants goes back on nothing.
+                .filter(|p| !talks::his_move(w, id, *p))
                 .collect(),
         }
     }

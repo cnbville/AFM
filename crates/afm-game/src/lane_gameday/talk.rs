@@ -262,7 +262,7 @@ fn risk(team: &GameTeam, ls: &[Landing], w: &[f64], names: &Names) -> (String, &
 }
 
 fn list(v: &[&str]) -> String {
-    let n: Vec<String> = v.iter().take(3).map(|s| s.split_whitespace().last().unwrap_or(s).to_string()).collect();
+    let n: Vec<String> = v.iter().take(3).map(|s| afm_engine::world::names::surname_of(s).to_string()).collect();
     let more = v.len().saturating_sub(3);
     let s = match n.len() {
         0 => String::new(),
@@ -579,6 +579,9 @@ fn clock_json(kick: Option<u32>, level: CalLevel) -> Value {
 fn room_yours(w: &World) -> Result<(), String> {
     if w.your_role().is_some() {
         return Err(format!("{} talks to the team before kickoff.", afm_engine::world::folk::head_coach(w)));
+    }
+    if super::super::lane_compliance::sits::on_game(w, w.today).is_some() {
+        return Err("You're suspended: your staff has the locker room and the game today.".into());
     }
     Ok(())
 }

@@ -22,6 +22,7 @@ use afm_engine::training::offseason;
 use afm_engine::training::plan::{Contact, Day, Gear, Kind, Period, Slot, Tempo, Week, Who, available};
 use afm_engine::training::rules::{Block, Tier, block_limits};
 use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesign, SeatTeam, SheetKind, SheetPlay};
+use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
 use afm_engine::training::{FAMILIES, Family};
@@ -167,6 +168,16 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         _ => return None,
     };
     Some(r)
+}
+
+/// Who on the staff wrote a practice note, in words.
+fn dept_name(dept: &str) -> String {
+    match dept {
+        "position" => "Position coach".into(),
+        "trainers" => "Trainers".into(),
+        "strength" => "Strength staff".into(),
+        x => afm_engine::text::upper_first(x),
+    }
 }
 
 // ---------- shared ----------
@@ -775,14 +786,11 @@ fn practice(w: &World) -> Reply {
             v["growth"] = json!(by_id.get(&id).map(|&m| growth_words(m as f64, eye, lean(reader, id))));
             v["plan"] = plan_json(w, id, pos);
             v["may_plan"] = json!(w.may_plan(id));
-            v["sport"] =
-                json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
+            v["sport"] = json!((st.tier == Tier::High).then(|| p.sports.words()).flatten());
             let hurt_why =
                 w.training.hurt_on(id, monday).and_then(|h| h.kind).map(|k| afm_engine::text::lower(k.name()));
             let sport = (st.tier == Tier::High)
-                .then(|| {
-                    offseason::sport_ratio(&p.player, pw.block, monday).map(|x| afm_engine::text::lower(x.0.name()))
-                })
+                .then(|| sports::ratio_now(p.sports, pw.block, monday).map(|x| afm_engine::text::lower(x.0.name())))
                 .flatten();
             let why = hurt_why.or(sport);
             let (prep, word, pr) = week::prep_json(w, &st, &pw, i, role, live, why.as_deref().unwrap_or(""));
@@ -897,7 +905,7 @@ fn practice(w: &World) -> Reply {
         // A note about a later day waits for it (the six-part day).
         .filter(|n| n.date <= w.today)
         .take(60)
-        .map(|n| json!({ "date": date_text(n.date), "id": n.id, "dept": n.dept, "text": n.text }))
+        .map(|n| json!({ "date": date_text(n.date), "id": n.id, "dept": dept_name(&n.dept), "text": n.text }))
         .collect();
     let log: Vec<Value> = w
         .training
@@ -1258,7 +1266,7 @@ fn dev(w: &World, id: u32) -> Reply {
         .rev()
         .filter(|n| n.id == id && n.date <= w.today)
         .take(14)
-        .map(|n| json!({ "date": date_text(n.date), "dept": n.dept, "text": n.text }))
+        .map(|n| json!({ "date": date_text(n.date), "dept": dept_name(&n.dept), "text": n.text }))
         .collect();
     let plan = w.training.plan_of(id);
     let habit = plan.habit.map(|(k, target)| {
@@ -1269,7 +1277,7 @@ fn dev(w: &World, id: u32) -> Reply {
     // His body now, as every other screen shows it and the body plan reads
     // it (a boy still growing is smaller than the man he becomes).
     let body = afm_engine::body::body_now(&p.player);
-    let sport = (st.tier == Tier::High).then(|| offseason::other_sport(&p.player)).flatten();
+    let sport = (st.tier == Tier::High).then(|| p.sports.words()).flatten();
     let mut log_lines: Vec<Value> = Vec::new();
     for l in w.training.log.iter().rev().take(6).filter(|l| days::week_over(w, l)) {
         let g = l.best.iter().chain(l.worst.iter()).find(|x| x.0 == id).map(|x| x.1);
@@ -1306,7 +1314,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "habit": habit,
         "weight": body.weight.round(),
         "height": crate::views::ft_in(body.height),
-        "sport": sport.map(|s| json!({ "name": s.name(), "now": s.in_season(w.today) })),
+        "sport": sport.map(|s| json!({ "name": s, "now": p.sports.now(w.today).is_some() })),
         "mood": mood_words(p),
         "craft": craft::tab(w, t, i, eye),
         "projects": projects::tab(w, t, i),
@@ -2015,7 +2023,7 @@ pub(crate) fn squad(w: &World) -> Reply {
             v["body_target"] = json!(plan.body.map(|b| b.0));
             v["habit"] = json!(plan.habit.map(|(k, _)| Tend::ALL[k as usize % Tend::ALL.len()].label()));
             v["born"] = json!(crate::views::born_text(p.born));
-            v["sport"] = json!((st.tier == Tier::High).then(|| offseason::other_sport(&p.player).map(|s| s.name())).flatten());
+            v["sport"] = json!((st.tier == Tier::High).then(|| p.sports.words()).flatten());
             v["last_role"] = json!(p.player.history.last().map(|h| h.playing_time.name()));
             v["missed"] = json!(p.player.history.last().map(|h| h.games_missed));
             if let Some(c) = &p.pro {

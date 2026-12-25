@@ -108,7 +108,7 @@ function frHome(x) {
     const st = qi.state;
     const acts = st === 0
       ? `<div class="fm-acts"><button class="st-btn small primary" data-go="film" data-id="${qi.id}" data-args='{"cut":"${esc(qi.cut || "")}"}'>Open</button>${frBtn("frskip", { k: qi.k }, "Skip it")}${frBtn("frqmove", { k: qi.k, up: 1 }, "Up")}${frBtn("frqmove", { k: qi.k, up: 0 }, "Down")}</div>`
-      : `<small class="${st === 2 ? "fm-amber" : "fm-dim"}">${st === 1 ? "Watched." : st === 2 ? `Skipped. ${esc(qi.from.split(" ").pop())} sees that you skipped it.` : "Ran past its date."}</small>`;
+      : `<small class="${st === 2 ? "fm-amber" : "fm-dim"}">${st === 1 ? "Watched." : st === 2 ? `Skipped. ${esc(surname(qi.from))} sees that you skipped it.` : "Ran past its date."}</small>`;
     return `<div class="fm-q-row ${st ? "done" : ""}"><div class="fm-q-top"><b>${frWho(qi.id, qi.name)}</b><span class="fm-chips"><span class="st-pill">${esc(qi.cut_words)}</span><span class="st-pill">By ${esc(qi.by)}</span></span></div>
       <small class="fm-dim">${esc(qi.meta)}</small><div class="fm-say">${esc(qi.from)}, ${esc(qi.job)}: “${esc(qi.why)}”</div>${acts}</div>`;
   }).join("") : `<p class="fm-dim">${x.seat === "hs" ? "A high school coach cuts his own tape: open any of your players from the squad or his file." : "Nothing sent this week. Your staff send cut-ups on Mondays."}</p>`;
@@ -340,7 +340,7 @@ function frSession(s) {
   } else if (s.step === 3) {
     action = `<div class="fm-call"><div class="st-label">Your verdict</div><div class="fm-big">${esc(s.ask ? s.ask.text : "")}</div><div class="fm-acts">${["Yes", "No", "Not sure"].map((t, k) => frBtn("frverdict", { answer: k }, t, k === 0 ? "primary" : "glass")).join("")}</div></div>`;
   }
-  const sheet = s.sheet.length ? `${stTable('class="fm-tbl"', `<tr><th>#</th><th>Game</th><th>Down</th><th>His job</th><th>Result</th><th>You</th>${s.coach ? `<th>${esc(s.coach.name.split(" ").pop())}</th>` : ""}</tr>`, `${s.sheet.map((r) => `<tr><td>${r.no}</td><td class="fm-dim">${esc(r.game)}</td><td>${esc(r.sit)}</td><td>${esc(r.job)}</td><td>${esc(r.result)}</td><td class="${r.you === "Plus" ? "fm-gold" : r.you === "Minus" ? "fm-amber" : ""}">${esc(r.you || "")}</td>${s.coach ? `<td class="fm-dim">${r.his ? `${r.his} noted` : ""}</td>` : ""}</tr>`).join("")}`, { text: true, pin: 2 })}` : `<p class="fm-dim">Fills in as you watch.</p>`;
+  const sheet = s.sheet.length ? `${stTable('class="fm-tbl"', `<tr><th>#</th><th>Game</th><th>Down</th><th>His job</th><th>Result</th><th>You</th>${s.coach ? `<th>${esc(surname(s.coach.name))}</th>` : ""}</tr>`, `${s.sheet.map((r) => `<tr><td>${r.no}</td><td class="fm-dim">${esc(r.game)}</td><td>${esc(r.sit)}</td><td>${esc(r.job)}</td><td>${esc(r.result)}</td><td class="${r.you === "Plus" ? "fm-gold" : r.you === "Minus" ? "fm-amber" : ""}">${esc(r.you || "")}</td>${s.coach ? `<td class="fm-dim">${r.his ? `${r.his} noted` : ""}</td>` : ""}</tr>`).join("")}`, { text: true, pin: 2 })}` : `<p class="fm-dim">Fills in as you watch.</p>`;
   const room = s.coach || s.analyst ? frCard("In the room", `<p class="fm-dim">${[s.coach ? `${esc(s.coach.name)}, ${esc(s.coach.job.toLowerCase())}` : "", s.analyst ? `${esc(s.analyst)}, your analyst` : ""].filter(Boolean).join(" · ")}</p>${s.talk.length ? s.talk.map((t) => `<div class="fm-talk"><small>Snap ${t.snap}</small> ${esc(t.text)}</div>`).join("") : '<p class="fm-dim">Quiet so far.</p>'}${s.numbers ? `<div class="fm-tile"><div class="st-label">The analyst's numbers</div>${esc(s.numbers)}</div>` : ""}`) : "";
   const hints = s.hints.length ? frCard("Into the game plan", s.hints.map((h) => `<div class="fm-tile ${h.found ? "gold" : ""}"><div class="st-label">${h.found ? "Caught" : "On this tape"} · ${h.snaps} snap${h.snaps === 1 ? "" : "s"}</div>${esc(h.text)}</div>`).join("")) : "";
   const head = { date: s.games[0] || "", left: s.left, budget: s.budget, today: s.today, eye_word: s.eye_word, eye_pct: s.eye_pct, eye_why: s.eye_why };
@@ -370,7 +370,7 @@ function frReport(x) {
     ${x.said ? `<p class="fm-note">${esc(x.said)}</p>` : ""}
     <div class="fm-cells">
       ${r.verdict ? frCell("On the record", r.verdict, r.settled != null ? (r.settled ? "held up three years on" : "missed, three years on") : r.verdict === "Not sure" ? "" : "checked three years on") : ""}
-      ${r.coach ? frCell(`${r.coach.split(" ").pop()}'s answer`, r.coach_answer || "—", r.coach) : ""}
+      ${r.coach ? frCell(`${surname(r.coach)}'s answer`, r.coach_answer || "—", r.coach) : ""}
       ${r.calls[1] ? frCell("Your calls", `${r.calls[0]} of ${r.calls[1]}`, "with your coach in the room") : ""}
       ${frCell("Saved to his file", `${r.watched} snaps`, `${r.mode === "live" ? "his game from the stands" : `${r.minutes} min`}, under your name`)}
       ${frCell("Carried forward", r.carried.length ? r.carried.join(", ") : "Nothing", "tags for the interview room and the board")}

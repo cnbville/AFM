@@ -10,7 +10,8 @@ use crate::world::folk::voice::Facts;
 use crate::world::ground::leads::{self, Blank};
 use crate::world::ground::people::{self, Who};
 use crate::world::ground::standing::{self, Level};
-use crate::world::ground::week::{self, DoneKind, Slot, phone, plan};
+use crate::world::ground::week::phone::{self, Reached};
+use crate::world::ground::week::{self, DoneKind, Slot, plan};
 use crate::world::scouting::Kind as Look;
 
 // --- The meeting at the map -----------------------------------------------------------------
@@ -118,21 +119,23 @@ fn on_the_phone(w: &World, s: &mut Scene, who: Who, st: State) {
     put_state(s, &st);
 }
 
-/// A head coach's call back you just took (GR14, `phone::take`): the talk
-/// you'd have had if he'd picked up. He's on the line, so it plays now and
-/// Continue waits for it; it files no letter. A counselor or a trainer has
-/// no such talk: taking his call is the contact, as when you call him.
-pub(super) fn call_back(w: &mut World, prog: usize, who: Who, before: Level) -> Option<u32> {
+/// A head coach on the line with you now: you took his call back (GR14,
+/// `phone::take`), or you rang him yourself and he picked up
+/// (`phone::call`). The contact has counted; the talk plays now, Continue
+/// waits for it and it files no letter. A counselor or a trainer has no
+/// such talk: the call is the contact.
+pub(super) fn on_line(w: &mut World, prog: usize, who: Who, before: Level, back: bool) -> Option<u32> {
     if !matches!(who, Who::Coach(_)) {
         return None;
     }
     let now = w.local_now();
-    let title = format!("{} calls back", people::name(w, who));
+    let name = people::name(w, who);
+    let title = if back { format!("{name} calls back") } else { format!("Call {name}") };
     let mut s = Scene::new(crate::world::folk::scene::Kind::Ground, now.date, title);
     s.b = super::Kind::CoachCall.code();
     s.minute = Some(now.minute);
     s.stops = true;
-    let mut st = State { back: true, ..State::default() };
+    let mut st = State { back, called: !back, ..State::default() };
     super::moved(&mut st, who, before, standing::level(w, prog, who));
     on_the_phone(w, &mut s, who, st);
     Some(crate::world::folk::scene::add_taken(w, s))
@@ -144,44 +147,41 @@ pub(super) fn open_call(w: &mut World, prog: usize, s: &mut Scene) {
         s.end();
         return;
     };
-    if st.back {
-        s.narrate(format!(
-            "{} ({}) is on the line, calling you back.",
-            people::name(w, who),
-            phone::where_words(w, who)
-        ));
-        talk_opens(w, prog, s, &st, who);
-        return;
-    }
-    if w.ground.week.calls.iter().any(|p| p.who == who && p.state != 0) {
-        s.narrate("You've talked with him already this week.");
-        s.outcome = vec![format!("{}: called already this week.", people::name(w, who))];
-        s.end();
-        return;
-    }
-    let before = standing::level(w, prog, who);
-    let said = match phone::call(w, who) {
-        Ok(t) => t,
-        Err(e) => {
-            s.narrate(e.clone());
-            s.outcome = vec![e];
+    if !st.back && !st.called {
+        if w.ground.week.calls.iter().any(|p| p.who == who && p.state != 0) {
+            s.narrate("You've talked with him already this week.");
+            s.outcome = vec![format!("{}: called already this week.", people::name(w, who))];
             s.end();
             return;
         }
-    };
-    let d = w.today;
-    // He picked up, or he was calling you back that very minute.
-    let picked = w.ground.week.log.iter().rev().any(|x| {
-        (x.kind == DoneKind::Call || x.kind == DoneKind::CallBack && x.matters) && x.who == Some(who) && x.date == d
-    });
-    if !picked {
-        s.narrate(said.clone());
-        s.outcome = vec![said];
-        s.end();
-        return;
+        let before = standing::level(w, prog, who);
+        let c = match phone::call(w, who) {
+            Ok(c) => c,
+            Err(e) => {
+                s.narrate(e.clone());
+                s.outcome = vec![e];
+                s.end();
+                return;
+            }
+        };
+        match c.reached {
+            Reached::Up => st.called = true,
+            Reached::Back => st.back = true,
+            Reached::Not => {
+                s.narrate(c.said.clone());
+                s.outcome = vec![c.said];
+                s.end();
+                return;
+            }
+        }
+        super::moved(&mut st, who, before, standing::level(w, prog, who));
     }
-    super::moved(&mut st, who, before, standing::level(w, prog, who));
-    s.narrate(format!("You call {} ({}).", people::name(w, who), phone::where_words(w, who)));
+    let (name, place) = (people::name(w, who), phone::where_words(w, who));
+    s.narrate(if st.back {
+        format!("{name} ({place}) is on the line, calling you back.")
+    } else {
+        format!("You call {name} ({place}).")
+    });
     talk_opens(w, prog, s, &st, who);
 }
 
@@ -322,6 +322,10 @@ pub(super) fn hand_call(w: &mut World, _prog: usize, s: &mut Scene) {
         s.outcome = vec![format!("{name} called back: you took it and passed him to your coordinator.")];
         return;
     }
+    if st.called {
+        s.outcome = vec![format!("{name}: he picked up and you passed him to your coordinator.")];
+        return;
+    }
     s.outcome = vec![format!("{name}: left for your coordinator, who calls on Saturday as his own.")];
 }
 
@@ -377,12 +381,34 @@ pub(super) fn open_night(w: &mut World, _prog: usize, s: &mut Scene) {
     for &id in &st.ids {
         let Some(x) = log_of(w, id).cloned() else { continue };
         let man = x.man.map_or_else(|| "Your man".into(), |m| week::last_name(w, m));
-        s.them(&man, x.text.trim_start_matches(|c| c != '"').trim_matches('"').to_string(), None);
+        let said = x.text.trim_start_matches(|c| c != '"').trim_matches('"');
+        s.them(&man, linked(w, said, &x.ids), None);
         if let Some(y) = w.ground.week.log.iter_mut().find(|y| y.id == id) {
             y.heard = true;
         }
     }
     night_picks(w, s, &st);
+}
+
+/// A call's words with each kid he names linked to his page.
+fn linked(w: &World, said: &str, ids: &[u32]) -> String {
+    let mut out = said.to_string();
+    for &id in ids {
+        let Some(i) = crate::world::scouting::place(w, id) else { continue };
+        let last = crate::world::names::surname_of(&w.people[i].name);
+        // The first time it is said, as a word of its own and not already
+        // another kid's link.
+        let at = out.match_indices(last).map(|m| m.0).find(|&k| {
+            let before = out[..k].chars().next_back();
+            let after = out[k + last.len()..].chars().next();
+            let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric());
+            !word(before) && !word(after) && out[..k].matches("[[").count() == out[..k].matches("]]").count()
+        });
+        if let Some(k) = at {
+            out.replace_range(k..k + last.len(), &format!("[[p:{id}|{last}]]"));
+        }
+    }
+    out
 }
 
 fn night_picks(w: &World, s: &mut Scene, st: &State) {
