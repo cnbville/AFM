@@ -797,8 +797,9 @@ fn tell_offer(w: &mut World, e: Employer, r: Role) {
         || format!("{} years at {} a year", o.years, super::dollars(o.pay)),
         |t| super::your_deal::words::line(&t.now, e),
     );
-    // Why, in his words to you.
-    let mut why = o.why.replace("they ", "we ").replace("They ", "We ");
+    // Why and what, in his words to you.
+    let own = |t: &str| t.replace("they ", "we ").replace("They ", "We ");
+    let (deal, mut why) = (own(&deal), own(&o.why));
     if let Some(h) = hc {
         why = why.replace(&format!("{} knows you:", w.coaches[h].name), "I know you:");
     }

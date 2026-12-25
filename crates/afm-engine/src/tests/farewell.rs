@@ -110,8 +110,12 @@ fn the_staff_you_leave_know_you() {
     for id in &staff {
         assert!(known.iter().any(|k| k.coach == *id && k.mate), "{} coached with you", w.coaches[*id].name);
     }
-    // An older save fills them in on load.
-    w.career.as_mut().unwrap().known.retain(|k| !k.mate);
+    // An older save fills them in on load, from a career that began before
+    // that season.
+    let year_ago = w.today.add(-365);
+    let k = w.career.as_mut().unwrap();
+    k.started = year_ago;
+    k.known.retain(|k| !k.mate);
     market::known_after_load(&mut w);
     let known = &w.career.as_ref().unwrap().known;
     assert!(staff.iter().all(|id| known.iter().any(|k| k.coach == *id)));
