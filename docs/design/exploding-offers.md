@@ -25,12 +25,12 @@ No source gives a real count of deadlines per staff or how often one is kept, so
 1. **Two kinds of date.** A date ends his place ("the offer is gone after Sunday"), or only what you added for it (a bigger NIL number, a promise on his role), and then your offer stands at what it was. The second is Cain's "commit by this date for a bigger promise".
 2. **He never says yes to a school that isn't first with him.** A date lowers the lead you need over his next school, by what waiting now risks him. No date beats another school that is ahead.
 3. **What he believes decides how much it presses.** He and his family read what they can see: how many places you have left at his spot, how far he stands above the recruits you usually get, whether your dates held before, whether you moved this one, and how far they trust you. Nobody believes a small school walks away from a five-star.
-4. **A push has a price.** Under a week's notice, a proud kid, a family or a man who speaks for him, and a loyal or careful kid all raise the lead you need. So does what going early costs him: the official visit he hasn't had to the school next on his list, and with you the weeks before his own day while he hasn't had his official visit with you. So the time to name a day is right after he has been on campus, as real staffs do. A competitor likes the chase a little.
+4. **A push has a price.** Under a week's notice, a proud kid, a family or a man who speaks for him, and a loyal or careful kid all raise the lead you need. So does what going early costs him: the official visit he hasn't had to the school next on his list, and the weeks before his own day while he hasn't had his official visit to the school that asks. So the time to name a day is right after he has been on campus, as real staffs do. A competitor likes the chase a little.
 5. **People use the time they are given.** Nearly half answer on the last day, three in ten the day before, the rest in the second half of it. He gets his other official visits in first when he can.
 6. **He may ask for more time, once.** His call or his family's comes as a letter, and you answer it: a week more, or the date stands. Giving the week they asked for costs nothing, and his family remembers it.
 7. **On the day the offer really ends** unless you gave more time. Your class holds his place until then, so the man you told to wait waits. Offering him again later is allowed, and your next dates are believed less.
 8. **A pressed yes is softer.** For two months his word holds him less, the further he was from giving it on his own. So a date can win you a recruit whom others then talk out of it.
-9. **AI staffs work the same way.** They put a date mostly on the last place at a spot when the next man on the board is about as good and could be gone soon, more often right after an official visit and when another school has put a date on him. A hard, ambitious coach or one who needs a class does it more, a loyal one less. A staff may give a week more, keep its word on the day or let it slide, and a coach whose dates slide is believed less.
+9. **AI staffs work the same way**, and he answers their dates by the rule he answers yours. They put a date mostly on the last place at a spot when the next man on the board is about as good and could be gone soon, on the man they think would come, more often right after an official visit and when another school has put a date on him. They wait for a man far above their usual recruits. A hard, ambitious coach or one who needs a class does it more, a loyal one less. A staff may give a week more, keep its word on the day or let it slide, and a coach whose dates slide is believed less.
 10. **You hear about a rival's date** on a man you're after from him or his people when you're one of his top three, now and then otherwise, and in any talk with him. It comes in time to act.
 11. **High school recruits only.** A junior college player gives no verbal commitment in the game, and a transfer's window is his clock.
 
@@ -61,11 +61,13 @@ All proposed, not confirmed. The leads and pushes are in the race's own points: 
 | Trust in you | × (0.7 + 0.6 × the trust he and his family have in your word) |
 | Push: notice | 0.025 for a day or two, 0.01 for three to six days, nothing from a week on |
 | Push: pride, home, care, nerve | up to 0.02 by his ego; 0.008 parents or grandparents, 0.015 a handler; up to 0.008 each for loyalty and for a kid slow to adapt; − 0.006 at most for a competitor |
-| Push: going early | 0.01 when he hasn't had his official visit to the school next on his list, half for a campus he knows; your date: 0.002 a week until his own day, eight weeks at most, until his official visit with you (an AI school's bar grows with those weeks already) |
+| Push: going early | 0.01 when he hasn't had his official visit to the school next on his list, half for a campus he knows; 0.002 a week until his own day, eight weeks at most, until his official visit to the school that asks |
 | A pressed yes | his word's hold up to half less on the first day, back to full over 60 days |
 | A place that went | that school leaves him alone for 45 days |
 | AI staffs, a place | 0.074 a week at its most pressing: one place left, the next man as good, he would come today |
-| AI staffs, their best number until a day | 0.012 a week for a man in the top 30% of the board they could pay clearly more |
+| AI staffs, a man who wouldn't come today | a tenth as often |
+| AI staffs, a man far above their usual recruits | a third as often at 1.75 stars above, full up to half a star |
+| AI staffs, their best number until a day | 0.03 a week for a man in the top 30% of the board they could pay over 15% and at least $2,500 a year more |
 | How long an AI date runs | about a week, 3 to 21 days, to a Sunday when it is five days or more off, at least 3 days before his own day |
 | Your longest date | 45 days, and never past the eve of signing day |
 | Short notice at home | − 2 standing points with his family under a week, − 4 for a day or two, his high school coach half |
