@@ -83,7 +83,7 @@ const DP_DAY = {
   ready: ["on", "Ready"],
   signed: ["on", "Signed off"],
   today: ["now", "Today"],
-  past: ["now", "Still to check"],
+  past: ["late", "Still to check"],
   ahead: ["", "To come"],
   none: ["", "Not this week"],
 };
