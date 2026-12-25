@@ -1153,7 +1153,7 @@ fn commit_mail(pen: &mut Pen, pi: usize, commits: &[(Date, usize, bool)], reveal
     }
     for (d, list) in days {
         let solo_tag = |k: usize| format!("commit|{}", w.people[k].player.id);
-        let (alone, fresh): (Vec<(usize, bool)>, Vec<(usize, bool)>) =
+        let (alone, fresh): (Vec<_>, Vec<_>) =
             list.into_iter().partition(|&(k, _)| c.desk.has(fnv(&format!("{}|{}", solo_tag(k), d.0))));
         // A list you have answered takes no more names: the later ones
         // open their own.

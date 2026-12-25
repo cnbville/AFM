@@ -159,7 +159,7 @@ fn his_kids_on_your_roster_make_him_know_you_and_call_you_first() {
     let mail = w.career.as_ref().unwrap().desk.mails.iter().find(|m| m.ids.contains(&kids[0])).expect("his call");
     println!("{} | {:?}", mail.subject, mail.table);
     let caller = &mail.table[1][1];
-    assert!(caller.contains(&w.program_name(j)), "the list says where he coaches: {caller}");
+    assert!(caller.contains(w.program_name(j)), "the list says where he coaches: {caller}");
     assert!(caller.contains("One of his kids is on your roster, and he plays"), "{caller}");
     assert!(caller.contains("first"), "{caller}");
     assert!(mail.table[1][2].starts_with("\"Coach"), "{}", mail.table[1][2]);
