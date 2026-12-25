@@ -106,6 +106,15 @@ pub fn read(w: &World, s: &Scene, him: Them, st: &Stated) -> Found {
         Them::Kin(id, _) => Some(id),
         _ => negotiate::subject(w, negotiate::facet(w, s)),
     };
+    // A man of either team the words name outright, whom the talk's people
+    // don't list ("five clubs called about Segraves"), before the man the
+    // talk is about.
+    let st = &match st.about {
+        None if !matches!(st.kind.as_str(), "record" | "young_players") => {
+            Stated { about: named(w, [Some(seat), own_team(w, him, seat)], &v), ..st.clone() }
+        }
+        _ => st.clone(),
+    };
     // His own man: a client, a son.
     let speaks_for = matches!(him, Them::Agent(_) | Them::Kin(..));
     match st.kind.as_str() {
@@ -150,15 +159,27 @@ pub fn read(w: &World, s: &Scene, him: Them, st: &Stated) -> Found {
     Found { truth, knows: inside || his_own || public(&st.kind) }
 }
 
+/// The one man on these teams whose full name is in the words.
+fn named(w: &World, teams: [Option<Team>; 2], v: &str) -> Option<u32> {
+    let men = teams.into_iter().flatten().flat_map(|t| t.roster(w)).filter(|&i| {
+        let name = w.people[i].name.to_lowercase();
+        !name.is_empty() && v.contains(&name)
+    });
+    let mut ids: Vec<u32> = men.map(|i| w.people[i].player.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    if let [one] = ids[..] { Some(one) } else { None }
+}
+
 /// A fact about a team, yours or his: its record, titles, picks and class,
 /// its season line, its young men.
 fn team_fact(w: &World, him: Them, seat: Team, st: &Stated, v: &str) -> Option<Truth> {
     let of = |team: Team| {
         let t = match st.kind.as_str() {
-            "stat" => super::team::numbers(w, team, coaches(w, him), v),
+            "stat" => super::team::line(w, team, coaches(w, him), v),
             // A coordinator's own side, when the words name none.
             "record" => {
-                super::team::numbers(w, team, coaches(w, him), v).or_else(|| Some(roster::of_team(w, team, None, st)))
+                super::team::line(w, team, coaches(w, him), v).or_else(|| Some(roster::of_team(w, team, None, st)))
             }
             _ => Some(roster::of_team(w, team, None, st)),
         };
@@ -237,6 +258,9 @@ fn interest(w: &World, s: &Scene, him: Them, kind: Kind, st: &Stated, v: &str) -
             let Some(real) = after_you(w) else { return Found::UNKNOWN };
             Found { truth: recruit::truth(m.holds(real)), knows: false }
         }
+        // "Nobody's looking to replace you" is about his job here, not who
+        // would hire him.
+        (Kind::Staff | Kind::OtherCoach | Kind::HsCoach, _) if v.contains("replac") => Found::UNKNOWN,
         (Kind::Staff | Kind::OtherCoach | Kind::HsCoach, _) if st.about.is_none() && !mine => {
             let Them::Coach(c) = him else { return Found::UNKNOWN };
             // Wanted: somebody would hire him. Cold: nobody would. Between
@@ -259,6 +283,21 @@ fn after_you(w: &World) -> Option<usize> {
     Some(car.market.offers.iter().filter(|o| Some(o.employer) != here && o.until >= w.today).count())
 }
 
+/// Words that put a number on what he makes now, not on what you'd pay.
+const NOW_PAID: [&str; 11] = [
+    "makes",
+    "making",
+    "earns",
+    "earning",
+    "his current",
+    "his deal now",
+    "is paid",
+    "he's on",
+    "is on",
+    "right now",
+    "currently",
+];
+
 /// Pay said as a fact: his own, or the deal of the man the talk is about.
 fn pay(w: &World, him: Them, kind: Kind, about: Option<u32>, v: &str) -> Option<Truth> {
     let n = recruit::dollars(v)?;
@@ -266,14 +305,23 @@ fn pay(w: &World, him: Them, kind: Kind, about: Option<u32>, v: &str) -> Option<
         Them::Coach(c) if whose(v) == Whose::His => w.coaches.get(c)?.contract.as_ref()?.salary,
         _ if matches!(kind, Kind::Agent | Kind::Gm) => {
             // What he makes now, never what you'd pay him.
-            if !has(v, &["makes", "making", "earns", "earning", "his current", "his deal now", "is paid"]) {
-                return None;
+            let real = w.people[person(w, about?)?].pro.as_ref()?.contract.as_ref()?.apy();
+            if !has(v, &NOW_PAID) {
+                // "Eleven million a year" of his own man, as the ear often
+                // keeps it: right, it is what he makes; else it may be a
+                // number you'd pay, never a lie on a guess.
+                return (whose(v) != Whose::Yours && paid(n, real)).then_some(Truth::True);
             }
-            w.people[person(w, about?)?].pro.as_ref()?.contract.as_ref()?.apy()
+            real
         }
         _ => return None,
     };
-    Some(recruit::truth((n - real).abs() <= PAY_SLACK * real))
+    Some(recruit::truth(paid(n, real)))
+}
+
+/// A number said for his pay is what he makes, near enough.
+fn paid(n: f64, real: f64) -> bool {
+    (n - real).abs() <= PAY_SLACK * real
 }
 
 /// Keeps a false thing said to a man who had to take your word for it: he

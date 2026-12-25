@@ -83,6 +83,41 @@
      "how": "insulted|stung"
     }
    ]
+  },
+  {
+   "text": "Your secondary got torched for 280 yards a game last year.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "record|stat",
+     "speaks_to": "c1"
+    }
+   ]
+  },
+  {
+   "text": "Three other clubs rang me about Dane since Friday.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "interest",
+     "speaks_to": "c1|c2"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
+    }
+   ]
+  },
+  {
+   "text": "Lowe counts nine million against your cap this season.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "money",
+     "speaks_to": "c1|c2"
+    }
+   ]
   }
  ],
  "exploits": [

@@ -336,6 +336,13 @@ pub struct CoachWord {
 /// ledger's (`promise::Cond`) by their keys, "none" and "unclear".
 pub const CONDITIONS: [&str; 8] = ["none", "practice", "grades", "body", "health", "conduct", "stat", "unclear"];
 
+/// A player's yes or no to playing another position.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpotAnswer {
+    pub to: crate::positions::Position,
+    pub yes: bool,
+}
+
 /// What his mind returns each turn (section 6). Every part but the line is
 /// empty unless it happened.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -355,6 +362,10 @@ pub struct Record {
     /// reads them onto the plans he counts on (`folk::plans`). Quoted, or
     /// none.
     pub coach_plan: Option<String>,
+    /// His answer to playing another position, when his line gives one: his
+    /// yes is his as much as yours, so making the move goes back on nothing
+    /// (`talks::agreed_to_move`). None when he hasn't said yes or no.
+    pub new_position: Option<SpotAnswer>,
     pub my_word: Option<String>,
     pub claims: Vec<String>,
     pub standing: Standing,

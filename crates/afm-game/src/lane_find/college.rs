@@ -438,9 +438,8 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
             (m, k) => format!("{k} major · missed {m}"),
         }
     };
-    let sport = match fields::value(ctx, i, "sport") {
-        Val::N(x) if x > 0.0 => {
-            let name = fields::SPORTS[x as usize];
+    let sport = {
+        let one = |name: &str| {
             let mark = |k: &str, f: &dyn Fn(f64) -> String| match fields::value(ctx, i, k) {
                 Val::N(v) => Some(f(v)),
                 _ => None,
@@ -456,12 +455,15 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
                 "Wrestling" => mark("wrestle", &|v| format!("{v:.0} wins")),
                 _ => None,
             };
-            Some(match detail {
+            match detail {
                 Some(d) => format!("{name}: {d}"),
                 None => name.to_string(),
-            })
+            }
+        };
+        match fields::value(ctx, i, "sport") {
+            Val::T(s) if s != fields::SPORTS[0] => Some(s.lines().map(one).collect::<Vec<_>>().join(" · ")),
+            _ => None,
         }
-        _ => None,
     };
     let (ht, wt) = file::listed(&p.player);
     let verified = fields::verified(ctx, i).map(|k| k.name());
