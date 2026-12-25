@@ -1138,6 +1138,9 @@ fn report(w: &World, a: &Act) -> Option<(Level, Option<usize>, String)> {
         R::NflTampering if matches!(a.other, Some(Party::Coach(_))) => {
             format!("Reports: {place} talked to their new head coach before they were allowed to.")
         }
+        R::NflTampering if a.what.first().is_some_and(|x| x == super::league::UNDERCLASSMAN) => {
+            format!("Reports: {place} called the family of {him} while he was off limits to NFL clubs.")
+        }
         R::NflTampering if a.other.is_some() => {
             format!("Reports: {place} talked terms with {him} before they were allowed to.")
         }

@@ -631,3 +631,84 @@ fn a_buyer_pays_little_for_what_it_alone_sees() {
     }
     assert!(held * 2 > men, "{held} of {men}");
 }
+
+#[test]
+fn the_trade_screens_books_are_the_ones_the_rules_read() {
+    // NFL-003: both cap panels come from one reader, `deals::books`, which
+    // `deals::check` holds each club to; each man's share is
+    // `trades::trade_cost`'s, this year and next.
+    let mut w = world();
+    let me = mine(&w);
+    let (i, club) = shopped(&mut w);
+    let id = w.people[i].player.id;
+    let p = deals::Proposal {
+        other: club,
+        give: deals::Side { players: vec![id], picks: vec![] },
+        get: deals::Side { players: vec![], picks: vec![deals::picks_of(&w, club)[0]] },
+        conditional: None,
+    };
+    let at: std::collections::HashMap<u32, usize> = [(id, i)].into_iter().collect();
+    let tc = trades::trade_cost(&w, w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap(), w.today);
+    let [mine_b, theirs] = deals::books(&w, me, &p, &at, None);
+    assert_eq!((mine_b.team, theirs.team), (me, club));
+    assert!((theirs.taken_on - tc.buyer).abs() < 1.0);
+    assert!((mine_b.kept_bonus - tc.seller_bonus).abs() < 1.0);
+    assert!((mine_b.kept_paid + mine_b.kept_bonus - tc.seller_now).abs() < 1.0);
+    assert!((mine_b.next_kept_bonus - tc.seller_next).abs() < 1.0);
+    // Before the first game only the 51 biggest hits count: a man who
+    // comes in can push another off the count, never cost more than his own.
+    assert!(theirs.change <= tc.buyer + 1.0);
+    assert!(theirs.next_change <= tc.buyer_next + 1.0);
+    assert!((theirs.room_after - (theirs.limit - theirs.committed_after)).abs() < 1.0);
+    // The rules read the same books: the buyer pushed 2M past the cap fails.
+    let year = w.year;
+    let short = theirs.room_after + 2.0e6;
+    w.clubs[club].dead.push(pro::DeadCharge { year, amount: short, player: 0, why: DeadWhy::Released });
+    let [_, after] = deals::books(&w, me, &p, &at, None);
+    assert!(after.room_after < -1.0);
+    let err = deals::check(&w, me, &p, &at).unwrap_err();
+    assert!(err.contains("over the cap"), "{err}");
+}
+
+#[test]
+fn a_man_others_want_costs_what_they_would_pay() {
+    // A man a club gives as payment, or one you ask for, is priced at what
+    // the other clubs would pay when that beats his own club's read.
+    let w = world();
+    let me = mine(&w);
+    let (mut men, mut dearer, mut refused) = (0, 0, 0);
+    for t in crate::world::franchise::active_teams_in(&w, w.year).into_iter().filter(|&t| t != me) {
+        for &i in &w.clubs[t].roster {
+            if !bargain::movable(&w, t, i) || deals::waives_not(&w, i, t, me) {
+                continue;
+            }
+            men += 1;
+            let own = trades::player_points(&w, t, i) + bargain::sunk_bonus(&w, i);
+            let price = trades::parting(&w, t, me, i);
+            assert!(price >= own - 1e-6, "{price} under his own club's {own}");
+            let need = deals::margin(&w, t, me);
+            if price < own + 200.0 || refused >= 3 {
+                continue;
+            }
+            dearer += 1;
+            // One pick that meets his club's own price and not the others'.
+            let Some(pick) = deals::picks_of(&w, me).into_iter().find(|p| {
+                let v = deals::pick_points(&w, t, p);
+                v >= own + need && v < price + need
+            }) else {
+                continue;
+            };
+            let p = deals::Proposal {
+                other: t,
+                give: deals::Side { players: vec![], picks: vec![pick] },
+                get: deals::Side { players: vec![w.people[i].player.id], picks: vec![] },
+                conditional: None,
+            };
+            let Ok(a) = deals::evaluate(&w, &p) else { continue };
+            assert!(!a.accept, "{}", a.text);
+            assert!(a.text.contains("Other clubs would give us more"), "{}", a.text);
+            refused += 1;
+        }
+    }
+    assert!(refused > 0, "{dearer} of {men} dearer to the others, none asked for");
+}

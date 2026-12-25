@@ -333,7 +333,12 @@ pub(crate) fn player_points(w: &World, t: usize, i: usize) -> f64 {
     let own = points(w, t, i, true);
     let club = w.people[i].pro.as_ref().and_then(|c| c.team);
     let Some(club) = club.filter(|&c| c != t && own > 0.0) else { return own };
-    let league = league_points(w, club, i);
+    held_down(w, t, own, league_points(w, club, i))
+}
+
+/// What club `t` pays for a man it makes `own` points and the league
+/// `league` (`OWN_READ`).
+fn held_down(w: &World, t: usize, own: f64, league: f64) -> f64 {
     let trust = OWN_READ * clamp(w.clubs[t].office.gm.overconfidence, 0.0, 1.0);
     if own <= league { own } else { league + trust * (own - league) }
 }
@@ -353,13 +358,59 @@ const OWN_READ: f64 = 0.5;
 /// What the clubs besides his own, `club`, make of man `i`: the middle one's
 /// points.
 fn league_points(w: &World, club: usize, i: usize) -> f64 {
-    let mut all: Vec<f64> = super::super::franchise::active_teams_in(w, w.year)
+    let all: Vec<f64> = super::super::franchise::active_teams_in(w, w.year)
         .into_iter()
         .filter(|&t| t != club)
         .map(|t| points(w, t, i, true))
         .collect();
+    middle(all)
+}
+
+fn middle(mut all: Vec<f64>) -> f64 {
     all.sort_by(f64::total_cmp);
     all.get(all.len() / 2).copied().unwrap_or(0.0)
+}
+
+/// What a club counts for a man it gives another club in a trade: its own
+/// points for him, or what he would bring from the others if they pay more
+/// (`fetches`), and the bonus it has just paid him. A man handed over as
+/// part of a payment, or asked for by you, is sold like any other.
+///
+/// Before, his own club's read was the whole price: a rebuilding club with
+/// a 96-rated defensive tackle of 30 made him 44 points on a big deal and
+/// gave him for a 78-rated receiver, on a day 20 clubs would have bid for
+/// him and the second of them 600 points.
+pub(crate) fn parting(w: &World, club: usize, to: usize, i: usize) -> f64 {
+    let own = player_points(w, club, i);
+    fetches(w, club, to, i).map_or(own, |f| own.max(f)) + super::bargain::sunk_bonus(w, i)
+}
+
+/// What the rest of the league would pay club `club` for man `i`, `to` left
+/// out: the second-highest value among the clubs that would be in on him if
+/// he were shopped (`shopped`: a hole he fills, both caps, his word), since
+/// the highest only has to beat the next. None when fewer than two would be.
+fn fetches(w: &World, club: usize, to: usize, i: usize) -> Option<f64> {
+    use crate::world::front_office::deals;
+    let all: Vec<(usize, f64)> = super::super::franchise::active_teams_in(w, w.year)
+        .into_iter()
+        .filter(|&t| t != club)
+        .map(|t| (t, points(w, t, i, true)))
+        .collect();
+    let league = middle(all.iter().map(|x| x.1).collect());
+    let mut bids: Vec<f64> = all
+        .into_iter()
+        .filter(|&(t, own)| {
+            t != to
+                && own > 0.0
+                && super::bargain::upgrade(w, t, i) >= HOLE
+                && super::asks::would_join(w, i, t)
+                && !deals::waives_not(w, i, club, t)
+                && cap_fits(w, w.today, t, club, i)
+        })
+        .map(|(t, own)| held_down(w, t, own, league))
+        .collect();
+    bids.sort_by(|a, b| b.total_cmp(a));
+    bids.get(1).copied()
 }
 
 /// `player_points` without his own club's belief in a man it drafted: a
@@ -988,6 +1039,8 @@ pub struct TradeCost {
     pub buyer: f64,
     pub buyer_next: f64,
     pub seller_now: f64,
+    /// The bonus proration in `seller_now`; the rest is pay he has had.
+    pub seller_bonus: f64,
     pub seller_next: f64,
 }
 
@@ -998,6 +1051,7 @@ pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
         buyer: left_to_pay(k, year, paid_share(w, d)),
         buyer_next: k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe),
         seller_now: now + k.paid_in(year).pay(),
+        seller_bonus: now,
         seller_next: next,
     }
 }

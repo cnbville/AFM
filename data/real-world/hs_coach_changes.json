@@ -1,0 +1,23 @@
+{
+ "what": "How many high schools change their head football coach a year, from news counts read as search summaries on 2026-12-24 (the pages themselves were not reachable)",
+ "all_changes": [
+  { "state": "TX", "offseason": 2025, "share": 0.21, "note": "11-man public schools", "source": "https://www.dallasnews.com/high-school-sports/football/2026/02/12/why-so-many-of-the-areas-longest-tenured-successful-coaches-are-leaving-their-programs/" },
+  { "state": "TX", "offseason": 2024, "share": 0.2144, "source": "https://thepivot.mycoachingtree.com/p/texas-football-s-professional-revolution-turnovers-and-new-structure" },
+  { "state": "CA", "offseason": 2016, "share": 0.19, "changes": 114, "schools": 601, "note": "Southern California", "source": "https://content.thecoachingmanual.com/blog/soccer-coaching-turnover-retention" },
+  { "state": "FL", "offseason": 2016, "share": 0.23, "changes": 129, "schools": 560, "source": "https://content.thecoachingmanual.com/blog/soccer-coaching-turnover-retention" },
+  { "state": "MD", "offseason": 2026, "share": 0.15, "changes": 36, "note": "at least 36, called in line with a 15% rate", "source": "https://www.si.com/high-school/maryland/maryland-high-school-football-s-year-of-the-coaching-change-36-programs-have-new-leaders-in-2026-01m0nxdd5c85" }
+ ],
+ "why_texas_2025": {
+  "changes": 235,
+  "classes": "6A to 2A",
+  "after_a_losing_record": 150,
+  "left_high_school_coaching": 57,
+  "retired": 33,
+  "took_a_school_administration_job": 18,
+  "source": "https://www.dallasnews.com/high-school-sports/football/2025/07/18/texas-high-school-football-coaches-burnout-mental-health-dallas/"
+ },
+ "dismissed": {
+  "note": "No count splits football head coaches let go from those who resigned. Earlier research cited in a 2006 national study put dismissals at about one coach in ten a year, all sports.",
+  "source": "https://eric.ed.gov/?id=EJ794473"
+ }
+}

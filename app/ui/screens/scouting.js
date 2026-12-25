@@ -506,7 +506,7 @@ screens.draftboard = async () => {
         g = `<tr class="group sc-tierrow ${scTierClass(r.tier)}"><td colspan="9"><b class="st-wide">${esc(n)}</b> <span>${esc(sub)}</span></td></tr>`;
         last = r.tier;
       }
-      const marks = (r.lists || []).map((l) => `<span class="sc-mk" title="${SC_LISTS[l]}">${SC_LIST_SHORT[l]}</span>`).join("") + (r.pfa ? '<span class="sc-mk pfa" title="Priority free agent">PFA</span>' : "");
+      const marks = (r.moved ? `<span class="sc-mk" title="You moved him: your staff has him No. ${r.staff_rank}">You</span>` : "") + (r.lists || []).map((l) => `<span class="sc-mk" title="${SC_LISTS[l]}">${SC_LIST_SHORT[l]}</span>`).join("") + (r.pfa ? '<span class="sc-mk pfa" title="Priority free agent">PFA</span>' : "");
       return `${g}<tr class="${r.taken ? "sc-gone" : ""} ${r.dnd ? "sc-dnd" : ""} ${selRow && selRow.id === r.id ? "sc-on" : ""}" data-sc-sel="${r.id}">
         <td><b class="st-cond sc-rank">${r.rank}</b></td>
         <td class="l">${scName(r.id, r.name)}<small class="sc-sub">${esc(r.pos)} · ${esc(r.school)} · ${esc(r.class)}</small></td>
@@ -557,6 +557,7 @@ async function scBoardSide(r, x) {
     <div class="sc-side-sec">${headDoes(`<span class="st-label">Your call</span>
       <div class="sc-row2">${stMenu(`data-act="sc-tier" data-id="${r.id}" aria-label="Tier"`, tiers.map((t, i) => [i + 1, `${t[0]} · ${t[1]}`]), r.tier)}
       <button class="st-btn small glass" data-act="sc-moveto" data-id="${r.id}" data-rank="${r.rank}">Move to…</button></div>
+      ${r.moved ? `<div class="sc-row2"><span class="sc-dim">You put him here. Your staff has him No. ${r.staff_rank}.</span><button class="st-btn small glass" data-act="sc-moveback" data-id="${r.id}">Back to No. ${r.staff_rank}</button></div>` : ""}
       <div class="sc-toggles">${lists}
         ${stToggle(`class="row small" data-act="sc-dnd" data-id="${r.id}" data-on="${r.dnd ? 0 : 1}"`, r.dnd, `Do not draft${r.dnd ? ` <small>${esc(r.dnd)}</small>` : ""}`)}
         ${stToggle(`class="row small" data-act="sc-pfa" data-id="${r.id}" data-on="${r.pfa ? 0 : 1}"`, r.pfa, "Priority free agent if he goes undrafted")}</div>`)}
@@ -606,7 +607,7 @@ screens.predraft = async () => {
     const pool = x.board.rows.filter((r) => !r.taken && !(r.lists || []).includes(l.k)).slice(0, 150);
     return pool.length ? `<div class="sc-row2">${stMenu(`data-sc-add="${l.k}" aria-label="Add to ${esc(l.name.toLowerCase())}"`, pool.map((r) => [r.id, `${r.rank}. ${r.name} · ${r.pos} · ${r.school}`]))}<button class="st-btn small glass" data-act="sc-listadd" data-list="${l.k}">Add</button></div>` : "";
   };
-  const listPanel = (l) => `<div class="panel warm"><h2>${esc(l.name)} <small>${l.rows.length} of ${l.cap}</small></h2>${l.rows.length ? `<div class="items">${l.rows.map((r) => `<div class="item sc-li"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small>${r.declined ? ' <span class="st-pill gold">Declined your visit</span>' : ""}</span>${headDoes(`<button class="sc-mini" data-act="sc-list" data-id="${r.id}" data-list="${l.k}" data-on="0" title="Take him off">✕</button>`)}</div>`).join("")}</div>` : scEmpty(headDoes("Nobody yet. Pick a player from your board below.", "Nobody yet."))}${l.fills && l.rows.length < l.cap ? `<p class="sub">Your staff fills the ${numText(l.cap - l.rows.length)} open ${l.cap - l.rows.length === 1 ? "place" : "places"} ${esc(l.fills)}.</p>` : ""}${addRow(l)}</div>`;
+  const listPanel = (l) => `<div class="panel warm"><h2>${esc(l.name)} <small>${l.rows.length} of ${l.cap}</small></h2>${l.rows.length ? `<div class="items">${l.rows.map((r) => `<div class="item sc-li"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small>${r.came ? ' <span class="st-pill">Visited</span>' : r.declined ? ' <span class="st-pill gold">Declined your visit</span>' : ""}</span>${headDoes(`<button class="sc-mini" data-act="sc-list" data-id="${r.id}" data-list="${l.k}" data-on="0" title="Take him off">✕</button>`)}</div>`).join("")}</div>` : scEmpty(headDoes("Nobody yet. Pick a player from your board below.", "Nobody yet."))}${l.staff ? `<p class="sub">Your staff has brought in or booked ${numText(l.staff)} more of its own.</p>` : ""}${l.fills && l.rows.length + l.staff < l.cap ? `<p class="sub">Your staff fills the ${numText(l.cap - l.rows.length - l.staff)} open ${l.cap - l.rows.length - l.staff === 1 ? "place" : "places"} ${esc(l.fills)}.</p>` : ""}${addRow(l)}</div>`;
   return `<div class="film"><div class="pad">${scHead("The pre-draft season", "Visits, interviews, workouts and rechecks; who's staying in school; and the smoke every club blows before the draft.", scGoto([x.board.live ? ["warroom", "War room"] : null, ["draftboard", "Draft board"], ["scouting", "Department"], ["calendar", "Calendar"]]))}
     <div class="sc-cal">${x.calendar.map(([t, d]) => `<div class="st-glass"><span class="st-label">${esc(t)}</span><b>${esc(d)}</b></div>`).join("")}</div>
     <div class="grid2"><div class="sc-lists4">${x.lists.map(listPanel).join("")}</div>
@@ -891,11 +892,12 @@ document.addEventListener("click", async (ev) => {
       case "sc-pick": S.keep["sc-board"].sel = id; scTabTo("sc-boardtab", "The board"); render(); break;
       case "sc-move": if (await scDo("board_move", { id, to: Number(d.to) })) scRedraw(); break;
       case "sc-moveto": {
-        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. Everyone below moves down one." });
+        const v = await ask("Move him on your board", { value: d.rank, ok: "Move", note: "The rank he should have. He holds it until you move someone past him; new reports still move everyone else." });
         const to = Number(v);
         if (v && to >= 1 && (await scDo("board_move", { id, to }, `Moved to No. ${to}.`))) scRedraw();
         break;
       }
+      case "sc-moveback": if (await scDo("board_move", { id, back: true }, "Back where your staff has him.")) scRedraw(); break;
       case "sc-list": if (await scDo("board_list", { id, list: Number(d.list), on: d.on === "1" }, d.on === "1" ? `Added to ${SC_LISTS[Number(d.list)].toLowerCase()}.` : "Taken off the list.")) scRedraw(); break;
       case "sc-listadd": {
         const sel = document.querySelector(`[data-sc-add="${d.list}"]`);

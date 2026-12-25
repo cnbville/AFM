@@ -56,7 +56,7 @@ fn colleges_recruit_around_a_high_school_seat() {
     w.today = d;
     for &i in &kids {
         let j = w.people[i].cal.offers[0];
-        reach::ai_official_talk(&mut w, i, j, d);
+        reach::sit_downs(&mut w, &[(i, j, reach::SitDown::Official)], d);
         assert!(case::of(&w.people[i], j).is_some(), "the visit's sit-down is on his case");
     }
     // And the recruiting days around them: the calls, the visits, the

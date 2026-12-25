@@ -319,47 +319,137 @@ pub(crate) fn check_paid(
             return Err("A conditional pick must be in a later draft than this season.".into());
         }
     }
-    // Both caps after the deal (the seller keeps the bonus).
-    let year = w.year;
-    if money::capped(year) {
-        let june1 = pro::after_june1(w, w.today);
-        let share = trades::paid_share(w, w.today);
-        // The seller keeps the pay it has handed out; the buyer takes the
-        // rest (bug 123).
-        let left = |i: usize, k: &money::Contract| {
-            let down = paydown.filter(|x| x.0 == i).map_or(0.0, |x| x.1);
-            trades::left_to_pay(k, year, share) - super::finder::paydown_amount(w, i, down)
-        };
-        for (t, out, inn) in [(me, &p.give, &p.get), (o, &p.get, &p.give)] {
-            // Sandbox mode's cap switch lifts your side only: the other GM
-            // stays under his cap.
-            if t == me && super::cap_lifted(w, t) {
-                continue;
-            }
-            let mut delta = 0.0;
-            for id in &out.players {
-                let k = w.people[at[id]].pro.as_ref().unwrap().contract.as_ref().unwrap();
-                delta -= left(at[id], k) + k.year(year).map_or(0.0, |x| x.proration);
-                delta += trades::kept_bonus(k, year, june1).0;
-            }
-            for id in &inn.players {
-                let k = w.people[at[id]].pro.as_ref().unwrap().contract.as_ref().unwrap();
-                delta += left(at[id], k);
-            }
-            // The league's cap for both, as in the AI's own trades
-            // (`trades::cap_fits`): the reserve a staff holds back in the
-            // spring is for signings (minor bug 87).
-            let room = pro::cap_room(w, t, year);
-            if delta > room + 1.0 {
-                return Err(format!(
-                    "The {} would be {} over the cap after the deal.",
-                    w.nfl[t].name,
-                    super::dollars(delta - room)
-                ));
-            }
+    // Both caps after the deal, on the books the screen shows (`books`).
+    // The league's cap for both, as in the AI's own trades
+    // (`trades::cap_fits`): the reserve a staff holds back in the spring is
+    // for signings (minor bug 87). Sandbox mode's cap switch lifts your
+    // side only: the other GM stays under his cap.
+    for b in books(w, me, p, at, paydown) {
+        if b.capped && !b.lifted && b.room_after < -1.0 {
+            return Err(format!(
+                "The {} would be {} over the cap after the deal.",
+                w.nfl[b.team].name,
+                super::dollars(-b.room_after)
+            ));
         }
     }
     Ok(())
+}
+
+/// One club's cap in a trade, this league year and next (the trade
+/// screen's two cap panels, NFL-003). The one reader of what a proposal
+/// does to both clubs' books: `check_paid` holds each club to it, and the
+/// screen shows it. Each man's share comes from `trades::trade_cost`: the
+/// club that sends him keeps what it has paid him this year and his
+/// bonus's proration (part of it on next year's cap from 1 June); the club
+/// that takes him carries the pay still to come, and next year's pay.
+/// While only the 51 biggest hits count, the room after is read on that
+/// rule (`pro::payroll_after`), so it isn't always the room less the change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize)]
+pub struct Books {
+    pub team: usize,
+    /// A league year with a cap (not 1993's or 2010's).
+    pub capped: bool,
+    /// Sandbox mode's cap switch is on for this club (yours only).
+    pub lifted: bool,
+    /// The cap with this club's carryover.
+    pub limit: f64,
+    pub carryover: f64,
+    /// What counts on its cap today, and the room left.
+    pub committed: f64,
+    pub room: f64,
+    /// Of the men it sends: pay it has handed out that stays on its cap,
+    /// and bonus proration that lands on this year's cap.
+    pub kept_paid: f64,
+    pub kept_bonus: f64,
+    /// Of the men it takes: the pay still to come this year.
+    pub taken_on: f64,
+    /// What counts after the deal, the change and the room left.
+    pub committed_after: f64,
+    pub change: f64,
+    pub room_after: f64,
+    /// Next league year: its cap as the league projects it, what counts
+    /// today, the change (next year's pay of the men it takes, less the
+    /// men it sends, with any bonus that lands there) and the room after.
+    pub next_limit: f64,
+    pub next_committed: f64,
+    pub next_kept_bonus: f64,
+    pub next_change: f64,
+    pub next_room_after: f64,
+}
+
+/// Both clubs' books after a proposal: yours first, then the other
+/// club's. `paydown` is the trade finder's share of one man's base you pay.
+pub fn books(
+    w: &World,
+    me: usize,
+    p: &Proposal,
+    at: &std::collections::HashMap<u32, usize>,
+    paydown: Option<(usize, f64)>,
+) -> [Books; 2] {
+    let (year, d) = (w.year, w.today);
+    let o = p.other;
+    let men = |s: &Side| -> Vec<(usize, trades::TradeCost, f64)> {
+        s.players
+            .iter()
+            .filter_map(|id| at.get(id).copied())
+            .filter_map(|i| {
+                let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
+                let down = paydown.filter(|x| x.0 == i).map_or(0.0, |x| super::finder::paydown_amount(w, i, x.1));
+                Some((i, trades::trade_cost(w, k, d), down))
+            })
+            .collect()
+    };
+    let (mine, theirs) = (men(&p.give), men(&p.get));
+    let one = |t: usize, out: &[(usize, trades::TradeCost, f64)], inn: &[(usize, trades::TradeCost, f64)]| {
+        let gone: Vec<usize> = out.iter().map(|x| x.0).collect();
+        let kept_paid: f64 = out.iter().map(|x| x.1.seller_now - x.1.seller_bonus + x.2).sum();
+        let kept_bonus: f64 = out.iter().map(|x| x.1.seller_bonus).sum();
+        let next_kept_bonus: f64 = out.iter().map(|x| x.1.seller_next).sum();
+        let hits: Vec<f64> = inn.iter().map(|x| x.1.buyer - x.2).collect();
+        let next_hits: Vec<f64> = inn.iter().map(|x| x.1.buyer_next).collect();
+        let committed = pro::payroll(w, t, year);
+        let room = pro::cap_room(w, t, year);
+        let limit = committed + room;
+        let committed_after = pro::payroll_after(w, t, year, &gone, &hits) + kept_paid + kept_bonus;
+        let next_committed = pro::payroll(w, t, year + 1);
+        let next_room = pro::cap_room(w, t, year + 1);
+        let next_after = pro::payroll_after(w, t, year + 1, &gone, &next_hits) + next_kept_bonus;
+        Books {
+            team: t,
+            capped: money::capped(year),
+            lifted: super::cap_lifted(w, t),
+            limit,
+            carryover: w.clubs[t].carryover,
+            committed,
+            room,
+            kept_paid,
+            kept_bonus,
+            taken_on: hits.iter().sum(),
+            committed_after,
+            change: committed_after - committed,
+            room_after: limit - committed_after,
+            next_limit: next_committed + next_room,
+            next_committed,
+            next_kept_bonus,
+            next_change: next_after - next_committed,
+            next_room_after: next_committed + next_room - next_after,
+        }
+    };
+    [one(me, &mine, &theirs), one(o, &theirs, &mine)]
+}
+
+/// The trade screen's read of a proposal as it's built: both clubs' books
+/// and, if the rules stop it today, why (the window, a hurt man, a clause,
+/// a cap). Nothing is asked of the other GM.
+pub fn read(w: &World, p: &Proposal) -> Result<([Books; 2], Option<String>), String> {
+    let me = super::club(w).ok_or("You don't run an NFL club.")?;
+    if p.other == me || p.other >= w.nfl.len() {
+        return Err("Pick another club.".into());
+    }
+    let at = super::indices(w, &ids(p));
+    let stop = check(w, me, p, &at).err();
+    Ok((books(w, me, p, &at, None), stop))
 }
 
 /// A player with a no-trade clause at club `from` who won't waive it to go
@@ -407,9 +497,17 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         let chance = met_chance(w, me, i, cond);
         gets += chance * (pick_points(w, o, &up) - pick_points(w, o, &pk));
     }
-    // It also wants back the signing bonus it has just paid a man you ask for.
-    let paid: f64 = p.get.players.iter().filter_map(|id| at.get(id)).map(|&i| bargain::sunk_bonus(w, i)).sum();
-    let gives = side_points(w, o, &p.get, &at) + paid;
+    // A man you ask for costs what the other clubs would pay for him when
+    // that is more than his own club makes of him, and the signing bonus it
+    // has just paid him.
+    let asked: Vec<usize> = p.get.players.iter().filter_map(|id| at.get(id)).copied().collect();
+    let men: Vec<(usize, f64, f64)> = asked
+        .iter()
+        .map(|&i| (i, trades::parting(w, o, me, i), player_points(w, o, i) + bargain::sunk_bonus(w, i)))
+        .collect();
+    let picks: f64 = p.get.picks.iter().map(|x| pick_points(w, o, x)).sum();
+    let gives = picks + men.iter().map(|m| m.1).sum::<f64>();
+    let own = picks + men.iter().map(|m| m.2).sum::<f64>();
     let need = margin(w, o, me);
     let yours = (side_points(w, me, &p.give, &at), side_points(w, me, &p.get, &at));
     // No-trade clauses: a player can waive his for a better club.
@@ -456,12 +554,20 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         }
     }
     let far = gives > 0.0 && gets < gives * 0.5;
+    // Your offer beats his own price, not the other clubs': he says so.
+    let others = men.iter().max_by(|a, b| (a.1 - a.2).total_cmp(&(b.1 - b.2))).filter(|_| gets - own >= need).map_or(
+        String::new(),
+        |m| {
+            let name = &w.people[m.0].name;
+            format!("Other clubs would give us more for {name}. ")
+        },
+    );
     Ok(match best {
         Some((extra, _)) if !far => {
             let words: Vec<String> = extra.iter().map(|x| pick_words(w, x)).collect();
             Answer {
                 accept: false,
-                text: format!("{gm_name}, the {team} GM: \"Add {} and we have a deal.\"", words.join(" and ")),
+                text: format!("{gm_name}, the {team} GM: \"{others}Add {} and we have a deal.\"", words.join(" and ")),
                 counter: Some(extra),
                 points: yours,
                 far: false,
@@ -470,7 +576,7 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         _ => Answer {
             accept: false,
             text: format!(
-                "{gm_name}, the {team} GM: \"{}\"",
+                "{gm_name}, the {team} GM: \"{others}{}\"",
                 if far {
                     "That isn't close. We'd be giving you a lot more than we get."
                 } else {
