@@ -118,7 +118,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`,
 - Is it in the news? When a school becomes a powerhouse or slips out, on June 15, a small high school news line with the counts (`climb`).
 - A stadium your town paid for (`legacy/hs.rs`) adds 0.03 to its prestige and its name.
 - Where is its form? `Chain::form`, in standard deviations.
-- An old save gets each school's start from its prestige on load (`chain_after_load`, from `World::after_load` in `world/seat.rs`).
+- An old save gets each school's start from its prestige on load (`chain_after_load`, from `save::read_world`, so every tool that plays a world on fills it too).
 - Can a recruit have a famous father? Yes, from lane G8: a son or nephew of a world player with a Pro Bowl or more, or a Heisman, carries his name (`world/following.rs`, `names`, `man_fame`).
 - How often? Per famous man, 45% have one son who plays and 13% two, each 14 when the man is 36 to 50; 30% have a nephew, 14 when the man is 30 to 55 (`kin`).
 - Does it change how many boys have an NFL father? No. A son is one of the class's boys whose father already played in the NFL (1 in 200); now the father has a name (`names`; `world/background.rs`, `generate_family`).

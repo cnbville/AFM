@@ -1,3 +1,4 @@
 world-2025-seed661-29y-jan2025-d3f30cb
 round 3: 21 seasons, games on the stand-in
 round 4: 22 seasons, quick games, two seasons a step, on main's quick career days
+round 5: names on again, the build's names filled by every read of a file
