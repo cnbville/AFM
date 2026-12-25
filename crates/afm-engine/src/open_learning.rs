@@ -53,7 +53,7 @@ pub(crate) fn taught_at(pos: Position, a: Attr) -> bool {
 
 /// One focus's year with every session attended, for a college man of 20
 /// with typical coaches and hours of his own.
-pub const FOCUS_YEAR: f64 = 5.25;
+pub const FOCUS_YEAR: f64 = 4.6;
 /// What practice, meetings and film teach the same man in a year, in every
 /// skill his job uses. The snaps he starts add about a quarter to it.
 pub const EVERYDAY_YEAR: f64 = 4.75;
@@ -82,10 +82,9 @@ const COACHES: f64 = 0.2;
 
 /// How fast a college man learns from 19 to 30 on, against one of 20. Read
 /// where `SPOT_YEAR` was and on a world played twelve seasons on under both
-/// rules: through college a year at every age adds what it does in a standard
-/// career. From 22 on it adds a little less, since the draft here finds more
-/// of the men who are ready: a league whose players all grew up this way is
-/// as good as a standard one. Proposed, not confirmed.
+/// rules. A year adds a little less than in a standard career, most of it
+/// from 22 on: colleges sign and clubs draft men who are further along,
+/// since nobody pays for a hidden ceiling here. Proposed, not confirmed.
 const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0.51, 0.47, 0.44];
 
 /// How fast he learns at his age and level, the same for everybody: full
@@ -95,16 +94,16 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0
 /// staff (`teaching`) and each man's own hours against its usual man's
 /// (`training::hours::usual`), and the pros have few practices in pads but
 /// nothing else to do. Read on a full-size world played twelve seasons on
-/// under both rules, the first three of them on three worlds: a year adds
-/// what it does in a standard career, and the level stays where a standard
-/// league's is once everyone in it grew up this way.
+/// under both rules, the first three of them on three worlds: every level
+/// stays where a standard career's does, once everyone in it grew up this
+/// way too.
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
-        Level::HS => 0.785,
-        Level::FBS => 1.11,
-        Level::FCS => 1.06,
-        Level::SmallCollege => 0.98,
-        Level::NFL => 0.98,
+        Level::HS => 0.795,
+        Level::FBS => 1.12,
+        Level::FCS => 1.07,
+        Level::SmallCollege => 1.03,
+        Level::NFL => 1.02,
     };
     let at = (age.clamp(19, 30) - 19) as usize;
     PACE[at] * level
@@ -674,7 +673,9 @@ mod tests {
 
     #[test]
     fn everybody_learns_slower_with_age_and_shorter_practices() {
-        assert_eq!([14, 19, 30, 38].map(|age| pace(age, Level::SmallCollege)), [1.06, 1.06, 0.44, 0.44]);
+        let share = |age| pace(age, Level::SmallCollege) / pace(19, Level::SmallCollege);
+        let at = |age, share_of_19: f64| (share(age) - share_of_19).abs() < 1e-9;
+        assert!(at(14, 1.0) && at(30, 0.44 / 1.06) && at(38, 0.44 / 1.06));
         for age in 19..30 {
             assert!(pace(age + 1, Level::FBS) < pace(age, Level::FBS));
         }

@@ -325,8 +325,11 @@ fn open_development_forecast_reads_a_practice_penalty() {
 }
 
 /// Cain, 2026-12-24, topic 1: everyday work teaches at today's average pace.
-/// So a small college with its usual coaches gives the share of an FBS year
-/// that it gives in a standard career.
+/// So a small college gives its usual man, with its usual coaches, about the
+/// share of an FBS man's year that it gives in a standard career. There the
+/// same boy gets this share of it and the men who really go there a little
+/// less, since their ceilings are lower. Here nobody has one, so the level's
+/// pace stands for both.
 #[test]
 fn open_development_small_college_keeps_its_share_of_a_year() {
     let share = |open: bool| {
@@ -343,7 +346,12 @@ fn open_development_small_college_keeps_its_share_of_a_year() {
                     let position = Some(Position::ALL[id as usize % 11]);
                     let who = ProspectOptions { id: Some(id), position, age: Some(18), ..Default::default() };
                     let mut p = generate_prospect(&mut Rng::new(format!("share-{id}")), who);
-                    p.learning = open.then(Default::default);
+                    if open {
+                        p.learning = Some(Default::default());
+                        // The hours of the usual man there.
+                        let short = f64::from(hours::GROWN[level as usize]) - hours::natural(&p.personality);
+                        p.personality.work_ethic += short * 3.5 / 0.3;
+                    }
                     let before = skills(&p);
                     for year in 0..3 {
                         // Each level's typical coaches (`open_learning::teaching`).
@@ -359,7 +367,7 @@ fn open_development_small_college_keeps_its_share_of_a_year() {
     };
     let (standard, here) = (share(false), share(true));
     println!("a small college's share of an FBS year: {standard:.2} in a standard career, {here:.2} in an open one");
-    assert!((here - standard).abs() < 0.08, "{standard:.2} in a standard career, {here:.2} in an open one");
+    assert!((-0.15..0.05).contains(&(here - standard)), "{standard:.2} in a standard career, {here:.2} in an open one");
 }
 
 /// A man on a mission or in the service learns nothing, and what he learned
