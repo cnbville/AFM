@@ -133,6 +133,8 @@ pub struct Game {
     /// A press of Next for you the screen is watching
     /// (`lane_core::for_you`).
     pub gear: Option<lane_core::for_you::Going>,
+    /// A holiday the screen is watching, between two slices.
+    pub away: Option<lane_core::holiday::Away>,
 }
 
 pub type Reply = Result<Value, String>;
@@ -174,6 +176,7 @@ impl Game {
             undo_token: 0,
             forecast: Default::default(),
             gear: None,
+            away: None,
         }
     }
 
@@ -255,8 +258,12 @@ impl Game {
         if cmd != "continue" && (autosave::plays_days(cmd) || TABLE_FRESH.contains(&cmd)) {
             self.gear = None;
         }
+        // The same for a holiday under way.
+        if cmd != "holiday" && (autosave::plays_days(cmd) || TABLE_FRESH.contains(&cmd)) {
+            self.away = None;
+        }
         let mut r = self.run(cmd, args);
-        // A slice of a watched Next for you: the days play on at once, so
+        // A slice of a watched Next for you or holiday: the days play on, so
         // what follows a stop you stand at waits for that stop.
         if r.as_ref().is_ok_and(|v| v["going"] == json!(true)) {
             return r;
@@ -314,6 +321,24 @@ impl Game {
         let mut r = views::stopped(w, from, &filed);
         lane_core::for_you::card(w, &mut r, &stood, true, from);
         Ok(r)
+    }
+
+    /// A slice of a watched holiday: where it is while it plays on, and once
+    /// you are back (or end it, `stop`) the return's own answer.
+    fn play_away(&mut self, mut a: lane_core::holiday::Away, stop: bool) -> Reply {
+        let w = self.wm()?;
+        let back = if stop { Some(a.stop(w)) } else { a.play(w, Some(lane_core::for_you::SLICE)) };
+        // The week's freed rosters and lists go back, as after a Continue.
+        memory::hand_back();
+        let w = self.wm()?;
+        match back {
+            Some(b) => Ok(a.back(w, b)),
+            None => {
+                let at = a.at(w);
+                self.away = Some(a);
+                Ok(at)
+            }
+        }
     }
 
     fn run(&mut self, cmd: &str, args: &Value) -> Reply {
@@ -581,76 +606,27 @@ impl Game {
                 }
                 Ok(r)
             }
+            // A holiday the screen is watching plays on ("on") or ends where
+            // it stands ("stop"); "start" begins one. Without `run` it plays
+            // in one call, as the tools and tests ask.
             "holiday" => {
-                let days = num("days").unwrap_or(7) as i32;
+                let run = args.get("run").and_then(Value::as_str);
+                let away = self.away.take();
                 let w = self.wm()?;
-                let (from, filed) = (w.now(), views::desk_ids(w));
-                let today = w.today;
-                let end = today.add(days);
-                // A meeting you picked to stop for brings you back the
-                // morning it is held (the holiday preview's stops); so does
-                // a huge date you switched on, yours or not (T3).
-                let stops: Vec<u32> = args
-                    .get("stops")
-                    .and_then(Value::as_array)
-                    .map(|a| a.iter().filter_map(Value::as_u64).map(|x| x as u32).collect())
-                    .unwrap_or_default();
-                let dates = |key: &str| -> Vec<afm_engine::calendar::Date> {
-                    args.get(key)
-                        .and_then(Value::as_array)
-                        .map(|a| {
-                            a.iter().filter_map(Value::as_i64).map(|x| afm_engine::calendar::Date(x as i32)).collect()
-                        })
-                        .unwrap_or_default()
-                };
-                let (stop_dates, pass_dates) = (dates("stop_dates"), dates("pass_dates"));
-                let mut cut: Option<(afm_engine::calendar::Date, String)> = None;
-                let mut consider = |d: afm_engine::calendar::Date, what: String| {
-                    if d > today && d <= end && cut.as_ref().is_none_or(|c| d < c.0) {
-                        cut = Some((d, what));
-                    }
-                };
-                for s in w.folk.scenes.iter().filter(|s| !s.done && stops.contains(&s.id)) {
-                    consider(s.date, format!("the meeting you picked, {}", afm_engine::world::folk::plain(&s.title)));
+                if matches!(run, Some("on" | "stop")) {
+                    return match away.filter(|a| a.holds(w)) {
+                        Some(a) => self.play_away(a, run == Some("stop")),
+                        // Something else moved the clock: nothing to play on.
+                        None => Ok(json!({ "ended": true, "status": views::status(w) })),
+                    };
                 }
-                if !stop_dates.is_empty() {
-                    for b in
-                        afm_engine::world::big_days::ahead(w, end).into_iter().filter(|b| stop_dates.contains(&b.date))
-                    {
-                        consider(b.date, format!("a day you picked: {}", b.text));
-                    }
+                let mut a = lane_core::holiday::Away::new(w, args);
+                if run == Some("start") {
+                    return self.play_away(a, false);
                 }
-                let until = cut.as_ref().map_or(end, |c| c.0);
-                let books = lane_core::holiday::Before::take(w);
-                // The inbox is filed at each new day on the way: an entrant
-                // who decides inside the stretch is gone from the world by
-                // its end, and his day's message is written from the day.
-                let back = w.holiday_plan(until, &pass_dates, &mut |w| lane_core::mail::after_days(w));
-                lane_core::after_days(w);
-                // The recap names what your staff took in your place, what
-                // ended without you and the big days that were not yours.
-                let rows = books.rows(w);
-                let now = w.now();
-                if let Some(c) = w.career.as_mut() {
-                    c.desk.add_also(books.from(), now, rows);
-                }
-                // The week's freed rosters and lists go back, as after a Continue.
+                let back = a.play(w, None).expect("a holiday without a slice plays to its end");
                 memory::hand_back();
-                let mut r = views::stopped(w, from, &filed);
-                // What brought you back comes first, and every return names
-                // one: a decision of yours coming due, a huge moment of
-                // yours, the war room, the day you picked to stop for, or
-                // the length you asked for.
-                let mut why = back.why;
-                if why.is_empty() {
-                    why.push(lane_core::holiday::reason(days, cut.as_ref(), w.today));
-                }
-                if let Some(list) = r["why"].as_array_mut() {
-                    for (k, text) in why.into_iter().enumerate() {
-                        list.insert(k, json!({ "text": text, "loud": "Huge", "decision": false, "back": true }));
-                    }
-                }
-                Ok(r)
+                Ok(a.back(w, back))
             }
             "home" => Ok(views::home(self.w()?)),
             "inbox" => Ok(views::inbox(self.w()?, num("days").unwrap_or(60) as i32)),

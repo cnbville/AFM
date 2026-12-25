@@ -1755,30 +1755,79 @@ document.addEventListener("keydown", (ev) => {
 });
 
 // ---------- holiday mode on screen ----------
+// A holiday under way (`S.away`): the room shows the day it has reached, and
+// its button (or Escape) ends it at the stop it is on. The game plays a slice
+// at a time and answers `going` until you are back, as Next for you does.
+function awayStopHtml(stop) {
+  return `<button type="button" class="st-btn glass hol-stop ${stop ? "busy" : ""}" data-act="awaystop" title="Come back at the stop it has reached (Escape)">${icon("stop")}<span>${stop ? "Coming back…" : "Come back now"}</span></button>`;
+}
+function awayPaint(room, r) {
+  room.querySelector(".hol-day").textContent = r.day ? `Day ${r.day} of ${r.days}` : "On your way out";
+  room.querySelector(".hol-clock").textContent = r.clock;
+  room.querySelector(".st-bar i").style.width = `${Math.min(100, (100 * r.day) / Math.max(1, r.days))}%`;
+}
+function awayStop() {
+  if (!S.away || S.away.stop) return;
+  S.away.stop = true;
+  const b = document.querySelector(".holiday-room .hol-stop");
+  if (b) b.outerHTML = awayStopHtml(true);
+}
+async function awayRun(args, room) {
+  S.away = { stop: false };
+  try {
+    let r = await api("holiday", { ...args, run: "start" });
+    while (r.going) {
+      awayPaint(room, r);
+      r = await api("holiday", { run: S.away.stop ? "stop" : "on" });
+    }
+    return r;
+  } finally { S.away = null; }
+}
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Escape" || ev.defaultPrevented || !S.away) return;
+  ev.preventDefault();
+  awayStop();
+});
+
 async function holiday() {
+  if (S.busy) return;
   const picked = new Set();
-  // Each huge date inside the holiday: yours start switched on, the rest
-  // off (sanity check T3). Kept across the lengths, by date.
+  // Each huge date inside the holiday: yours, and the rounds your team may
+  // reach, start switched on, the rest off (sanity check T3). Kept across the
+  // lengths, by date.
   const big = new Map();
-  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a huge moment of yours (your own team's playoff and title games and biggest games, and at your level the days that belong to you, like the NFL's draft, cutdown day and trade deadline) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back the morning it is due. Other teams' and leagues' big days don't bring you back; they wait in the recap. Every huge date inside the holiday is listed below with a switch: turn one on to be back that morning, or off to let it pass. What is due the day you leave is on the row under Continue.</p>
+  const { f: box } = dialog(`<b>Go on holiday</b><p class="sub">Your staff runs the team while you're away and makes every call for you, meetings and choices included. The game comes back early for a day that is yours (your team's playoff, bowl and title games and its biggest games, and at your level the days that belong to you, like the NFL's draft, cutdown day and trade deadline) and for a decision of yours that comes due on the way, such as a letter's answer-by day or the NIL payday with players who have no deal: you are back that morning. News nobody can see coming, such as a firing or an arrest, brings you back when it happens. Other teams' and leagues' big days don't; they wait in the recap. Every huge date inside the holiday that is known today is listed below with a switch: turn one on to be back that morning, or off to let it pass. What is due the day you leave is on the row under Continue.</p>
     ${stSwitch('class="hol-span" aria-label="How long"', [[7, "A week"], [14, "Two weeks"], [30, "A month"], [90, "Three months"]], 7, (d) => `data-days="${d}"`)}
     <div class="ho-prev"></div>`, "Go on holiday", async (b) => {
+    if (S.busy) return;
     const pressed = b.querySelector('.hol-span [aria-pressed="true"]');
     const days = Number(pressed ? pressed.dataset.days : 7);
     const stops = [...picked];
-    const stop_dates = [...big.entries()].filter(([, v]) => v.on).map(([d]) => Number(d));
-    const pass_dates = [...big.entries()].filter(([, v]) => v.mine && !v.on).map(([d]) => Number(d));
+    // A round your team may reach is no day to stop at by itself: the game
+    // comes back on it only if your team plays. Switched off, its days pass,
+    // except the ones another switch keeps.
+    const all = [...big.entries()].map(([d, v]) => ({ d: Number(d), ...v }));
+    const span = (v) => Array.from({ length: v.last - v.d + 1 }, (_, k) => v.d + k);
+    const stop_dates = all.filter((v) => v.on && !v.maybe).map((v) => v.d);
+    const kept = new Set(all.filter((v) => v.on).flatMap(span));
+    const pass_dates = all.filter((v) => (v.mine || v.maybe) && !v.on).flatMap(span).filter((d) => !kept.has(d));
     const room = document.createElement("div");
     room.className = "holiday-room";
-    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1">Your staff has the keys</div><p class="sub">Back in ${days} days, or sooner for a huge moment of yours${stops.length || stop_dates.length ? " or a day you picked" : ""}.</p><div class="st-bar"><i></i></div></div>`;
+    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">On holiday</div><div class="h1 hol-day" aria-live="polite">Your staff has the keys</div><div class="hol-clock"></div><div class="st-bar"><i style="width:0"></i></div><p class="sub">Away for ${days} days, or until a day of yours${stops.length || stop_dates.length ? " or a day you picked" : ""}.</p>${awayStopHtml(false)}</div>`;
     document.body.appendChild(room);
+    // The days play: Space, a second holiday and the autosave wait.
+    S.busy = true;
+    let r = null;
     try {
-      const r = await api("holiday", { days, stops, stop_dates, pass_dates });
+      r = await awayRun({ days, stops, stop_dates, pass_dates }, room);
+    } catch (e) { toast(e.message); }
+    S.busy = false;
+    if (r) {
       S.status = r.status;
-      toast(`Back from holiday: ${r.days} day${r.days === 1 ? "" : "s"}, now ${r.today}.${r.why && r.why.length ? " " + r.why.map((w) => w.text).slice(0, 2).join(" · ") : ""}`);
+      if (!r.ended) toast(`Back from holiday: ${r.days} day${r.days === 1 ? "" : "s"}, now ${r.today}.${r.why && r.why.length ? " " + r.why.map((w) => w.text).slice(0, 2).join(" · ") : ""}`);
       go("home", {}, { root: true });
       showReveals(r.status && r.status.reveals);
-    } catch (e) { toast(e.message); }
+    }
     room.remove();
   });
   if (!box) return;
@@ -1795,11 +1844,11 @@ async function holiday() {
       // A pick whose meeting no longer falls inside is dropped.
       const ids = new Set(p.rows.map((r) => r.id));
       [...picked].forEach((id) => { if (!ids.has(id)) picked.delete(id); });
-      // A huge date's switch starts on when it is yours; a date no longer
+      // A huge date's switch starts on when it is yours or may be; one no longer
       // inside the holiday is dropped.
       const dates = new Set((p.big || []).map((b) => b.date));
       [...big.keys()].forEach((d) => { if (!dates.has(d)) big.delete(d); });
-      (p.big || []).forEach((b) => { if (!big.has(b.date)) big.set(b.date, { mine: b.mine, on: b.mine }); });
+      (p.big || []).forEach((b) => { if (!big.has(b.date)) big.set(b.date, { mine: b.mine, maybe: b.maybe, last: b.last, on: b.mine || b.maybe }); });
       prev.innerHTML = typeof hoHolidayHtml === "function" ? hoHolidayHtml(p, picked, big) : "";
     } catch (e) { if (mine === seq) prev.innerHTML = ""; }
   };
@@ -1848,6 +1897,7 @@ async function coreAct(act, el, ev) {
       return true;
     }
     case "holiday": holiday(); return true;
+    case "awaystop": awayStop(); return true;
     case "notes": await openNotes(); return true;
     case "notesclose": document.querySelector(".notes-sheet")?.remove(); return true;
     case "noteadd": noteBox(null, S.title || "Page"); return true;
@@ -3400,7 +3450,7 @@ const CORE_MORE = {
     if (!until) return toast("Pick a day to jump to.");
     const room = document.createElement("div");
     room.className = "holiday-room";
-    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">Sandbox mode</div><div class="h1">Jumping to ${esc(until)}</div><p class="sub">Every day plays; your staff makes the calls.</p><div class="st-bar"><i></i></div></div>`;
+    room.innerHTML = `<div class="hol-sun"></div><div class="hol-copy"><div class="st-label">Sandbox mode</div><div class="h1">Jumping to ${esc(until)}</div><p class="sub">Every day plays; your staff makes the calls.</p><div class="st-bar scan"><i></i></div></div>`;
     document.body.appendChild(room);
     try {
       const r = await api("sandbox_jump", { until });

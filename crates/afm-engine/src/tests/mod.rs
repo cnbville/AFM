@@ -128,6 +128,7 @@ mod head_record;
 mod height_frame;
 mod hiring;
 mod his_word;
+mod holiday;
 mod hot_seat;
 mod house_designation;
 mod hs_assistants;
