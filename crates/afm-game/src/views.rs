@@ -1191,6 +1191,15 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
                 "go": { "screen": "training", "args": { "tab": "This week" }, "label": "Report" } }),
         ));
     }
+    // The morning's news of your ground: who warmed or cooled overnight and
+    // whose call you missed, with the map's "Your day" behind it.
+    if let Some(text) = first_stop.then(|| crate::lane_groundweek::morning_line(w)).flatten() {
+        rows.push((
+            now,
+            json!({ "t": w.clock_of(now), "k": "Ground", "x": text, "mine": true, "dl": false,
+                "go": { "screen": "ground", "args": { "side": "day" }, "label": "See why" } }),
+        ));
+    }
     rows.sort_by_key(|x| x.0);
     let total = rows.len();
     // Your own and the deadlines first when the list runs long.
