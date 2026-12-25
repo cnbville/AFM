@@ -348,32 +348,44 @@ fn refused(w: &mut World, l: &mut LiveDraft, i: usize, pk: u32) {
     l.run.swaps.push((buyer, l.team, pk, format!("pick {} for {name}'s rights", s + 1), None));
 }
 
-/// Your staff's pick: the first man left in the order you set on your board
-/// (your word), and past it the man your front office values most at this
-/// pick, as every other club's draft room reads him: its board, his
-/// position's worth and your needs at this pick (`recruiting::draft_value`),
-/// so it drafts a backup quarterback over a starter's job only as a club
-/// would, never by grade alone.
+/// Your staff's pick: the man at the top of what's left on your board when
+/// you moved him up there yourself (your word), otherwise the man your front
+/// office values most at this pick, as every other club's draft room reads
+/// him: its board, with a man you moved graded at the place you gave him, his position's worth
+/// and your needs at this pick (`recruiting::draft_value`), so it drafts a
+/// backup quarterback over a starter's job only as a club would, never by
+/// grade alone.
 pub fn staff_choice(w: &World, l: &LiveDraft) -> Option<u32> {
     let pick = l.run.next;
     let board = &w.scouting.board;
+    let grades = grades(w, l);
+    // How far your places are over (or under) your staff's grades.
+    let over = super::board::over(w, &grades);
     let value = |i: usize| {
         let id = w.people[i].player.id;
         if board.is_dnd(id) {
             return None;
         }
-        recruiting::draft_value(w, &l.run, l.team, i, pick).map(|v| (id, v.0))
+        recruiting::draft_value(w, &l.run, l.team, i, pick).map(|v| {
+            let over = over.get(&id).copied().unwrap_or(0.0);
+            (id, v.0 + over, over)
+        })
     };
-    for &id in &board.order {
-        if let Some(&(i, _)) = l.run.pool.iter().find(|x| w.people[x.0].player.id == id)
-            && value(i).is_some()
+    let left: std::collections::HashMap<u32, usize> =
+        l.run.pool.iter().map(|&(i, _)| (w.people[i].player.id, i)).collect();
+    if !board.moved.is_empty() {
+        let top = super::board::ordered(w, &grades).into_iter().find_map(|id| value(left[&id]));
+        if let Some((id, _, over)) = top
+            && over > 0.0
         {
             return Some(id);
         }
     }
     recruiting::candidates(&l.run, l.team)
         .into_iter()
-        .filter_map(|k| value(l.run.pool[k].0))
+        .map(|k| l.run.pool[k].0)
+        .chain(board.moved.iter().filter_map(|x| left.get(&x.0).copied()))
+        .filter_map(value)
         .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
         .or_else(|| l.run.pool.iter().find_map(|&(i, _)| value(i)))
         .map(|x| x.0)
@@ -390,6 +402,12 @@ pub fn grades(w: &World, l: &LiveDraft) -> std::collections::HashMap<u32, f64> {
             (w.people[i].player.id, g)
         })
         .collect()
+}
+
+/// Your club's grade of every player taken so far.
+pub fn taken_grades(w: &World, l: &LiveDraft) -> Vec<(u32, f64)> {
+    let Some(b) = l.run.boards.get(l.team) else { return Vec::new() };
+    l.run.picked.iter().filter_map(|x| b.grade.get(&x.0).map(|&g| (w.people[x.0].player.id, g))).collect()
 }
 
 /// The clock ran out: the next club may pick first, and you stay on the

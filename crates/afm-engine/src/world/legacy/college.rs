@@ -32,8 +32,13 @@ pub struct College {
     pub strings: Vec<StringAsk>,
     /// This year's collective split: stars, transfers, the class (shares).
     pub split: [f32; 3],
-    /// The collective's money each year.
+    /// The program's NIL money each year as a save from before `donors`
+    /// kept it: from 2025 with the school's revenue share in it. Only read
+    /// for the years before.
     pub raised: Vec<(i32, f64)>,
+    /// What the donors gave the collective each year, the school's revenue
+    /// share apart (`ncaa::donor_pot`).
+    pub donors: Vec<(i32, f64)>,
     pub booked: Vec<Booking>,
     /// The years your AD said "not this year" to a building.
     pub refused: Vec<i32>,
@@ -534,9 +539,9 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     if d == Date::ymd(year, 4, 15) {
         string_letter(w, p);
-        let budget = w.programs[p].collective.budget;
-        w.legacy.college.raised.retain(|x| x.0 != year);
-        w.legacy.college.raised.push((year, budget));
+        let gave = crate::world::ncaa::donor_pot(&w.programs[p], d);
+        w.legacy.college.donors.retain(|x| x.0 != year);
+        w.legacy.college.donors.push((year, gave));
     }
     // A building you asked for and were refused.
     if d == Date::ymd(year, 12, 31)

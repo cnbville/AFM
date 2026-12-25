@@ -1866,6 +1866,7 @@ async function coreAct(act, el, ev) {
     case "mshow": keep("mail", {}).show = d.v; refresh(el); return true;
     case "mchip": keep("mail", {}).key = d.v; refresh(el); return true;
     case "msaved": { const m = keep("mail", {}); m.saved = !m.saved; refresh(el); return true; }
+    case "mpast": { Object.assign(keep("mail", {}), { past: !keep("mail", {}).past, show: "all", key: "" }); refresh(el); return true; }
     case "mallread": mailCounts(await api("mail_set", { all: true, read: true })); refresh(el); return true;
     case "mrow": await showLetter(d.id, [...document.querySelectorAll(".mrow[data-id]")].map((r) => r.dataset.id)); return true;
     case "mstar": {
@@ -2306,10 +2307,15 @@ function ibRow(m) {
     <span class="iside"><span class="itime">${esc(m.time)}</span>${count}${need}${clears}<button class="mstar ${m.saved ? "on" : ""}" data-act="mstar" data-id="${m.id}" title="${m.saved ? "Saved" : "Save"}">${icon("star")}</button></span></div>`;
 }
 screens.inbox = async (a) => {
-  const M = keep("mail", { show: "all", key: "", q: "", saved: false });
+  const M = keep("mail", { show: "all", key: "", q: "", saved: false, past: false });
   if (a.key) { M.key = a.key; delete a.key; }
-  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; delete a.show; }
-  const x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
+  if (a.show) { M.show = a.show; M.key = ""; M.q = ""; M.saved = false; M.past = false; delete a.show; }
+  let x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved, past: M.past });
+  // The last letter from a job you left has cleared: back to the inbox.
+  if (M.past && !x.past) {
+    M.past = false;
+    x = await api("mail", { show: M.show, key: M.key, q: M.q, saved: M.saved });
+  }
   mailCounts(x);
   title("Inbox");
   let day = null;
@@ -2323,12 +2329,12 @@ screens.inbox = async (a) => {
   }).join("");
   const seg = stSwitch('aria-label="Show"', [["all", "All", x.total], ["need", "Needs you", x.need], ["unread", "Unread", x.unread], ["read", "Read", x.total - x.unread]].map(([v, t, n]) => [v, t, { badge: n }]), M.show, { act: "mshow" });
   const chips = [["", "All", x.total], ...x.keywords.filter((k) => k.count > 0 || k.name === M.key).map((k) => [k.name, k.name, k.count])].map(([v, t, n]) => `<button class="chip" data-act="mchip" data-v="${esc(v)}" aria-pressed="${M.key === v}">${esc(t)}<small>${n}</small></button>`).join("");
-  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.q && `the search "${esc(M.q)}"`];
-  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false })))
+  const on = [{ need: "Needs you", unread: "Unread", read: "Read" }[M.show], M.key && esc(M.key), M.saved && "Saved mails", M.past && "From past jobs", M.q && `the search "${esc(M.q)}"`];
+  const none = (x.total && stFiltered("mail", "No mail matches.", on, () => Object.assign(M, { show: "all", key: "", q: "", saved: false, past: false })))
     || stEmpty("", x.total ? "No mail matches." : "No mail yet. It arrives each morning as the days play.");
   return `<div class="pad inbox ib">
     <header class="phead"><div class="phead-copy"><div class="st-label">${x.need} need you · ${x.quiet} other unread · kept 30 days</div><div class="h1">Inbox</div></div><div class="phead-act"><div class="msearch">${icon("search")}<input id="mq" value="${esc(M.q)}" placeholder="Search subject, sender and letters" autocomplete="off"></div></div></header>
-    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
+    <div class="mbar">${seg}<span class="tspace"></span><button class="tbtn ${M.saved ? "on" : ""}" data-act="msaved">${icon("star")} Saved mails <small>${x.saved}</small></button>${x.past ? `<button class="tbtn ${M.past ? "on" : ""}" data-act="mpast" title="Mail from the jobs you left">From past jobs <small>${x.past}</small></button>` : ""}${x.asking ? `<button class="tbtn" data-go="asking" title="Calls and texts that come to you">${icon("note")} Asking for you <small>${x.asking}</small></button>` : ""}<button class="tbtn" data-act="notes">${icon("note")} Notes <small>${x.notes}</small></button><button class="tbtn" data-act="mallread">Mark all read</button></div>
     <div class="ib-chips">${chips}</div>
     <div class="ib-panes"><div class="mlist ib-list" data-keep="iblist">${rows || none}</div><div class="ib-read">${stEmpty("", "Pick a message", `${x.need ? `${x.need} wait${x.need === 1 ? "s" : ""} on you.` : "Nothing waits on you."} Arrow keys move between messages.`)}</div></div></div>`;
 };
