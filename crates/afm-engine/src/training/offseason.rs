@@ -1,106 +1,20 @@
 //! The parts of section 6b around the practice week: the offseason on
-//! their own and report day (topic 9), other sports and the heat in high
-//! school (topic 10), breaking the rules and being found out (topic 3),
-//! and camp as something the media watch (topic 8). Your team's side runs
-//! from `seat::week`; other sports also move every high schooler's week in
-//! the world's pass (`week::monday`).
+//! their own and report day (topic 9), the heat in high school (topic 10;
+//! other sports are `sports`), breaking the rules and being found out
+//! (topic 3), and camp as something the media watch (topic 8). Your team's
+//! side runs from `seat::week`.
 
+use super::Family;
 use super::rules::{Block, Tier};
-use super::{FAMILIES, Family};
-use crate::calendar::Date;
 use crate::player::{Player, Trait};
 use crate::rng::clamp;
 
-/// A high schooler's other sport (people topic 6, decided: other sports
-/// split a high schooler's training time).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum Sport {
-    Basketball,
-    Wrestling,
-    Track,
-    Baseball,
-}
-
-impl Sport {
-    pub fn name(self) -> &'static str {
-        ["basketball", "wrestling", "track", "baseball"][self as usize]
-    }
-
-    /// The sport's high school season (the usual NFHS calendar; states
-    /// differ by a few weeks).
-    pub fn in_season(self, d: Date) -> bool {
-        let (_, m, day) = d.parts();
-        let md = m * 100 + day;
-        match self {
-            Sport::Basketball => !(311..1115).contains(&md),
-            Sport::Wrestling => !(301..1115).contains(&md),
-            Sport::Track => (301..=531).contains(&md),
-            Sport::Baseball => (215..=531).contains(&md),
-        }
-    }
-
-    /// What a week of the sport does to his football training, family by
-    /// family (proposed, not confirmed: basketball costs the winter
-    /// lifting and keeps him quick and fit; wrestling builds strength,
-    /// hand fighting and conditioning; track grows speed and costs
-    /// strength work; baseball competes with spring ball).
-    pub fn ratio(self) -> [f64; FAMILIES] {
-        // strength, speed, conditioning, technique, contact, kicking, mental
-        match self {
-            Sport::Basketball => [0.65, 1.06, 1.12, 0.75, 0.8, 1.0, 0.9],
-            Sport::Wrestling => [1.04, 1.0, 1.15, 0.8, 1.08, 1.0, 0.9],
-            Sport::Track => [0.8, 1.15, 1.1, 0.75, 0.85, 1.0, 0.9],
-            Sport::Baseball => [0.85, 1.0, 0.95, 0.65, 0.8, 1.0, 0.85],
-        }
-    }
-}
-
-fn hash01(id: u32, salt: u64) -> f64 {
+pub(super) fn hash01(id: u32, salt: u64) -> f64 {
     let mut z = (id as u64) << 16 ^ salt ^ 0x5B0A_7E11;
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     z ^= z >> 31;
     (z >> 11) as f64 / (1u64 << 53) as f64
-}
-
-/// His other sport, if any: about four in ten high school football
-/// players play one (proposed, not confirmed, from the NFHS's
-/// participation counts and surveys of multi-sport athletes), chosen by
-/// his body: the fastest run track, the tall and quick play basketball,
-/// the strong and heavy wrestle, the rest play baseball.
-pub fn other_sport(p: &Player) -> Option<Sport> {
-    let u = hash01(p.id, 0x5907);
-    if u > 0.42 || p.position.is_specialist() && u > 0.2 {
-        return None;
-    }
-    let a = &p.attributes;
-    let speed = a.get(crate::Attr::Speed);
-    let agility = a.get(crate::Attr::Agility);
-    let strength = a.get(crate::Attr::Strength);
-    let (h, wt) = (p.body.height, p.body.weight);
-    let pick = hash01(p.id, 0x5908);
-    Some(if speed >= 70.0 && pick < 0.7 {
-        Sport::Track
-    } else if h >= 74.0 && agility >= 55.0 && wt < 240.0 && pick < 0.75 {
-        Sport::Basketball
-    } else if wt >= 190.0 && strength >= 55.0 && pick < 0.6 {
-        Sport::Wrestling
-    } else if wt >= 260.0 {
-        // Linemen throw the shot and discus.
-        Sport::Track
-    } else {
-        Sport::Baseball
-    })
-}
-
-/// The other sport's pull on a high schooler's football week now: in its
-/// season and outside football's camp and season.
-pub fn sport_ratio(p: &Player, block: Block, d: Date) -> Option<(Sport, [f64; FAMILIES])> {
-    if !matches!(block, Block::Winter | Block::Spring | Block::Summer | Block::Quiet) {
-        return None;
-    }
-    let s = other_sport(p)?;
-    s.in_season(d).then(|| (s, s.ratio()))
 }
 
 /// How hard a player really works when nobody makes him (topic 9): his

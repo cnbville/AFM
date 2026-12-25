@@ -225,10 +225,9 @@ impl World {
             return None;
         }
         let (level, t) = self.seat_team()?;
-        // Suspended by the league: your coordinator has it (`nfl_head`).
-        if level == Level::Nfl
-            && self.career.as_ref().is_some_and(|c| self.infractions.held.coach_out(c.coach, self.today))
-        {
+        // Suspended by the league or your state's association: your staff has
+        // it (`nfl_head`, `hs_year`).
+        if super::infractions::sitting::off_the_sideline(self) {
             return None;
         }
         match level {
@@ -249,7 +248,10 @@ impl World {
         if self.live.as_ref().is_some_and(|l| l.date == self.today) {
             return Ok(());
         }
-        let s = self.seat_setup_today().ok_or("You have no game today.")?;
+        let s = self.seat_setup_today().ok_or_else(|| {
+            let sits = super::infractions::sitting::off_the_sideline(self);
+            if sits { "You're suspended: your staff has today's game." } else { "You have no game today." }
+        })?;
         // The game plays in its kickoff's section (the six-part day).
         if !self.kickoff_come() {
             return Err(match self.seat_kickoff(self.today) {
