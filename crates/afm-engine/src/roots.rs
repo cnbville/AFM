@@ -1,7 +1,7 @@
 //! Where a boy's skills start in an open career (Cain, 2026-12-24, topic
 //! 4). A standard career draws a hidden ceiling and starts him at a share of
 //! it. Here three things anyone can see set the start: his past (the age he
-//! began, his youth coaches, football in the family, another sport), his
+//! began, his youth coaches, football in the family, his other sports), his
 //! body at 14 against the boys at his spot, and his feel for the game: one
 //! simply has better hands. All three are in his ratings from day one and
 //! none of them promises more later.
@@ -26,7 +26,7 @@ use crate::open_learning::{drilled, teachable};
 use crate::player::{Player, ProspectOptions, generate_prospect};
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::rng::{Rng, clamp};
-use crate::training::offseason::{Sport, drawn_sport};
+use crate::training::sports::{Sport, Sports};
 use crate::world::background::Bloodline;
 use std::sync::LazyLock;
 
@@ -43,12 +43,13 @@ const SEASON: f64 = 1.9;
 /// What a father who played in college gives a boy at 14; one who played in
 /// the NFL gives twice that.
 const FATHER: f64 = 1.0;
-/// The football time another sport takes, and what it teaches the skills it
-/// shares with football.
+/// The football time each other sport takes, and what it teaches the skills
+/// it shares with football.
 const SPORT_COSTS: f64 = 1.0;
 const SPORT_TEACHES: f64 = 2.0;
-/// Four boys in ten play another sport, so the typical boy pays this much.
-const TYPICAL_COST: f64 = 0.4;
+/// The boys of a class play this many other sports on average
+/// (`training::sports`), so the typical boy pays this much.
+const TYPICAL_COST: f64 = 0.5;
 /// How much earlier a football state's boys begin, in years, and what its
 /// youth coaches add, for each point of its culture (`StateInfo::culture`).
 const CULTURE_YEARS: f64 = 3.0;
@@ -90,9 +91,8 @@ const RAW_SD: f64 = 0.05;
 pub(crate) enum Road {
     /// Football since he was small.
     Football,
-    /// Another sport until today: which, if it is one of the four his
-    /// school's calendar knows.
-    Other(Option<Sport>),
+    /// Another sport until today.
+    Other,
 }
 
 /// A boy's past in football, packed in two bytes: it goes with every player
@@ -111,17 +111,16 @@ impl Past {
     /// A boy who came up in football: `began` before rounding, `coach` how
     /// good his youth coaches were among those of his state, in spreads. One
     /// who begins at 14 has had none.
-    fn boy(began: f64, coach: f64, culture: f64, father: Bloodline, sport: Option<Sport>) -> Past {
+    fn boy(began: f64, coach: f64, culture: f64, father: Bloodline, sports: Sports) -> Past {
         let began = began.round().clamp(f64::from(YOUNGEST), f64::from(LATEST)) as u32;
         let coaches = if began < LATEST { COACHES_SD * coach + CULTURE_COACHES * culture } else { 0.0 };
-        Past::new(began, coaches, father, sport)
+        Past::new(began, coaches, father, sports)
     }
 
-    fn new(began: u32, coaches: f64, father: Bloodline, sport: Option<Sport>) -> Past {
+    fn new(began: u32, coaches: f64, father: Bloodline, sports: Sports) -> Past {
         let years = began.clamp(YOUNGEST, YOUNGEST + 15) - YOUNGEST;
-        let sport = sport.map_or(0, |s| s as u16 + 1);
-        let coaches = (coaches * 20.0).round().clamp(-31.0, 31.0) as i16 + 32;
-        Past(KNOWN | years as u16 | sport << 4 | (father as u16) << 7 | (coaches as u16) << 9)
+        let coaches = (coaches * 10.0).round().clamp(-15.0, 15.0) as i16 + 16;
+        Past(KNOWN | years as u16 | u16::from(sports.packed()) << 4 | (father as u16) << 8 | (coaches as u16) << 10)
     }
 
     /// Whether it was ever drawn: a save from before has none.
@@ -134,13 +133,13 @@ impl Past {
         u32::from(self.0 & 15) + YOUNGEST
     }
 
-    /// The other sport he plays, or played in high school.
-    pub fn sport(self) -> Option<Sport> {
-        Sport::ALL.get(usize::from(self.0 >> 4 & 7).wrapping_sub(1)).copied()
+    /// The other sports he played when he came to high school.
+    pub fn sports(self) -> Sports {
+        Sports::unpacked((self.0 >> 4 & 15) as u8)
     }
 
     pub fn father(self) -> Bloodline {
-        match self.0 >> 7 & 3 {
+        match self.0 >> 8 & 3 {
             1 => Bloodline::CollegePlayer,
             2 => Bloodline::NflPlayer,
             _ => Bloodline::None,
@@ -150,7 +149,7 @@ impl Past {
     /// What his youth coaches gave him at 14, in points beside the typical
     /// boy's.
     pub fn coaches(self) -> f64 {
-        (f64::from(self.0 >> 9 & 63) - 32.0) / 20.0
+        (f64::from(self.0 >> 10 & 31) - 16.0) / 10.0
     }
 
     /// The points his years of football put him ahead of the typical boy at
@@ -166,9 +165,9 @@ impl Past {
         FATHER * f64::from(self.father() as u8)
     }
 
-    /// What another sport cost him at 14, against the typical boy.
+    /// What his other sports cost him at 14, against the typical boy.
     pub fn split(self) -> f64 {
-        TYPICAL_COST - if self.sport().is_some() { SPORT_COSTS } else { 0.0 }
+        TYPICAL_COST - SPORT_COSTS * self.sports().all().count() as f64
     }
 
     /// The points his past put him ahead of the typical boy, at 14 or on
@@ -196,7 +195,7 @@ pub fn shares(s: Sport, a: Attr) -> bool {
         Sport::Basketball => matches!(a, BallTracking | ContestedCatch | BodyControl | ManCoverage),
         Sport::Wrestling => matches!(a, HandUse | Tackling | BlockShedding | LegDrive | Anchor),
         Sport::Baseball => matches!(a, Catching | BallTracking | QuickRelease | Touch),
-        Sport::Track => false,
+        Sport::Track | Sport::Throws => false,
     }
 }
 
@@ -252,21 +251,13 @@ static USUAL: LazyLock<[Usual; POSITION_COUNT]> = LazyLock::new(|| {
 });
 
 /// A new boy's start, right after he is made and before any coach places
-/// him. `culture` is his state's.
-pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, road: Road) {
+/// him. `culture` is his state's, `sports` what he plays beside football.
+pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, sports: Sports, road: Road) {
     let mut rng = stream(p, 0x2007);
     let [own, coach, feel] = std::array::from_fn(|_| rng.normal(0.0, 1.0));
     let past = match road {
-        Road::Other(sport) => Past::new(p.age.max(LATEST), 0.0, father, sport),
-        Road::Football => {
-            let began = BEGAN - CULTURE_YEARS * culture + BEGAN_SD * own;
-            // His sport suits the body he is growing into.
-            let mut grown = p.ceilings;
-            for a in [Attr::Speed, Attr::Agility, Attr::Strength] {
-                grown.set(a, 0.93 * p.ceilings.get(a));
-            }
-            Past::boy(began, coach, culture, father, drawn_sport(p, &grown))
-        }
+        Road::Other => Past::new(p.age.max(LATEST), 0.0, father, sports),
+        Road::Football => Past::boy(BEGAN - CULTURE_YEARS * culture + BEGAN_SD * own, coach, culture, father, sports),
     };
     let usual = &USUAL[p.position.index()];
     // An older boy's body is further along because he is older, and so are
@@ -288,7 +279,7 @@ pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, road: Road)
             v += follows(a) * been_through;
         } else {
             v += ahead;
-            if past.sport().is_some_and(|s| shares(s, a)) {
+            if sports.all().any(|s| shares(s, a)) {
                 v += SPORT_TEACHES;
             }
             if a == Attr::FootballIq {
@@ -323,7 +314,7 @@ pub(crate) fn stand<'a>(players: impl Iterator<Item = &'a Player>) -> Vec<f64> {
 /// The past of a man who already plays when an open career starts: his
 /// ratings stay, and his past is drawn to fit them. `stands` is where he
 /// stands among his age (`stand`).
-pub(crate) fn recall(p: &mut Player, culture: f64, father: Bloodline, stands: f64) {
+pub(crate) fn recall(p: &mut Player, culture: f64, father: Bloodline, sports: Sports, stands: f64) {
     let mut rng = stream(p, 0x0A57);
     let [own, coach] = std::array::from_fn(|_| rng.normal(0.0, 1.0));
     // Of the gap between two boys at 14 their years make about a quarter, and
@@ -333,6 +324,6 @@ pub(crate) fn recall(p: &mut Player, culture: f64, father: Bloodline, stands: f6
     let share = years / all;
     let ahead = stands * share / left.max(0.05) + BEGAN_SD * (1.0 - share).sqrt() * own;
     let began = BEGAN - CULTURE_YEARS * culture * (1.0 - share) - ahead / YEAR;
-    let past = Past::boy(began, coach, culture, father, drawn_sport(p, &p.attributes));
+    let past = Past::boy(began, coach, culture, father, sports);
     p.learning.get_or_insert_default().set_past(past);
 }

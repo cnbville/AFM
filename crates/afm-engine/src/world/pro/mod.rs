@@ -937,7 +937,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
     super::background::apply_background(&mut player, &mut bg, &family, &mut rng);
     super::people::sync_new(&mut player, &bg, &family);
     if w.open_development() {
-        crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, 0.0);
+        crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, Default::default(), 0.0);
     }
     let ethnicity = super::ethnicity::player_ethnicity(state, z, Some(pos), &mut rng);
     let year = w.year;
@@ -975,6 +975,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

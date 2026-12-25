@@ -8,6 +8,7 @@ use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 use crate::roots::{Road, start};
 use crate::training::close_year;
+use crate::training::sports::Sports;
 use crate::world::background::Bloodline;
 
 /// A receiver of 17 in an open career, between two football years.
@@ -121,7 +122,7 @@ fn a_late_start_is_read_as_one() {
                 ProspectOptions { id: Some(id), position: Some(Position::LB), age: Some(14), talent_z: Some(0.0) },
             );
             let ratings = p.attributes;
-            start(&mut p, culture, Bloodline::None, Road::Football);
+            start(&mut p, culture, Bloodline::None, Sports::default(), Road::Football);
             p.attributes = ratings;
             ahead_of(&p)
         }))

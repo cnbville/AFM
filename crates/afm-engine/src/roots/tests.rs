@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::open_learning::{FocusHistory, lived};
+use crate::training::sports::draw;
 
 fn boys(n: u32) -> Vec<Player> {
     let mut rng = Rng::new("roots");
@@ -10,7 +11,7 @@ fn boys(n: u32) -> Vec<Player> {
 }
 
 fn football(began: u32) -> Past {
-    Past::new(began, 0.0, Bloodline::None, None)
+    Past::new(began, 0.0, Bloodline::None, Sports::default())
 }
 
 fn mean(xs: impl Iterator<Item = f64>) -> f64 {
@@ -24,16 +25,18 @@ fn a_past_reads_back_as_it_was_kept() {
     assert!(!Past::default().known());
     assert_eq!((Past::default().at_start(), Past::default().catches_up(14)), (0.0, 0.0));
     let fathers = [Bloodline::None, Bloodline::CollegePlayer, Bloodline::NflPlayer];
+    let winters = [None, Some(Sport::Basketball), Some(Sport::Wrestling)];
+    let springs = [None, Some(Sport::Track), Some(Sport::Throws), Some(Sport::Baseball)];
     for began in 5..=20 {
-        for sport in Sport::ALL.into_iter().map(Some).chain([None]) {
+        for sports in winters.into_iter().flat_map(|w| springs.map(|s| Sports::of(w, s))) {
             for father in fathers {
-                for coaches in [-1.5, -0.4, 0.0, 0.75, 1.5] {
-                    let past = Past::new(began, coaches, father, sport);
+                for coaches in [-1.5, -0.4, 0.0, 0.7, 1.5] {
+                    let past = Past::new(began, coaches, father, sports);
                     let bytes = rmp_serde::to_vec_named(&past).unwrap();
                     let past: Past = rmp_serde::from_slice(&bytes).unwrap();
                     assert!(past.known());
-                    assert_eq!((past.began(), past.father(), past.sport()), (began, father, sport));
-                    assert!((past.coaches() - coaches).abs() < 0.026);
+                    assert_eq!((past.began(), past.father(), past.sports()), (began, father, sports));
+                    assert!((past.coaches() - coaches).abs() < 1e-9);
                 }
             }
         }
@@ -62,7 +65,7 @@ fn everything_that_sets_his_start_is_known() {
     let boys = boys(3000);
     let made = |p: &Player, culture, father| {
         let mut p = p.clone();
-        start(&mut p, culture, father, Road::Football);
+        start(&mut p, culture, father, Sports::default(), Road::Football);
         p
     };
     let past = |p: &Player| p.learning.unwrap().past();
@@ -103,10 +106,14 @@ fn an_open_class_stands_where_a_standard_one_does() {
         .iter()
         .map(|p| {
             let mut p = p.clone();
-            start(&mut p, 0.0, Bloodline::None, Road::Football);
+            let sports = draw(&p, 1);
+            start(&mut p, 0.0, Bloodline::None, sports, Road::Football);
             p
         })
         .collect();
+    // The typical boy pays for as many other sports as a class plays.
+    let sports = mean(open.iter().map(|p| p.learning.unwrap().past().sports().all().count() as f64));
+    assert!((sports * SPORT_COSTS - TYPICAL_COST).abs() < 0.05, "{sports}");
     let spread = |ps: &[Player]| {
         let m = mean(ps.iter().map(skill));
         (m, mean(ps.iter().map(|p| (skill(p) - m).powi(2))).sqrt())
@@ -124,15 +131,16 @@ fn an_open_class_stands_where_a_standard_one_does() {
 #[test]
 fn another_sport_gives_and_takes() {
     let boys = boys(1);
-    let as_he = |sport| {
+    let as_he = |sports| {
         let mut p = boys[0].clone();
         p.age = 16;
-        start(&mut p, 0.0, Bloodline::None, Road::Other(sport));
+        start(&mut p, 0.0, Bloodline::None, sports, Road::Other);
         p
     };
-    let (soccer, hoops) = (as_he(None), as_he(Some(Sport::Basketball)));
+    let plays = Sports::of(Some(Sport::Basketball), None);
+    let (soccer, hoops) = (as_he(Sports::default()), as_he(plays));
     let past = hoops.learning.unwrap().past();
-    assert_eq!((past.began(), past.coaches(), past.sport()), (16, 0.0, Some(Sport::Basketball)));
+    assert_eq!((past.began(), past.coaches(), past.sports()), (16, 0.0, plays));
     for a in Attr::ALL.into_iter().filter(|&a| drilled(a)) {
         let gives = if shares(Sport::Basketball, a) { SPORT_TEACHES - SPORT_COSTS } else { -SPORT_COSTS };
         let moved = hoops.attributes.get(a) - soccer.attributes.get(a);
@@ -152,7 +160,7 @@ fn a_grown_players_past_fits_him() {
             let mut p = p.clone();
             p.age = age;
             let old = p.clone();
-            recall(&mut p, 0.0, Bloodline::None, stands);
+            recall(&mut p, 0.0, Bloodline::None, Sports::default(), stands);
             let past = p.learning.take().unwrap().past();
             assert_eq!(p, old);
             f64::from(past.began())

@@ -18,8 +18,9 @@ use super::season::{key_normal, key_uniform};
 use super::{Person, Stage, World};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Weekday};
-use crate::positions::{POSITION_COUNT, Position};
+use crate::positions::POSITION_COUNT;
 use crate::rng::clamp;
+use crate::training::sports::Sport;
 
 /// What he ran.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -76,13 +77,10 @@ pub struct Time {
     pub lb: u16,
 }
 
-/// Every recorded time, by player id, and this spring's runners.
+/// Every recorded time, by player id.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Times {
     pub by_id: BTreeMap<u32, Vec<Time>>,
-    /// This spring's track runners (people indexes) and the year.
-    #[serde(skip)]
-    runners: (i32, Vec<usize>),
     /// Every posted combine sheet (national recruiting NR11), by player id,
     /// oldest first.
     #[serde(default)]
@@ -318,40 +316,21 @@ pub(crate) fn day(w: &mut World, d: Date) {
         };
         w.times.by_id.retain(|&id, _| here(id));
         w.times.marks.retain(|&id, _| here(id));
+        crate::training::sports::summer(w);
     }
 }
 
-/// How likely a boy is to run spring track (S6a): skill players most, the
-/// big men rarely, and the faster he is the likelier (proposed, not
-/// confirmed: about 45% of receivers, backs and defensive backs at an
-/// average speed, 18% of quarterbacks, tight ends and linebackers, 4% of
-/// linemen).
-fn runs_track(p: &Person) -> f64 {
-    let base = match p.player.position {
-        Position::WR | Position::CB | Position::RB | Position::S => 0.45,
-        Position::QB | Position::TE | Position::LB | Position::EDGE => 0.18,
-        Position::DT | Position::OT | Position::IOL => 0.04,
-        Position::K | Position::P | Position::LS => 0.05,
-    };
-    let a = &p.player.attributes;
-    let mix = 0.9 * a.get(Attr::Speed) + 0.1 * a.get(Attr::Acceleration);
-    base * clamp(0.5 + 0.035 * (mix - 62.0), 0.2, 1.6)
+/// This spring's runners (people indexes, in order): the high schoolers
+/// whose spring sport is track, the sprints (`training::sports`, the one
+/// place it is decided).
+fn runners(w: &World) -> Vec<usize> {
+    use rayon::prelude::*;
+    w.people.par_iter().enumerate().with_min_len(4096).filter(|(_, p)| runs_track(p)).map(|(i, _)| i).collect()
 }
 
-/// This spring's runners, drawn once a year (and again after a load).
-fn runners(w: &mut World, y: i32) {
-    if w.times.runners.0 == y && !w.times.runners.1.is_empty() {
-        return;
-    }
-    let list: Vec<usize> =
-        w.people.iter().enumerate().filter(|(_, p)| runs_track_in(w, p, y)).map(|(i, _)| i).collect();
-    w.times.runners = (y, list);
-}
-
-/// Whether he is one of a spring's track runners (the draw `runners` makes).
-pub(crate) fn runs_track_in(w: &World, p: &Person, y: i32) -> bool {
-    let seed = w.options.seed as u64 ^ 0x7AC0_0000 ^ (y as u64) << 8;
-    p.stage == Stage::HighSchool && key_uniform(seed, p.player.id as u64) < runs_track(p)
+/// Whether he is one of the spring's track runners.
+pub(crate) fn runs_track(p: &Person) -> bool {
+    p.stage == Stage::HighSchool && p.sports.plays(Sport::Track)
 }
 
 /// Whether a runner runs at a Saturday's meet (`meet`'s draw).
@@ -364,15 +343,9 @@ fn meet_key(w: &World, d: Date) -> u64 {
 }
 
 fn meet(w: &mut World, d: Date) {
-    let y = d.year();
-    runners(w, y);
     let key = meet_key(w, d);
-    let runners = std::mem::take(&mut w.times.runners.1);
-    for &i in &runners {
+    for i in runners(w) {
         let p = &w.people[i];
-        if p.stage != Stage::HighSchool {
-            continue;
-        }
         let id = p.player.id as u64;
         // He runs most Saturdays; a meet has the electric timing three times in four.
         if !runs_meet(w, p.player.id, d) {
@@ -385,7 +358,6 @@ fn meet(w: &mut World, d: Date) {
             run(w, i, Event::M200, timed, At::Meet, d, key ^ 5);
         }
     }
-    w.times.runners.1 = runners;
 }
 
 /// A runner's best fully timed 100m this spring (a hand time counts at its
@@ -403,13 +375,9 @@ fn best_100(w: &World, id: u32, y: i32) -> Option<f64> {
 fn state_meet(w: &mut World, d: Date) {
     let y = d.year();
     let seed = w.options.seed as u64 ^ 0x57A7_0000 ^ (y as u64) << 8;
-    runners(w, y);
     let mut by_state: Vec<Vec<(f64, usize)>> = vec![Vec::new(); w.states.len()];
-    for &i in &w.times.runners.1 {
+    for i in runners(w) {
         let p = &w.people[i];
-        if p.stage != Stage::HighSchool {
-            continue;
-        }
         if let Some(t) = best_100(w, p.player.id, y) {
             by_state[w.high_schools[p.hs].state].push((t, i));
         }
@@ -873,6 +841,7 @@ fn floors_by_speed(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::positions::Position;
 
     /// A time read back gives the mix of speed and burst it was run from
     /// (S6f), and the times land where real ones do (S6).

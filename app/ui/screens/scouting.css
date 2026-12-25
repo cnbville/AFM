@@ -141,6 +141,7 @@
 .sc-plist { display: grid; gap: 1px; }
 .sc-prow { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 4px; border-radius: 8px; font-size: 13px; }
 .sc-prow:nth-child(even) { background: var(--fill-1); }
+.sc-prow .sc-med { display: block; color: var(--fg3); line-height: 1.35; }
 .sc-prow > b { font-size: 16px; color: var(--fg3); text-align: right; }
 .sc-prow small { color: var(--fg3); }
 .sc-move { font-size: 11px; font-weight: 700; }

@@ -30,6 +30,7 @@ pub mod letters;
 pub mod lines;
 pub mod live;
 pub mod lookback;
+pub mod med_news;
 pub mod outside;
 pub mod own;
 pub mod physical;
@@ -441,6 +442,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: Date) {
     public::day(w, d);
     services::day(w, d);
     predraft::day(w, d);
+    med_news::day(w, d);
     supp::day(w, d);
     if d.parts().1 == 8 && d.parts().2 == 1 {
         own::ai_athletes(w);

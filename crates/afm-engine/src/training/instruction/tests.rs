@@ -41,7 +41,8 @@ fn prospect(pos: Position, index: u32) -> Player {
         ProspectOptions { id: Some(id), position: Some(pos), age: Some(18), talent_z: Some(1.0) },
     );
     p.learning = Some(Default::default());
-    let mut ctx = SeasonContext::new(Level::FBS, 10.0, PlayingTime::Starter);
+    // FBS's typical coaches (`open_learning::teaching`).
+    let mut ctx = SeasonContext::new(Level::FBS, 15.0, PlayingTime::Starter);
     ctx.defer = true;
     develop_season(&mut p, &ctx, &mut Rng::new(format!("open-season-{id}")));
     assert!(p.train.pending());

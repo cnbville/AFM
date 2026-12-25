@@ -465,7 +465,8 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
             if opts.open {
                 // On a stream of his own, so the same boys make both classes.
                 let father = crate::world::background::bloodline(&mut Rng::new(seed ^ 0xB10D));
-                crate::roots::start(&mut player, 0.0, father, crate::roots::Road::Football);
+                let sports = crate::training::sports::draw(&player, seed);
+                crate::roots::start(&mut player, 0.0, father, sports, crate::roots::Road::Football);
             }
             let hs_coaching = clamp(prng.normal(8.0, 3.0), 1.0, 20.0);
             (CareerRecord::new(player), prng, hs_coaching)

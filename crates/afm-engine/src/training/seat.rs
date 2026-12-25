@@ -1887,7 +1887,7 @@ fn own_hours(
     let life = super::hours::Life {
         spot: spots.get(&i).copied(),
         home: homes.get(&id).copied().unwrap_or(0.0),
-        sport: st.tier == Tier::High && super::offseason::sport_ratio(&p.player, block, d).is_some(),
+        sport: st.tier == Tier::High && super::sports::ratio_now(p.sports, block, d).is_some(),
         talk: w.training.urged_on(id, d),
         // An hour each: the film session and the technique session after
         // practice (bit 4 is the weight room, which teaches no skill).
@@ -1933,7 +1933,7 @@ pub fn prep_detail(
         Status::Pulled
     } else if pw.books.iter().any(|b| b.voluntary) && !super::week::attends(&p.player, key) {
         Status::Absent
-    } else if st.tier == Tier::High && super::offseason::sport_ratio(&p.player, pw.block, d).is_some() {
+    } else if st.tier == Tier::High && super::sports::ratio_now(p.sports, pw.block, d).is_some() {
         Status::Away
     } else if w.training.is_new(id, d) {
         Status::New
@@ -2142,7 +2142,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 || pr.status == super::prep::Status::Away
                 || ((hurt || pulled)
                     && st.tier == Tier::High
-                    && super::offseason::sport_ratio(&p.player, pw.block, d).is_some())
+                    && super::sports::ratio_now(p.sports, pw.block, d).is_some())
                 || ((hurt || pulled)
                     && pw.books.iter().any(|b| b.voluntary)
                     && !super::week::attends(&p.player, super::prep::key(w.options.seed as u64, d)));
@@ -2202,7 +2202,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         }
         // A high schooler's other sport takes its share of the week.
         if st.tier == Tier::High
-            && let Some((_, sr)) = super::offseason::sport_ratio(&p.player, pw.block, d)
+            && let Some((_, sr)) = super::sports::ratio_now(p.sports, pw.block, d)
         {
             for f in 0..FAMILIES {
                 r[f] *= sr[f];

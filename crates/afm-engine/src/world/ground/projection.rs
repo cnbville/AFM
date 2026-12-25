@@ -39,7 +39,7 @@ use crate::body::{body_at, body_now};
 use crate::calendar::Date;
 use crate::player::{Level as RowLevel, PlayingTime};
 use crate::positions::Position;
-use crate::training::offseason::{Sport, other_sport};
+use crate::training::sports::Sport;
 use crate::world::background::Bloodline;
 use crate::world::folk::claims::words::spot;
 use crate::world::folk::voice::{Facts, Pen, Speaker};
@@ -104,6 +104,7 @@ pub const PARTS: &[&str] = &[
     "ground.project.late_one",
     "ground.project.new_spot",
     "ground.project.sport_track",
+    "ground.project.sport_throws",
     "ground.project.sport_basketball",
     "ground.project.sport_wrestling",
     "ground.project.sport_baseball",
@@ -151,6 +152,7 @@ impl Why {
             Why::Late(_) => "ground.project.late_one",
             Why::NewSpot(_) => "ground.project.new_spot",
             Why::Sport(Sport::Track) => "ground.project.sport_track",
+            Why::Sport(Sport::Throws) => "ground.project.sport_throws",
             Why::Sport(Sport::Basketball) => "ground.project.sport_basketball",
             Why::Sport(Sport::Wrestling) => "ground.project.sport_wrestling",
             Why::Sport(Sport::Baseball) => "ground.project.sport_baseball",
@@ -243,15 +245,16 @@ pub(crate) fn why(w: &World, i: usize, eye: f64, key: u64) -> Vec<Why> {
             v.push((0.45, Why::NewSpot(from)));
         }
     }
-    // Another sport: length and feet (track, basketball), leverage
-    // (wrestling), hands and hips (baseball).
-    if let Some(s) = other_sport(&p.player) {
-        let k = match s {
-            Sport::Track | Sport::Basketball => 0.5,
-            Sport::Wrestling => 0.4,
-            Sport::Baseball => 0.3,
-        };
-        v.push((k, Why::Sport(s)));
+    // Another sport: length and feet (track, basketball), leverage and
+    // power (wrestling, the throws), hands and hips (baseball).
+    // The one that says most, his winter's first.
+    let worth = |s: Sport| match s {
+        Sport::Track | Sport::Basketball => 0.5,
+        Sport::Wrestling | Sport::Throws => 0.4,
+        Sport::Baseball => 0.3,
+    };
+    if let Some(s) = p.sports.all().reduce(|a, b| if worth(b) > worth(a) { b } else { a }) {
+        v.push((worth(s), Why::Sport(s)));
     }
     // A better spot, by his eye (a coach's placing eye, `athlete::Eye`).
     let look = crate::athlete::Eye::coach(eye).staff((key as u32) ^ 0xD1);
@@ -333,7 +336,7 @@ fn fallback(k: Why) -> String {
         Why::Late(0) => "He's barely been on the field.".into(),
         Why::Late(_) => "He's only had one season on the field.".into(),
         Why::NewSpot(from) => format!("He only moved over from {} this year.", spot(from)),
-        Why::Sport(s) => format!("He plays {} too.", s.name()),
+        Why::Sport(s) => format!("He {} too.", s.does()),
         Why::Spot(to) => format!("He's a {} if you ask me.", spot(to)),
         Why::Young => "He's young for his class.".into(),
         Why::Learns => "He learns fast.".into(),

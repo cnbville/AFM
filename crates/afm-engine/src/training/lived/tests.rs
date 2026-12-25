@@ -7,12 +7,13 @@ use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 use crate::roots::{Road, start};
 use crate::tests::legacy;
+use crate::training::sports::Sports;
 use crate::world::background::Bloodline;
 
 fn boy(id: u32) -> Player {
     let mut rng = Rng::new(format!("lived-{id}"));
     let mut p = generate_prospect(&mut rng, ProspectOptions { id: Some(id), ..Default::default() });
-    start(&mut p, 0.0, Bloodline::None, Road::Football);
+    start(&mut p, 0.0, Bloodline::None, Sports::default(), Road::Football);
     p
 }
 

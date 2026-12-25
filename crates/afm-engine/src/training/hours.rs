@@ -15,7 +15,6 @@
 #[cfg(test)]
 mod tests;
 
-use super::offseason::other_sport;
 use super::rules::Tier;
 use super::seat;
 use crate::calendar::Date;
@@ -228,7 +227,7 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
         },
         Cause::Contract if more => "He's playing for his next contract.".into(),
         Cause::Contract => "He has his big contract.".into(),
-        Cause::Sport => match other_sport(&p.player) {
+        Cause::Sport => match p.sports.now(w.today) {
             Some(s) => format!("It's {} season.", s.name()),
             None => "His other sport is in season.".into(),
         },

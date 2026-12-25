@@ -859,7 +859,7 @@ fn draft_case(w: &World, k: usize) -> Value {
 /// points each part put him ahead or behind the typical boy at 14, and what
 /// is left of it today.
 fn roots(w: &World, k: usize) -> Value {
-    use afm_engine::training::offseason::Sport;
+    use afm_engine::training::sports::Sport;
     use afm_engine::world::background::Bloodline;
     use afm_engine::world::legacy::and_list;
     let p = &w.people[k];
@@ -892,22 +892,30 @@ fn roots(w: &World, k: usize) -> Value {
         Bloodline::CollegePlayer => row("His father played in college.".into(), past.family()),
         Bloodline::None => {}
     }
-    if let Some(sport) = past.sport() {
-        let does = match (sport, boy) {
-            (Sport::Wrestling, true) => "He also wrestles".to_string(),
-            (Sport::Wrestling, false) => "He also wrestled in high school".into(),
-            (Sport::Track, true) => "He also runs track".into(),
-            (Sport::Track, false) => "He also ran track in high school".into(),
-            (s, true) => format!("He also plays {}", s.name()),
-            (s, false) => format!("He also played {} in high school", s.name()),
-        };
+    let sports: Vec<Sport> = past.sports().all().collect();
+    if !sports.is_empty() {
+        let does: Vec<String> = sports
+            .iter()
+            .map(|s| {
+                match (s, boy) {
+                    (s, true) => s.does(),
+                    (Sport::Basketball, _) => "played basketball",
+                    (Sport::Wrestling, _) => "wrestled",
+                    (Sport::Track, _) => "ran track",
+                    (Sport::Baseball, _) => "played baseball",
+                    (Sport::Throws, _) => "threw the shot",
+                }
+                .to_string()
+            })
+            .collect();
         let taught: Vec<String> = Attr::ALL
             .into_iter()
-            .filter(|&a| afm_engine::roots::shares(sport, a) && weight(p.player.position, a) > 0.0)
+            .filter(|&a| sports.iter().any(|&s| afm_engine::roots::shares(s, a)) && weight(p.player.position, a) > 0.0)
             .map(|a| a.label().to_string())
             .collect();
+        let when = if boy { "" } else { " in high school" };
         let gave = if taught.is_empty() { String::new() } else { format!(", which taught him {}", and_list(&taught)) };
-        row(format!("{does}{gave}. It took time from football."), past.split());
+        row(format!("He also {}{when}{gave}. It took time from football.", and_list(&does)), past.split());
     }
     json!({
         "rows": rows,

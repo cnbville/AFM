@@ -361,6 +361,9 @@ pub struct Person {
     /// he was 14, and in a file from before it. What he knows of its
     /// playbook reads it (`playbook::school_years`).
     pub hs_since: i16,
+    /// His other sports in high school, the winter's and the spring's: the
+    /// one decision every reader uses (`training::sports`).
+    pub sports: crate::training::sports::Sports,
     pub last_role: Option<PlayingTime>,
     /// His high school seasons' stat lines, from the seasons played on the
     /// match engine (section 8, choice 2).
@@ -2442,6 +2445,12 @@ impl World {
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
+        // The sports each plays besides football, on the spot his staff gave
+        // him: keyed, so no draw moves. An open career's boys have theirs:
+        // they set where he starts.
+        self.people[start..].par_iter_mut().filter(|p| !p.sports.decided()).for_each(|p| {
+            p.sports = crate::training::sports::draw(&p.player, seed_world);
+        });
     }
 
     /// The boys from `start` on join an open career: his past sets where he
@@ -2449,9 +2458,11 @@ impl World {
     /// judged without one.
     fn learn_openly(&mut self, start: usize) {
         if self.open_development() {
-            let states = &self.states;
+            let (states, seed) = (&self.states, self.options.seed);
             self.people[start..].par_iter_mut().for_each(|p| {
-                roots::start(&mut p.player, states[p.home_state].culture, p.family.bloodline, roots::Road::Football);
+                p.sports = crate::training::sports::draw(&p.player, seed);
+                let culture = states[p.home_state].culture;
+                roots::start(&mut p.player, culture, p.family.bloodline, p.sports, roots::Road::Football);
             });
         }
     }
@@ -2469,13 +2480,14 @@ impl World {
         let stands = roots::stand(self.people.iter().map(|p| &p.player));
         let states = &self.states;
         self.people.par_iter_mut().zip(stands).for_each(|(p, stands)| {
-            roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, stands);
+            roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, p.sports, stands);
         });
     }
 
     /// A boy out of another sport who comes out for football at your
     /// school (SK22): made like any new boy, keyed, with the tools his sport
-    /// built and the football skills of someone who never played. Ids rise
+    /// built and the football skills of someone who never played. `sport` is
+    /// the one he keeps playing (None: he gave it up for football). Ids rise
     /// along the list, so he goes on the end. Returns his place.
     #[allow(clippy::too_many_arguments)]
     pub fn add_athlete(
@@ -2486,8 +2498,9 @@ impl World {
         class_of: i32,
         key: u64,
         pos: crate::positions::Position,
-        (built, plays): (&[crate::attributes::Attr], Option<crate::training::offseason::Sport>),
+        built: &[crate::attributes::Attr],
         z: f64,
+        sport: Option<crate::training::sports::Sport>,
     ) -> usize {
         use crate::attributes::{Attr, Category};
         let s = self.high_schools[hs].state;
@@ -2515,7 +2528,8 @@ impl World {
         if open {
             // He begins today: his start says what he never learned.
             let culture = self.states[p.home_state].culture;
-            roots::start(&mut p.player, culture, p.family.bloodline, roots::Road::Other(plays));
+            let keeps = sport.map_or_else(Default::default, |x| crate::training::sports::Sports::default().with(x));
+            roots::start(&mut p.player, culture, p.family.bloodline, keeps, roots::Road::Other);
         }
         let a = &mut p.player.attributes;
         for x in Attr::ALL {
@@ -2530,6 +2544,11 @@ impl World {
         // His sport's spot, on his card with its spot and its weight (it was
         // written over his position alone: see `athlete::set_position`).
         crate::athlete::set_position(&mut p.player, pos);
+        p.sports = crate::training::sports::draw(&p.player, self.options.seed);
+        // He still plays the sport he came from.
+        if let Some(x) = sport {
+            p.sports = p.sports.with(x);
+        }
         let start = self.people.len();
         self.people.push(p);
         // He is on the team from today, so his state's season start develops
@@ -3038,6 +3057,7 @@ fn new_kid(
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

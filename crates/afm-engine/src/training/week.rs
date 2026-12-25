@@ -674,7 +674,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             };
             // A high schooler's other sport (topic 10).
             let sport = if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
-                super::offseason::sport_ratio(&p.player, block, d)
+                super::sports::ratio_now(p.sports, block, d)
             } else {
                 None
             };
