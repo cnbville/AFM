@@ -88,6 +88,19 @@ def leaders(acc, s):
     acc.add("season_ranks", list(m[:11]) + [m[:11].sum(), m[11:22].sum(), 1 - m[:22].sum(), np.mean(men)])
 
 
+def full_games(acc, m):
+    """The season ladders the real men's play gives over 17 full games: each man with eight or more games at
+    60% or more of his defense's snaps, what he did a game in those, taken 17 times. A test league that plays
+    the same healthy starters every week reads against these, not against the seasons as they were."""
+    g = m[m.defense_pct >= 0.6].groupby("pfr_player_id").agg(games=("week", "size"), **{c: (c, "sum") for c in MARKS})
+    g = g[g.games >= 8]
+    for c in MARKS:
+        v = np.sort((17 * g[c] / g.games).values)[::-1]
+        acc.add(f"full_{c}", [v[n - 1] if n <= len(v) else 0.0 for n in RANKS])
+        acc.add(f"full_over_{c}", [(v >= t).sum() for t in MARKS[c]])
+    acc.add("full_men", len(g))
+
+
 def games(acc, d, keys):
     """d: one row a player game with a tackle, the game's keys, grp and tackles."""
     rows, men = [], []
@@ -518,11 +531,16 @@ for y in (2021, 2022, 2023, 2024):
     sn["name"] = sn.player.str.lower().str.replace(r"[^a-z ]", "", regex=True)
     m = sn.merge(d[["name", "team", "week", "tackles", "sacks", "tfl"]], on=["name", "team", "week"], how="left").fillna({"tackles": 0, "sacks": 0, "tfl": 0})
     m["tg"] = sn.groupby(["game_id", "team"]).ngroups
+    full_games(acc, m)
     rate_rows.append(m)
 nfl = {"seasons": [2021, 2022, 2023, 2024],
        "per_team_game": dict(zip(["tackles", "solo", "sacks", "tfl", "with_an_assist"], acc.mean("per_team_game", 2)))}
 shape(acc, nfl)
 nfl["by_group"]["note"] = "a_team_game is tackles, sacks, tackles for loss; 3-4 edges are listed LB"
+nfl["ladder_17_full_games"] = {
+    "note": "Men with eight or more games at 60% or more of the defense's snaps: what they did a game in those, taken 17 times.",
+    "men": acc.mean("full_men", 1), "ranks": RANKS, **{c: acc.mean(f"full_{c}", 2) for c in MARKS},
+    "a_year_at_or_over": {c: dict(zip(map(str, MARKS[c]), acc.mean(f"full_over_{c}", 2))) for c in MARKS}}
 nfl["snap_share_by_rank_in_a_game"] = {g: {"ranks_1_6": acc.mean(f"snaps_{g}", 2)[:6], "on_the_field": acc.mean(f"snaps_{g}", 2)[6]} for g in ("DE", "DT", "LB", "CB", "S")}
 m = pd.concat(rate_rows)
 tg = sum(x.tg.iloc[0] for x in rate_rows)
