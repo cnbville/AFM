@@ -1,0 +1,19 @@
+[package]
+name = "afm-tools-tests"
+description = "afm-tools' tests (tests/*.rs), in a package without programs."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# Why these tests are not in crates/afm-tools/tests: cargo builds every program
+# of a package whenever it builds that package's integration tests, and
+# afm-tools has about 125 measuring programs, each linked with the whole
+# engine. No test here runs one, yet every quick check paid for them all.
+# A new test of the tools goes here; one that must start a program
+# (CARGO_BIN_EXE_...) belongs with that program.
+[dependencies]
+afm-engine = { workspace = true, features = ["debug"] }
+afm-tools = { path = "../afm-tools" }
+rayon = "1.12"
+rmp-serde = "1"
+zstd = "0.13"

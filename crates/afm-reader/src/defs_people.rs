@@ -210,7 +210,7 @@ pub const CHECKS: &[Check] = &[
         detail: None,
         real: Real::Fixed(
             71.5,
-            r#"EA College Football target band 65-78 for an FBS season's level rating (crates/afm-tools/tests/national_class.rs, fbs_season_median)"#,
+            r#"EA College Football target band 65-78 for an FBS season's level rating (crates/afm-tools-tests/tests/national_class.rs, fbs_season_median)"#,
             r#"EA CFB 25"#,
         ),
         tol: (0.09, 0.2, 0.0),
@@ -229,7 +229,7 @@ pub const CHECKS: &[Check] = &[
         detail: None,
         real: Real::Fixed(
             74.0,
-            r#"NFL overall band 68-80 (crates/afm-tools/tests/national_class.rs keeps_elite_pros_rare)"#,
+            r#"NFL overall band 68-80 (crates/afm-tools-tests/tests/national_class.rs keeps_elite_pros_rare)"#,
             r#"Madden"#,
         ),
         tol: (0.08, 0.18, 0.0),
@@ -277,7 +277,7 @@ pub const CHECKS: &[Check] = &[
         years: None,
         detail: None,
         real: Real::None(
-            r#"a floor, not a figure: the design wants more than 30% (crates/afm-tools/tests/national_class.rs treats_potential_as_dynamic_not_fixed_at_birth)"#,
+            r#"a floor, not a figure: the design wants more than 30% (crates/afm-tools-tests/tests/national_class.rs treats_potential_as_dynamic_not_fixed_at_birth)"#,
         ),
         tol: (0.3, 0.6, 0.0),
         needs: W,
