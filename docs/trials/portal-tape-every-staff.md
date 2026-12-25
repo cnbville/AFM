@@ -90,6 +90,19 @@ Men out of the portal by 31 January, before and now:
 - **More men go back to their school**: 3% of the Power 4's entrants and 6% of the rest of FBS's (1% and 4% before). Real: On3 counted 3.6% of the 2025 cycle's entrants as withdrawn.
 - **Men with no school a year later**: 14% of the Power 4's entrants (17% before) and 21% of the rest of FBS's (24%). The NCAA counts about one in five.
 
+## Your own staff
+
+South Carolina from 1 January, with your staff working the portal (its offers carry no NIL money):
+
+| | Before | Now |
+|---|---|---|
+| Men it signed in January | 11 | **12** |
+| Their average rating | 56.4 | **62.6** |
+| From below Division I | 9 | **1** |
+| The middle Power 4 staff: men signed, average rating of all | 16, 60.2 | **15, 59.4** |
+
+Every other staff used to call a man the day he entered, so yours lost the good ones and took men nobody else wanted. Now far fewer staffs are after him when he decides, and yours has watched him too.
+
 ## How long the days take
 
 A January as South Carolina's head coach, both ways side by side on 4 cores: 31 days took 198 seconds before and 192 now. Without 20 January, a slow day either way (29 and 22 seconds), it is 168 before and 171 now. No other day differs by more than a second and a half. Without a career the same: 27 days with men in the portal took 106 seconds before and 98 to 106 now.
@@ -110,4 +123,4 @@ All proposed, not confirmed:
 - **FBS men still drop too far.** Over the year 15% of the entrants land below FCS (14% before), real about 2%.
 - **FCS standouts still reach the FBS too rarely** (1.7 and 1.9 a school, real 3.2 and 6.1). They seldom enter in the first place ("Measured together" in `january-transfer-habit.md`).
 - **A staff keeps watching as long as it has hours.** Real ones stop once they like enough men at a spot, so the counts above stay over the real ones.
-- **Your own staff's tape covers only the spots you need** (`GAPS.md`). Other staffs also chase upgrades anywhere.
+- **Your own staff on portal duty fills thin starting spots only** (`GAPS.md`), from a board it draws once a night. At South Carolina it signed seven corners on 7 January for one thin spot (four corners and three guards before), and it replaces no lost depth. Other staffs chase upgrades anywhere and count each man as he signs.
