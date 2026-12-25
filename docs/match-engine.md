@@ -7100,3 +7100,38 @@ The mechanics with their numbers are in `docs/reference/how-it-works/match-engin
 Real FBS counts read the play text, which leaves out returns of no yards the box scores keep, hence the two numbers for punts returned.
 
 **What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.
+
+## The option's plays (2026-12-24)
+
+Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Force run the triple option. The engine had one play with that name, and it was a zone read with its pitch man on the wrong side: traced with `play_trace`, 1 in 300 was pitched.
+
+**What was built** (`game/option.rs`; how each part works is in `docs/reference/how-it-works/match-engine.md`, "The triple option"). The flexbone, the triple option with two reads to one side, the midline, the rocket toss, the quarterback following the fullback, throws off the same look, low blocks by each season's rules, and a job for each defender: dive, quarterback or pitch. Every size is proposed, not confirmed.
+
+**What it measures** (`option_check 400 1`: one average FBS team with the option on the test league's schedule, 400 games, against Army, Navy and Air Force 2014-25 from cfbfastR; "the same men" is that team in the spread option):
+
+| | Option | Same men, spread option | Academies | FBS |
+|---|---|---|---|---|
+| Pass plays, share | 18.7% | 44.5% | 16-23% | 49% |
+| Down 9 or more | 20.6% | 49.9% | 19-36% | |
+| Third and 7 or more | 39.7% | 70.8% | 42-63% | |
+| Rushing yards a game | 298 | 185 | 241-328 | 167 |
+| Yards a carry | 5.49 | 4.91 | 5.3 | 5.0 |
+| Runs that lose yards | 9.2% | 11.6% | 6.6% | 10.2% |
+| Runs of 10 or more | 15.6% | 12.8% | 11-13% | 14.7% |
+| Runs of 20 or more | 3.7% | 3.2% | 3.2-3.7% | 4.1% |
+| Quarterback's share of carries | 38.1% | 38.8% | 41% | 21% |
+| Yards a pass play | 6.2 | 5.9 | 8.1 | 6.7 |
+| Drives a game | 11.6 | 12.6 | 10.1 | 11.7 |
+| Plays a game | 66.6 | 67.3 | 63-68 | 68 |
+| Goes on fourth and 1 to 3 | 62.0% | 50.1% | 63% | 47% |
+| Points a drive (a check, not a target) | 2.18 | 1.99 | 2.8 | 2.2 |
+
+- The triple option gains 5.9 to 6.4 yards. The pitch comes on 26% to 38% of them, the quarterback keeps 22% to 33%. The rocket toss gains 7.2 to 7.5, the midline 4.3 to 4.6 from under center (2.8 to 3.1 from the gun), the quarterback's follow 3.6 to 4.3.
+- The reads matter: the same quarterback with Decisions and Play Recognition 15 lower gains 5.34 yards a carry and scores 24.0 points; 15 higher 5.70 and 27.0 (400 games each, seed 3).
+- The team is an average one. With men 4 points better at every rating it gains 6.2 a carry, 8.5 a pass play and 3.2 points a drive; with men 3 points worse 4.6, 5.2 and 1.3 (200 games each).
+
+**Every other offense plays the same games.** `engine_hash 200 1` against a clean build of main 4b280a3: in 200 NFL and 200 FBS games every play, injury, flag and decision is the same (one word is new: a speed option that was pitched now says so in its play text). Two averages had to change for that. The box a defense plans for its opponent averages how well his men fit each run, and the two new runs counted as zeros until the table prices them (`OffFit::runs_over_passes`); the film study's count errors drew once a look, so looks nobody lined up in now draw nothing. High school games change, because their triple option is the new play.
+
+**High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
+
+**Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
