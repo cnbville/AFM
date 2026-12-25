@@ -115,7 +115,8 @@
     const when = h.today ? `Today${h.kick ? " · kickoff " + esc(h.kick) : ""}` : `${esc(h.date)}${h.kick ? " · " + esc(h.kick) : ""} · in ${h.in} day${h.in === 1 ? "" : "s"}`;
     const live = h.live;
     let action = "";
-    if (live && !live.over) action = `<button class="st-btn primary" data-go="live">Back to the game · ${esc(live.quarter)} ${esc(live.clock)}</button>`;
+    if (live && live.asleep) action = `<button class="st-btn glass" data-go="live">Stopped by lightning · ${esc(live.quarter)} ${esc(live.clock)}</button><span class="muted">The rest is played another day, and Continue takes you there.</span>`;
+    else if (live && !live.over) action = `<button class="st-btn primary" data-go="live">Back to the game · ${esc(live.quarter)} ${esc(live.clock)}</button>`;
     else if (live && live.over) action = `<button class="st-btn primary" data-go="live">The final whistle</button>`;
     else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" data-unchecked="${h.unchecked || 0}" title="${h.unchecked ? `Your staff coaches the whole game; ${unchecked(h.unchecked)} as they drew ${h.unchecked === 1 ? "it" : "them"}` : "Your staff coaches the whole game with your plan and rules; you see the result"}">Let the staff coach it</button>`;
     else if (h.today && h.kick && !h.sits) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
@@ -454,6 +455,8 @@
   // side's snaps, his side's part of the plan, his own men.
   const mayOff = (x) => !x.job || x.job.offense;
   const mayDef = (x) => !x.job || x.job.defense;
+  // The decisions no 25 seconds run on.
+  const NO_CLOCK = ["halftime", "toss", "end_early", "overnight"];
   // The state of the screen: the last answer from the game, how many plays
   // the feed has shown, the sheet picker, the realism clock and watching.
   const LV = { state: null, seen: 0, sheet: null, timer: null, deadline: 0, watch: null, busy: false, fourth: null, two: null };
@@ -475,7 +478,7 @@
     const side = (k) => {
       const t = k === 0 ? st.home : st.away;
       const to = v.timeouts[k];
-      const poss = v.poss === k && st.status === "live" && !(p && (p.ask === "toss" || p.ask === "halftime"));
+      const poss = v.poss === k && st.status === "live" && !(p && ["toss", "halftime", "overnight"].includes(p.ask));
       return `<div class="lv-team ${k === st.mine ? "mine" : ""}">
         <a ${teamGo(t)} class="lv-name">${mark(t, 54)}<span><b>${esc(st.names[k])}</b><small>${[0, 1, 2].map((i) => `<i class="lv-to ${i < to ? "on" : ""}"></i>`).join("")}${v.challenges && (v.challenges[0] || v.challenges[1]) ? ` <span class="lv-chal" title="Challenges left">⚑${v.challenges[k]}</span>` : ""}</small></span></a>
         <span class="lv-pts">${v.score[k]}</span><span class="lv-ball ${poss ? "on" : ""}" title="${poss ? "Ball" : ""}">●</span></div>`;
@@ -488,6 +491,7 @@
       : ask === "toss" ? "Coin toss"
       : ask === "onside" ? "Kickoff"
       : ask === "halftime" ? "Halftime"
+      : ask === "overnight" ? "Stopped by lightning"
       : ask === "pat" ? `Try · ${esc(where)}`
       : `${esc(v.dd)} · ${esc(where)}`;
     return `<div class="lv-board">
@@ -504,7 +508,7 @@
   function fieldStrip(st) {
     const v = st.view;
     const ask = st.pending && st.pending.ask;
-    const showBall = st.status === "live" && !["toss", "onside", "halftime"].includes(ask);
+    const showBall = st.status === "live" && !["toss", "onside", "halftime", "overnight"].includes(ask);
     const W = 1000, H = 64, ez = 70, fy = (W - 2 * ez) / 100;
     const fx = (x) => ez + fy * (v.poss === 0 ? x : 100 - x);
     const ball = fx(v.x);
@@ -587,7 +591,7 @@
     const mine = st.mine;
     const advice = (p.advice || []).map((a) => `<div class="lv-advice">${esc(a)}</div>`).join("");
     const ruling = p.ruling ? `<div class="lv-ruling">${esc(p.ruling)}</div>` : "";
-    const clock = st.settings.clock === "realism" && !["halftime", "toss"].includes(p.ask) && !LV.watch ? `<div class="lv-timer"><b id="lv-secs">25</b><div class="st-bar"><i id="lv-tbar" style="width:100%"></i></div></div>` : "";
+    const clock = st.settings.clock === "realism" && !NO_CLOCK.includes(p.ask) && !LV.watch ? `<div class="lv-timer"><b id="lv-secs">25</b><div class="st-bar"><i id="lv-tbar" style="width:100%"></i></div></div>` : "";
     let head = "", body = "", foot = "";
     const sideline = () => {
       const them = st.their_players || [];
@@ -612,6 +616,16 @@
         <div class="lv-advice">${esc(st.weather.text)}. ${esc(st.weather.kicking.join(" · "))}.${(p.advice || []).map((x) => " " + esc(x)).join("")}</div>`;
     } else if (p.ask === "halftime") {
       return halftimePanel(st);
+    } else if (p.ask === "overnight") {
+      return overnightPanel(st);
+    } else if (p.ask === "end_early") {
+      const [us, them] = [v.score[mine], v.score[1 - mine]];
+      const say = us > them ? "They're ready to go home and take the loss." : "They would take the win tonight.";
+      const end = !!p.staff_end;
+      const word = !end ? "Your staff would play it out: there's time to come back." : us > them ? "Your staff would end it: the lead is safe." : "Your staff would end it: this one is out of reach.";
+      head = `<div class="lv-ask"><span class="st-label">Lightning · too late to go on tonight · ${us}-${them}</span><h2>End it here?</h2></div>`;
+      body = `<div class="lv-advice">${say} ${word}</div>
+        <div class="lv-choices"><button class="lv-choice ${end ? "staff" : ""}" data-act="lv-early" data-v="1"><kbd>1</kbd><b>End it here</b><small>The score stands</small></button><button class="lv-choice ${end ? "" : "staff"}" data-act="lv-early" data-v="0"><kbd>2</kbd><b>Finish it another day</b><small>From this play, with this score</small></button></div>`;
     } else if (p.ask === "challenge") {
       head = `<div class="lv-ask"><span class="st-label">Replay</span><h2>Challenge the call?</h2></div>`;
       body = `${ruling}<div class="lv-advice">${p.staff_challenge ? "Your replay assistant upstairs: “Throw it.”" : "Your replay assistant upstairs: “Don't. It stands.”"} A lost challenge costs a timeout. You have ${v.challenges ? v.challenges[mine] : 0} left.</div>
@@ -667,6 +681,21 @@
       <div class="lv-row lv-keys"><button class="st-btn small glass" data-act="lv-staff" title="Your staff's call on this snap"><kbd>↵</kbd> Go with the staff</button>
       <button class="st-btn small glass" data-act="lv-watch" title="Your staff calls the snaps and you watch, stepping in at any one"><kbd>W</kbd> Watch</button>
       <button class="st-btn small glass" data-act="lv-sim" title="Your staff coaches the rest of the game at once"><kbd>E</kbd> Staff to the end</button></div>${foot}</div>`;
+  }
+
+  // Lightning stopped it for the night: the rest waits for its own day.
+  function overnightPanel(st) {
+    const v = st.pending.view;
+    const at = `${esc(v.q)} ${esc(v.clock)} · ${v.score[st.mine]}-${v.score[1 - st.mine]}`;
+    if (st.asleep) {
+      return `<div class="panel warm lv-decide"><div class="lv-ask"><span class="st-label">${at}</span><h2>Stopped by lightning</h2></div>
+        <div class="lv-advice">It's too late to go on tonight. The rest is played another day, from this play and with this score. Your schedule shows the day once tonight is over.</div>
+        <div class="lv-row"><button class="st-btn primary" data-act="lv-leave">Continue <kbd>↵</kbd></button></div></div>`;
+    }
+    return `<div class="panel warm lv-decide"><div class="lv-ask"><span class="st-label">${at}${st.begun ? ` · begun ${esc(st.begun)}` : ""}</span><h2>Play the rest</h2></div>
+      <div class="lv-advice">${esc(st.weather.text)}. Both teams are back, with the score and the clock as they stood.</div>
+      <div class="lv-row"><button class="st-btn primary" data-act="lv-resume">Back on the field <kbd>↵</kbd></button>
+      <button class="st-btn small glass" data-act="lv-sim" title="Your staff coaches the rest of the game at once"><kbd>E</kbd> Staff to the end</button></div></div>`;
   }
 
   // The change your staff wants (`lineup.offers`): yours to make or turn
@@ -792,7 +821,7 @@
     const a = st.after;
     const mine = st.mine;
     const v = st.view;
-    const word = a.tied ? "A tie" : a.won ? "A win" : "A loss";
+    const word = st.void ? "No contest" : a.tied ? "A tie" : a.won ? "A win" : "A loss";
     const row = (t, x) => `<tr><td class="l">${t}</td><td>${x.snaps}</td><td>${x.snaps ? sign(x.epa) : "–"}</td><td>${x.snaps ? `${x.success.toFixed(0)}%` : "–"}</td></tr>`;
     const kp = a.key_plays.map((p) => `<li class="${p.td ? "td" : ""} ${p.turnover ? "to" : ""}"><span class="lv-fq">${esc(p.q)} ${esc(p.clock)}</span><div><div class="lv-ftext">${linkNames(p.text, p.who)}</div><div class="lv-cmp">${esc(p.call || "")}${p.why ? " · " + esc(p.why) : ""}</div></div><span class="lv-fe ${(p.team === mine) === (p.swing * (mine === 0 ? 1 : -1) > 0) ? "up" : "down"}">${sign(100 * Math.abs(p.swing) * ((mine === 0 ? 1 : -1) * Math.sign(p.swing)), 0)}%</span></li>`).join("");
     const balls = a.stars.map((s) => `<div class="lv-star ${s.side === mine ? "mine" : ""}">${playerLink(s.id, s.name)} <small>${esc(s.pos || "")} · ${esc(s.team)}</small><div class="sub">${esc(s.line)}</div></div>`).join("");
@@ -857,6 +886,8 @@
       if (S.route.screen !== "live") return;
       LV.seen = st.plays ? st.plays.length : 0;
       if (st.status !== "live" || !st.pending) return;
+      // Nothing left to watch tonight, or the rest is about to begin.
+      if (LV.watch && st.pending.ask === "overnight") return void live.stepIn();
       if (LV.watch) {
         const last = st.plays[st.plays.length - 1];
         const wait = LV.watch.pace === "every" ? 900 : last && last.key ? 1700 : 160;
@@ -871,7 +902,7 @@
         LV.timer = setTimeout(step, wait);
         return;
       }
-      if (st.settings.clock === "realism" && !["halftime", "toss"].includes(st.pending.ask)) {
+      if (st.settings.clock === "realism" && !NO_CLOCK.includes(st.pending.ask)) {
         // The 25 seconds run for one call: a redraw of the same call (the play sheet, a toggle) doesn't restart them.
         const callKey = `${(st.plays || []).length}:${st.pending.ask}`;
         if (LV.deadlineKey !== callKey || !LV.deadline) { LV.deadlineKey = callKey; LV.deadline = Date.now() + 25000; }
@@ -893,11 +924,15 @@
       if (p.ask === "pat") return send({ kind: "pat", two: true, option: Number(d.i) });
       return send({ kind: "call", option: Number(d.i), ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
     },
+    "lv-early": (d) => send({ kind: "end_early", end: d.v === "1" }),
+    "lv-resume": () => send({ kind: "resume" }),
+    "lv-leave": () => cont(),
     "lv-def": (d) => send({ kind: "defense", option: Number(d.i) }),
     "lv-staff": () => {
       const p = LV.state && LV.state.pending;
       if (!p) return;
       if (p.ask === "halftime") return live["lv-half"]();
+      if (p.ask === "overnight") return LV.state.asleep ? live["lv-leave"]() : live["lv-resume"]();
       // Going for it against your staff's kick: his play call stands.
       if (LV.fourth === "go" && p.staff_fourth) return send({ kind: "call", fourth: "go" });
       if (LV.fourth) return send({ kind: "call", fourth: LV.fourth });
@@ -1074,6 +1109,7 @@
         if (p.ask === "halftime") return act(() => live["lv-half"]());
         return act(() => live["lv-staff"]());
       }
+      if (p.ask === "overnight" && (st.asleep || k !== "e")) return;
       if (k === "w") return act(() => live["lv-watch"]());
       if (k === "e") return act(() => live["lv-sim"]());
       if (k === "n" && (mayOff(st) || mayDef(st))) return act(() => live["lv-take"]());
@@ -1089,6 +1125,7 @@
         const i = n - 1;
         if (p.ask === "toss" && p.toss[i]) return act(() => send({ kind: "toss", choice: p.toss[i] }));
         if (p.ask === "challenge" && i < 2) return act(() => send({ kind: "challenge", throw: i === 0 }));
+        if (p.ask === "end_early" && i < 2) return act(() => live["lv-early"]({ v: i === 0 ? "1" : "0" }));
         if (p.ask === "onside" && i < 2) return act(() => send({ kind: "onside", onside: i === 1 }));
         if (p.ask === "defense" && mayDef(st) && p.defense[i]) return act(() => live["lv-def"]({ i }));
         if (mayOff(st) && (p.ask === "snap" || (p.ask === "pat" && LV.two)) && p.offense[i]) return act(() => live["lv-call"]({ i }));

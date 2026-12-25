@@ -1,5 +1,7 @@
 # The clock: how it works today
 
+Games the weather moves: blizzards at every level, the NFL and the high schools by their own rules (2026-12-25, over main 2bfe026, before it merged).
+
 The January turn: a team in its playoff keeps its classes and numbers, and next fall's plan counts a season once (final college pass piece 5, 2026-12-25, over main 2c2d3dc, before it merged).
 
 Next for you stopping for the week's plan, the morning after and your own targets, and a long press you can watch and stop (final college list, piece 38; 2026-12-24, over main 40fb483, before it merged).
@@ -105,6 +107,20 @@ Round 1 is the first night, rounds 2 and 3 the second, 4 to 7 the last day (`wor
 ## Your game day
 
 Your kickoff and your final whistle are live moments; the sections between them pass while you coach (`world/sections.rs`, `next_stop`, `seat_game_length`). The sections before kickoff are game morning: the pregame talk is open, but the game kicks off only once its kickoff has come, from Continue or the game day screen (`world/sections.rs`, `kickoff_come`; `world/live_seat.rs`, `start_live`; `crates/afm-game/src/lane_gameday.rs`, `now`, `hub`; `app/ui/screens/gameday.js`). Once the day has booked your game, today has no game left to play (`world/sections.rs`, `seat_kept_on`; `SeatGame.whistle` keeps its final whistle). The stop card opens the game kept since the last stop (`crates/afm-game/src/views.rs`, `stopped`).
+
+## Games the weather moves
+
+`world/storms.rs`, each morning before the day's games are read. Every size is proposed, not confirmed.
+
+- What moves a game? A blizzard at an open-air stadium at its kickoff, or a hurricane's landfall on the coastal plain, roof or none (`over`; the day's weather is `calendar/weather.rs`). A blizzard is 8% of the games it snows on from November to January (`BLIZZARD_SHARE`), anywhere it snows: about one NFL game every four seasons, as in real life, and about one state's Friday a year.
+- When is it decided? Two days ahead of snow, three ahead of a landfall (`lead`). A game moves once, and one under way never does.
+- The NFL (`nfl_place`): never called off. It waits a day or two at home at 7 PM, before the last weekend is over and with four days between games. Four blizzards in ten bury the stadium (`BURIED`; Buffalo 2014 and 2022), and then, or with no day free, it goes to the nearest free stadium under a roof at the same kickoff, as a neutral field. A landfall can send it to a later week both clubs have off, and their bye becomes the week they lost (Miami and Tampa Bay 2017). A playoff game waits a day or two, never within four days of the next round.
+- College (`college_day`): the next day, the day before or two days later (a landfall: the day before first), five days from either school's other games and inside its division's season; else the first Saturday both have open; else a no contest. A bowl moves two days at most or is called off. A title or playoff game with no other day is played in it.
+- High school (`hs_week`, `hs_round`): the association moves a whole playoff round. In the season the schools in the storm move their own games to Saturday, Monday or Tuesday, or up to Thursday or Wednesday ahead of a landfall, four days from the state's other game days and never a Sunday; three in ten of the games that count for no district are called off. A landfall reaches only the coast's schools. State finals under a roof stay (`FINALS_INDOORS`).
+- What goes with the game? Its week of practice and its rest (`training/week.rs`), its kickoff and your stops, the NFL's line, byes and site, homecoming and senior night, the brackets' days, the standings (a no contest counts for nobody) and days left in the season.
+- Where do you see it? The schedule ("Moved from Sun 26 Dec, blizzard", the new town, "No contest, blizzard"), the news, and a letter the morning it is decided when it is your game.
+- A game lightning stops for the night is finished another day too: [match-engine.md](match-engine.md), "Weather that changes during a game".
+- Not in it: the other leagues, junior varsity games, bowls moved to another town, a last-week FBS game played on championship weekend instead of called off.
 
 ## Meetings and answers
 

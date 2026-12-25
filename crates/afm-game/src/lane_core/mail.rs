@@ -848,6 +848,8 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         let mut awards: Vec<honors::Line> = Vec::new();
         let mut practice: Vec<String> = Vec::new();
         let mut staff_moves: Vec<String> = Vec::new();
+        // Your own games a storm moves or calls off.
+        let mut storms: Vec<String> = Vec::new();
         // The day's signing date and the services' ranking, for the notice.
         let mut sign_day: Option<signing::Day> = None;
         let mut ranked: Option<String> = None;
@@ -924,6 +926,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                     }
                 }
                 Kind::Coaching if mine => staff_moves.push(link(e)),
+                Kind::Weather if mine => storms.push(link(e)),
                 // Recruiting and portal moves are written from the people
                 // themselves below; your games from the game itself.
                 Kind::Commitment
@@ -960,6 +963,30 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
                     links::game(k, &format!("{ws}-{ls}"))
                 ),
             );
+        }
+        for (k, text) in storms.into_iter().enumerate() {
+            let off = text.contains("no contest");
+            let stopped = text.contains("The rest is played on");
+            let subject = if off {
+                "Weather: your game is called off"
+            } else if stopped {
+                "Weather: your game is stopped"
+            } else {
+                "Weather: your game moves"
+            };
+            let mut m = pen.notice(&format!("storm|{my_name}|{k}"), d, subject.into());
+            m.minute = 7 * 60;
+            let after = if off {
+                "It counts for neither side, and it will not be made up."
+            } else if stopped {
+                "It goes on from the play where it stopped, with the score and the clock as they stood."
+            } else {
+                "Your schedule shows the new day. Plan the week around it."
+            };
+            m.body = vec![format!("{},", pen.dear), text, after.into()];
+            m.keys |= LEAGUE;
+            m.loud = 2;
+            pen.out.push(m);
         }
         let ds = date_text(d);
         if !clips.is_empty() {

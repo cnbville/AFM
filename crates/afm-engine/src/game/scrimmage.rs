@@ -1808,7 +1808,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // the one at fault: the quarterback, or a center whose snap never got
     // to him. (Sizes proposed, not confirmed.)
     let gun = f.backfield != Backfield::UnderCenter;
-    let wet = (if s.cond.rain || s.cond.snow { 1.35 } else { 1.0 }) * (1.0 + 0.3 * s.cond.cold_unused);
+    let wet = s.cond.wet_times(1.35) * (1.0 + 0.3 * s.cond.cold_unused);
     let mut snap_loose: Option<(f64, bool)> = {
         use crate::positions::Position as P;
         let typ = |p: P, a: Attr| super::synthetic::typical_starter(sim.level, p, a);
@@ -9194,8 +9194,8 @@ fn throw(
     // yards and 2.8 fewer under 10 (nflverse 2021-25, 60 games). It was a
     // flat 10%, and rain cost 1.7 points a team (real 3.4, 2.9 at the same
     // wind). Proposed, not confirmed.
-    if s.cond.rain || s.cond.snow {
-        sd *= 1.0 + WET_THROW * dist;
+    if s.cond.wet() > 0.0 {
+        sd *= 1.0 + WET_THROW * dist * s.cond.wet();
     }
     sd *= 1.0 + 0.08 * s.cond.cold_unused;
     let consistency = sim.player(qb).traits.consistency;
@@ -10141,7 +10141,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let carry = sim.agents[qb].a(Attr::BallSecurity);
     let typ_carry = super::synthetic::typical_starter(sim.level, Position::RB, Attr::BallSecurity);
     let strip = (1.0 + 1.15 * sim.lean(d, Tend::Strip)).max(0.1);
-    let wet = (if sim.cond.rain || sim.cond.snow { 1.35 } else { 1.0 }) * (1.0 + 0.3 * sim.cond.cold_unused);
+    let wet = sim.cond.wet_times(1.35) * (1.0 + 0.3 * sim.cond.cold_unused);
     let p_fumble = STRIP_SACK
         * if saw { 1.0 } else { STRIP_UNSEEN }
         * (force / (STRIP_SACK_FORCE * super::sim::hit_scale(sim.level, true)))
@@ -11914,9 +11914,7 @@ fn catch_point(
             p *= 1.0 - 0.12 * (1.0 - dd / 1.4) * (-sim.lean(r, Tend::Contact)).max(0.0);
         }
     }
-    if s.cond.rain || s.cond.snow {
-        p *= 0.97;
-    }
+    p *= s.cond.wet_times(0.97);
     p *= 1.0 - 0.03 * s.cond.cold_unused;
     let speed = from.dist(to) / (sim.t - release).max(0.2);
     // A hard ball on a short throw; a passer with touch takes something off
