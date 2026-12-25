@@ -319,7 +319,7 @@ check("G21.breaks_settled", GP, "G21", "Records broken a year once the books are
 # ---------------------------------------------------------------- G22 honors
 AW = f"""aw AS (SELECT a._0 AS year, a._1 AS award, h._key AS id, h.name, h.pos FROM stats__honors__awards a JOIN stats__honors h ON h._row = a._parent)"""
 panel("G22.awards", GP, "G22", "College awards by year", "table",
-  "Every award winner (Heisman, O'Brien, Walker, Biletnikoff, Mackey, Outland, Butkus, Thorpe, Groza) with his position, his book season that year and the number of All-America and all-conference picks in his career. Awards are picked from the development step's season performance, so the line shows whether they match the stats.",
+  "Every award winner (Heisman, O'Brien, Walker, Biletnikoff, Mackey, Outland, Butkus, Thorpe, Groza) with his position, his book season that year and the number of All-America and all-conference picks in his career. Awards are picked on the season's stat line and film (the stand-in's years on the development step's performance), so the line should match.",
   f"""WITH {AW}
      SELECT aw.year, aw.award, aw.name, aw.id, aw.pos, {prog('p')} AS program, s.games,
             CASE WHEN aw.pos = 'QB' THEN {ST('PassYds')} || ' pass yds, ' || {ST('PassTd')} || ' TD' WHEN aw.pos = 'RB' THEN {ST('RushYds')} || ' rush yds, ' || {ST('RushTd')} || ' TD'
@@ -331,7 +331,7 @@ panel("G22.awards", GP, "G22", "College awards by year", "table",
      SUM(award = 'Heisman Trophy' AND pos = 'QB'), SUM(award = 'Heisman Trophy')) FROM aw""", open="e/people/{id}")
 
 panel("G22.all_america", GP, "G22", "All-Americans and their stats", "table",
-  "Each first-team All-American by year and division with his position and his book season. All-America teams take 25 a division (QB, 2 RB, 3 WR, TE, 5 OL, 4 DL, 3 LB, 4 DB, K, P).",
+  "Each first-team All-American by year and division with his position and his book season. A first team is 27 men (QB, 2 RB, 3 WR, TE, 5 OL, 4 DL, 3 LB, 5 DB, K, P, a returner), 25 without the fifth back and the returner in seasons from an older version. Every honor team a man made, second and third teams, leagues and junior colleges too, is in stats__honors__named.",
   f"""SELECT x._0 AS year, x._1 AS division, h.pos, h.name, h._key AS id, {prog('p')} AS program, s.games,
             {ST('SnapsOff')} + {ST('SnapsDef')} AS snaps, ROUND(1.0 * {ST('GradeSum')} / NULLIF({ST('Graded')}, 0), 3) AS "grade a play"
        FROM stats__honors__all_america x JOIN stats__honors h ON h._row = x._parent LEFT JOIN stats__seasons s ON s.id = h._key AND s.year = x._0

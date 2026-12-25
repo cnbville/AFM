@@ -10,7 +10,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Kind, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
-use crate::world::pro::{self, DeadWhy, Status, money, trades};
+use crate::world::pro::{self, DeadWhy, Status, bargain, money, trades};
 
 /// A draft pick as a trade names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -407,7 +407,9 @@ pub fn evaluate(w: &World, p: &Proposal) -> Result<Answer, String> {
         let chance = met_chance(w, me, i, cond);
         gets += chance * (pick_points(w, o, &up) - pick_points(w, o, &pk));
     }
-    let gives = side_points(w, o, &p.get, &at);
+    // It also wants back the signing bonus it has just paid a man you ask for.
+    let paid: f64 = p.get.players.iter().filter_map(|id| at.get(id)).map(|&i| bargain::sunk_bonus(w, i)).sum();
+    let gives = side_points(w, o, &p.get, &at) + paid;
     let need = margin(w, o, me);
     let yours = (side_points(w, me, &p.give, &at), side_points(w, me, &p.get, &at));
     // No-trade clauses: a player can waive his for a better club.

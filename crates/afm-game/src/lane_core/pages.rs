@@ -569,6 +569,12 @@ pub(crate) fn times_rows(w: &World, p: &afm_engine::world::Person) -> Vec<Value>
     out
 }
 
+/// The honor teams a player made, by season: (2026, "First-team All-SEC").
+fn honor_teams_of(w: &World, id: u32) -> impl Iterator<Item = (i32, String)> + '_ {
+    let named = w.stats.honors.get(&id).map_or(&[][..], |h| &h.named);
+    named.iter().map(|n| (n.year as i32, afm_engine::text::upper_first(&afm_engine::world::honor_teams::words(w, n))))
+}
+
 /// Every season's stat line he has: high school, college, NFL.
 pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
     let p = &w.people[k];
@@ -616,6 +622,7 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
                 "team": views::team_brief(w, TeamRef::College(r.program as usize)),
                 "pos": r.pos.name(), "games": r.games, "line": mail::stat_line(r.pos, |s| r.get(s)),
                 "all_america": w.stats.honors.get(&id).is_some_and(|h| h.all_america.iter().any(|a| a.0 == r.year as i32)),
+                "honor_teams": honor_teams_of(w, id).filter(|n| n.0 == r.year as i32).map(|n| n.1).collect::<Vec<_>>(),
             }))
         })
         .collect();
@@ -641,7 +648,7 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
         let line = match h {
             Some(h)
                 if h.playing_time == afm_engine::player::PlayingTime::Redshirt
-                    && !afm_engine::world::eligibility::five_in_five(year, division) =>
+                    && !afm_engine::world::eligibility::every_year_counts(year, division) =>
             {
                 "Redshirt year: practiced, no games"
             }
@@ -863,8 +870,10 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     let honors = w.stats.honors.get(&id).map(|h| {
         json!({
             "awards": h.awards.iter().map(|(y, a)| json!({ "year": y, "award": a })).collect::<Vec<_>>(),
-            "all_america": h.all_america.iter().map(|(y, d)| json!({ "year": y, "division": d.name() })).collect::<Vec<_>>(),
-            "all_conference": h.all_conference,
+            // Honors from before the teams were kept, beside the teams.
+            "all_america": h.all_america.iter().filter(|(y, _)| !h.named.iter().any(|n| n.nation && n.year as i32 == *y)).map(|(y, d)| json!({ "year": y, "division": d.name() })).collect::<Vec<_>>(),
+            "all_conference": (h.all_conference as usize).saturating_sub(h.named.iter().filter(|n| !n.nation && n.division != afm_engine::world::data::Division::JUCO).count()),
+            "teams": honor_teams_of(w, id).map(|(y, what)| json!({ "year": y, "what": what })).collect::<Vec<_>>(),
             "hall": h.inducted,
         })
     });
@@ -888,6 +897,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["key_mental"] = json!(mental);
     v["fit"] = json!(position_fit(w, k));
     v["seasons"] = json!(seasons(w, k));
+    if let Some(c) = p.pro.as_deref() {
+        v["pro"]["finance"] = super::player_money::profile(w, k, c, p.stage);
+    }
     v["game_logs"] = json!(logs);
     v["splits"] = json!(splits);
     v["honors"] = json!(honors);
@@ -1894,6 +1906,7 @@ pub fn career_page(w: &World) -> Value {
     let mut v = views::you(w);
     let co = &w.coaches[c.coach];
     v["contract"] = json!(co.contract.as_ref().map(|k| json!({ "through": k.through, "salary": k.salary.round(), "buyout": deals::owed(w, c.coach).round(), "exit": deals::exit_owed(w, c.coach, Role::HeadCoach).round(), "buyout_share": k.buyout_share })));
+    v["exit"] = json!(crate::lane_frontoffice::setup::exit_line(w, c.coach));
     v["mentor"] =
         json!(co.mentor.and_then(|m| w.coaches.get(m)).map(
             |m| json!({ "id": m.id, "name": m.name, "job": views::coach(w, m.id).ok().map(|x| x["job"].clone()) })

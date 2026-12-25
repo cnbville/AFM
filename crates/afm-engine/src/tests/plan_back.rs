@@ -9,6 +9,7 @@ use crate::game::roster::IFS;
 use crate::game::sheet;
 use crate::game::stats::{GameStats, PlayRecord, PlayType};
 use crate::game::synthetic::synthetic_league;
+use crate::game::week::{Part, Show};
 use crate::game::{GameSetup, play_game};
 use crate::player::Level;
 use crate::tendencies::Instruction;
@@ -227,6 +228,35 @@ fn each_line_matches_the_play_log() {
     }
     assert!(fired > 0, "some line fired in six games");
     assert!(kept_seen > 0, "the kept script play was run");
+}
+
+/// Your say on what the team shows comes back with how often it showed.
+#[test]
+fn your_say_on_the_week_is_read_back() {
+    let (off, def, _) = your_week();
+    let (s, _) = your_game(&off, &def, 950);
+    let show = |part: Part, his, to| Change {
+        side: if part.offense() { 0 } else { 1 },
+        kind: Kind::Show(Show { part, his, to }),
+        by: Some(3),
+    };
+    let changes = vec![show(Part::Heavy, 0, 2), show(Part::Rush, 1, -1), show(Part::Motion, 1, 0)];
+    let set = ChangeSet { date: crate::calendar::Date::ymd(2026, 9, 5), changes };
+    let v = plan_back::lines(&s, 0, &set, Ctx::default());
+    let count = |ours: bool, f: &dyn Fn(&PlayRecord) -> bool| {
+        s.plays.iter().filter(|r| (r.offense == 0) == ours && scrimmage(r) && f(r)).count()
+    };
+    let heavy = |r: &PlayRecord| ["12", "13", "22"].contains(&r.personnel.as_str());
+    let (n, all) = (count(true, &heavy), count(true, &|_| true));
+    assert_eq!(v[0].what, "You asked for far more tight ends");
+    assert!(v[0].came.starts_with(&format!("Two tight ends or more on {n} of {all} snaps")), "{}", v[0].came);
+    assert_eq!(v[0].snaps as usize, n);
+    // Fewer blitzes: the numbers are on the snaps without one.
+    assert_eq!(v[1].what, "You asked for fewer blitzes where the plan had more blitzes");
+    assert_eq!(v[1].snaps as usize, count(false, &|r| !r.blitz));
+    // A change you dropped has a count and his view, no numbers.
+    assert_eq!(v[2].what, "You dropped the plan for more motion");
+    assert!(v[2].snaps == 0 && v[2].epa.is_none() && v[2].view.is_some(), "{:?}", v[2]);
 }
 
 fn ord(n: u32) -> String {

@@ -44,6 +44,7 @@ use std::collections::HashMap;
 use super::{Duty, Owner, dollars, indices, key, note, tell};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Period, Weekday, recruiting_period};
 use crate::positions::Position;
+use crate::world::program::Admit;
 use crate::world::recruiting::{self as rec, recruiting_stars};
 use crate::world::{Stage, Visit, World, counts, data::Division, geo, ncaa};
 
@@ -1725,7 +1726,8 @@ pub fn home_games(w: &World, j: usize) -> Vec<(Date, usize)> {
     v
 }
 
-/// Why a visit can't happen on a day, in the NCAA's words; None when it can.
+/// Why a visit can't happen on a day, on your division's recruiting
+/// calendar; None when it can.
 pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<String> {
     let Some(j) = super::program(w) else { return Some("You have no college job.".into()) };
     let p = &w.people[i];
@@ -1742,7 +1744,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
     if p.cal.signed.is_some() {
         return Some("He has signed: no more visits.".into());
     }
-    let period = recruiting_period(y, d);
+    let period = w.period(j, d);
     // Sandbox mode's contact rules (a test switch): any period, no visit
     // counts. Who may visit when (the class signing next) still holds.
     let lift = w.sandbox(crate::world::sandbox::Switch::ContactRules);
@@ -1836,7 +1838,7 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         }
         VisitKind::Home => {
             if !lift && period != Period::Contact {
-                return Some(format!("Home visits only in a contact period (this is a {}).", period.name()));
+                return Some(format!("Home visits only in a contact period (this is {}).", period.a_name()));
             }
             if !lift && !senior {
                 return Some("The head coach visits seniors at home.".into());
@@ -1849,11 +1851,16 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
             }
         }
         VisitKind::DropIn => {
-            if !lift && period != Period::Evaluation {
+            if !lift && !period.off_campus() {
                 return Some(format!(
-                    "Coaches watch practice only in an evaluation period (this is a {}).",
-                    period.name()
+                    "Coaches watch practice only in an evaluation or contact period (this is {}).",
+                    period.a_name()
                 ));
+            }
+            // A contact period is for his season too, but he has no Friday
+            // game in the winter's or the spring's.
+            if !lift && period == Period::Contact && !(9..=11).contains(&d.month()) {
+                return Some("Drop-ins are for his season, September to November.".into());
             }
             if d.weekday() != Weekday::Fri {
                 return Some("Your coaches drop in on Fridays, game day at his school.".into());
@@ -1867,6 +1874,12 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
         }
     }
     None
+}
+
+/// What a visit day is called on program `j`'s calendar: its period, or an
+/// open day where the level has none.
+pub fn day_words(w: &World, j: usize, p: Period) -> String {
+    if crate::calendar::has_calendar(w.programs[j].division) { p.name().into() } else { "open day".into() }
 }
 
 /// The days a visit could be set in the coming weeks, each with a word.
@@ -1884,7 +1897,7 @@ pub fn visit_dates(w: &World, id: u32, kind: VisitKind) -> Vec<(Date, String)> {
             let sat = if kind == VisitKind::Official { d.add(1) } else { d };
             let word = match opp(sat) {
                 Some(o) if homes.contains(&sat) => format!("home game against {}", w.program_name(o)),
-                _ => recruiting_period(&w.dates, d).name().to_string(),
+                _ => day_words(w, j, w.period(j, d)),
             };
             v.push((d, word));
         }
@@ -2112,7 +2125,7 @@ fn run_visits(w: &mut World, j: usize, d: Date) {
             Some("He signed before the day came.".to_string())
         } else if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) && !is_juco_recruit(&w.programs, p) {
             Some("He is no longer a recruit.".to_string())
-        } else if !lift && !recruiting_period(&w.dates, d).unofficial_visits() {
+        } else if !lift && !w.period(j, d).unofficial_visits() {
             Some("A dead period closed it.".to_string())
         } else if !lift
             && kind == VisitKind::Official
@@ -2595,7 +2608,15 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     let warn = if rec::ncaa_tier(w.programs[j].division, gpa) == rec::Eligibility::NonQualifier {
         " His transcript is under the academic line today: he can't sign unless it comes up."
     } else {
-        ""
+        match w.programs[j].admits(w.people[i].bg.gpa) {
+            Admit::Clean => "",
+            Admit::Special => {
+                " His transcript is under your school's own bar: he'd be one of the class's few exceptions."
+            }
+            Admit::No => {
+                " Your admissions office won't take his transcript as it stands: he can't sign unless it comes up."
+            }
+        }
     };
     Ok(format!("Offer out to {name}.{warn}"))
 }
@@ -4969,10 +4990,14 @@ pub fn weighed_offer(w: &World, j: usize, id: u32) -> f64 {
 }
 
 /// Whether his transcript meets your division's academic line today (the
-/// NCAA's, or the NAIA's own; none in Division III or at junior colleges).
+/// NCAA's, or the NAIA's own; none in Division III or at junior colleges)
+/// and your school's own (`Program::admits`).
 pub fn qualifies(w: &World, j: usize, i: usize) -> &'static str {
     let p = &w.people[i];
     let gpa = rec::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of);
+    if w.programs[j].admits(p.bg.gpa) == Admit::No {
+        return "Not admitted yet";
+    }
     match rec::ncaa_tier(w.programs[j].division, gpa) {
         rec::Eligibility::Qualifier => "Qualifier",
         rec::Eligibility::AcademicRedshirt => "Academic redshirt",
@@ -4992,15 +5017,30 @@ pub const CANT_SIGN: &str = "Can't sign yet";
 /// his file shows: his core GPA and, through the class of 2020, his test
 /// score on the NCAA's sliding scale (`recruiting::eligibility_gpa`). A
 /// three-star or better a term's work from the line may still get there by
-/// summer school, as the signing stage lets him. It reads today's
-/// transcript, so it goes the day he qualifies.
+/// summer school, as the signing stage lets him. A school with admissions
+/// of its own (`Program::admits`) has the same word for a man under them.
+/// It reads today's transcript, so it goes the day he qualifies.
 pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
     let p = &w.people[i];
     let div = w.programs[j].division;
     let gpa = p.bg.gpa;
     let elig = rec::eligibility_gpa(gpa, p.cal.test_score, p.class_of);
+    let bar = w.programs[j].admissions_bar;
     if rec::ncaa_tier(div, elig) != rec::Eligibility::NonQualifier {
-        return None;
+        let shown = (gpa * 100.0).round() / 100.0;
+        return (w.programs[j].admits(gpa) == Admit::No).then(|| {
+            // The school's exceptions stop at a C average.
+            let line = if w.programs[j].special_admits > 0 { LINE_TO_SIGN } else { bar };
+            let bends = if line < bar {
+                format!(" asks {bar:.2} and makes no exception under {line:.2}")
+            } else {
+                format!(" asks {bar:.2}")
+            };
+            format!(
+                "Your staff: his core GPA is {shown:.2}, and your admissions office{bends}. As things stand he can't sign with you: he needs {:.2} more first.",
+                (line - shown).max(0.01)
+            )
+        });
     }
     let level = if div == Division::D2 { "Division II" } else { "Division I" };
     // The GPA as his file shows it, to two places.
@@ -5033,7 +5073,8 @@ pub fn short_of_line(w: &World, j: usize, i: usize) -> Option<String> {
     Some(s)
 }
 
-/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`).
+/// The NCAA's core GPA to sign at all, in Division I and II (`ncaa_tier`),
+/// and the least a school's own admissions take (`Program::admits`).
 const LINE_TO_SIGN: f64 = 2.0;
 
 /// The transfer windows around today: this season's winter window, the
@@ -5087,7 +5128,6 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
     let y = &w.dates;
     let s = y.season;
     let mut v: Vec<(Date, String)> = vec![
-        (y.junior_days.0, "Junior days open: juniors visit campus on Saturdays".into()),
         (Date::ymd(s, 3, 20), "Commitment wave after junior days".into()),
         (Date::ymd(s, 4, 30), "Commitment wave after the spring evaluation period".into()),
         (Date::ymd(s, 6, 15), "Commitment wave after June camps and visits".into()),
@@ -5096,6 +5136,10 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
         (Date::ymd(s, 10, 31), "Commitment wave in the fall".into()),
         (y.signing_day, "National signing day".into()),
     ];
+    let div = w.calendar_division();
+    for (first, _) in crate::calendar::junior_spans(div, s) {
+        v.push((first, "Junior days open: juniors visit campus on Saturdays".into()));
+    }
     if let Some(p) = &w.prev_dates
         && p.signing_day >= w.today
     {
@@ -5113,12 +5157,12 @@ pub fn key_dates(w: &World) -> Vec<(Date, String)> {
     for (open, close, name) in windows(w) {
         v.push((open, format!("{name} opens (to {})", date_text(close))));
     }
-    // The NCAA's periods as they change.
+    // Your division's recruiting periods as they change.
     let mut d = w.today;
-    let mut last = recruiting_period(y, d);
+    let mut last = recruiting_period(div, d);
     while d < y.super_bowl {
         d = d.add(1);
-        let p = recruiting_period(y, d);
+        let p = recruiting_period(div, d);
         if p != last {
             v.push((d, format!("{} begins", upper_first(p.name()))));
             last = p;
@@ -5143,9 +5187,13 @@ pub fn next_signing(w: &World) -> Option<(Date, &'static str)> {
     v.into_iter().filter(|s| s.0 >= w.today).min_by_key(|s| s.0)
 }
 
-/// The NCAA period today, in words, and what it allows.
+/// The recruiting period today on your own calendar, in words, and what it
+/// allows.
 pub fn period_today(w: &World) -> (&'static str, &'static str) {
-    let p = recruiting_period(&w.dates, w.today);
+    if !crate::calendar::has_calendar(w.calendar_division()) {
+        return ("no recruiting calendar", "Your level sets no periods: visits, calls and home visits on any day.");
+    }
+    let p = w.your_period(w.today);
     let rule = match p {
         Period::Contact => "In-person contact on and off campus: home visits, official and unofficial visits.",
         Period::Evaluation => "Coaches may watch practices and games but not talk off campus; visits on campus.",
@@ -5306,7 +5354,7 @@ mod tests {
     /// starts on a Friday and is the class signing next's, one per school.
     #[test]
     fn visits_keep_the_ncaa_calendar() {
-        let (w, _) = world(true);
+        let (w, j) = world(true);
         let class = rec::next_class(&w);
         let senior = recruit(&w, class, 3);
         let soph = recruit(&w, class + 2, 3);
@@ -5314,7 +5362,7 @@ mod tests {
         let mut d = w.today.add(1);
         let (mut dead, mut contact_home, mut open_saturday) = (0, 0, 0);
         while d <= y.super_bowl {
-            let period = recruiting_period(y, d);
+            let period = w.period(j, d);
             if period == Period::Dead {
                 dead += 1;
                 for k in VisitKind::ALL {
@@ -5379,8 +5427,8 @@ mod tests {
 
     /// A recruit under the NCAA's line to sign carries your staff's word,
     /// naming what he needs (hands-on lane J17); an academic redshirt, a
-    /// qualifier and a Division III school's man carry none, and the word
-    /// goes the day his grades clear the line.
+    /// qualifier carry none, a man a school's own admissions refuse has its
+    /// word, and it goes the day his grades clear the line.
     #[test]
     fn a_recruit_who_cant_sign_says_what_he_needs() {
         let (mut w, j) = world(true);
@@ -5417,11 +5465,15 @@ mod tests {
         assert!(why.contains("900 SAT") && why.contains("1080") && why.contains("2.30"), "{why}");
         set(&mut w, 2.10, Some(1100), 2019, 3);
         assert_eq!(short_of_line(&w, j, i), None);
-        // Division III has no initial-eligibility line.
+        // Division III has no initial-eligibility line, but its schools
+        // have admissions of their own.
         set(&mut w, 1.50, None, class, 3);
-        let d3 = w.programs.iter().position(|p| p.division == Division::D3).unwrap();
-        assert_eq!(short_of_line(&w, d3, i), None);
+        let d3 = w.programs.iter().position(|p| p.division == Division::D3 && p.admissions_bar == 2.5).unwrap();
+        let why = short_of_line(&w, d3, i).expect("no school takes him");
+        assert!(why.contains("asks 2.50") && why.contains("0.50 more") && !why.contains("NCAA"), "{why}");
         assert!(short_of_line(&w, j, i).is_some());
+        set(&mut w, 2.40, None, class, 3);
+        assert_eq!(short_of_line(&w, d3, i), None, "an exception can still reach him");
     }
 
     /// `n` recruits of the class at one position, each holding only an offer

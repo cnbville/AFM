@@ -17,7 +17,7 @@ use afm_engine::world::front_office::planned::{self, When, Who};
 use afm_engine::world::front_office::{deals, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
-use afm_engine::world::scouting::{own as scouting_own, predraft};
+use afm_engine::world::scouting::{own as scouting_own, predraft, public};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -233,7 +233,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         out.push(ruled(mv("visit", "Bring him in for a visit"), nfl::visit_rule(w, id)));
     }
     // A prospect of the coming draft: the four pre-draft lists.
-    if crate::lane_scouting::prospect(w, p) {
+    if public::is_prospect(w, k) {
         for (n, name) in predraft::LIST_NAMES.iter().enumerate() {
             let on = w.scouting.predraft.lists.iter().any(|x| x.0 == id && x.1 as usize == n);
             let mut v = mv(
@@ -279,7 +279,7 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         v["on"] = json!(!on);
         if let Ok(r) = &r {
             v["games"] = json!(r.games);
-            v["four"] = json!(r.four);
+            v["free"] = json!(r.free);
         }
         out.push(ruled(v, r.and_then(|r| r.can)));
         out.push(worded(mv("cut", "Cut him"), fc::cut_words(w, id)));

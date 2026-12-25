@@ -206,6 +206,25 @@ pub fn starter_lines(teams: &[Team]) -> [f64; POSITION_COUNT] {
     })
 }
 
+/// The league's middle man at each backup place at each position, best
+/// first: the lines a club reads its own depth against
+/// (`career::depth_need`).
+pub fn depth_lines(teams: &[Team]) -> Vec<Vec<f64>> {
+    Position::ALL
+        .map(|pos| {
+            let slots = depth_slots(pos);
+            let held: Vec<Vec<(f64, u32)>> = teams.iter().map(|t| t.roster_ratings(pos)).collect();
+            (slots.starters..slots.roster)
+                .map(|k| {
+                    let mut v: Vec<f64> = held.iter().filter_map(|h| h.get(k)).map(|x| x.0).collect();
+                    v.sort_by(f64::total_cmp);
+                    v.get(v.len() / 2).copied().unwrap_or(0.0)
+                })
+                .collect()
+        })
+        .to_vec()
+}
+
 /// Age at which a background veteran at a position typically leaves the game.
 fn background_exit_age(pos: Position) -> f64 {
     match pos {

@@ -463,7 +463,7 @@ pub fn redshirt_set(w: &World, a: &Value) -> Option<Said> {
     let on = a.get("on").and_then(Value::as_bool).unwrap_or(true);
     let who = name(w, Some(id));
     let r = redshirt::read(w, id).ok();
-    let (games, four) = r.as_ref().map_or((0, false), |r| (r.games, r.four));
+    let (games, free) = r.as_ref().map_or((0, 0), |r| (r.games, r.free));
     let what = if on {
         let played = if games > 0 {
             format!("He has played {}. ", noun(games as usize, "game", "games"))
@@ -472,10 +472,14 @@ pub fn redshirt_set(w: &World, a: &Value) -> Option<Said> {
         };
         format!(
             "{played}{}",
-            if four { "He can play four games in all and keep the year." } else { "Any game now costs him the year." }
+            if free > 0 {
+                format!("He can play {free} games in all and keep the year.")
+            } else {
+                "Any game now costs him the year.".to_string()
+            }
         )
-    } else if four {
-        "Four games or fewer and he still keeps his redshirt year; a fifth costs it.".to_string()
+    } else if free > 0 {
+        format!("{free} games or fewer and he still keeps his redshirt year; one more costs it.")
     } else {
         "His first game costs his redshirt year.".to_string()
     };
@@ -1267,7 +1271,10 @@ pub fn market_accept(w: &World, a: &Value) -> Option<Said> {
 
 /// What ends with your job the day you give it up, then what it costs you.
 fn leaving(w: &World) -> Option<(String, String)> {
-    use afm_engine::world::staff::roads::{self, Moment as When};
+    use afm_engine::world::staff::{
+        deals,
+        roads::{self, Moment as When},
+    };
     let me = market::me(w)?;
     let job = market::your_job(w)?;
     let head = job.role == Role::HeadCoach;
@@ -1287,11 +1294,15 @@ fn leaving(w: &World) -> Option<(String, String)> {
     let mut cost = Vec::new();
     let pay = folk::hiring::pay_now(w, me);
     if pay > 0.0 {
-        let through = afm_engine::world::staff::deals::of(w, me).map(|k| k.through);
+        let through = deals::of(w, me).map(|k| k.through);
         cost.push(match through.filter(|t| *t >= w.year) {
             Some(t) => format!("You give up {} a year through {t}; nobody owes you the rest.", money(pay)),
             None => format!("You give up {} a year.", money(pay)),
         });
+    }
+    // Leaving first doesn't get him out of his deal.
+    if let Some(x) = deals::leaving(w, me) {
+        cost.push(deals::exit_words(w, &x));
     }
     match roads::moment(w, folk::Team::from_employer(job.employer)) {
         When::Offseason => {}

@@ -427,7 +427,7 @@ hbAdd({
   how: [
     ["The job market", "Open jobs, who has called and what you've applied for. A head job means an interview with the people who'd hire you."],
     ["Job security", "Your boss reads your games against what the program is used to. A hot seat is public before anyone is fired during a season."],
-    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call."],
+    ["Leaving", "You can resign or retire. Out of work you can wait, go on television or take an analyst's post, and searches still call. Coach at another college or in the NFL within a year and your new team buys out the deal you left."],
     ["What you leave behind", "Your career's tabs keep your profile, the story, each season's chapters, your legacy and your office."],
   ],
   lv: {
