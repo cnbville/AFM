@@ -183,7 +183,8 @@ pub struct News {
     /// joined).
     #[serde(default)]
     pub rank: u8,
-    /// The page it opens: kind (0 player, 1 coach, 2 team, 3 game) and id.
+    /// The page it opens: kind (0 player, 1 coach, 2 team, 3 game, 4 the deal
+    /// on your table, `ABOUT_DEAL`) and id.
     #[serde(default)]
     pub about: Option<(u8, u32)>,
     /// The letter, for `Weight::Letter` and up (None: a staff memo in the
@@ -260,6 +261,9 @@ impl News {
         super::folk::plain(&self.text)
     }
 }
+
+/// News about the deal on your table (`front_office::your_deal`): its page.
+pub const ABOUT_DEAL: u8 = 4;
 
 /// Days news is kept: past a month's holiday and its recap.
 pub const KEEP_DAYS: i32 = 60;

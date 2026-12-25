@@ -87,6 +87,7 @@ fn the_job_says_so_before_you_sign_and_your_mail_after() {
     w.start_career(&you(), Job::College(a), 7);
     let today = w.today;
     w.career.as_mut().unwrap().market.offers.push(Offer {
+        table: None,
         employer: Employer::College(b),
         role: Role::HeadCoach,
         prestige: 0.5,
@@ -101,6 +102,11 @@ fn the_job_says_so_before_you_sign_and_your_mail_after() {
     let text = lines(&v["offers"][0]);
     assert!(text.contains("notice of allegations") && text.contains(&ban), "{text}");
     assert!(v["openings"].as_array().unwrap().iter().all(|o| o["cases"].is_array()));
+    // What needs you: its last day is yours to the end, so it has no hour.
+    let needs = crate::lane_core::needs::rows(&w);
+    let offer = needs.iter().find(|r| r["kind"] == "A job offer").expect("an offer needs an answer");
+    let last = crate::views::date_text(today.add(5));
+    assert_eq!((&offer["by"], &offer["at"], &offer["in"]), (&json!(last), &Value::Null, &json!(5)));
 
     let (_, said) = crate::big::consequence(&w, "market_accept", &json!({ "k": 0 })).expect("it asks first");
     assert!(said.what.contains("notice of allegations") || said.cost.contains("notice of allegations"));

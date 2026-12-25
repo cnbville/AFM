@@ -10,7 +10,7 @@ use afm_engine::world::World;
 use afm_engine::world::plans;
 use serde_json::{Value, json};
 
-use super::{head, is_snap, lvl, pct, season_games, seat};
+use super::{is_snap, lvl, may, may_json, pct, season_games, seat};
 use crate::Reply;
 use crate::lane_training::{boards_with, practice_status};
 use crate::reads;
@@ -258,7 +258,7 @@ pub(crate) fn view(w: &World, a: &Value) -> Reply {
         }
     }
     Ok(json!({
-        "level": lvl(s.level), "head": w.seat_head(),
+        "level": lvl(s.level), "head": w.seat_head(), "may": may_json(w),
         "packages": list, "open": open.name(), "label": open.label(),
         "spots": spots_open, "pool": pool,
         "line": line, "line_snaps": total.round(),
@@ -275,8 +275,9 @@ pub(crate) fn view(w: &World, a: &Value) -> Reply {
 /// The second or third man at a package's spot (`n` 2 or 3; id 0 gives
 /// it back to the staff).
 pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
     let b = a.get("board").and_then(Value::as_str).and_then(Board::parse).ok_or("No such package.")?;
+    let group = PACKAGES.iter().find(|x| x.0 == b).ok_or("No such package.")?.1;
+    may(w, if group == "Offense" { 0 } else { 1 })?;
     let slot = a.get("slot").and_then(Value::as_u64).ok_or("Missing spot.")? as usize;
     let n = a.get("n").and_then(Value::as_u64).ok_or("Second or third?")? as usize;
     if !(2..=3).contains(&n) || slot >= b.slots().len() {
@@ -301,7 +302,7 @@ pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
 /// A lineman's role in the rotation: 0 the staff's, 1 the whole series, 2
 /// every other series, 3 rush downs only.
 pub(super) fn rotation(w: &mut World, a: &Value) -> Result<(), String> {
-    head(w)?;
+    may(w, 1)?;
     let id = a.get("id").and_then(Value::as_u64).ok_or("Missing player.")? as u32;
     let role = a.get("role").and_then(Value::as_u64).unwrap_or(0).min(3) as u8;
     let i = person_index(w, id).ok_or("No such player.")?;

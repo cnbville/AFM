@@ -117,7 +117,7 @@ Real FBS head coaches after the regular season (`coach_heat.json`, third season 
 
 ## Rewards on the bar (lane PB3)
 
-- **Yours** (`boss::earned`, `reward_open`): a good year (a good goal met, or the season 0.25 marks or more over the bar) opens a talk where he puts one thing behind it, a special one (a special goal met, or the title from under its bar) two. You pick: two more years at an eighth more, 10% more staff money, a project, and in college 10% more recruiting money or 8% more for the players' pay. After a special year an NFL owner can hand you the final say on the roster. Left to your staff, it is staff money.
+- **Yours** (`boss::earned`, `reward_open`): a good year (a good goal met, or the season 0.25 marks or more over the bar) opens a talk where he puts one thing behind it, a special one (a special goal met, or the title from under its bar) two. You pick: a new deal (two more years and a raise on the table, and you talk out the rest: `staff-and-coaches.md`, "Your own contract"), 10% more staff money, a project, and in college 10% more recruiting money or 8% more for the players' pay. After a special year an NFL owner can hand you the final say on the roster. Left to your staff, it is staff money.
 - **AI head coaches** (`staff::college_review`, `pay::nfl_kept`): a good year is a season 0.25 marks or more over the bar (`REWARD_OVER`) or a title, no longer a .600 record or wins over the roster, so nine wins earn a new deal where a bowl is a good year and not where the playoff is the bar. A season a full mark over it (`BREAKTHROUGH`) is extended whatever is left on the deal.
 
 ## Who reads the heat (lane PB3)

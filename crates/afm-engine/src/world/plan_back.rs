@@ -180,7 +180,8 @@ pub fn if_side(k: u8) -> u8 {
     }
 }
 
-fn order_side(i: Instruction) -> u8 {
+/// The side an instruction for the week is on: 2 for the kick returns.
+pub fn order_side(i: Instruction) -> u8 {
     match i {
         Instruction::Slide | Instruction::ProtectBall | Instruction::TakeShots | Instruction::HighAndTight => 0,
         Instruction::KeepContain | Instruction::NoSnapGuessing | Instruction::WrapUp | Instruction::StayHome => 1,
@@ -215,8 +216,8 @@ pub fn for_game(w: &World, date: Date) -> Option<ChangeSet> {
 pub struct Line {
     /// 0 offense, 1 defense, 2 the kicking game or the whole team.
     pub side: u8,
-    /// "added", "kept", "cut", "moved", "if", "order", "rule" or
-    /// "show".
+    /// "added", "kept", "cut", "moved", "if", "order", "rule", "show" or
+    /// "wish" (your head coach's, `side_plan`).
     pub kind: &'static str,
     /// What you changed: "You added 11 gun doubles · mesh to Third and
     /// medium". Players as "#id" (the screens put their names in).
@@ -260,24 +261,38 @@ pub fn lines(s: &GameStats, mine: usize, set: &ChangeSet, ctx: Ctx) -> Vec<Line>
     v
 }
 
-/// The lines for your team's game on `date` (`for_game`, `lines`).
+/// The lines for your team's game on `date` (`for_game`, `lines`). What your
+/// head coach wanted in a side you ran for him comes first, in place of your
+/// own line on that part (`side_plan::look_back`).
 pub fn game_lines(w: &World, s: &GameStats, mine: usize, date: Date) -> Vec<Line> {
-    for_game(w, date).map(|set| lines(s, mine, &set, Ctx::of(w))).unwrap_or_default()
+    let his = super::side_plan::look_back(w, s, mine, date);
+    let mut set = for_game(w, date).unwrap_or(ChangeSet { date, changes: Vec::new() });
+    set.changes.retain(|c| !matches!(&c.kind, Kind::Show(x) if his.iter().any(|h| h.0 == x.part)));
+    let mut v: Vec<Line> = his.into_iter().map(|h| h.1).collect();
+    v.extend(lines(s, mine, &set, Ctx::of(w)));
+    v
 }
 
 fn scrimmage(r: &PlayRecord) -> bool {
     matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble) && !r.nullified
 }
 
+/// The snaps of a part's side that say something about it, each with whether
+/// it showed the part (`Part::showed`).
+pub(super) fn shown(s: &GameStats, mine: usize, p: Part) -> Vec<(&PlayRecord, bool)> {
+    let ours = |r: &&PlayRecord| (r.offense == mine) == p.offense() && r.offense < 2;
+    s.plays.iter().filter(ours).filter_map(|r| p.showed(r).map(|b| (r, b))).collect()
+}
+
 /// The numbers on some snaps, for your team: snaps, EPA a play, success.
-struct Nums {
-    snaps: u32,
+pub(super) struct Nums {
+    pub(super) snaps: u32,
     epa: f64,
     ok: u32,
 }
 
 impl Nums {
-    fn of<'a>(plays: impl Iterator<Item = &'a PlayRecord>, mine: usize) -> Nums {
+    pub(super) fn of<'a>(plays: impl Iterator<Item = &'a PlayRecord>, mine: usize) -> Nums {
         let mut n = Nums { snaps: 0, epa: 0.0, ok: 0 };
         for r in plays {
             let ours = r.offense == mine;
@@ -287,14 +302,14 @@ impl Nums {
         }
         n
     }
-    fn epa(&self) -> Option<f64> {
+    pub(super) fn epa(&self) -> Option<f64> {
         (self.snaps > 0).then_some(self.epa / self.snaps as f64)
     }
-    fn success(&self) -> Option<f64> {
+    pub(super) fn success(&self) -> Option<f64> {
         (self.snaps > 0).then_some(100.0 * self.ok as f64 / self.snaps as f64)
     }
     /// Good for your team: more than half successful, or EPA above zero.
-    fn good(&self) -> bool {
+    pub(super) fn good(&self) -> bool {
         self.epa().unwrap_or(0.0) > 0.0 || 2 * self.ok > self.snaps
     }
 }
@@ -574,10 +589,8 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
             } else {
                 format!("You asked for {yours} where the plan had {his}")
             };
-            let on: Vec<(&PlayRecord, bool)> =
-                s.plays.iter().filter(ours).filter_map(|r| x.part.showed(r).map(|b| (r, b))).collect();
-            let shown = on.iter().filter(|x| x.1).count();
-            l.came = show_words(x.part, shown, on.len());
+            let on = shown(s, mine, x.part);
+            l.came = show_words(x.part, on.iter().filter(|x| x.1).count(), on.len());
             if x.to != 0 {
                 // The snaps that went the way you asked.
                 let n = Nums::of(on.iter().filter(|r| r.1 == (x.to > 0)).map(|r| r.0), mine);
@@ -597,11 +610,15 @@ fn line(s: &GameStats, mine: usize, c: &Change, k: &Kind, ctx: Ctx) -> Line {
         }
         Kind::Rules(..) => {}
     }
+    // Nobody drew it up but you: there is no other view to hear.
+    if l.coach.is_none() {
+        l.view = None;
+    }
     l
 }
 
 /// How often the team showed one of the week's five things.
-fn show_words(p: Part, n: usize, of: usize) -> String {
+pub(super) fn show_words(p: Part, n: usize, of: usize) -> String {
     if of == 0 {
         return "It never came up.".into();
     }
