@@ -1435,6 +1435,7 @@ fn motion_of(s: &str) -> Motion {
     match s {
         "jet" => Motion::Jet,
         "orbit" => Motion::Orbit,
+        "tail" => Motion::Tail,
         "across" => Motion::Across,
         "shift" => Motion::Shift,
         _ => Motion::None,
@@ -1787,7 +1788,7 @@ fn design_to_json(d: &Design) -> Value {
         "backfield": backfield_name(d.formation.backfield),
         "set": d.formation.set.name(),
         "strength": if d.formation.strength < 0.0 { "right" } else { "left" },
-        "motion": match d.formation.motion { Motion::None => "none", Motion::Jet => "jet", Motion::Orbit => "orbit", Motion::Across => "across", Motion::Shift => "shift" },
+        "motion": match d.formation.motion { Motion::None => "none", Motion::Jet => "jet", Motion::Orbit => "orbit", Motion::Across => "across", Motion::Shift => "shift", Motion::Tail => "tail" },
         "routes": d.routes.iter().map(|(r, rt)| json!({ "role": role_name(*r), "route": rt.name(), "depth": rt.depth() })).collect::<Vec<_>>(),
         "reads": d.reads.iter().map(|r| role_name(*r)).collect::<Vec<_>>(),
         "protection": protection_name(d.protection),

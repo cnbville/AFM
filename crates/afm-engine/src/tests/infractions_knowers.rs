@@ -496,13 +496,13 @@ fn a_tiny_world_s_serious_acts_come_out_by_their_knowers() {
         crate::world::infractions::acts::year(&mut w);
     }
     months(&mut w, Date::ymd(2009, 1, 1), 96);
-    let first = |k: usize| w.infractions.leads.iter().find(|l| l.act as usize == k).map(|l| l.day);
+    let first = |k: u32| w.infractions.leads.iter().find(|l| l.act == k).map(|l| l.day);
     let serious = |a: &inf::Act| {
         a.willful && crate::calendar::infractions::rule(a.rule).weight != crate::calendar::infractions::Weight::Minor
     };
     let (mut n, mut out, mut slips, mut owned) = (0, 0, 0, 0);
     let mut rows: std::collections::BTreeMap<String, (usize, usize, usize)> = Default::default();
-    for (k, a) in w.infractions.acts.iter().enumerate() {
+    for (k, a) in w.infractions.acts.numbered() {
         let d = a.date.unwrap();
         let within = |years: i32| first(k).is_some_and(|l| d.days_to(l) <= 365 * years);
         if serious(a) {

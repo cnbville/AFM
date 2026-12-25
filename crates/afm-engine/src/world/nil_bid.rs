@@ -411,6 +411,16 @@ pub struct Review {
     pub denied: bool,
 }
 
+/// Third-party money NIL Go turned down becomes program `j`'s revenue share
+/// (item 11): out of its room under the cap, and on the department's books
+/// both ways (`finance::college::share_moved`).
+pub(crate) fn moved_in(w: &mut World, j: usize, amount: f64) {
+    if amount > 0.0 {
+        w.programs[j].collective.moved += amount;
+        super::finance::college::share_moved(w, j, amount);
+    }
+}
+
 /// NIL Go on `coll`, program `j`'s third-party deal with him (B18, items
 /// 10 and 11): a reviewed deal past the top of his range is denied and
 /// resubmitted at the top; the rest moves into football's revenue share
@@ -905,7 +915,7 @@ pub(crate) fn keep_offers(w: &mut World, label: i32, calls: &[ProgramCalls]) {
         let Some((amount, coll, r)) = keep_pays(w, &w.people[i], keep, (role, edge), free, year) else { continue };
         let j = w.people[i].college.expect("a college player");
         count(w, coll, &r);
-        w.programs[j].collective.moved += r.moved;
+        moved_in(w, j, r.moved);
         let p = &mut w.people[i];
         let raised = p.cal.nil_deal.is_some_and(|d| d.contract() && d.pays(year) && amount > d.amount);
         (p.cal.nil_keep, p.cal.nil_deal) = after_offer(p, year, amount, rival);
