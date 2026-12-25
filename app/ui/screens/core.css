@@ -462,7 +462,11 @@ a.rc-main:hover { background: var(--fill-1); }
 .hol-copy { position: relative; display: grid; gap: 10px; text-align: center; margin-top: 140px; }
 .hol-copy .st-label, .hol-copy .sub { color: rgba(255,255,255,.8); }
 .hol-copy .st-bar { width: 260px; height: 4px; border-radius: 4px; overflow: hidden; background: rgba(255,255,255,.25); justify-self: center; }
-.hol-copy .st-bar i { display: block; height: 100%; width: 30%; background: #fff; animation: st-scan 1.2s ease-in-out infinite alternate; }
+.hol-copy .st-bar i { display: block; height: 100%; background: #fff; transition: width .4s linear; }
+.hol-copy .st-bar.scan i { width: 30%; animation: st-scan 1.2s ease-in-out infinite alternate; }
+.hol-day, .hol-clock { font-variant-numeric: tabular-nums; }
+.hol-clock { min-height: 20px; font-size: 14px; color: rgba(255,255,255,.9); }
+.hol-stop { justify-self: center; margin-top: 8px; }
 @keyframes hol-pulse { to { transform: scale(1.08); } }
 .hol-span { margin-top: 8px; }
 

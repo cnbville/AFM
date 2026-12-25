@@ -556,7 +556,35 @@ Thread "Stop high school coaches getting fired so often". High school head coach
 
 +1.0 is the winter of 2025-26; 0.0 and +0.2 are the winters of 2025-26 and 2026-27. Real counts in `data/real-world/hs_coach_changes.json`. The FBS, the smaller colleges and the NFL have their own sizes and are untouched. Proposed, not confirmed.
 
-**What is left.** Head coaches almost never leave to run a school or simply stop coaching. In Texas at least 18 of 235 changes in 2025 went to a school administration job. With those exits the filled jobs would sit nearer Texas's and Florida's at the same firing rate.
+Head coaches almost never left to run a school or simply stopped coaching then; built the next day, below.
+
+## High school coaches who leave on their own (2026-12-25)
+
+Thread "Let high school coaches quit coaching". Firings were nearly half of all openings because almost nobody left by choice.
+
+**Cause.** A high school head coach is a teacher first: his salary, his pension and his next step up are the school's. The world gave him a college coach's ways out only. Burnout reads the program's prestige as its pressure, and a high school's is near none, so nobody burned out. Retirement started at 60, though 30 years in the schools earn a full pension sooner. A move into school administration did not exist.
+
+**Fix.** `world/staff/teachers.rs`: he can retire on his pension, move into administration or step down to teach, each from his own age, makeup, stress and home. How it works: `docs/reference/how-it-works/staff-and-coaches.md`, "The coaching ladder and the carousel".
+
+| Share of schools a year | Before, winter 2025-26 | After, winter 2025-26 | After, winter 2026-27 | Real |
+|---|---|---|---|---|
+| Head jobs filled | 18.0% | 22.2% | 21.2% | Texas 21%, Georgia 24%, Florida 23%, Maine 23%, Southern California 19%, Maryland 15% |
+| Fired after the season | 8.4% | 8.1% | 7.0% | nobody counts it |
+| Retired, his health included | 3.1% | 3.4% | 3.4% | Texas 3.0% or more |
+| School administration | 0% | 1.6% | 1.7% | Texas 1.6% or more |
+| Stepped down | 0% | 1.5% | 1.4% | nobody counts it |
+| Another job | 6.3% | 7.6% | 7.6% | |
+
+| Share of the hires | Before | After, 2025-26 | After, 2026-27 | Georgia 2026 (98 hires) |
+|---|---|---|---|---|
+| Promoted from within | 23% | 25% | 25% | 30% |
+| A head coach elsewhere the season before | 33% | 31% | 32% | 28% |
+
+Real counts and sources in `data/real-world/hs_coach_changes.json`. Texas's reasons are floors ("at least 57 of 235 gave up coaching"). Nobody counts who steps down to teach, so that size only keeps the total near the states'. Measured on the full-size seed 661 world, games on the stand-in: the same hiring day in January 2026 before and after, then a year played on. Proposed, not confirmed.
+
+**Promotions from within** needed no size of their own. A school carries on with its staff after a man who left on his own (`CARRY_ON`) and not after a firing, so they rose with the exits: a school promotes 36% of the time after a man who took another job, 25% after one who retired, stepped down or went into administration, 14% after a firing. The world keeps two coordinators a high school, and Georgia's 30% counts every assistant.
+
+**The other high school rates on the full-size world.** Promotions from within, 40% on the 0.02 worlds, are 25% here, inside the noise of Georgia's 98 hires. In-season firings are 8 head coaches a season of 14,000 schools; real football has more men who go during a season, most by resigning, but nobody has counted them. Coordinators have no real count to set beside them.
 
 ## Lanes (agreed 2026-12-20)
 

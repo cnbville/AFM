@@ -96,6 +96,7 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     // that still casts you stays yours (`storylines::seat_changed` let go
     // of the others first).
     let stories: Vec<u32> = w.storylines.open.iter().filter(|s| s.you.is_some()).map(|s| s.id).collect();
+    let mut closed = Vec::new();
     for s in w.folk.scenes.iter_mut().filter(|s| {
         !s.done
             && s.team.is_some()
@@ -106,6 +107,11 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
         s.done = true;
         s.picks.clear();
         s.handed = Some(LEFT.into());
+        closed.push(s.clone());
+    }
+    // Nobody holds them, so the days ahead don't name them.
+    for s in &closed {
+        super::scene::off_calendar(w, s);
     }
     super::persona::office::prune(w);
     // Who is on the team you have now: what is about anyone else's men

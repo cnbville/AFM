@@ -34,6 +34,8 @@ enum Group {
     Field,
     Winner,
     Show,
+    /// A league's or a state's players or coaches of the year, one an award.
+    Year,
     Nfl,
     Other,
 }
@@ -49,6 +51,8 @@ impl Group {
             Group::Winner
         } else if plain.starts_with("College football awards:") {
             Group::Show
+        } else if plain.contains(" players of the year: ") || plain.contains(" coaches of the year: ") {
+            Group::Year
         } else if plain.contains(" is the NFL's ")
             || plain.contains(" is the AP's ")
             || plain.contains("Super Bowl MVP")
@@ -65,6 +69,7 @@ impl Group {
             Group::Field => "field",
             Group::Winner => "heisman",
             Group::Show => "show",
+            Group::Year => "year",
             Group::Nfl => "nfl",
             Group::Other => "other",
         }
@@ -144,6 +149,18 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
         for l in &ls {
             let theirs = |s: &str| ids_in(s).into_iter().any(|i| roster.contains(&i));
             match group {
+                // The coach of a list is yours by his school's name.
+                Group::Year => {
+                    let body = l.text.find(": ").map_or(l.text.as_str(), |i| &l.text[i + 2..]);
+                    let field = links::strip(&l.text).split(" of the year: ").next().unwrap_or_default().to_string();
+                    let school = format!("({name}");
+                    for item in split_items(body, "; ") {
+                        if theirs(&item) || (l.mine && links::strip(&item).contains(&school)) {
+                            ids.extend(ids_in(&item).into_iter().filter(|i| roster.contains(i)));
+                            ours.push(format!("{field} of the year: {item}"));
+                        }
+                    }
+                }
                 Group::Finalists | Group::Field | Group::Show => {
                     let body = l.text.find(": ").map_or(l.text.as_str(), |i| &l.text[i + 2..]);
                     let sep = if group == Group::Finalists { ", " } else { "; " };
@@ -197,7 +214,7 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
                     },
                 }
             }
-            Group::Nfl | Group::Other => format!("Honors: {}", strip_dot(&links::strip(&ours[0]))),
+            Group::Nfl | Group::Other | Group::Year => format!("Honors: {}", strip_dot(&links::strip(&ours[0]))),
         };
         let mut m = pen.memo(&format!("awards|{}|{name}", group.tag()), date, minute, Job::Communications, subject);
         m.body = vec![format!("{}, good news to share with the team:", pen.dear)];
@@ -220,6 +237,7 @@ pub(super) fn memos(pen: &mut Pen, lines: Vec<Line>, roster: &HashSet<u32>) {
                     m.body.push(format!("Also honored: {}.", rest.join("; ")));
                 }
             }
+            Group::Year => m.body.extend(ours.iter().map(|s| format!("{s}."))),
             _ => m.body.extend(ours.iter().cloned()),
         }
         m.body.push("We will put it out on our channels.".into());
@@ -340,6 +358,8 @@ mod tests {
         assert_eq!(Group::of("College football awards: Doak Walker Award A (S)."), Group::Show);
         assert_eq!(Group::of("Pat Moe is the NFL's MVP."), Group::Nfl);
         assert_eq!(Group::of("Sam Lee of the Bears is the AP's Coach of the Year."), Group::Nfl);
+        assert_eq!(Group::of("SEC players of the year: Offensive Player of the Year A (S)."), Group::Year);
+        assert_eq!(Group::of("Texas coaches of the year: 6A B (S, 14-1); 5A C (T, 12-2)."), Group::Year);
         assert_eq!(Group::of("Something else."), Group::Other);
     }
 

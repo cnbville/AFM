@@ -2023,17 +2023,41 @@ impl Resolving for Conversation<'_> {
         // Your plans for him (Cain 2026-12-22): kept with what they are
         // about, so one you don't do costs you; one the game can't judge he
         // only remembers.
-        if facet == Facet::Other
-            && !crowd
-            && let Them::Player(pid) | Them::Kin(pid, _) = him
-        {
-            let mut held = false;
-            for p in &self.said.plans {
-                held |= folk::plans::tell(w, pid, Some(p), &p.words).is_some();
+        // In a room each man it is about has it (2026-12-25); a recruit's
+        // waits until he is on your team; a coach on your staff holds you to
+        // his.
+        let planned = Some(t.planned.join("; ")).filter(|x| !x.is_empty());
+        match him {
+            _ if crowd => {
+                for p in &self.said.plans {
+                    let answered = t.crowd.as_ref().and_then(|c| c.answered.as_ref());
+                    let men = super::floor::covers(w, &room, answered, p.read.to, &p.read.kind, him);
+                    folk::plans::tell_room(w, &men, p);
+                }
             }
-            if !held && !t.planned.is_empty() {
-                folk::plans::tell(w, pid, None, &t.planned.join("; "));
+            Them::Player(pid) | Them::Kin(pid, _) if facet == Facet::Recruit => {
+                for p in &self.said.plans {
+                    folk::plans::tell_ahead(w, pid, p);
+                }
             }
+            Them::Player(pid) | Them::Kin(pid, _) if facet == Facet::Other => {
+                let held = self.said.plans.iter().filter(|p| folk::plans::tell(w, pid, Some(p), &p.words).is_some());
+                if held.count() == 0
+                    && let Some(words) = planned
+                {
+                    folk::plans::tell(w, pid, None, &words);
+                }
+            }
+            Them::Coach(c) if facet == Facet::Other => {
+                let held =
+                    self.said.plans.iter().filter(|p| folk::plans::tell_coach(w, c, Some(p), &p.words).is_some());
+                if held.count() == 0
+                    && let Some(words) = planned
+                {
+                    folk::plans::tell_coach(w, c, None, &words);
+                }
+            }
+            _ => {}
         }
         // A commitment he took: the goal on your boss's list, a booster's
         // promise on his want (`folk::commit`).
@@ -3280,11 +3304,9 @@ pub fn promise_home(w: &World, him: Them, p: &PromiseRead) -> Option<Home> {
         // carries one): P1 keeps it with him.
         Them::Kin(pid, _) => Some(Home::Player(pid)),
         // A coach on your staff: a stay, or a raise or a title.
-        Them::Coach(c) if super::makeup::kind(w, him) == Kind::Staff => match p.kind.as_str() {
-            "stay" => Some(Home::To(talks::PromiseTo::Coach(c), talks::PromiseKind::Stay)),
-            "contract" => Some(Home::To(talks::PromiseTo::Coach(c), talks::PromiseKind::Raise)),
-            _ => None,
-        },
+        Them::Coach(c) if super::makeup::kind(w, him) == Kind::Staff => {
+            talks::coach_kind(&p.kind).map(|k| Home::To(talks::PromiseTo::Coach(c), k))
+        }
         Them::Cast(r, n) if p.kind == "stay" && super::makeup::kind(w, him) == Kind::Boss => {
             Some(Home::To(talks::PromiseTo::Cast(r, n), talks::PromiseKind::Stay))
         }

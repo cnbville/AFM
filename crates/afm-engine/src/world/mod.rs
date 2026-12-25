@@ -26,7 +26,7 @@ pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
-pub use clock::{Back, portal_windows_for};
+pub use clock::{Back, Holiday, portal_windows_for};
 pub mod big_days;
 pub mod class_rank;
 pub mod coach;
@@ -98,6 +98,7 @@ pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
 pub mod option_staff;
+pub mod prizes;
 pub mod room_read;
 pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
@@ -1461,6 +1462,10 @@ pub struct World {
     /// his job in season (`led`).
     #[serde(default)]
     pub led: Vec<led::Led>,
+    /// Coaches' awards in college and high school, high school players' and
+    /// the leagues' (`prizes`).
+    #[serde(default)]
+    pub prizes: prizes::PrizeBook,
     /// The quarterbacks who took the job from a man pulled for his play, by
     /// team (`qb_job`).
     #[serde(default)]
@@ -2175,6 +2180,7 @@ impl World {
             bars: Default::default(),
             apr: Default::default(),
             led: Vec::new(),
+            prizes: Default::default(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
             deadlines: Default::default(),
@@ -2264,6 +2270,12 @@ impl World {
         each_day: &mut dyn FnMut(&mut World),
     ) -> clock::Back {
         clock::holiday_plan(self, until, pass, each_day)
+    }
+
+    /// A holiday played a stop at a time (`clock::Holiday`): `holiday_plan`
+    /// a screen can watch and end.
+    pub fn holiday_start(&mut self, until: crate::calendar::Date, pass: &[crate::calendar::Date]) -> clock::Holiday {
+        clock::Holiday::new(self, until, pass)
     }
 
     /// Sandbox mode's jump (a test tool): every day to `until` played as

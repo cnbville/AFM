@@ -718,8 +718,23 @@ fn your_names(w: &World) -> (String, String, String) {
     (format!("Coach {last}"), format!("{}, {title}", c.you.name), c.you.name.clone())
 }
 
-/// What your boss hired you to do, in his words.
-fn expectation(w: &World, me: TeamRef) -> String {
+/// What your boss hired you to do, in his words: the season the people who
+/// run the place want of a head coach, your part of it from the head coach
+/// you work for.
+pub(super) fn expectation(w: &World, me: TeamRef) -> String {
+    use afm_engine::world::coach::Role;
+    let part = match w.career.as_ref().and_then(|c| c.role) {
+        Some(Role::OffensiveCoordinator) => Some("offense"),
+        Some(Role::DefensiveCoordinator) => Some("defense"),
+        Some(Role::PositionCoach(g)) => Some(g.name()),
+        Some(Role::HeadCoach) | None => None,
+    };
+    if let Some(part) = part {
+        return match w.your_boss() {
+            Some(hc) => format!("You work for {}, the head coach, who judges you on your {part}.", w.coaches[hc].name),
+            None => format!("Your {part} is yours. The next head coach decides who stays on his staff."),
+        };
+    }
     match me {
         TeamRef::Other(i) => {
             let k = afm_engine::world::pro::other::league_of(i);

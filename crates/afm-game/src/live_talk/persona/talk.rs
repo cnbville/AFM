@@ -378,11 +378,31 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // might unsettle him).
         notes.extend(t.notes.iter().cloned());
         let mut heard = cards::heard(w, &room, &t);
-        if let Some(Them::Player(pid) | Them::Kin(pid, _)) = talk::across(&room)
-            && !is_group
-            && conv.said.plans.iter().any(|p| folk::plans::counts(w, pid, p))
-        {
-            heard = heard.replace("a plan, not a promise", "a plan he'll count on, not a promise");
+        let on = |f: &dyn Fn(&folk::plans::PlanRead) -> bool| conv.said.plans.iter().any(f);
+        let counts = |x: Them, p: &folk::plans::PlanRead| match x {
+            Them::Player(pid) | Them::Kin(pid, _) => folk::plans::counts(w, pid, p),
+            Them::Coach(c) => folk::plans::coach_counts(w, c, p),
+            _ => false,
+        };
+        let who = if is_group {
+            // One man's plan said in the room, or the whole room's.
+            on(&|p| {
+                let men = afm_engine::world::folk::persona::floor::covers(
+                    w,
+                    &room,
+                    None,
+                    p.read.to,
+                    &p.read.kind,
+                    talk::across(&room).unwrap_or(p.read.to.unwrap_or(Them::Player(0))),
+                );
+                men.into_iter().any(|x| counts(x, p))
+            })
+            .then_some("they'll")
+        } else {
+            talk::across(&room).filter(|&x| on(&|p| counts(x, p))).map(|_| "he'll")
+        };
+        if let Some(who) = who {
+            heard = heard.replace("a plan, not a promise", &format!("a plan {who} count on, not a promise"));
         }
         let mut vc = cards::voice(w, &s, &room, &conv.parts, &t, &words, &keys);
         // A room: how it took the line, by groups (group talks, item 8), for

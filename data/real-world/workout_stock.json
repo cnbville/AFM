@@ -1,0 +1,134 @@
+{
+ "source": "nflverse combine release, classes 2005-2025; movers from Grinding the Mocks' published lists",
+ "made_by": "scripts/workout_stock.py",
+ "unit": "log of the overall pick: 0.69 is a man whose place halves",
+ "men": {
+  "QB": 373,
+  "RB": 622,
+  "WR": 978,
+  "TE": 384,
+  "OT": 498,
+  "IOL": 646,
+  "EDGE": 741,
+  "DT": 575,
+  "LB": 586,
+  "CB": 805,
+  "S": 478
+ },
+ "expected_at_pick": {
+  "per_log_pick": -0.195,
+  "at_pick_1": 0.939
+ },
+ "movers": [
+  {
+   "year": 2025,
+   "name": "Armand Membou",
+   "before": 15,
+   "after": 5,
+   "moved": 1.1,
+   "over_his_place": 0.57
+  },
+  {
+   "year": 2025,
+   "name": "Nick Emmanwori",
+   "before": 29,
+   "after": 16,
+   "moved": 0.59,
+   "over_his_place": 0.44
+  },
+  {
+   "year": 2025,
+   "name": "Shemar Stewart",
+   "before": 18,
+   "after": 10,
+   "moved": 0.59,
+   "over_his_place": 0.55
+  },
+  {
+   "year": 2025,
+   "name": "Will Johnson",
+   "before": 7,
+   "after": 12,
+   "moved": -0.54
+  },
+  {
+   "year": 2025,
+   "name": "Tyler Booker",
+   "before": 19,
+   "after": 32,
+   "moved": -0.52,
+   "over_his_place": -0.53
+  },
+  {
+   "year": 2025,
+   "name": "Mike Green",
+   "before": 14,
+   "after": 22,
+   "moved": -0.45
+  },
+  {
+   "year": 2026,
+   "name": "Dillon Thieneman",
+   "before": 40,
+   "after": 13,
+   "moved": 1.12,
+   "over_his_place": 0.46
+  },
+  {
+   "year": 2026,
+   "name": "Alex Styles",
+   "before": 11,
+   "after": 4,
+   "moved": 1.01,
+   "over_his_place": 0.41
+  },
+  {
+   "year": 2026,
+   "name": "Monroe Freeling",
+   "before": 36,
+   "after": 14,
+   "moved": 0.94,
+   "over_his_place": 0.49
+  },
+  {
+   "year": 2026,
+   "name": "Rueben Bain",
+   "before": 3,
+   "after": 8,
+   "moved": -0.98
+  },
+  {
+   "year": 2026,
+   "name": "Spencer Fano",
+   "before": 6,
+   "after": 11,
+   "moved": -0.61,
+   "over_his_place": 0.22
+  },
+  {
+   "year": 2026,
+   "name": "Cashius Howell",
+   "before": 20,
+   "after": 31,
+   "moved": -0.44,
+   "over_his_place": -0.11
+  }
+ ],
+ "moved_per_unit_over_his_place": 1.57,
+ "settled": [
+  {
+   "name": "Dillon Thieneman",
+   "before": 40,
+   "after": 13,
+   "two_weeks_out": 21,
+   "kept": 0.57
+  },
+  {
+   "name": "Alex Styles",
+   "before": 11,
+   "after": 4,
+   "two_weeks_out": 8,
+   "kept": 0.31
+  }
+ ]
+}

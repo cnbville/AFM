@@ -1589,7 +1589,7 @@ pub fn market_decline(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Turn down {}?", market::employer_name(w, o.employer)),
         format!(
-            "The {} job goes to the next name on their list.",
+            "The {} job goes to the next name on their list, and they won't call you again for 60 days.",
             afm_engine::text::lower(&market::role_title(o.role))
         ),
         "",

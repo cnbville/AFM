@@ -138,7 +138,7 @@ function gvHead(lead, coach, g, school) {
   const pic = f && f.drawn ? `<img class="gpe-face-img" src="${f.drawn}" alt="${esc(g.who ? g.who.name : "")}">` : `<span class="gpe-mono" style="--c1:${esc(c1)};--c2:${esc(c2)}">${esc(f ? f.initials : "?")}</span>`;
   const sr = coach && coach.staff_read;
   const since = school && school.head_since;
-  const lab = [coach ? gvCap((coach.role || "Head coach").split(" at ")[0]) + (since ? ` since ${since}` : "") : "Head coach", sr && sr.nature ? sr.nature : ""].filter(Boolean).join(" · ");
+  const lab = [coach ? gvCap((coach.role || "Head coach").split(" at ")[0]) + (since ? ` ${sinceYear(since)}` : "") : "Head coach", sr && sr.nature ? sr.nature : ""].filter(Boolean).join(" · ");
   const others = coach ? coach.staffs.filter((x) => !x.you && x.level.n > 0).sort((a, b) => b.level.n - a.level.n)[0] : null;
   const name = coach ? coach.name : g.who.name;
   const lv = coach ? coach.lv : null;

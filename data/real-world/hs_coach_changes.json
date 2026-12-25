@@ -5,7 +5,9 @@
   { "state": "TX", "offseason": 2024, "share": 0.2144, "source": "https://thepivot.mycoachingtree.com/p/texas-football-s-professional-revolution-turnovers-and-new-structure" },
   { "state": "CA", "offseason": 2016, "share": 0.19, "changes": 114, "schools": 601, "note": "Southern California", "source": "https://content.thecoachingmanual.com/blog/soccer-coaching-turnover-retention" },
   { "state": "FL", "offseason": 2016, "share": 0.23, "changes": 129, "schools": 560, "source": "https://content.thecoachingmanual.com/blog/soccer-coaching-turnover-retention" },
-  { "state": "MD", "offseason": 2026, "share": 0.15, "changes": 36, "note": "at least 36, called in line with a 15% rate", "source": "https://www.si.com/high-school/maryland/maryland-high-school-football-s-year-of-the-coaching-change-36-programs-have-new-leaders-in-2026-01m0nxdd5c85" }
+  { "state": "MD", "offseason": 2026, "share": 0.15, "changes": 36, "note": "at least 36, called in line with a 15% rate", "source": "https://www.si.com/high-school/maryland/maryland-high-school-football-s-year-of-the-coaching-change-36-programs-have-new-leaders-in-2026-01m0nxdd5c85" },
+  { "state": "GA", "offseason": 2026, "share": 0.237, "changes": 98, "schools": 413, "note": "read 2026-12-25; average tenure 4.7 seasons, median 3", "source": "https://www.ajc.com/sports/2026/08/new-ghsa-football-coaches-analysis/" },
+  { "state": "ME", "offseason": 2026, "share": 0.228, "changes": 18, "note": "Portland Press Herald, read 2026-12-25", "source": "https://www.pressherald.com/" }
  ],
  "why_texas_2025": {
   "changes": 235,
@@ -14,7 +16,19 @@
   "left_high_school_coaching": 57,
   "retired": 33,
   "took_a_school_administration_job": 18,
+  "took_a_job_outside_education": 4,
+  "took_a_college_job": 2,
+  "note": "at least 57 of the 235 gave up coaching high school football, so each reason is a floor",
   "source": "https://www.dallasnews.com/high-school-sports/football/2025/07/18/texas-high-school-football-coaches-burnout-mental-health-dallas/"
+ },
+ "who_was_hired_georgia_2026": {
+  "note": "The 98 new head coaches of 413 GHSA programs, read as a search summary on 2026-12-25",
+  "new_head_coaches": 98,
+  "promoted_from_within": 29,
+  "coordinators_the_season_before": 44,
+  "head_coaches_elsewhere_the_season_before": 27,
+  "worked_in_georgia": 93,
+  "source": "https://www.ajc.com/sports/2026/08/new-ghsa-football-coaches-analysis/"
  },
  "dismissed": {
   "note": "No count splits football head coaches let go from those who resigned. Earlier research cited in a 2006 national study put dismissals at about one coach in ten a year, all sports.",
