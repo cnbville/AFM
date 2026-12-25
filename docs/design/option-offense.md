@@ -195,7 +195,7 @@ Built overnight under Cain's proxy; every pick and size below is proposed, not c
 
 **Your order (`game/option.rs`, `Order`, `orders`; `OffCall::order`).** On an option you can leave the read to him or order the ball: give, keep or pitch on the triple option, give or keep on the midline and the zone read, keep or pitch on the speed option.
 - On an order he reads nobody. The ball goes where you said, whatever the defense does. The order has no bonus and no penalty of its own: it pays when you know what the defense will do, and costs you the read when you don't.
-- An ordered pitch goes as soon as the pitch man is 2.5 yards outside him (`PITCH_WIDE`). An ordered keep turns up where he would have read the pitch.
+- An ordered pitch goes as soon as the pitch man is 2.5 yards outside him (`PITCH_WIDE`). An ordered keep turns up where he would have read the pitch. On an ordered pitch he works down the line at 0.6 of his top speed (`option::string_out`, `STRING`) and the back leads him (`pitch_lead`), so the back who starts beside him in the gun gets outside: 298 of 298 ordered speed options are pitched, at 6.9 yards a play, against 6.0 for the read.
 - Without an order nothing changes. AI staffs never order, so every other game plays the same.
 - You order it on a live call (buttons beside the call, and a menu on the full sheet), on a call sheet line in the game plan, and on a training plan's sheet. A line you order is yours. A check at the line to another play leaves the order behind.
 - The flexbone is on the live and the call sheet menus below the NFL. A play a group has nobody for is refused: the triple option needs a pitch man, the rocket toss a slotback (`calling::run_fits`).
@@ -208,6 +208,8 @@ Built overnight under Cain's proxy; every pick and size below is proposed, not c
 - The scouting report on such a team opens with its option: how often, which plays, where the ball goes and for how many yards, and how often its quarterback reads it right, as well as your staff tags it.
 
 **Identity and install.** The option was on both already below the NFL (OP2). The identity page's personnel row now has the flexbone when the option is in or asked for; the wish goes with the option.
+
+**Left as it is.** A speed option nobody ordered is almost never pitched (4 of 296 on the test team): he runs down the line faster than the back beside him can get outside, and the tight end blocks the end he should read. Fixing the read changes every team that calls it, so it is its own lane.
 
 **Found on the way.** The flexbone was missing from every list that reads a formation from words, so its snaps were lost from your self-scout and your tells, and your week had no answer to it. One list now (`playbook::LOOK_GROUPS`), and a fifth answer by personnel group when an option team is next (`calling::ANSWERS`).
 

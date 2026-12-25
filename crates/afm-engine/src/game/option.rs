@@ -267,6 +267,32 @@ const READ_MIND: f64 = 0.005;
 const FAKE_HIT: f64 = 0.5;
 const SIT: (f64, f64) = (0.2, 0.8);
 
+/// The speed option ordered pitched (lane OP3): he strings it out along the
+/// line at this share of his top speed, this far (yards) behind it, so the
+/// back, who starts on the far side of him, gets outside for the pitch. Left
+/// to read it he runs for the corner at full speed and outruns his pitch
+/// man (4 of 296 pitched). Proposed, not confirmed.
+const STRING: f64 = 0.6;
+const STRING_DEPTH: f64 = 2.5;
+
+pub(super) fn string_out(sim: &mut Sim, qb: usize, dir: f64) {
+    let q = sim.agents[qb].pos;
+    let to = v2((sim.los - STRING_DEPTH).max(q.x), q.y + 5.0 * dir) - q;
+    let vm = sim.agents[qb].vmax * STRING;
+    sim.steer(qb, to.norm().scale(vm));
+}
+
+/// Where the pitch man runs on that play: his spot outside the quarterback
+/// as it will be when he gets there. A man sent to the spot itself slows as
+/// he nears it and trails a quarterback on the move by about 1.8 yards of
+/// the 4.5, never far enough outside to take a pitch.
+const PITCH_LEAD: f64 = 0.45;
+
+pub(super) fn pitch_lead(sim: &Sim, qb: usize, dir: f64) -> V2 {
+    let q = &sim.agents[qb];
+    v2(q.pos.x - 1.5, q.pos.y + 4.5 * dir) + q.vel.scale(PITCH_LEAD)
+}
+
 /// How often a defender loses his job on one option snap: his Discipline on
 /// the 20 scale, his Play Recognition over his level's typical starter, how
 /// well he knows his front's rules (0-1) and his week's prep.

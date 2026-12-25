@@ -41,6 +41,7 @@
 .gd-line { display: flex; justify-content: space-between; gap: 14px; padding: 7px 2px; border-bottom: 1px solid var(--warm-hair); font-size: 13px; line-height: 1.4; }
 .gd-optjobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin-top: 12px; }
 .gd-optjobs > div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.dp > .gd-option { margin-bottom: 14px; }
 .gd-option .gd-line { flex-direction: column; gap: 1px; }
 .gd-option .gd-line small { white-space: normal; }
 .gd-line:last-child { border-bottom: 0; }

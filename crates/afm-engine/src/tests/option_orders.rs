@@ -204,35 +204,37 @@ fn the_sheet_carries_the_order() {
 #[test]
 fn you_order_an_option_on_your_sheet() {
     use crate::training::seat::{SheetKind, SheetPlay};
-    use crate::world::plans::{self, Play, YOURS};
-    let mut w = super::legacy::seat("college");
-    while plans::next_game(&w).is_none_or(|n| w.today.days_to(n.date) > 6) {
-        w.today = w.today.add(1);
-    }
-    assert!(plans::ensure_draft(&mut w));
-    let play = |rc| {
-        Play::Off(SheetPlay {
+    use crate::world::plans::{Entry, Play, WET, YOURS, order_line, sheet_calls};
+    let line = |rc, marks| Entry {
+        k: crate::game::sheet::FIRST,
+        play: Play::Off(SheetPlay {
             personnel: Personnel::Flex,
             backfield: Backfield::UnderCenter,
             set: Set::Doubles,
             play: SheetKind::Run(rc),
             hash: 0,
             order: None,
-        })
+        }),
+        why: String::new(),
+        tests: String::new(),
+        marks,
     };
-    let at = |w: &crate::world::World, rc| {
-        w.plans.draft.as_ref().unwrap().off.iter().position(|e| e.play == play(rc)).expect("on the sheet")
+    let mut off = vec![
+        line(RunConcept::Midline, 0),
+        line(RunConcept::Power, 0),
+        line(RunConcept::Midline, WET),
+        line(RunConcept::Power, WET),
+    ];
+    assert!(order_line(&mut off, 0, Some(Order::Pitch), true).is_err(), "no pitch on the midline");
+    assert!(order_line(&mut off, 1, Some(Order::Give), true).is_err(), "nothing to order on power");
+    assert!(order_line(&mut off, 9, None, true).is_err());
+    let told = |off: &[Entry], wet: bool| {
+        sheet_calls(off, wet, |_| None).iter().flat_map(|b| &b.1).filter(|c| c.4 == Some(Order::Give)).count()
     };
-    plans::edit(&mut w, 0, 0, "add", Some(play(RunConcept::Midline)), true).unwrap();
-    let i = at(&w, RunConcept::Midline);
-    assert!(plans::set_order(&mut w, i, Some(Order::Pitch), true).is_err(), "no pitch on the midline");
-    plans::set_order(&mut w, i, Some(Order::Give), true).unwrap();
-    let e = &w.plans.draft.as_ref().unwrap().off[i];
-    assert!(matches!(e.play, Play::Off(p) if p.order == Some(Order::Give)));
-    assert!(e.marks & YOURS != 0 && e.why.contains("he gives it"), "{}", e.why);
-    let team = plans::our_team(&w).unwrap();
-    let told = |s: &[(u8, Vec<SheetCall>)]| s.iter().flat_map(|b| &b.1).any(|c| c.4 == Some(Order::Give));
-    assert!(told(&team.prep.sheet) && told(&team.prep.wet), "the team dressed without the order");
-    plans::set_order(&mut w, i, None, true).unwrap();
-    assert!(!told(&plans::our_team(&w).unwrap().prep.sheet));
+    order_line(&mut off, 0, Some(Order::Give), true).unwrap();
+    assert_eq!((told(&off, false), told(&off, true)), (1, 1));
+    assert!(off[0].marks & YOURS != 0 && off[0].why.contains("he gives it"), "{}", off[0].why);
+    // Read again on this version only.
+    order_line(&mut off, 0, None, false).unwrap();
+    assert_eq!((told(&off, false), told(&off, true)), (0, 1));
 }

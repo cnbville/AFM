@@ -2281,6 +2281,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             let q = sim.agents[qb].pos;
                             if sim.opt.is_some() {
                                 super::option::trail_spot(&sim, qb, s.call.dir)
+                            } else if s.call.ordered() == Some(super::option::Order::Pitch) {
+                                super::option::pitch_lead(&sim, qb, s.call.dir)
                             } else {
                                 v2(q.x - 1.5, q.y + 4.5 * s.call.dir)
                             }
@@ -2809,6 +2811,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 // The ball went back to a teammate, or is on the ground.
             } else if c == qb && sim.opt.as_ref().is_some_and(|o| o.live) {
                 super::option::attack(&mut sim, qb);
+            } else if c == qb && option_live && s.call.ordered() == Some(super::option::Order::Pitch) {
+                super::option::string_out(&mut sim, qb, s.call.dir);
             } else if c == qb && follow && t < FOLLOW_STEP {
                 // The follow from under center: he opens up and gets behind
                 // the fullback before he turns up.

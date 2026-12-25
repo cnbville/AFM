@@ -1896,34 +1896,41 @@ pub fn set_order(w: &mut World, i: usize, order: Option<Order>, both: bool) -> R
         return Err("No game ahead to plan for.".into());
     }
     let d = w.plans.draft.as_mut().ok_or("No draft.")?;
-    let line = d.off.get(i).ok_or("No such play.")?;
-    let part = part_of(line.k);
-    let Play::Off(SheetPlay { play: SheetKind::Run(rc), .. }) = line.play else {
-        return Err("Only an option takes an order.".into());
-    };
-    if orders(rc).is_empty() || order.is_some_and(|o| !orders(rc).contains(&o)) {
-        return Err(format!("The {} can't take that order.", rc.name()));
-    }
-    let tw = if both { twin(&d.off, i) } else { None };
-    for j in [Some(i), tw].into_iter().flatten() {
-        let e = &mut d.off[j];
-        if let Play::Off(p) = &mut e.play {
-            p.order = order;
-        }
-        e.marks = (e.marks & !CUT) | YOURS;
-        e.why = match order {
-            Some(o) => format!(
-                "your order: he {}, whatever the defense does",
-                ["gives it", "keeps it", "pitches it"][o as usize]
-            ),
-            None => "your call: he reads it".into(),
-        };
-    }
+    let part = part_of(d.off.get(i).ok_or("No such play.")?.k);
+    order_line(&mut d.off, i, order, both)?;
     let n = &mut d.edits[0][part];
     *n = n.saturating_add(1);
     d.status[0][part] = 2;
     sync(w);
     w.refresh_seat_team();
+    Ok(())
+}
+
+/// `set_order` on a side's lines.
+pub(crate) fn order_line(list: &mut [Entry], i: usize, order: Option<Order>, both: bool) -> Result<(), String> {
+    let Some(Play::Off(SheetPlay { play: SheetKind::Run(rc), .. })) = list.get(i).map(|e| e.play) else {
+        return Err("Only an option takes an order.".into());
+    };
+    if orders(rc).is_empty() || order.is_some_and(|o| !orders(rc).contains(&o)) {
+        return Err(format!("The {} can't take that order.", rc.name()));
+    }
+    let tw = if both { twin(list, i) } else { None };
+    for j in [Some(i), tw].into_iter().flatten() {
+        let e = &mut list[j];
+        if let Play::Off(p) = &mut e.play {
+            p.order = order;
+        }
+        e.marks = (e.marks & !CUT) | YOURS;
+        e.why = match order {
+            Some(o) => {
+                format!(
+                    "your order: he {}, whatever the defense does",
+                    ["gives it", "keeps it", "pitches it"][o as usize]
+                )
+            }
+            None => "your call: he reads it".into(),
+        };
+    }
     Ok(())
 }
 
