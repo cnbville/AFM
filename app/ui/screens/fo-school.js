@@ -313,7 +313,7 @@ screens.market = async () => {
     <div><div class="st-label">${esc(x.title)}${x.teaching_at ? ` · still teaching at ${esc(x.teaching_at)}` : ""}</div><div class="h1">Job market</div>
     <p class="sub">${job ? `You are ${esc(job.role.toLowerCase())} at ${teamLink(job.team)}. ${i.listening ? "You are taking calls about other jobs." : "You aren't taking calls about other jobs: searches pass you by unless you put your name in."}` : x.roads && x.roads.quiet ? "You have no team, and no one calls you about jobs for now." : "You have no team. Searches call the coaches whose names are in and the ones who let it be known they want that kind of job; teams judge you as they judge every candidate, by your record, your reputation and who knows you."} Your reputation: <b>${esc(x.reputation)}</b>.</p>${gotoFor("market")}</div>
     ${x.roads && x.roads.on === "retired" ? roadsPanel(x.roads) : ""}
-    ${x.signed ? `<div class="panel warm"><h2>Your next job</h2><p>You signed as ${esc(x.signed.role.toLowerCase())} at ${teamLink(x.signed.team)}. You finish the school year here and start on ${esc(x.signed.starts)}.</p></div>` : ""}
+    ${x.signed ? `<div class="panel warm"><h2>Your next job</h2><p>You signed as ${esc(x.signed.role.toLowerCase())} at ${teamLink(x.signed.team)}. ${esc(x.signed.wait || "You start in the morning.")}</p></div>` : ""}
     ${offers ? `<div class="panel warm"><h2>Offers <small>the job waits for your answer; turn it down and it goes to the next name</small></h2><div class="fs-offers">${offers}</div></div>` : ""}
     ${x.roads && x.roads.on !== "retired" ? roadsPanel(x.roads) : ""}
     <div class="fs-row">

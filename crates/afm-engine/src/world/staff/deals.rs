@@ -151,19 +151,30 @@ pub fn years_left(k: &Contract, d: Date) -> f64 {
     d.days_to(ends(k.through)).max(0) as f64 / 365.25
 }
 
-/// Every buyout a school or club owes a coach passes through here, with
-/// his salary a year beside it. The college sports law's cap on buyouts
-/// (one year's base salary) goes here once the law is signed
-/// (`world::sports_act`, `in_force`); until then nothing limits them.
-fn limit(_w: &World, _at: Employer, _salary: f64, owed: f64) -> f64 {
-    owed
+/// Every buyout on coach `c`'s deal passes through here, what his school
+/// owes him and what he owes it. The college sports law caps both at a
+/// year's pay on a new deal once it is signed (`sports_act::buyout_cap`);
+/// until then nothing limits them.
+fn limit(w: &World, c: usize, at: Employer, role: Role, k: &Contract, owed: f64) -> f64 {
+    crate::world::sports_act::buyout_cap(w, c, at, role, k).map_or(owed, |cap| owed.min(cap))
+}
+
+/// The share of what's left on his deal he'd be owed if he were let go
+/// today: his deal's own, or less under the college sports law's cap.
+pub fn owed_share(w: &World, c: usize) -> f64 {
+    let (Some(k), Some(j)) = (of(w, c), w.coaches[c].job) else { return 0.0 };
+    let rest = k.salary * years_left(k, w.today);
+    match crate::world::sports_act::buyout_cap(w, c, j.employer, j.role, k) {
+        Some(cap) if rest > 0.0 => k.buyout_share.min(cap / rest),
+        _ => k.buyout_share,
+    }
 }
 
 /// What letting coach `c` go on day `d` would cost: the rest of his deal at
 /// its buyout share.
 pub fn owed_on(w: &World, c: usize, d: Date) -> f64 {
     let (Some(k), Some(j)) = (of(w, c), w.coaches[c].job) else { return 0.0 };
-    limit(w, j.employer, k.salary, k.salary * k.buyout_share * years_left(k, d))
+    limit(w, c, j.employer, j.role, k, k.salary * k.buyout_share * years_left(k, d))
 }
 
 /// The same today.
@@ -181,7 +192,7 @@ pub fn exit_owed(w: &World, c: usize, role: Role) -> f64 {
 /// does next. None where his deal has none.
 pub fn leaving(w: &World, c: usize) -> Option<Exit> {
     let (k, j) = (of(w, c)?, w.coaches[c].job?);
-    exit_of(k, c, j.employer, j.role, w.today)
+    exit_of(w, k, c, j.employer, j.role)
 }
 
 /// The exit money on a college job he has left already, while a new job
@@ -220,8 +231,12 @@ pub fn exit_for(w: &World, c: usize, e: Employer, role: Role) -> f64 {
     }
 }
 
-fn exit_of(k: &Contract, c: usize, at: Employer, role: Role, d: Date) -> Option<Exit> {
-    let (yearly, until) = (k.salary * k.exit_share, ends(k.through));
+fn exit_of(w: &World, k: &Contract, c: usize, at: Employer, role: Role) -> Option<Exit> {
+    let (d, left) = (w.today, years_left(k, w.today));
+    let (full, until) = (k.salary * k.exit_share, ends(k.through));
+    // Kept as a sum a year, so a cap on the whole comes off each of them.
+    let owed = limit(w, c, at, role, k, full * left);
+    let yearly = if owed < full * left { owed / left } else { full };
     (matches!(at, Employer::College(_)) && yearly > 0.0 && until > d).then(|| Exit {
         coach: c as u32,
         from: at,
@@ -369,7 +384,7 @@ pub(crate) fn ended(w: &mut World, c: usize, at: Employer, role: Role, k: &Contr
     w.finance.exits.retain(|x| x.due > today);
     if owes(why) && pays_exits(at) {
         let left = years_left(k, today);
-        let owed = limit(w, at, k.salary, k.salary * k.buyout_share * left);
+        let owed = limit(w, c, at, role, k, k.salary * k.buyout_share * left);
         if owed > 0.0 {
             w.finance.severance.push(Severance {
                 coach: Some(c as u32),
@@ -382,7 +397,8 @@ pub(crate) fn ended(w: &mut World, c: usize, at: Employer, role: Role, k: &Contr
             });
         }
     } else if walks(why) {
-        w.finance.exits.extend(exit_of(k, c, at, role, today));
+        let exit = exit_of(w, k, c, at, role);
+        w.finance.exits.extend(exit);
     }
 }
 

@@ -613,7 +613,7 @@ pub(crate) fn market_view(w: &World) -> Value {
         json!({
             "team": employer_json(w, s.offer.employer),
             "role": market::role_title(s.offer.role),
-            "starts": date_text(s.starts),
+            "wait": market::start_words(w, s.offer.employer, s.offer.role),
         })
     });
     let applied: Vec<Value> = m

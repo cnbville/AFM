@@ -1,5 +1,5 @@
 //! The Protect College Sports Act (S. 4668): what it changes about
-//! transfers and players' money.
+//! transfers, players' money, coaches and tampering.
 //!
 //! Congress passed it in December 2026 (the Senate's last vote was 71-27
 //! on December 19); it waits for the president's signature. [`SIGNED`] is
@@ -10,12 +10,24 @@
 //! - **Transfers** ([`sits`]): from the day it is signed an undergraduate
 //!   moves once between four-year schools and plays at once; each later
 //!   move into Division I sits a season. A graduate, a man from a junior
-//!   college, one whose head coach left and one whose school dropped
-//!   football never sit. Moves made before the law don't count.
+//!   college, one whose head coach left, one whose school dropped football
+//!   and one harassed by someone at his school never sit. Moves made before
+//!   the law don't count.
 //! - **Money** ([`settle`]): a school may pay up to $22.5M a year over the
 //!   House cap, only to its own players who finished a season there (the
 //!   retention fund). From January 1, 2028 the third party's deals
 //!   (collectives, boosters, marketing partners) count toward the cap.
+//! - **Coaches** ([`coach_held_until`]): a man on an FBS staff this season
+//!   can't do a head coach's work for another FBS school until his own
+//!   team's season is over, fired in the middle of it or not. And a buyout
+//!   ([`buyout_cap`]), either way, is no more than one year's pay on a deal
+//!   signed under the law at a school that takes in over $80M.
+//! - **Scholarships** ([`aid_rule`]): never ended for football or a roster
+//!   decision.
+//! - **Agents** ([`kept_income`], [`binds_agents`]): 5% of an endorsement at
+//!   most, and an agent who tampers can be punished.
+//! - **Players from abroad**: a fifth of a roster at most from July 1, 2029.
+//!   The world has none in college, so it is only shown ([`rules`]).
 //!
 //! The five-year window it writes into law is the NCAA's own rule since
 //! 2026-27 (`eligibility::five_in_five`), so nothing changes there.
@@ -30,7 +42,10 @@
 
 use crate::calendar::{ChangeState, Date};
 
+use super::coach::{Contract, Employer, Role};
 use super::data::Division;
+use super::folk::Team;
+use super::front_office::planned;
 use super::program::{Collective, Program};
 use super::{Person, World, ncaa};
 
@@ -87,14 +102,16 @@ fn head_coach_left(w: &World, c: usize) -> bool {
 
 /// Whether the law itself lets him move without touching his one free
 /// transfer: a graduate, a man from a junior college, a head coach who
-/// left, a dropped sport. The fourth, a man harassed or assaulted at his
-/// school, isn't in the game.
+/// left, a dropped sport, or harassment by someone at his school. The last
+/// is a man who filed a complaint against you there: the world keeps no
+/// abuse on other staffs, and no assault anywhere.
 fn exempt(w: &World, p: &Person) -> bool {
     let Some(c) = p.college else { return true };
     p.cal.graduated
         || w.programs[c].division == Division::JUCO
         || head_coach_left(w, c)
         || !w.programs[c].plays(super::staff::cycle_year(w) + 1)
+        || super::folk::persona::manner::abused_at(w, p.player.id, c)
 }
 
 /// Whether the law has him sit his first season at a school of `to`: a
@@ -193,6 +210,10 @@ pub(crate) fn settle(w: &mut World, year: i32) {
 /// The day's step: the law takes hold on the money the day it is signed
 /// and the day third-party deals start to count.
 pub(crate) fn day(w: &mut World) {
+    if signed(w) == Some(w.today) {
+        note_deals(w);
+        tell(w);
+    }
     if signed(w) == Some(w.today) || (w.today == counts_from() && in_force(w)) {
         settle(w, w.today.year());
     }
@@ -201,6 +222,9 @@ pub(crate) fn day(w: &mut World) {
 /// A file saved before the game knew the signing date, or before this
 /// lane: its money under the law.
 pub fn after_load(w: &mut World) {
+    if in_force(w) && w.act.before.is_none() {
+        note_deals(w);
+    }
     if in_force(w) && w.programs.iter().all(|p| p.collective.retention <= 0.0) {
         settle(w, w.today.year());
     }
@@ -236,4 +260,276 @@ pub(crate) fn newcomer_budget(w: &World, j: usize) -> f64 {
 pub(crate) fn department_fund(w: &World, prog: &Program, year: i32, earned: f64) -> f64 {
     let on = signed(w).is_some_and(|d| d <= Date::ymd(year, 7, 1));
     if on && reaches(prog, year) { own_fund(&w.changes, year, earned) / ncaa::FOOTBALL_SHARE } else { 0.0 }
+}
+
+// --- Coaches -------------------------------------------------------------------------------
+
+/// What the law keeps on the world.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Book {
+    /// The FBS and FCS coaches' deals the day it took hold: these keep
+    /// their own buyouts (`buyout_cap`).
+    before: Option<Vec<OldDeal>>,
+    /// Head coaches hired who still finish their own team's season.
+    agreed: Vec<Agreed>,
+}
+
+/// A deal signed before the law: whose, where, for which job and through
+/// which season. More years, a new job or a new school is a new deal.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+struct OldDeal {
+    coach: u32,
+    at: Employer,
+    role: Role,
+    through: i32,
+}
+
+/// A head job settled with a man who can't start yet.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Agreed {
+    at: Employer,
+    pub(crate) coach: usize,
+    /// Where he works while he waits (None: already let go).
+    from: Option<Employer>,
+    /// What he signs for, and why he said yes, as the search left it.
+    pub(crate) price: Option<f64>,
+    pub(crate) why: String,
+}
+
+/// The cap on buyouts reaches schools whose athletic department earned
+/// more than this in a year.
+const CAP_EARNED: f64 = 80.0e6;
+
+/// The cap: a buyout can't pass one year of the base salary in the deal.
+/// Today's head coaches have a small base (often under a tenth) and the
+/// rest in other pay. A new deal under the law is read to put it all in
+/// the base, since that alone protects the coach, so the cap is one year's
+/// whole pay (proposed, not confirmed).
+const CAP_YEARS: f64 = 1.0;
+
+fn fbs(w: &World, e: Employer) -> Option<usize> {
+    match e {
+        Employer::College(p) if w.programs[p].division == Division::FBS => Some(p),
+        _ => None,
+    }
+}
+
+/// The first morning program `p`'s season is behind it, as the law reads a
+/// season (its bowl or playoff included): None when no season is under way
+/// or it is over. While a postseason place may still come it is the day
+/// after the title game, the latest it can be.
+fn season_until(w: &World, p: usize) -> Option<Date> {
+    let on = w.college.as_ref().is_some_and(|c| c.started && !c.finished && c.year == w.dates.season);
+    let team = Team::College(p);
+    if !on || w.today > w.dates.title_game || planned::season_over(w, team, w.today) {
+        return None;
+    }
+    let last = planned::games(w, team).into_iter().max()?.add(1);
+    let sure = last > w.today && planned::season_over(w, team, last);
+    Some(if sure { last } else { w.dates.title_game.add(1) })
+}
+
+/// The first day coach `c` may work as head coach at `e`, when the law
+/// makes him wait: he is on another FBS staff, or was at any point this
+/// season, and that team still plays. An assistant's job, the NFL, a
+/// smaller college and a promotion at his own school aren't covered.
+pub fn coach_held_until(w: &World, c: usize, e: Employer, role: Role) -> Option<Date> {
+    if role != Role::HeadCoach || !in_force(w) {
+        return None;
+    }
+    fbs(w, e)?;
+    let co = &w.coaches[c];
+    let now = co.job.map(|j| j.employer);
+    let earlier = co.history.iter().rev().take_while(|s| s.to >= w.dates.season).map(|s| s.employer);
+    now.into_iter().chain(earlier).filter(|&x| x != e).filter_map(|x| season_until(w, fbs(w, x)?)).max()
+}
+
+/// A search settled on a man the law still holds: the job is his, he
+/// coaches his own team to the end of its season first.
+pub(crate) fn agree(w: &mut World, c: usize, e: Employer, price: Option<f64>, why: String) {
+    let from = w.coaches[c].job.map(|j| j.employer);
+    w.act.agreed.retain(|a| a.at != e);
+    w.act.agreed.push(Agreed { at: e, coach: c, from, price, why });
+}
+
+/// Whether the head job at `e` is promised to a man who hasn't started.
+pub(crate) fn promised(w: &World, e: Employer, role: Role) -> bool {
+    role == Role::HeadCoach && w.act.agreed.iter().any(|a| a.at == e)
+}
+
+/// Who the head job at `e` is promised to.
+#[cfg(test)]
+pub(crate) fn promised_to(w: &World, e: Employer) -> Option<usize> {
+    w.act.agreed.iter().find(|a| a.at == e).map(|a| a.coach)
+}
+
+/// The same, while the law still holds him.
+pub(crate) fn waits(w: &World, e: Employer, role: Role) -> bool {
+    role == Role::HeadCoach && w.act.agreed.iter().any(|a| a.at == e && coach_held_until(w, a.coach, e, role).is_some())
+}
+
+/// The man the head job at `e` was promised to, free to start today. None
+/// when nobody was, or he has retired or taken another job since: the
+/// search goes on.
+pub(crate) fn starts(w: &mut World, e: Employer, role: Role) -> Option<Agreed> {
+    if role != Role::HeadCoach {
+        return None;
+    }
+    let k = w.act.agreed.iter().position(|a| a.at == e)?;
+    let a = w.act.agreed.remove(k);
+    let co = &w.coaches[a.coach];
+    let job = co.job.map(|j| j.employer);
+    (!co.retired && (job.is_none() || job == a.from)).then_some(a)
+}
+
+/// The head job at `e` is filled: nobody waits for it any more.
+pub(crate) fn filled(w: &mut World, e: Employer) {
+    w.act.agreed.retain(|a| a.at != e);
+}
+
+/// The men who agreed to a head job and wait: off every other search.
+pub(crate) fn spoken_for(w: &World) -> impl Iterator<Item = usize> + '_ {
+    w.act.agreed.iter().map(|a| a.coach)
+}
+
+/// The deals signed before the law, kept the day it takes hold (or, in a
+/// file from before this rule, the day it is loaded).
+fn note_deals(w: &mut World) {
+    let old = (0..w.coaches.len())
+        .filter_map(|c| {
+            let (k, j) = (super::staff::deals::of(w, c)?, w.coaches[c].job?);
+            let Employer::College(p) = j.employer else { return None };
+            matches!(w.programs[p].division, Division::FBS | Division::FCS).then_some(OldDeal {
+                coach: c as u32,
+                at: j.employer,
+                role: j.role,
+                through: k.through,
+            })
+        })
+        .collect();
+    w.act.before = Some(old);
+}
+
+/// The most a buyout can come to on coach `c`'s deal `k` at `at`, whoever
+/// would owe it: one year's pay on a deal signed under the law, at a school
+/// that shares revenue and takes in over $80M. None where the law doesn't
+/// reach.
+pub(crate) fn buyout_cap(w: &World, c: usize, at: Employer, role: Role, k: &Contract) -> Option<f64> {
+    if !in_force(w) {
+        return None;
+    }
+    let Employer::College(p) = at else { return None };
+    let old = OldDeal { coach: c as u32, at, role, through: k.through };
+    let reached = ncaa::shares_revenue(&w.programs[p], w.dates.season)
+        && w.act.before.as_ref().is_none_or(|v| !v.contains(&old))
+        && super::staff::program_earned(w, p) > CAP_EARNED;
+    reached.then_some(CAP_YEARS * k.salary)
+}
+
+// --- Players' scholarships, agents and tampering -------------------------------------------
+
+/// The rule that keeps a cut or hurt player's athletic aid at program `j`
+/// while he stays in school, by its name. None: his school may end it. The
+/// law says so for every school that gives athletic aid; Division I has it
+/// already (`ncaa::aid_rule`).
+pub fn aid_rule(w: &World, j: usize) -> Option<&'static str> {
+    let (prog, season) = (&w.programs[j], w.dates.season);
+    if in_force(w) && ncaa::no_aid_words(prog, season).is_none() {
+        return Some("the college sports law");
+    }
+    ncaa::aid_rule(prog, season)
+}
+
+/// Whether he keeps his aid, or a cadet his paid way (`ncaa::aid_kept`).
+pub fn aid_kept(w: &World, j: usize) -> bool {
+    aid_rule(w, j).is_some() || ncaa::aid_kept(&w.programs[j], w.dates.season)
+}
+
+/// What an agent takes of an endorsement without the law, and the most he
+/// may take with it. The first is proposed, not confirmed: reports give 10%
+/// to 20%, and more in the worst cases.
+const AGENT_FEE: f64 = 0.15;
+const FEE_CAP: f64 = 0.05;
+
+/// A college player's yearly money as he weighs it against leaving: his
+/// own endorsements are worth a little more to him once the law caps what
+/// an agent takes of them.
+pub(crate) fn kept_income(w: &World, p: &Person) -> f64 {
+    if !in_force(w) {
+        return p.nil_income;
+    }
+    p.nil_income + (p.brand as f64).min(p.nil_income) * ((1.0 - FEE_CAP) / (1.0 - AGENT_FEE) - 1.0)
+}
+
+/// Whether agents were bound by the tampering rules on day `d`: the law
+/// lets the associations fine and decertify them, so one can be made to
+/// say who sent him.
+pub(crate) fn binds_agents(w: &World, d: Date) -> bool {
+    signed(w).is_some_and(|s| d >= s)
+}
+
+// --- Telling you ---------------------------------------------------------------------------
+
+/// One of the law's rules in plain words, for the Compliance screen.
+pub struct Rule {
+    pub name: &'static str,
+    pub what: &'static str,
+    pub costs: &'static str,
+    pub binds: &'static str,
+}
+
+/// The law's rules for you, once it is signed (empty before).
+pub fn rules(w: &World) -> Vec<Rule> {
+    if !in_force(w) {
+        return Vec::new();
+    }
+    vec![
+        Rule {
+            name: "One free transfer",
+            what: "An undergraduate moves once between four-year schools and plays at once. After that he sits a season, unless he graduated, his head coach left, his school dropped football or he was harassed there.",
+            costs: "He sits out his first season at the new school.",
+            binds: "players",
+        },
+        Rule {
+            name: "Head coaches finish the season",
+            what: "Nobody on an FBS staff this season does a head coach's work for another FBS school until his team's last game, its bowl or playoff included. It holds a man fired during the season too.",
+            costs: "He can't be a head coach for the rest of the season and all of the next.",
+            binds: "head coaches, coordinators, position coaches, staff and schools",
+        },
+        Rule {
+            name: "Buyouts capped at a year's pay",
+            what: "On deals signed since the law, at schools that take in over $80M a year. It holds both ways: what a school owes a coach it fires, and what he owes when he leaves.",
+            costs: "Money past the cap can't be paid.",
+            binds: "coaches, general managers and schools",
+        },
+        Rule {
+            name: "Scholarships are safe",
+            what: "A school can't end or cut a scholarship over how a man plays, an injury or a roster decision. It ends if he transfers or breaks team or school rules.",
+            costs: "The school keeps paying it.",
+            binds: "schools",
+        },
+        Rule {
+            name: "Agents take 5% at most",
+            what: "Of a player's endorsement money. Agents register, and they answer for tampering too.",
+            costs: "A fine, or the agent loses his right to work with college players.",
+            binds: "agents",
+        },
+        Rule {
+            name: "Players from abroad",
+            what: "From July 1, 2029 at most a fifth of a team's roster. Citizens and green card holders don't count.",
+            costs: "The men over the limit can't be on the roster.",
+            binds: "schools",
+        },
+    ]
+}
+
+/// The day it is signed: what changes for you, in your inbox.
+fn tell(w: &mut World) {
+    if !matches!(Team::seat(w), Some(Team::College(_))) {
+        return;
+    }
+    let text = "The president signed the college sports law. From today a player gets one free transfer and sits a \
+                season after the next. A head coach can't start at another school until his season is over, and new \
+                buyouts stop at a year's pay. Your Compliance page has every rule.";
+    super::folk::post_mine(w, w.today, crate::calendar::Loudness::Big, false, "The college sports law", text);
 }

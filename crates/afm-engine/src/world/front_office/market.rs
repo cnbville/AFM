@@ -103,8 +103,9 @@ pub struct Market {
     /// A high school that didn't renew your coaching stipend: you still teach there.
     pub teaching_at: Option<usize>,
     pub log: Vec<(Date, String)>,
-    /// A job you signed for while your high school's year still runs: you
-    /// finish it and start then.
+    /// A job you signed for while your high school's year (or, by the
+    /// college sports law, your team's season) still runs: you finish it
+    /// and start then.
     pub signed: Option<Signed>,
 }
 
@@ -405,7 +406,13 @@ pub(crate) fn held(w: &World, e: Employer, r: Role) -> bool {
 /// job above high school can't wait for June: the school lets him go, as
 /// Moeller let Gerry Faust go to Notre Dame and Southlake Carroll let Todd
 /// Dodge go to North Texas (proposed, not confirmed).
+///
+/// The college sports law holds a man on an FBS staff to his team's season
+/// before a head job at another school (`sports_act::coach_held_until`).
 pub fn starts_on(w: &World, e: Employer, r: Role) -> Option<Date> {
+    if let Some(d) = law_holds(w, e, r) {
+        return Some(d);
+    }
     let Employer::HighSchool(s) = your_job(w)?.employer else { return None };
     if r == Role::HeadCoach && !matches!(e, Employer::HighSchool(_)) {
         return None;
@@ -418,6 +425,24 @@ pub fn starts_on(w: &World, e: Employer, r: Role) -> Option<Date> {
     let code = w.states.get(state).map(|x| x.code.as_str());
     let end = crate::calendar::anchors::hs_year_end(code, if m >= 7 { y + 1 } else { y });
     Some(end.add(1))
+}
+
+/// The first day the college sports law lets you start as head coach at
+/// `e`, while it makes you wait.
+fn law_holds(w: &World, e: Employer, r: Role) -> Option<Date> {
+    crate::world::sports_act::coach_held_until(w, me(w)?, e, r)
+}
+
+/// Why and until when you'd wait to start a job, in a sentence.
+pub fn start_words(w: &World, e: Employer, r: Role) -> Option<String> {
+    let d = date_text(starts_on(w, e, r)?);
+    Some(if law_holds(w, e, r).is_none() {
+        format!("You finish the school year first and start on {d}.")
+    } else {
+        format!(
+            "By law you wait until your team's season is over: you start the day after its last game, by {d} at the latest."
+        )
+    })
 }
 
 /// Each morning before you're up: offers that ran out leave your table, and
@@ -444,7 +469,7 @@ pub(crate) fn morning(w: &mut World, d: Date) {
         yours::tell(w, n);
         return;
     }
-    if teaching && d < s.starts {
+    if (teaching && d < s.starts) || law_holds(w, e, r).is_some() {
         return;
     }
     if let Some(c) = w.career.as_mut() {
@@ -741,9 +766,9 @@ pub fn accept(w: &mut World, k: usize) -> Result<String, String> {
     if let Some(d) = starts {
         log(w, format!("Signed as {} at {name}, starting {}.", o.role.name(), date_text(d)));
         return Ok(format!(
-            "You signed as the new {} at {name}. You finish the school year first and start on {}.",
+            "You signed as the new {} at {name}. {}",
             o.role.name(),
-            date_text(d)
+            start_words(w, o.employer, o.role).unwrap_or_default()
         ));
     }
     log(w, format!("Took the {} job at {name}.", o.role.name()));

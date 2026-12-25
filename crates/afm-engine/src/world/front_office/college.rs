@@ -4414,9 +4414,8 @@ pub fn cut_costs(w: &World, p: &crate::world::Person, j: usize) -> String {
         format!("{why}, so there's no scholarship to settle.")
     } else if p.walk_on {
         "He's a walk-on, with no scholarship to settle.".to_string()
-    } else if ncaa::aid_kept(prog, season) {
-        "His scholarship is guaranteed (the power conferences' 2015 rule): he keeps it while he stays in school."
-            .to_string()
+    } else if let Some(rule) = crate::world::sports_act::aid_rule(w, j) {
+        format!("His scholarship is guaranteed ({rule}): he keeps it while he stays in school.")
     } else {
         "You won't renew his scholarship: it ends with this school year.".to_string()
     };
@@ -4455,7 +4454,7 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
     // Cut by you: the bond takes the blow (coach and player bonds).
     let me = w.career.as_ref().map(|k| k.coach);
     crate::world::folk::bonds::left_him(w, id, me, crate::world::folk::bonds::What::Cut);
-    let aid_kept = !w.people[i].walk_on && ncaa::aid_kept(&w.programs[j], w.dates.season);
+    let aid_kept = !w.people[i].walk_on && crate::world::sports_act::aid_kept(w, j);
     let school = w.program_name(j).to_string();
     let (name, pos, loud) = {
         let p = &mut w.people[i];
@@ -5806,7 +5805,7 @@ mod tests {
     }
 
     #[test]
-    fn scholarships_are_guaranteed_at_power_programs_from_2015() {
+    fn scholarships_are_guaranteed_at_power_programs_from_2015_and_in_division_one_from_2024() {
         let (w, _) = world(false);
         let fbs = |power: bool| {
             w.programs
@@ -5815,6 +5814,9 @@ mod tests {
                 .unwrap()
         };
         assert!(!ncaa::aid_kept(fbs(true), 2014) && ncaa::aid_kept(fbs(true), 2015));
-        assert!(!ncaa::aid_kept(fbs(false), 2015));
+        assert!(!ncaa::aid_kept(fbs(false), 2023) && ncaa::aid_kept(fbs(false), 2024));
+        assert_eq!(ncaa::aid_rule(fbs(true), 2024), Some("the power conferences' 2015 rule"));
+        let d2 = w.programs.iter().find(|p| p.division == Division::D2).unwrap();
+        assert!(!ncaa::aid_kept(d2, 2026));
     }
 }

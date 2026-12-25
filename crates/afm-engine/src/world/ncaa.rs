@@ -412,13 +412,23 @@ pub fn aid(prog: &Program, season: i32) -> Aid {
 /// stays in school (minor bug 60). Athletic aid was a one-year award,
 /// renewed or not each year (multi-year awards allowed from 2012); from
 /// 2015-16 the power conferences' autonomy rule bars reducing or cancelling
-/// it for athletic reasons. Everywhere else it still ends with the school
-/// year, and Division III gives no athletic aid at all. A service academy's
-/// cadet keeps his paid way off the team as on it: it never came from
-/// football (`Aid::Academy`).
+/// it for athletic reasons, and from August 1, 2024 the NCAA's core
+/// guarantees do at every Division I school. Everywhere else it still ends
+/// with the school year (until the college sports law, `sports_act::
+/// aid_rule`), and Division III gives no athletic aid at all. A service
+/// academy's cadet keeps his paid way off the team as on it: it never came
+/// from football (`Aid::Academy`).
 pub fn aid_kept(prog: &Program, season: i32) -> bool {
-    aid(prog, season) == Aid::Academy
-        || (season >= 2015 && prog.division == Division::FBS && prog.power_conference(season))
+    aid(prog, season) == Aid::Academy || aid_rule(prog, season).is_some()
+}
+
+/// The NCAA rule that keeps his athletic aid, by its name (`aid_kept`).
+pub fn aid_rule(prog: &Program, season: i32) -> Option<&'static str> {
+    if season >= 2015 && prog.division == Division::FBS && prog.power_conference(season) {
+        return Some("the power conferences' 2015 rule");
+    }
+    let one = matches!(prog.division, Division::FBS | Division::FCS);
+    (season >= 2024 && one && no_aid_words(prog, season).is_none()).then_some("the NCAA's 2024 rule for Division I")
 }
 
 /// What a program's offer to a recruit is, by its name: a scholarship where

@@ -326,14 +326,18 @@ fn hearsay(w: &World, a: &Act, l: &Lead) -> f64 {
     {
         return 1.0;
     }
-    if unreached(a) && l.part != Some(Part::There) { 0.0 } else { CIRCUMSTANTIAL }
+    if unreached(w, a) && l.part != Some(Part::There) { 0.0 } else { CIRCUMSTANTIAL }
 }
 
 /// Tampering through a go-between the NCAA can't interview: an agent, a
-/// trainer or a former teammate, none of them bound by its rules.
-fn unreached(a: &Act) -> bool {
-    a.go_between && a.there.is_empty()
+/// trainer or a former teammate, none of them bound by its rules. The
+/// college sports law binds agents from the day it is signed, and most
+/// go-betweens are agents: what one says counts half then, as a booster's
+/// (proposed, not confirmed).
+fn unreached(w: &World, a: &Act) -> bool {
+    a.go_between && a.there.is_empty() && !a.date.is_some_and(|d| crate::world::sports_act::binds_agents(w, d))
 }
+
 /// The reasonable-person standard (item 15): tampering charged on
 /// circumstantial evidence, half the doubt gone.
 const REASONABLE: f64 = 0.5;
@@ -717,7 +721,7 @@ fn sure_on(w: &World, k: u32, record: impl Fn(u32) -> f64) -> f64 {
             let doubt = matches!(a.rule, R::Tampering) && !super::passed(w, Pending::ReasonablePerson, w.today);
             let weight = match () {
                 _ if !doubt => 1.0,
-                _ if unreached(a) => 0.0,
+                _ if unreached(w, a) => 0.0,
                 _ => CIRCUMSTANTIAL,
             };
             e += (1.0 - e) * INTERVIEWS * weight;
