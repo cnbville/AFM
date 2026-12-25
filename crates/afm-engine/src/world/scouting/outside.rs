@@ -216,6 +216,7 @@ pub fn sign(w: &mut World, key: u64) -> Result<String, String> {
         .find(|a| a.key == key)
         .ok_or("He's gone: another staff got to him, or the window closed.")?;
     let staff = readers::seat_staff(w).ok_or("Start a career first.")?;
+    crate::world::folk::Team::to_run(w, "Signing an athlete from outside football")?;
     let seed = (key ^ key >> 32) as u32;
     let (name, sport, from, pos) = (a.name.clone(), a.sport, a.from, a.pos);
     let i = match staff {

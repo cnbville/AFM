@@ -105,16 +105,16 @@ function evScouts(x) {
   const head = `<tr><th>Scout</th><th class="num">Age</th><th>Contacts</th>${evTrackTh}<th class="num">Pay</th><th class="num">Market</th>`;
   let review = "";
   if (n.review) {
-    const rows = n.review.scouts.map((s) => evScoutRow(s, `<td>${stSwitch('class="small" aria-label="Your call"', n.review.calls.map((c) => [c.key, esc(c.words)]), s.call, (v) => `data-act="evcall" data-place="${esc(String(s.place))}" data-call="${esc(v)}"`)}</td>`)).join("");
+    const rows = n.review.scouts.map((s) => evScoutRow(s, `<td>${headSwitch('class="small" aria-label="Your call"', n.review.calls.map((c) => [c.key, esc(c.words)]), s.call, (v) => `data-act="evcall" data-place="${esc(String(s.place))}" data-call="${esc(v)}"`)}</td>`)).join("");
     const hires = n.review.hires.length ? `<div class="ev-sub2">Signed for 1 June</div>${stTable('class="ev-tbl"', `${head}<th>Post</th></tr>`, `${n.review.hires.map((s) => evScoutRow(s, `<td>${esc(s.post)}</td>`)).join("")}`, { text: true })}` : "";
     review = evCard(`The May review · contracts end ${n.review.due}`, `<p class="ev-dim">Every call you leave undecided is a renewal. A sharp man you don't raise may take another club's offer.</p>
       ${stTable('class="ev-tbl"', `${head}<th>Your call</th></tr>`, rows, { text: true })}${hires}
-      <div class="ev-actions">${evLk("evclose", {}, "Close the review now", "pri")}</div>`, "wide");
+      <div class="ev-actions">${headDoes(evLk("evclose", {}, "Close the review now", "pri"))}</div>`, "wide");
   } else {
     review = evCard("Your scouts", `<p class="ev-dim">The May review opens after the draft, when scouting contracts end.</p>${stTable('class="ev-tbl"', `${head}</tr>`, `${n.staff.map((s) => evScoutRow(s)).join("")}`, { text: true })}`, "wide");
   }
   const market = n.market.length
-    ? `${stTable('class="ev-tbl"', `${head}<th>Clubs</th><th></th></tr>`, `${n.market.map((s) => evScoutRow(s, `<td class="ev-dim">${(s.clubs || []).slice(-2).map((t) => teamLink(t)).join(", ") || "—"}</td><td>${n.review ? evLk("evsign", { k: s.k }, "Sign") : ""}</td>`)).join("")}`, { text: true })}`
+    ? `${stTable('class="ev-tbl"', `${head}<th>Clubs</th><th></th></tr>`, `${n.market.map((s) => evScoutRow(s, `<td class="ev-dim">${(s.clubs || []).slice(-2).map((t) => teamLink(t)).join(", ") || "—"}</td><td>${n.review ? headDoes(evLk("evsign", { k: s.k }, "Sign")) : ""}</td>`)).join("")}`, { text: true })}`
     : evEmpty("Nobody is out of work just now.");
   return `${review}${evCard(`The scout market · ${n.market.length} out of work`, market, "wide")}`;
 }
@@ -123,7 +123,7 @@ function evService(x) {
   const s = x.nfl.service;
   const a = x.nfl.analytics;
   const pick = s.options.find((o) => (s.next ? s.next === o.words : s.words === o.words));
-  const opts = stSwitch('aria-label="Your scouting service"', s.options.map((o) => [o.key, esc(o.words)]), pick ? pick.key : null, (v) => `data-act="evservice" data-service="${esc(v)}"`);
+  const opts = headDoes(stSwitch('aria-label="Your scouting service"', s.options.map((o) => [o.key, esc(o.words)]), pick ? pick.key : null, (v) => `data-act="evservice" data-service="${esc(v)}"`));
   return `<div class="ev-grid">
     ${evCard("Your scouting service", `<h2 class="ev-h2">${esc(s.words)}</h2><p class="ev-dim">About two-thirds of clubs belong to National or BLESTO: ${esc(s.fee)} and a scout lent for part of the fall. The service grades every rising senior in the spring (1.0 to 9.0; 7.0 and up is about round one) and your fall calls start from its list. Outside the services your scouts travel more on the money saved.</p>
       ${opts}${s.next ? `<p class="ev-note">From after the draft: ${esc(s.next)}.</p>` : ""}`)}
@@ -147,42 +147,42 @@ function evMeetings(x) {
     ? `${stTable('class="ev-tbl"', `<tr><th>Who</th><th class="num">Right</th><th class="num">Wrong</th></tr>`, `${x.meeting_record.map((r) => `<tr><td>${esc(r.name)}</td><td class="num">${r.right}</td><td class="num">${r.wrong}</td></tr>`).join("")}`, { text: true })}`
     : evEmpty("Each meeting's calls are judged once the class has its look-back.");
   const ms = x.meetings.length
-    ? x.meetings.map((m) => evCard(`${m.kind} · ${m.date}`, m.items.length ? `${stTable('class="ev-tbl ev-meet"', `<tr><th>Player</th><th>Presented by</th><th>High man</th><th>Low man</th><th>Your call</th></tr>`, `${m.items.map((it) => `<tr>
+    ? x.meetings.map((m) => evCard(`${m.kind} · ${m.date}`, m.items.length ? `${stTable('class="ev-tbl ev-meet"', `<tr><th>Player</th><th>Presented by</th><th>High man</th><th>Low man</th><th>${headDoes("Your call", "His call")}</th></tr>`, `${m.items.map((it) => `<tr>
         <td><a class="link name" data-go="scout" data-id="${it.id}">${esc(it.name)}</a> <small class="ev-dim">${esc(it.pos)}</small></td>
         <td>${esc(it.by)}${it.manner ? ` <small class="ev-dim">${esc(it.manner)}</small>` : ""}</td>
         <td><small>${esc(it.high.name)}</small>${evBand(it.high.read[0], it.high.read[1], "hi", ...dom)}</td>
         <td><small>${esc(it.low.name)}</small>${evBand(it.low.read[0], it.low.read[1], "lo", ...dom)}</td>
-        <td>${stSwitch('class="small" aria-label="Settle it"', [[1, "High"], [3, "Between"], [2, "Low"]], it.settled, (v) => `data-act="evsettle" data-meeting="${m.index}" data-id="${it.id}" data-side="${v}"`)}</td></tr>`).join("")}`, { text: true })}` : evEmpty("Your room agreed on everyone."), "wide")).join("")
+        <td>${headSwitch('class="small" aria-label="Settle it"', [[1, "High"], [3, "Between"], [2, "Low"]], it.settled, (v) => `data-act="evsettle" data-meeting="${m.index}" data-id="${it.id}" data-side="${v}"`)}</td></tr>`).join("")}`, { text: true })}` : evEmpty("Your room agreed on everyone."), "wide")).join("")
     : evCard("Board meetings", evEmpty(x.seat === "nfl" ? "The room meets after the all-star games in February and for April's final stack." : x.seat === "cfl" ? "The room meets after the winter Bureau in January and for the final board in April." : "Your staff meets 1 June, 1 August and 1 December."), "wide");
   return `${ms}${evCard("Who was right in the room", rec)}`;
 }
 
 function evMinimums(x) {
-  const rows = x.minimums.map((m) => `<tr><td>${esc(m.pos)}</td><td>${esc(m.words)}</td><td class="num">${m.value}</td><td>${m.drop ? "Off the board" : "Flagged"}</td><td>${evLk("evminoff", { pos: m.pos, measure: m.measure }, "Remove")}</td></tr>`).join("");
-  const form = `<div class="ev-form">
+  const rows = x.minimums.map((m) => `<tr><td>${esc(m.pos)}</td><td>${esc(m.words)}</td><td class="num">${m.value}</td><td>${m.drop ? "Off the board" : "Flagged"}</td><td>${headDoes(evLk("evminoff", { pos: m.pos, measure: m.measure }, "Remove"))}</td></tr>`).join("");
+  const form = headDoes(`<div class="ev-form">
     ${stMenu('data-ev="pos" aria-label="Position"', x.positions)}
     ${stMenu('data-ev="measure" aria-label="Measure"', x.measures.map((m) => [m.key, m.words]))}
     <input data-ev="value" type="number" step="0.01" placeholder="Line" aria-label="Line">
     <label class="ev-check"><input data-ev="drop" type="checkbox"> Take him off the board</label>
-    ${evLk("evmin", {}, "Set", "pri")}</div>`;
-  return evCard("Your hard minimums", `<p class="ev-dim">Lines a player must clear at a spot (Seattle's 32-inch arms at corner). Under a line he is flagged on your board, or taken off it. Many GMs and head coaches hold one or two of their own.</p>${rows ? `${stTable('class="ev-tbl"', `<tr><th>Spot</th><th>Measure</th><th class="num">Line</th><th>Under it</th><th></th></tr>`, rows, { text: true })}` : evEmpty("No minimums set.")}${form}`, "wide");
+    ${evLk("evmin", {}, "Set", "pri")}</div>`);
+  return evCard(headDoes("Your hard minimums", "The staff's hard minimums"), `<p class="ev-dim">Lines a player must clear at a spot (Seattle's 32-inch arms at corner). Under a line he is flagged on your board, or taken off it. Many GMs and head coaches hold one or two of their own.</p>${rows ? `${stTable('class="ev-tbl"', `<tr><th>Spot</th><th>Measure</th><th class="num">Line</th><th>Under it</th><th></th></tr>`, rows, { text: true })}` : evEmpty("No minimums set.")}${form}`, "wide");
 }
 
 // ---------- college ----------
 function evPersonnel(x) {
   const c = x.college;
   const staff = c.personnel.length
-    ? `${stTable('class="ev-tbl"', `<tr><th>Name</th><th>Job</th><th class="num">Since</th><th></th></tr>`, `${c.personnel.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.job)}</td><td class="num">${p.since}</td><td>${evLk("evletgo", { post: p.post }, "Let go")}</td></tr>`).join("")}`, { text: true })}`
+    ? `${stTable('class="ev-tbl"', `<tr><th>Name</th><th>Job</th><th class="num">Since</th><th></th></tr>`, `${c.personnel.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.job)}</td><td class="num">${p.since}</td><td>${headDoes(evLk("evletgo", { post: p.post }, "Let go"))}</td></tr>`).join("")}`, { text: true })}`
     : evEmpty("No personnel staff yet.");
   const market = c.personnel_market.length
-    ? `${stTable('class="ev-tbl"', `<tr><th>Name</th><th>Job</th><th class="num">Age</th><th>Programs</th>${evTrackTh}<th></th></tr>`, `${c.personnel_market.map((h) => `<tr><td><b>${esc(h.name)}</b></td><td>${esc(h.job)}</td><td class="num">${h.age}</td><td class="ev-dim">${h.past.map((t) => teamLink(t)).join(", ") || "—"}</td><td>${evRec(h.record)}</td><td>${evLk("evhire", { key: h.key }, "Hire")}</td></tr>`).join("")}`, { text: true })}`
+    ? `${stTable('class="ev-tbl"', `<tr><th>Name</th><th>Job</th><th class="num">Age</th><th>Programs</th>${evTrackTh}<th></th></tr>`, `${c.personnel_market.map((h) => `<tr><td><b>${esc(h.name)}</b></td><td>${esc(h.job)}</td><td class="num">${h.age}</td><td class="ev-dim">${h.past.map((t) => teamLink(t)).join(", ") || "—"}</td><td>${evRec(h.record)}</td><td>${headDoes(evLk("evhire", { key: h.key }, "Hire"))}</td></tr>`).join("")}`, { text: true })}`
     : evEmpty("Nobody is looking this year.");
   return `${evCard("Your personnel staff", `<p class="ev-dim">They evaluate film and work on campus; only the on-field coaches go out.</p>${staff}`, "wide")}${evCard("Personnel people looking for work", market, "wide")}`;
 }
 
 function evCampus(x) {
   const c = x.college;
-  const open = stSwitch('aria-label="Practice"', [[0, "Closed"], [1, "Open practice"], [2, "Practice and the film room"]], c.openness, (v) => `data-act="evopen" data-level="${v}"`);
+  const open = headSwitch('aria-label="Practice"', [[0, "Closed"], [1, "Open practice"], [2, "Practice and the film room"]], c.openness, (v) => `data-act="evopen" data-level="${v}"`);
   const rows = c.campus.map((p) => `<tr><td>${evFileLink(p)} <small class="ev-dim">${esc(p.pos)} · ${esc(p.class)}</small></td><td class="num">${p.clubs}</td><td class="num">${p.heads}</td>
     <td>${p.words.length ? p.words.map((w) => `${esc(w.club)}: ${["worth a look", "can play", "a sure thing"][w.strength]}${w.held === true ? " ✓" : w.held === false ? ' <span class="ev-amber">✗</span>' : ""}`).join("; ") : '<span class="ev-dim">—</span>'}</td></tr>`).join("");
   const clubs = c.clubs.slice().sort((a, b) => b.cred - a.cred).map((k) => `<tr><td>${teamLink({ name: k.name, ref: { kind: "nfl", id: k.club } })}</td><td><span class="ev-meter"><i style="width:${k.cred}%"></i></span></td><td class="${k.cred < 25 ? "ev-amber" : ""}">${esc(k.words)}</td></tr>`).join("");
@@ -208,7 +208,7 @@ function evAdvisory(x) {
       : "Any underclassman can ask; the committee answers with a round.";
   const say = [[0, "Stay a year"], [1, "Your call"], [2, "You're ready"]];
   const rows = a.juniors.map((j) => `<tr><td>${evFileLink(j)} <small class="ev-dim">${esc(j.pos)} · ${esc(j.class)}</small></td><td>${esc(j.nfl_word)}</td>
-    <td>${a.committee ? evLk("evadv", { id: j.id, on: j.sent ? 0 : 1 }, j.sent ? "Sent" : "Send", j.sent ? "on" : "") : ""}</td><td>${j.grade ? esc(j.grade) : '<span class="ev-dim">—</span>'}</td>
+    <td>${a.committee ? headDoes(evLk("evadv", { id: j.id, on: j.sent ? 0 : 1 }, j.sent ? "Sent" : "Send", j.sent ? "on" : ""), j.sent ? "Sent" : "") : ""}</td><td>${j.grade ? esc(j.grade) : '<span class="ev-dim">—</span>'}</td>
     <td>${stSwitch('class="small" aria-label="Your word"', say, j.talk, (v) => `data-act="evtalk" data-id="${j.id}" data-say="${v}"`)}</td></tr>`).join("");
   return evCard("The NFL's advisory grades and your talks", `<p class="ev-dim">${esc(rule)} Requests close 10 December.</p>${rows ? `${stTable('class="ev-tbl"', `<tr><th>Player</th><th>The NFL's word</th><th>Committee</th><th>Grade</th><th>Your talk</th></tr>`, rows, { text: true })}` : evEmpty("None of your underclassmen has an NFL read this year.")}`, "wide");
 }
@@ -224,7 +224,7 @@ function evAthletes(x) {
 // ---------- lane 7: outside football, coverage, your class (SK64-SK66) ----------
 async function l7Outside(x) {
   const r = await api("l7_outside");
-  const rows = r.rows.map((a) => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.sport)}</td><td class="ev-dim">${esc(a.from)}</td><td class="num">${a.age}</td><td>${esc(a.pos)}</td><td>${evBand(a.read[0], a.read[1], "", 30, 80)}</td><td class="ev-dim">${esc(a.spotted_by)}</td><td>${evLk("l7out", { key: a.key }, x.seat === "nfl" ? "Sign to the practice squad" : "Offer a scholarship", "pri")}</td></tr>`).join("");
+  const rows = r.rows.map((a) => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.sport)}</td><td class="ev-dim">${esc(a.from)}</td><td class="num">${a.age}</td><td>${esc(a.pos)}</td><td>${evBand(a.read[0], a.read[1], "", 30, 80)}</td><td class="ev-dim">${esc(a.spotted_by)}</td><td>${headDoes(evLk("l7out", { key: a.key }, x.seat === "nfl" ? "Sign to the practice squad" : "Offer a scholarship", "pri"))}</td></tr>`).join("");
   const when = x.seat === "nfl" ? "From May to the end of August your pro staff hears of a few athletes from other sports and other countries." : "From November to August your staff hears of punters from Australia, soccer kickers and basketball players who never played football.";
   return evCard("Athletes from outside football", `<p class="ev-dim">${esc(when)} Nobody has seen them play the game, so your staff's read of the football player is wide. Most never make it; a few do.</p>${rows ? `${stTable('class="ev-tbl l7-out"', `<tr><th>Name</th><th>Sport</th><th>From</th><th class="num">Age</th><th>Spot</th><th>Your staff's read</th><th>Spotted by</th><th></th></tr>`, rows, { text: true })}` : evEmpty("Nobody this time of year: the window is closed.")}`, "wide");
 }
@@ -261,7 +261,7 @@ async function evFileTab(id) {
   let f;
   try { f = await api("eval_file", { id }); } catch (e) { return panelFailed(e); }
   const tape = f.tape.length ? `<ul class="ev-list">${f.tape.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : evEmpty("Nothing out of the ordinary on his tape, or no tape yet.");
-  const send = f.send.length ? stMenu('data-ev="send" aria-label="Who goes"', [["", "You go"], ...f.send.map((s) => [s.code, `${s.name} · ${s.job}`])]) : "";
+  const send = f.send.length && foIsHead() ? stMenu('data-ev="send" aria-label="Who goes"', [["", "You go"], ...f.send.map((s) => [s.code, `${s.name} · ${s.job}`])]) : "";
   const trips = f.trips.length ? `<div class="ev-trips">${f.trips.map((t) => `<div class="ev-trip ${t.date ? "" : "off"}"><b>${esc(t.words)}</b>${t.date ? `<small>${esc(t.date)}</small>${evLk("evtrip", { id: f.id, kind: t.kind }, "Go", "pri")}` : `<small>${esc(t.why)}</small>`}</div>`).join("")}</div>${send && f.trips.some((t) => t.date) ? `<div class="ev-form">${send}</div>` : ""}` : evEmpty("No trips for your seat.");
   const planned = f.planned.length ? `${stTable('class="ev-tbl"', "", `${f.planned.map((t) => `<tr><td class="ev-date">${esc(t.date)}</td><td>${esc(t.kind)}</td><td>${t.sent ? `Sent ${esc(t.sent)}` : "You"}</td><td>${t.done ? (t.seen ? '<span class="ev-amber">Seen</span>' : "Done") : '<span class="ev-gold">Planned</span>'}</td></tr>`).join("")}`, { text: true })}` : "";
   const rooms = f.rooms.map((r) => `<div class="ev-room" data-room="${esc(r.room)}"><div class="ev-ph"><b>${esc(r.room)}</b><small>${r.minutes} minutes</small></div>
