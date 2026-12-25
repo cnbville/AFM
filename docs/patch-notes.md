@@ -25,8 +25,106 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - Look at: the Profile tab of one of your coordinators, then "You're waiting on" on Home. (PR #1591) the draft's trades, and a player page with a year in another league. (PR #1654)
 - Docs and tooling merged too, no game change: Push a finished build's tag with git, so GitHub never refuses it (PR #1651).
 
-## 0.2.1386 (25 Dec, shipped): give each state its real share of players (PR #1576), NFL clubs shop a player around before they trade him (PR #1608), talk a player out of skipping the bowl (PR #1599), and 47 more
-**TLDR:** 50 changes ship together. High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have. NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay. Plus 48 more below.
+## 0.2.1386 (25 Dec, shipped): call the option your way (PR #1642), give each state's high schools their real sizes (PR #1625), commit-by dates on offers (PR #1604), and 17 more
+**TLDR:** 20 changes ship together. You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right. High schools now have the real sizes of their own state, so Texas has its tiny country schools and its giants. Start a high school career in Texas and look at who is on your schedule. Plus 18 more below.
+- Call the option your way (PR #1642): You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right.
+- On a live call and on your call sheet, leave an option to your quarterback's read or order the give, the keep or the pitch. (PR #1642)
+- The play log and the film room show the man he read, what that man did and whether the read was right. (PR #1642)
+- When an option team is next, your staff shows who has the dive, the quarterback and the pitch, and who may leave his job. (PR #1642)
+- The scouting report on an option team opens with where the ball goes and how well their quarterback reads it. (PR #1642)
+- The flexbone is on your call sheet, your identity page and your answers for the week. (PR #1642)
+- Give each state's high schools their real sizes (PR #1625): High schools now have the real sizes of their own state, so Texas has its tiny country schools and its giants. Start a high school career in Texas and look at who is on your schedule.
+- Every state's schools match the real spread of student numbers, from Iowa's small towns to Florida's big suburbs. (PR #1625)
+- Schools read the real sizes in their own town, so Allen, Texas, is one school of nearly 7,000 students. (PR #1625)
+- Bigger schools bring deeper rosters and bigger staffs, and small ones have to get by with fewer. (PR #1625)
+- Your existing saves pick up the new sizes when you load them. Every player stays at his school. (PR #1625)
+- Every small-state recruit now has film to watch, even with no school of his size nearby. (PR #1625)
+- Commit-by dates on offers (PR #1604): You can give a recruit until a day to take his place, or put a bigger number or a promise on the table until then. Other staffs do it too, so a kid now has to ask himself whether the place will still be there.
+- His file has "Commit by a date": pick the day and what hangs on it, and your recruiting coordinator tells you how it would go, and why, before you set it. (PR #1604)
+- Your class holds his place until the day. He may ask for a week more: give it, or hold him to the day. If it passes without his word, the offer is gone and the place is open again. (PR #1604)
+- No date beats a school he likes better. Pride, short notice, a family that wants time and visits he hasn't had yet all work against it, and a yes he was pushed into is softer for two months. (PR #1604)
+- When another school gives one of your targets a date, you hear about it in time to call him or get him on campus. (PR #1604)
+- In a talk you can name the day in your own words, such as "I need to know by Friday". (PR #1604)
+- Playing for the winning kick (PR #1577): The last two minutes of a tied game now play out like the real thing. Get into field goal range and your team can milk the clock and win it on the final kick.
+- A team in range of the winning field goal runs the ball, stays in bounds and lets the clock go down before it kicks. (PR #1577)
+- Some teams kneel to center the ball for their kicker. (PR #1577)
+- A defense about to lose on a field goal spends its timeouts to get the ball back. (PR #1577)
+- A kicker with a big leg lets his team play for the kick from farther out. (PR #1577)
+- More close college and high school games go to overtime. (PR #1577)
+- Keep the plans you promise players (PR #1614): Your staff now keeps the snaps you promise or plan with a player, starter or backup. What you tell a room, a recruit or a coach counts too, and so does "we'll blitz more".
+- Give a player a number of snaps, carries or touches and your staff works him in through the game until he has it. (PR #1614)
+- A limit works too: tell him "no more than 40" and he comes out in time. (PR #1614)
+- Say you'll blitz more, play more man, run more or go no-huddle, and your coordinators call it. Your men judge you on it over the season. (PR #1614)
+- A plan told to a whole room, a recruit or one of your coaches is remembered, and breaking it costs trust. (PR #1614)
+- Snaps wiped out by a flag now count toward his number, as they do in the box score. (PR #1614)
+- High school coaches quit, retire early and move into school administration (PR #1624): High school coaches now leave the way real ones do. Some retire on a teacher's pension, some become principals or athletic directors, and some give up coaching to teach.
+- A coach's age, stress, ambition and children at home decide whether he stays. (PR #1624)
+- Some coaches who step down come back after a year or more. (PR #1624)
+- A coach's page tells you when he is in school administration or teaching. (PR #1624)
+- A school whose coach left on his own is likelier to promote one of its coordinators. (PR #1624)
+- High school jobs open a little more often, mostly for reasons other than a firing. (PR #1624)
+- Life after a firing (PR #1615): Getting fired is now a real moment, and the hunt after it feels like one. Your old boss faces you, your old staff know you, and job offers come as letters you can weigh.
+- The man who let you go sits down with you. Ask him why, ask to tell your players yourself, or ask him to speak for you with other teams. (PR #1615)
+- Coaches you worked with stay on your list of people who know you, and that helps when a job opens where they are. (PR #1615)
+- Each job offer is a letter with the deal and the day they need your answer. Only the best one on your table stops the clock. (PR #1615)
+- With no team, your calendar shows interviews, answers due and the days searches decide, not signing days. (PR #1615)
+- Every interview asks questions that fit that school or club. (PR #1615)
+- NFL scouting: a head coach's day at a college (lane NF3) (PR #1636): no summary in the PR
+- Draft boards react to workouts (PR #1638): A great combine or pro day now moves a prospect up the public draft boards, and a poor one drops him. Watch the boards the week after the combine.
+- Boards, mock drafts and public ranks react to published workout results. (PR #1638)
+- A man is judged against others ranked where he is, so most prospects move little. (PR #1638)
+- The talk cools as the draft gets closer, and part of the move stays. (PR #1638)
+- A new list on the pre-draft page shows who moved most and the results behind it. (PR #1638)
+- Public boards no longer shuffle from week to week without news. (PR #1638)
+- His answer to your case points only to what he knows (coordinator's desk, DK1 follow-up) (PR #1643): Your head coach's answer when you make your case now only points to things that are true that week.
+- Early in a season he talks about how well your men suit the plan, not about numbers that don't exist yet. (PR #1643)
+- If you coached somewhere else last season, he says your side fell short there. (PR #1643)
+- What he decides stays the same. (PR #1643)
+- Holidays you can watch (PR #1603): A holiday now shows the day it is on and you can come back whenever you like. It also knows your team's own big games, so you are back in time for them.
+- The holiday screen counts the days, "Day 5 of 30", with the date and a bar that fills. (PR #1603)
+- Come back now, or Escape, ends the holiday where it stands. (PR #1603)
+- Your bowl, playoff and title games are on the list at every level, high school and lower divisions included, and you are back that morning, before kickoff. (PR #1603)
+- Playoff rounds your team can still reach are listed too: you are back only if your team plays. (PR #1603)
+- Each date has one row and one switch. (PR #1603)
+- Coach of the Year at every level (PR #1610): Coaches now win real awards in college and high school, and players below the FBS have their own trophies. Win one and your name grows on the job market.
+- Every conference and every high school state names its coach of the year, and the AP, the coaches' association and the Broyles Award pick the best in the country. (PR #1610)
+- Votes follow the season: winning, how far you turned a team around and where you finished ranked. (PR #1610)
+- The Walter Payton, Buck Buchanan, Harlon Hill, Gagliardi and more are handed out on their real days, along with each conference's players of the year. (PR #1610)
+- High school has Gatorade players of the year, and all-state teams now go to the best seasons. (PR #1610)
+- An award lifts a coach's reputation, so rivals may come for your best coordinator. (PR #1610)
+- Coaching moves read the program's own lists, not everyone (PR #1635): Winter days with many coaching moves play faster.
+- When a coach changes schools, the game now looks only at his own players and recruits, not at everyone in the world. (PR #1635)
+- Who follows him, who reopens his recruitment and who stays is exactly as before. (PR #1635)
+- Clearer words on your contract (PR #1645): The Contract tab tells you which season a new deal starts with and what this season can still pay you.
+- A deal you sign in December starts with the next season, and the page says so. (PR #1645)
+- It says when your boss will talk about the next one: once you've coached a game in that season. (PR #1645)
+- Under your bonuses, the most the season can pay leaves out the steps your team can't reach any more. (PR #1645)
+- The college sports law's missing rules, off until it is signed (PR #1623): Scholarships are now safe at every Division I school, not only in the big conferences, as in real life since 2024. The rest of the new college sports law is ready for the day it is signed.
+- Cut a scholarship player at any FBS or FCS school that gives athletic aid and he keeps his aid while he stays in school. (PR #1623)
+- The same goes for a walk-on you put on scholarship. (PR #1623)
+- Ready for the law, and off until it is signed: head coaches finish their season before another head job, and new buyouts stop at a year's pay. (PR #1623)
+- The screens' check fails on names that exist nowhere (PR #1641): no summary in the PR
+- FBS head coaches move on what they did in the job they hold (PR #1640): Head coaches move up the way real ones do. A coach who just took over a program mostly stays, and the men who keep winning at smaller schools get and take the big calls.
+- A head coach hired last winter is judged on what he has done at his new school. His old wins no longer sell him to the next program a year later. (PR #1640)
+- In his first year a head coach seldom listens to another program: he has just signed a class and hired a staff. Only a much bigger job moves him. (PR #1640)
+- Coaches who have won for a few years at a smaller school say yes to big programs as often as real ones do. (PR #1640)
+- A coach who has been out of work for years isn't hired off old wins any more. (PR #1640)
+- The names in the rumors about an open head job follow the same view of each coach. (PR #1640)
+- Fix two full-size world checks and three screen tests, and give the longest nightly test more time (PR #1634): An NFL player's page now says when he signed during camp or the season.
+- "Signed in camp, after a week to weigh it" instead of a line that reads like a spring signing. (PR #1634)
+- The same for free agents signed once the games have started. (PR #1634)
+- Compile the Mac apps on Linux and link them on a Mac (PR #1618): no summary in the PR
+- Trades for one pick (PR #1650): Most NFL players now go for one pick, or a sixth for him and your seventh, not a pile of late picks years away. Shop a veteran and see how clean the offers read.
+- Most players go for one pick in the next draft or the one after. (PR #1650)
+- A club can offer a better pick and ask for a late one of yours with him. (PR #1650)
+- Good players, worth a fourth-round pick or more, can still cost several. (PR #1650)
+- If a club's doctors find something at the physical, its pick drops to a later one instead of vanishing. (PR #1650)
+- When a club raises its offer, the new one is always worth more to you. (PR #1650)
+- Look at: Game day, the live game's calls; Game plan, the call sheet; the film room. (PR #1642) the school pages of a big and a small Texas program. (PR #1625) your recruiting board, a recruit's file, "Commit by a date". (PR #1604)
+- Docs and tooling merged too, no game change: Exploding offers on the shared lists: decided, listed, off the gaps (PR #1652); Compile every workflow's tools with memory to spare (PR #1628).
+
+## 0.2.1379 (25 Dec, shipped): give each state its real share of players (PR #1576), NFL clubs shop a player around before they trade him (PR #1608), talk a player out of skipping the bowl (PR #1599), and 27 more
+**TLDR:** 30 changes ship together. High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have. NFL clubs now shop a player around before they trade him, so stars go for what the league would really pay. Plus 28 more below.
 - Give each state its real share of players (PR #1576): High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.
 - Texas has about one in six of the country's high school players, twice as many as before. (PR #1576)
 - A Texas program carries about 140 boys, one in Pennsylvania or New York about 50. (PR #1576)
@@ -179,101 +277,8 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - Force Sign takes a ready transfer's yes even when your roster is full. You make room before the season. (PR #1586)
 - Your staff never takes your class past its total on signing day, and never signs a man it first offered that same morning. (PR #1586)
 - A recruit who calls you with his decision now does it before the news breaks. (PR #1586)
-- Call the option your way (PR #1642): You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right.
-- On a live call and on your call sheet, leave an option to your quarterback's read or order the give, the keep or the pitch. (PR #1642)
-- The play log and the film room show the man he read, what that man did and whether the read was right. (PR #1642)
-- When an option team is next, your staff shows who has the dive, the quarterback and the pitch, and who may leave his job. (PR #1642)
-- The scouting report on an option team opens with where the ball goes and how well their quarterback reads it. (PR #1642)
-- The flexbone is on your call sheet, your identity page and your answers for the week. (PR #1642)
-- Give each state's high schools their real sizes (PR #1625): High schools now have the real sizes of their own state, so Texas has its tiny country schools and its giants. Start a high school career in Texas and look at who is on your schedule.
-- Every state's schools match the real spread of student numbers, from Iowa's small towns to Florida's big suburbs. (PR #1625)
-- Schools read the real sizes in their own town, so Allen, Texas, is one school of nearly 7,000 students. (PR #1625)
-- Bigger schools bring deeper rosters and bigger staffs, and small ones have to get by with fewer. (PR #1625)
-- Your existing saves pick up the new sizes when you load them. Every player stays at his school. (PR #1625)
-- Every small-state recruit now has film to watch, even with no school of his size nearby. (PR #1625)
-- Commit-by dates on offers (PR #1604): You can give a recruit until a day to take his place, or put a bigger number or a promise on the table until then. Other staffs do it too, so a kid now has to ask himself whether the place will still be there.
-- His file has "Commit by a date": pick the day and what hangs on it, and your recruiting coordinator tells you how it would go, and why, before you set it. (PR #1604)
-- Your class holds his place until the day. He may ask for a week more: give it, or hold him to the day. If it passes without his word, the offer is gone and the place is open again. (PR #1604)
-- No date beats a school he likes better. Pride, short notice, a family that wants time and visits he hasn't had yet all work against it, and a yes he was pushed into is softer for two months. (PR #1604)
-- When another school gives one of your targets a date, you hear about it in time to call him or get him on campus. (PR #1604)
-- In a talk you can name the day in your own words, such as "I need to know by Friday". (PR #1604)
-- Playing for the winning kick (PR #1577): The last two minutes of a tied game now play out like the real thing. Get into field goal range and your team can milk the clock and win it on the final kick.
-- A team in range of the winning field goal runs the ball, stays in bounds and lets the clock go down before it kicks. (PR #1577)
-- Some teams kneel to center the ball for their kicker. (PR #1577)
-- A defense about to lose on a field goal spends its timeouts to get the ball back. (PR #1577)
-- A kicker with a big leg lets his team play for the kick from farther out. (PR #1577)
-- More close college and high school games go to overtime. (PR #1577)
-- Keep the plans you promise players (PR #1614): Your staff now keeps the snaps you promise or plan with a player, starter or backup. What you tell a room, a recruit or a coach counts too, and so does "we'll blitz more".
-- Give a player a number of snaps, carries or touches and your staff works him in through the game until he has it. (PR #1614)
-- A limit works too: tell him "no more than 40" and he comes out in time. (PR #1614)
-- Say you'll blitz more, play more man, run more or go no-huddle, and your coordinators call it. Your men judge you on it over the season. (PR #1614)
-- A plan told to a whole room, a recruit or one of your coaches is remembered, and breaking it costs trust. (PR #1614)
-- Snaps wiped out by a flag now count toward his number, as they do in the box score. (PR #1614)
-- High school coaches quit, retire early and move into school administration (PR #1624): High school coaches now leave the way real ones do. Some retire on a teacher's pension, some become principals or athletic directors, and some give up coaching to teach.
-- A coach's age, stress, ambition and children at home decide whether he stays. (PR #1624)
-- Some coaches who step down come back after a year or more. (PR #1624)
-- A coach's page tells you when he is in school administration or teaching. (PR #1624)
-- A school whose coach left on his own is likelier to promote one of its coordinators. (PR #1624)
-- High school jobs open a little more often, mostly for reasons other than a firing. (PR #1624)
-- Life after a firing (PR #1615): Getting fired is now a real moment, and the hunt after it feels like one. Your old boss faces you, your old staff know you, and job offers come as letters you can weigh.
-- The man who let you go sits down with you. Ask him why, ask to tell your players yourself, or ask him to speak for you with other teams. (PR #1615)
-- Coaches you worked with stay on your list of people who know you, and that helps when a job opens where they are. (PR #1615)
-- Each job offer is a letter with the deal and the day they need your answer. Only the best one on your table stops the clock. (PR #1615)
-- With no team, your calendar shows interviews, answers due and the days searches decide, not signing days. (PR #1615)
-- Every interview asks questions that fit that school or club. (PR #1615)
-- NFL scouting: a head coach's day at a college (lane NF3) (PR #1636): no summary in the PR
-- Draft boards react to workouts (PR #1638): A great combine or pro day now moves a prospect up the public draft boards, and a poor one drops him. Watch the boards the week after the combine.
-- Boards, mock drafts and public ranks react to published workout results. (PR #1638)
-- A man is judged against others ranked where he is, so most prospects move little. (PR #1638)
-- The talk cools as the draft gets closer, and part of the move stays. (PR #1638)
-- A new list on the pre-draft page shows who moved most and the results behind it. (PR #1638)
-- Public boards no longer shuffle from week to week without news. (PR #1638)
-- His answer to your case points only to what he knows (coordinator's desk, DK1 follow-up) (PR #1643): Your head coach's answer when you make your case now only points to things that are true that week.
-- Early in a season he talks about how well your men suit the plan, not about numbers that don't exist yet. (PR #1643)
-- If you coached somewhere else last season, he says your side fell short there. (PR #1643)
-- What he decides stays the same. (PR #1643)
-- Holidays you can watch (PR #1603): A holiday now shows the day it is on and you can come back whenever you like. It also knows your team's own big games, so you are back in time for them.
-- The holiday screen counts the days, "Day 5 of 30", with the date and a bar that fills. (PR #1603)
-- Come back now, or Escape, ends the holiday where it stands. (PR #1603)
-- Your bowl, playoff and title games are on the list at every level, high school and lower divisions included, and you are back that morning, before kickoff. (PR #1603)
-- Playoff rounds your team can still reach are listed too: you are back only if your team plays. (PR #1603)
-- Each date has one row and one switch. (PR #1603)
-- Coach of the Year at every level (PR #1610): Coaches now win real awards in college and high school, and players below the FBS have their own trophies. Win one and your name grows on the job market.
-- Every conference and every high school state names its coach of the year, and the AP, the coaches' association and the Broyles Award pick the best in the country. (PR #1610)
-- Votes follow the season: winning, how far you turned a team around and where you finished ranked. (PR #1610)
-- The Walter Payton, Buck Buchanan, Harlon Hill, Gagliardi and more are handed out on their real days, along with each conference's players of the year. (PR #1610)
-- High school has Gatorade players of the year, and all-state teams now go to the best seasons. (PR #1610)
-- An award lifts a coach's reputation, so rivals may come for your best coordinator. (PR #1610)
-- Coaching moves read the program's own lists, not everyone (PR #1635): Winter days with many coaching moves play faster.
-- When a coach changes schools, the game now looks only at his own players and recruits, not at everyone in the world. (PR #1635)
-- Who follows him, who reopens his recruitment and who stays is exactly as before. (PR #1635)
-- Clearer words on your contract (PR #1645): The Contract tab tells you which season a new deal starts with and what this season can still pay you.
-- A deal you sign in December starts with the next season, and the page says so. (PR #1645)
-- It says when your boss will talk about the next one: once you've coached a game in that season. (PR #1645)
-- Under your bonuses, the most the season can pay leaves out the steps your team can't reach any more. (PR #1645)
-- The college sports law's missing rules, off until it is signed (PR #1623): Scholarships are now safe at every Division I school, not only in the big conferences, as in real life since 2024. The rest of the new college sports law is ready for the day it is signed.
-- Cut a scholarship player at any FBS or FCS school that gives athletic aid and he keeps his aid while he stays in school. (PR #1623)
-- The same goes for a walk-on you put on scholarship. (PR #1623)
-- Ready for the law, and off until it is signed: head coaches finish their season before another head job, and new buyouts stop at a year's pay. (PR #1623)
-- The screens' check fails on names that exist nowhere (PR #1641): no summary in the PR
-- FBS head coaches move on what they did in the job they hold (PR #1640): Head coaches move up the way real ones do. A coach who just took over a program mostly stays, and the men who keep winning at smaller schools get and take the big calls.
-- A head coach hired last winter is judged on what he has done at his new school. His old wins no longer sell him to the next program a year later. (PR #1640)
-- In his first year a head coach seldom listens to another program: he has just signed a class and hired a staff. Only a much bigger job moves him. (PR #1640)
-- Coaches who have won for a few years at a smaller school say yes to big programs as often as real ones do. (PR #1640)
-- A coach who has been out of work for years isn't hired off old wins any more. (PR #1640)
-- The names in the rumors about an open head job follow the same view of each coach. (PR #1640)
-- Fix two full-size world checks and three screen tests, and give the longest nightly test more time (PR #1634): An NFL player's page now says when he signed during camp or the season.
-- "Signed in camp, after a week to weigh it" instead of a line that reads like a spring signing. (PR #1634)
-- The same for free agents signed once the games have started. (PR #1634)
-- Compile the Mac apps on Linux and link them on a Mac (PR #1618): no summary in the PR
-- Trades for one pick (PR #1650): Most NFL players now go for one pick, or a sixth for him and your seventh, not a pile of late picks years away. Shop a veteran and see how clean the offers read.
-- Most players go for one pick in the next draft or the one after. (PR #1650)
-- A club can offer a better pick and ask for a late one of yours with him. (PR #1650)
-- Good players, worth a fourth-round pick or more, can still cost several. (PR #1650)
-- If a club's doctors find something at the physical, its pick drops to a later one instead of vanishing. (PR #1650)
-- When a club raises its offer, the new one is always worth more to you. (PR #1650)
 - Look at: Find recruits by state, or the roster of a big Texas high school. (PR #1576) the trade news in the weeks before the deadline, and any star you try to buy on the Trades screen. (PR #1608) Asking for you, in the days after Selection Day. (PR #1599)
-- Docs and tooling merged too, no game change: Hold the Mac downloads at 0.2.1297 until the career crashes are fixed (PR #1613); Junior college moves: the measured page on the final rule, with a third winter (PR #1633); Junior college moves: the third winter on main as merged (PR #1639); The option offense: the merged code measured on three worlds (PR #1647); Exploding offers on the shared lists: decided, listed, off the gaps (PR #1652); Compile every workflow's tools with memory to spare (PR #1628).
+- Docs and tooling merged too, no game change: Hold the Mac downloads at 0.2.1297 until the career crashes are fixed (PR #1613); Junior college moves: the measured page on the final rule, with a third winter (PR #1633); Junior college moves: the third winter on main as merged (PR #1639); The option offense: the merged code measured on three worlds (PR #1647).
 
 ## 0.2.1349 (25 Dec, shipped): his yes to a new position counts (PR #1542), make your boss's grades goal fair (PR #1600), show arrest rulings with your other rulings, and reinstate a suspended man before his court day (PR #1584), and 8 more
 **TLDR:** 11 changes ship together. When a player agrees to change positions in a talk with you, the game now remembers it, so the move never comes back as a broken promise. Ask one of your backups to try a new spot. Your boss now asks for a fair number of eligible players, based on your level and the size of your roster. Plus 9 more below.

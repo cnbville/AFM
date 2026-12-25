@@ -28,7 +28,18 @@ const CHANGELOG = [
     ],
   },
   {
-    v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 44 more",
+    v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 16 more",
+    notes: [
+      "You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right.",
+      "On a live call and on your call sheet, leave an option to your quarterback's read or order the give, the keep or the pitch.",
+      "The play log and the film room show the man he read, what that man did and whether the read was right.",
+      "When an option team is next, your staff shows who has the dive, the quarterback and the pitch, and who may leave his job.",
+      "The scouting report on an option team opens with where the ball goes and how well their quarterback reads it.",
+      "The flexbone is on your call sheet, your identity page and your answers for the week.",
+    ],
+  },
+  {
+    v: "0.2.1379", date: "25 Dec", title: "Signing day keeps its class page and 27 more",
     notes: [
       "High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.",
       "Texas has about one in six of the country's high school players, twice as many as before.",
