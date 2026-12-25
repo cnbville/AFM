@@ -2111,11 +2111,13 @@ impl World {
         }
         // A file from when each state's boys followed its count of programs
         // draws its next classes by the boys who really play there. The boys
-        // already in school stay where they are.
+        // already in school stay where they are. One from when every state's
+        // schools were drawn at the same sizes takes the real ones too.
         if self.mix_rev < super::MIX_REV {
             for (info, real) in self.states.iter_mut().zip(super::state_share::all()) {
                 info.class_share = real.boys;
             }
+            super::school_sizes::after_load(self);
             self.mix_rev = super::MIX_REV;
         }
         super::program::admissions_after_load(self);

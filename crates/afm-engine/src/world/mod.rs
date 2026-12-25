@@ -36,6 +36,7 @@ pub mod combines;
 pub mod counts;
 pub mod craft_work;
 pub mod data;
+pub mod deadlines;
 pub mod deals;
 pub mod decisions;
 pub mod desk;
@@ -135,6 +136,7 @@ pub mod scan;
 pub mod schedule;
 pub mod schedule_share;
 pub mod school_choice;
+pub mod school_sizes;
 pub mod scoreboard;
 pub mod scouting;
 pub(crate) mod season;
@@ -1467,6 +1469,10 @@ pub struct World {
     /// between games (`qb_job`).
     #[serde(default)]
     pub qb_forms: qb_job::Forms,
+    /// The days put on offers, yours and other schools', and what each head
+    /// coach did with his (exploding offers, `deadlines`).
+    #[serde(default)]
+    pub deadlines: deadlines::Store,
     /// Who fills in for a hurt starter, and whether he keeps the job
     /// (`fill_in`).
     #[serde(default)]
@@ -1705,6 +1711,11 @@ pub struct CalendarLog {
     /// offer on real days").
     #[serde(default)]
     pub bar_commits: u32,
+    /// The days staffs put on offers, by the program's division: set, said
+    /// yes to, passed with the place or the extra gone, passed and left out
+    /// after all, moved back (exploding offers, `deadlines::Counted`).
+    #[serde(default)]
+    pub offer_dates: [[u32; 5]; data::DIVISION_COUNT],
     /// Blue chips signed (4 and 5 stars on the services' read, high school
     /// and prep recruits), and those of them who committed to the school
     /// they signed with before September 1 of the senior year (thread "Get
@@ -2166,6 +2177,7 @@ impl World {
             led: Vec::new(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
+            deadlines: Default::default(),
             fill_ins: Default::default(),
             kept: Default::default(),
         };
@@ -2861,11 +2873,13 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
     out
 }
 
-/// The version of the recruiting footprints, the states' talent and their
-/// share of the boys: a file saved before minor bug 246 (0) rebuilds the
+/// The version of the recruiting footprints, the states' talent, their
+/// share of the boys and their schools' sizes: a file saved before minor bug 246 (0) rebuilds the
 /// first two when it loads, one from when a state's share followed its
-/// count of programs (1) takes the real shares (`World::after_load`).
-pub(crate) const MIX_REV: u8 = 2;
+/// count of programs (1) takes the real shares, one from when every state's
+/// schools were drawn at the same sizes (2) takes each state's real sizes
+/// (`World::after_load`, `school_sizes::after_load`).
+pub(crate) const MIX_REV: u8 = 3;
 
 /// The version of how everyone was made: a file saved when talent at 14 set
 /// a boy's pounds (0) or his inches (1) takes the talent out of each frame

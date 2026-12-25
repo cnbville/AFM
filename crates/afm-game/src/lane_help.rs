@@ -1120,8 +1120,9 @@ fn lost_why(w: &World, i: usize, chosen: usize, yours: usize) -> Vec<String> {
     let id = p.player.id;
     // What decided it before any race did, kept as he chose: he couldn't
     // sign with you, you had no place for him, or your offer was gone.
+    use signing_day::Kind;
     if let Some(l) = signing_day::loss(w, id).filter(|l| l.to == chosen)
-        && matches!(l.kind, signing_day::Kind::CantSign | signing_day::Kind::NoPlace | signing_day::Kind::Pulled)
+        && matches!(l.kind, Kind::CantSign | Kind::NoPlace | Kind::Pulled | Kind::Dated)
     {
         return vec![l.why.clone()];
     }
@@ -1209,6 +1210,14 @@ pub(crate) fn mood_dips(w: &World, t: TeamRef, d: Date) -> Vec<(usize, Vec<Strin
     out
 }
 
+/// A recruit who chose program `to` on day `d` after your offer had run out
+/// with the date you put on it: he is off your offers, and you still want
+/// to hear of him.
+pub(crate) fn ran_out(w: &World, id: u32, to: usize, d: Date) -> bool {
+    use afm_engine::world::front_office::signing_day::{Kind, loss_to};
+    loss_to(w, id, to).is_some_and(|l| l.kind == Kind::Dated && l.date == d)
+}
+
 /// The why-line of a news item about one of your people (a recruit's
 /// choice, a portal entry), as your staff sees it.
 pub(crate) fn news_why(w: &World, me: TeamRef, d: Date, id: u32) -> Option<Vec<String>> {
@@ -1222,7 +1231,11 @@ pub(crate) fn news_why(w: &World, me: TeamRef, d: Date, id: u32) -> Option<Vec<S
     {
         return match me {
             TeamRef::College(pi) if j == pi => Some(pick_why(w, i, j, None)),
-            TeamRef::College(pi) if p.cal.offers.contains(&pi) || p.cal.early_offers.iter().any(|o| o.0 == pi) => {
+            TeamRef::College(pi)
+                if p.cal.offers.contains(&pi)
+                    || p.cal.early_offers.iter().any(|o| o.0 == pi)
+                    || ran_out(w, id, j, at) =>
+            {
                 Some(pick_why(w, i, j, Some(pi)))
             }
             TeamRef::HighSchool(h) if p.hs == h => Some(pick_why(w, i, j, None)),

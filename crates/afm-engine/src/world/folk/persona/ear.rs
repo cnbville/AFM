@@ -686,6 +686,9 @@ pub struct Turn {
     pub hits: Vec<Sized>,
     /// What waits on your confirm.
     pub confirm: Vec<Confirm>,
+    /// A day your line puts on a recruit's offer, once you confirm it
+    /// (exploding offers).
+    pub dated: Option<super::talk::dates::Dated>,
     /// Lies he told this turn, for his store.
     pub lies: Vec<HisLie>,
     /// Who answers: the man across, or someone who speaks for him.

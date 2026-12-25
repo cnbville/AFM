@@ -1744,8 +1744,13 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     if loose > caught {
         parts.push("a claim".into());
     }
-    if !t.weighed.is_empty() {
+    // A day on it is said with it (exploding offers).
+    use afm_engine::world::folk::persona::talk::dates::Dated;
+    if !t.weighed.is_empty() && !matches!(t.dated, Some(Dated::Set(..))) {
         parts.push("an offer".into());
+    }
+    if let Some(d) = &t.dated {
+        parts.push(pro.say(&d.heard()));
     }
     // A plan is what you told him, never a promise (talk direction item 15).
     // Beside a promise in the same line it is the plan around it ("second

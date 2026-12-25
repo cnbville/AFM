@@ -128,6 +128,17 @@ pub fn is_transfer(w: &World, i: usize) -> bool {
 /// and `lift` what the rest of the offer adds, in appeal points. None when
 /// your program isn't in a transfer's race.
 pub fn read(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Option<OfferRead> {
+    let mut r = plain(w, i, j, money, lift)?;
+    // A date you put on his offer: from the day he answers it, what waiting
+    // would cost him counts (`deadlines`, exploding offers).
+    if !r.transfer {
+        r.bar = crate::world::deadlines::yours::bar_today(w, i, j, r.bar, r.next);
+    }
+    Some(r)
+}
+
+/// [`read`] against his own bar alone, whatever day is on the offer.
+pub(crate) fn plain(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Option<OfferRead> {
     if is_transfer(w, i) { transfer(w, i, j, money, lift, false) } else { recruit(w, i, j, money, lift) }
 }
 
