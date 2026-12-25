@@ -45,7 +45,7 @@ fn usual_gain(level: Level, age: u32) -> f64 {
     let young = 0.075 * (23.0 - age).clamp(0.0, 5.0).powi(2);
     match level {
         Level::HS => 2.05,
-        Level::NFL => (0.2 * (28.4 - age)).clamp(-0.6, 1.3),
+        Level::NFL => (0.2 * (27.6 - age)).clamp(-0.6, 1.3),
         Level::FBS => 2.1 + young,
         _ => 1.4 + young,
     }

@@ -671,7 +671,7 @@ mod tests {
 
     #[test]
     fn everybody_learns_slower_with_age_and_shorter_practices() {
-        assert_eq!([14, 19, 30, 38].map(|age| pace(age, Level::SmallCollege)), [1.06, 1.06, 0.48, 0.48]);
+        assert_eq!([14, 19, 30, 38].map(|age| pace(age, Level::SmallCollege)), [1.06, 1.06, 0.44, 0.44]);
         for age in 19..30 {
             assert!(pace(age + 1, Level::FBS) < pace(age, Level::FBS));
         }
