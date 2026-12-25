@@ -152,15 +152,16 @@ function schTable(x) {
   const leagueWord = nfl ? "division" : hs ? "district" : "conf";
   const rows = x.rows.map((r) => {
     if (r.kind === "bye") return `<tr class="sch-bye"><td colspan="${cols}">Bye · ${esc(r.date)}</td></tr>`;
-    // Your title game as a choice, answered here or on its letter.
+    // Your title game or bowl as a choice, answered here or on its letter.
     if (r.kind === "choice") {
-      const picked = r.answered != null ? r.answers[r.answered] : null;
+      const m = r.letter;
+      const picked = m && m.answered != null ? m.answers[m.answered] : null;
       const act = picked
         ? `<b>${esc(picked.label)}.</b> <span class="sch-dim">${esc(picked.does)}</span>`
-        : r.mail
-          ? `<span class="sch-pick">${r.answers.map((a, i) => `<button class="st-btn small glass" data-act="schtitle" data-mail="${r.mail}" data-i="${i}" title="${esc(a.does)}">${esc(a.label)}</button>`).join("")}</span>`
+        : m
+          ? `<span class="sch-pick">${m.answers.map((a, i) => `<button class="st-btn small glass" data-act="schtitle" data-mail="${m.id}" data-i="${i}" title="${esc(a.does)}">${esc(a.label)}</button>`).join("")}</span>`
           : '<span class="sch-dim">Your chief of staff brings it to you on Monday.</span>';
-      return `<tr class="sch-ask"><td><div class="sch-l1">Your choice</div><div class="sch-l2">by ${esc(r.by)}</div></td><td colspan="${cols - 1}"><div class="sch-l1">Play the title game, or turn your place down?</div><div class="sch-l2">You are in the playoff picture, so you may sit it out and the next team in the standings plays. ${esc(r.read)}</div>${act}</td></tr>`;
+      return `<tr class="sch-ask"><td><div class="sch-l1">Your choice</div><div class="sch-l2">by ${esc(r.by)}</div></td><td colspan="${cols - 1}"><div class="sch-l1">${esc(r.ask)}</div><div class="sch-l2">${esc(r.why)} ${esc(r.read)}</div>${act}</td></tr>`;
     }
     // The playoff round you wait for.
     if (r.kind === "road") return `<tr class="sch-ask"><td><div class="sch-l1">${esc(r.date)}</div><div class="sch-l2">${esc(r.kick)}</div></td><td><div class="sch-l1"><span class="sch-tag gold">${esc(r.name)}</span></div><div class="sch-l2">${r.bye ? `No. ${r.seed} seed, a bye in the first round` : "You are through"}</div></td><td colspan="${cols - 2}"><div class="sch-l1">${esc(r.where || "Home or away is settled by the seeds")}</div><div class="sch-l2">${r.opponent ? `You meet ${esc(r.opponent)}${r.known ? `, who play on ${esc(r.known)}` : ""}` : "Who you meet is settled in the round before"} · ${linkTo("standings", { tab: "Playoffs" }, "The bracket")}</div></td></tr>`;
@@ -389,10 +390,11 @@ function yrRibbon(x, sel) {
   const phases = x.phases.map((p, k) => `<button class="yr-ph${p.cur ? " cur" : ""}${k === sel ? " on" : ""}${p.past ? " past" : ""}" data-act="yrpick" data-k="${k}" style="left:${pc(p.x)};top:${64 + p.lane * 42}px;width:${pc(p.w)}" title="${esc(p.n)} · ${esc(p.d)}" aria-label="${esc(p.n)}"><span class="yr-mk"></span><span class="yr-pl" data-n="${esc(p.n)}" data-s="${esc(p.s)}">${esc(p.n)}</span></button>`).join("");
   const words = Object.fromEntries(x.legend.map(([k, n]) => [k, n]));
   const rules = x.rules.map((r) => `<span class="yr-r yr-p-${r.k}" style="left:${pc(r.x)};width:calc(${pc(r.w)} - 2px)" title="${esc(words[r.k] || "")} · ${esc(r.d)}"></span>`).join("");
-  const legend = x.legend.map(([k, n]) => `<span><i class="yr-r yr-p-${k}"></i>${esc(n)}</span>`).join("");
+  // A level with no recruiting calendar has no rules lane.
+  const legend = x.rules.length ? `<span>${x.level === "nfl" ? "The CBA:" : "Recruiting rules:"}</span>${x.legend.map(([k, n]) => `<span><i class="yr-r yr-p-${k}"></i>${esc(n)}</span>`).join("")}` : "";
   return `<section class="yr-panel">
     <div class="yr-ph-head"><div><b class="yr-pt">The year at a glance</b><span class="sch-dim">click any block for its dates and rules</span></div>
-      <div class="yr-legend"><span>${x.level === "nfl" ? "The CBA:" : "Recruiting rules:"}</span>${legend}</div></div>
+      <div class="yr-legend">${legend}</div></div>
     <div class="yr-rib">${lanes}<div class="yr-track">${months}${games}${phases}${rules}
       <span class="yr-today" style="left:${pc(x.today_x)}"></span><span class="st-label yr-todayl" style="${x.today_x > 0.92 ? `right:calc(${pc(1 - x.today_x)} + 6px)` : `left:calc(${pc(x.today_x)} + 6px)`}">Today</span></div></div>
   </section>`;

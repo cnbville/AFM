@@ -122,7 +122,10 @@ pub(crate) fn day(w: &mut World, d: Date) {
             None => by_reader.push((who, vec![(id, kind)])),
         }
     }
-    for (who, players) in by_reader.into_iter().take(4) {
+    // A club's whole department is on the road every day of the fall
+    // (`pro::scout_year`): each man's trip is one line in the week's digest.
+    let most = if matches!(staff, Staff::Club(_)) { by_reader.len() } else { 4 };
+    for (who, players) in by_reader.into_iter().take(most) {
         write(w, staff, who, &players);
     }
 }
@@ -200,7 +203,10 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
     parts.truncate(3);
     let nfl = matches!(staff, Staff::Club(_));
     let keys = if nfl { 1 << 7 } else { 1 << 2 };
-    let (finds, routine): (Vec<_>, Vec<_>) = parts.into_iter().partition(|p| p.3);
+    let (finds, mut routine): (Vec<_>, Vec<_>) = parts.into_iter().partition(|p| p.3);
+    if nfl {
+        routine.truncate(1);
+    }
     if !routine.is_empty() {
         let lines: Vec<String> = routine.iter().map(|p| format!("{name}, {}: {}", day_name(w.today), p.1)).collect();
         let ids: Vec<u32> = routine.iter().map(|p| p.2).collect();

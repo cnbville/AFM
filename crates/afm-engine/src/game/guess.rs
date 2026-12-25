@@ -155,7 +155,7 @@ type Shares = [[[f64; 2]; LOOK_COUNT]; 3];
 fn shares(scheme: OffScheme, nfl: bool) -> &'static Shares {
     static T: OnceLock<Vec<Shares>> = OnceLock::new();
     &T.get_or_init(|| {
-        let mut all = Vec::with_capacity(12);
+        let mut all = Vec::with_capacity(2 * OffScheme::ALL.len());
         for nfl in [false, true] {
             for scheme in OffScheme::ALL {
                 all.push(work_out(scheme, nfl));
@@ -179,7 +179,15 @@ fn work_out(scheme: OffScheme, nfl: bool) -> Shares {
     let ctx = OffCtx { level: if nfl { Level::NFL } else { Level::FBS }, ..OffCtx::plain() };
     let mut out = [[[0.0; 2]; LOOK_COUNT]; 3];
     for (when, says) in out.iter_mut().enumerate() {
-        for p in [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13] {
+        for p in [
+            Personnel::P11,
+            Personnel::P12,
+            Personnel::P21,
+            Personnel::P10,
+            Personnel::P22,
+            Personnel::P13,
+            Personnel::Flex,
+        ] {
             for b in [Backfield::Shotgun, Backfield::Pistol, Backfield::UnderCenter] {
                 for set in [Set::Doubles, Set::Trips, Set::Bunch, Set::Stack, Set::Empty, Set::Wing] {
                     let f = Formation { set, ..Formation::plain(p, b, 1.0) };

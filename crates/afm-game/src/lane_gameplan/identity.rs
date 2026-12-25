@@ -40,7 +40,7 @@ fn fronts(level: Cal) -> Vec<BaseFront> {
 }
 
 fn scheme_key(s: OffScheme) -> &'static str {
-    ["west_coast", "air_raid", "wide_zone", "power_gap", "spread_option", "wing_t"][s as usize]
+    ["west_coast", "air_raid", "wide_zone", "power_gap", "spread_option", "wing_t", "option"][s as usize]
 }
 
 fn scheme_name(s: OffScheme) -> String {

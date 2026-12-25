@@ -300,12 +300,50 @@ fn mix(a: u32, b: u32) -> u32 {
     h ^ (h >> 12)
 }
 
-/// Each player's jersey number on a team: veterans choose first, each
-/// starting from a number of his own (a big ego reaches for a single digit)
-/// and taking the next free one his position allows. Retired numbers are
-/// out of circulation. A college or high school roster bigger than its
-/// numbers doubles up the way real ones do: an offensive and a defensive
-/// player share a number, never two on the field at once.
+/// One man's number as his team issued it, and the position it was issued
+/// for: a new position may not allow it. None when no number was free.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Issued {
+    pub id: u32,
+    pub pos: Position,
+    pub number: Option<u8>,
+}
+
+/// The numbers the teams have issued. A man keeps his for as long as he is
+/// on the team, whoever comes and goes around him. Every college program
+/// and NFL club is kept, and the high school you coach.
+///
+/// Before, a team's numbers were worked out from whoever was on its roster
+/// that day, so one man leaving in the portal window moved the numbers of
+/// the men behind him, in the middle of a playoff run.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Jerseys {
+    /// By team, in key order; each team's men in id order.
+    teams: Vec<(TeamKey, Vec<Issued>)>,
+    /// The last number of a man who won an honor and left: the one his team
+    /// retires.
+    last: Vec<(TeamKey, u32, u8)>,
+}
+
+impl Jerseys {
+    fn team(&self, t: TeamKey) -> &[Issued] {
+        self.teams.binary_search_by_key(&t, |x| x.0).map_or(&[], |k| &self.teams[k].1)
+    }
+}
+
+fn issued_to(list: &[Issued], id: u32) -> Option<Issued> {
+    list.binary_search_by_key(&id, |x| x.id).ok().map(|k| list[k])
+}
+
+/// Each player's jersey number on a team. A man who has one keeps it while
+/// his position still allows it (`Jerseys`). The rest choose from what is
+/// left, veterans first, each starting from a number of his own (a big ego
+/// reaches for a single digit) and taking the next free one his position
+/// allows. Retired numbers are out of circulation. A college or high school
+/// roster bigger than its numbers doubles up the way real ones do: an
+/// offensive and a defensive player share a number, never two on the field
+/// at once.
 pub fn numbers(w: &World, t: TeamKey) -> HashMap<u32, u8> {
     let level = t.level();
     let year = w.year;
@@ -317,8 +355,31 @@ pub fn numbers(w: &World, t: TeamKey) -> HashMap<u32, u8> {
         side_taken[0][n as usize] = true;
         side_taken[1][n as usize] = true;
     }
+    let side_of = |pos: Position| {
+        matches!(pos, Position::EDGE | Position::DT | Position::LB | Position::CB | Position::S) as usize
+    };
+    let issued = w.stories.jerseys.team(t);
+    let men = roster(w, t);
     let mut out = HashMap::new();
-    for (i, id) in roster(w, t) {
+    // The numbers already on their backs, a retired one included: its last
+    // man wears it out.
+    let mut worn = [[false; 100]; 2];
+    for &(i, id) in &men {
+        let pos = w.people[i].player.position;
+        let Some((had, n)) = issued_to(issued, id).and_then(|x| Some((x.pos, x.number?))) else { continue };
+        let side = side_of(pos);
+        let clash = worn[side][n as usize] || (level == crate::calendar::Level::Nfl && worn[1 - side][n as usize]);
+        if !clash && (had == pos || allowed(pos, level, year).contains(&n)) {
+            worn[side][n as usize] = true;
+            taken[n as usize] = true;
+            side_taken[side][n as usize] = true;
+            out.insert(id, n);
+        }
+    }
+    for (i, id) in men {
+        if out.contains_key(&id) {
+            continue;
+        }
         let p = &w.people[i].player;
         let list = allowed(p.position, level, year);
         if list.is_empty() {
@@ -332,8 +393,7 @@ pub fn numbers(w: &World, t: TeamKey) -> HashMap<u32, u8> {
         } else {
             h as usize % list.len()
         };
-        let side =
-            matches!(p.position, Position::EDGE | Position::DT | Position::LB | Position::CB | Position::S) as usize;
+        let side = side_of(p.position);
         let order = || (0..list.len()).map(|k| list[(start + k) % list.len()]);
         let pick = order().find(|&n| !taken[n as usize]).or_else(|| {
             (level != crate::calendar::Level::Nfl).then(|| order().find(|&n| !side_taken[side][n as usize])).flatten()
@@ -345,6 +405,69 @@ pub fn numbers(w: &World, t: TeamKey) -> HashMap<u32, u8> {
         }
     }
     out
+}
+
+/// The day's equipment room: every team whose men have changed since its
+/// numbers were issued gives the new ones theirs and takes back the ones of
+/// the men who left.
+pub(crate) fn issue(w: &mut World) {
+    use rayon::prelude::*;
+    let teams: Vec<TeamKey> = w
+        .seat_school()
+        .map(|h| TeamKey::Hs(h as u32))
+        .into_iter()
+        .chain((0..w.programs.len()).map(|p| TeamKey::College(p as u32)))
+        .chain((0..w.clubs.len()).map(|n| TeamKey::Nfl(n as u16)))
+        .collect();
+    let world: &World = w;
+    let changed: Vec<(TeamKey, Vec<Issued>)> = teams
+        .par_iter()
+        .filter_map(|&t| {
+            let had = world.stories.jerseys.team(t);
+            let men = roster(world, t);
+            let pos = |i: usize| world.people[i].player.position;
+            let same = men.len() == had.len()
+                && men.iter().all(|&(i, id)| issued_to(had, id).is_some_and(|x| x.pos == pos(i)));
+            if same {
+                return None;
+            }
+            let now = numbers(world, t);
+            let mut list: Vec<Issued> =
+                men.iter().map(|&(i, id)| Issued { id, pos: pos(i), number: now.get(&id).copied() }).collect();
+            list.sort_by_key(|x| x.id);
+            Some((t, list))
+        })
+        .collect();
+    let mut left: Vec<(TeamKey, u32, u8)> = Vec::new();
+    for (t, list) in &changed {
+        for x in world.stories.jerseys.team(*t) {
+            if let Some(n) = x.number.filter(|_| issued_to(list, x.id).is_none()) {
+                left.push((*t, x.id, n));
+            }
+        }
+    }
+    let pros: std::collections::HashSet<u32> =
+        if left.is_empty() { Default::default() } else { world.nfl_book.awards.iter().map(|a| a.2).collect() };
+    left.retain(|x| world.stats.honors.contains_key(&x.1) || pros.contains(&x.1));
+    let j = &mut w.stories.jerseys;
+    // A high school's numbers go with your job there.
+    j.teams.retain(|x| !matches!(x.0, TeamKey::Hs(_)) || teams.contains(&x.0));
+    for (t, list) in changed {
+        match j.teams.binary_search_by_key(&t, |x| x.0) {
+            Ok(k) => j.teams[k].1 = list,
+            Err(k) => j.teams.insert(k, (t, list)),
+        }
+    }
+    for x in left {
+        j.last.retain(|y| (y.0, y.1) != (x.0, x.1));
+        j.last.push(x);
+    }
+}
+
+/// The number a man wore last for a team he has left, when his team kept it
+/// (`Jerseys::last`: the men with honors).
+pub(crate) fn last_worn(w: &World, t: TeamKey, id: u32) -> Option<u8> {
+    w.stories.jerseys.last.iter().find(|x| x.0 == t && x.1 == id).map(|x| x.2)
 }
 
 /// One player's number on his team now.

@@ -86,11 +86,11 @@ pub(crate) fn turn(w: &mut World, prog: usize, d: Date) {
 
 /// The open road days of a week from `from` (the days a window lets your
 /// staff out on), with the window.
-fn open_days(w: &World, monday: Date, from: Date) -> Vec<(u32, Window)> {
+fn open_days(w: &World, prog: usize, monday: Date, from: Date) -> Vec<(u32, Window)> {
     (0..7)
         .filter_map(|k| {
             let d = monday.add(k);
-            let win = road::window(w, d)?;
+            let win = road::window(w, prog, d)?;
             (d >= from && road::day_kind(win, d)).then_some((k as u32, win))
         })
         .collect()
@@ -163,12 +163,12 @@ pub(crate) fn draft(w: &mut World, prog: usize, monday: Date, from: Date) {
 }
 
 fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
-    let open = open_days(w, monday, from);
+    let open = open_days(w, prog, monday, from);
     if open.is_empty() {
         return Vec::new();
     }
     let win = open[0].1;
-    let cap = dept::off_campus_recruiters(&w.programs[prog], monday.add(open[0].0 as i32)).unwrap_or(0) as usize;
+    let cap = road::men_at_once(w, prog, monday.add(open[0].0 as i32));
     let mut men: Vec<usize> = road::men(w, prog)
         .into_iter()
         .filter(|&m| road::may_go(w, prog, m, monday.add(open[0].0 as i32)).is_ok())
@@ -186,7 +186,7 @@ fn draft_roads(w: &World, prog: usize, monday: Date, from: Date) -> Vec<Road> {
     let per_man = DAYS_PER_MAN[win_index(win)].min(open.len() as u32);
     let budget = match road::left(w, prog, win) {
         Some(left) => {
-            let ahead = road::open_days_from(w, win, monday.add(open[0].0 as i32)).max(1);
+            let ahead = road::open_days_from(w, prog, win, monday.add(open[0].0 as i32)).max(1);
             let pace = (left as f64 * open.len() as f64 / ahead as f64).ceil() as u32;
             pace.min(left as u32)
         }
@@ -617,7 +617,7 @@ fn draft_slots(w: &World, prog: usize, monday: Date) -> Vec<Slot> {
             }
         }
     }
-    let jd = w.dates.junior_days;
+    let div = w.programs[prog].division;
     for (d, off, un) in days {
         if off > 0 && d.weekday() == Weekday::Sat {
             v.push((
@@ -631,7 +631,7 @@ fn draft_slots(w: &World, prog: usize, monday: Date) -> Vec<Slot> {
                 ),
             ));
         }
-        if un > 0 && d.weekday() == Weekday::Sat && d >= jd.0 && d <= jd.1 {
+        if un > 0 && crate::calendar::junior_day(div, d) {
             v.push((
                 7,
                 slot(
@@ -738,12 +738,12 @@ pub fn set_road(w: &mut World, man: u32, area: u16, days: &[u32]) -> Result<Stri
             return Err(format!("{} has gone.", short_text(d)));
         }
         let win =
-            road::window(w, d).ok_or(format!("{} isn't a road day: the rules keep your staff home.", short_text(d)))?;
+            road::window(w, prog, d).ok_or(format!("{} isn't a road day: your staff stays home.", short_text(d)))?;
         if !road::day_kind(win, d) {
             return Err(format!("{}: the schools aren't open to you that day.", short_text(d)));
         }
         road::may_go(w, prog, man as usize, d)?;
-        let cap = dept::off_campus_recruiters(&w.programs[prog], d).unwrap_or(0) as usize;
+        let cap = road::men_at_once(w, prog, d);
         let out = w.ground.week.roads.iter().filter(|r| r.man != man && r.days & (1 << k) != 0).count();
         if out >= cap {
             return Err(format!("{} men are out {} already, the most the rules allow.", cap, short_text(d)));
@@ -924,12 +924,12 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
         });
     }
     // The road and the money.
-    let open = open_days(w, monday, monday);
+    let open = open_days(w, prog, monday, monday);
     match open.first().map(|o| o.1) {
         Some(win) => {
             match road::pool(w, prog, win) {
                 Some((pool, used)) => {
-                    let ahead = road::open_days_from(w, win, monday.add(open[0].0 as i32));
+                    let ahead = road::open_days_from(w, prog, win, monday.add(open[0].0 as i32));
                     let weeks = ahead.div_ceil(if win == Window::Fall { 2 } else { 5 });
                     lines.push(format!(
                         "{} of {} road days left this {}, {} to go.",
@@ -940,8 +940,13 @@ fn letter(w: &World, prog: usize, monday: Date, old_board: Option<&Vec<u32>>, bo
                     ));
                 }
                 None => {
-                    let cap = dept::off_campus_recruiters(&w.programs[prog], monday).unwrap_or(0);
-                    lines.push(format!("A contact period: no limit on road days, up to {cap} men out at once."));
+                    let cap = road::men_at_once(w, prog, monday);
+                    let why = if crate::calendar::has_calendar(w.programs[prog].division) {
+                        "A contact period"
+                    } else {
+                        "The road"
+                    };
+                    lines.push(format!("{why}: no limit on road days, up to {cap} men out at once."));
                 }
             }
             let p = road::purse(w, prog, &w.ground.week.roads);
@@ -1109,16 +1114,15 @@ pub(crate) fn may_list(w: &mut World, prog: usize, d: Date) {
     };
     all.sort_by(|a, b| key(*b).cmp(&key(*a)).then(a.cmp(b)));
     // Your officials still open: the weekends from Friday to the dead
-    // period, less the ones set.
+    // period (to the end of June where there is none), less the ones set.
     let div = match w.programs[prog].division {
         crate::world::data::Division::FBS => 0,
         crate::world::data::Division::FCS => 1,
         _ => 2,
     };
-    let y = beat::dates_for(w, d);
     let mut weekends = 0;
     let mut f = d.on_or_after(Weekday::Fri);
-    while weekends < 8 && crate::calendar::recruiting_period(&y, f) != crate::calendar::Period::Dead && f.month() <= 6 {
+    while weekends < 8 && w.period(prog, f) != crate::calendar::Period::Dead && f.month() <= 6 {
         weekends += 1;
         f = f.add(7);
     }
@@ -1158,7 +1162,11 @@ pub(crate) fn may_list(w: &mut World, prog: usize, d: Date) {
         plural(all.len(), "rising senior", "rising seniors"),
         plural(men_n, "man", "men")
     )];
-    body.push(format!("You have {} open official visit spots from this weekend to the dead period.", spots));
+    body.push(format!(
+        "You have {} open official visit spots from this weekend to the {}.",
+        spots,
+        if beat::summer_dead(w, prog, season).is_some_and(|x| x.month() == 6) { "dead period" } else { "end of June" }
+    ));
     if !top.is_empty() {
         body.push(format!("The top of my list for them: {}.", top.join(", ")));
     }

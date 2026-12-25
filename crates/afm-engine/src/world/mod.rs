@@ -16,9 +16,11 @@ pub mod availability;
 pub mod award_vote;
 pub mod background;
 pub mod bar;
+pub mod bowls;
 pub mod broadcast;
 pub mod buildings;
 pub mod capital;
+pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
@@ -99,6 +101,7 @@ pub(crate) fn nfl_year_order(w: &World) -> Option<Vec<usize>> {
 }
 pub mod departments;
 pub mod people;
+pub mod periods;
 mod person_form;
 pub mod plan_back;
 pub mod plans;
@@ -110,8 +113,10 @@ pub mod postseason;
 pub mod power;
 pub mod pro;
 pub mod program;
+pub mod progress;
 pub mod pronoun;
 pub mod qb_job;
+pub(crate) mod qualify;
 pub mod records;
 pub(crate) mod recruit_risk;
 pub(crate) mod recruiting;
@@ -353,6 +358,9 @@ pub struct Person {
     /// he was 14, and in a file from before it. What he knows of its
     /// playbook reads it (`playbook::school_years`).
     pub hs_since: i16,
+    /// His other sports in high school, the winter's and the spring's: the
+    /// one decision every reader uses (`training::sports`).
+    pub sports: crate::training::sports::Sports,
     pub last_role: Option<PlayingTime>,
     /// His high school seasons' stat lines, from the seasons played on the
     /// match engine (section 8, choice 2).
@@ -1587,6 +1595,19 @@ pub struct CalendarLog {
     pub grades_to_juco: u32,
     #[serde(default)]
     pub grades_left: u32,
+    /// Signees whose final transcript changed what they signed as
+    /// (`qualify`): couldn't enroll, sat the first year, or cleared after
+    /// all.
+    #[serde(default)]
+    pub signees_not_qualified: u32,
+    #[serde(default)]
+    pub signees_academic_redshirt: u32,
+    #[serde(default)]
+    pub signees_qualified_late: u32,
+    /// Division I players who owed games at the start of the season for
+    /// passing under 9 hours the fall before (`grades::nine_hour_games`).
+    #[serde(default)]
+    pub nine_hour_sits: u32,
     pub combine_invites: u32,
     pub all_star_invites: u32,
     /// College all-star invitations turned down (part C 5).
@@ -2408,11 +2429,17 @@ impl World {
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
+        // The sports each plays besides football, on the spot his staff gave
+        // him: keyed, so no draw moves.
+        self.people[start..]
+            .par_iter_mut()
+            .for_each(|p| p.sports = crate::training::sports::draw(&p.player, seed_world));
     }
 
     /// A boy out of another sport who comes out for football at your
     /// school (SK22): made like any new boy, keyed, with the tools his sport
-    /// built and the football skills of someone who never played. Ids rise
+    /// built and the football skills of someone who never played. `sport` is
+    /// the one he keeps playing (None: he gave it up for football). Ids rise
     /// along the list, so he goes on the end. Returns his place.
     #[allow(clippy::too_many_arguments)]
     pub fn add_athlete(
@@ -2425,6 +2452,7 @@ impl World {
         pos: crate::positions::Position,
         built: &[crate::attributes::Attr],
         z: f64,
+        sport: Option<crate::training::sports::Sport>,
     ) -> usize {
         use crate::attributes::{Attr, Category};
         let s = self.high_schools[hs].state;
@@ -2461,6 +2489,11 @@ impl World {
         // His sport's spot, on his card with its spot and its weight (it was
         // written over his position alone: see `athlete::set_position`).
         crate::athlete::set_position(&mut p.player, pos);
+        p.sports = crate::training::sports::draw(&p.player, self.options.seed);
+        // He still plays the sport he came from.
+        if let Some(x) = sport {
+            p.sports = p.sports.with(x);
+        }
         let start = self.people.len();
         self.people.push(p);
         // He is on the team from today, so his state's season start develops
@@ -2969,6 +3002,7 @@ fn new_kid(
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

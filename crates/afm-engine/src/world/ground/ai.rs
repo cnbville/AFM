@@ -561,11 +561,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if w.ground.ai.used.len() < w.programs.len() {
         w.ground.ai.used.resize(w.programs.len(), (0, 0));
     }
-    if let Some(win) = road::window(w, d)
-        && road::day_kind(win, d)
-    {
-        road_day(w, win, d);
-    }
+    road_day(w, d);
     if d.weekday() == Weekday::Mon {
         calls(w, d);
     }
@@ -597,9 +593,15 @@ fn works_today(w: &World, prog: usize, k: usize, man: usize, win: Window, d: Dat
 
 /// A road day for every AI staff: each man out goes to his areas' schools
 /// with the most talent at his level that his staff hasn't seen lately,
-/// as many as the area allows in a day (GR4), inside the window's days.
-fn road_day(w: &mut World, win: Window, d: Date) {
-    if w.ground.ai.order.is_empty() {
+/// as many as the area allows in a day (GR4), inside the window's days on
+/// his own school's calendar (`road::window`).
+fn road_day(w: &mut World, d: Date) {
+    if w.ground.ai.order.is_empty() || matches!(d.weekday(), Weekday::Sat | Weekday::Sun) {
+        return;
+    }
+    let windows: Vec<Option<Window>> =
+        (0..w.programs.len()).map(|j| road::window(w, j, d).filter(|&win| road::day_kind(win, d))).collect();
+    if windows.iter().all(Option::is_none) {
         return;
     }
     let season = w.dates.season;
@@ -610,6 +612,7 @@ fn road_day(w: &mut World, win: Window, d: Date) {
         if !ai_program(w, prog) {
             continue;
         }
+        let Some(win) = windows[prog] else { continue };
         let man = b.man as usize;
         // He is still on the staff and the rules let him out.
         if !road::men(w, prog).contains(&man) || road::may_go(w, prog, man, d).is_err() {
@@ -624,7 +627,7 @@ fn road_day(w: &mut World, win: Window, d: Date) {
             continue;
         }
         // The window's day limit (FBS and FCS; none in the winter).
-        let limited = matches!(w.programs[prog].division, Division::FBS | Division::FCS);
+        let limited = crate::calendar::counts_road_days(w.programs[prog].division);
         if limited && win != Window::Winter {
             let academy = crate::world::scouting::dept::service_academy(&w.programs[prog]);
             let (fall, spring) = crate::world::scouting::dept::eval_limits(season, academy);

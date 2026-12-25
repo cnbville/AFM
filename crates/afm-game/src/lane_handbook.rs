@@ -19,7 +19,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::body::{Drills, body_now};
 use afm_engine::calendar::clock;
 use afm_engine::calendar::short_text_from;
-use afm_engine::calendar::{Date, Period, YearDates, recruiting_period};
+use afm_engine::calendar::{Date, Period, YearDates};
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
@@ -155,7 +155,7 @@ struct TaskDef {
     keys: u16,
 }
 
-const TASKS: [TaskDef; 23] = [
+const TASKS: [TaskDef; 25] = [
     // The winter rush's own (the Jan 1 start, Cain 2026-11-08): the staff
     // first, then the roster before the portal. The meetings tick
     // themselves off once held or handed to your staff.
@@ -394,6 +394,27 @@ const TASKS: [TaskDef; 23] = [
         page: "calendar",
         keys: mail::LEAGUE,
     },
+    // An assistant's own: his side's calls and his men (`assistant_week`).
+    TaskDef {
+        key: "calls",
+        title: "Your side of the game plan",
+        go: "plans",
+        button: "Open plans",
+        look: &["plans"],
+        cmds: &[],
+        page: "gameplan",
+        keys: mail::STAFF,
+    },
+    TaskDef {
+        key: "men",
+        title: "Your players' plans",
+        go: "training",
+        button: "Open training",
+        look: &["training"],
+        cmds: &[],
+        page: "training",
+        keys: mail::PLAYERS,
+    },
 ];
 
 fn def(key: &str) -> Option<&'static TaskDef> {
@@ -526,10 +547,35 @@ fn tick_scenes(w: &mut World) {
     }
 }
 
+/// An assistant's week: his men on the chart, their plans, a coordinator's
+/// side of the game plan, then the dates that shape his year. The board,
+/// the portal, the cap and the roster are his head coach's.
+fn assistant_week(t: TeamRef, coordinator: bool) -> Vec<&'static str> {
+    let mut v = vec!["depth", "men"];
+    if coordinator {
+        v.insert(1, "calls");
+    }
+    match t {
+        TeamRef::College(_) => v.push("contact"),
+        TeamRef::Other(_) => v.push("schedule"),
+        _ => {}
+    }
+    v
+}
+
 /// The week's six tasks, one a day: the depth chart, the game plan and the
 /// training week, then the level's own (H12). A job taken in the winter
-/// rush gets the rush's ordered list instead.
+/// rush gets the rush's ordered list instead, and an assistant his own
+/// (`assistant_week`).
 fn plan(w: &World, t: TeamRef, start: Date) -> Vec<Task> {
+    if let Some(role) = w.your_role() {
+        let coordinator = !matches!(role, afm_engine::world::coach::Role::PositionCoach(_));
+        return assistant_week(t, coordinator)
+            .into_iter()
+            .enumerate()
+            .map(|(k, key)| Task { key: key.to_string(), day: start.add(k as i32), done: false })
+            .collect();
+    }
     if let Some(first) = rush_first(w) {
         let v = rush_plan(w, t, first.max(start));
         if !v.is_empty() {
@@ -580,6 +626,11 @@ pub fn after_call(g: &mut Game, cmd: &str) {
         tick(w, |d| d.cmds.contains(&cmd));
         tick_scenes(w);
     }
+}
+
+/// The head coach over you, by name.
+fn hc_name(w: &World) -> String {
+    w.your_boss().map_or("the head coach".to_string(), |c| w.coaches[c].name.clone())
 }
 
 /// Your No. 2: the coordinator with the bigger name (at a high school your
@@ -678,6 +729,14 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
     let next_ys = YearDates::new(w.season_of(today) + 1);
     let (back, size) = starters_back(w, t);
     match key {
+        "depth" if w.your_role().is_some() => (
+            format!(
+                "Look over the depth chart; yours to order is {}. {} from last season are on a roster of {size}.",
+                w.your_controls(),
+                upper_first(&noun(back, "starter", "starters"))
+            ),
+            "The head coach reads your order against his own.".into(),
+        ),
         "depth" if w.seat_interim().is_some() => (
             format!(
                 "Look over the chart the last staff left: {} from last season are on a roster of {size}. The interim plays it in the games left; yours starts after them.",
@@ -799,6 +858,21 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
                 "Portal players sign within days of the window opening.".into(),
             )
         }
+        "calls" => (
+            format!(
+                "See what {} wants to be, and set the part of the plan that is yours: {}.",
+                hc_name(w),
+                w.your_controls()
+            ),
+            "The head coach reads your side's plan against his own before each game.".into(),
+        ),
+        "men" => (
+            format!(
+                "Set what each of your players works on this spring and fall. Yours to plan: {}.",
+                w.your_controls()
+            ),
+            "A player's focus takes weeks to show, so the first ones count most.".into(),
+        ),
         "plan" => (
             "Pick the offense and defense you want; the coordinators build the playbook from it.".into(),
             "Installs take time, and the staff wants to start teaching it.".into(),
@@ -879,9 +953,17 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
             (ask, why.into())
         }
         "contact" => {
-            let p = period_words(recruiting_period(&ys_for(w, today), today));
+            let Some(p) = w.your_calendar(today) else {
+                return (
+                    "Your division keeps no recruiting calendar: you can see recruits and talk to them any day.".into(),
+                    "Your recruiting staff goes out when the season leaves it time.".into(),
+                );
+            };
             (
-                format!("Today is a {p}. The contact calendar decides when you can see recruits and talk to them."),
+                format!(
+                    "Today is in {}. The contact calendar decides when you can see recruits and talk to them.",
+                    period_words(p)
+                ),
                 "Your recruiting staff plans its trips around it.".into(),
             )
         }
@@ -984,10 +1066,10 @@ fn task_text(w: &World, t: TeamRef, key: &str) -> (String, String) {
 
 fn period_words(p: Period) -> &'static str {
     match p {
-        Period::Contact => "contact period: you can meet recruits on and off campus",
-        Period::Evaluation => "evaluation period: you can watch recruits, but not talk to them off campus",
-        Period::Quiet => "quiet period: you can talk to recruits only on your campus",
-        Period::Dead => "dead period: no in-person contact at all",
+        Period::Contact => "a contact period: you can meet recruits on and off campus",
+        Period::Evaluation => "an evaluation period: you can watch recruits, but not talk to them off campus",
+        Period::Quiet => "a quiet period: you can talk to recruits only on your campus",
+        Period::Dead => "a dead period: no in-person contact at all",
     }
 }
 
@@ -1128,6 +1210,15 @@ pub fn after_days(w: &mut World) {
             start: since,
             tasks,
         });
+    }
+    // A week written before an assistant had his own held his head coach's
+    // desks.
+    if let Some(role) = w.your_role() {
+        let coordinator = !matches!(role, afm_engine::world::coach::Role::PositionCoach(_));
+        let mine = assistant_week(me, coordinator);
+        if let Some(wk) = week_mut(w).filter(|wk| wk.team == code) {
+            wk.tasks.retain(|t| mine.contains(&t.key.as_str()));
+        }
     }
     tick_scenes(w);
     let mails = {
@@ -2200,12 +2291,25 @@ fn live_calendar(w: &World, t: TeamRef) -> Option<Value> {
         return None;
     }
     let p = match t {
-        TeamRef::College(_) | TeamRef::HighSchool(_) => Some(period_words(recruiting_period(&ys_for(w, today), today))),
+        TeamRef::College(j) => {
+            afm_engine::calendar::has_calendar(w.programs[j].division).then(|| period_words(w.period(j, today)))
+        }
         _ => None,
     };
     let mut lines = vec![format!("Next: {}.", next.join(", "))];
-    if let Some(p) = p.filter(|_| matches!(t, TeamRef::College(_))) {
-        lines.push(format!("Today is a {p}."));
+    if let Some(p) = p {
+        lines.push(format!("Today is in {p}."));
     }
     Some(json!({ "lines": lines }))
+}
+
+/// The screens an assistant's week opens, for the sidebar table's check.
+#[cfg(test)]
+pub(crate) fn assistant_screens() -> Vec<&'static str> {
+    let teams = [TeamRef::HighSchool(0), TeamRef::College(0), TeamRef::Nfl(0), TeamRef::Other(0)];
+    teams
+        .into_iter()
+        .flat_map(|t| assistant_week(t, true))
+        .map(|k| def(k).unwrap_or_else(|| panic!("no task {k}")).go)
+        .collect()
 }

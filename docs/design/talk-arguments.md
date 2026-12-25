@@ -459,3 +459,38 @@ Items 1 to 5 for everyone who is no player and no recruit: your staff, your boss
 - "We went 10-3 last year", to either: a true argument he knows.
 - "Two other schools have called me this week", to the boss: the reader drops the "me", so the first run read it as nobody's. Interest said to your boss with nobody named is now about you.
 - The reader doesn't always tie a fact to a want. An untied fact is still checked, and a lie still costs, but it makes no point.
+
+## 16. Every true argument counts (2026-12-24)
+
+The gap lane WA5 left: the reader doesn't always tie a fact to what the man wants, so the fact is checked and moves nobody. Measured on the real model over 50 lines said the way coaches talk, to seven kinds of listener (`real_arguments` in `argument_tests.rs`). How it works is in `docs/reference/how-it-works/live-talks.md`, "Talks that weigh what you say, everyone else". Every size here is proposed, not confirmed.
+
+**How often, before** (each line twice):
+
+| Listener | Lines | Fact read | Tied to a want | Moved him |
+| --- | --- | --- | --- | --- |
+| Your players | 14 | 14 | 12 | 7 |
+| A room of them | 12 | 12 | 11 | 4 |
+| Recruits | 14 | 14 | 10 | 11 |
+| Your staff | 16 | 16 | 12 | 5 |
+| Your boss | 16 | 14 | 10 | 4 |
+| Agents | 14 | 14 | 11 | 3 |
+| GMs | 14 | 14 | 0 | 0 |
+| All | 100 | 98 | 66 | 34 |
+
+**After**, the same 50 lines once on the final code: 50 had their fact read, 49 were tied to a want and 35 moved him. By listener, moved: staff 8 of 8 (5 of 16 before), boss 7 of 8 (4 of 16), a room 5 of 6 (4 of 12), players 5 of 7 (7 of 14), recruits 4 of 7 (7 of 7 in the two runs before it), agents 3 of 7 (3 of 14), GMs 3 of 7 (none). Most of the rest name something the small test world doesn't keep, such as an NFL club's last season.
+
+**Why, and what was fixed:**
+
+1. **The reader was told it could leave the want blank.** Its rules and its form both said so, and tied only facts "given to win the listener over". Now every claim is an argument with the one want it bears on most, named or not, lifting or stinging. The wants' own words fit who hears them: a GM's was "his club's plans", which no fact seemed to touch.
+2. **Wins said without the losses were never read.** Only "10-3" was a record. "Won ten games", "a ten-win season", "five wins to ten" and "double the year before" are read now, each part of a claim on its own. "Won ten games; the offense scored 22 a game" used to hold the ten against the points and call it a lie. "Last year" in January named the season before the one just played.
+3. **A hard fact at a negotiating table was thrown away.** "Nobody else has called on him" stings an agent, and a fact beside a sting was "said against the want". Across a table that is how you argue: a true one counts, and the sting on that want was its wording. To anyone else a line that only stings stays a hard word.
+4. **The reader can't know a good number.** "Your defense gave up 17 points a game" was heard as criticism, although it was the best in the conference. A rule in words changed nothing (4 of 4 still stung). The reader's card now has the numbers as they stand, with their places, and the line was praise 3 of 3 times to the coordinator.
+
+**The two small gaps:**
+
+5. **Your boss and the vouching.** Any "give me your backing" became the request for a word with the big booster, so he answered about vouching for you with a man nobody had named. That request now needs the booster or the donors in the line. Asking whether he is behind you is a question about your job.
+6. **Team facts nobody checked.** Sacks, turnovers and the margin (within 1, or 5% of a season's count), places in the country, one game's score or margin, and the AP and CFP polls are read from the world's own books.
+
+**Also in the same code:** a man named in full whom the card doesn't list is who the fact is about (before, "five clubs called about Segraves" was held against the GM's own man), and "eleven million a year" of a man's pay is true when it is what he makes. "Nobody else at this level offered you" reads your own division, and "nobody's looking to replace you" no longer reads as a lie about a coach's market.
+
+**The reader's check sets** gained 14 unseen lines for staff, boss, agent, GM and recruit graded on the want. Old rules against new on every set: check lines 187 and 184 of 217, unseen 73 and 73 of 81, exploits 44 and 44 of 48. The four lines that missed twice on the new rules and not on the old were said six more times each: 18 of 24 misses on the new, 20 of 24 on the old.

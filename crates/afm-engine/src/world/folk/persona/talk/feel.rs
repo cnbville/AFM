@@ -496,6 +496,9 @@ fn sources(w: &World, him: Them, who: Them, open: &Open, t: &Turn, wants: &[Want
             }
             // A decision on him, nothing done until you make it so: big news
             // all the same.
+            // A move he already said yes to is no news to him.
+            Act::Decision(Decision::PositionMoved(to)) if matches!(who, Them::Player(id) if crate::world::folk::talks::his_move(w, id, *to)) =>
+                {}
             Act::Decision(d) => {
                 let (feeling, k, hard) = match d {
                     Decision::Starting => (Emotion::Glad, WantKind::Role, 0.8),

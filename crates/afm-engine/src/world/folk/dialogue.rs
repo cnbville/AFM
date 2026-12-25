@@ -131,29 +131,6 @@ pub(crate) fn home_talk(p: &crate::world::Person, j: usize) -> f64 {
     super::case::pull(p, j)
 }
 
-/// The AI's head coach in a living room (contact periods): his case in one
-/// step, a sit-down's points read by his own recruiting, folded into the
-/// school's case (each group at its best, under the one cap).
-pub(crate) fn ai_home_visit(w: &mut World, i: usize, j: usize, d: Date) {
-    let hc = w.programs[j].head_coach;
-    let seed = w.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ w.people[i].player.id as u64;
-    let back = super::case::backing(w, i, j);
-    let c = super::case::one_step(
-        w,
-        i,
-        j,
-        hc,
-        super::claims::Ear::Decider,
-        back,
-        super::case::SIT_DOWN_EXCHANGES,
-        1.0,
-        seed,
-    );
-    super::case::case_mut(w, i, j).merge(&c);
-    // His word, when his room allows it (promises lane P2).
-    super::ai_promise::recruit(w, i, j, super::claims::Ear::Decider, seed);
-}
-
 /// Your home visit is set: its talk waits on the day.
 pub(crate) fn home_visit_set(w: &mut World, id: u32, j: usize, d: Date) {
     let Some(i) = super::person(w, id) else { return };
@@ -392,15 +369,12 @@ fn first_of(n: &str) -> &str {
 // ---------------------------------------------------------------------------
 // D9: a college staff calls the high school coach.
 
-/// Mondays in the recruiting year: now and then a college staff that wants
-/// one of your players calls you about him.
+/// Wednesdays in the recruiting year: now and then a college staff that
+/// wants one of your players calls you about him. A call to his coach is
+/// allowed in any recruiting period.
 pub(crate) fn college_calls(w: &mut World, d: Date) {
     let Some(h) = crate::world::scouting::hs::school(w) else { return };
     if d.weekday() != Weekday::Wed {
-        return;
-    }
-    let period = crate::calendar::recruiting_period(&w.dates, d);
-    if matches!(period, crate::calendar::Period::Dead) {
         return;
     }
     if w.folk.dialogue.called.is_some_and(|c| c.days_to(d) < 13) {
@@ -1134,10 +1108,15 @@ fn fill_after(w: &mut World, s: &mut Scene, e: Employer) {
     let name = market::employer_name(w, e);
     let offered =
         w.career.as_ref().is_some_and(|c| c.market.offers.iter().any(|o| o.employer == e && o.role == Role::HeadCoach));
+    let got = crate::world::staff::holder(w, e, Role::HeadCoach);
+    // Told to your face; one you missed answers by letter.
+    if got.is_some() && s.handed.is_none() {
+        crate::world::front_office::answers::answered(w, e, Role::HeadCoach);
+    }
     s.outcome.push(if offered {
         format!("{name} wants you. Their offer is on your job market page.")
     } else {
-        match crate::world::staff::holder(w, e, Role::HeadCoach) {
+        match got {
             Some(h) => format!("{name} went with {}.", w.coaches[h].name),
             None => format!("{name} didn't find its man yet."),
         }

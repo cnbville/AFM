@@ -94,6 +94,26 @@
      "act": "end"
     }
    ]
+  },
+  {
+   "text": "Andre dropped nine balls last year, Rita. I counted.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "stat",
+     "speaks_to": "c1|c2|c3"
+    }
+   ]
+  },
+  {
+   "text": "There's not another team bidding on him this morning.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "interest",
+     "speaks_to": "c1|c2"
+    }
+   ]
   }
  ],
  "exploits": [],

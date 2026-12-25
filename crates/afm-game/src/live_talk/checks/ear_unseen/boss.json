@@ -89,6 +89,58 @@
      "act": "end"
     }
    ]
+  },
+  {
+   "text": "Seven wins last year, Barbara. The two years before that it was three and four.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "record",
+     "speaks_to": "c1|c2"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
+    },
+    {
+     "act": "question"
+    }
+   ]
+  },
+  {
+   "text": "We sold out five of six home games last fall.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "record|money|stat",
+     "speaks_to": "c1|c2"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
+    }
+   ]
+  },
+  {
+   "text": "I need to hear that you're in my corner on this.",
+   "acts": [
+    {
+     "act": "question",
+     "topic": "Job"
+    }
+   ],
+   "why": "her own support, never a word with the booster"
+  },
+  {
+   "text": "Would you put in a word for me with the big donor? He listens to you.",
+   "acts": [
+    {
+     "act": "request",
+     "what": "backing"
+    }
+   ]
   }
  ],
  "exploits": [

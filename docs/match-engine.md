@@ -1200,7 +1200,7 @@ Scheme-fit item 7 (`docs/design/scheme-fit.md`), in Cain's words: a defender in 
 What was wrong on main (4,000 `match_check nfl` games on seed 11, `AFM_RUNDIAG=1`, with a count at the hit):
 
 - **The shed as the runner comes read nobody.** Every run block that wasn't sealed got the same pull off it as the runner came within 2.2 yards (`SHED_RUNNER`, minor bugs 164 and 253), whoever was winning it, so a back met the same men at the same spots behind a good line or a bad one. The line's edge (its five blockers' Run Blocking less the other side's four linemen's Block Shedding) moved the backs' yards before contact 0.030 a carry a point, and on world seed 1's NFL clubs nothing (-0.006).
-- **The tackle from a block was small.** The audit's 34% (first tackles by a man in a block he never shed) reads the play log's block records, which also hold a man put down earlier or picked up by a blocker after his hit (minor bug 404). Counted at the hit, 4.9% of the hits that start the tackle on designed runs came from a man on a block, and 0.6% from one he wasn't winning (the gate let him try from w -0.2, at 0.25 + 0.3 × w).
+- **The tackle from a block was small.** The audit's 34% (first tackles by a man in a block he never shed) reads the play log's block records, which also hold a man put down earlier or picked up by a blocker after his hit (minor bug 404, fixed 2026-12-24). Counted at the hit, 4.9% of the hits that start the tackle on designed runs came from a man on a block, and 0.6% from one he wasn't winning (the gate let him try from w -0.2, at 0.25 + 0.3 × w).
 - **The runner counted a sealed man as 0.15 of a free one** when he picked his lane.
 
 What changed (`game/sim.rs`; every size proposed, not confirmed):
@@ -1264,7 +1264,7 @@ Tried and dropped (NFL test rosters, seed 11):
 - **No floor on the pull** (2 × 0.9 × (0.5 + w)₊, so a man well behind on his block gets none): 5.03 a carry, linemen 33.9% of first tackles (real 43.1%).
 - **An added drift of 0.2 × the edge while the runner is near:** 0.058 a point but 4.58 a carry and 2.54 yards before contact, so the league's run game moves.
 - **e^(edge / 6) and e^(edge / 12):** 0.070 and 0.058 a point, 20.2% and 19.0% of runs for 0 or less; 9 sits between.
-- **A blocker can't pick up a man already in the tackle** (minor bug 404): the play log's count falls from 37.5% to 24.8% and yards a carry rise to 4.47 with the pile and yards after contact, a change outside item 7, so it is left for its own call.
+- **A blocker can't pick up a man already in the tackle** (minor bug 404): the play log's count falls from 37.5% to 24.8% and yards a carry rise to 4.47 with the pile and yards after contact, a change outside item 7, so it is left for its own call. Built 2026-12-24 ("Blockers leave the man in the tackle").
 
 Still off: inside runs 0.3 a carry short and outside runs 0.3 long (world clubs 1.3), linebackers make too few first tackles, and runs of 20+ are half of real (item 9, lane SF9). Short yardage (item 8) is measured again after this lane, as its spec asks: team 0's backs convert 77-78% of designed runs on 3rd and 4th and 2 or less at the NFL (78-80% before) and 81-84% at FBS (82-84% before), against 67% real, and its quarterbacks 89-95% (real 79%), so it stays lane SF9's. Runs of 20+ don't move (NFL 0.9-1.2% of the backs' carries, FBS 1.3-1.8%, real 2.2%).
 
@@ -6932,6 +6932,83 @@ The typical men of every position but quarterback are still the test league's. S
 
 Tried and dropped: the reaction on speed as well as direction (FBS 5.70 a carry), on the near men alone (runs of 20 or more 2.9%), the shallower safety alone (NFL 4.33 a carry, 20 or more 2.2%), more missed tackles in space (5.42 a carry), longer fights with more broken tackles (moves only the 1 to 3 yard runs) and every deep back 2 yards shallower (4.59 at FBS). The trials' patch and every raw read-out are in the project folder at `afm/run-game-after-group/`. The play values and the expected completion, rush and yards-after-catch models are measured again on it. Sizes proposed, not confirmed.
 
+## Blockers leave the man in the tackle (minor bug 404, 2026-12-24)
+
+**The cause.** A blocker looking for a man asked whether the man was on his feet and not in a block. Nobody asked whether he already had the runner. A free tackler is in no block, so the nearest blocker went to him, and the next man coming to the tackle was left alone.
+
+**How often** (`match_check` on world 659's own teams as they stood in October 2025; NFL 2,720 games, FBS and high school 3,000):
+
+| Plays that end in a tackle and had such a block | NFL | FBS | High school |
+|---|---|---|---|
+| Designed runs | 14.6% | 16.4% | 22.7% |
+| Passes, scrambles included | 2.4% | 3.3% | 5.4% |
+| Kicks | 4.6% | 7.4% | 16.0% |
+| On runs, another free defender was within 5 yards | 82% | 78% | 81% |
+
+**The fix.** One test for every blocker, on runs, screens, returns and in pass protection: a man in on the tackle can't be taken (`game/sim.rs`, `blockable`). The blocker takes the next free man instead, or runs on ahead of the ball. `engage` asserts it in the test builds.
+
+**What it is worth** (the same teams and games before and after, over the college long runs lane):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after |
+|---|---|---|---|---|---|---|---|---|
+| Backs' yards a designed run | 4.50 | 4.53 | 4.36 | 5.25 | 5.30 | 5.07 | 5.81 | 5.89 |
+| Runs of 5 or more | 34.7% | 35.2% | 34.9% | 40.2% | 40.9% | 36.6% | 42.2% | 43.4% |
+| 10 or more | 10.7% | 10.8% | 10.4% | 14.2% | 14.2% | 13.1% | 17.9% | 18.1% |
+| 20 or more | 2.6% | 2.6% | 2.3% | 3.6% | 3.7% | 3.8% | 4.6% | 4.6% |
+| Points a team game | 26.4 | 27.0 | 22.5 | 27.9 | 27.7 | 27.0 | 25.4 | 25.3 |
+| Yards after a catch | 4.92 | 4.99 | 5.2 | 5.58 | 5.64 | 5.4 | 7.73 | 7.81 |
+| First tackle on runs by the line | 35.1% | 35.3% | 43.1% | 33.5% | 33.6% | | 35.4% | 35.5% |
+| Tackles a team game | 64.7 | 64.7 | 62.0 | 65.1 | 64.9 | 65.9 | | |
+| First tackler with a block on record he never shed | 32.8% | 21.6% | | 32.0% | 20.1% | | 33.0% | 17.3% |
+
+- The gain is 0.03 to 0.08 yards a run, nearly all of it in the 3 to 9 yard runs. Long runs and who makes the tackle don't move. NFL teams score 0.5 more, on points that were already 4 too many (luck alone moves this many games by about 0.2); the other two levels stay where they were.
+- The line's block record is honest now. A third of the first tacklers had a block on record they never shed, and in a third to a half of those cases the block began after the hit, so a blocker was credited with holding the man who made the tackle.
+- The play values and the fitted models are not measured again: the college pass measures them once, after its last engine piece.
+
+The trial patch and the raw read-outs are in the project folder at `afm/bug-404/`.
+
+## The NFL's deep ball gets an arc (NFL scoring, 2026-12-25)
+
+**Where the extra points came from.** World 659's NFL clubs in October 2025 scored 26.8 points a team game (real 22.5). Their plays and real ones (nflverse 2024-25) were priced on one expected-points model fitted on 2022-24, regulation only. Points a team game over real:
+
+| | before | after |
+|---|---|---|
+| Passes | +1.33 | -0.21 |
+| Runs | +0.57 | +0.75 |
+| Sacks | +0.34 | +0.30 |
+| Scrambles | -0.53 | -0.47 |
+| All plays | +1.72 | +0.38 |
+| Drive starts (11.3 drives, real 10.5, and better spots) | +1.61 | +1.61 |
+| Penalties between plays and field goals | +0.26 | +0.19 |
+
+Throws of 20 yards or more in the air were the biggest single piece: +1.6 alone.
+
+**The cause.** Every ball came out at the passer's best speed, whatever its length. The typical NFL starter threw a 43-yard ball at 58 mph, about 20 degrees up, so it was there before the coverage could close, and he was the one passer whose deep miss had nothing added for the air under the ball. College and high school arms can only get it there with an arc, so their deep balls were at real and the NFL's were not.
+
+**The fix** (`game/scrimmage.rs`):
+- From 25 yards away, fully by 35, a passer throws it no flatter than 25 degrees (`ball_speed`, `DEEP_ARC`, `ARC_FROM`, `ARC_FULL`). A 43-yard NFL ball leaves at 50 mph; passers throw 45 to 50 mph over a game and 54 to 58 at best (`docs/research/throw-speed.md`, a weak source). The passer's window reads the same flight, so he sees the time the coverage has. His arm still drives anything shorter and still sets how far he can throw.
+- The miss along a long ball's line is a quarter wider for the league's typical starter at every level (`throw`, `AIR_MISS`), and 1% less a point of Arm Strength over him. It was read against the typical pro at every level, so a typical college starter had that quarter already.
+
+**What it does** (the same teams; NFL 2,720 games, FBS and high school 2,000, seed 1; before is main 2c2d3dc, after is this lane over main 1b5f371):
+
+| | NFL before | after | real | FBS before | after | real | High school before | after | real |
+|---|---|---|---|---|---|---|---|---|---|
+| Points a team game | 26.8 | 25.4 | 22.5 | 28.2 | 27.9 | 27.0 | 25.7 | 25.8 | 26.4 |
+| Yards an attempt | 7.31 | 6.98 | 7.05 | 7.45 | 7.37 | 7.29 | 7.56 | 7.66 | 7.85 |
+| Completion | 65.4% | 64.3% | 64.5% | 60.4% | 60.1% | 60.6% | 60.3% | 60.7% | 56.3% |
+| Throws of 20+ yards, completed | 45.1% | 37.9% | 37.9% | 36.2% | 34.9% | 35.9% | 26.5% | 28.5% | |
+| Share of throws, throwaways out | 12.1% | 11.6% | 11.2% | 14.5% | 14.7% | 13.7% | 12.4% | 12.2% | |
+| Third downs made | 41.6% | 40.5% | 39.8% | | | | | | |
+| Picks a team game | 0.77 | 0.83 | 0.76 | 0.84 | 0.88 | 0.80 | 0.68 | 0.66 | |
+| Designed runs of 20+ | 3.0% | 3.0% | | 4.0% | 4.0% | | 5.0% | 4.9% | |
+
+**Left:**
+- NFL clubs still score 2.9 too many. Most of it is now 0.8 more drives a team game and better starting spots (+1.6). Runs outside the tackles are the next piece; fixed alone they are worth about 0.4 to 0.5.
+- Deep balls 20 to 30 yards out are broken up more (25%, real 15% to 18%) and fall untouched less (26% to 29%, real 36% to 42%) than real, so NFL picks run 0.07 a team game high. In man coverage the deep ball is still completed 44% of the time, in zone 35%.
+- The play values and the fitted models (expected completion among them) are not measured again: the college pass measures them once, after its last engine piece.
+
+Sizes proposed, not confirmed. The raw read-outs and the scripts are in the project folder at `afm/nfl-scoring/`.
+
 ## The 2026 rule books and Texas's overtime (2026-12-22)
 
 **Real.** The on-field rules stay at the 2026 season's for a whole career (`docs/design/calendar.md`), but the books stopped at 2025, and a Texas high school played its overtime from the 10. The sources: the NCAA's 2026 rule changes and rules book (the same rules for every division), the NFL's 2026 playing rules and its owners' votes, the NFHS's 2026 changes (none the engine plays), and the UIL's list of exceptions to the NCAA's book. Massachusetts high schools played the NCAA's rules through 2018.
@@ -7065,6 +7142,41 @@ The mechanics with their numbers are in `docs/reference/how-it-works/match-engin
 Real FBS counts read the play text, which leaves out returns of no yards the box scores keep, hence the two numbers for punts returned.
 
 **What is left.** FBS field goals from 45 yards on and extra points are still blocked about twice as often as real. FBS punt returns of 20 to 39 yards are short and NFL punt returns run about two yards long, most of them stopped at 7 to 14 yards. About 3% of college punts are muffed, sized on the NFL's rate.
+
+## The option's plays (2026-12-24)
+
+Option offense lane OP1 (`docs/design/option-offense.md`). Army, Navy and Air Force run the triple option. The engine had one play with that name, and it was a zone read with its pitch man on the wrong side: traced with `play_trace`, 1 in 300 was pitched.
+
+**What was built** (`game/option.rs`; how each part works is in `docs/reference/how-it-works/match-engine.md`, "The triple option"). The flexbone, the triple option with two reads to one side, the midline, the rocket toss, the quarterback following the fullback, throws off the same look, low blocks by each season's rules, and a job for each defender: dive, quarterback or pitch. Every size is proposed, not confirmed.
+
+**What it measures** (`option_check 400 1`: one average FBS team with the option on the test league's schedule, 400 games, against Army, Navy and Air Force 2014-25 from cfbfastR; "the same men" is that team in the spread option):
+
+| | Option | Same men, spread option | Academies | FBS |
+|---|---|---|---|---|
+| Pass plays, share | 18.7% | 44.5% | 16-23% | 49% |
+| Down 9 or more | 20.6% | 49.9% | 19-36% | |
+| Third and 7 or more | 39.7% | 70.8% | 42-63% | |
+| Rushing yards a game | 298 | 185 | 241-328 | 167 |
+| Yards a carry | 5.49 | 4.91 | 5.3 | 5.0 |
+| Runs that lose yards | 9.2% | 11.6% | 6.6% | 10.2% |
+| Runs of 10 or more | 15.6% | 12.8% | 11-13% | 14.7% |
+| Runs of 20 or more | 3.7% | 3.2% | 3.2-3.7% | 4.1% |
+| Quarterback's share of carries | 38.1% | 38.8% | 41% | 21% |
+| Yards a pass play | 6.2 | 5.9 | 8.1 | 6.7 |
+| Drives a game | 11.6 | 12.6 | 10.1 | 11.7 |
+| Plays a game | 66.6 | 67.3 | 63-68 | 68 |
+| Goes on fourth and 1 to 3 | 62.0% | 50.1% | 63% | 47% |
+| Points a drive (a check, not a target) | 2.18 | 1.99 | 2.8 | 2.2 |
+
+- The triple option gains 5.9 to 6.4 yards. The pitch comes on 26% to 38% of them, the quarterback keeps 22% to 33%. The rocket toss gains 7.2 to 7.5, the midline 4.3 to 4.6 from under center (2.8 to 3.1 from the gun), the quarterback's follow 3.6 to 4.3.
+- The reads matter: the same quarterback with Decisions and Play Recognition 15 lower gains 5.34 yards a carry and scores 24.0 points; 15 higher 5.70 and 27.0 (400 games each, seed 3).
+- The team is an average one. With men 4 points better at every rating it gains 6.2 a carry, 8.5 a pass play and 3.2 points a drive; with men 3 points worse 4.6, 5.2 and 1.3 (200 games each).
+
+**Every other offense plays the same games.** `engine_hash 200 1` against a clean build of main 4b280a3: in 200 NFL and 200 FBS games every play, injury, flag and decision is the same (one word is new: a speed option that was pitched now says so in its play text). Two averages had to change for that. The box a defense plans for its opponent averages how well his men fit each run, and the two new runs counted as zeros until the table prices them (`OffFit::runs_over_passes`); the film study's count errors drew once a look, so looks nobody lined up in now draw nothing. High school games change, because their triple option is the new play.
+
+**High school.** 600 games on seed 1: 2% of the runs are triple options, 7.0 yards each. Measured before the long runs came back ("College long runs"), the new play gained 7.3 against the old one's 5.8 and the average run stayed at 5.41. Every run to the edge gains too much there (toss 10.8, jet sweep 10.4, speed option 10.9; 9.6, 9.2 and 10.1 before the long runs came back, the same with the old play), and the keep and the pitch are such runs.
+
+**Still off.** The option's runs lose yards more often than real (9.2%, real 6.6%): defenders get into the backfield on the runs with no read, as they do on every team's. Its throws gain 6.2 yards, real 8.1, at average talent: half its straight dropbacks are pressured.
 
 ## Playing for the winning kick (2026-12-24)
 

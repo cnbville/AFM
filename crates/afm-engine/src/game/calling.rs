@@ -25,6 +25,7 @@ pub struct Film {
     pub off_snaps: f32,
     pub def_snaps: f32,
     /// Runs and passes by look (personnel, backfield and set).
+    #[serde(deserialize_with = "looks")]
     pub look: Vec<[f32; 2]>,
     /// Pass concepts and run concepts called.
     pub concepts: Vec<f32>,
@@ -32,6 +33,7 @@ pub struct Film {
     /// bug 412): they count as play action in the film's families.
     #[serde(default = "no_fakes")]
     pub faked: Vec<f32>,
+    #[serde(deserialize_with = "padded")]
     pub runs: [f32; RUN_CONCEPTS.len()],
     /// Coverages, blitzes and fronts shown.
     pub cov: [f32; COVERAGE_COUNT],
@@ -39,6 +41,28 @@ pub struct Film {
     pub fronts: [f32; 6],
     /// Passes and plays by down.
     pub by_down: [[f32; 2]; 4],
+}
+
+/// An array saved before its list grew (run concepts, lane OP1) reads as it
+/// was, with nothing yet at the new places.
+fn padded<'de, D, T, const N: usize>(d: D) -> Result<[T; N], D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de> + Copy + Default,
+{
+    let v: Vec<T> = serde::Deserialize::deserialize(d)?;
+    Ok(std::array::from_fn(|k| v.get(k).copied().unwrap_or_default()))
+}
+
+/// The same for the looks (`LOOK_COUNT`; the flexbone's came last).
+fn looks<'de, D, T>(d: D) -> Result<Vec<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::Deserialize<'de> + Clone + Default,
+{
+    let mut v: Vec<T> = serde::Deserialize::deserialize(d)?;
+    v.resize(v.len().max(LOOK_COUNT), T::default());
+    Ok(v)
 }
 
 fn no_fakes() -> Vec<f32> {
@@ -319,9 +343,12 @@ pub struct Memory {
     pub opp_tell: Vec<[f64; 2]>,
     /// This offense's own runs and passes by look this game (self-scouting,
     /// topic 7.6).
+    #[serde(deserialize_with = "looks")]
     pub own_look: Vec<[f64; 2]>,
     /// Run concepts: own (EPA sum, count) and the other offense's.
+    #[serde(deserialize_with = "padded")]
     pub run_res: [[f64; 2]; RUN_CONCEPTS.len()],
+    #[serde(deserialize_with = "padded")]
     pub opp_run_res: [[f64; 2]; RUN_CONCEPTS.len()],
     /// Snaps of film studied on the other side (topic 7.7: little early in
     /// the season, a lot by the playoffs).
@@ -426,8 +453,13 @@ impl Memory {
         }
         if opp_film.off_snaps > 0.0 {
             let k = (cap / opp_film.off_snaps as f64).min(1.0);
-            let looks: Vec<[f64; 2]> =
-                opp_film.look.iter().map(|b| [k * noisy(b[0], rng), k * noisy(b[1], rng)]).collect();
+            // The flexbone's looks (option offense OP1) are only on the
+            // tape of a team that lined up in it: nothing to miscount, and
+            // no draw, for the rest.
+            let flex = LOOK_COUNT - 3 * SET_COUNT;
+            let looks: Vec<[f64; 2]> = (opp_film.look.iter().enumerate())
+                .map(|(i, b)| b.map(|x| if i >= flex && x == 0.0 { 0.0 } else { k * noisy(x, rng) }))
+                .collect();
             self.learn_looks(&looks, nfl);
             for (a, b) in self.opp_concepts.iter_mut().zip(&opp_film.concepts) {
                 *a += k * noisy(*b, rng);
@@ -819,9 +851,9 @@ pub fn run_family(rc: RunConcept) -> Option<usize> {
     use RunConcept::*;
     match rc {
         InsideZone | ZoneRead => Some(0),
-        OutsideZone | Toss => Some(1),
+        OutsideZone | Toss | RocketToss => Some(1),
         Power | Counter | Duo | Trap | Iso | BuckSweep | QbPower => Some(2),
-        SpeedOption | TripleOption => Some(3),
+        SpeedOption | TripleOption | Midline => Some(3),
         Draw | Sneak | JetSweep => None,
     }
 }
@@ -829,7 +861,10 @@ pub fn run_family(rc: RunConcept) -> Option<usize> {
 /// The quarterback carries by design (a sneak, QB power, the zone read's
 /// keep, the speed option): what "no designed runs" takes off the sheet.
 pub fn qb_designed(rc: RunConcept) -> bool {
-    matches!(rc, RunConcept::Sneak | RunConcept::QbPower | RunConcept::ZoneRead | RunConcept::SpeedOption)
+    matches!(
+        rc,
+        RunConcept::Sneak | RunConcept::QbPower | RunConcept::ZoneRead | RunConcept::SpeedOption | RunConcept::Midline
+    )
 }
 
 /// How hard the caller goes to the personnel group your word needs, as a
@@ -882,7 +917,7 @@ fn weigh_where<T: Copy>(rng: &mut Rng, items: &[(T, f64)], keep: impl Fn(T) -> b
 /// What a memo is keyed on: the situation's slot in the caller's own list,
 /// then only what the weights read of the snap.
 type ConceptKey = (usize, bool, bool, Option<Personnel>, u8, bool);
-type RunKey = (usize, bool, bool, bool);
+type RunKey = (usize, bool, bool, bool, u8);
 type CoverageKey = (usize, usize, Personnel, DefPersonnel);
 
 /// The weights a play caller has already worked out for a snap like this
@@ -1124,6 +1159,7 @@ pub fn call_offense_memo(
             strength
         };
         let mut call = OffCall::new(formation, PlayKind::Run(rc), dir, hurry);
+        option_look(&mut call);
         // An RPO (topic 1): the same run with a quick throw attached.
         if let Some(i) = pick_rpo(staff, sit, &call.formation, rc, ctx, short, rng) {
             call.kind = PlayKind::Rpo(rc, i);
@@ -1251,6 +1287,10 @@ fn wanted(staff: &Staff, ctx: &OffCtx) -> Option<(Personnel, f64)> {
     staff.guide.personnel.pull().or(ctx.lean.personnel.map(|p| (p, PERSONNEL_LEAN)))
 }
 
+/// The option's share of its snaps from the gun, runs and throws alike
+/// (lane OP1; proposed, not confirmed).
+const OPTION_GUN: f64 = 0.2;
+
 /// His chance of lining up in the gun or the pistol from it: the scheme's
 /// lean, more below the NFL and in the hurry-up; a run or a fake away from
 /// it by his tell. A straight drop is nearly always from the gun whatever
@@ -1265,6 +1305,8 @@ fn gun_chance(scheme: OffScheme, ctx: &OffCtx, drop: bool, tell: f64, hurry: boo
         OffScheme::WideZone => 0.35,
         OffScheme::PowerGap => 0.4,
         OffScheme::WingT => 0.05,
+        // Navy and Air Force play mostly under center, Army from both.
+        OffScheme::Option => return lean_odds(if hurry { 0.6 } else { OPTION_GUN }, week),
     } + if ctx.level == Level::NFL { 0.0 } else { 0.08 }
         + ctx.lean.gun;
     if drop {
@@ -1397,7 +1439,8 @@ fn fake_gain(mem: &Memory, sharp: f64) -> f64 {
 
 /// How much more than the league each system fakes, on the odds: wide zone
 /// lives off play action and the boot, the Air Raid and the spread barely
-/// sell a run. Sized so the systems spread over the real teams' range
+/// sell a run, and the option throws off its own run action nearly every time
+/// it isn't third and long (option offense OP1). Sized so the systems spread over the real teams' range
 /// (NFL 2022-25 team seasons: 15% to 35% of dropbacks; proposed, not
 /// confirmed).
 pub(super) fn fake_lean(scheme: OffScheme) -> f64 {
@@ -1408,6 +1451,7 @@ pub(super) fn fake_lean(scheme: OffScheme) -> f64 {
         OffScheme::PowerGap => 1.35,
         OffScheme::SpreadOption => 0.7,
         OffScheme::WingT => 1.6,
+        OffScheme::Option => 15.0,
     }
 }
 
@@ -1535,6 +1579,10 @@ impl Groups {
         ctx: &OffCtx,
         want: Option<(Personnel, f64)>,
     ) -> Groups {
+        // The option keeps its own set in short yardage and the hurry-up.
+        if scheme == OffScheme::Option && ctx.players == 11 {
+            return Groups::new(groups::book(scheme, ctx.level, ctx.players), ctx);
+        }
         if spot.hurry {
             return Groups::new(groups::hurry_book(ctx.level), ctx);
         }
@@ -1659,6 +1707,17 @@ fn set_weights(
     year: i32,
     empty_scale: f64,
 ) -> [(Set, f64); SET_COUNT] {
+    // The flexbone is its own set.
+    if p == Personnel::Flex {
+        return [
+            (Set::Doubles, 1.0),
+            (Set::Trips, 0.0),
+            (Set::Bunch, 0.0),
+            (Set::Stack, 0.0),
+            (Set::Empty, 0.0),
+            (Set::Wing, 0.0),
+        ];
+    }
     if short {
         let wing = if matches!(p, Personnel::P12 | Personnel::P21 | Personnel::P22) { 0.4 } else { 0.0 };
         return [
@@ -1708,7 +1767,7 @@ fn pick_motion(
     week: f64,
     rng: &mut Rng,
 ) -> Motion {
-    if f.set == Set::Empty {
+    if f.set == Set::Empty || f.personnel == Personnel::Flex {
         return Motion::None;
     }
     let rate = (0.22 + 0.33 * era(year, 2014, 9.0)) * if ctx.level == Level::HS { 0.6 } else { 1.0 };
@@ -1771,9 +1830,9 @@ fn pick_run(
         None => weigh(rng, &run_weights(staff, mem, f, ctx, short)),
         Some((m, slot)) => {
             // The weights read the formation only for the gun, a fullback's
-            // personnel and jet motion; `short` comes from the situation.
+            // personnel, the option's men (`option_set`) and jet motion; `short` comes from the situation.
             let fb = ctx.has_fb && matches!(f.personnel, Personnel::P21 | Personnel::P22);
-            let key = (slot, backfield != Backfield::UnderCenter, fb, f.motion == Motion::Jet);
+            let key = (slot, backfield != Backfield::UnderCenter, fb, f.motion == Motion::Jet, option_set(f.personnel));
             let k = match m.runs.iter().position(|x| x.0 == key) {
                 Some(k) => k,
                 None => {
@@ -1789,6 +1848,8 @@ fn pick_run(
     if rc == JetSweep {
         f.motion = Motion::Jet;
     }
+    // The flexbone's backs go in motion only for the option's own plays
+    // (`option_look`).
     let _ = sit;
     rc
 }
@@ -1813,6 +1874,38 @@ const ZONE_READ_SHARE: f64 = 0.35;
 const QB_POWER_SPREAD: f64 = 3.5;
 const QB_POWER_BOOK: f64 = 1.5;
 
+/// What the option can run from a group: 0 nobody to pitch to, 1 a pitch
+/// man, 2 the flexbone.
+fn option_set(p: Personnel) -> u8 {
+    match p {
+        Personnel::Flex => 2,
+        p if p.roles().iter().any(|r| matches!(r, ORole::FB | ORole::Slot)) => 1,
+        _ => 0,
+    }
+}
+
+/// The option's look (lane OP1): with no fullback beside a second back, the
+/// pitch man on the triple option, and the runner on the rocket toss, is the
+/// slotback away from the play, in tail motion at the snap, and the play
+/// goes away from the side he came from. Every way a call is made comes
+/// through here before the snap (`flow`).
+pub fn option_look(call: &mut OffCall) {
+    let PlayKind::Run(rc) = call.kind else { return };
+    let f = &mut call.formation;
+    let tail = match rc {
+        RunConcept::TripleOption => !f.personnel.roles().contains(&ORole::FB),
+        RunConcept::RocketToss => true,
+        _ => false,
+    };
+    if tail && f.personnel.roles().contains(&ORole::Slot) {
+        if f.set != Set::Doubles {
+            f.set = Set::Doubles;
+        }
+        f.motion = Motion::Tail;
+        call.dir = -f.tail_side();
+    }
+}
+
 /// Each run concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, context, `short` and
 /// the formation's gun, personnel and motion.
@@ -1829,6 +1922,8 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
     // below the NFL.
     let below_nfl = ctx.level != Level::NFL;
     let hs = ctx.level == Level::HS;
+    // Somebody to pitch to, and the flexbone itself (`option_set`).
+    let (option, flex) = (option_set(f.personnel) > 0, option_set(f.personnel) == 2);
     let mut w: Vec<(RunConcept, f64)> = match scheme {
         OffScheme::WideZone => vec![
             (OutsideZone, 5.0),
@@ -1857,7 +1952,7 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
             (Power, 1.0),
             (SpeedOption, if gun && below_nfl { 1.0 } else { 0.0 }),
             (QbPower, if gun { 2.5 * qb } else { 0.0 }),
-            (TripleOption, if hs { 1.0 } else { 0.0 }),
+            (TripleOption, if hs && option { 1.0 } else { 0.0 }),
         ],
         OffScheme::WingT => vec![
             (BuckSweep, 4.0),
@@ -1866,7 +1961,23 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
             (Toss, 1.5),
             (InsideZone, 1.0),
             (Trap, 1.5),
-            (TripleOption, if below_nfl { 1.5 } else { 0.0 }),
+            (TripleOption, if below_nfl && option { 1.5 } else { 0.0 }),
+        ],
+        // The option's own book (lane OP1): the triple option first, the
+        // midline and the rocket toss off the same look, the fullback's own
+        // runs and the quarterback behind him. From a set without the
+        // slotbacks (the hurry-up) the quarterback's runs from the gun.
+        // Sized on Army, Navy and Air Force 2014-25: the quarterback 41% of
+        // the carries, the rushes 5.3 yards each (proposed, not confirmed).
+        OffScheme::Option if flex => {
+            vec![(TripleOption, 6.0), (Midline, 1.4), (RocketToss, 1.6), (QbPower, 4.5), (InsideZone, 0.3), (Trap, 0.8)]
+        }
+        OffScheme::Option => vec![
+            (TripleOption, if option { 3.0 } else { 0.0 }),
+            (InsideZone, 1.5),
+            (ZoneRead, if gun { 2.5 } else { 0.0 }),
+            (QbPower, 2.0),
+            (Draw, 0.5),
         ],
         OffScheme::WestCoast => {
             vec![(InsideZone, 4.0), (OutsideZone, 2.0), (Draw, 1.2), (Power, 1.0), (Toss, 0.6), (Duo, 0.8), (Trap, 0.4)]
@@ -1887,7 +1998,8 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
     // the gun is read at the mesh, more of it the more he can hurt an end who
     // crashes on the back, and every run he can keep leans by his legs. The
     // NFL keeps its own book.
-    if below_nfl {
+    // The option's own book already holds his runs.
+    if below_nfl && scheme != OffScheme::Option {
         let lean = (QB_LEGS_LEAN * ctx.qb_legs).exp();
         for x in w.iter_mut() {
             match x.0 {
@@ -1925,7 +2037,7 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
     }
     if short {
         for x in w.iter_mut() {
-            if matches!(x.0, Toss | Draw | OutsideZone | JetSweep | SpeedOption) {
+            if matches!(x.0, Toss | Draw | OutsideZone | JetSweep | SpeedOption | RocketToss) {
                 x.1 *= 0.3;
             }
         }
@@ -2023,7 +2135,7 @@ fn rpo_chance(
         OffScheme::WestCoast => 0.15,
         OffScheme::PowerGap => 0.15,
         OffScheme::WideZone => 0.08,
-        OffScheme::WingT => 0.0,
+        OffScheme::WingT | OffScheme::Option => 0.0,
     };
     let level = match ctx.level {
         Level::NFL => 0.4,
@@ -2362,9 +2474,15 @@ fn concept_weights(
                     &["bubble screen", "hitches", "four verticals", "RB screen", "snag", "levels"]
                 }
                 OffScheme::WingT => &["play-action boot", "play-action shot", "flood"],
+                OffScheme::Option => &["play-action shot", "play-action boot", "slot wheel", "four verticals", "flood"],
             };
             if own && fav.contains(&name) {
                 w *= 2.2;
+            }
+            // No receiver to bubble or tunnel for beside two split ends and
+            // two slotbacks in the backfield.
+            if f.personnel == Personnel::Flex && matches!(name, "bubble screen" | "tunnel screen") {
+                w *= 0.15;
             }
             // What beats what (topic 2): the caller leans toward the
             // concepts that gain the most against the looks he expects, and
@@ -3535,7 +3653,8 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, worth: &FourthW
     let room = worth.room();
     let odds = GO_POOLED * real
         + clamp(GO_ROOM * (room - worth.typical), -GO_ROOM_MOST, GO_ROOM_MOST)
-        + GO_BOLD * (agg - 10.0);
+        + GO_BOLD * (agg - 10.0)
+        + if staff.off_scheme == OffScheme::Option { GO_OPTION * clamp((5.0 - sit.togo) / 2.0, 0.0, 1.0) } else { 0.0 };
     let p = 1.0 / (1.0 + (-odds).exp());
     let says = if room > 0.0 { 1.0 } else { 0.0 };
     let follow = clamp(GO_SHARP * (gm - super::rules::coach_norm(level)), -0.15, 0.15);
@@ -3558,6 +3677,12 @@ const GO_ROOM_MOST: f64 = 3.0;
 /// 3.5 points (proposed, not confirmed; it moved the rate by a hundredth a
 /// point, so the boldest and the most careful coach called alike).
 const GO_BOLD: f64 = 0.12;
+/// The option's staff plans its series on four downs, so short yardage is
+/// one more snap of its own to it. Army, Navy and Air Force went on 63% of
+/// their fourth and 1 to 3 over 2014-25, all of FBS on 47%; the sums above
+/// alone take an academy-like team from 48% to 53% (option offense OP1;
+/// proposed, not confirmed). In log odds, gone by five yards to go.
+const GO_OPTION: f64 = 0.9;
 /// The real rate pools coaches of every nerve and teams of every strength,
 /// which draws its log odds toward even; one typical coach's stand this much
 /// farther out (the usual correction, the root of 1 + 0.35 of the spread's

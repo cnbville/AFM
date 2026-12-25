@@ -16,6 +16,7 @@ pub mod climb;
 pub mod games;
 pub mod honors;
 pub mod kicks;
+pub mod late;
 pub mod leagues;
 pub mod market;
 pub mod money;
@@ -24,9 +25,11 @@ pub mod other;
 pub mod owners;
 pub(crate) mod passed_over;
 pub mod pay;
+pub mod playoff_pay;
 pub mod release;
 pub mod role;
 pub mod roles;
+pub mod scout_year;
 pub mod scouts;
 pub mod squad;
 pub mod trades;
@@ -74,8 +77,11 @@ pub struct ProSeason {
     /// inactive) or on reserve, as the CBA counts an accrued season.
     #[serde(default)]
     pub full_pay_weeks: u32,
-    /// Cash paid this league year.
+    /// Cash paid this league year, the playoffs' included.
     pub pay: f64,
+    /// The league's playoff money inside `pay` (`playoff_pay`).
+    #[serde(default, skip_serializing_if = "no_money")]
+    pub postseason: f32,
     pub pro_bowl: bool,
     /// 1 first team, 2 second team.
     pub all_pro: u8,
@@ -101,6 +107,10 @@ pub struct ProSeason {
     /// for a row from before, which never counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub field_starts: Option<u32>,
+}
+
+fn no_money(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl ProSeason {
@@ -353,9 +363,13 @@ pub struct Club {
     pub team_mood: f32,
     pub captains: Vec<usize>,
     /// Section 7: its personnel department and its file on each draft
-    /// prospect (by player id), kept from the fall to the undrafted rush.
+    /// prospect (by player id), kept from the spring meetings to the
+    /// undrafted rush, longer for a man who goes back to school.
     pub scouts: Vec<scouts::Scout>,
     pub files: std::collections::HashMap<u32, Vec<scouts::Look>>,
+    /// Scouts who have left and whose looks its files still hold.
+    #[serde(default)]
+    pub former: Vec<scouts::Scout>,
     /// Everyone on its books: roster, practice squad and reserve lists.
     pub roster: Vec<usize>,
     /// The depth chart at each position, best first (the active roster).
@@ -380,6 +394,10 @@ pub struct Club {
     /// Guaranteed salary and termination pay still owed to men it let go.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub owes: Vec<pay::Owed>,
+    /// Games each man (by player id) has been on its active or inactive
+    /// list this season, for the playoffs' pay (`playoff_pay`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub listed: Vec<(u32, u8)>,
 }
 
 /// Why a team carries dead money.
@@ -473,6 +491,15 @@ pub fn voids_ahead(w: &World, t: usize) -> f64 {
 }
 
 impl Club {
+    /// The scout a look in its files names by `who`: a place in the
+    /// department, or one of the men who have left (`scouts::FORMER`).
+    pub fn scout(&self, who: u8) -> Option<&scouts::Scout> {
+        match who.checked_sub(scouts::FORMER) {
+            None => self.scouts.get(who as usize),
+            Some(k) => self.former.get(k as usize),
+        }
+    }
+
     pub fn dead_in(&self, year: i32) -> f64 {
         self.dead.iter().filter(|d| d.year == year).map(|d| d.amount).sum()
     }
@@ -703,6 +730,16 @@ pub(crate) fn roster_limit(w: &World, d: Date) -> usize {
 /// Without it a club planned its February cuts on books $50-80M lighter
 /// than the ones it opened March with.
 pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
+    payroll_after(w, t, year, &[], &[])
+}
+
+/// A team's cap charges in a league year with the players `out` (people
+/// indices) gone and contracts with the cap hits `inn` come in, read on the
+/// same rule of 51 as `payroll` (the trade screen's books, NFL-003: while
+/// only the 51 biggest count, a man who comes in may push another off the
+/// count, so the room after a trade isn't the room less his hit). The dead
+/// money a trade leaves is the caller's.
+pub fn payroll_after(w: &World, t: usize, year: i32, out: &[usize], inn: &[f64]) -> f64 {
     // The offseason rule of 51 (real): until the first game only a team's
     // 51 biggest cap hits count. A stack buffer: this runs for every offer.
     let top51 = only_51_count(w, year);
@@ -710,7 +747,17 @@ pub fn payroll(w: &World, t: usize, year: i32) -> f64 {
     let mut n = 0;
     let mut all = 0.0;
     let mut voided = 0.0;
+    for &hit in inn {
+        all += hit;
+        if n < buf.len() {
+            buf[n] = hit;
+            n += 1;
+        }
+    }
     for &i in &w.clubs[t].roster {
+        if out.contains(&i) {
+            continue;
+        }
         if let Some(c) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref())
             && c.team == t
         {
@@ -925,6 +972,7 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
         sit_out: 0.0,
         hs_transfers: 0,
         hs_since: 0,
+        sports: Default::default(),
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,
@@ -1246,38 +1294,22 @@ fn fill_holes(w: &mut World, d: Date, full: bool) {
                 if have >= need {
                     break;
                 }
-                let i = street_or_new(w, pos);
-                let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-                sign(w, i, t, d, money::minimum(year, credited), 1, money::Kind::Minimum);
+                let (i, price, kind) = street_or_new(w, t, pos, d);
+                sign(w, i, t, d, price, 1, kind);
             }
         }
     }
 }
 
-/// The best unsigned player at a position, or, when the street has nobody,
-/// one from another league (see `fill_holes`).
-fn street_or_new(w: &mut World, pos: Position) -> usize {
-    // The best by the league's read of him (a kicker's kicks count), the
-    // later one on a tie, on all cores.
-    use rayon::prelude::*;
-    let street = (0..w.people.len())
-        .into_par_iter()
-        .filter(|&i| {
-            let p = &w.people[i];
-            p.stage == Stage::Pro
-                && p.player.position == pos
-                && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent && !c.on_waivers)
-                && !w.market.pending.iter().any(|x| x.person == i)
-        })
-        .map(|i| {
-            // Before the first game a club waits a week with a veteran
-            // unless he is clearly better (`release::waits`).
-            let wait = if release::waits(w, i, w.today) { release::WAIT } else { 0.0 };
-            (kicks::seen(w, i) - wait, i)
-        })
-        .max_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-    if let Some((_, i)) = street {
-        return i;
+/// The man club `t` fills a hole at a position with, his price a year and
+/// the deal's kind: the best on the street it can have at his own price
+/// (`late::off_the_street`), or, when the street has nobody, one from
+/// another league for the minimum (see `fill_holes`).
+fn street_or_new(w: &mut World, t: usize, pos: Position, d: Date) -> (usize, f64, money::Kind) {
+    if let Some((i, price)) = late::off_the_street(w, t, pos, d) {
+        let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
+        let least = price <= money::minimum(w.year, credited);
+        return (i, price, if least { money::Kind::Minimum } else { money::Kind::Veteran });
     }
     let year = w.year;
     let mut rng = w.rng.fork();
@@ -1290,7 +1322,7 @@ fn street_or_new(w: &mut World, pos: Position) -> usize {
     p.note(format!("Came to the NFL from another league at {age} (generated player)."));
     p.pro = Some(Box::new(c));
     w.people.push(p);
-    w.people.len() - 1
+    (w.people.len() - 1, money::minimum(year, 0), money::Kind::Minimum)
 }
 
 /// Every team keeps its full roster and a full game-day squad, as real
@@ -1375,9 +1407,7 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
                 depth_slots(p).roster as i64 - have as i64
             };
             let pos = Position::ALL.into_iter().max_by_key(|&p| (thin(p), std::cmp::Reverse(p.index()))).unwrap();
-            let i = street_or_new(w, pos);
-            let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
-            let price = money::minimum(year, credited);
+            let (i, price, kind) = street_or_new(w, t, pos, d);
             let room = price * pay::share_left(w, d);
             if money::cap_books(year) && !super::front_office::cap_lifted(w, t) && space(w, t, year) < room {
                 market::clear_room(w, t, d, false, room, false, None);
@@ -1385,7 +1415,7 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
                     break;
                 }
             }
-            sign(w, i, t, d, price, 1, money::Kind::Minimum);
+            sign(w, i, t, d, price, 1, kind);
             signed = true;
             if mine {
                 let nm = w.people[i].name.clone();
@@ -1399,7 +1429,14 @@ fn fill_roster(w: &mut World, d: Date) -> bool {
                     t,
                     super::front_office::Duty::FreeAgency,
                     Some(i),
-                    format!("Signed {nm} to a minimum deal"),
+                    format!(
+                        "Signed {nm} to a one-year deal at {}",
+                        if kind == money::Kind::Minimum {
+                            "the minimum".to_string()
+                        } else {
+                            crate::numbers::money(price)
+                        }
+                    ),
                     why,
                     super::front_office::report::Door::to("fo_market", "Take free agency back, or release him"),
                 );
@@ -1508,6 +1545,11 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             // In season, each Tuesday: injured players to reserve.
             if d >= y.cutdown.date && d.weekday() == crate::calendar::Weekday::Tue && d <= y.super_bowl {
                 super::clock::timed("pro heal", || heal_week(w));
+                // Each front office looks at where its season stands again.
+                if w.nfl_season.as_ref().is_some_and(|s| s.year == w.year && s.started) {
+                    super::nfl_year::read_now(w);
+                    office::course_week(w, d);
+                }
             }
             // The league's rulings on their days, and a week served each
             // Tuesday (section 6).
@@ -1518,7 +1560,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::WIRE => {
             if d > y.league_year.date
-                && d < y.veterans_report
+                && d < y.cutdown.date
                 && (d.days_to(y.league_year.date) % 7 == 0 || d.weekday() == crate::calendar::Weekday::Tue)
             {
                 changed |= super::clock::timed("pro street", || street_signings(w, d, false));
@@ -1526,6 +1568,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             // In season, each Tuesday: the street's calls, the unsigned
             // veteran's week (topic 1.3). Free agents work out that morning.
             if d >= y.cutdown.date && d.weekday() == crate::calendar::Weekday::Tue && d <= y.super_bowl {
+                late::settle_due(w, d);
                 changed |= super::clock::timed("pro poach", || squad::poach(w, d));
                 changed |= super::clock::timed("pro street", || street_signings(w, d, true));
                 changed |= super::clock::timed("pro fill", || fill_roster(w, d));
@@ -1588,7 +1631,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::MARKET => {
             // The market: every day from the tampering window to two weeks into
-            // the league year, then twice a week until camp.
+            // the league year, then twice a week until the first game.
             if market::opens_on(&y, d) {
                 super::clock::timed("pro market", || market::market_day(w, d));
                 super::clock::timed("pro sheets", || market::offer_sheets(w, d));
@@ -1703,6 +1746,7 @@ pub(crate) fn league_year(w: &mut World, d: Date) {
         c.installed = inst;
         c.film.fade(if new_coach { 0.1 } else { 0.3 });
         c.ir_used = 0;
+        c.listed.clear();
     }
     // The reserve lists end with the season (trial 8 finding 1: a healed
     // player whose team had no returns left sat on reserve for years). A
@@ -1893,23 +1937,36 @@ fn set_carryover(w: &mut World) {
 /// What a free agent asks for a year and for how long: his market price
 /// by grade and age (the league's consensus grade, his overall, a kicker's
 /// with his kicks), at least the minimum for his seasons.
-/// The ask comes down the longer nobody calls: about 4% a week from the
-/// opening of the league year, and in season for each week unsigned
-/// (proposed, not confirmed until topic 5's market replaces it).
+/// The ask comes down the longer nobody calls: 4% of what is left a week
+/// from the opening of the league year, about a third of it by the first
+/// game, and in season for each week unsigned (real late deals: Rodgers in
+/// June 2025 and Simmons in August 2024 at a third to a half of their last
+/// ones; the size is proposed, not confirmed). A man the open market priced
+/// goes on from there (`Ideal`). Before, it fell by 4% of the full price a
+/// week, to nothing by the last week of August, so every man signed in
+/// season played for the minimum.
 pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     let p = &w.people[i];
     let c = p.pro.as_ref();
     let credited = c.map_or(0, |c| c.credited);
     let g = kicks::seen(w, i);
-    let weeks = (w.dates.league_year.date.days_to(d).max(0) / 7) as u32 + c.map_or(0, |c| c.weeks_unsigned);
+    let out = c.map_or(0, |c| c.weeks_unsigned);
+    let weeks = (w.dates.league_year.date.days_to(d).max(0) / 7) as u32 + out;
     let min = money::minimum(year, credited);
+    let years = money::usual_years(p.player.position, g, p.player.age);
+    if let Some(id) = c.filter(|c| c.status == Status::FreeAgent).and_then(|c| c.ideal) {
+        return ((id.apy * ASK_WEEK.powi(out as i32)).max(min), years.min(id.years));
+    }
     let rel = market::market_grade(w, p.player.position, g);
     let price = money::price_cap(year)
         * money::market_share(market::top5(w, year, p.player.position), rel)
         * market::decline(p.player.position, p.player.age)
-        * (1.0 - 0.04 * weeks as f64).max(0.0);
-    (price.max(min), money::usual_years(p.player.position, g, p.player.age))
+        * ASK_WEEK.powi(weeks as i32);
+    (price.max(min), years)
 }
+
+/// What is left of an unsigned man's ask after a week nobody called (`ask`).
+const ASK_WEEK: f64 = 0.96;
 
 /// Free agents find teams: each team with an opening at a position (fewer
 /// players than the depth it carries, or a starter worse than him) and the
@@ -1920,9 +1977,9 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
     let year = w.year;
     // The places kept for the draft class until the draft (`market::draft_room`).
     let limit = roster_limit(w, d).saturating_sub(market::draft_room(w, d));
-    // Before camp the open market (`market::market_day`) handles players
-    // priced above the street.
-    let market = d < w.dates.veterans_report;
+    // Until the first game the open market (`market::market_day`) handles
+    // players priced above the street.
+    let market = d < w.dates.nfl_kickoff;
     // In season a deal pays only the checks to come.
     let left = pay::share_left(w, d);
     let mut pool: Vec<usize> = (0..w.people.len())

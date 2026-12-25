@@ -84,6 +84,27 @@ fn a_true_number_counts_with_your_coach_and_a_made_up_one_is_caught() {
     assert!(lifts[2] < 0.0, "a number he knows is wrong costs trust: {lifts:?}");
 }
 
+/// The ear can't know whether 17 a game is good, so its card says where the
+/// numbers stand: the coordinator's own card, and the room's.
+#[test]
+fn the_ear_sees_where_the_numbers_stand() {
+    let (mut g, _, _) = game("numbers", false);
+    let (dc, _) = mcneil(&mut g, (10, 3), 216).expect("a defensive coordinator");
+    let v = ok(&mut g, "people_sitdown", json!({ "coach": dc }));
+    let sid = v["id"].as_u64().unwrap() as u32;
+    let s = scene_of(&g, sid);
+    let w = g.world.as_ref().unwrap();
+    let (c, _) = cards::ear(w, &s, &super::room_of(w, &s), &super::parts_of(s.kind), "17 a game.");
+    let team = Team::seat(w).unwrap().name(w);
+    let line = c.numbers.first().expect("your team's season");
+    assert!(
+        line.starts_with(&team) && line.contains("10-3; scored 22.0 a game") && line.contains("gave up 16.6 a game")
+    );
+    let text = c.text("today");
+    assert!(text.contains("The numbers as they stand, which the listener knows: "), "{text}");
+    assert_eq!(cards::numbers(w, &s, None).first(), Some(line), "a room's card says the same");
+}
+
 /// Item 2 for your boss: that other schools have called you is something
 /// only you know, so it rests on his trust, true or not. The false one is
 /// kept, and he finds out.

@@ -36,7 +36,7 @@ use afm_engine::calendar::iso;
 use std::collections::HashMap;
 
 use afm_engine::calendar::anchors::nfl_regular_weeks;
-use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Period, YearDates, recruiting_period};
+use afm_engine::calendar::{Date, Event, Kind, Level as CalLevel, Loudness, Period, YearDates, has_calendar};
 use afm_engine::training::plan::{Gear, Week};
 use afm_engine::training::rules::{Block, Frame, Tier};
 use afm_engine::training::seat as ts;
@@ -831,27 +831,29 @@ fn nfl_period(d: Date, ys: &mut Years) -> &'static str {
     "quiet"
 }
 
-/// The recruiting period on a day (the NCAA's calendar).
-fn ncaa_period(d: Date, ys: &mut Years) -> &'static str {
-    let s = season_of(d, ys);
-    match recruiting_period(ys.get(s), d) {
+/// The recruiting period on a day: your division's calendar, FBS's for a
+/// high school's callers, none where the division keeps none.
+fn ncaa_period(d: Date, w: &World) -> Option<&'static str> {
+    Some(match w.your_calendar(d)? {
         Period::Contact => "contact",
         Period::Evaluation => "eval",
         Period::Quiet => "quiet",
         Period::Dead => "dead",
-    }
+    })
 }
 
 fn period_on(d: Date, lv: Lv, ys: &mut Years) -> Option<&'static str> {
     match lv {
-        Lv::College | Lv::High => Some(ncaa_period(d, ys)),
+        Lv::College | Lv::High => ncaa_period(d, ys.w),
         Lv::Nfl => Some(nfl_period(d, ys)),
         Lv::Other => None,
     }
 }
 
-fn period_names(lv: Lv) -> Vec<(&'static str, &'static str)> {
+fn period_names(w: &World, lv: Lv) -> Vec<(&'static str, &'static str)> {
     match lv {
+        // Division III, the NAIA and the junior colleges keep no calendar.
+        Lv::College | Lv::High if !has_calendar(w.calendar_division()) => Vec::new(),
         Lv::Nfl => {
             vec![("contact", "Meet them"), ("eval", "See them work"), ("quiet", "Film only"), ("dead", "Draft week")]
         }
@@ -1130,6 +1132,10 @@ fn week_row(
 /// every football year the span touches, from its own dates and rule book.
 fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys: &mut Years) -> Vec<notes::Hit> {
     let mut out = Vec::new();
+    let division = match me {
+        Some(TeamRef::College(j)) => w.programs.get(j).map(|p| p.division),
+        _ => None,
+    };
     for yr in (from.year() - 1)..=to.year() {
         let y = ys.get(yr).clone();
         let hs = match me {
@@ -1154,7 +1160,7 @@ fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys
         let counted = afm_engine::world::eligibility::counted_on(w, yr)
             .filter(|&d| d < afm_engine::calendar::anchors::eligibility_day(yr));
         out.extend(
-            notes::all(&y, &w.changes.rules(yr), lv, hs.as_ref())
+            notes::all(&y, &w.changes.rules(yr), lv, division, hs.as_ref())
                 .into_iter()
                 .map(|mut h| {
                     if let Some(d) = counted
@@ -1227,6 +1233,7 @@ fn board(w: &World, args: &Value) -> Value {
             m = next_month(m);
         }
         let lane_b = match lv {
+            Lv::College if period_names(w, lv).is_empty() => "",
             Lv::College => "Recruiting",
             Lv::High => "College coaches",
             Lv::Nfl => "Draft and scouting",
@@ -1295,7 +1302,7 @@ fn board(w: &World, args: &Value) -> Value {
     rows.sort_by_key(|l| (l.minute.unwrap_or(0), l.k));
     let week_now = weeks.get((start.days_to(pick) / 7) as usize).cloned().unwrap_or(json!({}));
     let per = period_on(pick, lv, &mut ys);
-    let per_name = per.and_then(|k| period_names(lv).into_iter().find(|p| p.0 == k)).map(|p| p.1);
+    let per_name = per.and_then(|k| period_names(w, lv).into_iter().find(|p| p.0 == k)).map(|p| p.1);
     let lane_b = match lv {
         Lv::College => "Recruiting",
         Lv::High => "College coaches",
@@ -1346,7 +1353,7 @@ fn board(w: &World, args: &Value) -> Value {
         "days": days,
         "day": day,
         "ahead": ahead,
-        "legend": { "r": if lv == Lv::Nfl { "Scouting" } else { "Recruiting" }, "periods": period_names(lv).into_iter().map(|(k, n)| json!({ "k": k, "n": n })).collect::<Vec<_>>() },
+        "legend": { "r": if lv == Lv::Nfl { "Scouting" } else { "Recruiting" }, "periods": period_names(w, lv).into_iter().map(|(k, n)| json!({ "k": k, "n": n })).collect::<Vec<_>>() },
     })
 }
 

@@ -770,7 +770,7 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
         if let TeamRef::College(c) = t
             && Some(p.year) == this
         {
-            if mine && let Some(choice) = title_choice(w, c) {
+            if mine && let Some(choice) = title_choice(w, c).or_else(|| bowl_choice(w, c)) {
                 rows.push(choice);
             }
             // The playoff round it waits for, in its place at the end.
@@ -863,20 +863,50 @@ fn schedule(w: &World, t: TeamRef, want: Option<i32>) -> Value {
 fn title_choice(w: &World, p: usize) -> Option<Value> {
     use crate::lane_core::mail::act::DECLINE_TITLE;
     let staff_out = w.title_game_choice(p)?;
-    let by = w.dates.conference_championships.add(-1);
-    let mail = w.career.as_ref().and_then(|c| {
-        c.desk.mails.iter().rev().find(|m| {
-            m.answers.iter().any(|a| a.act == DECLINE_TITLE && a.target as usize == p)
-                && m.date >= w.dates.conference_championships.add(-14)
-        })
-    });
+    let day = w.dates.conference_championships;
     Some(json!({
         "kind": "choice",
-        "by": views::date_text(by),
+        "ask": "Play the title game, or turn your place down?",
+        "why": "You are in the playoff picture, so you may sit it out and the next team in the standings plays.",
+        "by": views::date_text(day.add(-1)),
         "read": if staff_out { "Your staff would turn it down." } else { "Your staff would play it." },
-        "mail": mail.map(|m| m.id.to_string()),
-        "answers": mail.map_or(Vec::new(), |m| m.answers.iter().map(|a| json!({ "label": a.label, "does": a.does })).collect::<Vec<_>>()),
-        "answered": mail.and_then(|m| m.answered),
+        "letter": choice_letter(w, p, DECLINE_TITLE, day.add(-14)),
+    }))
+}
+
+/// Your bowl as a choice, while you may still turn it down.
+fn bowl_choice(w: &World, p: usize) -> Option<Value> {
+    use crate::lane_core::mail::act::DECLINE_BOWL;
+    use afm_engine::world::bowls;
+    let c = bowls::choice(w, p)?;
+    Some(json!({
+        "kind": "choice",
+        "ask": format!("Play the {}, or turn it down?", c.bowl),
+        "why": format!(
+            "A school may stay home and the next team asked plays.{}",
+            if c.fined { " Your league would fine the school $500,000." } else { "" }
+        ),
+        "by": views::date_text(bowls::answer_by(w)),
+        "read": if c.staff_no { "Your staff would stay home." } else { "Your staff would go." },
+        "letter": choice_letter(w, p, DECLINE_BOWL, w.dates.selection_day),
+    }))
+}
+
+/// The letter a choice's answers belong to: the newest since `from` that
+/// offers `act` to your program.
+fn choice_letter(w: &World, p: usize, act: u8, from: afm_engine::calendar::Date) -> Option<Value> {
+    let m = w
+        .career
+        .as_ref()?
+        .desk
+        .mails
+        .iter()
+        .rev()
+        .find(|m| m.answers.iter().any(|a| a.act == act && a.target as usize == p) && m.date >= from)?;
+    Some(json!({
+        "id": m.id.to_string(),
+        "answers": m.answers.iter().map(|a| json!({ "label": a.label, "does": a.does })).collect::<Vec<_>>(),
+        "answered": m.answered,
     }))
 }
 

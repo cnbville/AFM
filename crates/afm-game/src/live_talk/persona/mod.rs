@@ -57,6 +57,9 @@ pub struct EarCard {
     pub coach_style: String,
     /// The man across: name, role, class year.
     pub them: String,
+    /// How the seasons the talk may argue from stand (`cards::numbers`):
+    /// the ear can't know by itself whether 17 points a game is good.
+    pub numbers: Vec<String>,
     /// Everyone in the room and why, tagged p1, p2... (the man across is
     /// p1), and anyone else your line may name.
     pub people: Vec<Tagged>,

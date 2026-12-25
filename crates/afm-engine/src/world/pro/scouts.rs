@@ -214,6 +214,9 @@ pub struct Look {
     pub date: Date,
 }
 
+/// The men who scouted for the club and have left: their looks at a college
+/// player who is still there stay in his file (`Club::former`).
+pub const FORMER: u8 = 150;
 pub const GM: u8 = 250;
 pub const HC: u8 = 251;
 pub const OC: u8 = 252;
@@ -221,7 +224,7 @@ pub const DC: u8 = 253;
 /// A measurement everyone shares (the combine, a pro day).
 pub const EVENT: u8 = 255;
 
-const REGIONS: u8 = 8;
+pub(super) const REGIONS: u8 = 8;
 /// A department with more area scouts than regions splits the richest
 /// ones: a ninth man shares the Deep South, a tenth Texas and Louisiana
 /// (proposed, not confirmed).
@@ -342,8 +345,7 @@ pub(crate) fn hire(rng: &mut Rng, year: i32, role: Role, budget: f64) -> Scout {
 /// thrifty club more often (hired away), the old retire, and the ladder
 /// moves up: a national scout to director, an area scout to national.
 /// Without it, only empty departments are filled (a new club, the first
-/// year). Called only while the files are empty, since a file names
-/// scouts by their place. The clubs staffed are those that pick in
+/// year). The files follow each man to his new place (`settle`). The clubs staffed are those that pick in
 /// `draft_year`: an expansion club hires its department the spring
 /// before its first draft, as the Panthers and the Jaguars did in 1994
 /// (real), and a club that has gone dark keeps none.
@@ -355,9 +357,13 @@ pub(crate) fn staff(w: &mut World, turnover: bool, draft_year: i32) {
     // team, so their scouts work the 1996 class for the Ravens.
     if draft_year == 1996 && w.clubs.len() > BROWNS.max(RAVENS) && w.clubs[RAVENS].scouts.is_empty() {
         w.clubs[RAVENS].scouts = std::mem::take(&mut w.clubs[BROWNS].scouts);
+        w.clubs[RAVENS].former = std::mem::take(&mut w.clubs[BROWNS].former);
+        w.clubs[RAVENS].files = std::mem::take(&mut w.clubs[BROWNS].files);
     }
-    // Your club's department is yours to settle in the May review (SK11).
-    let mine = w.seat.filter(|s| s.level == crate::calendar::Level::Nfl).and_then(|s| s.nfl_team);
+    // The departments as the files name them.
+    let before: Vec<Vec<Scout>> = w.clubs.iter().map(|c| c.scouts.clone()).collect();
+    // The department you run is yours to settle in the May review (SK11).
+    let mine = crate::world::scouting::readers::seat_front_office(w);
     if turnover {
         newcomers(w, &mut rng, year);
     }
@@ -437,6 +443,9 @@ pub(crate) fn staff(w: &mut World, turnover: bool, draft_year: i32) {
             }
         }
         w.clubs[t].scouts = all;
+    }
+    for (t, old) in before.iter().enumerate() {
+        settle(w, t, old);
     }
     if turnover {
         // The unsigned wait a year; the old and the long-unwanted leave.
@@ -535,7 +544,7 @@ pub(crate) fn sign(w: &mut World, rng: &mut Rng, t: usize, role: Role, budget: f
             && rng.chance(0.5)
         {
             let mut s = w.clubs[u].scouts[k].clone();
-            // His old post is filled in place, so his club's file places hold.
+            // His old post is filled in place (`staff` settles the files).
             w.clubs[u].scouts[k] = hire(rng, year, below, budget);
             w.clubs[u].scouts[k].region = s.region;
             s.clubs.push(u as u8);
@@ -638,7 +647,9 @@ pub(crate) fn climb_to_gm(
     let (u, k, _) = best?;
     let s = w.clubs[u].scouts[k].clone();
     let budget = crate::world::finance::nfl::spend_level(w, u);
+    let before = w.clubs[u].scouts.clone();
     w.clubs[u].scouts[k] = hire(rng, year, Role::Director, budget);
+    settle(w, u, &before);
     // Your own director can go the same way: his look-backs leave with him.
     if w.seat.and_then(|x| x.nfl_team) == Some(u) {
         for g in w.scouting.records.drafts.iter_mut().chain(w.scouting.records.classes.iter_mut()) {
@@ -670,16 +681,16 @@ pub(crate) fn climb_to_gm(
 }
 
 /// The area scout who covers a region at a club.
-fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
+pub(super) fn area_scout(scouts: &[Scout], region: u8) -> Option<u8> {
     let areas = scouts.iter().filter(|s| s.role == Role::Area).count().max(1) as u8;
     scouts.iter().position(|s| s.role == Role::Area && s.region == region % areas).map(|k| k as u8)
 }
 
-fn director(scouts: &[Scout]) -> u8 {
+pub(super) fn director(scouts: &[Scout]) -> u8 {
     scouts.iter().position(|s| s.role == Role::Director).unwrap_or(0) as u8
 }
 
-fn nationals(scouts: &[Scout]) -> Vec<u8> {
+pub(super) fn nationals(scouts: &[Scout]) -> Vec<u8> {
     scouts.iter().enumerate().filter(|(_, s)| s.role == Role::National).map(|(k, _)| k as u8).collect()
 }
 
@@ -816,7 +827,7 @@ fn eye(w: &World, t: usize, who: u8, group: usize) -> Eye {
             }
         }
         k => {
-            let s = &club.scouts[k as usize];
+            let s = club.scout(k).expect("a look names a scout of the club's, there or gone");
             let know = s.know[group] as f64;
             Eye {
                 key: s.key,
@@ -1059,12 +1070,21 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
     let untested = untested_shares(&foot, pos);
     // SK19: how open your practices are when he plays for you.
     let open_f = crate::world::scouting::own::openness_factor(w, p.college);
+    // The noise of a scouting year's looks is one draw, the same from the
+    // spring meetings to the draft it leads to.
+    let of_year = match src {
+        Src::Nfl(_) => coming_draft(w),
+        Src::Other(_) => w.year,
+    } as u64;
 
     // The people who looked, with their looks counted by category.
     let mut whos: Vec<(u8, [u8; CATS], f64, u8, f64, u8)> = Vec::new(); // who, n per cat, best sd per cat (shared), n pot, best char sd, n char
     let mut best_sd: Vec<[f64; CATS]> = Vec::new();
     let mut meas: Option<f64> = None;
     for l in looks {
+        if super::scout_year::folded(l, looks) {
+            continue;
+        }
         if l.who == EVENT {
             if let Some(sd) = l.kind.measured() {
                 meas = Some(meas.map_or(sd, |m: f64| m.min(sd)));
@@ -1122,7 +1142,7 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
             let f = if c == PHYSICAL { sharp(e.athletic) } else { sharp(e.judge) };
             let sd = f * best_sd[a][c] * vis;
             let lean = key_normal(e.key ^ 0x1EA4 ^ (c as u64) << 56, id);
-            let noise = key_normal(e.key ^ 0x0153 ^ (c as u64) << 56 ^ (w.year as u64) << 40, id);
+            let noise = key_normal(e.key ^ 0x0153 ^ (c as u64) << 56 ^ of_year << 40, id);
             let mut v = sd * (LEAN * lean + NOISE * noise / (n as f64).sqrt()) / MIX_SD;
             // The shared leans of the tape (SK2, SK4).
             v += footage::scout_tilt(&foot, e.judge, seen_vs_good, false) * if c == PHYSICAL { 0.5 } else { 1.0 };
@@ -1154,7 +1174,7 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
         if x.3 > 0 {
             let sd = (3.0 + 7.0 * plast) * sharp(e.potential) * vis * x.2;
             let lean = key_normal(e.key ^ 0x9071, id);
-            let noise = key_normal(e.key ^ 0x9072 ^ (w.year as u64) << 40, id);
+            let noise = key_normal(e.key ^ 0x9072 ^ of_year << 40, id);
             let n = x.3 as f64;
             let v = sd * (LEAN * lean + NOISE * noise / n.sqrt()) / MIX_SD;
             let var = sd * sd * (LEAN * LEAN + NOISE * NOISE / n) / (MIX_SD * MIX_SD);
@@ -1170,7 +1190,7 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
             let sd = x.4 * sharp(e.character) * (1.0 - 0.35 * known);
             let n = x.5 as f64;
             let lean = key_normal(e.key ^ 0xC4A2, id);
-            let noise = key_normal(e.key ^ 0xC4A3 ^ (w.year as u64) << 40, id);
+            let noise = key_normal(e.key ^ 0xC4A3 ^ of_year << 40, id);
             let v = sd * (LEAN * lean + NOISE * noise / n.sqrt()) / MIX_SD;
             let var = sd * sd * (LEAN * LEAN + NOISE * NOISE / n) / (MIX_SD * MIX_SD);
             risk_err += v / var;
@@ -1201,7 +1221,7 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
             }
             let sd = footage::analytics_sd(&foot) * sharp(skill) * if c == MENTAL { 1.3 } else { 1.0 };
             let lean = key_normal(key ^ 0x1EA4 ^ (c as u64) << 56, id);
-            let noise = key_normal(key ^ 0x0153 ^ (c as u64) << 56 ^ (w.year as u64) << 40, id);
+            let noise = key_normal(key ^ 0x0153 ^ (c as u64) << 56 ^ of_year << 40, id);
             let v = sd * (LEAN * lean + NOISE * noise / seasons.sqrt()) / MIX_SD + footage::analytics_tilt(&foot);
             let var = sd * sd * (LEAN * LEAN + NOISE * NOISE / seasons) / (MIX_SD * MIX_SD);
             err[c] += say * v / var;
@@ -1210,7 +1230,7 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
     }
     // Shared measurements of the athletic side.
     if let Some(sd) = meas {
-        let v = sd * key_normal(0x3EA5 ^ (w.year as u64) << 40, id);
+        let v = sd * key_normal(0x3EA5 ^ of_year << 40, id);
         err[PHYSICAL] += v / (sd * sd);
         prec[PHYSICAL] += 1.0 / (sd * sd);
     }
@@ -1285,7 +1305,7 @@ fn untested_shares(f: &Footage, pos: Position) -> [f64; CATS] {
 
 /// Every club's read of the prospects in its files, on all cores (each
 /// read is keyed, so the result is the same on any machine).
-fn reads(w: &World, people: &[usize]) -> Vec<HashMap<usize, Read>> {
+pub(super) fn reads(w: &World, people: &[usize]) -> Vec<HashMap<usize, Read>> {
     let ctx = Ctx::new(w, people);
     (0..w.clubs.len())
         .into_par_iter()
@@ -1300,144 +1320,84 @@ fn reads(w: &World, people: &[usize]) -> Vec<HashMap<usize, Read>> {
 }
 
 fn file(w: &mut World, t: usize, i: usize, who: u8, kind: LookKind, date: Date) {
-    // A scout's look needs a scout in that place (a club with no
-    // department has no one to send).
-    if who < GM && who as usize >= w.clubs[t].scouts.len() {
-        debug_assert!(false, "club {t} has no scout {who}");
+    let id = w.people[i].player.id;
+    file_all(w, vec![(t, id, Look { who, kind, date })]);
+}
+
+/// Puts looks in the clubs' files: (club, player id, look).
+pub(super) fn file_all(w: &mut World, looks: Vec<(usize, u32, Look)>) {
+    let mut n = 0;
+    for (t, id, l) in looks {
+        // A scout's look needs a scout in that place (a club with no
+        // department has no one to send).
+        if l.who < GM && l.who as usize >= w.clubs[t].scouts.len() {
+            debug_assert!(false, "club {t} has no scout {}", l.who);
+            continue;
+        }
+        w.clubs[t].files.entry(id).or_default().push(l);
+        n += 1;
+    }
+    let year = w.year;
+    w.market.year_mut(year).scout_looks += n;
+}
+
+/// A department has changed: every look in the club's files keeps the man
+/// who took it. `before` is the department as the looks name it; a man who
+/// has left goes to the club's former scouts while a file still names him.
+pub(crate) fn settle(w: &mut World, t: usize, before: &[Scout]) {
+    let club = &mut w.clubs[t];
+    let was = std::mem::take(&mut club.former);
+    if club.files.is_empty() {
         return;
     }
-    let id = w.people[i].player.id;
-    w.clubs[t].files.entry(id).or_default().push(Look { who, kind, date });
-    let year = w.year;
-    w.market.year_mut(year).scout_looks += 1;
+    let mut ids: Vec<u32> = club.files.keys().copied().collect();
+    ids.sort_unstable();
+    let mut former: Vec<Scout> = Vec::new();
+    for id in ids {
+        let Some(looks) = club.files.get_mut(&id) else { continue };
+        looks.retain_mut(|l| {
+            if l.who >= GM {
+                return true;
+            }
+            let man = if l.who < FORMER { before.get(l.who as usize) } else { was.get((l.who - FORMER) as usize) };
+            let Some(man) = man else { return false };
+            let gone = |v: &[Scout]| v.iter().position(|s| s.key == man.key);
+            if let Some(k) = gone(&club.scouts) {
+                l.who = k as u8;
+                return true;
+            }
+            let k = gone(&former).unwrap_or_else(|| {
+                former.push(man.clone());
+                former.len() - 1
+            });
+            l.who = FORMER.saturating_add(k as u8);
+            l.who < GM
+        });
+    }
+    club.files.retain(|_, v| !v.is_empty());
+    club.former = former;
 }
 
 /// The draft the clubs are working toward: this year's through its last
 /// day, then next year's (the fall, the all-star games in January).
-fn coming_draft(w: &World) -> i32 {
+pub(crate) fn coming_draft(w: &World) -> i32 {
     if w.today <= w.dates.draft[2].date { w.year } else { w.year + 1 }
 }
 
 /// The clubs that scout now: those that pick in the coming draft (a new
 /// club from the spring before its first draft; trial 9 crashed in 1995
 /// when the Panthers and the Jaguars had a draft but no scouts).
-pub(super) fn clubs(w: &World) -> Vec<usize> {
+pub(crate) fn clubs(w: &World) -> Vec<usize> {
     let draft_year = coming_draft(w);
     (0..w.clubs.len()).filter(|&t| super::super::franchise::active_in(w, t, draft_year)).collect()
 }
 
 // --- The scouting year (topic 3) ------------------------------------------------------------
 
-/// The fall (called with the December reads, before they are redone):
-/// each club's area scouts make their school calls on the spring list
-/// (last December's read of the rising seniors, the services' list), two
-/// or three schools a week at their work rate, big programs twice, and
-/// note the unlisted seniors their eye and network catch. Then the
-/// cross-checkers and the director see the top of the club's own list.
-///
-/// The files keep what was filed since the last draft (minor bug 265):
-/// the GM's looks at the man his club hunts, a high school coach's word,
-/// and your own staff's assignments and asks. Each day one of your area
-/// scouts spent on those in the fall is a school call he doesn't make in
-/// his own region, his best schools still called first in the days left.
-pub(crate) fn fall(w: &mut World) {
-    if w.clubs.is_empty() || w.nfl.is_empty() {
-        return;
-    }
-    let year = w.year;
-    let draft_year = year + 1;
-    staff(w, false, draft_year);
-    let last_draft = crate::calendar::YearDates::new(year).draft[0].date;
-    for c in w.clubs.iter_mut() {
-        let n = c.scouts.len();
-        c.files.retain(|_, v| {
-            v.retain(|l| l.date > last_draft && (l.who >= GM || (l.who as usize) < n));
-            !v.is_empty()
-        });
-    }
-    let fl = fall_list(w);
-    let slots = (crate::career::PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize;
-    let by_region: Vec<Vec<usize>> = (0..REGIONS).map(|r| region_schools(w, &fl, r)).collect();
-    // SK18: each service grades every rising senior in the spring; its
-    // member clubs start their fall calls from its list.
-    use crate::world::scouting::own::{self as own_side, Service};
-    let lists =
-        [service_list(w, &fl.seniors, slots, Service::National), service_list(w, &fl.seniors, slots, Service::Blesto)];
-    let fall_start = Date::ymd(year, 9, 1);
-    let mine = w.seat.and_then(|s| s.nfl_team);
-    for t in clubs(w) {
-        let svc = own_side::service_of(w, t);
-        let on_list = match svc {
-            Service::National => &lists[0],
-            Service::Blesto => &lists[1],
-            _ => &fl.on_list,
-        };
-        let member = matches!(svc, Service::National | Service::Blesto);
-        // The days each of your scouts spent on your assignments this fall.
-        let mut away: HashMap<u8, HashSet<i32>> = HashMap::new();
-        if Some(t) == mine {
-            for l in w.clubs[t].files.values().flatten() {
-                if l.who < GM && l.date >= fall_start && l.date < fall_start.add(FALL_DAYS) {
-                    away.entry(l.who).or_default().insert(l.date.0 - fall_start.0);
-                }
-            }
-        }
-        let scouts = w.clubs[t].scouts.clone();
-        let areas = scouts.iter().filter(|s| s.role == Role::Area).count().max(1) as u8;
-        let last_area = scouts.iter().rposition(|s| s.role == Role::Area);
-        for (k, s) in scouts.iter().enumerate() {
-            if s.role != Role::Area {
-                continue;
-            }
-            // About 35-45 school calls a fall (topic 3), fewer with the
-            // long flights of the West and the mountains.
-            let regions = covers(s.region, areas as usize);
-            // A member club lends one area scout to its service for part
-            // of the fall (proposed, not confirmed).
-            let lent = if member && Some(k) == last_area { 0.6 } else { 1.0 };
-            let busy = away.get(&(k as u8));
-            let calls = fall_calls(s, &regions, member, lent).saturating_sub(busy.map_or(0, |b| b.len()));
-            let mut schools: Vec<usize> = Vec::new();
-            for &r in &regions {
-                // A split region's schools alternate between its men.
-                let men: Vec<u8> = scouts
-                    .iter()
-                    .filter(|x| x.role == Role::Area && covers(x.region, areas as usize).contains(&r))
-                    .map(|x| x.region)
-                    .collect();
-                let rank = men.iter().filter(|&&m| m < s.region).count();
-                let n = men.len().max(1);
-                schools
-                    .extend(by_region[r as usize].iter().enumerate().filter(|(j, _)| j % n == rank).map(|(_, &c)| c));
-            }
-            schools.sort_by(|&a, &b| fl.pull[b].total_cmp(&fl.pull[a]).then(a.cmp(&b)));
-            // A scout who distrusts small schools gets to fewer of them.
-            if s.bias == Bias::SmallSchools {
-                schools.sort_by_key(|&c| w.programs[c].division != Division::FBS);
-            }
-            let visits = visit_list(&schools, &fl.count, calls);
-            // His free days: the fall's, less the days he was away; yours
-            // up to today, so a call you can still send him on later this
-            // week is never a day he was booked at home.
-            let upto = if Some(t) == mine { (w.today.0 - fall_start.0).clamp(1, FALL_DAYS) } else { FALL_DAYS };
-            let free: Vec<i32> = (0..upto).filter(|d| busy.is_none_or(|b| !b.contains(d))).collect();
-            let n = visits.len().max(1);
-            for (j, &c) in visits.iter().enumerate() {
-                let day = free.get(j * free.len() / n).copied().unwrap_or((j * upto as usize / n) as i32);
-                school_call(w, t, k as u8, s, &fl.seniors[c], on_list, (fl.bar, fl.bar24), fall_start.add(day));
-            }
-        }
-    }
-    cross_checks(w, Date::ymd(year, 12, 1), 150, 60, 80, false);
-}
-
-/// The fall's school calls run from September 1 for 90 days.
-const FALL_DAYS: i32 = 90;
-
 /// An area scout's school calls in a fall: about 35-45 (topic 3), fewer
 /// with the long flights of the West and the mountains; a club outside the
 /// services spends the fee on more travel (proposed, not confirmed).
-fn fall_calls(s: &Scout, regions: &[u8], member: bool, lent: f64) -> usize {
+pub(super) fn fall_calls(s: &Scout, regions: &[u8], member: bool, lent: f64) -> usize {
     let travel = if regions.iter().any(|&r| r >= 6) { 0.85 } else { 1.0 };
     let own_way = if member { 1.0 } else { 1.12 };
     (38.0 * (0.75 + 0.025 * s.work as f64) * travel * lent * own_way).round() as usize
@@ -1445,7 +1405,7 @@ fn fall_calls(s: &Scout, regions: &[u8], member: bool, lent: f64) -> usize {
 
 /// The calls in order: the schools by their draw, a big program (three or
 /// more listed seniors) twice, up to `calls`.
-fn visit_list(schools: &[usize], count: &[usize], calls: usize) -> Vec<usize> {
+pub(super) fn visit_list(schools: &[usize], count: &[usize], calls: usize) -> Vec<usize> {
     let mut visits: Vec<usize> = Vec::new();
     for &c in schools {
         if visits.len() >= calls {
@@ -1464,13 +1424,13 @@ fn visit_list(schools: &[usize], count: &[usize], calls: usize) -> Vec<usize> {
 /// senior must clear (the list's median overall, and its median man at 24,
 /// lane DL1) and each program's draw (its listed seniors, the best counting
 /// most).
-struct FallList {
-    seniors: Vec<Vec<usize>>,
-    on_list: HashSet<usize>,
-    bar: f64,
-    bar24: f64,
-    pull: Vec<f64>,
-    count: Vec<usize>,
+pub(super) struct FallList {
+    pub seniors: Vec<Vec<usize>>,
+    pub on_list: HashSet<usize>,
+    pub bar: f64,
+    pub bar24: f64,
+    pub pull: Vec<f64>,
+    pub count: Vec<usize>,
 }
 
 /// The share of a senior's room to his ceiling that closes each year on the
@@ -1490,7 +1450,29 @@ pub(crate) fn at_24(p: &crate::player::Player) -> f64 {
     now + room * (1.0 - (1.0 - AT24_RATE).powf(years))
 }
 
-fn fall_list(w: &World) -> FallList {
+/// How many men the draft takes at this world's size.
+pub(super) fn draft_slots(w: &World) -> usize {
+    (crate::career::PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize
+}
+
+/// The median man of a list today and at 24.
+fn list_medians<'a>(list: impl Iterator<Item = &'a crate::player::Player> + Clone) -> (f64, f64) {
+    let median = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied()
+    };
+    let bar = median(list.clone().map(|p| p.overall()).collect()).unwrap_or(60.0);
+    (bar, median(list.map(at_24).collect()).unwrap_or(bar))
+}
+
+/// The bars an unlisted senior must clear, from a spring list as its men
+/// stand today.
+pub(super) fn list_bars(w: &World, list: &[u32]) -> (f64, f64) {
+    let men: Vec<usize> = list.iter().filter_map(|&id| w.person_at(id)).collect();
+    list_medians(men.iter().map(|&i| &w.people[i].player))
+}
+
+pub(super) fn fall_list(w: &World) -> FallList {
     let window = crate::world::scouting::public::Window::of(w);
     let mut seniors: Vec<Vec<usize>> = vec![Vec::new(); w.programs.len()];
     let mut listed: Vec<(usize, f64)> = Vec::new();
@@ -1504,21 +1486,16 @@ fn fall_list(w: &World) -> FallList {
             listed.push((i, r.score));
         }
     }
-    let slots = (crate::career::PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize;
+    let slots = draft_slots(w);
     // The world's first fall has no reads from last year: the services
     // list by what a senior is now.
     if listed.is_empty() {
         listed = seniors.iter().flatten().map(|&i| (i, w.people[i].player.overall())).collect();
     }
-    listed.sort_by(|a, b| b.1.total_cmp(&a.1));
+    listed.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     listed.truncate(slots * 5);
     let on_list: HashSet<usize> = listed.iter().map(|x| x.0).collect();
-    let mut overalls: Vec<f64> = listed.iter().map(|x| w.people[x.0].player.overall()).collect();
-    overalls.sort_by(|a, b| a.total_cmp(b));
-    let bar = overalls.get(overalls.len() / 2).copied().unwrap_or(60.0);
-    let mut men: Vec<f64> = listed.iter().map(|x| at_24(&w.people[x.0].player)).collect();
-    men.sort_by(|a, b| a.total_cmp(b));
-    let bar24 = men.get(men.len() / 2).copied().unwrap_or(bar);
+    let (bar, bar24) = list_medians(listed.iter().map(|x| &w.people[x.0].player));
     let top = listed.first().map_or(0.0, |x| x.1);
     let mut pull = vec![0.0f64; w.programs.len()];
     let mut count = vec![0usize; w.programs.len()];
@@ -1532,7 +1509,7 @@ fn fall_list(w: &World) -> FallList {
 }
 
 /// A region's programs with seniors, by their draw.
-fn region_schools(w: &World, fl: &FallList, r: u8) -> Vec<usize> {
+pub(super) fn region_schools(w: &World, fl: &FallList, r: u8) -> Vec<usize> {
     let mut v: Vec<usize> =
         (0..w.programs.len()).filter(|&c| !fl.seniors[c].is_empty() && region_of(w.programs[c].state) == r).collect();
     v.sort_by(|&a, &b| fl.pull[b].total_cmp(&fl.pull[a]).then(a.cmp(&b)));
@@ -1540,7 +1517,7 @@ fn region_schools(w: &World, fl: &FallList, r: u8) -> Vec<usize> {
 }
 
 /// A service's spring list: its top 5 × draft slots by its grade.
-fn service_list(
+pub(super) fn service_list(
     w: &World,
     seniors: &[Vec<usize>],
     slots: usize,
@@ -1555,81 +1532,83 @@ fn service_list(
     v.into_iter().take(slots * 5).map(|x| x.0).collect()
 }
 
-/// One school call: the listed seniors, and the unlisted ones his eye and
-/// his sources (trainers, coaches) put on the radar: his read of the man
+/// Whether an unlisted senior is one of this scout's own names: his eye and
+/// his sources (trainers, coaches) put him on the radar, his read of the man
 /// today against the list's median, or his read of the man at 24 against
 /// the list's median man at 24 (lane DL1), each with his eye's miss.
-#[allow(clippy::too_many_arguments)]
-fn school_call(
-    w: &mut World,
-    t: usize,
-    k: u8,
+pub(super) fn own_name(w: &World, s: &Scout, i: usize, (bar, bar24): (f64, f64)) -> bool {
+    let p = &w.people[i].player;
+    let id = p.id as u64;
+    let miss = 5.0 * sharp(s.judge as f64);
+    let eye = p.overall() + miss * key_normal(s.key ^ 0xD15C, id);
+    let ahead = at_24(p) + miss * key_normal(s.key ^ 0xD15E, id);
+    (eye >= bar || ahead >= bar24) && key_uniform(s.key ^ 0xD15D, id) < 0.4 + 0.03 * (s.network as f64 - 10.0)
+}
+
+/// Who a scout writes up on a school call: the program's listed seniors (by
+/// player id in `list`), and his own names.
+pub(super) fn called_on(
+    w: &World,
+    window: &crate::world::scouting::public::Window,
     s: &Scout,
-    seniors: &[usize],
-    on_list: &HashSet<usize>,
-    (bar, bar24): (f64, f64),
-    date: Date,
-) {
-    for &i in seniors {
-        let id = w.people[i].player.id as u64;
-        let seen = on_list.contains(&i) || {
-            let p = &w.people[i].player;
-            let miss = 5.0 * sharp(s.judge as f64);
-            let eye = p.overall() + miss * key_normal(s.key ^ 0xD15C, id);
-            let ahead = at_24(p) + miss * key_normal(s.key ^ 0xD15E, id);
-            (eye >= bar || ahead >= bar24) && key_uniform(s.key ^ 0xD15D, id) < 0.4 + 0.03 * (s.network as f64 - 10.0)
-        };
-        if seen {
-            file(w, t, i, k, LookKind::School, date);
-        }
-    }
+    program: usize,
+    list: &[u32],
+    bars: (f64, f64),
+) -> Vec<usize> {
+    let mut men: Vec<usize> = w.programs[program]
+        .roster
+        .iter()
+        .copied()
+        .filter(|&i| w.people[i].stage == Stage::College && window.listed(w, i))
+        .filter(|&i| list.binary_search(&w.people[i].player.id).is_ok() || own_name(w, s, i, bars))
+        .collect();
+    men.sort_unstable();
+    men
 }
 
 /// Your scout sent to a region (topic 3, minor bug 265). In the fall his
 /// week's school calls go to its programs, the best first and on from
-/// where he left off, at his work rate (as `fall`: two to four a week,
-/// one a day from the Wednesday); the days are holes in his own region
-/// when `fall` makes its calls. From December to April he studies the
-/// film of the region's prospects (seniors and declared men), five a week.
+/// where he left off, at his work rate (two to four a week, one a day from
+/// the Wednesday); each is a day he isn't on his own route
+/// (`scout_year`). The rest of the year he studies the film of the
+/// region's prospects (seniors and declared men), five a week.
 pub(crate) fn region_week(w: &mut World, t: usize, k: u8, region: u8, d: Date, since: Date) {
     let Some(s) = w.clubs.get(t).and_then(|c| c.scouts.get(k as usize)).cloned() else { return };
     if region >= REGIONS {
         return;
     }
-    // Weeks from his start in this scouting year (it starts September 1).
-    let (y, m, _) = d.parts();
-    let fall_start = Date::ymd(if m >= 9 { y } else { y - 1 }, 9, 1);
-    let start = since.max(fall_start);
+    // Weeks from his start in this part of the scouting year.
+    let (from, to) = super::scout_year::calls(coming_draft(w) - 1);
+    let start = if d >= from { since.max(from) } else { since };
     let week = ((d.0 - start.0).max(0) / 7) as usize;
-    // School calls until the regular season ends (the fall's calls are
-    // made the day after); film after.
-    if m >= 9 && d < fall_start.add(FALL_DAYS) && d <= w.dates.fbs_regular_end {
+    let window = crate::world::scouting::public::Window::of(w);
+    if d >= from && d <= to {
         let fl = fall_list(w);
-        use crate::world::scouting::own::{self as own_side, Service};
-        let svc = own_side::service_of(w, t);
-        let member = matches!(svc, Service::National | Service::Blesto);
-        let list = if member {
-            let slots = (crate::career::PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize;
-            service_list(w, &fl.seniors, slots, svc)
-        } else {
-            fl.on_list.clone()
-        };
+        let member = matches!(
+            crate::world::scouting::own::service_of(w, t),
+            crate::world::scouting::own::Service::National | crate::world::scouting::own::Service::Blesto
+        );
         let schools = region_schools(w, &fl, region);
         let visits = visit_list(&schools, &fl.count, usize::MAX);
         if visits.is_empty() {
             return;
         }
-        let per = (fall_calls(&s, &[region], member, 1.0) as f64 * 7.0 / FALL_DAYS as f64).round().max(1.0) as usize;
+        let weeks = (to.0 - from.0 + 1) as f64 / 7.0;
+        let per = (fall_calls(&s, &[region], member, 1.0) as f64 / weeks).round().max(1.0) as usize;
+        let mut looks = Vec::new();
         for j in 0..per {
-            let c = visits[(week * per + j) % visits.len()];
             let date = d.add(j as i32);
-            if date >= fall_start.add(FALL_DAYS) || date > w.dates.fbs_regular_end {
+            if date > to {
                 break;
             }
-            school_call(w, t, k, &s, &fl.seniors[c], &list, (fl.bar, fl.bar24), date);
+            let c = visits[(week * per + j) % visits.len()];
+            let list = super::scout_year::list_of(w, t);
+            for i in called_on(w, &window, &s, c, list, super::scout_year::bars(w)) {
+                looks.push((t, w.people[i].player.id, Look { who: k, kind: LookKind::School, date }));
+            }
         }
+        file_all(w, looks);
     } else {
-        let window = crate::world::scouting::public::Window::of(w);
         let mut v: Vec<(f64, usize)> = w
             .people
             .iter()
@@ -1654,39 +1633,11 @@ pub(crate) fn region_week(w: &mut World, t: usize, k: u8, region: u8, d: Date, s
     }
 }
 
-/// The second looks at the top of each club's own list: national scouts
-/// on the top `nat` (a second on the top `nat2`), the director on the top
-/// `dir`; in spring the GM on the top 40 too.
-fn cross_checks(w: &mut World, date: Date, nat: usize, nat2: usize, dir: usize, gm: bool) {
-    let people: Vec<usize> = filed(w);
-    let r = reads(w, &people);
-    for t in clubs(w) {
-        let mut list: Vec<(usize, f64)> = r[t].iter().map(|(&i, x)| (i, x.grade)).collect();
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        let nats = nationals(&w.clubs[t].scouts);
-        let d = director(&w.clubs[t].scouts);
-        for (rank, &(i, _)) in list.iter().enumerate() {
-            if !nats.is_empty() && rank < nat {
-                file(w, t, i, nats[rank % nats.len()], LookKind::CrossCheck, date);
-                if rank < nat2 && nats.len() >= 2 {
-                    file(w, t, i, nats[(rank + 1) % nats.len()], LookKind::CrossCheck, date.add(20));
-                }
-            }
-            if rank < dir {
-                file(w, t, i, d, LookKind::Director, date.add(10));
-            }
-            if gm && rank < 40 {
-                file(w, t, i, GM, LookKind::Gm, date.add(5));
-            }
-        }
-    }
-}
-
 /// The coming draft's men any club has a file on (place in the world),
 /// sorted: the declared, and seniors who can still go (`Window::listed`). A
 /// file on an underclassman (a GM's look at the man his club hunts, a high
 /// school coach's word) doesn't put him on this draft's lists (minor bug 265).
-fn filed(w: &World) -> Vec<usize> {
+pub(super) fn filed(w: &World) -> Vec<usize> {
     let ids: HashSet<u32> = w.clubs.iter().flat_map(|c| c.files.keys().copied()).collect();
     let window = crate::world::scouting::public::Window::of(w);
     (0..w.people.len()).filter(|&i| ids.contains(&w.people[i].player.id) && window.listed(w, i)).collect()
@@ -1712,35 +1663,6 @@ pub(crate) fn all_star(w: &mut World, game: &str, players: &[usize]) {
         }
         for (i, who) in looks {
             file(w, t, i, who, LookKind::AllStar, date);
-        }
-    }
-}
-
-/// The underclassmen who declared (after the January deadline): no club
-/// had them on its spring list, so the area scout of each one's school
-/// writes him up from film, and the top names get a cross-check.
-pub(crate) fn underclassmen(w: &mut World) {
-    if w.clubs.is_empty() {
-        return;
-    }
-    let draft_year = w.year;
-    let date = w.today.add(7);
-    let under: Vec<usize> = (0..w.people.len())
-        .filter(|&i| {
-            let p = &w.people[i];
-            p.stage == Stage::Declared && !crate::world::scouting::public::senior(p, draft_year) && p.college.is_some()
-        })
-        .collect();
-    for t in clubs(w) {
-        let nats = nationals(&w.clubs[t].scouts);
-        for (k, &i) in under.iter().enumerate() {
-            let region = region_of(w.programs[w.people[i].college.unwrap()].state);
-            if let Some(a) = area_scout(&w.clubs[t].scouts, region) {
-                file(w, t, i, a, LookKind::Film, date);
-            }
-            if w.people[i].cal.draft_read.is_some_and(|r| r.round <= 3) && !nats.is_empty() {
-                file(w, t, i, nats[k % nats.len()], LookKind::CrossCheck, date.add(14));
-            }
         }
     }
 }
@@ -1875,48 +1797,6 @@ pub(crate) fn pro_day(w: &mut World, program: usize, date: Date) {
     }
 }
 
-/// The spring (the top-30 deadline): the coaches' film study of the top of
-/// the board, the GM's own looks at the very top, the final cross-checks,
-/// and each club's 30 visits for the players it might take with its first
-/// picks (real: 30 out-of-town visits).
-pub(crate) fn spring(w: &mut World) {
-    if w.clubs.is_empty() {
-        return;
-    }
-    let date = w.today;
-    cross_checks(w, date.add(-30), 100, 40, 60, true);
-    let people = filed(w);
-    let r = reads(w, &people);
-    let order = super::super::nfl_year::draft_order(w);
-    for t in clubs(w) {
-        let mut list: Vec<(usize, f64)> = r[t].iter().map(|(&i, x)| (i, x.grade)).collect();
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-        for &(i, _) in list.iter().take(100) {
-            let pos = w.people[i].player.position;
-            let who = if Group::of(pos) as usize <= Group::OL as usize { OC } else { DC };
-            file(w, t, i, who, LookKind::Coach, date.add(-20));
-        }
-        for &(i, _) in list.iter().take(30) {
-            file(w, t, i, HC, LookKind::Coach, date.add(-15));
-        }
-        // Visits for players near its first pick: from about ten places
-        // above it to two rounds below.
-        let first = order.as_ref().and_then(|o| o.iter().position(|&x| x == t)).unwrap_or(16);
-        let from = first.saturating_sub(10);
-        // At your club the names on your list go first and your staff fills
-        // the places left.
-        let visits = super::super::scouting::predraft::visits(w, t, list.iter().skip(from).map(|x| x.0));
-        for i in visits {
-            // A top prospect's camp turns some visits down (the club's
-            // file gets no visit).
-            if super::super::scouting::predraft::declines(w, i, t) {
-                continue;
-            }
-            file(w, t, i, GM, LookKind::Visit, date.add(-10));
-        }
-    }
-}
-
 // --- The board (topic 9) --------------------------------------------------------------------
 
 /// A club's board: its grade of each prospect on the aligned scale, and
@@ -2000,9 +1880,9 @@ fn board_from(
     }
     let trust_public = 1.5 - w.clubs[t].office.gm.overconfidence;
     // SK17: the GM's own hard minimums take a player off the board (yours
-    // at your club: the ones you set to drop).
+    // at a club you run: the ones you set to drop).
     let gm = &w.clubs[t].office.gm;
-    let seat = matches!(crate::world::scouting::readers::seat_staff(w), Some(crate::world::scouting::readers::Staff::Club(c)) if c == t);
+    let seat = crate::world::scouting::readers::seat_front_office(w) == Some(t);
     let mins: Vec<crate::world::scouting::own::Minimum> = if seat {
         w.scouting.own.minimums.iter().filter(|m| m.drop).copied().collect()
     } else {
@@ -2180,15 +2060,7 @@ const MAJOR_COST: f64 = 3.0;
 /// most.
 fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     let p = &w.people[i];
-    // Your doctors' recheck counts at your club.
-    let recheck = crate::world::scouting::readers::seat_staff(w)
-        == Some(crate::world::scouting::readers::Staff::Club(t))
-        && w.scouting
-            .dept
-            .looks
-            .get(&p.player.id)
-            .is_some_and(|v| v.iter().any(|l| l.kind == crate::world::scouting::Kind::Medical));
-    let examined = p.cal.combine_invite || visited || recheck;
+    let examined = examined(w, t, i, visited);
     let rating = w.clubs.get(t).map_or(10, |c| c.support.medical.rating);
     let rating = if rating == 0 { 10.0 } else { rating as f64 };
     let sd = if examined { 0.35 } else { 0.8 } * crate::world::scouting::file::sharp(rating);
@@ -2203,6 +2075,35 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     } else {
         (0.0, false)
     }
+}
+
+/// Whether club `t`'s own doctors have examined him: at the combine, on a
+/// top-30 visit, or at your club on your recheck.
+fn examined(w: &World, t: usize, i: usize, visited: bool) -> bool {
+    let p = &w.people[i];
+    let recheck = || {
+        crate::world::scouting::readers::seat_staff(w) == Some(crate::world::scouting::readers::Staff::Club(t))
+            && w.scouting
+                .dept
+                .looks
+                .get(&p.player.id)
+                .is_some_and(|v| v.iter().any(|l| l.kind == crate::world::scouting::Kind::Medical))
+    };
+    p.cal.combine_invite || visited || recheck()
+}
+
+/// What club `t`'s doctors would say of a man they examined, for the news
+/// (`scouting::med_news`): Some(true) when they failed him, Some(false) a
+/// major concern, None when they have neither or never examined him, or the
+/// club has no file on him.
+pub(crate) fn doctors_word(w: &World, t: usize, i: usize) -> Option<bool> {
+    let looks = w.clubs.get(t)?.files.get(&w.people[i].player.id)?;
+    let visited = looks.iter().any(|l| l.kind == LookKind::Visit);
+    if !examined(w, t, i, visited) {
+        return None;
+    }
+    let (cost, failed) = medical_cost(w, t, i, visited);
+    (cost >= MAJOR_COST).then_some(failed)
 }
 
 /// Draft-day news on the player's side: a slide far below where the public
@@ -2387,13 +2288,20 @@ pub(crate) fn rush(
     signed
 }
 
-/// After the rush: the files are done with (they named scouts by place)
-/// and the scouts' contracts end, so the departments turn over.
+/// After the rush: the class's files are done with, and the scouts'
+/// contracts end, so the departments turn over. A college player who went
+/// back to school keeps his file for his next draft.
 pub(crate) fn after_rush(w: &mut World) {
-    for c in w.clubs.iter_mut() {
-        c.files.clear();
+    let mut clubs = std::mem::take(&mut w.clubs);
+    for c in clubs.iter_mut() {
+        c.files.retain(|&id, _| w.person_at(id).is_some_and(|i| w.people[i].stage == Stage::College));
         c.files.shrink_to_fit();
     }
+    w.clubs = clubs;
+    w.scouting.nfl_year = Default::default();
+    let mut board = std::mem::take(&mut w.scouting.board);
+    board.turn(w.year + 1, |id| w.person_at(id).is_some_and(|i| w.people[i].stage == Stage::College));
+    w.scouting.board = board;
     // The draft is over: the departments get ready for next year's.
     let next = w.year + 1;
     staff(w, true, next);

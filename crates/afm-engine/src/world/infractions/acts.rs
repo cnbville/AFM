@@ -36,7 +36,7 @@ use std::collections::HashMap;
 
 use super::{Act, Aide, Gain, Org, Party, act};
 use crate::calendar::infractions::{self as book, Day, HOUSE_FROM, Pending, RuleId, day};
-use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::calendar::{Date, Event, Kind, Level, Loudness, has_calendar};
 use crate::world::coach::Group;
 use crate::world::data::Division;
 use crate::world::folk::Team;
@@ -497,7 +497,10 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
             a.head = hc;
             a.what.push(
                 match rule {
-                    RuleId::ImpermissibleContact => "a call, a text or a contact outside the recruiting calendar",
+                    RuleId::ImpermissibleContact if has_calendar(prog.division) => {
+                        "a call, a text or a contact outside the recruiting calendar"
+                    }
+                    RuleId::ImpermissibleContact => "a contact with a recruit the rules didn't allow",
                     RuleId::ExtraBenefit => "a small benefit a player shouldn't have had",
                     RuleId::IneligiblePlayer => "a player who played before he was certified",
                     RuleId::CountableHours => "practice past the week's hours",
@@ -525,7 +528,7 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
                 continue;
             }
             let l = coach_lean(w, c) * push;
-            if u1 < CONTACT_WILLFUL * l {
+            if has_calendar(prog.division) && u1 < CONTACT_WILLFUL * l {
                 let mut a = new_act(w, RuleId::ImpermissibleContact, org, Party::Coach(c), past_year(w, s ^ 0x22, ck));
                 a.head = hc;
                 a.what.push("contact with a recruit he knew the calendar didn't allow".into());
@@ -547,7 +550,7 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
         if let Some(c) = hc.filter(|_| !hc_you && mine != Some(j)) {
             let ck = key << 32 ^ c as u64;
             let l = coach_lean(w, c) * hot(w, hc);
-            if key_uniform(s ^ 0x30, ck) < HC_CONTACT * l {
+            if has_calendar(prog.division) && key_uniform(s ^ 0x30, ck) < HC_CONTACT * l {
                 let mut a = new_act(w, RuleId::ImpermissibleContact, org, Party::Coach(c), past_year(w, s ^ 0x31, ck));
                 a.head = hc;
                 a.what.push("the head coach's own contact with recruits in a dead period".into());
@@ -623,11 +626,9 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
 fn schemes(w: &mut World) {
     let today = w.today;
     let s = seed(w, 0x5C);
-    for k in 0..w.infractions.acts.len() {
+    let going: Vec<usize> = w.infractions.acts.numbered().filter(|x| x.1.goes_on).map(|x| x.0 as usize).collect();
+    for k in going {
         let a = &w.infractions.acts[k];
-        if !a.goes_on {
-            continue;
-        }
         let still = match a.at {
             Org::Program(j) => a.head.is_some() && a.head == w.programs[j].head_coach,
             Org::Club(t) => a.head.is_some() && a.head == w.nfl[t].head_coach,
@@ -973,7 +974,7 @@ fn go_between(nil: bool) -> f64 {
 /// (`case::review`).
 pub(crate) fn off_the_books(w: &mut World) {
     let base = w.options.seed as u64 ^ 0x1F2_0000 ^ 0x5A;
-    for a in &mut w.infractions.acts {
+    for a in w.infractions.acts.iter_mut() {
         let (RuleId::Tampering, Party::Coach(_), Some(Party::Player(id)), Gain::Moved) =
             (a.rule, a.by, a.other, a.gained)
         else {

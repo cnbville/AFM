@@ -114,9 +114,10 @@ fn a_new_job_leaves_the_old_jobs_people_behind() {
         assert!(s.done && s.picks.is_empty(), "the old job's meeting closes");
         assert_eq!(s.handed.as_deref(), Some("nobody: you left the job"));
     }
-    for id in [call, home, interview] {
+    for id in [call, home] {
         assert!(open(&w, id), "your own meetings stay yours");
     }
+    assert!(!open(&w, interview), "you took a job: the other panel's interview is off");
     assert!(f.goals.is_empty() && f.asks.is_empty() && f.cases.is_empty(), "the old boss's goals, asks and cases");
     assert_eq!((f.staff.recruit_bonus, f.staff.pool_bonus), (0.0, 0.0));
     assert!(f.mine_tones.is_empty());
@@ -153,6 +154,7 @@ fn a_new_job_leaves_the_old_jobs_people_behind() {
     assert_eq!(w.folk.goals.len(), 1);
     assert!(open(&w, here));
 
+    let interview = meeting(&mut w, Kind::JobInterview, d1.add(12), Some(Team::College(other_program)));
     // Fired: out of work, nothing of the team is yours, and your names stay.
     let d2 = d1.add(10);
     w.today = d2;

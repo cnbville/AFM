@@ -71,6 +71,9 @@ pub(super) fn act_words(w: &World, a: &Act) -> Option<String> {
         (R::NflTampering, Some(x), Some(man)) if x == league::UNDER_CONTRACT => {
             format!("{who} talked to {man} while he was under contract with another club")
         }
+        (R::NflTampering, Some(x), Some(man)) if x == league::UNDERCLASSMAN => {
+            format!("{who} called {man}'s family before the league let clubs speak to him")
+        }
         (R::NflTampering, _, Some(man)) if matches!(a.other, Some(Party::Coach(_))) => {
             format!("{who} talked to {man} before his old club's season allowed it")
         }
