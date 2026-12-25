@@ -644,6 +644,14 @@ pub(crate) fn offers_ended(w: &mut World, id: u32, from: &[usize], d: Date) {
     }
 }
 
+/// Program `j` drops football (`recruiting::release_class`): the days on its
+/// offers end with it, and nobody answers one any more.
+pub(crate) fn school_ends(w: &mut World, j: usize, d: Date) {
+    for x in w.deadlines.dates.iter_mut().filter(|x| x.prog == j && x.open()) {
+        x.state = State::Off(d);
+    }
+}
+
 /// What the season's log counts of a program's dates (`CalendarLog::
 /// offer_dates`), by division.
 #[derive(Clone, Copy)]

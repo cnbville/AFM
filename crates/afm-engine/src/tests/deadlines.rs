@@ -327,6 +327,23 @@ fn a_small_colleges_date_can_run_past_december() {
 }
 
 #[test]
+fn a_school_that_drops_football_takes_its_dates_with_it() {
+    let (mut w, mine) = seat();
+    let (a, b) = rivals(&w, mine);
+    let i = open(&w)[0];
+    let by = w.today.add(8);
+    w.people[i].cal.offers = vec![a, b];
+    for j in [a, b] {
+        let x = date(&w, i, j, by, Ends::Place);
+        w.deadlines.put(x);
+    }
+    let (id, d) = (w.people[i].player.id, w.today);
+    rec::release_class(&mut w, a);
+    assert_eq!(deadlines::last_on(&w, id, a).unwrap().state, State::Off(d));
+    assert_eq!(deadlines::last_on(&w, id, b).unwrap().state, State::Open, "the other school's day runs on");
+}
+
+#[test]
 fn a_date_goes_with_the_coach_who_gave_it_and_with_his_word_elsewhere() {
     let (mut w, mine) = seat();
     let (a, b) = rivals(&w, mine);

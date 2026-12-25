@@ -859,7 +859,12 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
 /// The Sunday after rivalry week's book: programs dropping football, the
 /// regular season's records, the title games or the champions.
 fn fbs_regular_end(w: &mut World) {
-    super::program::announce_drops(w);
+    // Which colleges stop after this season: the real ones to 2025 in
+    // the history file, the world's own boards after.
+    if w.year > super::data::HISTORY_LAST {
+        super::lower::stops::decide(w, w.year);
+    }
+    super::lower::stops::farewell(w);
     college::record_regular_season(w);
     college::regular_season_end(w, Division::FBS);
 }

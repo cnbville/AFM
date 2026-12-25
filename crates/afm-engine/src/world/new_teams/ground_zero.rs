@@ -64,7 +64,7 @@ pub fn college_candidates(w: &World) -> Vec<usize> {
     let mut v: Vec<usize> = (0..w.programs.len())
         .filter(|&p| {
             let x = &w.programs[p];
-            !x.plays(y) && !x.plays(y + 1) && w.new_teams.program(p).is_none()
+            !x.plays(y) && !x.plays(y + 1) && w.new_teams.program(p).is_none() && !w.lower.closed(p)
         })
         .collect();
     v.sort_by(|&a, &b| w.programs[b].enrollment.cmp(&w.programs[a].enrollment).then(a.cmp(&b)));
