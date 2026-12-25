@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1297", date: "25 Dec", title: "Take a coach's call back in Ground",
+    notes: [
+      "When a high school coach calls you back, you can now pick up. Take the call and have the talk he was calling for.",
+      "The day stops when he calls, and the card has a Take the call button.",
+      "Ground's week lists every coach calling you back, with the day and the hour.",
+      "A head coach's call opens as a full talk: ask about his kids, tell him where they stand, or invite him to your clinic.",
+      "You see what missing him means: a coach who trusts you tries once more, others don't.",
+    ],
+  },
+  {
     v: "0.2.1296", date: "25 Dec", title: "Portraits of your team and 65 more",
     notes: [
       "The Handbook now explains how rules, cases and penalties work at every level. The ? on the compliance and case screens opens it beside you.",
