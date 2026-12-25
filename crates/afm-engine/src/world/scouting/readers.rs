@@ -51,6 +51,16 @@ pub fn seat_staff(w: &World) -> Option<Staff> {
     }
 }
 
+/// The NFL club whose department, board and draft are yours to run: none
+/// for an assistant, whose club scouts and drafts like any other
+/// (`folk::Team::run`).
+pub fn seat_front_office(w: &World) -> Option<usize> {
+    match seat_staff(w)? {
+        Staff::Club(t) => w.your_role().is_none().then_some(t),
+        _ => None,
+    }
+}
+
 /// Your own coach's index, if you have a career.
 pub fn you(w: &World) -> Option<usize> {
     w.career.as_ref().map(|c| c.coach)
@@ -477,12 +487,15 @@ fn club_reader(w: &World, t: usize, who: u32, group: usize) -> Option<Reader> {
             let s = w.scouting.pro.scouts.get(k)?;
             Some(scout_reader(s, group, "Pro scout"))
         }
-        k if (k as usize) < club.scouts.len() => {
-            let s = &club.scouts[k as usize];
-            let job = match s.role {
-                Role::Director => "Director of college scouting",
-                Role::National => "National scout",
-                Role::Area => "Area scout",
+        k if k < GM as u32 => {
+            let s = club.scout(k as u8)?;
+            let job = match (s.role, k >= scouts::FORMER as u32) {
+                (Role::Director, false) => "Director of college scouting",
+                (Role::National, false) => "National scout",
+                (Role::Area, false) => "Area scout",
+                (Role::Director, true) => "Former director of college scouting",
+                (Role::National, true) => "Former national scout",
+                (Role::Area, true) => "Former area scout",
             };
             Some(scout_reader(s, group, job))
         }

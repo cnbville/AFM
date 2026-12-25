@@ -377,6 +377,8 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     crate::world::folk::bar_goals::after_load(&mut w);
     // A file from before pay went out week by week.
     crate::world::pro::pay::after_load(&mut w);
+    // A file from before the playoffs paid the players.
+    crate::world::pro::playoff_pay::after_load(&mut w);
     // A file from before families had wishes of their own.
     crate::world::family_say::after_load(&mut w);
     // A file from before the store of who led each game, saved in season.

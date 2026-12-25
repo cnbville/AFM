@@ -22,6 +22,7 @@ use super::readers::{COACH, PERSONNEL, PRO_SCOUT};
 use super::{Kind, SeatLook};
 use crate::calendar::{Date, Weekday};
 use crate::rng::Rng;
+use crate::world::folk::Team;
 use crate::world::pro::scouts::{Board, Role, Scout};
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
@@ -379,6 +380,7 @@ fn street_list(w: &World, d: Date) -> Vec<(u32, u32)> {
 /// free agent (a day of a coach's time).
 pub fn tryout(w: &mut World, id: u32) -> Result<(), String> {
     let t = w.seat.and_then(|s| s.nfl_team).ok_or("Only an NFL club holds tryouts.")?;
+    Team::to_run(w, "Who comes in for a tryout")?;
     let i = super::place(w, id).ok_or("No such player.")?;
     let p = &w.people[i];
     if p.stage != crate::world::Stage::Pro {
