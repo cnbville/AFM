@@ -104,7 +104,7 @@ fn row(w: &World, s: &Sitting) -> Value {
         "into": s.case.map(|k| case_page::into_words(w, k, &w.infractions.cases[k as usize])),
         "case": s.case.filter(|&k| case_page::yours_to_open(w, k)),
         "from": short_text_from(s.from, today),
-        "back": s.back.filter(|_| s.stands != Stands::Waits).map(|b| short_text_year(b)),
+        "back": s.back.filter(|_| s.stands != Stands::Waits).map(short_text_year),
         "waits": s.waits.map(|y| format!("It waits for the next time you are a college head coach, through the {y} season.")),
         "games": games,
         "left": left,
