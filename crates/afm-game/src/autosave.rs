@@ -40,7 +40,8 @@
 //!   the copy for good, and so does anything another thread was still
 //!   making. So the copy takes no lock and makes nothing that is shared
 //!   with the game's other threads: its threads are a crew (`crew.rs` in
-//!   the engine, which says how the copy once hung), the file's card and
+//!   the engine, which says how the copy once hung and once crashed: the
+//!   thread that forked only waits for the crew, never on Rust's parking), the file's card and
 //!   the values made once are made before the fork (`start`), and a bug's
 //!   message is silenced without touching the hook (`quiet_in_copy`).
 //!   Whatever `write_world` comes to read must keep to this.
