@@ -20,7 +20,7 @@ use crate::calendar::{Date, Level, YearDates};
 use crate::text::upper_first;
 use crate::training::rules::{Block, Frame, Tier};
 use crate::training::seat::GROUP_ONES;
-use crate::training::week::division_frame;
+use crate::training::week::program_frame;
 use crate::world::folk::{self as folk, claims::words::date_words, seen};
 use crate::world::{Stage, World};
 
@@ -85,7 +85,7 @@ fn seat_side(w: &World) -> Option<Side> {
 /// A side's training frame for the football year of `y`.
 fn frame(w: &World, side: Side, y: &YearDates) -> Option<Frame> {
     match side {
-        Side::College(c) => Some(division_frame(y, w.programs.get(c)?.division)),
+        Side::College(c) => (c < w.programs.len()).then(|| program_frame(w, y, c)),
         // A club with a new head coach starts its offseason program two
         // weeks early (CBA Article 21): a coach hired for this season has
         // the season before as his `since` (`coach::Job::since`).

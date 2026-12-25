@@ -370,10 +370,12 @@ pub struct Books {
     pub committed_after: f64,
     pub change: f64,
     pub room_after: f64,
-    /// Next league year: its cap as the league projects it, what counts
-    /// today, the change (next year's pay of the men it takes, less the
+    /// Next league year: its cap as the league projects it, with what this
+    /// season leaves once its books have closed (`pro::carried_into`, inside
+    /// `next_limit`), what counts today, the change (next year's pay of the men it takes, less the
     /// men it sends, with any bonus that lands there) and the room after.
     pub next_limit: f64,
+    pub next_carryover: f64,
     pub next_committed: f64,
     pub next_kept_bonus: f64,
     pub next_change: f64,
@@ -422,7 +424,7 @@ pub fn books(
             capped: money::capped(year),
             lifted: super::cap_lifted(w, t),
             limit,
-            carryover: w.clubs[t].carryover,
+            carryover: pro::carried_into(w, t, year),
             committed,
             room,
             kept_paid,
@@ -432,6 +434,7 @@ pub fn books(
             change: committed_after - committed,
             room_after: limit - committed_after,
             next_limit: next_committed + next_room,
+            next_carryover: pro::carried_into(w, t, year + 1),
             next_committed,
             next_kept_bonus,
             next_change: next_after - next_committed,

@@ -405,7 +405,10 @@ pub fn phase(w: &World, d: Date) -> Phase {
                 Phase::Season
             } else if christmas {
                 Phase::Away
-            } else if d >= y.spring_practice.0 && d <= y.spring_practice.1 {
+            } else if d >= y.spring_practice.0
+                && d <= y.spring_practice.1
+                && !w.seat_college().is_some_and(|c| crate::world::apr::loses_spring(w, c, y.season))
+            {
                 Phase::Spring
             } else if d >= y.summer_workouts.0 && d <= y.summer_workouts.1 {
                 Phase::Summer

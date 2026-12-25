@@ -261,6 +261,8 @@ pub fn shape_words(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8
         "the condition you put on it sounds like a setup".into()
     } else if long && hot && w.career.as_ref().is_some_and(|c| crate::world::staff::interim::is_interim(w, c.coach)) {
         "you're the interim, and he isn't sure you'll be here to keep it".into()
+    } else if long && hot && w.career.as_ref().is_some_and(|c| crate::world::staff::hot_seat::deal_ending(w, c.coach)) {
+        "your deal ends with this season, and he isn't sure you'll be here to keep it".into()
     } else if long && hot {
         "your seat is hot, and he isn't sure you'll be here to keep it".into()
     } else if vague && known < 90 && w.people[i].stage != Stage::HighSchool {

@@ -21,7 +21,7 @@ use afm_engine::body::{Body, Drills, body_now, forty_weight};
 use afm_engine::game::playbook::ORole;
 use afm_engine::game::scrimmage::DSlot;
 use afm_engine::game::sim::{FoulKind, Move};
-use afm_engine::game::stats::{PlayRecord, PlayType};
+use afm_engine::game::stats::{BlockRep, PlayRecord, PlayType};
 use afm_engine::game::{Conditions, GamePlayer, GameResult, GameTeam, Venue, quick_game_in};
 use afm_engine::links::Link;
 use afm_engine::player::{Level, Player, ProspectOptions, generate_prospect};
@@ -1547,22 +1547,8 @@ pub fn stats() -> Vec<Stat> {
             Z
         }),
         play!("rb_epa", "EPA a carry", Num, |r, c| if run(r) && c.fo(r.carrier) { rc(r.epa, 1.0) } else { Z }),
-        play!("rb_pp_lost", "pass blocks lost (backs)", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| b.2 && c.f(b.0)) {
-                o[0] += bf(!b.3);
-                o[1] += 1.0;
-            }
-            o
-        }),
-        play!("blk_press", "his man pressures the QB, a pass block", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| b.2 && c.f(b.0)) {
-                o[0] += bf(pressured_by(r, b.1));
-                o[1] += 1.0;
-            }
-            o
-        }),
+        play!("rb_pp_lost", "pass blocks lost (backs)", Pct, |r, c| blocked(r, c, true, |x| !x.held)),
+        play!("blk_press", "his man pressures the QB, a pass block", Pct, |r, c| blocked(r, c, true, |x| x.pressure)),
         play!("fb_ypc", "yards a carry with him leading", Num, |r, c| if run(r)
             && c.my_off(r)
             && !c.fo(r.carrier)
@@ -1688,31 +1674,10 @@ pub fn stats() -> Vec<Stat> {
         } else {
             Z
         }),
-        play!("blk_run_won", "run blocks won", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| !b.2 && c.f(b.0)) {
-                o[0] += bf(b.3);
-                o[1] += 1.0;
-            }
-            o
-        }),
-        play!("blk_pass_lost", "pass blocks lost", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| b.2 && c.f(b.0)) {
-                o[0] += bf(!b.3);
-                o[1] += 1.0;
-            }
-            o
-        }),
+        play!("blk_run_won", "run blocks won", Pct, |r, c| blocked(r, c, false, |x| x.win)),
+        play!("blk_pass_lost", "pass blocks lost", Pct, |r, c| blocked(r, c, true, |x| !x.held)),
         // --- blockers (focus: the linemen)
-        play!("blk_sack", "his man sacks the QB, a pass block", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| b.2 && c.f(b.0)) {
-                o[0] += bf(r.sackers.contains(&b.1));
-                o[1] += 1.0;
-            }
-            o
-        }),
+        play!("blk_sack", "his man sacks the QB, a pass block", Pct, |r, c| blocked(r, c, true, |x| x.sack)),
         play!("blk_held", "pass block held, s", Num, |r, c| {
             let mut o = Z;
             for b in r.blocks.iter().filter(|b| b.2 && c.f(b.0)) {
@@ -1794,14 +1759,7 @@ pub fn stats() -> Vec<Stat> {
             }
             o
         }),
-        play!("dl_shed", "pass blocks beaten (shed)", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| b.2 && c.f(b.1)) {
-                o[0] += bf(!b.3);
-                o[1] += 1.0;
-            }
-            o
-        }),
+        play!("dl_shed", "pass blocks beaten (shed)", Pct, |r, c| taken_on(r, c, true)),
         play!("dl_win", "rush wins a rush snap", Pct, |r, c| if dropback(r) && c.my_def(r) {
             rc(r.rush_wins.iter().filter(|w| c.f(w.0)).count() as f64, c.on(r))
         } else {
@@ -1900,14 +1858,7 @@ pub fn stats() -> Vec<Stat> {
         } else {
             Z
         }),
-        play!("dl_run_shed", "run blocks beaten (shed)", Pct, |r, c| {
-            let mut o = Z;
-            for b in r.blocks.iter().filter(|b| !b.2 && c.f(b.1)) {
-                o[0] += bf(!b.3);
-                o[1] += 1.0;
-            }
-            o
-        }),
+        play!("dl_run_shed", "run blocks beaten (shed)", Pct, |r, c| taken_on(r, c, false)),
         // The edge research's rows (afm/ab-tests/research-edge.md): how a
         // pressure ends, pressure by how fast the ball comes out, run
         // support per run, flags.
@@ -2767,32 +2718,45 @@ fn o_wt<const S: u8>(r: &PlayRecord, c: &Cx) -> C {
     }
     o
 }
-/// His blocks at the spot: (lost, all) of his pass blocks, or (won, all)
-/// of his run blocks.
-fn o_blocks<const S: u8>(
-    r: &PlayRecord,
-    c: &Cx,
-    pass: bool,
-    count: impl Fn(&(u32, u32, bool, bool, f64, bool)) -> bool,
-) -> C {
+/// The blocking snaps, on the pass or the run, of the men `of` names (each
+/// once a snap, `PlayRecord::block_rep`): (those `count` names, all).
+fn block_reps(r: &PlayRecord, pass: bool, of: impl Fn(u32) -> bool, count: impl Fn(&BlockRep) -> bool) -> C {
     let mut o = Z;
-    if !scrimmage(r) {
-        return o;
-    }
-    for b in r.blocks.iter().filter(|b| b.2 == pass && at_line::<S>(r, c).any(|i| i == b.0)) {
-        o[0] += bf(count(b));
+    for x in r.blockers().into_iter().filter(|&b| of(b)).filter_map(|b| r.block_rep(b, pass)) {
+        o[0] += bf(count(&x));
         o[1] += 1.0;
     }
     o
 }
+/// The focus men's blocking snaps.
+fn blocked(r: &PlayRecord, c: &Cx, pass: bool, count: impl Fn(&BlockRep) -> bool) -> C {
+    block_reps(r, pass, |b| c.f(b), count)
+}
+/// The snaps a block was thrown on the focus men: (beaten, all).
+fn taken_on(r: &PlayRecord, c: &Cx, pass: bool) -> C {
+    let mut o = Z;
+    for beat in r.blocked_men().into_iter().filter(|&d| c.f(d)).filter_map(|d| r.beat_block(d, pass)) {
+        o[0] += bf(beat);
+        o[1] += 1.0;
+    }
+    o
+}
+/// His blocking snaps at the spot: (lost, all) on the pass, or (won, all)
+/// on the run.
+fn o_blocks<const S: u8>(r: &PlayRecord, c: &Cx, pass: bool, count: impl Fn(&BlockRep) -> bool) -> C {
+    if !scrimmage(r) {
+        return Z;
+    }
+    block_reps(r, pass, |b| at_line::<S>(r, c).any(|i| i == b), count)
+}
 fn o_lost<const S: u8>(r: &PlayRecord, c: &Cx) -> C {
-    o_blocks::<S>(r, c, true, |b| !b.3)
+    o_blocks::<S>(r, c, true, |x| !x.held)
 }
 fn o_press<const S: u8>(r: &PlayRecord, c: &Cx) -> C {
-    o_blocks::<S>(r, c, true, |b| pressured_by(r, b.1))
+    o_blocks::<S>(r, c, true, |x| x.pressure)
 }
 fn o_run<const S: u8>(r: &PlayRecord, c: &Cx) -> C {
-    o_blocks::<S>(r, c, false, |b| b.3)
+    o_blocks::<S>(r, c, false, |x| x.win)
 }
 
 /// The same rows for each spot on the line (LT, LG, C, RG, RT): who lines
