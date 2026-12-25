@@ -342,9 +342,9 @@ screens.scouting = async () => {
       // His assignment shows by its words; one no longer on the list stays as it is.
       const on = d.assign_targets.find((t) => t.words === p.assignment);
       const items = [["none", "No assignment: his own judgment"], ...d.assign_targets.map((t) => [t.key, t.words]), ...(p.assignment && !on ? [p.assignment] : [])];
-      const menu = stMenu(`class="small" data-act="sc-assign" data-who="${p.code}" data-look="${p.look || "now"}"`, items, on ? on.key : p.assignment || "none");
+      const menu = headDoes(stMenu(`class="small" data-act="sc-assign" data-who="${p.code}" data-look="${p.look || "now"}"`, items, on ? on.key : p.assignment || "none"), esc(p.assignment || "His own judgment"));
       // A state or a group at a college: what to look for (NR14).
-      const look = p.look && on ? stMenu(`class="small" data-act="sc-look" data-who="${p.code}" data-target="${on.key}" title="Best now: the board's order, offers and stars first. Projection: the kids your staff reads as growing past your level's bar, then the unread kids with the most signs of growth (young for his class, long for his spot, another sport, a parent who played), never stars or footprint."`, [["now", "Best now"], ["projection", "Projection"]], p.look) : "";
+      const look = p.look && on && foIsHead() ? stMenu(`class="small" data-act="sc-look" data-who="${p.code}" data-target="${on.key}" title="Best now: the board's order, offers and stars first. Projection: the kids your staff reads as growing past your level's bar, then the unread kids with the most signs of growth (young for his class, long for his spot, another sport, a parent who played), never stars or footprint."`, [["now", "Best now"], ["projection", "Projection"]], p.look) : "";
       return look ? `<div class="sc-assignlook">${menu}${look}</div>` : menu;
     };
     const track = "Track record: the players he graded for you, checked three years on against how they turned out. Right means he had the player close to where he ended up in his class (12 places at the top of a 300-man draft board, a third of his rank further down, the same share of a recruiting class). Too high or too low is a miss. A typical scout is right on about 4 in 10; ranking them at random gets 3 in 10.";
@@ -363,15 +363,16 @@ screens.scouting = async () => {
   } else if (tab.t === "Instructions") {
     const main = d.instructions.filter((i) => !/^focus/.test(i.key));
     const focus = d.instructions.filter((i) => /^focus/.test(i.key));
-    const sw = (i) => stToggle(`class="row" data-act="sc-instr" data-key="${i.key}" data-on="${i.on ? 0 : 1}"`, i.on, esc(i.words));
-    body = `<div class="grid2"><div class="panel warm"><h2>Standing instructions <small>plain choices; each man answers by his own lights</small></h2><div class="sc-toggles">${main.map(sw).join("")}</div></div>
-      <div class="panel warm"><h2>A focus for the year <small>one at a time</small></h2><div class="sc-toggles">${focus.map(sw).join("")}</div></div></div>`;
+    const sw = (i) => headDoes(stToggle(`class="row" data-act="sc-instr" data-key="${i.key}" data-on="${i.on ? 0 : 1}"`, i.on, esc(i.words)), i.on ? `<span class="st-pill">${esc(i.words)}</span>` : "");
+    const said = (v) => v.map(sw).join("") || '<span class="muted">None from the head coach.</span>';
+    body = `<div class="grid2"><div class="panel warm"><h2>Standing instructions <small>plain choices; each man answers by his own lights</small></h2><div class="sc-toggles">${said(main)}</div></div>
+      <div class="panel warm"><h2>A focus for the year <small>one at a time</small></h2><div class="sc-toggles">${said(focus)}</div></div></div>`;
   } else if (tab.t === "Inbox") {
     // The kids who reach out to you (NR7): what your staff sorts their
     // film for, who sorts, and the last weeks.
     const r = d.reach;
     const tip = "Best now: your staff flags the kids whose film already clears your level's floor, the best first. Projection: the kids your staff reads as growing past your level's bar come first, each with a true reason he'll be more than his film (he grew, his frame, room to grow, few seasons on the field, another sport, a parent who played).";
-    const menu = stMenu(`class="small" data-act="sc-reach" title="${esc(tip)}"`, [["now", "Best now"], ["projection", "Projection"]], r.look);
+    const menu = headDoes(stMenu(`class="small" data-act="sc-reach" title="${esc(tip)}"`, [["now", "Best now"], ["projection", "Projection"]], r.look), `<b>${r.look === "projection" ? "Projection" : "Best now"}</b>`);
     const last = r.weeks[0];
     const how = (x) => [[x.mail, "by mail"], [x.email, "by email"], [x.message, "by message"]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(", ");
     const names = (x) => (x.flagged.length ? x.flagged.map((f) => `${scName(f.id, f.name)} <small class="sub">· ${esc(f.claim.toLowerCase())}${f.projected ? ", on what he'll be" : ""} · ${esc(f.by)}</small>`).join("<br>") : '<span class="muted">Nobody</span>');
@@ -514,9 +515,9 @@ screens.draftboard = async () => {
         <td>${r.mock ?? '<span class="muted">-</span>'}</td>
         <td class="l">${marks}</td>
         <td class="l">${r.taken ? '<span class="muted">Taken</span>' : r.choices && r.choices.length ? `<small class="muted">${esc(r.choices.join(", "))}</small>` : ""}</td>
-        <td class="sc-move-c"><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${Math.max(1, r.rank - 1)}" title="Move up one" ${r.rank === 1 ? "disabled" : ""}>▲</button><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${r.rank + 1}" title="Move down one">▼</button></td></tr>`;
+        ${headDoes(`<td class="sc-move-c"><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${Math.max(1, r.rank - 1)}" title="Move up one" ${r.rank === 1 ? "disabled" : ""}>▲</button><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${r.rank + 1}" title="Move down one">▼</button></td>`)}</tr>`;
     }).join("");
-    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th><th>Move</th></tr>`, `${body || `<tr><td class="l" colspan="9">${boardNone || scEmpty("Nobody on your board yet.")}</td></tr>`}`, { pin: 2 })}`;
+    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th>${headDoes("<th>Move</th>")}</tr>`, `${body || `<tr><td class="l" colspan="9">${boardNone || scEmpty("Nobody on your board yet.")}</td></tr>`}`, { pin: 2 })}`;
   } else if (tab.t === "Horizontal") {
     const cols = x.groups.map((g) => {
       const list = x.rows.filter((r) => r.group === g && !(k.hideTaken && r.taken)).slice(0, 30);
@@ -552,13 +553,13 @@ async function scBoardSide(r, x) {
     ${s ? `<div class="sc-side-sec"><span class="st-label">Key reads · 1-99, his level now</span>${keyReads.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: r.id, k: a.key })}</div>`).join("") || '<span class="sc-dim">No key attribute read yet.</span>'}</div>
       <div class="sc-side-sec"><span class="st-label">Medical and character</span><div>${scMed(s.medical)}</div>${f.character.filter((c) => c.note).slice(0, 2).map((c) => `<p class="sc-q">“${esc(c.note)}”<small>${esc(scCap(c.source))}</small></p>`).join("")}</div>
       ${s.hints.length ? `<div class="sc-side-sec"><span class="st-label">Hints</span>${s.hints.slice(0, 2).map((h) => `<p class="sc-q">${esc(h.text)}${h.by ? `<small>${esc(h.by)}</small>` : ""}</p>`).join("")}</div>` : ""}
-      ${f.voices.length ? `<div class="sc-side-sec"><span class="st-label">The meeting</span>${f.voices.slice(0, 3).map((v) => `<p class="sc-q">“${esc(v.says)}”<small>${esc(v.who)}, ${esc(v.job)}</small></p>`).join("")}<div class="sc-final"><span class="st-label">Final say</span><b>You, head coach</b></div></div>` : ""}` : ""}
-    <div class="sc-side-sec"><span class="st-label">Your call</span>
+      ${f.voices.length ? `<div class="sc-side-sec"><span class="st-label">The meeting</span>${f.voices.slice(0, 3).map((v) => `<p class="sc-q">“${esc(v.says)}”<small>${esc(v.who)}, ${esc(v.job)}</small></p>`).join("")}<div class="sc-final"><span class="st-label">Final say</span><b>${headDoes("You, head coach", "The head coach")}</b></div></div>` : ""}` : ""}
+    <div class="sc-side-sec">${headDoes(`<span class="st-label">Your call</span>
       <div class="sc-row2">${stMenu(`data-act="sc-tier" data-id="${r.id}" aria-label="Tier"`, tiers.map((t, i) => [i + 1, `${t[0]} · ${t[1]}`]), r.tier)}
       <button class="st-btn small glass" data-act="sc-moveto" data-id="${r.id}" data-rank="${r.rank}">Move to…</button></div>
       <div class="sc-toggles">${lists}
         ${stToggle(`class="row small" data-act="sc-dnd" data-id="${r.id}" data-on="${r.dnd ? 0 : 1}"`, r.dnd, `Do not draft${r.dnd ? ` <small>${esc(r.dnd)}</small>` : ""}`)}
-        ${stToggle(`class="row small" data-act="sc-pfa" data-id="${r.id}" data-on="${r.pfa ? 0 : 1}"`, r.pfa, "Priority free agent if he goes undrafted")}</div>
+        ${stToggle(`class="row small" data-act="sc-pfa" data-id="${r.id}" data-on="${r.pfa ? 0 : 1}"`, r.pfa, "Priority free agent if he goes undrafted")}</div>`)}
       <button class="st-btn small primary" data-go="scout" data-id="${r.id}">Open his full file</button></div>
   </aside>`;
 }
@@ -566,6 +567,8 @@ async function scBoardSide(r, x) {
 function scBoardLists(x) {
   const k = keep("sc-lists", { l: "dnd" });
   const tabs = [["dnd", "Do not draft", x.rows.filter((r) => r.dnd).length], ["pfa", "Priority free agents", x.rows.filter((r) => r.pfa).length], ...SC_LISTS.map((n, i) => [String(i), n, x.lists[i] ? `${x.lists[i].n}/${x.lists[i].cap}` : null])];
+  // Taking a man off a list is the head coach's.
+  const off = (f) => (foIsHead() ? [{ k: "x", t: "", f }] : []);
   const chips = `<div class="st-chips">${tabs.map(([v, t, n]) => `<button data-act="sc-seg" data-k="sc-lists" data-f="l" data-v="${v}" aria-pressed="${k.l === v}">${esc(t)}${n != null ? ` · ${n}` : ""}</button>`).join("")}</div>`;
   let rows, cols, sub;
   const base = [
@@ -576,17 +579,17 @@ function scBoardLists(x) {
   ];
   if (k.l === "dnd") {
     rows = x.rows.filter((r) => r.dnd);
-    sub = "Off your board, each in the words of whoever took him off. Your staff won't pick him; you still can.";
-    cols = [...base, { k: "dnd", t: "Why", l: true, wrap: true, div: true, f: (r) => `“${esc(r.dnd)}”` }, { k: "x", t: "", f: (r) => `<button class="st-btn small glass" data-act="sc-dnd" data-id="${r.id}" data-on="0">Put him back</button>` }];
+    sub = headDoes("Off your board, each in the words of whoever took him off. Your staff won't pick him; you still can.", "Off the board, each in the words of whoever took him off.");
+    cols = [...base, { k: "dnd", t: "Why", l: true, wrap: true, div: true, f: (r) => `“${esc(r.dnd)}”` }, ...off((r) => `<button class="st-btn small glass" data-act="sc-dnd" data-id="${r.id}" data-on="0">Put him back</button>`)];
   } else if (k.l === "pfa") {
     rows = x.rows.filter((r) => r.pfa);
-    sub = `The ones you call first when the draft ends. Your undrafted pool this year: ${money(x.pfa_pool)}.`;
-    cols = [...base, { k: "x", t: "", f: (r) => `<button class="st-btn small glass" data-act="sc-pfa" data-id="${r.id}" data-on="0">Take him off</button>` }];
+    sub = `The ones you call first when the draft ends. The undrafted pool this year: ${money(x.pfa_pool)}.`;
+    cols = [...base, ...off((r) => `<button class="st-btn small glass" data-act="sc-pfa" data-id="${r.id}" data-on="0">Take him off</button>`)];
   } else {
     const i = Number(k.l);
     rows = x.rows.filter((r) => (r.lists || []).includes(i));
-    sub = `${SC_LISTS[i]}: ${x.lists[i] ? `${x.lists[i].n} of ${x.lists[i].cap} used` : ""}. Add players from the board's side panel.`;
-    cols = [...base, { k: "x", t: "", f: (r) => `<button class="st-btn small glass" data-act="sc-list" data-id="${r.id}" data-list="${i}" data-on="0">Take him off</button>` }];
+    sub = `${SC_LISTS[i]}: ${x.lists[i] ? `${x.lists[i].n} of ${x.lists[i].cap} used` : ""}.${headDoes(" Add players from the board's side panel.")}`;
+    cols = [...base, ...off((r) => `<button class="st-btn small glass" data-act="sc-list" data-id="${r.id}" data-list="${i}" data-on="0">Take him off</button>`)];
   }
   return `${chips}<p class="sub">${esc(sub)}</p>${table("sc-list-" + k.l, cols, rows, { pin: 2, empty: "Nobody on this list." })}`;
 }
@@ -598,18 +601,19 @@ screens.predraft = async () => {
   const top = x.board.rows.filter((r) => !r.taken).slice(0, 80);
   // Each list adds a player from your board here (the board's side panel does too).
   const addRow = (l) => {
+    if (!foIsHead()) return "";
     if (!l.lifted && l.rows.length >= l.cap) return `<p class="sub">The list is full: take someone off to add another.</p>`;
     const pool = x.board.rows.filter((r) => !r.taken && !(r.lists || []).includes(l.k)).slice(0, 150);
     return pool.length ? `<div class="sc-row2">${stMenu(`data-sc-add="${l.k}" aria-label="Add to ${esc(l.name.toLowerCase())}"`, pool.map((r) => [r.id, `${r.rank}. ${r.name} · ${r.pos} · ${r.school}`]))}<button class="st-btn small glass" data-act="sc-listadd" data-list="${l.k}">Add</button></div>` : "";
   };
-  const listPanel = (l) => `<div class="panel warm"><h2>${esc(l.name)} <small>${l.rows.length} of ${l.cap}</small></h2>${l.rows.length ? `<div class="items">${l.rows.map((r) => `<div class="item sc-li"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small>${r.came ? ' <span class="st-pill">Visited</span>' : r.declined ? ' <span class="st-pill gold">Declined your visit</span>' : ""}</span><button class="sc-mini" data-act="sc-list" data-id="${r.id}" data-list="${l.k}" data-on="0" title="Take him off">✕</button></div>`).join("")}</div>` : scEmpty("Nobody yet. Pick a player from your board below.")}${l.staff ? `<p class="sub">Your staff has brought in or booked ${numText(l.staff)} more of its own.</p>` : ""}${l.fills && l.rows.length + l.staff < l.cap ? `<p class="sub">Your staff fills the ${numText(l.cap - l.rows.length - l.staff)} open ${l.cap - l.rows.length - l.staff === 1 ? "place" : "places"} ${esc(l.fills)}.</p>` : ""}${addRow(l)}</div>`;
+  const listPanel = (l) => `<div class="panel warm"><h2>${esc(l.name)} <small>${l.rows.length} of ${l.cap}</small></h2>${l.rows.length ? `<div class="items">${l.rows.map((r) => `<div class="item sc-li"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small>${r.came ? ' <span class="st-pill">Visited</span>' : r.declined ? ' <span class="st-pill gold">Declined your visit</span>' : ""}</span>${headDoes(`<button class="sc-mini" data-act="sc-list" data-id="${r.id}" data-list="${l.k}" data-on="0" title="Take him off">✕</button>`)}</div>`).join("")}</div>` : scEmpty(headDoes("Nobody yet. Pick a player from your board below.", "Nobody yet."))}${l.staff ? `<p class="sub">Your staff has brought in or booked ${numText(l.staff)} more of its own.</p>` : ""}${l.fills && l.rows.length + l.staff < l.cap ? `<p class="sub">Your staff fills the ${numText(l.cap - l.rows.length - l.staff)} open ${l.cap - l.rows.length - l.staff === 1 ? "place" : "places"} ${esc(l.fills)}.</p>` : ""}${addRow(l)}</div>`;
   return `<div class="film"><div class="pad">${scHead("The pre-draft season", "Visits, interviews, workouts and rechecks; who's staying in school; and the smoke every club blows before the draft.", scGoto([x.board.live ? ["warroom", "War room"] : null, ["draftboard", "Draft board"], ["scouting", "Department"], ["calendar", "Calendar"]]))}
     <div class="sc-cal">${x.calendar.map(([t, d]) => `<div class="st-glass"><span class="st-label">${esc(t)}</span><b>${esc(d)}</b></div>`).join("")}</div>
     <div class="grid2"><div class="sc-lists4">${x.lists.map(listPanel).join("")}</div>
-    <div style="display:grid;gap:18px"><div class="panel warm"><h2>Plant a story <small>the media listens to clubs</small></h2>
+    <div style="display:grid;gap:18px">${headDoes(`<div class="panel warm"><h2>Plant a story <small>the media listens to clubs</small></h2>
       <p class="sub">Leak real interest to scare a club off, or a smokescreen to send them the wrong way. Other clubs read your habits.</p>
       <div class="sc-row2">${stMenu('id="sc-leak" aria-label="Which player"', top.map((r) => [r.id, `${r.rank}. ${r.name} · ${r.pos}`]))}</div>
-      <div class="sc-row2"><button class="st-btn small glass" data-act="sc-leak" data-real="1">Leak real interest</button><button class="st-btn small glass" data-act="sc-leak" data-real="0">Plant a smokescreen</button></div></div>
+      <div class="sc-row2"><button class="st-btn small glass" data-act="sc-leak" data-real="1">Leak real interest</button><button class="st-btn small glass" data-act="sc-leak" data-real="0">Plant a smokescreen</button></div></div>`)}
     <div class="panel warm"><h2>What's out there <small>${x.leaks.length}</small></h2>${x.leaks.length ? `<div class="items">${x.leaks.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${teamLink(l.team)} on ${scName(l.player.id, l.player.name)} <small class="sub">· ${esc(l.player.pos)}</small> <span class="st-pill ${l.yours ? "gold" : /real/.test(l.read) ? "good" : ""}">${esc(l.read)}</span></span></div>`).join("")}</div>` : scEmpty("No leaks yet. They pick up in the last weeks.")}</div>
     <div class="panel warm"><h2>Staying in school or declared</h2>${x.choices.length ? `<div class="items">${x.choices.map((r) => `<div class="item"><span class="when">${esc(r.pos)}</span><span>${scName(r.id, r.name)} <small class="sub">· ${esc(r.school)}</small> · ${esc(r.choices.join(", "))}</span></div>`).join("")}</div>` : scEmpty("No choices made yet.")}</div>
     ${x.refuses.length ? `<div class="panel warm"><h2>Won't play for</h2><div class="items">${x.refuses.map((r) => `<div class="item"><span class="when">${esc(r.player.pos)}</span><span>${scName(r.player.id, r.player.name)} won't play for ${teamLink(r.team)}</span></div>`).join("")}</div></div>` : ""}</div></div>
@@ -670,7 +674,7 @@ screens.warroom = async () => {
   const actions = done
     ? ""
     : w.on_clock
-      ? `<div class="sc-acts"><button class="st-btn glass" data-act="sc-auto">Let the staff pick${w.staff_pick ? ": " + esc(w.staff_pick.name) : ""}</button><span class="sc-timeup" id="sc-timeup" hidden><button class="st-btn glass" data-act="sc-timeout">Let the clock run out</button></span><span class="sc-final"><span class="st-label">Final say</span><b>You, head coach</b></span></div>`
+      ? `<div class="sc-acts"><button class="st-btn glass" data-act="sc-auto">Let the staff pick${w.staff_pick ? ": " + esc(w.staff_pick.name) : ""}</button><span class="sc-timeup" id="sc-timeup" hidden><button class="st-btn glass" data-act="sc-timeout">Let the clock run out</button></span><span class="sc-final"><span class="st-label">Final say</span><b>${headDoes("You, head coach", "The head coach")}</b></span></div>`
       : `<div class="sc-acts"><button class="st-btn primary" data-act="sc-go" data-until="yours">Sim to my pick</button><button class="st-btn glass" data-act="sc-go" data-until="next">Next pick</button><button class="st-btn glass" data-act="sc-go" data-until="round">Finish the round</button></div>`;
   const reveal = SC.reveal && w.revealed && SC.reveal === `${w.revealed.pick}-${w.revealed.id}`
     ? `<div class="st-moment fixed sc-reveal" data-act="sc-unreveal"><div class="st-reveal"><div class="st-kicker">The pick is in</div><div class="st-outline">${w.revealed.pick}</div><div class="st-reveal-sub">${esc(w.revealed.pos)} · ${esc(w.revealed.school)}</div><h2>${esc(w.revealed.name)}</h2>${w.revealed.take ? `<div class="st-verdict"><span><b style="font-size:13px;font-stretch:100%;color:#fff">${esc(w.revealed.take.who)}, ${esc(w.revealed.take.outlet)}</b><br>“${esc(w.revealed.take.says)}”</span></div>` : ""}<button class="st-btn primary" data-act="sc-unreveal">Back to the board</button></div></div>`
@@ -765,14 +769,14 @@ screens.proscout = async () => {
   ];
   let body;
   if (tab.t === "Street") {
-    body = `<p class="sub">Unsigned pros: the ones your staff has read first, best read first, then the rest by what the league paid them. A tryout brings him in on Tuesday.</p>${table("sc-street", [...readCols, { k: "x", t: "", f: (r) => `${r.tried ? '<span class="st-pill">Tried out</span>' : `<button class="st-btn small glass" data-act="sc-tryout" data-id="${r.id}">Bring him in</button>`}${scSign(r)}` }], x.street, { empty: "Nobody worth a call is on the street right now." })}`;
+    body = `<p class="sub">Unsigned pros: the ones your staff has read first, best read first, then the rest by what the league paid them.${headDoes(" A tryout brings him in on Tuesday.")}</p>${table("sc-street", [...readCols, { k: "x", t: "", f: (r) => `${r.tried ? '<span class="st-pill">Tried out</span>' : headDoes(`<button class="st-btn small glass" data-act="sc-tryout" data-id="${r.id}">Bring him in</button>`)}${scSign(r)}` }], x.street, { empty: "Nobody worth a call is on the street right now." })}`;
   } else if (tab.t === "Club") {
     body = `<div class="filters"><div class="field" style="min-width:280px"><label>Club</label>${stMenu('data-act="sc-proclub"', [["", "Pick a club"], ...x.clubs.map((c) => [c.ref.id, c.name])], (v) => x.club && x.club.ref.id === v)}</div>${x.club ? `<span class="teamcell">${mark(x.club, 28)} ${teamLink(x.club)}</span>` : ""}</div>
       ${x.club ? table("sc-club", [...readCols, { k: "apy", t: "A year", div: true, v: (r) => (r.contract ? r.contract.apy : 0), f: (r) => (r.contract ? money(r.contract.apy) : "") }, { k: "through", t: "Through", v: (r) => (r.contract ? r.contract.through : 0), f: (r) => (r.contract ? r.contract.through : "") }], x.roster) : `<div class="panel warm">${scEmpty("Pick a club to see its roster through your pro staff's eyes.")}</div>`}`;
   } else if (tab.t === "Tryouts") {
     body = table("sc-try", [{ k: "date", t: "Date", l: true }, { k: "name", t: "Name", l: true, f: (r) => scName(r.id, r.name) }, { k: "pos", t: "Pos", l: true }, { k: "school", t: "Where", l: true, f: scWhere }, { k: "x", t: "", f: scSign }], x.tryouts, { pin: 2, empty: "No tryouts yet." });
   } else if (tab.t === "Supp") {
-    body = `<p class="sub">The supplemental draft on ${esc(x.supp_date || "")}: bid a round, and if yours is the highest you give up that round next year.</p>${table("sc-supp", [...readCols, { k: "bid", t: "Your bid", div: true, f: (r) => stMenu(`class="small" data-act="sc-supp" data-id="${r.id}"`, [[0, "No bid"], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `Round ${n}`])], r.bid) }], x.supp, { empty: "Nobody eligible this year." })}
+    body = `<p class="sub">The supplemental draft on ${esc(x.supp_date || "")}: bid a round, and if yours is the highest you give up that round next year.</p>${table("sc-supp", [...readCols, { k: "bid", t: "Your bid", div: true, f: (r) => headDoes(stMenu(`class="small" data-act="sc-supp" data-id="${r.id}"`, [[0, "No bid"], ...[1, 2, 3, 4, 5, 6, 7].map((n) => [n, `Round ${n}`])], r.bid), "The club's call") }], x.supp, { empty: "Nobody eligible this year." })}
       ${x.supp_past.length ? `<div class="panel warm"><h2>Past supplemental picks</h2>${tbl(["Year", "Player", "Club", "Round"], x.supp_past.map((s) => [String(s.year), playerLink(s.id, s.name), s.team ? s.team.name : "Nobody", s.round || "-"]))}</div>` : ""}`;
   } else {
     body = `<div class="sc-cards3">${x.scouts.map((s) => `<div class="panel warm"><h2>${esc(s.name)} <small>${esc(s.job)}</small></h2><span class="st-label">Covers</span><div class="sc-clubs">${s.clubs.map((c) => `<button class="sc-clubchip" data-act="sc-proclubgo" data-id="${c.ref.id}">${mark(c, 20)} ${esc(c.name)}</button>`).join("") || '<span class="sc-dim">The whole league</span>'}</div></div>`).join("")}</div>`;

@@ -20,6 +20,7 @@ pub mod hs;
 pub mod lines;
 pub mod nfl;
 pub mod realign;
+pub mod schools;
 
 use std::collections::HashMap;
 

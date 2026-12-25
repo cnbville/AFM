@@ -23,6 +23,7 @@ use std::collections::HashMap;
 
 use afm_engine::positions::Position;
 use afm_engine::world::eligibility::{division_of, exhausted_after};
+use afm_engine::world::folk::Team;
 use afm_engine::world::pro::scouts::{LookKind, Role, Scout};
 use afm_engine::world::scouting::own::{self, Call, Measure, Service, Topic, TripKind};
 use afm_engine::world::scouting::readers::{self, Staff};
@@ -77,7 +78,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                     let c = Call::from_key(&text("call")).ok_or("Unknown call.")?;
                     own::review_call(w, num("place").ok_or("Missing place.")? as u8, c)?
                 }
-                "eval_review_close" => own::close_review(w)?,
+                "eval_review_close" => {
+                    Team::to_run(w, "The May review")?;
+                    own::close_review(w)?
+                }
                 "eval_sign" => own::sign(w, num("k").ok_or("Missing scout.")? as usize, num("place").map(|p| p as u8))?,
                 "eval_hire" => own::hire_personnel(w, num("key").ok_or("Missing key.")?)?,
                 "eval_let_go" => own::let_go_personnel(w, num("post").ok_or("Missing post.")? as usize)?,

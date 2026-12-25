@@ -23,6 +23,7 @@ use crate::world::data::Division;
 use crate::world::scouting::own::{self as own_side, Service};
 use crate::world::scouting::predraft;
 use crate::world::scouting::public::Window;
+use crate::world::scouting::readers;
 use crate::world::{Stage, World};
 
 /// The scouting year of one draft: what is planned and what is done.
@@ -661,7 +662,7 @@ fn invite(w: &World, t: usize, id: u32, date: Date, had: &mut Vec<u32>, out: &mu
 /// The deadline: the names you put on your visit list since Monday come in
 /// today, while you have places.
 fn last_visits(w: &mut World, d: Date) {
-    let Some(t) = w.seat.and_then(|s| s.nfl_team).filter(|&t| t < w.scouting.nfl_year.picked.len()) else { return };
+    let Some(t) = readers::seat_front_office(w).filter(|&t| t < w.scouting.nfl_year.picked.len()) else { return };
     let mut had = std::mem::take(&mut w.scouting.nfl_year.picked[t].visits);
     let mut out = Vec::new();
     for id in predraft::visits(w, t, &had, std::iter::empty(), (0, 1)) {

@@ -362,8 +362,8 @@ pub(crate) fn staff(w: &mut World, turnover: bool, draft_year: i32) {
     }
     // The departments as the files name them.
     let before: Vec<Vec<Scout>> = w.clubs.iter().map(|c| c.scouts.clone()).collect();
-    // Your club's department is yours to settle in the May review (SK11).
-    let mine = w.seat.filter(|s| s.level == crate::calendar::Level::Nfl).and_then(|s| s.nfl_team);
+    // The department you run is yours to settle in the May review (SK11).
+    let mine = crate::world::scouting::readers::seat_front_office(w);
     if turnover {
         newcomers(w, &mut rng, year);
     }
@@ -1880,9 +1880,9 @@ fn board_from(
     }
     let trust_public = 1.5 - w.clubs[t].office.gm.overconfidence;
     // SK17: the GM's own hard minimums take a player off the board (yours
-    // at your club: the ones you set to drop).
+    // at a club you run: the ones you set to drop).
     let gm = &w.clubs[t].office.gm;
-    let seat = matches!(crate::world::scouting::readers::seat_staff(w), Some(crate::world::scouting::readers::Staff::Club(c)) if c == t);
+    let seat = crate::world::scouting::readers::seat_front_office(w) == Some(t);
     let mins: Vec<crate::world::scouting::own::Minimum> = if seat {
         w.scouting.own.minimums.iter().filter(|m| m.drop).copied().collect()
     } else {
