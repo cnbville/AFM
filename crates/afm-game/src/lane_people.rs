@@ -1751,12 +1751,19 @@ fn plan_move(w: &World, c: usize) -> Value {
 
 /// Why no staff could hire coach `c` today, if none could.
 fn no_hire(w: &World, c: usize) -> Option<String> {
+    use afm_engine::world::staff::teachers;
     let co = w.coaches.get(c)?;
     if co.retired {
+        if let Some(now) = teachers::now(co) {
+            return Some(format!("He is done coaching. {now}."));
+        }
         return Some("He has retired from coaching.".into());
     }
     if co.age > 70 {
         return Some("He's past 70 and isn't looking for a new job.".into());
+    }
+    if teachers::teaching(w, c) {
+        return Some("He gave up coaching to teach and isn't ready to come back.".into());
     }
     let y = co.show_cause.filter(|&y| y >= w.year)?;
     Some(format!("He has a show-cause penalty through {y}."))
