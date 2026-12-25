@@ -27,7 +27,7 @@ pub(super) fn club() -> World {
         p.pro = None;
         p.class_of = year - 4;
         let grade = p.player.overall() + k as f64 * 0.001;
-        p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 3, ..Default::default() });
+        p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 3 });
     }
     w
 }

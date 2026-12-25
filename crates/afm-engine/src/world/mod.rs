@@ -474,22 +474,21 @@ impl std::ops::DerefMut for Person {
 
 /// The draft staffs' read of a player in December (T3.1, T3.2): his consensus
 /// grade, his board score, and the round it projects to (8 = undrafted).
-#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DraftRead {
     pub grade: f64,
     pub score: f64,
     pub round: u32,
-    /// What the grade is made of, in its own points (Cain, 2026-12-24): his
-    /// film (what he can do now), his production, what he can still learn
-    /// and, in an open career, his tests (`outlook::tests`). Nothing in a
-    /// file from before the parts were kept.
-    #[serde(default)]
+}
+
+/// What the grade of that read is made of, in its own points (Cain,
+/// 2026-12-24): his film (what he can do now), his production, what he can
+/// still learn and, in an open career, his tests (`outlook::tests`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DraftParts {
     pub film: f32,
-    #[serde(default)]
     pub made: f32,
-    #[serde(default)]
     pub room: f32,
-    #[serde(default)]
     pub tests: f32,
 }
 
@@ -616,6 +615,8 @@ pub struct CalMore {
     /// A whisper about his leaving is out (T3).
     pub whispered: bool,
     pub draft_read: Option<DraftRead>,
+    /// What that read is made of. None in a file from before it was kept.
+    pub draft_parts: Option<DraftParts>,
     /// Where December's pro scouts project him, when it isn't his college
     /// position: he moves there when he leaves for the pros, not before.
     pub pro_position: Option<crate::positions::Position>,

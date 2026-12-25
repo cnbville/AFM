@@ -12,28 +12,63 @@ Four classes, seeds 2026 to 2029, on the sizes of 25 December, standard | open:
 
 | Level and age | Overall | One in a hundred | His skills | His body |
 | --- | --- | --- | --- | --- |
-| High school, 14 | 24.1 / 24.3 | 34.9 / 37.3 | 20.3 / 20.7 | 31.6 / 31.4 |
-| High school, 17 | 29.9 / 30.1 | 46.1 / 46.5 | 25.5 / 25.7 | 39.6 / 39.4 |
-| College, 18 | 43.9 / 44.8 | 56.5 / 57.4 | 39.0 / 40.6 | 54.9 / 54.0 |
-| College, 20 | 48.8 / 49.3 | 64.1 / 64.9 | 44.7 / 45.6 | 58.2 / 57.7 |
-| College, 22 | 51.7 / 51.6 | 67.0 / 68.3 | 48.3 / 47.9 | 59.4 / 59.6 |
-| NFL, 22 | 69.4 / 70.8 | 82.7 / 82.4 | 66.8 / 71.2 | 76.3 / 73.8 |
-| NFL, 24 | 70.7 / 72.1 | 84.2 / 84.2 | 68.5 / 72.7 | 76.7 / 74.2 |
-| NFL, 28 | 74.7 / 76.1 | 88.8 / 87.9 | 73.7 / 78.1 | 77.7 / 74.5 |
+| High school, 14 | 24.1 / 24.3 | 34.9 / 37.5 | 20.3 / 20.7 | 31.6 / 31.4 |
+| High school, 17 | 29.9 / 30.1 | 46.1 / 46.7 | 25.5 / 25.8 | 39.6 / 39.4 |
+| College, 18 | 43.9 / 45.2 | 56.5 / 57.7 | 39.0 / 41.0 | 54.9 / 54.2 |
+| College, 20 | 48.8 / 49.8 | 64.1 / 65.8 | 44.7 / 46.1 | 58.2 / 57.9 |
+| College, 22 | 51.7 / 52.0 | 67.0 / 68.8 | 48.3 / 48.4 | 59.4 / 59.8 |
+| NFL, 22 | 69.4 / 71.5 | 82.8 / 82.5 | 66.8 / 72.1 | 76.4 / 72.8 |
+| NFL, 24 | 70.7 / 72.4 | 84.2 / 83.7 | 68.5 / 72.7 | 76.7 / 73.5 |
+| NFL, 28 | 74.7 / 75.7 | 88.8 / 87.1 | 73.7 / 77.2 | 77.7 / 71.9 |
 
-- **The level holds.** In high school and college the two classes are within a point of each other at every age. From 18 on the best one in a hundred are about a point better in the open one.
-- **Pros are about 1.5 points better.** A pro keeps learning and nothing stops him, so 20% of pro seasons are at 80 or better against 12%. At 90 and over it's the same (0.7%).
-- **Pros win more by skill and less by body** (4 points up, 2 to 3 down). In the standard class the better athlete is also the more skilled man (a correlation of 0.3 in the NFL). In the open one it's the other way round (-0.25 to -0.35): what a man learns no longer follows his body, so an average athlete who learns his job makes a club.
-- **The best 14-year-olds stand out more** (one in a hundred 2.4 points higher), and by 17 it's half a point: the past fades.
-- **A late start is made up.** Skills at 14 run from 24.7 (began at 5 to 7) to 16.9 (began at 14). At 21 they are 48.1 and 47.3.
+- **The level holds.** In high school and college the two classes are within about a point of each other at every age. From 18 on the best one in a hundred are one to two points better in the open one.
+- **Pros are about a point better, the very best a little rarer.** 16% of pro seasons are at 80 or better against 12%, and 3 in 1,000 at 90 or better against 6 or 7. The best pros' single skills are as high as a standard league's (one in a hundred at 95 to 97), but few of them have the best body too.
+- **Pros win more by skill and less by body** (4 points up, 3 to 6 down). In the standard class the better athlete is also the more skilled man (a correlation of 0.3 in the NFL). In the open one it's the other way round (-0.25 to -0.4): what a man learns no longer follows his body, so an average athlete who learns his job makes a club.
+- **The best 14-year-olds stand out more** (one in a hundred 2.6 points higher), and by 17 it's half a point: the past fades.
+- **A late start is made up.** Skills at 14 run from 24.7 (began at 5 to 7) to 16.9 (began at 14). At 21 they are 48.8 and 47.9.
 - **Late risers are real.** On the star ratings the world uses, 19 of 100 draft picks were recruits with two stars or fewer, 16 in the standard class (measured on the sizes of the evening before). In the real 2026 draft it was 50 of 257, 19 of 100 ([On3](https://www.on3.com/nfl/draft/2026/draft-by-stars/)). Five-stars drafted: 53 and 64 of 100, real [63](https://www.on3.com/rivals/news/on3-data-reveals-5-star-recruits-have-63-draft-rate).
-- **Every position keeps its share.** No spot is more than half a point off among high school seniors (quarterbacks 5.8% in both) or more than a point off in the draft (quarterbacks 6.2%, 6.4% in the standard class; edges 12.0% and 11.0%).
-- **Fewer men change position:** 4.5% of college men play a spot they didn't play in high school, 8.8% in the standard class. Skills his old job never used stay near where they were at 14, so his staff sees a bigger step back and moves fewer men. Those who do move start 1.3 spreads behind the others there in the new job's skills, 1.1 in the standard class.
-- **Kickers and punters arrive rawer:** at 21 in FBS they are 5 and 4 points below the standard class's.
+- **Every position keeps its share.** No spot is more than half a point off among high school seniors (quarterbacks 5.8% in both) or more than a point off in the draft (quarterbacks 6.1%, 6.4% in the standard class; edges 10.6% and 11.0%).
+- **Fewer men change position:** 4.7% of college men play a spot they didn't play in high school, 8.7% in the standard class, where a hidden ceiling tells the staff who would be better elsewhere. Those who do move start as far behind the others there as in the standard class (1.0 and 1.1 spreads in the new job's skills).
+- **A big arm and a big leg come with the skill**, as in the standard class (a correlation of about 0.65 at 14). Before the fix of 25 December they didn't: many passers reached the pros with a weak arm, and kickers and punters came 4 to 5 points short.
 
 ### Whole seasons, every team
 
-SEASONS
+`open_check` on three published full-size worlds (seeds 421, 431 and 451), an FBS career from 1 January 2026 to 1 January 2029 with nobody touching anything, games on the stand-in. Every player on every team is read each New Year, standard | open:
+
+| Level | Gain a year | Season 1 | Season 2 | Season 3 | After three seasons, everyone | Best tenth | One in a hundred |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| High school | +2.02 / +2.01 | +1.93 / +1.83 | +2.05 / +2.07 | +2.07 / +2.14 | 27.6 / 27.7 | 35.7 / 36.4 | 44.0 / 44.1 |
+| FBS | +2.76 / +2.75 | +2.75 / +2.64 | +2.79 / +2.78 | +2.74 / +2.82 | 54.6 / 54.4 | 64.8 / 65.4 | 74.5 / 75.1 |
+| FCS | +2.47 / +2.39 | +2.47 / +2.32 | +2.49 / +2.40 | +2.45 / +2.43 | 49.3 / 49.1 | 58.3 / 58.9 | 65.1 / 66.1 |
+| D2, NAIA, D3, JUCO | +2.18 / +2.15 | +2.09 / +2.02 | +2.22 / +2.18 | +2.22 / +2.25 | 45.2 / 45.0 | 53.2 / 53.4 | 59.8 / 60.4 |
+| NFL | +0.40 / +0.26 | +0.38 / +0.14 | +0.40 / +0.28 | +0.43 / +0.37 | 75.0 / 74.9 | 83.7 / 83.5 | 90.5 / 90.6 |
+
+- **Every level stands where the standard game puts it.** After three seasons no level is more than 0.2 points apart, the best tenth not more than 0.7.
+- **The first season runs a little behind, the third has caught up.** Pros feel it most: +0.14 against +0.38 in the first year, +0.37 against +0.43 in the third. The likely reason is the slumps: their points come back over the next year, and on a career's first day there are none from last year to come back.
+- **A few more college men stand out:** the best one in a hundred at 0.6 to 1.0 points higher, high school and NFL the same.
+- **The draft tells as well as in a standard career.** Over nine drafts its order goes with how good the men turned out by 0.62 in standard careers and 0.62 in open ones, and the first round's men stand at 80.7 and 80.8.
+
+Two of the standard runs stopped after their second or third season on two crashes of the main game that were fixed the same morning (PR 1597: a scout who had left his club, and a refused NIL deal at the arbiter). For seeds 431 and 451 the standard side is therefore the run of the build before; on seed 421, where both ran, the two are 0.02 points apart on average.
+
+### Games, once everybody in them grew up this way
+
+`match_check` on the test league, whose men come from a class (`afm_tools::league`), a standard one and an open one (`AFM_OPEN_LEAGUE=1`), 400 games a level. Points a team:
+
+| Level | Standard | Open | Real |
+| --- | --- | --- | --- |
+| High school | 23.7 | 24.7 | |
+| FBS | 26.7 | 27.1 | |
+| NFL | 24.3 | 22.7 | 22.5 |
+
+**Every level's games hold.** In the open NFL a pass gains 6.5 yards an attempt (standard 7.05, real 7.05) and a run 4.7 (4.5, real 4.5).
+
+It wasn't so at first. On the sizes of the evening of 24 December the open NFL scored **17.8**, and it would have come slowly: a boy who was 14 on the first day turns pro eight seasons later. Three causes, each fixed where it starts:
+
+- **A strong arm no longer came with the skill.** At 14 a standard class's better passers also throw the farthest (a correlation of 0.63); in the open one it was 0.32, and none at all for kickers and punters, so many passers reached the pros with a weak arm. The boy who throws or kicks the farthest gets the job and the work again (`roots.rs`, `gifts`). Alone it is worth about 3 points a team (18.2 to 21.1, 1,200 games each).
+- **The last steps to the top were too cheap.** 1 in 80 of the pros' key skills stood past 99, none in a standard league, and pros were about 1.5 points too good, more so on defense, whose jobs are mostly skill. A point above 70 costs more work now, and pros learn a little slower (`open_learning.rs`, `SCALE`, `PACE`).
+- **Nobody taught the few skills the games ask of a spot beside its rating**: a receiver's blocking and hand use, a passer's and a tight end's running (`BESIDES`).
+
+What is left is in who makes a club, not in how they grow: at the same rating an open pro has better skills and a weaker body, and the rating counts a body for less than games do. Clubs that judge by what wins games are step 2 of the value model (`docs/design/value-model.md`), agreed and not built.
 
 ## Codex's build, before the tuning
 

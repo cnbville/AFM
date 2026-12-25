@@ -66,7 +66,7 @@ fn the_class_is_whoever_can_still_go() {
 
 /// The analysts' read of a man, his grade `g`.
 fn read(w: &mut World, i: usize, g: f64) {
-    w.people[i].cal.draft_read = Some(DraftRead { grade: g, score: g, round: 1, ..Default::default() });
+    w.people[i].cal.draft_read = Some(DraftRead { grade: g, score: g, round: 1 });
 }
 
 /// Early January: nobody has to have declared yet, so the public still ranks

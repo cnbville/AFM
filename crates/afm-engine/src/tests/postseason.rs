@@ -429,7 +429,7 @@ fn doubters() -> (World, usize, Vec<usize>) {
         let p = &mut w.people[i];
         (p.stage, p.college, p.class_of, p.college_seasons) = (Life::College, Some(home), 2021, 9);
         (p.trust, p.mood) = (0.5, 0.0);
-        p.cal.draft_read = Some(DraftRead { grade: 60.0, score: 0.0, round: 6, ..Default::default() });
+        p.cal.draft_read = Some(DraftRead { grade: 60.0, score: 0.0, round: 6 });
         w.programs[home].roster.push(i);
     }
     let today = w.today;

@@ -866,7 +866,13 @@ fn roots(w: &World, k: usize) -> Value {
     let Some(past) = p.player.learning.as_ref().map(|l| l.past()).filter(|x| x.known()) else { return Value::Null };
     let boy = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool);
     let mut rows: Vec<Value> = Vec::new();
-    let mut row = |text: String, points: f64| rows.push(json!({ "text": text, "points": points.round() as i32 }));
+    // Whole points, so the start on the card is the sum of its rows.
+    let mut start = 0;
+    let mut row = |text: String, points: f64| {
+        let points = points.round() as i32;
+        start += points;
+        rows.push(json!({ "text": text, "points": points }));
+    };
     let began = past.began();
     row(
         match began {
@@ -917,12 +923,10 @@ fn roots(w: &World, k: usize) -> Value {
         let gave = if taught.is_empty() { String::new() } else { format!(", which taught him {}", and_list(&taught)) };
         row(format!("He also {}{when}{gave}. It took time from football.", and_list(&does)), past.split());
     }
-    json!({
-        "rows": rows,
-        "start": past.at_start().round() as i32,
-        "from": began.max(14),
-        "left": past.left(f64::from(p.age_on(w.today))).round() as i32,
-    })
+    // The same share of it is left as of his real start.
+    let real = past.at_start();
+    let kept = if real == 0.0 { 0.0 } else { past.left(f64::from(p.age_on(w.today))) / real };
+    json!({ "rows": rows, "start": start, "from": began.max(14), "left": (f64::from(start) * kept).round() as i32 })
 }
 
 /// How his football ended, for the head of his page: the last line of his

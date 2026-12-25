@@ -202,7 +202,7 @@ fn main() {
     let production = Production::new(&w);
     let named: Vec<(String, Vec<u32>)> = groups(&w, &awards, last).into_iter().chain(best(&w, last)).collect();
     let mut men: BTreeMap<usize, Vec<f64>> = BTreeMap::new();
-    let mut reads = HashMap::new();
+    let mut parts = HashMap::new();
     println!("\n# The coming draft: where the {last} season's men stand on the board, by what production counts");
     for (k, &size) in SIZES.iter().enumerate() {
         let mut tally: Vec<Went> = vec![Went::default(); named.len()];
@@ -219,9 +219,9 @@ fn main() {
                     t.add(picked, r.is_none(), 1.0 / f64::from(sets));
                 }
             }
-            for (i, _, read, r) in &board {
+            for (i, _, of, r) in &board {
                 men.entry(*i).or_insert_with(|| vec![0.0; SIZES.len()])[k] += *r as f64 / f64::from(sets);
-                reads.entry(*i).or_insert(*read);
+                parts.entry(*i).or_insert(*of);
                 if *r <= 32 {
                     let p = &w.people[*i].player;
                     let m = production.made(p.id);
@@ -259,7 +259,7 @@ fn main() {
             let p = &w.people[*i];
             let id = p.player.id;
             let two = production.seasons(id);
-            let read = &reads[i];
+            let of = &parts[i];
             s += &format!(
                 "{id},{},{},{},{},{:.1},{:.1},{:?},{}",
                 p.name.replace(',', " "),
@@ -275,7 +275,7 @@ fn main() {
                 s += &one.map_or(",,".to_string(), |x| format!(",{:.2},{:.2}", x.over, x.share));
             }
             let won: Vec<String> = awards.iter().filter(|x| x.2 == id).map(|(y, a, _)| format!("{a} {y}")).collect();
-            s += &format!(",{:.2},{:.1},{:.1},{}", production.made(id), read.film, read.room, won.join("; "));
+            s += &format!(",{:.2},{:.1},{:.1},{}", production.made(id), of.film, of.room, won.join("; "));
             for r in ranks {
                 s += &format!(",{r:.0}");
             }

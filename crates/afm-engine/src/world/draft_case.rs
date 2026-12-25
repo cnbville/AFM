@@ -9,7 +9,7 @@
 //! four things with its own eye (`pro::scouts::read_src`).
 
 use super::draft_scale::{DraftScale, pro_spot};
-use super::{DraftRead, Stage, World};
+use super::{DraftParts, DraftRead, Stage, World};
 use crate::calendar::YearDates;
 use crate::links;
 use crate::positions::Position;
@@ -47,26 +47,26 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
         return None;
     }
     let deciding = w.today <= YearDates::new(year - 1).declare_deadline;
-    let read = |k: usize| -> Option<(Position, DraftRead)> {
+    let read = |k: usize| -> Option<(Position, DraftRead, DraftParts)> {
         let p = &w.people[k];
         let in_it = p.stage == Stage::Declared || (deciding && p.stage == Stage::College);
-        p.cal.draft_read.filter(|r| in_it && r.film > 0.0).map(|r| (pro_spot(p), r))
+        p.cal.draft_read.filter(|_| in_it).zip(p.cal.draft_parts).map(|(r, parts)| (pro_spot(p), r, parts))
     };
-    let (position, his) = read(i)?;
-    let class: Vec<(usize, Position, DraftRead)> =
-        (0..w.people.len()).filter_map(|k| read(k).map(|(pos, r)| (k, pos, r))).collect();
-    let spot: Vec<&(usize, Position, DraftRead)> = class.iter().filter(|x| x.1 == position).collect();
-    let at = |part: fn(&DraftRead) -> f32| 1 + spot.iter().filter(|x| part(&x.2) > part(&his)).count();
+    let (position, his, parts) = read(i)?;
+    let class: Vec<(usize, Position, DraftRead, DraftParts)> =
+        (0..w.people.len()).filter_map(|k| read(k).map(|(pos, r, parts)| (k, pos, r, parts))).collect();
+    let spot: Vec<&(usize, Position, DraftRead, DraftParts)> = class.iter().filter(|x| x.1 == position).collect();
+    let at = |part: fn(&DraftParts) -> f32| 1 + spot.iter().filter(|x| part(&x.3) > part(&parts)).count();
     let open = w.open_development() && !position.is_specialist();
-    let body = |k: usize, r: &DraftRead| {
-        if open { f64::from(r.tests) } else { links::gift(&links::links_at(&w.people[k].player, position)) }
+    let body = |k: usize, x: &DraftParts| {
+        if open { f64::from(x.tests) } else { links::gift(&links::links_at(&w.people[k].player, position)) }
     };
-    let his_body = body(i, &his);
+    let his_body = body(i, &parts);
     // The class on film alone, on the scale its boards read.
-    let films: Vec<(Position, f64)> = class.iter().map(|x| (x.1, f64::from(x.2.film))).collect();
+    let films: Vec<(Position, f64)> = class.iter().map(|x| (x.1, f64::from(x.3.film))).collect();
     let scale = DraftScale::of(w, &films, super::recruiting::read_slots(w));
     let on = |pos: Position, film: f64| scale.score(pos, scale.grade(pos, film));
-    let mine = on(position, f64::from(his.film));
+    let mine = on(position, f64::from(parts.film));
     Some(Case {
         year,
         position,
@@ -74,10 +74,10 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
         class: class.len(),
         at_spot: 1 + spot.iter().filter(|x| x.2.score > his.score).count(),
         spot: spot.len(),
-        film: at(|r| r.film),
-        made: class.iter().any(|x| x.2.made != 0.0).then(|| at(|r| r.made)),
-        body: (open || his_body > 0.0).then(|| 1 + spot.iter().filter(|x| body(x.0, &x.2) > his_body).count()),
-        room: at(|r| r.room),
+        film: at(|x| x.film),
+        made: class.iter().any(|x| x.3.made != 0.0).then(|| at(|x| x.made)),
+        body: (open || his_body > 0.0).then(|| 1 + spot.iter().filter(|x| body(x.0, &x.3) > his_body).count()),
+        room: at(|x| x.room),
         on_film: 1 + films.iter().filter(|&&(pos, film)| on(pos, film) > mine).count(),
     })
 }
@@ -98,7 +98,8 @@ mod tests {
             let p = &mut w.people[i];
             p.stage = Stage::Declared;
             let grade = f64::from(film + made + room);
-            p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 1, film, made, room, tests: 0.0 });
+            p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 1 });
+            p.cal.draft_parts = Some(DraftParts { film, made, room, tests: 0.0 });
         }
         let star = of(&w, men[0]).unwrap();
         assert_eq!((star.year, star.position), (super::super::scouting::public::draft_year(&w), Position::WR));
@@ -109,11 +110,11 @@ mod tests {
         assert_eq!((film.place, film.film, film.made, film.room, film.on_film), (2, 1, Some(3), 3, 1));
         // Nobody else has one, nor does a read from before the parts were kept.
         assert!(of(&w, men[3]).is_none());
-        w.people[men[2]].cal.draft_read.as_mut().unwrap().film = 0.0;
+        w.people[men[2]].cal.draft_parts = None;
         assert!(of(&w, men[2]).is_none());
         // A world that keeps no box scores has no production to show.
         for &i in &men[..2] {
-            w.people[i].cal.draft_read.as_mut().unwrap().made = 0.0;
+            w.people[i].cal.draft_parts.as_mut().unwrap().made = 0.0;
         }
         assert_eq!(of(&w, men[0]).unwrap().made, None);
     }

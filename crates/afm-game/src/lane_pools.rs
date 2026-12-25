@@ -582,7 +582,7 @@ mod tests {
             p.pro = None;
             p.class_of = year - 4;
             let grade = 80.0 - k as f64;
-            p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 3, ..Default::default() });
+            p.cal.draft_read = Some(DraftRead { grade, score: grade, round: 3 });
         }
         // Nobody has looked at any of them yet.
         w.scouting.dept.looks.clear();

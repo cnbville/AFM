@@ -491,14 +491,14 @@ pub struct ArmPick {
 
 /// The public's December board read again from today's players, a spread of
 /// production worth `points` on it (`production_check`; trial tooling only):
-/// each man it reads (his place in the people list), his position, his read
-/// and his rank from 1. A new seed is a new set of scouts' errors, and the
+/// each man it reads (his place in the people list), his position, what his
+/// grade is made of and his rank from 1. A new seed is a new set of scouts' errors, and the
 /// world is left as it is.
 pub fn december_board(
     w: &crate::world::World,
     points: f64,
     seed: u32,
-) -> Vec<(usize, crate::positions::Position, crate::world::DraftRead, usize)> {
+) -> Vec<(usize, crate::positions::Position, crate::world::DraftParts, usize)> {
     crate::world::recruiting::board_again(w, points, seed)
 }
 

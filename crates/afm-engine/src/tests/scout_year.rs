@@ -191,8 +191,7 @@ fn scouts_speak_to_seniors_and_five_underclassmen_a_school_names() {
         let p = &mut w.people[i];
         p.college = Some(c);
         p.class_of = if k == 0 { y + 1 - 4 } else { y + 1 - 3 };
-        p.cal.draft_read =
-            Some(crate::world::DraftRead { grade: 60.0, score: 60.0 - k as f64, round: 5, ..Default::default() });
+        p.cal.draft_read = Some(crate::world::DraftRead { grade: 60.0, score: 60.0 - k as f64, round: 5 });
     }
     // Everyone else at the school is a senior.
     w.rebuild_rosters();
