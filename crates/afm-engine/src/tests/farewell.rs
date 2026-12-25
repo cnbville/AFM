@@ -143,11 +143,14 @@ fn the_firing_is_a_big_moment_not_something_you_missed() {
 
 #[test]
 fn out_of_work_the_days_ahead_are_your_job_hunt() {
-    let mut w = fired("college");
+    let mut w = seat("college");
+    let meetings = |w: &World| w.calendar.all().filter(|e| e.rule == scene::CAL_RULE).count();
+    assert!(meetings(&w) > 0, "the first weeks at a new job are set");
+    let c = me(&w);
+    leave(&mut w, c, "fired");
     assert!(market::hunt_days(&w).is_empty());
     // The old job's meetings are off the calendar with it.
-    let meetings: Vec<&str> = w.calendar.all().filter(|e| e.rule == scene::CAL_RULE).map(|e| e.text.as_str()).collect();
-    assert_eq!(meetings, ["Meeting: Why you're out, face to face"]);
+    assert_eq!(meetings(&w), 0);
     // No team, no team's days: signing day and the portal stop nobody.
     for k in 1..400 {
         let d = w.today.add(k);
