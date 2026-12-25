@@ -588,7 +588,7 @@ fn friends_here(w: &World, id: u32, on: &HashMap<u32, usize>) -> usize {
 /// The starters at each position: the game team's depth chart, else who
 /// started last season.
 fn starters_of(w: &World, roster: &[usize], on: &HashMap<u32, usize>) -> Vec<(Position, Vec<usize>)> {
-    use afm_engine::game::roster::starters;
+    let starters = |pos| afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters;
     if let Some(depth) = w.seat_game_depth() {
         return depth
             .into_iter()

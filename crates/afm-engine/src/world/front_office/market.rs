@@ -1599,7 +1599,7 @@ impl World {
         // player's level with his error at this group, the same all season
         // (proposed, not confirmed: 1 point for the best teacher, 2.5 for
         // an average one, 3.85 for the worst).
-        let n = crate::game::roster::starters(pos).max(1);
+        let n = crate::world::folk::parts::catalogue::your_places(self, pos).starters.max(1);
         let hc = self.your_boss();
         let eye = hc.map_or(10.0, |h| self.coaches[h].ability().teaching[Group::of(pos) as usize]);
         let sd = 1.0 + 0.15 * (20.0 - eye).max(0.0);

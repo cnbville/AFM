@@ -3479,9 +3479,9 @@ pub const PANELS: &[Panel] = &[
         area: "S14",
         title: r#"FBS offenses by year"#,
         kind: "line",
-        note: r#"How many FBS programs ran each offense each year (`fbs_systems` in the calendar log): air raid and spread option should rise through the 2000s and 2010s."#,
+        note: r#"How many FBS programs ran each offense each year (`fbs_systems` in the calendar log): air raid and spread option should rise through the 2000s and 2010s, and the triple option should stay at the three academies and nought to three others."#,
         sql: r#"SELECT year, json_extract(fbs_systems, '$[0]') AS west_coast, json_extract(fbs_systems, '$[1]') AS air_raid, json_extract(fbs_systems, '$[2]') AS wide_zone, json_extract(fbs_systems, '$[3]') AS power_gap,
-         json_extract(fbs_systems, '$[4]') AS spread_option, json_extract(fbs_systems, '$[5]') AS four_three, json_extract(fbs_systems, '$[6]') AS three_four FROM log_history WHERE fbs_systems IS NOT NULL ORDER BY year"#,
+         json_extract(fbs_systems, '$[4]') AS spread_option, json_extract(fbs_systems, '$[11]') AS option, json_extract(fbs_systems, '$[5]') AS four_three, json_extract(fbs_systems, '$[6]') AS three_four FROM log_history WHERE fbs_systems IS NOT NULL ORDER BY year"#,
         says: None,
         needs: W,
         open: "",
@@ -3495,7 +3495,7 @@ pub const PANELS: &[Panel] = &[
         note: r#"Programs and NFL clubs now by the offense, front and coverage family installed, as shares of the level."#,
         sql: r#"WITH y AS (SELECT division AS level, installed__off AS o, installed__front AS f, installed__shell AS s FROM programs WHERE installed__off IS NOT NULL
          UNION ALL SELECT 'NFL', installed__off, installed__front, installed__shell FROM clubs WHERE installed__off IS NOT NULL),
-         x AS (SELECT level, CASE o WHEN 0 THEN 'West Coast' WHEN 1 THEN 'Air raid' WHEN 2 THEN 'Wide zone' WHEN 3 THEN 'Power gap' ELSE 'Spread option' END AS off,
+         x AS (SELECT level, CASE o WHEN 0 THEN 'West Coast' WHEN 1 THEN 'Air raid' WHEN 2 THEN 'Wide zone' WHEN 3 THEN 'Power gap' WHEN 4 THEN 'Spread option' ELSE 'Triple option' END AS off,
          CASE f WHEN 0 THEN '4-3 one-gap' ELSE '3-4 two-gap' END AS front, CASE s WHEN 0 THEN 'Cover 3' WHEN 1 THEN 'Quarters' WHEN 2 THEN 'Man pressure' ELSE 'Cover 2' END AS shell FROM y)
          SELECT level AS row, 'Offense: ' || off AS col, ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY level), 1) AS value FROM x GROUP BY level, off
          UNION ALL SELECT level, 'Front: ' || front, ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY level), 1) FROM x GROUP BY level, front
@@ -3522,11 +3522,11 @@ pub const PANELS: &[Panel] = &[
         area: "S14",
         title: r#"How well coaches know each system (debug)"#,
         kind: "matrix",
-        note: r#"Coaches in a job now: mean knowledge (0-1) of each of the 11 systems by level."#,
+        note: r#"Coaches in a job now: mean knowledge (0-1) of each of the 12 systems by level (a file from before the triple option has 11)."#,
         sql: r#"WITH cj AS MATERIALIZED (SELECT c.*, CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS'
          WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level, CASE WHEN c.job__role = 'HeadCoach' THEN 'Head coach' WHEN c.job__role = 'OffensiveCoordinator' THEN 'Offensive coordinator'
          WHEN c.job__role = 'DefensiveCoordinator' THEN 'Defensive coordinator' WHEN c.job__role__PositionCoach IS NOT NULL THEN 'Position coach' END AS role, p.prestige AS prestige
-         FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL), s(k, name) AS (VALUES (0, 'West Coast'), (1, 'Air raid'), (2, 'Wide zone'), (3, 'Power gap'), (4, 'Spread option'), (5, '4-3 one-gap'), (6, '3-4 two-gap'), (7, 'Cover 3'), (8, 'Quarters'), (9, 'Man pressure'), (10, 'Cover 2'))
+         FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL), s(k, name) AS (VALUES (0, 'West Coast'), (1, 'Air raid'), (2, 'Wide zone'), (3, 'Power gap'), (4, 'Spread option'), (5, '4-3 one-gap'), (6, '3-4 two-gap'), (7, 'Cover 3'), (8, 'Quarters'), (9, 'Man pressure'), (10, 'Cover 2'), (11, 'Triple option'))
          SELECT cj.level AS row, s.name AS col, ROUND(AVG(j.value), 2) AS value FROM cj, json_each(cj.systems__know) j JOIN s ON s.k = j.key GROUP BY cj.level, s.k ORDER BY CASE cj.level WHEN 'NFL' THEN 0 WHEN 'FBS' THEN 1 WHEN 'FCS' THEN 2 WHEN 'D2' THEN 3 WHEN 'D3' THEN 4 WHEN 'NAIA' THEN 5 WHEN 'JUCO' THEN 6 WHEN 'HS' THEN 7 ELSE 8 END, s.k"#,
         says: None,
         needs: W,
@@ -3538,11 +3538,11 @@ pub const PANELS: &[Panel] = &[
         area: "S14",
         title: r#"Each job's typical score in each system (debug)"#,
         kind: "matrix",
-        note: r#"The world's system norms (`system_norms`): rows are jobs, columns the 11 systems; each cell is the typical college player at the job's position read in that job's fit table (lane SF11, points a game from the measured weights). A file before lane SF11 has positions as rows."#,
-        sql: r#"WITH s(k, name) AS (VALUES (0, 'West Coast'), (1, 'Air raid'), (2, 'Wide zone'), (3, 'Power gap'), (4, 'Spread option'), (5, '4-3 one-gap'), (6, '3-4 two-gap'), (7, 'Cover 3'), (8, 'Quarters'), (9, 'Man pressure'), (10, 'Cover 2')),
+        note: r#"The world's system norms (`system_norms`): rows are jobs, columns the 12 systems (the triple option is blank in a file from before it); each cell is the typical college player at the job's position read in that job's fit table (lane SF11, points a game from the measured weights). A file before lane SF11 has positions as rows."#,
+        sql: r#"WITH s(k, name) AS (VALUES (0, 'West Coast'), (1, 'Air raid'), (2, 'Wide zone'), (3, 'Power gap'), (4, 'Spread option'), (5, '4-3 one-gap'), (6, '3-4 two-gap'), (7, 'Cover 3'), (8, 'Quarters'), (9, 'Man pressure'), (10, 'Cover 2'), (11, 'Triple option')),
          p(k, pos) AS (VALUES (0, 'QB'), (1, 'RB'), (2, 'FB'), (3, 'WR'), (4, 'TE'), (5, 'LT'), (6, 'RT'), (7, 'G'), (8, 'C'), (9, 'EDGE'), (10, 'DT'), (11, 'NT'), (12, 'MLB'), (13, 'OLB'), (14, 'CB'), (15, 'NB'), (16, 'FS'), (17, 'SS'), (18, 'K'), (19, 'P'), (20, 'LS'), (21, 'SAM'))
-         SELECT p.pos AS row, s.name AS col, ROUND(CASE s.k WHEN 0 THEN n._0 WHEN 1 THEN n._1 WHEN 2 THEN n._2 WHEN 3 THEN n._3 WHEN 4 THEN n._4 WHEN 5 THEN n._5 WHEN 6 THEN n._6 WHEN 7 THEN n._7 WHEN 8 THEN n._8 WHEN 9 THEN n._9 ELSE n._10 END, 2) AS value
-         FROM system_norms n JOIN p ON p.k = n._row, s ORDER BY n._row, s.k"#,
+         SELECT p.pos AS row, s.name AS col, ROUND(CASE s.k WHEN 0 THEN n._0 WHEN 1 THEN n._1 WHEN 2 THEN n._2 WHEN 3 THEN n._3 WHEN 4 THEN n._4 WHEN 5 THEN n._5 WHEN 6 THEN n._6 WHEN 7 THEN n._7 WHEN 8 THEN n._8 WHEN 9 THEN n._9 WHEN 10 THEN n._10 ELSE (SELECT _11 FROM system_norms m WHERE m._row = n._row) END, 2) AS value
+         FROM system_norms n JOIN p ON p.k = n._row, s, (SELECT NULL AS _11) old ORDER BY n._row, s.k"#,
         says: None,
         needs: W,
         open: "",

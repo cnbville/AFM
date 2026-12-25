@@ -289,7 +289,12 @@ fn schools_said(w: &World, j: usize, all: Vec<usize>, yours: bool, v: &str) -> O
     let t = tokens(v);
     let has = |x: &str| t.iter().any(|y| y == x);
     let lv = levels(&t);
-    let at = |k: usize| lv.first().is_none_or(|l| l.holds(w, k));
+    // "Nobody else at this level": your own.
+    let same = lv.is_empty() && ["this level", "our level", "his level"].iter().any(|x| v.contains(x));
+    let at = |k: usize| match lv.first() {
+        Some(l) => l.holds(w, k),
+        None => !same || w.programs[k].division == w.programs[j].division,
+    };
     let others: Vec<usize> = all.into_iter().filter(|&k| k != j).collect();
     let other = has("other") || has("others") || has("else") || has("rest");
     // Two levels: yours at the higher, every other below it.
@@ -554,7 +559,13 @@ fn past_named(v: &str) -> bool {
 /// the program's record, the most a coach could mean), first-rounders.
 /// Each fact in the words is checked on its own (`roster::each_part`).
 fn record(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
+    // The team's own line, games, polls and class: the public record he
+    // reads too.
+    if let Some(t) = super::team::line(w, Team::College(j), None, v) {
+        return Some(t);
+    }
     let rows = facts::seasons(w, Team::College(j), usize::MAX);
+    let now = facts::record_now(w, Team::College(j));
     let said = roster::Said::of(w, v);
     roster::each_part(v, |part| {
         if let Some((won, lost)) = win_loss(part) {
@@ -566,6 +577,9 @@ fn record(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
             // A better record than the real one is false; a worse one is
             // modesty.
             return Some(if won > wins || (won == wins && lost < losses) { Truth::False } else { Truth::True });
+        }
+        if let Some(t) = roster::wins(w, &rows, now, said, part, true) {
+            return Some(t);
         }
         if let Some(t) = roster::title_won(w, j, &rows, said, part) {
             return Some(t);

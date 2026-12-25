@@ -5,7 +5,7 @@
 //   with "Change photo" (a crop box), "Copy AI prompt", "Remove your photo",
 //   the "new team photo" note and his looks.
 // - Small round faces in the squad, depth chart, recruiting, training and
-//   contracts lists.
+//   contracts lists, and head-and-shoulders on the trade screen's cards.
 // - The "Faces and portraits" page: a folder import with a review table and
 //   undo, "Export AI prompts", one file per player, and the drawn heads switch.
 // - Drawn heads (F14, on unless that switch turns them off): a face with no
@@ -13,7 +13,7 @@
 //   it (screens/heads/heads.js), then kept in the save's folder.
 "use strict";
 (() => {
-  const LISTS = new Set(["roster", "depth", "recruiting", "training", "contracts"]);
+  const LISTS = new Set(["roster", "depth", "recruiting", "training", "contracts", "fo_trades"]);
   const cache = new Map(); // id -> face for lists
   const waiting = new Set();
   // A face holds for the day it was read: a man who changed teams overnight

@@ -317,7 +317,7 @@ pub fn hole(w: &World, prog: usize, i: usize) -> bool {
     }
     let pos = p.player.position;
     let ovr = p.player.overall();
-    let slots = crate::league::depth_slots(pos);
+    let slots = pr.installed.places(pos);
     let (mut staying, mut ahead) = (0usize, 0usize);
     for &k in &pr.roster {
         let Some(q) = w.people.get(k) else { continue };
@@ -850,8 +850,9 @@ fn hardness(w: &World, pl: &Placement, i: usize) -> u8 {
     // counts the playing time, a self-serving one the bigger name.
     let loyal = pl.sender.is_none_or(|s| people::makeup(w, s).loyal >= 0.5);
     if loyal {
-        let starters = crate::league::depth_slots(p.player.position).starters;
-        let ahead = w.programs[pl.taker as usize]
+        let taker = &w.programs[pl.taker as usize];
+        let starters = taker.installed.places(p.player.position).starters;
+        let ahead = taker
             .roster
             .iter()
             .filter(|&&k| {

@@ -42,7 +42,8 @@ async function verBuilds() {
     for (const x of list) {
       const m = /^app-(\d+)$/.exec(x.tag_name || "");
       if (!m || x.draft || !(x.assets || []).some((a) => a.name === "downgrade.json")) continue;
-      out.push({ build: Number(m[1]), version: `0.2.${m[1]}`, date: x.published_at, sha: x.target_commitish });
+      // The tag stands at the build's own commit; the release's target_commitish can be main.
+      out.push({ build: Number(m[1]), version: `0.2.${m[1]}`, date: x.published_at, ref: x.tag_name });
     }
     if (list.length < 100) break;
   }
@@ -117,10 +118,10 @@ async function verInstall(b, now) {
   const j = await api("job").catch(() => null);
   if (j && !j.finished) { toast(`${j.kind === "build" ? "A world is being built" : "A world is downloading"}: let it finish (or stop it) before changing versions.`); return; }
   // What the build can't open, and whether it can hold off updates by itself.
-  const before = await verGet(`commits/${b.sha}`).then((c) => verUtc(c.commit.committer.date), () => "");
+  const before = await verGet(`commits/${b.ref}`).then((c) => verUtc(c.commit.committer.date), () => "");
   const [chk, pauses] = await Promise.all([
     api("versions_check", { before }).catch(() => null),
-    fetch(`${VER_API}/contents/app/ui/versions.js?ref=${b.sha}`, { headers: { Accept: "application/vnd.github+json" } }).then((r) => r.ok, () => null),
+    fetch(`${VER_API}/contents/app/ui/versions.js?ref=${b.ref}`, { headers: { Accept: "application/vnd.github+json" } }).then((r) => r.ok, () => null),
   ]);
   const newer = chk ? chk.newer : [];
   const named = (kind) => newer.filter((x) => x.kind === kind);

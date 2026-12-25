@@ -1,0 +1,209 @@
+{
+ "every_position": {
+  "all": {
+   "returns": 1409,
+   "lost": 145,
+   "share": 0.103
+  },
+  "both_games": {
+   "returns": 1409,
+   "lost": 93,
+   "share": 0.066
+  },
+  "by_position": {
+   "CB": {
+    "returns": 222,
+    "lost": 22,
+    "share": 0.099
+   },
+   "DL": {
+    "returns": 180,
+    "lost": 17,
+    "share": 0.094
+   },
+   "LB": {
+    "returns": 125,
+    "lost": 17,
+    "share": 0.136
+   },
+   "OL": {
+    "returns": 324,
+    "lost": 30,
+    "share": 0.093
+   },
+   "QB": {
+    "returns": 57,
+    "lost": 10,
+    "share": 0.175
+   },
+   "RB": {
+    "returns": 96,
+    "lost": 14,
+    "share": 0.146
+   },
+   "S": {
+    "returns": 126,
+    "lost": 9,
+    "share": 0.071
+   },
+   "TE": {
+    "returns": 100,
+    "lost": 8,
+    "share": 0.08
+   },
+   "WR": {
+    "returns": 179,
+    "lost": 18,
+    "share": 0.101
+   }
+  },
+  "by_games_missed": {
+   "1": {
+    "returns": 736,
+    "lost": 61,
+    "share": 0.083
+   },
+   "2": {
+    "returns": 323,
+    "lost": 34,
+    "share": 0.105
+   },
+   "3_to_4": {
+    "returns": 254,
+    "lost": 32,
+    "share": 0.126
+   },
+   "5_to_8": {
+    "returns": 89,
+    "lost": 16,
+    "share": 0.18
+   },
+   "9_or_more": {
+    "returns": 7,
+    "lost": 2,
+    "share": 0.286
+   }
+  },
+  "by_starts_before": {
+   "0_to_3": {
+    "returns": 328,
+    "lost": 49,
+    "share": 0.149
+   },
+   "4_to_6": {
+    "returns": 537,
+    "lost": 60,
+    "share": 0.112
+   },
+   "7_or_more": {
+    "returns": 544,
+    "lost": 36,
+    "share": 0.066
+   }
+  }
+ },
+ "without_an_injury": {
+  "weeks": 77224,
+  "share": 0.0081
+ },
+ "back_in_the_job": {
+  "weeks": 371,
+  "back": 16,
+  "share": 0.043
+ },
+ "quarterbacks": {
+  "all": {
+   "returns": 173,
+   "lost": 44,
+   "share": 0.254
+  },
+  "not_on_the_report": {
+   "returns": 126,
+   "lost": 25,
+   "share": 0.198
+  },
+  "by_games_missed": {
+   "1": {
+    "returns": 91,
+    "lost": 23,
+    "share": 0.253
+   },
+   "2": {
+    "returns": 41,
+    "lost": 12,
+    "share": 0.293
+   },
+   "3_to_4": {
+    "returns": 24,
+    "lost": 4,
+    "share": 0.167
+   },
+   "5_or_more": {
+    "returns": 17,
+    "lost": 5,
+    "share": 0.294
+   }
+  },
+  "by_his_play_before": {
+   "under_-0.08": {
+    "returns": 53,
+    "lost": 22,
+    "share": 0.415
+   },
+   "-0.08_to_0": {
+    "returns": 58,
+    "lost": 17,
+    "share": 0.293
+   },
+   "0_to_0.08": {
+    "returns": 40,
+    "lost": 3,
+    "share": 0.075
+   },
+   "over_0.08": {
+    "returns": 22,
+    "lost": 2,
+    "share": 0.091
+   }
+  },
+  "by_the_new_mans_play": {
+   "under_-0.08": {
+    "returns": 63,
+    "lost": 15,
+    "share": 0.238
+   },
+   "-0.08_to_0": {
+    "returns": 60,
+    "lost": 17,
+    "share": 0.283
+   },
+   "0_to_0.08": {
+    "returns": 38,
+    "lost": 8,
+    "share": 0.211
+   },
+   "over_0.08": {
+    "returns": 12,
+    "lost": 4,
+    "share": 0.333
+   }
+  },
+  "by_the_new_mans_wins": {
+   "none": {
+    "returns": 85,
+    "lost": 19,
+    "share": 0.224
+   },
+   "some": {
+    "returns": 49,
+    "lost": 12,
+    "share": 0.245
+   },
+   "all": {
+    "returns": 39,
+    "lost": 13,
+    "share": 0.333
+   }
+  }
+ }
+}

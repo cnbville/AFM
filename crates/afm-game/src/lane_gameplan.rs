@@ -19,6 +19,7 @@ use afm_engine::game::{GameTeam, PlayType};
 use afm_engine::world::World;
 use afm_engine::world::plans;
 use afm_engine::world::seat::SeatGame;
+use afm_engine::world::systems::{PerSystem, SLOTS};
 use serde_json::{Value, json};
 
 use crate::views::{TeamRef, mine};
@@ -215,13 +216,13 @@ pub(crate) fn level_words(level: Cal) -> &'static str {
 /// system, `half` points wide either side on a 0-100 scale (about 8 for a
 /// coach your staff works with or has studied, wider for a stranger).
 /// Your own knowledge is yours.
-pub(crate) fn know_read(w: &World, c: usize, half: f64) -> [f64; 11] {
+pub(crate) fn know_read(w: &World, c: usize, half: f64) -> PerSystem {
     let k = w.coaches[c].system_know();
     if w.coaches[c].is_yours() {
         return k;
     }
     let reader = crate::views::reader_key(w);
-    let mut out = [0.5; 11];
+    let mut out = [0.5; SLOTS];
     for (s, v) in out.iter_mut().enumerate() {
         if let crate::reads::Read::Range(lo, hi) = crate::reads::range(100.0 * k[s], half, reader, c as u32, 300 + s) {
             *v = (lo as f64 + hi as f64) / 200.0;

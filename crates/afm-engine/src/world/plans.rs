@@ -1230,15 +1230,15 @@ impl WeekReads {
 /// of it comes from.
 pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f64; 5]) -> (WeekPlan, Why) {
     let r = WeekReads::of(w, team, next);
-    let mut staff = team.staff;
-    let knows = |from: usize, n: usize| {
-        let know = &w.coaches[c].systems.know[from..from + n];
-        from + (0..n).max_by(|&a, &b| know[a].total_cmp(&know[b]).then(b.cmp(&a))).unwrap_or(0)
+    // His creativity on each side, in the system he knows best.
+    let idea = |k: super::systems::Kind| {
+        let know = &w.coaches[c].systems.know;
+        let best = k.slots().iter().copied().max_by(|&a, &b| know[a].total_cmp(&know[b]).then(b.cmp(&a)));
+        super::season::coach_caller(w, Some(c), best.unwrap_or(k.slot(0))).creativity
     };
-    staff.offense.creativity =
-        super::season::coach_caller(w, Some(c), knows(0, super::systems::OFFENSES.len())).creativity;
-    staff.defense.creativity =
-        super::season::coach_caller(w, Some(c), knows(7, super::systems::SHELLS.len())).creativity;
+    let mut staff = team.staff;
+    staff.offense.creativity = idea(super::systems::Kind::Offense);
+    staff.defense.creativity = idea(super::systems::Kind::Shell);
     let mut rng = Rng::new(key_of(w, next.date, next.opp, 0) ^ WEEK_IDEA ^ (c as u32 + 1).wrapping_mul(0x9E37_79B1));
     let (mut made, why) = WeekPlan::reasoned(&staff, &r.film, &r.them, r.nfl, &mut rng);
     for (p, steps) in Part::ALL.into_iter().zip(own) {
@@ -2529,7 +2529,7 @@ pub fn disagreements(w: &World, c: usize, g: &Guidelines, offense: bool) -> Vec<
     if offense {
         if let Some(s) = g.system.to {
             let i = super::systems::OFFENSES.iter().position(|&o| o == s).unwrap_or(3);
-            if know[i] < 0.6 {
+            if know[super::systems::Kind::Offense.slot(i)] < 0.6 {
                 v.push(("system", g.system.firm));
             }
         }
