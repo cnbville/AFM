@@ -1599,6 +1599,9 @@ pub struct Notes {
     /// An RPO the quarterback pulled and threw; an option pitched.
     pub rpo_pulled: bool,
     pub pitched: bool,
+    /// Who the quarterback read on an option and what he did (lane OP3).
+    #[serde(default)]
+    pub option: Option<Box<super::option::OptionRead>>,
     /// Run fits missed this snap (plays and tactics topic 1).
     pub misfits: Vec<u32>,
     /// A stunt the line passed off or didn't (topic 4.9).

@@ -116,11 +116,7 @@ fn look(call: &str) -> (&'static str, &'static str, bool) {
     } else {
         "other"
     };
-    let motion = ["jet motion, ", "orbit motion, ", "motion across, ", "shift, "]
-        .into_iter()
-        .find(|m| call.contains(m))
-        .map_or("none", |m| m.trim_end_matches(", "));
-    (backfield, motion, call.contains(" with "))
+    (backfield, crate::game::playbook::motion_in(call), call.contains(" with "))
 }
 
 /// The keys one snap counts under, for both sides (`level`: the game's,

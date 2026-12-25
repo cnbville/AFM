@@ -2,7 +2,7 @@
 //! what his defense plays, on the staff's own calls and off the sheet, and
 //! the snaps that need another call are named and stay the coordinator's.
 
-use crate::game::calling::{Answer, Plan, Situation};
+use crate::game::calling::{ANSWERS, Answer, Plan, Situation};
 use crate::game::playbook::{Coverage, Personnel};
 use crate::game::roster::GameTeam;
 use crate::game::standing::{Excuse, Standing};
@@ -86,7 +86,7 @@ fn a_standing_call_moves_the_weights_to_it_and_the_sheet_keeps_to_it() {
     on(&p, &snap(3, 1.0, 60.0)).steer(&mut w);
     assert_eq!(w, mix());
     // His answer to a group is that share, up or down.
-    let answers = [Answer { pkg: 0, man: Some(0.1), rush: None }; 4];
+    let answers = [Answer { pkg: 0, man: Some(0.1), rush: None }; ANSWERS];
     on(&Plan { answers, ..Default::default() }, &snap(1, 10.0, 60.0)).steer(&mut w);
     assert!((share(&w, &|c| c.is_man()) - 0.1).abs() < 1e-6);
 }
@@ -129,7 +129,7 @@ fn the_weeks_answers_and_your_word_are_what_the_defense_plays() {
     };
     // 48 games a row: over 24 a share swings by a twentieth.
     let answer = |m: Option<f32>, r: Option<f32>| {
-        move |t: &mut GameTeam| t.prep.answers = [Answer { pkg: 0, man: m, rush: r }; 4]
+        move |t: &mut GameTeam| t.prep.answers = [Answer { pkg: 0, man: m, rush: r }; ANSWERS]
     };
     let rows = [
         ("80% man against every group", 0.8, played(16, answer(Some(0.8), None), man)),

@@ -335,7 +335,7 @@ fn faked(own: &OffCall, x: &SheetCall, fake: &impl Fn(&Formation, usize) -> f64,
 }
 
 fn to_call(own: &OffCall, x: SheetCall, why: &'static str, fake: bool) -> OffCall {
-    let (pers, back, set, kind) = x;
+    let SheetCall(pers, back, set, kind, order) = x;
     let mut f = own.formation;
     f.personnel = pers;
     f.backfield = back;
@@ -353,6 +353,7 @@ fn to_call(own: &OffCall, x: SheetCall, why: &'static str, fake: bool) -> OffCal
     // play, his to pick at the line.
     c.alt = own.alt.filter(|a| runs(*a) != runs(kind));
     c.why = why;
+    c.order = order;
     c
 }
 
@@ -430,6 +431,8 @@ pub fn off_call(
         let on = |c: &OffCall| (whole || runs(c.kind) == runs(own.kind)) && pool.iter().any(|x| same_play(x.3, c.kind));
         let mine = |mut c: OffCall| {
             c.why = "on the call sheet";
+            // An option on the box with your order on it carries the order.
+            c.order = pool.iter().find(|x| same_play(x.3, c.kind)).and_then(|x| x.4);
             Some((c, false))
         };
         if on(own) {

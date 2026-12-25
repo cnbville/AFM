@@ -2197,11 +2197,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             _ => RunConcept::InsideZone,
                         };
                         if rc == RunConcept::ZoneRead {
-                            zone_read_keep = read_option(&mut sim, qb, s.call.dir, off_n);
+                            zone_read_keep = read_option(&mut sim, s, qb, off_n);
                         } else if sim.opt.is_some() {
-                            zone_read_keep = super::option::keeps(&mut sim, qb);
+                            zone_read_keep = super::option::keeps(&mut sim, s, qb);
                         }
-                        if sim.read_key.is_some() {
+                        if sim.read_key.is_some() || (zone_read_keep && s.call.ordered().is_some()) {
                             sim.read_at = t;
                         }
                         if zone_read_keep {
@@ -2288,6 +2288,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             let q = sim.agents[qb].pos;
                             if sim.opt.is_some() {
                                 super::option::trail_spot(&sim, qb, s.call.dir)
+                            } else if s.call.ordered() == Some(super::option::Order::Pitch) {
+                                super::option::pitch_lead(&sim, qb, s.call.dir)
                             } else {
                                 v2(q.x - 1.5, q.y + 4.5 * s.call.dir)
                             }
@@ -2749,9 +2751,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             && t > 0.4
         {
             let read = if veer {
-                super::option::pitch_read(&mut sim, qb, off_n)
+                super::option::pitch_read(&mut sim, s, qb, off_n)
             } else {
-                option_pitch(&mut sim, qb, pm, s.call.dir, off_n)
+                option_pitch(&mut sim, s, qb, pm, off_n)
             };
             if let Some(o) = sim.opt.as_mut().filter(|_| read.is_some()) {
                 o.live = false;
@@ -2816,6 +2818,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 // The ball went back to a teammate, or is on the ground.
             } else if c == qb && sim.opt.as_ref().is_some_and(|o| o.live) {
                 super::option::attack(&mut sim, qb);
+            } else if c == qb && option_live && s.call.ordered() == Some(super::option::Order::Pitch) {
+                super::option::string_out(&mut sim, qb, s.call.dir);
             } else if c == qb && follow && t < FOLLOW_STEP {
                 // The follow from under center: he opens up and gets behind
                 // the fullback before he turns up.
@@ -6497,7 +6501,10 @@ fn read_key(sim: &Sim, off_n: usize, roles: &[Option<ORole>], dir: f64) -> Optio
 /// The zone read: keep it if the backside end crashes on the back. The
 /// quarterback reads the read key while nobody has blocked him, else the
 /// nearest free man on the backside; a sharp one reads him right more often.
-fn read_option(sim: &mut Sim, qb: usize, dir: f64, off_n: usize) -> bool {
+/// On an order (lane OP3) he reads nobody.
+fn read_option(sim: &mut Sim, s: &Snap, qb: usize, off_n: usize) -> bool {
+    use super::option::{Duty, Order, note};
+    let (dir, order) = (s.call.dir, s.call.ordered());
     let q = sim.agents[qb].pos;
     let end = sim.read_key.filter(|&e| sim.agents[e].engaged.is_none()).or_else(|| {
         (off_n..sim.agents.len())
@@ -6508,11 +6515,19 @@ fn read_option(sim: &mut Sim, qb: usize, dir: f64, off_n: usize) -> bool {
             })
             .min_by(|&a, &b| sim.agents[a].pos.dist(q).total_cmp(&sim.agents[b].pos.dist(q)))
     });
-    let Some(e) = end else { return false };
-    let crash = sim.agents[e].vel.y * dir > 1.0 || (sim.agents[e].pos.y - q.y).abs() < 2.5;
-    let iq = sim.agents[qb].a(Attr::Decisions);
-    let right = sim.rng.chance(clamp(0.55 + 0.005 * iq, 0.5, 0.97));
-    if right { crash } else { !crash }
+    let crash = end.is_some_and(|e| sim.agents[e].vel.y * dir > 1.0 || (sim.agents[e].pos.y - q.y).abs() < 2.5);
+    let keep = match (order, end) {
+        (Some(o), _) => o != Order::Give,
+        (None, None) => false,
+        (None, Some(_)) => {
+            let iq = sim.agents[qb].a(Attr::Decisions);
+            let right = sim.rng.chance(clamp(0.55 + 0.005 * iq, 0.5, 0.97));
+            if right { crash } else { !crash }
+        }
+    };
+    let took = if crash { Duty::Dive } else { Duty::Keeper };
+    note(sim, s, true, if keep { Order::Keep } else { Order::Give }, end.map(|e| (e, took, keep == crash)));
+    keep
 }
 
 /// A run that starts one way and goes the other.
@@ -6641,10 +6656,15 @@ const RPO_COMMIT: f64 = 0.35;
 /// The option pitch (topic 1): the quarterback pitches when the man on the
 /// edge takes him, keeps when that man widens to the pitch. Some(true)
 /// pitches, Some(false) keeps for good (he is through the line or has
-/// committed), None reads on.
-fn option_pitch(sim: &mut Sim, qb: usize, pm: usize, dir: f64, off_n: usize) -> Option<bool> {
+/// committed), None reads on. An order (lane OP3) takes the read's place:
+/// he pitches as soon as his man is outside and behind him, or keeps it
+/// where he would have read it.
+fn option_pitch(sim: &mut Sim, s: &Snap, qb: usize, pm: usize, off_n: usize) -> Option<bool> {
+    use super::option::{Duty, Order, PITCH_WIDE, note};
+    let (dir, order) = (s.call.dir, s.call.ordered());
     let q = sim.agents[qb].pos;
     if q.x > sim.los + 1.0 {
+        note(sim, s, false, Order::Keep, None);
         return Some(false);
     }
     let p = sim.agents[pm].pos;
@@ -6657,15 +6677,25 @@ fn option_pitch(sim: &mut Sim, qb: usize, pm: usize, dir: f64, off_n: usize) -> 
             near.offer(d, a.pos.dist_sq(q));
         }
     }
-    let (key, kq) = near.best()?;
-    let k = sim.agents[key].pos;
-    if kq > 3.2 {
+    let there = q.x - p.x > -0.2 && (p.y - q.y) * dir > PITCH_WIDE && sim.agents[pm].up(sim.t);
+    let told = order == Some(Order::Pitch) && there;
+    let near = near.best();
+    if !told && near.is_none_or(|n| n.1 > 3.2) {
         return None;
     }
-    let takes_qb = kq < k.dist(p);
-    let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
-    let right = sim.rng.chance(clamp(0.6 + 0.004 * iq, 0.6, 0.96));
-    Some(if right { takes_qb } else { !takes_qb })
+    let takes_qb = near.is_none_or(|(key, kq)| kq < sim.agents[key].pos.dist(p));
+    let pitch = match order {
+        Some(o) => o == Order::Pitch,
+        None => {
+            let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
+            let right = sim.rng.chance(clamp(0.6 + 0.004 * iq, 0.6, 0.96));
+            if right { takes_qb } else { !takes_qb }
+        }
+    };
+    let took = if takes_qb { Duty::Keeper } else { Duty::Pitch };
+    let man = near.map(|(k, _)| (k, took, pitch == takes_qb));
+    note(sim, s, false, if pitch { Order::Pitch } else { Order::Keep }, man);
+    Some(pitch)
 }
 
 // ------------------------------------------------------------- quarterback

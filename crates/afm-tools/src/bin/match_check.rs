@@ -675,11 +675,12 @@ fn main() {
     // (`game/repeat.rs`). Several joined by "+" share the sheet.
     if let Ok(spec) = std::env::var("AFM_SPAM") {
         use afm_engine::game::playbook::{Backfield, PASS_CONCEPTS, Personnel, PlayKind, Set};
+        use afm_engine::game::roster::SheetCall;
         let (names, stick) = spec.split_once(':').unwrap_or((&spec, "1"));
         let plays: Vec<_> = names
             .split('+')
             .map(|n| PASS_CONCEPTS.iter().position(|c| c.name == n).expect("AFM_SPAM: a pass concept's name"))
-            .map(|i| (Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i)))
+            .map(|i| SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i), None))
             .collect();
         let stick = stick.parse().expect("AFM_SPAM: a share");
         for t in teams.iter_mut() {

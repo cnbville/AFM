@@ -2,6 +2,7 @@
 
 use afm_engine::game::OffScheme;
 use afm_engine::game::flow::{trace_kickoff, trace_snap, trace_snap_opt};
+use afm_engine::game::option;
 use afm_engine::game::playbook::*;
 use afm_engine::player::Level;
 use afm_tools::league::test_team;
@@ -158,6 +159,9 @@ fn main() {
     let mut call = OffCall::new(formation, kind, dir, false);
     // AFM_FAKE=1 fakes the run before the throw (play action).
     call.fake = std::env::var("AFM_FAKE").is_ok_and(|v| v == "1");
+    // AFM_ORDER=give|keep|pitch orders the ball on an option instead of the
+    // read (option offense lane OP3).
+    call.order = std::env::var("AFM_ORDER").ok().and_then(|o| option::Order::of(&o));
     // AFM_HAIL=1 calls the Hail Mary against its defense (engine gaps item
     // 15), AFM_HAIL=2 the last play's laterals (item 16).
     let hail = std::env::var("AFM_HAIL").ok();
@@ -187,6 +191,8 @@ fn main() {
     if let Some(n) = args.get(3).and_then(|s| s.parse::<u64>().ok()) {
         let mut ys = Vec::new();
         let mut ends = [0.0f64; 4];
+        // Where an option's ball went: given, kept, pitched.
+        let mut went = [0usize; 3];
         for s in seed..seed + n {
             let los = std::env::var("AFM_LOS").ok().and_then(|v| v.parse().ok()).unwrap_or(30.0);
             let r = trace_snap_opt(&a, &b, level, call, dcall, los, s, false);
@@ -203,6 +209,9 @@ fn main() {
                 r.why
             );
             ys.push(r.yards);
+            if let Some(o) = &r.option {
+                went[o.went as usize] += 1;
+            }
             ends[0] += r.complete as u8 as f64;
             ends[1] += r.touchdown as u8 as f64;
             ends[2] += r.interception as u8 as f64;
@@ -215,6 +224,9 @@ fn main() {
             ends[2] / n as f64,
             ends[3] / n as f64
         );
+        if went != [0; 3] {
+            println!("given {} kept {} pitched {}", went[0], went[1], went[2]);
+        }
         ys.sort_by(|a, b| a.total_cmp(b));
         let share = |lo: f64, hi: f64| 100.0 * ys.iter().filter(|&&y| y >= lo && y < hi).count() as f64 / n as f64;
         println!(
