@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 use afm_engine::positions::Position;
 use afm_engine::world::World;
 use afm_engine::world::pro::scouts::Role;
-use afm_engine::world::scouting::{self as sc, board, live, readers};
+use afm_engine::world::scouting::{self as sc, board, jobs, live, readers};
 use serde_json::{Value, json};
 
 use super::sim::{self, DRAFT_POS};
@@ -22,36 +22,20 @@ const CARDS: usize = 40;
 /// Players on your board the analytics staff watches for a trade call.
 const WATCH: usize = 15;
 
-/// A starting spot's need, 0-100, from your staff's verdict on it.
-fn verdict_need(v: &str) -> f64 {
-    match v {
-        "Hole" => 100.0,
-        "Thin" => 75.0,
-        "Average" => 45.0,
-        "Solid" => 20.0,
-        _ => 5.0,
-    }
-}
-
-/// Your needs by position, highest first: each spot's verdict now (60%)
-/// and next fall (40%), the weakest spot at a position deciding it, for the
-/// positions a club drafts for (not the kicker or punter). Your staff's
-/// reads of your own players (the needs map, V2).
+/// Your needs by position, highest first: your club's starting jobs
+/// (`scouting::jobs`), the one that asks most at a position deciding it, for
+/// the positions a club drafts for (not the kicker or punter). A job you
+/// closed asks for nothing, and so does one you have already drafted a man
+/// for tonight or on a night before.
 pub(crate) fn own_needs(w: &World) -> Vec<(String, f64)> {
-    let Ok(v) = crate::lane_squadboards::needs::view(w, &json!({})) else { return Vec::new() };
+    let Ok(t) = crate::lane_squadboards::my_team(w) else { return Vec::new() };
+    let map = crate::lane_squadboards::needs::draw(w, t);
     let mut by: Vec<(String, f64)> = Vec::new();
-    for s in v["spots"].as_array().into_iter().flatten() {
-        let pos = s["pos"].as_str().unwrap_or("").to_string();
-        // The kicker and the punter are needs too, but not the board's fit.
-        if !DRAFT_POS.iter().any(|p| p.name() == pos) {
-            continue;
-        }
-        let now = verdict_need(s["verdicts"][0].as_str().unwrap_or(""));
-        let next = verdict_need(s["verdicts"][1].as_str().unwrap_or(""));
-        let n = 0.6 * now + 0.4 * next;
-        match by.iter_mut().find(|x| x.0 == pos) {
-            Some(x) => x.1 = x.1.max(n),
-            None => by.push((pos, n)),
+    // The kicker and the punter are needs too, but not the board's fit.
+    for j in jobs::list(w, &map).iter().filter(|j| j.spot.is_some() && DRAFT_POS.contains(&j.pos)) {
+        match by.iter_mut().find(|x| x.0 == j.pos.name()) {
+            Some(x) => x.1 = x.1.max(j.asks()),
+            None => by.push((j.pos.name().to_string(), j.asks())),
         }
     }
     by.sort_by(|a, b| b.1.total_cmp(&a.1));

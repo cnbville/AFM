@@ -152,10 +152,14 @@ pub(super) fn is_commit(w: &World, i: usize) -> bool {
 
 pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let t = my_team(w)?;
-    let mp = draw(w, t);
+    let year = args.get("year").and_then(Value::as_u64).unwrap_or(0).min(2) as usize;
+    Ok(view_of(w, t, &draw(w, t), year))
+}
+
+/// The needs screen of a map already drawn.
+pub(crate) fn view_of(w: &World, t: TeamRef, mp: &map::Map, year: usize) -> Value {
     let falls = mp.falls;
     let f0 = falls[0];
-    let year = args.get("year").and_then(Value::as_u64).unwrap_or(0).min(2) as usize;
     let men = &mp.men;
     let order = &mp.order;
     let starters = &mp.starters;
@@ -405,7 +409,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         (true, true) => "now, in the season",
         (true, false) => "now, the season over",
     };
-    Ok(json!({
+    json!({
         "team": views::team_brief(w, t),
         "level": level_name(w, t),
         "kind": match t { TeamRef::HighSchool(_) => "hs", TeamRef::Nfl(_) => "nfl", _ => "college" },
@@ -422,7 +426,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         "portal": in_portal,
         "men": men_rows,
         "draft_note": "A draft risk is a player among the level's best a year from being eligible: the staff counts him gone.",
-    }))
+    })
 }
 
 /// The best man at another position your staff reads as a fit at `pos`
