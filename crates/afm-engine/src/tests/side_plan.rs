@@ -147,7 +147,8 @@ fn what_you_leave_goes_in_his_way() {
         assert!(x.part.offense() && x.want != x.from && !x.met(level(&w, &n, x.part)), "{x:?}");
         assert!(!x.why.is_empty() && x.why.iter().all(|y| y.ends_with('.')), "{x:?}");
         let m = letter(&w, x.letter);
-        assert_eq!(m.from, w.coaches[hc].name);
+        assert_eq!((&m.from, &m.org), (&w.coaches[hc].name, &Team::seat(&w).unwrap().name(&w)));
+        assert_eq!(m.keys, 1, "filed under your job");
         assert_eq!(m.answers.iter().map(|a| a.act).collect::<Vec<_>>(), [act::HIS_WAY, act::MAKE_CASE]);
         assert!(m.answers.iter().all(|a| !a.does.is_empty()) && !m.if_not.is_empty());
         assert_eq!(m.answer_by, Some(at.sign.add(-1)));
@@ -364,15 +365,23 @@ fn a_coordinator_keeps_his_side_under_another_man() {
     for (came, his) in [(first.add(-30), true), (first.add(7), false)] {
         w.career.as_mut().unwrap().market.job_since = Some(came);
         assert_eq!((w.seat_interim(), planned(&w)), ((!his).then_some(dc), his), "since {came:?}");
-        assert_eq!(side_plan::yours(&w), None);
+        assert_eq!((side_plan::yours(&w), side_plan::stand_in(&w)), (None, Some(dc)));
         morning(&mut w, ask);
         assert!(w.plans.asks.is_empty());
     }
     // The head coach is back.
     w.programs[p].sideline = None;
-    assert!(planned(&w) && side_plan::yours(&w).is_some());
+    assert!(planned(&w) && side_plan::yours(&w).is_some() && side_plan::stand_in(&w).is_none());
     morning(&mut w, ask);
     assert_eq!(w.plans.asks.len(), 1);
+}
+
+/// Yards just under none read as none, never "-0.0".
+#[test]
+fn just_under_no_yards_reads_as_none() {
+    let s = side_plan::Split { with: (16, -0.02), without: (71, -1.26), z: 1.0 };
+    let words = side_plan::numbers(Part::Rush, &s).unwrap();
+    assert!(words.contains("gain 0.0 yards a play when you blitz and -1.3 when you don't"), "{words}");
 }
 
 /// A head coach with his hand in every plan asks about two weeks in three, one

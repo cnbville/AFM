@@ -108,20 +108,21 @@ function dpWish(him, q) {
 }
 function dpSideCard(p, on) {
   if (!p) return "";
-  const him = esc(p.coach.name);
+  const c = p.coach;
+  const him = c ? esc(c.name) : "";
   const wishes = p.wishes.length
     ? p.wishes.map((q) => dpWish(him, q)).join("")
     : `<div class="dp-foot">${p.asked ? `${him} has nothing to ask for this week: the plan is yours.` : `Nothing from ${him} yet. If he wants something in the plan, he says so the morning it is drafted.`}</div>`;
-  const said = p.coach.said.length
-    ? p.coach.said.map((q) => `<div class="dp-kv"><span>${esc(q.date)}</span><span>“${esc(q.text)}”</span></div>`).join("")
+  const said = c && c.said.length
+    ? c.said.map((q) => `<div class="dp-kv"><span>${esc(q.date)}</span><span>“${esc(q.text)}”</span></div>`).join("")
     : `<div class="dp-foot">${him} hasn't said anything about a plan of yours yet.</div>`;
   const hand = p.handed
     ? `<small class="dp-ps">${p.handed === "season" ? "Left to your staff this season" : "Left to your staff this week"}</small><button class="st-btn small glass" data-act="dphand" data-to="${p.handed === "season" ? "row" : "back"}">Take it back</button>`
-    : `<button class="st-btn small glass" data-act="dphand" data-to="week" title="It goes in as your position coaches drew it, with what ${him} wants in it">Leave it to my staff this week</button>`;
-  return `<div class="panel dp-side" data-on="${on}"><div class="dp-ph"><span><span class="dp-pt">Your plan for ${rich(p.opp)}</span><span class="dp-ps">${esc(p.game)} · you run the ${esc(p.side)} for ${rich(p.coach.link)}</span></span><span class="dp-btns" style="align-items:center">${hand}</span></div>
-    <div class="dp-days">${p.days.map(dpDayTile).join("")}</div>${p.behind ? `<div class="dp-warn">${esc(p.behind)}</div>` : ""}
-    <div class="dp-cols"><div class="dp-wishes"><div class="dp-sec"><b>What ${him} wants in it</b></div>${wishes}</div>
-    <div><div class="dp-sec"><b>Where you stand with ${him}</b></div><div class="sub">${esc(p.coach.words)}</div>${said}</div></div></div>`;
+    : `<button class="st-btn small glass" data-act="dphand" data-to="week" title="It goes in as your position coaches drew it${c ? `, with what ${him} wants in it` : ""}">Leave it to my staff this week</button>`;
+  return `<div class="panel dp-side" data-on="${on}"><div class="dp-ph"><span><span class="dp-pt">Your plan for ${rich(p.opp)}</span><span class="dp-ps">${esc(p.game)} · you run the ${esc(p.side)}${c ? ` for ${rich(c.link)}` : ""}</span></span><span class="dp-btns" style="align-items:center">${hand}</span></div>
+    <div class="dp-days${p.days.length === 3 ? " three" : ""}">${p.days.map(dpDayTile).join("")}</div>${p.behind ? `<div class="dp-warn">${esc(p.behind)}</div>` : ""}
+    ${c ? `<div class="dp-cols"><div class="dp-wishes"><div class="dp-sec"><b>What ${him} wants in it</b></div>${wishes}</div>
+    <div><div class="dp-sec"><b>Where you stand with ${him}</b></div><div class="sub">${esc(c.words)}</div>${said}</div></div>` : `<div class="sub">${rich(p.leads)}</div>`}</div>`;
 }
 
 // ======================================================================
@@ -564,7 +565,7 @@ screens.gameday = async (a) => {
   try {
     // A link can ask for a tab ("See game day" asks for the Game plan).
     // (Once: kept on a redraw it undid every click on the tab bar.)
-    if (a && ["The morning after", "Report", "Film room", "Game plan", "Calling"].includes(a.tab)) { S.keep.gdtab = { t: a.tab }; a.tab = null; }
+    if (a && ["The morning after", "Report", "Film room", "Game plan", "Calling"].includes(a.tab)) { Object.assign(keep("gdtab", {}), { t: a.tab, asked: true }); a.tab = null; }
     return await dpGdBase(a);
   } finally {
     DP.reuse = false;

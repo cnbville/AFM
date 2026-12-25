@@ -141,7 +141,8 @@
 /* ---------- your own side's plan (a coordinator's card) ---------- */
 .dp .dp-side { margin-bottom: 16px; box-shadow: inset 0 0 0 1px var(--dp-gold-ring); }
 .dp-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 1100px) { .dp-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dp-days.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .dp-days, .dp-days.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dp-day { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--dp-card); box-shadow: inset 0 0 0 1px var(--dp-line); min-width: 0; }
 .dp-day > b, .dp-day > .dp-dayn { font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--dp-text); }
 .dp-day > .dp-dayn { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }

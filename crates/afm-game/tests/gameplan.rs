@@ -460,6 +460,16 @@ fn a_coordinator_plans_his_own_side() {
     assert_eq!(ok(&mut g, "dp_sheet", json!({}))["plan"]["handed"], "week");
     ok(&mut g, "lever_set", json!({ "k": "plan", "to": "back" }));
     assert!(ok(&mut g, "dp_sheet", json!({}))["plan"]["handed"].is_null());
+
+    // Another man leads the team: the card says who and keeps his days, and
+    // nobody asks for anything or signs the plan off.
+    let p = team["id"].as_u64().unwrap() as usize;
+    let w = g.world.as_mut().unwrap();
+    w.programs[p].sideline = w.programs[p].oc;
+    let card = &ok(&mut g, "dp_sheet", json!({}))["plan"];
+    assert_eq!(card["days"].as_array().unwrap().len(), 3, "{card}");
+    assert!(card["coach"].is_null() && card["wishes"].as_array().unwrap().is_empty(), "{card}");
+    assert!(card["leads"].as_str().is_some_and(|s| s.contains("leads the team while")), "{card}");
     println!("done in {:.0}s", t.elapsed().as_secs_f64());
     std::fs::remove_dir_all(dir).ok();
 }

@@ -161,6 +161,14 @@ pub fn yours(w: &World) -> Option<(usize, usize)> {
     (w.seat_leader() == Some(hc)).then_some((side, hc))
 }
 
+/// The man who leads your team in your head coach's place, for a coordinator:
+/// his stand-in while he is suspended or out, the interim once he is gone.
+/// None while your head coach leads it, or nobody does.
+pub fn stand_in(w: &World) -> Option<usize> {
+    side_of(w.your_role()?)?;
+    w.seat_leader().filter(|&c| w.your_boss() != Some(c))
+}
+
 fn side_of_part(p: Part) -> usize {
     if p.offense() { 0 } else { 1 }
 }
@@ -437,6 +445,11 @@ pub fn plan_words(x: &Wish, now: i8) -> String {
     format!("The plan has {}.", has(x.part, now))
 }
 
+/// Yards a play as the staff says them: "4.6", and "0.0" just under none.
+fn yards(x: f64) -> String {
+    format!("{:.1}", (10.0 * x).round() / 10.0 + 0.0)
+}
+
 /// Your men's numbers on a part, or that there are too few snaps to go by
 /// yet: "Your men gain 4.6 yards a play with two tight ends and 5.9
 /// without, on 48 and 143 snaps."
@@ -444,7 +457,7 @@ pub fn numbers(p: Part, s: &Split) -> Option<String> {
     if !s.known() {
         return None;
     }
-    let (a, b) = (format!("{:.1}", s.with.1), format!("{:.1}", s.without.1));
+    let (a, b) = (yards(s.with.1), yards(s.without.1));
     let on = |what: &str| format!(", on {} and {} {what}.", s.with.0, s.without.0);
     Some(match p {
         Part::Heavy => format!("Your men gain {a} yards a play with two tight ends and {b} without{}", on("snaps")),
@@ -460,7 +473,7 @@ pub fn numbers(p: Part, s: &Split) -> Option<String> {
 /// The same from him: "We've gained 4.6 yards a play with two tight ends and
 /// 5.9 without."
 fn his_numbers(p: Part, s: &Split) -> String {
-    let (a, b) = (format!("{:.1}", s.with.1), format!("{:.1}", s.without.1));
+    let (a, b) = (yards(s.with.1), yards(s.without.1));
     match p {
         Part::Heavy => format!("We've gained {a} yards a play with two tight ends and {b} without."),
         Part::Gun => format!("We've run for {a} yards from the gun and {b} from under center."),
@@ -1062,6 +1075,9 @@ pub(crate) fn moved(w: &mut World, p: Part) {
 /// When his letters come: before you are at work.
 const MORNING: u16 = 7 * 60 + 10;
 
+/// What the inbox files them under (`desk::Mail::keys`): your job.
+const JOB: u16 = 1;
+
 /// His wish as a letter you answer in place. It lapses on the morning he
 /// signs the plan off.
 fn letter(w: &mut World, i: usize, side: usize, n: &Next, team: &GameTeam, x: &Wish) -> u64 {
@@ -1080,10 +1096,11 @@ fn letter(w: &mut World, i: usize, side: usize, n: &Next, team: &GameTeam, x: &W
     };
     let subject = format!("{} against {}", upper_first(&has(x.part, x.want)), plans::team_name(w, n.level, n.opp));
     let mut m = super::ground::staff::memo_mail(w, w.today, MORNING, hc, subject, vec![first, x.why.join(" ")], 1);
+    m.keys = JOB;
     let s = split(w, x.part);
     if s.known() {
         let (with, without) = split_names(x.part);
-        let line = |name: &str, v: (u32, f64)| vec![name.to_string(), v.0.to_string(), format!("{:.1}", v.1)];
+        let line = |name: &str, v: (u32, f64)| vec![name.to_string(), v.0.to_string(), yards(v.1)];
         let of = if side == 0 { "Yards a play" } else { "Yards a play against you" };
         m.table = vec![
             vec!["Your season, 1st and 2nd down".into(), "Snaps".into(), of.into()],

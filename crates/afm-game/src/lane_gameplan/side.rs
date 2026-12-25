@@ -4,7 +4,8 @@
 //! rules are the engine's (`world/side_plan.rs`); this only words them.
 //!
 //! The card is a coordinator's: a head coach has nobody over his plan, and a
-//! position coach coaches his room to it.
+//! position coach coaches his room to it. While another man leads the team it
+//! says who, and keeps the days.
 
 use afm_engine::calendar::{Date, day_text};
 use afm_engine::game::sheet;
@@ -22,9 +23,14 @@ use crate::views::date_text;
 const SAID: usize = 3;
 
 pub(crate) fn view(w: &World) -> Value {
-    let Some((side, hc)) = side_plan::yours(w) else { return Value::Null };
+    let side = match w.plan_sides() {
+        [true, false] => 0,
+        [false, true] => 1,
+        _ => return Value::Null,
+    };
     let Some(n) = plans::next_game(w) else { return Value::Null };
-    let last = last_name(w, hc);
+    // Your head coach and his last name, while he leads the team.
+    let hc = side_plan::yours(w).map(|(_, c)| (c, last_name(w, c)));
     let draft = w.plans.draft.as_ref().filter(|d| d.game == n.date && d.opp == n.opp);
     let asked = side_plan::this_week(w);
     // Left to your staff: for the season, for this week, or not.
@@ -40,22 +46,46 @@ pub(crate) fn view(w: &World) -> Value {
         "opp_name": plans::team_name(w, n.level, n.opp),
         "game": date_text(n.date),
         "handed": handed,
-        "days": days(w, &n, side, draft, asked, &last),
-        "coach": coach(w, hc, &last),
+        "days": days(w, &n, side, draft, asked, hc.as_ref().map(|h| h.1.as_str())),
+        "coach": hc.as_ref().map(|(c, last)| coach(w, *c, last)),
+        "leads": hc.is_none().then(|| leads(w, side)),
         // He has read the draft and said what he wants, if anything.
         "asked": asked.is_some(),
-        "wishes": wishes(w, &n, side, hc),
-        "behind": asked.map(|a| behind(a, &last, n.date)),
+        "wishes": hc.as_ref().map_or_else(Vec::new, |h| wishes(w, &n, side, h.0)),
+        "behind": hc.as_ref().zip(asked).map(|(h, a)| behind(a, &h.1, n.date)),
     })
+}
+
+/// Who leads the team while your head coach doesn't, and what that means for
+/// your plan.
+fn leads(w: &World, side: usize) -> String {
+    let why = match w.your_boss() {
+        Some(c) => format!("while {} is out", coach_link(w, c)),
+        None => "as interim head coach".to_string(),
+    };
+    let mine = SIDES[side];
+    match side_plan::stand_in(w) {
+        Some(c) if w.coaches[c].is_yours() => {
+            format!("You lead the team {why}. The {mine}'s plan is still yours, and nobody signs it off.")
+        }
+        Some(c) => {
+            format!(
+                "{} leads the team {why}. He leaves the {mine} to you, and nobody signs your plan off.",
+                coach_link(w, c)
+            )
+        }
+        None => format!("Nobody leads your team today. The {mine}'s plan is yours, and nobody signs it off."),
+    }
 }
 
 fn last_name(w: &World, c: usize) -> String {
     afm_engine::world::names::surname_of(&w.coaches[c].name).to_string()
 }
 
-/// Your three mornings and the one he reads the whole sheet on: what each is
-/// for, how many calls stand in it, and whether it is ready.
-fn days(w: &World, n: &Next, side: usize, d: Option<&Draft>, asked: Option<&Asked>, last: &str) -> Vec<Value> {
+/// Your three mornings and the one your head coach (`last`) reads the whole
+/// sheet on: what each is for, how many calls stand in it, and whether it is
+/// ready.
+fn days(w: &World, n: &Next, side: usize, d: Option<&Draft>, asked: Option<&Asked>, last: Option<&str>) -> Vec<Value> {
     let at = side_plan::days(w, n);
     let when = |day: Date| match day.0 - w.today.0 {
         0 => "today",
@@ -87,6 +117,7 @@ fn days(w: &World, n: &Next, side: usize, d: Option<&Draft>, asked: Option<&Aske
             })
         })
         .collect();
+    let Some(last) = last else { return out };
     // A plan you came to late never had its sign-off.
     let sign = match when(at.sign) {
         _ if asked.is_some_and(|a| a.signed.is_some()) => "signed",

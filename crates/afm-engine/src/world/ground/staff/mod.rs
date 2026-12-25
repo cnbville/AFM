@@ -324,12 +324,13 @@ pub(crate) fn memo_mail(
     let name = w.coaches.get(from).map_or_else(|| "Your staff".to_string(), |c| c.name.clone());
     let role = crate::world::folk::facts::coach_role(w, from);
     let role = crate::text::upper_first(&role);
+    let team = crate::world::folk::Team::seat(w);
     Mail {
         id,
         date: d,
         minute,
         head: Head::Memo,
-        org: String::new(),
+        org: team.map(|t| t.name(w)).unwrap_or_default(),
         org_line: "Football office".into(),
         from: name.clone(),
         role,
@@ -348,7 +349,7 @@ pub(crate) fn memo_mail(
         saved: false,
         loud,
         ids: Vec::new(),
-        org_team: None,
+        org_team: team.map(crate::world::folk::letters::team_code),
         why: Vec::new(),
         count: 0,
         leads: 0,
