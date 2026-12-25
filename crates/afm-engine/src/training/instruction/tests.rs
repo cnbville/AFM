@@ -301,8 +301,8 @@ fn open_development_four_college_years_of_focus() {
     assert!(ends(&more).1 > ends(&one).1 + 2.0 && ends(&more).0 > ends(&one).0);
 }
 
-/// A program under an academic practice penalty (`world::apr`, Level Two: no
-/// spring practice, fewer hours in season) gives less of that year, and his
+/// A program whose last season's academic penalty (`world::apr`, Level Two)
+/// takes this year's spring practice away teaches him less this year, and his
 /// forecast says so. The year after it is a whole one again.
 #[test]
 fn open_development_forecast_reads_a_practice_penalty() {
@@ -310,10 +310,9 @@ fn open_development_forecast_reads_a_practice_penalty() {
     let years = |w: &_| crate::training::seat::instruction_projection(w, i, Attr::RouteRunning, 30.0, 2);
     let free = years(&w);
     let (school, season) = (w.people[i].college.unwrap(), w.dates.season);
-    w.programs[school].era.apr =
-        [season - 1, season].map(|season| crate::world::apr::Ruling { season, level: 2, ban: false, cut: 0 }).to_vec();
+    w.programs[school].era.apr = vec![crate::world::apr::Ruling { season: season - 1, level: 2, ban: false, cut: 0 }];
     let under = years(&w);
-    println!("two years without a penalty {free:.2?}, the first of them under one {under:.2?}");
+    println!("two years without a penalty {free:.2?}, without the first spring {under:.2?}");
     // The first year's end and what the second adds, without the focus, then with it.
     let read = |y: &[(f64, f64)]| [(y[0].0, y[1].0 - y[0].0), (y[0].1, y[1].1 - y[0].1)];
     for ((free, next), (under, after)) in read(&free).into_iter().zip(read(&under)) {
