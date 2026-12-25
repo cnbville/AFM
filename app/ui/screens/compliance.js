@@ -261,7 +261,7 @@ screens.compliance_case = async (args) => {
     <div class="cmpl-two"><section class="panel cmpl-p">${cmplHead("Timeline")}${cmplTimeline(x.timeline)}</section>
       <section class="panel cmpl-p">${cmplHead("Your choices", "What you did in it, and the meetings it brought you")}${cmplChoices(x)}</section></div>
     <section class="panel cmpl-p">${cmplHead("The allegations", x.allegations.decided ? "What was found" : x.allegations.rows.some((r) => r.firm) ? `What it charges, and how firm each one is as the ${x.level === "nfl" ? "club" : "school"}'s counsel reads the record` : "What it is looking into")}${cmplAlleged(x)}</section>
-    <section class="panel cmpl-p">${cmplHead("The people")}${cmplPeopleCase(x.people, x.level)}</section>
+    <section class="panel cmpl-p">${cmplHead("The people")}${cmplPeopleCase(x.people, x.level, x.forum)}</section>
     ${x.factors ? `<section class="panel cmpl-p">${cmplHead("What the decision weighed")}<div class="cmpl-three"><div class="cmpl-side"><h3>For the school</h3>${x.factors.for.length ? `<ul>${x.factors.for.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div><div class="cmpl-side bad"><h3>Against it</h3>${x.factors.against.length ? `<ul>${x.factors.against.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="cmpl-dim">Nothing</p>'}</div></div></section>` : ""}
     <section class="panel cmpl-p">${cmplHead("The penalties", "Each one and where it lands")}${cmplPenalties(x)}</section></div>`;
 };
@@ -304,13 +304,13 @@ function cmplAlleged(x) {
   return `${kinds}${rows}${unseen}${charges}${none}`;
 }
 
-function cmplPeopleCase(p, level) {
+function cmplPeopleCase(p, level, forum) {
   const across = p.across.map((m) => `<div class="cmpl-man"><b>${esc(m.name)}</b><span>${esc(m.role)}</span><small></small></div>`).join("");
   const inv = p.involved.length ? `<div class="cmpl-grp"><h3>In it</h3>${p.involved.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>${esc(m.part.charAt(0).toUpperCase() + m.part.slice(1))}</small></span></div>`).join("")}</div>` : "";
   const you = p.you ? `<div class="cmpl-row"><span><b>You</b><small>Your interview${p.you.when ? `, ${esc(p.you.when)}` : ""}</small></span><span class="cmpl-until">${esc(p.you.said)}</span></div>` : "";
   const ivs = p.interviews.length
     ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}${p.interviews.map((m) => `<div class="cmpl-row"><span><b>${rich(m.who)}</b><small>About ${esc(m.about)}: ${esc(m.part)}${m.inside ? ", still with you" : `, gone from the ${level === "nfl" ? "club" : level === "hs" ? "school" : "program"}`}</small></span><span class="cmpl-until${m.true ? "" : " cmpl-bad"}">${esc(m.said)}</span></div>`).join("")}</div>`
-    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record once the ${x.forum === "The College Sports Commission" ? "finding" : "notice of allegations"} is in.</p></div>` : "";
+    : you ? `<div class="cmpl-grp"><h3>The interviews</h3>${you}<p class="cmpl-dim">Your men's answers are in the record once the ${forum === "The College Sports Commission" ? "finding" : "notice of allegations"} is in.</p></div>` : "";
   return `<div class="cmpl-men">${across}</div>${inv}${ivs}`;
 }
 
