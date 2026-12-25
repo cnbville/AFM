@@ -304,6 +304,7 @@ pub fn site_stadium(town: &str, year: i32) -> Option<&'static str> {
         "Jacksonville" if year >= 2018 => "TIAA Bank Field",
         "Jacksonville" if year >= 2010 => "EverBank Field",
         "Jacksonville" => "Jacksonville Municipal Stadium",
+        "Nashville" if year >= 2027 => "New Nissan Stadium",
         "Nashville" => "Nissan Stadium",
         "Memphis" => "Simmons Bank Liberty Stadium",
         "Charlotte" => "Bank of America Stadium",
@@ -331,6 +332,8 @@ pub fn site_stadium(town: &str, year: i32) -> Option<&'static str> {
         "Honolulu" if year >= 2023 => "Clarence T.C. Ching Complex",
         "Honolulu" => "Aloha Stadium",
         "Detroit" => "Ford Field",
+        "Green Bay" => "Lambeau Field",
+        "Kansas City" => "Arrowhead Stadium",
         "Bronx" => "Yankee Stadium",
         "Boston" => "Fenway Park",
         "Annapolis" => "Navy-Marine Corps Memorial Stadium",
@@ -1401,8 +1404,8 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
                     w.program_name(opp)
                 ),
                 note: format!(
-                    "{note} · signed {}{}",
-                    d.signed,
+                    "{note} · {}{}",
+                    if d.published { "published".to_string() } else { format!("signed {}", d.signed) },
                     if yours(d.home, d.away) { " · booked by you" } else { "" }
                 ),
             });
@@ -1425,13 +1428,15 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
             });
         }
         // The rivalries outside the conference, every year.
+        let (division, conference) = super::deals::standing(w, p, y);
         for r in crate::calendar::data::RIVALRIES.iter().filter(|r| r.a == me.real_name || r.b == me.real_name) {
             let other = if r.a == me.real_name { r.b } else { r.a };
             let Some(q) = w.programs.iter().find(|q| q.real_name == other) else { continue };
-            if q.division != me.division
+            let his = super::deals::standing(w, q.id, y);
+            if his.0 != division
                 || !q.plays(y)
-                || (q.conference == me.conference
-                    && !me.conference.contains("Independent")
+                || (his.1 == conference
+                    && !conference.contains("Independent")
                     && r.slot != crate::calendar::data::RivalrySlot::ArmyNavy)
                 || super::data::rivalry_past(r.a, r.b).is_some_and(|h| !h.played(y))
             {
@@ -1448,11 +1453,30 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
                 note,
             });
         }
-        let conf = super::deals::conference_games(w, p, y);
+        // The league games already announced, then how many are still to come.
+        for (q, g) in super::deals::announced(w, p, y) {
+            let site = super::deals::site_of(g).and_then(|k| super::deals::SITES.get(k as usize));
+            let home = g.home == me.real_name;
+            lines.push(AheadLine {
+                opp: Some(q),
+                what: format!("{}{}", if home || site.is_some() { "" } else { "at " }, w.program_name(q)),
+                note: match site {
+                    Some(s) => format!("conference · {}, {}", s.stadium_in(y), s.town),
+                    None => format!("conference · {}", if home { "home" } else { "away" }),
+                },
+            });
+        }
+        let known = lines.iter().filter(|l| l.note.starts_with("conference")).count() as u32;
+        let conf = super::deals::conference_games(w, p, y).saturating_sub(known);
         if conf > 0 {
             lines.push(AheadLine {
                 opp: None,
-                what: format!("{}: {conf} games", w.conference_name(&me.conference)),
+                what: format!(
+                    "{}: {conf} {}game{}",
+                    w.conference_name(conference),
+                    if known > 0 { "more " } else { "" },
+                    if conf == 1 { "" } else { "s" }
+                ),
                 note: if y == w.year + 1 {
                     "opponents and dates out in the winter".to_string()
                 } else {
@@ -1460,8 +1484,9 @@ pub fn college_ahead(w: &World, p: usize, from: i32) -> Vec<Ahead> {
                 },
             });
         }
-        let open = super::deals::slots(w, p, y)
-            .saturating_sub(lines.iter().filter(|l| l.opp.is_some() && !l.note.starts_with("annual")).count() as u32);
+        let signed =
+            |l: &&AheadLine| l.opp.is_some() && !l.note.starts_with("annual") && !l.note.starts_with("conference");
+        let open = super::deals::slots(w, p, y).saturating_sub(lines.iter().filter(signed).count() as u32);
         if open > 0 {
             lines.push(AheadLine {
                 opp: None,

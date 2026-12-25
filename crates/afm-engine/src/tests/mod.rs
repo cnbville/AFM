@@ -255,6 +255,7 @@ mod promises;
 mod pronouns;
 mod protection;
 mod public_bar;
+mod published_games;
 mod pull_file;
 mod pulls;
 mod qb_job;

@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late"), "Who comes to town" over main 40fb483 the same day (thread "Give college seasons their real length").
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League rules by year" and "League schedules" over main 36eed60 on 2026-12-23 (thread "Follow each league's rules by year"); "When the games are played" over main 2762c18 on 2026-12-24 (thread "Balance road and home games"), its Week 0 and games a season over main d8f77f6 the same day (thread "Stop so many teams opening early"), when teams open over main af2859f4 the same day (thread "Stop college teams opening weeks late"), "Who comes to town" over main 40fb483 the same day (thread "Give college seasons their real length"), "Published schedules" over main 71017cd2 on 2026-12-25 (thread "Play the published future schedules").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -20,6 +20,7 @@ Who changes FBS conference after 2026, what the networks pay for a school, and w
 - What does the brand page (L7) read? The same case: its target is the next level's league that reads you best, and "would vote you in" is that league's bar (`legacy/college.rs`, `target_conf`, `brand_vs`).
 - What happens to an older file's deals? Their price per unit of pull is refit once on load on today's values, so what each league is paid today doesn't move (`college::reprice_deals`, `Deal::by_share`).
 
+- Are the real future schedules in the game? Yes, every opponent the FBS schools had published by 25 December 2026: the whole 2026 season, and from 2027 to 2037 what is out so far ("Published schedules" below). The dates are the world's own.
 - Who does a school play in its league? The opponents its league plays every year, then the ones it has waited longest for, so no pair waits longer than the rotation needs ("League schedules" below). Before 2026-12-23 the open games were drawn at random each year.
 
 ## League rules by year (`world/league_rules.rs`)
@@ -27,7 +28,7 @@ Who changes FBS conference after 2026, what the networks pay for a school, and w
 One place knows a college league's rules in a season. The schedule, the title games, the standings, the odds and the stories ask it. The rules are data, a source on each row: `data/real-world/league_games.csv` (counts) and `league_schedules.csv` (divisions, yearly games, `title`, `site`, `tiebreak`). After 2026 the last known rule goes on.
 
 - **League games** (`games`): the league's real count that year, else eight, never more than one against each other member. The SEC 6, 7, 8 (1992) and 9 (2026); the Big Ten 9 from 2016; the Big 12 9 from 2011; the ACC 8, then 9 from 2026; the Pac-10 9 from 2006; the Pac-12 7 from 2026. Below the FBS too: the GAC 11, the PSAC 6, 7 and 10, and so on. Before 2026-12-23 every league below the FBS played eight and the ACC never moved to nine.
-- **When not every member plays the same number:** in 2026 Boston College, Clemson, Florida State, Georgia Tech and North Carolina play eight ACC games and the other twelve nine, as published. From 2027 the ACC's 17 schools can't all play nine, so one plays eight, a different one each year. Any league with an odd total does the same.
+- **When not every member plays the same number:** in 2026 Boston College, Clemson, Florida State, Georgia Tech and North Carolina play eight ACC games and the other twelve nine, as published. From 2027 the ACC's 17 schools can't all play nine, so one plays eight, a different one each year (Clemson in 2027, as published). Any league with an odd total does the same.
 - **Who plays the title game** (`race`): the two division winners, or the top two, by the league's own rule that year. Top two since: the ACC 2023 (and 2020), the Pac-12 2022, the Big 12 2017, the American 2020, Conference USA 2022, the Mountain West 2023, the SEC, Big Ten and MAC 2024. The Sun Belt and the SWAC still match division winners. The WAC played one in 1996-1998. The Power 4 play their last in 2026. A league that lost its divisions (three schools apart, or no game left for the others) plays its top two. Before 2026-12-23 every title game matched the top two.
 - **Ties** (`Table`): each league's published steps, in order: head to head, the common opponents, the best placed of them down the table, the opponents' records, the division's record, total wins, the ranking. The ACC from 2026 goes from head to head to the ranking. A step that parts some of the tied keeps the best of them, who start over at the first step. A league with no steps on file: head to head (its division's record next, with divisions), the common opponents, the ranking. The SEC's scoring-margin step and the computers read as the ranking.
 - **Where** (`title_site`): each year's real neutral site, else the better seed's stadium.
@@ -62,7 +63,20 @@ Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 19
 
 In a league whose opponents change every year, nine games in ten go to the other school and the tenth stays, to keep home and road games even; the real leagues plan their sites years ahead and do a little better.
 
-Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after.
+Real waits by league: `data/real-world/league_rotation.json`.
+
+## Published schedules (`deals::publish`, `league_rota::Form::published`)
+
+Before 2026-12-25 the world signed every contract itself and drew every league's opponents from 2026 on, so a career's first schedules were invented although the real ones were out.
+
+- **What is in it** (`data/real-world/future_games.csv`, the source of every row in `data/real-world/README.md`): all of 2026's FBS games as played (572 league games, 315 others), then what the schools have published: 302 contracts for 2027, 245 for 2028, 190 for 2029, 160 for 2030, down to 12 for 2037. About three of a Power 4 school's games outside its league are set for 2027 and four of a Group of 5 school's. League opponents already announced: the SEC to 2029, the Big Ten to 2028, the ACC and Big 12 for 2027, where a school's page lists them.
+- **How the contracts go in:** once, on the books of the season before the first they cover, in place of the ones the world had signed for those seasons (`publish`, `to_publish`). The athletic directors then fill what is open around them (`top_up`). A smaller school that never gets a return game is a bought game with the going guarantee; the rest are home-and-homes; the money is the world's own, since few contracts are public. A Deal says so (`Deal::published`).
+- **What still gives way:** when a season has too many games, the world's own contracts go first and a published one last (`trim`). A pair that shares a league by then leaves its game to the league, and a school that no longer plays football drops out.
+- **League games:** an announced pair plays before the yearly opponents and the rotation, at its announced site (`worth`, `ANNOUNCED`), while both schools are still in the league they were in for 2026. The rotation fills the rest and counts them in its memory.
+- **Neutral sites:** the real stadium (`SITES`; the ones marked `PUBLISHED_ONLY` never host a game the world signs itself), for rivalries and league games too: Florida and Georgia in Atlanta in 2026 and in Tampa in 2027. A game abroad is played at its host's own stadium.
+- **Rivalries that rest:** the seasons Oregon and Oregon State, Pittsburgh and West Virginia, USC and Notre Dame, Wyoming and Colorado State, Houston and Rice, and SMU and TCU don't have on their published schedules are pauses (`rivalries.csv`).
+- **The real moves into 2026** were known the year before, so the 2025 season's books already read a school's 2026 league (`deals::standing`).
+- **Your career:** a career that starts in 2025 or 2026 has them, an older save still in those seasons takes them on load (`deals::ensure`), and one further on keeps its own books. Your own bookings always stand. The Schedule screen's seasons ahead say "published" and list the league games already announced (`season_page::college_ahead`).
 
 ## When the games are played (`world/season_dates.rs`)
 
