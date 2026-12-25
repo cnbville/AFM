@@ -98,7 +98,7 @@ fn yours(w: &World, id: u32) -> bool {
 /// The talk's frame: today, what he can decide, the dates he knows, the
 /// window, the names in his picture and your lines so far.
 pub fn frame(w: &World, id: u32, coach_lines: Vec<String>) -> Frame {
-    let window = mp::portal_window(w);
+    let window = mp::window_for(w, id);
     let moves = folk::person(w, id).map_or_else(Vec::new, |i| mp::moves(w, i, window.as_ref()));
     Frame {
         with: Them::Player(id),
@@ -212,10 +212,15 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     for wd in m.words.iter().filter(|x| x.with == him && x.state == WordState::WentBack) {
         btw.push(format!("The coach went back on his word to you: {}", quoted(&wd.quote)));
     }
-    if let Some(win) = mp::portal_window(w)
+    if let Some(win) = mp::window_for(w, id)
         && let Some(d) = m.current(him, Some(win.key.as_str()))
     {
-        let mut x = format!("On {} you decided to {} for this window", spoken(d.day), d.mv.key());
+        let what = match d.mv {
+            Move::PlayBowl => "play in the game".to_string(),
+            Move::SkipBowl => "sit the game out".to_string(),
+            mv => format!("{} for this window", mv.key()),
+        };
+        let mut x = format!("On {} you decided to {what}", spoken(d.day));
         if let Some(wt) = d.wait.as_ref() {
             x.push_str(&format!(", waiting to see {} until {}", clause(&wt.to_see), spoken(wt.last)));
         }
@@ -246,6 +251,12 @@ fn rules(w: &World, id: u32) -> String {
     ];
     if folk::person(w, id).is_some_and(|i| !mp::can_move(w, i)) {
         out.push("Staying or transferring isn't open to you right now.".to_string());
+    }
+    if afm_engine::world::bowl_talk::doubt(w, id).is_some() {
+        out.push(
+            "Sitting out a bowl to get ready for the draft is your own choice. It costs you no scholarship, and many players headed for the draft do it."
+                .to_string(),
+        );
     }
     out.join("\n")
 }
@@ -794,6 +805,8 @@ fn booked_words(w: &World, t: &afm_engine::world::folk::persona::mind::Turn, not
             out.push(match (d.mv, d.wait.as_ref()) {
                 (Move::Stay, _) => "He decided: he stays through this window.".to_string(),
                 (Move::Go, _) => "He decided: he enters the transfer portal.".to_string(),
+                (Move::PlayBowl, _) => "He decided: he plays in the game.".to_string(),
+                (Move::SkipBowl, _) => "He decided: he sits the game out.".to_string(),
                 (Move::Wait, Some(wt)) if wt.passes => {
                     format!("He decided to wait to see {}, and passes on this window.", clause(&wt.to_see))
                 }

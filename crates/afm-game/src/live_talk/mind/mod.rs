@@ -224,7 +224,7 @@ impl Picture {
         part("You and this coach", &self.between);
         let mut dates = format!("Today is {}.", spoken(frame.today));
         if let Some(w) = frame.window.as_ref() {
-            dates.push_str(&format!("\n{} opens {} and closes {}.", w.what, spoken(w.opens), spoken(w.closes)));
+            dates.push_str(&format!("\n{}", w.dates()));
         }
         for e in &frame.events {
             dates.push_str(&format!("\n[{}] {}: {}.", e.key, e.what, spoken(e.day)));
