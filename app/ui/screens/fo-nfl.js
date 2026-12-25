@@ -489,13 +489,13 @@ function foBreakdown() {
     const after = b.capped ? `${line("Counting after the trade", foM(b.committed_after))}${line("Room after the trade", foM(b.room_after), "total")}` : line("Paid after the trade", foM(b.committed_after), "total");
     return `<div class="fo-tbreak"><div class="fo-tname">${mark(b.team, 30)}<h3>${esc(b.team.name)}</h3>${b.lifted ? '<span class="fo-ttag blue">Cap off · sandbox</span>' : ""}</div>
       <h4>${b.year} league year</h4>${now}${moves}${after}
-      <h4>${n.year} league year</h4>${line("Projected cap", foM(n.limit))}${line("Counting today", foM(n.committed))}${Math.abs(n.change) > 500 ? line("The trade", foMs(n.change), "sub") : ""}${n.kept_bonus > 500 ? line("Of it, bonus kept for men going out", foM(n.kept_bonus), "sub") : ""}${line("Room after the trade", foM(n.room_after), "total")}</div>`;
+      <h4>${n.year} league year</h4>${line(n.carryover > 500 ? `Projected cap, with ${foM(n.carryover)} carried over` : "Projected cap", foM(n.limit))}${line("Counting today", foM(n.committed))}${Math.abs(n.change) > 500 ? line("The trade", foMs(n.change), "sub") : ""}${n.kept_bonus > 500 ? line("Of it, bonus kept for men going out", foM(n.kept_bonus), "sub") : ""}${line("Room after the trade", foM(n.room_after), "total")}</div>`;
   };
   const o = document.createElement("div");
   o.className = "overlay";
   o.innerHTML = `<div class="box fo-tsheet" role="dialog" aria-modal="true" aria-label="Cap breakdown"><div class="fo-tline"><h2>Cap breakdown</h2><span class="fo-tfill"></span><button class="st-btn small glass" data-close>Close</button></div>
     <div class="fo-ttwo">${bs.map(club).join("")}</div>
-    <p class="muted">The buyer takes on what is still to come of each man's pay; the seller keeps what it has paid him and what is left of his signing bonus. Before the first game only the 51 biggest cap hits count, so a man coming in can push another off the count. Next year's cap is the league's projection. ${bs.some((b) => !b.capped) ? "In a year with no cap the league stops no trade." : ""}</p></div>`;
+    <p class="muted">The buyer takes on what is still to come of each man's pay; the seller keeps what it has paid him and what is left of his signing bonus. Before the first game only the 51 biggest cap hits count, so a man coming in can push another off the count. Next year's cap is the league's projection; the room a club has left when the regular season ends is added to it then. ${bs.some((b) => !b.capped) ? "In a year with no cap the league stops no trade." : ""}</p></div>`;
   document.body.appendChild(o);
   const keys = (ev) => { if (ev.key === "Escape") { ev.preventDefault(); end(); } };
   const end = () => { o.remove(); document.removeEventListener("keydown", keys, true); };

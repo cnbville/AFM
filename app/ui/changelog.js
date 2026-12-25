@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1338", date: "25 Dec", title: "Let college and high school injuries need surgery and 40 more",
+    notes: [
+      "Cutting an NFL veteran in season now costs what it really costs: with four seasons in the league he's owed the rest of his salary. The release window shows it before you decide.",
+      "A veteran cut after your first game gets termination pay: it hits your cap that day and he collects it after the season, once in his career, or twice if the first one was small.",
+      "Sign a veteran after week 1 and only part of his deal is protected, so waiting a week can save you money. Other clubs wait too.",
+      "When a cut player's deal says so, what his next club pays him comes off what you still owe him, and you get the cap room back.",
+      "Other clubs weigh what a veteran is owed before they pick who goes.",
+      "Your cap page names each charge: termination pay, and guarantees paid by a man's next club.",
+    ],
+  },
+  {
     v: "0.2.1297", date: "25 Dec", title: "Take a coach's call back in Ground",
     notes: [
       "When a high school coach calls you back, you can now pick up. Take the call and have the talk he was calling for.",

@@ -235,7 +235,7 @@ pub(crate) struct CollegeSeason {
     pub lines: HashMap<u32, Line>,
     /// Every player's summed game lines at every division, for the career
     /// stats record (section 3, topic 8).
-    pub book: HashMap<u32, super::records::BookLine>,
+    pub book: super::idmap::IdMap<super::records::BookLine>,
     /// Players who sit out games from now on, and why.
     #[serde(deserialize_with = "crate::save::leaked")]
     pub out: HashMap<u32, &'static str>,
@@ -341,7 +341,7 @@ pub(crate) fn keep_for_next_year(c: &mut CollegeSeason) {
     c.banned = Vec::new();
     c.snaps = HashMap::new();
     c.lines = HashMap::new();
-    c.book = HashMap::new();
+    c.book = Default::default();
     c.out = HashMap::new();
     c.polls = Vec::new();
     c.credited = Vec::new();
@@ -400,13 +400,13 @@ pub(crate) fn new_season(w: &World) -> CollegeSeason {
         results: vec![TeamResult::default(); np],
         teams: Vec::new(),
         coaches: Vec::new(),
-        banned: w.programs.iter().map(|p| p.era.banned(w.year)).collect(),
+        banned: w.programs.iter().map(|p| p.shut_out(w.year)).collect(),
         on_engine: w.options.engine_from.is_none_or(|from| w.year >= from),
         started: false,
         snaps: HashMap::new(),
         starts: HashMap::new(),
         lines: HashMap::new(),
-        book: HashMap::new(),
+        book: Default::default(),
         out: HashMap::new(),
         division_polls: Vec::new(),
         polls: Vec::new(),
@@ -5688,9 +5688,11 @@ mod tests {
         let d2 = division_field(Division::D2, 2025, &order, champ, none, conf);
         assert_eq!((d2.len(), champs_in(&d2)), (32, 10));
         assert!(d2.windows(2).all(|w| w[0] < w[1]), "seeded in the committee's order");
-        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams.
+        // Division III: 32 to 2023, 40 from 2024; a league needs seven teams
+        // until 2021 and six from 2022.
         assert_eq!(division_field(Division::D3, 2023, &order, champ, none, conf).len(), 32);
-        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 0, "six-team leagues");
+        assert_eq!(champs_in(&division_field(Division::D3, 2021, &order, champ, none, conf)), 0, "six-team leagues");
+        assert_eq!(champs_in(&division_field(Division::D3, 2024, &order, champ, none, conf)), 10, "six-team leagues");
         let wide = |t: usize| leagues[t % 8].as_str();
         let d3 = division_field(Division::D3, 2025, &order, |t| t >= 52, none, wide);
         assert_eq!((d3.len(), champs_in(&d3)), (40, 8));
