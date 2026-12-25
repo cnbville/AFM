@@ -23,7 +23,7 @@ use afm_engine::world::front_office::college::{self as desk, VisitKind, VisitSta
 use afm_engine::world::front_office::{dollars, race};
 use afm_engine::world::program::GradeCat;
 use afm_engine::world::scouting::{dept, services};
-use afm_engine::world::{Stage, Visit, World, geo, key_normal, ncaa};
+use afm_engine::world::{Stage, Visit, World, eligibility, geo, key_normal, ncaa};
 use serde_json::{Value, json};
 
 use crate::Reply;
@@ -387,7 +387,14 @@ pub fn page(w: &World, args: &Value) -> Reply {
                 let late = format!("was expected by {}", r.when);
                 return json!({ "label": "He decides", "date": "Still open", "what": late, "t": first.days_to(today), "past": true });
             }
-            json!({ "label": "He decides", "date": r.when, "what": r.what, "t": first.days_to(r.until), "past": false, "window": !r.exact })
+            // A junior college man with a season left there can turn every
+            // school down and go back for it.
+            let back = p.college.filter(|_| p.stage == Stage::College && eligibility::juco_open(p));
+            let what = match back {
+                Some(c) => format!("{}, or back to {}", r.what, w.program_name(c)),
+                None => r.what.to_string(),
+            };
+            json!({ "label": "He decides", "date": r.when, "what": what, "t": first.days_to(r.until), "past": false, "window": !r.exact })
         })
     };
     let next_visit = me
@@ -576,12 +583,16 @@ fn decides_read(w: &World, i: usize, own: bool, known: bool) -> Option<DecidesRe
     let today = w.today;
     let (y, m, _) = d.parts();
     let month_end = if m == 12 { Date::ymd(y + 1, 1, 1).add(-1) } else { Date::ymd(y, m + 1, 1).add(-1) };
-    let early = afm_engine::calendar::anchors::early_signing(p.class_of - 1);
-    let (what, until) = if early == Some(d) {
+    use afm_engine::calendar::anchors::{early_signing, signing_day};
+    let season = services::signing_season(w, p);
+    let february = signing_day(season);
+    let (what, until) = if early_signing(season) == Some(d) {
         // The early period runs three days from its Wednesday.
         ("the early signing period", d.add(2))
-    } else if m == 2 {
+    } else if d == february {
         ("signing day", month_end)
+    } else if d > february {
+        ("a late signing day", month_end)
     } else {
         ("a commitment", month_end)
     };
