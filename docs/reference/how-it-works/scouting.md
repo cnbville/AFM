@@ -2,6 +2,8 @@
 
 Medical news in the desks' grades (`scouting/med_news.rs`) added over main abb9980 on 2026-12-24, before it merged.
 
+The department, the board and the pre-draft calls only for the head coach (`readers::seat_front_office`, `Team::to_run`; people.md, "An assistant's powers") over main 93cfc8cc on 2026-12-24, before it merged.
+
 Your pre-draft lists and your staff's visits (`scouting/predraft.rs`, `visits`, `set_list`) over main 40fb483 on 2026-12-24, before it merged.
 
 The doctors' read of a healed injury and only an examined man failing (`file.rs`, `medical_truth`, `medical_read`) added over main 2762c18 on 2026-12-24, before it merged.

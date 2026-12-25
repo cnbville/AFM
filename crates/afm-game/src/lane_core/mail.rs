@@ -345,6 +345,15 @@ impl<'a> Pen<'a> {
         m
     }
 
+    /// The same letterhead from its head coach, about his own staff.
+    fn head_letter(&self, tag: &str, d: Date, minute: u16, subject: String) -> Mail {
+        let mut m = self.boss_letter(tag, d, minute, subject);
+        if let Some(h) = crate::counts::team(self.me).head_coach(self.w) {
+            (m.from, m.role) = (self.w.coaches[h].name.clone(), "Head coach".into());
+        }
+        m
+    }
+
     /// Your compliance office (a club's league office, a high school's
     /// state association).
     fn notice(&self, tag: &str, d: Date, subject: String) -> Mail {
@@ -582,9 +591,10 @@ pub fn after_days(w: &mut World) {
         // Out of work nothing of a team's is written, but the desk still
         // keeps its 30 days and files on from today, so the next job's
         // desk starts the day it starts (sanity check Y1).
-        // The letter that ended the last job is the one thing still written.
+        // The letter that ended the last job and the answers of the places
+        // you put your name in at are still written.
         let last = match w.career.as_ref() {
-            Some(c) => yours::parting(w, &|id| c.desk.has(id)),
+            Some(c) => yours::elsewhere(w, None, &|id| c.desk.has(id)),
             None => Vec::new(),
         };
         let today = w.today;
@@ -623,10 +633,12 @@ pub fn after_days(w: &mut World) {
         w.has_come(w.seat_zone().to_eastern(afm_engine::calendar::Moment { date: m.date, minute: m.minute }))
     });
     // A day is done once nothing written from it waits: a letter waits at
-    // most a day past what it answers, the recruiting digest a week.
+    // most a day past what it answers, a weekly one its week.
     let done = held
         .iter()
-        .map(|m| m.date.add(if m.subject.starts_with(DIGEST) { -DIGEST_SPAN } else { -2 }))
+        .map(|m| {
+            m.date.add(if m.subject.starts_with(DIGEST) || portal::weekly(&m.subject) { -DIGEST_SPAN } else { -2 })
+        })
         .min()
         .map_or(last, |d| d.min(last));
     // Your former players a "Portal landings" message told about, so none
@@ -1087,13 +1099,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
     // Where the portal's decisions landed, day by day, and today's word on
     // your own former players.
     if let TeamRef::College(pi) = me {
-        if !land_days.iter().any(|x| x.0 == to) {
-            land_days.push((to, Vec::new()));
-        }
-        let mut seen: Vec<u32> = Vec::new();
-        for (d, lines) in land_days {
-            portal::landings_message(&mut pen, pi, d, to, lines, &mut seen);
-        }
+        portal::landings(&mut pen, pi, from, to, land_days);
         portal::window_close(&mut pen, from, to);
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
@@ -1355,9 +1361,18 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                 m.loud = 2;
                 pen.out.push(m);
             }
+            // A man who asked to see you first had his talk: he is in
+            // Monday's letter (`portal::own_week`). One who went without a
+            // word is a letter of his day.
+            portal::own_week(pen, pi, from, to);
+            let asked = portal::asked_ids(w, from, to);
             let mut days: Vec<_> = portal.into_iter().collect();
             days.sort_by_key(|x| x.0);
-            for (d, ks) in days {
+            for (d, mut ks) in days {
+                ks.retain(|&k| !asked.contains(&(d, w.people[k].player.id)));
+                if ks.is_empty() {
+                    continue;
+                }
                 let mut m = pen.memo(
                     &format!("portal|{}", d.0),
                     d,
@@ -2523,6 +2538,10 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
 #[cfg(test)]
 #[path = "left_tests.rs"]
 mod left_tests;
+
+#[cfg(test)]
+#[path = "past_tests.rs"]
+mod past_tests;
 
 #[cfg(test)]
 #[path = "leave_tests.rs"]

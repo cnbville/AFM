@@ -97,6 +97,24 @@ fn main() {
         ("LB", &[Position::LB], 23.6, 3.1),
         ("DB", &[Position::CB, Position::S], 51.8, 9.5),
     ];
+    // Who goes in each part of the draft (nflverse 2000-2025, 6,644 picks;
+    // 1.0, 0.4 and 1.1 a draft have no group there).
+    const PARTS: [(u32, u32, [f64; 8]); 3] = [
+        (1, 3, [5.4, 7.4, 14.2, 5.5, 16.9, 20.0, 12.5, 20.4]),
+        (4, 4, [1.4, 4.4, 4.6, 2.4, 6.2, 6.2, 4.7, 7.6]),
+        (5, 7, [5.9, 11.4, 15.2, 7.7, 20.1, 20.3, 14.5, 24.0]),
+    ];
+    for (lo, hi, real) in PARTS {
+        let line: Vec<String> = GROUPS
+            .iter()
+            .zip(real)
+            .map(|((name, group, ..), real)| {
+                let k = nights.iter().flatten().filter(|p| (lo..=hi).contains(&p.round) && group.contains(&p.pos));
+                format!("{name} {:.1} ({real})", k.count() as f64 / n)
+            })
+            .collect();
+        println!("rounds {lo}-{hi}, a draft (real): {}", line.join(", "));
+    }
     println!("clubs' drafts with two or more in a group (real), and two or more in rounds 1-3 (real)");
     for (name, group, real, real3) in GROUPS {
         let (mut two, mut two3) = (0, 0);

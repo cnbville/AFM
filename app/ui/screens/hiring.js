@@ -57,7 +57,7 @@ function hrReadHtml(x) {
     <div class="col"><section class="panel"><h2>Look into him <small>${spent ? `${hrHours(x.film)} on his film, ${hrHours(x.talked)} asking around` : "you haven't looked yet"} · ${hrHours(x.hoursLeft)} left this week</small></h2>
       <div class="hrg-acts"><button class="st-btn small primary" data-act="hrfilm" data-id="${x.coach}" title="Two hours of your week">Watch his film</button><button class="st-btn small glass" data-act="hraround" data-id="${x.coach}" title="An hour: his players, his colleagues">Ask around</button></div>
       <span class="st-label hrg-mt">People who know him</span>${sources}${asked ? `<span class="st-label hrg-mt">What you heard</span>${asked}` : ""}</section>
-      <section class="panel"><h2>Hire him <small>${esc(x.now)}</small></h2>${talk}${jobs}</section>
+      ${headDoes(`<section class="panel"><h2>Hire him <small>${esc(x.now)}</small></h2>${talk}${jobs}</section>`)}
       <section class="panel"><h2>His units <small>points a game, ranked at his level</small></h2>${units}</section>
       <section class="panel"><h2>His rooms <small>how his players grew, from what you could see</small></h2>${rooms}</section></div></div></div>`;
 }

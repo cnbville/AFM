@@ -3,7 +3,8 @@
 //! sanity check played it, and every letter filed counted by the desk it
 //! came from and its kind. Each week prints how many came, the unread
 //! count, the count that needs you and the busiest kinds; the end prints
-//! the whole run by kind, the median and busiest weeks.
+//! the whole run by kind (with the rows its lists hold), the median and
+//! busiest weeks.
 //!
 //! Usage: inbox_check [world file | "build"] [days] [seat]
 //! With "build" a small world is made first (seed 457, 2 years, scale
@@ -32,6 +33,13 @@ fn kind(m: &afm_engine::world::desk::Mail) -> String {
     // A family's or a person's call: who calls is not the kind.
     if s.ends_with(" calls") {
         s = "... calls".into();
+    }
+    // One recruit's days, one player's future, one slipping place: he (or
+    // it) is not the kind.
+    for of in ["before every staff sees", "wants to talk about his future", "plan to leave", "slipping"] {
+        if m.subject.contains(of) {
+            s = format!("... {of}");
+        }
     }
     if m.subject.contains(" find") {
         s.push_str(" (find)");
@@ -75,6 +83,9 @@ fn main() {
     let begin = g.world.as_ref().unwrap().today;
     let mut seen: HashSet<u64> = HashSet::new();
     let mut total: BTreeMap<String, u32> = BTreeMap::new();
+    // What each kind's letters hold in rows (`Mail::count`): one letter a
+    // row is what they would be without their lists.
+    let mut held: BTreeMap<String, u32> = BTreeMap::new();
     let mut weeks: Vec<u32> = Vec::new();
     let mut tries = 0;
     while g.world.as_ref().map(|w| begin.days_to(w.today)).unwrap_or(days) < days && tries < days * 3 {
@@ -91,6 +102,7 @@ fn main() {
             for m in w.career.as_ref().unwrap().desk.mails.iter() {
                 if seen.insert(m.id) {
                     *week.entry(kind(m)).or_default() += 1;
+                    *held.entry(kind(m)).or_default() += m.count.max(1);
                 }
             }
         }
@@ -131,6 +143,7 @@ fn main() {
     let mut all: Vec<(String, u32)> = total.into_iter().collect();
     all.sort_by_key(|x| std::cmp::Reverse(x.1));
     for (k, v) in all.iter().take(40) {
-        println!("{v:6}  {k}");
+        let rows = held.get(k).copied().unwrap_or(0);
+        println!("{v:6}  {k}{}", if rows > *v { format!(" ({rows} rows)") } else { String::new() });
     }
 }

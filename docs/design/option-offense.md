@@ -71,6 +71,32 @@ One fresh thread each, in this order. Each updates its how-it-works page in the 
 - `OffScheme` gets its sixth college slot in the test tools here, so the engine can be measured. No world team installs it until OP2.
 - **Done when:** an academy-like team on the typical FBS schedule sits near every row of the table in section 2, a caller with poor readers does worse than one with good ones, and no other system's numbers move. Points a drive is a check, not a target to tune to: it depends on the men.
 
+### OP1 built (2026-12-24)
+
+The code is `crates/afm-engine/src/game/option.rs`; how it works is in `docs/reference/how-it-works/match-engine.md` ("The triple option") and `play-calling.md` ("The option's staff"). What it measures is in `docs/match-engine.md`, "The option's plays". Every size is proposed, not confirmed.
+
+**The trace.** Section 1's finding is true: today's high school play pitched the ball on 1 triple option in 300. The pitch man set up on the other side of the quarterback's run.
+
+**Low blocks: who may throw one, by season.** `option::low_block_ok` holds these steps.
+
+| Rule book | Who may go low | Source |
+|---|---|---|
+| College to 2010 | Anyone but a man split out coming back at the ball | [NCAA panel, 2000](https://s3.amazonaws.com/ncaanewsarchive/2000/association-wide/football-rules-panel-tabs-changes-in-blocking-substitution---2-28-00.html) |
+| College 2011-15 | Linemen near the ball anywhere; the rest from the front or driving out | [NCAA, April 2011](https://ncaanewsarchive.s3.amazonaws.com/2011/april/prop-approves-football-rules-changes.html) |
+| College 2016-17 | The rest from the front only | [CBS Sports, 2016](https://www.cbssports.com/college-football/news/what-you-need-to-know-about-college-footballs-major-rule-changes-for-2016) |
+| College 2018-21 | Nobody more than 5 yards past the line; everyone but the interior linemen from the front | [NCAA, April 2018](https://www.ncaa.com/news/football/article/2018-04-13/alteration-football-kickoff-rule-approved), [NFF](https://footballfoundation.org/news/2018/8/23/important-rule-changes-for-the-2018-college-football-season.aspx) |
+| College from 2022 | Only linemen and backs set inside the tackle box, inside it | [ESPN](https://www.espn.com/college-football/story/_/id/33784212/ncaa-college-football-rules-panel-approves-changes-targeting-rule-faking-injuries), [Fox Sports](https://www.foxsports.com/articles/cfb/2022-ncaa-rules-changes-address-targeting-faking-injuries) |
+| High school | Linemen on linemen in the free-blocking zone; from 2021 only at the snap | [NFHS](https://nfhs.org/stories/blocking-below-the-waist-in-free-blocking-zone-addressed-in-high-school-football-rules), [2021 changes](https://khsaa.org/httpdocs/football/2021/NFHSDocs/2021%20NFHS%20Football%20Rules%20Changes%20-%20FINAL%20-%20June%202021.pdf) |
+| NFL | No staff teaches it, so nobody does | |
+
+**Picks made along the way (proposed, not confirmed).**
+
+- The staff's own fourth-down sums took an academy-like team from 48% to 53% on fourth and 1 to 3, real 63%. So the option's staff leans to going for it (`GO_OPTION`), gone by 5 yards to go.
+- `team_novelty` is a flat bonus for facing a rare family. It doesn't look at who met whom, so it pays nothing extra at a second meeting. The option's plays don't read it a second time.
+- Low blocks are thrown only by an option staff. Other teams' games stay as they were.
+- Only the test tools have the system. High schools that call the triple option (the spread's and the Wing-T's books) get the new play now.
+- One in five snaps from the gun. Navy and Air Force live under center, Army in both; OP2 puts the share on each coach.
+
 ### OP2. Coaches and recruiting (world)
 
 - The option as an installed system (`world/systems.rs`): the fit arrays are 11 long and saved, so a sixth offense widens them with a default for older saves. Its overlap with the other systems, and its fit values measured with `fit_check values`.
