@@ -16,7 +16,7 @@ use afm_engine::world::plans::{self, Play, WET};
 use afm_engine::world::systems;
 use serde_json::{Value, json};
 
-use super::{lvl, seat, team_link};
+use super::{lvl, may_json, seat, team_link};
 use crate::Reply;
 use crate::reads;
 use crate::views::{class_text, date_text, person_index};
@@ -295,7 +295,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
         }
     };
     Ok(json!({
-        "level": lvl(s.level), "unit": (["offense", "defense", "kicking"][unit]), "head": w.seat_head(),
+        "level": lvl(s.level), "unit": (["offense", "defense", "kicking"][unit]), "head": w.seat_head(), "may": may_json(w),
         "has_game": next.is_some(), "week": week, "away": away,
         "game": next.map(|nx| date_text(nx.date)), "opp": next.map(|nx| team_link(w, s.level, nx.opp)),
         "days": days, "ready": super::pct(ready),

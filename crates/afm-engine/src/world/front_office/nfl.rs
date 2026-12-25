@@ -87,7 +87,7 @@ impl Proposal {
     }
 
     fn offer(&self, team: usize) -> Offer {
-        Offer { team, apy: self.apy, years: self.years, gtd: self.gtd, start: self.start, help: 0.0 }
+        Offer { team, apy: self.apy, years: self.years, gtd: self.gtd, start: self.start, help: 0.0, front: false }
     }
 
     /// The deal's layout, the way `terms_for` lays out the AI's (roster
@@ -384,7 +384,7 @@ fn ideal_plain(w: &World, i: usize, kind: TalkKind) -> Ideal {
     if matches!(kind, TalkKind::ReSign | TalkKind::Extension)
         && let Some(t) = w.people[i].pro.as_ref().and_then(|c| c.team)
     {
-        let cap_year = if kind == TalkKind::Extension { w.year + 1 } else { w.year };
+        let cap_year = if kind == TalkKind::Extension { market::extension_start(w, i) } else { w.year };
         id.best = Some(market::agent_read(w, i, t, &id, cap_year));
     }
     id
@@ -599,10 +599,10 @@ fn check(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> Result<
     Ok(())
 }
 
-/// The league year a deal's new money starts (next year for an extension)
-/// and what the deal counts against the cap in it.
+/// The league year a deal's new money starts (`market::extension_start` for
+/// an extension) and what the deal counts against the cap in it.
 fn first_year(w: &World, t: usize, i: usize, p: &Proposal, kind: TalkKind) -> (i32, f64) {
-    let start = if kind == TalkKind::Extension { w.year + 1 } else { w.year };
+    let start = if kind == TalkKind::Extension { market::extension_start(w, i) } else { w.year };
     let mut deal = money::build(t, money::Kind::Veteran, start, &p.terms(start, w.people[i].player.age));
     pro::pay::in_season(w, &mut deal, w.today);
     (start, deal.cap_hit(start))
@@ -1269,13 +1269,7 @@ pub(crate) fn seat_terms(w: &World, i: usize, o: &Offer, start: i32) -> Option<m
 
 /// Your standing offer to a free agent, for the market's day: the offer and
 /// how it scores with him, beside the AI clubs'.
-pub(crate) fn seat_offer(
-    w: &World,
-    i: usize,
-    ideal: &Ideal,
-    former: Option<usize>,
-    committed: &[f64],
-) -> Option<(Offer, f64)> {
+pub(crate) fn seat_offer(w: &World, i: usize, ideal: &Ideal, former: Option<usize>) -> Option<(Offer, f64)> {
     let t = super::club(w)?;
     if w.front_office.nfl.talks.is_empty() {
         return None;
@@ -1291,7 +1285,7 @@ pub(crate) fn seat_offer(
     }
     if money::capped(year)
         && !super::cap_lifted(w, t)
-        && pro::cap_room(w, t, year) - committed.get(t).copied().unwrap_or(0.0) < first_year(w, t, i, &p, talk.kind).1
+        && pro::free_room(w, t, year) + market::word_with(w, t, i, year) < first_year(w, t, i, &p, talk.kind).1
     {
         return None;
     }

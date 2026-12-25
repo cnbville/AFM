@@ -570,7 +570,7 @@ fn jump_offer(w: &mut World, h: usize) {
         Role::PositionCoach(came_up)
     };
     let prestige = crate::world::staff::employer_prestige(w, Employer::College(p));
-    crate::world::front_office::market::offer(w, Employer::College(p), role, prestige);
+    crate::world::front_office::market::offer(w, Employer::College(p), role, prestige, 0);
 }
 
 /// Offers from colleges you turned down since a day.

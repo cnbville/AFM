@@ -1,8 +1,8 @@
 // The screens' number helper against the table the game's own text is held
 // to (crates/afm-engine/data/number_forms.json; the Rust side is
 // crates/afm-engine/src/numbers.rs), so a screen and a mail write the same
-// figure the same way. moneySaid and countSaid (as people say them in a talk) are the
-// game's alone. Run from the repository: node .github/scripts/number_forms.js
+// figure the same way. moneySaid, moneyDeal and countSaid (as people say them in a
+// talk) are the game's alone. Run from the repository: node .github/scripts/number_forms.js
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -27,7 +27,7 @@ const forms = {
 let bad = 0;
 let n = 0;
 for (const c of table.cases) {
-  if (c.form === "moneySaid" || c.form === "countSaid") continue;
+  if (["moneySaid", "moneyDeal", "countSaid"].includes(c.form)) continue;
   const f = forms[c.form];
   if (!f) {
     console.log(`unknown form ${c.form}`);

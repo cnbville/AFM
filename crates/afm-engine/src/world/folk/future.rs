@@ -291,8 +291,9 @@ pub fn picks(w: &World, i: usize, k: K) -> Vec<Pick> {
     ]
 }
 
-/// Whether he has anywhere real to go: well below the weakest quarter of
-/// starters at his spot one level down, nobody will want him.
+/// Whether he has anywhere real to go: under the lower quarter of the depth
+/// at his spot one level down (what a staff there asks of a transfer,
+/// `recruiting::DepthBars`), nobody will want him.
 fn nowhere(w: &World, i: usize) -> bool {
     let p = &w.people[i];
     let Some(c) = p.college else { return true };
@@ -308,7 +309,10 @@ fn nowhere(w: &World, i: usize) -> bool {
         .filter(|q| {
             q.stage == Stage::College
                 && q.player.position == p.player.position
-                && q.last_role == Some(crate::player::PlayingTime::Starter)
+                && matches!(
+                    q.last_role,
+                    Some(crate::player::PlayingTime::Backup | crate::player::PlayingTime::Rotation)
+                )
                 && q.college.is_some_and(|x| w.programs[x].division == below)
         })
         .map(|q| q.player.overall())
@@ -317,7 +321,7 @@ fn nowhere(w: &World, i: usize) -> bool {
         return false;
     }
     v.sort_by(|a, b| a.total_cmp(b));
-    p.player.overall() < v[v.len() / 4] - 3.0
+    p.player.overall() < v[v.len() / 4]
 }
 
 /// Sets his lean to `to`, the day's read taken out first so it isn't

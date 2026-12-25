@@ -465,7 +465,7 @@ fn cap_sheet(w: &World) -> Reply {
             "year": y, "cap": money::price_cap(y).round(),
             "committed": committed.round(), "all": all.round(),
             "dead": w.clubs[t].dead_in(y).round(),
-            "carryover": if y == year { w.clubs[t].carryover.round() } else { 0.0 },
+            "carryover": pro::carried_into(w, t, y).round(),
             "room": pro::cap_room(w, t, y).round(),
             "reserve": pro::season_reserve(w, y).round(),
             // Void years that land on this year's cap at the league year.
@@ -686,7 +686,7 @@ fn talk(w: &World, id: u32) -> Reply {
         // In the agent's own words: a woman runs a one-woman shop.
         let pro = afm_engine::world::pronoun::Pro::of_she(ag.she);
         json!({
-            "name": ag.name, "agency": ag.agency, "clients": ag.clients, "she": ag.she,
+            "name": ag.name, "agency": ag.agency, "clients": pro::market::clients(w)[a], "she": ag.she,
             "size": match ag.size { 0 | 1 => format!("a one-{} shop", pro.man()), 2 => "a mid-sized agency".into(), _ => "one of the giants".into() },
             "history": if rel > 0.3 { pro.say("Your club and he have done good business.") } else if rel < -0.3 { pro.say("He has burned your club before.") } else { "No real history with your club.".into() },
         })
@@ -1116,7 +1116,7 @@ fn books_json(w: &World, b: &deals::Books) -> Value {
         "kept_paid": r(b.kept_paid), "kept_bonus": r(b.kept_bonus), "taken_on": r(b.taken_on),
         "committed_after": r(b.committed_after), "change": r(b.change), "room_after": r(b.room_after),
         "next": {
-            "year": w.year + 1, "limit": r(b.next_limit), "committed": r(b.next_committed),
+            "year": w.year + 1, "limit": r(b.next_limit), "carryover": r(b.next_carryover), "committed": r(b.next_committed),
             "kept_bonus": r(b.next_kept_bonus), "change": r(b.next_change), "room_after": r(b.next_room_after),
         },
     })

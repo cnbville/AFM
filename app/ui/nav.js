@@ -237,6 +237,7 @@ const NAV_SCREENS = [
   { go: "people_cast", help: "people", page: true },
   { go: "storyline", help: "news", page: true },
   { go: "jobpick", help: "career", page: true },
+  { go: "yourdeal", help: "career", page: true },
   { go: "legacy_ambitions", help: "career", page: true },
   { go: "legacy_chases", help: "career", page: true },
   { go: "league_team", help: "standings", page: true },

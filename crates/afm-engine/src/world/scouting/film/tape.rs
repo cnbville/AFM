@@ -14,7 +14,7 @@ use crate::attributes::Attr;
 use crate::calendar::date_text;
 use crate::game::pose::{Act, BallMode};
 use crate::game::sim::Frame;
-use crate::game::stats::PlayType;
+use crate::game::stats::{BlockRep, PlayType};
 use crate::game::{GamePlayer, GameSetup, GameTeam, PlayRecord, play_game};
 use crate::positions::Position;
 use crate::world::season::key_uniform;
@@ -997,11 +997,11 @@ impl Snap {
 
 /// What his job was on a snap. Who blocked and who took on a block comes
 /// from the play's record and from his frames (developer's loop lane DL11):
-/// the record keeps a block only when it ends in a shed or at the whistle,
-/// so a receiver's stalk block the carrier ran past was never on it, and his
-/// blocking snaps read as snaps away from the ball.
+/// plays kept before 2026-12-25 have only the blocks a man shed or the
+/// whistle ended, so a receiver's stalk block the carrier ran past is on
+/// his frames alone.
 fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position, held: Held) -> Role {
-    let in_blocks_b = r.blocks.iter().any(|b| b.0 == me) || held.blocked;
+    let in_blocks_b = r.blocks.iter().chain(&r.help).any(|b| b.0 == me) || held.blocked;
     let in_blocks_d = r.blocks.iter().any(|b| b.1 == me) || held.took;
     match r.kind {
         PlayType::Pass | PlayType::Sack | PlayType::Scramble | PlayType::TwoPoint if off => {
@@ -1017,8 +1017,8 @@ fn role_of(r: &PlayRecord, me: u32, off: bool, pos: Position, held: Held) -> Rol
                 // A receiver's block on a pass play is a block in space on a
                 // screen or after the catch, a run block; a back's or a tight
                 // end's is pass protection unless the record says otherwise.
-                let pass_block = r.blocks.iter().any(|b| b.0 == me && b.2);
-                let run_block = r.blocks.iter().any(|b| b.0 == me && !b.2);
+                let pass_block = r.block_rep(me, true).is_some();
+                let run_block = r.block_rep(me, false).is_some();
                 if run_block || (pos == Position::WR && !pass_block) { Role::RunBlock } else { Role::PassPro }
             } else {
                 Role::Route
@@ -1097,6 +1097,13 @@ struct Held {
     took: bool,
 }
 
+/// His snap as a blocker, on the pass or the run as his job was; a screen's
+/// man may have blocked on the other only.
+fn his_block(r: &PlayRecord, me: u32, role: Role) -> Option<BlockRep> {
+    let pass = role == Role::PassPro;
+    r.block_rep(me, pass).or_else(|| r.block_rep(me, !pass))
+}
+
 fn grade_of(r: &PlayRecord, me: u32, role: Role) -> i8 {
     let missed = r.missed_tackles.iter().any(|x| x.0 == me);
     match role {
@@ -1133,16 +1140,11 @@ fn grade_of(r: &PlayRecord, me: u32, role: Role) -> i8 {
                 0
             }
         }
-        Role::PassPro | Role::RunBlock => {
-            let mine: Vec<_> = r.blocks.iter().filter(|b| b.0 == me).collect();
-            if mine.iter().any(|b| !b.3 || b.5) {
-                -1
-            } else if !mine.is_empty() {
-                1
-            } else {
-                0
-            }
-        }
+        Role::PassPro | Role::RunBlock => match his_block(r, me, role) {
+            Some(b) if b.held => 1,
+            Some(_) => -1,
+            None => 0,
+        },
         Role::Rusher => {
             if r.sackers.contains(&me) || r.pressures.contains(&me) || r.rush_wins.iter().any(|x| x.0 == me) {
                 1
@@ -1392,7 +1394,7 @@ fn facing(
         Role::Cover => r.target.and_then(idx),
         Role::Target => r.defender.and_then(idx),
         Role::Carrier => r.tacklers.first().copied().and_then(idx),
-        Role::PassPro | Role::RunBlock => r.blocks.iter().find(|b| b.0 == me).and_then(|b| idx(b.1)),
+        Role::PassPro | Role::RunBlock => r.blocks.iter().chain(&r.help).find(|b| b.0 == me).and_then(|b| idx(b.1)),
         Role::Rusher | Role::RunStop => r.blocks.iter().find(|b| b.1 == me).and_then(|b| idx(b.0)),
         _ => None,
     };
@@ -1728,7 +1730,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let motor = r.motor.contains(&me);
     // A block of his the man shed: he was beaten, and the engine weighed his
     // Discipline then (whether he grabs, `Sim`'s beaten blocker).
-    let beaten = r.blocks.iter().any(|b| b.0 == me && !b.3);
+    let beaten = r.blocks.iter().chain(&r.help).any(|b| b.0 == me && !b.3);
     // Every block, run or pass, either side of it: the fit and the fight
     // read his lower body, hands, balance and strength (`game::sim`,
     // `block_base`, `shed_power`), and his feet getting there and staying on
@@ -1868,13 +1870,14 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // (`game::sim`, `block_base`, `FEET_*`; `scrimmage`, `protect_eyes`,
         // `hot_men`, `KNOW_HOT`).
         Role::PassPro => {
-            let mut v = vec![PassBlocking, Footwork, HandUse, Strength, LowerBody, Balance, Agility, Acceleration];
-            // His bend against the arc and his anchor against the bull rush
-            // count only where a rusher's move was weighed against his block
-            // (`game::sim`, `block_base`): every move when a rusher took him
-            // on (`pick_move`), the move in play when he helped
-            // (`PlayRecord::weighed`). A tight end or a back kept in who
-            // chips, helps or has nobody shows only what he met.
+            let mut v = vec![PassBlocking, Footwork, HandUse, LowerBody, Balance, Agility, Acceleration];
+            // His bend against the arc, his anchor against the bull rush and
+            // his upper body in the hand fight count only where a rusher's
+            // move was weighed against his block (`game::sim`,
+            // `block_base`): every move when a rusher took him on
+            // (`pick_move`), the move in play when he helped
+            // (`PlayRecord::weighed`). A tight end, a back or a receiver
+            // kept in who chips, helps or has nobody shows only what he met.
             use crate::game::sim::Move;
             let weighed = |m: Move| r.weighed.contains(&(me, m));
             if weighed(Move::Speed) {
@@ -1882,6 +1885,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if weighed(Move::Power) {
                 v.push(Anchor);
+            }
+            if weighed(Move::Finesse) {
+                v.push(Strength);
             }
             v.extend([FootballIq, Traffic]);
             // A twist asks a lineman's eyes after the snap, a blitzer who
@@ -2384,8 +2390,7 @@ fn call_of(
             ))
         }
         Role::PassPro | Role::RunBlock => {
-            let b = r.blocks.iter().find(|b| b.0 == me)?;
-            let held = b.3 && !b.5;
+            let held = his_block(r, me, role)?.held;
             Some(yn(
                 "Contact. Does his block hold?",
                 "It holds",
@@ -2521,7 +2526,7 @@ fn stat_of(r: &PlayRecord, me: u32, role: Role) -> Stat {
         }
         Role::PassPro | Role::RunBlock => {
             s.reps = 1;
-            if r.blocks.iter().any(|b| b.0 == me && (!b.3 || b.5)) {
+            if his_block(r, me, role).is_some_and(|b| !b.held) {
                 s.pressures = 1;
             } else {
                 s.wins = 1;
