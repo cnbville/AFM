@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 
 use crate::game::quick_game;
-use crate::game::stats::PlayType;
+use crate::game::stats::{PlayRecord, PlayType};
 use crate::game::synthetic::synthetic_league;
 use crate::player::Level;
 use crate::positions::Position;
@@ -157,8 +157,10 @@ fn a_fake_punt_is_played_by_the_punt_units() {
                 .chain(res.checks.iter().map(|c| c.1))
                 .chain(res.stats.plays.iter().flat_map(|r| r.fire.ejected.iter().copied()))
                 .collect();
-            for r in res.stats.plays.iter().filter(|r| r.call_why.starts_with("a fake punt") && r.kind == PlayType::Run)
-            {
+            // A fake the punter was to throw is a run only when he never got
+            // it off: a snap he drops is his own carry.
+            let runs = |r: &&PlayRecord| r.kind == PlayType::Run && !r.call.contains("the punter throws");
+            for r in res.stats.plays.iter().filter(|r| r.call_why.starts_with("a fake punt")).filter(runs) {
                 fakes += 1;
                 let o = [h, a][r.offense];
                 let pos = |id: u32| teams[o].players.iter().find(|p| p.id == id).map(|p| p.position);

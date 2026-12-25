@@ -721,7 +721,7 @@ fn pass_play(m: &mut Dense, r: &PlayRecord, o: usize, d: usize, level: Level, te
     }
     // Routes: every man in the pattern.
     for &id in &r.on_field[0] {
-        if Some(id) != r.passer && !r.blocks.iter().any(|b| b.0 == id && b.2) {
+        if Some(id) != r.passer && r.block_rep(id, true).is_none() {
             m.one(o, id, Dc::Routes);
         }
     }
@@ -833,37 +833,29 @@ fn run_play(m: &mut Dense, r: &PlayRecord, o: usize, c: u32, level: Level) {
 /// Blocks, the pass rush and the blitz, a snap at a time.
 fn blocks_and_rush(m: &mut Dense, r: &PlayRecord, o: usize, d: usize, dropback: bool) {
     let side = |id: u32, rule: usize| r.side_of(id).unwrap_or(rule).min(1);
-    // Each blocker's snap: pass or run, held or beaten, and what it cost.
-    let mut blockers: Vec<u32> = r.blocks.iter().map(|b| b.0).collect();
-    blockers.sort_unstable();
-    blockers.dedup();
-    for b in blockers {
-        let mine: Vec<_> = r.blocks.iter().filter(|x| x.0 == b).collect();
+    // Each blocker's snap: pass or run, held or beaten, and what it cost
+    // (`PlayRecord::block_rep`, as the box score's `book` counts it).
+    for b in r.blockers() {
         let s = side(b, o);
-        if mine.iter().any(|x| x.2) {
+        if let Some(x) = r.block_rep(b, true) {
             m.one(s, b, Dc::PbSnaps);
-            let beaten: Vec<u32> = mine.iter().filter(|x| x.2 && !x.3).map(|x| x.1).collect();
-            let sack = beaten.iter().any(|x| r.sackers.contains(x));
-            let pressure = sack || beaten.iter().any(|x| r.pressures.contains(x));
-            let hit = !sack && beaten.iter().any(|x| r.hits.contains(x));
-            let held = mine.iter().filter(|x| x.2).all(|x| x.3 || x.4 >= 2.5);
-            if held && !pressure {
+            if x.win {
                 m.one(s, b, Dc::PbWins);
             }
-            if pressure {
+            if x.pressure {
                 m.one(s, b, Dc::PrsAllowed);
-                if sack {
+                if x.sack {
                     m.one(s, b, Dc::SacksAllowed);
-                } else if hit {
+                } else if x.hit {
                     m.one(s, b, Dc::HitsAllowed);
                 } else {
                     m.one(s, b, Dc::HurriesAllowed);
                 }
             }
         }
-        if mine.iter().any(|x| !x.2) {
+        if let Some(x) = r.block_rep(b, false) {
             m.one(s, b, Dc::RbSnaps);
-            if mine.iter().filter(|x| !x.2).all(|x| x.3) {
+            if x.win {
                 m.one(s, b, Dc::RbWins);
             }
         }
@@ -894,7 +886,7 @@ fn blocks_and_rush(m: &mut Dense, r: &PlayRecord, o: usize, d: usize, dropback: 
         if blitz {
             m.one(s, id, Dc::Blitz);
         }
-        if r.blocks.iter().any(|b| b.1 == id && b.2 && !b.3 && b.4 < 2.5) {
+        if r.beat_pass_block(id) {
             m.one(s, id, Dc::PrWins);
         }
         for &(rid, mv, _) in &r.rush_wins {
