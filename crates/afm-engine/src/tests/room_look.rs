@@ -23,7 +23,8 @@ fn a_room_at_its_shares_is_level() {
     // of college men read as one class, at any size.
     let total: f64 = Position::ALL.iter().map(|&p| college_roster(p)).sum();
     let filled = Position::ALL.map(|q| college_roster(q) / total * 100.0);
-    assert!(college_open(&filled, 25.0, 4.0).iter().all(|o| o.abs() < 1e-9));
+    let squad = Position::ALL.map(college_roster);
+    assert!(college_open(&filled, 25.0, 4.0, &squad).iter().all(|o| o.abs() < 1e-9));
     let pool = Position::ALL.map(|q| college_roster(q) / total * 5_000.0);
     assert!(pool_open(&pool, None, COLLEGE_CLASS).iter().all(|o| o.abs() < 1e-9));
 }
@@ -51,7 +52,7 @@ fn a_staff_fills_an_open_place_once() {
     let counts = Position::ALL.map(short);
     let open = |filled: &[f64; POSITION_COUNT]| {
         let class = filled.iter().sum::<f64>() / 4.0;
-        college_open(filled, class, 4.0)
+        college_open(filled, class, 4.0, &Position::ALL.map(college_roster))
     };
     let mut before = counts.map(f64::from);
     before[Position::WR.index()] -= 1.0;

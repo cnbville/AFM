@@ -5,6 +5,7 @@
 
 use super::{career, context_for, mean, prospects};
 use crate::development::develop_season;
+use crate::league::depth_slots;
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::results::{self, Dice, Ledger, Man, Mode, Read};
@@ -36,7 +37,7 @@ fn your_depth_chart_sets_the_roles_on_your_team() {
         (10, Position::CB, 69.0),
         (11, Position::CB, 60.0),
     ];
-    let mut chart = depth_chart(&mut entries, None, &|_| false, &|_| false);
+    let mut chart = depth_chart(&mut entries, None, &|_| false, &|_| false, &depth_slots);
     for c in chart.iter_mut().filter(|c| c.0 == 2 || c.0 == 8) {
         c.1 = Redshirt;
     }
@@ -50,7 +51,7 @@ fn your_depth_chart_sets_the_roles_on_your_team() {
         (Position::CB, vec![id(7)]),
         (Position::WR, vec![id(3), id(4), id(5), id(6), id(7), id(12), id(8)]),
     ];
-    your_order(&mut chart, &entries, &order, &id);
+    your_order(&mut chart, &entries, &order, &id, &depth_slots);
     // The freshman starts and isn't redshirted; the senior drops to second.
     assert_eq!(role_of(&chart, 2), Starter);
     assert_eq!(role_of(&chart, 0), Rotation);
@@ -64,11 +65,11 @@ fn your_depth_chart_sets_the_roles_on_your_team() {
     // list inside it plays.
     assert_eq!(role_of(&chart, 8), Redshirt);
     let mut inside = staff.clone();
-    your_order(&mut inside, &entries, &[(Position::WR, vec![id(3), id(4), id(5), id(6), id(8)])], &id);
+    your_order(&mut inside, &entries, &[(Position::WR, vec![id(3), id(4), id(5), id(6), id(8)])], &id, &depth_slots);
     assert_eq!(role_of(&inside, 8), Backup);
     // No order: the staff's chart stands.
     let mut same = staff.clone();
-    your_order(&mut same, &entries, &[], &id);
+    your_order(&mut same, &entries, &[], &id, &depth_slots);
     assert_eq!(same, staff);
     // At your high school you moved the staff's top receiver to JV: your
     // varsity order leaves him off and ranks the varsity players alone, so
@@ -76,7 +77,7 @@ fn your_depth_chart_sets_the_roles_on_your_team() {
     // start on varsity.
     let varsity: Vec<_> = entries.iter().copied().filter(|e| e.0 != 3).collect();
     let mut jv = staff.clone();
-    your_order(&mut jv, &varsity, &[(Position::WR, vec![id(5), id(4)])], &id);
+    your_order(&mut jv, &varsity, &[(Position::WR, vec![id(5), id(4)])], &id, &depth_slots);
     assert_eq!(role_of(&jv, 3), Starter);
     assert_eq!((role_of(&jv, 5), role_of(&jv, 4)), (Starter, Starter));
 }

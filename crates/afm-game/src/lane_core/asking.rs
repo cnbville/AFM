@@ -18,12 +18,12 @@
 //! rating.
 
 use afm_engine::calendar::date_text;
-use afm_engine::game::roster::starters;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::Stage;
 use afm_engine::world::World;
 use afm_engine::world::folk::handoff;
+use afm_engine::world::folk::parts::catalogue::your_places;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::coming::{self, Approach, Come, Wait};
 use afm_engine::world::folk::persona::makeup;
@@ -148,7 +148,7 @@ impl Depth {
         let pos = p.player.position;
         let list = self.0.as_ref()?.iter().find(|(x, _)| *x == pos)?;
         let k = list.1.iter().position(|&id| id == p.player.id)?;
-        Some((k, starters(pos)))
+        Some((k, your_places(w, pos).starters))
     }
 }
 

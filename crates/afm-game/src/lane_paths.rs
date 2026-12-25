@@ -22,7 +22,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use afm_engine::league::depth_slots;
 use afm_engine::positions::Position;
 use afm_engine::world::scouting::readers::{self, Staff};
 use afm_engine::world::scouting::{self as sc, outside};
@@ -123,7 +122,7 @@ pub(crate) fn path(w: &World, k: usize) -> Option<Value> {
     let pos = p.player.position;
     let season = w.dates.season;
     let his_road = road_of(w, k)?;
-    let starters = depth_slots(pos).starters as usize;
+    let starters = afm_engine::world::folk::parts::catalogue::your_places(w, pos).starters;
     // (arrives, the men at his spot: name, id, read by year, the last year).
     let (arrives, inst, teacher, men): (i32, Installed, Option<usize>, Vec<Man>) = match views::mine(w)? {
         TeamRef::College(j) if matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) => {

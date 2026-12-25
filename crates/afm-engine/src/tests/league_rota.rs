@@ -156,7 +156,9 @@ fn every_leagues_rotation_keeps_real_waits() {
                 continue;
             }
             let games = league_rules::games(&w, league, &members, season);
-            let form = form(&w, league, &members, &games, season);
+            let mut form = form(&w, league, &members, &games, season);
+            // The rotation on its own, past the seasons already announced.
+            form.published.clear();
             let now = (members.clone(), form.yearly.clone(), form.single);
             if last.get(league) == Some(&now) {
                 continue;

@@ -203,7 +203,7 @@ pub fn club_read(w: &World, t: usize) -> ClubRead {
         losing *= 0.6;
     }
     ClubRead {
-        bars: crate::world::people::starter_bars(w, &w.clubs[t].roster),
+        bars: crate::world::people::starter_bars(w, &w.clubs[t].roster, crate::league::depth_slots),
         losing,
         far: crate::world::franchise::era_in(w, t, w.year).and_then(|e| crate::world::geo::state_index(e.state)),
     }
