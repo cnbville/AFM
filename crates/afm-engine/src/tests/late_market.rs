@@ -52,7 +52,7 @@ fn nobody_is_left_holding_an_offer_when_the_market_closes() {
     let d = w.today;
     let (i, _) = on_the_street(&mut w, Position::WR);
     let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active_in(&w, t, w.year)).unwrap();
-    let offer = market::Offer { team: t, apy: 5.0e6, years: 1, gtd: 0.3, start: false, help: 0.0 };
+    let offer = market::Offer { team: t, apy: 5.0e6, years: 1, gtd: 0.3, start: false, help: 0.0, front: false };
     // A week to weigh it that ran out while the market was shut.
     w.market.pending.push(market::Pending { person: i, offer, score: 0.9, until: d.add(-5), verbal: false });
     late::settle_due(&mut w, d);
@@ -104,7 +104,7 @@ fn a_full_club_makes_a_place_for_a_clear_upgrade() {
     let last = late::gives_way(&w, t, i, &keep).expect("nobody makes way for the best edge in the league");
     assert_eq!(w.people[last].player.position, Position::EDGE);
     assert!(late::place_for(&w, t, i, 0, full, &keep));
-    let offer = market::Offer { team: t, apy: 3.0e6, years: 1, gtd: 0.2, start: false, help: 0.0 };
+    let offer = market::Offer { team: t, apy: 3.0e6, years: 1, gtd: 0.2, start: false, help: 0.0, front: false };
     late::close(&mut w, i, &offer, d, "a test");
     assert_eq!(pro::count(&w, t, Status::Roster), full, "the club is over its limit");
     assert_eq!(w.people[i].pro.as_ref().unwrap().team, Some(t));
