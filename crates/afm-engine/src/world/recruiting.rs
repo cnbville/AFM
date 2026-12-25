@@ -3544,8 +3544,7 @@ fn hold_places(
         for k in (0..POSITION_COUNT).filter(|&k| regular(k)) {
             plan.jan[k] = (crate::rng::round_half_up(out[k]).max(0.0) as usize).min(plan.scholarship[k]);
             if plan.jan[k] > 0 {
-                plan.jan_bar[k] =
-                    two_deep_bar(&mut men[k], crate::league::depth_slots(Position::ALL[k]).starters, typical);
+                plan.jan_bar[k] = two_deep_bar(&mut men[k], prog.installed.places(Position::ALL[k]).starters, typical);
             }
         }
         return;
@@ -3555,7 +3554,7 @@ fn hold_places(
     let mut want = [0.0; POSITION_COUNT];
     let mut most = [0; POSITION_COUNT];
     for k in (0..POSITION_COUNT).filter(|&k| regular(k)) {
-        let starters = crate::league::depth_slots(Position::ALL[k]).starters;
+        let starters = prog.installed.places(Position::ALL[k]).starters;
         let ready: f64 = men[k].iter().filter(|m| m.0 >= typical).map(|m| m.1).sum();
         most[k] = plan.scholarship[k];
         // A place nobody ready is missing from still counts a little, so
@@ -4527,6 +4526,11 @@ struct RosterView {
     /// Per division and position: the typical starters' average.
     norm: [[f64; POSITION_COUNT]; DIVISION_COUNT],
     division: Vec<usize>,
+    /// The programs that run the option, whose rooms start three backs and
+    /// two receivers (`league::option_slots`). None in a view from before
+    /// staffs could run it, until it is read again.
+    #[serde(default)]
+    option: Vec<bool>,
     /// Per program and position: bumped whenever the room changes, so a
     /// fit read once can be kept until it does.
     ver: Vec<[u32; POSITION_COUNT]>,
@@ -4579,8 +4583,15 @@ impl RosterView {
         }
         let norm = sums.map(|d| d.map(|(t, n)| if n > 0.0 { t / n } else { 0.0 }));
         let division = programs.iter().map(|p| p.division as usize).collect();
+        let option = programs.iter().map(super::option_staff::runs_it).collect();
         let ver = vec![[0; POSITION_COUNT]; programs.len()];
-        RosterView { players, public: Vec::new(), unit, norm, division, ver }
+        RosterView { players, public: Vec::new(), unit, norm, division, option, ver }
+    }
+
+    /// The men who start at a spot in the offense program `j` runs.
+    fn starters(&self, j: usize, pos: Position) -> usize {
+        let runs_it = self.option.get(j).copied().unwrap_or(false);
+        if runs_it { crate::league::option_slots(pos).starters } else { crate::game::roster::starters(pos) }
     }
 
     /// Every program's public room for men who arrive in season
@@ -4628,7 +4639,7 @@ impl RosterView {
     /// the same read as `spot_room::felt`, with the commitments since.
     fn room(&self, j: usize, who: usize, pos: Position, me: f64) -> super::spot_room::Room {
         let men = self.public.get(j).map_or(&[][..], |r| &r[pos.index()][..]);
-        super::spot_room::from_men(pos, men, who, me)
+        super::spot_room::from_men(pos, self.starters(j, pos), men, who, me)
     }
 
     /// The room as his choice weighs it (`spot_room::open`), over `h` seasons.
@@ -4666,7 +4677,7 @@ impl RosterView {
     /// better than he will be (`me`), against its starting places
     /// (`nil_bid::play_chance`). The school's own read of its men.
     fn play_chance(&self, j: usize, who: usize, pos: Position, me: f64) -> f64 {
-        super::nil_bid::play_chance(self.ahead(j, who, pos, me), crate::game::roster::starters(pos))
+        super::nil_bid::play_chance(self.ahead(j, who, pos, me), self.starters(j, pos))
     }
 
     /// The men at his spot at `j` who will still be there in two years and
@@ -7870,8 +7881,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             return 0.0;
         };
         let me = p.player.overall() + 6.0;
-        let ahead = room0.ahead(j, pool[k].person, pos, me);
-        let chance = super::nil_bid::play_chance(ahead, crate::game::roster::starters(pos));
+        let chance = room0.play_chance(j, pool[k].person, pos, me);
         // Your collective's split puts more or less into the class (L9).
         // His stars read at its money level (`nil_bid::star_at`).
         let talent = super::nil_bid::star_at(w, super::nil_bid::level(prog), recruiting_stars(p));
@@ -10736,7 +10746,7 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
         let pos = p.player.position;
         let perf = perf_of(p) - competition_discount(div_a) + competition_discount(div_b);
         let ahead = depth[pos.index()].iter().filter(|&&v| v >= perf).count();
-        let place = match role_at(ahead, crate::league::depth_slots(pos).starters) {
+        let place = match role_at(ahead, w.programs[b].installed.places(pos).starters) {
             PlayingTime::Starter => 1.0,
             PlayingTime::Rotation => 0.5,
             _ => continue,
@@ -11355,7 +11365,7 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
             }
         }
         for pos in Position::ALL {
-            let slots = crate::league::depth_slots(pos).starters;
+            let slots = prog.installed.places(pos).starters;
             // A staff that wants a man over the starter it has (staff
             // urgency) has the spot on its board too.
             let over = super::folk::roster_call::over_at(w, j, pos.index());
@@ -11520,7 +11530,7 @@ fn suitors(
     let (medians, floors) = (mk.medians, mk.floors);
     let median = |d: Division| medians[d as usize][k];
     let floor = |d: Division| floors[d as usize][k];
-    let slots = crate::league::depth_slots(pos).starters;
+    let slots = |j: usize| w.programs[j].installed.places(pos).starters;
     let (counted, today_adds, bonds, pwant, norms, season) = (s.counted, s.adds, s.bonds, s.pwant, s.norms, s.season);
     // Sandbox mode (test switches): your offers land past your roster
     // limit, and NIL Go clears your collective's deals in full.
@@ -11606,7 +11616,7 @@ fn suitors(
                 // What you promised him, as far as he believes it, and your
                 // staff's call when it works the portal and you didn't call.
                 if let Some(kind) = o.promise {
-                    u += super::folk::dialogue::promise_pull(wr, i, kind, role, perf, starter_bar(mk, j, k, slots)).0;
+                    u += super::folk::dialogue::promise_pull(wr, i, kind, role, perf, starter_bar(mk, j, k, slots(j))).0;
                 }
                 if m.staff && !o.called {
                     u += super::folk::dialogue::staff_call(wr, i, j, role, nil);
@@ -11637,7 +11647,7 @@ fn suitors(
             let board = s.board.filter(|b| b.0 == j).map(|b| b.1);
             let wanted = match board {
                 Some(fits) => fits.binary_search(&wr.people[i].player.id).is_ok(),
-                None => ahead < deep * slots || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]),
+                None => ahead < deep * slots(j) || (mk.open[j][k] > 0 && perf > mk.backups_best[j][k]),
             };
             // No count of transfers stops a staff: only its places under
             // the roster limit and whether he'd make its two-deep (realism
@@ -11696,7 +11706,7 @@ fn suitors(
             if super::sports_act::sits(wr, p, d) && portal_left(wr, mk, i) < 2 {
                 return None;
             }
-            let role = role_at(ahead, slots);
+            let role = role_at(ahead, slots(j));
             if full && s.held.pushes(wr, j, i, role, perf - median(d)).is_none() {
                 return None;
             }
@@ -11979,7 +11989,7 @@ fn place_at(
     let d = w.programs[j].division;
     let perf = super::nil_bid::market_read(w, p, &mk.unproven) - competition_discount(from) + competition_discount(d);
     let ahead = mk.depth[j][k].iter().take_while(|&&v| v >= perf).count();
-    let role = role_at(ahead, crate::league::depth_slots(pos).starters);
+    let role = role_at(ahead, w.programs[j].installed.places(pos).starters);
     let edge = perf - mk.medians[d as usize][k];
     // The program's top bid at the place he'd have (the new NIL scheme).
     let (school, coll, _) = portal_nil(w, j, p, (role, edge), &mk.lifts, nil_go_free(w) == Some(j));
@@ -12022,7 +12032,7 @@ pub(crate) fn portal_place(w: &World, i: usize, j: usize) -> Option<(PlayingTime
     });
     let (role, nil, perf, _) = place_at(w, mk, i, w.programs[c].division, j, yours);
     let pos = w.people[i].player.position;
-    Some((role, nil, perf, starter_bar(mk, j, pos.index(), crate::league::depth_slots(pos).starters)))
+    Some((role, nil, perf, starter_bar(mk, j, pos.index(), w.programs[j].installed.places(pos).starters)))
 }
 
 /// Whether an entrant would play on two levels down or more (minor bug
@@ -14526,7 +14536,7 @@ fn recruit_bid_now(w: &World, j: usize, i: usize) -> (f64, f64) {
     let Some(floor) = pays_recruit(w, j, i) else {
         return (0.0, 0.0);
     };
-    let chance = super::nil_bid::play_chance(ahead, crate::game::roster::starters(pos));
+    let chance = super::nil_bid::play_chance(ahead, prog.installed.places(pos).starters);
     let talent = super::nil_bid::star_at(w, super::nil_bid::level(prog), recruiting_stars(p));
     let top = super::nil_bid::top_bid(super::sports_act::newcomer_budget(w, j), pos, talent * chance)
         * super::legacy::college::split_q(w, j, 2)

@@ -24,6 +24,7 @@ use super::season::{key_normal, key_uniform};
 use super::{Stage, World};
 use crate::attributes::{Attr, Attributes};
 use crate::game::{Front, OffScheme, Shell};
+use crate::league::{DepthSlots, depth_slots, option_slots};
 use crate::player::Player;
 use crate::positions::Position;
 use crate::rng::clamp;
@@ -194,6 +195,10 @@ impl Installed {
     /// The slot in a fit array for each kind.
     pub fn slot(&self, kind: Kind) -> usize {
         kind.slot(self.at(kind))
+    }
+    /// The places at a spot on its depth chart, by the offense it runs.
+    pub fn places(&self, pos: Position) -> DepthSlots {
+        if self.off == OPTION { option_slots(pos) } else { depth_slots(pos) }
     }
 }
 

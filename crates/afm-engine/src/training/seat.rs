@@ -1409,7 +1409,7 @@ pub fn roles(w: &World, st: &SeatTeam) -> HashMap<usize, Role> {
             let kb = order.iter().position(|&id| id == w.people[b].player.id).unwrap_or(usize::MAX);
             ka.cmp(&kb).then(w.people[b].player.overall().total_cmp(&w.people[a].player.overall()))
         });
-        let s = crate::league::depth_slots(pos);
+        let s = crate::world::folk::parts::catalogue::your_places(w, pos);
         for (k, i) in list.into_iter().enumerate() {
             let role = if pos.is_specialist() {
                 Role::Specialist

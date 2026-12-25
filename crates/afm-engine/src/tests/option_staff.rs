@@ -3,18 +3,23 @@
 //! staffs who know it and nobody else puts it in; an academy's search puts
 //! the men who run it first; a file from before it loads and the academies
 //! switch at the next spring install, at the cost of learning it; each
-//! staff has its own flavor; and an option staff carries its own squad and
-//! draws its own recruits. The offer at your own academy is tested with the
+//! staff has its own flavor; an option team starts three backs and two
+//! receivers; and an option staff carries its own squad and draws its own
+//! recruits. The offer at your own academy is tested with the
 //! install meeting (`install_meet`).
 
-use crate::game::OffScheme;
 use crate::game::guide::{Firm, Guidelines};
+use crate::game::{GameTeam, OffScheme, Staff};
+use crate::league::{DepthSlots, depth_slots};
+use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::data::Division;
 use crate::world::option_staff as opt;
+use crate::world::season::depth_chart;
+use crate::world::spot_room::from_men;
 use crate::world::staff;
-use crate::world::systems::{self, Installed, Kind, OPTION, OPTION_SLOT, PerSystem, SLOTS};
+use crate::world::systems::{self, Installed, Kind, OFFENSES, OPTION, OPTION_SLOT, PerSystem, SLOTS};
 use crate::world::{SPIN_UP_YEARS, World, WorldOptions, ncaa};
 
 /// A world before its first season, `year`.
@@ -349,4 +354,37 @@ fn an_option_staff_carries_its_own_squad_and_draws_its_own_recruits() {
     }
     assert!(show(Position::TE, OPTION) < show(Position::TE, 0));
     assert!(show(Position::RB, OPTION) > show(Position::RB, 0));
+}
+
+#[test]
+fn an_option_team_starts_three_backs_and_two_receivers() {
+    for (off, &offense) in OFFENSES.iter().enumerate() {
+        let inst = Installed { off, ..Default::default() };
+        let team = GameTeam::new("Team".into(), Vec::new(), Staff::average(offense));
+        for pos in Position::ALL {
+            let starts = match pos {
+                Position::RB if off == OPTION => 3,
+                Position::WR if off == OPTION => 2,
+                _ => depth_slots(pos).starters,
+            };
+            assert_eq!(inst.places(pos).starters, starts, "{pos:?} in {offense:?}");
+            assert_eq!(team.places(pos).starters, starts, "{pos:?} in a {offense:?} game");
+        }
+    }
+    let (runs, typical) = (Installed { off: OPTION, ..Default::default() }, Installed::default());
+    // The camp's chart has three starting backs and three behind them.
+    let roles = |places: &dyn Fn(Position) -> DepthSlots| {
+        let mut men: Vec<(usize, Position, f64)> = (0..8).map(|k| (k, Position::RB, 80.0 - k as f64)).collect();
+        let chart = depth_chart(&mut men, None, &|_| false, &|_| false, places);
+        [PlayingTime::Starter, PlayingTime::Rotation].map(|r| chart.iter().filter(|x| x.1 == r).count())
+    };
+    assert_eq!(roles(&|pos| runs.places(pos)), [3, 3]);
+    assert_eq!(roles(&|pos| typical.places(pos)), [1, 1]);
+    // With two better men there a back still sees a job, and a receiver
+    // sees one place fewer.
+    let men = [(84.0, 3, 1), (82.0, 3, 2), (70.0, 3, 3)];
+    let room = |inst: &Installed, pos| from_men(pos, inst.places(pos).starters, &men, 9, 76.0);
+    assert!(!room(&runs, Position::RB).shut() && room(&typical, Position::RB).shut());
+    assert!(room(&runs, Position::RB).as_grade() > room(&typical, Position::RB).as_grade() + 0.1);
+    assert!(room(&runs, Position::WR).as_grade() < room(&typical, Position::WR).as_grade());
 }

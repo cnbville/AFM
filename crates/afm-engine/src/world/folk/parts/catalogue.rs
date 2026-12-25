@@ -546,6 +546,16 @@ pub fn installed(w: &World, team: Team) -> Option<Installed> {
     })
 }
 
+/// The places at a spot in the systems a team runs (`Installed::places`).
+pub(crate) fn places(w: &World, team: Team, pos: Position) -> crate::league::DepthSlots {
+    installed(w, team).map_or_else(|| crate::league::depth_slots(pos), |i| i.places(pos))
+}
+
+/// The same on your own team.
+pub(crate) fn your_places(w: &World, pos: Position) -> crate::league::DepthSlots {
+    Team::seat(w).map_or_else(|| crate::league::depth_slots(pos), |t| places(w, t, pos))
+}
+
 /// A system's code: kind x 8 + its slot (0 offense, 1 front, 2 coverage).
 pub fn system_code(kind: u16, slot: usize) -> u16 {
     kind * 8 + slot as u16

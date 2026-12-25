@@ -8,8 +8,8 @@
 
 use super::super::Them;
 use super::super::terms::Decision;
-use crate::game::roster::starters;
 use crate::world::World;
+use crate::world::folk::parts::catalogue::your_places;
 use crate::world::folk::{self as folk, Team, rules};
 
 /// Runs a decision on your player, or None when it isn't this lane's.
@@ -31,7 +31,7 @@ fn chart(w: &mut World, id: u32, start: bool) -> Vec<String> {
     if !order.contains(&id) {
         order.push(id);
     }
-    let n = starters(pos).max(1);
+    let n = your_places(w, pos).starters.max(1);
     let at = order.iter().position(|&x| x == id).unwrap_or(0);
     if start && at == 0 {
         return vec![format!("{name} is already first at {}.", pos.name())];

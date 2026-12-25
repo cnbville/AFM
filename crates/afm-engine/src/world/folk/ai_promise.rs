@@ -767,7 +767,7 @@ pub(crate) fn stay(w: &mut World, i: usize, j: usize, others: &[f64]) -> Option<
     let sd = OWN_NOISE * case::read_noise(w, Some(c)) / 0.6;
     let read = p.player.overall() + sd * normal(seed, id as u64);
     let ahead = others.iter().filter(|&&o| o > read).count();
-    let starters = crate::league::depth_slots(pos).starters.max(1);
+    let starters = w.programs[j].installed.places(pos).starters.max(1);
     let r = if ahead < starters {
         SURE
     } else if ahead == starters {

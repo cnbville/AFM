@@ -4903,13 +4903,17 @@ pub(crate) const HOLD_SPREAD: f64 = 4.0;
 /// the level's typical starter at that position (`norm`). A spot with no
 /// returner is open; a holder at the typical starter's level leaves it
 /// half open; a better one shuts it, a weaker one opens it. The mean over
-/// the starting spots, kickers aside. `rooms` holds each position's
-/// returners' overalls, best first.
-pub(crate) fn open_spots(rooms: &[Vec<f64>; POSITION_COUNT], norm: &[f64; POSITION_COUNT]) -> f64 {
+/// the starting spots its offense and defense play (`places`), kickers
+/// aside. `rooms` holds each position's returners' overalls, best first.
+pub(crate) fn open_spots(
+    rooms: &[Vec<f64>; POSITION_COUNT],
+    norm: &[f64; POSITION_COUNT],
+    places: impl Fn(Position) -> crate::league::DepthSlots,
+) -> f64 {
     let (mut sum, mut spots) = (0.0f64, 0.0f64);
     for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
         let k = pos.index();
-        for slot in 0..crate::game::roster::starters(pos) {
+        for slot in 0..places(pos).starters {
             sum += rooms[k].get(slot).map_or(1.0, |&o| 1.0 / (1.0 + ((o - norm[k]) / HOLD_SPREAD).exp()));
             spots += 1.0;
         }
@@ -4958,7 +4962,12 @@ fn openings(w: &World, season: i32) -> Vec<f64> {
         }
     }
     let norm = sums.map(|d| d.map(|(t, c)| if c > 0.0 { t / c } else { 0.0 }));
-    (0..n).map(|j| open_spots(&back[j], &norm[w.programs[j].division as usize])).collect()
+    (0..n)
+        .map(|j| {
+            let prog = &w.programs[j];
+            open_spots(&back[j], &norm[prog.division as usize], |pos| prog.installed.places(pos))
+        })
+        .collect()
 }
 
 /// Prestige, grades, NIL and footprints after the season (topic 7, 8, 4).

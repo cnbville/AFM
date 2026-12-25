@@ -208,6 +208,8 @@ fn option(args: &[String]) {
         let mut w = afm_engine::save::read_world(std::path::Path::new(&args[0])).expect("read the world");
         w.after_load();
         w.options.keep_game_log = true;
+        // Its next seasons are played on the match engine, as a save's are.
+        w.options.engine_from = None;
         option_season(&w, 0.0, &mut heads);
         for _ in 0..num(1).unwrap_or(2.0) as u32 {
             let t = std::time::Instant::now();
