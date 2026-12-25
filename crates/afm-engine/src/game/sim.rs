@@ -143,12 +143,32 @@ pub struct Crew {
     pub pass_interference: f64,
     pub pre_snap: f64,
     pub personal: f64,
+    /// The Discipline of a typical man on the field, which the flags and
+    /// everything else that reads his discipline sit about: the mean of the
+    /// two teams' leagues' own typical starters
+    /// (`roster_fit::LeagueMen::discipline`). 0 without their tables: the
+    /// level's number (`rules::trait_norm`).
+    #[serde(default)]
+    pub standard: f64,
 }
 
 impl Crew {
     pub fn draw(rng: &mut Rng) -> Crew {
         let mut m = || clamp(rng.normal(1.0, 0.15), 0.6, 1.5);
-        Crew { holding: m(), pass_interference: m(), pre_snap: m(), personal: m() }
+        Crew { holding: m(), pass_interference: m(), pre_snap: m(), personal: m(), standard: 0.0 }
+    }
+
+    /// The Discipline of a typical man on this field (`standard`).
+    pub fn typical(&self, level: Level) -> f64 {
+        if self.standard > 0.0 { self.standard } else { super::rules::trait_norm(level, Attr::Discipline) }
+    }
+
+    /// A man's discipline on the 1-20 scale: 10 is a typical man on this
+    /// field.
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
+    #[inline]
+    pub fn discipline(&self, p: &GamePlayer, level: Level) -> f64 {
+        clamp(10.0 + (p.a(Attr::Discipline) - self.typical(level)) / super::rules::TRAIT_STEP, 1.0, 20.0)
     }
 }
 
@@ -2634,6 +2654,18 @@ const FIRE_HIT: f64 = 0.01;
 /// 400 games: small counts).
 const FLAGRANT: f64 = 0.02;
 
+/// Seconds from the tick a tackle holds the man with the ball until he is
+/// down and the whistle goes. The ball is live all that time, so a play the
+/// whistle stops the clock on runs until then (a turnover, a last down that
+/// comes up short, a safety, a flag taken, a kick, a first down where the
+/// chains stop it); after any other play the clock runs on and the time is
+/// in the seconds to the next snap. The clock used to stop with the hold:
+/// NFL runs short on fourth down took 2.5 s of it (real 5.3, with the
+/// signal, `flow::NFL_WHISTLE`), sacks there 2.6 (5.7) and interceptions 6.4
+/// (8.3; nflverse 2025-26), and FBS's 2.5, 2.4 and 6.0 (4.4, 4.3 and 7.3;
+/// cfbfastR 2024-25). The one size fits both. Proposed, not confirmed.
+pub const TACKLE_DOWN: f64 = 1.6;
+
 /// The share of late and extra hits on a tackle that lead with the crown of
 /// the helmet: targeting under the college and high school rules (coach
 /// fire, item 4). Proposed, not confirmed: with the hits at the catch point
@@ -2647,8 +2679,9 @@ const FLAGRANT: f64 = 0.02;
 pub const HIGH_ON_TACKLE: f64 = 0.09;
 /// A face mask's and a late hit's chance on a tackle, before his technique
 /// or temper, the crew and the league's restraint (EG5: 0.0087 and 0.023
-/// before; proposed, not confirmed).
-pub const FACE_MASK: f64 = 0.0122;
+/// before; the face mask 0.0122 until its typical man was the league's own,
+/// `Crew::standard`; proposed, not confirmed).
+pub const FACE_MASK: f64 = 0.0091;
 pub const LATE_HIT: f64 = 0.0196;
 
 /// Print plays as they run (debug tooling only).
@@ -2921,7 +2954,10 @@ impl<'a> Sim<'a> {
     /// (see `GamePlayer::trait20`).
     #[inline]
     pub fn trait20(&self, i: usize, a: Attr) -> f64 {
-        let base = self.player(i).trait20(a, self.level);
+        let base = match a {
+            Attr::Discipline => self.crew.discipline(self.player(i), self.level),
+            _ => self.player(i).trait20(a, self.level),
+        };
         // The day's talks (dialogue D4-D6): focus on discipline and
         // concentration, poise on composure.
         let ag = &self.agents[i];
@@ -3666,7 +3702,7 @@ impl<'a> Sim<'a> {
     /// A pass rusher's flaws and tools against this set, on the rush's
     /// scale (individual practice topic 2): Long arm on the power rush
     /// (in full against a shorter-armed blocker), Spin on the finesse move
-    /// (in full against a tackle who oversets), and No plan or a Real
+    /// (in full against a tackle who oversets), and Rushes without a plan or a Real
     /// counter on his counter move. In the run game: Lets the blocker into
     /// his chest on the shed.
     fn rush_craft(&self, d: usize, b: usize, mv: Move, pass: bool, countered: bool) -> f64 {

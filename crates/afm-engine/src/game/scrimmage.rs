@@ -12006,6 +12006,8 @@ const OPI_HELP: f64 = 0.3;
 /// (2026-12-22, it was 0.05 + air / 32): the deep men who came to play
 /// closer to the ball since had already put balls of 21 yards and more at
 /// 1.4 times real's flags a target, and a corner on the hip who turns for
-/// the ball is at it more often still. Proposed, not confirmed.
+/// the ball is at it more often still. The push-off was 0.032 until its
+/// typical man was the league's own (`Crew::standard`). Proposed, not
+/// confirmed.
 const PI_DEPTH: (f64, f64) = (0.17, 66.0);
-const OPI_BASE: f64 = 0.032;
+const OPI_BASE: f64 = 0.028;

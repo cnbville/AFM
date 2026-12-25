@@ -147,7 +147,7 @@ fn person_name(w: &World, id: u32) -> Option<String> {
 }
 
 fn surname(name: &str) -> &str {
-    name.rsplit(' ').next().unwrap_or(name)
+    crate::world::names::surname_of(name)
 }
 
 /// The last thing a system paid, in words: "+0.75 into Evaluation in 2026".

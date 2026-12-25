@@ -142,11 +142,16 @@ fn unreadable_why(written: &str, writer: Option<&str>, ours: Option<&str>, detai
 /// Writes a save or a world file. The system's error is kept, so a save
 /// by hand and the autosave can say why it failed (`write_failed`).
 pub fn write_world(w: &World, path: &Path) -> std::io::Result<()> {
+    write_world_with(w, path, crate::cards::card(w))
+}
+
+/// `write_world` with the file's card already made: the autosave's copy of
+/// the game makes nothing itself (`autosave::start`).
+pub fn write_world_with(w: &World, path: &Path, card: Value) -> std::io::Result<()> {
     let written = now_utc();
     // Written to a temporary file first, so a failed save never breaks the old one.
     let tmp = path.with_extension("partial");
-    let card = Some(crate::cards::card(w));
-    afm_engine::save::write_world(w, &tmp, env!("CARGO_PKG_VERSION"), &written, card)?;
+    afm_engine::save::write_world(w, &tmp, env!("CARGO_PKG_VERSION"), &written, Some(card))?;
     std::fs::rename(&tmp, path)
 }
 

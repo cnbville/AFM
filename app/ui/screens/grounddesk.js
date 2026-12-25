@@ -43,7 +43,7 @@ screens.grounddesk = async () => {
   }
   GK.faces = [];
   title("Your desk", `Under ${x.boss}`);
-  const boss = x.boss.split(" ").slice(-1)[0];
+  const boss = surname(x.boss);
   const said = GK.said ? `<div class="gk-said"><b>${esc(GK.said)}</b></div>` : "";
   GK.said = "";
 

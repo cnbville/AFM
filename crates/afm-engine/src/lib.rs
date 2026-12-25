@@ -17,6 +17,7 @@ pub mod body;
 pub mod calendar;
 pub mod career;
 pub mod craft;
+mod crew;
 pub mod development;
 pub mod game;
 pub mod league;

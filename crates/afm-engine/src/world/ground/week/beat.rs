@@ -122,6 +122,17 @@ pub fn camp_days(season: i32) -> [Date; 2] {
     [Date::nth_weekday(season, 6, Weekday::Sat, 2), Date::nth_weekday(season, 6, Weekday::Sat, 3)]
 }
 
+/// The January weeks the portal's window takes: the takeover's in your
+/// first year, your own roster's in every later one. Ground's scenes rest
+/// through them.
+pub(crate) fn in_portal_weeks(monday: Date) -> bool {
+    portal_first(monday, crate::calendar::anchors::january_window(monday.add(6).year() - 1).1)
+}
+
+fn portal_first(monday: Date, pc: Date) -> bool {
+    monday.add(6).month() == 1 && monday <= pc
+}
+
 /// The week's beat.
 pub fn beat(w: &World, monday: Date) -> Beat {
     let monday = monday.on_or_before(Weekday::Mon);
@@ -223,8 +234,16 @@ pub fn beat(w: &World, monday: Date) -> Beat {
         ("the February meeting: the spring's goals, then the road plan".into(), "Your goals", Serves::Class)
     } else if has("The verdict at the map").is_some() {
         ("the verdict before the season".into(), "The verdict", Serves::Class)
-    } else if sun.month() == 1 && monday <= pc {
-        ("Ground waits: the takeover and the portal come first".into(), "Your roster", Serves::Season)
+    } else if portal_first(monday, pc) {
+        // The takeover only while you are taking over.
+        let first = if crate::world::ground::campaign::waits(w, monday.max(Date::ymd(s, 1, 1))) {
+            "Ground waits: the takeover and the portal come first".to_string()
+        } else if pc <= sun {
+            format!("the portal comes first: it closes {}", day(pc))
+        } else {
+            format!("the portal comes first: it closes on {}", crate::calendar::day_text(pc))
+        };
+        (first, "Your roster", Serves::Season)
     } else if monday.month() == 1 && nsd > sun {
         if nsd <= sun.add(7) {
             ("the last calls and home visits before signing day".into(), "The class", Serves::Class)

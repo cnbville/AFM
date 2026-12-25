@@ -45,6 +45,7 @@ pub mod ai;
 pub mod areas;
 pub mod campaign;
 pub mod card;
+pub mod channels;
 pub mod circuit;
 pub mod favors;
 pub mod finds;

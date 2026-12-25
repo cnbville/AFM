@@ -1049,7 +1049,7 @@ impl Ctx<'_> {
     ) -> Value {
         let coach = if m == Mode::Rush { &self.staff[1] } else { &self.staff[0] };
         let Some((name, role, id)) = coach else { return Value::Null };
-        let last = |id: u32| self.who.name(id).split_whitespace().last().unwrap_or("").to_string();
+        let last = |id: u32| afm_engine::world::names::surname_of(&self.who.name(id)).to_string();
         let (me, him) = (last(a), last(b));
         let worst = moves.iter().filter(|y| y.1 > 0).max_by_key(|y| y.1);
         let text = if reps == 0 {
