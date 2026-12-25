@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1399", date: "25 Dec", title: "Put every NFL scouting and draft page under NFL Ground",
+    notes: [
+      "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.",
+      "Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath.",
+      "Schools & visits shows the schools with men on your lists on a map. Plan a six-hour day there, then work through film, practice and the coaches' doors stop by stop.",
+      "My pool is your own short list. Press the star beside any prospect to add him, then order the list, mark luxuries and compare each man's read with the day you added him.",
+      "Team needs lists every job with who holds it and why it is open, and you decide when a job is filled.",
+      "This week brings together your hours, your days booked, your scouts' work and your next open name.",
+    ],
+  },
+  {
     v: "0.2.1398", date: "25 Dec", title: "Players know what your staff saw them do",
     notes: [
       "Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.",
