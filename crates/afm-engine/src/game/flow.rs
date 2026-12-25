@@ -1930,20 +1930,21 @@ impl<'a> Side<'a> {
 
     /// The holder for a kick: the depth chart's (the punter, or the backup
     /// quarterback); if he is hurt, kicking or snapping, a quarterback (the
-    /// backup first), else the surest hands left.
+    /// backup first), else the surest hands left. A man sat for the game
+    /// holds only when none of the others can: the chart lists him behind
+    /// the man who took his place (`reseat`), so he reads as the backup.
     fn holder(&self, kicker: usize, snapper: usize) -> usize {
         let free = |i: usize| !self.out[i] && i != kicker && i != snapper;
-        if free(self.depth.holder) {
-            return self.depth.holder;
-        }
         let ps = &self.team.players;
         let qbs = self.depth.list(Position::QB);
         let hands = |i: usize| ps[i].a(Attr::Catching) + ps[i].a(Attr::Concentration);
-        qbs.iter()
-            .skip(1)
-            .chain(qbs.iter().take(1))
+        let mut order = vec![self.depth.holder];
+        order.extend(qbs.iter().skip(1).chain(qbs.iter().take(1)));
+        order
+            .iter()
             .copied()
-            .find(|&i| free(i))
+            .find(|&i| free(i) && !self.sat[i])
+            .or_else(|| order.iter().copied().find(|&i| free(i)))
             .or_else(|| (0..ps.len()).filter(|&i| free(i)).max_by(|&a, &b| hands(a).total_cmp(&hands(b))))
             .unwrap_or(self.depth.holder)
     }
@@ -10507,6 +10508,19 @@ pub(crate) fn kick_unit_men(team: &GameTeam, out: &[usize]) -> [usize; 3] {
         side.out[i] = true;
     }
     [side.fg_kicker(), side.punter(), side.snapper()]
+}
+
+/// Tests only: who holds a team's kicks with the players at `out` hurt and
+/// each man in `sat` benched for the game, for the man beside him.
+#[cfg(test)]
+pub(crate) fn kick_holder(team: &GameTeam, out: &[usize], sat: &[(usize, usize)]) -> usize {
+    let mut side = Side::new(team, 99.0, 3);
+    for &i in out {
+        side.out[i] = true;
+    }
+    side.subs.extend(sat.iter().map(|&(out, inn)| Sub { out, inn: Some(inn), until: None, note: 0 }));
+    side.reseat();
+    side.holder(side.fg_kicker(), side.snapper())
 }
 
 /// Tests only: the men who start at their own position on a healthy team.
