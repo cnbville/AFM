@@ -1464,7 +1464,12 @@ fn screen_reads_are_fresh() {
     let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
     let mut w = seat("scholarship");
     let j = crate::world::front_office::program(&w).expect("a college seat");
-    for (k, p) in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(40).enumerate() {
+    // Moved by hand, noted as the world's writers note a move: a coach's
+    // move before today has read the lists already.
+    let men: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).take(40).collect();
+    for (k, i) in men.into_iter().enumerate() {
+        w.kept.note_college(i, j);
+        let p = &mut w.people[i];
         let play = 50.0 + (k % 9) as f64 * 3.0;
         p.stage = Stage::College;
         p.pro = None;

@@ -155,6 +155,8 @@ impl World {
         }
         // What you changed in the week's plan, kept with the game (lane J21).
         super::plan_back::keep(self);
+        // What your head coach says of your side's plan (coordinator's desk).
+        super::side_plan::after_game(self);
     }
 
     /// The pregame line of the game just kept, when it is yours: `line` is
@@ -1397,6 +1399,7 @@ impl World {
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
             interim: None,
             tag: None,
+            deal: Default::default(),
             yours: Default::default(),
         });
         // A college head job taken in the summer is an interim's (summer
@@ -1509,6 +1512,7 @@ pub(crate) fn job_changed(w: &mut World) {
     // The people side keeps its own owner (`Mine.team`), so it changes
     // hands here too when only it still held the old job.
     super::folk::job::changed(w);
+    super::front_office::your_deal::job_changed(w);
     // A rules case open at your new place, or at the one you now run, is
     // yours to answer.
     super::infractions::arrive::arrive(w, true);
@@ -1650,6 +1654,11 @@ pub struct Career {
     /// answer it, and how sure he was of you (`folk::boss_moments`).
     #[serde(default)]
     pub tag: Option<(super::coach::Contract, f64)>,
+    /// Your own contract beside its pay and years: the table open at your
+    /// job, the bonuses, your agent and the deals behind you
+    /// (`front_office::your_deal`).
+    #[serde(default)]
+    pub deal: super::front_office::your_deal::Mine,
     /// Big for you (`world::yours`): the news the game told you, for the
     /// recap, your letters and the stops, and what the watcher saw last.
     #[serde(default)]

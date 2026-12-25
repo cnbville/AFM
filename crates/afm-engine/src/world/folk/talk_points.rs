@@ -1562,8 +1562,8 @@ fn with_bank_answers(w: &World, i: usize, p: &Point, mut q: Question) -> Questio
 }
 
 /// The question when your name is in a job story (your seat at a college
-/// on the hot seat, or you the interim before the athletic director's
-/// call): asked once a season.
+/// on the hot seat, you the interim before the athletic director's call, or
+/// the last season of your deal): asked once a season.
 pub fn job_question(w: &World, i: usize) -> Option<Question> {
     let Some(super::Team::College(j)) = super::Team::seat(w) else { return None };
     let k = w.programs.get(j)?.head_coach?;
@@ -1582,6 +1582,8 @@ pub fn job_question(w: &World, i: usize) -> Option<Question> {
             key: K::YourJob.key(),
             fallback: if crate::world::staff::interim::is_interim(w, k) {
                 "Can I ask you something, Coach? You're the interim. Are you going to be here next year?".into()
+            } else if crate::world::staff::hot_seat::deal_ending(w, k) {
+                "Can I ask you something, Coach? I read that your contract is up after this season. Are you going to be here next year?".into()
             } else {
                 "Can I ask you something, Coach? Everybody's saying you're on the hot seat. Are you going to be here next year?".into()
             },

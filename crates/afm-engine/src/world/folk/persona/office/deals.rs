@@ -414,9 +414,14 @@ pub fn agree(w: &mut World, _id: u32, him: Them, o: &Offer) -> Option<Vec<String
             if !extension(o) {
                 return None;
             }
-            // He said yes in the talk; your confirm makes it real.
+            // He said yes in the talk; your confirm makes it real: a deal is
+            // on your table, and the numbers you said are your first ask.
             let she = your_boss_she(w, him).unwrap_or(false);
-            Some(asked::take(w, team, AskKind::Extension, &case_of(w, team, o), she))
+            let mut out = asked::take(w, team, AskKind::Extension, &case_of(w, team, o), she);
+            let money = o.gives.iter().find_map(|g| if let Give::Money(x) = g { Some(*x) } else { None });
+            let years = o.gives.iter().find_map(|g| if let Give::Years(y) = g { Some(*y) } else { None });
+            out.extend(crate::world::front_office::your_deal::home::typed(w, money, years));
+            Some(out)
         }
         _ => None,
     }
