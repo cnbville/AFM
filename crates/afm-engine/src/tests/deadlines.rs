@@ -2,7 +2,9 @@
 //! an offer with a day on it, yours and other schools'.
 
 use crate::calendar::Date;
+use crate::calendar::anchors::{early_signing, signing_day};
 use crate::world::background::Decider;
+use crate::world::data::Division;
 use crate::world::deadlines::{self, Deadline, Ends, Extra, State, staffs, yours};
 use crate::world::front_office::college::{self as desk, NoPlace};
 use crate::world::{CommitTiming, Stage, Visit, World, counts, recruiting as rec};
@@ -306,6 +308,24 @@ fn a_school_he_puts_second_loses_him_and_gives_the_place_away() {
     }
 }
 
+/// December's early period is Division I's. A small college's class signs
+/// from February on, so its dates can run past it.
+#[test]
+fn a_small_colleges_date_can_run_past_december() {
+    let (mut w, mine) = seat();
+    let class = rec::next_class(&w);
+    let (early, february) = (early_signing(class - 1).unwrap(), signing_day(class - 1));
+    w.today = early.add(-7);
+    assert_eq!(rec::next_class(&w), class);
+    assert_eq!(yours::last_day(&w), early.add(-1));
+    w.programs[mine].division = Division::NAIA;
+    let last = yours::last_day(&w);
+    assert!(early < last && last < february, "{last:?}");
+    for to in [Division::FBS, Division::NAIA] {
+        assert_eq!(yours::next_signing(&w, to, early), february, "once Division I has signed");
+    }
+}
+
 #[test]
 fn a_date_goes_with_the_coach_who_gave_it_and_with_his_word_elsewhere() {
     let (mut w, mine) = seat();
@@ -351,7 +371,7 @@ fn a_staff_dates_the_last_place_and_keeps_to_its_limits() {
         for x in &on {
             assert_eq!(x.prog, a, "nobody dates a place it hasn't got");
             assert!((3..=27).contains(&x.set.days_to(x.by)), "{:?}", x);
-            assert!(x.by < yours::next_signing(&w, w.today));
+            assert!(x.by < yours::next_signing(&w, w.programs[a].division, w.today));
         }
         w.today = start.add(week);
         for x in &mut w.deadlines.dates {

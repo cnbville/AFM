@@ -18,9 +18,11 @@
 
 use super::*;
 use crate::positions::{POSITION_COUNT, Position};
+use crate::world::data::Division;
 use crate::world::folk::claims::Ear;
 use crate::world::folk::{case, pledge};
 use crate::world::ground::{people as gp, standing};
+use crate::world::small_college;
 
 /// The furthest off a day you can name: past it, it isn't a date but a wish.
 pub const LONGEST: i32 = 45;
@@ -48,18 +50,21 @@ pub enum Ask {
     More { money: Option<(Option<f64>, Option<f64>)>, promise: Option<pledge::Kind> },
 }
 
-/// The next day the class signing next can sign, today's left out.
-pub(crate) fn next_signing(w: &World, d: Date) -> Date {
+/// The next day the class signing next can sign with a school at `to`,
+/// today's left out: December's early period, or February's signing day, a
+/// small college's first (`small_college`).
+pub(crate) fn next_signing(w: &World, to: Division, d: Date) -> Date {
+    use crate::calendar::anchors::{early_signing, signing_day};
     let season = rec::next_class(w) - 1;
-    crate::calendar::anchors::early_signing(season)
-        .filter(|&e| d < e)
-        .unwrap_or_else(|| Date::nth_weekday(season + 1, 2, crate::calendar::Weekday::Wed, 1))
+    let early = early_signing(season).filter(|&e| d < e && !small_college::signs_from_february(to));
+    early.unwrap_or_else(|| signing_day(season))
 }
 
 /// The last day you can name today: the eve of the next signing day, and no
 /// more than six weeks off.
 pub fn last_day(w: &World) -> Date {
-    next_signing(w, w.today).add(-1).min(w.today.add(LONGEST))
+    let to = fo::program(w).map_or(Division::FBS, |j| w.programs[j].division);
+    next_signing(w, to, w.today).add(-1).min(w.today.add(LONGEST))
 }
 
 /// Your date running on a recruit.

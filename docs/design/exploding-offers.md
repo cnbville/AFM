@@ -71,7 +71,7 @@ All proposed, not confirmed. The leads and pushes are in the race's own points: 
 | AI staffs, a man far above their usual recruits | a third as often at 1.75 stars above, full up to half a star |
 | AI staffs, their best number until a day | 0.03 a week for a man in the top 30% of the board they could pay over 15% and at least $2,500 a year more |
 | How long an AI date runs | about a week, 3 to 21 days, to a Sunday when it is five days or more off, at least 3 days before his own day |
-| Your longest date | 45 days, and never past the eve of signing day |
+| Your longest date | 45 days, and never past the eve of your class's next signing day |
 | Short notice at home | − 2 standing points with his family under a week, − 4 for a day or two, his high school coach half |
 | Giving the week they asked for | + 1.5 with his family |
 | Your name | a date moved unasked counts as a quarter of one that slid, one taken off or offered again after it passed as half, an offer pulled before its day as a whole one |

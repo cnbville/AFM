@@ -100,8 +100,6 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
     let d = w.today;
     let wr: &World = w;
     let made_up: std::collections::HashSet<u32> = wr.announcements.iter().map(|a| a.2).collect();
-    // The last day a date can run to: he signs after it.
-    let sign = yours::next_signing(wr, d);
     // How hard each head coach presses, and the recruits the program is
     // used to.
     let staff: Vec<(f64, f64)> =
@@ -115,7 +113,8 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
                     return None;
                 }
                 let coach = coach_of(wr, r.prog)?;
-                let level = level(wr.programs[r.prog].division);
+                let to = wr.programs[r.prog].division;
+                let level = level(to);
                 if level <= 0.0 || open_on(wr, id, r.prog).is_some() || barred(wr, id, r.prog, d) {
                     return None;
                 }
@@ -149,6 +148,8 @@ pub(crate) fn week(w: &mut World, rows: Vec<Row>) {
                 } else {
                     return None;
                 };
+                // The last day a date can run to: he signs after it.
+                let sign = yours::next_signing(wr, to, d);
                 let own = crate::world::scouting::services::decision_day(wr, r.person).unwrap_or(sign);
                 if d.days_to(own) < OWN_DAY {
                     return None;
@@ -252,7 +253,8 @@ pub(super) fn gives_time(w: &World, i: usize, x: &Deadline) -> bool {
         - if ready && at <= 1 { 0.2 } else { 0.0 }
         - 0.25 * x.more as f64;
     // A week more must still end before he could sign.
-    x.by.add(7) < yours::next_signing(w, w.today) && key_uniform(seed_of(w, x) ^ 0x61FE, x.id as u64) < chance
+    let sign = yours::next_signing(w, w.programs[x.prog].division, w.today);
+    x.by.add(7) < sign && key_uniform(seed_of(w, x) ^ 0x61FE, x.id as u64) < chance
 }
 
 /// Whether the staff does what the day said: a place that is gone or wanted
