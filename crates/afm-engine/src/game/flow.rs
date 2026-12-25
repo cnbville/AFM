@@ -867,7 +867,8 @@ const CAP_BY: f64 = 0.92;
 /// How far a ceiling may run ahead of its pace early in the game, falling to
 /// nothing by the end. Proposed, not confirmed.
 const COUNT_SLACK: f64 = 6.0;
-/// Snaps a share is kept ahead of, so the last drive can't put him under it.
+/// Snaps a share is kept clear of, ahead of a floor and short of a ceiling, so
+/// the last drive can't put him on the wrong side of it.
 /// Proposed, not confirmed.
 const COUNT_EDGE: f64 = 1.5;
 
@@ -1194,7 +1195,7 @@ impl<'a> Side<'a> {
             let n = q.n as f64;
             let over = if q.what == Counted::Snaps { COUNT_STAY } else { 0.0 };
             if q.most {
-                let due = if q.share { n * (of + 1.0) } else { n * (gone / CAP_BY).min(1.0) };
+                let due = if q.share { n * (of + 1.0) - COUNT_EDGE } else { n * (gone / CAP_BY).min(1.0) };
                 let slack = COUNT_SLACK * (1.0 - gone);
                 let room = if was { slack - over } else { slack };
                 self.counts[k].2 = had + 1.0 > due + room.max(0.0) || !q.share && had >= n;

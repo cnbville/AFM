@@ -525,8 +525,8 @@ fn your_staff_keeps_the_number_you_gave_him() {
 }
 
 /// The football you told your men you'd play: your coordinators move each
-/// style past half its step, both ways, and what a team plays with nothing
-/// said is `usage::STYLES`' typical share.
+/// style by what you said, more of it or less, and what a team plays with
+/// nothing said is `usage::STYLES`' typical share.
 #[test]
 fn your_coordinators_play_the_football_you_said() {
     use crate::world::folk::usage::{PLAY_ACTIONS, RUN, STYLES};
@@ -545,33 +545,32 @@ fn your_coordinators_play_the_football_you_said() {
         println!("level {level:?}: {}", typical.join(" "));
     }
     let t = synthetic_league(Level::NFL, 4, 81);
-    let base = games(&t[0], &t[1], 24, 8_000);
+    // One way against the other, not each against the plain team: your word
+    // leaves the two at least 1.5 steps apart (96 games), while one team's
+    // share drifts by about a fifth of a step over 48 games on its own, so
+    // the bar sits halfway.
+    const N: u64 = 48;
     let mut short = Vec::new();
     for (k, s) in STYLES.iter().enumerate() {
         let kind = k as u8 + 1;
-        for more in [true, false] {
-            if kind == PLAY_ACTIONS && !more {
-                continue;
-            }
-            let way = if more { 1.0 } else { -1.0 };
-            let mut by = [0.0; 5];
-            by[k] = way * 1.3 * s.step as f64;
+        let share = |way: f64| {
             let mut home = t[0].clone();
-            home.staff.guide = crate::world::guide::your_word(&home.staff, home.staff.guide, by);
-            home.prep.keep.run = by[RUN as usize - 1] as f32;
-            home.prep.keep.play_action = kind == PLAY_ACTIONS;
-            let now = games(&home, &t[1], 24, 8_000);
-            let share = |rs: &[GameResult]| {
-                let x = pooled(rs, &Usage::style(kind, more), 0, 0);
-                x.0 / x.1
-            };
-            let (was, is) = (share(&base), share(&now));
-            println!("{}: {was:.3} to {is:.3}", Usage::style(kind, more).words());
-            // A team that hardly plays it has nothing left to cut.
-            let none_left = !more && is <= 0.5 * s.step as f64;
-            if !none_left && way * (is - was) < 0.5 * s.step as f64 {
-                short.push(format!("style {kind} {more}: {was:.3} to {is:.3}"));
+            if way != 0.0 {
+                let mut by = [0.0; 5];
+                by[k] = way * 1.3 * s.step as f64;
+                home.staff.guide = crate::world::guide::your_word(&home.staff, home.staff.guide, by);
+                home.prep.keep.run = by[RUN as usize - 1] as f32;
+                home.prep.keep.play_action = kind == PLAY_ACTIONS;
             }
+            let x = pooled(&games(&home, &t[1], N, 8_000), &Usage::style(kind, true), 0, 0);
+            x.0 / x.1
+        };
+        // Play action has no setting for less of it.
+        let (less, more) = (share(if kind == PLAY_ACTIONS { 0.0 } else { -1.0 }), share(1.0));
+        let bar = if kind == PLAY_ACTIONS { 0.5 } else { 0.75 } * s.step as f64;
+        println!("{}: {less:.3} to {more:.3}", Usage::style(kind, true).words());
+        if more - less < bar {
+            short.push(format!("style {kind}: {less:.3} to {more:.3}"));
         }
     }
     assert!(short.is_empty(), "{short:?}");
