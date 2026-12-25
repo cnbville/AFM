@@ -10,6 +10,12 @@ function foIsHead() {
   const seat = S.status && S.status.seat;
   return !!(S.status && S.status.mine) && (!seat || seat.head !== false);
 }
+// What only the head coach does: the button for him, `words` (nothing when
+// left out) for an assistant, who sees how it stands and not the way to
+// change it.
+const headDoes = (html, words = "") => (foIsHead() ? html : words);
+// A switch only the head coach sets: an assistant reads what it is set to.
+const headSwitch = (attrs, opts, cur, act) => headDoes(stSwitch(attrs, opts, cur, act), String((opts.find((o) => o[0] === cur) || [0, ""])[1]));
 
 // The desks' sidebar icons (24-grid strokes, like the rest in app.js).
 Object.assign(I, {

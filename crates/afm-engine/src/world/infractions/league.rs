@@ -207,11 +207,10 @@ pub(super) fn intake(w: &mut World, n: usize) {
     }
     // The same man's other breaks of the same policy come in with it: the
     // league asks about the matter, not about everything the club did.
-    for (k, x) in w.infractions.acts.iter().enumerate().rev() {
+    for (k, x) in w.infractions.acts.numbered().rev() {
         if x.year + LIMIT_YEARS < w.year {
             break;
         }
-        let k = k as u32;
         if x.rule == rule
             && x.by == by
             && x.at == Org::Club(t)
@@ -687,8 +686,7 @@ pub(crate) fn conduct(w: &mut World, i: usize, what: &str, opened: Date, games: 
     a.year = from.year();
     a.what.push(what.to_string());
     // The arrest was public: nobody carries it, so no knowers are drawn.
-    let k = w.infractions.acts.len() as u32;
-    w.infractions.acts.push(a);
+    let k = w.infractions.acts.push(a);
     let mut c = super::Case::new(w, Forum::Rules(Body::League), Org::Club(t), Channel::Law);
     c.opened = Some(from);
     c.how = "a police case brought it out".into();
