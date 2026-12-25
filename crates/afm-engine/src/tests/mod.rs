@@ -314,6 +314,7 @@ mod scout_year;
 mod scouting;
 mod search_interest;
 mod season_mood;
+mod season_stores;
 mod second_long;
 mod senior_enrollment;
 mod service_academies;
