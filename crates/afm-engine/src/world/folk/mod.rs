@@ -764,6 +764,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             if w.seat.is_some() {
                 dialogue::staff_meeting_day(w, d);
                 install_meet::day(w, d);
+                // Your head coach on your side's plan (coordinator's desk).
+                super::side_plan::morning(w, d);
             }
         }
         hour::OFFICE => {

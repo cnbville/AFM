@@ -22,7 +22,7 @@ const PEOPLE: u16 = 1 << 9;
 const MEDIA: u16 = 1 << 10;
 
 /// The team's code the inbox prints colours from.
-fn team_code(t: Team) -> u32 {
+pub(crate) fn team_code(t: Team) -> u32 {
     match t {
         Team::Nfl(i) => i as u32,
         Team::College(i) => 100_000 + i as u32,
