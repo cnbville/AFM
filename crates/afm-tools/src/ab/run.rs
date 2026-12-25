@@ -211,7 +211,7 @@ fn idx(st: &[Stat], key: &str) -> usize {
 /// arms, forty, split, cone, shuttle, bench) is given in the NFL's numbers
 /// and read at his own level (`Knob::AtLevel`), the test's typical value
 /// and its 1.5 spreads either side giving the NFL's typical and spread.
-fn set(part: Part, v: f64, vals: &[f64; 3]) -> Knob {
+pub(super) fn set(part: Part, v: f64, vals: &[f64; 3]) -> Knob {
     Knob::AtLevel(part, v, vals[1], (vals[2] - vals[0]).abs() / 3.0)
 }
 
@@ -501,7 +501,7 @@ fn get<'r>(runs: &'r [ArmRun], label: &str) -> Option<&'r ArmRun> {
 
 // ------------------------------------------------------------------ verdicts
 
-fn show(v: f64, u: Unit) -> String {
+pub(super) fn show(v: f64, u: Unit) -> String {
     if !v.is_finite() {
         return "–".into();
     }
@@ -513,7 +513,7 @@ fn show(v: f64, u: Unit) -> String {
     }
 }
 
-fn show_d(d: &Diff, u: Unit) -> String {
+pub(super) fn show_d(d: &Diff, u: Unit) -> String {
     if !d.d.is_finite() {
         return "–".into();
     }
