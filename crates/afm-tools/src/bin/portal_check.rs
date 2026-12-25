@@ -13,7 +13,7 @@
 //! Power Four, 60% played fewer games than the year before, 16% more and one
 //! in ten not at all; of all FBS transfers 46% played more, 36% fewer.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::time::Instant;
 
@@ -112,8 +112,8 @@ fn main() {
     let mut landed: HashMap<u32, Landed> = HashMap::new();
     // Every man a staff has watched since the start, and one in ten of the
     // men it was after on their first decision day.
-    let mut tapes: Vec<HashSet<u32>> = vec![HashSet::new(); w.programs.len()];
-    let mut courted: Vec<HashSet<u32>> = vec![HashSet::new(); w.programs.len()];
+    let mut tapes: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); w.programs.len()];
+    let mut courted: Vec<BTreeSet<u32>> = vec![BTreeSet::new(); w.programs.len()];
     let mut seen_records = w.recruiting_log.portal.len();
     let mut times: Vec<(String, f64, usize)> = Vec::new();
     for _ in 0..days {
@@ -139,7 +139,7 @@ fn main() {
                 e.1 += m.reads.len();
                 e.2 += m.reads.is_empty() as usize;
                 // One man in ten: his race counts every roster again.
-                if p.player.id % 10 == 0 {
+                if p.player.id.is_multiple_of(10) {
                     let race = afm_engine::debug::portal_race_with(&w, m.person, None);
                     let a = after.entry(t).or_default();
                     a.0 += 1;
@@ -163,14 +163,14 @@ fn main() {
         let pending = men.len();
         if pending > 0 && w.today.weekday() == afm_engine::calendar::Weekday::Fri {
             let lists = afm_engine::debug::portal_lists(&w);
-            for t in 0..TIERS.len() {
+            for (t, name) in TIERS.iter().enumerate() {
                 let mut v: Vec<(usize, usize)> =
                     (0..lists.len()).filter(|&j| tier(&w, j) == t && lists[j].0 > 0).map(|j| lists[j]).collect();
                 v.sort_unstable();
                 if let (Some(m), Some(top)) = (v.get(v.len() / 2), v.last()) {
                     println!(
-                        "{today}, {}: {} worth a tape at the middle staff, {} unwatched; {} at most",
-                        TIERS[t], m.0, m.1, top.0
+                        "{today}, {name}: {} worth a tape at the middle staff, {} unwatched; {} at most",
+                        m.0, m.1, top.0
                     );
                 }
             }
