@@ -96,7 +96,7 @@ fn main() {
     let mut winner: BTreeMap<usize, Err> = BTreeMap::new();
     let mut watchers: BTreeMap<usize, (usize, usize, usize)> = BTreeMap::new();
     let mut ends: BTreeMap<usize, [usize; 6]> = BTreeMap::new();
-    let mut after: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
+    let mut after: BTreeMap<usize, (usize, usize, usize)> = BTreeMap::new();
     let mut landed: HashMap<u32, Landed> = HashMap::new();
     // Every man a staff has watched since the start.
     let mut tapes: Vec<HashSet<u32>> = vec![HashSet::new(); w.programs.len()];
@@ -124,10 +124,14 @@ fn main() {
                 e.0 += 1;
                 e.1 += m.reads.len();
                 e.2 += m.reads.is_empty() as usize;
-                let race = afm_engine::debug::portal_race_with(&w, m.person, None);
-                let a = after.entry(t).or_default();
-                a.0 += race.len();
-                a.1 += race.is_empty() as usize;
+                // One man in ten: his race counts every roster again.
+                if p.player.id % 10 == 0 {
+                    let race = afm_engine::debug::portal_race_with(&w, m.person, None);
+                    let a = after.entry(t).or_default();
+                    a.0 += 1;
+                    a.1 += race.len();
+                    a.2 += race.is_empty() as usize;
+                }
             }
             morning.insert(p.player.id, (m.truth, m.reads.iter().map(|r| (r.0, r.1)).collect()));
         }
@@ -176,11 +180,12 @@ fn main() {
     for (t, (n, looks, none)) in &watchers {
         let a = after.get(t).copied().unwrap_or_default();
         println!(
-            "from {}: {n} men, {:.1} staffs watched each, {none} watched by none; {:.1} after each, {} with none",
+            "from {}: {n} men, {:.1} staffs watched each, {none} watched by none; of {}, {:.1} after each, {} with none",
             TIERS[*t],
             *looks as f64 / *n as f64,
-            a.0 as f64 / *n as f64,
-            a.1
+            a.0,
+            a.1 as f64 / a.0.max(1) as f64,
+            a.2
         );
     }
     println!("\n== how many men a staff watched (lowest, a tenth, middle, nine tenths, most) ==");
