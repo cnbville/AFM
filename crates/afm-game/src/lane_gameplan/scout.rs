@@ -13,7 +13,7 @@ use afm_engine::world::World;
 use afm_engine::world::plans::{self, BREAKER, Play};
 use serde_json::{Value, json};
 
-use super::{abbr, is_pass, lvl, num, opp_of, pct, season_games, season_words, seat};
+use super::{SIDES, abbr, is_pass, lvl, may, num, opp_of, pct, season_games, season_words, seat, side_arg};
 use crate::Reply;
 use crate::views::date_text;
 
@@ -138,12 +138,13 @@ fn read_of(share: f64, n: usize, base: f64) -> String {
 
 pub(super) fn view(w: &World, args: &Value) -> Reply {
     let s = seat(w)?;
-    let defense = args.get("side").and_then(Value::as_str) == Some("defense");
+    let side = side_arg(w, args);
+    let defense = side == 1;
     let games = season_games(w, &s);
     let level = s.level;
     let next = plans::next_game(w);
     let next_in = next.map(|n| n.date.0 - w.today.0);
-    let studied = plans::studied(w);
+    let studied = plans::studied(w, side);
     let study = w.plans.study.filter(|_| studied).map(date_text);
     let base = if defense { man_base(level) } else { run_base(level) };
     // The snaps: ours on offense; theirs against our defense (their throws
@@ -446,7 +447,7 @@ pub(super) fn view(w: &World, args: &Value) -> Reply {
     let breakers_on = draft.map_or(0, |d| d.off.iter().filter(|e| e.marks & BREAKER != 0).count());
     Ok(json!({
         "level": lvl(level),
-        "side": if defense { "defense" } else { "offense" },
+        "side": SIDES[side],
         "season": season_words(w, &s),
         "games": n_games,
         "snaps": snaps.len(),
@@ -459,7 +460,7 @@ pub(super) fn view(w: &World, args: &Value) -> Reply {
         "study": study,
         "studied": studied,
         "next_in": next_in,
-        "bye": plans::can_study(w).is_ok(),
+        "bye": may(w, side).is_ok() && plans::can_study(w).is_ok(),
         "breakers": breakers_on,
         "head": w.seat_head(),
         "cut": "Snaps in the last two minutes of each half and in garbage time are left out, as real staffs do.",

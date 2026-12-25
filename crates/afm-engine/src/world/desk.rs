@@ -138,6 +138,14 @@ pub mod act {
     /// The first `target` players the mail names go on "my players".
     pub const LIST_FIRST: u8 = 9;
 
+    /// You do your head coach's wish for your side's plan his way (target:
+    /// the part of the plan, `game::week::Part`; `side_plan`).
+    pub const HIS_WAY: u8 = 15;
+    /// You make your case against it (target: the same).
+    pub const MAKE_CASE: u8 = 16;
+    /// You keep your own against his no (target: the same).
+    pub const KEEP_MINE: u8 = 17;
+
     /// Whether an answer only files the reply or adds names to a list.
     pub fn files_only(act: u8) -> bool {
         matches!(act, ACK | LIST_ALL | LIST_ONE | LIST_FIRST)

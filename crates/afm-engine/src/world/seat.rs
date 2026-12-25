@@ -155,6 +155,8 @@ impl World {
         }
         // What you changed in the week's plan, kept with the game (lane J21).
         super::plan_back::keep(self);
+        // What your head coach says of your side's plan (coordinator's desk).
+        super::side_plan::after_game(self);
     }
 
     /// The pregame line of the game just kept, when it is yours: `line` is
