@@ -37,16 +37,19 @@ fn tier(w: &World, j: usize) -> usize {
     }
 }
 
-/// The errors of a read: how many, their mean and their spread about it.
+/// The errors of a read: how many, their mean, their spread about it and how
+/// far off the read itself thinks it may be.
 #[derive(Default, Clone, Copy)]
 struct Err {
     n: usize,
     sum: f64,
     sq: f64,
+    said: f64,
 }
 
 impl Err {
-    fn add(&mut self, x: f64) {
+    fn add(&mut self, x: f64, said: f64) {
+        self.said += said;
         self.n += 1;
         self.sum += x;
         self.sq += x * x;
@@ -61,8 +64,17 @@ impl Err {
 
 impl std::fmt::Display for Err {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "{:+.1} ± {:.1} ({})", self.mean(), self.sd(), self.n)
+        write!(f, "{:+.1} ± {:.1}, says {:.1} ({})", self.mean(), self.sd(), self.said / self.n.max(1) as f64, self.n)
     }
+}
+
+/// A man on the morning of his decision: what he is, his season's read and
+/// each staff's grade.
+struct Morning {
+    truth: f64,
+    play: f64,
+    off: f64,
+    reads: HashMap<usize, (f64, f64)>,
 }
 
 /// A man who landed.
@@ -93,19 +105,21 @@ fn main() {
     // `off`), the staffs' by their school's level, the winner's by his.
     let mut public: BTreeMap<i32, Err> = BTreeMap::new();
     let mut staffs: BTreeMap<(usize, u8), Err> = BTreeMap::new();
-    let mut winner: BTreeMap<usize, Err> = BTreeMap::new();
+    let mut winner: BTreeMap<usize, (Err, Err)> = BTreeMap::new();
     let mut watchers: BTreeMap<usize, (usize, usize, usize)> = BTreeMap::new();
     let mut ends: BTreeMap<usize, [usize; 6]> = BTreeMap::new();
     let mut after: BTreeMap<usize, (usize, usize, usize)> = BTreeMap::new();
     let mut landed: HashMap<u32, Landed> = HashMap::new();
-    // Every man a staff has watched since the start.
+    // Every man a staff has watched since the start, and one in ten of the
+    // men it was after on their first decision day.
     let mut tapes: Vec<HashSet<u32>> = vec![HashSet::new(); w.programs.len()];
+    let mut courted: Vec<HashSet<u32>> = vec![HashSet::new(); w.programs.len()];
     let mut seen_records = w.recruiting_log.portal.len();
     let mut times: Vec<(String, f64, usize)> = Vec::new();
     for _ in 0..days {
         let today = w.today;
         let men = afm_engine::debug::portal_men(&w);
-        let mut morning: HashMap<u32, (f64, HashMap<usize, f64>)> = HashMap::new();
+        let mut morning: HashMap<u32, Morning> = HashMap::new();
         for m in &men {
             let p = &w.people[m.person];
             for r in &m.reads {
@@ -116,9 +130,9 @@ fn main() {
             let looking = p.cal.portal.is_some_and(|e| e.looking);
             let t = tier(&w, c);
             if !looking {
-                public.entry((m.off * 10.0).round() as i32).or_default().add(m.play - m.truth);
-                for &(j, grade, _, looks) in &m.reads {
-                    staffs.entry((tier(&w, j), looks)).or_default().add(grade - m.truth);
+                public.entry((m.off * 2.0).round() as i32).or_default().add(m.play - m.truth, m.off);
+                for &(j, grade, sd, looks) in &m.reads {
+                    staffs.entry((tier(&w, j), looks)).or_default().add(grade - m.truth, sd);
                 }
                 let e = watchers.entry(t).or_default();
                 e.0 += 1;
@@ -131,11 +145,36 @@ fn main() {
                     a.0 += 1;
                     a.1 += race.len();
                     a.2 += race.is_empty() as usize;
+                    for r in &race {
+                        courted[r.0].insert(p.player.id);
+                    }
                 }
             }
-            morning.insert(p.player.id, (m.truth, m.reads.iter().map(|r| (r.0, r.1)).collect()));
+            morning.insert(
+                p.player.id,
+                Morning {
+                    truth: m.truth,
+                    play: m.play,
+                    off: m.off,
+                    reads: m.reads.iter().map(|r| (r.0, (r.1, r.2))).collect(),
+                },
+            );
         }
         let pending = men.len();
+        if pending > 0 && w.today.weekday() == afm_engine::calendar::Weekday::Fri {
+            let lists = afm_engine::debug::portal_lists(&w);
+            for t in 0..TIERS.len() {
+                let mut v: Vec<(usize, usize)> =
+                    (0..lists.len()).filter(|&j| tier(&w, j) == t && lists[j].0 > 0).map(|j| lists[j]).collect();
+                v.sort_unstable();
+                if let (Some(m), Some(top)) = (v.get(v.len() / 2), v.last()) {
+                    println!(
+                        "{today}, {}: {} worth a tape at the middle staff, {} unwatched; {} at most",
+                        TIERS[t], m.0, m.1, top.0
+                    );
+                }
+            }
+        }
         let s = Instant::now();
         w.advance_day();
         let took = s.elapsed().as_secs_f64();
@@ -154,10 +193,12 @@ fn main() {
             let to = r.to_program.filter(|_| !r.returned).map(|j| tier(&w, j));
             ends.entry(t).or_default()[to.unwrap_or(5)] += 1;
             let (Some(j), Some(&i)) = (r.to_program.filter(|_| !r.returned), at.get(&r.id)) else { continue };
-            if let Some((truth, reads)) = morning.get(&r.id)
-                && let Some(grade) = reads.get(&j)
-            {
-                winner.entry(tier(&w, j)).or_default().add(grade - truth);
+            if let Some(m) = morning.get(&r.id) {
+                let e = winner.entry(tier(&w, j)).or_default();
+                e.0.add(m.play - m.truth, m.off);
+                if let Some(&(grade, sd)) = m.reads.get(&j) {
+                    e.1.add(grade - m.truth, sd);
+                }
             }
             let told = w.people[i].cal.nil_role.map(|x| x.0);
             landed.insert(r.id, Landed { from: t, to: tier(&w, j), before: r.role, told });
@@ -166,15 +207,15 @@ fn main() {
 
     println!("\n== a man's season against what he is, by how far off it may be ==");
     for (off, e) in &public {
-        println!("may be off {:.1}: {e}", *off as f64 / 10.0);
+        println!("may be off {:.1}: {e}", *off as f64 / 2.0);
     }
     println!("\n== a staff's grade against what he is, on the morning of his decision ==");
     for ((t, looks), e) in &staffs {
         println!("{}, {looks} look(s): {e}", TIERS[*t]);
     }
-    println!("\n== the grade of the staff that got him ==");
+    println!("\n== the men who landed: their season's read, and the grade of the staff that got them ==");
     for (t, e) in &winner {
-        println!("to {}: {e}", TIERS[*t]);
+        println!("to {}: {}; {}", TIERS[*t], e.0, e.1);
     }
     println!("\n== who watched him and who is after him, on his first decision day ==");
     for (t, (n, looks, none)) in &watchers {
@@ -188,15 +229,28 @@ fn main() {
             a.2
         );
     }
-    println!("\n== how many men a staff watched (lowest, a tenth, middle, nine tenths, most) ==");
-    let mut by: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
-    for (j, t) in tapes.iter().enumerate().filter(|x| !x.1.is_empty()) {
-        by.entry(tier(&w, j)).or_default().push(t.len());
-    }
-    for (t, v) in &mut by {
-        v.sort_unstable();
-        let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
-        println!("{}: {} staffs; {}, {}, {}, {}, {}", TIERS[*t], v.len(), at(0.0), at(0.1), at(0.5), at(0.9), at(1.0));
+    println!(
+        "\n== how many men a staff watched, and ten times the one in ten of those it was after (lowest, a tenth, middle, nine tenths, most) =="
+    );
+    for (what, times, sets) in [("watched", 1, &tapes), ("after", 10, &courted)] {
+        let mut by: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+        for (j, t) in sets.iter().enumerate().filter(|x| !x.1.is_empty()) {
+            by.entry(tier(&w, j)).or_default().push(times * t.len());
+        }
+        for (t, v) in &mut by {
+            v.sort_unstable();
+            let at = |q: f64| v[((v.len() - 1) as f64 * q).round() as usize];
+            println!(
+                "{}, {what}: {} staffs; {}, {}, {}, {}, {}",
+                TIERS[*t],
+                v.len(),
+                at(0.0),
+                at(0.1),
+                at(0.5),
+                at(0.9),
+                at(1.0)
+            );
+        }
     }
     println!("\n== where they went (Power 4, rest of FBS, FCS, below, junior college, none or back) ==");
     for (t, x) in &ends {

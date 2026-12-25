@@ -342,9 +342,10 @@ pub fn portal_men(w: &World) -> Vec<PortalMan> {
     rec::portal_files::men(w)
 }
 
-/// What a man's play at a school of `from` reads as at one of `to`, less.
-pub fn competition_step(from: crate::world::data::Division, to: crate::world::data::Division) -> f64 {
-    rec::competition_discount(from) - rec::competition_discount(to)
+/// Each program's list for the portal's tape today: the men worth one, and
+/// those nobody there has watched.
+pub fn portal_lists(w: &World) -> Vec<(usize, usize)> {
+    rec::portal_files::lists(w)
 }
 
 /// A transfer's own weights on the six reasons (close to home, playing

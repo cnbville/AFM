@@ -13,8 +13,9 @@
 //! their hours allow (`portal_tape::hours`). What a look shows follows the
 //! eye of the man who watched and how much of him there is on tape
 //! (`file::now_read`, the read your own file is made of). The staff sets that
-//! against his season, which everyone can see: the more he played, the more
-//! his season says (`weigh`).
+//! against his season, which everyone can see; the surer of the two counts for
+//! more, and a man who has never played in college is mostly what his tape
+//! says (`weigh`).
 //!
 //! The grade decides the rest (`suitors`): whether the staff goes after him,
 //! the role it has for him and what it bids. For a man's first days
@@ -48,13 +49,14 @@ use crate::world::{Stage, World};
 /// first men in decide on their third day.
 pub(crate) const CALL_DAYS: i32 = 3;
 
-/// How far a full season as a starter may read from what a man is, in rating
-/// points: half his play in it is his form that year.
+/// How far a college season may read from what a man is, in rating points
+/// (measured on seed 421's portal of January 2027, `portal_check`: 3.0,
+/// however much he played).
 const SEASON_OFF: f64 = 3.0;
 
-/// The least of a season his play is read on: a man who hardly played or
-/// never did reads twice as wide as a season's starter.
-const LEAST_SEASON: f64 = 0.25;
+/// The same for a man who has never played in college, read by what men of
+/// his stars showed first (`nil_bid::Unproven`; measured there: 5.1).
+const UNPROVEN_OFF: f64 = 5.0;
 
 /// How far a point a man clears a better level's bar by puts him down a
 /// staff's list: he will have better offers.
@@ -170,7 +172,7 @@ fn pool(w: &World, mk: &PortalMarket, d: Date) -> Vec<Man> {
                 why: Why::from_reason(e.why),
                 serious: mk.serious.contains(&i),
                 play,
-                off: SEASON_OFF / foot.starts.clamp(LEAST_SEASON, 1.0).sqrt(),
+                off: if crate::world::nil_bid::shown(w, p).is_some() { SEASON_OFF } else { UNPROVEN_OFF },
                 left,
                 down: plays_far_down(w, mk.label, i),
                 juco: crate::world::eligibility::juco_open(p),
@@ -197,7 +199,8 @@ struct Night<'a> {
     /// placement, a coach he follows, a call that made its staff look.
     ties: &'a HashSet<(u32, usize)>,
     d: Date,
-    share: f64,
+    /// The part of the day's tape watched, from and to.
+    part: (f64, f64),
 }
 
 /// The men program `j` has a use for and could get, best first, as its
@@ -277,7 +280,7 @@ fn night_at(n: &Night, j: usize) -> Vec<File> {
     let by = |id: u32, who: u32| {
         files.binary_search_by_key(&id, |f| f.id).is_ok_and(|x| files[x].second.is_some() || files[x].first.0 == who)
     };
-    let looks = portal_tape::hours(w, j, &people, &list, &by, n.share);
+    let looks = portal_tape::hours(w, j, &people, &list, &by, n.part);
     let mut seen: Vec<u32> = Vec::with_capacity(looks.len());
     for (who, id) in looks {
         match files.binary_search_by_key(&id, |f| f.id) {
@@ -322,34 +325,45 @@ fn weigh(season: (f64, f64), film: (f64, f64)) -> (f64, f64) {
     (season.0 + share * (film.0 - season.0), (share * b).sqrt())
 }
 
-/// The staffs' work on day `d`, `share` of a day's hours.
-fn work(w: &mut World, d: Date, share: f64) {
-    if *ARM == Arm::Off {
-        return;
-    }
-    let Some(mut mk) = w.portal_market.take() else { return };
-    let pool = pool(w, &mk, d);
+/// Every program's answer to `f` on day `d`, over a part of its hours.
+fn each<T: Send>(
+    w: &World,
+    mk: &PortalMarket,
+    d: Date,
+    part: (f64, f64),
+    f: impl Fn(&Night, usize) -> T + Sync,
+) -> Vec<T> {
+    let pool = pool(w, mk, d);
     let mut ties: HashSet<(u32, usize)> = crate::world::folk::backchannel::bonds(w).into_keys().collect();
     ties.extend(w.coach_follows.iter().map(|f| (f.0, f.1)));
     ties.extend(crate::world::ground::favors::looked(w));
     let counted = counted_rosters(w, mk.season);
-    let n = Night { w, mk: &mk, pool: &pool, counted: &counted, ties: &ties, d, share };
-    let files: Vec<Vec<File>> = (0..w.programs.len()).into_par_iter().map(|j| night_at(&n, j)).collect();
-    mk.files = files;
+    let n = Night { w, mk, pool: &pool, counted: &counted, ties: &ties, d, part };
+    (0..w.programs.len()).into_par_iter().map(|j| f(&n, j)).collect()
+}
+
+/// The staffs' work on day `d`, over a part of its hours (from and to: 0 to
+/// 1 is a day's).
+fn work(w: &mut World, d: Date, part: (f64, f64)) {
+    if *ARM == Arm::Off {
+        return;
+    }
+    let Some(mut mk) = w.portal_market.take() else { return };
+    mk.files = each(w, &mk, d, part, night_at);
     w.portal_market = Some(mk);
 }
 
 /// Every AI staff's night at the portal's tape (`scouting::day`).
 pub(crate) fn night(w: &mut World, d: Date) {
     if w.portal_market.is_some() && portal_tape::works(w, d) {
-        work(w, d, portal_tape::night_share(w, d));
+        work(w, d, portal_tape::night_part(w, d));
     }
 }
 
 /// A part of the opening day at the AI's staffs, through the afternoon as
 /// yours watch it (`portal_day::step`).
-pub(crate) fn slice(w: &mut World, d: Date, share: f64) {
-    work(w, d, share);
+pub(crate) fn slice(w: &mut World, d: Date, part: (f64, f64)) {
+    work(w, d, part);
 }
 
 /// A save from before every staff kept its own reads (2026-12-25), with men
@@ -362,7 +376,7 @@ pub(crate) fn after_load(w: &mut World) {
     let entered = w.portal_pending.iter().filter_map(|&i| w.people[i].cal.portal);
     let first = entered.filter(|e| !e.on_hold() && e.entered < w.today).map(|e| e.entered).min();
     if let Some(first) = first {
-        work(w, w.today.add(-1), first.days_to(w.today).min(CATCH_UP) as f64);
+        work(w, w.today.add(-1), (0.0, first.days_to(w.today).min(CATCH_UP) as f64));
     }
 }
 
@@ -419,6 +433,17 @@ pub(crate) fn men(w: &World) -> Vec<crate::debug::PortalMan> {
                 .collect(),
         })
         .collect()
+}
+
+/// Trial tooling (`debug::portal_lists`): each program's men worth a tape
+/// today and how many of them nobody there has watched.
+#[cfg(feature = "debug")]
+pub(crate) fn lists(w: &World) -> Vec<(usize, usize)> {
+    let Some(mk) = w.portal_market.as_ref() else { return Vec::new() };
+    each(w, mk, w.today, (0.0, 1.0), |n, j| {
+        let v = listed(n, j, mk.files.get(j).map_or(&[][..], |v| &v[..]));
+        (v.len(), v.iter().filter(|x| !x.seen).count())
+    })
 }
 
 /// Tests: what program `j`'s staff has on entrant `id`: its grade and who

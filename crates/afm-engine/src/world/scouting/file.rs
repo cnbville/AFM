@@ -680,7 +680,7 @@ static COUNTED: LazyLock<Vec<Vec<Attr>>> = LazyLock::new(|| {
 /// The middle and sd of a file's overall now and nothing else of it: what
 /// `read` gives as `now`, on his `foot`age (worked out once for every staff
 /// that watched him). Every program's staff grades the portal by it
-/// (`portal_tape::staffs`).
+/// (`recruiting::portal_files`).
 pub(crate) fn now_read(
     w: &World,
     i: usize,
