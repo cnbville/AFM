@@ -7277,12 +7277,36 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // A board per position (fix list 1.1): each staff ranks the recruits it
     // sees against the others at the same spot. Kickers, punters and long
     // snappers are ranked on what the camps measure (fix list 1.4).
-    type Board = Vec<(usize, f64, bool)>;
-    // Beside each board, the staff's read of what each recruit would be next
-    // fall, where it holds places for the winter window (`first_fall`), by
-    // pool index: a held place is his only if he reads at least as good as
-    // the transfer it can expect there (`ClassPlan::place_open`).
-    type Worths = std::collections::HashMap<usize, f64>;
+    #[derive(Clone, Copy)]
+    struct Listed {
+        eval: f64,
+        /// His place in the pool. Three million of these rows are out at
+        /// once, so it is kept in four bytes.
+        kid: u32,
+        special: bool,
+    }
+    impl Listed {
+        fn new(k: usize, eval: f64, special: bool) -> Listed {
+            Listed { eval, kid: k as u32, special }
+        }
+        fn k(&self) -> usize {
+            self.kid as usize
+        }
+    }
+    type Board = Vec<Listed>;
+    // The recruits a staff hunts (`hunters` below) come onto its board
+    // wherever it had them.
+    let ai_hunts = super::hunt::ai::college_hunters(w);
+    let your_hunt = super::hunt::yours(w).filter(|h| h.seat == super::hunt::Seat::College && h.team < w.programs.len());
+    let hunts = |j: usize, id: u32| {
+        ai_hunts.get(&id).is_some_and(|v| v.contains(&j)) || your_hunt.is_some_and(|h| h.id == id && h.team == j)
+    };
+    // Beside each board, the staff's read of what each recruit on it would
+    // be next fall, where it holds places for the winter window
+    // (`first_fall`), by pool index: a held place is his only if he reads at
+    // least as good as the transfer it can expect there
+    // (`ClassPlan::place_open`).
+    type Worths = Vec<(u32, f64)>;
     let (mut boards, jan_worths): (Vec<Vec<Board>>, Vec<Worths>) = programs
         .par_iter()
         .zip(plans.par_iter())
@@ -7335,8 +7359,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let region = super::program::region(prog);
             let academic = super::program::academic_reach(prog);
             let academy = super::ncaa::service_academy(prog);
-            let mut seen: Vec<(usize, f64, bool, Position)> = Vec::new();
-            let mut worths = Worths::new();
+            let mut seen: Vec<(usize, f64, bool, Position, f64)> = Vec::new();
             for c in &cands {
                 // A JUCO player moves up to a four-year school or nowhere,
                 // and never to a service academy (`ncaa::takes_transfers`).
@@ -7497,25 +7520,20 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // A kept place for the winter window: his own commitment
                 // keeps his, and anyone else is weighed against the
                 // transfer (the January room).
-                if plan.hold > 0 || plan.jan[c.pos.index()] > 0 {
+                let worth = if holds || plan.hold == 0 && plan.jan[c.pos.index()] == 0 {
+                    f64::INFINITY
+                } else {
                     let ceiling = c.proj + read(2);
-                    let worth = if holds {
-                        f64::INFINITY
-                    } else if super::transfer_habit::off() {
-                        jan_worth(c.film, ceiling)
-                    } else {
-                        first_fall(c.film, ceiling)
-                    };
-                    worths.insert(c.k, worth);
-                }
-                seen.push((c.k, eval, special, c.pos));
+                    if super::transfer_habit::off() { jan_worth(c.film, ceiling) } else { first_fall(c.film, ceiling) }
+                };
+                seen.push((c.k, eval, special, c.pos, worth));
             }
             seen.sort_by(|a, b| b.1.total_cmp(&a.1));
             // Junior college leagues cap out-of-state players (Mississippi and
             // Kansas both do), so one JUCO can't sign every national blue-chip.
             if prog.division == Division::JUCO {
                 let mut out_of_state = 0;
-                seen.retain(|&(k, _, _, _)| {
+                seen.retain(|&(k, ..)| {
                     let p = &w.people[pool[k].person];
                     if p.home_state == prog.state || p.cal.commit.is_some_and(|x| x.0 == prog.id) {
                         return true;
@@ -7525,15 +7543,26 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 });
             }
             let mut b: Vec<Board> = vec![Vec::new(); POSITION_COUNT];
-            for (k, eval, special, pos) in seen {
+            let mut worths = Worths::new();
+            for (k, eval, special, pos, worth) in seen {
                 let i = pos.index();
-                if b[i].len() < 40 * (plan.scholarship[i] + plan.walk_on[i] + 1) {
-                    b[i].push((k, eval, special));
+                let on = b[i].len() < 40 * (plan.scholarship[i] + plan.walk_on[i] + 1);
+                if on {
+                    b[i].push(Listed::new(k, eval, special));
+                }
+                if worth < f64::INFINITY && (on || hunts(prog.id, w.people[pool[k].person].player.id)) {
+                    worths.push((k as u32, worth));
                 }
             }
+            for list in &mut b {
+                list.shrink_to_fit();
+            }
+            worths.sort_unstable_by_key(|x| x.0);
+            worths.shrink_to_fit();
             (b, worths)
         })
         .unzip();
+    drop(cands);
 
     dbg_lap("lists");
     // Your board replaces your staff's (lane 10): your offers, commitments
@@ -7585,7 +7614,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 continue;
             }
             let special = admit == Admit::Special;
-            mb[p.player.position.index()].push((k, 1.0e6 - n as f64, special));
+            mb[p.player.position.index()].push(Listed::new(k, 1.0e6 - n as f64, special));
             if o.priority {
                 priority.insert(k);
             }
@@ -7598,17 +7627,17 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let need = plans[j].scholarship[i];
             own_cap[i] = need + OVER_PLAN;
             if m.fill && own_at[i] < need {
-                let theirs: Vec<(usize, f64, bool)> =
-                    boards[j][i].iter().copied().filter(|e| !mb[i].iter().any(|x| x.0 == e.0)).collect();
+                let theirs: Board =
+                    boards[j][i].iter().copied().filter(|e| !mb[i].iter().any(|x| x.kid == e.kid)).collect();
                 // Your coordinator's offers name no money: only you do (Cain
                 // 2026-11-08), so each carries your number where you set one
                 // (as he will be paid it) and is the scholarship alone where
                 // you didn't.
                 for e in &theirs {
-                    let x = fo::college::money_from(w, j, pool[e.0].person).unwrap_or(0.0);
-                    promise.entry(e.0).or_insert(x);
+                    let x = fo::college::money_from(w, j, pool[e.k()].person).unwrap_or(0.0);
+                    promise.entry(e.k()).or_insert(x);
                 }
-                coordinator.extend(theirs.iter().map(|e| e.0));
+                coordinator.extend(theirs.iter().map(Listed::k));
                 mb[i].extend(theirs);
             } else {
                 // The class plan stands at each position (your staff's
@@ -7617,7 +7646,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // commitment you hold is honored past it.
                 let held = mb[i]
                     .iter()
-                    .filter(|e| w.people[pool[e.0].person].cal.commit.is_some_and(|c| c.0 == j && !c.2))
+                    .filter(|e| w.people[pool[e.k()].person].cal.commit.is_some_and(|c| c.0 == j && !c.2))
                     .count();
                 plans[j].scholarship[i] = if lift_roster { own_at[i] } else { own_at[i].min(need.max(held)) };
                 if lift_roster {
@@ -7671,14 +7700,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // and holds him a scholarship there (the others at his spot share one
     // fewer), gives him the head coach's own time and, an AI one, pays him
     // as a buying program would.
-    let your_hunt = super::hunt::yours(w).filter(|h| h.seat == super::hunt::Seat::College && h.team < pn);
     let hunters: Vec<Vec<usize>> = {
-        let ai = super::hunt::ai::college_hunters(w);
         let mut by_k: Vec<Vec<usize>> = vec![Vec::new(); pool.len()];
-        if !ai.is_empty() || your_hunt.is_some() {
+        if !ai_hunts.is_empty() || your_hunt.is_some() {
             for (k, r) in pool.iter().enumerate() {
                 let id = w.people[r.person].player.id;
-                if let Some(v) = ai.get(&id) {
+                if let Some(v) = ai_hunts.get(&id) {
                     // A hunter too stays off a man it won't take on.
                     let p = &w.people[r.person];
                     let record = super::recruit_risk::record(w, p);
@@ -7707,7 +7734,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let p = &w.people[pool[k].person];
             let i = p.player.position.index();
             let b = &mut boards[j][i];
-            match b.iter().position(|e| e.0 == k) {
+            match b.iter().position(|e| e.k() == k) {
                 Some(0) => {}
                 Some(r) => {
                     let e = b.remove(r);
@@ -7719,8 +7746,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let admit = programs[j].admits(pool[k].gpa);
                     if ncaa_tier(programs[j].division, elig) != Eligibility::NonQualifier && admit != Admit::No {
                         let special = admit == Admit::Special;
-                        let top = b.first().map_or(0.0, |e| e.1) + 1.0;
-                        b.insert(0, (k, top, special));
+                        let top = b.first().map_or(0.0, |e| e.eval) + 1.0;
+                        b.insert(0, Listed::new(k, top, special));
                     }
                 }
                 None => {}
@@ -7792,10 +7819,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                       taken_at: &[[[usize; 2]; POSITION_COUNT]]|
      -> Option<(usize, bool)> {
         let plan = &plans[j];
-        let head = |i: usize| boards[j][i].get(cursor[j][i]).map(|e| e.1);
+        let head = |i: usize| boards[j][i].get(cursor[j][i]).map(|e| e.eval);
         // The next recruit at a spot as the staff reads him next fall.
         let worth_of = |i: usize| {
-            boards[j][i].get(cursor[j][i]).and_then(|x| jan_worths[j].get(&x.0)).copied().unwrap_or(f64::INFINITY)
+            boards[j][i]
+                .get(cursor[j][i])
+                .and_then(|x| jan_worths[j].binary_search_by_key(&x.kid, |y| y.0).ok())
+                .map_or(f64::INFINITY, |at| jan_worths[j][at].1)
         };
         let sch_room = taken[j] < plan.slots;
         let mut best: Option<(usize, f64, bool)> = None;
@@ -7806,7 +7836,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let Some(e) = head(i) else { continue };
             // Over what is left of the plan: its slots are net of the
             // earlier periods' signees, and `taken` holds this period's.
-            let star = boards[j][i].get(cursor[j][i]).is_some_and(|x| elite(j, x.0) || hunted(j, x.0))
+            let star = boards[j][i].get(cursor[j][i]).is_some_and(|x| elite(j, x.k()) || hunted(j, x.k()))
                 && taken[j] < plan.slots + OVER_CLASS
                 && taken_at[j][i][0] < plan.scholarship[i] + OVER_PLAN;
             // A place the staff holds for the winter window is open only to
@@ -7914,7 +7944,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 } else {
                     RECRUITED_PER_SPOT * plan + RECRUITED_EXTRA
                 };
-                for (r, &(k, _, _)) in board.iter().take(depth).enumerate() {
+                for (r, k) in board.iter().map(Listed::k).take(depth).enumerate() {
                     let share = r as f64 / board.len().max(1) as f64;
                     let own = if Some(j) == mj && !priority.is_empty() {
                         priority.contains(&k)
@@ -8318,8 +8348,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
         for (i, board) in by_pos.iter().enumerate() {
             let reach = super::juco_road::REACH * plans[j].scholarship[i] as f64;
-            for &(k, ..) in board.iter().take(reach as usize).filter(|x| pool[x.0].juco_mover) {
-                staffs[k] += 1;
+            for x in board.iter().take(reach as usize).filter(|x| pool[x.k()].juco_mover) {
+                staffs[x.k()] += 1;
             }
         }
     }
@@ -8372,7 +8402,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     }
     let fixed_at = |j: usize, i: usize, r: usize| -> Fixed {
         let board = &boards[j][i];
-        let k = board[r].0;
+        let k = board[r].k();
         let rank = r as f64 / board.len().max(1) as f64;
         let p = &w.people[pool[k].person];
         let wants = p.family.decider_wants;
@@ -8419,7 +8449,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             stranded_read = true;
             for (j, by_pos) in boards.iter().enumerate().filter(|&(j, _)| Some(j) != mj) {
                 for (i, board) in by_pos.iter().enumerate() {
-                    for (r, &(k, ..)) in board.iter().enumerate().skip(cursor[j][i]) {
+                    for (r, k) in board.iter().map(Listed::k).enumerate().skip(cursor[j][i]) {
                         if elite(j, k) && !held[k].is_some_and(|h| !h.walk_on && elite(h.program, k)) {
                             calls[j].push((i, r));
                         }
@@ -8436,7 +8466,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     Some((i, walk_on)) => {
                         let r = cursor[j][i];
                         cursor[j][i] += 1;
-                        if called.contains(&(j, boards[j][i][r].0)) {
+                        if called.contains(&(j, boards[j][i][r].k())) {
                             continue;
                         }
                         (i, r, walk_on)
@@ -8449,12 +8479,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         {
                             continue;
                         }
-                        called.insert((j, boards[j][i][r].0));
+                        called.insert((j, boards[j][i][r].k()));
                         (i, r, false)
                     }
                 };
                 let board = &boards[j][i];
-                let (k, _, special) = board[r];
+                let (k, special) = (board[r].k(), board[r].special);
                 let rank = r as f64 / board.len().max(1) as f64;
                 active = true;
                 if special && special_taken[j] >= programs[j].special_admits {
@@ -8471,6 +8501,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         fixed.par_iter_mut().enumerate().for_each(|(j, by_pos)| {
                             for (i, v) in by_pos.iter_mut().enumerate() {
                                 let done = v.len();
+                                v.reserve_exact(boards[j][i].len() - done);
                                 v.extend((done..boards[j][i].len()).map(|r| fixed_at(j, i, r)));
                             }
                         });
@@ -8652,6 +8683,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
     }
+    drop(fixed);
     // A committed recruit his own school never offered a scholarship this
     // stage (hands-on J16): its places ran out above him on its board (a
     // walk-on place it offered is not his), so the class has no place for
@@ -8683,14 +8715,14 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let hold = 5.0 * all_mean_sd.1;
                     let last = boards[j][i]
                         .iter()
-                        .filter(|e| ours(e.0) && held[e.0].is_some_and(|h| h.program == j))
-                        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
-                    let grade = last.1 - hold;
-                    let kid = pool[last.0].person;
+                        .filter(|e| ours(e.k()) && held[e.k()].is_some_and(|h| h.program == j))
+                        .min_by(|a, b| a.eval.total_cmp(&b.eval).then(a.kid.cmp(&b.kid)))?;
+                    let grade = last.eval - hold;
+                    let kid = pool[last.k()].person;
                     // The next few on the board nobody had a place to offer.
                     let from = cursor[j][i];
                     let better = (from..boards[j][i].len().min(from + UPGRADE_LOOK)).find(|&r| {
-                        let (k, eval, _) = boards[j][i][r];
+                        let (k, eval) = (boards[j][i][r].k(), boards[j][i][r].eval);
                         if ours(k) || !super::portal_room::clear_upgrade(w, j, eval - grade) {
                             return false;
                         }
@@ -8708,7 +8740,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             here > h.base + room(h.program) + lead
                         })
                     })?;
-                    let (k, eval, _) = boards[j][i][better];
+                    let (k, eval) = (boards[j][i][better].k(), boards[j][i][better].eval);
                     let who = pool[k].person;
                     super::portal_room::moves_on(w, j, kid, who, eval - grade).then_some((j, kid, who))
                 })
@@ -8744,9 +8776,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         if !dropped.is_empty() {
             for (j, by_pos) in boards.iter().enumerate() {
                 for board in by_pos {
-                    for (r, &(k, _, special)) in board.iter().enumerate() {
-                        if is_dropped[k] {
-                            listed[k].push((j, special, r as f64 / board.len() as f64));
+                    for (r, e) in board.iter().enumerate() {
+                        if is_dropped[e.k()] {
+                            listed[e.k()].push((j, e.special, r as f64 / board.len() as f64));
                         }
                     }
                 }
@@ -8932,7 +8964,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let on_board: Vec<bool> = if stage == SignStage::Final {
         let mut v = vec![false; pool.len()];
         for b in boards.iter().flatten().flatten() {
-            v[b.0] = true;
+            v[b.k()] = true;
         }
         v
     } else {
