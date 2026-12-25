@@ -5,8 +5,10 @@
 //! cost), read from the same functions, so the confirm and the screen
 //! never disagree. Wording is proposed, not confirmed.
 
+use afm_engine::calendar::text::date_words;
 use afm_engine::calendar::{Date, Moment, date_text};
 use afm_engine::world::coach::{Employer, Role};
+use afm_engine::world::deadlines::yours::{self, Ask};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
 use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons};
@@ -93,9 +95,102 @@ pub fn recruit_offer(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Offer {} a {}?", name(w, id(a)), offer_word(w)),
         "The offer goes out today. He and his family hear it, and so do the schools after him.",
-        short(w, id(a)).unwrap_or_default(),
+        [short(w, id(a)), id(a).and_then(|id| again(w, id))].into_iter().flatten().collect::<Vec<_>>().join(" "),
         "You can pull it later, but a pulled offer costs you with him and his high school coach.",
         "Offer him",
+    )
+}
+
+/// What an offer to him says about your dates when the last one took his
+/// place away not long ago (`deadlines::yours::again`).
+fn again(w: &World, id: u32) -> Option<String> {
+    let by = yours::again(w, id)?;
+    Some(format!(
+        "You told him his place was gone after {}. Offering him again tells everyone your dates can be waited out.",
+        date_words(by)
+    ))
+}
+
+/// A day on his offer (`docs/design/exploding-offers.md`): what is his
+/// until then and what ends with it, how your staff sees it going, and
+/// what a day that moves costs. A day that can't be set asks nothing: the
+/// desk says why.
+pub fn recruit_date_set(w: &World, a: &Value) -> Option<Said> {
+    use crate::lane_frontoffice::dates::{ask_arg, day_arg};
+    let id = id(a)?;
+    let i = folk::person(w, id)?;
+    let (by, ask) = (day_arg(a).ok()?, ask_arg(a).ok()?);
+    let read = yours::preview(w, id, by, ask).ok()?;
+    let day = date_words(by);
+    let what = match ask {
+        Ask::Place => format!(
+            "He and his family hear it today. Your class holds his place until {day}, so no other yes takes it. Without his word by then your offer is gone, and his place goes to the next man."
+        ),
+        Ask::More { money, promise } => {
+            let two = afm_engine::world::ncaa::two_pots(w.today);
+            let up = money.map(|(s, c)| {
+                let (s0, c0) = fc::numbers(w, id);
+                format!(
+                    "Your number goes up to {} today, from {}.",
+                    nil_words(two, s.unwrap_or(0.0), c.unwrap_or(0.0)),
+                    nil_words(two, s0.unwrap_or(0.0), c0.unwrap_or(0.0))
+                )
+            });
+            let word = promise.map(|k| format!("You promise him {} today.", k.words(w.people[i].player.position)));
+            let ups: Vec<String> = [up, word].into_iter().flatten().collect();
+            format!(
+                "{} It is good until {day}. Without his word by then it is off the table, and your offer stands at what it was.",
+                ups.join(" ")
+            )
+        }
+    };
+    let cost =
+        [Some(format!("Your staff: {}", afm_engine::text::lower_first(&read.words))), read.cost, short(w, Some(id))]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+    said(
+        format!("Give {} until {day}?", name(w, Some(id))),
+        what,
+        cost,
+        "You can give him more time or take the day off again, but a date that moves is believed less the next time.",
+        "Set the date",
+    )
+}
+
+/// More time for him: nothing to ask when he asked for it himself.
+pub fn recruit_date_more(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let to = crate::lane_frontoffice::dates::day_arg(a).ok()?;
+    let x = yours::extend_rule(w, id).ok()?;
+    if yours::waits(w, &x) || to <= x.by || to > yours::last_day(w) {
+        return None;
+    }
+    said(
+        format!("Give {} until {} instead?", name(w, Some(id)), date_words(to)),
+        format!("Your date of {} moves back, and he has the days in between.", date_words(x.by)),
+        "Nobody asked you to move it: people see that your dates can, so the next one you name weighs less.",
+        "You can't move it forward again.",
+        "Give him the time",
+    )
+}
+
+/// Your day taken off his offer.
+pub fn recruit_date_off(w: &World, a: &Value) -> Option<Said> {
+    let id = id(a)?;
+    let x = yours::open(w, id)?;
+    let what = if x.is_extra() {
+        format!("Your offer stands as it is, {} with it, and he can take his time.", yours::what(&x.ends))
+    } else {
+        "He can take his time again, and your class no longer holds his place for him.".to_string()
+    };
+    said(
+        format!("Take the date off {}'s offer?", name(w, Some(id))),
+        what,
+        "You named a day and it meant nothing: the next one you name weighs less.",
+        "You can set a new date later.",
+        "Take it off",
     )
 }
 
@@ -265,7 +360,14 @@ pub fn recruit_pull(w: &World, a: &Value) -> Option<Said> {
     }
     let (title, what) = pull_words(free(w, id), 1);
     let title = title.replace("offer?", &format!("offer to {}?", name(w, Some(id))));
-    said(title, what, "", FINAL, "Pull it")
+    // A day of yours still runs on it.
+    let cost = yours::open(w, id).map_or(String::new(), |x| {
+        format!(
+            "You gave him until {}. Pulling it before then breaks your word, and your next dates are believed less.",
+            date_words(x.by)
+        )
+    });
+    said(title, what, cost, FINAL, "Pull it")
 }
 
 pub fn recruit_pull_many(w: &World, a: &Value) -> Option<Said> {

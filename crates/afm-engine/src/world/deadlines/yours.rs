@@ -78,6 +78,75 @@ pub fn rivals(w: &World, id: u32) -> impl Iterator<Item = &Deadline> {
     w.deadlines.of(id).iter().filter(move |x| x.known && Some(x.prog) != mine)
 }
 
+/// What hangs on a date of yours: "his place", "the bigger number".
+pub fn what(ends: &Ends) -> &'static str {
+    match ends {
+        Ends::Place => "his place",
+        Ends::Extra(e) => match (e.back.is_some(), e.promise) {
+            (true, true) => "the bigger number and your promise",
+            (true, false) => "the bigger number",
+            _ => "your promise on his role",
+        },
+    }
+}
+
+/// How your date on him ended, for his file; None while it runs.
+pub fn ended_words(w: &World, x: &Deadline) -> Option<String> {
+    let by = date_words(x.by);
+    Some(match x.state {
+        State::Open => return None,
+        State::Yes(d) => format!("He said yes to your date of {by} on {}.", date_words(d)),
+        State::Gone(_) if x.is_extra() => {
+            format!("Your date of {by} passed without his word, and {} went with it.", what(&x.ends))
+        }
+        State::Gone(_) => format!("Your date of {by} passed without his word, and the offer went with it."),
+        State::Slid(_) => format!("Your date of {by} passed, and the offer stayed."),
+        State::Off(d) => format!("Your date of {by} was off on {}.", date_words(d)),
+        State::Elsewhere(d) => match w.person_at(x.id).and_then(|i| w.people[i].cal.commit) {
+            Some(c) if Some(c.0) != fo::program(w) => {
+                format!("He chose {} on {}, before your date of {by}.", w.program_name(c.0), date_words(d))
+            }
+            _ => format!("He chose another school on {}, before your date of {by}.", date_words(d)),
+        },
+    })
+}
+
+/// Another school's date on him as his side tells it, running or over.
+pub fn rival_words(w: &World, x: &Deadline) -> String {
+    let school = w.program_name(x.prog);
+    let by = date_words(x.by);
+    let extra = x.is_extra();
+    match x.state {
+        State::Open if extra => format!("{school}'s best number is good until {by}."),
+        State::Open if x.more > 0 => format!("{school} gave him more time: his place there is his until {by}."),
+        State::Open => format!("{school} holds his place until {by}, and gives it away after."),
+        State::Yes(d) => format!("He said yes to {school}'s date of {by} on {}.", date_words(d)),
+        State::Gone(_) if extra => format!("{school}'s best number ran out on {by}: he let it go."),
+        State::Gone(_) => format!("He let {school}'s date of {by} pass, and his place there is gone."),
+        State::Slid(_) => format!("{school}'s date of {by} came and went, and its offer is still out."),
+        State::Off(_) => format!("{school}'s date of {by} is off."),
+        State::Elsewhere(_) => format!("He chose another school before {school}'s date of {by}."),
+    }
+}
+
+/// The day his date took the place away, while offering him again would
+/// tell people your dates mean little.
+pub fn again(w: &World, id: u32) -> Option<Date> {
+    let x = last(w, id).filter(|x| x.ends == Ends::Place)?;
+    matches!(x.state, State::Gone(d) if d.days_to(w.today) < BACK_OFF).then_some(x.by)
+}
+
+/// What people make of your dates by now; None while you have no record
+/// worth a word.
+pub fn name_words(w: &World) -> Option<&'static str> {
+    let (kept, slid) = w.deadlines.name(coach_of(w, fo::program(w)?)?);
+    match record_of(kept, slid) {
+        r if r < 0.52 => Some("People have seen your dates move, so they weigh less than they did."),
+        r if r > 0.75 => Some("Your dates have held, and people on the trail know it."),
+        _ => None,
+    }
+}
+
 /// The places your dates hold: men you gave a day who haven't answered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Held {
@@ -161,10 +230,12 @@ fn more_rule(w: &World, i: usize, j: usize, ask: &Ask) -> Result<(), String> {
         return Err("Say what you add for the day: a bigger number or a promise.".into());
     }
     if let Some(new) = money {
+        let id = w.people[i].player.id;
         let sum = |x: (Option<f64>, Option<f64>)| x.0.unwrap_or(0.0) + x.1.unwrap_or(0.0);
-        if sum(*new) <= sum(fo::college::numbers(w, w.people[i].player.id)) {
+        if sum(*new) <= sum(fo::college::numbers(w, id)) {
             return Err("That isn't more than he has from you today.".into());
         }
+        fo::college::promise_rule(w, j, id, new.0, new.1)?;
     }
     if promise.is_some() && case::of(&w.people[i], j).is_some_and(|c| c.promise != 0) {
         return Err("He has a promise on his role from you already.".into());
@@ -250,13 +321,8 @@ pub fn set(w: &mut World, id: u32, by: Date, ask: Ask) -> Result<String, String>
         Ends::Place => format!(
             "{name} has until {day} to take his place. Your class holds it for him until then, and the offer is gone after it."
         ),
-        Ends::Extra(e) => {
-            let what = match (e.back.is_some(), e.promise) {
-                (true, true) => "the bigger number and the promise",
-                (true, false) => "the bigger number",
-                _ => "your promise on his role",
-            };
-            format!("{name} has until {day} for {what}. After it your offer stands at what it was.")
+        Ends::Extra(_) => {
+            format!("{name} has until {day} for {}. After it your offer stands at what it was.", what(&ends))
         }
     };
     fo::note(w, text.clone(), Some(id));
@@ -410,24 +476,38 @@ pub(super) fn says_yes(w: &mut World, x: &Deadline, _d: Date) {
 }
 
 /// His yes to your date in your recruiting coordinator's words, for the
-/// board's line and your inbox: how near the end it came, and whether he
-/// was there on his own.
+/// board's line: how near the end it came, and whether he was there on his
+/// own.
 pub(crate) fn yes_words(w: &World, i: usize, x: &Deadline) -> String {
     let p = &w.people[i];
-    let who = format!("{} ({})", p.name, p.player.position);
-    let day = date_words(x.by);
     // `commit_now` has read how pressed it was.
-    let soft = last_on(w, x.id, x.prog).map_or(0.0, |y| y.soft);
+    let x = last_on(w, x.id, x.prog).unwrap_or(x);
+    format!("{} ({}) commits to you. {}", p.name, p.player.position, yes_line(w, x))
+}
+
+/// How his yes to your date came, a sentence or two for the memo and the
+/// board's line.
+pub fn yes_line(w: &World, x: &Deadline) -> String {
+    let day = date_words(x.by);
     let what = if x.is_extra() { "what you put on the table" } else { "his place" };
-    match (soft >= 0.35, pick(seed_of(w, x) ^ 0x55, x.id, 2)) {
-        (false, 0) => format!("{who} commits to you inside your date of {day}. He was nearly there without it."),
-        (false, _) => format!("{who} takes {what} before {day}: he commits to you, and he sounded sure."),
+    match (x.soft >= 0.35, pick(seed_of(w, x) ^ 0x55, x.id, 2)) {
+        (false, 0) => format!("It came inside your date of {day}, and he was nearly there without it."),
+        (false, _) => format!("He took {what} before {day}, and he sounded sure."),
         (true, 0) => format!(
-            "{who} commits to you: he didn't want to lose {what} after {day}. He was pushed into it, so stay close to him, for others will call."
+            "He didn't want to lose {what} after {day}. He was pushed into it, so stay close to him, for others will call."
         ),
         (true, _) => format!(
-            "{who} commits to you against your date of {day}. He would have liked more time, and his word is softer for it over the next weeks."
+            "It came against your date of {day}. He would have liked more time, and his word is softer for it over the next weeks."
         ),
+    }
+}
+
+/// Who calls about your date for his side: "He", "His mother", "His
+/// parents".
+pub fn caller(w: &World, i: usize) -> &'static str {
+    match w.people[i].family.decider {
+        Decider::Himself => "He",
+        _ => crate::world::folk::dialogue::decider_words(w, i),
     }
 }
 
@@ -489,6 +569,28 @@ pub enum Guess {
     Takes,
 }
 
+/// Your staff's guess from the lead it sees, the lead he needs on the day
+/// and the lead he'd need with no day on it.
+fn guess_of(lead: f64, need: f64, bar: f64) -> Guess {
+    match lead - need {
+        _ if lead >= bar => Guess::Takes,
+        m if m >= 0.015 => Guess::Takes,
+        m if m >= -0.01 => Guess::CoinFlip,
+        m if m >= -0.035 => Guess::Leans,
+        _ => Guess::LetsItGo,
+    }
+}
+
+/// How your running date looks today, as your staff reads him.
+pub fn now(w: &World, id: u32) -> Option<Guess> {
+    let x = *open(w, id)?;
+    let i = w.person_at(id)?;
+    let _paid = rec::PaidScope::open(w);
+    let r = fo::offer_read::plain(w, i, x.prog, None, 0.0)?;
+    let need = weigh(w, i, &x)?.need;
+    Some(guess_of(fo::offer_read::staff_lead(w, i, &r), need, r.bar))
+}
+
 /// A date before you set it, as your recruiting coordinator reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Preview {
@@ -527,13 +629,7 @@ pub fn preview(w: &World, id: u32, by: Date, ask: Ask) -> Result<Preview, String
     let q = belief(w, i, j, coach, left.min(9) as u8, 0, extra.is_some());
     let need = need(r.bar, push.sum(), q, extra, r.next.is_none());
     let lead = fo::offer_read::staff_lead(w, i, &r);
-    let guess = match lead - need {
-        _ if lead >= r.bar => Guess::Takes,
-        m if m >= 0.015 => Guess::Takes,
-        m if m >= -0.01 => Guess::CoinFlip,
-        m if m >= -0.035 => Guess::Leans,
-        _ => Guess::LetsItGo,
-    };
+    let guess = guess_of(lead, need, r.bar);
     let p = &w.people[i];
     let next = r.next.map(|k| w.program_name(k).to_string());
     let (mut good, mut bad) = (Vec::new(), Vec::new());

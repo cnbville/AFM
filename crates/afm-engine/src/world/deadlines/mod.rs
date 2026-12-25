@@ -182,6 +182,10 @@ pub struct Store {
     /// out, moved the day or took it back). Fades from class to class.
     #[serde(default)]
     pub names: Vec<(u32, f32, f32)>,
+    /// What his side said about a date of yours, by recruit and day: why he
+    /// wants more time, why he let it pass (a clause, for your letters).
+    #[serde(default)]
+    pub told: Vec<(u32, Date, String)>,
 }
 
 impl Store {
@@ -214,6 +218,11 @@ impl Store {
             }
             Err(k) => self.names.insert(k, (coach, kept, slid)),
         }
+    }
+
+    /// What his side told you on a day about your date.
+    pub fn told(&self, id: u32, d: Date) -> Option<&str> {
+        self.told.iter().rev().find(|t| t.0 == id && t.1 == d).map(|t| t.2.as_str())
     }
 
     /// (kept, slid) of a coach.
@@ -413,6 +422,10 @@ pub(crate) fn usual_stars(w: &World, j: usize) -> f64 {
 /// in three for a man with none.
 pub(crate) fn record(w: &World, coach: u32) -> f64 {
     let (kept, slid) = w.deadlines.name(coach);
+    record_of(kept, slid)
+}
+
+fn record_of(kept: f32, slid: f32) -> f64 {
     (kept as f64 + 2.0) / (kept as f64 + slid as f64 + 3.0)
 }
 
@@ -589,7 +602,7 @@ enum Tonight {
     Void,
     Yes,
     /// He asks for more time, and the staff gives it (or not).
-    Asks(bool),
+    Asks(bool, Weighed),
     /// The day is over: the staff keeps its word (or doesn't), and his
     /// reason.
     Over(bool, Weighed),
@@ -609,6 +622,7 @@ pub(crate) fn evening(w: &mut World, d: Date) {
         w.deadlines.names.retain(|n| n.1 + n.2 > 0.1);
     }
     w.deadlines.dates.retain(|x| x.by.days_to(d) < KEEP_DAYS);
+    w.deadlines.told.retain(|t| t.1.days_to(d) < KEEP_DAYS);
     let wr: &World = w;
     let mine = fo::program(wr);
     // The ones whose mind is made up and who announce in a few days.
@@ -655,7 +669,7 @@ pub(crate) fn evening(w: &mut World, d: Date) {
                 return Some((x, i, Tonight::Yes));
             }
             if d == ask_day(&x, yours) && !told.contains_key(&x.id) && wants_time(wr, i, &x, &r) {
-                return Some((x, i, Tonight::Asks(!yours && staffs::gives_time(wr, i, &x))));
+                return Some((x, i, Tonight::Asks(!yours && staffs::gives_time(wr, i, &x), r)));
             }
             (d >= x.by).then(|| (x, i, Tonight::Over(yours || staffs::keeps(wr, i, &x), r)))
         })
@@ -678,8 +692,12 @@ pub(crate) fn evening(w: &mut World, d: Date) {
                 yours::says_yes(w, &x, d);
             }
             Tonight::Yes => staffs::says_yes(w, i, &x, d),
-            Tonight::Asks(given) => {
+            Tonight::Asks(given, r) => {
                 w.deadlines.dates[k].asked = Some(d);
+                if yours {
+                    let why = why_time(w, i, &r);
+                    w.deadlines.told.push((x.id, d, why));
+                }
                 if given {
                     more_time(w, k, x.by.add(7));
                 }
@@ -711,6 +729,7 @@ fn more_time(w: &mut World, k: usize, to: Date) {
 fn over(w: &mut World, i: usize, x: &Deadline, d: Date, kept: bool, r: &Weighed) {
     let why = why_not(w, i, r);
     if fo::program(w) == Some(x.prog) {
+        w.deadlines.told.push((x.id, d, why.clone()));
         yours::passed(w, i, x, d, &why);
     } else if kept {
         gone(w, i, x, d, &format!("{why}."), true);
@@ -776,6 +795,43 @@ fn gone(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str, kept: bool) {
 /// One of `n` ways to say it, the same each time it is asked.
 pub(crate) fn pick(seed: u64, id: u32, n: usize) -> usize {
     ((key_uniform(seed ^ 0x3A17, id as u64) * n as f64) as usize).min(n - 1)
+}
+
+/// Why he wants more time, a clause as his side puts it tonight: a school
+/// he hasn't seen yet, his people at home, or himself.
+fn why_time(w: &World, i: usize, r: &Weighed) -> String {
+    let p = &w.people[i];
+    let id = p.player.id;
+    let seed = w.options.seed as u64 ^ (w.today.0 as u64) << 20 ^ 0x71;
+    let say = |v: &[&str]| v[pick(seed, id, v.len())].to_string();
+    let unseen = r
+        .next
+        .filter(|&k| !p.cal.visits.iter().any(|v| v.0 == k && v.2 == super::Visit::Official))
+        .map(|k| w.program_name(k));
+    let home = p.family.decider != Decider::Himself;
+    match unseen {
+        Some(o) if !home || key_uniform(seed ^ 0x72, id as u64) < 0.55 => match pick(seed, id, 3) {
+            0 => format!("he hasn't seen {o} yet and wants to before he decides"),
+            1 => format!("he owes {o} a visit first"),
+            _ => format!("he won't tell {o} no without having been there"),
+        },
+        _ => match p.family.decider {
+            Decider::Handler => say(&[
+                "other schools are still calling, and he wants to hear them out",
+                "he isn't done listening to the other schools",
+            ]),
+            Decider::Parent | Decider::Grandparent => say(&[
+                "they want to talk it through at home first",
+                "nobody at home wants to rush this",
+                "it's four years of his life, and they want to be sure",
+            ]),
+            Decider::Himself => say(&[
+                "he wants to be sure before he gives his word",
+                "he needs a few more days to think it through",
+                "he wants to talk to his high school coach first",
+            ]),
+        },
+    }
 }
 
 /// Why he let a date pass, a clause: what weighed most.

@@ -1,0 +1,388 @@
+//! Letters on a day put on an offer (`docs/design/exploding-offers.md`),
+//! each from the store alone (`world::deadlines`):
+//!
+//! - he, or whoever decides for him, asks you for more time: your answer
+//!   decides, and the letter waits until his day;
+//! - the morning before your day, when nobody has answered yet;
+//! - your day passed without his word: why, and who is next on your board;
+//! - the days other schools gave your targets, one letter an evening.
+//!
+//! A yes to your day and a target who chose another school have their own
+//! memos (`people_mail`), with a line on the day in each.
+
+use std::collections::BTreeMap;
+
+use afm_engine::calendar::text::{date_words, when_words};
+use afm_engine::calendar::{Date, day_text, short_text};
+use afm_engine::world::background::Decider;
+use afm_engine::world::deadlines::yours::{self, Guess};
+use afm_engine::world::deadlines::{Deadline, Ends, State, last_on};
+use afm_engine::world::front_office::college::{self as desk, VisitKind};
+use afm_engine::world::{Stage, World};
+
+use super::super::links;
+use super::super::people::Job;
+use super::{ABOUT_PLAYER, Mail, PLAYERS, Pen, RECRUITING, act, answer, pos_line};
+use crate::lane_frontoffice::college::interest;
+use crate::views::{self, TeamRef};
+
+/// The next men named when a place comes back to your board.
+const NEXT: usize = 3;
+
+/// The letters for what happened to a date in `from..=to`.
+pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
+    let w = pen.w;
+    let TeamRef::College(pi) = pen.me else { return };
+    let inside = |d: Date| d >= from && d <= to;
+    let mut heard: BTreeMap<Date, Vec<(usize, &Deadline)>> = BTreeMap::new();
+    for x in w.deadlines.dates.iter().filter(|x| x.prog == pi || x.known) {
+        let Some(k) = views::person_index(w, x.id) else { continue };
+        if x.prog != pi {
+            if inside(x.set) {
+                heard.entry(x.set).or_default().push((k, x));
+            }
+            continue;
+        }
+        // One he asked about and nobody has answered; once it is over its
+        // own letter says so.
+        if let Some(d) = x.asked.filter(|&d| inside(d) && yours::waits(w, x)) {
+            asks(pen, k, x, d);
+        }
+        let eve = x.by.add(-1);
+        if x.open() && inside(eve) && x.set.days_to(x.by) >= 3 && !yours::waits(w, x) {
+            tomorrow(pen, k, x, eve);
+        }
+        if let State::Gone(d) = x.state
+            && inside(d)
+        {
+            passed(pen, pi, k, x, d);
+        }
+    }
+    for (d, list) in heard {
+        rivals(pen, pi, d, &list);
+    }
+}
+
+/// "Reggie Smith, the 4-star safety".
+fn who(w: &World, k: usize) -> String {
+    let p = &w.people[k];
+    format!("{}, the {}", links::player(p.player.id, &p.name), pos_line(w, k))
+}
+
+/// What the letter is about, and how loud.
+fn about(w: &World, m: &mut Mail, k: usize) {
+    let p = &w.people[k];
+    m.keys = RECRUITING | PLAYERS;
+    m.about = Some((ABOUT_PLAYER, p.player.id));
+    m.ids = vec![p.player.id];
+    m.loud = if p.stars >= 4 { 2 } else { 1 };
+}
+
+/// What is gone once the day is over, as a clause.
+fn after(x: &Deadline) -> String {
+    match x.ends {
+        Ends::Place => "his place goes to the next man".to_string(),
+        Ends::Extra(_) => format!("{} is off the table", yours::what(&x.ends)),
+    }
+}
+
+/// "Our read: it could go either way."
+fn our_read(w: &World, x: &Deadline) -> Option<String> {
+    let words = match yours::now(w, x.id)? {
+        Guess::Takes => "he says yes by then as it stands",
+        Guess::CoinFlip => "it could go either way",
+        Guess::Leans => "held to the day, he more likely lets it pass",
+        Guess::LetsItGo => "held to the day, he lets it pass",
+    };
+    Some(format!("Our read: {words}."))
+}
+
+/// He, or whoever decides for him, asks for a week more.
+fn asks(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
+    let w = pen.w;
+    let p = &w.people[k];
+    let caller = yours::caller(w, k);
+    let subject = match p.family().decider {
+        Decider::Himself => format!("{} asks for more time", p.name),
+        Decider::Handler => format!("{}'s trainer asks for more time", p.name),
+        _ => format!("{}'s family asks for more time", p.name),
+    };
+    let mut m = pen.memo(&format!("dateask|{}", x.id), d, pen.stamp(d, 21 * 60 + 5), Job::Personnel, subject);
+    about(w, &mut m, k);
+    let why = w.deadlines.told(x.id, d).unwrap_or("he wants to be sure before he gives his word");
+    let day = format!("{} {}", x.by.weekday().name(), date_words(x.by));
+    let to = x.by.add(7).min(yours::last_day(w));
+    m.body.push(if p.family().decider == Decider::Himself {
+        format!(
+            "{}, {} called tonight about your date: {why}. He asks for a week more. The date is {day}.",
+            pen.dear,
+            who(w, k)
+        )
+    } else {
+        format!(
+            "{}, {} called tonight about your date for {}: {why}. They ask for a week more. The date is {day}.",
+            pen.dear,
+            afm_engine::text::lower_first(caller),
+            who(w, k)
+        )
+    });
+    m.body.extend(our_read(w, x));
+    let gone = after(x);
+    if to > x.by && yours::extend_rule(w, x.id).is_ok() {
+        m.body.push(match x.ends {
+            Ends::Place => format!(
+                "More time costs your word nothing when they ask for it, and they remember who gave it. But your class goes on holding his place, so until {} nobody else can have it.",
+                date_words(to)
+            ),
+            Ends::Extra(_) => format!(
+                "More time costs your word nothing when they ask for it, and they remember who gave it. {} stays on the table until {}.",
+                afm_engine::text::upper_first(yours::what(&x.ends)),
+                date_words(to)
+            ),
+        });
+        m.answers.push(answer(
+            &format!("Give him until {}", day_text(to)),
+            "The day moves back. It costs nothing, since they asked, and his family remembers it.",
+            act::DATE_TIME,
+            x.id,
+        ));
+    } else {
+        m.body.push("There is no later day to give him: signing day is next.".to_string());
+    }
+    m.answers.push(answer(
+        "The date stands",
+        &format!("He decides by {}, or {gone}.", day_text(x.by)),
+        act::DATE_STANDS,
+        x.id,
+    ));
+    m.answer_by = Some(x.by);
+    m.if_not = format!("The date stands: without his word by {}, {gone}.", day_text(x.by));
+    m.loud = 2;
+    pen.out.push(m);
+}
+
+/// The morning before your day: how it looks, and what there is still time
+/// for.
+fn tomorrow(pen: &mut Pen, k: usize, x: &Deadline, d: Date) {
+    let w = pen.w;
+    let TeamRef::College(pi) = pen.me else { return };
+    let subject = format!("Tomorrow is {}'s day", w.people[k].name);
+    let mut m = pen.memo(&format!("dateeve|{}", x.id), d, pen.stamp(d, 7 * 60 + 20), Job::Personnel, subject);
+    about(w, &mut m, k);
+    m.body.push(format!(
+        "{}, your date for {} runs out tomorrow night, {}. Without his word by then, {}.",
+        pen.dear,
+        who(w, k),
+        date_words(x.by),
+        after(x)
+    ));
+    m.body.extend(our_read(w, x));
+    let next = if x.ends == Ends::Place { next_men(w, pi, k) } else { Vec::new() };
+    m.body.push(match yours::now(w, x.id) {
+        Some(Guess::Takes) => "Nothing more is needed from us today but to be easy to reach.".to_string(),
+        Some(Guess::CoinFlip) => "A call from you today can tip it.".to_string(),
+        _ if next.is_empty() => {
+            "A call from you today is the last thing left to try, and nobody is lined up behind him.".to_string()
+        }
+        _ => format!("A call from you today is the last thing left to try. Behind him: {}.", next.join("; ")),
+    });
+    m.body.push(if x.stands {
+        "They asked for more time, and you told them the date stands.".to_string()
+    } else {
+        "The day can still move, in his file, but nobody asked for it: a date that moves is believed less the next time."
+            .to_string()
+    });
+    pen.out.push(m);
+}
+
+/// The day passed: why, and whose place it is now.
+fn passed(pen: &mut Pen, pi: usize, k: usize, x: &Deadline, d: Date) {
+    let w = pen.w;
+    let name = &w.people[k].name;
+    let mut m = pen.memo(
+        &format!("dateover|{}", x.id),
+        d,
+        pen.stamp(d, 21 * 60 + 25),
+        Job::Personnel,
+        format!("{name} lets your date pass"),
+    );
+    about(w, &mut m, k);
+    let why = w.deadlines.told(x.id, d).map_or(String::new(), |t| format!(": {t}"));
+    m.body.push(format!("{}, {} didn't give you his word by {}{why}.", pen.dear, who(w, k), date_words(x.by)));
+    if x.is_extra() {
+        m.body.push(format!(
+            "{} is off the table, as you told him, and your offer stands at what it was. The race goes on.",
+            afm_engine::text::upper_first(yours::what(&x.ends))
+        ));
+        pen.out.push(m);
+        return;
+    }
+    m.body.push(
+        "The offer went with the day, as you told him, and his place is open again. He stays on your board without one."
+            .to_string(),
+    );
+    let next = next_men(w, pi, k);
+    if next.is_empty() {
+        m.body.push(format!(
+            "Nobody else at {} is on your board and still open: the place needs a name.",
+            w.people[k].player.position.name()
+        ));
+    } else {
+        m.body.push(format!("Next at {} on your board: {}.", w.people[k].player.position.name(), next.join("; ")));
+    }
+    pen.out.push(m);
+}
+
+/// The next open recruits at his position on your board, in its order.
+fn next_men(w: &World, pi: usize, k: usize) -> Vec<String> {
+    let him = &w.people[k];
+    w.front_office
+        .college
+        .board
+        .iter()
+        .filter(|t| t.id != him.player.id && t.pulled.is_none())
+        .filter_map(|t| {
+            let p = &w.people[views::person_index(w, t.id)?];
+            let open = p.stage == Stage::HighSchool
+                && p.class_of == him.class_of
+                && p.player.position == him.player.position
+                && p.cal.signed.is_none()
+                && p.cal.commit.is_none_or(|c| c.0 != pi);
+            open.then(|| {
+                let has = if t.offered.is_some() { "holds your offer" } else { "no offer from you yet" };
+                let where_ = match p.cal.commit {
+                    Some(c) => format!("committed to {}, {has}", w.program_name(c.0)),
+                    None => has.to_string(),
+                };
+                format!("{} ({where_})", links::player(t.id, &p.name))
+            })
+        })
+        .take(NEXT)
+        .collect()
+}
+
+/// The days other schools gave your targets, as you heard them that
+/// evening: whose, until when, where you stand with him and whether a visit
+/// still fits before it.
+fn rivals(pen: &mut Pen, pi: usize, d: Date, list: &[(usize, &Deadline)]) {
+    let w = pen.w;
+    let one = list.len() == 1;
+    let subject = match list {
+        [(k, x)] if x.is_extra() => {
+            format!("{} raises for {} until {}", w.program_name(x.prog), w.people[*k].name, short_text(x.by))
+        }
+        [(k, x)] => format!("{} gives {} until {}", w.program_name(x.prog), w.people[*k].name, short_text(x.by)),
+        _ => format!("{} of your targets have a date elsewhere", list.len()),
+    };
+    let mut m = pen.memo("daterivals", d, pen.stamp(d, 20 * 60 + 40), Job::Personnel, subject);
+    m.keys = RECRUITING | PLAYERS;
+    m.ids = list.iter().map(|(_, x)| x.id).collect();
+    m.count = list.len() as u32;
+    let offered =
+        |id: u32| w.front_office.college.board.iter().any(|t| t.id == id && t.offered.is_some() && t.pulled.is_none());
+    // The first official visit to you that is still open before the day,
+    // for a man who hasn't had his.
+    let visit = |k: usize, x: &Deadline| {
+        let had = w.people[k].cal.visits.iter().any(|v| v.0 == pi && v.2 == afm_engine::world::Visit::Official);
+        if had {
+            return "had his".to_string();
+        }
+        if let Some(v) = w.front_office.college.visits.iter().find(|v| {
+            v.id == x.id && v.kind == VisitKind::Official && v.state == desk::VisitState::Set && v.date >= w.today
+        }) {
+            return format!("set for {}", day_text(v.date));
+        }
+        match desk::visit_dates(w, x.id, VisitKind::Official).first() {
+            Some((v, _)) if *v <= x.by => format!("fits on {}", day_text(*v)),
+            _ => "none fits before it".to_string(),
+        }
+    };
+    if one {
+        let (k, x) = list[0];
+        about(w, &mut m, k);
+        let him = matches!(w.people[k].family().decider, Decider::Himself);
+        m.body.push(format!(
+            "{}, {} told us tonight{}: {} That is {}.",
+            pen.dear,
+            if him { who(w, k) } else { format!("the family of {}", who(w, k)) },
+            if him { "" } else { " how it stands" },
+            yours::rival_words(w, x),
+            when_words(x.by, d)
+        ));
+        let v = visit(k, x);
+        let it = interest(w, pi, k, offered(x.id));
+        m.body.push(format!(
+            "Where we stand with him: {}. His official visit to us: {v}.",
+            afm_engine::text::lower_first(&it.words)
+        ));
+        let school = w.program_name(x.prog);
+        m.body.push(match it.leader {
+            Some(l) if l == pi => {
+                "He has us first. The day only works against us if he thinks our place can run out too: tell him it's there."
+                    .to_string()
+            }
+            Some(l) if l == x.prog => format!(
+                "{school} is first with him, so its day suits it. Only something new changes his mind before then: a visit, a call from you, or more from us."
+            ),
+            _ => format!("{school} isn't first with him either. If he lets the day pass, it is out of the way."),
+        });
+    } else {
+        m.body.push(format!(
+            "{}, these recruits on your board were given a day by another school, as their people told us tonight:",
+            pen.dear
+        ));
+        m.table = vec![vec![
+            "Player".into(),
+            "Pos".into(),
+            "School".into(),
+            "Until".into(),
+            "Where we stand".into(),
+            "Official visit to us".into(),
+        ]];
+        for &(k, x) in list {
+            let p = &w.people[k];
+            let school = links::team(w, TeamRef::College(x.prog));
+            m.table.push(vec![
+                links::player(x.id, &p.name),
+                p.player.position.name().into(),
+                if x.is_extra() { format!("{school}, its best number") } else { school },
+                day_text(x.by),
+                interest(w, pi, k, offered(x.id)).words,
+                visit(k, x),
+            ]);
+        }
+        m.body.push(
+            "Each day makes that recruit choose sooner. A visit before then, your own call or more from us is how we stay in it."
+                .to_string(),
+        );
+    }
+    pen.out.push(m);
+}
+
+/// The line on your day in the memo of his commitment to you.
+pub(super) fn yes_line(w: &World, id: u32, pi: usize, d: Date) -> Option<String> {
+    let x = last_on(w, id, pi).filter(|x| x.state == State::Yes(d))?;
+    Some(yours::yes_line(w, x))
+}
+
+/// The line on the days that ran when he chose another school: the one its
+/// staff gave him, and yours.
+pub(super) fn lost_line(w: &World, id: u32, to: usize, pi: usize, d: Date) -> Option<String> {
+    let theirs = last_on(w, id, to).filter(|x| x.state == State::Yes(d)).map(|x| {
+        let school = w.program_name(to);
+        let by = date_words(x.by);
+        let what = if x.is_extra() { "had its best number out until" } else { "had given him until" };
+        if x.soft >= 0.35 {
+            format!(
+                "{school} {what} {by}, and he didn't want to lose it. A yes like that is softer for a while: he may still take our call."
+            )
+        } else {
+            format!("{school} {what} {by}, and he was ready.")
+        }
+    });
+    let ours = last_on(w, id, pi)
+        .filter(|x| x.state == State::Elsewhere(d))
+        .map(|x| format!("You had given him until {}.", date_words(x.by)));
+    let lines: Vec<String> = [theirs, ours].into_iter().flatten().collect();
+    (!lines.is_empty()).then(|| lines.join(" "))
+}

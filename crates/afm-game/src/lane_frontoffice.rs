@@ -12,6 +12,7 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod cases_tests;
 pub mod college;
+pub(crate) mod dates;
 pub mod finder;
 pub mod nfl;
 pub(crate) mod place;

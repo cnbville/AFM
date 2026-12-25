@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use afm_engine::calendar::Date;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::world::deadlines::yours;
 use afm_engine::world::folk::Team;
 use afm_engine::world::folk::claims::Group as PullGroup;
 use afm_engine::world::front_office::college::{self as desk, Source, Standing, VisitKind, VisitState};
@@ -29,6 +30,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "recruit_map" => with(game, map),
         "recruit_area" => set_area(game, args),
         "recruit_file" => with_args(game, args, file),
+        "recruit_date_read" => with_args(game, args, super::dates::read),
         "visits_desk" => with(game, visits),
         "visit_options" => with_args(game, args, visit_choice),
         "portal_desk" => with_args(game, args, portal),
@@ -52,6 +54,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "recruit_remove_many"
         | "recruit_reset"
         | "recruit_promise"
+        | "recruit_date_set"
+        | "recruit_date_more"
+        | "recruit_date_stand"
+        | "recruit_date_off"
         | "visit_set"
         | "visit_cancel"
         | "portal_offer"
@@ -229,6 +235,12 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
         }
         "recruit_reset" => desk::reset_board(w, args.get("keep_commits").and_then(Value::as_bool).unwrap_or(false))?,
         "recruit_promise" => desk::set_promise(w, id_arg(args)?, money_arg(args, "nil"), money_arg(args, "coll"))?,
+        // A day on his offer (`docs/design/exploding-offers.md`): set it,
+        // give him more time, hold him to it, take it off.
+        "recruit_date_set" => yours::set(w, id_arg(args)?, super::dates::day_arg(args)?, super::dates::ask_arg(args)?)?,
+        "recruit_date_more" => yours::extend(w, id_arg(args)?, super::dates::day_arg(args)?)?,
+        "recruit_date_stand" => yours::stand(w, id_arg(args)?)?,
+        "recruit_date_off" => yours::take_off(w, id_arg(args)?)?,
         "visit_set" | "visit_cancel" => {
             let kind =
                 args.get("kind").and_then(Value::as_str).and_then(VisitKind::from_key).ok_or("Missing visit kind.")?;
@@ -758,6 +770,8 @@ fn schools(w: &World, j: usize, i: usize) -> Vec<Value> {
             } else if p.cal.early_offers.iter().any(|o| o.0 == x) {
                 bits.push("offered early".into());
             }
+            // A day on its offer: yours, or one you have heard of.
+            bits.extend(super::dates::school_line(w, p.player.id, x, j));
             let pill = match n {
                 0 | 1 if close => "Neck and neck",
                 0 if race.len() > 1 => "Leads",
@@ -882,6 +896,7 @@ fn recruit_row(
     v["no_place"] = json!(
         s == Standing::CommittedHere && afm_engine::world::front_office::class_places::over(w).contains(&p.player.id)
     );
+    super::dates::on_row(w, p.player.id, &mut v);
     v
 }
 
@@ -961,6 +976,8 @@ fn class_plan(w: &World, j: usize) -> Value {
         "signed": class.aid.iter().map(|x| x[1] + x[2]).sum::<usize>(),
         "count": crate::counts::class_json(&class),
         "left": crate::counts::left_json(&left),
+        // The places left that your dates hold for the men you gave them.
+        "held": yours::held(w, j).all,
         "places": places_ledger(w, j),
         "by_pos": by_pos,
     })
@@ -1024,7 +1041,11 @@ fn duties(w: &World, j: usize) -> Value {
 
 fn calendar(w: &World) -> Value {
     let (period, rule) = desk::period_today(w);
-    let dates: Vec<Value> = desk::key_dates(w)
+    // The season's dates with the ones running out on a recruit of yours.
+    let mut ahead = desk::key_dates(w);
+    ahead.extend(super::dates::ahead(w));
+    ahead.sort_by_key(|x| x.0);
+    let dates: Vec<Value> = ahead
         .into_iter()
         .take(14)
         .map(|(d, t)| json!({ "date": day_text(d), "full": date_text(d), "in": w.today.days_to(d), "text": t }))
@@ -1059,6 +1080,7 @@ fn board(w: &World, j: usize) -> Reply {
     let waiting: std::collections::HashSet<u32> =
         afm_engine::world::front_office::class_places::waiting(w).into_iter().map(|x| x.0).collect();
     let left = counts::places_left(w, j);
+    let held = yours::held(w, j);
     let rows: Vec<Value> = list
         .iter()
         .enumerate()
@@ -1066,7 +1088,13 @@ fn board(w: &World, j: usize) -> Reply {
             let fits = room.get(&t.id).copied();
             let mut v = recruit_row(w, j, i, &ranks, Some(t), Some(k), fits);
             if fits == Some(false) {
-                v["past"] = json!(desk::no_place(&left, w.people[i].player.position).map(|n| n.key()));
+                let dated = yours::open(w, t.id).is_some();
+                let why = desk::no_place_beside(&left, w.people[i].player.position, &held, dated);
+                v["past"] = json!(why.map(|n| n.key()));
+                // Whose place he waits for, and until when.
+                if why == Some(desk::NoPlace::Held) {
+                    v["past_why"] = json!(desk::no_place_words(w, j, t.id));
+                }
                 v["force"] = json!(waiting.contains(&t.id));
             }
             v
@@ -1492,6 +1520,8 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
     // The clock on the choice (DL5): for any kid you are ahead on, found on
     // Ground or not.
     v["clock"] = crate::lane_leads::clock_json(w, id);
+    // A day on his offer: yours, and the other schools' you know of.
+    v["deadline"] = super::dates::section(w, j, id);
     // Your own film session (bug 82): its hours, or why not today.
     v["film_now"] = afm_engine::world::scouting::own::film_cost(w, p.player.id).ok().map_or(Value::Null, |(_, h, _)| {
         json!({ "hours": h, "left": afm_engine::world::scouting::own::film_left(w), "blocked": afm_engine::world::scouting::own::film_blocked(w, p.player.id) })

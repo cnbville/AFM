@@ -2933,22 +2933,19 @@ fn pulled_commit_cost(w: &mut World, j: usize, i: usize) {
     }
 }
 
-/// Your NIL promise to a recruit: the revenue share and, in two pots, the
-/// collective deal (every NIL dollar is yours, Cain 2026-11-07). None in
-/// both: no money, the scholarship alone. Each call sets both numbers.
-pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<String, String> {
-    let j = super::program(w).ok_or("You have no college job.")?;
+/// Why these two numbers can't be your promise to him today: the era, your
+/// school's own rule, the pots there are and what your budget has left.
+pub(crate) fn promise_rule(w: &World, j: usize, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<(), String> {
     if !ncaa::nil_era(w.today.year()) && !(w.today >= Date::ymd(ncaa::NIL_START, 7, 1)) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
     }
     academy_nil(w, j)?;
-    let i = super::index_of(w, id).ok_or("No such player.")?;
+    super::index_of(w, id).ok_or("No such player.")?;
     // Only your budget limits the numbers (minor bug 61).
     if nil.is_some_and(|x| x < 0.0) || coll.is_some_and(|x| x < 0.0) {
         return Err("A promise can't be below nothing.".into());
     }
-    let two = ncaa::two_pots(w.today);
-    if coll.is_some() && !two {
+    if coll.is_some() && !ncaa::two_pots(w.today) {
         return Err("Before 1 July 2025 the collective's money is one pot: promise one number.".into());
     }
     let b = budget(w, j);
@@ -2966,6 +2963,18 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     {
         return Err(format!("That's more than the {} left in the collective.", dollars(b.coll_left.max(0.0))));
     }
+    Ok(())
+}
+
+/// Your NIL promise to a recruit: the revenue share and, in two pots, the
+/// collective deal (every NIL dollar is yours, Cain 2026-11-07). None in
+/// both: no money, the scholarship alone. Each call sets both numbers.
+pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) -> Result<String, String> {
+    let j = super::program(w).ok_or("You have no college job.")?;
+    promise_rule(w, j, id, nil, coll)?;
+    let i = super::index_of(w, id).ok_or("No such player.")?;
+    let two = ncaa::two_pots(w.today);
+    let before = w.front_office.college.board.iter().find(|t| t.id == id).and_then(promised);
     // A number for a recruit off your board puts him on it, as an offer does.
     if (nil.is_some() || coll.is_some()) && !w.front_office.college.board.iter().any(|t| t.id == id) {
         add(w, id)?;
@@ -5028,7 +5037,7 @@ pub fn no_place(left: &crate::world::counts::PlacesLeft, pos: Position) -> Optio
 /// [`no_place`] with the places your dates hold taken out
 /// (`deadlines::yours::held`). `dated`: he is one of the men they are held
 /// for, so his is there whatever fills the class.
-fn no_place_beside(
+pub fn no_place_beside(
     left: &crate::world::counts::PlacesLeft,
     pos: Position,
     held: &crate::world::deadlines::yours::Held,

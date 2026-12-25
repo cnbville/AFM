@@ -40,6 +40,7 @@ use crate::views::{self, TeamRef};
 
 mod carousel;
 mod compliance;
+mod dates;
 mod honors;
 mod moments;
 mod nil;
@@ -124,6 +125,10 @@ pub mod act {
     /// Turns down your Group of 6 title game (target: your program), to
     /// protect your playoff place (2027 on).
     pub const DECLINE_TITLE: u8 = 13;
+    /// A week more on the day you put on the recruit's offer (target).
+    pub const DATE_TIME: u8 = 14;
+    /// The day you put on the recruit's offer (target) stands.
+    pub const DATE_STANDS: u8 = 15;
 }
 
 /// What leaving a word to the staff does, in an answer's words (J13): who
@@ -1093,6 +1098,7 @@ fn compose(w: &World, me: TeamRef, from: Date, to: Date, mails: &mut Vec<Mail>, 
         portal::window_close(&mut pen, from, to);
         places::letters(&mut pen, from, to);
         nil::answers(&mut pen, from, to);
+        dates::letters(&mut pen, from, to);
     }
 
     report::morning(&mut pen, from, to);
@@ -1236,6 +1242,10 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     ),
                     "It is a verbal: nothing is binding until he signs, so the staff keeps recruiting him like he hasn't.".into(),
                 ];
+                // The day you had given him, and how pressed his yes was.
+                if let Some(line) = dates::yes_line(w, p.player.id, pi, d) {
+                    m.body.insert(1, line);
+                }
                 m.keys = RECRUITING | PLAYERS;
                 m.about = Some((ABOUT_PLAYER, p.player.id));
                 m.ids = vec![p.player.id];
@@ -1294,6 +1304,10 @@ fn people_mail(pen: &mut Pen, from: Date, to: Date, reveals: &mut Vec<Reveal>) {
                     "A verbal is not a signature: the staff can keep recruiting him, or move his place to the next name on the board."
                         .into(),
                 ];
+                // The days that ran on him when he chose.
+                if let Some(line) = dates::lost_line(w, p.player.id, j, pi, d) {
+                    m.body.insert(1, line);
+                }
                 m.why = lane_help::pick_why(w, k, j, Some(pi));
                 m.keys = RECRUITING | PLAYERS;
                 m.about = Some((ABOUT_PLAYER, p.player.id));
@@ -2471,6 +2485,15 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         }
         act::DECLINE_TITLE => {
             w.decline_title_game(a.target as usize)?;
+        }
+        act::DATE_TIME => {
+            use afm_engine::world::deadlines::yours;
+            let by = yours::extend_rule(w, a.target)?.by;
+            let to = by.add(7).min(yours::last_day(w));
+            yours::extend(w, a.target, to)?;
+        }
+        act::DATE_STANDS => {
+            afm_engine::world::deadlines::yours::stand(w, a.target)?;
         }
         act::NOTE => {
             lift(w, a.target, 0.04, 0.01);
