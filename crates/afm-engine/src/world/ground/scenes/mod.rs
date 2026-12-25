@@ -34,6 +34,7 @@ pub mod eye;
 mod visit;
 
 use crate::calendar::date_text;
+pub use campus::called_ahead;
 pub(crate) use coaches::away;
 #[cfg(test)]
 pub(crate) use coaches::away_crowd;
@@ -211,9 +212,6 @@ pub struct Book {
     pub invited: Vec<(Who, i32)>,
     /// Your call on the spring game from 2027: (season, hold it).
     pub spring_game: Vec<(i32, bool)>,
-    /// Each kid with your offer and where he stood: (kid, the program he
-    /// was committed to, or none), for the announcement's call.
-    pub commits: Vec<(u32, Option<u32>)>,
     /// The night calls already turned into a scene (log ids).
     pub nights: Vec<u32>,
 }

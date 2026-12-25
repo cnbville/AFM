@@ -13,11 +13,12 @@
 
 use super::World;
 use crate::calendar::{Date, Level};
-use crate::game::calling::{Answer, DefCtx, Memory, OffCtx, Situation};
+use crate::game::calling::{ANSWERS, Answer, DefCtx, Memory, OffCtx, Situation};
 use crate::game::guide::{self, Guidelines};
+use crate::game::option::{Order, orders};
 use crate::game::playbook::{
-    Backfield, Coverage, DefCall, Family, Formation, OffCall, PASS_CONCEPTS, PassDepth, Personnel, PlayKind, Pressure,
-    call_family, pass_concept,
+    Backfield, Coverage, DefCall, Family, Formation, LOOK_GROUPS, OffCall, PASS_CONCEPTS, PassDepth, Personnel,
+    PlayKind, Pressure, call_family, pass_concept,
 };
 use crate::game::roster::{DefSheetCall, SheetCall, Teams};
 use crate::game::sheet;
@@ -274,7 +275,8 @@ pub struct Draft {
 #[serde(default)]
 pub struct Week {
     pub game: Option<Date>,
-    pub answers: [Answer; 4],
+    #[serde(deserialize_with = "crate::game::calling::padded")]
+    pub answers: [Answer; ANSWERS],
     pub limits: Vec<(u32, u16)>,
     /// Men held back from a game that changes nothing: the most snaps each
     /// plays, 0 when he sits (`rest`, your NFL club's last week).
@@ -614,6 +616,7 @@ fn to_sheet(c: &OffCall, hash: u8) -> Option<SheetPlay> {
         set: c.formation.set,
         play,
         hash,
+        order: None,
     })
 }
 
@@ -629,7 +632,8 @@ pub fn play_name(p: &SheetPlay, designs: &[crate::training::seat::SavedDesign]) 
         Backfield::Pistol => "pistol",
         Backfield::UnderCenter => "under center",
     };
-    format!("{} {} {} · {}", p.personnel.name(), back, p.set.name(), what)
+    let order = p.order.map_or(String::new(), |o| format!(", ordered {}", o.name()));
+    format!("{} {} {} · {}{}", p.personnel.name(), back, p.set.name(), what, order)
 }
 
 fn is_run(p: &SheetPlay) -> bool {
@@ -810,9 +814,7 @@ pub fn own_looks(w: &World) -> Vec<Tell> {
 
 /// The look (personnel, backfield, set) in a call's words.
 pub fn look_in(call: &str, personnel: &str) -> Option<usize> {
-    let p = [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13]
-        .into_iter()
-        .find(|p| call.starts_with(p.name()) || personnel == p.name())?;
+    let p = LOOK_GROUPS.into_iter().find(|p| call.starts_with(p.name()) || personnel == p.name())?;
     let b = if call.contains(" gun ") {
         Backfield::Shotgun
     } else if call.contains(" pistol ") {
@@ -832,8 +834,7 @@ pub fn look_in(call: &str, personnel: &str) -> Option<usize> {
 /// A look's words: "12 under center wing".
 pub fn look_words(look: usize) -> String {
     use crate::game::playbook::{SET_COUNT, Set};
-    let pers = [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13];
-    let p = pers.get(look / (3 * SET_COUNT)).copied().unwrap_or(Personnel::P11);
+    let p = LOOK_GROUPS.get(look / (3 * SET_COUNT)).copied().unwrap_or(Personnel::P11);
     let b = ["under center", "gun", "pistol"][(look / SET_COUNT) % 3];
     let s = [Set::Doubles, Set::Trips, Set::Bunch, Set::Stack, Set::Empty, Set::Wing][look % SET_COUNT];
     format!("{} {} {}", p.name(), b, s.name())
@@ -1399,7 +1400,14 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
                 let f = Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0);
                 let kind = if k == sheet::SHOTS { SheetKind::Pass(deep_concept() as u16) } else { SheetKind::Pass(0) };
                 counts.push((
-                    SheetPlay { personnel: f.personnel, backfield: f.backfield, set: f.set, play: kind, hash },
+                    SheetPlay {
+                        personnel: f.personnel,
+                        backfield: f.backfield,
+                        set: f.set,
+                        play: kind,
+                        hash,
+                        order: None,
+                    },
                     1.0,
                 ));
             }
@@ -1434,7 +1442,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         } else {
             SheetKind::Run(crate::game::playbook::RunConcept::InsideZone)
         };
-        let p = SheetPlay { personnel: f.personnel, backfield: f.backfield, set: f.set, play, hash: 0 };
+        let p = SheetPlay { personnel: f.personnel, backfield: f.backfield, set: f.set, play, hash: 0, order: None };
         off.push(Entry {
             k: sheet::FIRST,
             play: Play::Off(p),
@@ -1451,6 +1459,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
             set: f.set,
             play: SheetKind::Design(i),
             hash: 0,
+            order: None,
         };
         let marks = if learned < 0.35 { CUT } else { 0 };
         off.push(Entry {
@@ -1665,7 +1674,7 @@ pub fn sheet_calls(off: &[Entry], wet: bool, design: impl Fn(u16) -> Option<usiz
                 None => continue,
             },
         };
-        let call = (p.personnel, p.backfield, p.set, kind);
+        let call = SheetCall(p.personnel, p.backfield, p.set, kind, p.order);
         match v.iter_mut().find(|x| x.0 == e.k) {
             Some(x) => x.1.push(call),
             None => v.push((e.k, vec![call])),
@@ -1743,8 +1752,7 @@ fn play_action_concept() -> usize {
 
 fn formation_of(look: usize) -> Formation {
     use crate::game::playbook::{SET_COUNT, Set};
-    let pers = [Personnel::P11, Personnel::P12, Personnel::P21, Personnel::P10, Personnel::P22, Personnel::P13];
-    let p = pers.get(look / (3 * SET_COUNT)).copied().unwrap_or(Personnel::P11);
+    let p = LOOK_GROUPS.get(look / (3 * SET_COUNT)).copied().unwrap_or(Personnel::P11);
     let b = [Backfield::UnderCenter, Backfield::Shotgun, Backfield::Pistol][(look / SET_COUNT) % 3];
     let s = [Set::Doubles, Set::Trips, Set::Bunch, Set::Stack, Set::Empty, Set::Wing][look % SET_COUNT];
     let mut f = Formation::plain(p, b, 1.0);
@@ -1943,6 +1951,52 @@ pub fn edit(w: &mut World, side: usize, i: usize, act: &str, add: Option<Play>, 
     d.status[side.min(1)][part] = 2;
     sync(w);
     w.refresh_seat_team();
+    Ok(())
+}
+
+/// Your order on an option already on the sheet (option offense lane OP3):
+/// the quarterback gives, keeps or pitches it, or reads it again (None).
+/// The line is yours from then on, on the other version too when `both`.
+pub fn set_order(w: &mut World, i: usize, order: Option<Order>, both: bool) -> Result<(), String> {
+    if !ensure_draft(w) {
+        return Err("No game ahead to plan for.".into());
+    }
+    let d = w.plans.draft.as_mut().ok_or("No draft.")?;
+    let part = part_of(d.off.get(i).ok_or("No such play.")?.k);
+    order_line(&mut d.off, i, order, both)?;
+    let n = &mut d.edits[0][part];
+    *n = n.saturating_add(1);
+    d.status[0][part] = 2;
+    sync(w);
+    w.refresh_seat_team();
+    Ok(())
+}
+
+/// `set_order` on a side's lines.
+pub(crate) fn order_line(list: &mut [Entry], i: usize, order: Option<Order>, both: bool) -> Result<(), String> {
+    let Some(Play::Off(SheetPlay { play: SheetKind::Run(rc), .. })) = list.get(i).map(|e| e.play) else {
+        return Err("Only an option takes an order.".into());
+    };
+    if orders(rc).is_empty() || order.is_some_and(|o| !orders(rc).contains(&o)) {
+        return Err(format!("The {} can't take that order.", rc.name()));
+    }
+    let tw = if both { twin(list, i) } else { None };
+    for j in [Some(i), tw].into_iter().flatten() {
+        let e = &mut list[j];
+        if let Play::Off(p) = &mut e.play {
+            p.order = order;
+        }
+        e.marks = (e.marks & !CUT) | YOURS;
+        e.why = match order {
+            Some(o) => {
+                format!(
+                    "your order: he {}, whatever the defense does",
+                    ["gives it", "keeps it", "pitches it"][o as usize]
+                )
+            }
+            None => "your call: he reads it".into(),
+        };
+    }
     Ok(())
 }
 

@@ -10,8 +10,10 @@ use afm_engine::calendar::Weekday;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::attributes::Attr;
-use afm_engine::calendar::Date;
+use afm_engine::calendar::{Date, Level as Cal};
+use afm_engine::game::calling;
 use afm_engine::game::designer::{self, Design};
+use afm_engine::game::option;
 use afm_engine::game::playbook::{
     self as pb, Backfield, Drop, Family as PFamily, Formation, Motion, ORole, PASS_CONCEPTS, Personnel, Protection,
     RUN_CONCEPTS, Route, Set,
@@ -1366,6 +1368,7 @@ fn sheet_play_json(w: &World, sp: &SheetPlay) -> Value {
         "personnel": sp.personnel.name(),
         "backfield": backfield_name(sp.backfield),
         "set": sp.set.name(),
+        "order": sp.order.map(|o| o.name()),
         "kind": kind,
         "play": play,
         "name": name,
@@ -1419,7 +1422,32 @@ pub(crate) fn personnel_of(s: &str) -> Personnel {
         "10" => Personnel::P10,
         "22" => Personnel::P22,
         "13" => Personnel::P13,
+        "flexbone" => Personnel::Flex,
         _ => Personnel::P11,
+    }
+}
+
+/// Refuses a run its group has nobody for (the triple option's pitch man,
+/// the rocket toss's slotback).
+pub(crate) fn runs_from(play: SheetKind, group: Personnel) -> Result<(), String> {
+    match play {
+        SheetKind::Run(rc) if !calling::run_fits(group, rc) => {
+            Err(format!("{} personnel has nobody to run the {} with.", group.name(), rc.name()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Your order on an option for a sheet's line, "read" or nothing for his
+/// own read; refused on a play that takes none.
+pub(crate) fn order_of(play: SheetKind, order: &str) -> Result<Option<option::Order>, String> {
+    let SheetKind::Run(rc) = play else { return Ok(None) };
+    match order {
+        "" | "read" => Ok(None),
+        o => option::Order::of(o)
+            .filter(|o| option::orders(rc).contains(o))
+            .map(Some)
+            .ok_or(format!("He can't {o} it on the {}.", rc.name())),
     }
 }
 
@@ -1457,6 +1485,7 @@ fn plans(w: &World) -> Reply {
     let (t, st) = team_of(w)?;
     let tp = &w.training;
     // The next game the plan is for.
+    let groups = crate::lane_gameday::groups(matches!(w.seat_team(), Some((Cal::Nfl | Cal::Other, _))));
     let next = st.games.iter().copied().filter(|&g| g >= w.today).min();
     let opp = next.and_then(|g| crate::views::next_game(w, t).filter(|_| g >= w.today));
     let sheet: Vec<Value> = SHEET
@@ -1545,7 +1574,8 @@ fn plans(w: &World) -> Reply {
         "pace": { "team_minutes": team_min, "keys": keys, "reps_each": reps_each, "to_know": if reps_each > 0.0 { (26.0 / reps_each).ceil() } else { 0.0 } },
         "runs": RUN_CONCEPTS.iter().map(|r| json!({ "name": r.name(), "family": r.family().name() })).collect::<Vec<_>>(),
         "passes": PASS_CONCEPTS.iter().map(|c| json!({ "name": c.name, "family": pb::pass_family(c).name() })).collect::<Vec<_>>(),
-        "personnels": ["11", "12", "21", "10", "22", "13"],
+        "personnels": groups,
+        "options": crate::lane_gameday::option_plays(&groups),
         "backfields": ["shotgun", "under center", "pistol"],
         "sets": ["doubles", "trips", "bunch", "stack", "empty", "wing"],
         "coordinator": oc_name(w),
@@ -1595,12 +1625,19 @@ fn sheet_set(w: &mut World, args: &Value) -> Result<(), String> {
                 PASS_CONCEPTS.iter().position(|c| c.name == s("play")).ok_or("Pick a pass concept.")? as u16
             ),
         };
+        let personnel = personnel_of(&s("personnel"));
+        // A line from before the check stays until you take it off.
+        let there = w.training.plan.sheet.iter().flat_map(|x| &x.1).any(|p| p.play == play && p.personnel == personnel);
+        if !there {
+            runs_from(play, personnel)?;
+        }
         plays.push(SheetPlay {
-            personnel: personnel_of(&s("personnel")),
+            personnel,
             backfield: backfield_of(&s("backfield")),
             set: set_of(&s("set")),
             play,
             hash: v.get("hash").and_then(Value::as_u64).unwrap_or(0).min(2) as u8,
+            order: order_of(play, &s("order"))?,
         });
     }
     let sheet = &mut w.training.plan.sheet;

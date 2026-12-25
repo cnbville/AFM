@@ -145,6 +145,11 @@ pub struct PlayRecord {
     /// keep frames only; never written (`film::tape`, `Notes::manned`).
     #[serde(skip)]
     pub manned: Vec<u32>,
+    /// The defenders who went after a thrown ball on their own read of where
+    /// it comes down, on plays that keep frames only; never written
+    /// (`film::tape`, `Notes::tracked`).
+    #[serde(skip)]
+    pub tracked: Vec<u32>,
     /// Every pass blocker with each rush move his block was weighed against,
     /// on plays that keep frames only; never written (`film::tape`,
     /// `Notes::weighed`).
@@ -360,6 +365,12 @@ pub struct PlayRecord {
     /// before.
     #[serde(default, skip_serializing_if = "super::standing::Excuse::is_none")]
     pub excuse: super::standing::Excuse,
+    /// Who the quarterback read on an option, what each man did and whether
+    /// he was right (option offense lane OP3): on the triple option, the
+    /// midline, the zone read and the speed option. None on every other
+    /// play and on plays kept before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<Box<super::option::OptionRead>>,
 }
 
 /// A designed run this long or longer keeps the block that sprang it
@@ -443,6 +454,7 @@ impl PlayRecord {
             rush_moves: Vec::new(),
             eyes_on_blitz: Vec::new(),
             manned: Vec::new(),
+            tracked: Vec::new(),
             weighed: Vec::new(),
             broke_down: Vec::new(),
             chased: Vec::new(),
@@ -498,6 +510,7 @@ impl PlayRecord {
             doubles: 0,
             chips: 0,
             excuse: super::standing::Excuse::None,
+            option: None,
         }
     }
 
@@ -1344,8 +1357,10 @@ pub enum Finish {
     #[default]
     SameDay,
     NextDay,
-    /// Both teams agreed to end it early.
+    /// Ended early, and the score stands.
     Called,
+    /// Stopped for good before it counted: a no contest.
+    NoContest,
 }
 
 /// The weather from one play of a game on, and the lightning delay before
@@ -1369,6 +1384,17 @@ pub struct SkyNote {
     /// and the clock.
     #[serde(default)]
     pub called: Option<(u8, f32)>,
+    /// It never went on and counts for nobody.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub void: bool,
+    /// How wet the field still is once the rain has stopped
+    /// (`Conditions::soaked`), at this play; it dries from here.
+    #[serde(default, skip_serializing_if = "dry")]
+    pub soaked: f32,
+}
+
+fn dry(x: &f32) -> bool {
+    *x == 0.0
 }
 
 impl SkyNote {
@@ -1380,6 +1406,7 @@ impl SkyNote {
             wind_along: self.wind_along as f64,
             rain: self.rain,
             snow: self.snow,
+            soaked: self.soaked as f64,
             ..c
         }
     }
@@ -1413,10 +1440,12 @@ impl GameStats {
         self.skies.iter().map(|x| x.hold as u32).sum()
     }
 
-    /// Whether a lightning delay ended the game, or its rest was played the
-    /// next day.
+    /// Whether a lightning delay ended the game, for its score or for
+    /// nobody's, or its rest was played the next day.
     pub fn finish(&self) -> Finish {
-        if self.skies.iter().any(|x| x.called.is_some()) {
+        if self.skies.iter().any(|x| x.void) {
+            Finish::NoContest
+        } else if self.skies.iter().any(|x| x.called.is_some()) {
             Finish::Called
         } else if self.skies.iter().any(|x| x.next_day) {
             Finish::NextDay

@@ -771,6 +771,7 @@ function fcPortalMoves(f) {
     b.push(`<p class="sub">${fcDot("good")}He told you yes on ${esc(f.committed)}. He signs tonight.</p>`);
   } else if (f.shopping) {
     b.push(`<button class="st-btn small primary" data-fc="pcall" data-id="${f.id}" ${f.called_today ? 'disabled title="You called him today"' : 'title="You or his position coach on the phone: what you sell him, and a promise if you make one"'}>${f.called_today ? "Called today" : "Call him"}</button>`);
+    if (f.force) b.push(`<button class="st-btn small primary" data-fc="pforce" data-id="${f.id}" title="He would say yes today. Take him, even past a full roster.">Force Sign</button>`);
     if (f.offered) b.push(`<button class="st-btn small glass" data-fc="ppull" data-id="${f.id}">Pull the offer</button>`);
   }
   let pay = "";
@@ -1429,6 +1430,7 @@ document.addEventListener(
         case "duty": await fcDo("college_duty", { duty: d.duty, owner: d.owner }); break;
         case "fill": await fcDo("college_fill", { on: d.on === "1" }); break;
         case "poffer": await fcDo("portal_offer", fcPortalMoney(id)); break;
+        case "pforce": await fcDo("portal_force", { id }); break;
         case "ppull": await fcDo("portal_pull", { id }); break;
         case "pcall":
           try {

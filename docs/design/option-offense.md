@@ -1,6 +1,6 @@
 # The option offense: Army, Navy and Air Force run it
 
-Design done 2026-12-24 (thread "Make service academies run the option"; final college list piece 25). Cain agreed to the design and to both questions the same day ("agree on all"). Every size below is proposed, not confirmed. Built: the plays (OP1) and the coaches, the recruiting and the older saves (OP2). Not built: the screens (OP3).
+Design done 2026-12-24 (thread "Make service academies run the option"; final college list piece 25). Cain agreed to the design and to both questions the same day ("agree on all"). Every size below is proposed, not confirmed. Built: the plays (OP1) and the coaches, the recruiting and the older saves (OP2). OP3, the screens, on 2026-12-25: every step is built.
 
 ## 1. Why they don't run it today
 
@@ -237,6 +237,30 @@ An older save (a world from before this build, seed 827) loads, and at the next 
 - The opponent page and your staff's week, when an option team is next.
 - The needs map on your roster boards (`world/needs.rs`, `SPOTS`). It draws one back, a slot receiver and a tight end whatever you run. An option team needs its fullback, two slotbacks and two split ends there.
 - Already in place from OP2: the identity page and the install meeting offer the option at a college and a high school, the depth chart counts three starting backs, and a staff's gun and Wing-T shares are on its coach (`option_staff::mix`).
+
+### OP3 built (2026-12-25)
+
+Built overnight under Cain's proxy; every pick and size below is proposed, not confirmed.
+
+**Your order (`game/option.rs`, `Order`, `orders`; `OffCall::order`).** On an option you can leave the read to him or order the ball: give, keep or pitch on the triple option, give or keep on the midline and the zone read, keep or pitch on the speed option.
+- On an order he reads nobody. The ball goes where you said, whatever the defense does. The order has no bonus and no penalty of its own: it pays when you know what the defense will do, and costs you the read when you don't.
+- An ordered pitch goes as soon as the pitch man is 2.5 yards outside him (`PITCH_WIDE`). An ordered keep turns up where he would have read the pitch. On an ordered pitch he works down the line at 0.6 of his top speed (`option::string_out`, `STRING`) and the back leads him (`pitch_lead`), so the back who starts beside him in the gun gets outside: 298 of 298 ordered speed options are pitched, at 6.9 yards a play, against 6.0 for the read.
+- Without an order nothing changes. AI staffs never order, so every other game plays the same.
+- You order it on a live call (buttons beside the call, and a menu on the full sheet), on a call sheet line in the game plan, and on a training plan's sheet. A line you order is yours. A check at the line to another play leaves the order behind.
+- The flexbone is on the live and the call sheet menus below the NFL. A play a group has nobody for is refused: the triple option needs a pitch man, the rocket toss a slotback (`calling::run_fits`).
+
+**The read (`OptionRead`, kept on the play).** Who he read, what that man took, what the quarterback did, and whether it was the right answer to that man alone. On an order it says what the read would have been. A man a block took out of the play is nobody to read. It is only a record: no game changes.
+- The play log and the game page say it in words. The film room's 2D view rings the man he read, says it under the play, marks the moment on the scrubber and has an "Option read" cut-up (right, wrong, nobody to read, ordered).
+
+**An option team next (`afm-game/src/lane_gameday/option_week.rs`).** The Report tab of game day and the week's page of the game plan open with your staff's note: the three parts of the option, who of your starters has each, and how each is expected to hold it. The chance he leaves his part is the engine's own (`option::loses_job`) on your staff's reads of his Discipline and Play Recognition: 13% or more a worry with the reason, 7% or less steady.
+- A college opponent shows it when his staff runs the option. Any opponent shows it when its film does: 6 option snaps or more, and 8% of its snaps.
+- The scouting report on such a team opens with its option: how often, which plays, where the ball goes and for how many yards, and how often its quarterback reads it right, as well as your staff tags it.
+
+**Identity and install.** The option was on both already below the NFL (OP2). The identity page's personnel row now has the flexbone when the option is in or asked for; the wish goes with the option.
+
+**Left as it is.** A speed option nobody ordered is almost never pitched (4 of 296 on the test team): he runs down the line faster than the back beside him can get outside, and the tight end blocks the end he should read. Fixing the read changes every team that calls it, so it is its own lane.
+
+**Found on the way.** The flexbone was missing from every list that reads a formation from words, so its snaps were lost from your self-scout and your tells, and your week had no answer to it. One list now (`playbook::LOOK_GROUPS`), and a fifth answer by personnel group when an option team is next (`calling::ANSWERS`).
 
 ## 5. Not part of this
 

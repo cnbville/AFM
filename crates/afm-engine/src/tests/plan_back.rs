@@ -44,6 +44,7 @@ fn qb_power() -> Play {
         set: Set::Doubles,
         play: SheetKind::Run(RunConcept::QbPower),
         hash: 0,
+        order: None,
     })
 }
 

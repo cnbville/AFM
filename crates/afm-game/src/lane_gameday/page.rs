@@ -266,6 +266,7 @@ fn play_line(r: &PlayRecord, names: &Names, sides: &[String; 2], wp: f64, swing:
         "call": r.call,
         "defense": r.defense_call,
         "why": r.call_why,
+        "read": read_words(r, names),
         "yours": r.yours,
         "staff_call": r.staff_call,
         "off_sheet": r.off_sheet,
@@ -283,6 +284,12 @@ fn play_line(r: &PlayRecord, names: &Names, sides: &[String; 2], wp: f64, swing:
         "who": who(r, names),
         "look": look(r),
     })
+}
+
+/// The option as the quarterback read it, in words (option offense lane
+/// OP3); nothing on any other play.
+pub fn read_words(r: &PlayRecord, names: &Names) -> Option<String> {
+    r.option.as_ref().map(|o| o.words(|id| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone())))
 }
 
 /// Everyone a play names, for its links: (id, name).
@@ -304,6 +311,7 @@ pub(crate) fn who(r: &PlayRecord, names: &Names) -> Vec<(u32, String)> {
     .collect();
     ids.extend(r.tacklers.iter().chain(&r.sackers).copied());
     ids.extend(r.injuries.iter().map(|i| i.id));
+    ids.extend(r.option.iter().flat_map(|o| o.reads()).map(|m| m.id));
     let mut out: Vec<(u32, String)> = Vec::new();
     for id in ids {
         if !out.iter().any(|x| x.0 == id)

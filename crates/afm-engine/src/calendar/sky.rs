@@ -12,7 +12,8 @@
 //! 30-minute clock; all three start the 30 minutes again with every new
 //! strike. A college or high school game that can't finish the same night is
 //! finished the next day, unless both teams agree to end it (NCAA 3-3-3,
-//! NFHS 3-1-4). The NFL waits and finishes the same night.
+//! NFHS 3-1-4), or it can't be: a visitor from another league who flies home,
+//! a bowl. The NFL and the playoffs wait and finish the same night.
 //!
 //! Proposed, not confirmed: every size below.
 
@@ -29,6 +30,9 @@ pub enum Resume {
     /// Too late to go on: the next day, or not at all when both teams agree
     /// that the game is decided.
     Tomorrow,
+    /// Too late, and nobody can come back: the score stands from halftime
+    /// on, and before it the game is a no contest.
+    Never,
 }
 
 /// The weather from one point of a game on.
@@ -65,7 +69,7 @@ impl Sky {
 
     /// Whether a hold runs too late to finish the same night.
     pub fn suspended(&self) -> bool {
-        self.turns.iter().flatten().any(|t| t.resume == Resume::Tomorrow)
+        self.turns.iter().flatten().any(|t| t.resume != Resume::Tonight)
     }
 
     fn push(&mut self, t: Turn) {
@@ -87,6 +91,9 @@ pub struct Slot<'a> {
     pub town: Option<&'a str>,
     pub date: Date,
     pub hour: f64,
+    /// What happens to a game that would run past its level's curfew:
+    /// `Tonight` when it plays on whatever the hour.
+    pub if_late: Resume,
 }
 
 /// How long a spell of rain lasts on average, in hours: a warm day's
@@ -220,7 +227,8 @@ pub fn game_sky(slot: &Slot, wx: &Weather, along: f64) -> Sky {
         back.at = at(start);
         back.hold = hold.round() as u16;
         // What is left has to fit before the night is over.
-        if slot.hour + start + lost + (hours - start) > curfew(slot.level) {
+        let late = slot.hour + start + lost + (hours - start) > curfew(slot.level);
+        if late && slot.if_late != Resume::Tonight {
             let d = slot.date.add(1);
             let noon = match slot.town {
                 Some(town) => weather_in(slot.seed, slot.state, slot.code, town, d, 12),
@@ -234,7 +242,8 @@ pub fn game_sky(slot: &Slot, wx: &Weather, along: f64) -> Sky {
                 rain: noon.rain,
                 snow: noon.snow,
                 hold: back.hold,
-                resume: Resume::Tomorrow,
+                // No game goes on under a hurricane or a blizzard either.
+                resume: if noon.severe.is_some() { Resume::Never } else { slot.if_late },
             });
             return sky;
         }
@@ -272,7 +281,8 @@ mod tests {
     /// One autumn Saturday or Friday in a football town.
     fn slot<'a>(key: u64, level: Level, code: &'a str, town: Option<&'a str>, date: Date, hour: f64) -> Slot<'a> {
         let state = crate::world::geo::state_index(code).unwrap();
-        Slot { seed: 7, key, level, state, code, town, date, hour }
+        let if_late = if level == Level::NFL { Resume::Tonight } else { Resume::Tomorrow };
+        Slot { seed: 7, key, level, state, code, town, date, hour, if_late }
     }
 
     fn drawn(s: &Slot) -> (Weather, Sky) {

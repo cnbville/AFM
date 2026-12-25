@@ -37,6 +37,7 @@ const H7_TERMS = [
   ["Stunt", ["stunt", "stunts", "twist", "twists"], "Two linemen trade gaps after the snap to confuse the blockers."],
   ["RPO", ["rpo", "rpos", "run-pass option"], "Run-pass option: the quarterback reads one defender after the snap and hands off or throws."],
   ["Play-action", ["play-action", "play action"], "A fake handoff before the throw, to pull linebackers and safeties up."],
+  ["Triple option", ["triple option", "flexbone", "midline"], "The quarterback reads two men left unblocked: he gives it to the fullback or keeps it by the first, then keeps it or pitches it by the second. The flexbone is its set: a fullback, two slotbacks and two receivers."],
   ["Read option", ["read option", "zone read"], "The quarterback reads an unblocked end: hand off if he stays wide, keep it if he crashes."],
   ["Shotgun", ["shotgun"], "The quarterback lines up about five yards behind the center and takes a long snap."],
   ["Pistol", ["pistol"], "A short shotgun, about four yards back, with the running back behind the quarterback."],

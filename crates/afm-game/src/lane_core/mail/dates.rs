@@ -515,6 +515,12 @@ pub(super) fn yes_reason(w: &World, id: u32, pi: usize, d: Date) -> Option<(Stri
     })
 }
 
+/// Whether offering him again today would cost your word on dates: his
+/// place went with one not long ago.
+pub(super) fn too_soon(w: &World, id: u32) -> bool {
+    yours::again(w, id).is_some()
+}
+
 /// The line on the days that ran when he chose another school: the one its
 /// staff gave him, and yours.
 pub(super) fn lost_line(w: &World, id: u32, to: usize, pi: usize, d: Date) -> Option<String> {

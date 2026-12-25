@@ -70,6 +70,22 @@ pub struct Snap {
     /// surprise onside kick waits for (update 2, G18).
     #[serde(default)]
     pub ret_look: bool,
+    /// An option as it was read (option offense lane OP3); None on other
+    /// snaps and on film kept before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<OptionCut>,
+}
+
+/// An option as the film shows it.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct OptionCut {
+    pub play: crate::game::playbook::RunConcept,
+    /// Where the ball went.
+    pub went: crate::game::option::Order,
+    /// Whether the quarterback read it right (None: nobody to read, or he
+    /// was ordered).
+    #[serde(default)]
+    pub right: Option<bool>,
 }
 
 /// A throw as the film shows it, in small numbers.
@@ -211,6 +227,7 @@ impl Tape {
                 null: r.nullified || r.kind == PlayType::NoPlay,
                 throw: Throw::of(r),
                 ret_look: r.look,
+                option: r.option.as_ref().map(|o| OptionCut { play: o.play, went: o.went, right: o.right() }),
             });
             if kind == 1 && !r.nullified {
                 for blocker in r.blockers() {
@@ -246,9 +263,9 @@ impl Tape {
 
 /// A look's index (`Formation::look`) from its film name ("11 gun trips").
 pub fn look_index(look: &str) -> Option<usize> {
-    use crate::game::playbook::{SET_COUNT, Set};
+    use crate::game::playbook::{LOOK_GROUPS, SET_COUNT, Set};
     let w: Vec<&str> = look.split_whitespace().collect();
-    let pers = ["11", "12", "21", "10", "22", "13"].iter().position(|&p| Some(&p) == w.first())?;
+    let pers = LOOK_GROUPS.iter().position(|p| Some(&p.name()) == w.first())?;
     let (back, rest) = match w.get(1).copied()? {
         "under" => (0, 3),
         "gun" => (1, 2),

@@ -6,9 +6,11 @@
 
 use std::path::PathBuf;
 
+use afm_engine::calendar::text::date_words;
 use afm_engine::calendar::{Date, Weekday};
 use afm_engine::world::deadlines::{Ends, State, yours};
 use afm_engine::world::front_office::college as fc;
+use afm_engine::world::front_office::signing_day::{Kind, Loss};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -265,6 +267,37 @@ fn a_day_that_passes_takes_the_offer_and_the_letter_says_why() {
     // Offered again so soon, the game says what it costs before you do it.
     let no = g.call("recruit_offer", &json!({ "id": id })).unwrap_err();
     assert!(no.contains("date"), "{no}");
+}
+
+/// A man whose offer ran out with your date picks another school: you still
+/// hear of it, and the letter says it was the date, not a race you lost.
+#[test]
+fn a_man_your_date_let_go_picks_another_school_and_the_letter_says_so() {
+    let (mut w, ids) = desk();
+    let by = w.today.add(3);
+    let id = who(&mut w, &ids, by, |g| g == yours::Guess::LetsItGo);
+    yours::set(&mut w, id, by, yours::Ask::Place).unwrap();
+    while w.today <= by {
+        w.advance_day();
+        crate::lane_core::mail::after_days(&mut w);
+    }
+    assert!(!holds(&w, id), "the offer went with the day");
+    let i = w.person_at(id).unwrap();
+    let to = w.people[i].cal.offers[0];
+    // He gives his word there tonight, and your desk keeps why it wasn't you
+    // (`signing_day::chose`).
+    let d = w.today;
+    let why = format!("Your offer had run out on {} without his word: he wanted more time.", date_words(by));
+    w.front_office.college.sign_days.losses.push(Loss { id, date: d, to, kind: Kind::Dated, why, open: None });
+    w.people[i].cal.commit = Some((to, d, false));
+    w.kept = Default::default();
+    w.advance_day();
+    crate::lane_core::mail::after_days(&mut w);
+    let mails = &w.career.as_ref().unwrap().desk.mails;
+    let m = mails.iter().find(|m| m.subject.contains(" picks ") && m.ids.contains(&id)).expect("the letter");
+    assert!(m.body[0].ends_with("Our offer to him had run out."), "{:?}", m.body);
+    assert!(m.body.iter().any(|b| b.contains("your dates can be waited out")), "{:?}", m.body);
+    assert!(m.why.len() == 1 && m.why[0].contains(" without his word: "), "{:?}", m.why);
 }
 
 #[test]

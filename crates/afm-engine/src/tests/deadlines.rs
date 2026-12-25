@@ -3,6 +3,7 @@
 
 use crate::calendar::Date;
 use crate::calendar::anchors::{early_signing, signing_day};
+use crate::calendar::text::date_words;
 use crate::world::background::Decider;
 use crate::world::data::Division;
 use crate::world::deadlines::{self, Deadline, Ends, Extra, State, staffs, yours};
@@ -235,18 +236,33 @@ fn raced(
     first: bool,
     ok: impl Fn(&deadlines::Weighed) -> bool,
 ) -> (usize, usize, Deadline) {
+    raced_beside(w, mine, first, &[], ok)
+}
+
+/// [`raced`] with the offers of these schools too, none of them the one
+/// with the date.
+fn raced_beside(
+    w: &mut World,
+    mine: usize,
+    first: bool,
+    beside: &[usize],
+    ok: impl Fn(&deadlines::Weighed) -> bool,
+) -> (usize, usize, Deadline) {
     let v = schools(w, mine);
     let by = w.today.add(8);
     for (n, i) in open(w).into_iter().enumerate() {
         let (a, b) = (v[n % 20], v[n % 20 + 1]);
         let p = &mut w.people[i];
-        p.cal.offers = vec![a, b];
+        p.cal.offers = [&[a, b], beside].concat();
         p.cal.early_offers.clear();
         p.cal.commit_timing = Some(CommitTiming::Late);
-        // He has seen both: he waits for nothing but his own mind.
-        p.cal.visits = vec![(a, w.today, Visit::Official), (b, w.today, Visit::Official)];
+        // He has seen them all: he waits for nothing but his own mind.
+        p.cal.visits = p.cal.offers.iter().map(|&j| (j, w.today, Visit::Official)).collect();
         let race = desk::race_at(w, i);
         let on = race[usize::from(!first)].0;
+        if beside.contains(&on) {
+            continue;
+        }
         let x = date(w, i, on, by, Ends::Place);
         if deadlines::weigh(w, i, &x).is_some_and(|r| ok(&r)) {
             return (i, on, x);
@@ -531,6 +547,42 @@ fn your_date_passes_and_the_offer_goes_without_a_broken_word() {
     w.people[i].cal.commit = None;
     desk::offer(&mut w, id).unwrap();
     assert!(w.deadlines.name(x.coach).1 > 0.0);
+}
+
+/// Why a recruit chose another school names the day that decided it: yours
+/// when your offer had run out with it, theirs when it hurried him.
+#[test]
+fn the_reason_you_lost_him_names_the_date() {
+    use crate::world::front_office::signing_day::{self as sd, Kind};
+    let (mut w, mine) = seat();
+    let i = offered(&mut w, 1)[0];
+    let id = w.people[i].player.id;
+    settled_elsewhere(&mut w, mine, i);
+    let by = w.today.add(8);
+    yours::set(&mut w, id, by, yours::Ask::Place).unwrap();
+    evenings(&mut w, by);
+    w.people[i].cal.commit = None;
+    let (to, _) = rivals(&w, mine);
+    let d = w.today;
+    rec::commit_now(&mut w, i, to, d, false);
+    let l = sd::loss_to(&w, id, to).expect("you were after him");
+    assert_eq!(l.kind, Kind::Dated, "{}", l.why);
+    let told = w.deadlines.told(id, by).expect("why he let it pass");
+    assert!(l.why.contains(told) && l.why.contains(&date_words(by)), "{}", l.why);
+    // An offer of yours since then is one he turned down.
+    let next = rivals(&w, mine).1;
+    desk::offer(&mut w, id).unwrap();
+    rec::commit_now(&mut w, i, next, d, false);
+    assert_ne!(sd::loss_to(&w, id, next).unwrap().kind, Kind::Dated);
+
+    // Another school's day made him choose before he was ready.
+    let (mut w, mine) = seat();
+    let (_, j, x) = raced_beside(&mut w, mine, true, &[mine], |r| r.yes() && r.lead < 0.6 * r.bar);
+    w.deadlines.put(x);
+    evenings(&mut w, x.by);
+    let l = sd::loss_to(&w, x.id, j).expect("he held your offer");
+    assert_eq!(l.kind, Kind::Race);
+    assert!(l.why.ends_with(&format!("Its date of {} hurried his choice.", date_words(x.by))), "{}", l.why);
 }
 
 #[test]

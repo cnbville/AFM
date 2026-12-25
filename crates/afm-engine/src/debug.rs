@@ -328,6 +328,34 @@ pub fn portal_race_with(
     rec::portal_race_with(w, i, swap)
 }
 
+/// A man in the portal as everyone and as each staff that watched him has
+/// him, beside what he is.
+pub struct PortalMan {
+    /// His place in `World::people`.
+    pub person: usize,
+    /// His season as everyone reads it, how far off that may be, and what he
+    /// is on the same scale (his rating, moved by how a season at his level
+    /// reads against one).
+    pub play: f64,
+    pub off: f64,
+    pub truth: f64,
+    /// Each staff that watched him: the program, its grade, how far off that
+    /// may be, and its looks.
+    pub reads: Vec<(usize, f64, f64, u8)>,
+}
+
+/// The men in the portal today and what each program's staff makes of them
+/// (`recruiting::portal_files`).
+pub fn portal_men(w: &World) -> Vec<PortalMan> {
+    rec::portal_files::men(w)
+}
+
+/// Each program's list for the portal's tape today: the men worth one, and
+/// those nobody there has watched.
+pub fn portal_lists(w: &World) -> Vec<(usize, usize)> {
+    rec::portal_files::lists(w)
+}
+
 /// A transfer's own weights on the six reasons (close to home, playing
 /// time, money, development, winning and the name, academics).
 pub fn transfer_weights(w: &World, i: usize) -> [f64; 6] {
@@ -1200,12 +1228,18 @@ pub fn lower_years(w: &mut World, years: u32) {
     }
 }
 
-/// One AI trade window opened today, as deadline week's or a Tuesday's in
-/// the season (`trade_check`; trial tooling only).
-pub fn trade_window(w: &mut crate::world::World, deadline: bool) {
+/// One AI trade window opened today, as deadline week's, a Tuesday's in the
+/// season or one of the offseason's, cutdown week's depth trades with it in
+/// its week (`trade_check`; trial tooling only).
+pub fn trade_window(w: &mut crate::world::World, kind: &str) {
     use crate::world::pro::trades::{self, Window};
     let d = w.today;
-    trades::trade_window(w, d, if deadline { Window::Deadline } else { Window::Season });
+    let window = match kind {
+        "offseason" => Window::Offseason,
+        "season" => Window::Season,
+        _ => Window::Deadline,
+    };
+    trades::trade_window(w, d, window);
 }
 
 /// A free agent as the market sees him, for the free agency check

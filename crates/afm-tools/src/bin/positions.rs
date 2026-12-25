@@ -6,7 +6,7 @@
 //! Usage: `positions [size] [seed]`.
 
 use afm_engine::attributes::Attr;
-use afm_engine::attributes::AttributeGroup;
+use afm_engine::attributes::{AttributeGroup, Attributes};
 use afm_engine::body::{Drills, body_now, combine, combine_size};
 use afm_engine::career::CollegeLevel;
 use afm_engine::career::{CohortOptions, simulate_cohort};
@@ -15,6 +15,17 @@ use afm_engine::player::Player;
 use afm_engine::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use afm_engine::positions::{POSITION_COUNT, Position, weight};
 use afm_tools::stats::real_draft_shares;
+
+/// Skills most spots don't use (`skills his spot doesn't use`).
+const OTHER: [Attr; 7] = [
+    Attr::Catching,
+    Attr::Composure,
+    Attr::Press,
+    Attr::BallCarrierVision,
+    Attr::BallSecurity,
+    Attr::Communication,
+    Attr::ZoneCoverage,
+];
 
 const COMBINE_CSV: &str = include_str!("../../../../data/real-world/combine_by_position.csv");
 
@@ -195,6 +206,10 @@ fn main() {
     // A18: grown heights of FBS players by position.
     let mut fbs_h = [(0.0f64, 0.0f64); POSITION_COUNT];
     let (mut moved, mut drafted_n, mut drafted_moved) = (0usize, 0usize, 0usize);
+    // Skills his spot doesn't use, FBS players: (rating, ceiling), and how
+    // much of its ceiling each has reached against the skills he uses.
+    let mut other: Vec<[Vec<(f64, f64)>; OTHER.len()]> = vec![Default::default(); POSITION_COUNT];
+    let mut reached: Vec<Vec<f64>> = vec![Vec::new(); POSITION_COUNT];
     for r in recs {
         let first = r.player.position_history[0].1;
         hs[first.index()] += 1;
@@ -204,6 +219,19 @@ fn main() {
             let e = &mut fbs_h[p.position.index()];
             e.0 += p.body.height;
             e.1 += 1.0;
+            let (now, top) = (p.attributes, afm_engine::debug::ceilings(p));
+            let used: Vec<Attr> = Attr::ALL
+                .into_iter()
+                .filter(|&a| weight(p.position, a) > 0.0 && a.profile().group != AttributeGroup::Physical)
+                .collect();
+            let sum = |v: &Attributes, l: &[Attr]| l.iter().map(|&a| v.get(a)).sum::<f64>();
+            let mine = sum(&now, &used) / sum(top, &used).max(1.0);
+            for (i, &a) in OTHER.iter().enumerate().filter(|&(_, &a)| weight(p.position, a) == 0.0) {
+                other[p.position.index()][i].push((now.get(a), top.get(a)));
+                if top.get(a) > 20.0 {
+                    reached[p.position.index()].push(now.get(a) / top.get(a) / mine);
+                }
+            }
         }
         if r.college.is_some() && r.player.position.is_specialist() {
             let b = body_now(&r.player);
@@ -456,6 +484,21 @@ fn main() {
             h / n.max(1.0),
             fbs_real(pos)
         );
+    }
+    // Skills only other spots use (`athlete::best_spot`): nobody's hands or
+    // poise go because another spot would have him.
+    println!("skills his spot doesn't use, FBS: rating mean/sd, ceiling mean, share under 15");
+    for pos in Position::ALL.into_iter().filter(|&p| !p.is_specialist()) {
+        let k = pos.index();
+        print!("{:<4}", pos.name());
+        for (i, a) in OTHER.iter().enumerate().filter(|&(i, _)| !other[k][i].is_empty()) {
+            let v = &other[k][i];
+            let (now, top): (Vec<f64>, Vec<f64>) = v.iter().copied().unzip();
+            let ((m, sd), (t, _)) = (mean_sd(&now), mean_sd(&top));
+            let low = 100.0 * now.iter().filter(|&&x| x < 15.0).count() as f64 / now.len() as f64;
+            print!("  {} {m:.0}/{sd:.0} {t:.0} {low:.0}%", a.label());
+        }
+        println!("  | reached against the skills he uses {:.2}", mean_sd(&reached[k]).0);
     }
     // S14: the 3-cone and shuttle against the real combine (the spread
     // before the day's noise in brackets).

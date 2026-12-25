@@ -6,6 +6,7 @@ use crate::calendar::Date;
 use crate::game::designer::{Design, save};
 use crate::game::flow::quick_game;
 use crate::game::playbook::*;
+use crate::game::roster::SheetCall;
 use crate::game::rules::{FirstDownStop, Overtime};
 use crate::game::sim::{Cause, Injury, InjuryKind};
 use crate::game::synthetic::synthetic_team;
@@ -80,7 +81,8 @@ fn designed_plays_go_on_film_and_into_the_calls() {
     let b = synthetic_team("B", Level::NFL, 0.0, OffScheme::WestCoast, 22);
     // On the sheet in a box no snap reaches, so only the caller's own
     // calls can use it.
-    a.prep.sheet = vec![(250, vec![(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(k))])];
+    a.prep.sheet =
+        vec![(250, vec![SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(k), None)])];
     let mut called = 0;
     for seed in 0..6 {
         let g = quick_game(&a, &b, Level::NFL, seed);
