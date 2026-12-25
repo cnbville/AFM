@@ -704,6 +704,7 @@ Game day topics 5, 8 and 9 (`game/pull.rs`; the game's side in `game/flow.rs`, "
 - **The next game**: the staff that pulled its quarterback decides who has the job: see "Who starts the week after a benching" below.
 - Every draw is keyed to the game and the man, so a game nobody is pulled in plays exactly as before.
 - A hurt punt returner no longer keeps returning punts: the next return man, receiver or corner who can go does (`Side::punt_man`).
+- A quarterback sat for the game doesn't come back to hold for a kick when the punter is hurt: the change left him second on the chart, where the backup stands, so the pick reads who was sat and takes the next quarterback, then the one who is playing, and him only when no other can (`Side::holder`, 2026-12-25).
 
 ### Who starts the week after a benching
 
