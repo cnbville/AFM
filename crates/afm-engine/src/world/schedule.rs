@@ -484,6 +484,43 @@ impl Builder<'_> {
         }
         None
     }
+    /// An FCS visitor for an FBS school that has none under contract: the
+    /// nearest with a date, one trip to the FBS each and seldom a second.
+    fn buy_fcs(&mut self, i: usize, fcs: &[usize], last: usize) -> bool {
+        let w = self.w;
+        let trips = |j: usize| self.opp[j].iter().filter(|&&q| w.programs[q].division == Division::FBS).count();
+        let mut cands: Vec<(f64, usize)> = fcs
+            .iter()
+            .copied()
+            .filter(|&j| trips(j) < 2 && self.count[j] < MOST_GAMES && !self.opp[i].contains(&j))
+            .map(|j| {
+                let miles = geo::miles(w.programs[i].state, w.programs[j].state);
+                let noise = self.key(i as u64 * 31 + j as u64, self.season as u64);
+                (miles + 900.0 * noise + 2000.0 * trips(j) as f64, j)
+            })
+            .collect();
+        cands.sort_by(|x, y| x.0.total_cmp(&y.0));
+        for (_, j) in cands.into_iter().take(12) {
+            let order = self.week_order(i, j, false, last);
+            if let Some(wk) = order.into_iter().find(|&wk| self.free(i, wk) && self.free(j, wk)) {
+                self.add(i, j, Some(wk), self.y.cfb_weeks[wk], true, false, None);
+                return true;
+            }
+        }
+        false
+    }
+    /// Whether a Power 4 school is short of the playoff's qualifying standard
+    /// so far (`rules::QUALIFYING_GAMES`: league games, Power 4 schools and
+    /// Notre Dame).
+    fn qualifying_short(&self, p: usize) -> bool {
+        let counts = |q: &&usize| super::finance::college::tier(self.w, **q, self.season) == 0;
+        super::deals::qualifying_need(self.w, p, self.season) > 0
+            && (self.opp[p].iter().filter(counts).count() as u32) < crate::calendar::rules::QUALIFYING_GAMES
+    }
+    /// Whether a program has a full season of home games (`deals::home_most`).
+    fn home_full(&self, p: usize) -> bool {
+        self.w.programs[p].division == Division::FBS && self.home[p] >= super::deals::home_most(self.w, p, self.season)
+    }
     /// Who hosts a non-conference game: the bigger program, which buys the
     /// game (realism audit item 19: a Power 4 school doesn't go to a Group
     /// of 5 school's stadium without a return game, and the late fill has
@@ -495,9 +532,12 @@ impl Builder<'_> {
         let (ta, tb) = (tier(self.w, a, self.season), tier(self.w, b, self.season));
         if ta != tb {
             let (big, small) = if ta < tb { (a, b) } else { (b, a) };
-            let full = self.home[big] >= super::deals::home_most(self.w, big, self.season)
-                && self.home[small] < self.home[big];
+            let full = self.home_full(big) && self.home[small] < self.home[big];
             return (big == a) != full;
+        }
+        let full = |p: usize| self.home_full(p);
+        if full(a) != full(b) {
+            return full(b);
         }
         let ahead = |p: usize| 2 * self.home[p] as i32 - self.count[p] as i32;
         if ahead(a) != ahead(b) {
@@ -948,16 +988,11 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         let members: Vec<usize> =
             w.programs.iter().filter(|p| p.division == division && p.fields_games(season)).map(|p| p.id).collect();
         // --- FBS buy games: most FBS teams host one FCS opponent ------------------------
+        let visits = |p: &&super::program::Program| p.division == Division::FCS && p.fields_games(season);
+        let fcs: Vec<usize> = w.programs.iter().filter(visits).map(|p| p.id).collect();
         if division == Division::FBS {
-            let fcs: Vec<usize> = w
-                .programs
-                .iter()
-                .filter(|p| p.division == Division::FCS && p.fields_games(season))
-                .map(|p| p.id)
-                .collect();
             // The FCS schools' league games are already in, so a buy game
             // never pushes one past 12 games (one FBS opponent each, rarely two).
-            let mut bought = vec![0u32; np];
             for &i in &members {
                 let wants = super::deals::hosts_fcs(w, i, season);
                 if b.count[i] >= target || !wants || b.home[i] >= super::deals::home_most(w, i, season) {
@@ -967,36 +1002,21 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                 if b.opp[i].iter().any(|&j| w.programs[j].division == Division::FCS) {
                     continue;
                 }
-                let mut cands: Vec<(f64, usize)> = fcs
-                    .iter()
-                    .copied()
-                    .filter(|&j| bought[j] == 0 && b.count[j] < MOST_GAMES)
-                    .map(|j| {
-                        let miles = geo::miles(w.programs[i].state, w.programs[j].state);
-                        (miles + 900.0 * b.key(i as u64 * 31 + j as u64, season as u64), j)
-                    })
-                    .collect();
-                cands.sort_by(|x, y| x.0.total_cmp(&y.0));
-                for (_, j) in cands.into_iter().take(12) {
-                    let order = b.week_order(i, j, false, last);
-                    if let Some(wk) = order.into_iter().find(|&wk| b.free(i, wk) && b.free(j, wk)) {
-                        let date = y.cfb_weeks[wk];
-                        b.add(i, j, Some(wk), date, true, false, None);
-                        bought[j] += 1;
-                        break;
-                    }
-                }
+                b.buy_fcs(i, &fcs, last);
             }
         }
         // --- Non-conference games, then a last fill ---------------------------------------
         for pass in 0..2 {
             let mut order: Vec<usize> = members.iter().copied().filter(|&i| b.count[i] < target).collect();
             // An independent has the most dates to fill and picks first,
-            // while the others still have theirs.
+            // while the others still have theirs; then the Power 4 schools
+            // short of the qualifying standard, before a smaller school
+            // takes the date they need.
             let alone = |p: usize| !independent(&w.programs[p].conference);
             order.sort_by(|&x, &y| {
                 let key = |p: usize| b.key(p as u64 ^ pass, 11);
-                alone(x).cmp(&alone(y)).then(key(x).total_cmp(&key(y)))
+                let met = |p: usize| !b.qualifying_short(p);
+                alone(x).cmp(&alone(y)).then(met(x).cmp(&met(y))).then(key(x).total_cmp(&key(y)))
             });
             for i in order {
                 while b.count[i] < target {
@@ -1020,16 +1040,16 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                             // qualifying standard looks for Power 4 schools
                             // and Notre Dame first.
                             let power = tier(w, i, season) == 0 && tier(w, j, season) == 0;
-                            let short = super::deals::qualifying_need(w, i, season) > 0
-                                && (b.opp[i].iter().filter(|&&q| tier(w, q, season) == 0).count() as u32)
-                                    < crate::calendar::rules::QUALIFYING_GAMES;
+                            let short = b.qualifying_short(i);
                             let far = match (short, tier(w, j, season) == 0) {
                                 (true, true) => -3000.0,
                                 (true, false) => 3000.0,
                                 _ if power && pass == 0 => 1500.0,
                                 _ => 0.0,
                             };
-                            (miles + far + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
+                            // One of the two has to host it.
+                            let full = if b.home_full(i) && b.home_full(j) { 4000.0 } else { 0.0 };
+                            (miles + far + full + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
                         })
                         .collect();
                     cands.sort_by(|x, y| x.0.total_cmp(&y.0));
@@ -1044,6 +1064,13 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                         break;
                     }
                 }
+            }
+        }
+        // An FBS school no other has a date for hosts an FCS school. With
+        // its home games full it plays one game short rather, never two.
+        if division == Division::FBS {
+            for &i in &members {
+                while b.count[i] + u32::from(b.home_full(i)) < target && b.buy_fcs(i, &fcs, last) {}
             }
         }
     }

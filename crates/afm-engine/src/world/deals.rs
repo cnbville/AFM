@@ -715,6 +715,18 @@ fn qualifying_short(w: &World, p: usize, y: i32) -> bool {
     have + open < need
 }
 
+/// Whether the dates a Power 4 school has left are all owed to the
+/// qualifying standard. It keeps them for that: with no Power 4 school to
+/// sign, the schedule builder finds one that is short too.
+fn owes(w: &World, p: usize, y: i32) -> bool {
+    let need = qualifying_need(w, p, y);
+    if need == 0 {
+        return false;
+    }
+    let owed = need as f64 - mix_count(w, p, y)[1];
+    owed > 0.0 && owed >= slots(w, p, y).saturating_sub(booked(w, p, y)) as f64
+}
+
 /// Buys a contract out: both legs of a home-and-home the world signed. Of
 /// a published series only this game goes, as real schools put one off.
 fn drop_deal(w: &mut World, k: usize) {
@@ -783,12 +795,7 @@ fn book_one(w: &mut World, p: usize, y: i32, h: i32, salt: u32) -> bool {
     if !open(w, p, y) {
         kinds.retain(|k| k.1 == 2);
     }
-    // The dates the qualifying standard still needs are kept for it: with no
-    // Power 4 school to sign, the schedule builder finds one that is short
-    // too.
-    let left = slots(w, p, y).saturating_sub(booked(w, p, y)) as f64;
-    let owed = qualifying_need(w, p, y) as f64 - mix_count(w, p, y)[1];
-    if me == 0 && owed > 0.0 && owed >= left {
+    if owes(w, p, y) {
         kinds.retain(|k| k.2 == 1);
     }
     // The kinds whose roll he made first, then any he is still short of,
@@ -993,6 +1000,9 @@ fn partner(w: &World, p: usize, y: i32, kind: DealKind, want: u8, seed: u64) -> 
         // for both, so a partner taken while short by any part of a game
         // overbooks the kind.
         let cat = mix_cat(them, mine, home);
+        if them == 0 && cat != 1 && (owes(w, q, y) || (kind == DealKind::HomeAndHome && owes(w, q, y + 1))) {
+            return false;
+        }
         let mut gap = mix_short(w, q, y, cat);
         if kind == DealKind::HomeAndHome {
             gap = gap.min(mix_short(w, q, y + 1, cat));
