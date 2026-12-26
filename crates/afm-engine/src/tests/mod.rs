@@ -211,6 +211,7 @@ mod mind;
 mod mind_donor;
 mod mind_player;
 mod mock_spots;
+mod moved;
 mod negotiation_college;
 mod negotiation_floor;
 mod negotiation_pro;

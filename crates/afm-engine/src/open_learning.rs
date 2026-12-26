@@ -99,7 +99,7 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0
 /// way too.
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
-        Level::HS => 0.795,
+        Level::HS => 0.835,
         Level::FBS => 1.12,
         Level::FCS => 1.07,
         Level::SmallCollege => 1.03,

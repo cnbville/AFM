@@ -2598,6 +2598,9 @@ fn stopped(w: &mut World, bill: &Bill, [h, a]: [usize; 2], g: &HsPlayed, day: Da
         w.live_stopped(Level::HighSchool, [h, a], on);
     }
     w.hs_season.as_mut().unwrap().states[s].halt(week, h, a, day, on);
+    if let Some(on) = on {
+        super::moved::stopped(w, Level::HighSchool, [h, a], day, on);
+    }
     if off {
         w.log.hs_no_contests += 1;
         let side = [h, a].iter().position(|&x| w.seat_school() == Some(x));

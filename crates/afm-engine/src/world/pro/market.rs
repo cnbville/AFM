@@ -528,9 +528,9 @@ pub(crate) fn decline(pos: Position, age: u32) -> f64 {
 }
 
 /// The age a position's prime ends at (the class model's decline).
-fn prime_end(pos: Position) -> u32 {
+pub(crate) fn prime_end(pos: Position) -> u32 {
     match pos {
-        Position::RB => 27,
+        Position::RB => 28,
         Position::QB | Position::K | Position::P | Position::LS => 33,
         Position::OT | Position::IOL => 30,
         _ => 29,

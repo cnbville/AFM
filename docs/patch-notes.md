@@ -8,6 +8,55 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1422 (26 Dec, shipped): your week's work follows a game that gets another day (PR #1688)
+**TLDR:** Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.
+- The call sheet, your approvals, your game rules and your film work follow the game to its new day. (PR #1688)
+- A game sent weeks away keeps your plan until it is your next game again, with the open parts drawn from the latest film. (PR #1688)
+- Recruits you invited to a moved home game come on the new day. (PR #1688)
+- Your own practice week moves its game day too. (PR #1688)
+- Careers with a moved game get back what was left behind when you load them. (PR #1688)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 9476aa1 [skip ci]
+- Look at: the week's plan the morning a storm moves your game. (PR #1688)
+
+## 0.2.1421 (26 Dec, shipped): running backs keep their legs as long as real ones do (PR #1679)
+**TLDR:** Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.
+- A back's speed, burst, agility and elusiveness hold until about 26, slip a little at 27 and fall clearly from 28. Losing 4 points by 26 is now rare. (PR #1679)
+- At every position, an old body loses about the same each year instead of falling off a cliff. (PR #1679)
+- The rare freak whose body lasts still has his legs at 30 and beyond, and keeps a bigger edge over the usual back than before. (PR #1679)
+- Clubs pay a back as a man in his prime for a year longer, and backs retire about a year later. (PR #1679)
+- The reason behind a rating now names the age it usually starts to fade at his position. (PR #1679)
+- Look at: the Attributes tab of your running backs between 25 and 29. (PR #1679)
+
+## 0.2.1420 (26 Dec, shipped): playstyle growth: the last runs with everything in (PR #1686), nightly walks of the staffs' open promises run on every core (PR #1687)
+**TLDR:** 2 changes ship together. Playstyle growth: the last runs with everything in Nightly walks of the staffs' open promises run on every core
+- Playstyle growth: the last runs with everything in (PR #1686): no summary in the PR
+- Nightly walks of the staffs' open promises run on every core (PR #1687): no summary in the PR
+
+## 0.2.1418 (26 Dec, shipped): the back goes to the linebacker on his side in man coverage (PR #1681)
+**TLDR:** In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more.
+- The Mike used to take the back on almost every man call. Now the two inside linebackers share him by the side he is on. (PR #1681)
+- When one linebacker blitzes, the other one picks up the back. (PR #1681)
+- When the back splits out wide, a linebacker walks out with him. (PR #1681)
+- Tight ends are covered on every man call, so they gain less against man coverage. (PR #1681)
+- In the shotgun your back lines up on either side of the quarterback, depending on the play. (PR #1681)
+- Look at: your two inside linebackers' coverage numbers after a few games. (PR #1681)
+
+## 0.2.1417 (26 Dec, shipped): staff proposals read the schedule and the man before they speak (PR #1683)
+**TLDR:** Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer.
+- Rest requests come only in a real game week with a good part of the season left, never in a bye week, the playoffs or the offseason (PR #1683)
+- Your trainer asks for men who start today and can play, and tells you why: a jump in workload, a part that is still healing, or the wear on an older starter (PR #1683)
+- Coaches push for a young starter only when there is a game ahead to start him in (PR #1683)
+- An idea you never answered comes off your list once its game is played (PR #1683)
+- Your yes or no stands beside the talk the whole time (PR #1683)
+- Look at: a staff proposal on your People list in a game week (PR #1683)
+
+## 0.2.1416 (26 Dec, shipped): high school head coach searches look each town up once (PR #1685)
+**TLDR:** The January day when high schools hire their new head coaches passes much faster.
+- Continue no longer hangs for many seconds around 20 January. (PR #1685)
+- Who gets hired where stays exactly the same. (PR #1685)
+- New ready-made worlds take a little less time to build. (PR #1685)
+- Look at: Continue through the third week of January. (PR #1685)
+
 ## 0.2.1415 (26 Dec, shipped): the first morning reads every man's playstyle beside the men at his spot (PR #1678), world builds: a season in half the time, same results (PR #1680)
 **TLDR:** 2 changes ship together. On your first morning in an Open development career, every player's playstyle is read against the men who play his position. Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.
 - The first morning reads every man's playstyle beside the men at his spot (PR #1678): On your first morning in an Open development career, every player's playstyle is read against the men who play his position.

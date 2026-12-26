@@ -809,6 +809,7 @@ fn stopped(w: &mut World, k: usize, date: Date, r: &crate::game::GameResult, mut
         Some((day, kickoff)) => {
             game.begun = Some((game.date, game.kickoff));
             (game.date, game.kickoff) = (day, kickoff);
+            super::moved::stopped(w, CalLevel::College, [h, a], date, day);
         }
         None => {
             (played.delay, played.finish, played.cancelled) = (r.stats.delay(), Finish::NoContest, true);

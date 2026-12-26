@@ -2301,6 +2301,9 @@ fn flex_window(w: &mut World, d: Date, y: &YearDates, window: Window) {
     s.slots[k][best].window = window;
     s.slots[k][night].at = best_at;
     s.slots[k][night].window = Window::Sunday;
+    super::moved::game(w, Level::Nfl, [h, a], best_at.date, Some(night_at.date));
+    super::moved::game(w, Level::Nfl, [oh, oa], night_at.date, Some(best_at.date));
+    let s = w.nfl_season.as_mut().unwrap();
     if early {
         s.early_flexes += 1;
     }
