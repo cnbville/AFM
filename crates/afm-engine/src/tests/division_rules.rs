@@ -224,7 +224,8 @@ fn staffs_work_at_a_juniors_grades_from_their_first_offer() {
         p.class_of = class + i32::from(k >= 40);
         p.cal.offers = Vec::new();
         p.cal.commit = None;
-        p.cal.early_offers = if k < 20 || k >= 40 { d1.iter().map(|&j| (j, w.today)).collect() } else { Vec::new() };
+        p.cal.early_offers =
+            if !(20..40).contains(&k) { d1.iter().map(|&j| (j, w.today)).collect() } else { Vec::new() };
     }
     recruiting::work_ahead(&mut w, class);
     let up = |men: &[usize]| men.iter().filter(|&&i| w.people[i].bg.gpa > 1.8).count();
