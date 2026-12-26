@@ -4850,13 +4850,14 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 .collect();
             // Who hears of the job and puts in for it: half from the schools
             // a drive away, half from the state (local high school hires).
-            let near = |w: &World, h: usize| moves::school_miles(w, s, h) <= moves::HOUSE_MOVES;
-            let split = |w: &World, list: Vec<(usize, usize)>| -> (Vec<usize>, Vec<usize>) {
+            let spots = w.school_spots();
+            let near = |h: usize| moves::miles(spots[s], spots[h]) <= moves::HOUSE_MOVES;
+            let split = |list: Vec<(usize, usize)>| -> (Vec<usize>, Vec<usize>) {
                 let all: Vec<usize> = list.iter().map(|x| x.1).collect();
-                let close: Vec<usize> = list.into_iter().filter(|x| near(w, x.0)).map(|x| x.1).collect();
+                let close: Vec<usize> = list.into_iter().filter(|x| near(x.0)).map(|x| x.1).collect();
                 (if close.is_empty() { all.clone() } else { close }, all)
             };
-            let (close, all) = split(w, list);
+            let (close, all) = split(list);
             sample(w, &close, 10, &mut pool);
             sample(w, &all, 10, &mut pool);
             // Coordinators move up (C37): the school's own first, then the
@@ -4874,7 +4875,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 .flat_map(|&h| [w.high_schools[h].oc, w.high_schools[h].dc].into_iter().flatten().map(move |c| (h, c)))
                 .filter(|x| !moved.contains(&x.1))
                 .collect();
-            let (close, all) = split(w, coords);
+            let (close, all) = split(coords);
             sample(w, &close, 4, &mut pool);
             sample(w, &all, 4, &mut pool);
             // An ex-pro looking for his first job: knowledge and network, less
