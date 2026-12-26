@@ -154,6 +154,20 @@ The passer's first look (D06, PR 1674) merged right after this. It moves who get
 - With everybody at a spot learning the same instead: NFL overall 73.5, starters 75.9, 22.2 points, 4.33 a carry; FBS 55.9, 62.6, 25.9 points, 5.17 a carry. So the rule still moves nothing for a league as a whole.
 - Two uses of one man end as far apart as before: 5.0 points a skill at 22 from a college start and 7.5 at 28, 9.8 at 28 from high school, 2.4 over the first five seasons in the NFL. The thirteen schemes, the pros in two roles and the three Jeremiahs stand within half a point of the tables above.
 
+Then a full-size world with everything merged by that morning (seed 421, three seasons, every game on the engine), beside the same world played with everybody at a spot learning the same and none of the other changes. On 1 January 2029:
+
+| Level | Overall | Stars |
+| --- | --- | --- |
+| High school | 27.6 / 27.7 | 8,969 / 9,389 |
+| FBS | 54.4 / 54.5 | 186 / 171 |
+| FCS | 48.3 / 48.3 | 139 / 114 |
+| D2, NAIA, D3, JUCO | 45.1 / 45.2 | 550 / 500 |
+| NFL | 73.5 / 73.7 | 26 / 23 |
+
+- The usual man fits the world: the regulars of every spot at every level use their skills 0.95 to 1.04 times as much as the file says, NFL receivers 1.00 with no skill off by a tenth.
+- The NFL scores 23.9 points (real 22.5) and the FBS 26.4 (27.6). 9.2 of 100 high school boys are running backs, 10.5 before the fix (11, below).
+- Its first morning showed one more thing to fix (14, below).
+
 ## The whole world
 
 Two full-size worlds (seeds 431 and 451), an open career from 1 January 2026 to 1 January 2029 with nobody touching anything: a million high school boys, 100,000 college players and the NFL, every game of every team on the engine. Each world was played twice, with the rule and with everybody at a spot learning the same (`open_check`, the Draft check workflow). The average of the two worlds on the last day, with the rule / learning the same:
@@ -205,6 +219,8 @@ Roles make a class no worse at any age and a little better at the top: a man who
 
 An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.94 or better for passers, backs, receivers, tight ends, corners, safeties, linebackers and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles, whose books keep least of what sets two of them apart. Safeties and linebackers got there on 2026-12-26, when the read took in where each of them lined up: before, a free safety and a strong safety of one team began a career with the same share of man coverage. Edge rushers are at 0.70 in the NFL and 0.96 in college.
 
+A book holds games and no practices, though, and maybe an older engine's games. Set beside a usual man whose year holds both, whole spots started short: on the first morning of a full-size world receivers stood at 0.72 to 0.78 of the usual man's work, corners at 0.81 with half the usual work on the ball, backs at 0.82 to 0.88 with 0.6 to 0.8 of the usual catching. Each season is read beside everybody who played his spot at his level that year now (`beside`). Checked on a small world that had played the 2025 season with logs, where the log its books make can be set beside the one each man really had, games and practices: what a whole spot learns is off by 4% on average, 6% before, and by 3 to 4% in the FBS and the NFL. One man's skill is off by 9%: what his own practices added is in no book.
+
 ## A standard career
 
 Nothing changes. South Carolina's head coach on a small July 2025 world (seed 823, 83,000 people), 60 days with every game on the engine, once on main and once on this build: all 125 stores of the world are the same to the last number, and so is every engine game at high school, college and the NFL.
@@ -239,6 +255,7 @@ nflverse's play-by-play, 2006 to 2025. For every pro with enough plays, how his 
 11. **Too many boys ended up at running back.** The whole worlds had 10.5 of 100 high school boys there by 2029, with the rule and without it, against 8.4 at the start: it came with Open development itself. A staff puts a boy where he fits best against a yardstick for each spot (`athlete::OPEN_FIT`), and those didn't fit how open boys grow. They are set again on classes of 250,000, once with every boy used like most men and once with a role for each. A senior class has 9.7 of 100 backs now, 10.7 before and 9.5 in a standard career, and every spot stands within half a boy of 100 of a standard class, in two classes (`tests/open_spots.rs`).
 12. **A boy with two spots was set beside the wrong man.** What both his spots use, ball tracking for a back who also plays linebacker, got the work of both, but all of it was set beside the usual back, who does little of it, so he learned it three times as fast as a linebacker does. Each spot's work stands beside its own usual man now: 0.3 points a year as a back, 2.4 as a linebacker, 3.2 as both.
 13. **What only his second spot uses faded as if he lived there.** He gets three quarters of that room's days at most, since he does his own room's drills, but time took from those skills for every day, so a back who also played linebacker full time lost half a point a year at holding his ground while a linebacker gained half a point. Those skills fade by the days he gets there now, and he gains 0.1. One test found this and the one before it, and it reads every skill of both spots (`a_boy_who_plays_both_ways_learns_both_spots`).
+14. **On the first day whole spots started short of the usual man**, corners at half the usual work on the ball, because a book of last season holds no practices. They would have learned a little less of it through their first spring, and a typical corner's card would have said he plays the ball less than most. It was gone by the first January. A season is read beside the men who played his spot that year now ("The first day", above).
 
 ## Picked by proxy
 
