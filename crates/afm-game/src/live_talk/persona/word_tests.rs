@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::super::ear::{EAR, condition};
 use super::super::voice::VOICE;
-use super::tests::{act, ear, game, say, talk, voice};
+use super::tests::{act, ear, game, ok, say, talk, voice};
 
 #[test]
 fn his_own_work_is_a_condition_of_its_own() {
@@ -52,4 +52,41 @@ fn a_yes_to_his_own_work_starts_real_sessions() {
     let i = person(w, him).unwrap();
     let page = crate::lane_training::word::tab(w, i);
     assert_eq!(page["list"][0]["state"], "Just started", "{page}");
+}
+
+/// On the ear and the voice your side of it is an offer: once you make it,
+/// more snaps than he plays now hang on the work he promised.
+#[test]
+fn an_offer_of_more_snaps_hangs_on_his_work() {
+    use afm_engine::world::folk::{promise, talks::PromiseTo};
+    let (mut g, f, him) = game("own-word-offer", true);
+    let f = f.unwrap();
+    let now = {
+        let w = g.world.as_mut().unwrap();
+        let i = person(w, him).unwrap();
+        w.people[i].trust = 0.8;
+        promise::share_now(w, i) as f32
+    };
+    let id = talk(&mut g, him, "role");
+    let mut offer = act("offer", "", "", "");
+    offer["deal"] = "Promise".into();
+    offer["words"] = "if you work on that and I see progress, I'll get you more snaps".into();
+    let mut ask = act("request", "own_work", "", "");
+    ask["words"] = "work on your upper body tirelessly".into();
+    f.push(EAR, Ok(ear(vec![offer, ask], vec![], false)));
+    f.push(VOICE, Ok(voice("Yes sir, I'll be in there.", "")));
+    let line = "Work on your upper body tirelessly. If you work on that and I see progress, I'll get you more snaps.";
+    let v = say(&mut g, id, line);
+    let c = v["confirm"].as_array().and_then(|c| c.first()).cloned().unwrap_or_else(|| panic!("a card: {v}"));
+    assert_eq!(c["cmd"], "talk_confirm");
+    let mut args = c["args"].clone();
+    args["yes"] = true.into();
+    ok(&mut g, "talk_confirm", args);
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.len(), 1, "one word, not two");
+    let p = w.folk.promises.iter().find(|p| p.to == PromiseTo::Player(him)).expect("on the ledger");
+    let u = p.terms.usage.expect("a share");
+    assert!(u.share && !u.most && u.n > now, "{now}: {u:?}");
+    assert_eq!(p.terms.cond, promise::Cond::Work, "{}", p.words());
+    assert_eq!(afm_engine::training::word::stakes(w, him).len(), 1);
 }

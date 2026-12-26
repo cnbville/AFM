@@ -1339,6 +1339,7 @@ impl Tags {
                 // Filled from the line's requests when the offer asks them
                 // back (talk direction item 18, `resolve`).
                 back: Vec::new(),
+                on_work: [&a.value, &a.words].into_iter().any(|x| condition(x) == "work"),
             }),
             K::Promise => {
                 if !promise_name(&a.what) {

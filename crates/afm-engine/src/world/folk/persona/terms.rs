@@ -237,6 +237,11 @@ pub struct Offer {
     /// his word once it's made (talk direction item 18, `his_word`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub back: Vec<Request>,
+    /// It hangs on work of his own ("if you work on that and I see the
+    /// progress"), asked in this line or already promised: what it gives
+    /// him comes due if he keeps his word (`training::word`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_work: bool,
 }
 
 fn is_zero(x: &f32) -> bool {

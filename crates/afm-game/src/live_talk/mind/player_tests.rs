@@ -990,7 +990,7 @@ fn real_work_word() {
             if let Ok(x) = &r
                 && req.label == EAR
             {
-                println!("EAR: {}", x.json.as_ref().map_or(Value::Null, |v| v["acts"].clone()));
+                println!("EAR: {}", x.text);
             }
             r
         }
@@ -1030,6 +1030,11 @@ fn real_work_word() {
             let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap();
             println!("COACH: {l}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
             println!("state: {} heard: {}\ndone: {}\ncards: {}", v["state"], v["heard"], v["done"], v["confirm"]);
+            // On the ear and the voice your side is an offer: make it.
+            for c in v["confirm"].as_array().into_iter().flatten().filter(|c| c["cmd"] == "talk_confirm") {
+                println!("confirmed: {}", ok(&mut g, "talk_confirm", c["args"].clone())["outcome"]);
+            }
+            let w = g.world.as_ref().unwrap();
             println!("words: {:?}", w.training.words.iter().map(|x| (x.on, x.meant)).collect::<Vec<_>>());
             println!("up for it: {:?}", afm_engine::training::word::stakes(w, him));
         }

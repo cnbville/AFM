@@ -1397,8 +1397,9 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
     let across = if let Them::Player(id) = him { crate::world::folk::person(w, id) } else { None };
     // What he gets for work of his own hangs on that work: his word is the
     // condition (`training::word`).
-    let his_work =
-        across.is_some_and(|i| offer.back.iter().any(|r| crate::training::word::on(&w.people[i].player, r).is_some()));
+    let his_work = across.is_some_and(|i| {
+        offer.on_work || offer.back.iter().any(|r| crate::training::word::on(&w.people[i].player, r).is_some())
+    });
     let hangs = |w: &mut World, k: usize| {
         if his_work && let Some(p) = w.folk.promises.get_mut(k) {
             (p.terms.cond, p.terms.fair) = (crate::world::folk::promise::Cond::Work, 1);
