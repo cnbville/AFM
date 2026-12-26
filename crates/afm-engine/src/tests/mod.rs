@@ -74,6 +74,7 @@ mod draft_demand;
 mod draft_grade;
 mod draft_grades;
 mod editor;
+mod effort;
 mod faces;
 mod facilities;
 mod family_say;

@@ -655,7 +655,6 @@ fn collect(
         }
         None
     };
-    let mark = words::level_mark(stage);
     // His tape is his side of the ball (new bugs, Cain 2026-11-04): a high
     // school corner his coach also plays at back is a corner on his film;
     // his carries are no answer to how he covers. Kicks stay.
@@ -677,7 +676,7 @@ fn collect(
             continue;
         }
         let Some(mi) = fr[0].players.iter().position(|x| x.0 == me) else { continue };
-        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, mark, game, look, vmax, &top);
+        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, stage, game, look, vmax, &top);
         tape.snaps.push(snap);
     }
 }
@@ -691,7 +690,7 @@ fn read_snap(
     side: usize,
     pos_of: &dyn Fn(u32) -> Option<(usize, Position)>,
     p: &crate::world::Person,
-    mark: f64,
+    stage: Stage,
     game: u8,
     look: &Look,
     vmax: f32,
@@ -845,7 +844,7 @@ fn read_snap(
             (!cues.is_empty()).then_some(Around { id, near, foe: s != side, cues })
         })
         .collect();
-    let cues = job.cues.iter().map(|&a| (a, words::band((look.skill)(a), mark) as u8)).collect();
+    let cues = job.cues.iter().map(|&a| (a, words::band((look.skill)(a), words::mark(stage, a)) as u8)).collect();
     Snap {
         game,
         n: r.n,
@@ -1711,8 +1710,7 @@ struct Ctx {
 /// runs flat out, and his nerve under stress, his focus through the noise,
 /// whether he follows his coach's word, his fight, his edge on contact and
 /// the bodies around him touch every snap without being what it is about.
-/// A rating the job doesn't read is not on it: a receiver's effort away
-/// from the ball.
+/// A rating the job doesn't read is not on it: a lineman's effort.
 fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<Attr> {
     use Attr::*;
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
@@ -1734,7 +1732,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let broke = r.broke_down.contains(&me);
     // The play read his Motor (`PlayRecord::motor`, `game::sim`'s `motor`):
     // his counter on a stalled rush, getting off his block with the runner
-    // past him, or keeping after the runner from out of the play. Where the
+    // past him, keeping after the runner from out of the play, or a
+    // receiver's, a tight end's or a back's work when the ball isn't his. Where the
     // carrier got past him the engine reads it only on some of those snaps,
     // so the record, not the frames, says when it shows.
     let motor = r.motor.contains(&me);
@@ -1828,6 +1827,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if pos != Position::RB {
                 v.push(Release);
             }
+            if motor {
+                v.push(Motor);
+            }
             if r.complete {
                 v.extend([Elusiveness, BallCarrierVision, LowerBody, Balance]);
             }
@@ -1845,6 +1847,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             let mut v = vec![RouteRunning, Agility, Acceleration, FootballIq, Traffic];
             if pos != Position::RB {
                 v.insert(1, Release);
+            }
+            // How hard he runs one that isn't for him, stays with a play
+            // that breaks down and blocks after a catch (`game::sim`,
+            // `effort`).
+            if motor {
+                v.push(Motor);
             }
             v
         }
@@ -1875,6 +1883,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             }
             if r.yards >= 10.0 {
                 v.push(Speed);
+            }
+            if motor {
+                v.push(Motor);
             }
             v
         }
@@ -1929,6 +1940,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man && manned {
                 v.push(RouteRunning);
             }
+            if motor {
+                v.push(Motor);
+            }
             v
         }
         // The run block: his technique, the body and feet, the bodies in
@@ -1964,6 +1978,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // (`kicking::punt`).
             if c.paired {
                 v.push(Press);
+            }
+            // A receiver's, a tight end's or a back's effort on his block
+            // (`game::sim`, `work_block`).
+            if motor {
+                v.push(Motor);
             }
             v
         }
@@ -2269,9 +2288,20 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.coverage_man || r.call.contains("RPO") {
                 v.push(RouteRunning);
             }
+            // How hard he goes to a man to block, or stays with the play
+            // (`game::sim`, `effort`).
+            if motor {
+                v.push(Motor);
+            }
             v
         }
-        Role::Away if offense => vec![],
+        Role::Away if offense => {
+            if motor {
+                vec![Motor]
+            } else {
+                vec![]
+            }
+        }
         // A defender away from the ball: a back's read of the run and his
         // run to it, still on his man in man coverage; anyone's chase from
         // behind.

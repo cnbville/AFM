@@ -322,9 +322,9 @@ mod tests {
     fn list_sizes_match_the_agreed_lists() {
         let want = [
             (Position::QB, 26),
-            (Position::RB, 20),
-            (Position::WR, 27),
-            (Position::TE, 28),
+            (Position::RB, 21),
+            (Position::WR, 28),
+            (Position::TE, 29),
             (Position::OT, 23),
             (Position::IOL, 24),
             (Position::EDGE, 25),

@@ -311,7 +311,7 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
     let e = your_eye(w);
     let d = w.today;
     let mut lines = Vec::new();
-    let mark = words::level_mark(w.people[i].stage);
+    let (pos, stage) = (w.people[i].player.position, w.people[i].stage);
     for (k, &a) in attrs.iter().enumerate() {
         let u = key_uniform(w.options.seed as u64 ^ salt ^ (d.0 as u64) << 24, id as u64 ^ (k as u64) << 40);
         let p_see = clamp(0.55 + 0.03 * (e - 10.0) - 0.3 * words::subtle(a), 0.1, 0.95);
@@ -319,7 +319,7 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
             continue;
         }
         catch_one(w, i, a, k, salt);
-        lines.push(words::cue(a, words::band(yours(w, i, a), mark)).to_string());
+        lines.push(words::cue(pos, a, words::band(yours(w, i, a), words::mark(stage, a))).to_string());
     }
     lines
 }

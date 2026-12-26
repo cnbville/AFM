@@ -784,11 +784,11 @@ fn saw(w: &World, t: usize, i: usize, kind: Kind, d: Date) -> String {
     let Some(rd) = readers::reader(w, Staff::Club(t), COACH + you as u32, group) else { return String::new() };
     let one = [file::Evidence { reader: 0, kind, date: d }];
     let read = file::read_in(w, i, &[rd], &one, None, &readers::norms(w, Staff::Club(t), i), 10.0, None);
-    let mark = words::level_mark(p.stage);
+    let mark = |k: usize| words::mark(p.stage, Attr::ALL[k]);
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
     let seen: Vec<(f64, usize)> =
-        asked.into_iter().filter_map(|k| read.per_reader[0][k].map(|(c, _)| (c - mark, k))).collect();
+        asked.into_iter().filter_map(|k| read.per_reader[0][k].map(|(c, _)| (c - mark(k), k))).collect();
     let best = seen.iter().copied().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
     let worst = seen.iter().copied().min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     let mut v = Vec::new();
@@ -942,7 +942,7 @@ fn strangers(w: &World, t: usize, school: usize) -> Vec<usize> {
 fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool) -> Option<(f64, Attr)> {
     let p = &w.people[i];
     let id = p.player.id as u64;
-    let mark = words::level_mark(p.stage);
+    let mark = |k: usize| words::mark(p.stage, Attr::ALL[k]);
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
     asked
@@ -956,7 +956,7 @@ fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool
                 return None;
             }
             let read = grade::skills::yours(w, i, a) + sd * key_normal(salt ^ 0x5EE, id ^ (k as u64) << 40);
-            Some((read - mark, a))
+            Some((read - mark(k), a))
         })
         .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.index().cmp(&x.1.index())))
 }

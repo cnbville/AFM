@@ -91,7 +91,11 @@ static RB: PosList = PosList {
         Toughness,
         Physicality,
     ],
-    also: &[(Stamina, "stays fresh carry after carry"), (Competitiveness, "fights for extra yards after contact")],
+    also: &[
+        (Motor, "blocks and runs his routes hard when the ball isn't his"),
+        (Stamina, "stays fresh carry after carry"),
+        (Competitiveness, "fights for extra yards after contact"),
+    ],
 };
 
 static WR: PosList = PosList {
@@ -118,6 +122,7 @@ static WR: PosList = PosList {
         Toughness,
     ],
     also: &[
+        (Motor, "blocks and runs his routes hard when the ball isn't his"),
         (Stamina, "keeps his legs late in drives"),
         (LegDrive, "keeps churning through tackles after the catch"),
         (RunBlocking, "holds his block on run plays"),
@@ -154,6 +159,7 @@ static TE: PosList = PosList {
         Concentration,
     ],
     also: &[
+        (Motor, "works on his blocks and routes when the ball isn't his"),
         (Balance, "stays on his feet through contact"),
         (Stamina, "keeps blocking and running late in games"),
         (Discipline, "doesn't jump early or hold when beaten"),
