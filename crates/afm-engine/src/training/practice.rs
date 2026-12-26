@@ -393,8 +393,10 @@ pub fn run(
                 let e = out.results.entry(id).or_default();
                 e.practice = true;
                 e.opp = m.opp;
-                if let Some((pos, c)) = m.jobs {
-                    e.jobs.get_or_insert((pos, Default::default())).1.add(&c, (PRACTICE_JOBS * stand) as f32);
+                for (to, did) in [(&mut e.jobs, m.jobs), (&mut e.also, m.also)] {
+                    if let Some((pos, c)) = did {
+                        to.get_or_insert((pos, Default::default())).1.add(&c, (PRACTICE_JOBS * stand) as f32);
+                    }
                 }
                 for (r, n, s) in m.reads {
                     match e.reads.iter_mut().find(|x| x.0 == r) {

@@ -445,23 +445,30 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     // His plan's focus counts on this part of the year as on the rest.
     let g = p.train.ctx(&p.personality, focus, p.prog.project());
     let dev_age = p.train.development_age();
-    let (r0, r1) = (crate::development::reps_ratio(before), crate::development::reps_ratio(before + share));
+    // A man who plays both ways learns each spot from the snaps he took
+    // there.
+    let seconds = jobs::Second::read(p);
+    let own = 1.0 - seconds.iter().map(|s| s.part).sum::<f64>();
+    let ratio = |part: f64, e: f64| {
+        let at = |x: f64| crate::development::reps_ratio(x * part).powf(e);
+        at(before + share) - at(before)
+    };
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut gave: Vec<(Attr, f64)> = Vec::new();
     let played = p.learning.map(|_| crate::open_learning::everyday_year(p.position) * g.learning(p.train.age_now()));
     let uses = jobs::Uses::read(p);
+    let learns = |a: Attr| crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
     for a in Attr::ALL {
         let lesson = played.filter(|_| crate::open_learning::taught_at(p.position, a));
         if lesson.is_none() && !deferred(p, a) {
             continue;
         }
-        let e = a.profile().experience;
-        let extra = r1.powf(e) - r0.powf(e);
+        let extra = ratio(own, a.profile().experience);
         if extra <= 0.0 {
             continue;
         }
         if let Some(year) = lesson {
-            let year = year * crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a) * uses.of(a);
+            let year = year * learns(a) * uses.of(a);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * extra, 0.0));
             continue;
         }
@@ -477,6 +484,13 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     }
     for (a, x) in gave {
         focus_cost(p.position, &p.attributes, &mut attrs, a, x);
+    }
+    for there in &seconds {
+        let year = crate::open_learning::everyday_year(there.pos) * g.learning(p.train.age_now());
+        for (a, lesson) in there.lessons(p.position) {
+            let units = year * learns(a) * lesson.games * ratio(there.part, a.profile().experience).max(0.0);
+            attrs.set(a, crate::open_learning::everyday(attrs.get(a), units, 0.0));
+        }
     }
     p.attributes = attrs;
     p.ceilings = ceil;

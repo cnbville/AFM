@@ -117,7 +117,11 @@ fn play(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Ran> {
                 let (h, a) = league_pair(2 * (round * TEAMS / 2 + i) + round % 2, TEAMS);
                 let (h, a) = (&teams[h], &teams[a]);
                 let game = quick_game(h, a, level, key ^ (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
-                let at = |id: u32| h.players.iter().chain(&a.players).find(|p| p.id == id).map(|p| p.position);
+                // A high schooler who plays both ways is read at his own spot.
+                let at = |id: u32, side: usize| {
+                    let p = h.players.iter().chain(&a.players).find(|p| p.id == id)?.position;
+                    (p.is_specialist() || offense(p) == (side == 0)).then_some(p)
+                };
                 jobs::count(&game.stats.plays, &at)
             };
             let games: Vec<Vec<(u32, Position, Count)>> = (0..TEAMS / 2).into_par_iter().map(of).collect();

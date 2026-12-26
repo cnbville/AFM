@@ -109,7 +109,10 @@ fn more_of_the_same_pays_less_and_less() {
 /// A run play's work, whatever came of it: bad plays teach too.
 #[test]
 fn a_play_teaches_whether_it_worked_or_not() {
-    let at = |id: u32| Some([P::RB, P::IOL, P::DT, P::LB, P::WR][id as usize - 1]);
+    let at = |id: u32, side: usize| match (id, side) {
+        (3, 0) => Some(P::OT),
+        _ => Some([P::RB, P::IOL, P::DT, P::LB, P::WR][id as usize - 1]),
+    };
     let run = |yards: f64, call: &str, togo: f64| {
         let mut r = PlayRecord::new(1, 1, 600.0, 0, PlayType::Run);
         r.on_field = [vec![1, 2, 5], vec![3, 4]];
@@ -133,11 +136,105 @@ fn a_play_teaches_whether_it_worked_or_not() {
     (gone.on_field, gone.carrier, gone.nullified) = ([vec![1], vec![4]], Some(1), true);
     assert!(count(&[gone], &at).is_empty());
     // A tackle who helps out on offense, as at a small high school: that snap
-    // says nothing about how he plays his own spot.
+    // says nothing about how he plays his own spot, and all about the other.
     let mut both = PlayRecord::new(1, 1, 600.0, 0, PlayType::Run);
     (both.on_field, both.carrier) = ([vec![1, 3], vec![4]], Some(1));
-    let snaps: Vec<_> = count(&[both], &at).iter().map(|x| (x.0, x.2.snaps)).collect();
-    assert_eq!(snaps, [(1, 1.0), (4, 1.0)]);
+    let mut turned = PlayRecord::new(1, 1, 560.0, 1, PlayType::Run);
+    (turned.on_field, turned.carrier) = ([vec![5], vec![3]], Some(5));
+    let rows: Vec<_> = count(&[both, turned], &at).iter().map(|x| (x.0, x.1, x.2.snaps)).collect();
+    assert_eq!(rows, [(1, P::RB, 1.0), (3, P::OT, 1.0), (4, P::LB, 1.0), (5, P::WR, 1.0), (3, P::DT, 1.0)]);
+}
+
+/// A boy who starts on both sides of the ball learns both spots, each from
+/// what he does there. A back who also plays linebacker grows as a back like
+/// one who only carries it, and learns to tackle and shed blocks not far
+/// behind a boy who only plays linebacker.
+#[test]
+fn a_boy_who_plays_both_ways_learns_both_spots() {
+    let back = did(P::RB, 550.0, &two_ways(P::RB)[0].2);
+    let backer = did(P::LB, 550.0, &two_ways(P::LB)[0].2);
+    let year = |own: P, also: bool| {
+        let mut p = man(own);
+        p.age = 15;
+        for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
+            p.attributes.set(a, 40.0);
+        }
+        Log::book(&mut p.jobs, own, if own == P::RB { &back } else { &backer });
+        if also {
+            Log::book_at(&mut p.jobs, own, P::LB, &backer);
+        }
+        let ctx = SeasonContext::new(Level::HS, 12.0, PlayingTime::Starter);
+        develop_season(&mut p, &ctx, &mut Rng::new("both-ways"));
+        p
+    };
+    let (one, both, there) = (year(P::RB, false), year(P::RB, true), year(P::LB, false));
+    let gain = |p: &Player, a: Attr| p.attributes.get(a) - 40.0;
+    for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
+        let (own, second) = (taught_at(P::RB, a), taught_at(P::LB, a));
+        let (alone, his, theirs) = (gain(&one, a), gain(&both, a), gain(&there, a));
+        println!("{a:?} (back {own}, backer {second}): {alone:.1} as a back, {his:.1} as both, {theirs:.1} as a backer");
+        if own {
+            assert!(his >= alone - 1e-9 && his < alone + 2.0, "{a:?} {his:.2} {alone:.2}");
+        } else if second {
+            assert_eq!(alone, 0.0, "{a:?}");
+            assert!(his > 0.6 * theirs && his < theirs, "{a:?} {his:.2} {theirs:.2}");
+        } else {
+            assert_eq!(his, alone, "{a:?}");
+        }
+    }
+}
+
+/// His log keeps a spot on each side of the ball. One who moves to the spot
+/// he already played goes on from there, one side's spot never counts as the
+/// other's, and a log from before men had two loads as it was.
+#[test]
+fn the_log_keeps_both_spots() {
+    let mut log = None;
+    Log::book(&mut log, P::WR, &did(P::WR, 400.0, &[(Target, 0.1)]));
+    assert!(!serde_json::to_string(&log).unwrap().contains("also"));
+    let old = r#"{"at":"RB","done":[0,0,0,0,0,0,0,0,0,0],"snaps":300}"#;
+    assert_eq!(serde_json::from_str::<Log>(old).unwrap().snaps(), 300.0);
+    Log::book_at(&mut log, P::WR, P::CB, &did(P::CB, 300.0, &[(ManCover, 0.5)]));
+    Log::book_at(&mut log, P::WR, P::S, &did(P::S, 100.0, &[(ZoneCover, 0.5)]));
+    Log::book_at(&mut log, P::WR, P::TE, &did(P::TE, 50.0, &[(InlineBlock, 0.5)]));
+    let spots = |l: &Option<Box<Log>>| l.as_ref().unwrap().spots().map(|l| (l.at, l.snaps())).collect::<Vec<_>>();
+    assert_eq!(spots(&log), [(P::WR, 400.0), (P::CB, 300.0), (P::S, 100.0)]);
+
+    let mut p = man(P::WR);
+    p.jobs = log.clone();
+    let seconds: Vec<_> = Second::read(&p).iter().map(|s| (s.pos, s.part)).collect();
+    assert_eq!(seconds, [(P::CB, 0.375), (P::S, 0.125)]);
+    p.learning = None;
+    assert!(Second::read(&p).is_empty());
+
+    // He becomes a corner for good: what he did there leads now, and what he
+    // did as a receiver is his other spot. As a safety he is no corner.
+    Log::book(&mut log, P::CB, &did(P::CB, 10.0, &[]));
+    assert_eq!(spots(&log), [(P::CB, 310.0), (P::WR, 400.0)]);
+    Log::book(&mut log, P::S, &did(P::S, 10.0, &[]));
+    assert_eq!(spots(&log), [(P::S, 10.0), (P::WR, 400.0)]);
+    (0..40).for_each(|_| Log::week(&mut log));
+    assert_eq!(spots(&log).len(), 1, "{log:?}");
+    (0..120).for_each(|_| Log::week(&mut log));
+    assert!(log.is_none());
+}
+
+/// The other side's spot is one he could play there, his own never changes,
+/// and a kicker has none.
+#[test]
+fn his_other_spot_is_where_he_fits_best() {
+    for p in crate::game::synthetic::synthetic_league(Level::HS, 2, 5).iter().flat_map(|t| &t.players) {
+        let own = usize::from(!offense(p.position));
+        assert_eq!(spot(p, own), p.position);
+        let other = spot(p, 1 - own);
+        if p.position.is_specialist() {
+            assert_eq!(other, p.position);
+        } else {
+            assert!(offense(other) != offense(p.position) && !other.is_specialist());
+            let there = Position::ALL.into_iter().filter(|&x| offense(x) == offense(other) && !x.is_specialist());
+            assert!(there.into_iter().all(|x| p.overall_at(x) <= p.overall_at(other)));
+        }
+    }
 }
 
 /// A way to use a man: its name, the skill it is after and what he does a
@@ -498,7 +595,10 @@ fn last_seasons_book_tells_what_he_did() {
         for k in 0..36u64 {
             let (h, a) = ((k % 4) as usize, ((k + 1 + k / 4 % 3) % 4) as usize);
             let g = play_game(&GameSetup::new(&league[h], &league[a], level, 900 + k)).stats;
-            for (id, _, c) in count(&g.plays, &|id| spot.get(&id).copied()) {
+            let there = |id: u32, side: usize| {
+                spot.get(&id).copied().filter(|&p| p.is_specialist() || offense(p) == (side == 0))
+            };
+            for (id, _, c) in count(&g.plays, &there) {
                 saw.entry(id).or_default().add(&c, 1.0);
             }
             let date = Date::ymd(2026, 9, 6).add(k as i32);

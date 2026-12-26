@@ -613,6 +613,9 @@ pub struct Man {
     /// What he did on his plays at the spot he is listed at, by kind of work
     /// (`training::jobs`): what an open career's lessons read.
     pub jobs: Option<(Position, jobs::Count)>,
+    /// The same at the spot he plays on the other side of the ball, for one
+    /// who plays both ways.
+    pub also: Option<(Position, jobs::Count)>,
 }
 
 /// A fourth quarter this close, in points, is one score away.
@@ -666,9 +669,9 @@ pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2], big: boo
             m.pressure = if big { m.snaps } else { 0 };
         }
     }
-    for (id, pos, c) in jobs::count(&stats.plays, &|id| who.get(&id).map(|x| x.1.position)) {
-        if let Some(m) = out.get_mut(&id) {
-            m.jobs = Some((pos, c));
+    for (id, pos, c) in jobs::count(&stats.plays, &|id, side| who.get(&id).map(|x| jobs::spot(x.1, side))) {
+        if let (Some(m), Some(x)) = (out.get_mut(&id), who.get(&id)) {
+            *if pos == x.1.position { &mut m.jobs } else { &mut m.also } = Some((pos, c));
         }
     }
     let close = |r: &&PlayRecord| r.quarter >= 4 && (r.score[0] - r.score[1]).abs() <= CLOSE;
@@ -1351,21 +1354,23 @@ pub(crate) fn world_game(
         let people = &w.people;
         let mut did: Vec<(u32, usize, jobs::Rep)> = ev
             .iter()
-            .filter_map(|(&id, m)| {
-                let ((pos, count), (i, _)) = (m.jobs?, person(id)?);
-                let p = people.get(i).map(|p| &p.player).filter(|p| p.id == id && p.position == pos)?;
+            .flat_map(|(&id, m)| m.jobs.into_iter().chain(m.also).map(move |x| (id, x)))
+            .filter_map(|(id, (pos, count))| {
+                let (i, _) = person(id)?;
+                let p = people.get(i).map(|p| &p.player).filter(|p| p.id == id)?;
                 p.learning?;
                 let role = jobs::role(pos, p.jobs.as_deref(), jobs::usual(level, pos));
                 Some((id, i, jobs::Rep { pos, count, role }))
             })
             .collect();
-        did.sort_unstable_by_key(|x| x.0);
+        did.sort_unstable_by_key(|x| (x.0, x.2.pos.index()));
         let (men, mut reps): (Vec<usize>, Vec<jobs::Rep>) = did.into_iter().map(|x| (x.1, x.2)).unzip();
         if ev.values().any(|m| m.practice) {
             jobs::deal(&mut reps);
         }
         for (i, r) in men.into_iter().zip(&reps) {
-            jobs::Log::book(&mut w.people[i].player.jobs, r.pos, &r.count);
+            let p = &mut w.people[i].player;
+            jobs::Log::book_at(&mut p.jobs, p.position, r.pos, &r.count);
         }
     }
     let mut big: Vec<(usize, crate::world::stories::TeamKey, Read, f64)> = Vec::new();

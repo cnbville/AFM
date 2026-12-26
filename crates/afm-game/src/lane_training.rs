@@ -1435,8 +1435,11 @@ fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Val
             })
         })
         .collect();
-    let most = crate::lane_ratings::pos_words(p.position).1;
-    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills }))
+    let words = crate::lane_ratings::pos_words;
+    // The spots he plays on the other side of the ball, by the snaps there.
+    let also: Vec<Value> = s.also.iter().map(|&(x, n)| json!({ "at": words(x).0, "his": n.round() })).collect();
+    let most = words(p.position).1;
+    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills, "also": also }))
 }
 
 fn dev(w: &World, id: u32) -> Reply {
