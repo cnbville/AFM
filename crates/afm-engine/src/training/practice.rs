@@ -369,7 +369,7 @@ pub struct PracticeFilm {
     pub backups: Vec<u32>,
     pub seed: u64,
     /// Whether the scout team gave the opponent's looks (an open career).
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub open: bool,
 }
 
