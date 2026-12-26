@@ -591,7 +591,26 @@ fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr
     let profile = key.profile();
     let pos_offset = position.profile().aging_offset;
     let physical = profile.group == AttributeGroup::Physical;
-    profile.decline_age + longevity + if physical { pos_offset.clamp(-1.5, 1.5) } else { pos_offset }
+    let code = format!("{position:?}");
+    let quick = physical || knob("q", 0.0) > 0.0 && key == Attr::Elusiveness;
+    let off = if quick {
+        knob(&format!("b.{code}"), pos_offset.clamp(-1.5, 1.5))
+    } else {
+        knob(&format!("t.{code}"), pos_offset)
+    };
+    let l = longevity * knob(if longevity < 0.0 { "ln" } else { "lp" }, 1.0);
+    profile.decline_age + l + off + if quick && profile.decline_age < 28.5 { knob("s", 0.0) } else { 0.0 }
+}
+
+/// Sizing knobs (scratch).
+pub fn knob(name: &str, or: f64) -> f64 {
+    static K: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
+    let k = K.get_or_init(|| {
+        std::env::var("AFM_AGE").map_or(Default::default(), |v| {
+            v.split(',').filter_map(|x| x.split_once('=')).map(|(a, b)| (a.to_string(), b.parse().unwrap())).collect()
+        })
+    });
+    if k.is_empty() { or } else { k.get(name).copied().unwrap_or(or) }
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -1735,7 +1754,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // --- Ageing ----------------------------------------------------------------
     let decline_resistance = 1.15 - personality.work_ethic * 0.015; // 10 -> 1.0, 20 -> 0.85
     // Years of heavy hits wear a body down faster; a rare body (high longevity) shrugs off more of it.
-    let wear_mult = 1.0 + 0.06 * (player.wear - 3.0).max(0.0) * clamp(1.0 - 0.15 * player.longevity, 0.5, 1.5);
+    let wear_mult = 1.0 + knob("w", 0.06) * (player.wear - 3.0).max(0.0) * clamp(1.0 - 0.15 * player.longevity, 0.5, 1.5);
     for key in Attr::ALL {
         let profile = key.profile();
         let physical = profile.group == AttributeGroup::Physical;
@@ -1751,8 +1770,10 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             Some(f) if f.has(key) && !physical => 1.0 - f.lift_on(key, focus_take) / 3.0,
             _ => 1.0,
         };
+        let steep = if physical || key == Attr::Elusiveness { (knob("r", 1.0), knob("p", 1.0), knob("cap", 99.0)) } else { (1.0, 1.0, 99.0) };
         let loss = profile.decline_rate
-            * years_past
+            * steep.0
+            * years_past.powf(steep.1).min(steep.2)
             * decline_resistance
             * rng.log_normal(0.3)
             * if physical { wear_mult } else { 1.0 }
