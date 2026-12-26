@@ -339,14 +339,29 @@ impl Shares {
     /// what he has sent its level (`Written::level`) and the names he dreams
     /// of (`Written::dream`); `draw` is his own uniform draw for the program.
     pub(crate) fn sends(&self, prog: usize, area: usize, level: f32, dream: f32, draw: f64) -> bool {
-        let Some(&(to_level, to_dream)) = self.of.get(prog * self.areas + area.min(self.areas - 1)) else {
-            return false;
-        };
-        let contacts = f64::from(level * to_level + dream * to_dream);
+        let contacts = self.contacts(prog, area, level, dream);
         // The chance is never more than the contacts he expects to make, so
         // most kids are settled without the exponential.
-        draw < contacts + 1e-9 && draw < 1.0 - (-contacts).exp()
+        draw < contacts + 1e-9 && draw < reached(contacts)
     }
+
+    /// The contacts a kid from `area` expects to have made with a program by
+    /// now (none for one nobody from there writes to).
+    fn contacts(&self, prog: usize, area: usize, level: f32, dream: f32) -> f64 {
+        let at = prog * self.areas + area.min(self.areas - 1);
+        self.of.get(at).map_or(0.0, |&(to_level, to_dream)| f64::from(level * to_level + dream * to_dream))
+    }
+
+    /// The chance a kid from `area` has sent a program his film by now.
+    #[cfg(test)]
+    pub(crate) fn chance(&self, prog: usize, area: usize, level: f32, dream: f32) -> f64 {
+        reached(self.contacts(prog, area, level, dream))
+    }
+}
+
+/// The chance of at least one contact when he expects this many.
+fn reached(contacts: f64) -> f64 {
+    1.0 - (-contacts).exp()
 }
 
 /// What a kid of the class signing after season `season` has sent by day

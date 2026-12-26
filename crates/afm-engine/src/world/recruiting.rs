@@ -7677,7 +7677,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             dream: c.written.dream(),
             area: c.area as u16,
             state: c.state as u8,
-            stars: c.stars as u8,
+            stars: c.stars,
             juco_mover: c.juco_mover,
             applicant: c.applicant,
             public: c.stars >= 3 || c.offered,
@@ -8671,7 +8671,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     .iter()
                     .zip(&money)
                     .map(|(&(j, _, share), &m)| {
-                        let u = utility_near(near(j, k), &pool_fits[k], p,
+                        let u = utility_near(
+                            near(j, k),
+                            &pool_fits[k],
+                            p,
                             &wants,
                             &programs[j],
                             year,
@@ -9050,11 +9053,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     .collect(),
             );
         }
-        let read: Vec<Fixed> = rows
-            .par_iter()
-            .with_min_len(256)
-            .map(|&(j, i, r)| fixed_at(j as usize, i as usize, r as usize))
-            .collect();
+        let read: Vec<Fixed> =
+            rows.par_iter().with_min_len(256).map(|&(j, i, r)| fixed_at(j as usize, i as usize, r as usize)).collect();
         fixed.par_iter_mut().zip(&at).for_each(|(by_pos, at)| {
             for (v, at) in by_pos.iter_mut().zip(at) {
                 v.reserve_exact(at.len());
@@ -9241,7 +9241,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let at = |g: f64| -> (f64, f64, f64) {
                         let raised = weigh(j, k, g);
                         let (raised_lead, held_then) = leads(raised);
-                        let ru = utility_near(close, &pool_fits[k], p,
+                        let ru = utility_near(
+                            close,
+                            &pool_fits[k],
+                            p,
                             &wants,
                             prog,
                             year,
@@ -9541,11 +9544,20 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 let standing = if walk_on { 0.0 } else { 1.0 - share };
                 let room = view.open(j, who, pos, me_of(j, k), horizon[k]);
-                let u =
-                    utility_near(near(j, k), &pool_fits[k], p, &wants, &programs[j], year, 0.0, standing, room, home_w[k])
-                        + relationship(j, k)
-                        + feel(j, k)
-                        - if walk_on { walk_on_cost(p, &programs[j], year + 1) } else { 0.0 };
+                let u = utility_near(
+                    near(j, k),
+                    &pool_fits[k],
+                    p,
+                    &wants,
+                    &programs[j],
+                    year,
+                    0.0,
+                    standing,
+                    room,
+                    home_w[k],
+                ) + relationship(j, k)
+                    + feel(j, k)
+                    - if walk_on { walk_on_cost(p, &programs[j], year + 1) } else { 0.0 };
                 options.push((u, j, walk_on, special));
             }
             // A walk-on place costs him the best scholarship he turns down
