@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1422", date: "26 Dec", title: "Your week's work follows a game that gets another day",
+    notes: [
+      "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.",
+      "The call sheet, your approvals, your game rules and your film work follow the game to its new day.",
+      "A game sent weeks away keeps your plan until it is your next game again, with the open parts drawn from the latest film.",
+      "Recruits you invited to a moved home game come on the new day.",
+      "Your own practice week moves its game day too.",
+      "Careers with a moved game get back what was left behind when you load them.",
+    ],
+  },
+  {
     v: "0.2.1421", date: "26 Dec", title: "Running backs keep their legs as long as real ones do",
     notes: [
       "Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.",

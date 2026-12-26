@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1422 (26 Dec, shipped): your week's work follows a game that gets another day (PR #1688)
+**TLDR:** Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.
+- The call sheet, your approvals, your game rules and your film work follow the game to its new day. (PR #1688)
+- A game sent weeks away keeps your plan until it is your next game again, with the open parts drawn from the latest film. (PR #1688)
+- Recruits you invited to a moved home game come on the new day. (PR #1688)
+- Your own practice week moves its game day too. (PR #1688)
+- Careers with a moved game get back what was left behind when you load them. (PR #1688)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 9476aa1 [skip ci]
+- Look at: the week's plan the morning a storm moves your game. (PR #1688)
+
 ## 0.2.1421 (26 Dec, shipped): running backs keep their legs as long as real ones do (PR #1679)
 **TLDR:** Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.
 - A back's speed, burst, agility and elusiveness hold until about 26, slip a little at 27 and fall clearly from 28. Losing 4 points by 26 is now rare. (PR #1679)
