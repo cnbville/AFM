@@ -291,6 +291,7 @@ mod promise_lines;
 mod promise_parts;
 mod promises;
 mod pronouns;
+mod proposals;
 mod protection;
 mod public_bar;
 mod published_games;

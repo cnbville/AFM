@@ -301,6 +301,9 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
             add(&mut out, "How is the room taking it?".into());
             add(&mut out, "What does this team need from its captains?".into());
         }
+        // A staff proposal: the case he came in with, never his own job or
+        // the room in general (Cain 2026-12-26).
+        (SceneKind::Proposal, Them::Coach(_) | Them::Cast(..)) => proposal(w, s, &mut out)?,
         (SceneKind::Reference, _) => {
             let c = w.coaches.get(s.a as usize)?;
             let name = c.name.split_whitespace().next().unwrap_or("him").to_string();
@@ -311,11 +314,44 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
         }
         _ => return None,
     }
-    if !matches!(s.kind, SceneKind::Discipline) {
+    if !matches!(s.kind, SceneKind::Discipline | SceneKind::Proposal) {
         your_word(w, him, 1, &mut out);
     }
     out.truncate(MAX_IDEAS);
     Some(out)
+}
+
+/// A staff proposal's ideas: what he sees, who plays instead, what it
+/// could cost, before you say yes or no.
+fn proposal(w: &World, s: &Scene, out: &mut Vec<String>) -> Option<()> {
+    let name = |id: u64| {
+        let i = folk::person(w, id as u32)?;
+        Some(folk::plain(&w.people[i].name))
+    };
+    let mut say = |x: String| add(out, x);
+    match s.c {
+        1 | 5 => {
+            let (young, vet) = (name(s.b >> 32)?, name(s.b & 0xFFFF_FFFF)?);
+            say(format!("What has {young} shown you that {vet} hasn't?"));
+            say(format!("Where would {young} hurt us right now?"));
+            say(format!("How do you think {vet} takes it?"));
+            say(format!("Could we work {young} in and keep {vet} as the starter?"));
+        }
+        2 => {
+            let him = name(s.b)?;
+            say(format!("What are you seeing with {him}?"));
+            say(format!("What's the risk if {him} plays?"));
+            say("Who takes his snaps if he sits?".into());
+            say("How long until he's right again?".into());
+        }
+        4 => {
+            say("Who would you hold out, and who plays?".into());
+            say("What can this game still change for us?".into());
+            say("Do we lose our edge if they sit?".into());
+        }
+        _ => return None,
+    }
+    Some(())
 }
 
 /// Whether you put a want's subject off for later or closed it in this

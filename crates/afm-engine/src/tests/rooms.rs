@@ -594,14 +594,14 @@ fn the_trainer_says_only_what_is_true_of_the_man() {
     let id = w.people[i].player.id;
     let age = w.people[i].player.age;
     let s = proposal(&mut w, 2, 0, id as u64);
-    let t = s.lines.iter().find(|l| l.name == "Head trainer").unwrap().text.clone();
+    let t = s.lines.iter().find(|l| l.by == 2).unwrap().text.clone();
     assert!(!t.contains("hamstring"), "an injury nobody wrote up: {t}");
     assert!(t.contains(&format!("He's {age}")), "his real age: {t}");
     assert!(t.ends_with("A week off now saves us a month later."));
     // When the trainers wrote up his load, that is the reason.
     w.training.notes.push(Note { date: w.today, id, dept: "trainers".into(), text: "His load is up.".into() });
     let s = proposal(&mut w, 2, 0, id as u64);
-    let t = s.lines.iter().find(|l| l.name == "Head trainer").unwrap().text.clone();
+    let t = s.lines.iter().find(|l| l.by == 2).unwrap().text.clone();
     assert!(t.contains("workload"), "{t}");
 }
 
