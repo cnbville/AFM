@@ -217,6 +217,9 @@ fn workers(w: &World) -> BTreeMap<u32, Worker> {
         .collect()
 }
 
+/// A man today, and a year before if he was at the same spot.
+type Year<'a> = (&'a Worker, Option<&'a Worker>);
+
 /// What the year did to each skill of each spot: the men there and how far
 /// apart they stand in it, how the regulars who were there a year before used
 /// it, and what they gained, beside the fifth who used it most and the fifth
@@ -227,7 +230,7 @@ fn playstyles(
     before: &BTreeMap<u32, Worker>,
     mut csv: Option<&mut std::fs::File>,
 ) {
-    let mut there: BTreeMap<(&str, usize), Vec<(&Worker, Option<&Worker>)>> = BTreeMap::new();
+    let mut there: BTreeMap<(&str, usize), Vec<Year>> = BTreeMap::new();
     for (id, w) in now {
         let was = before.get(id).filter(|b| b.pos == w.pos);
         there.entry((w.level, w.pos.index())).or_default().push((w, was));
