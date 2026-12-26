@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use afm_engine::calendar::{Date, Level as CalLevel};
 use afm_engine::game::calling::{self, FourthDown};
 use afm_engine::game::live::{
-    self, Ask, CallClock, Input, Pending, PlanChange, Settings, StopMode, Tempo, TossChoice, View,
+    self, Ask, BracketWhen, CallClock, Input, Pending, PlanChange, Settings, StopMode, Tempo, TossChoice, View,
 };
 use afm_engine::game::option;
 use afm_engine::game::playbook::{
@@ -593,6 +593,7 @@ fn hub(w: &World) -> Value {
             "now": plan_now,
             "target_cb": if plan_now { pick(plan.target_cb) } else { json!("staff") },
             "bracket": if plan_now { pick(plan.bracket) } else { json!("staff") },
+            "bracket_when": if plan_now { plan.bracket_when } else { BracketWhen::default() },
             "spy": if plan_now { json!(plan.spy) } else { Value::Null },
             "kick_away": if plan_now { json!(plan.kick_away) } else { Value::Null },
             "draws": if plan_now { json!(plan.draws) } else { Value::Null },
@@ -887,7 +888,7 @@ fn pick_of(v: &Value) -> Option<Option<u32>> {
 /// head coach's.
 fn plan_job(w: &World, j: &live::Job, has: impl Fn(&str) -> bool) -> Result<(), String> {
     let theirs = (!j.offense && (has("target_cb") || has("draws")))
-        || (!j.defense && (has("bracket") || has("spy")))
+        || (!j.defense && (has("bracket") || has("bracket_when") || has("spy")))
         || has("kick_away");
     if theirs {
         return Err(format!("That isn't your part of the plan. Your job covers {}.", w.your_controls()));
@@ -909,6 +910,9 @@ fn set_plan(w: &mut World, a: &Value) -> Reply {
     }
     if let Some(v) = a.get("bracket") {
         p.bracket = pick_of(v);
+    }
+    if let Some(v) = a.get("bracket_when") {
+        p.bracket_when = serde_json::from_value(v.clone()).map_err(|_| "No such choice.")?;
     }
     if let Some(v) = a.get("spy") {
         p.spy = v.as_bool();
@@ -1631,6 +1635,7 @@ fn plan_change(a: &Value, them: &GameTeam) -> PlanChange {
         spy: a.get("spy").and_then(Value::as_bool),
         kick_away: a.get("kick_away").and_then(Value::as_bool),
         draws: a.get("draws").and_then(Value::as_bool),
+        ..PlanChange::default()
     }
 }
 

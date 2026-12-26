@@ -6,8 +6,9 @@
 //!
 //! - where the best receiver lines up (`SEAT_MAX`): the staff puts him in the
 //!   place the play reads first, the likelier the better he is;
-//! - who runs the inside route the play looks at first, the tight end or the
-//!   slot receiver (`inside_chance`, `playbook::turned`);
+//! - which way the play is drawn (`turn_chance`, `playbook::turned`): the slot
+//!   receiver on the inside route it looks at first, or a star tight end read
+//!   first;
 //! - a tag on the call (`Look`): "First look: Chase", or whoever a corner
 //!   covers. You put one on a call, an AI staff puts one on some of its own
 //!   (`MATCHUP`), and a promise about a man's targets is kept through one.
@@ -24,8 +25,8 @@
 //! `docs/match-engine.md`, "Your call sets the passer's first look".
 
 use super::playbook::{
-    Drop, Formation, ORole, OffCall, PassConcept, Personnel, PlayKind, Route, drawn, pass_concept, reads_in, route_in,
-    turned,
+    Drop, Formation, ORole, OffCall, PassConcept, Personnel, PlayKind, Route, can_turn, drawn, pass_concept, reads_in,
+    route_in,
 };
 use super::roster::{Depth, GameTeam};
 use crate::player::Level;
@@ -141,6 +142,36 @@ pub fn inside_chance(gap: f64) -> f64 {
     clamp(INSIDE_EVEN + INSIDE_PER_POINT * gap, INSIDE_MIN, 1.0 - INSIDE_MIN)
 }
 
+/// How often a tight end gets a place he could have at `level`, against the
+/// NFL's: colleges throw 15.7% of their passes to tight ends and NFL clubs
+/// 21.6% (`data/real-world/receiver_shares.json`), and high schools are taken
+/// as colleges. Proposed, not confirmed.
+pub fn ends_share(level: Level) -> f64 {
+    if matches!(level, Level::NFL) { 1.0 } else { 0.73 }
+}
+
+/// The chance play `i` is drawn its other way (`playbook::turned`), from how
+/// good a receiver the slot man (when there is one) and the tight end are for
+/// their positions, and `best`, the best receiver on the field for his. On a play that looks at the tight end
+/// first, the slot takes his route as `inside_chance` says. On any other, a
+/// tight end better for his position than every receiver on the field is for
+/// his is read first as often as a great receiver is (`seat_chance`). Read
+/// about the usual first receiver, not the usual receiver, a tight end led 25
+/// of 100 NFL teams in targets (real 12.5; 7 this way) and took 27.5% of the
+/// first-look throws (real 22.3%; 22.7% this way). `ends` is the level's
+/// (`ends_share`). Proposed, not confirmed.
+pub fn turn_chance(i: usize, slot: Option<f64>, te: f64, best: f64, ends: f64) -> f64 {
+    if !can_turn(i, slot.is_some(), true) {
+        return 0.0;
+    }
+    if pass_concept(i).reads.first() == Some(&ORole::TE) {
+        return slot.map_or(0.0, |s| 1.0 - ends * (1.0 - inside_chance(s - te)));
+    }
+    // Two men as good leave the play as it is drawn.
+    let gap = te - best;
+    if gap > 0.01 { ends * seat_chance(gap) } else { 0.0 }
+}
+
 /// A pass whose first look can be named: a dropback or a boot with a
 /// progression, not a screen, a throw off a run call, or the last heave of a
 /// half.
@@ -218,7 +249,7 @@ fn chart(depth: &Depth, p: Personnel) -> Vec<(ORole, usize)> {
 }
 
 /// The card of a pass on your sheet, from the depth chart alone, with the
-/// chances the snap draws on (`seat_chance`, `inside_chance`). None for a run
+/// chances the snap draws on (`seat_chance`, `turn_chance`). None for a run
 /// and a group with nobody to throw to.
 pub fn sheet_card(
     team: &GameTeam,
@@ -251,7 +282,7 @@ pub fn sheet_card(
         card.order = list(&men, false).into_iter().take(1).map(|x| x.1).collect();
         return (!card.order.is_empty()).then_some(card);
     }
-    let both = turned(i).is_some() && at(&men, ORole::Slot).is_some() && at(&men, ORole::TE).is_some();
+    let both = can_turn(i, at(&men, ORole::Slot).is_some(), at(&men, ORole::TE).is_some());
     let on =
         |men: &[(ORole, usize)]| look.filter(|l| !l.theirs).and_then(|l| men.iter().position(|x| ps[x.1].id == l.man));
     // A named man off the group's chart comes in for the last of his kind.
@@ -300,8 +331,12 @@ pub fn sheet_card(
             return Some(card);
         }
     }
-    let q = match (at(&men, ORole::Slot), at(&men, ORole::TE)) {
-        (Some(s), Some(t)) if both => inside_chance(hands(men[s].1) - hands(men[t].1)),
+    let q = match at(&men, ORole::TE) {
+        Some(t) if both => {
+            let best = men.iter().filter(|x| wide(x.0)).map(|x| hands(x.1)).fold(f64::MIN, f64::max);
+            let slot = at(&men, ORole::Slot).map(|k| hands(men[k].1));
+            turn_chance(i, slot, hands(men[t].1), best, ends_share(level))
+        }
         _ => 0.0,
     };
     let inside = q >= 0.5;
@@ -329,13 +364,4 @@ pub fn sheet_card(
         m.of10 = (10.0 * share).round().clamp(1.0, 10.0) as u8;
     }
     (!card.order.is_empty()).then_some(card)
-}
-
-/// TEMPORARY sizing knobs.
-pub fn knob(name: &'static str, d: f64) -> f64 {
-    static M: std::sync::OnceLock<std::collections::HashMap<String, f64>> = std::sync::OnceLock::new();
-    let m = M.get_or_init(|| {
-        std::env::vars().filter(|x| x.0.starts_with("LK_")).filter_map(|(k, v)| Some((k, v.parse().ok()?))).collect()
-    });
-    m.get(name).copied().unwrap_or(d)
 }

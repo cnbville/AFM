@@ -12428,6 +12428,29 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
         v.iter().map(|x| format!("{:.1}", 100.0 * x / all)).collect::<Vec<_>>().join(" / ")
     };
     println!("\n=== The first look (AFM_LOOKS, {level:?}) === {n:.0} dropbacks read in order");
+    // The even teams are the ones AFM_FEED feeds: set beside a plain run of
+    // the same games, what naming one man gains or costs them.
+    let mut half = [[0.0f64; 4]; 2];
+    for g in results {
+        for o in 0..2u8 {
+            let mine = g.stats.plays.iter().filter(|p| p.offense == o as usize && !p.nullified);
+            let Some(&t) = mine.clone().find_map(|p| of.get(&p.first_look.as_deref()?.card)) else { continue };
+            let h = &mut half[t % 2];
+            h[0] += 1.0;
+            h[1] += g.stats.score[o as usize] as f64;
+            for p in mine.filter(|p| p.first_look.is_some()) {
+                h[2] += 1.0;
+                h[3] += p.epa;
+            }
+        }
+    }
+    println!(
+        "the even teams (AFM_FEED's) and the odd ones: points a game {:.2} / {:.2}, EPA a dropback read in order {:+.4} / {:+.4}",
+        half[0][1] / half[0][0].max(1.0),
+        half[1][1] / half[1][0].max(1.0),
+        half[0][3] / half[0][2].max(1.0),
+        half[1][3] / half[1][2].max(1.0),
+    );
     println!(
         "the man on the card is the man he looks at first: {:.1} of 100 | why: card, you, matchup, word, plan, a deep man on the tag, alone outside, hot, checked out of it {}",
         100.0 * kept / n.max(1.0),
@@ -12455,8 +12478,7 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
             let Some(l) = p.first_look.as_deref().filter(|_| !p.nullified) else { continue };
             second += (l.doubled != 0) as u8 as f64;
             let on = |id: u32| of.get(&id).is_some_and(|&t| Some(&t) == of.get(&l.card));
-            // His teammates' receiver who gets doubled most: with one a team
-            // (`LK_FORCE`) he is the only one.
+            // His teammates' receiver who gets doubled most.
             let Some(man) = doubled.iter().copied().filter(|&d| on(d)).min() else { continue };
             let man = if l.doubled != 0 { l.doubled } else { man };
             // Only plays he is on the field for.

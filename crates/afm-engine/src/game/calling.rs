@@ -243,6 +243,10 @@ pub struct Plan {
     /// (`bracket_rate`); every snap when you set him yourself.
     #[serde(default)]
     pub bracket_rate: f64,
+    /// Only on third and fourth down with 4 or more to go, and there every
+    /// time (`live::BracketWhen::Long`).
+    #[serde(default)]
+    pub bracket_long: bool,
     pub spy: bool,
     /// Their pass rusher to slide to, chip and double (A8).
     #[serde(default)]
@@ -1026,7 +1030,7 @@ pub const LOOK_LEAN: f64 = 0.9;
 /// order, so a screen is called as often as without it.
 fn look_leans(ctx: &OffCtx, p: Personnel, cr: f64) -> impl Fn(usize) -> f64 + use<> {
     let hands = ctx.fit.hands;
-    let size = look_lean() * cr / trust(12.0) / 10.0;
+    let size = LOOK_LEAN * cr / trust(12.0) / 10.0;
     let behind = move |i: usize| hands.first(i, p).map(|[man, best]| man - best);
     let own: Vec<f64> = if size > 0.0 && hands != Default::default() {
         (0..PASS_CONCEPTS.len()).filter(|&i| !is_rpo_half(&PASS_CONCEPTS[i])).filter_map(behind).collect()
@@ -1036,10 +1040,6 @@ fn look_leans(ctx: &OffCtx, p: Personnel, cr: f64) -> impl Fn(usize) -> f64 + us
     let mean = own.iter().sum::<f64>() / own.len().max(1) as f64;
     let on = !own.is_empty();
     move |i| if on { behind(i).map_or(0.0, |b| size * (b - mean)) } else { 0.0 }
-}
-
-fn look_lean() -> f64 {
-    super::first_look::knob("LK_LEAN", LOOK_LEAN)
 }
 
 fn trust(skill: f64) -> f64 {
@@ -2718,8 +2718,7 @@ struct Values {
 fn values() -> &'static Values {
     static T: std::sync::OnceLock<Values> = std::sync::OnceLock::new();
     T.get_or_init(|| {
-        let own = std::env::var("LK_CALLS").ok().and_then(|p| std::fs::read_to_string(p).ok());
-        let mut lines = own.as_deref().unwrap_or(CALL_VALUES_CSV).lines();
+        let mut lines = CALL_VALUES_CSV.lines();
         let head: Vec<String> = lines.next().unwrap_or_default().split(',').map(|s| s.to_string()).collect();
         let mut rows = std::collections::HashMap::new();
         for line in lines {
@@ -3680,20 +3679,22 @@ const FED_USUAL: f64 = 0.29;
 /// and not a coverage for the whole game. The most doubled NFL receivers see
 /// a second man on 25 to 36 of 100 snaps against man; most see one rarely.
 /// (Proposed, not confirmed.)
-const BRACKET_EVEN: f64 = 0.04;
+pub const BRACKET_EVEN: f64 = 0.04;
 const BRACKET_POINT: f64 = 0.008;
 pub const BRACKET_MAX: f64 = 0.25;
 
 /// That rate on this down, by how often NFL defenses play 2-man there
-/// against their average (61,548 dropbacks, 2022-24): 0.8 of it on first
-/// down, 1.4 times on third and fourth with three or more to go, half of it
-/// with one or two.
-pub fn bracket_down(down: u8, togo: f64) -> f64 {
+/// against their average (130,546 dropbacks, 2018-24): most on third and
+/// long, seldom on early downs, in short yardage and inside the 10.
+pub fn bracket_down(down: u8, togo: f64, to_goal: f64) -> f64 {
     match down {
-        _ if togo <= 2.0 => 0.5,
-        1 => 0.8,
+        _ if to_goal <= 10.0 => 0.45,
+        1 => 0.7,
+        2 if togo < 8.0 => 0.73,
         2 => 1.0,
-        _ => 1.4,
+        _ if togo < 4.0 => 0.6,
+        _ if togo < 8.0 => 1.6,
+        _ => 1.9,
     }
 }
 
@@ -3766,6 +3767,7 @@ pub fn make_plan(
         cb_yours: false,
         bracket,
         bracket_rate,
+        bracket_long: false,
         spy,
         help_on,
         vs: VsHabits::default(),

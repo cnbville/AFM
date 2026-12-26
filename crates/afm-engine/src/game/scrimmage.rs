@@ -283,6 +283,10 @@ pub struct Tactics {
     /// 5.4: the man its plan fears, or the one the passer keeps looking at
     /// first (`repeat::fed`).
     pub bracket: Option<usize>,
+    /// The receiver the defense expects the ball to go to (an offense player
+    /// index) and how sure it is, 0-1 (`repeat::expected`).
+    #[serde(default)]
+    pub expects: Option<(usize, f64)>,
     /// The deep threat the defense fears (an offense player index) and how
     /// much, 0-1 (speed update S10a-S10b).
     #[serde(default)]
@@ -357,6 +361,7 @@ impl Default for Tactics {
             pre_read: 0.0,
             fooled: false,
             bracket: None,
+            expects: None,
             burner: None,
             fear: 0.0,
             help_on: None,
@@ -9474,7 +9479,12 @@ fn throw(
     sim.ball = Ball::Air { from: q, to, release: t, arrive, target: Some(r), height };
     // The defense reacts to the throw (topic 2.1): those watching the
     // quarterback see it at once; a man with his back turned reacts when the
-    // receiver's hands go up.
+    // receiver's hands go up. Men who expect the ball to go to one receiver
+    // break sooner on a throw to him and later on one to anybody else
+    // (`repeat::expected`).
+    let expects = s.tac.expects.map_or(0.0, |(p, sure)| {
+        if sim.agents[r].p == p { super::repeat::EXPECT_SOONER * sure } else { -super::repeat::EXPECT_LATER * sure }
+    });
     for d in 0..sim.agents.len() {
         if sim.agents[d].side != 1 {
             continue;
@@ -9483,7 +9493,7 @@ fn throw(
         let base = 0.16 + 0.004 * (100.0 - pr) + 0.1 * sim.rng.next();
         let sees = sim.sees(d, q);
         sim.agents[d].saw_throw = sees;
-        let cover = ball_cover(sim, d);
+        let cover = ball_cover(sim, d) + expects;
         // Coverage skill reads here too (minor bug 283): a better cover man
         // breaks on the ball sooner, `BALL_COVER` seconds a 10 points about
         // his level's typical starter at his position. A man defender with
@@ -11172,7 +11182,9 @@ fn jump_route(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>,
     // Told to expect a route, he goes for it more, and guesses right when it
     // is the one he gets (`repeat`).
     let told = sim.sooner[w];
-    let eager = JUMP_TOLD * told.abs();
+    // Sure the ball goes to this man, he goes for it more still.
+    let fed = s.tac.expects.filter(|x| x.0 == sim.agents[w].p).map_or(0.0, |x| x.1);
+    let eager = JUMP_TOLD * told.abs() + super::repeat::EXPECT_JUMP * fed;
     if play_draw(sim, i, 1) > clamp(0.07 * (1.0 + 4.0 * lean) * (1.0 + eager), 0.0, 0.9) {
         return None;
     }

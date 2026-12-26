@@ -154,13 +154,11 @@ const FED_SHARE: f64 = 0.5;
 const FED_SLOPE: f64 = 3.0;
 const FED_MAX: f64 = 0.4;
 
-/// The man the offense keeps looking at first today and how likely
-/// coordinator `c` puts a second man on him this snap (lane D06): the further
-/// one man's share of today's first looks is past a half, the more often. He
-/// places as many of them rightly as he does their plays (`PLACED`), so a poor
-/// reader is slow to see it. The price is real: with two men on one receiver
-/// the others see single coverage.
-pub fn fed(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
+/// The man the offense looks at first most today and his share of its first
+/// looks, as coordinator `c` places them: as many of them rightly as he does
+/// their plays (`PLACED`), so a poor reader is slow to see it. None before
+/// `FED_FROM` dropbacks.
+fn looked_at(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
     let mut men: Vec<(u16, usize)> = Vec::new();
     let mut all = 0;
     for f in mem.opp_pass_log.iter().filter_map(|s| s.first) {
@@ -174,10 +172,40 @@ pub fn fed(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
         return None;
     }
     let (man, n) = men.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))?;
-    let share = from_to(PLACED, c.reading) * n as f64 / all as f64;
-    let p = clamp((share - FED_SHARE) * FED_SLOPE, 0.0, FED_MAX);
-    (p > 0.0).then_some((man as usize, p))
+    Some((man as usize, from_to(PLACED, c.reading) * n as f64 / all as f64))
 }
+
+/// The man the offense keeps looking at first today and how likely
+/// coordinator `c` puts a second man on him this snap (lane D06): the further
+/// one man's share of today's first looks is past a half, the more often. The
+/// price is real: with two men on one receiver the others see single
+/// coverage.
+pub fn fed(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
+    let (man, share) = looked_at(mem, c)?;
+    let p = clamp((share - FED_SHARE) * FED_SLOPE, 0.0, FED_MAX);
+    (p > 0.0).then_some((man, p))
+}
+
+/// The man the defense expects the ball to go to and how sure it is, 0 to 1:
+/// nobody until one man has half of today's first looks, wholly sure when he
+/// has them all. What it does with it is in the throw (`EXPECT_SOONER`,
+/// `EXPECT_LATER`) and the jumped route (`EXPECT_JUMP`).
+pub fn expected(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
+    let (man, share) = looked_at(mem, c)?;
+    let sure = clamp((share - FED_SHARE) / (1.0 - FED_SHARE), 0.0, 1.0);
+    (sure > 0.0).then_some((man, sure))
+}
+
+/// Seconds sooner a defender wholly sure of the ball's man breaks on a throw
+/// to him, seconds later on a throw to anybody else, and how much more often
+/// (times his usual chance) the man on him jumps his route. The first is what
+/// 10 points of coverage are worth on a throw. With them a man named on every
+/// pass earns his team nothing over its own order, and each 10 points more of
+/// a game's looks cost a throw to him 0.012 EPA (real NFL 0.011, 16,296
+/// charted throws, 2022-24). Proposed, not confirmed.
+pub const EXPECT_SOONER: f64 = 0.15;
+pub const EXPECT_LATER: f64 = 0.05;
+pub const EXPECT_JUMP: f64 = 5.0;
 
 /// The man a play has gained the most with today.
 fn hurt_by(log: &[Seen], concept: usize) -> Option<usize> {

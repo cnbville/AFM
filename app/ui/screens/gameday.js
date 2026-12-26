@@ -363,6 +363,12 @@
   function pickSelect(name, cur, options, staffWords) {
     return stMenu(`data-act="gd-plan" data-k="${name}"`, [["staff", staffWords], ["none", "Nobody: play it straight"], ...options.map((o) => [o.id, `${o.name} (${o.pos})${o.seen ? ` · on tape ${o.seen} snap${o.seen === 1 ? "" : "s"}` : ""}`])], cur);
   }
+  // What each answer to "how often two men on him" means.
+  const BRACKET_WHEN = {
+    Staff: "a pass here and there, most on third and long",
+    Long: "every third or fourth down with 4 yards or more to go",
+    Every: "he is covered twice all day, and somebody else is alone all day",
+  };
   function triSeg(name, cur, words, block) {
     const v = cur == null ? "staff" : cur ? "yes" : "no";
     return stSwitch(block ? 'class="block"' : "", [["staff", "Staff decides"], ["yes", words[0]], ["no", words[1]]], v, { act: "gd-plan", k: name });
@@ -378,6 +384,7 @@
     return `<div class="gd-form">
           ${mayOff(h) ? `<label>Throw at their corner<small>your play caller looks his way first</small></label>${pickSelect("target_cb", p.target_cb, o.corners, "Staff decides")}` : ""}
           ${mayDef(h) ? `<label>Bracket their receiver<small>two men on him, someone short elsewhere</small></label>${pickSelect("bracket", p.bracket, o.receivers, "Staff decides")}` : ""}
+          ${mayDef(h) && typeof p.bracket === "number" ? `<label>How often<small>${esc(BRACKET_WHEN[p.bracket_when])}</small></label>${stSwitch(block ? 'class="block"' : "", [["Staff", "As your staff would"], ["Long", "On third and long"], ["Every", "Every pass"]], p.bracket_when, { act: "gd-plan", k: "bracket_when" })}` : ""}
           ${mayDef(h) ? `<label>Spy their quarterback<small>a linebacker mirrors him instead of rushing or dropping</small></label>${triSeg("spy", p.spy, ["Spy him", "No spy"], block)}` : ""}
           ${!h.job ? `<label>Kick away from their returner<small>shorter, safer kicks: field position for the return</small></label>${triSeg("kick_away", p.kick_away, ["Kick away", "Kick deep to him"], block)}` : ""}
           ${mayOff(h) ? `<label>Draws and screens<small>more of them against edge rushers who win upfield</small></label>${triSeg("draws", p.draws, ["More of them", "As usual"], block)}` : ""}
@@ -444,7 +451,7 @@
         case "gd-rule": await gdDo("gameday_rules", { [d.k]: d.v }); break;
         case "gd-rulereset": await gdDo("gameday_rules", { reset: true }); break;
         case "gd-set": await gdDo("gameday_settings", { [d.k]: d.v }); break;
-        case "gd-plan": if (d.v) await gdDo("gameday_plan", { [d.k]: d.v === "yes" ? true : d.v === "no" ? false : "staff" }); break;
+        case "gd-plan": if (d.v) await gdDo("gameday_plan", { [d.k]: d.k === "bracket_when" ? d.v : d.v === "yes" ? true : d.v === "no" ? false : "staff" }); break;
         case "gd-kick": await kickoff(); break;
         case "gd-delegate": {
           const open = Number(d.unchecked || 0);

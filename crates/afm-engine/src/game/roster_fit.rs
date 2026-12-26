@@ -581,10 +581,7 @@ struct Table {
 
 fn table() -> &'static Table {
     static T: std::sync::OnceLock<Table> = std::sync::OnceLock::new();
-    T.get_or_init(|| {
-        let own = std::env::var("LK_ROSTER").ok().and_then(|p| std::fs::read_to_string(p).ok());
-        parse(own.as_deref().unwrap_or(ROSTER_VALUES_CSV))
-    })
+    T.get_or_init(|| parse(ROSTER_VALUES_CSV))
 }
 
 fn parse(csv: &str) -> Table {
@@ -660,6 +657,9 @@ pub struct Hands {
     pub te: [Option<f32>; 3],
     pub rb: Option<f32>,
     pub fb: Option<f32>,
+    /// How often his level gives a tight end a place he could have
+    /// (`first_look::ends_share`).
+    pub ends: f32,
 }
 
 impl Hands {
@@ -672,6 +672,7 @@ impl Hands {
             te: [at(S::Te1), at(S::Te2), at(S::Te3)],
             rb: at(S::Rb),
             fb: at(S::Fb),
+            ends: super::first_look::ends_share(level) as f32,
         }
     }
 
@@ -687,7 +688,7 @@ impl Hands {
     /// the best man on the field, both as `Hands` reads them. None for a
     /// screen, a throw off a run call and a group with nobody to read.
     pub fn first(&self, i: usize, p: Personnel) -> Option<[f64; 2]> {
-        use super::playbook::{ORole, drawn, extra_ends, reads_of, turned};
+        use super::playbook::{ORole, can_turn, drawn, extra_ends, reads_of};
         if !super::first_look::has_reads(super::playbook::pass_concept(i)) {
             return None;
         }
@@ -706,14 +707,13 @@ impl Hands {
         };
         let first = |inside: bool| reads_of(drawn(i, inside), p).find_map(at);
         let mut man = first(false)?;
-        // The slot man on the inside route, as often as the staff puts him
-        // there.
-        if turned(i).is_some()
-            && p.has(ORole::Slot)
-            && p.has(ORole::TE)
-            && let (Some(slot), Some(te), Some(his)) = (self.wr[2], self.te[0], first(true))
+        // The play drawn its other way, as often as the staff draws it so.
+        let slot = self.wr[2].filter(|_| p.has(ORole::Slot));
+        if can_turn(i, slot.is_some(), p.has(ORole::TE))
+            && let (Some(te), Some(his)) = (self.te[0], first(true))
         {
-            let q = super::first_look::inside_chance((slot - te) as f64);
+            let best = self.wr[..wides].iter().flatten().fold(f32::MIN, |b, &x| b.max(x));
+            let q = super::first_look::turn_chance(i, slot.map(|x| x as f64), te as f64, best as f64, self.ends as f64);
             man = (1.0 - q) * man + q * his;
         }
         let best = self.wr[..wides].iter().chain(&self.te[..ends.min(3)]).chain([&self.rb]).flatten();

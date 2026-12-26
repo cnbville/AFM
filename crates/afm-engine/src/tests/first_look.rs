@@ -124,6 +124,69 @@ fn a_better_man_changes_places_and_never_the_order() {
     assert!(better as f64 > 1.15 * plain as f64, "{plain} to {better}");
 }
 
+/// A star tight end is read first on the plays that look at a receiver first,
+/// more often than not, on the sheet and on the snap; an ordinary one never.
+#[test]
+fn a_great_tight_end_is_looked_at_first() {
+    let level = Level::NFL;
+    let mut t = synthetic_team("A", level, 0.0, OffScheme::WestCoast, 11);
+    let depth = chart_of(&t);
+    let te = depth.list(Position::TE)[0];
+    let id = t.players[te].id;
+    let plays: Vec<usize> =
+        read_plays().into_iter().filter(|&i| turned(i).is_some() && pass_concept(i).reads[0] != ORole::TE).collect();
+    assert_eq!(plays.len(), 13);
+    let firsts = |t: &GameTeam| {
+        let sheet = plays.iter().filter(|&&i| sheet_card(t, &depth, level, &gun(), i, None).unwrap().order[0].id == id);
+        let mut n = 0;
+        for &i in &plays {
+            for s in 0..40 {
+                let r = trace_snap_opt(t, t, level, call(i, None), four(), 35.0, 900 + s, false);
+                n += r.first_look.is_some_and(|l| l.card == id) as usize;
+            }
+        }
+        (sheet.count(), n)
+    };
+    for a in [Attr::Catching, Attr::RouteRunning] {
+        let v = t.players[te].attrs.get(a);
+        t.players[te].attrs.set(a, v - 15.0);
+    }
+    let plain = firsts(&t);
+    for a in [Attr::Catching, Attr::RouteRunning, Attr::Release, Attr::ContestedCatch, Attr::BallTracking] {
+        t.players[te].attrs.set(a, 99.0);
+    }
+    let great = firsts(&t);
+    println!("first on (sheets, snaps) {plain:?} as an ordinary tight end, {great:?} as a great one");
+    assert_eq!(plain, (0, 0), "an ordinary tight end is never read first on them");
+    assert_eq!(great.0, plays.len(), "the sheet names him first on all of them");
+    assert!(2 * great.1 > 40 * plays.len(), "first on {} of {} snaps", great.1, 40 * plays.len());
+}
+
+/// The defense expects the ball to go to the man looked at first on more
+/// than half of today's dropbacks, and is surer the more it is him.
+#[test]
+fn a_man_fed_all_day_is_expected() {
+    use crate::game::calling::Memory;
+    use crate::game::repeat::{Seen, expected};
+    let t = synthetic_team("A", Level::NFL, 0.0, OffScheme::WestCoast, 11);
+    let mut c = t.staff.defense;
+    c.reading = 20.0;
+    let day = |his: usize, all: usize| {
+        let mut m = Memory::default();
+        for k in 0..all {
+            m.opp_pass_log.push(Seen { first: Some(if k < his { 7 } else { (k % 4) as u16 }), ..Seen::default() });
+        }
+        m
+    };
+    assert_eq!(expected(&day(9, 9), &c), None, "nine dropbacks say nothing yet");
+    assert_eq!(expected(&day(10, 20), &c), None, "half of them is a star's day");
+    let sure = |his| expected(&day(his, 20), &c).unwrap();
+    assert_eq!(sure(20), (7, 1.0));
+    assert!((sure(15).1 - 0.5).abs() < 1e-9);
+    c.reading = 0.0;
+    assert!(expected(&day(16, 20), &c).is_none_or(|x| x.1 < 0.5), "a poor reader is slow to see it");
+}
+
 fn four() -> DefCall {
     DefCall::new(DefPersonnel::Nickel, Coverage::Cover3, Pressure::Four)
 }
@@ -269,6 +332,16 @@ fn a_second_man_takes_something_away() {
     println!("alone {n1:.3} of the throws at {w1:.2} each, two on him {n2:.3} at {w2:.2} ({} throws)", sums[1][0]);
     assert!(n2 < n1, "thrown to on {n1:.3} alone, {n2:.3} with two on him");
     assert!(w2 < w1, "worth {w1:.2} alone, {w2:.2} with two on him");
+}
+
+/// A defense sends the second man most on third and long, and least in short
+/// yardage and near its goal.
+#[test]
+fn a_second_man_comes_most_on_third_and_long() {
+    use crate::game::calling::bracket_down;
+    assert!(bracket_down(3, 9.0, 60.0) > 1.6 && bracket_down(4, 5.0, 60.0) > 1.5);
+    assert!(bracket_down(1, 10.0, 60.0) < 0.8 && bracket_down(3, 2.0, 60.0) < 0.8);
+    assert!(bracket_down(3, 8.0, 8.0) < 0.5);
 }
 
 /// A sheet and a promise from before the first look load as they were.

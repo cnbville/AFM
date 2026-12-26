@@ -4880,7 +4880,7 @@ impl<'a> Game<'a> {
                     self.trying = true;
                     let mut p = self.pending(Ask::Pat);
                     p.staff_two = false;
-                    p.off_options = self.go_options();
+                    self.offer_go(&mut p);
                     self.trying = false;
                     self.hold(p);
                     return;
@@ -5239,7 +5239,7 @@ impl<'a> Game<'a> {
                     self.trying = true;
                     let mut p = self.pending(Ask::Pat);
                     p.staff_two = next == calling::TryNext::Two;
-                    p.off_options = self.go_options();
+                    self.offer_go(&mut p);
                     self.trying = false;
                     self.hold(p);
                     return false;
@@ -6054,7 +6054,7 @@ impl<'a> Game<'a> {
                     .into(),
                 );
                 if self.clock > 0.0 {
-                    p.off_options = self.go_options();
+                    self.offer_go(&mut p);
                 }
                 self.hold(p);
                 return;
@@ -6083,7 +6083,7 @@ impl<'a> Game<'a> {
                     }
                     .into(),
                 );
-                p.off_options = self.go_options();
+                self.offer_go(&mut p);
                 self.hold(p);
                 return;
             }
@@ -6130,7 +6130,7 @@ impl<'a> Game<'a> {
                     }
                     .into(),
                 );
-                p.off_options = self.go_options();
+                self.offer_go(&mut p);
                 self.hold(p);
                 return;
             }
@@ -6179,7 +6179,7 @@ impl<'a> Game<'a> {
                 p.staff_fourth = Some(choice);
                 // If you go for it instead: the plays your coordinator
                 // would call here.
-                p.off_options = self.go_options();
+                self.offer_go(&mut p);
                 self.hold(p);
                 return;
             }
@@ -6282,7 +6282,7 @@ impl<'a> Game<'a> {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_off = Some(call);
                 p.advice.push("No timeouts left: your staff spikes it to stop the clock.".into());
-                p.off_options = self.go_options();
+                self.offer_go(&mut p);
                 self.hold(p);
                 return;
             }
@@ -7852,15 +7852,25 @@ impl<'a> Game<'a> {
         scrimmage::receiving_read(self.rules().level, &side.team.players[i], side.feed_refs)
     }
 
-    /// The slot receiver, not the tight end, runs the inside route this play
-    /// looks at first (`first_look::inside_chance`).
+    /// This play is drawn its other way (`first_look::turn_chance`).
     fn inside_man(&self, call: &OffCall, off: &[(ORole, usize)]) -> bool {
         let PlayKind::Pass(i) = call.kind else { return false };
         let at = |r: ORole| off.iter().find(|x| x.0 == r).map(|x| x.1);
-        let (Some(slot), Some(te)) = (at(ORole::Slot), at(ORole::TE)) else { return false };
-        super::playbook::turned(i).is_some()
-            && crate::world::season::key_uniform(self.s.seed ^ 0x1D51_DE00, self.n as u64)
-                < first_look::inside_chance(self.hands_of(slot) - self.hands_of(te))
+        let (slot, Some(te)) = (at(ORole::Slot), at(ORole::TE)) else { return false };
+        if !super::playbook::can_turn(i, slot.is_some(), true) {
+            return false;
+        }
+        let flex = call.formation.personnel == Personnel::Flex;
+        let wides = off.iter().filter(|x| wide_role(x.0) && !back_in(flex, x.0));
+        let best = wides.map(|x| self.hands_of(x.1)).fold(f64::MIN, f64::max);
+        crate::world::season::key_uniform(self.s.seed ^ 0x1D51_DE00, self.n as u64)
+            < first_look::turn_chance(
+                i,
+                slot.map(|k| self.hands_of(k)),
+                self.hands_of(te),
+                best,
+                first_look::ends_share(self.rules().level),
+            )
     }
 
     /// The best receiver on the field stands where the play looks first, when
@@ -7906,13 +7916,14 @@ impl<'a> Game<'a> {
     /// brackets, as often as the plan and the down say
     /// (`Plan::bracket_rate`, `calling::bracket_down`), or the one the passer
     /// keeps looking at first today (`repeat::fed`), a keyed draw. A bracket
-    /// you ordered yourself is there every snap; on a defense you call
+    /// you ordered yourself is there as often as you said (`BracketWhen`); on a defense you call
     /// yourself only your plan's bracket is.
     fn second_man(&self, d: usize, yours: bool) -> Option<usize> {
         let side = &self.sides[d];
         let plan = side.mem.plan.bracket;
         let rate = side.mem.plan.bracket_rate;
-        if rate >= 1.0 {
+        let long = self.down >= 3 && self.togo >= 4.0;
+        if if side.mem.plan.bracket_long { long } else { rate >= 1.0 } {
             return plan;
         }
         let draw = |k: u64| crate::world::season::key_uniform(self.s.seed ^ (0x2ED0_0000 + k), self.n as u64);
@@ -7922,7 +7933,10 @@ impl<'a> Game<'a> {
         {
             return Some(man);
         }
-        let rate = rate * super::calling::bracket_down(self.down, self.togo);
+        if side.mem.plan.bracket_long {
+            return None;
+        }
+        let rate = rate * super::calling::bracket_down(self.down, self.togo, goal() - self.x);
         plan.filter(|_| draw(3) < rate)
     }
 
@@ -8066,9 +8080,10 @@ impl<'a> Game<'a> {
         let stays = matches!(look.tag, Tag::Word | Tag::Plan)
             && place(role)
             && route_in(drawn(i, call.inside), &f, role).reach() >= scrimmage::DEEP_ROUTE;
-        let both = off.iter().any(|x| x.0 == ORole::Slot) && off.iter().any(|x| x.0 == ORole::TE);
+        let has = |r: ORole| off.iter().any(|x| x.0 == r);
+        let both = super::playbook::can_turn(i, has(ORole::Slot), has(ORole::TE));
         let turns = [call.inside, !call.inside];
-        let turns = &turns[..if both && super::playbook::turned(i).is_some() { 2 } else { 1 }];
+        let turns = &turns[..if both { 2 } else { 1 }];
         let seat = turns.iter().find_map(|&t| {
             let to = first(t, off)?;
             (to == role || kind(to) != 0 && kind(to) == kind(role)).then_some((t, to))
@@ -9424,6 +9439,7 @@ impl<'a> Game<'a> {
             pre_read,
             fooled,
             bracket: self.second_man(d, r.yours & 2 != 0),
+            expects: super::repeat::expected(&self.sides[d].mem, &self.sides[d].team.staff.defense),
             burner: self.sides[d].mem.plan.burner,
             fear: self.sides[d].mem.plan.fear,
             help_on: self.sides[o].mem.plan.help_on,
@@ -11798,9 +11814,13 @@ impl<'a> Game<'a> {
         out.into_iter().take(8).map(|x| x.0).collect()
     }
 
-    /// The two-point calls your play caller has for this try.
     /// The plays your coordinator would call from here when his own choice
-    /// is not a play (a try, a kick, a kneel or a spike).
+    /// is not a play (a try, a kick, a kneel or a spike), each with its card.
+    fn offer_go(&mut self, p: &mut Pending) {
+        p.off_options = self.go_options();
+        self.look_cards(p);
+    }
+
     fn go_options(&self) -> Vec<OffCall> {
         let sit = self.situation();
         let (ctx, _) = self.off_ctx();
@@ -11852,8 +11872,18 @@ impl<'a> Game<'a> {
         }
         if let Some(b) = pc.bracket {
             plan.bracket = b;
-            plan.bracket_rate = 1.0;
-            said.push(b.map_or("no more bracket".to_string(), |i| format!("bracket #{}", id(i))));
+            let staff = if plan.bracket_rate < 1.0 { plan.bracket_rate } else { 0.0 };
+            plan.bracket_long = pc.bracket_when == live::BracketWhen::Long;
+            plan.bracket_rate = match pc.bracket_when {
+                live::BracketWhen::Staff => staff.max(super::calling::BRACKET_EVEN),
+                _ => 1.0,
+            };
+            let when = match pc.bracket_when {
+                live::BracketWhen::Every => "",
+                live::BracketWhen::Long => " on third and long",
+                live::BracketWhen::Staff => " now and then",
+            };
+            said.push(b.map_or("no more bracket".to_string(), |i| format!("bracket #{}{when}", id(i))));
         }
         if let Some(sp) = pc.spy {
             plan.spy = sp;

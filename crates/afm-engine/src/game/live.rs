@@ -109,6 +109,19 @@ pub enum TossChoice {
     OffenseFirst,
 }
 
+/// How often two men go with the receiver you bracket.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BracketWhen {
+    /// On every pass, what a plan saved before 26 December 2026 meant.
+    #[default]
+    Every,
+    /// On third and fourth down with 4 yards or more to go.
+    Long,
+    /// As often as your staff would, by the down and how far he beats your
+    /// corners (`calling::bracket_down`).
+    Staff,
+}
+
 /// A change to the matchup plan between plays or at halftime (topic 5, a
 /// word to a coordinator; topic 9). Player indexes are into the other
 /// team's players, as in `calling::Plan`.
@@ -118,6 +131,8 @@ pub struct PlanChange {
     pub target_cb: Option<Option<usize>>,
     /// Bracket this receiver (Some(None) stops the bracket).
     pub bracket: Option<Option<usize>>,
+    #[serde(default)]
+    pub bracket_when: BracketWhen,
     pub spy: Option<bool>,
     /// Kick away from their returner: short of the goal line, or squib.
     pub kick_away: Option<bool>,
