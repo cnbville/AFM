@@ -1586,6 +1586,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             {
                 first_look(&mut sim, ps, s, off_n, qb);
             }
+            if let Some(ps) = pass.as_ref() {
+                set_effort(&mut sim, ps, off_n);
+            }
         }
         PlayKind::Run(rc) | PlayKind::Rpo(rc, _) => {
             let dir = s.call.dir;
@@ -2526,6 +2529,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // A moving target: run at him, matching his speed when close.
                             let me = sim.agents[i].pos;
                             let gap = spot - me;
+                            let lead = (lead * (1.0 + EFFORT_TO_BLOCK * sim.effort(i))).min(1.0);
                             let vm = sim.agents[i].vmax * lead;
                             let want =
                                 if gap.len() > 1.5 { gap.norm().scale(vm) } else { sim.agents[d].vel + gap.scale(3.0) };
@@ -6099,7 +6103,8 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
             *settle = true;
         }
         let d = me.dist(best.1);
-        sim.steer(i, (best.1 - me).norm().scale((d * 2.0).min(sim.agents[i].vmax * 0.9)));
+        let work = 0.9 * (1.0 + EFFORT_DRILL * sim.effort(i));
+        sim.steer(i, (best.1 - me).norm().scale((d * 2.0).min(sim.agents[i].vmax * work)));
         return;
     }
     if next < n_pts {
@@ -6267,7 +6272,96 @@ fn footwork(a: &Agent) -> f64 {
 /// ball (real receivers run routes well under their combine speed). Once the
 /// ball is thrown he goes full speed to it (proposed, not confirmed).
 fn route_pace(a: &Agent) -> f64 {
-    0.88 * a.vmax
+    0.88 * a.vmax * (1.0 + a.pace)
+}
+
+/// Effort when the ball isn't his (`Sim::effort`; Cain, 2026-12-26; every
+/// size here is proposed, not confirmed). The share of his route's pace a
+/// spread of effort is worth on a route the ball isn't meant for. Small:
+/// pace alone wins nothing, since a faster clear-out is only a deeper throw.
+const EFFORT_ROUTE: f64 = 0.015;
+
+/// How much of his effort shows on the second read's route. The first
+/// read's runs his for the ball whoever he is.
+const EFFORT_SECOND: f64 = 0.5;
+
+/// The share of his pace in the scramble drill a spread of effort is worth.
+const EFFORT_DRILL: f64 = 0.04;
+
+/// The share of his pace on the way to a man he is sent to block downfield.
+const EFFORT_TO_BLOCK: f64 = 0.03;
+
+/// The share of his pace behind a teammate with the ball, looking for a man.
+const EFFORT_ESCORT: f64 = 0.1;
+
+/// How often a man defender takes his eyes off the usual receiver who isn't
+/// getting the ball.
+const LOOK_OFF_USUAL: f64 = 0.05;
+
+/// How much a spread of effort moves that, on the log odds: a man two
+/// spreads under is let go on about half his routes, one a spread over on
+/// one in a hundred.
+const LOOK_OFF_EFFORT: f64 = 1.6;
+
+/// How much a point of the defender's Play Recognition over his league's
+/// usual man in coverage moves it: he sees sooner who isn't coming.
+const LOOK_OFF_READ: f64 = 0.015;
+
+/// How far he cheats off his man toward the one the passer looks at, yards.
+const LOOK_OFF_LEAN: f64 = 3.0;
+
+/// How much later a man defender comes off his man for a ball to somebody
+/// else, seconds a spread of the man's effort over the usual man's: he has
+/// to turn and run with him. The other side of `looks_off`, so a level's
+/// passing stays where it was.
+const LATE_OFF: f64 = 0.15;
+
+/// The chance a man defender looks off a receiver who isn't getting the
+/// ball, by the receiver's effort (`Sim::effort`) and the defender's Play
+/// Recognition over his league's usual man in coverage.
+pub fn looks_off(effort: f64, read: f64) -> f64 {
+    1.0 / (1.0 + ((1.0 / LOOK_OFF_USUAL - 1.0).ln() + LOOK_OFF_EFFORT * effort - LOOK_OFF_READ * read).exp())
+}
+
+/// Settles how hard each receiver runs his route on this snap, and which man
+/// defenders notice: the man the passer looks at first runs it for the ball,
+/// the second read some of the way, the rest by their effort
+/// (`Sim::effort`). A defender on a man who jogs gets his eyes on the passer
+/// and looks to help; on one at full speed he can't.
+fn set_effort(sim: &mut Sim, ps: &Pass, off_n: usize) {
+    if matches!(ps.concept.drop, Drop::Screen | Drop::Bubble) {
+        return;
+    }
+    for i in 0..off_n {
+        if !sent_out(sim, ps, i) {
+            continue;
+        }
+        let away = match ps.reads.iter().position(|&r| r == i) {
+            Some(0) => 0.0,
+            Some(1) => EFFORT_SECOND,
+            _ => 1.0,
+        };
+        if away == 0.0 {
+            continue;
+        }
+        let h = sim.effort(i);
+        sim.agents[i].pace = EFFORT_ROUTE * h * away;
+        // The man on him feels it.
+        for d in off_n..sim.agents.len() {
+            if has_him(sim, d, i) {
+                let typ = super::roster_fit::typical_cover(
+                    sim.level,
+                    sim.passer_league,
+                    sim.player(d).position,
+                    Attr::PlayRecognition,
+                );
+                let pr = sim.agents[d].a(Attr::PlayRecognition) - typ;
+                if play_draw(sim, d, 0xEFF0) < away * looks_off(h, pr) {
+                    sim.agents[d].peek_at = Some(clamp(1.2 - 0.005 * pr, 0.9, 1.5));
+                }
+            }
+        }
+    }
 }
 
 /// `(to - from).norm()` when `len` is `from.dist(to)`: the same heading,
@@ -6570,7 +6664,8 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
                 // Set up the convoy just past the line, outside the back.
                 ahead = v2(los + 1.5, cp.y + (me.y - cp.y).clamp(-4.0, 4.0) * 0.5);
             }
-            sim.go_to(i, ahead, 0.8);
+            let work = 0.8 * (1.0 + EFFORT_ESCORT * sim.effort(i));
+            sim.go_to(i, ahead, work);
         }
     }
 }
@@ -7803,9 +7898,9 @@ const WEARS_DOT: f64 = 12.0;
 /// `MIND`: how much of what a linebacker or safety reads (run or pass, a fake,
 /// his run fit, the runner's way and the angle to him, a route in his zone) is
 /// what he knows of the game, his Football IQ, and not what he sees, his Play
-/// Recognition; the two together read as the second alone did. In real tracking the ground linebackers make
-/// in the first 0.8 seconds of a run spreads 0.09 yards between men; here it
-/// was 0.15 on Play Recognition alone.
+/// Recognition; the two together read as the second alone did. In real
+/// tracking the ground linebackers make in the first 0.8 seconds of a run
+/// spreads 0.09 yards between men; here it was 0.15 on Play Recognition alone.
 const MIND: f64 = 0.4;
 /// How much more a man makes of what the look and the film tell him to expect
 /// (less when it is wrong), a 10 points of Football IQ over the typical man at
@@ -10160,6 +10255,13 @@ fn throw(
                 sim.agents[d].ball_react = t + ((base - cover + zone_turn(sim, d, r)).max(0.05) - lead).max(0.0);
             }
         }
+        // Chasing a man at full speed he comes off him later for a ball to
+        // somebody else (`LATE_OFF`).
+        if let Job::Man { target, .. } = sim.agents[d].job
+            && target != r
+        {
+            sim.agents[d].ball_react += LATE_OFF * (sim.agents[target].pace / EFFORT_ROUTE).max(0.0);
+        }
         // A ball over his head he turns and runs for (`turn_back`), and where
         // any ball comes down he judges from its flight (`judged`).
         if sim.agents[d].ball_react > t && !has_him(sim, d, r) {
@@ -12032,6 +12134,18 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // man, so he gives up the cushion and plays from underneath
             // (lane EG6).
             let spot = v2(est.x + cush * open - if deep { 0.3 } else { 0.0 } - END_LINE_UNDER * shut, est.y + inside);
+            // His man jogs: he has his eyes on the passer and cheats toward
+            // the man the passer looks at.
+            let spot = match pass.as_ref().and_then(|p| p.eyes()) {
+                Some(e) if sim.agents[i].peek_at.is_some_and(|at| t >= at) => {
+                    let to = sim.agents[qb].pos - me;
+                    sim.agents[i].face = to.norm();
+                    sim.agents[i].face_lock = t + 1.5 * DT;
+                    let off = sim.agents[e].pos - spot;
+                    if e == target { spot } else { spot + off.norm().scale(off.len().min(LOOK_OFF_LEAN)) }
+                }
+                _ => spot,
+            };
             // A bust has already taken a teammate's man or area
             // (`assign_defense`, scheme-fit item 19).
             // He runs with his man's (lagged) velocity and closes the gap to

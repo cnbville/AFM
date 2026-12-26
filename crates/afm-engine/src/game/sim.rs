@@ -407,6 +407,22 @@ pub struct Agent {
     /// points a big hit took from him (he hears footsteps).
     #[serde(default)]
     pub power: f64,
+    /// His effort when the ball isn't his (`Sim::effort`), once the play has
+    /// read it: spreads about his level's usual starter at his spot.
+    #[serde(default)]
+    pub hustle: Option<f64>,
+    /// The share his effort adds to his route's pace this snap
+    /// (`scrimmage::set_effort`).
+    #[serde(default)]
+    pub pace: f64,
+    /// What his effort adds to the run block he is on, in rating points
+    /// (`Sim::work_block`).
+    #[serde(default)]
+    pub block_work: f64,
+    /// A man defender's look off a receiver who jogs
+    /// (`scrimmage::set_effort`): from when he has his eyes on the passer.
+    #[serde(default)]
+    pub peek_at: Option<f64>,
     #[serde(default)]
     pub habits: f64,
     #[serde(default)]
@@ -526,6 +542,10 @@ impl Agent {
             heat: 0.0,
             hit: 0.0,
             power: 0.0,
+            hustle: None,
+            pace: 0.0,
+            block_work: 0.0,
+            peek_at: None,
             habits: 0.0,
             flinch: 0.0,
             rattle: 0.0,
@@ -620,6 +640,10 @@ impl Agent {
             heat: self.heat,
             hit: self.hit,
             power: self.power,
+            hustle: self.hustle,
+            pace: self.pace,
+            block_work: self.block_work,
+            peek_at: self.peek_at,
             habits: self.habits,
             flinch: self.flinch,
             rattle: self.rattle,
@@ -3138,6 +3162,41 @@ impl<'a> Sim<'a> {
         self.trait20(i, Attr::Motor)
     }
 
+    /// How hard a receiver, a tight end or a back works when the ball isn't
+    /// his: his Motor in spreads (`EFFORT_SPREAD`) about the usual man at
+    /// his job in his own league (`roster_fit::typical_worker`), flattening
+    /// out toward the ends (`EFFORT_END`). 0 for the usual man and for
+    /// everybody else.
+    pub fn effort(&mut self, i: usize) -> f64 {
+        if let Some(h) = self.agents[i].hustle {
+            return h;
+        }
+        let label: &str = self.agents[i].label;
+        if !matches!(label, "WR" | "TE" | "RB" | "FB") {
+            return 0.0;
+        }
+        let typ = super::roster_fit::typical_worker(self.level, self.passer_league, label, Attr::Motor);
+        self.motor(i);
+        // Fire's effort counts here too (coach fire).
+        let h = effort_of(self.player(i).a(Attr::Motor) + self.agents[i].power, typ);
+        self.agents[i].hustle = Some(h);
+        h
+    }
+
+    /// What his effort is worth on the run block he starts now: all of it on
+    /// a man out in space, where the block lasts as long as he wants it to,
+    /// a small share in the line, where technique and legs settle it.
+    fn work_block(&mut self, b: usize) {
+        let h = self.effort(b);
+        if h == 0.0 {
+            return;
+        }
+        let at = self.agents[b].pos;
+        let mid = self.agents.iter().find(|a| a.label == "C").map_or(at.y, |c| c.pos.y);
+        let out = clamp(((at.y - mid).abs() - 5.0) / 6.0, 0.0, 1.0).max(clamp((at.x - self.los - 2.0) / 4.0, 0.0, 1.0));
+        self.agents[b].block_work = EFFORT_BLOCK * h * (EFFORT_IN_LINE + (1.0 - EFFORT_IN_LINE) * out);
+    }
+
     pub fn carrier(&self) -> Option<usize> {
         match self.ball {
             Ball::Held(i) => Some(i),
@@ -3553,6 +3612,9 @@ impl<'a> Sim<'a> {
 
     pub fn engage(&mut self, b: usize, d: usize, pass: bool) {
         debug_assert!(!self.fight.contains(&d), "a block on a man already making the tackle");
+        if !pass {
+            self.work_block(b);
+        }
         if self.agents[d].engaged.is_some() {
             // Help on a block already going: a double team.
             let k = self.agents[d].engaged.unwrap();
@@ -4034,7 +4096,8 @@ impl<'a> Sim<'a> {
                 + 0.15 * a.a(Attr::HandUse)
                 + 0.1 * a.a(Attr::Balance)
                 + 0.1 * a.a(Attr::Acceleration)
-                + (a.mass - 300.0) * 0.08;
+                + (a.mass - 300.0) * 0.08
+                + a.block_work;
             // On a designed run: a gap scheme's down blocks and doubles,
             // and any run on short yardage, are moved by his leg drive, with
             // his feet on the down block's and the puller's steps; a zone
@@ -5211,9 +5274,7 @@ impl<'a> Sim<'a> {
         if behind {
             // Fire's effort counts here (coach fire).
             let motor = self.motor(i);
-            if motor < 9.0 {
-                effort = 0.8 + 0.02 * motor;
-            }
+            effort = 0.8 + 0.02 * motor.min(10.0);
         }
         let a = &self.agents[i];
         // Facing the runner up close he breaks down to make the tackle
@@ -7346,3 +7407,28 @@ fn pro_gap(level: crate::player::Level, pos: crate::positions::Position, a: Attr
     use super::synthetic::typical;
     typical(crate::player::Level::NFL, pos, a) - typical(level, pos, a)
 }
+
+/// Effort when the ball isn't his (`Sim::effort`; Cain, 2026-12-26). One
+/// spread of Motor among a level's men at one job, in rating points.
+pub const EFFORT_SPREAD: f64 = 9.0;
+
+/// How far effort counts, in spreads: past this a man can't work much
+/// harder or much less.
+pub const EFFORT_END: f64 = 2.0;
+
+/// A man's effort in spreads about the usual man's Motor: 0 for him, flat
+/// toward `EFFORT_END` either way (`Sim::effort`).
+pub fn effort_of(motor: f64, usual: f64) -> f64 {
+    EFFORT_END * ((motor - usual) / EFFORT_SPREAD / EFFORT_END).tanh()
+}
+
+/// What a spread of effort is worth on a run block out in space, in points of
+/// the block. Two spreads for every receiver, tight end and back on a team
+/// against two under are worth about 0.3 yards a carry at the NFL, half of
+/// what as much more run blocking skill is worth to its tight ends alone.
+/// Proposed, not confirmed.
+const EFFORT_BLOCK: f64 = 10.0;
+
+/// The share of it that counts in the line, where technique, legs and
+/// weight settle the block before effort does. Proposed, not confirmed.
+const EFFORT_IN_LINE: f64 = 0.2;

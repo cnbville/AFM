@@ -494,7 +494,9 @@ fn what_your_eye_caught_builds_up() {
     assert!(n.settled());
     let m = session::Note { attr: 0, seen: vec![(0, 0), (2, 3)], downs: vec![], of: 5 };
     assert!(!m.settled());
-    assert!(fm::words::running(crate::attributes::Attr::Press, 1, 3).contains("3rd time"));
+    assert!(
+        fm::words::running(crate::positions::Position::CB, crate::attributes::Attr::Press, 1, 3).contains("3rd time")
+    );
 }
 
 // The film overhaul (Cain 2026-11-07, thread "Make film watching rewards

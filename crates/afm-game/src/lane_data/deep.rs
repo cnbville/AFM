@@ -691,6 +691,20 @@ fn facets(o: &One) -> Value {
     json!(rows)
 }
 
+/// The long runs his blocks sprang that season (`PlayRecord::sprung`): of
+/// 10 yards or more, their yards, and those of 20 or more. Null with none.
+fn sprung(o: &One) -> Value {
+    let n = o.get(dp::Dc::Sprung as u16).round();
+    if n < 1.0 {
+        return Value::Null;
+    }
+    json!({
+        "runs": n as i64,
+        "yards": o.get(dp::Dc::SprungYds as u16).round() as i64,
+        "long": o.get(dp::Dc::Sprung20 as u16).round() as i64,
+    })
+}
+
 /// `player_data` (`id`, `level`, `year`): a player's Data tab for one
 /// season at a level with tallies (college or the NFL).
 pub fn player_data(w: &World, args: &Value) -> Value {
@@ -776,6 +790,7 @@ pub fn player_data(w: &World, args: &Value) -> Value {
         if att(role) > 0.0 && (role != 2 || depth >= 2) {
             m.insert("throws".into(), throw_map(&one, role));
         }
+        m.insert("sprung".into(), sprung(&one));
         if one.get(dp::Dc::RAtt as u16) > 0.0 {
             m.insert("runs".into(), run_paths(&one));
         }

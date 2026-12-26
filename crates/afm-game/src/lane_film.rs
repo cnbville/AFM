@@ -635,7 +635,7 @@ fn session_view(w: &World) -> Value {
             match v {
                 session::CLEAR => {
                     if let Some(&(a, b)) = cue {
-                        caught.push(fm::words::running(a, b, times(a)));
+                        caught.push(fm::words::running(s.pos, a, b, times(a)));
                     } else if let Some(c) = &snap.call {
                         caught.push(c.truth.clone());
                     }
@@ -650,7 +650,7 @@ fn session_view(w: &World) -> Value {
                     // again (minor bug 318): each line it caught.
                     let line = cue.map_or_else(
                         || snap.call.as_ref().map_or(String::new(), |c| c.truth.clone()),
-                        |&(a, b)| fm::words::cue(a, b as usize).to_string(),
+                        |&(a, b)| fm::words::cue(s.pos, a, b as usize).to_string(),
                     );
                     replayed = Some(match replayed {
                         Some(r) if !line.is_empty() => format!("{r} · {line}"),
@@ -826,6 +826,8 @@ fn report(w: &World, k: usize) -> Reply {
 /// on it today.
 fn notes_json(w: &World, r: &session::Report) -> Vec<Value> {
     let fm::Target::Player(id) = r.target else { return Vec::new() };
+    let Some(k) = crate::views::person_index(w, id) else { return Vec::new() };
+    let pos = w.people[k].player.position;
     let staff = readers::seat_staff(w);
     let sr = staff.and_then(|st| readers::read(w, st, id));
     let own = staff.and_then(|st| yours::own_read(w, st, id, sr.as_ref().map(|x| &x.2)));
@@ -838,9 +840,9 @@ fn notes_json(w: &World, r: &session::Report) -> Vec<Value> {
             let mid = (bands.iter().map(|&b| b as f64).sum::<f64>() / bands.len().max(1) as f64).round() as usize;
             // The line behind it; both ends when it was up and down.
             let lines: Vec<&str> = if hi - lo >= 2 {
-                vec![fm::words::cue(a, hi as usize), fm::words::cue(a, lo as usize)]
+                vec![fm::words::cue(pos, a, hi as usize), fm::words::cue(pos, a, lo as usize)]
             } else {
-                vec![fm::words::cue(a, mid)]
+                vec![fm::words::cue(pos, a, mid)]
             };
             let k = a.index();
             let staff = sr.as_ref().and_then(|x| x.2.attrs.get(k)).and_then(|x| x.range());

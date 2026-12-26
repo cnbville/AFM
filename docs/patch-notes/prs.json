@@ -8396,6 +8396,20 @@
   "title": "Open development: what a player does drives his growth",
   "tldr": "In Open development careers a player becomes what you use him as: hand a back the ball between the tackles and he grows into a power back, throw to him and he grows into a receiver."
  },
+ "1672": {
+  "auto": false,
+  "bullets": [
+   "What a boy does on his own says little of who he'll be. Once he's at college the hours are his, and that is where the workers pull away.",
+   "A competitive player stuck on the bench works harder instead of letting go. His Development tab says so.",
+   "A player who changes position learns what the new spot asks over three years, faster the closer the two jobs are.",
+   "Coaches move players more often, to spots that fit them."
+  ],
+  "h": "fd3e8949ea5d",
+  "look": "the Development tab of a backup in his second year.",
+  "players": true,
+  "title": "Open development: late risers and position changes",
+  "tldr": "With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job."
+ },
  "1673": {
   "auto": false,
   "bullets": [],
@@ -8545,6 +8559,21 @@
   "title": "Staff proposals read the schedule and the man before they speak",
   "tldr": "Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer."
  },
+ "1684": {
+  "auto": false,
+  "bullets": [
+   "Every staff calls about half as many screens, as real ones do, and saves more of them for third and long.",
+   "A bubble off a run fake no longer beats every defense: the corner in front of him sees it coming.",
+   "New play: the tight end screen. He blocks first, lets his man go and slips out behind the guards.",
+   "Your blockers each find their own man, and your receiver waits for them before he turns up the field.",
+   "Your tight ends see more of the ball on ordinary throws."
+  ],
+  "h": "c7f677ea540b",
+  "look": "the tight end screen in the play library, then call it on third and long.",
+  "players": true,
+  "title": "Screens at their real share, and a tight end screen",
+  "tldr": "Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there."
+ },
  "1685": {
   "auto": false,
   "bullets": [
@@ -8590,6 +8619,30 @@
   "players": true,
   "title": "Your week's work follows a game that gets another day",
   "tldr": "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day."
+ },
+ "1690": {
+  "auto": false,
+  "bullets": [],
+  "h": "353c30730419",
+  "look": "",
+  "players": false,
+  "title": "The world tools compile on every core, 15 minutes instead of 66",
+  "tldr": ""
+ },
+ "1691": {
+  "auto": false,
+  "bullets": [
+   "A receiver with a high Motor finishes his blocks, runs his decoy routes hard and works back to a scrambling quarterback.",
+   "Defenders notice: they look off a man who jogs and help on the throw, and they can't leave one who runs every route at full speed.",
+   "Film study has a new question for receivers, tight ends and backs: does he play hard when the ball goes away?",
+   "His Data tab shows how many long runs his blocks sprang.",
+   "One man wins moments. A whole room that works hard is worth about a point a game."
+  ],
+  "h": "49f528626cac",
+  "look": "the film room on a receiver, and the Data tab of a tight end who blocks.",
+  "players": true,
+  "title": "Receivers', tight ends' and backs' effort counts when the ball isn't theirs",
+  "tldr": "How hard a receiver, tight end or back plays when the ball isn't his now shows on the field, on film and on his page."
  },
  "318": {
   "auto": true,

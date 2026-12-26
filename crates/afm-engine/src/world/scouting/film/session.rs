@@ -403,12 +403,18 @@ pub fn questions(w: &World, id: u32) -> Vec<Question> {
         s
     };
     let b = bar(w);
+    // What a man is like sits lower than his skills on college rosters.
+    let college = matches!(staff, Staff::Program(_));
     let make = |a: &words::Ask, why: String| Question {
         key: a.key.into(),
         text: a.text.into(),
         why,
         attrs: a.attrs.iter().map(|x| x.index() as u8).collect(),
-        bar: b,
+        bar: b - if college && a.attrs.iter().all(|&x| words::trait_like(x)) {
+            words::COLLEGE_TRAITS as f32
+        } else {
+            0.0
+        },
     };
     // How far your read sits above your eye's floor there: what more of
     // his tape can still teach you (minor bug 352: each trait has its own
@@ -1170,7 +1176,7 @@ fn coach_line(s: &Session, at: usize, first: &str) -> String {
     // He points out what he saw.
     if let Some(k) = (0..his.len()).find(|&k| his[k]) {
         let (a, b) = snap.cues[k];
-        let line = words::cue(a, b as usize);
+        let line = words::cue(s.pos, a, b as usize);
         return match b {
             3 | 4 => format!("{first}: “{line} That's what I like.”"),
             0 | 1 => format!("{first}: “{line} We can coach that, but it's there.”"),

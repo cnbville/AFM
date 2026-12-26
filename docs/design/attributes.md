@@ -90,7 +90,8 @@ fouls, units, rotation), `kicking.rs`.
 - **Moving:** speed, acceleration (top speed and burst), agility (cuts, man
   coverage lag with flexibility), balance (staying up in contact, trips and
   arm tackles), stamina (fatigue), moving through traffic (how much bodies
-  around him slow him).
+  around him slow him, and the blocks a linebacker or safety slips on his way
+  to the ball).
 - **Throwing:** arm strength (range, deep balls), short, medium and deep
   accuracy (placement, blended by air yards), touch (a share of placement on
   10-25 yard throws with a defender under the path, and softer short balls),
@@ -118,9 +119,12 @@ fouls, units, rotation), `kicking.rs`.
   anticipation (jumping routes, the quarterback's eyes, batted balls, the
   get-off and offside).
 - **Mental:** football IQ (assignments, blitz pickup, the passer's hot,
-  alignment fouls, ineligible downfield), play recognition (the vision cone,
-  motion reads, the passer's hot), communication (the caller's unit busts
-  less: quarterback, center, the green-dot defender), concentration (crowd
+  alignment fouls, ineligible downfield; 40% of a linebacker's or safety's
+  read of the play, what he makes of the film, a zone defender's read of a
+  route), play recognition (the vision cone, motion reads, the passer's hot),
+  communication (the caller's unit: quarterback, center, and the defender who
+  makes the calls, the Mike nearly always, whose mates bust and misfit less
+  and read the play sooner), concentration (crowd
   noise, false starts, late-drive lapses, the silent count), discipline
   (fouls, biting on fakes), composure (pressure, kicks), toughness, motor
   (effort through the whistle, letting go of a block), competitiveness

@@ -274,7 +274,7 @@ fn words(a: Attr) -> (&'static str, &'static str) {
         Toughness => ("Playing through pain.", "Decides whether he plays on through an injury instead of coming out."),
         Motor => (
             "Effort to the whistle.",
-            "Chases plays down and doesn't let go of a block; with football IQ, a rusher's counter move.",
+            "Chases plays down and gets off a block for the ball; with football IQ, a rusher's counter move. A receiver, a tight end or a back blocks and runs his routes hard when the ball isn't his.",
         ),
         Competitiveness => ("Wanting it more.", "Wins the piles on short yardage and the close battles."),
         Physicality => ("Playing with violence.", "Finishes blocks, puts men on the ground and commits to the hit."),
