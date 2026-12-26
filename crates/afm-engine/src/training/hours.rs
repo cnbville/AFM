@@ -100,7 +100,7 @@ pub type Usual = [f32; 5];
 /// who worked are the ones who made it, most of all in the pros. A forecast
 /// and a year no calendar plays read it; the world's weeks read its own men
 /// (`usual`).
-pub(crate) const GROWN: Usual = [0.0, 0.24, 0.08, 0.14, 0.6];
+pub(crate) const GROWN: Usual = [0.0, 0.25, 0.21, 0.17, 0.48];
 
 /// What a man's own hours are worth at a level by his makeup alone, in a
 /// league that grew up this way.
