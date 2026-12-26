@@ -738,6 +738,9 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
         }
         w.market.year_mut(year).trade_funnel[0] += 1;
         let mut reached = 0;
+        if super::camp_jobs::spring_full(w, buyer, pos) {
+            continue;
+        }
         let starts = depth_slots(pos).starters;
         let there = super::handshake::next_depth(w, buyer, pos);
         let worst = there.iter().take(starts).map(|&j| super::grade(w, buyer, j)).fold(f64::MAX, f64::min);
@@ -1107,6 +1110,7 @@ pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut 
                 .iter()
                 .copied()
                 .filter(|&b| b != seller && !bought.contains(&b) && !yours(w, b, Duty::Trades))
+                .filter(|&b| !super::camp_jobs::spring_full(w, b, w.people[i].player.position))
                 .filter_map(|b| keeps_over(w, d, seller, b, i).map(|v| (v, b)))
                 .collect();
             wants.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));

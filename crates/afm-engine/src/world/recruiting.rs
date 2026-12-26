@@ -448,7 +448,7 @@ pub(crate) fn credit_impact(w: &mut World, i: usize, c: usize, weight: f64, year
 /// When a player has used up his college football after the season before
 /// `draft_year`: his seasons (four, five at Division I from 2026-27) or his
 /// five-year clock, with its stops and extensions (`eligibility.rs`).
-fn exhausted(p: &Person, programs: &[Program], draft_year: i32) -> bool {
+pub(crate) fn exhausted(p: &Person, programs: &[Program], draft_year: i32) -> bool {
     let d = super::eligibility::division_of(p, programs);
     super::eligibility::exhausted_after(p, d, draft_year - 1)
 }
@@ -481,6 +481,10 @@ fn class_reads(w: &World, rows: &[(usize, Position, f64)], slots: usize) -> Vec<
 /// over, the public reads the men who are in, not everyone who could have
 /// been, and after each all-star game it reads them again.
 pub(crate) fn class_is_set(w: &mut World) {
+    if super::grade::on(w) {
+        super::grade::board::read_class(w);
+        return;
+    }
     let rows: Vec<(usize, Position, f64)> = w
         .people
         .iter()
@@ -551,6 +555,10 @@ pub(crate) fn draft_reads(w: &mut World) {
         listed[p.player.position.index()] += 1.0;
     }
     let mut rows: Vec<(usize, Position, f64)> = Vec::new();
+    // The combined grade reads their records instead (`grade::board`), each at
+    // the position he played. The reads below still draw their numbers, so
+    // every man grows the same either way.
+    let shown = super::grade::on(w);
     let wr: &World = w;
     // What everybody did on the field, this season most of all.
     let production = super::production::Production::new(wr);
@@ -579,7 +587,7 @@ pub(crate) fn draft_reads(w: &mut World) {
             listed[p.player.position.index()] -= 1.0;
             listed[pos.index()] += 1.0;
         }
-        p.cal.pro_position = to;
+        p.cal.pro_position = to.filter(|_| !shown);
         let projected = to.map(|pos| {
             let mut q = p.player.clone();
             crate::athlete::set_position(&mut q, pos);
@@ -615,7 +623,7 @@ pub(crate) fn draft_reads(w: &mut World) {
             Vec::new()
         };
         let p = &mut w.people[i];
-        if !why.is_empty() {
+        if !why.is_empty() && !shown {
             let age = p.row_age();
             p.note(format!("At {age} pro scouts took a second look at his film: {}.", why.join("; ")));
         }
@@ -631,7 +639,16 @@ pub(crate) fn draft_reads(w: &mut World) {
     // The clubs' own scale and position values (`draft_scale`), so a long
     // snapper stands far down the board and combine invites go to real
     // prospects.
-    let class = class_reads(w, &rows, slots);
+    let class = if shown {
+        let men: Vec<usize> = rows.iter().map(|r| r.0).collect();
+        let read = super::grade::board::read(w, &men, draft_year);
+        for x in &read {
+            w.people[x.i].cal.draft_parts = Some(x.parts);
+        }
+        read.into_iter().map(|x| (x.i, x.read, x.rank)).collect()
+    } else {
+        class_reads(w, &rows, slots)
+    };
     w.scouting.public.reading = None;
     for &(i, read, rank) in &class {
         let round = read.round;
@@ -1127,6 +1144,9 @@ pub(crate) fn combine(w: &mut World) {
         return;
     }
     super::pro::scouts::combine(w, &invited);
+    if super::grade::on(w) {
+        super::grade::board::read_class(w);
+    }
     if w.logging() {
         for &i in &invited {
             let p = &w.people[i];
@@ -1303,6 +1323,9 @@ pub(crate) fn all_star_game(w: &mut World, game: &'static str) {
         })
         .collect();
     super::pro::scouts::all_star(w, game, &players);
+    // The combined grade reads what a man did: until the week is played
+    // snap by snap, it is one more look for the clubs who watched.
+    let shown = super::grade::on(w);
     for p in w
         .people
         .iter_mut()
@@ -1312,7 +1335,7 @@ pub(crate) fn all_star_game(w: &mut World, game: &'static str) {
         let rep = scout_player(&p.player, ScoutOptions { accuracy: 16.0, level }, &mut p.rng);
         // A week of practice says nothing about his numbers.
         let made = p.cal.draft_parts.map_or(0.0, |x| f64::from(x.made));
-        if let Some(r) = p.cal.draft_read.as_mut() {
+        if let Some(r) = p.cal.draft_read.as_mut().filter(|_| !shown) {
             let shift = clamp(0.3 * (rep.overall - (r.grade - made)), -2.0, 2.0);
             r.grade += shift;
             r.score += shift;
@@ -1529,6 +1552,11 @@ pub struct DraftRun {
     /// ([`DraftRun::over_free_man`]).
     #[serde(default)]
     pub specialists: Vec<usize>,
+    /// The observed draft's spring snapshot (`observed::Opening`): each
+    /// club's camp and how well it is set at quarterback when the draft
+    /// opened. None with the observed draft off.
+    #[serde(default)]
+    pub opening: Option<super::observed::Opening>,
 }
 
 impl DraftRun {
@@ -1637,6 +1665,12 @@ pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
 pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positions::POSITION_COUNT]>) -> DraftRun {
     let draft_year = w.year;
     let seed = w.options.seed as u64;
+    // The combined grade has every test day by now, and it reads each man at
+    // the position he played: nobody moves by a read of his ratings.
+    let shown = super::grade::on(w);
+    if shown {
+        super::grade::board::read_class(w);
+    }
     // The draft class moves to where the pro scouts project it.
     if w.logging() {
         for p in w.people.iter().filter(|p| p.stage == Stage::Declared) {
@@ -1686,17 +1720,24 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     // Traded picks to their owners and free agency's compensatory picks.
     super::pro::trades::board_owners(w, draft_year, &mut board, &base);
     let declared_ids: Vec<usize> = declared.iter().map(|d| d.0).collect();
-    let scale = super::draft_scale::DraftScale::on(
-        &declared_ids.iter().map(|&i| (w.people[i].player.position, grades[&i])).collect::<Vec<_>>(),
-        full_draft(w, board.len()),
-        board.len(),
-        demand.unwrap_or(&[0.0; crate::positions::POSITION_COUNT]),
-    );
+    let scale = if shown {
+        super::draft_scale::DraftScale::priced(w)
+    } else {
+        super::draft_scale::DraftScale::on(
+            &declared_ids.iter().map(|&i| (w.people[i].player.position, grades[&i])).collect::<Vec<_>>(),
+            full_draft(w, board.len()),
+            board.len(),
+            demand.unwrap_or(&[0.0; crate::positions::POSITION_COUNT]),
+        )
+    };
     let mut pool: Vec<(usize, f64)> = declared_ids
         .iter()
         .map(|&i| {
-            let g = scale.grade(w.people[i].player.position, grades[&i])
-                + 1.0 * key_normal(seed ^ draft_year as u64, w.people[i].player.id as u64);
+            let mut g = scale.grade(w.people[i].player.position, grades[&i]);
+            // (The combined grade's public read has its own miss in it.)
+            if !shown {
+                g += 1.0 * key_normal(seed ^ draft_year as u64, w.people[i].player.id as u64);
+            }
             (i, g)
         })
         .collect();
@@ -1713,10 +1754,17 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     by_score.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let public_rank = super::pro::scouts::public_ranks(&by_score);
     let places = super::scouting::places(w);
-    let hunts = super::hunt::ai::club_hunts(w, draft_year)
-        .into_iter()
-        .filter_map(|(t, id)| places.get(&id).map(|&i| (t, i)))
-        .collect();
+    // The observed draft hunts nobody: a club's hunt reads a man's stars and
+    // its scouts' read of him, not his record.
+    let observed = super::observed::on(w);
+    let hunts = if observed {
+        Vec::new()
+    } else {
+        super::hunt::ai::club_hunts(w, draft_year)
+            .into_iter()
+            .filter_map(|(t, id)| places.get(&id).map(|&i| (t, i)))
+            .collect()
+    };
     // The needs meeting before the draft: every club's coaches make their
     // calls against the league's marks as they stand when the draft opens,
     // read once for every club (`LevelMarks::nfl`), as at the cutdown.
@@ -1742,6 +1790,7 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
         franchise,
         depth_lines,
         specialists,
+        opening: observed.then(|| super::observed::Opening::new(w)),
         ..Default::default()
     }
 }
@@ -1825,6 +1874,9 @@ pub(crate) fn full_draft(w: &World, slots: usize) -> usize {
 pub const SERVICE_WAIT_COST: f64 = 4.0;
 
 pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u32) -> Option<(f64, f64, f64, f64)> {
+    if super::observed::on(w) {
+        return observed_value(w, run, t, i, pick);
+    }
     let round = run.board.get(pick as usize - 1).map_or(7, |s| s.1);
     let b = run.boards.get(t)?;
     if b.dnd.contains(&i) {
@@ -1922,6 +1974,137 @@ fn qb_scarcity(
     next.map_or(0.0, |h| super::draft_scale::franchise_chance(g, h, round, need))
 }
 
+/// The observed draft's value of a prospect at a pick: his number on the
+/// club's board, which is where men with his grade at his position really go
+/// (`grade::prices`), moved by the club's need. The need is Codex's
+/// (its NFL draft system, setting d74): from the places in the club's camp
+/// when the draft opened and the men it has taken since, never from its
+/// men's ratings; its quarterback cover read from what anyone can see of
+/// its passers; a third quarterback's cost. Sizes are proposed, not
+/// confirmed.
+fn observed_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u32) -> Option<(f64, f64, f64, f64)> {
+    use super::pro::camp_jobs::{CampPlan, Jobs};
+    let round = run.board.get(pick as usize - 1).map_or(7, |s| s.1);
+    let b = run.boards.get(t)?;
+    if b.dnd.contains(&i) {
+        return None;
+    }
+    let g = *b.grade.get(&i)?;
+    let pos = w.people[i].player.position;
+    let slots = crate::league::depth_slots(pos);
+    let opening = run.opening.as_ref();
+    let jobs = opening
+        .and_then(|o| o.plans.get(t))
+        .map_or_else(|| CampPlan::new(w, t).jobs[pos.index()], |p| p.jobs[pos.index()]);
+    let coverage =
+        opening.and_then(|o| o.coverage.get(t).copied()).unwrap_or_else(|| super::pro::camp_jobs::qb_coverage(w, t));
+    let made = run.made_at(w, t, pos);
+    let filled = jobs.players + made;
+    if filled >= Jobs::camp_limit(pos) {
+        return None;
+    }
+    let held =
+        w.market.pending.iter().filter(|d| d.offer.team == t && w.people[d.person].player.position == pos).count();
+    // A job with nobody in it is the biggest hole; a camp short of bodies a
+    // small one; a full room none.
+    let open = slots.starters.saturating_sub(filled);
+    let base = if open > 0 {
+        2.0 + open.min(2) as f64
+    } else if filled < slots.roster {
+        0.5
+    } else {
+        -1.0
+    };
+    let call = called_need(w, run, t, pos);
+    let mut need = base + call.map_or(0.0, |c| c.need);
+    if pos.is_specialist() {
+        // One job and nobody behind him: a man on the books fills it, so only
+        // the coaches' call for a man over the starter makes a need (no
+        // second camp leg).
+        // The call stands where the starter's public numbers don't show him
+        // at or above the league's middle man (a man unseen, or a snapper,
+        // as the coaches say).
+        if open == 0 {
+            need = call
+                .filter(|c| c.starter)
+                .filter(|c| opening.and_then(|o| o.shows_below(w, c.i)) != Some(false))
+                .map_or(0.0, |c| c.need);
+        }
+        if made > 0 || held > 0 || need <= 0.0 {
+            return None;
+        }
+        // One job, filled whoever the club drafts: a pick answers it only by
+        // as much as he beats the man it could sign for nothing (PR 1549).
+        let read = |k: usize| b.grade.get(&k).copied().filter(|_| !b.dnd.contains(&k));
+        need = run.over_free_man(w, pos, need, g, pick, read);
+        if need <= 0.0 {
+            return None;
+        }
+    } else {
+        if pos == Position::QB {
+            // A second quarterback tonight only after the third round, where
+            // a club that took one early still adds a late passer to a thin
+            // room (real: about one club in two drafts); the made penalties
+            // below price him.
+            if made > 0 && round <= 3 {
+                return None;
+            }
+            // A proven or established starter tied to the club, or a start
+            // promised to a man on its books, keeps quarterbacks out of the
+            // first three rounds; a credible starter leaves the need low.
+            let protected = coverage == 2;
+            if coverage == 1 {
+                need = need.min(-1.5);
+            }
+            if protected || jobs.promised > 0 {
+                if round <= 3 || filled >= slots.roster {
+                    return None;
+                }
+                need = need.min(-3.0);
+            }
+        }
+        if filled >= slots.starters {
+            // Keep distinct starting jobs valuable: another man at a room
+            // the club has drafted into tonight needs a short depth chart.
+            if made > 0 {
+                if made >= slots.starters.max(2) && filled >= slots.roster {
+                    return None;
+                }
+                let another_starter = made < slots.starters && call.is_some_and(|c| c.starter);
+                need -= made as f64 * if another_starter { 1.5 } else { 4.0 };
+            }
+            if filled < slots.roster {
+                need += 0.75 * (slots.roster - filled) as f64;
+            } else {
+                need -= (filled - slots.roster).min(4) as f64;
+            }
+            need -= held as f64 + jobs.promised.min(slots.starters) as f64;
+        }
+    }
+    let style = 0.5 + key_uniform(0xD4A7, w.nfl[t].id as u64);
+    // A club whose job is filled buys a man to sit: it pays a backup's price,
+    // however good he is.
+    let later = if pos == Position::QB && coverage >= 1 {
+        (super::grade::size("QB_BACKUP", QB_BACKUP).ln() - super::grade::board::log_pick(g)).max(0.0)
+    } else {
+        0.0
+    };
+    let here = super::grade::board::for_club(g, need * style, later);
+    let deep = if pos == Position::QB { super::observed::qb_depth_cost(filled, pick, round) } else { 0.0 };
+    let wait =
+        SERVICE_WAIT_COST * f64::from(super::ncaa::service_years(w, run.picked.iter().map(|x| x.0), i, run.year));
+    // What his position is worth is in his number already; it is worked out
+    // here for the pick's reason only.
+    let position = super::draft_scale::position_value(pos, g) * crate::career::round_weight(round);
+    Some((here - deep - wait, position, here - g, g))
+}
+
+/// The pick a club with a set or a credible starter puts on the best
+/// quarterback to sit behind him. Set on 20 drafts of each of two mornings,
+/// so that a draft takes about as many as real ones (proposed, not
+/// confirmed).
+const QB_BACKUP: f64 = 64.0;
+
 /// One pick. `choice` is the player your war room took (a place in the
 /// people list) when the pick is yours; `seat` is your club, which the AI
 /// never trades with on its own (offers to you come through the war room).
@@ -1940,6 +2123,9 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
     if choice.is_none()
         && seat != Some(run.board[slot].0)
         && let Some(sw) = super::pro::climb::on_clock(w, run, slot, seat)
+        // In the observed draft a trade that hands the seller more of this
+        // year's picks needs room in its camp for them.
+        && (sw.slots.is_empty() || !super::observed::on(w) || observed_room_for_extra(w, run, sw.seller))
     {
         apply_swap(run, pick, &sw);
     }
@@ -1990,6 +2176,7 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
         Some(o)
             if choice.is_none()
                 && round == 1
+                && !super::observed::on(w)
                 && key_uniform(seed ^ 0x0A3E ^ draft_year as u64, pick as u64) < o.draft_override * 0.15 =>
         {
             let state = super::franchise::era_in(w, t, draft_year).and_then(|e| super::geo::state_index(e.state));
@@ -2026,6 +2213,7 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
                 let whose = if c.starter { "starter" } else { "backup" };
                 format!("their coaches wanted a man over {}, their {whose} at {}", w.people[c.i].name, pos.name())
             }
+            _ if super::observed::on(w) => format!("they needed {}", crate::text::with_article(pos.name())),
             _ if !pos.is_specialist() && {
                 // The need is for the places behind the starters.
                 let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
@@ -2061,12 +2249,23 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
         why += &format!(", knowing he owes {serve} years of active duty first");
     } else {
         let player = &w.people[i].player;
-        w.nfl[t].depth[pos.index()].push(crate::league::Member::background(player.overall(), player.age));
+        // The observed draft knows him by its board, not his rating.
+        let known = if super::observed::on(w) { g } else { player.overall() };
+        w.nfl[t].depth[pos.index()].push(crate::league::Member::background(known, player.age));
     }
     run.slides.push((i, rank, pick));
     run.picked.push((i, pick, t, why));
     run.next += 1;
     !run.done()
+}
+
+/// Whether club `t` has room in its camp for more of this year's picks: its
+/// camp when the draft opened and every pick it holds in this draft, under
+/// the offseason roster limit (Codex's `space_for_extra`).
+fn observed_room_for_extra(w: &World, run: &DraftRun, t: usize) -> bool {
+    let held = run.board.iter().filter(|x| x.0 == t).count();
+    let camp = run.opening.as_ref().and_then(|o| o.plans.get(t)).map_or(0, |p| p.total);
+    camp + held < w.rules.nfl_offseason as usize
 }
 
 /// Puts a trade on the board: the buyer takes this pick, the seller the
@@ -2164,8 +2363,14 @@ pub(crate) fn draft_end(
         let mut room: Vec<usize> = (0..w.nfl.len())
             .map(|t| {
                 if t < w.clubs.len() && super::franchise::active_in(w, t, draft_year) {
-                    // The picks are on the roster already.
-                    let r = limit.saturating_sub(w.clubs[t].roster.len());
+                    // The picks are on the roster already. The observed
+                    // draft keeps a place or two for minicamp finds and counts
+                    // the camp as a club does (`CampPlan::rush_room`).
+                    let r = if super::observed::on(w) {
+                        super::pro::camp_jobs::CampPlan::new(w, t).rush_room(limit)
+                    } else {
+                        limit.saturating_sub(w.clubs[t].roster.len())
+                    };
                     match seat_calls {
                         Some((st, n)) if st == t => r.max(n),
                         _ => r,

@@ -19,6 +19,7 @@ use crate::positions::Position;
 use crate::rng::clamp;
 use crate::text::upper_first;
 use crate::world::World;
+use crate::world::grade::skills::yours;
 use crate::world::scouting::file;
 use crate::world::scouting::readers::{self, COACH, Staff};
 use crate::world::season::{key_normal, key_uniform};
@@ -1551,9 +1552,8 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
     // The coach's answer to the question, from his read.
     let coach_answer = match (&s.target, &s.ask, &s.coach) {
         (Target::Player(id), Some(q), Some(_)) => super::super::place(w, *id).map(|i| {
-            let p = &w.people[i];
-            let m: f64 = q.attrs.iter().map(|&a| p.player.attributes.get(Attr::ALL[a as usize])).sum::<f64>()
-                / q.attrs.len().max(1) as f64;
+            let m: f64 =
+                q.attrs.iter().map(|&a| yours(w, i, Attr::ALL[a as usize])).sum::<f64>() / q.attrs.len().max(1) as f64;
             let lean = key_normal(0xC0A5 ^ (d.0 as u64), *id as u64) * 4.0;
             let v = m + lean - q.bar as f64;
             if v >= 2.0 {
@@ -1941,8 +1941,7 @@ pub fn around_caught(w: &World, s: &Session) -> Vec<Catch> {
                 catches.push(Catch {
                     id: man.id,
                     attr: a.index() as u8,
-                    v: (p.player.attributes.get(a) + noise * sd + lean * super::eye_lean(w, man.id, a) + game_look)
-                        as f32,
+                    v: (yours(w, j, a) + noise * sd + lean * super::eye_lean(w, man.id, a) + game_look) as f32,
                     sd: sd as f32,
                     date: d,
                     by: 0,
@@ -1990,7 +1989,7 @@ pub fn caught(w: &World, s: &Session) -> Vec<Catch> {
             let v = s.seen[k].get(j).copied().unwrap_or(0);
             if v == CLEAR || v == REPLAYED {
                 let noise = key_normal(w.options.seed as u64 ^ 0xCA7C ^ sk, id as u64 ^ (a.index() as u64) << 50);
-                let truth = p.player.attributes.get(a);
+                let truth = yours(w, i, a);
                 catches.push(Catch {
                     id,
                     attr: a.index() as u8,
@@ -2011,7 +2010,7 @@ pub fn caught(w: &World, s: &Session) -> Vec<Catch> {
             && let Some(&(a, _)) = snap.cues.first()
         {
             let noise = key_normal(w.options.seed as u64 ^ 0x2E5u64 ^ sk, id as u64);
-            let truth = p.player.attributes.get(a);
+            let truth = yours(w, i, a);
             catches.push(Catch {
                 id,
                 attr: a.index() as u8,
@@ -2049,7 +2048,7 @@ pub fn caught(w: &World, s: &Session) -> Vec<Catch> {
                     catches.push(Catch {
                         id,
                         attr: a.index() as u8,
-                        v: (p.player.attributes.get(a)
+                        v: (yours(w, i, a)
                             + noise * sd_a as f64
                             + form_a
                                 * key_normal(w.options.seed as u64 ^ 0x6A3F ^ gk, id as u64 ^ (a.index() as u64) << 50))

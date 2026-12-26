@@ -862,7 +862,7 @@ fn draft_case(w: &World, k: usize) -> Value {
         json!({
             "year": c.year, "pos": c.position.name(), "place": c.place, "class": c.class,
             "at_spot": c.at_spot, "spot": c.spot, "film": c.film, "made": c.made, "body": c.body,
-            "room": c.room, "on_film": c.on_film, "season": season,
+            "room": c.room, "by_age": c.by_age, "on_film": c.on_film, "season": season,
         })
     })
 }

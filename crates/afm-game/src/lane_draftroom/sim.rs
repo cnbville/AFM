@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use afm_engine::positions::Position;
 use afm_engine::world::DraftRun;
 use afm_engine::world::World;
-use afm_engine::world::draft_scale::{franchise_chance, worth};
+use afm_engine::world::draft_scale::DraftScale;
 use afm_engine::world::scouting::public::spring_news;
 
 /// How many drafts the staff runs.
@@ -95,6 +95,7 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
     // Moved by the spring's news on him, as the public's own order is.
     let grade: Vec<f64> = left.iter().map(|x| x.1 + spring_news(w, w.people[x.0].player.id)).collect();
     let pos: Vec<Position> = cands.iter().map(|&i| w.people[i].player.position).collect();
+    let scale = DraftScale::standing(w);
     // What each slot's club would pay for each candidate over his grade: his
     // position's value there and the club's need, read once.
     let mut needs: HashMap<(usize, usize, u32), f64> = HashMap::new();
@@ -123,7 +124,7 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
                         // for nothing after the draft.
                         nd = run.over_free_man(w, p, nd, grade[j], k as u32 + 1, |i| public.get(&i).copied());
                     }
-                    worth(p, grade[j], round, k as u32 + 1, nd, 1.0).total - grade[j]
+                    scale.worth(p, grade[j], round, k as u32 + 1, nd, 1.0).total - grade[j]
                 })
                 .collect(),
         );
@@ -166,7 +167,7 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
                     let mut left: Vec<usize> = passers.iter().copied().filter(|&j| !taken[j]).collect();
                     left.sort_by(|&a, &b| base[b].total_cmp(&base[a]));
                     match left[..] {
-                        [best, next, ..] => Some((best, franchise_chance(base[best], base[next], round, need))),
+                        [best, next, ..] => Some((best, scale.franchise_chance(base[best], base[next], round, need))),
                         _ => None,
                     }
                 }

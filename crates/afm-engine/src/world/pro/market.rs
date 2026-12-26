@@ -1544,7 +1544,10 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         let former = w.people[i].pro.as_ref().unwrap().teams.last().copied();
         let mut offers: Vec<(Offer, f64)> = Vec::new();
         for &t in &teams {
-            if fo::yours(w, t, Duty::FreeAgency) || fo::nfl::talking(w, t, i) {
+            if fo::yours(w, t, Duty::FreeAgency)
+                || fo::nfl::talking(w, t, i)
+                || super::camp_jobs::spring_full(w, t, w.people[i].player.position)
+            {
                 continue;
             }
             if let Some(o) = make_offer(w, t, i, &ideal, days, 0.0, year)
@@ -1854,7 +1857,10 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
     for (t, i) in expiring(w) {
         // Your own players are yours to re-sign (lane 10), and one you're
         // talking to while your staff runs contracts (SC6).
-        if fo::yours(w, t, Duty::Contracts) || fo::nfl::talking(w, t, i) {
+        if fo::yours(w, t, Duty::Contracts)
+            || fo::nfl::talking(w, t, i)
+            || super::camp_jobs::spring_full(w, t, w.people[i].player.position)
+        {
             continue;
         }
         let c = w.people[i].pro.as_ref().unwrap();
@@ -1956,6 +1962,7 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
         let id = w.people[i].player.id;
         if fo::yours(w, t, Duty::Tags)
             || fo::nfl::talking(w, t, i)
+            || super::camp_jobs::spring_full(w, t, w.people[i].player.position)
             || (fo::seat_head_club(w, t) && w.front_office.nfl.withdrawn.iter().any(|x| x.0 == id && x.1 == year))
         {
             continue;
@@ -3443,7 +3450,9 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
             .collect();
         let mut signed = 0;
         for i in squad {
-            let keep = grade(w, t, i) >= 58.0 && w.people[i].player.age <= 28;
+            let keep = super::camp_jobs::future_room(w, t, i, year + 1)
+                && grade(w, t, i) >= 58.0
+                && w.people[i].player.age <= 28;
             if keep {
                 future_deal(w, i, t, year, d);
                 signed += 1;
@@ -3464,7 +3473,9 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
             .collect();
         street.sort_by(|a, b| b.1.total_cmp(&a.1));
         for (i, _) in street.into_iter().take(12usize.saturating_sub(signed).min(4)) {
-            if w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent) {
+            if super::camp_jobs::future_room(w, t, i, year + 1)
+                && w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+            {
                 let c = w.people[i].pro.as_mut().unwrap();
                 c.team = None;
                 future_deal(w, i, t, year, d);
@@ -3741,6 +3752,9 @@ pub(crate) fn wanted(w: &World, i: usize, but: usize) -> Option<usize> {
 fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -> Option<Option<usize>> {
     let year = w.year;
     let pos = w.people[i].player.position;
+    if super::camp_jobs::spring_full(w, t, pos) {
+        return None;
+    }
     let playbook = CLAIM_PLAYBOOK;
     let sure = grade(w, t, i) - CLAIM_DOUBT * super::read_doubt(w, t, i);
     let healthy = |j: usize, s: Status| w.people[j].pro.as_ref().is_some_and(|c| c.status == s && c.out_weeks == 0);

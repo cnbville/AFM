@@ -720,6 +720,7 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played) {
         keep: false,
         year: w.year,
         playoff,
+        routes: super::grade::on(w),
     };
     let played = Played {
         temperature: wx.temperature,
@@ -1201,6 +1202,23 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         Vec::new()
     }
     .into_iter();
+    // The combined draft grade's film: every snap of the games a Division I
+    // team plays, worked out on all cores.
+    let mut to_film = if w.recording && super::grade::on(w) {
+        outcomes
+            .par_iter()
+            .zip(jobs.par_iter())
+            .map(|(r, j)| {
+                let g = &cs.games[j.k];
+                let filmed = |t: usize| matches!(w.programs[t].division, Division::FBS | Division::FCS);
+                let r = r.as_ref().filter(|_| filmed(g.home) || filmed(g.away))?;
+                Some(super::grade::film::Film::of(&r.stats))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    }
+    .into_iter();
     let first_date = cs.games.iter().map(|g| g.date).min().unwrap_or(date);
     let mut logged: Vec<(usize, serde_json::Value, Option<Vec<u8>>)> = Vec::new();
     let mut on_field: Vec<usize> = Vec::new();
@@ -1210,6 +1228,9 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         let log_part = to_log.next().flatten();
         let tally_part = to_tally.next().flatten();
         let results_part = to_results.next().flatten();
+        if let Some(film) = to_film.next().flatten() {
+            w.draft_film.add(year, film);
+        }
         let mut played = j.played;
         let (home, away, division, kind, conference) = {
             let g = &w.college.as_ref().unwrap().games[k];
@@ -3611,7 +3632,10 @@ fn heisman_vote(
                 .and_then(|c| c.heisman_reads.binary_search_by_key(&id, |x| x.0).ok().map(|k| c.heisman_reads[k].1))
                 .map_or(0.0, |r| (r as f64).clamp(0.0, 1.4));
             let was_finalist = prev.is_some_and(|c| c.heisman_vote.iter().any(|r| r.id == id && r.finalist));
-            let hype = last + if was_finalist { 0.4 } else { 0.0 } + 0.05 * (p.stars as f64 - 3.0).max(0.0);
+            // His high school stars start the talk, but an award counts in the
+            // combined draft grade, which may not read them (`grade`).
+            let stars = if super::grade::on(w) { 0.0 } else { 0.05 * (p.stars as f64 - 3.0).max(0.0) };
+            let hype = last + if was_finalist { 0.4 } else { 0.0 } + stars;
             let big_wins = cs
                 .games
                 .iter()
@@ -5277,6 +5301,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     setup.context = context;
     setup.kickoff = venue.kickoff;
     setup.indoor = venue.indoor;
+    setup.routes = venue.routes;
     let params = crate::game::live::Params::of(&setup);
     Some(super::live_seat::SeatSetup {
         begun: game.begun.map(|x| x.0),
