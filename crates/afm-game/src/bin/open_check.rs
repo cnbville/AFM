@@ -22,13 +22,16 @@
 //! where everybody at a spot learns the same, to read beside it.
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]
-//! [engine] [skills.csv]`: one arm; run both, side by side, on the same file.
+//! [engine|college] [skills.csv]`: one arm; run both, side by side, on the same file.
 //! `men.csv` gets every college man and pro of every January 1, July 15 (before
 //! the staffs' fresh look at fall camp) and September 1 (`men`):
 //! `tools/gen2/risers.py` reads late risers, position changes and small
 //! colleges' stars from it. `skills.csv` gets every skill of every spot at
 //! every level. Games are on the stand-in, or on the match engine
-//! with the word `engine`. The world file is only read. `keep` is a folder: the
+//! with the word `engine`, or with `college` on the engine at the colleges
+//! and in the NFL and on the stand-in at the high schools, which takes about
+//! two thirds of the time: an Open career drafts by what a man's college
+//! games show, so on the stand-in its drafts say nothing. The world file is only read. `keep` is a folder: the
 //! world as it stands on every fifth January 1 and on the last goes there
 //! (`<date>.afmworld`), for `match_check` to play its clubs on the engine
 //! (`AFM_AB_WORLD`): what a rule does to the games shows only once the whole
@@ -417,7 +420,7 @@ const STARTER: f64 = 72.0;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine] [skills.csv]";
+    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine|college] [skills.csv]";
     let world = std::path::Path::new(a.get(1).expect(usage));
     let open = match a.get(2).map(String::as_str) {
         Some("open") => true,
@@ -469,8 +472,12 @@ fn main() {
     w.set_sandbox_switch(Switch::Truth, true);
     // His own plays teach him (`training::jobs`), so a playstyle shows only
     // with the games on the engine: slower, and off unless asked.
-    let engine = a.get(7).is_some_and(|x| x == "engine");
+    let games = a.get(7).map_or("", |x| x.as_str());
+    let engine = matches!(games, "engine" | "college");
     w.options.engine_from = (!engine).then_some(2100);
+    if games == "college" {
+        w.options.hs_engine_years = Some(-1000_i32 as u32);
+    }
     let year0 = w.today.year();
     let mut before = read(w);
     let mut worked = if engine { workers(w) } else { BTreeMap::new() };
