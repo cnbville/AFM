@@ -413,6 +413,11 @@ fn told(w: &mut World, i: usize, m: &Season, c: Craft) {
 /// In December, while there is time: your young passer is among the most
 /// hit at his level.
 fn warn(w: &mut World) {
+    // With no game left there is nothing to protect him in: what the year
+    // left on him is said once the season is over (`told`).
+    if super::plans::next_game(w).is_none() {
+        return;
+    }
     let season = w.dates.season;
     for i in w.seat_roster().to_vec() {
         let id = w.people[i].player.id;
@@ -424,6 +429,7 @@ fn warn(w: &mut World) {
             || (m.dropbacks as f64) < far * STARTER[kind(m.grade)] as f64
             || place(&shares, m.share()) < TOP
             || !young(w, i, &m)
+            || !super::availability::can_play(w, i)
         {
             continue;
         }
