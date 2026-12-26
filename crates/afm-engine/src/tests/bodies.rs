@@ -3,7 +3,7 @@
 use super::{mean, prospects};
 use crate::attributes::Attr;
 use crate::body::{Drills, body_now, combine_size, fill_share, forty_weight, play_speed};
-use crate::development::{SeasonContext, develop_season, unrelated};
+use crate::development::{SeasonContext, declines, develop_season, unrelated};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::positions::Position;
 use crate::rng::Rng;
