@@ -326,7 +326,8 @@ const WORK: [&str; 26] = [
 /// What the words name for him to work on: the first thing they name.
 fn named(p: &Player, words: &str) -> Option<On> {
     // Lowered only to match words.
-    let said = format!(" {} ", words.to_lowercase().replace(['-', '_', ',', '.', '\''], " "));
+    let low = words.to_lowercase();
+    let said = format!(" {} ", low.replace(['-', '_', ',', '.', '\''], " "));
     let find = |x: &str| said.find(&format!(" {x}"));
     let his = |a: Attr| !learning::teachable(a) || learning::drilled(a) && weight(p.position, a) > 0.0;
     let by_name = Attr::ALL.iter().filter(|&&a| his(a)).filter_map(|&a| {
