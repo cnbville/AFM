@@ -8475,6 +8475,21 @@
   "title": "The first morning reads every man's playstyle beside the men at his spot",
   "tldr": "On your first morning in an Open development career, every player's playstyle is read against the men who play his position."
  },
+ "1679": {
+  "auto": false,
+  "bullets": [
+   "A back's speed, burst, agility and elusiveness hold until about 26, slip a little at 27 and fall clearly from 28. Losing 4 points by 26 is now rare.",
+   "At every position, an old body loses about the same each year instead of falling off a cliff.",
+   "The rare freak whose body lasts still has his legs at 30 and beyond, and keeps a bigger edge over the usual back than before.",
+   "Clubs pay a back as a man in his prime for a year longer, and backs retire about a year later.",
+   "The reason behind a rating now names the age it usually starts to fade at his position."
+  ],
+  "h": "589cd54544eb",
+  "look": "the Attributes tab of your running backs between 25 and 29.",
+  "players": true,
+  "title": "Running backs keep their legs as long as real ones do",
+  "tldr": "Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head."
+ },
  "1680": {
   "auto": false,
   "bullets": [
@@ -8542,6 +8557,24 @@
   "players": true,
   "title": "High school head coach searches look each town up once",
   "tldr": "The January day when high schools hire their new head coaches passes much faster."
+ },
+ "1686": {
+  "auto": false,
+  "bullets": [],
+  "h": "2a7b32f21c2c",
+  "look": "",
+  "players": false,
+  "title": "Playstyle growth: the last runs with everything in",
+  "tldr": ""
+ },
+ "1687": {
+  "auto": false,
+  "bullets": [],
+  "h": "a4ef4922e4be",
+  "look": "",
+  "players": false,
+  "title": "Nightly walks of the staffs' open promises run on every core",
+  "tldr": ""
  },
  "318": {
   "auto": true,

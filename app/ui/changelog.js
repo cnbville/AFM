@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1421", date: "26 Dec", title: "Running backs keep their legs as long as real ones do",
+    notes: [
+      "Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.",
+      "A back's speed, burst, agility and elusiveness hold until about 26, slip a little at 27 and fall clearly from 28. Losing 4 points by 26 is now rare.",
+      "At every position, an old body loses about the same each year instead of falling off a cliff.",
+      "The rare freak whose body lasts still has his legs at 30 and beyond, and keeps a bigger edge over the usual back than before.",
+      "Clubs pay a back as a man in his prime for a year longer, and backs retire about a year later.",
+      "The reason behind a rating now names the age it usually starts to fade at his position.",
+    ],
+  },
+  {
     v: "0.2.1418", date: "26 Dec", title: "The back goes to the linebacker on his side in man coverage",
     notes: [
       "In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more.",
