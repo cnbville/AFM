@@ -17,6 +17,27 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1401", date: "26 Dec", title: "Mock drafts and public ranks now talk about the same day",
+    notes: [
+      "The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.",
+      "Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick.",
+      "It now shows his pick, or the span of picks, in the analysts' latest mocks, and how many of them have him.",
+      "Analysts' boards, public ranks and mocks now value a position the same way, so a quarterback no longer goes 7th in a mock while the same analyst's board has him past 100th.",
+      "One analyst can still love a man the others don't. You now see it as \"1 of 3 mocks\".",
+    ],
+  },
+  {
+    v: "0.2.1400", date: "26 Dec", title: "Portraits show on every screen, live talks included",
+    notes: [
+      "Your players' portraits now follow them through the whole game, live talks included.",
+      "A player across from you in a live talk shows his portrait, on his card and beside every line he says.",
+      "Team and position meetings show each man's face in the list of who's in the room.",
+      "The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too.",
+      "Every table that lists only your own players has their faces.",
+      "A man without a portrait keeps his drawn head, with his expressions.",
+    ],
+  },
+  {
     v: "0.2.1399", date: "25 Dec", title: "Put every NFL scouting and draft page under NFL Ground",
     notes: [
       "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.",

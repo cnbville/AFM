@@ -272,10 +272,18 @@ pub(crate) fn week(w: &mut World, roster: &[usize], minutes: &HashMap<usize, (f6
         if plain <= 0.0 && film <= 0.0 {
             continue;
         }
-        let kept = (id, plain.round().clamp(0.0, 255.0) as u8, film.round().clamp(0.0, 255.0) as u8);
+        // Each on its own: a college winter has its film hours and no field.
+        let kept = [plain, film].map(|m| m.round().clamp(0.0, 255.0) as u8);
         match w.seat_minutes.iter_mut().find(|m| m.0 == id) {
-            Some(m) => *m = kept,
-            None => w.seat_minutes.push(kept),
+            Some(m) => {
+                m.1 = if kept[0] > 0 { kept[0] } else { m.1 };
+                m.2 = if kept[1] > 0 { kept[1] } else { m.2 };
+            }
+            None => {
+                let usual = crate::development::USUAL_FOCUS_MINUTES as u8;
+                let [field, film] = kept.map(|m| if m > 0 { m } else { usual });
+                w.seat_minutes.push((id, field, film));
+            }
         }
         let work = w.worked_on(id);
         if work.is_empty() {
@@ -322,10 +330,27 @@ pub(crate) fn week(w: &mut World, roster: &[usize], minutes: &HashMap<usize, (f6
     notes
 }
 
-/// His rating by each coming year's end with a focus on it and without
-/// (topic 5b.6, 9c.5 and 9c.7), grown on copies of him with the same dice
-/// under his room's teacher and his role: `years` pairs of (without, with).
-/// The truth: the screens read it through the staff's eye.
+/// How many times the projection grows each copy of him: enough that one
+/// year's luck (a breakout, a slump, bad weight) hardly shows in the mean.
+const FORECASTS: u32 = 64;
+
+/// The minutes a week a focus on a rating gets over the coming year when it
+/// has all his individual time: as growth reads his weeks ahead, not last
+/// week's alone (`seat::focus_minutes_ahead`). A taught skill in an open
+/// career gets its coaching period, and the projection reads the weeks.
+pub fn focus_minutes_ahead(w: &World, player: u32, rating: crate::attributes::Attr) -> f64 {
+    if w.open_development() && crate::open_learning::teachable(rating) {
+        return crate::open_learning::FOCUS_MINUTES;
+    }
+    super::folk::person(w, player)
+        .map_or(crate::development::USUAL_FOCUS_MINUTES, |i| crate::training::seat::focus_minutes_ahead(w, i, rating))
+}
+
+/// His rating a year from now and by each year after with a focus on it
+/// and without (topic 5b.6, 9c.5 and 9c.7), grown on copies of him under
+/// his room's teacher and his role: `years` pairs of (without, with). Each
+/// pair is what to expect, the mean of `FORECASTS` copies, both arms on the
+/// same dice. The truth: the screens read it through the staff's eye.
 pub fn focus_projection(
     w: &World,
     player: u32,
@@ -349,9 +374,10 @@ pub fn focus_projection(
     };
     let (teaching, _) = room(w, p.player.position);
     let role = p.last_role.unwrap_or(crate::player::PlayingTime::Backup);
-    let arm = |focus: bool| -> Vec<f64> {
+    let grown = |focus: bool, roll: u32| -> Vec<f64> {
         let mut q = p.player.clone();
-        let mut rng = crate::Rng::new(player ^ (w.year as u32).wrapping_mul(0x9E37_79B9) ^ 0x0F0C);
+        let seed = player ^ (w.year as u32).wrapping_mul(0x9E37_79B9) ^ 0x0F0C;
+        let mut rng = crate::Rng::new(seed ^ roll.wrapping_mul(0x85EB_CA6B));
         (0..years)
             .map(|_| {
                 let mut ctx = SeasonContext::new(level, teaching.clamp(1.0, 20.0), role);
@@ -365,5 +391,12 @@ pub fn focus_projection(
             })
             .collect()
     };
-    arm(false).into_iter().zip(arm(true)).collect()
+    let mut mean = vec![(0.0, 0.0); years as usize];
+    for roll in 0..FORECASTS {
+        for (m, (without, with)) in mean.iter_mut().zip(grown(false, roll).into_iter().zip(grown(true, roll))) {
+            m.0 += without / f64::from(FORECASTS);
+            m.1 += with / f64::from(FORECASTS);
+        }
+    }
+    mean
 }

@@ -8,6 +8,23 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1401 (26 Dec, shipped): mock drafts and public ranks now talk about the same day (PR #1664)
+**TLDR:** The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.
+- Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick. (PR #1664)
+- It now shows his pick, or the span of picks, in the analysts' latest mocks, and how many of them have him. (PR #1664)
+- Analysts' boards, public ranks and mocks now value a position the same way, so a quarterback no longer goes 7th in a mock while the same analyst's board has him past 100th. (PR #1664)
+- One analyst can still love a man the others don't. You now see it as "1 of 3 mocks". (PR #1664)
+- Look at: your draft board's Mock column beside Public, and the draft outlook at a college. (PR #1664)
+
+## 0.2.1400 (26 Dec, shipped): portraits show on every screen, live talks included (PR #1666)
+**TLDR:** Your players' portraits now follow them through the whole game, live talks included.
+- A player across from you in a live talk shows his portrait, on his card and beside every line he says. (PR #1666)
+- Team and position meetings show each man's face in the list of who's in the room. (PR #1666)
+- The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too. (PR #1666)
+- Every table that lists only your own players has their faces. (PR #1666)
+- A man without a portrait keeps his drawn head, with his expressions. (PR #1666)
+- Look at: call one of your players in for a talk. (PR #1666)
+
 ## 0.2.1399 (25 Dec, shipped): put every NFL scouting and draft page under NFL Ground (PR #1663)
 **TLDR:** As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.
 - Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath. (PR #1663)

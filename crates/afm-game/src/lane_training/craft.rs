@@ -7,8 +7,10 @@
 
 use afm_engine::attributes::Attr;
 use afm_engine::craft::{self, Craft, FULL, Kind, Point, Stage, Teach};
-use afm_engine::world::World;
+use afm_engine::development::{AgeOn, age_on, usual_decline_age};
+use afm_engine::positions::Position;
 use afm_engine::world::craft_work::{self as cw, Tag};
+use afm_engine::world::{Person, World};
 use serde_json::{Value, json};
 
 use crate::reads;
@@ -316,10 +318,18 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
         return Err("That isn't a skill at his position.".into());
     }
     let rating = pt.rating();
+    // No focus moves it: say what does instead of a projection.
+    if pt.craft().is_none()
+        && let Err(e) = drillable(w, rating)
+    {
+        return Ok(
+            json!({ "code": code, "name": point_label(pt), "rating": rating.label(), "kind": "rating", "stuck": e }),
+        );
+    }
     let attrs = reads::attributes(w, i);
     let read = attrs.iter().find(|x| x.0 == rating).map(|x| x.1).unwrap_or(reads::Read::NotSeen);
     let (points, by) = points_now(w, id);
-    let n = projected_count(&points, pt, w.open_development() && by == "staff");
+    let n = projected_count(&points, pt, by == "staff");
     let mins = point_minutes(w, id, pt, n);
     let half_eye = 0.15 + (20.0 - eye.clamp(1.0, 20.0)) / 40.0;
     let (teaching, _) = cw::room(w, pos);
@@ -400,7 +410,12 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     // 5b.6), and by his last season (9c.5), grown on copies of him.
     let open = w.open_development();
     let years = seasons_left(w, i).unwrap_or(if open { 3 } else { 2 }).clamp(1, 4);
-    let grown = cw::focus_projection(w, id, rating, mins, years);
+    // The minutes it gets over the coming year, not last week's alone.
+    let year_mins = cw::focus_minutes_ahead(w, id, rating) / n as f64;
+    if pt.craft().is_none() {
+        v["minutes"] = json!(year_mins.round());
+    }
+    let grown = cw::focus_projection(w, id, rating, year_mins, years);
     // Each read moves the staff's own read of him now by what the copies
     // grew, so the projection and today's range never disagree.
     let truth = p.player.attributes.get(rating);
@@ -417,24 +432,98 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
             reads::Read::NotSeen => Value::Null,
         }
     };
+    // The two ranges stand as far apart as the gap says, whole points.
     if let Some(&(without, with)) = grown.first() {
-        v["year_end"] =
-            json!({ "without": wide(without, 1.0), "with": wide(with, 1.0), "gap": (with - without).round() });
+        let gap = (with - without).round();
+        v["year_end"] = json!({
+            "without": wide(without, 1.0),
+            "with": wide(without + gap, 1.0),
+            "gap": gap,
+            "minutes": year_mins.round(),
+            "why": (gap < 1.0).then(|| little_words(p, rating, year_mins, without - truth)),
+        });
     }
     if let Some(&(without, with)) = grown.last() {
-        v["last_season"] = json!({ "years": years, "without": wide(without, 1.5), "with": wide(with, 1.5) });
+        let gap = (with - without).round();
+        v["last_season"] = json!({
+            "years": years,
+            "without": wide(without, 1.5),
+            "with": wide(without + gap, 1.5),
+            "gap": gap,
+        });
+        // A rating on its way down: say that age does it.
+        if without < truth - 0.5 && age_on(&p.player, rating, years - 1) == AgeOn::Falling {
+            v["age"] = json!(age_words(pos, rating));
+        }
     }
     // Year by year in an open career, where a focus adds up over them.
     if open {
         let row = |(k, &(without, with)): (usize, &(f64, f64))| {
             let guess = 1.0 + 0.25 * k as f64;
-            json!({ "without": wide(without, guess), "with": wide(with, guess), "gap": (with - without).round() })
+            let gap = (with - without).round();
+            json!({ "without": wide(without, guess), "with": wide(without + gap, guess), "gap": gap })
         };
         v["years"] = Value::Array(grown.iter().enumerate().map(row).collect());
+    }
+    // A body rating's years run from today, a taught skill's end with the
+    // football year.
+    v["from_today"] = json!(!(open && afm_engine::open_learning::teachable(rating)));
+    // Two points share his individual time.
+    if n == 2 {
+        let other = points.iter().copied().find(|&x| x != pt);
+        v["split"] = json!(other.map(|o| {
+            let whole = if o.craft().is_some() {
+                point_minutes(w, id, o, 1)
+            } else {
+                cw::focus_minutes_ahead(w, id, o.rating())
+            };
+            let name = if o.craft().is_some() { point_label(o) } else { o.rating().label().to_string() };
+            json!({ "with": name, "from": whole.round(), "to": (whole / 2.0).round(), "set": points.len() > 1 || points.contains(&pt) })
+        }));
     }
     v["now"] = read.json();
     v["eye"] = json!(eye_words(eye));
     Ok(v)
+}
+
+/// Whether individual work slows a rating's fall with age: a skill's, never
+/// the body's.
+fn slows(a: Attr) -> bool {
+    a.profile().group != afm_engine::attributes::AttributeGroup::Physical
+}
+
+/// Why a rating goes down whatever he works on.
+fn age_words(pos: Position, a: Attr) -> String {
+    format!(
+        "Age takes it down, not the focus: {}'s {} usually starts to go around {:.0}. {}",
+        crate::lane_help::article(pos),
+        afm_engine::text::lower(a.label()),
+        usual_decline_age(pos, a),
+        if slows(a) {
+            "Work on it slows that, by up to a third."
+        } else {
+            "Individual work doesn't slow the body's decline."
+        }
+    )
+}
+
+/// Why a focus shows less than a point in a year: his age, his minutes, or
+/// how close he is to where he is heading (`alone`: what he gains without it).
+fn little_words(p: &Person, a: Attr, minutes: f64, alone: f64) -> String {
+    match age_on(&p.player, a, 0) {
+        AgeOn::Falling if slows(a) => {
+            "Little difference: age takes from it now, and work on it only slows that.".into()
+        }
+        AgeOn::Falling => "Little difference: age takes from it now, and individual work doesn't slow the body.".into(),
+        AgeOn::Grown => "Little difference: his growing years for it are behind him.".into(),
+        AgeOn::Growing if minutes < 12.0 => {
+            format!("Little difference: he gets only about {minutes:.0} min a week for it over the year.")
+        }
+        AgeOn::Growing if alone < 1.0 => "Little difference: he is close to where he can get in it.".into(),
+        AgeOn::Growing => format!(
+            "Little difference: he grows about {alone:.0} on his own, and {minutes:.0} min a week adds less than a point to that."
+        ),
+    }
 }
 
 /// Whether a focus can go on a skill: six of them only move with what he

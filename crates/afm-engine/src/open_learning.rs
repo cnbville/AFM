@@ -36,7 +36,7 @@ const BESIDES: [(Position, &[Attr]); 3] = [
 ];
 
 /// The skills everyday work teaches at a spot: every one his job uses.
-pub(crate) fn taught_at(pos: Position, a: Attr) -> bool {
+pub fn taught_at(pos: Position, a: Attr) -> bool {
     let besides = || BESIDES.iter().any(|(spot, skills)| *spot == pos && skills.contains(&a));
     drilled(a) && (weight(pos, a) > 0.0 || besides())
 }

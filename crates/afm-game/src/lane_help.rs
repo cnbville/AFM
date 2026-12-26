@@ -356,7 +356,7 @@ fn matters(a: Attr) -> Vec<String> {
 }
 
 /// "an edge rusher" / "a running back".
-fn article(pos: Position) -> String {
+pub(crate) fn article(pos: Position) -> String {
     let one = crate::lane_ratings::pos_words(pos).0;
     format!("{} {one}", if one.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" })
 }

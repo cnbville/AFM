@@ -33,9 +33,10 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 52] = [
+const COMMANDS: [&str; 53] = [
     "people_agenda",
     "people_call_family",
+    "people_pay_wait",
     "people_sitdown",
     "people_reference",
     "people_expect",
@@ -274,12 +275,20 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 None => json!({ "asks_first": true, "picks": [] }),
             })
         })(),
-        // Call his family back about his playing time, from "Asking for
-        // you" (`coming::call_family`).
+        // Call his family back about his playing time, or his money (`pay`),
+        // from "Asking for you" (`coming::call_family`).
         "people_call_family" => (|| {
             let id = num(args, "id")? as u32;
-            let sid = folk::persona::coming::call_family(w, id)?;
+            let pay = args.get("pay").and_then(Value::as_bool).unwrap_or(false);
+            let sid = folk::persona::coming::call_family(w, id, pay)?;
             Ok(json!({ "scene": sid }))
+        })(),
+        // Tell whoever asked for more money for him that it's not now
+        // (`coming::pay_not_now`): nothing about his deal changes.
+        "people_pay_wait" => (|| {
+            let id = num(args, "id")? as u32;
+            let text = folk::persona::coming::pay_not_now(w, id)?;
+            Ok(json!({ "done": true, "text": text }))
         })(),
         "people_talk" => (|| {
             let id = num(args, "id")? as u32;

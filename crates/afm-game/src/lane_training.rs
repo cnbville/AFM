@@ -612,66 +612,63 @@ pub(crate) fn teacher(w: &World, t: TeamRef, i: usize) -> Value {
     })
 }
 
-fn focus_options(pos: Position, open: bool) -> Vec<Value> {
-    let mut opts: Vec<(f64, Attr)> =
-        Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.0).collect();
-    opts.sort_by(|a, b| b.0.total_cmp(&a.0));
-    // Keep the familiar shortlist in its original order. In an open career
-    // also offer every other skill his coaches can drill, plus the same
-    // film rating the coaches use during a player's missed practice, and
-    // none of the six no drill moves.
-    use afm_engine::open_learning::{drilled, lived};
-    if open && !opts.iter().any(|&(_, a)| a == Attr::PlayRecognition) {
-        opts.push((0.0, Attr::PlayRecognition));
-    }
+/// The ratings his job uses, for a focus: every one, the heaviest at his
+/// position first, his upper and lower body side by side. In an open career
+/// also the skills his games ask of him beside his rating, and the film
+/// rating the coaches use during a player's missed practice. The six no
+/// drill moves are listed as `stuck`, so the screen can say what does.
+pub(crate) fn focus_options(pos: Position, open: bool) -> Vec<Value> {
+    use afm_engine::open_learning::{lived, taught_at};
+    use afm_engine::positions::weight;
+    let body = |a: Attr| matches!(a, Attr::Strength | Attr::LowerBody);
+    let place =
+        |a: Attr| if body(a) { weight(pos, Attr::Strength) + weight(pos, Attr::LowerBody) } else { weight(pos, a) };
+    let mut opts: Vec<Attr> = Attr::ALL
+        .into_iter()
+        .filter(|&a| weight(pos, a) > 0.0 || open && (taught_at(pos, a) || a == Attr::PlayRecognition))
+        .collect();
+    opts.sort_by(|&a, &b| {
+        place(b).total_cmp(&place(a)).then(body(b).cmp(&body(a))).then(weight(pos, b).total_cmp(&weight(pos, a)))
+    });
     opts.into_iter()
-        .enumerate()
-        .filter(|&(rank, (_, a))| if open { drilled(a) || rank < 16 && !lived(a) } else { rank < 16 })
-        .map(|(_, (_, a))| json!({ "key": a.key(), "label": a.label(), "code": a.index() }))
+        .map(|a| json!({ "key": a.key(), "label": a.label(), "code": a.index(), "stuck": open && lived(a) }))
         .collect()
 }
 
+/// Every rating a position's job uses is on the menu once, in both kinds of
+/// career, and the upper and lower body stand together (Cain, 2026-12-25:
+/// a running back's menu had Lower Body Strength and not Upper).
 #[test]
-fn open_development_focus_options_cover_each_position() {
+fn a_focus_menu_offers_every_rating_his_job_uses() {
     use Attr::*;
     for pos in Position::ALL {
-        let field = match pos {
-            Position::QB => QuickRelease,
-            Position::RB => BallSecurity,
-            Position::WR => RouteRunning,
-            Position::TE => Catching,
-            Position::OT => PassBlocking,
-            Position::IOL => HandUse,
-            Position::EDGE => FinesseRush,
-            Position::DT => BlockShedding,
-            Position::LB => Tackling,
-            Position::CB => ManCoverage,
-            Position::S => ZoneCoverage,
-            Position::K => LongKickAccuracy,
-            Position::P => PuntPlacement,
-            Position::LS => LongSnapping,
-        };
-        let legacy = focus_options(pos, false);
-        let options = focus_options(pos, true);
-        let on = |o: &Value, a: Attr| o["code"] == json!(a.index());
-        let lived = |o: &&Value| Attr::ALL.into_iter().any(|a| afm_engine::open_learning::lived(a) && on(o, a));
-        assert!(legacy.len() <= 16 && options.iter().zip(legacy.iter().filter(|o| !lived(o))).all(|(a, b)| a == b));
-        assert!(!options.iter().any(|o| lived(&o)));
-        let check = |a: Attr| {
-            assert_eq!(
-                options.iter().filter(|o| o["code"] == json!(a.index())).count(),
-                1,
-                "{} needs one {} choice",
-                pos.name(),
-                a.label()
-            );
-        };
-        check(field);
-        check(PlayRecognition);
-        if pos == Position::WR {
-            check(Release);
+        for open in [false, true] {
+            let codes: Vec<usize> =
+                focus_options(pos, open).iter().map(|o| o["code"].as_u64().unwrap() as usize).collect();
+            let at = |a: Attr| codes.iter().position(|&c| c == a.index());
+            for a in Attr::ALL {
+                let count = codes.iter().filter(|&&c| c == a.index()).count();
+                assert!(count <= 1, "{} {}", pos.name(), a.label());
+                if afm_engine::positions::weight(pos, a) > 0.0 {
+                    assert_eq!(count, 1, "{} misses {}", pos.name(), a.label());
+                }
+            }
+            match (at(Strength), at(LowerBody)) {
+                (Some(x), Some(y)) => assert_eq!(x.abs_diff(y), 1, "{}", pos.name()),
+                (None, None) => {}
+                _ => panic!("{} has one half of the body", pos.name()),
+            }
         }
+        let open = focus_options(pos, true);
+        for o in &open {
+            let a = Attr::ALL.into_iter().find(|a| o["code"] == json!(a.index())).unwrap();
+            assert_eq!(o["stuck"], json!(afm_engine::open_learning::lived(a)), "{}", a.label());
+        }
+        assert!(focus_options(pos, false).iter().all(|o| o["stuck"] == json!(false)));
+        // Film stands in for a missed practice at every spot.
+        assert!(open.iter().any(|o| o["code"] == json!(PlayRecognition.index())), "{}", pos.name());
     }
+    assert!(focus_options(Position::WR, true).iter().any(|o| o["code"] == json!(Release.index())));
 }
 
 /// A single total per rating. Replacement minutes are part of that total.
