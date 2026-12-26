@@ -178,7 +178,7 @@ fn pool(w: &World, mk: &PortalMarket, d: Date) -> Vec<Man> {
                 juco: crate::world::eligibility::juco_open(p),
                 clears,
                 foot,
-                norms: readers::norms(w, i),
+                norms: readers::norms(w, readers::Staff::Program(c), i),
                 numbers: readers::numbers_looks(w, i),
             })
         })

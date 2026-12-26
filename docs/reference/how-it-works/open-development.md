@@ -102,6 +102,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - Scouts misread it: the error is widest for the youngest (`scouting.rs`, `scout_player`).
 - In a draft grade his tests have a part of their own, a quarter point for each point his body stands over the usual drafted man's at the spot: nobody can coach speed or size (`tests`, `TESTS`, `TESTED`).
 - A draft grade shows its four parts on his page ([draft.md](draft.md), "The December read and declaring").
+- Since 2026-12-26 the NFL draft of an open career reads none of this forecast: its grades come from what a man has done ([draft.md](draft.md), "The combined draft grade"). Stars, offers, the portal and everyone else's words still read the forecast.
 - Where a staff lines him up reads the same forecast at every spot, each against what a boy of his promise usually shows there: a passer's reads are the furthest from done at 14, a runner's legs already show. That keeps the shares of every position at a standard career's (`athlete.rs`, `fits`, `OPEN_FIT`; held by `tests/open_spots.rs`).
 
 ## What it changes elsewhere

@@ -18,7 +18,7 @@
 //! (topic 7). Nothing here leaves the engine as a true number: ranges,
 //! words and how sure.
 
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 
 use super::Kind;
 use super::footage::Footage;
@@ -27,6 +27,7 @@ use crate::calendar::Date;
 use crate::positions::{Position, overall_for, weight};
 use crate::rng::clamp;
 use crate::world::World;
+use crate::world::grade::skills::Says;
 use crate::world::pro::scouts::Bias;
 use crate::world::season::key_normal;
 
@@ -41,12 +42,14 @@ pub const GUESS_SD: f64 = 12.0;
 
 /// The file's wide guess at an attribute his tape can't show: the
 /// overall's own guess (keyed by him and the attribute's category), shown
-/// at `GUESS_SD` times his visibility. The same whatever the looks.
-pub fn guess(w: &World, i: usize, a: Attr) -> (f64, f64) {
+/// at `GUESS_SD` times his visibility. The same whatever the looks. `says`
+/// is what his record says of him to a club's scouts (`Norms::says`).
+pub(crate) fn guess(w: &World, i: usize, a: Attr, says: Option<&Says>) -> (f64, f64) {
     let p = &w.people[i];
     let vis = visibility(w, i);
     let v = 9.0 * vis * key_normal(0x9A10 ^ (cat_index(a.category()) as u64) << 40, p.player.id as u64);
-    (clamp(p.player.attributes.get(a) + v, 1.0, 99.0), GUESS_SD * vis)
+    let from = says.map_or(&p.player.attributes, |s| &s.ratings).get(a);
+    (clamp(from + v, 1.0, 99.0), GUESS_SD * vis)
 }
 
 /// How far a man seen on someone else's tape is read (Cain 2026-11-12,
@@ -577,7 +580,7 @@ pub struct MedicalRead {
 }
 
 /// Context a read needs about the class (for the biases).
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Norms {
     pub z_size: f64,
     pub z_speed: f64,
@@ -585,6 +588,10 @@ pub struct Norms {
     pub region: u8,
     pub home: u8,
     pub conf_key: u64,
+    /// A prospect in an NFL club's file while the combined draft grade is
+    /// on: what his record says of every skill, which every look then misses
+    /// by its own, and never his true ratings (`grade::skills`).
+    pub(crate) says: Option<Arc<Says>>,
 }
 
 /// What a file's looks add to the tape (SK4, SK5): whether he has been
@@ -858,12 +865,19 @@ fn graded(
     // Any film of his in the file (a pro's too), by an eye, not a stopwatch.
     let any_tape =
         looks.iter().any(|l| (l.kind.tape() || l.kind == Kind::ProFilm) && readers[l.reader].link != Link::Event);
+    // What every read of him is a misread of: his ratings, or for an NFL
+    // club's prospect what his record says of them, with how far such men
+    // land from it on top of what each eye misses.
+    let says = norms.says.as_deref();
+    let his = says.map_or(&p.player.attributes, |s| &s.ratings);
+    let past = |a: Attr, sd: f64| says.map_or(sd, |s| sd.hypot(f64::from(s.miss[a.index()])));
     let mut attrs = vec![AttrRead::default(); ATTRIBUTE_COUNT];
+    let mut look_sd = [0.0f64; ATTRIBUTE_COUNT];
     let mut per_reader = vec![vec![None; ATTRIBUTE_COUNT]; n_r];
     for &a in of {
         let k = a.index();
         let cat = a.category();
-        let truth = p.player.attributes.get(a);
+        let truth = his.get(a);
         let mut acc = 0.0;
         let mut prec = 0.0;
         let mut plain_prec = 0.0;
@@ -895,7 +909,7 @@ fn graded(
                 _ => 0.0,
             };
             let var = sd * sd * (LEAN * LEAN + NOISE * NOISE / nn) / (MIX_SD * MIX_SD);
-            per_reader[r][k] = Some((truth + v, var.sqrt()));
+            per_reader[r][k] = Some((truth + v, past(a, var.sqrt())));
             acc += rd.say * v / var;
             prec += rd.say / var;
             plain_prec += 1.0 / var;
@@ -917,9 +931,10 @@ fn graded(
             plain_prec += 1.0 / (sd * sd);
         }
         if prec > 0.0 {
+            look_sd[k] = (1.0 / plain_prec).sqrt();
             attrs[k] = AttrRead {
                 centre: clamp(truth + acc / prec, 1.0, 99.0),
-                sd: (1.0 / plain_prec).sqrt(),
+                sd: past(a, look_sd[k]),
                 seen: true,
                 chips: chips[k],
                 readers: nread,
@@ -929,31 +944,32 @@ fn graded(
             // His tape is in the file but can't show this (a skill his
             // role never tested, or what film never shows): the overall's
             // own wide guess below, shown wider, never a blank.
-            let (centre, sd) = guess(w, i, a);
+            let (centre, sd) = guess(w, i, a, says);
             attrs[k] = AttrRead { centre, sd, guess: true, ..Default::default() };
         }
     }
     // The overall now: what nobody saw comes from the services' word only
     // (wide), as the AI clubs' boards do.
     let prior = 9.0 * vis;
-    let mut centres = p.player.attributes;
+    let mut centres = *his;
     let mut by_cat = [0.0f64; 8];
     let mut var_sum = 0.0;
     for &a in of {
         let k = a.index();
         let wgt = weight(pos, a);
         let (c, sd) = if attrs[k].seen {
-            (attrs[k].centre, attrs[k].sd)
+            (attrs[k].centre, look_sd[k])
         } else {
             let v = prior * key_normal(0x9A10 ^ (cat_index(a.category()) as u64) << 40, id);
-            (p.player.attributes.get(a) + v, prior)
+            (his.get(a) + v, prior)
         };
         centres.set(a, c);
         by_cat[cat_index(a.category())] += wgt * sd;
         var_sum += wgt * wgt * sd * sd;
     }
     let corr: f64 = by_cat.iter().map(|x| x * x).sum::<f64>();
-    let now_sd = (0.49 * corr + 0.51 * var_sum).sqrt();
+    // What a record says of the whole man is surer than of each skill.
+    let now_sd = (0.49 * corr + 0.51 * var_sum).sqrt().hypot(says.map_or(0.0, |s| s.now.1));
     Graded { looks, year, vis, attrs, per_reader, centres, now: (overall_for(pos, &centres), now_sd) }
 }
 
@@ -981,7 +997,9 @@ pub fn read_in(
     // Where he could get to (topic 7): each reader's read of his ceiling,
     // sharper with his eye for potential, wider for the young.
     let plast = crate::development::potential_plasticity(p.player.age);
-    let truth_pot = p.player.outlook_at(pos).max(p.player.overall());
+    let says = norms.says.as_deref();
+    let truth_pot = says.map_or_else(|| p.player.outlook_at(pos).max(p.player.overall()), |s| s.later.0.max(s.now.0));
+    let apart = says.map_or(0.0, |s| s.later.1);
     let mut pacc = 0.0;
     let mut pprec = 0.0;
     for (r, rd) in readers.iter().enumerate() {
@@ -1012,13 +1030,13 @@ pub fn read_in(
     }
     let ceiling = if pprec > 0.0 {
         let sd = (1.0 / pprec).sqrt();
-        ((truth_pot + pacc / pprec).max(now), sd)
+        ((truth_pot + pacc / pprec).max(now), sd.hypot(apart))
     } else {
         let sd = (3.0 + 7.0 * plast) * 1.6 * vis;
-        ((truth_pot + sd * key_normal(0x9A11, id)).max(now), sd)
+        ((truth_pot + sd * key_normal(0x9A11, id)).max(now), sd.hypot(apart))
     };
     let traits = trait_reads(w, i, readers, &looks);
-    let medical = medical_read(w, i, readers, &looks, medical_rating);
+    let medical = medical_read(w, i, readers, &looks, medical_rating, says.is_some());
     FileRead { attrs, traits, now: (now, now_sd), ceiling, medical, per_reader, centres }
 }
 
@@ -1126,7 +1144,10 @@ pub fn on_record(p: &crate::world::Person) -> Vec<String> {
 /// staff's diagnosis rating and what they were allowed to examine (the
 /// combine and recheck for invitees, a top-30 or local visit; otherwise
 /// only records and film).
-fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rating: f64) -> MedicalRead {
+/// `record`: a prospect in an NFL club's file while the combined draft grade
+/// is on. Its doctors know what has happened to him and not how he is built
+/// to last, as the other 31 clubs' do (`pro::scouts`).
+fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rating: f64, record: bool) -> MedicalRead {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let examined = looks.iter().any(|l| matches!(l.kind, Kind::Medical | Kind::Visit | Kind::LocalDay));
@@ -1139,8 +1160,17 @@ fn medical_read(w: &World, i: usize, readers: &[Reader], looks: &[Evidence], rat
     let lean = key_normal(0x3ED1 ^ (rating as u64) << 8 ^ readers.len() as u64, id);
     let prone = (p.player.injury_proneness - 10.0) / 5.0;
     let long = p.player.longevity / 2.0;
-    let concern = medical_truth(p) + sd * lean;
-    if examined {
+    let hurt = injury_record(p);
+    let concern = match record {
+        true if hurt <= 0.0 => 0.0,
+        true => hurt + sd * lean,
+        false => medical_truth(p) + sd * lean,
+    };
+    if examined && record {
+        if hurt <= 0.0 {
+            notes.push("The doctors' note: a clean physical.".to_string());
+        }
+    } else if examined {
         if prone + 0.6 * lean >= 0.8 {
             let part = match p.player.position {
                 Position::OT | Position::IOL | Position::DT | Position::EDGE => "his knees and back will need managing",
@@ -1218,6 +1248,28 @@ pub fn medical_truth(p: &crate::world::Person) -> f64 {
     let long = p.player.longevity / 2.0;
     let miles = (p.player.wear - crate::development::MAJOR_WEAR * majors as f64).max(0.0);
     0.45 * prone + injuries - 0.2 * long + 0.3 * miles
+}
+
+/// What a man's injury record alone comes to on the doctors' scale: his
+/// major and moderate injuries, the fresh ones most. Nothing about how he is
+/// built to last.
+pub fn injury_record(p: &crate::world::Person) -> f64 {
+    use crate::player::DevelopmentEvent as E;
+    p.player
+        .history
+        .iter()
+        .rev()
+        .enumerate()
+        .map(|(ago, h)| {
+            if h.events.has(E::MajorInjury) {
+                if ago == 0 { MAJOR_FRESH } else { MAJOR_HEALED }
+            } else if h.events.has(E::ModerateInjury) {
+                if ago < 2 { MODERATE_FRESH } else { MODERATE_OLD }
+            } else {
+                0.0
+            }
+        })
+        .sum()
 }
 
 pub fn medical_words(g: u8) -> &'static str {
@@ -1319,6 +1371,11 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
     let per = &p.player.personality;
     let body_gap = p.player.body.weight - crate::body::body_now(&p.player).weight;
     let tend = &p.player.tend;
+    // An NFL club's prospect while the combined draft grade is on: his
+    // skills as his record shows them, and nothing about a body or a talent
+    // still to come, which nobody could know.
+    let says = super::readers::seat_staff(w).and_then(|s| crate::world::grade::skills::seen_by(w, s, i));
+    let his = says.as_ref().map_or(&p.player.attributes, |s| &s.ratings);
     let size = crate::body::combine_size(p.player.position);
     let small = p.player.body.weight < size.2 - size.3;
     let mut facts: Vec<(bool, &'static str, &'static str, u64)> = vec![
@@ -1356,17 +1413,13 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
             12,
         ),
         (
-            matches!(p.player.position, Position::EDGE | Position::LB)
-                && small
-                && p.player.attributes.get(Attr::FinesseRush) >= 65.0,
+            matches!(p.player.position, Position::EDGE | Position::LB) && small && his.get(Attr::FinesseRush) >= 65.0,
             "wins with bend and speed for his size: production should carry up",
             "a tweener without a position",
             13,
         ),
         (
-            p.player.position == Position::QB
-                && p.player.attributes.get(Attr::Speed) >= 80.0
-                && p.player.attributes.get(Attr::ShortAccuracy) < 55.0,
+            p.player.position == Position::QB && his.get(Attr::Speed) >= 80.0 && his.get(Attr::ShortAccuracy) < 55.0,
             "a safety's body playing quarterback",
             "a pocket passer",
             14,
@@ -1388,7 +1441,7 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
     let notice = clamp(0.3 + (eye - 13.0) * 0.08, 0.0, 0.85);
     let hit = clamp(0.6 + (eye - 13.0) * 0.043, 0.6, 0.9);
     let key = readers[ri].key;
-    facts.retain(|f| f.0);
+    facts.retain(|f| f.0 && !(says.is_some() && f.3 <= 4));
     // In an open career your own men's hours are on their pages, with what
     // drives them, so nobody misreads how one of them works.
     let known = |salt| matches!(salt, 5 | 6) && w.open_development() && crate::world::chemistry::yours(w, p);

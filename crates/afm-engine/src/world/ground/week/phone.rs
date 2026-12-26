@@ -471,7 +471,7 @@ fn tonight_ceiling(w: &World, prog: usize, man: usize, i: usize, d: Date) -> Opt
     if kept.is_empty() {
         return None;
     }
-    let f = file::read(w, i, &rds, &kept, &readers::norms(w, i), readers::medical_rating(w, staff), None);
+    let f = file::read(w, i, &rds, &kept, &readers::norms(w, staff, i), readers::medical_rating(w, staff), None);
     Some(f.ceiling.0)
 }
 

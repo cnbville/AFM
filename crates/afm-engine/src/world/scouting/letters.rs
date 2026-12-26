@@ -140,7 +140,15 @@ fn write(w: &mut World, staff: Staff, who: u32, players: &[(u32, Kind)]) {
         let Some(i) = super::place(w, id) else { continue };
         let (rds, looks, codes) = readers::evidence(w, staff, id);
         let Some(r) = codes.iter().position(|&c| c == who) else { continue };
-        let f = file::read(w, i, &rds, &looks, &readers::norms(w, i), readers::medical_rating(w, staff), Some(w.today));
+        let f = file::read(
+            w,
+            i,
+            &rds,
+            &looks,
+            &readers::norms(w, staff, i),
+            readers::medical_rating(w, staff),
+            Some(w.today),
+        );
         name = rds[r].name.clone();
         job = rds[r].job.clone();
         let p = &w.people[i];

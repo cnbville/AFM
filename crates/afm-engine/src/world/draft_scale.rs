@@ -44,12 +44,20 @@ pub struct DraftScale {
     /// The scale's grade in the middle of rounds 1-2, 3-4 and 5-7: how much
     /// of his position's value a man's place on the board pays.
     rounds: [f64; 3],
+    /// The combined draft grade's prices (`grade::prices`): his number is
+    /// where men with his grade at his position really go, so his position's
+    /// value is in it already.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    priced: Option<super::grade::prices::Prices>,
 }
 
 impl DraftScale {
     /// The scale of a class (each man's pro position and raw grade) for a
     /// draft of `picks`, on the places the league has to fill today.
     pub fn of(w: &World, class: &[(Position, f64)], picks: usize) -> Self {
+        if super::grade::on(w) {
+            return Self::priced(w);
+        }
         Self::on(class, super::recruiting::full_draft(w, picks), picks, &crate::league::demand(&w.nfl))
     }
 
@@ -63,12 +71,31 @@ impl DraftScale {
             let k = (share * picks as f64).round() as usize;
             all.get(k.clamp(1, all.len().max(1)) - 1).copied().unwrap_or(0.0)
         };
-        DraftScale { align, rounds: [at(0.125), at(0.375), at(0.75)] }
+        DraftScale { align, rounds: [at(0.125), at(0.375), at(0.75)], priced: None }
+    }
+
+    /// The combined draft grade's scale: its prices as they stand today.
+    pub(crate) fn priced(w: &World) -> Self {
+        DraftScale { priced: Some(super::grade::prices::Prices::of(w)), ..Self::bare() }
+    }
+
+    /// The scale a club weighs a man on whose number is worked out already
+    /// ([`Self::worth`], [`Self::franchise_chance`]).
+    pub fn standing(w: &World) -> Self {
+        if super::grade::on(w) { Self::priced(w) } else { Self::bare() }
+    }
+
+    fn bare() -> Self {
+        let align = PositionAligner::for_draft(&[], 0, &[0.0; POSITION_COUNT], 0);
+        DraftScale { align, rounds: [0.0; 3], priced: None }
     }
 
     /// His grade on the scale: every position level at the depth clubs
     /// draft it to.
     pub fn grade(&self, pos: Position, raw: f64) -> f64 {
+        if let Some(prices) = &self.priced {
+            return prices.number(pos, raw);
+        }
         self.align.align(pos, raw)
     }
 
@@ -76,6 +103,9 @@ impl DraftScale {
     /// club's needs touch: his grade and his position's value at the round
     /// his grade reaches.
     pub fn score(&self, pos: Position, grade: f64) -> f64 {
+        if self.priced.is_some() {
+            return grade;
+        }
         let [early, middle, late] = self.rounds;
         let between = |hi: f64, lo: f64| if hi > lo { clamp((grade - lo) / (hi - lo), 0.0, 1.0) } else { 1.0 };
         let weight = if grade >= middle {
@@ -84,6 +114,23 @@ impl DraftScale {
             round_weight(7) + (round_weight(3) - round_weight(7)) * between(middle, late)
         };
         grade + position_value(pos, grade) * weight
+    }
+
+    /// [`worth`] on this scale: where the scale's numbers hold his position's
+    /// price already, the club's need moves him from there.
+    pub fn worth(&self, pos: Position, g: f64, round: u32, pick: u32, need: f64, style: f64) -> Worth {
+        if self.priced.is_none() {
+            return worth(pos, g, round, pick, need, style);
+        }
+        let need = need * style;
+        let total = super::grade::board::for_club(g, need, 0.0);
+        Worth { total, position: position_value(pos, g) * round_weight(round), need: total - g }
+    }
+
+    /// [`franchise_chance`] on this scale: none where the class's first
+    /// quarterback already goes where the first one really does.
+    pub fn franchise_chance(&self, best: f64, next: f64, round: u32, need: f64) -> f64 {
+        if self.priced.is_some() { 0.0 } else { franchise_chance(best, next, round, need) }
     }
 }
 
