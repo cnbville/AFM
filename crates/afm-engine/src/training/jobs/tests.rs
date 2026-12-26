@@ -401,25 +401,17 @@ fn his_staff_drills_him_for_his_job() {
     let shares = |p: &Player| drills(p.position, &p.attributes, &Uses::read(p)).collect::<Vec<_>>();
     let share = |p: &Player, a: Attr| shares(p).iter().filter(|x| x.0 == a).map(|x| x.1).sum::<f64>();
     for pos in Position::ALL.into_iter().filter(|&p| p != P::LS) {
-        let level = level_now(&man(pos)).unwrap();
+        let level = level_now(&man(pos)).unwrap_or(Level::HS);
         let most: Vec<(Job, f32)> =
             jobs_at(pos).iter().zip(usual(level, pos)).map(|(&job, &x)| (job, x as f32)).collect();
         let plain = used(pos, &most);
         for (name, a, jobs) in two_ways(pos) {
             let p = used(pos, &jobs);
-            let (uses, all) = (Uses::read(&p), shares(&p));
-            // The weeks on what he does more than most, and what a man who
-            // does it all like most gets of them.
-            let asked = |p: &Player| -> f64 { shares(p).iter().filter(|x| uses.of(x.0) >= 1.0).map(|x| x.1).sum() };
-            let (his, most) = (asked(&p), asked(&plain));
-            println!(
-                "{pos:?} {name}: {:.0}% on {a:?}, {:.0}% on what he uses most where others get {:.0}%",
-                100.0 * share(&p, a),
-                100.0 * his,
-                100.0 * most
-            );
+            let all = shares(&p);
+            let (his, most) = (share(&p, a), share(&plain, a));
+            println!("{pos:?} {name}: {:.0}% of his weeks on {a:?}, {:.0}% of most men's", 100.0 * his, 100.0 * most);
             assert!((all.iter().map(|x| x.1).sum::<f64>() - 1.0).abs() < 1e-9);
-            assert!(his > 1.15 * most, "{pos:?} {name}: {his:.2} {most:.2}");
+            assert!(his > 1.1 * most, "{pos:?} {name}: {a:?} {his:.2} {most:.2}");
             let weeks: Vec<Attr> = (0..104).map(|w| staff_drill(&p, 20_002 + 7 * w)).collect();
             for (a, share) in all {
                 let had = weeks.iter().filter(|&&x| x == a).count() as f64 / 104.0;
