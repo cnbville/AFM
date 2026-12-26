@@ -258,21 +258,44 @@ static TOWNS: std::sync::LazyLock<std::collections::HashMap<String, Vec<TownRow>
     map
 });
 
+/// A table looked up by a short name, only ever our own data's: the
+/// standard map's hash, proof against hostile keys, costs more here than
+/// the rest of the lookup.
+type ByName<T> = std::collections::HashMap<String, T, std::hash::BuildHasherDefault<NameHash>>;
+
+/// FNV-1a.
+struct NameHash(u64);
+
+impl Default for NameHash {
+    fn default() -> NameHash {
+        NameHash(0xCBF2_9CE4_8422_2325)
+    }
+}
+
+impl std::hash::Hasher for NameHash {
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.0 = (self.0 ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3);
+        }
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 /// Every town's place, by state code, then name (nested so a lookup needs no new strings:
 /// recruiting reads a recruit's town for every school it weighs, minor bug
 /// 255).
-#[allow(clippy::type_complexity)]
-static PLACES: std::sync::LazyLock<std::collections::HashMap<String, std::collections::HashMap<String, (f32, f32)>>> =
-    std::sync::LazyLock::new(|| {
-        let mut map: std::collections::HashMap<String, std::collections::HashMap<String, (f32, f32)>> =
-            std::collections::HashMap::new();
-        for (code, towns) in TOWNS.iter() {
-            for t in towns.iter().filter(|t| t.lat != 0.0 || t.lon != 0.0) {
-                map.entry(code.clone()).or_default().entry(t.town.clone()).or_insert((t.lat, t.lon));
-            }
+static PLACES: std::sync::LazyLock<ByName<ByName<(f32, f32)>>> = std::sync::LazyLock::new(|| {
+    let mut map: ByName<ByName<(f32, f32)>> = ByName::default();
+    for (code, towns) in TOWNS.iter() {
+        for t in towns.iter().filter(|t| t.lat != 0.0 || t.lon != 0.0) {
+            map.entry(code.clone()).or_default().entry(t.town.clone()).or_insert((t.lat, t.lon));
         }
-        map
-    });
+    }
+    map
+});
 
 /// A town's latitude and longitude, when the table has it.
 pub fn town_place(code: &str, town: &str) -> Option<(f64, f64)> {

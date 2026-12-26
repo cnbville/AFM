@@ -329,27 +329,39 @@ fn reachable(w: &World, opts: &[school_choice::Choice], cur: usize, money: f64, 
     out
 }
 
-/// The men at his position on school `h`'s roster next fall better than
-/// `ovr` (the boys who stay: `class_of` past `year`), and how many of them
-/// stay past next fall.
-fn ahead(w: &World, h: usize, i: usize, pos: Position, ovr: f64, year: i32) -> (usize, usize) {
-    let (mut next, mut after) = (0, 0);
-    for &j in &w.high_schools[h].roster {
-        if j == i {
-            continue;
-        }
-        let q = &w.people[j];
-        if q.stage != Stage::HighSchool || q.player.position != pos || q.class_of <= year {
-            continue;
-        }
-        if q.player.overall() > ovr {
-            next += 1;
-            if q.class_of > year + 1 {
-                after += 1;
-            }
-        }
+/// Each school's roster next fall, the boys who stay (`class_of` past
+/// `year`): read once a summer, since every boy weighs his room at every
+/// school he could reach.
+struct Rooms(Vec<Vec<Stays>>);
+
+struct Stays {
+    ovr: f64,
+    who: u32,
+    pos: Position,
+    /// He is still there the fall after next.
+    after: bool,
+}
+
+impl Rooms {
+    fn read(w: &World, year: i32) -> Rooms {
+        let stays = |&i: &usize| {
+            let q = &w.people[i];
+            (q.stage == Stage::HighSchool && q.class_of > year).then(|| Stays {
+                ovr: q.player.overall(),
+                who: i as u32,
+                pos: q.player.position,
+                after: q.class_of > year + 1,
+            })
+        };
+        Rooms(w.high_schools.par_iter().map(|h| h.roster.iter().filter_map(stays).collect()).collect())
     }
-    (next, after)
+
+    /// The men at `pos` on school `h`'s roster next fall better than `ovr`,
+    /// himself (`i`) aside, and how many of them stay past next fall.
+    fn ahead(&self, h: usize, i: usize, pos: Position, ovr: f64) -> (usize, usize) {
+        let better = |q: &&Stays| q.pos == pos && q.ovr > ovr && q.who as usize != i;
+        self.0[h].iter().filter(better).fold((0, 0), |(next, after), q| (next + 1, after + usize::from(q.after)))
+    }
 }
 
 /// The summer's moves for the boys aged 15 to 17 in `by_state` (by state)
@@ -399,6 +411,7 @@ pub(crate) fn summer(
         });
         (true, went)
     };
+    let rooms = Rooms::read(w, year);
     let list: Vec<usize> = by_state.iter().flatten().copied().filter(|i| !taken.contains(i)).collect();
     let mut found: Vec<Move> = list
         .par_iter()
@@ -489,7 +502,7 @@ pub(crate) fn summer(
             // would start, the best of them.
             let pos = p.player.position;
             let starters = crate::league::depth_slots(pos).starters;
-            let (next, after) = ahead(w, cur, i, pos, ovr, year);
+            let (next, after) = rooms.ahead(cur, i, pos, ovr);
             if next >= starters {
                 let senior = p.class_of == year + 1;
                 let push = if senior || after >= starters { 1.0 } else { BEHIND_SENIOR };
@@ -499,7 +512,7 @@ pub(crate) fn summer(
                 };
                 let best = reach()
                     .into_iter()
-                    .filter(|r| ahead(w, r.school, usize::MAX, pos, ovr, year).0 < starters)
+                    .filter(|r| rooms.ahead(r.school, usize::MAX, pos, ovr).0 < starters)
                     .map(|r| {
                         let name = football_name(w, r.school);
                         (r.route * (1.0 - r.far) * (0.5 + name), r)
@@ -564,7 +577,7 @@ pub(crate) fn summer(
                 pull *= 1.4;
             }
             // A crowded room at his position there.
-            if ahead(w, to, usize::MAX, pos, ovr, year).0 >= starters {
+            if rooms.ahead(to, usize::MAX, pos, ovr).0 >= starters {
                 pull *= 0.5;
             }
             // A year of the hunter's courting.

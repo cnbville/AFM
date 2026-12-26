@@ -284,6 +284,16 @@ pub(crate) struct Written {
     dream: f32,
 }
 
+impl Written {
+    pub(crate) fn level(&self, div: Division) -> f32 {
+        self.level[div as usize]
+    }
+
+    pub(crate) fn dream(&self) -> f32 {
+        self.dream
+    }
+}
+
 impl Shares {
     pub(crate) fn read(w: &World) -> Shares {
         let year = w.year;
@@ -325,11 +335,33 @@ impl Shares {
         Shares { areas, of }
     }
 
-    /// The chance a kid from `area` has sent a program his film by now.
-    pub(crate) fn chance(&self, prog: usize, div: Division, area: usize, sent: &Written) -> f64 {
-        let Some(&(level, dream)) = self.of.get(prog * self.areas + area.min(self.areas - 1)) else { return 0.0 };
-        1.0 - f64::from(-(sent.level[div as usize] * level + sent.dream * dream)).exp()
+    /// Whether a kid from `area` has sent a program his film by now, from
+    /// what he has sent its level (`Written::level`) and the names he dreams
+    /// of (`Written::dream`); `draw` is his own uniform draw for the program.
+    pub(crate) fn sends(&self, prog: usize, area: usize, level: f32, dream: f32, draw: f64) -> bool {
+        let contacts = self.contacts(prog, area, level, dream);
+        // The chance is never more than the contacts he expects to make, so
+        // most kids are settled without the exponential.
+        draw < contacts + 1e-9 && draw < reached(contacts)
     }
+
+    /// The contacts a kid from `area` expects to have made with a program by
+    /// now (none for one nobody from there writes to).
+    fn contacts(&self, prog: usize, area: usize, level: f32, dream: f32) -> f64 {
+        let at = prog * self.areas + area.min(self.areas - 1);
+        self.of.get(at).map_or(0.0, |&(to_level, to_dream)| f64::from(level * to_level + dream * to_dream))
+    }
+
+    /// The chance a kid from `area` has sent a program his film by now.
+    #[cfg(test)]
+    pub(crate) fn chance(&self, prog: usize, area: usize, level: f32, dream: f32) -> f64 {
+        reached(self.contacts(prog, area, level, dream))
+    }
+}
+
+/// The chance of at least one contact when he expects this many.
+fn reached(contacts: f64) -> f64 {
+    1.0 - (-contacts).exp()
 }
 
 /// What a kid of the class signing after season `season` has sent by day
