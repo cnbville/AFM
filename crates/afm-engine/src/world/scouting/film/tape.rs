@@ -2288,6 +2288,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.coverage_man || r.call.contains("RPO") {
                 v.push(RouteRunning);
             }
+            // How hard he goes to a man to block, or stays with the play
+            // (`game::sim`, `effort`).
+            if motor {
+                v.push(Motor);
+            }
             v
         }
         Role::Away if offense => {
