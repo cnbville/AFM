@@ -32,3 +32,21 @@ The 2,930 pros of the Gen 2 test world (July 2025, seed 823):
 - **The league learns as much as before:** +0.13% over the old rule with every man's real contract, inside the 0.5% allowed. A standard career's own time: +0.12%.
 - **A lost season after a payday** reads the same makeup in place of work ethic alone. The odds keep their average: 4.2% for the men just paid (4.3% before), 6.0% for college men paid over $250,000 (6.1%).
 - **Over whole careers** (200,000 of twelve years, simulated from the same men): a contract year first sized for the few who live for the next deal cost the league 1.1% of its learning, so it reaches further down now.
+
+## Full worlds: every level holds
+
+Each world was played twice from the same morning, once with the new rule and once on main (Draft check, `growth`; the runs are of commit `ae0d1357`, before one last tidy-up of how small extensions count).
+
+| Seed 421, new rule against main | Open career, 11 seasons, college games played | Standard career, 8 seasons, stand-in games |
+| --- | --- | --- |
+| NFL average, last January | 75.6 against 75.5 | 75.2 against 75.1 |
+| NFL, the best 1 in 100 | 89.5 against 89.6 | 90.6 against 90.6 |
+| FBS average | 55.1 against 55.3 | 55.1 against 55.2 |
+| Small college average | 46.2 against 46.2 | 45.7 against 45.7 |
+| High school average | 27.7 against 27.7 | 27.7 against 27.7 |
+| NFL points a team | 23.0 against 22.9 | 22.9 against 23.0 |
+
+- In no January did a level's average part by more than 0.25.
+- NFL stars (as good as the best 1 in 100 at the start): 26 against 26 in the open career, 39 against 33 in the standard one. Two runs of the same code differ by about 5, so the 39 is at the edge of luck.
+- What a contract does to NFL hours spreads wider between men (0.06 to 0.07 against 0.05) around a slightly lower mean (+0.04 against +0.05 to +0.06).
+- The same pair on seed 431 is read in pull request 1692.
