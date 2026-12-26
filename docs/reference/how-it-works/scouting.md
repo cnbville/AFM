@@ -1,5 +1,7 @@
 # Scouting: how it works today
 
+Your own scouts' files in an Open development career, which start from a prospect's record (`world/grade/skills.rs`), over main ae9c5eb on 2026-12-26, before it merged.
+
 Your old job's board, lists and staff work staying behind when you change jobs (`scouting/handover.rs`) over main 88568b1 on 2026-12-25, before it merged.
 
 The clubs' scouting year ends with the draft's last pick (`scouts::coming_draft`, `ScoutYear::after`) over main 27a0c32 on 2026-12-25, before it merged.
@@ -292,6 +294,8 @@ Your college seat; AI staffs work theirs by the same rules (NR15, [ground.md](gr
 
 ## The NFL clubs' files (AI and yours)
 
+In an Open development career your own club's files on college men never start from a rating (Cain's D15): every look, range, ceiling and film catch is centred on what the man's record says of the skill (`world/grade/skills.rs`, `seen_by`), as the other 31 clubs' boards are on what it says of the whole man. How far such men land from their record is part of the range, so more looks sharpen it only down to that. How the record is read: [draft.md](draft.md), "The combined draft grade". Everywhere else (a standard career, your own players, other seats) a file reads the man as this page says.
+
 The scouting year per club, all 32 the same (`world/pro/scout_year.rs`, `ScoutYear`, played one day at a time by `day`; who works, reads and covers what in `world/pro/scouts.rs`). Every look is filed on the day it is made. Before NFL Ground lane NF1 (2026-12-24) the whole fall was filed on one December evening and the whole spring on the visit deadline, with earlier dates written on them, and nothing happened from May to August. The number of looks is the same; days, weeks and shares are proposed, not confirmed:
 
 - Department size: 6 area scouts to 1994, 7 to 2004, 8 to 2014, 9 after; ±1 for owners 15+ or 5-; nationals 1, 2 (1995-2009), then 3; one director (`sizes`). Area coverage (`covers`): with eight area scouts or fewer each covers the regions r with r % areas = his region; a ninth man shares the Deep South and a tenth Texas and Louisiana, the region's schools alternating between its two men (before update 2 lane 8 the ninth and tenth covered nothing). Ratings N(12 director / 11 national / 9 area + 3 × (budget - 0.6), 2.8) (`hire`).
@@ -404,6 +408,7 @@ An NFL head coach's own day on a campus (`world/scouting/schools.rs`, kept on `S
 - Traits (`file.rs`, `TRAIT_NAMES`, `trait_value`): work ethic, coachability, competitiveness, love of the game, ambition, loyalty, money, temper, ego, leadership, professionalism, adaptability, handling setbacks (his background's stability).
 - Which look shows which, base error in trait points (`trait_sees`): school call 3.0, interview 2.6, top-30 or local visit 2.4, background 2.2, social 3.0, practice and game 3.0, camp/workout 3.2, campus visits 2.8, home visit 2.4, calls 3.0, old staff 3.0, all-star 3.0, director/GM 3.2, coach 3.4, film 4.0 (competitiveness and love only), transcript 4.0 (professionalism). sd = base × sharp(character).
 - Shading (`Shade`, `kind_shade`): calls, practice and games run warm (+1.5 toward good); campus and home visits defend him (+2.0); his old staff runs cold (-1.6). A reader sees through clamp((character + network - 16)/24, 0, 0.8) of it. Trait reads weigh by 1/variance only; say plays no part (`trait_reads`).
+- In an Open development career an NFL club's doctors know a college man's injury record only: his major and moderate injuries as above, nothing about how he is built to last (`file.rs`, `medical_read`, `injury_record`). The AI clubs' doctors read the same (`pro/scouts.rs`, `medical_cost`).
 - AI clubs' character read (`world/pro/scouts.rs`, `read`, `true_risk`): risk = clamp((0.6 × low professionalism + 0.5 × temper, in z) / 0.28, -3, 4) in sd; per-look error school 1.3, interview 0.9, visit 0.8, director/GM 1.2, × sharp(character). Nobody asked: 0.3 × true risk + 1.2 × a draw.
 - Medical (`file.rs`, `medical_read`): examined only with a medical, top-30 visit or local day look; records come from school calls, calls, old staff, background, official visits and the combine. Concern = 0.45 × (proneness - 10)/5 + his injuries + 0.3 × the wear of playing - 0.2 × longevity/2, misread sd (0.35 examined, 0.8 not) × sharp(medical rating). Grades: 0.6 minor, 1.4 major, 2.4 failed (only when your doctors examined him; else major). A major injury weighs 1.0 the season it happened, 0.5 with a season behind it, 1.5 for good when it never healed right (`LostBurst`); a moderate one 0.25 in the last two seasons, 0.1 before (`medical_truth`, `MAJOR_FRESH` and the rest). The 1.5 wear a major one leaves (`development::MAJOR_WEAR`) is taken out, so each injury counts once (proposed, not confirmed). Proneness and longevity notes appear only when examined. Medical rating: the club's or program's medical head, 7 at a high school, 0 read as 10 (`readers.rs`, `medical_rating`).
 

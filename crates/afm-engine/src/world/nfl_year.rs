@@ -1360,12 +1360,16 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
         );
     }
     let todays: Vec<usize> = w.nfl_season.as_ref().unwrap().pro_days.iter().filter(|x| x.1 == d).map(|x| x.0).collect();
+    let tested = !todays.is_empty();
     for p in todays {
         super::pro::scouts::pro_day(w, p, d);
         super::scouting::workouts::pro_day(w, p, d);
         let text = format!("{} pro day.", w.program_name(p));
         w.calendar
             .post(Event::new(d, Level::College, Kind::Date, Loudness::Small, text).program(p).rule("NFL: pro day"));
+    }
+    if tested && super::grade::on(w) {
+        super::grade::board::read_class(w);
     }
     let tickets: Vec<usize> =
         w.nfl_season.as_ref().unwrap().ticket_days.iter().filter(|x| x.1 == d).map(|x| x.0).collect();

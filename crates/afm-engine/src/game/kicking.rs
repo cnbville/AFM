@@ -54,6 +54,9 @@ pub struct KickResult {
     pub muffed: bool,
     pub blocked: bool,
     pub bad_snap: bool,
+    /// A punt's snap in seconds (0: a kickoff).
+    #[serde(skip)]
+    pub snap_time: f64,
     /// Gross distance of the kick, and hang time.
     pub distance: f64,
     pub hang: f64,
@@ -1810,6 +1813,7 @@ pub fn punt(
     // kick is the snap (about 0.75 s) and the punter's catch to kick (about
     // 1.3 s), 2.05 s together for an average pair (proposed, not confirmed).
     let snap_time = clamp(0.75 - 0.003 * (snapper.a(Attr::LongSnapping) - 60.0), 0.62, 0.95);
+    res.snap_time = snap_time;
     let get_off = clamp(1.3 - 0.004 * (punter.a(Attr::GetOff) - 60.0), 1.12, 1.55);
     let op = snap_time + get_off + if bad { 0.7 } else { 0.0 } + rng.normal(0.0, 0.08);
     let from = goal() - los; // receiving team frame: the kicking spot

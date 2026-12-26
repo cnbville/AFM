@@ -1582,6 +1582,9 @@ pub struct Notes {
     /// it, and a double team's second man, are read by nobody.
     #[serde(skip)]
     pub beaten: Vec<u32>,
+    /// `PlayRecord::man_routes`.
+    #[serde(skip)]
+    pub man_routes: Vec<super::stats::ManRoute>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).

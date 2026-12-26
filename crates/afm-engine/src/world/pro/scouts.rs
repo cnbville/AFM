@@ -25,6 +25,7 @@ use crate::player::Trait;
 use crate::positions::{POSITION_COUNT, Position, overall_for, weight};
 use crate::rng::{Rng, clamp};
 use crate::world::coach::{GROUP_COUNT, Group};
+use crate::world::grade::board::Class;
 use crate::world::production::{DRAFT_POINTS, Production};
 use crate::world::scouting::footage::{self, Footage};
 use crate::world::{Stage, World};
@@ -871,10 +872,29 @@ pub(crate) struct Ctx {
     production: Production,
     /// How far the league's GMs trust film over the numbers on average.
     film_lean: f64,
+    /// The class as its records show it, while the combined grade reads the
+    /// draft (`grade::board`): every read comes from it and nothing above is
+    /// worked out.
+    shown: Option<Class>,
 }
 
 impl Ctx {
     pub(crate) fn new(w: &World, people: &[usize]) -> Ctx {
+        if !crate::world::grade::on(w) {
+            return Ctx::rated(w, people);
+        }
+        Ctx {
+            size: Vec::new(),
+            speed: Vec::new(),
+            foot: HashMap::new(),
+            production: Production::default(),
+            film_lean: film_lean(w),
+            shown: Some(Class::of(w, people, coming_draft(w))),
+        }
+    }
+
+    /// The class as the game's ratings have it.
+    pub(crate) fn rated(w: &World, people: &[usize]) -> Ctx {
         let mut h = vec![Vec::new(); POSITION_COUNT];
         for &i in people {
             let p = &w.people[i].player;
@@ -895,9 +915,12 @@ impl Ctx {
             speed.push(ms(&v.iter().map(|x| x.2).collect::<Vec<_>>()));
         }
         let foot = people.par_iter().map(|&i| (i, footage::footage(w, i))).collect();
-        let film_lean = w.clubs.iter().map(|c| c.office.gm.film_lean).sum::<f64>() / w.clubs.len().max(1) as f64;
-        Ctx { size, speed, foot, production: Production::new(w), film_lean }
+        Ctx { size, speed, foot, production: Production::new(w), film_lean: film_lean(w), shown: None }
     }
+}
+
+fn film_lean(w: &World) -> f64 {
+    w.clubs.iter().map(|c| c.office.gm.film_lean).sum::<f64>() / w.clubs.len().max(1) as f64
 }
 
 /// A club's read of one prospect: its grade on the December scale (before
@@ -1048,6 +1071,9 @@ fn eye_of(w: &World, src: Src, who: u8, group: usize) -> Eye {
 
 /// `read` for any club's file (SK77): the NFL's, or a CFL club's.
 pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx) -> Read {
+    if let Some(class) = &ctx.shown {
+        return read_shown(w, src, i, looks, ctx, class);
+    }
     let t = src.key();
     let p = &w.people[i];
     let pos = p.cal.pro_position.unwrap_or(p.player.position);
@@ -1303,6 +1329,148 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
     Read { grade, var, risk, visited }
 }
 
+/// What one look at a man's film misses by, in grade points, for a typical
+/// eye and a man seen most of the way (`grade::board::Shown::unsure`): the
+/// handful of people who study a top prospect then miss him by about 1.5
+/// together, on top of what everyone gets wrong, which gives the real
+/// drafts' hits by round. Proposed, not confirmed.
+const LOOK_SD: f64 = 3.6;
+/// Board numbers in a grade point where clubs pick, about
+/// (`grade::prices`).
+const NUMBERS: f64 = 1.5;
+
+/// A club's read of a prospect while the combined grade reads the draft: his
+/// record's grade with what everyone gets wrong, moved by what its own
+/// people see in him (each with his lasting lean, his bias and his say; more
+/// looks shrink only his noise) and by how its GM weighs numbers, as a board
+/// number. A sharp eye misses by less. Nobody sees a rating, so nobody gets
+/// closer to one: a misread is a draw, never a share of the truth.
+fn read_shown(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx, class: &Class) -> Read {
+    let t = src.key();
+    let p = &w.people[i];
+    let pos = p.player.position;
+    let id = p.player.id as u64;
+    let man = class.get(i);
+    let group = Group::of(pos) as usize;
+    let prog = p.college.map(|c| &w.programs[c]);
+    let region = prog.map_or(REGIONS, |g| region_of(g.state));
+    let home = region_of(p.home_state);
+    let conf_key =
+        prog.map_or(0u64, |g| g.conference.bytes().fold(7u64, |h, b| h.wrapping_mul(31).wrapping_add(b as u64)));
+    let small = prog.is_some_and(|g| g.division != Division::FBS);
+    // The people who watched him play or practise, and how often each did.
+    // An interview says nothing about his film, and his test day is on
+    // everyone's card already.
+    let mut whos: Vec<(u8, u8)> = Vec::new();
+    for l in looks {
+        if l.who == EVENT || matches!(l.kind, LookKind::Interview | LookKind::Visit) {
+            continue;
+        }
+        match whos.iter_mut().find(|x| x.0 == l.who) {
+            Some(x) => x.1 = x.1.saturating_add(1),
+            None => whos.push((l.who, 1)),
+        }
+    }
+    let look = crate::world::grade::size("LOOK", LOOK_SD);
+    // Each read as (his miss, how much it counts).
+    let mut reads: Vec<(f64, f64)> = Vec::new();
+    let seen_by = |key: u64, sd: f64, n: f64, say: f64, tilt: f64| {
+        let lean = key_normal(key ^ 0x1EA4, id);
+        let noise = key_normal(key ^ 0x0153 ^ (w.year as u64) << 40, id);
+        let miss = sd * (LEAN * lean + NOISE * noise / n.sqrt()) / MIX_SD + tilt * sd;
+        (miss, say * MIX_SD * MIX_SD / (sd * sd * (LEAN * LEAN + NOISE * NOISE / n)))
+    };
+    for &(who, n) in &whos {
+        let e = eye_of(w, src, who, group);
+        // His bias (topic 2): up to a third of a misread, by what anyone
+        // can see of the man.
+        let tilt = 0.33
+            * match e.bias {
+                Some(Bias::Size) => man.size,
+                Some(Bias::SmallSchools) if small => -1.0,
+                Some(Bias::Testing | Bias::Speed) => man.speed,
+                Some(Bias::Tape) => -man.speed,
+                Some(Bias::Conference) if conf_key % 12 == e.key % 12 => -1.0,
+                Some(Bias::Region) if region == e.home || home == e.home => 1.0,
+                _ => 0.0,
+            };
+        reads.push(seen_by(e.key, look * sharp(e.judge) * man.unsure, f64::from(n), e.say, tilt));
+    }
+    // The analytics staff's read of his numbers (SK6), by how far the GM
+    // trusts numbers over film.
+    if let Src::Nfl(t) = src
+        && w.year >= 2003
+        && !looks.is_empty()
+        && man.grade.seen >= 0.2
+    {
+        let club = &w.clubs[t];
+        let r = club.support.analytics.rating;
+        let skill = if r == 0 { 10.0 } else { r as f64 };
+        let say = 0.3 + 0.7 * (1.0 - club.office.gm.film_lean);
+        reads.push(seen_by(t as u64 ^ 0xA7A, look * sharp(skill) * man.unsure, 1.0, say, 0.0));
+    }
+    // Nobody of its own watched him: the services' word, read loosely.
+    if reads.is_empty() {
+        reads.push(seen_by((t as u64) << 48 ^ 0x9A10, look * man.unsure, 1.0, 1.0, 0.0));
+    }
+    let prec: f64 = reads.iter().map(|x| x.1).sum();
+    let err: f64 = reads.iter().map(|x| x.0 * x.1).sum::<f64>() / prec;
+    // A GM who trusts the numbers over the film counts his season for more,
+    // one who doesn't for less.
+    let numbers = match src {
+        Src::Nfl(t) => 0.6 * (ctx.film_lean - w.clubs[t].office.gm.film_lean),
+        Src::Other(_) => 0.0,
+    } * (man.grade.parts.stats + man.grade.parts.awards);
+    // SK19: your word to this club about one of your players.
+    let word = match src {
+        Src::Nfl(t) if !w.scouting.own.words.is_empty() => crate::world::scouting::own::word_lift(w, t, p.player.id),
+        _ => 0.0,
+    };
+    let g = man.grade.grade + man.shared + err + numbers - crate::world::grade::board::flags(p);
+    Read {
+        grade: class.prices.number(pos, g) + word,
+        var: NUMBERS * NUMBERS / prec,
+        risk: risk_shown(w, t, p),
+        visited: looks.iter().any(|l| l.kind == LookKind::Visit),
+    }
+}
+
+/// A club's read of a man's character from his record alone, in the board's
+/// standard deviations: 0 for a man who has given nobody a reason to ask. A
+/// suspension, a dismissal or an off-field matter still on file worries every
+/// club, each by its own tolerance (proposed, not confirmed).
+fn risk_shown(w: &World, t: usize, p: &crate::world::Person) -> f64 {
+    let flags = flags(p) / crate::career::PIPELINE.red_flag_discount.suspended;
+    let matter = crate::world::folk::offfield::since(w, p.player.id, w.today.add(-365));
+    if flags <= 0.0 && !matter {
+        return 0.0;
+    }
+    0.3 * flags.min(2.0)
+        + if matter { 0.4 } else { 0.0 }
+        + 0.8 * key_normal((t as u64) << 48 ^ 0xC4A4, p.player.id as u64)
+}
+
+/// Where a man of this class tested, as the clubs' files have it.
+pub(crate) fn tested(w: &World, i: usize) -> Option<crate::world::scouting::Kind> {
+    use crate::world::scouting::Kind;
+    let id = w.people[i].player.id;
+    let mut at = None;
+    for l in w.clubs.iter().filter_map(|c| c.files.get(&id)).flatten().filter(|l| l.who == EVENT) {
+        match l.kind {
+            LookKind::Combine => return Some(Kind::Combine),
+            LookKind::ProDay => at = Some(Kind::ProDay),
+            _ => {}
+        }
+    }
+    at
+}
+
+/// What the public makes of a prospect on the scale the clubs' reads are on.
+fn public_grade(w: &World, i: usize) -> f64 {
+    let on = crate::world::grade::on(w);
+    w.people[i].cal.draft_read.map_or(0.0, |r| if on { r.score } else { r.grade })
+}
+
 /// Each category's share (by the position's weights) of skills his role
 /// never tested (SK3).
 fn untested_shares(f: &Footage, pos: Position) -> [f64; CATS] {
@@ -1326,15 +1494,18 @@ fn untested_shares(f: &Footage, pos: Position) -> [f64; CATS] {
 
 /// Every club's read of the prospects in its files, on all cores (each
 /// read is keyed, so the result is the same on any machine).
-pub(super) fn reads(w: &World, people: &[usize]) -> Vec<HashMap<usize, Read>> {
-    let ctx = Ctx::new(w, people);
+pub(crate) fn reads(w: &World, people: &[usize]) -> Vec<HashMap<usize, Read>> {
+    reads_in(w, people, &Ctx::new(w, people))
+}
+
+fn reads_in(w: &World, people: &[usize], ctx: &Ctx) -> Vec<HashMap<usize, Read>> {
     (0..w.clubs.len())
         .into_par_iter()
         .map(|t| {
             let files = &w.clubs[t].files;
             people
                 .iter()
-                .filter_map(|&i| files.get(&w.people[i].player.id).map(|f| (i, read(w, t, i, f, &ctx))))
+                .filter_map(|&i| files.get(&w.people[i].player.id).map(|f| (i, read(w, t, i, f, ctx))))
                 .collect()
         })
         .collect()
@@ -1453,6 +1624,10 @@ pub(super) struct FallList {
     pub bar24: f64,
     pub pull: Vec<f64>,
     pub count: Vec<usize>,
+    /// Each senior's record today as a board number, while the combined
+    /// grade reads the draft: a scout's eye starts from what the man has
+    /// done, never from what he is rated.
+    pub shown: Option<HashMap<usize, f64>>,
 }
 
 /// The share of a senior's room to his ceiling that closes each year on the
@@ -1477,6 +1652,21 @@ pub(super) fn draft_slots(w: &World) -> usize {
     (crate::career::PIPELINE.draft_picks * w.options.scale).round().max(1.0) as usize
 }
 
+/// Each of `men`'s record today as a board number: what he has done, with
+/// what everyone gets wrong about him (`grade::board`).
+pub(super) fn records(w: &World, men: &[usize]) -> HashMap<usize, f64> {
+    let class = Class::of(w, men, coming_draft(w));
+    men.iter().map(|&i| (i, class.number(w, i))).collect()
+}
+
+/// [`list_medians`] from a list's records: the middle one, twice, since
+/// nobody projects a man while the combined grade is on.
+fn record_bars(mut numbers: Vec<f64>) -> (f64, f64) {
+    numbers.sort_by(f64::total_cmp);
+    let bar = numbers.get(numbers.len() / 2).copied().unwrap_or(70.0);
+    (bar, bar)
+}
+
 /// The median man of a list today and at 24.
 fn list_medians<'a>(list: impl Iterator<Item = &'a crate::player::Player> + Clone) -> (f64, f64) {
     let median = |mut v: Vec<f64>| {
@@ -1491,6 +1681,9 @@ fn list_medians<'a>(list: impl Iterator<Item = &'a crate::player::Player> + Clon
 /// stand today.
 pub(super) fn list_bars(w: &World, list: &[u32]) -> (f64, f64) {
     let men: Vec<usize> = list.iter().filter_map(|&id| w.person_at(id)).collect();
+    if crate::world::grade::on(w) {
+        return record_bars(list.iter().filter_map(|&id| super::scout_year::record(w, id)).collect());
+    }
     list_medians(men.iter().map(|&i| &w.people[i].player))
 }
 
@@ -1509,15 +1702,26 @@ pub(super) fn fall_list(w: &World) -> FallList {
         }
     }
     let slots = draft_slots(w);
+    let shown = crate::world::grade::on(w).then(|| {
+        let men: Vec<usize> = seniors.iter().flatten().copied().collect();
+        records(w, &men)
+    });
     // The world's first fall has no reads from last year: the services
     // list by what a senior is now.
     if listed.is_empty() {
-        listed = seniors.iter().flatten().map(|&i| (i, w.people[i].player.overall())).collect();
+        let now = |i: usize| match &shown {
+            Some(m) => m.get(&i).copied().unwrap_or(0.0),
+            None => w.people[i].player.overall(),
+        };
+        listed = seniors.iter().flatten().map(|&i| (i, now(i))).collect();
     }
     listed.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     listed.truncate(slots * 5);
     let on_list: HashSet<usize> = listed.iter().map(|x| x.0).collect();
-    let (bar, bar24) = list_medians(listed.iter().map(|x| &w.people[x.0].player));
+    let (bar, bar24) = match &shown {
+        Some(m) => record_bars(listed.iter().filter_map(|x| m.get(&x.0).copied()).collect()),
+        None => list_medians(listed.iter().map(|x| &w.people[x.0].player)),
+    };
     let top = listed.first().map_or(0.0, |x| x.1);
     let mut pull = vec![0.0f64; w.programs.len()];
     let mut count = vec![0usize; w.programs.len()];
@@ -1527,7 +1731,7 @@ pub(super) fn fall_list(w: &World) -> FallList {
             count[c] += 1;
         }
     }
-    FallList { seniors, on_list, bar, bar24, pull, count }
+    FallList { seniors, on_list, bar, bar24, pull, count, shown }
 }
 
 /// A region's programs with seniors, by their draw.
@@ -1541,15 +1745,16 @@ pub(super) fn region_schools(w: &World, fl: &FallList, r: u8) -> Vec<usize> {
 /// A service's spring list: its top 5 × draft slots by its grade.
 pub(super) fn service_list(
     w: &World,
-    seniors: &[Vec<usize>],
+    fl: &FallList,
     slots: usize,
     svc: crate::world::scouting::own::Service,
 ) -> HashSet<usize> {
-    let mut v: Vec<(usize, f64)> = seniors
-        .iter()
-        .flatten()
-        .filter_map(|&i| crate::world::scouting::own::service_grade(w, svc, i).map(|g| (i, g)))
-        .collect();
+    use crate::world::scouting::own::{service_grade, service_miss};
+    let men = fl.seniors.iter().flatten();
+    let mut v: Vec<(usize, f64)> = match &fl.shown {
+        Some(m) => men.filter_map(|&i| Some((i, m.get(&i)? + service_miss(w, svc, i)?))).collect(),
+        None => men.filter_map(|&i| service_grade(w, svc, i).map(|g| (i, g))).collect(),
+    };
     v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     v.into_iter().take(slots * 5).map(|x| x.0).collect()
 }
@@ -1557,14 +1762,20 @@ pub(super) fn service_list(
 /// Whether an unlisted senior is one of this scout's own names: his eye and
 /// his sources (trainers, coaches) put him on the radar, his read of the man
 /// today against the list's median, or his read of the man at 24 against
-/// the list's median man at 24 (lane DL1), each with his eye's miss.
+/// the list's median man at 24 (lane DL1), each with his eye's miss. While
+/// the combined grade reads the draft, his eye starts from the man's record
+/// (`scout_year::record`), and nobody reads the man at 24.
 pub(super) fn own_name(w: &World, s: &Scout, i: usize, (bar, bar24): (f64, f64)) -> bool {
     let p = &w.people[i].player;
     let id = p.id as u64;
     let miss = 5.0 * sharp(s.judge as f64);
-    let eye = p.overall() + miss * key_normal(s.key ^ 0xD15C, id);
-    let ahead = at_24(p) + miss * key_normal(s.key ^ 0xD15E, id);
-    (eye >= bar || ahead >= bar24) && key_uniform(s.key ^ 0xD15D, id) < 0.4 + 0.03 * (s.network as f64 - 10.0)
+    let seen = |now: f64| now + miss * key_normal(s.key ^ 0xD15C, id);
+    let stands_out = if crate::world::grade::on(w) {
+        super::scout_year::record(w, p.id).is_some_and(|now| seen(now) >= bar)
+    } else {
+        seen(p.overall()) >= bar || at_24(p) + miss * key_normal(s.key ^ 0xD15E, id) >= bar24
+    };
+    stands_out && key_uniform(s.key ^ 0xD15D, id) < 0.4 + 0.03 * (s.network as f64 - 10.0)
 }
 
 /// Who a scout writes up on a school call: the program's listed seniors (by
@@ -1710,10 +1921,8 @@ pub(crate) fn combine(w: &mut World, invited: &[usize]) {
                 }
             }
         }
-        let mut list: Vec<(usize, f64)> = invited
-            .iter()
-            .map(|&i| (i, r[t].get(&i).map_or(w.people[i].cal.draft_read.map_or(0.0, |x| x.grade), |x| x.grade)))
-            .collect();
+        let mut list: Vec<(usize, f64)> =
+            invited.iter().map(|&i| (i, r[t].get(&i).map_or_else(|| public_grade(w, i), |x| x.grade))).collect();
         list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         // Your war room's own interview list goes first.
         let mine = super::super::scouting::predraft::seat_list(w, t, super::super::scouting::predraft::LIST_INTERVIEW);
@@ -1735,6 +1944,10 @@ pub(crate) fn combine(w: &mut World, invited: &[usize]) {
         for &(i, _) in list.iter().take(take) {
             file(w, t, i, d, LookKind::Interview, date);
         }
+    }
+    if workouts {
+        let here: Vec<usize> = invited.iter().copied().filter(|&i| !skips(w, i)).collect();
+        crate::world::grade::test_day(w, &here, crate::world::scouting::Kind::Combine);
     }
     super::super::scouting::predraft::combine_moments(w, invited);
 }
@@ -1795,6 +2008,9 @@ pub(crate) fn pro_day(w: &mut World, program: usize, date: Date) {
     if let Some(k) = w.programs.iter().position(|g| g.id == program) {
         w.programs[k].pro_day = crate::world::scouting::own::pro_day_pull(w, program) as f32;
     }
+    let new: Vec<usize> =
+        here.iter().copied().filter(|&i| !(workouts && w.people[i].cal.combine_invite && !skips(w, i))).collect();
+    crate::world::grade::test_day(w, &new, crate::world::scouting::Kind::ProDay);
     for t in clubs(w) {
         for &i in &here {
             let tested = workouts && w.people[i].cal.combine_invite && !skips(w, i);
@@ -1865,8 +2081,9 @@ pub struct Board {
 /// get the public grade and a rough read of its own from the services.
 pub(crate) fn boards(w: &World, pool: &[(usize, f64)], align: &crate::level_rating::PositionAligner) -> Vec<Board> {
     let people: Vec<usize> = pool.iter().map(|x| x.0).collect();
-    let r = reads(w, &people);
-    (0..w.nfl.len()).into_par_iter().map(|t| board_from(w, t, pool, align, r.get(t))).collect()
+    let ctx = Ctx::new(w, &people);
+    let r = reads_in(w, &people, &ctx);
+    (0..w.nfl.len()).into_par_iter().map(|t| board_from(w, t, pool, align, r.get(t), &ctx)).collect()
 }
 
 /// One club's board (your war room's, on its screens), the same way.
@@ -1885,7 +2102,7 @@ pub(crate) fn board_for(
             .collect(),
         None => HashMap::new(),
     };
-    board_from(w, t, pool, align, Some(&r))
+    board_from(w, t, pool, align, Some(&r), &ctx)
 }
 
 fn board_from(
@@ -1894,6 +2111,7 @@ fn board_from(
     pool: &[(usize, f64)],
     align: &crate::level_rating::PositionAligner,
     r: Option<&HashMap<usize, Read>>,
+    ctx: &Ctx,
 ) -> Board {
     let seed = w.options.seed as u64 ^ (w.year as u64) << 24;
     let mut b = Board::default();
@@ -1924,7 +2142,12 @@ fn board_from(
         match r.and_then(|r| r.get(&i)) {
             Some(x) => {
                 b.filed += 1;
-                let own = align.align(crate::world::draft_scale::pro_spot(p), x.grade);
+                // The combined grade's reads are board numbers already.
+                let shown = ctx.shown.as_ref().map(|c| c.get(i));
+                let own = match shown {
+                    Some(_) => x.grade,
+                    None => align.align(crate::world::draft_scale::pro_spot(p), x.grade),
+                };
                 let v_own = 1.0 / x.var.max(0.25);
                 let v_pub = trust_public / 16.0;
                 let mut g = (v_own * own + v_pub * public) / (v_own + v_pub);
@@ -1961,13 +2184,23 @@ fn board_from(
                 // (`readers::read`), weighed by who has the final say (a
                 // coach with it wants players for his system now), at the
                 // market's size.
-                let file = crate::world::scouting::readers::read(
-                    w,
-                    crate::world::scouting::readers::Staff::Club(t),
-                    p.player.id,
-                )
-                .map(|x| x.2);
-                let fit = file.as_ref().and_then(|f| club_fit(w, t, i, f));
+                // The combined grade's boards read both off his film and his
+                // size (`grade::board::fit`).
+                let pos = p.player.position;
+                let file = if shown.is_some() {
+                    None
+                } else {
+                    crate::world::scouting::readers::read(
+                        w,
+                        crate::world::scouting::readers::Staff::Club(t),
+                        p.player.id,
+                    )
+                    .map(|x| x.2)
+                };
+                let fit = match &shown {
+                    Some(man) => crate::world::grade::board::fit(pos, man, &w.clubs[t].installed),
+                    None => file.as_ref().and_then(|f| club_fit(w, t, i, f)),
+                };
                 if let Some(f) = fit {
                     let pts = FIT_BOARD * w.clubs[t].office.power.fit_weight() * f;
                     g += pts;
@@ -1975,7 +2208,11 @@ fn board_from(
                 }
                 // The job he'd play for us, read from the same file
                 // (centred on the position after the loop).
-                if let Some((job, lift)) = file.as_ref().and_then(|f| club_role(w, t, i, f)) {
+                let role = match &shown {
+                    Some(_) => job_by_size(w, t, p),
+                    None => file.as_ref().and_then(|f| club_role(w, t, i, f)),
+                };
+                if let Some((job, lift)) = role {
                     g += lift;
                     b.role.insert(i, job);
                     lifts.push((i, lift));
@@ -1984,13 +2221,32 @@ fn board_from(
                     g += 3.0 * fit.unwrap_or(0.0);
                 }
                 if numbers_first {
-                    g += numbers_lean(w, i);
+                    g += match &shown {
+                        Some(man) => {
+                            let made = clamp((man.grade.parts.stats + man.grade.parts.awards) / 2.0, -1.5, 1.5);
+                            let youth = clamp((22.0 - p.player.age as f64) / 1.5, -1.0, 1.0);
+                            0.8 * made + 0.6 * youth + 0.5 * man.speed
+                        }
+                        None => numbers_lean(w, i),
+                    };
                 }
                 b.grade.insert(i, g);
                 b.risk.insert(i, x.risk as f32);
             }
             None => {
-                b.grade.insert(i, public + 3.0 * key_normal(seed ^ (t as u64) << 40 ^ 0xB0A2, id));
+                let guess = key_normal(seed ^ (t as u64) << 40 ^ 0xB0A2, id);
+                // On the combined grade's board the men nobody would draft
+                // stand close together, so a guess of the same size there
+                // would make a pick of a man this club has never watched: it
+                // misses by grade points, like every read of its own.
+                let miss = match (&ctx.shown, &p.cal.draft_read) {
+                    (Some(class), Some(read)) => {
+                        let at = |miss: f64| class.prices.number(p.player.position, read.grade + miss);
+                        at(3.0 / NUMBERS * guess) - at(0.0)
+                    }
+                    _ => 3.0 * guess,
+                };
+                b.grade.insert(i, public + miss);
             }
         }
     }
@@ -2029,6 +2285,15 @@ fn club_role(
     let pos = p.cal.pro_position.unwrap_or(p.player.position);
     let (height, weight) = crate::world::scouting::file::listed(&p.player);
     super::roles::role(pos, &f.centres, weight, height, &w.clubs.get(t)?.installed)
+}
+
+/// The job a club has for a prospect by his listed size alone, and what it
+/// adds: what the combined grade's boards know of his job before he has
+/// played it for them.
+fn job_by_size(w: &World, t: usize, p: &crate::world::Person) -> Option<(super::roles::Job, f64)> {
+    let (height, weight) = crate::world::scouting::file::listed(&p.player);
+    let nobody = crate::attributes::Attributes::filled(50.0);
+    super::roles::role(p.player.position, &nobody, weight, height, &w.clubs.get(t)?.installed)
 }
 
 /// Grade points a unit of scheme fit adds to every club's board, times the
@@ -2086,8 +2351,17 @@ fn medical_cost(w: &World, t: usize, i: usize, visited: bool) -> (f64, bool) {
     let rating = w.clubs.get(t).map_or(10, |c| c.support.medical.rating);
     let rating = if rating == 0 { 10.0 } else { rating as f64 };
     let sd = if examined { 0.35 } else { 0.8 } * crate::world::scouting::file::sharp(rating);
-    let concern = crate::world::scouting::file::medical_truth(p)
-        + sd * key_normal(0x3ED2 ^ (t as u64) << 32 ^ w.year as u64, p.player.id as u64);
+    let truth = if crate::world::grade::on(w) {
+        // The combined grade's boards know only what has happened to him.
+        let record = crate::world::scouting::file::injury_record(p);
+        if record <= 0.0 {
+            return (0.0, false);
+        }
+        record
+    } else {
+        crate::world::scouting::file::medical_truth(p)
+    };
+    let concern = truth + sd * key_normal(0x3ED2 ^ (t as u64) << 32 ^ w.year as u64, p.player.id as u64);
     if concern >= 2.4 {
         (6.0, examined)
     } else if concern >= 1.4 {
@@ -2195,6 +2469,11 @@ pub(crate) fn rush(
     let money_unit = 0.0004 * money::price_cap(year);
     let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ 0x0DFA;
     let teams = clubs(w);
+    // The observed draft (Codex's system): each club calls by the places in
+    // its camp (`camp_jobs::CampPlan`), a missing starter first, and a
+    // man weighs the bodies ahead of him there, not his own rating.
+    let mut plans: Option<Vec<super::camp_jobs::CampPlan>> = super::super::observed::on(w)
+        .then(|| (0..w.nfl.len()).map(|t| super::camp_jobs::CampPlan::new(w, t)).collect());
     // Each club's board of the players left, best first.
     let mut lists: Vec<Vec<(usize, f64)>> = vec![Vec::new(); w.nfl.len()];
     for &t in &teams {
@@ -2205,7 +2484,16 @@ pub(crate) fn rush(
             .filter_map(|&i| b.grade.get(&i).map(|&g| (i, g)))
             .filter(|&(_, g)| g >= 50.0)
             .collect();
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        match &plans {
+            Some(plans) => {
+                let vacant = |i: usize| {
+                    let pos = w.people[i].player.position;
+                    plans[t].jobs[pos.index()].players < depth_slots(pos).starters
+                };
+                list.sort_by(|a, b| vacant(b.0).cmp(&vacant(a.0)).then(b.1.total_cmp(&a.1)).then(a.0.cmp(&b.0)));
+            }
+            None => list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0))),
+        }
         lists[t] = list;
     }
     let mut cursor = vec![0usize; w.nfl.len()];
@@ -2239,7 +2527,8 @@ pub(crate) fn rush(
             let mut calls: Vec<(usize, usize, f64)> = Vec::new();
             while calls.len() < room[t] + 4 && cursor[t] < lists[t].len() {
                 let (i, g) = lists[t][cursor[t]];
-                if !taken.contains(&i) {
+                let pos = w.people[i].player.position;
+                if !taken.contains(&i) && plans.as_ref().is_none_or(|p| p[t].jobs[pos.index()].wants_rookie(pos)) {
                     calls.push((cursor[t], i, g));
                 }
                 cursor[t] += 1;
@@ -2270,8 +2559,6 @@ pub(crate) fn rush(
         for (i, _) in order {
             let p = &w.people[i];
             let pos = p.player.position;
-            // His view of himself (section 6): ego lifts it.
-            let me = p.player.overall() + 3.0 * p.player.personality.traits.z(Trait::Ego);
             let agent =
                 p.pro.as_ref().and_then(|c| c.agent).and_then(|a| w.market.agents.get(a)).map_or(10.0, |g| g.skill)
                     / 20.0;
@@ -2281,7 +2568,24 @@ pub(crate) fn rush(
                     continue;
                 }
                 let t = o.team;
-                let ahead = w.nfl[t].depth[pos.index()].iter().filter(|m| m.rating >= me).count() as f64;
+                let mut o = *o;
+                let ahead = match &plans {
+                    Some(plans) => {
+                        let manual = seat.is_some_and(|s| s.0 == t) && !w.scouting.board.pfa.is_empty();
+                        if !manual && !plans[t].jobs[pos.index()].wants_rookie(pos) {
+                            continue;
+                        }
+                        // A club pays no more than its pool has left.
+                        o.bonus = o.bonus.min(pool_left[t]);
+                        plans[t].jobs[pos.index()].players as f64
+                    }
+                    None => {
+                        // His view of himself (section 6): ego lifts it.
+                        let me = p.player.overall() + 3.0 * p.player.personality.traits.z(Trait::Ego);
+                        w.nfl[t].depth[pos.index()].iter().filter(|m| m.rating >= me).count() as f64
+                    }
+                };
+                let o = &o;
                 let path = depth_slots(pos).roster as f64 - ahead;
                 let cash = (o.bonus + o.guarantee) / money_unit;
                 let knew = (super::super::people::ties_q(w, i, t) > 1.0) as u8 as f64;
@@ -2298,6 +2602,9 @@ pub(crate) fn rush(
             }
             if let Some((o, _)) = best {
                 room[o.team] -= 1;
+                if let Some(plans) = plans.as_mut() {
+                    plans[o.team].add_rookie(pos);
+                }
                 pool_left[o.team] = (pool_left[o.team] - o.bonus).max(0.0);
                 taken.insert(i);
                 signed.push((i, o));
@@ -2326,6 +2633,7 @@ pub(crate) fn after_rush(w: &mut World) {
     w.scouting.board = board;
     crate::world::scouting::pools::turn(w);
     crate::world::scouting::jobs::turn(w);
+    crate::world::grade::draft_over(w);
     // The draft is over: the departments get ready for next year's.
     let next = w.year + 1;
     staff(w, true, next);

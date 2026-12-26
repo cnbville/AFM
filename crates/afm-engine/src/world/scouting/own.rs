@@ -2153,6 +2153,21 @@ pub fn measured(w: &World, i: usize, m: Measure) -> Option<(f64, bool)> {
             v.iter().any(|l| matches!(l.kind, Kind::Combine | Kind::ProDay | Kind::Camp | Kind::Workout))
         });
     let b = &p.player.body;
+    // The combined grade's draft goes by what his test day measured and until
+    // then by what his school lists, never by a forty worked out from his
+    // speed or by the body he'll grow into.
+    if p.stage == Stage::Declared && crate::world::grade::on(w) {
+        let day = w.draft_film.test_day(id);
+        let at = |k: usize| day.and_then(|t| t[k]).map(|v| (v, true));
+        let (height, weight) = super::file::listed(&p.player);
+        return match m {
+            Measure::Height => at(0).or(Some((height, false))),
+            Measure::Weight => at(1).or(Some((weight, false))),
+            Measure::Arm => at(2),
+            Measure::Hand => day.map(|_| (b.hand, true)),
+            Measure::Forty => at(3),
+        };
+    }
     match m {
         Measure::Height => Some(if tested { (b.height, true) } else { (super::file::listed(&p.player).0, false) }),
         Measure::Weight => Some(if tested { (b.weight, true) } else { (super::file::listed(&p.player).1, false) }),
@@ -2293,6 +2308,18 @@ pub fn service_fee(year: i32) -> f64 {
     120_000.0 * clamp(0.4 + 0.6 * (year - 1985) as f64 / 35.0, 0.4, 1.3)
 }
 
+/// How far a service is from what a rising senior's record says, in board
+/// numbers: its own scouts' lasting lean on him (`grade::board`).
+pub(crate) fn service_miss(w: &World, s: Service, i: usize) -> Option<f64> {
+    let key = match s {
+        Service::None | Service::Unset => return None,
+        Service::National => 0x4A71u64,
+        _ => 0xB1E5,
+    };
+    let p = &w.people[i];
+    (p.stage == Stage::College).then(|| 4.0 * key_normal(key ^ w.options.seed as u64, p.player.id as u64))
+}
+
 /// A service's spring grade of a rising senior (SK18), on its scale of 1.0
 /// to 9.0 (7.0 and up about round one): its own scouts' read of his tape,
 /// with their own lasting lean and the tape's shared lean.
@@ -2300,6 +2327,13 @@ pub fn service_grade(w: &World, s: Service, i: usize) -> Option<f64> {
     let p = &w.people[i];
     if p.stage != Stage::College || s == Service::None || s == Service::Unset {
         return None;
+    }
+    if crate::world::grade::on(w) {
+        // His record, as the service has it, with 7.0 where round one ends
+        // on the boards.
+        let year = crate::world::pro::scouts::coming_draft(w);
+        let read = crate::world::grade::board::Class::of(w, &[i], year).number(w, i) + service_miss(w, s, i)?;
+        return Some((clamp(7.0 + (read - 78.5) / 6.0, 1.0, 9.0) * 10.0).round() / 10.0);
     }
     let pos = p.cal.pro_position.unwrap_or(p.player.position);
     let key = match s {
