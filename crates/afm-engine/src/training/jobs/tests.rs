@@ -49,7 +49,8 @@ fn every_taught_skill_has_its_work() {
     }
 }
 
-/// The numbers behind it are there for every level, spot and skill.
+/// The numbers behind it are there for every level, spot and skill, and they
+/// were measured on today's work (`job_mix fit`).
 #[test]
 fn the_usual_man_is_known_everywhere() {
     for level in LEVELS {
@@ -58,13 +59,12 @@ fn the_usual_man_is_known_everywhere() {
             assert_eq!(rows[0].len(), TRAINED[pos.index()].len(), "{level:?} {pos:?}");
             assert!(rows[0].iter().all(|&x| x > 0.0), "{level:?} {pos:?} {:?}", rows[0]);
             assert!(usual(level, pos).iter().any(|&x| x > 0.0), "{level:?} {pos:?}");
-            // His log keeps every kind of work that is a hit, or he would
-            // look softer than he is beside the usual man.
-            let k = TRAINED[pos.index()].iter().position(|t| t.0 == Attr::Physicality);
-            let hits: f64 = jobs_at(pos).iter().zip(usual(level, pos)).map(|(&job, &x)| x * contact(pos, job)).sum();
-            if let Some(k) = k.filter(|_| hits > 0.0) {
-                let kept = hits / rows[0][k];
-                assert!((kept - 1.0).abs() < 0.08, "{level:?} {pos:?}: {kept:.2} of his hits");
+            // His log and what the table says he learns from it agree, or the
+            // table is older than what a kind of work teaches and everybody
+            // there grows too fast or too slow. A skill he hardly ever uses
+            // has too few plays behind it to tell.
+            for ((a, his), &table) in trains(pos, usual(level, pos), 1.0).zip(&rows[0]).filter(|x| *x.1 >= 0.1) {
+                assert!((his / table - 1.0).abs() < 0.15, "{level:?} {pos:?} {a:?}: {his:.3} beside {table:.3}");
             }
         }
     }
