@@ -789,6 +789,11 @@ pub(super) fn roles(a: Attr) -> Vec<Role> {
                 "Effort to the whistle: a defender chasing from behind keeps his effort up instead of giving up on the play.",
                 "chases to the whistle",
             ),
+            r(
+                HANDS,
+                "What he does when the ball isn't his: he holds his block out in space longer, and he runs a route that isn't for him hard enough that his man can't look away and help on somebody else.",
+                "works without the ball",
+            ),
         ],
         Competitiveness => vec![
             r(
