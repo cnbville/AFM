@@ -143,6 +143,29 @@ A decision here describes the football direction. Numbers in research tables are
 | D16 | Where a boy starts at 14, and what can't be drilled (topic 4, 24 December 2026, "agree on all 3"). His past sets his start and his page tells it: the age he began, his youth coaches, football in the family, his other sports. Late starters catch up: a boy who begins at 14 is about 7 points behind one who began at 7, and about 2 by 21. His own feel makes about a third of the gap at 14; it shows in his ratings from day one and never promises more later. Composure, Toughness, Discipline, Motor, Competitiveness and Physicality move by what he goes through, not by drills, as far as today (5 to 9 points from 15 to 22, Discipline about 15), and nobody can put a focus on them. | Compare a class of 250,000 with a standard one: how good boys are at 14, how many stand out, and how far each of the six moves. |
 | D17 | A player becomes what he does (26 December 2026, "it's the groundwork of the entire "no ceiling" aspect"; "It needs to be the [...] driving point"). His own plays, in games and in practice, are the main source of his growth: they decide which skills grow, bad plays teach too, and only the small part is the same for everybody. The practice week and the drill his staff picks follow the scheme and his role. A skill he uses most gets clearly more, one he barely uses clearly less. Teaching, his own hours and a focus come on top. This is D04 and D05's "actual work", which the first build left out. | One man used two ways for three seasons ends up clearly different, at every position, while the averages of every level stay where they were. |
 
+### Each decision, its code and its test
+
+Read decision by decision on 26 December 2026, after D04 and D05 turned out to have been ticked off with no code behind them. A decision with no test is not in the game. A lane that changes one of them updates its row.
+
+| ID | Code | Test | Still missing |
+|---|---|---|---|
+| D01 | `open_learning.rs`, `teachable`, `cost` | `high_ratings_cost_more_but_display_99_is_no_wall`, `nothing_hidden_goes_into_a_forecast` | Coachability, drawn once at birth, still moves how well he is taught (`development.rs`, `coaching_boost`). Being fixed. |
+| D02 | `development.rs`; `training/instruction.rs`, `physical_focus` | `open_development_retires_skill_projects_but_keeps_body_work`, `physical_and_raw_power_never_receive_open_credit` | |
+| D03 | `roots.rs`, `Past::catches_up` | `roots/tests.rs` | Late bloomers are being measured on full worlds. |
+| D04 | `training/jobs.rs`, `read`, `teaches`, `uses`, `deal`; `training/mod.rs`, `reps_land`; `training/instruction.rs`, `everyday_work`, `drills` | `the_same_man_becomes_what_he_does`, `practice_gives_a_man_the_work_of_his_role`, `his_staff_drills_him_for_his_job` | Who stands across from him in practice doesn't matter yet. Being fixed. |
+| D05 | `training/jobs.rs`, `read`, `worth` | `a_play_teaches_whether_it_worked_or_not`, `more_of_the_same_pays_less_and_less` | The same drill pays the same every week. Being fixed. |
+| D06 | `game/scrimmage.rs`, `run_snap` | none | The passer still looks at his best receiver first on many plays, whatever was called. Its own engine lane. |
+| D07 | `open_learning.rs`, `Slump` | `a_slump_gives_back_what_it_took_over_its_year`, `open_development_slump_comes_back_every_monday` | A passer who is hit a lot carries no mark. Its own lane. |
+| D08, D15 | `outlook.rs`; `world/production.rs`; `world/draft_case.rs` | `nothing_hidden_goes_into_a_forecast` | A draft grade still starts from true ratings with an error. The combined grade is its own lane. |
+| D09 | none | none | Waits for the owner's coach design. |
+| D10 | `open_learning.rs`, `SPOT_YEAR`; `training/jobs.rs`, `jobs_at` | `open_development_all_positions_two_points_and_year_close`, `every_taught_skill_has_its_work` | |
+| D11 | this page | | |
+| D12 | `training/instruction.rs`, `RecoverySlot::plan` | `open_development_restrictions_and_return` | Quarterbacks, receivers, corners, safeties, kickers and punters get film only. |
+| D13 | `open_learning.rs`, `FOCUS_YEAR`, `FADE_YEAR` | `open_development_four_college_years_of_focus` | |
+| D14 | `open_learning.rs`, `teaching`; `training/hours.rs` | `training/hours/tests.rs` | |
+| D16 | `roots.rs`; `training/lived.rs` | `roots/tests.rs`, `training/lived/tests.rs` | Physicality moves by practice and the weight room only, not by the contact of his own plays. Being fixed. |
+| D17 | `training/jobs.rs`, `worth`, `Lesson`; `training/jobs/last_season.rs` | `the_same_man_becomes_what_he_does`, `his_role_moves_him_as_far_as_a_focus`, `the_usual_man_learns_as_much_as_before`, `last_seasons_book_tells_what_he_did` | |
+
 ## Where the project stands
 
 | Phase | Question | Current position | Evidence needed to move on |
