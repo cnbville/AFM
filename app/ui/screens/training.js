@@ -1121,7 +1121,7 @@ function dvStyle(d) {
   const skills = stTable('class="tw-small plain"', `<tr><th>What it teaches</th><th>His read</th><th>Against most</th></tr>`,
     s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td></tr>`).join(""), { sort: false });
   return `<div class="panel warm dv-style"><h2>His playstyle <small>what he does on the field is what he becomes</small></h2>
-    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${s.snaps.toLocaleString("en-US")} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."} The more he does of something, the more of the skills it takes he learns.</p>
+    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."} The more he does of something, the more of the skills it takes he learns.</p>
     <div class="${work ? "dv-two" : ""}">${work}${skills}</div>
     <div class="st-actions"><button class="st-btn small glass" data-go="depth" data-tab="Packages">His packages</button><button class="st-btn small glass" data-go="plans">What you call</button></div></div>`;
 }
