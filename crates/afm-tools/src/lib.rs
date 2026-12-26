@@ -114,4 +114,5 @@ pub mod league;
 pub mod raw;
 pub mod schedule;
 pub mod stats;
+pub mod usual_man;
 pub mod world_report;

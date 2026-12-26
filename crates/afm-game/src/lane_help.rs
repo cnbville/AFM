@@ -30,7 +30,7 @@ use afm_engine::open_learning;
 use afm_engine::player::{DevelopmentEvent as E, Level, PlayingTime};
 use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
-use afm_engine::training::hours;
+use afm_engine::training::{hours, jobs};
 use afm_engine::world::program::GradeCat;
 use afm_engine::world::staff_read::{self as sr, Job};
 use afm_engine::world::{Stage, World, season_group};
@@ -323,8 +323,8 @@ pub(crate) fn lives(a: Attr) -> &'static str {
     }
 }
 
-/// The same for a taught skill in an open career: only work grows it, and
-/// nothing hidden stops it.
+/// The same for a taught skill in an open career: only work grows it, most
+/// of it the plays he runs, and nothing hidden stops it.
 fn grows_open(a: Attr) -> String {
     let pr = a.profile();
     if open_learning::lived(a) {
@@ -334,13 +334,15 @@ fn grows_open(a: Attr) -> String {
             pr.decline_age
         );
     }
-    let how = match pr.group {
-        AttributeGroup::Mental => "Meetings, film and games teach it",
-        _ => "Practice and games teach it",
+    let work = [0.0; jobs::JOBS];
+    let how = if Position::ALL.iter().any(|&p| jobs::trains(p, &work, 1.0).any(|x| x.0 == a)) {
+        "The plays he runs in games and practice teach it: the more of them ask for it, the faster it grows"
+    } else {
+        "Every snap, practice and meeting teaches it"
     };
     let injury = if pr.injury_sensitive { " A major injury can take some of it for good." } else { "" };
     format!(
-        "{how}, and his weekly focus goes well past that. Good coaches and his own hours speed it up. He learns fastest through 19 and at half that speed from 30, and what nobody works on fades a little every year. Age starts to take from it around {:.0}.{injury}",
+        "{how}. A weekly focus goes well past that. Good coaches and his own hours speed it up. He learns fastest through 19 and at half that speed from 30, and what nobody works on fades a little every year. Age starts to take from it around {:.0}.{injury}",
         pr.decline_age
     )
 }
@@ -617,6 +619,16 @@ fn reasons(w: &World, i: usize, a: Attr, kept_wt: u16) -> Vec<String> {
             v.push("Your plan for him focuses on it".into());
         } else if w.staff_focus(id) == Some(a) {
             v.push("His position coach's plan focuses on it".into());
+        }
+        // What he does on the field is most of what he learns from.
+        let his = jobs::style(&p.player).and_then(|s| s.skills.into_iter().find(|x| x.0 == a));
+        if let Some(more) = his.map(|x| (100.0 * (x.1 - 1.0)).round()).filter(|x| x.abs() >= 10.0) {
+            let most = crate::lane_ratings::pos_words(p.player.position).1;
+            let than = if more > 0.0 { "more" } else { "less" };
+            v.push(format!(
+                "What he does on the field teaches him {}% {than} of it than most {most} learn",
+                more.abs()
+            ));
         }
         if lived {
             let story = afm_engine::training::lived::story(w, i);

@@ -806,7 +806,7 @@ function playersTab(x) {
   ];
   const set = x.players.filter((r) => r.plan.focus).length;
   const guide = open
-    ? "Open development · Practice, meetings and games teach every skill his job uses. A focus goes well past that, and two split his individual time evenly. Open a player's Development tab to set his focus, his injury work and what moves his own hours."
+    ? "Open development · A player becomes what he does: the plays he runs in games and practice decide which skills grow. A focus takes one well past that, and two split his individual time evenly. Open a player's Development tab for his playstyle, his focus, his injury work and what moves his own hours."
     : "Every player's plan. A main focus takes the bigger share of his individual periods. How much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest.";
   return `${trProjects(x.projects, open)}<p class="sub">${guide} ${set} of ${x.players.length} have a focus you set.</p>
     ${table("trplayers", cols, x.players, { groupBy: (r) => r.pos })}`;
@@ -814,7 +814,7 @@ function playersTab(x) {
 function trRosterFocus(r) {
   const pl = r.plan;
   const second = pl.open_development && pl.second_focus;
-  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? "Staff: " + pl.staff_focus : "Balanced";
+  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? (pl.open_development ? "This week: " : "Staff: ") + pl.staff_focus : "Balanced";
   const choices = pl.options.map(o => {
     const current = o.key === pl.focus;
     const label = current && pl.open_development && pl.focus_tool ? pl.focus_tool : o.label;
@@ -909,7 +909,7 @@ playerTab("Development", {
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvHisWord(d) + dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvHisWord(d) + dvStyle(d) + dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -1103,6 +1103,29 @@ function dvProjection(d, x, on, coach) {
   return `<div class="panel dv-proj"><div class="dv-ch"><span class="st-label gold">${esc(x.name)} · what ${x.kind === "flaw" ? "fixing" : "working on"} it gets you</span><span class="muted">${esc(coach)}'s projection</span></div>
     ${cards}${notes}
     <div class="dv-acts"><span class="muted">On board: <b>${esc(x.buy_in)}</b>.</span>${acts}</div></div>`;
+}
+// His playstyle (open careers): what he does in games and practice beside
+// the usual man at his spot, and what those plays teach him.
+function dvStyle(d) {
+  const s = d.style;
+  if (!s) return "";
+  const pct = (x) => (x ? `${x > 0 ? "+" : "−"}${Math.abs(x)}%` : "the same");
+  const tone = (x) => (x >= 10 ? "gold" : x <= -10 ? "muted" : "");
+  const more = s.work.find((x) => x.his - x.usual >= 3);
+  const less = [...s.work].reverse().find((x) => x.usual - x.his >= 3);
+  const line = !s.snaps ? `No snaps lately: he learns what your staff's system asks of ${esc(s.most)}.`
+    : more || less ? `${[more && `more ${esc(more.name)}`, less && `${more ? "fewer" : "Fewer"} ${esc(less.name)}`].filter(Boolean).join(", ")} than most ${esc(s.most)}.`.replace(/^more/, "More")
+    : `He does what most ${esc(s.most)} do.`;
+  const both = s.also.filter((x) => x.his >= 5).map((x) => `${esc(x.at)} on ${x.his} of a hundred snaps`);
+  const two = both.length ? ` He also plays ${both.join(" and ")}, and learns that job from them.` : "";
+  const work = s.work.length ? stTable('class="tw-small plain"', `<tr><th>Of a hundred snaps</th><th>His</th><th>Most ${esc(s.most)}</th></tr>`,
+    s.work.map((x) => `<tr><td>${esc(trCap(x.name))}</td><td><b class="${x.his - x.usual >= 3 ? "gold" : ""}">${x.his}</b></td><td class="muted">${x.usual}</td></tr>`).join(""), { sort: false }) : "";
+  const skills = stTable('class="tw-small plain"', `<tr><th>What it teaches</th><th>His read</th><th>Against most</th><th>His coach drills it</th></tr>`,
+    s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td><td class="${x.drill >= 10 ? "" : "muted"}">${x.drill ? `${x.drill}% of weeks` : "Hardly ever"}</td></tr>`).join(""), { sort: false });
+  return `<div class="panel warm dv-style"><h2>His playstyle <small>what he does on the field is what he becomes</small></h2>
+    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."}${two} The more he does of something, the more of the skills it takes he learns. With no focus from you, his coach drills them in turn, most of all what he uses.</p>
+    <div class="${work ? "dv-two" : ""}">${work}${skills}</div>
+    <div class="st-actions"><button class="st-btn small glass" data-go="depth" data-tab="Packages">His packages</button><button class="st-btn small glass" data-go="plans">What you call</button></div></div>`;
 }
 // His own hours (open careers): the film at night and the work after
 // practice, what they do for him and what moves them.

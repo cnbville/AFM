@@ -138,8 +138,8 @@ pub struct PlayRecord {
     #[serde(default)]
     pub laterals: u8,
     pub rush_wins: Vec<(u32, Move, f64)>,
-    /// Every move a pass rusher tried (his counter too), on plays that keep
-    /// frames only; never written (minor bug 317, `film::tape`).
+    /// Every move a pass rusher tried (his counter too); never written
+    /// (minor bug 317, `film::tape`, `training::jobs`).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
     /// The backs whose eyes read a blitzer for the pickup, on plays that keep
