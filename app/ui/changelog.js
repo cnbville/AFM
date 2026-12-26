@@ -17,6 +17,25 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1411", date: "26 Dec", title: "A quarterback who gets hit gets rid of the next ball sooner",
+    notes: [
+      "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.",
+      "After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers.",
+      "A calm passer shrugs it off sooner than a shaky one.",
+      "A bad beating follows him a little into the next game. A bye week clears it.",
+      "A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him.",
+      "The plays you call yourself never change.",
+    ],
+  },
+  {
+    v: "0.2.1410", date: "26 Dec", title: "The playstyle card says less man coverage, and the trial has its longer runs",
+    notes: [
+      "The line on a player's playstyle card reads the way you'd say it.",
+      "\"Less man coverage\" and \"more of the ball in the open field\" in place of clumsy wording.",
+      "A running quarterback has \"more runs of his own\".",
+    ],
+  },
+  {
     v: "0.2.1409", date: "26 Dec", title: "Your call decides who the quarterback looks at first",
     notes: [
       "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.",

@@ -8,6 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1411 (26 Dec, shipped): a quarterback who gets hit gets rid of the next ball sooner (PR #1675)
+**TLDR:** A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.
+- After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers. (PR #1675)
+- A calm passer shrugs it off sooner than a shaky one. (PR #1675)
+- A bad beating follows him a little into the next game. A bye week clears it. (PR #1675)
+- A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him. (PR #1675)
+- The plays you call yourself never change. (PR #1675)
+- Look at: the play card right after your quarterback is sacked, and "How often he goes down" on his page. (PR #1675)
+
+## 0.2.1410 (26 Dec, shipped): the playstyle card says less man coverage, and the trial has its longer runs (PR #1677)
+**TLDR:** The line on a player's playstyle card reads the way you'd say it.
+- "Less man coverage" and "more of the ball in the open field" in place of clumsy wording. (PR #1677)
+- A running quarterback has "more runs of his own". (PR #1677)
+- Look at: a player's Development tab in an Open development career, His playstyle. (PR #1677)
+
 ## 0.2.1409 (26 Dec, shipped): your call decides who the quarterback looks at first (PR #1674)
 **TLDR:** The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.
 - Every pass, on your call sheet, in the live picker and in the play library, lists who he looks at in order. (PR #1674)
