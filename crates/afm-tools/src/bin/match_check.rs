@@ -3257,6 +3257,12 @@ fn main() {
         }
         std::fs::write(&f, out).unwrap();
     }
+    // AFM_BATTERED=1: the dropback after a sack or a hit as he threw against
+    // the ones around it, beside the real plays (Gen 2 D07).
+    if std::env::var("AFM_BATTERED").is_ok() {
+        let sides: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
+        afm_tools::battered::print(&afm_tools::battered::rows(&results, &sides), results.len());
+    }
     // AFM_GASH=file.csv: every scrimmage snap as a row, for how defenses
     // answer a run that is working (`run_answers.py rows file.csv` beside the real
     // slopes in `run_answers.json`).
@@ -12234,7 +12240,7 @@ fn doubles_read(
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
     let mut out = String::from(
-        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air\n",
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air,kind,cmp,hit,ttt\n",
     );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
@@ -12268,7 +12274,7 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1},{},{},{},{:.3}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12293,6 +12299,15 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 p.route,
                 p.target.unwrap_or(0),
                 p.air_yards,
+                match p.kind {
+                    PlayType::Run => 'r',
+                    PlayType::Sack => 's',
+                    PlayType::Scramble => 'c',
+                    _ => 'p',
+                },
+                p.complete as u8,
+                p.hits.len(),
+                p.time_to_throw,
             );
         }
     }

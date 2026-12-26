@@ -404,6 +404,10 @@ pub struct Stand {
     pub habits: f64,
     pub focus: f64,
     pub poise: f64,
+    /// What last week's hits left on a passer (`battered`): his `Pulse::
+    /// rattle` never falls under it today.
+    #[serde(default)]
+    pub rattle: f64,
 }
 
 /// What a talk does on the field to one player through the game: the
@@ -432,6 +436,11 @@ pub struct Pulse {
     /// pace (`FLINCH_KEEP`), and a talk doesn't take it away.
     #[serde(default)]
     pub flinch: f64,
+    /// A passer who was just hit gets rid of it sooner: points off his
+    /// habit of holding the ball (`Tend::Hold`), never off a rating. It
+    /// fades with his dropbacks, not with the snaps (`dropped_back`).
+    #[serde(default)]
+    pub rattle: f64,
     /// His own best pitch of fire (`spot`).
     #[serde(default)]
     pub spot: f64,
@@ -455,6 +464,7 @@ impl Pulse {
             base: l.before.fire as f64,
             fire: (l.after.fire - l.before.fire) as f64,
             flinch: 0.0,
+            rattle: 0.0,
             spot: l.spot as f64,
             keep: 0.5f64.powf(1.0 / (l.half_life as f64).max(4.0)),
             stand: Stand::default(),
@@ -469,7 +479,15 @@ impl Pulse {
         p.habits = (p.habits + st.habits).clamp(-FIRE_CAP, FIRE_CAP);
         p.focus = (p.focus + st.focus).clamp(-2.5, 2.5);
         p.poise = (p.poise + st.poise).clamp(-3.0, 3.0);
+        p.rattle = st.rattle;
         p
+    }
+    /// Another dropback of his is over: `felt` is what it did to him (1 a
+    /// sack, `HIT_FELT` a hit as he threw, 0 neither), `steady` his
+    /// `rattles`. What the ones before it left fades to `RATTLE_KEEP`.
+    pub fn dropped_back(&mut self, felt: f64, steady: f64) {
+        let st = self.stand.rattle;
+        self.rattle = st + (self.rattle - st) * RATTLE_KEEP + SACK_RATTLE * felt * steady;
     }
     pub fn fade(&mut self) {
         let st = self.stand;
@@ -529,6 +547,38 @@ pub const SPARK: f64 = 0.4;
 /// composed (15 on both, on the level's scale) barely flinches. Proposed,
 /// not confirmed.
 pub const FLINCH: f64 = 3.0;
+
+/// Points of `Tend::Hold` a sack takes off a passer on his next dropback (a
+/// battered passer, Gen 2 D07). Real NFL passers 2006 to 2025: the ball
+/// 0.056 s sooner and the throws 0.6 yards shorter, most of it his
+/// caller's (`calling::after_hit`). Proposed, not confirmed.
+pub const SACK_RATTLE: f64 = 1.0;
+/// A hit as he threw counts this much of a sack, for him and for his
+/// caller: about half in the real plays. Proposed, not confirmed.
+pub const HIT_FELT: f64 = 0.5;
+/// What is left of it a dropback later: gone by the third, as real.
+/// Proposed, not confirmed.
+pub const RATTLE_KEEP: f64 = 0.3;
+/// Each hit over his level's usual count last week sits in his head and
+/// his caller's all of today as this much of a sack, for at most
+/// `CARRY_HITS` of them. Real passers throw 0.024 yards shorter all game
+/// for every hit they took the week before, against 0.60 on the dropback
+/// after a sack. Proposed, not confirmed.
+pub const CARRY: f64 = 0.04;
+pub const CARRY_HITS: f64 = 6.0;
+
+/// How much of it a passer feels by his Composure (1-20 on his level's
+/// scale, 10 typical): 0.7 to 1.3. Small on purpose: twenty real seasons
+/// can't tell one passer from another here. Proposed, not confirmed.
+pub fn rattles(composure: f64) -> f64 {
+    (1.0 + 0.03 * (10.0 - composure)).clamp(0.7, 1.3)
+}
+
+/// What last week's `hits` over the usual count leave in his head today, as
+/// a share of a sack.
+pub fn carried(hits: f64) -> f64 {
+    CARRY * hits.clamp(0.0, CARRY_HITS)
+}
 
 /// The force of a big hit at each level (coach fire, item 5): the top 3%
 /// of the hardest hit on plays with one, measured on the engine's test
@@ -921,6 +971,7 @@ pub fn stand(p: &GamePlayer, cx: &Ctx) -> Stand {
         habits,
         focus: (6.0 * (now.focus - calm.focus) as f64).clamp(-2.0, 2.0),
         poise: (8.0 * (now.poise - calm.poise) as f64).clamp(-2.5, 2.5),
+        rattle: SACK_RATTLE * p.battered as f64 * rattles(p.composure(cx.level)),
     }
 }
 
