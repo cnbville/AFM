@@ -140,8 +140,19 @@ impl Reader {
     /// transfer portal, where a man can commit days after his name goes in.
     /// Its read is in his file the day it is watched (proposed, not
     /// confirmed).
+    ///
+    /// So is the film study you ask your staff for (`dept::ask_now`): an
+    /// assistant with five hours of tape owes you the page that day (Cain
+    /// 2026-12-13). `Kind::Film` from a coach or your personnel staff is
+    /// that study; a club scout's film is one of his written reports. A pro
+    /// scout grades film on the day too, asked or on his own rounds.
     pub fn lag(&self, kind: Kind, id: u32, date: Date) -> i32 {
-        if kind.instant() || kind == Kind::PortalFilm || matches!(self.link, Link::Event | Link::You) {
+        let same_day = match kind {
+            Kind::PortalFilm | Kind::ProFilm => true,
+            Kind::Film => matches!(self.link, Link::Coach(_) | Link::Staff),
+            _ => kind.instant(),
+        };
+        if same_day || matches!(self.link, Link::Event | Link::You) {
             return 0;
         }
         let base = 7.0 + 0.7 * (20.0 - self.work.clamp(1.0, 20.0));

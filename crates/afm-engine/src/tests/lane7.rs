@@ -196,3 +196,23 @@ fn watched_looks_are_the_film_and_live_ones() {
         assert_eq!(k.watched(), counted.contains(&k), "{k:?}: does a look of this kind count as watching him?");
     }
 }
+
+/// The film study you ask your staff for is read the day it is watched (a
+/// kid with no other look showed "not seen" for up to three weeks after the
+/// screen said his read was in); a club scout's film is still a report he
+/// writes up, and so is a coach's evening at a practice.
+#[test]
+fn a_film_study_you_ask_for_is_read_the_same_day() {
+    use sc::file::{Link, Reader};
+    let day = crate::calendar::Date::ymd(2026, 2, 9);
+    let lag = |link: &Link, kind: Kind| {
+        let r = Reader { link: link.clone(), ..Reader::event("Test") };
+        (0..200).map(|id| r.lag(kind, id, day)).fold((i32::MAX, 0), |(lo, hi), x| (lo.min(x), hi.max(x)))
+    };
+    for link in &[Link::Coach(3), Link::Staff] {
+        assert_eq!(lag(link, Kind::Film), (0, 0));
+        assert!(lag(link, Kind::Practice).0 >= 4 && lag(link, Kind::Practice).1 <= 21);
+    }
+    assert_eq!(lag(&Link::Scout(0), Kind::ProFilm), (0, 0));
+    assert!(lag(&Link::Scout(0), Kind::Film).0 >= 4);
+}
