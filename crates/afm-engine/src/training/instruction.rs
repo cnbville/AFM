@@ -335,6 +335,9 @@ pub(crate) fn classroom(passed: &[f64; FAMILIES], ratios: &[f64; FAMILIES], atte
 /// from what he goes through (`lived`). `age` is his age now.
 fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     let past = p.learning.unwrap_or_default().past();
+    if let Some((job, _)) = crate::new_job::learning(p, g.level, age) {
+        job.learns(&mut p.attributes, days.worked[Family::Technique as usize]);
+    }
     for a in Attr::ALL {
         skill_week((p.position, past), &mut p.attributes, a, g, age, days, 0.0);
     }

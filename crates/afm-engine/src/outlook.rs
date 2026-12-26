@@ -271,5 +271,9 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let key = drill_at(p.position, &out);
         out.set(key, everyday(out.get(key), period, 0.0).min(RATING_BOUND));
     }
+    // A man who changed positions is still learning the new one.
+    if let Some((job, years)) = crate::new_job::learning(p, g.level, age) {
+        job.learns(&mut out, years);
+    }
     out
 }

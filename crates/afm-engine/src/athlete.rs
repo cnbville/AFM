@@ -1321,11 +1321,30 @@ const OPEN_FIT: [f64; POSITION_COUNT] = [-1.6, 0.4, -0.2, 0.1, 0.1, 0.0, -0.2, -
 
 /// How well he fits each position as a staff sees him, in rating points.
 pub fn fits(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
-    let seen = perceived(p, eye);
+    fits_as(p, perceived(p, eye), |_, _| ())
+}
+
+/// The same for a man who has a spot: what a staff weighing a move counts
+/// on. In an open career it knows he would be taught what the new job asks
+/// and his own never did (`new_job`).
+fn fits_moved(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
+    let level = p.train.ctx(&p.personality, None, None).level;
+    fits_as(p, perceived(p, eye), |pos, seen| {
+        if p.learning.is_some() && pos != p.position && !pos.is_specialist() {
+            crate::new_job::Move::new(p.position, pos, level).in_time(seen);
+        }
+    })
+}
+
+/// How well he fits each position on these ratings, with what `taught` adds
+/// to them there.
+fn fits_as(p: &Player, seen: Attributes, taught: impl Fn(Position, &mut Attributes)) -> [f64; POSITION_COUNT] {
     let mut out = [0.0; POSITION_COUNT];
     for pos in Position::ALL {
+        let mut there = seen;
+        taught(pos, &mut there);
         let usual = if p.learning.is_some() { OPEN_FIT[pos.index()] } else { 0.0 };
-        out[pos.index()] = (overall_for(pos, &seen) - usual) * (1.0 - player_misfit(p, pos));
+        out[pos.index()] = (overall_for(pos, &there) - usual) * (1.0 - player_misfit(p, pos));
     }
     out
 }
@@ -1670,7 +1689,7 @@ impl SpotLook {
         if p.position.is_specialist() {
             return None;
         }
-        let raw = fits(p, eye);
+        let raw = fits_moved(p, eye);
         let scale = PLACED.iter().map(|q| raw[q.index()]).fold(1.0, f64::max);
         let mut been = [false; POSITION_COUNT];
         for &(_, q) in &p.position_history {
