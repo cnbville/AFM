@@ -31,6 +31,7 @@ pub mod seat;
 pub mod sports;
 pub mod testing;
 pub mod week;
+pub mod word;
 pub mod work;
 
 use crate::attributes::{Attr, AttributeGroup, Category};
@@ -315,16 +316,19 @@ impl Train {
 /// Whether an attribute's growth this year lands through training: his
 /// checkpoint position uses it, it still grows, and it doesn't decline.
 fn deferred(p: &Player, key: Attr) -> bool {
+    defers(p.train.position(), key) && grows(p, key)
+}
+
+/// Whether work moves an attribute at his age, at his job or not.
+fn grows(p: &Player, key: Attr) -> bool {
     // Includes delayed team practice, snap bonuses, projections and year close.
     // A missed assignment is never filled in from a family balance.
     if p.learning.is_some() && crate::open_learning::teachable(key) {
         return false;
     }
     let t = &p.train;
-    let pos = t.position();
-    defers(pos, key)
-        && growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
-        && !declines(pos, p.longevity, key, t.year.age as f64)
+    growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
+        && !declines(t.position(), p.longevity, key, t.year.age as f64)
 }
 
 /// A cheap normal draw (four uniforms), for the many small installments.
@@ -337,8 +341,20 @@ fn quick_normal(rng: &mut Rng) -> f64 {
 /// focus. The noise comes from its own keyed stream, so nothing else in
 /// the world draws differently. Returns the overall gained.
 pub fn land(p: &mut Player, share: &[f64; FAMILIES], focus: Option<Focus>, key: u64) -> f64 {
+    land_with(p, share, focus, key, &[])
+}
+
+/// `land` with work of his own on single ratings, each an extra part of
+/// that rating's year (`word::lifts`).
+pub(crate) fn land_with(
+    p: &mut Player,
+    share: &[f64; FAMILIES],
+    focus: Option<Focus>,
+    key: u64,
+    lifts: &[(Attr, f64)],
+) -> f64 {
     let done: [f64; FAMILIES] = std::array::from_fn(|f| p.train.landed(Family::ALL[f]) - share[f]);
-    land_after(p, share, &done, focus, key)
+    land_adjusted(p, share, &done, focus, key, lifts)
 }
 
 /// `land` with the share of each family already landed given (`done`).
@@ -349,10 +365,10 @@ pub fn land_after(
     focus: Option<Focus>,
     key: u64,
 ) -> f64 {
-    land_adjusted(p, share, done, focus, key, None)
+    land_adjusted(p, share, done, focus, key, &[])
 }
 
-/// The amended lift changes the selected rating's work inside the original
+/// An amended lift changes the selected rating's work inside the original
 /// landing. It never advances an entire family or creates a second draw.
 fn land_adjusted(
     p: &mut Player,
@@ -360,9 +376,9 @@ fn land_adjusted(
     done: &[f64; FAMILIES],
     focus: Option<Focus>,
     key: u64,
-    lift: Option<(Attr, f64)>,
+    lifts: &[(Attr, f64)],
 ) -> f64 {
-    if !p.train.pending() || share.iter().all(|&s| s <= 0.0) && lift.is_none() {
+    if !p.train.pending() || share.iter().all(|&s| s <= 0.0) && lifts.is_empty() {
         return 0.0;
     }
     let before = p.overall();
@@ -372,7 +388,8 @@ fn land_adjusted(
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut extra: Vec<(Attr, f64)> = Vec::new();
     for a in Attr::ALL {
-        let s = share[family_of(a) as usize] + lift.filter(|(target, _)| *target == a).map_or(0.0, |(_, extra)| extra);
+        let own: f64 = lifts.iter().filter(|(target, _)| *target == a).map(|(_, extra)| extra).sum();
+        let s = share[family_of(a) as usize] + own;
         if s <= 0.0 || !deferred(p, a) {
             continue;
         }

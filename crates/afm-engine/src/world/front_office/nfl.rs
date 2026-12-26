@@ -274,6 +274,9 @@ pub fn talk_open(w: &World, i: usize) -> Result<TalkKind, &'static str> {
             }
             return Ok(TalkKind::ReSign);
         }
+        if crate::world::pro::handshake::spoken(w, p.player.id) {
+            return Err("You've agreed to trade him: a new deal is up to his next club.");
+        }
         match k.kind {
             money::Kind::Minimum => return Err("He's on a one-year minimum deal: talks open when it runs out."),
             money::Kind::Future => return Err("He's on a reserve/future deal: there's nothing to extend."),

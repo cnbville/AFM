@@ -444,7 +444,7 @@ pub(crate) fn land_week(
     assigned: (Attr, Option<Attr>),
     instruction: Instruction,
     makeup: Option<Makeup>,
-    lift: Option<(Attr, f64)>,
+    lifts: &[(Attr, f64)],
 ) -> Result<(Receipt, f64), WorkError> {
     let before = p.overall();
     let old = (p.train, p.attributes, p.ceilings, p.learning);
@@ -455,7 +455,7 @@ pub(crate) fn land_week(
     }
     p.train.due = [0; FAMILIES];
     let done = std::array::from_fn(|f| p.train.landed(Family::ALL[f]) - shares[f]);
-    super::land_adjusted(p, &shares, &done, physical_focus(focus), key, lift);
+    super::land_adjusted(p, &shares, &done, physical_focus(focus), key, lifts);
     match apply(p, monday, days, assigned, instruction, makeup) {
         Ok(receipt) => Ok((receipt, p.overall() - before)),
         Err(error) => {
