@@ -6,10 +6,10 @@ use super::legacy::seat;
 use crate::calendar::{Date, Weekday};
 use crate::game::sim::InjuryKind;
 use crate::training::seat::{Healing, Note};
-use crate::world::World;
 use crate::world::folk::persona::{Them, makeup, meetings};
 use crate::world::folk::scene::{self, Kind, Who};
 use crate::world::folk::{Team, proposals, staffing};
+use crate::world::{Stage, World};
 use crate::world::{college, hs_year, nfl_year, plans};
 
 const LEVELS: [&str; 3] = ["nfl", "college", "hs"];
@@ -29,7 +29,31 @@ fn season(level: &str) -> (World, Vec<Date>) {
             nfl_year::build_schedule(&mut w, d);
         }
         "college" => w.college = Some(college::new_season(&w)),
-        _ => w.hs_season = Some(hs_year::new_season(&w)),
+        _ => {
+            // The tiny world's state has too few schools for a season: the
+            // one game drawn is played every week.
+            let mut hs = hs_year::new_season(&w);
+            let h = w.seat.and_then(|s| s.program).unwrap();
+            let g = hs.groups.iter_mut().find(|g| g.schedule.iter().flatten().any(|x| x.0 == h || x.1 == h));
+            let g = g.expect("a game");
+            let game = *g.schedule.iter().flatten().find(|x| x.0 == h || x.1 == h).unwrap();
+            for week in g.schedule.iter_mut() {
+                *week = vec![game];
+            }
+            w.hs_season = Some(hs);
+            // And too few boys for a varsity: yours come from everywhere.
+            for age in [17, 16] {
+                w.add_class_aged(age);
+            }
+            let boys: Vec<usize> =
+                (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(90).collect();
+            for i in boys {
+                let from = w.people[i].hs;
+                w.high_schools[from].roster.retain(|&x| x != i);
+                w.high_schools[h].roster.push(i);
+                w.people[i].hs = h;
+            }
+        }
     }
     let games: Vec<Date> = plans::upcoming(&w).iter().map(|n| n.date).collect();
     assert!(games.len() >= 9, "{level}: {games:?}");
@@ -106,10 +130,16 @@ fn after_the_season_no_coach_or_trainer_brings_an_idea_for_a_game() {
 fn in_season_the_staff_still_brings_its_ideas() {
     for level in LEVELS {
         let (mut w, games) = season(level);
+        let (_, id) = starter(&w);
         w.folk.scenes.clear();
         let mut d = monday(games[0].add(-14));
         while d < *games.last().unwrap() {
             w.today = d;
+            // A high school's staff may hold no position coach, and nobody
+            // there is 27: its trainer speaks for a load.
+            if d.weekday() == Weekday::Mon {
+                write_up(&mut w, id);
+            }
             staffing::day(&mut w, d);
             d = d.add(1);
         }
