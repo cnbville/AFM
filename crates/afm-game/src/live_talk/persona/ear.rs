@@ -2302,7 +2302,10 @@ mod ask_wrap_tests {
         // Nobody named: whoever he is talking to.
         let r: EarReply = serde_json::from_str(r#"{"acts": [{"act": "ask_to_leave"}]}"#).unwrap();
         let keys = EarKeys { people: vec![("p1".into(), Them::Player(1))], ..Default::default() };
-        assert_eq!(Tags { today: Date::ymd(2037, 9, 7), pos: None }.resolve(&r, &keys).acts, vec![Act::End]);
+        assert_eq!(
+            Tags { today: Date::ymd(2037, 9, 7), pos: None, more: None }.resolve(&r, &keys).acts,
+            vec![Act::End]
+        );
     }
 
     #[test]
