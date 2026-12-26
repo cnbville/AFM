@@ -193,16 +193,20 @@ fn redshirts_follow_the_division() {
 fn a_senior_keeps_the_average_he_signed_with() {
     let mut w = seat("college");
     let season = w.year;
-    let of = |w: &World, class: i32| -> Vec<(usize, f64)> {
-        let boys = w.people.iter().enumerate();
-        boys.filter(|(_, p)| p.stage == Stage::HighSchool && p.class_of == class).map(|(i, p)| (i, p.bg.gpa)).collect()
-    };
-    let (seniors, juniors) = (of(&w, season + 1), of(&w, season + 2));
-    assert!(!seniors.is_empty() && !juniors.is_empty());
+    // The seat's world holds no high schoolers: forty men stand in, half of
+    // them seniors and half juniors.
+    let men = at(&mut w, 0, 40, 1, 2.6);
+    for (k, &i) in men.iter().enumerate() {
+        let p = &mut w.people[i];
+        (p.stage, p.college) = (Stage::HighSchool, None);
+        p.class_of = season + 1 + i32::from(k >= 20);
+    }
+    let had: Vec<(usize, f64)> = men.iter().map(|&i| (i, w.people[i].bg.gpa)).collect();
+    let (seniors, juniors) = had.split_at(20);
     w.life_events();
     let moved = |men: &[(usize, f64)]| men.iter().filter(|x| w.people[x.0].bg.gpa != x.1).count();
-    assert_eq!(moved(&seniors), 0);
-    assert!(moved(&juniors) > juniors.len() / 2);
+    assert_eq!(moved(seniors), 0);
+    assert!(moved(juniors) > juniors.len() / 2);
 }
 
 /// A signee can fail to qualify now: hardly ever a good student, often one
