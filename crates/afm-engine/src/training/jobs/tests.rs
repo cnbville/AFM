@@ -664,13 +664,15 @@ fn his_page_tells_his_playstyle() {
 /// A season's book gives a man the log his plays would have: on the same
 /// games, what `last_season::work` reads out of the tallies and what `count`
 /// saw on the plays set him as far from his spot's usual man, the same way.
+/// And read `beside` each other the men of a spot average the usual man of
+/// the file, whose year holds practices too, whatever their games were like.
 #[test]
 fn last_seasons_book_tells_what_he_did() {
     use crate::calendar::Date;
     use crate::game::synthetic::synthetic_league;
     use crate::game::{GameSetup, play_game};
     use crate::world::tally::{Level as Book, games, players, teams};
-    use last_season::{Called, work};
+    use last_season::{Called, beside, work};
     use std::collections::BTreeMap;
     let mut short = Vec::new();
     for (level, book) in [(Level::NFL, Book::Nfl), (Level::FBS, Book::College)] {
@@ -719,12 +721,14 @@ fn last_seasons_book_tells_what_he_did() {
         let own = |pos: Position| all[&pos.index()].done.map(|x| f64::from(x / all[&pos.index()].snaps.max(1.0)));
         let mut read: BTreeMap<usize, Count> = BTreeMap::new();
         let mut apart: BTreeMap<usize, Vec<[f64; 2]>> = BTreeMap::new();
+        let mut books = Vec::new();
         for (_, s) in men.rows() {
             let Some(pos) = s.pos.filter(|&p| all.contains_key(&p.index())) else { continue };
             let (Some(c), Some(real)) = (work(&s, &called[&s.team], &mean, &own(pos)), saw.get(&s.id)) else {
                 continue;
             };
             read.entry(pos.index()).or_default().add(&c, 1.0);
+            books.push((pos, c));
             if real.snaps < 150.0 {
                 continue;
             }
@@ -735,6 +739,20 @@ fn last_seasons_book_tells_what_he_did() {
             });
             for a in Attr::ALL.into_iter().filter(|&a| taught_at(pos, a)) {
                 apart.entry(pos.index()).or_default().push([his.of(a), real.of(a)]);
+            }
+        }
+        // Only a man with hardly a snap can lose a little of his share, at
+        // the one piece of work a snap has room for.
+        let mut start: BTreeMap<usize, Count> = BTreeMap::new();
+        for (pos, c) in &books {
+            let his = beside(c, &read[&pos.index()], usual(level, *pos));
+            start.entry(pos.index()).or_default().add(&his, 1.0);
+        }
+        for (&k, c) in &start {
+            let pos = Position::ALL[k];
+            for ((job, x), usual) in jobs_at(pos).iter().zip(c.done).zip(usual(level, pos)) {
+                let x = f64::from(x / c.snaps);
+                assert!((x - usual).abs() < 0.05 * usual + 1e-4, "{level:?} {pos:?} {job:?}: {x:.4}, usual {usual:.4}");
             }
         }
         for (k, v) in &apart {
