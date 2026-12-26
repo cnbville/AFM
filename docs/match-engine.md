@@ -7638,3 +7638,38 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 **A strip sack counts once.** Before, the passer stripped on a sack also took the fumble's momentum point. A sack now moves his habit and an interception his ratings, and no play does both.
 
 **Tests.** `crates/afm-engine/src/tests/battered.rs` (the snap, the fade, the caller, your own call, the interception against the sack, January's rule, the next game, a season in a world) and `crates/afm-tools-tests/tests/battered.rs` (`battered_passers_match_the_real_ones`: 1,360 NFL games against the real bands).
+
+## The back belongs to his side in man coverage (2026-12-26)
+
+**The cause.** In man coverage the engine went down its list of defenders and gave the back to the first linebacker who wasn't rushing. The Mike comes first in that list. So on every man call with four rushers he had the back 100 times in 100, whichever side the back stood on, and the Will robbed the middle. The same list never gave a fullback to anybody, and on the robber call and two-man under, where both safeties have other jobs, it left the tight end alone on two snaps in three.
+
+**A second cause under it.** In the gun the engine stood the back on the side with fewer receivers on every snap. With the back given to his side's linebacker and nothing else changed, the Will had nearly all of them, because he plays on that side.
+
+**Real defenses** (the NFL's player tracking of 2022, weeks 1 to 9, about 9,700 pass plays). A back beside the quarterback who stays in or releases to his side belongs to that side's linebacker 92 to 96 times in 100. When his route crosses the formation it is even. From straight behind the quarterback the linebacker on the side he comes out on has him 73 times in 100. When one linebacker rushes, the other has him. Nobody has the back on 2.7% of snaps and the tight end on 0.6%. In an empty set a linebacker walks out over him, or a safety does. The back in the gun stands on the side with more receivers on 14% of straight dropbacks, 66% of play action, 68% of run-pass options and half of the runs; on the zone read he crosses the quarterback.
+
+**What was built** (how it works: `docs/reference/how-it-works/match-engine.md`, "Who has the backs in man coverage" and "Where the back in the gun stands"). The Mike and the Will share the back, a fullback and a tight end nobody has, each the man nearest his side. A linebacker who rushes or spies leaves the other one the back. When both rush, a safety or the Sam still free takes him. Short of men, the strong safety comes down. In an empty set the linebacker walks out and is out of the box. The back in the gun stands where real ones stand for the call. Every size is proposed, not confirmed.
+
+**What it measures** (`AFM_BACKS=1 match_check`, 4,500 games a level before and after on the same seeds, 21, 31 and 41; the error on points is about 0.2 a team game):
+
+| A team game, before and now | NFL | FBS | FCS | High school |
+|---|---|---|---|---|
+| Points | 23.89 to 23.47 (real 22.51) | 25.89 to 25.49 | 25.57 to 25.33 | 22.73 to 22.50 |
+| Yards an attempt | 7.21 to 7.15 (7.05) | 7.33 to 7.35 | 7.17 to 7.19 | 7.11 to 7.08 |
+| Yards a carry | 4.50 to 4.49 (4.50) | 5.23 to 5.20 | 5.43 to 5.41 | 6.04 to 6.01 |
+| Interceptions | 0.69 to 0.68 | 0.66 to 0.64 | 0.74 to 0.75 | 0.43 to 0.43 |
+| Sacks | 2.19 to 2.24 | 1.80 to 1.83 | 1.85 to 1.83 | 1.98 to 2.02 |
+
+| Throws, before and now | NFL | FBS | FCS | High school |
+|---|---|---|---|---|
+| At a tight end on man calls, yards a throw | 7.79 to 7.03 | 6.97 to 6.56 | 6.57 to 6.03 | 7.07 to 6.37 |
+| At a tight end on man calls, 20 yards or more | 9.6% to 7.5% | 9.1% to 8.3% | 8.2% to 6.6% | 10.1% to 8.7% |
+| At a back on man calls, yards a throw | 4.53 to 4.86 | 4.92 to 5.01 | 5.78 to 5.78 | 6.03 to 6.04 |
+| At a back on every call, yards a throw | 5.38 to 5.50 | 5.92 to 5.86 | 6.52 to 6.59 | 6.93 to 6.88 |
+| At a back, share of the throws | 17.5% to 18.1% | 13.9% to 14.1% | 13.4% to 13.5% | 16.4% to 16.7% |
+| At a back on man calls, the Mike's share of the two inside linebackers' | 97% to 45% | 95% to 49% | 95% to 47% | 94% to 50% |
+
+The points come off because nobody forgets the tight end any more. Runs don't move: a linebacker fits a run alike from a man and from a zone.
+
+**What an open career learns from it.** The Will used to get next to no man coverage work. Who has a man of his own when he covers was read again (`training/jobs/last_season.rs`, `HAS_A_MAN`): the Mike 29% and the Will 32%, from 38% and 2%, and the strong safety 23%, from 20%. The usual man of `data/job_mix.csv` was fitted again on it.
+
+**Tests.** `crates/afm-engine/src/tests/backs_in_man.rs`: whose side the back is on, both inside linebackers having him in Cover 1, and somebody on every man who can go out when seven cover.

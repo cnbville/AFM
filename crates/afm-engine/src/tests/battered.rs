@@ -212,7 +212,10 @@ fn an_interception_and_a_sack_move_different_things() {
         } else {
             assert_eq!((rattle, shaken), (0.0, 0.0), "{:?}", r.kind);
         }
-        if r.interception && !hit {
+        // A teammate's big hit or strip on the way back lifts the whole
+        // offense, the passer with it (`fire_after`).
+        let lifted = r.fire.spark.is_some_and(|id| r.on_field[0].contains(&id));
+        if r.interception && !hit && !lifted {
             picks += 1;
             assert!(edge < 0.0, "an interception: {edge}");
         }

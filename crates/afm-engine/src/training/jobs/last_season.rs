@@ -114,15 +114,15 @@ const MOVES: f64 = 60.0;
 const SCREENS: [f64; 2] = [0.4, 0.75];
 
 /// How often the man at each spot of the defense (`dslot`) has a man of his
-/// own when he covers: the Mike has the back and the Sam the tight end while
-/// the Will drops, the strong safety takes a man and the free safety is the
-/// one behind them. Read on 512 of the engine's NFL and FBS games, where the
-/// two levels agree; the linemen's spots are never read.
-const HAS_A_MAN: [f64; dslot::N] =
-    [0.0, 0.0, 0.0, 0.0, 0.0, 0.39, 0.375, 0.022, 0.395, 0.395, 0.38, 0.42, 0.048, 0.195];
+/// own when he covers: the Mike and the Will share the back, whoever's side
+/// he is on, the Sam has the tight end, the strong safety takes a man and
+/// the free safety is the one behind them. Read on 9,000 of the engine's NFL
+/// and FBS games, where the two levels agree; the linemen's spots are never
+/// read.
+const HAS_A_MAN: [f64; dslot::N] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.395, 0.29, 0.315, 0.39, 0.39, 0.385, 0.415, 0.044, 0.23];
 /// The same for the usual linebacker, corner and safety, over the spots he
 /// plays.
-const USUAL_HAS_A_MAN: [f64; 3] = [0.22, 0.395, 0.157];
+const USUAL_HAS_A_MAN: [f64; 3] = [0.31, 0.39, 0.17];
 
 /// A man's work in a season, from his book: what his plays would have given
 /// him (`read`). None for a spot whose book says nothing of it.

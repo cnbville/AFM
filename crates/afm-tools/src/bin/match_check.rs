@@ -3165,6 +3165,11 @@ fn main() {
     if std::env::var("AFM_RPO").is_ok() {
         rpo_read(&results, level);
     }
+    // AFM_BACKS=1: who is on the backs and the tight ends when they are thrown
+    // at, and which linebacker has a man on the man calls.
+    if std::env::var("AFM_BACKS").is_ok() {
+        backs_read(&results, &teams);
+    }
     // AFM_DEPTH=1: how deep the throws go by down and field, and the screens.
     if std::env::var("AFM_DEPTH").is_ok() {
         depth_read(&results, level);
@@ -12585,6 +12590,125 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
         at(&mut ends, 0.5),
         at(&mut ends, 0.9),
     );
+}
+
+/// `AFM_BACKS=1`: throws at the backs, the tight ends and the receivers, on
+/// man calls, zone calls and both: how many, what they are worth and who was
+/// charged with them by where he lined up; and on the man calls, how often
+/// each spot had a man of his own when he covered.
+fn backs_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game::GameTeam]) {
+    use afm_engine::game::playbook::ORole;
+    use afm_engine::game::scrimmage::DSlot;
+    use afm_engine::positions::Position;
+    #[derive(Default)]
+    struct Cut {
+        n: f64,
+        caught: f64,
+        yards: f64,
+        twenty: f64,
+        ints: f64,
+        who: [f64; 5],
+    }
+    let spot = |s: u8| {
+        [DSlot::Mike, DSlot::Will, DSlot::Sam]
+            .iter()
+            .position(|d| *d as u8 == s)
+            .unwrap_or(if [DSlot::FS, DSlot::SS].iter().any(|d| *d as u8 == s) { 3 } else { 4 })
+    };
+    let group = |r: u8| match r {
+        r if r == ORole::RB as u8 || r == ORole::FB as u8 => 0,
+        r if [ORole::TE, ORole::TE2, ORole::TE3].iter().any(|t| *t as u8 == r) => 1,
+        _ => 2,
+    };
+    let mut cuts: [[Cut; 3]; 3] = Default::default();
+    // Man calls: each spot's snaps in coverage and those with a man.
+    let mut man = [[0.0f64; 2]; 5];
+    // Every call, by where he lined up (`DSlot` order).
+    let mut covers = [[0.0f64; 2]; 14];
+    // The same by his own position, whichever spots he lined up at.
+    let own: std::collections::HashMap<u32, Position> =
+        teams.iter().flat_map(|t| &t.players).map(|p| (p.id, p.position)).collect();
+    let mut usual = [[0.0f64; 2]; 3];
+    for p in results.iter().flat_map(|g| &g.stats.plays) {
+        if p.nullified || !matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble) {
+            continue;
+        }
+        for (k, &s) in p.roles[1].iter().enumerate().take(16) {
+            if s >= DSlot::Sam as u8 && p.rushed & 1 << k == 0 {
+                let has = f64::from(u8::from(p.in_man & 1 << k != 0));
+                covers[usize::from(s)][0] += 1.0;
+                covers[usize::from(s)][1] += has;
+                let his = p.on_field[1].get(k).and_then(|id| own.get(id));
+                if let Some(u) = his.and_then(|h| [Position::LB, Position::CB, Position::S].iter().position(|x| x == h))
+                {
+                    usual[u][0] += 1.0;
+                    usual[u][1] += has;
+                }
+                if p.coverage_man {
+                    man[spot(s)][0] += 1.0;
+                    man[spot(s)][1] += has;
+                }
+            }
+        }
+        let Some(t) = p.target.filter(|_| p.kind == PlayType::Pass && !p.throw_away) else { continue };
+        let Some(k) = p.on_field[0].iter().position(|&x| x == t) else { continue };
+        let g = group(p.roles[0][k]);
+        let who = p.defender.and_then(|d| p.on_field[1].iter().position(|&x| x == d)).map(|k| spot(p.roles[1][k]));
+        for c in [usize::from(!p.coverage_man), 2] {
+            let c = &mut cuts[c][g];
+            c.n += 1.0;
+            c.ints += f64::from(u8::from(p.interception));
+            if p.complete {
+                c.caught += 1.0;
+                c.yards += p.yards;
+                c.twenty += f64::from(u8::from(p.yards >= 20.0));
+            }
+            if let Some(w) = who {
+                c.who[w] += 1.0;
+            }
+        }
+    }
+    println!("\n=== Who has the backs and the tight ends (AFM_BACKS) ===");
+    println!(
+        "  {:16} {:>7} {:>6} {:>6} {:>6} {:>6} {:>6} | charged: {:>5} {:>5} {:>5} {:>6} {:>6}  Mike of Mike+Will",
+        "", "throws", "share", "caught", "yards", "20+", "int", "Mike", "Will", "Sam", "safety", "corner"
+    );
+    for (c, name) in ["man", "zone", "all"].iter().enumerate() {
+        let all: f64 = cuts[c].iter().map(|x| x.n).sum();
+        for (g, to) in ["backs", "tight ends", "receivers"].iter().enumerate() {
+            let x = &cuts[c][g];
+            let n = x.n.max(1.0);
+            let on: f64 = x.who.iter().sum::<f64>().max(1.0);
+            println!(
+                "  {:16} {:7.0} {:6.3} {:6.3} {:6.2} {:6.3} {:6.4} |          {:5.3} {:5.3} {:5.3} {:6.3} {:6.3}  {:.3}",
+                format!("{name}, {to}"),
+                x.n,
+                x.n / all.max(1.0),
+                x.caught / n,
+                x.yards / n,
+                x.twenty / n,
+                x.ints / n,
+                x.who[0] / on,
+                x.who[1] / on,
+                x.who[2] / on,
+                x.who[3] / on,
+                x.who[4] / on,
+                x.who[0] / (x.who[0] + x.who[1]).max(1.0)
+            );
+        }
+    }
+    let rows = |names: &[&str], v: &[[f64; 2]]| {
+        names.iter().zip(v).map(|(n, x)| format!("{n} {:.3}", x[1] / x[0].max(1.0))).collect::<Vec<_>>().join("  ")
+    };
+    println!(
+        "  has a man of his own when he covers, man calls: {}",
+        rows(&["Mike", "Will", "Sam", "safety", "corner"], &man)
+    );
+    println!(
+        "  every call (last_season's HAS_A_MAN): {}",
+        rows(&["Sam", "Mike", "Will", "CBL", "CBR", "NCB", "DCB", "FS", "SS"], &covers[DSlot::Sam as usize..])
+    );
+    println!("  every call, the usual man: {}", rows(&["linebacker", "corner", "safety"], &usual));
 }
 
 /// `AFM_DEPTH=1`: how often a throw goes 20 or more yards by down and field,
