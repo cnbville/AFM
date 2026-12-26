@@ -79,7 +79,9 @@ fn he_looks_first_where_the_call_says() {
     assert!(looks > 1_000, "{looks} dropbacks read in order");
     let share = 100.0 * off_card as f64 / looks as f64;
     println!("{share:.1} of 100 dropbacks started off the card ({looks})");
-    assert!(share < 6.0, "{share:.1} of 100 dropbacks started somewhere else");
+    // 5.8 of 100 over 2,176 NFL games (`match_check nfl 2176 11`,
+    // `AFM_LOOKS=1`); these 24 games give or take 1.3 around that.
+    assert!(share < 7.5, "{share:.1} of 100 dropbacks started somewhere else");
 }
 
 /// A better receiver takes the place the play looks at first more often, and
