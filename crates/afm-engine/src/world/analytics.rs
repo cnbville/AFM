@@ -1072,7 +1072,7 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                     "Routes and separation",
                     &[
                         Separation, Sep, ContRate, RAdot, FirstShare, TgtShare, AirShare, FdRoute, EpaTgt, TgtRating,
-                        Yacoe, Drop, Yprr,
+                        Yacoe, Drop,
                     ],
                 ),
                 ("Where he lines up", &[WideRate, SlotRate, InlineRate, BackRate]),
