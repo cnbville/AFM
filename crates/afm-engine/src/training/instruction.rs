@@ -14,7 +14,7 @@ use super::rules::{Book, check_week};
 use super::work::Role;
 use super::work::{ratio, share, week_load, week_work};
 use super::{FAMILIES, Family, family_of, hours, lived};
-use crate::attributes::{Attr, AttributeGroup, Attributes};
+use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
@@ -257,54 +257,62 @@ impl Makeup {
     }
 }
 
-/// The skills a staff may drill at each spot, with what each one counts
+/// The skills a staff drills at each spot, with what a point of each counts
 /// there.
 static DRILLS: LazyLock<[Vec<(Attr, f64)>; POSITION_COUNT]> = LazyLock::new(|| {
     Position::ALL.map(|pos| {
-        let asked = |a| (a, crate::positions::weight(pos, a));
-        Attr::ALL.into_iter().filter(|&a| drilled(a)).map(asked).filter(|x| x.1 > 0.0).collect()
+        let counts = |a| (a, crate::positions::weight(pos, a).max(BESIDE));
+        Attr::ALL.into_iter().filter(|&a| crate::open_learning::taught_at(pos, a)).map(counts).collect()
     })
 });
 
-/// How far a staff lets a skill get ahead before it drills another, in
-/// rating points for a whole job: a skill that is a fifth of the job may be 6
-/// points better than one that is a twentieth.
-const STAFF_LEANS: f64 = 40.0;
+/// What a skill his games ask of him beside his rating counts in it: a
+/// passer's running, a receiver's blocking (proposed, not confirmed).
+const BESIDE: f64 = 0.015;
 
-/// How far what he does decides his drill, in rating points for a skill he
-/// uses all the time beside one he uses as much as the usual man, and the
-/// other way for one he never uses: his staff sharpens what it plays him for
-/// before it patches what it never asks of him (proposed, not confirmed).
-const ROLE_LEANS: f64 = 80.0;
+/// How far what he does decides his drills: a skill he uses twice as often as
+/// the usual man gets four times the weeks, one he uses half as often a fifth
+/// of them (`Uses` to this power; proposed, not confirmed).
+const ROLE: i32 = 3;
 
-/// How much of the job a skill has to be before a man gets a drill of his own
-/// in it, at his spot or as he plays it: blitzing is no part of the usual
-/// linebacker's drills, and it is of a man's who blitzes twice as often. A
-/// skill that counts less than this at his spot leans less for it.
-const PART_OF_JOB: f64 = 0.04;
+/// How many rating points a skill is behind another when it gets nearly three
+/// times the weeks (e), all else the same: his staff sharpens what it plays
+/// him for, and works a little sooner on what lags (proposed, not confirmed).
+const BEHIND: f64 = 40.0;
 
-/// A player without a manual plan still receives one explicit coaching
-/// assignment: the skill furthest behind for what his staff's system and
-/// his own plays ask of him, a little sooner the more his job asks of it.
-/// Never select a task by its distance from a hidden ceiling.
-pub fn staff_drill(p: &Player) -> Attr {
-    drill_at(p.position, &p.attributes, &Uses::read(p))
+/// How a staff splits a man's own period over the weeks when he has no focus:
+/// the skills of his job with their share of the weeks. The more a skill
+/// counts at his spot, the more his staff's system and his own plays ask it
+/// of him and the further it lags, the more often it comes up. Never by its
+/// distance from a hidden ceiling.
+pub fn drills(pos: Position, ratings: &Attributes, uses: &Uses) -> impl Iterator<Item = (Attr, f64)> {
+    let skills = &DRILLS[pos.index()];
+    let mut share = [0.0; ATTRIBUTE_COUNT];
+    for (to, &(a, counts)) in share.iter_mut().zip(skills) {
+        *to = counts * uses.of(a).powi(ROLE) * (-ratings.get(a) / BEHIND).exp();
+    }
+    let all: f64 = share[..skills.len()].iter().sum();
+    skills.iter().zip(share).map(move |(&(a, _), x)| (a, if all > 0.0 { x / all } else { 0.0 }))
 }
 
-/// The same for these ratings at a spot, with the work he does there.
-pub(crate) fn drill_at(pos: Position, ratings: &Attributes, uses: &Uses) -> Attr {
-    let mut choice = None;
-    for &(a, w) in &DRILLS[pos.index()] {
-        if w * uses.times(a).max(1.0) < PART_OF_JOB {
-            continue;
+/// What his position coach drills with him in the week of `monday`, when he
+/// has no plan of his own: his drills in turn, each as often as its share.
+/// The golden ratio deals them out evenly, so there is no luck in it.
+pub fn staff_drill(p: &Player, monday: i32) -> Attr {
+    const TURN: f64 = 0.618_033_988_749_895;
+    let at = (f64::from(monday.div_euclid(7)) * TURN + f64::from(p.id % 1009) * TURN * TURN).fract();
+    let mut up_to = 0.0;
+    let mut pick = Attr::PlayRecognition;
+    for (a, share) in drills(p.position, &p.attributes, &Uses::read(p)) {
+        if share > 0.0 {
+            pick = a;
         }
-        let leans = ROLE_LEANS * (uses.of(a) - 1.0) * (w / PART_OF_JOB).min(1.0);
-        let score = STAFF_LEANS * w + leans - ratings.get(a);
-        if choice.is_none_or(|(_, best)| score > best) {
-            choice = Some((a, score));
+        up_to += share;
+        if at < up_to {
+            break;
         }
     }
-    choice.map_or(Attr::PlayRecognition, |(a, _)| a)
+    pick
 }
 
 /// In open careers, use both slots for physical growth from snaps.
@@ -394,12 +402,17 @@ pub(crate) fn skill_week(
 pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; FAMILIES], plan: Option<Focus>) {
     let own = hours::usual_worth(&p.personality, g.level);
     everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default() });
-    let plan = plan.unwrap_or_else(|| Focus::new(staff_drill(p), FOCUS_MINUTES));
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
-    for a in plan.attrs().filter(|&a| drilled(a)) {
-        let attended = (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0);
-        let units = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share * attended;
-        p.attributes.set(a, everyday(p.attributes.get(a), units, 0.0));
+    let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share;
+    let (now, uses) = (p.attributes, Uses::read(p));
+    let mut give = |a: Attr, part: f64| p.attributes.set(a, everyday(now.get(a), year * part, 0.0));
+    match plan {
+        Some(plan) => {
+            for a in plan.attrs().filter(|&a| drilled(a)) {
+                give(a, (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0));
+            }
+        }
+        None => drills(p.position, &now, &uses).for_each(|(a, part)| give(a, part)),
     }
 }
 

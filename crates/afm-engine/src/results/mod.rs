@@ -1345,14 +1345,27 @@ pub(crate) fn world_game(
     }
     let year = w.year;
     // What each man did goes on his own log, in the spring too: the week's
-    // lessons follow it (`training::jobs`).
+    // lessons follow it (`training::jobs`). His team's practice gives him
+    // the reps of his own role.
     if w.open_development() {
-        for (&id, m) in &ev {
-            let (Some((pos, c)), Some((i, _))) = (&m.jobs, person(id)) else { continue };
-            let man = w.people.get_mut(i).map(|p| &mut p.player);
-            if let Some(p) = man.filter(|p| p.id == id && p.position == *pos && p.learning.is_some()) {
-                jobs::Log::book(&mut p.jobs, *pos, c);
-            }
+        let people = &w.people;
+        let mut did: Vec<(u32, usize, jobs::Rep)> = ev
+            .iter()
+            .filter_map(|(&id, m)| {
+                let ((pos, count), (i, _)) = (m.jobs?, person(id)?);
+                let p = people.get(i).map(|p| &p.player).filter(|p| p.id == id && p.position == pos)?;
+                p.learning?;
+                let role = jobs::role(pos, p.jobs.as_deref(), jobs::usual(level, pos));
+                Some((id, i, jobs::Rep { pos, count, role }))
+            })
+            .collect();
+        did.sort_unstable_by_key(|x| x.0);
+        let (men, mut reps): (Vec<usize>, Vec<jobs::Rep>) = did.into_iter().map(|x| (x.1, x.2)).unzip();
+        if ev.values().any(|m| m.practice) {
+            jobs::deal(&mut reps);
+        }
+        for (i, r) in men.into_iter().zip(&reps) {
+            jobs::Log::book(&mut w.people[i].player.jobs, r.pos, &r.count);
         }
     }
     let mut big: Vec<(usize, crate::world::stories::TeamKey, Read, f64)> = Vec::new();

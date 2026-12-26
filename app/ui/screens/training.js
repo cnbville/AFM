@@ -814,7 +814,7 @@ function playersTab(x) {
 function trRosterFocus(r) {
   const pl = r.plan;
   const second = pl.open_development && pl.second_focus;
-  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? "Staff: " + pl.staff_focus : "Balanced";
+  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? (pl.open_development ? "This week: " : "Staff: ") + pl.staff_focus : "Balanced";
   const choices = pl.options.map(o => {
     const current = o.key === pl.focus;
     const label = current && pl.open_development && pl.focus_tool ? pl.focus_tool : o.label;
@@ -1118,10 +1118,10 @@ function dvStyle(d) {
     : `He does what most ${esc(s.most)} do.`;
   const work = s.work.length ? stTable('class="tw-small plain"', `<tr><th>Of a hundred snaps</th><th>His</th><th>Most ${esc(s.most)}</th></tr>`,
     s.work.map((x) => `<tr><td>${esc(trCap(x.name))}</td><td><b class="${x.his - x.usual >= 3 ? "gold" : ""}">${x.his}</b></td><td class="muted">${x.usual}</td></tr>`).join(""), { sort: false }) : "";
-  const skills = stTable('class="tw-small plain"', `<tr><th>What it teaches</th><th>His read</th><th>Against most</th></tr>`,
-    s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td></tr>`).join(""), { sort: false });
+  const skills = stTable('class="tw-small plain"', `<tr><th>What it teaches</th><th>His read</th><th>Against most</th><th>His coach drills it</th></tr>`,
+    s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td><td class="${x.drill >= 10 ? "" : "muted"}">${x.drill ? `${x.drill}% of weeks` : "Hardly ever"}</td></tr>`).join(""), { sort: false });
   return `<div class="panel warm dv-style"><h2>His playstyle <small>what he does on the field is what he becomes</small></h2>
-    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."} The more he does of something, the more of the skills it takes he learns.</p>
+    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."} The more he does of something, the more of the skills it takes he learns. With no focus from you, his coach drills them in turn, most of all what he uses.</p>
     <div class="${work ? "dv-two" : ""}">${work}${skills}</div>
     <div class="st-actions"><button class="st-btn small glass" data-go="depth" data-tab="Packages">His packages</button><button class="st-btn small glass" data-go="plans">What you call</button></div></div>`;
 }

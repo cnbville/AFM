@@ -34,7 +34,8 @@ fn every_taught_skill_has_its_work() {
     for pos in Position::ALL {
         let trained: Vec<Attr> = trains(pos, &[0.0; JOBS], 1.0).map(|x| x.0).collect();
         for a in Attr::ALL.into_iter().filter(|&a| taught_at(pos, a)) {
-            let all_snaps = matches!(a, FootballIq | Communication | Concentration);
+            let reads = a == Decisions && pos != P::QB;
+            let all_snaps = reads || matches!(a, FootballIq | Communication | Concentration);
             let snapper = pos == P::LS || matches!(a, LongSnapping | ShotgunSnap);
             assert!(trained.contains(&a) != (all_snaps || snapper), "{pos:?} {a:?}");
         }
@@ -85,15 +86,20 @@ fn the_usual_man_learns_as_much_as_before() {
     }
 }
 
-/// Using a skill never costs, more of the same adds less and less, and the
-/// most any amount of it pays is twice the usual lesson.
+/// Using a skill never costs, more of the same adds less and less, and no
+/// amount of it pays more than `MOST` usual lessons.
 #[test]
 fn more_of_the_same_pays_less_and_less() {
     let paid: Vec<f64> = (0..40).map(|k| worth(f64::from(k) * 0.25)).collect();
     assert_eq!((paid[0], paid[4]), (0.0, 1.0));
     assert!(paid.windows(2).all(|x| x[1] > x[0]));
     assert!(paid.windows(3).all(|x| x[2] - x[1] < x[1] - x[0]));
-    assert!(paid.iter().all(|&x| x < 2.0));
+    assert!(worth(1e6) < MOST && worth(1e6) > 0.99 * MOST);
+    let mut his = Uses::default();
+    for x in [0.25, 1.0, 2.0, 5.0] {
+        his.0[Attr::Catching.index()] = worth(x) as f32;
+        assert!((his.times(Attr::Catching) - x).abs() < 1e-3, "{x}");
+    }
     // Only the drills of his whole room reach a man who never uses it.
     let mut never = Uses::default();
     never.0[Attr::Catching.index()] = 0.0;
@@ -126,6 +132,12 @@ fn a_play_teaches_whether_it_worked_or_not() {
     let mut gone = PlayRecord::new(1, 1, 600.0, 0, PlayType::Run);
     (gone.on_field, gone.carrier, gone.nullified) = ([vec![1], vec![4]], Some(1), true);
     assert!(count(&[gone], &at).is_empty());
+    // A tackle who helps out on offense, as at a small high school: that snap
+    // says nothing about how he plays his own spot.
+    let mut both = PlayRecord::new(1, 1, 600.0, 0, PlayType::Run);
+    (both.on_field, both.carrier) = ([vec![1, 3], vec![4]], Some(1));
+    let snaps: Vec<_> = count(&[both], &at).iter().map(|x| (x.0, x.2.snaps)).collect();
+    assert_eq!(snaps, [(1, 1.0), (4, 1.0)]);
 }
 
 /// A way to use a man: its name, the skill it is after and what he does a
@@ -283,6 +295,20 @@ fn two_ways(pos: P) -> [Way; 2] {
     }
 }
 
+/// Three years of one man as a college starter who does this work, with a
+/// focus or with his staff's drills.
+fn grown(pos: P, jobs: &[(Job, f32)], focus: Option<Attr>) -> crate::attributes::Attributes {
+    let mut p = man(pos);
+    for year in 0..3 {
+        Log::book(&mut p.jobs, pos, &did(pos, 900.0, jobs));
+        let mut ctx = SeasonContext::new(Level::FBS, 15.0, PlayingTime::Starter);
+        ctx.focus = focus;
+        develop_season(&mut p, &ctx, &mut Rng::new(format!("job-year-{year}")));
+        (0..52).for_each(|_| Log::week(&mut p.jobs));
+    }
+    p.attributes
+}
+
 /// What he does drives his growth (D17). One man, the same coaches and the
 /// same three years, used two ways: at every spot each one is ahead in the
 /// skill his plays were about.
@@ -290,18 +316,9 @@ fn two_ways(pos: P) -> [Way; 2] {
 fn the_same_man_becomes_what_he_does() {
     for pos in Position::ALL.into_iter().filter(|&p| p != P::LS) {
         let ways = two_ways(pos);
-        let grown = ways.each_ref().map(|(_, _, jobs)| {
-            let mut p = man(pos);
-            for year in 0..3 {
-                Log::book(&mut p.jobs, pos, &did(pos, 900.0, jobs));
-                let ctx = SeasonContext::new(Level::FBS, 15.0, PlayingTime::Starter);
-                develop_season(&mut p, &ctx, &mut Rng::new(format!("job-year-{year}")));
-                (0..52).for_each(|_| Log::week(&mut p.jobs));
-            }
-            p.attributes
-        });
+        let ends = ways.each_ref().map(|(_, _, jobs)| grown(pos, jobs, None));
         for (k, (name, a, _)) in ways.iter().enumerate() {
-            let (his, other) = (grown[k].get(*a), grown[1 - k].get(*a));
+            let (his, other) = (ends[k].get(*a), ends[1 - k].get(*a));
             println!("{pos:?} {name}: {a:?} {his:.1}, used the other way {other:.1}");
             // A punter's two jobs share most of their skills.
             let clear = if pos == P::P { 1.5 } else { 4.0 };
@@ -310,30 +327,98 @@ fn the_same_man_becomes_what_he_does() {
     }
 }
 
-/// With every skill as good as the others, his staff drills one he uses at
-/// least as much as the usual man, at every spot and in either use. A power
-/// back and a receiving back get different drills.
+/// How he is used is the driving point (D17), not a side modifier: it moves
+/// a man at least as far as his coach's focus does. The gap between the two
+/// ways in the skill each is after, beside what a focus on it adds to a man
+/// who does what the usual one does, in the same three years.
+#[test]
+fn his_role_moves_him_as_far_as_a_focus() {
+    let (mut role, mut focus, mut n) = (0.0, 0.0, 0.0);
+    for pos in Position::ALL.into_iter().filter(|&p| !matches!(p, P::LS | P::P)) {
+        let ways = two_ways(pos);
+        let ends = ways.each_ref().map(|(_, _, jobs)| grown(pos, jobs, None));
+        let usual: Vec<(Job, f32)> =
+            jobs_at(pos).iter().zip(usual(Level::FBS, pos)).map(|(&job, &x)| (job, x as f32)).collect();
+        let plain = grown(pos, &usual, None);
+        for (k, &(name, a, _)) in ways.iter().enumerate() {
+            let gap = ends[k].get(a) - ends[1 - k].get(a);
+            let lift = grown(pos, &usual, Some(a)).get(a) - plain.get(a);
+            println!("{pos:?} {name}: {a:?} {gap:.1} apart by his role, {lift:.1} more with a focus");
+            (role, focus, n) = (role + gap, focus + lift, n + 1.0);
+        }
+    }
+    println!("on average {:.1} by his role, {:.1} by a focus", role / n, focus / n);
+    assert!(role > focus, "{:.1} by his role, {:.1} by a focus", role / n, focus / n);
+}
+
+/// Practice gives each man the work of his own role (`deal`): two backs who
+/// get the same snaps of it split the inside runs and the throws the way they
+/// split them on Saturday, and the team runs what it ran.
+#[test]
+fn practice_gives_a_man_the_work_of_his_role() {
+    let usual = usual(Level::FBS, P::RB);
+    let rep = |jobs: &[(Job, f32)], snaps: f32| {
+        let mut log = None;
+        Log::book(&mut log, P::RB, &did(P::RB, 900.0, jobs));
+        let ran = did(P::RB, snaps, &[(InsideRun, 0.3), (Target, 0.1), (ZoneRoute, 0.4)]);
+        Rep { pos: P::RB, count: ran, role: role(P::RB, log.as_deref(), usual) }
+    };
+    let [inside, catches] = two_ways(P::RB);
+    let mut team = [rep(&inside.2, 20.0), rep(&catches.2, 20.0), rep(&catches.2, 5.0)];
+    deal(&mut team);
+    let of = |r: &Rep, job: Job| r.count.done[jobs_at(P::RB).iter().position(|&j| j == job).unwrap()];
+    let ran = |job: Job| team.iter().map(|r| of(r, job)).sum::<f32>();
+    assert!((ran(InsideRun) - 0.3 * 45.0).abs() < 1e-3 && (ran(Target) - 0.1 * 45.0).abs() < 1e-3);
+    assert!(of(&team[0], InsideRun) > 2.0 * of(&team[1], InsideRun));
+    assert!(of(&team[1], Target) > 3.0 * of(&team[0], Target));
+    // A man with a quarter of the snaps gets a quarter of the work, and
+    // nobody's snaps change.
+    assert!((of(&team[2], Target) * 4.0 - of(&team[1], Target)).abs() < 1e-3);
+    assert_eq!(team.each_ref().map(|r| r.count.snaps), [20.0, 20.0, 5.0]);
+    // Before a man has played he is the usual one.
+    assert_eq!(role(P::RB, None, usual), [1.0; JOBS]);
+}
+
+/// His staff's drills follow his job (`instruction::drills`): at every spot,
+/// used either way, most of the weeks go to what he uses at least as much as
+/// the usual man. A power back and a receiving back get different ones. Over
+/// two years each comes up as often as its share, with no luck in it.
 #[test]
 fn his_staff_drills_him_for_his_job() {
-    use crate::training::instruction::staff_drill;
-    let drilled = |pos: P, jobs: &[(Job, f32)]| {
+    use crate::training::instruction::{drills, staff_drill};
+    let used = |pos: P, jobs: &[(Job, f32)]| {
         let mut p = man(pos);
         for a in Attr::ALL.into_iter().filter(|&a| taught_at(pos, a)) {
             p.attributes.set(a, 60.0);
         }
         Log::book(&mut p.jobs, pos, &did(pos, 900.0, jobs));
-        (staff_drill(&p), Uses::read(&p))
+        p
     };
+    let shares = |p: &Player| drills(p.position, &p.attributes, &Uses::read(p)).collect::<Vec<_>>();
+    let share = |p: &Player, a: Attr| shares(p).iter().filter(|x| x.0 == a).map(|x| x.1).sum::<f64>();
     for pos in Position::ALL.into_iter().filter(|&p| p != P::LS) {
-        for (name, _, jobs) in two_ways(pos) {
-            let (a, uses) = drilled(pos, &jobs);
-            println!("{pos:?} {name}: his staff drills {a:?}, {:.2} of the usual man's work", uses.of(a));
-            assert!(uses.of(a) >= 1.0, "{pos:?} {name}: {a:?}");
+        for (name, a, jobs) in two_ways(pos) {
+            let p = used(pos, &jobs);
+            let (uses, all) = (Uses::read(&p), shares(&p));
+            let asked: f64 = all.iter().filter(|x| uses.of(x.0) >= 1.0).map(|x| x.1).sum();
+            println!(
+                "{pos:?} {name}: {:.0}% on {a:?}, {:.0}% on what he uses most",
+                100.0 * share(&p, a),
+                100.0 * asked
+            );
+            assert!((all.iter().map(|x| x.1).sum::<f64>() - 1.0).abs() < 1e-9);
+            assert!(asked > 0.6, "{pos:?} {name}: {asked:.2}");
+            let weeks: Vec<Attr> = (0..104).map(|w| staff_drill(&p, 20_002 + 7 * w)).collect();
+            for (a, share) in all {
+                let had = weeks.iter().filter(|&&x| x == a).count() as f64 / 104.0;
+                assert!((had - share).abs() < 0.03, "{pos:?} {name}: {a:?} {had:.2} of the weeks, {share:.2} asked");
+            }
         }
     }
-    let [inside, catches] = two_ways(P::RB).map(|way| drilled(P::RB, &way.2).0);
-    assert!(matches!(inside, Attr::BallCarrierVision | Attr::LegDrive | Attr::BallSecurity), "{inside:?}");
-    assert_eq!(catches, Attr::Catching);
+    let [inside, catches] = two_ways(P::RB).map(|way| used(P::RB, &way.2));
+    for (his, other, a) in [(&inside, &catches, Attr::LegDrive), (&catches, &inside, Attr::Catching)] {
+        assert!(share(his, a) > 3.0 * share(other, a), "{a:?} {:.2} {:.2}", share(his, a), share(other, a));
+    }
 }
 
 /// Old plays fade by the week, a new spot starts a new log and a standard
@@ -372,6 +457,9 @@ fn the_log_keeps_what_he_did_lately() {
 fn his_page_tells_his_playstyle() {
     let mut p = man(P::RB);
     let [inside, _] = two_ways(P::RB);
+    // A boy who hasn't had a season has nothing to tell yet.
+    assert!(style(&p).is_none());
+    develop_season(&mut p, &SeasonContext::new(Level::FBS, 12.0, PlayingTime::Starter), &mut Rng::new("page"));
     let fresh = style(&p).unwrap();
     assert!(fresh.work.is_empty() && fresh.snaps == 0.0);
     Log::book(&mut p.jobs, P::RB, &did(P::RB, 900.0, &inside.2));
