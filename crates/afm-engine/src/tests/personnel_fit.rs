@@ -225,17 +225,17 @@ fn a_memo_draws_the_same_calls() {
 #[test]
 fn a_memo_draws_the_same_calls_on_third_down_in_heavy_sets() {
     // Third down's check of the routes that reach the sticks reads how the
-    // group lines up: in 22 the second tight end takes the flanker's place
-    // in drive, and runs the flanker's 12-yard in from the wing (a power
-    // gap, wide zone or wing-T set) but his own flat from across the ball.
-    // So the memo keeps those weights apart, and draws the same calls as
-    // working them out each time, on every down that reads the sticks.
+    // group lines up: in 22 the second tight end runs a missing receiver's
+    // route from the wing (a power gap, wide zone or wing-T set) but his own
+    // from across the ball. So the memo keeps those weights apart, and draws
+    // the same calls as working them out each time, on every down that reads
+    // the sticks.
     use crate::game::calling::sticks_depth;
-    let drive = pass_concept(concept("drive"));
     let doubles = Formation::plain(Personnel::P22, Backfield::UnderCenter, 1.0);
     let wing = Formation { set: Set::Wing, ..doubles };
-    assert_eq!(sticks_depth(drive, &wing), 12.0);
-    assert_eq!(sticks_depth(drive, &doubles), 2.0);
+    let apart: Vec<&str> =
+        PASS_CONCEPTS.iter().filter(|c| sticks_depth(c, &wing) != sticks_depth(c, &doubles)).map(|c| c.name).collect();
+    assert!(!apart.is_empty(), "no pass reads the set any more, so this test proves nothing");
     for (want, seed) in [(Personnel::P22, 31), (Personnel::P13, 32)] {
         let staff = wanting(OffScheme::PowerGap, want, 10.0);
         let mem = Memory::default();

@@ -1304,7 +1304,7 @@ function sheetTabHtml(x) {
   const add = keep("tradd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", play: x.passes[0].name });
   const playOpts = add.kind === "run" ? x.runs.map((r) => [r.name, `${trCap(r.name)} · ${r.family}`]) : add.kind === "design" ? x.designs.map((d) => [d.k, d.design.name]) : x.passes.map((p) => [p.name, `${trCap(p.name)} · ${p.family}`]);
   const orders = add.kind === "run" && window.optionOrders(x.options, add.play);
-  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
+  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${p.first ? "first look named · " : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
       ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || ('<tr><td class="l" colspan="5">' + stEmpty("", "No plays on the card for this situation.") + '</td></tr>')}`, { pin: 2 })}
@@ -1314,7 +1314,7 @@ function sheetTabHtml(x) {
 function bookTabHtml(x) {
   const fam = x.families.map((f) => `<div class="panel warm tr-fam"><h2>${esc(trCap(f.family))} <small>${f.reps} reps</small></h2>${trInstall(f.install, f.words)}
     ${f.runs.length ? `<div class="tr-plays"><span class="st-label">Runs</span>${f.runs.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}
-    ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}</div>`).join("");
+    ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tr-pass"><span class="tag soft">${esc(trCap(r))}</span>${f.orders && f.orders[r] ? `<small class="muted">${esc(f.orders[r])}</small>` : ""}</span>`).join("")}</div>` : ""}</div>`).join("");
   const def = x.defense.map((f) => `<div class="attr"><span>${esc(trCap(f.family))} <small class="muted">${f.reps} reps</small></span>${trInstall(f.install, f.words)}</div>`).join("");
   const des = x.designs.length ? x.designs.map((d) => `<div class="item"><span class="when">${esc(d.saved)}</span><span><a class="link" data-go="designer" data-args='${esc(JSON.stringify({ k: d.k }))}'>${esc(d.design.name)}</a> <small class="muted">${esc(d.design.personnel)} · ${esc(d.design.set)}${d.on_sheet ? " · on the card" : ""}</small> ${trInstall(d.install, d.words)}</span></div>`).join("") : stEmpty("", "No plays of your own yet.", "", { label: "Draw one", screen: "designer" });
   return `<p class="sub">Your playbook by family. Your players know the base playbook; plays on the call sheet get the team periods' reps this year, and plays in a family share their rules, so reps on one sharpen the others.</p>
@@ -1658,7 +1658,7 @@ function trDays() {
   return { draft: TR.week, tpl: null };
 }
 async function trSaveSheet(k, plays) {
-  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "" })) });
+  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "", first: p.first || "" })) });
   if (r) trRedraw();
 }
 const trDesignRedraw = trRedraw;
