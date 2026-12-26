@@ -391,7 +391,7 @@ pub fn cancelled(event: &str, season: i32) -> bool {
 /// agency, then the real days, which moved a week later in 2020-2023;
 /// from 2026 the second Wednesday of March. Days before 2012 from memory,
 /// to verify; the 1990s free agency opened on a mid-February Friday.
-fn league_year_day(s: i32) -> Date {
+pub(crate) fn league_year_day(s: i32) -> Date {
     let (m, d) = match s {
         ..=1992 => (2, 1),
         1993 => (3, 1),

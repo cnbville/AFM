@@ -10,7 +10,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Kind, Loudness};
 use crate::rng::clamp;
 use crate::world::World;
-use crate::world::pro::{self, DeadWhy, Status, bargain, money, trades};
+use crate::world::pro::{self, DeadWhy, Status, bargain, handshake, money, trades};
 
 /// A draft pick as a trade names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -132,23 +132,23 @@ pub(crate) fn deadline(w: &World) -> (Date, u16) {
     crate::calendar::zone::world_day(w.dates.trade_deadline)
 }
 
-/// Whether trades can be made now: from the new league year to the hour of
-/// the trade deadline (after it, deals wait for the next league year).
-/// `played` is the first minute the day hasn't played, so it stands past
-/// the deadline's own minute once that has struck.
+/// Whether a trade made now is official now: from the hour the new league
+/// year opens (4 PM Eastern) to the hour of the trade deadline. Outside it
+/// clubs can still agree one, which waits for the next league year
+/// (`pro::handshake`). `played` is the first minute the day hasn't played,
+/// so it stands past an hour's own minute once that has struck.
 pub fn window_open(w: &World) -> bool {
-    w.today >= w.dates.league_year.date && (w.today, w.played) <= deadline(w)
+    let now = (w.today, w.played);
+    now > crate::calendar::zone::world_day(w.dates.league_year) && now <= deadline(w)
 }
 
-/// Why no trade can be made today, if none can.
-pub fn window_shut(w: &World) -> Option<&'static str> {
-    (!window_open(w)).then(|| {
-        if w.today >= w.dates.trade_deadline.date {
-            "The trade deadline has passed. Trades open again with the new league year."
-        } else {
-            "Trades open with the new league year."
-        }
-    })
+/// The league's cap room a club has for a man it trades for today, in the
+/// league year the trade counts for: what it has agreed already is spent
+/// while trades wait for that year.
+pub fn room_for(w: &World, t: usize) -> f64 {
+    let year = handshake::first_year(w);
+    let agreed = if window_open(w) { 0.0 } else { pro::market::agreed(w, t, year) };
+    pro::cap_room(w, t, year) - agreed
 }
 
 /// The first draft whose picks can still be traded.
@@ -156,8 +156,9 @@ pub(crate) fn first_draft(w: &World) -> i32 {
     if w.today < w.dates.draft[0].date { w.year } else { w.year + 1 }
 }
 
-/// Every pick a club owns over the next three drafts (comp picks of the
-/// coming draft from 2017).
+/// Every pick a club can trade over the next three drafts (comp picks of the
+/// coming draft from 2017), without those it has promised in a trade that
+/// waits for the league year.
 pub fn picks_of(w: &World, t: usize) -> Vec<Pick> {
     let first = first_draft(w);
     let teams = w.nfl.len();
@@ -178,6 +179,9 @@ pub fn picks_of(w: &World, t: usize) -> Vec<Pick> {
         for c in w.market.picks.comp.iter().filter(|c| c.owner == t && c.year == first) {
             v.push(Pick { year: c.year, round: c.round, orig: c.team, comp: true });
         }
+    }
+    if !w.market.handshakes.is_empty() {
+        v.retain(|p| !handshake::pledged(w, p));
     }
     v
 }
@@ -241,14 +245,16 @@ pub(crate) fn met_chance(w: &World, t: usize, i: usize, c: Condition) -> f64 {
 /// The value of a side to club `t`: its picks on its chart, and its men at
 /// what they would fetch together. Five men worth a sixth each come to a
 /// fourth on any chart; read one by one on the flat chart, they were a first.
-fn side_points(w: &World, t: usize, s: &Side, at: &std::collections::HashMap<u32, usize>) -> f64 {
+pub(crate) fn side_points(w: &World, t: usize, s: &Side, at: &std::collections::HashMap<u32, usize>) -> f64 {
     let players: f64 = s.players.iter().filter_map(|id| at.get(id)).map(|&i| trades::player_price(w, t, i)).sum();
     let picks: f64 = s.picks.iter().map(|p| pick_points(w, t, p)).sum();
     trades::read_by(w, t, players) + picks
 }
 
-/// Checks a proposal against the rules: the window, who owns what, the
-/// no-trade clauses, the injured, both caps after the deal.
+/// Checks a proposal against the rules: who owns what, the no-trade
+/// clauses, the injured, both caps after the deal. Between the deadline and
+/// the new league year a man must be healthy and under contract by the day
+/// the trade counts, and nothing in it may be promised elsewhere.
 pub(crate) fn check(
     w: &World,
     me: usize,
@@ -268,9 +274,8 @@ pub(crate) fn check_paid(
     at: &std::collections::HashMap<u32, usize>,
     paydown: Option<(usize, f64)>,
 ) -> Result<(), String> {
-    if let Some(why) = window_shut(w) {
-        return Err(why.into());
-    }
+    let later = handshake::official(w);
+    let year = handshake::first_year(w);
     let o = p.other;
     if o == me || !crate::world::franchise::active_in(w, o, w.year) {
         return Err("Pick another club.".into());
@@ -285,11 +290,27 @@ pub(crate) fn check_paid(
             if c.team != Some(t) {
                 return Err(format!("{} isn't on the {}.", w.people[i].name, w.nfl[t].name));
             }
-            if c.status == Status::Reserve || c.out_weeks > 0 {
-                return Err(format!("{} is hurt: no club takes on an injured player.", w.people[i].name));
+            if handshake::spoken(w, *id) {
+                return Err(format!("{} is already in a trade that waits for the new league year.", w.people[i].name));
             }
-            if c.contract.as_ref().is_none_or(|k| k.team != t || k.last_year() < w.year) {
-                return Err(format!("{} has no contract to trade.", w.people[i].name));
+            if (c.status == Status::Reserve || c.out_weeks > 0) && !handshake::fit(w, i) {
+                return Err(match later {
+                    None => format!("{} is hurt: no club takes on an injured player.", w.people[i].name),
+                    Some(day) => format!(
+                        "{} won't be healthy when the trade would become official on {}.",
+                        w.people[i].name,
+                        crate::calendar::date_words(day)
+                    ),
+                });
+            }
+            if c.contract.as_ref().is_none_or(|k| k.team != t || k.last_year() < year) {
+                return Err(match later {
+                    None => format!("{} has no contract to trade.", w.people[i].name),
+                    Some(_) => format!(
+                        "{}'s contract runs out before the trade could become official. Sign him again or tag him first.",
+                        w.people[i].name
+                    ),
+                });
             }
             // Your own player's clause (minor bug 327): he waives it only to
             // go to a better club, the test `evaluate` puts to the other
@@ -305,6 +326,9 @@ pub(crate) fn check_paid(
             if !owns(w, t, pk) {
                 return Err(format!("The {} don't own that pick.", w.nfl[t].name));
             }
+            if handshake::pledged(w, pk) {
+                return Err(format!("The {} have already promised that pick in a trade.", w.nfl[t].name));
+            }
             if pk.comp && pk.year < 2017 {
                 return Err("Compensatory picks can't be traded before 2017.".into());
             }
@@ -317,7 +341,7 @@ pub(crate) fn check_paid(
         if pk.round <= 1 {
             return Err("A first-round pick can't move up a round.".into());
         }
-        if pk.year <= w.year {
+        if pk.year <= year {
             return Err("A conditional pick must be in a later draft than this season.".into());
         }
     }
@@ -325,13 +349,29 @@ pub(crate) fn check_paid(
     // The league's cap for both, as in the AI's own trades
     // (`trades::cap_fits`): the reserve a staff holds back in the spring is
     // for signings (minor bug 87). Sandbox mode's cap switch lifts your
-    // side only: the other GM stays under his cap.
+    // side only: the other GM stays under his cap. A trade that waits for the
+    // league year is read on next year's cap: the other GM won't agree to
+    // what he can't fit, and you have until then to make room.
     for b in books(w, me, p, at, paydown) {
-        if b.capped && !b.lifted && b.room_after < -1.0 {
+        if later.is_some() && b.team == me {
+            continue;
+        }
+        if later.is_some() && year > w.year {
+            let after = b.next_room_after - b.agreed;
+            if money::capped(year) && !b.lifted && after < -1.0 {
+                return Err(format!(
+                    "The {} would be {} over next year's cap after the deal.",
+                    w.nfl[b.team].name,
+                    super::dollars(-after)
+                ));
+            }
+            continue;
+        }
+        if b.capped && !b.lifted && b.room_after - b.agreed < -1.0 {
             return Err(format!(
                 "The {} would be {} over the cap after the deal.",
                 w.nfl[b.team].name,
-                super::dollars(-b.room_after)
+                super::dollars(b.agreed - b.room_after)
             ));
         }
     }
@@ -380,6 +420,10 @@ pub struct Books {
     pub next_kept_bonus: f64,
     pub next_change: f64,
     pub next_room_after: f64,
+    /// What this club's other agreed trades and signings will take of the
+    /// room in the year this one counts for, while trades wait for the new
+    /// league year (nothing once they can be made).
+    pub agreed: f64,
 }
 
 /// Both clubs' books after a proposal: yours first, then the other
@@ -392,6 +436,7 @@ pub fn books(
     paydown: Option<(usize, f64)>,
 ) -> [Books; 2] {
     let (year, d) = (w.year, w.today);
+    let first = handshake::first_year(w);
     let o = p.other;
     let men = |s: &Side| -> Vec<(usize, trades::TradeCost, f64)> {
         s.players
@@ -407,15 +452,24 @@ pub fn books(
     let (mine, theirs) = (men(&p.give), men(&p.get));
     let one = |t: usize, out: &[(usize, trades::TradeCost, f64)], inn: &[(usize, trades::TradeCost, f64)]| {
         let gone: Vec<usize> = out.iter().map(|x| x.0).collect();
-        let kept_paid: f64 = out.iter().map(|x| x.1.seller_now - x.1.seller_bonus + x.2).sum();
+        // A trade that counts from the next league year leaves this one's
+        // books alone.
+        let now: &[usize] = if first > year { &[] } else { &gone };
+        let down: f64 = out.iter().map(|x| x.2).sum();
+        let (down_now, down_next) = if first > year { (0.0, down) } else { (down, 0.0) };
+        let off: f64 = inn.iter().map(|x| x.2).sum();
+        let kept_paid: f64 = out.iter().map(|x| x.1.seller_now - x.1.seller_bonus).sum::<f64>() + down_now;
         let kept_bonus: f64 = out.iter().map(|x| x.1.seller_bonus).sum();
-        let next_kept_bonus: f64 = out.iter().map(|x| x.1.seller_next).sum();
-        let hits: Vec<f64> = inn.iter().map(|x| x.1.buyer - x.2).collect();
-        let next_hits: Vec<f64> = inn.iter().map(|x| x.1.buyer_next).collect();
+        let next_kept_bonus: f64 = out.iter().map(|x| x.1.seller_next).sum::<f64>() + down_next;
+        let hits: Vec<f64> = if first > year { vec![] } else { inn.iter().map(|x| x.1.buyer - x.2).collect() };
+        let mut next_hits: Vec<f64> = inn.iter().map(|x| x.1.buyer_next).collect();
+        if let Some(h) = next_hits.first_mut().filter(|_| first > year) {
+            *h -= off;
+        }
         let committed = pro::payroll(w, t, year);
         let room = pro::cap_room(w, t, year);
         let limit = committed + room;
-        let committed_after = pro::payroll_after(w, t, year, &gone, &hits) + kept_paid + kept_bonus;
+        let committed_after = pro::payroll_after(w, t, year, now, &hits) + kept_paid + kept_bonus;
         let next_committed = pro::payroll(w, t, year + 1);
         let next_room = pro::cap_room(w, t, year + 1);
         let next_after = pro::payroll_after(w, t, year + 1, &gone, &next_hits) + next_kept_bonus;
@@ -439,14 +493,14 @@ pub fn books(
             next_kept_bonus,
             next_change: next_after - next_committed,
             next_room_after: next_committed + next_room - next_after,
+            agreed: if handshake::official(w).is_some() { pro::market::agreed(w, t, first) } else { 0.0 },
         }
     };
     [one(me, &mine, &theirs), one(o, &theirs, &mine)]
 }
 
 /// The trade screen's read of a proposal as it's built: both clubs' books
-/// and, if the rules stop it today, why (the window, a hurt man, a clause,
-/// a cap). Nothing is asked of the other GM.
+/// and, if the rules stop it today, why (a hurt man, a clause, a cap). Nothing is asked of the other GM.
 pub fn read(w: &World, p: &Proposal) -> Result<([Books; 2], Option<String>), String> {
     let me = super::club(w).ok_or("You don't run an NFL club.")?;
     if p.other == me || p.other >= w.nfl.len() {
@@ -485,9 +539,10 @@ fn ids(p: &Proposal) -> Vec<u32> {
 /// confirmed.
 pub(crate) fn margin(w: &World, o: usize, me: usize, gives: f64) -> f64 {
     let fleece = w.market.fleece.get(o).and_then(|v| v.get(me)).copied().unwrap_or(0.0);
-    // A GM who caught you bluffing wants more from you for a year (TF8).
-    let burned =
-        if w.front_office.trades.distrust.iter().any(|&(t, until)| t == o && w.today <= until) { 60.0 } else { 0.0 };
+    // A GM who caught you bluffing (TF8), or whose agreed trade you backed
+    // out of, wants more from you for a year, each time.
+    let times = w.front_office.trades.distrust.iter().filter(|&&(t, until)| t == o && w.today <= until).count();
+    let burned = 60.0 * times as f64;
     (40.0 + (fleece / 5000.0).clamp(0.0, 0.3) * 400.0 + burned) * clamp(gives / 160.0, 0.2, 1.0)
 }
 
@@ -613,15 +668,66 @@ pub fn round_word(r: u32) -> &'static str {
         .unwrap_or("late")
 }
 
-/// Makes the trade if the other GM says yes.
+/// Makes the trade if the other GM says yes: at once while trades can be
+/// made, else as a handshake that waits for the new league year.
 pub fn propose(w: &mut World, p: &Proposal) -> Result<Answer, String> {
     let a = evaluate(w, p)?;
     if !a.accept {
         return Ok(a);
     }
     let me = super::club(w).unwrap();
-    execute(w, me, p);
+    make(w, handshake::between(w, me, p.clone()));
     Ok(a)
+}
+
+/// Books a trade both clubs said yes to, or agrees it for the new league
+/// year when none can be made today. Returns the wire's line.
+pub(crate) fn make(w: &mut World, h: handshake::Handshake) -> String {
+    if handshake::official(w).is_some() {
+        let id = h.p.give.players.first().or(h.p.get.players.first()).copied();
+        let text = handshake::agree(w, h);
+        super::note(w, text.clone(), id);
+        return text;
+    }
+    execute(w, h.club, &h.p);
+    w.front_office.trades.made.last().map(|x| x.1.clone()).unwrap_or_default()
+}
+
+/// A condition on a pick as the wire writes it.
+pub(crate) fn cond_words(pk: &Pick, c: Condition) -> String {
+    format!(
+        " (the {} {}-round pick becomes a {}-round pick {})",
+        pk.year,
+        round_word(pk.round),
+        round_word(pk.round - 1),
+        c.words()
+    )
+}
+
+/// A trade as the league wire writes it, from `club`'s side: "quarterback
+/// Jared Goff and a 2022 first-round pick to the Rams for ...".
+pub(crate) fn words(w: &World, club: usize, p: &Proposal) -> String {
+    let at = super::indices(w, &ids(p));
+    let side = |s: &Side, giver: usize| -> String {
+        let mut v: Vec<String> = s.players.iter().filter_map(|id| at.get(id)).map(|&i| pro::describe(w, i)).collect();
+        v.extend(s.picks.iter().map(|x| {
+            if x.orig == giver {
+                format!("a {} {}-round {}pick", x.year, round_word(x.round), if x.comp { "compensatory " } else { "" })
+            } else {
+                pick_words(w, x)
+            }
+        }));
+        match v.len() {
+            0 => "nothing".to_string(),
+            1 => v[0].clone(),
+            _ => {
+                let last = v.pop().unwrap();
+                format!("{} and {last}", v.join(", "))
+            }
+        }
+    };
+    let cond = p.conditional.map_or(String::new(), |(pk, c, _)| cond_words(&pk, c));
+    format!("{} to the {} for {}{cond}", side(&p.give, club), w.nfl[p.other].name, side(&p.get, p.other))
 }
 
 /// Executes a trade between your club and another: players move with
@@ -632,6 +738,16 @@ pub fn propose(w: &mut World, p: &Proposal) -> Result<Answer, String> {
 /// answered call, so the other GM's yes and both caps always hold (minor
 /// bug 323: the cutdown swap called this directly).
 pub(crate) fn execute(w: &mut World, me: usize, p: &Proposal) {
+    book(w, me, p, false);
+}
+
+/// The same for a trade that waited for the league year: the league heard of
+/// it the day the clubs shook hands.
+pub(crate) fn execute_agreed(w: &mut World, me: usize, p: &Proposal) {
+    book(w, me, p, true);
+}
+
+fn book(w: &mut World, me: usize, p: &Proposal, agreed: bool) {
     let d = w.today;
     let year = w.year;
     let june1 = pro::after_june1(w, d);
@@ -639,40 +755,7 @@ pub(crate) fn execute(w: &mut World, me: usize, p: &Proposal) {
     let at = super::indices(w, &ids(p));
     // The text, as the league wire runs it, written before anyone moves
     // (each player with the club he leaves).
-    let side_words = |w: &World, s: &Side, giver: usize| -> String {
-        let mut v: Vec<String> = s.players.iter().filter_map(|id| at.get(id)).map(|&i| pro::describe(w, i)).collect();
-        v.extend(s.picks.iter().map(|x| {
-            if x.orig == giver {
-                format!("a {} {}-round {}pick", x.year, round_word(x.round), if x.comp { "compensatory " } else { "" })
-            } else {
-                pick_words(w, x)
-            }
-        }));
-        match v.len() {
-            0 => String::new(),
-            1 => v[0].clone(),
-            _ => {
-                let last = v.pop().unwrap();
-                format!("{} and {last}", v.join(", "))
-            }
-        }
-    };
-    let cond = p.conditional.map_or(String::new(), |(pk, c, _)| {
-        format!(
-            " (the {} {}-round pick becomes a {}-round pick {})",
-            pk.year,
-            round_word(pk.round),
-            round_word(pk.round - 1),
-            c.words()
-        )
-    });
-    let text = format!(
-        "The {} trade {} to the {} for {}{cond}.",
-        w.nfl[me].name,
-        side_words(w, &p.give, me),
-        w.nfl[o].name,
-        side_words(w, &p.get, o)
-    );
+    let text = format!("The {} trade {}.", w.nfl[me].name, words(w, me, p));
     let mut moved: Vec<(usize, usize, usize)> = Vec::new();
     for (side, from, to) in [(&p.give, me, o), (&p.get, o, me)] {
         for id in &side.players {
@@ -698,9 +781,12 @@ pub(crate) fn execute(w: &mut World, me: usize, p: &Proposal) {
         });
     }
     let big = moved.iter().any(|&(i, _, _)| pro::market::consensus(w, i) >= 82.0);
-    let loud = if big { Loudness::Big } else { Loudness::Medium };
-    let mut e =
-        crate::calendar::Event::new(d, crate::calendar::Level::Nfl, Kind::Transfer, loud, text.clone()).team(me);
+    let (loud, line) = if agreed {
+        (Loudness::Small, format!("Official with the new league year: {}", crate::text::lower_first(&text)))
+    } else {
+        (if big { Loudness::Big } else { Loudness::Medium }, text.clone())
+    };
+    let mut e = crate::calendar::Event::new(d, crate::calendar::Level::Nfl, Kind::Transfer, loud, line).team(me);
     for &(i, _, _) in &moved {
         let p = &w.people[i];
         e = e.person(p.player.id, &p.name);
@@ -725,6 +811,7 @@ pub(crate) fn execute(w: &mut World, me: usize, p: &Proposal) {
         picks,
         change: None,
         text: text.clone(),
+        agreed: None,
     });
     w.front_office.trades.made.push((d, text.clone()));
     if w.front_office.trades.made.len() > 60 {
@@ -782,12 +869,12 @@ pub(crate) fn move_pick(w: &mut World, pk: &Pick, to: usize) {
 pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, String> {
     let me = super::club(w).ok_or("You don't run an NFL club.")?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
-    if !window_open(w) {
-        return Err("Trades are closed until the new league year.".into());
+    if handshake::spoken(w, id) {
+        return Err("He is already in a trade that waits for the new league year.".into());
     }
-    let year = w.year;
+    let year = handshake::first_year(w);
     let mut out = Vec::new();
-    for o in crate::world::franchise::active_teams_in(w, year) {
+    for o in crate::world::franchise::active_teams_in(w, w.year) {
         // A club he won't waive his no-trade clause for can't take him
         // (minor bug 327).
         if o == me || waives_not(w, i, me, o) {
@@ -799,8 +886,8 @@ pub fn shop(w: &mut World, id: u32) -> Result<Vec<(usize, Vec<Pick>, f64)>, Stri
             continue;
         }
         let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-        let share = trades::paid_share(w, w.today);
-        if money::capped(year) && k.is_some_and(|k| trades::left_to_pay(k, year, share) > pro::cap_room(w, o, year)) {
+        let owed = k.map_or(0.0, |k| trades::taken_on(w, k));
+        if money::capped(year) && owed > room_for(w, o) {
             continue;
         }
         let theirs = picks_of(w, o);
@@ -850,7 +937,8 @@ pub(crate) fn call_in(w: &mut World, d: Date, buyer: usize, _seller: usize, i: u
     if w.front_office.trades.calls.iter().any(|c| c.player == id && c.buyer == buyer && !c.answered) {
         return;
     }
-    let until = if d >= w.dates.trade_deadline.date.add(-1) { w.dates.trade_deadline.date } else { d.add(2) };
+    let last = w.dates.trade_deadline.date;
+    let until = if d <= last { d.add(2).min(last) } else { d.add(2) };
     let words: Vec<String> = picks.iter().map(|p| pick_words(w, p)).collect();
     let name = w.people[i].name.clone();
     let text = format!(
@@ -887,8 +975,9 @@ pub fn answer_call(w: &mut World, k: usize, yes: bool) -> Result<String, String>
     if !call.picks.iter().all(|pk| owns(w, call.buyer, pk)) {
         return Err("They no longer have those picks.".into());
     }
-    execute(w, me, &p);
-    Ok(w.front_office.trades.made.last().map(|x| x.1.clone()).unwrap_or_default())
+    // Their doctors had him in before they called (`trades::close_deal`).
+    let h = handshake::Handshake { examined: true, ..handshake::between(w, me, p) };
+    Ok(make(w, h))
 }
 
 /// The desk's day: calls that ran out, conditional picks settled once

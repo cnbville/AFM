@@ -1315,6 +1315,28 @@ pub fn lower_years(w: &mut World, years: u32) {
     }
 }
 
+/// The AI clubs' calls from today to the eve of the new league year, played
+/// without the rest of the world: the trades they agree
+/// (`pro::handshake`), dropped again after, and how many of them died.
+pub fn winter_calls(w: &mut crate::world::World) -> (Vec<crate::world::pro::handshake::Handshake>, usize) {
+    use crate::world::pro::handshake;
+    let (today, before) = (w.today, std::mem::take(&mut w.market.handshakes));
+    let mut all = Vec::new();
+    let Some(day) = handshake::official(w) else { return (all, 0) };
+    for k in 0..today.days_to(day) {
+        let d = today.add(k);
+        w.today = d;
+        handshake::day(w, d);
+        handshake::window(w, d);
+        let new: Vec<_> = w.market.handshakes.iter().filter(|h| h.date == d).cloned().collect();
+        all.extend(new);
+    }
+    w.today = today;
+    let left = std::mem::replace(&mut w.market.handshakes, before).len();
+    let fell = all.len() - left;
+    (all, fell)
+}
+
 /// One AI trade window opened today, as deadline week's, a Tuesday's in the
 /// season or one of the offseason's, cutdown week's depth trades with it in
 /// its week (`trade_check`; trial tooling only).
