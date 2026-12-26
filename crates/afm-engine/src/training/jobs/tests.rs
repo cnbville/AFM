@@ -150,7 +150,11 @@ fn two_ways(pos: P) -> [Way; 2] {
         vec![(PassSet, pass), (MetPower, 0.35 * pass), (MetSpeed, 0.4 * pass), (run, 1.0 - pass), (SpaceBlock, 0.05)]
     };
     let back = |run: f32, man: f32, zone: f32| {
-        vec![(RunSnap, run), (TakeOn, 0.4 * run), (Tackle, 0.12), (ManCover, man), (ZoneCover, zone), (BallInAir, 0.05)]
+        let mut jobs = vec![(RunSnap, run), (Tackle, 0.12), (ManCover, man), (ZoneCover, zone), (BallInAir, 0.05)];
+        if pos != P::CB {
+            jobs.push((TakeOn, 0.4 * run));
+        }
+        jobs
     };
     match pos {
         P::QB => [
@@ -397,17 +401,25 @@ fn his_staff_drills_him_for_his_job() {
     let shares = |p: &Player| drills(p.position, &p.attributes, &Uses::read(p)).collect::<Vec<_>>();
     let share = |p: &Player, a: Attr| shares(p).iter().filter(|x| x.0 == a).map(|x| x.1).sum::<f64>();
     for pos in Position::ALL.into_iter().filter(|&p| p != P::LS) {
+        let level = level_now(&man(pos)).unwrap();
+        let most: Vec<(Job, f32)> =
+            jobs_at(pos).iter().zip(usual(level, pos)).map(|(&job, &x)| (job, x as f32)).collect();
+        let plain = used(pos, &most);
         for (name, a, jobs) in two_ways(pos) {
             let p = used(pos, &jobs);
             let (uses, all) = (Uses::read(&p), shares(&p));
-            let asked: f64 = all.iter().filter(|x| uses.of(x.0) >= 1.0).map(|x| x.1).sum();
+            // The weeks on what he does more than most, and what a man who
+            // does it all like most gets of them.
+            let asked = |p: &Player| -> f64 { shares(p).iter().filter(|x| uses.of(x.0) >= 1.0).map(|x| x.1).sum() };
+            let (his, most) = (asked(&p), asked(&plain));
             println!(
-                "{pos:?} {name}: {:.0}% on {a:?}, {:.0}% on what he uses most",
+                "{pos:?} {name}: {:.0}% on {a:?}, {:.0}% on what he uses most where others get {:.0}%",
                 100.0 * share(&p, a),
-                100.0 * asked
+                100.0 * his,
+                100.0 * most
             );
             assert!((all.iter().map(|x| x.1).sum::<f64>() - 1.0).abs() < 1e-9);
-            assert!(asked > 0.6, "{pos:?} {name}: {asked:.2}");
+            assert!(his > 1.15 * most, "{pos:?} {name}: {his:.2} {most:.2}");
             let weeks: Vec<Attr> = (0..104).map(|w| staff_drill(&p, 20_002 + 7 * w)).collect();
             for (a, share) in all {
                 let had = weeks.iter().filter(|&&x| x == a).count() as f64 / 104.0;
@@ -468,5 +480,110 @@ fn his_page_tells_his_playstyle() {
     assert_eq!(s.work.len(), jobs_at(P::RB).len());
     assert!(s.skills.windows(2).all(|x| x[0].1 >= x[1].1));
     assert_eq!(s.skills[0].0, Attr::LegDrive);
-    assert_eq!(s.skills.last().unwrap().0, Attr::Catching);
+    // He is never thrown to, so finding the ball and catching it come last.
+    let last: Vec<Attr> = s.skills[s.skills.len() - 2..].iter().map(|x| x.0).collect();
+    assert!(last.contains(&Attr::Catching) && last.contains(&Attr::BallTracking), "{last:?}");
+}
+
+/// A season's book gives a man the log his plays would have: on the same
+/// games, what `last_season::work` reads out of the tallies and what `count`
+/// saw on the plays set him as far from his spot's usual man, the same way.
+#[test]
+fn last_seasons_book_tells_what_he_did() {
+    use crate::calendar::Date;
+    use crate::game::synthetic::synthetic_league;
+    use crate::game::{GameSetup, play_game};
+    use crate::world::tally::{Level as Book, games, players, teams};
+    use last_season::{Called, work};
+    use std::collections::BTreeMap;
+    let mut short = Vec::new();
+    for (level, book) in [(Level::NFL, Book::Nfl), (Level::FBS, Book::College)] {
+        let league = synthetic_league(level, 4, 29);
+        let spot: BTreeMap<u32, Position> =
+            league.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
+        let mut saw: BTreeMap<u32, Count> = BTreeMap::new();
+        let (mut men, mut sides) = (players::Open::default(), teams::Open::default());
+        for k in 0..36u64 {
+            let (h, a) = ((k % 4) as usize, ((k + 1 + k / 4 % 3) % 4) as usize);
+            let g = play_game(&GameSetup::new(&league[h], &league[a], level, 900 + k)).stats;
+            for (id, _, c) in count(&g.plays, &|id| spot.get(&id).copied()) {
+                saw.entry(id).or_default().add(&c, 1.0);
+            }
+            let date = Date::ymd(2026, 9, 6).add(k as i32);
+            let facts = games::Facts {
+                level: book,
+                season: 2026,
+                date,
+                kind: "regular",
+                teams: [h as u32, a as u32],
+                group: String::new(),
+                neutral: false,
+                conference: false,
+                weather: Default::default(),
+                ranked: [false; 2],
+                spread: None,
+                lv: Some(level),
+            };
+            let part = games::part(facts, &g, true, &|_, id| spot.get(&id).copied());
+            for p in part.players {
+                let team = [h, a][usize::from(p.side.min(1))] as u32;
+                men.add(book, date, team, k, p);
+            }
+            for (side, t) in part.sides.unwrap().into_iter().enumerate() {
+                sides.add(book, [h, a][side] as u32, date.0, t, [&part.adv[side], &part.adv[1 - side]], [0, 0]);
+            }
+        }
+        let called: BTreeMap<u32, Called> = sides.rows().iter().map(|(_, s)| (s.team, Called::of(s))).collect();
+        let mean = Called::mean(&called.values().copied().collect::<Vec<_>>());
+        // Four teams meet each other all year: their own usual man, by spot.
+        let mut all: BTreeMap<usize, Count> = BTreeMap::new();
+        for (id, c) in &saw {
+            all.entry(spot[id].index()).or_default().add(c, 1.0);
+        }
+        let own = |pos: Position| all[&pos.index()].done.map(|x| f64::from(x / all[&pos.index()].snaps.max(1.0)));
+        let mut read: BTreeMap<usize, Count> = BTreeMap::new();
+        let mut apart: BTreeMap<usize, Vec<[f64; 2]>> = BTreeMap::new();
+        for (_, s) in men.rows() {
+            let Some(pos) = s.pos else { continue };
+            let (Some(c), Some(real)) = (work(&s, &called[&s.team], &mean, &own(pos)), saw.get(&s.id)) else {
+                continue;
+            };
+            read.entry(pos.index()).or_default().add(&c, 1.0);
+            if real.snaps < 150.0 {
+                continue;
+            }
+            let [his, real] = [&c, real].map(|c| {
+                let mut log = None;
+                Log::book(&mut log, pos, c);
+                uses(level, pos, 0, log.as_deref())
+            });
+            for a in Attr::ALL.into_iter().filter(|&a| taught_at(pos, a)) {
+                apart.entry(pos.index()).or_default().push([his.of(a), real.of(a)]);
+            }
+        }
+        for (k, v) in &apart {
+            let (pos, c, plays) = (Position::ALL[*k], &read[k], &all[k]);
+            let n = v.len() as f64;
+            let sum = |f: &dyn Fn(&[f64; 2]) -> f64| v.iter().map(f).sum::<f64>();
+            let m = [0, 1].map(|i| sum(&|x| x[i]) / n);
+            let both = |i: usize, j: usize| sum(&|x| (x[i] - m[i]) * (x[j] - m[j]));
+            let r = both(0, 1) / (both(0, 0) * both(1, 1)).sqrt();
+            let each = jobs_at(pos).iter().enumerate();
+            let each = each.map(|(k, j)| format!("{j:?} {:.2}", c.done[k] / plays.done[k].max(1.0)));
+            println!(
+                "{level:?} {pos:?}: r {r:.2}, off by {:.3} where he is {:.3} from the usual man; book over plays: {}",
+                sum(&|x| (x[0] - x[1]).abs()) / n,
+                sum(&|x| (x[1] - 1.0).abs()) / n,
+                each.collect::<Vec<_>>().join(", ")
+            );
+            assert!((c.snaps / plays.snaps - 1.0).abs() < 0.01, "{level:?} {pos:?} snaps {} {}", c.snaps, plays.snaps);
+            // The book doesn't say how a tackle was rushed or which
+            // linebacker had the back, only which moves a rusher won with.
+            let least = if matches!(pos, P::OT | P::LB | P::EDGE | P::DT) { 0.5 } else { 0.85 };
+            if r < least {
+                short.push(format!("{level:?} {pos:?}: {r:.2}"));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{short:?}");
 }
