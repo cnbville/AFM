@@ -88,6 +88,9 @@ fn own_hours(w: &World) {
     let start = std::time::Instant::now();
     let all = hours::everyone(w);
     println!("own hours a week, read in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
+    if let Some(c) = &w.career {
+        println!("the usual man's drive {:?} and fight {:?}, HS FBS FCS small NFL", c.usual_drive, c.usual_fire);
+    }
     println!("level       n  p10  p50  p90  mean | worth, mean and spread | spread by cause (log hours)");
     let mut levels: BTreeMap<&str, Vec<Own>> = BTreeMap::new();
     for (p, own) in w.people.iter().zip(all) {

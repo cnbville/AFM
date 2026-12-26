@@ -6,7 +6,7 @@
 //! mood, his contract, another sport and your talks move them.
 //!
 //! Twice the typical man's hours teach him 41% more and half of them 29%
-//! less (`worth`), which puts about 20% between two typical pros, twice that
+//! less (`worth`), which puts about 20% between two typical pros, 30%
 //! in college and about 6% in high school (`SHOWS`). The
 //! NCAA's 2025 GOALS study has FBS players at 45 hours a week on their
 //! sport against the 20 a staff may run, most of the rest games, travel and
@@ -66,7 +66,7 @@ pub fn worth(hours: f64) -> f64 {
 /// People do settle with age: the order of a trait like this one holds less
 /// from year to year in the teens than at any age after 25 (Bleidorn et al.,
 /// Psychological Bulletin 2022). Sizes proposed, not confirmed.
-const SHOWS: [f64; 3] = [0.3, 2.0, 1.0];
+const SHOWS: [f64; 3] = [0.3, 1.6, 1.0];
 
 /// Where his hours start, beside a man of middling drive: his work ethic,
 /// and a little his professionalism, as far as they show where he plays.
@@ -99,7 +99,7 @@ pub type Usual = [f32; 5];
 /// who worked are the ones who made it, most of all in the pros. A forecast
 /// and a year no calendar plays read it; the world's weeks read its own men
 /// (`usual`).
-pub(crate) const GROWN: Usual = [0.0, 0.3, 0.1, 0.18, 0.6];
+pub(crate) const GROWN: Usual = [0.0, 0.24, 0.08, 0.14, 0.6];
 
 /// What a man's own hours are worth at a level by his makeup alone, in a
 /// league that grew up this way.
