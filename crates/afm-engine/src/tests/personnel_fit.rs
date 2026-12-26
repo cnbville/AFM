@@ -14,7 +14,7 @@ use crate::game::{OffScheme, Staff};
 use crate::player::Level;
 use crate::rng::Rng;
 
-fn sit(down: u8, togo: f64, yl: f64) -> Situation {
+pub(super) fn sit(down: u8, togo: f64, yl: f64) -> Situation {
     Situation {
         down,
         togo,
@@ -44,7 +44,7 @@ fn sit(down: u8, togo: f64, yl: f64) -> Situation {
 
 /// A team with three healthy tight ends and a fullback, so every group can
 /// take the field.
-fn ctx() -> OffCtx {
+pub(super) fn ctx() -> OffCtx {
     OffCtx {
         has_fb: true,
         te_count: 3,
@@ -467,6 +467,11 @@ fn groups_with_their_receivers_read_as_before() {
             let own: Vec<ORole> = c.reads.iter().copied().filter(|r| p.has(*r)).collect();
             assert_eq!(reads_in(c, &f), own, "{} in {}", c.name, p.name());
             for r in p.roles() {
+                // On a bubble the man outside the one it goes to blocks.
+                if c.name.contains("bubble") && *r == ORole::X && p.has(ORole::Slot2) {
+                    assert_eq!(route_in(c, &f, *r), Route::Block);
+                    continue;
+                }
                 assert_eq!(route_in(c, &f, *r), route_for(c, *r), "{} in {}: {r:?}", c.name, p.name());
             }
         }
@@ -619,7 +624,7 @@ fn a_sheet_throw_fakes_as_often_as_the_calls_that_draw_its_look() {
         // backfield and set: throws, fakes, the read-backs summed.
         let mut looks: HashMap<Look, Tally> = HashMap::new();
         let mut sets: HashMap<Group, Tally> = HashMap::new();
-        for _ in 0..100_000 {
+        for _ in 0..300_000 {
             let c = call_offense(&staff, &mem, &s, &ctx, &mut rng);
             let PlayKind::Pass(i) = c.kind else { continue };
             if !takes_fake(pass_concept(i)) || c.formation.set == Set::Empty {

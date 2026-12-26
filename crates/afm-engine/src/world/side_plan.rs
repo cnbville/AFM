@@ -925,7 +925,7 @@ fn overrules(w: &World, hc: usize, x: &Wish, now: i8) -> f64 {
 
 fn roll(w: &World, n: &Next, hc: usize, p: Part, salt: u32) -> Rng {
     let mine = (hc as u32 + 1).wrapping_mul(0x9E37_79B1) ^ (p as u32 + 1).wrapping_mul(0x85EB_CA6B);
-    Rng::new(plans::key_of(w, n.date, n.opp, 0) ^ mine ^ salt)
+    Rng::new(plans::key_of(w, n, 0) ^ mine ^ salt)
 }
 
 fn level_now(w: &World, n: &Next, p: Part) -> Option<i8> {

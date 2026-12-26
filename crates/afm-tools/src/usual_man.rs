@@ -115,7 +115,12 @@ fn play(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Ran> {
         if cap > 0 {
             let of = |(k, t): (usize, &GameTeam)| {
                 let [ones, twos] = lines(t);
-                let b = practice::run(t, level, battle, cap, &ones, &twos, false, true, true, key ^ (k as u64) << 48);
+                // The low half picks the week's situations: with the week and
+                // the team in the high half alone every team ran the same
+                // ones all year, and one draw moved the whole league.
+                let draw = ((w * TEAMS + k + 1) as u32).wrapping_mul(0x9E37_79B1);
+                let seed = key ^ (k as u64) << 48 ^ u64::from(draw);
+                let b = practice::run(t, level, battle, cap, &ones, &twos, false, true, true, seed);
                 let own = |p: &GamePlayer| {
                     let did = b.results.get(&p.id)?.jobs.iter().find(|x| x.0 == p.position)?;
                     Some((p.id, did.1))

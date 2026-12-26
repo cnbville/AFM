@@ -111,7 +111,7 @@ fn a_coordinators_side_of_the_plan_is_his() {
 fn the_plan_goes_in_day_by_day() {
     let (w, _, _) = assistant("nfl", OC);
     let at = |date: Date, level: Level| {
-        let d = side_plan::days(&w, &plans::Next { date, opp: 0, home: true, level });
+        let d = side_plan::days(&w, &plans::Next { date, due: date, opp: 0, home: true, level });
         (d.work.map(|x| x.weekday().name()), d.sign.weekday().name(), date.0 - d.sign.0)
     };
     // A Saturday game: Monday to Wednesday, and he reads it on Thursday.
@@ -127,7 +127,8 @@ fn the_plan_goes_in_day_by_day() {
     let t = w.seat_team().unwrap().1;
     w.today = last;
     w.keep_seat_game(Level::Nfl, [t, (t + 1) % 32], &game(), None, &Default::default());
-    let d = side_plan::days(&w, &plans::Next { date: last.add(4), opp: 0, home: true, level: Level::Nfl });
+    let date = last.add(4);
+    let d = side_plan::days(&w, &plans::Next { date, due: date, opp: 0, home: true, level: Level::Nfl });
     assert_eq!(d.work.map(|x| x.weekday().name()), ["Monday", "Tuesday", "Tuesday"]);
     assert_eq!(d.sign.weekday().name(), "Wednesday");
 }
@@ -399,7 +400,9 @@ fn he_asks_as_often_as_his_hand_is_in_it() {
         let share = |hcs: &[usize]| {
             let weeks = (0..4).flat_map(|k| hcs.iter().map(move |&hc| (hc, n.date.add(7 * k))));
             let asks = weeks.clone().filter(|&(hc, date)| {
-                side_plan::sees(&w, &team, &plans::Next { date, ..n }, side, hc).first().is_some_and(|x| x.over >= 0.0)
+                side_plan::sees(&w, &team, &plans::Next { date, due: date, ..n }, side, hc)
+                    .first()
+                    .is_some_and(|x| x.over >= 0.0)
             });
             asks.count() as f64 / weeks.count() as f64
         };

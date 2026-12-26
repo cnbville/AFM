@@ -59,6 +59,7 @@
 //! Every size here is Claude's, proposed, not confirmed, except the ones
 //! that are P1's (confirmed 2026-11-14).
 
+use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 
 use super::case;
@@ -636,14 +637,12 @@ fn daily_verdict(w: &World, x: &AiPromise, d: Date) -> Option<promise::Verdict> 
 
 /// Every day: each open promise read every day is read by its fact.
 pub(crate) fn watch(w: &mut World, d: Date) {
-    let open: Vec<usize> = (0..w.folk.ai_promises.promises.len())
-        .filter(|&k| {
-            let x = &w.folk.ai_promises.promises[k];
-            x.kept.is_none() && !x.lapsed && daily(x)
-        })
+    // Only read here, on every core and in the book's order.
+    let now = &*w;
+    let verdicts: Vec<(usize, promise::Verdict)> = (now.folk.ai_promises.promises.par_iter().enumerate())
+        .filter(|(_, x)| x.kept.is_none() && !x.lapsed && daily(x))
+        .filter_map(|(k, x)| daily_verdict(now, x, d).map(|v| (k, v)))
         .collect();
-    let verdicts: Vec<(usize, promise::Verdict)> =
-        open.into_iter().filter_map(|k| daily_verdict(w, &w.folk.ai_promises.promises[k], d).map(|v| (k, v))).collect();
     for (k, v) in verdicts {
         if matches!(v, promise::Verdict::Broken(_)) && unsigned(w, w.folk.ai_promises.promises[k].to) {
             pitch_ends(w, k);

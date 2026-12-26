@@ -61,6 +61,8 @@ pub const RANK_EVENT: u8 = 5;
 pub const RANK_DONOR: u8 = 4;
 /// Donors in a room: the suite, the caravan's dinner, the golf outing.
 pub const SUITE: usize = 6;
+/// How the title of the suite before a home game starts.
+pub(crate) const SUITE_TITLE: &str = "The suite";
 pub const CARAVAN: usize = 10;
 pub const GOLF: usize = 12;
 
@@ -88,7 +90,7 @@ pub fn golf_day(year: i32) -> Date {
 
 /// What kind of room of donors a slot is, from its title.
 pub fn room_kind(s: &Slot) -> scenes::RoomKind {
-    if s.title.starts_with("The suite") {
+    if s.title.starts_with(SUITE_TITLE) {
         scenes::RoomKind::Suite
     } else if s.title.starts_with("The caravan") {
         scenes::RoomKind::Caravan
@@ -140,7 +142,7 @@ pub(crate) fn slots(w: &World, prog: usize, monday: Date) -> Vec<(u8, Slot)> {
                     d,
                     minute,
                     SlotKind::DonorRoom,
-                    format!("The suite before kickoff: {name}"),
+                    format!("{SUITE_TITLE} before kickoff: {name}"),
                     "Your only donor hour in season",
                     None,
                 ),
@@ -209,7 +211,7 @@ pub(crate) fn slots(w: &World, prog: usize, monday: Date) -> Vec<(u8, Slot)> {
 }
 
 /// Two hours before your kickoff, on your clock (8 AM at the earliest).
-fn suite_minute(w: &World, prog: usize, d: Date) -> u16 {
+pub(crate) fn suite_minute(w: &World, prog: usize, d: Date) -> u16 {
     let k = w.college.as_ref().and_then(|c| c.games.iter().find(|g| g.date == d && g.home == prog)).map(|g| g.kickoff);
     let Some((h, m)) = k else { return 10 * 60 };
     let local = w.seat_zone().local(Moment::at(d, h, m));

@@ -561,13 +561,13 @@ fn a_foul_on_a_touchdown_is_enforced() {
     let rules = Rules::for_level(level);
     // Each kickoff that was fielded: where it was caught plus how far it
     // flew is where it was kicked from, the yards its foul moved it beside
-    // it (0 for the usual one). The first 120 games are recorded for that;
+    // it (0 for the usual one). The first 360 games are recorded for that;
     // the rest are for the tries, only 10 in 720 of these games.
     let played: Vec<(usize, Vec<(f64, f64)>)> = (0..720u64)
         .into_par_iter()
         .map(|seed| {
             let mut setup = crate::game::GameSetup::new(&teams[0], &teams[1], level, seed);
-            setup.record = seed < 120;
+            setup.record = seed < 360;
             let r = crate::game::play_game(&setup);
             let plays = &r.stats.plays;
             let (mut tries, mut kicks) = (0, Vec::new());
