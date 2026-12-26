@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1425", date: "26 Dec", title: "Receivers', tight ends' and backs' effort counts when the ball isn't theirs",
+    notes: [
+      "How hard a receiver, tight end or back plays when the ball isn't his now shows on the field, on film and on his page.",
+      "A receiver with a high Motor finishes his blocks, runs his decoy routes hard and works back to a scrambling quarterback.",
+      "Defenders notice: they look off a man who jogs and help on the throw, and they can't leave one who runs every route at full speed.",
+      "Film study has a new question for receivers, tight ends and backs: does he play hard when the ball goes away?",
+      "His Data tab shows how many long runs his blocks sprang.",
+      "One man wins moments. A whole room that works hard is worth about a point a game.",
+    ],
+  },
+  {
     v: "0.2.1424", date: "26 Dec", title: "Screens at their real share, and a tight end screen",
     notes: [
       "Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there.",

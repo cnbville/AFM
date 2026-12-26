@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1425 (26 Dec, shipped): receivers', tight ends' and backs' effort counts when the ball isn't theirs (PR #1691)
+**TLDR:** How hard a receiver, tight end or back plays when the ball isn't his now shows on the field, on film and on his page.
+- A receiver with a high Motor finishes his blocks, runs his decoy routes hard and works back to a scrambling quarterback. (PR #1691)
+- Defenders notice: they look off a man who jogs and help on the throw, and they can't leave one who runs every route at full speed. (PR #1691)
+- Film study has a new question for receivers, tight ends and backs: does he play hard when the ball goes away? (PR #1691)
+- His Data tab shows how many long runs his blocks sprang. (PR #1691)
+- One man wins moments. A whole room that works hard is worth about a point a game. (PR #1691)
+- Look at: the film room on a receiver, and the Data tab of a tight end who blocks. (PR #1691)
+
 ## 0.2.1424 (26 Dec, shipped): screens at their real share, and a tight end screen (PR #1684)
 **TLDR:** Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there.
 - Every staff calls about half as many screens, as real ones do, and saves more of them for third and long. (PR #1684)
