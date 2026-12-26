@@ -1240,6 +1240,23 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
     })
 }
 
+/// Your passer, when he went down far more often than usual in a game (Gen 2
+/// D07): the final whistle's page and the morning after say so.
+pub(crate) fn taken(
+    w: &World,
+    s: &GameStats,
+    mine: usize,
+    names: &Names,
+    date: afm_engine::calendar::Date,
+) -> Option<Value> {
+    let team = afm_engine::world::stories::seat_team(w)?;
+    let line = |id: u32| s.players[mine].get(&id).map_or(0, |l| l.sacked + l.hit_throwing);
+    let id = s.players[mine].iter().map(|x| *x.0).filter(|&id| line(id) > 0).max_by_key(|&id| (line(id), id))?;
+    let text = afm_engine::world::battered::after(w, team, date, line(id))?;
+    let name = names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
+    Some(json!({ "id": id, "name": name, "text": text }))
+}
+
 /// The final whistle (topic 11): the result, your calls against your
 /// staff's, the plays that decided it, game balls, injuries and the
 /// officials.
@@ -1281,6 +1298,7 @@ pub fn after_game(
         "key_plays": key_plays(s, names, sides, m, Some(mine), 6),
         "stars": stars(s, names, sides),
         "hurt": hurt,
+        "taken": taken(w, s, mine, names, date),
         "officials": officiating(s, sides, names),
         "advanced": advanced(s, sides),
     })

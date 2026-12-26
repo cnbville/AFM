@@ -855,6 +855,9 @@ struct Side<'a> {
     /// What the talks do to each player on the field (dialogue D4-D6),
     /// fading snap by snap.
     pulse: Vec<super::talk::Pulse>,
+    /// The passer this side's caller just saw go down (`passer_hit`): what
+    /// he calls on the next dropback reads it.
+    shaken: Option<live::Rattled>,
     /// Small mistakes today (drops, missed tackles, small fouls, busts),
     /// and the words each player has had.
     small: Vec<u8>,
@@ -1099,6 +1102,7 @@ impl<'a> Side<'a> {
             scrimmage: false,
             defending: false,
             pulse: vec![super::talk::Pulse::default(); n],
+            shaken: None,
             small: vec![0; n],
             worded: vec![0; n],
             slips: vec![Vec::new(); n],
@@ -8870,6 +8874,7 @@ impl<'a> Game<'a> {
                 let side = &self.sides[o];
                 kill_share(side.team, &side.team.players[i], side.checks, side.mem.two_high(), self.home_crowd(o))
             }),
+            shaken: self.shaken(o, qb),
         };
         let mut call = calling::call_offense(&staff_o, &self.sides[o].mem, &sit, &ctx, &mut self.rng);
         // Your four-minute plan (update 2, G4): run it out, or keep
@@ -8954,7 +8959,14 @@ impl<'a> Game<'a> {
         let qb_watch = qb.map_or(0.0, |i| qb_spy(&self.sides[o].team.players[i]));
         let hitter = self.sides[1 - o].safety_hitter(self.rules().level);
         let heavy = self.sides[1 - o].blitz_lean(self.rules().level);
-        let mut dctx = calling::DefCtx { qb_run: qb_watch, hitter, heavy, fit: self.def_fit(), ..Default::default() };
+        let mut dctx = calling::DefCtx {
+            qb_run: qb_watch,
+            hitter,
+            heavy,
+            fit: self.def_fit(),
+            shaken: ctx.shaken,
+            ..Default::default()
+        };
         // Our call words in their hands (update 2, G5): someone who left
         // with them reads the call like a tell.
         let leak = self.sides[o].team.prep.leak[0];
@@ -10020,6 +10032,56 @@ impl<'a> Game<'a> {
         }
     }
 
+    /// After a dropback (a battered passer, Gen 2 D07): a sack or a hit as
+    /// he threw stays in the passer's head and his caller's for the next
+    /// one, and what was there fades. Only his habit of holding the ball
+    /// and the call move; no rating does (an interception has `edge_hit`).
+    /// A tackle at the end of a scramble or a called run is no hit on a
+    /// passer, a play a flag wiped out never happened, a Hail Mary tells
+    /// him nothing, a try only its sack, and a man who isn't a quarterback
+    /// carries nothing.
+    fn passer_hit(&mut self, r: &PlayRecord, o: usize, hail: bool) {
+        use super::talk::rattles;
+        let sack = r.kind == PlayType::Sack;
+        let threw = matches!(r.kind, PlayType::Pass | PlayType::Scramble);
+        if r.nullified || hail || !(sack || threw && !self.trying) {
+            return;
+        }
+        let Some(id) = r.passer else { return };
+        let level = self.s.rules.level;
+        let side = &mut self.sides[o];
+        let Some(i) = side.team.players.iter().position(|p| p.id == id) else { return };
+        let p = &side.team.players[i];
+        if p.position != Position::QB {
+            return;
+        }
+        let hit = r.kind == PlayType::Pass && !r.hits.is_empty();
+        let felt = if sack {
+            1.0
+        } else if hit {
+            super::talk::HIT_FELT
+        } else {
+            0.0
+        };
+        side.pulse[i].dropped_back(felt, rattles(p.composure(level)));
+        let by = if sack { r.sackers.first() } else { r.hits.first() }.copied();
+        side.shaken = (felt > 0.0).then_some(live::Rattled { id, by, sack });
+    }
+
+    /// How much of a sack sits in this side's caller's head on this snap:
+    /// his passer's last dropback, if the same man is in, and what last
+    /// week's hits left.
+    fn shaken(&self, o: usize, qb: Option<usize>) -> f64 {
+        let side = &self.sides[o];
+        let Some(p) = qb.map(|i| &side.team.players[i]) else { return 0.0 };
+        let now = match side.shaken {
+            Some(x) if x.id == p.id && x.sack => 1.0,
+            Some(x) if x.id == p.id => super::talk::HIT_FELT,
+            _ => 0.0,
+        };
+        now + p.battered as f64
+    }
+
     fn edge_hit(&mut self, team: usize, id: u32, amount: f64) {
         // Momentum (topic 4.1): small, and composure decides how much it bites.
         if let Some(i) = self.sides[team].team.players.iter().position(|p| p.id == id) {
@@ -10474,7 +10536,10 @@ impl<'a> Game<'a> {
             for &(tk, _) in &r.missed_tackles {
                 self.edge_hit(r.side_of(tk).unwrap_or(d), tk, -0.6);
             }
-            if let Some(f) = r.fumbled {
+            // A ball stripped on a sack is a sack to the passer
+            // (`passer_hit`), not a second blow.
+            let stripped = r.kind == PlayType::Sack && r.fumbled == r.passer;
+            if let Some(f) = r.fumbled.filter(|_| !stripped) {
                 self.edge_hit(r.side_of(f).unwrap_or(o), f, -1.0);
             }
             if scored_td && let Some(c) = r.carrier {
@@ -10620,6 +10685,7 @@ impl<'a> Game<'a> {
         r.defense_td = defense_td;
         // The spark, footsteps and ejections (coach fire, items 4 and 5).
         self.fire_after(&mut r, o, d, accepted_pen);
+        self.passer_hit(&r, o, call.hail);
         // Spot near the hash.
         let h = self.rules().hash;
         self.ball_y = clamp(res.spot_y, mid() - h, mid() + h);
@@ -11584,6 +11650,11 @@ impl<'a> Game<'a> {
             talked: None,
             offers: self.offers_at(ask),
             men: Vec::new(),
+            rattled: self.sides[self.poss].shaken.filter(|x| {
+                let s = &self.sides[self.poss];
+                let first = s.depth.list(Position::QB).iter().find(|&&i| !s.out[i]);
+                first.is_some_and(|&i| s.team.players[i].id == x.id)
+            }),
         };
         let k = self.ctl_team();
         if matches!(ask, Ask::Snap | Ask::Defense | Ask::Halftime) {
@@ -11680,6 +11751,7 @@ impl<'a> Game<'a> {
             players: self.rules().code.players,
             fit: self.off_fit(&self.situation()),
             kill: 0.0,
+            shaken: self.shaken(o, qb),
         };
         (ctx, qb_threat)
     }
@@ -11797,6 +11869,11 @@ impl<'a> Game<'a> {
             hitter: self.sides[d].safety_hitter(level),
             heavy: self.sides[d].blitz_lean(level),
             fit: self.def_fit(),
+            shaken: {
+                let o = self.poss;
+                let qb = self.sides[o].depth.list(Position::QB).iter().copied().find(|&i| !self.sides[o].out[i]);
+                self.shaken(o, qb)
+            },
         };
         let base = (self.s.seed as u32) ^ self.n.wrapping_mul(0x7FEB_352D) ^ 0x0DEF_0BEE;
         let mut seen: Vec<(DefCall, usize)> = vec![(*staff_call, 1)];
@@ -12793,6 +12870,27 @@ pub(crate) fn snap_with_two_on(
     g.run_scrimmage_call(call, Some(dcall))
 }
 
+/// Tests only: `trace_snap_opt` with `rattle` points off the passer's habit
+/// of holding the ball going in: the play, and the passer's edge, his
+/// rattle and what his caller thinks of it after the play.
+#[cfg(test)]
+pub(crate) fn snap_rattled(
+    off: &GameTeam,
+    def: &GameTeam,
+    level: Level,
+    call: OffCall,
+    dcall: DefCall,
+    rattle: f64,
+    seed: u64,
+) -> (PlayRecord, f64, f64, f64) {
+    let setup = GameSetup::new(off, def, level, seed);
+    let mut g = bare_game(&setup, off, def, 35.0, seed);
+    let qb = g.sides[0].depth.list(Position::QB)[0];
+    g.sides[0].pulse[qb].rattle = rattle;
+    let r = g.run_scrimmage_call(call, Some(dcall));
+    (r, g.sides[0].edge[qb], g.sides[0].pulse[qb].rattle, g.shaken(0, Some(qb)))
+}
+
 /// Tests only: whether the staff calls a kneel on this snap, and whether
 /// the half's last snap is thrown deep instead (`Last::Heave`). `off` has
 /// the ball `los` yards from its own goal line, the score tied.
@@ -13334,6 +13432,9 @@ impl<'a> Game<'a> {
         let seed = self.s.seed ^ 0x7A1C_0000 ^ ((k as u64) << 40) ^ ((half as u64) << 44);
         let pick = pick.or(team.day.room).unwrap_or_else(|| super::talk::coach_pick(team, &cx, seed));
         let ls = super::talk::room_tilted(team, &pick, &cx, tilts);
+        // The break clears a passer's last hit, and his caller's thought of
+        // it; last week's stays (`Stand::rattle`).
+        self.sides[k].shaken = None;
         for (i, l) in ls.iter().enumerate() {
             // A flinch outlasts a talk (coach fire, item 5), and what his
             // mood and belief are worth is his all game, read before it and
