@@ -405,6 +405,43 @@ impl Room {
     }
 }
 
+/// `from_men(..)` as he weighs it on signing day, `years(h).worth()`: the
+/// same number without building the room, for the millions of offers a
+/// signing stage reads.
+pub(crate) fn worth_over(pos: Position, starters: usize, men: &[(f64, u8, usize)], who: usize, me: f64, h: u8) -> f64 {
+    let playing = playing(pos, starters);
+    // Most spots play six men at most.
+    const MOST: usize = 12;
+    if playing > MOST || starters > playing {
+        return from_men(pos, starters, men, who, me).years(h).worth();
+    }
+    // `fewer` for the places that play; the starting places are its first.
+    let mut at = [0.0; MOST + 1];
+    at[0] = 1.0;
+    for p in over(men, who, me, h) {
+        for k in (1..=playing).rev() {
+            at[k] = at[k] * (1.0 - p) + at[k - 1] * p;
+        }
+        at[0] = at[0] * (1.0 - p) + 0.0 * p;
+    }
+    let below = |n: usize| at[..n].iter().sum::<f64>().clamp(0.0, 1.0);
+    below(starters) + below(playing) - 1.0
+}
+
+/// `from_men(..)` as his choice weighs it, `years(h).as_grade()`, without
+/// building the room.
+pub(crate) fn grade_over(starters: usize, men: &[(f64, u8, usize)], who: usize, me: f64, h: u8) -> f64 {
+    let n = starters as f64;
+    GRADE_LOW + (GRADE_HIGH - GRADE_LOW) * (n / (n + over(men, who, me, h).sum::<f64>()))
+}
+
+/// Each man's chance of being ahead of him over his first `h` seasons
+/// (`Room::years`), himself aside.
+fn over(men: &[(f64, u8, usize)], who: usize, me: f64, h: u8) -> impl Iterator<Item = f64> + '_ {
+    let h = h.max(1);
+    men.iter().filter(move |m| m.2 != who).map(move |&(x, l, _)| ahead(x, me) * l.min(h) as f64 / h as f64)
+}
+
 /// The chance that fewer than `n` of the men finish ahead of him.
 fn fewer(men: &[f64], n: usize) -> f64 {
     // `at[k]`: exactly k of the men read so far are ahead.

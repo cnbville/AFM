@@ -923,6 +923,8 @@ struct Derived {
     weights: [[f64; ATTRIBUTE_COUNT]; POSITION_COUNT],
     elite_shape: [Attributes; POSITION_COUNT],
     elite_shape_overall: [f64; POSITION_COUNT],
+    /// The attributes that count at each position, with their weights.
+    counts: Vec<Vec<(usize, f64)>>,
 }
 
 // Precomputed because overall ratings are evaluated millions of times in a cohort simulation.
@@ -950,7 +952,8 @@ static DERIVED: LazyLock<Derived> = LazyLock::new(|| {
     for pos in Position::ALL {
         elite_shape_overall[pos.index()] = dot(&weights[pos.index()], &elite_shape[pos.index()]);
     }
-    Derived { weights, elite_shape, elite_shape_overall }
+    let counts = weights.iter().map(|w| w.iter().copied().enumerate().filter(|x| x.1 != 0.0).collect()).collect();
+    Derived { weights, elite_shape, elite_shape_overall, counts }
 });
 
 #[inline]
@@ -965,8 +968,13 @@ fn dot(w: &[f64; ATTRIBUTE_COUNT], a: &Attributes) -> f64 {
 /// Position overall: weighted mean of the attributes that matter at the position.
 #[inline]
 pub fn overall_for(position: Position, attrs: &Attributes) -> f64 {
-    let w = &DERIVED.weights[position.index()];
-    let mut sum = dot(w, attrs);
+    let d = &*DERIVED;
+    let w = &d.weights[position.index()];
+    // Only the ones that count, in their order: the same sum as over all 67.
+    let mut sum = 0.0;
+    for &(i, x) in &d.counts[position.index()] {
+        sum += x * attrs.at(i);
+    }
     // The strength pair is stored with its fat top (the bench, the line's
     // physics), but it counts in an overall on the thin top like every other
     // rating (physical study items 3 and 17), so a 130-strength man isn't

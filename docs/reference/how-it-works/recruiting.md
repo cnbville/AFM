@@ -1,5 +1,7 @@
 # Recruiting: how it works today
 
+What keeps a signing evening quick (`recruiting.rs`, `Glance`, `Fixed`, `Kept`, `fit_ends`; `kept.rs`, `offers_reach`), with the same results as before: built over main 62ff8156 on 2026-12-26, before it merged.
+
 Signing day's class page, the honest reason a recruit went elsewhere, a coordinator's first offers on signing morning and Force Sign for transfers (`front_office/signing_day.rs`, `portal::take_yes`): built over main 71017cd2 on 2026-12-25, before it merged.
 
 Whether a senior plays his fifth season (`world/extra_year.rs`), the bar a transfer clears (`DepthBars`, `market_cuts`) and a man with nothing on his mind read like anyone (`stay_read::raw`): built over main 8b8a408 on 2026-12-24, before it merged.
@@ -514,6 +516,15 @@ Built over main 9ae80a4 on 2026-12-11, before it merged (`docs/design/talk-direc
 - Not signed: on February's signing day an unsigned senior, prep player or junior college player with no season left there whom some staff had on its board or offered keeps looking (the late pool, `cal.late`); the rest, and the late pool left on the last late day, go as before: a junior college player with both seasons used stops, one with a season left goes back for it (`juco_road`); prep school if good film (2.2 SD above mean) and GPA under 2.3, chance 0.25 + 0.4 × money; otherwise done (`run_signing_stage`, `None` branch, `keeps_looking`).
 - Enrollment: January enrollees in January, everyone else in June; a JUCO mover keeps at most 2 seasons used (`enroll`; nobody with more reaches a junior college).
 - A signee whose head coach left (the Jan 1 start), from the early signing period to national signing day (`signees_waiting`; none after, when the class can't sign elsewhere): he asks to be let out with base 5★ 0.30, 4★ 0.22, 3★ 0.14, others 0.08, times 0.5 + tie, his bond with the staff that recruited him: tie = clamp((0.25 × years since he committed there (`Signed::committed`, else the day he signed), at most 3, + 0.08 × his visits there, at most 6) × (0.6 + 0.04 × loyalty), 0, 1) (`signee_tie`, `signee_asks`). An AI school lets 90% of them go (`decommit_after_firing`, `release_signee`, counted in `CalendarLog::signee_releases`; a 4★ or 5★ makes the news). At your own school each is a call in your first two days: let him go, ask him to visit, or hold him to it (`world/folk/takeover.rs`, `signee_calls`, `signee_answer`); one you hold leans toward the portal at his first fall camp (`college.rs`, fall camp, `held`).
+
+### What keeps a signing evening quick (world speed lane, 2026-12-26)
+
+- What does one evening read? On a full-size world about 65,000 recruits against 1,100 staffs: some 2.4 million rows of boards, about 40 evenings a season. It is the biggest single cost of building a world.
+- None of the ways below changes a result: each skips work whose answer is known, or reads the same numbers in a better order. A new term in `utility_near` or in `RosterView::recruit_fit` keeps to these rules.
+- The board scan asks its yes or no questions of a short row a recruit (`Glance`), and opens his full record only once a staff has heard of him.
+- What stays the same all evening is read once for each row of a board (`Fixed`), one recruit at a time (`read_down`), and only as far down each board as the last evening's offers went and a little more (`Kept::offers_reach` in `kept.rs`, never saved). A board that goes deeper today reads on in stretches.
+- Each row holds the most an offer from there can be worth to him (`Fixed::most`, with `fit_ends` for the room at its best) and each recruit what his place is worth to him (the stage's own `Kept`). An offer to a man whose place beats that by the 0.15 no staff bothers past is passed over without the sums. **A term added to an offer's worth has to go into `most`**, or a recruit is skipped who would have listened; `short_reads_of_a_room_match_the_long_ones` holds the room's part.
+- The day the deadlines on offers are answered (`world/deadlines/`) counts next fall's places from the programs' own short lists (`counts::places_left_kept`).
 
 ## Signing day's board (lane T5 of the seed 402 sanity check, 2026-12-02)
 
