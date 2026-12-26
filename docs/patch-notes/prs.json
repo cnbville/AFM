@@ -8488,6 +8488,21 @@
   "title": "World builds: a season in half the time, same results",
   "tldr": "Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build."
  },
+ "1681": {
+  "auto": false,
+  "bullets": [
+   "The Mike used to take the back on almost every man call. Now the two inside linebackers share him by the side he is on.",
+   "When one linebacker blitzes, the other one picks up the back.",
+   "When the back splits out wide, a linebacker walks out with him.",
+   "Tight ends are covered on every man call, so they gain less against man coverage.",
+   "In the shotgun your back lines up on either side of the quarterback, depending on the play."
+  ],
+  "h": "776bf786e7cb",
+  "look": "your two inside linebackers' coverage numbers after a few games.",
+  "players": true,
+  "title": "The back goes to the linebacker on his side in man coverage",
+  "tldr": "In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more."
+ },
  "1682": {
   "auto": false,
   "bullets": [

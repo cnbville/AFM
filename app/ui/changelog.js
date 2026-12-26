@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1418", date: "26 Dec", title: "The back goes to the linebacker on his side in man coverage",
+    notes: [
+      "In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more.",
+      "The Mike used to take the back on almost every man call. Now the two inside linebackers share him by the side he is on.",
+      "When one linebacker blitzes, the other one picks up the back.",
+      "When the back splits out wide, a linebacker walks out with him.",
+      "Tight ends are covered on every man call, so they gain less against man coverage.",
+      "In the shotgun your back lines up on either side of the quarterback, depending on the play.",
+    ],
+  },
+  {
     v: "0.2.1417", date: "26 Dec", title: "Staff proposals read the schedule and the man before they speak",
     notes: [
       "Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer.",

@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1418 (26 Dec, shipped): the back goes to the linebacker on his side in man coverage (PR #1681)
+**TLDR:** In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more.
+- The Mike used to take the back on almost every man call. Now the two inside linebackers share him by the side he is on. (PR #1681)
+- When one linebacker blitzes, the other one picks up the back. (PR #1681)
+- When the back splits out wide, a linebacker walks out with him. (PR #1681)
+- Tight ends are covered on every man call, so they gain less against man coverage. (PR #1681)
+- In the shotgun your back lines up on either side of the quarterback, depending on the play. (PR #1681)
+- Look at: your two inside linebackers' coverage numbers after a few games. (PR #1681)
+
 ## 0.2.1417 (26 Dec, shipped): staff proposals read the schedule and the man before they speak (PR #1683)
 **TLDR:** Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer.
 - Rest requests come only in a real game week with a good part of the season left, never in a bye week, the playoffs or the offseason (PR #1683)
