@@ -122,7 +122,7 @@ const SCREENS: [f64; 2] = [0.4, 0.75];
 const HAS_A_MAN: [f64; dslot::N] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.395, 0.29, 0.315, 0.39, 0.39, 0.385, 0.415, 0.044, 0.23];
 /// The same for the usual linebacker, corner and safety, over the spots he
 /// plays.
-const USUAL_HAS_A_MAN: [f64; 3] = [0.31, 0.39, 0.17];
+const USUAL_HAS_A_MAN: [f64; 3] = [0.31, 0.39, 0.176];
 
 /// A man's work in a season, from his book: what his plays would have given
 /// him (`read`). None for a spot whose book says nothing of it.

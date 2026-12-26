@@ -7670,6 +7670,6 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 
 The points come off because nobody forgets the tight end any more. Runs don't move: a linebacker fits a run alike from a man and from a zone.
 
-**What an open career learns from it.** The Will used to get next to no man coverage work. Who has a man of his own when he covers was read again (`training/jobs/last_season.rs`, `HAS_A_MAN`): the Mike 29% and the Will 32%, from 38% and 2%, and the strong safety 23%, from 20%. The usual man of `data/job_mix.csv` was fitted again on it.
+**What an open career learns from it.** The Will used to get next to no man coverage work. Who has a man of his own when he covers was read again (`training/jobs/last_season.rs`, `HAS_A_MAN`): the Mike 29% and the Will 32%, from 38% and 2%, and the strong safety 23%, from 20%. The usual man of `data/job_mix.csv` was fitted again on it: the usual linebacker's man coverage work is 40% more at the NFL and in college and 47% more in high school, his zone work about a tenth less, and nobody else's moves by more than about a tenth.
 
 **Tests.** `crates/afm-engine/src/tests/backs_in_man.rs`: whose side the back is on, both inside linebackers having him in Cover 1, and somebody on every man who can go out when seven cover.
