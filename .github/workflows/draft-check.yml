@@ -1,6 +1,6 @@
 name: Draft check (world)
 # The draft on a published full-size world (docs/reference/how-it-works/draft.md),
-# one of three reads:
+# one of four reads:
 # - demand: drafted positions (draft_need_check demand). The world is played on,
 #   games on the stand-in, and each draft morning's draft is made twice, on the
 #   boards' scale before 2026-12-22 and on today's, beside the real drafts.
@@ -15,6 +15,12 @@ name: Draft check (world)
 #   learns from his own plays (training/jobs.rs), about half an hour a season:
 #   8 seasons fit a runner. `rules` on playstyle plays the open career twice,
 #   once as it is and once with everybody at a spot learning the same.
+# - ageing: how pros age over whole careers (age_check world,
+#   docs/reference/how-it-works/development.md, "Ageing and decline"). The
+#   world is played on once under each rule with college and NFL games on the
+#   engine, half an hour a season, 10 seasons the most, and
+#   data/real-world/scripts/nfl_ageing.py sets each man's seasons beside real
+#   careers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
@@ -26,13 +32,13 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth]
+        options: [demand, production, growth, ageing]
         default: demand
       drafts:
-        description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth)"
+        description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
         default: "4"
       rules:
-        description: "The careers to play (growth)"
+        description: "The careers to play (growth, ageing)"
         type: choice
         options: [both, standard, open, playstyle]
         default: both
@@ -48,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.check != 'growth' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
+        arm: ${{ fromJSON(inputs.check != 'growth' && inputs.check != 'ageing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
     defaults:
@@ -62,7 +68,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -86,6 +92,16 @@ jobs:
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
+          elif [ "$CHECK" = ageing ]; then
+            after="$(dirname "$f")/after.afmworld"
+            target/release/age_check world "$f" "$DRAFTS" "$ARM" draft-check.csv "$after" 2>&1 | tee draft-check.txt
+            rm "$f"
+            python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
+            "$RUNNER_TEMP/py/bin/python" -I data/real-world/scripts/nfl_ageing.py read draft-check.csv 2>&1 | tee -a draft-check.txt
+            for level in nfl fbs; do
+              echo "== $ARM, games after the last season, $level" | tee -a draft-check.txt
+              AFM_AB_WORLD="$after" target/release/match_check $level 800 2>&1 | tee -a draft-check.txt
+            done
           elif [ "$CHECK" = growth ]; then
             if [ "$ARM" = open-same ]; then export AFM_PLAYSTYLE=off; fi
             target/release/open_check "$f" "${ARM%-same}" "$DRAFTS" draft-check.csv "" "$(dirname "$f")/kept" "$GAMES" draft-check.skills.csv 2>&1 | tee draft-check.txt
