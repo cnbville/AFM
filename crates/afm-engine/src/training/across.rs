@@ -47,17 +47,49 @@ pub fn faces(pos: Position) -> &'static [(Position, f64)] {
     }
 }
 
-/// What the usual snap comes to on `rep`'s scale: 1.051 to 1.064 in practice
-/// at every level and unit, 1.048 to 1.055 in a starter's games (measured on
-/// the test leagues). Divided out, so the usual man learns what he did.
-const USUAL: f64 = 1.055;
+/// Where a snap happens. Practice is against his own team's unit across, so
+/// a good man meets better men there than in a game against anybody.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Where {
+    Practice,
+    Game,
+}
 
-/// What a snap teaches against men `d` overall points better than he is,
-/// both beside the level's typical starter at their own spot: 1 is the usual
-/// snap. Past 20 points he loses every one and it starts to fall.
-pub fn worth(d: f64) -> f64 {
-    let rep = 0.9 + 0.2 / (1.0 + (-(d + 6.0) / 4.0).exp());
-    (rep - 0.01 * (d - 20.0).max(0.0)).max(0.9) / USUAL
+/// What a snap is worth against men `d` overall points better than he is,
+/// both beside the level's typical starter at their own spot. Past 20 points
+/// he loses every one and it starts to fall.
+fn rep(d: f64) -> f64 {
+    (0.9 + 0.2 / (1.0 + (-(d + 6.0) / 4.0).exp()) - 0.01 * (d - 20.0).max(0.0)).max(0.9)
+}
+
+/// By level, in practice and in games: how good the men are whom the level's
+/// men meet, and how wide the curve is that gives a man's usual snap by how
+/// good he is himself (`usual`). Read on 96 teams a level of the test league,
+/// with a year's part of the scout team's snaps; the curve stays within 0.012
+/// of what they meet.
+const MEETS: [[(f64, f64); 2]; 5] = [
+    [(-5.0, 6.5), (-5.5, 4.5)],
+    [(-1.0, 10.0), (1.0, 5.0)],
+    [(1.0, 9.0), (3.0, 4.5)],
+    [(4.0, 10.0), (3.5, 5.0)],
+    [(-1.5, 7.0), (-1.0, 4.5)],
+];
+
+/// What the usual snap is worth to a man `own` over the level's typical
+/// starter. The better he is, the worse the men he meets, all of his life:
+/// read against one number for everybody, a star's plays would teach him a
+/// tenth less than before, and every season would have fewer stars.
+fn usual(level: Level, at: Where, own: f64) -> f64 {
+    let (men, wide) = MEETS[level as usize][at as usize];
+    0.9 + 0.2 / (1.0 + (-(men - own + 6.0) / wide).exp())
+}
+
+/// What a snap teaches a man `own` over the level's typical starter against
+/// men `across` over theirs: 1 is the usual snap of a man that good at that
+/// level. So of two equal men the one who meets better men learns more, and
+/// nobody learns less for being good.
+pub fn worth(level: Level, at: Where, own: f64, across: f64) -> f64 {
+    rep(across - own) / usual(level, at, own)
 }
 
 /// The typical starter's overall, by level and spot.
@@ -85,7 +117,7 @@ type Side = [Option<f64>; POSITION_COUNT];
 
 /// What a snap teaches a man at `pos` who is `own` over the typical starter,
 /// against this side. 1 when nobody is across.
-fn against(pos: Position, own: f64, side: &Side) -> f64 {
+fn against(level: Level, at: Where, pos: Position, own: f64, side: &Side) -> f64 {
     let (mut sum, mut share) = (0.0, 0.0);
     for &(p, w) in faces(pos) {
         if let Some(v) = side[p.index()] {
@@ -93,7 +125,7 @@ fn against(pos: Position, own: f64, side: &Side) -> f64 {
             share += w;
         }
     }
-    if share > 0.0 { worth(sum / share - own) } else { 1.0 }
+    if share > 0.0 { worth(level, at, own, sum / share) } else { 1.0 }
 }
 
 /// What a practice snap teaches him by who he meets: his own unit across
@@ -164,9 +196,35 @@ impl Rooms {
         // The two-deep meets the scout team; the scout team meets the
         // starters.
         let other = if mine < UNITS - 1 { UNITS - 1 } else { 0 };
-        let rep = |u: usize| against(pos, own, &self.units[u]) as f32;
+        let rep = |u: usize| against(self.level, Where::Practice, pos, own, &self.units[u]) as f32;
         Across { own: rep(mine), scout: rep(other) }
     }
+}
+
+/// How good each man of `team` is beside the level's typical starter, what
+/// his practice snaps teach him with `scout` of them on the opponent's looks,
+/// and what a snap against `foe`'s starters does. For checks on whole
+/// leagues.
+pub fn by_standing(level: Level, team: &GameTeam, foe: &GameTeam, scout: f64) -> Vec<[f64; 3]> {
+    let room = |t: &GameTeam| {
+        let mut v: Vec<(Position, f64)> = t.players.iter().map(|p| (p.position, p.overall_at(p.position))).collect();
+        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v
+    };
+    let men = room(team);
+    let (rooms, foe) = (Rooms::read(level, men.iter().copied()), Rooms::read(level, room(foe).into_iter()));
+    let mut place = [0usize; POSITION_COUNT];
+    let mut out = Vec::new();
+    for (pos, overall) in men {
+        let k = place[pos.index()];
+        place[pos.index()] += 1;
+        if !pos.is_specialist() {
+            let own = over(level, pos, overall);
+            let game = against(level, Where::Game, pos, own, &foe.units[0]);
+            out.push([own, rooms.man(pos, k, overall).week(scout), game]);
+        }
+    }
+    out
 }
 
 /// Whether a period puts the starters against the scout team: a team period
@@ -230,7 +288,7 @@ pub(crate) fn game(level: Level, stats: &GameStats, teams: [&GameTeam; 2]) -> Ha
             for id in ids {
                 let Some((pos, own)) = men.get(id).map(|m| m[k]) else { continue };
                 let x = sums.entry(*id).or_default();
-                x.0 += against(pos, own, &sides[1 - k]);
+                x.0 += against(level, Where::Game, pos, own, &sides[1 - k]);
                 x.1 += 1;
             }
         }
