@@ -60,8 +60,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 | Tight end | A receiver's, and run blocks on the line, pass blocks, bull rushes met |
 | Offensive line | Pass blocks, bull rushes met, quick rushes met, zone run blocks, gap run blocks, blocks in space |
 | Edge and tackle | Pass rushes, power rushes, speed and finesse rushes, double teams, run snaps, run blocks taken on, tackles tried, drops into coverage |
-| Linebacker, safety | Run snaps, run blocks taken on, tackles tried, man coverage, zone coverage, blitzes, throws at his man |
-| Corner | The same without the run blocks |
+| Linebacker, corner, safety | Run snaps, run blocks taken on, tackles tried, man coverage, zone coverage, blitzes, throws at his man |
 | Kicker, punter | Short kicks, long field goals, kickoffs; open-field punts, punts to pin them |
 
 - Each kind works on its own skills: a run between the tackles on Ball Carrier Vision, Leg Drive, Ball Security and a little Elusiveness, a target on Catching, Route Running and Ball Tracking, a power rush on Power Rush and Hand Use (`teaches`).

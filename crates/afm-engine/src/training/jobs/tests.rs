@@ -41,7 +41,9 @@ fn every_taught_skill_has_its_work() {
         }
         for (k, &job) in jobs_at(pos).iter().enumerate() {
             assert!(!jobs_at(pos)[..k].contains(&job), "{pos:?} {job:?} twice");
-            assert!(teaches(job).iter().any(|t| taught_at(pos, t.0)), "{pos:?} {job:?} teaches him nothing");
+            // The least a kind of work does for him is a hit.
+            let taught = teaches(job).iter().any(|t| taught_at(pos, t.0));
+            assert!(taught || contact(pos, job) > 0.0, "{pos:?} {job:?} teaches him nothing");
         }
         assert!(jobs_at(pos).len() <= JOBS);
     }
@@ -56,6 +58,14 @@ fn the_usual_man_is_known_everywhere() {
             assert_eq!(rows[0].len(), TRAINED[pos.index()].len(), "{level:?} {pos:?}");
             assert!(rows[0].iter().all(|&x| x > 0.0), "{level:?} {pos:?} {:?}", rows[0]);
             assert!(usual(level, pos).iter().any(|&x| x > 0.0), "{level:?} {pos:?}");
+            // His log keeps every kind of work that is a hit, or he would
+            // look softer than he is beside the usual man.
+            let k = TRAINED[pos.index()].iter().position(|t| t.0 == Attr::Physicality);
+            let hits: f64 = jobs_at(pos).iter().zip(usual(level, pos)).map(|(&job, &x)| x * contact(pos, job)).sum();
+            if let Some(k) = k.filter(|_| hits > 0.0) {
+                let kept = hits / rows[0][k];
+                assert!((kept - 1.0).abs() < 0.08, "{level:?} {pos:?}: {kept:.2} of his hits");
+            }
         }
     }
 }
@@ -150,11 +160,7 @@ fn two_ways(pos: P) -> [Way; 2] {
         vec![(PassSet, pass), (MetPower, 0.35 * pass), (MetSpeed, 0.4 * pass), (run, 1.0 - pass), (SpaceBlock, 0.05)]
     };
     let back = |run: f32, man: f32, zone: f32| {
-        let mut jobs = vec![(RunSnap, run), (Tackle, 0.12), (ManCover, man), (ZoneCover, zone), (BallInAir, 0.05)];
-        if pos != P::CB {
-            jobs.push((TakeOn, 0.4 * run));
-        }
-        jobs
+        vec![(RunSnap, run), (TakeOn, 0.4 * run), (Tackle, 0.12), (ManCover, man), (ZoneCover, zone), (BallInAir, 0.05)]
     };
     match pos {
         P::QB => [

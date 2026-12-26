@@ -130,8 +130,9 @@ pub fn jobs_at(pos: Position) -> &'static [Job] {
         }
         P::OT | P::IOL => &[PassSet, MetPower, MetSpeed, ZoneBlock, GapBlock, SpaceBlock],
         P::EDGE | P::DT => &[Rush, PowerMove, SpeedMove, Doubled, RunSnap, TakeOn, Tackle, Drop],
-        P::LB | P::S => &[RunSnap, TakeOn, Tackle, ManCover, ZoneCover, Blitz, BallInAir],
-        P::CB => &[RunSnap, Tackle, ManCover, ZoneCover, Blitz, BallInAir],
+        // A corner learns nothing about beating a block from the ones he takes
+        // on, but each is a hit (`contact`).
+        P::LB | P::CB | P::S => &[RunSnap, TakeOn, Tackle, ManCover, ZoneCover, Blitz, BallInAir],
         P::K => &[ShortKick, LongKick, Kickoff],
         P::P => &[OpenPunt, PinPunt],
         P::LS => &[],
