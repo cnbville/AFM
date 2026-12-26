@@ -759,6 +759,10 @@ pub struct StatLine {
     pub int: u32,
     pub sacked: u32,
     pub sack_yds: f64,
+    /// Hits he took as he threw: with his sacks, every time he was put on
+    /// the ground (a battered passer, Gen 2 D07).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub hit_throwing: u32,
     pub dropbacks: u32,
     pub pressured: u32,
     pub air_yds_att: f64,
@@ -978,6 +982,7 @@ impl StatLine {
             int,
             sacked,
             sack_yds,
+            hit_throwing,
             dropbacks,
             pressured,
             air_yds_att,
@@ -1631,6 +1636,7 @@ impl GameStats {
                         PlayType::Scramble => {}
                         _ => {
                             l.att += 1;
+                            l.hit_throwing += !r.hits.is_empty() as u32;
                             l.ttt += r.time_to_throw;
                             l.pass_epa += r.epa;
                             l.pass_success += r.success() as u32;

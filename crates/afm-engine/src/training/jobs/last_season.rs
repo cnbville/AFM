@@ -1,24 +1,24 @@
 //! What last season left on a man's log, for the day an open career starts.
 //! No world keeps logs before that day, but its books keep every college and
 //! NFL player's season (`world::tally`): his carries by gap, his routes and
-//! his targets by depth, his blocks, his rushes and his coverage snaps, and
-//! what his team called and saw. So a power back is one on your first
-//! morning, and his first spring follows the seasons he just had. What no
-//! book keeps, such as how often a tackle met a bull rush, stays the usual
-//! man's share. A book holds his games and none of his practices, and the
-//! world's games may have been played on an older engine than today's, so
-//! his season is read beside the men who played his spot that year
-//! (`beside`): their average man starts as today's usual one, and he starts
-//! as far from it as he stood from them. A high school's book is only a box
-//! score, so a boy starts with what his school's system asks of him and logs
-//! his own plays from his next game on.
+//! his targets by depth, his blocks, his rushes, his coverage snaps and where
+//! he lined up for them, and what his team called and saw. So a power back is
+//! one on your first morning, and his first spring follows the seasons he
+//! just had. What no book keeps, such as how often a tackle met a bull rush,
+//! stays the usual man's share. A book holds his games and none of his
+//! practices, and the world's games may have been played on an older engine
+//! than today's, so his season is read beside the men who played his spot
+//! that year (`beside`): their average man starts as today's usual one, and
+//! he starts as far from it as he stood from them. A high school's book is
+//! only a box score, so a boy starts with what his school's system asks of
+//! him and logs his own plays from his next game on.
 
 use super::Job::*;
 use super::*;
 use crate::calendar::Date;
 use crate::game::playbook::{Family, PASS_CONCEPTS, PassDepth, RUN_CONCEPTS};
 use crate::world::division_level;
-use crate::world::tally::depth::{self, Dc};
+use crate::world::tally::depth::{self, Dc, dslot};
 use crate::world::tally::expect::run_gap;
 use crate::world::tally::{players, teams};
 use std::collections::HashMap;
@@ -118,6 +118,17 @@ const MOVES: f64 = 60.0;
 /// receiver or a tight end.
 const SCREENS: [f64; 2] = [0.4, 0.75];
 
+/// How often the man at each spot of the defense (`dslot`) has a man of his
+/// own when he covers: the Mike has the back and the Sam the tight end while
+/// the Will drops, the strong safety takes a man and the free safety is the
+/// one behind them. Read on 512 of the engine's NFL and FBS games, where the
+/// two levels agree; the linemen's spots are never read.
+const HAS_A_MAN: [f64; dslot::N] =
+    [0.0, 0.0, 0.0, 0.0, 0.0, 0.39, 0.375, 0.022, 0.395, 0.395, 0.38, 0.42, 0.048, 0.195];
+/// The same for the usual linebacker, corner and safety, over the spots he
+/// plays.
+const USUAL_HAS_A_MAN: [f64; 3] = [0.22, 0.395, 0.157];
+
 /// A man's work in a season, from his book: what his plays would have given
 /// him (`read`). None for a spot whose book says nothing of it.
 pub(super) fn work(s: &players::Season, team: &Called, mean: &Called, usual: &[f64; JOBS]) -> Option<Count> {
@@ -212,6 +223,12 @@ pub(super) fn work(s: &players::Season, team: &Called, mean: &Called, usual: &[f
         }
         P::LB | P::CB | P::S => {
             let man = us(ManCover) / (us(ManCover) + us(ZoneCover)).max(1e-6);
+            // Where he lined up says whether he was the one with a man.
+            let at = |k: usize| code(depth::ALIGN_D + k as u16);
+            let lined: f64 = (0..dslot::N).map(at).sum();
+            let his: f64 = (0..dslot::N).map(|k| at(k) * HAS_A_MAN[k]).sum();
+            let most = USUAL_HAS_A_MAN[usize::from(pos != P::LB) + usize::from(pos == P::S)];
+            let man = if lined > 0.0 { man * his / lined / most } else { man };
             let man = cover * (man * team.played_man / mean.played_man.max(1e-3)).min(1.0);
             (def, vec![(ManCover, man), (ZoneCover, cover - man), (Blitz, rushed), (BallInAir, n(Dc::TgtA))])
         }

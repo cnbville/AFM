@@ -1333,6 +1333,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         lean: crate::game::flow::plan_lean(&team.prep, on),
         players: inp.players,
         kill: inp.kill,
+        shaken: 0.0,
         // Your coordinator drafts for your own men (lane SF10).
         fit: {
             let margin = if inp.level == crate::player::Level::HS { 4.0 } else { 99.0 };

@@ -146,7 +146,7 @@ impl Forms {
 }
 
 /// A level for `Forms`: each college division and each other league its own.
-fn grade(w: &World, t: TeamKey) -> u16 {
+pub(super) fn grade(w: &World, t: TeamKey) -> u16 {
     match t {
         TeamKey::Hs(_) => 0,
         TeamKey::Nfl(_) => 1,
@@ -183,7 +183,7 @@ impl Day {
         self.played.iter().map(|x| x.0).find(|&id| self.dressed(id))
     }
 
-    fn dressed(&self, id: u32) -> bool {
+    pub(super) fn dressed(&self, id: u32) -> bool {
         self.room.iter().any(|x| x.0 == id)
     }
 }
@@ -448,6 +448,7 @@ pub(super) fn starts(w: &World, t: TeamKey, i: usize) -> f64 {
 pub(crate) fn after_game(w: &mut World, t: TeamKey, d: &Day) {
     let (level, season) = (grade(w, t), w.season_of(w.today));
     w.qb_forms.game(t, level, season, d);
+    super::battered::after_game(w, t, d);
     super::fill_in::after_game(w, t, level, &d.look);
     let Some(c) = d.change else {
         let hurt =

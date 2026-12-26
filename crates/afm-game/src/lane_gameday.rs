@@ -1275,6 +1275,25 @@ fn pending_json(
         "no_punt": p.no_punt,
         "fg_make": p.fg_make,
         "toss": toss,
+        "rattled": p.rattled.filter(|_| matches!(p.ask, Ask::Snap | Ask::Defense)).map(|r| rattled_json(&r, p.ask, &name)),
+    })
+}
+
+/// The passer who just went down, by name with who got him, and what most
+/// callers do next (Gen 2 D07). Your own call is never changed.
+fn rattled_json(r: &live::Rattled, ask: Ask, name: &dyn Fn(u32) -> String) -> Value {
+    let by = r.by.map_or(String::new(), |b| format!(" by {}", name(b)));
+    let what = if r.sack { "was just sacked" } else { "was just hit as he threw" };
+    let hint = match (ask, r.sack) {
+        (Ask::Snap, true) => "He gets rid of the next one a little sooner. Most callers go short here.",
+        (Ask::Snap, false) => "He gets rid of the next one a little sooner.",
+        _ => "Look for something short or a screen.",
+    };
+    json!({
+        "id": r.id,
+        "text": format!("{} {what}{by}.", name(r.id)),
+        "hint": hint,
+        "tip": r.sack.then_some("In the NFL the throw after a sack travels 0.6 yards less, and one deep ball in seven isn't thrown."),
     })
 }
 
