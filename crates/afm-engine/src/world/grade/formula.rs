@@ -299,14 +299,21 @@ impl Table {
     /// The grade's table: every measure of a filmed season.
     pub fn film() -> &'static Table {
         static T: OnceLock<Table> = OnceLock::new();
-        T.get_or_init(|| Table::parse(include_str!("../../../data/draft_grade/grade_table.json")))
+        T.get_or_init(|| {
+            Table::parse(&super::data("grade_table.json", include_str!("../../../data/draft_grade/grade_table.json")))
+        })
     }
 
     /// The second table, for a man none of whose seasons were filmed (a
     /// career that was running before the film was kept): the stat book.
     pub fn book() -> &'static Table {
         static T: OnceLock<Table> = OnceLock::new();
-        T.get_or_init(|| Table::parse(include_str!("../../../data/draft_grade/first_grade_table.json")))
+        T.get_or_init(|| {
+            Table::parse(&super::data(
+                "first_grade_table.json",
+                include_str!("../../../data/draft_grade/first_grade_table.json"),
+            ))
+        })
     }
 
     /// The weights at a position.

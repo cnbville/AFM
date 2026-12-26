@@ -94,7 +94,8 @@ impl Ready {
 
 /// The lines as shipped, by set and position.
 pub(crate) fn shipped() -> Sets {
-    serde_json::from_str(include_str!("../../../data/draft_grade/skills.json")).expect("the skills' lines")
+    let lines = super::data("skills.json", include_str!("../../../data/draft_grade/skills.json"));
+    serde_json::from_str(&lines).expect("the skills' lines")
 }
 
 fn sets() -> &'static BTreeMap<String, Vec<Option<Job>>> {

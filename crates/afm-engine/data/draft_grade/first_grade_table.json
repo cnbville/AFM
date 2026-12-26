@@ -1374,7 +1374,7 @@
    ]
   },
   "LS": {
-   "start": 64.67,
+   "start": 59.87,
    "snaps_are": "snaps_st",
    "measures": [],
    "other": [
@@ -1402,19 +1402,19 @@
     {
      "name": "sched",
      "part": "level",
-     "weight": 0.1,
+     "weight": 0.28,
      "typical": 0.0
     },
     {
      "name": "fbs",
      "part": "level",
-     "weight": 1.0,
+     "weight": 1.6,
      "typical": -0.1
     },
     {
      "name": "ln_snaps",
      "part": "playing time",
-     "weight": 0.8,
+     "weight": 3.7,
      "typical": 1.7
     },
     {

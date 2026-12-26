@@ -9,6 +9,13 @@
 //! each other, and who goes where.
 //! `grade_check rows <world> <out.csv>`: every man of the class, his level,
 //! what his grade is made of and what he hides, for working on the weights.
+//! `grade_check levels <out.json> <games> <world>...`: the average FCS team
+//! against the average team of every other college level on the match engine,
+//! neutral field, random pairs: how many points a game apart the levels stand
+//! (`data/draft_grade/levels.json`, `world::grade::season::under_fcs`), each
+//! world counting the same.
+//! `grade_check relevel <world> <out>`: a filmed world with its teams'
+//! strengths read again at today's distances between the levels.
 //! `grade_check hidden <world> [drafts]`: the hidden numbers of every college
 //! man dealt out again among them: how far any grade, board or pick moves
 //! (none may).
@@ -177,6 +184,10 @@ fn main() {
         eprintln!("done by {:.0} s", t0.elapsed().as_secs_f64());
         return;
     }
+    if a[1] == "levels" {
+        levels(&a[2], arg(3, 2_000) as usize, &a[4..]);
+        return;
+    }
     let mut w = read(&a[2]);
     eprintln!("read by {:.0} s", t0.elapsed().as_secs_f64());
     match a[1].as_str() {
@@ -214,6 +225,10 @@ fn main() {
             let rows = grade_rows(&mut w);
             write_rows(&w, &rows, &a[3]);
         }
+        "relevel" => {
+            afm_engine::debug::relevel(&mut w);
+            afm_engine::save::write_world(&w, Path::new(&a[3]), "Draft morning", "grade_check", None).expect("write");
+        }
         "hidden" => hidden(&mut w, arg(3, 3)),
         "receiver" => receiver(&a[2], w, arg(3, 5) as usize, arg(4, 3)),
         "picks" => {
@@ -226,7 +241,7 @@ fn main() {
         "market" => market(&mut w, &a[3], arg(4, 5), arg(5, 3), arg(6, 4)),
         "film" => film(w, &a[3], a.get(4).is_none_or(|x| x != "off"), a.get(5).is_some_and(|x| x == "reload")),
         _ => eprintln!(
-            "grade_check scores | board | rows | hidden | receiver | picks | history | market | average | skills | film <world>"
+            "grade_check scores | board | rows | levels | relevel | hidden | receiver | picks | history | market | average | skills | film <world>"
         ),
     }
     eprintln!("done by {:.0} s", t0.elapsed().as_secs_f64());
@@ -286,6 +301,70 @@ fn write_rows(w: &World, rows: &[GradeRow], out: &str) {
         t += &format!(",{:.2},{:.2}\n", r.overall, afm_engine::debug::at_24(him));
     }
     std::fs::write(out, t).expect("write the rows");
+}
+
+/// How far the levels below the FCS stand under it, over several worlds.
+fn levels(out: &str, games: usize, worlds: &[String]) {
+    let mut sum: BTreeMap<&'static str, (f64, f64)> = BTreeMap::new();
+    for path in worlds {
+        println!("{path}");
+        for (d, gap) in level_gaps(&read(path), games) {
+            let s = sum.entry(d.name()).or_default();
+            *s = (s.0 + gap, s.1 + 1.0);
+        }
+    }
+    let file: BTreeMap<&str, f64> = sum.iter().map(|(d, (s, n))| (*d, (s / n * 10.0).round() / 10.0)).collect();
+    std::fs::write(out, serde_json::to_string_pretty(&file).expect("json") + "\n").expect("write the levels");
+    println!("{file:?}");
+}
+
+/// One world's levels below the FCS, in points a game under it, from final
+/// scores alone (and the FBS printed beside them).
+fn level_gaps(w: &World, games: usize) -> Vec<(Division, f64)> {
+    use afm_engine::game::{GameTeam, flow::quick_game};
+    use rayon::prelude::*;
+    let teams = |d: Division| -> Vec<GameTeam> {
+        let at = (0..w.programs.len()).filter(|&p| w.programs[p].division == d);
+        let mut t: Vec<GameTeam> = at.filter_map(|p| w.debug_season_team(p)).collect();
+        afm_tools::ab::own_league(&mut t, afm_engine::world::division_level(d));
+        t
+    };
+    let fcs = teams(Division::FCS);
+    let mut gaps = Vec::new();
+    println!("the average FCS team against the average team of a level, points a game (a margin counts to 28)");
+    for d in Division::ALL.into_iter().filter(|&d| d != Division::FCS) {
+        let other = teams(d);
+        if fcs.is_empty() || other.is_empty() {
+            continue;
+        }
+        let level = afm_engine::world::division_level(if d == Division::FBS { d } else { Division::FCS });
+        let margins: Vec<f64> = (0..games)
+            .into_par_iter()
+            .map(|k| {
+                let (a, b) = (&fcs[k % fcs.len()], &other[k * 7919 % other.len()]);
+                let seed = 0x5EED_0000 + k as u64;
+                let (h, v) = if k % 2 == 0 { (a, b) } else { (b, a) };
+                let score = quick_game(h, v, level, seed).stats.score;
+                let m = f64::from(score[0]) - f64::from(score[1]);
+                if k % 2 == 0 { m } else { -m }
+            })
+            .collect();
+        let cut: Vec<f64> = margins.iter().map(|m| m.clamp(-28.0, 28.0)).collect();
+        let sd = (margins.iter().map(|m| m * m).sum::<f64>() / margins.len() as f64 - mean(&margins).powi(2)).sqrt();
+        println!(
+            "  {:<5} {:+.1} ({:+.1} uncut, ±{:.1}), {} teams, the FCS wins {:.0}%",
+            d.name(),
+            mean(&cut),
+            mean(&margins),
+            2.0 * sd / (margins.len() as f64).sqrt(),
+            other.len(),
+            100.0 * margins.iter().filter(|m| **m > 0.0).count() as f64 / margins.len() as f64
+        );
+        if d != Division::FBS {
+            gaps.push((d, mean(&cut)));
+        }
+    }
+    gaps
 }
 
 /// Whether men from smaller schools turn out as good as their grades: each
@@ -665,6 +744,32 @@ fn picks(w: &World, nights: &[Vec<ArmPick>]) {
         "  all: by the overall FCS {:.0}, below {:.0}; at 24 FCS {:.0}, below {:.0}",
         by_rating[0][1], by_rating[0][2], by_rating[1][1], by_rating[1][2]
     );
+    // The men from below the FCS who go, beside the others taken at their
+    // position in round 6 or 7: whether the clubs are right about them.
+    let mut below: BTreeMap<usize, f64> = BTreeMap::new();
+    for p in nights.iter().flatten().filter(|p| small(p.i) == 2) {
+        *below.entry(p.i).or_default() += 1.0 / n;
+    }
+    let mut below: Vec<(usize, f64)> = below.into_iter().collect();
+    below.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    println!("men from below the FCS: how often taken, overall (others' at his position in rounds 6 and 7)");
+    for &(i, share) in below.iter().take(25) {
+        let p = &w.people[i];
+        let late: Vec<f64> = nights
+            .iter()
+            .flatten()
+            .filter(|x| x.pos == p.player.position && x.round >= 6 && small(x.i) < 2)
+            .map(|x| w.people[x.i].player.overall())
+            .collect();
+        println!(
+            "  {} {} ({}): {share:.2}, {:.1} ({:.1})",
+            p.player.position,
+            p.name,
+            p.college.map_or("no college", |t| w.programs[t].division.name()),
+            p.player.overall(),
+            mean(&late)
+        );
+    }
     // How good the men of each round are by the game's own rating, against
     // everybody's at their positions; nobody in the draft may read it.
     let mut line = "\nmean overall of the men taken, by round:".to_string();

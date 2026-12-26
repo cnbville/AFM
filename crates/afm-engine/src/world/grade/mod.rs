@@ -107,6 +107,20 @@ pub(crate) fn draft_over(w: &mut World) {
     }
 }
 
+/// One of the grade's data files as shipped, or the one of that name in the
+/// folder a check tries in its place (`AFM_GRADE=<folder>`; trial tooling
+/// only).
+pub(crate) fn data(name: &str, shipped: &'static str) -> std::borrow::Cow<'static, str> {
+    #[cfg(feature = "debug")]
+    if let Some(s) =
+        std::env::var_os("AFM_GRADE").and_then(|d| std::fs::read_to_string(std::path::Path::new(&d).join(name)).ok())
+    {
+        return s.into();
+    }
+    let _ = name;
+    shipped.into()
+}
+
 /// A size of the grade's draft, or what a check tries in its place
 /// (`AFM_DRAFT_TRY="LOOK=3.2,NEED=0.2"`; trial tooling only).
 pub(crate) fn size(name: &str, as_is: f64) -> f64 {

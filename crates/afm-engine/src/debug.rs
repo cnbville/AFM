@@ -1478,6 +1478,12 @@ pub fn skill_rows(w: &mut crate::world::World) -> Vec<SkillRow> {
         .collect()
 }
 
+/// Reads the filmed seasons' team strengths again
+/// (`world::grade::season::relevel`).
+pub fn relevel(w: &mut crate::world::World) {
+    crate::world::grade::season::relevel(w);
+}
+
 /// The facts' names in `SkillRow::facts`' order.
 pub fn skill_facts() -> Vec<&'static str> {
     crate::world::grade::formula::fact_names()

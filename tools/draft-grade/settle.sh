@@ -1,7 +1,8 @@
 #!/bin/sh
-# Settles what the combined draft grade takes from a world's own classes: what
-# each place at a position goes for (`places.json`), the typical class
-# (`typical.json`) and what a record says of each skill (`skills.json`), all in
+# Settles what the combined draft grade takes from a world's own classes:
+# how far apart the college levels stand (`levels.json`), what each place at a
+# position goes for (`places.json`), the typical class (`typical.json`) and
+# what a record says of each skill (`skills.json`), all in
 # `crates/afm-engine/data/draft_grade/`. Run it whenever player growth, the
 # engine or the grade's weights change; the weights themselves stay.
 #
@@ -27,6 +28,16 @@ build() {
         cargo build --release -p afm-tools --bin grade_check --bin observed_check)
 }
 bin=$here/target/release
+build
+
+# 0. How far the levels below the FCS stand under it, on engine games. Built
+# in before the season is filmed, which keeps every team's strength.
+[ -s "$work/levels.json" ] || {
+    "$bin/grade_check" levels "$work/levels.part" 2000 "$spring" "$summer" "$@" > "$work/levels.txt"
+    mv "$work/levels.part" "$work/levels.json"
+}
+cat "$work/levels.txt"
+cp "$work/levels.json" "$data/"
 build
 
 # 1. The draft mornings.

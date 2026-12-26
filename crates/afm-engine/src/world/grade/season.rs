@@ -285,19 +285,22 @@ pub(super) const PULL: f64 = 1.5;
 const HOME_PULL: f64 = 0.01;
 
 /// How far the average team of a level stands under the average FCS team, in
-/// points a game. No team from below the FCS meets one from above it here, so
-/// final scores say who is strong inside his own level and nothing about the
-/// level. Real teams' power ratings of 25 seasons by level: the FBS 107, the
-/// FCS 82, Division II 68, the NAIA 53, Division III 49; junior colleges read
-/// like Division II, as in the game's own discount
-/// (`recruiting::competition_discount`). Proposed, not confirmed.
+/// points a game (`data/draft_grade/levels.json`). No team from below the FCS
+/// meets one from above it here, so final scores say who is strong inside his
+/// own level and nothing about the level. These are the margins when this
+/// game's own FCS teams play this game's own teams of each level on the match
+/// engine (`grade_check levels`), so they say what the level is worth here.
+/// Until 2026-12-26 they were real teams' power ratings, which put Division
+/// II 14 points down and Division III 33: this game's levels stand closer,
+/// and the best men from below the FCS were graded 3 to 6 points short.
+/// Proposed, not confirmed.
 fn under_fcs(d: Division) -> f64 {
-    match d {
-        Division::FBS | Division::FCS => 0.0,
-        Division::D2 | Division::JUCO => 14.0,
-        Division::NAIA => 29.0,
-        Division::D3 => 33.0,
-    }
+    static T: OnceLock<BTreeMap<String, f64>> = OnceLock::new();
+    let t = T.get_or_init(|| {
+        let file = super::data("levels.json", include_str!("../../../data/draft_grade/levels.json"));
+        serde_json::from_str(&file).expect("the levels' distances")
+    });
+    t.get(d.name()).copied().unwrap_or(0.0)
 }
 
 /// How strong each program was, in points a game against the average FBS
@@ -315,6 +318,24 @@ pub(super) fn strengths(w: &World, games: &[Game]) -> Vec<[f32; 2]> {
         .collect();
     let levels: Vec<Division> = w.programs.iter().map(|p| p.division).collect();
     solve_margins(&finals, &levels)
+}
+
+/// How strong the teams of each filmed season were, read again from the
+/// games the world still holds: for a world filmed before the levels'
+/// distances changed (`under_fcs`).
+#[cfg(feature = "debug")]
+pub(crate) fn relevel(w: &mut World) {
+    let held: Vec<(i32, Vec<[f32; 2]>)> = [w.college.as_ref(), w.college_prev.as_ref()]
+        .into_iter()
+        .flatten()
+        .filter(|cs| cs.games.iter().any(|g| g.played.is_some()))
+        .map(|cs| (cs.year, strengths(w, &cs.games)))
+        .collect();
+    for (year, teams) in held {
+        if let Some(s) = w.draft_film.seasons.iter_mut().find(|s| s.year == year) {
+            s.teams = teams;
+        }
+    }
 }
 
 /// `strengths` on final scores: (home, away, the home side's margin, 1 with
@@ -391,8 +412,8 @@ mod tests {
         assert!(middle(0, 1).abs() < 1e-5);
         let fcs = middle(2, 3);
         assert!((-24.0..-15.0).contains(&fcs), "the FCS at {fcs}");
-        assert!((middle(4, 5) - (fcs - 14.0)).abs() < 1e-4);
-        assert!((middle(6, 7) - (fcs - 33.0)).abs() < 1e-4);
+        assert!((middle(4, 5) - (fcs - under_fcs(D2))).abs() < 1e-4);
+        assert!((middle(6, 7) - (fcs - under_fcs(D3))).abs() < 1e-4);
         // Who is stronger inside a level is what the scores say, and a team's
         // schedule is the teams it met.
         assert!(s[4][0] > s[5][0] + 5.0 && s[6][0] > s[7][0] + 10.0);
