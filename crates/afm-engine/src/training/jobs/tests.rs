@@ -756,16 +756,25 @@ fn last_seasons_book_tells_what_he_did() {
     use crate::world::tally::{Level as Book, games, players, teams};
     use last_season::{Called, beside, work};
     use std::collections::BTreeMap;
-    let mut short = Vec::new();
-    for (level, book) in [(Level::NFL, Book::Nfl), (Level::FBS, Book::College)] {
-        let league = synthetic_league(level, 4, 29);
+    // One league has eight tackles, and how well their books tell them apart
+    // runs from 0.44 to 0.86 between leagues of the same engine.
+    const LEAGUES: u64 = 6;
+    let mut told: BTreeMap<(usize, usize), Vec<f64>> = BTreeMap::new();
+    let leagues = [(Level::NFL, Book::Nfl), (Level::FBS, Book::College)].into_iter();
+    for ((level, book), seed) in leagues.flat_map(|l| (0..LEAGUES).map(move |s| (l, s))) {
+        let league = synthetic_league(level, 4, 29 + seed as u32);
         let spot: BTreeMap<u32, Position> =
             league.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
         let mut saw: BTreeMap<u32, Count> = BTreeMap::new();
         let (mut men, mut sides) = (players::Open::default(), teams::Open::default());
-        for k in 0..36u64 {
-            let (h, a) = ((k % 4) as usize, ((k + 1 + k / 4 % 3) % 4) as usize);
-            let g = play_game(&GameSetup::new(&league[h], &league[a], level, 900 + k)).stats;
+        let meet = |k: u64| [(k % 4) as usize, ((k + 1 + k / 4 % 3) % 4) as usize];
+        let play = |k: u64| {
+            let [h, a] = meet(k);
+            play_game(&GameSetup::new(&league[h], &league[a], level, 900 + 1000 * seed + k)).stats
+        };
+        let played: Vec<_> = (0..36u64).into_par_iter().map(play).collect();
+        for (k, g) in (0u64..).zip(played) {
+            let [h, a] = meet(k);
             for (id, _, c) in count(&g.plays, &|id, there| spot.get(&id).copied().filter(|&p| part(p) == there)) {
                 saw.entry(id).or_default().add(&c, 1.0);
             }
@@ -823,8 +832,6 @@ fn last_seasons_book_tells_what_he_did() {
                 apart.entry(pos.index()).or_default().push([his.of(a), real.of(a)]);
             }
         }
-        // Only a man with hardly a snap can lose a little of his share, at
-        // the one piece of work a snap has room for.
         let mut start: BTreeMap<usize, Count> = BTreeMap::new();
         for (pos, c) in &books {
             let his = beside(c, &read[&pos.index()], usual(level, *pos));
@@ -834,7 +841,7 @@ fn last_seasons_book_tells_what_he_did() {
             let pos = Position::ALL[k];
             for ((job, x), usual) in jobs_at(pos).iter().zip(c.done).zip(usual(level, pos)) {
                 let x = f64::from(x / c.snaps);
-                assert!((x - usual).abs() < 0.05 * usual + 1e-4, "{level:?} {pos:?} {job:?}: {x:.4}, usual {usual:.4}");
+                assert!((x - usual).abs() < 0.01 * usual + 1e-4, "{level:?} {pos:?} {job:?}: {x:.4}, usual {usual:.4}");
             }
         }
         for (k, v) in &apart {
@@ -853,12 +860,23 @@ fn last_seasons_book_tells_what_he_did() {
                 each.collect::<Vec<_>>().join(", ")
             );
             assert!((c.snaps / plays.snaps - 1.0).abs() < 0.01, "{level:?} {pos:?} snaps {} {}", c.snaps, plays.snaps);
-            // The book doesn't say how a tackle was rushed, only which moves
-            // a rusher won with.
-            let least = if matches!(pos, P::OT | P::EDGE | P::DT) { 0.5 } else { 0.85 };
-            if r < least {
-                short.push(format!("{level:?} {pos:?}: {r:.2}"));
-            }
+            told.entry((level as usize, *k)).or_default().push(r);
+        }
+    }
+    let mut short = Vec::new();
+    for ((level, k), r) in told {
+        let (level, pos, r) = (LEVELS[level], Position::ALL[k], r.iter().sum::<f64>() / r.len() as f64);
+        println!("{level:?} {pos:?}: {r:.3} over {LEAGUES} leagues");
+        // The book doesn't say how a blocker was rushed, only which moves a
+        // rusher won with.
+        let least = match pos {
+            P::OT => 0.5,
+            P::IOL => 0.75,
+            P::EDGE | P::DT => 0.8,
+            _ => 0.9,
+        };
+        if r < least {
+            short.push(format!("{level:?} {pos:?}: {r:.2}"));
         }
     }
     assert!(short.is_empty(), "{short:?}");
