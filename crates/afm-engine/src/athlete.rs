@@ -1330,7 +1330,7 @@ pub fn fits(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
 /// on. In an open career it knows he would be taught what the new job asks
 /// and his own never did (`new_job`).
 fn fits_moved(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
-    let level = p.train.ctx(&p.personality, None, None).level;
+    let level = p.train.ctx(p, None, None).level;
     fits_as(p, perceived(p, eye), |pos, seen| {
         if p.learning.is_some() && pos != p.position && !pos.is_specialist() {
             crate::new_job::Move::new(p.position, pos, level).in_time(seen);

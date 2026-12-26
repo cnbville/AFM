@@ -403,7 +403,8 @@ pub(crate) fn look(w: &mut World, i: usize, place: Place, eye: f64, tired: f64, 
     let shows: Vec<Seen> = match place {
         Place::NightCall => night_shows(w),
         // Nobody learns faster by nature in an open career, so his group
-        // shows what does teach him: how he takes coaching and how he works.
+        // shows how he behaves: whether he does what he's told and how he
+        // works, which moves his own hours (`training/hours.rs`).
         Place::Group if open => vec![Seen::TakesCoaching, Seen::WorkEthic],
         _ => place.shows().to_vec(),
     };

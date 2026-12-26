@@ -24,7 +24,7 @@ use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::training::Family;
 use crate::training::hours::{foreseen, usual_there};
-use crate::training::instruction::{drills, lesson_family};
+use crate::training::instruction::{drilled_year, drills, lesson_family};
 use crate::training::jobs::Uses;
 use crate::training::lived::{asks, settles, usual_year};
 use crate::training::rules::Tier;
@@ -151,7 +151,7 @@ fn tier_at(now: Tier, age: u32) -> Tier {
 }
 
 fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
-    let g = p.train.ctx(&p.personality, None, None);
+    let g = p.train.ctx(p, None, None);
     // Where he plays and how much: between two football years, last year's.
     let (level, place) = match p.history.last() {
         Some(last) if !open => (last.level, playing_time_growth(last.playing_time)),
@@ -259,7 +259,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     // Between two football years the next one is all ahead of him.
     let age = if open { p.age } else { p.age + 1 };
     let a = ahead(p, open, age);
-    let g = p.train.ctx(&p.personality, None, None);
+    let g = p.train.ctx(p, None, None);
     let again = LATELY * improved(p) * a.his;
     // Half of how early or late his body runs shows in his growth.
     let legs = if open { p.train.landed(Family::Speed) } else { 0.0 };
@@ -291,7 +291,8 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let uses = if f64::from(k) + 0.5 < his { uses } else { Uses::default() };
         let now = out;
         for (key, share) in drills(p.position, &now, &uses) {
-            out.set(key, everyday(now.get(key), period * share, 0.0).min(RATING_BOUND));
+            let units = period * drilled_year(g.level, p.position, share);
+            out.set(key, everyday(now.get(key), units, 0.0).min(RATING_BOUND));
         }
     }
     // A man who changed positions is still learning the new one.
