@@ -2465,7 +2465,39 @@ impl World {
     /// twenty reads; a whole-list map or scan reads every person, about 1.8
     /// GB on a full world (speed lane SP4). None: he has left the world.
     pub fn person_at(&self, id: u32) -> Option<usize> {
-        self.people.binary_search_by_key(&id, |p| p.player.id).ok()
+        let at = |k: usize| self.people[k].player.id;
+        // `lo..hi` may still hold him; `first` and `last` are the ids at its
+        // ends. Ids run up through the people nearly evenly, so a guess by
+        // where his falls between the two lands close: each look at a person
+        // is a read from far memory, and halving over a million of them
+        // takes 20.
+        let (mut lo, mut hi) = (0, self.people.len());
+        if hi == 0 || id < at(0) || id > at(hi - 1) {
+            return None;
+        }
+        let (mut first, mut last) = (at(0), at(hi - 1));
+        let mut halve = false;
+        while hi - lo > 8 {
+            let mid = if halve || last <= first {
+                lo + (hi - lo) / 2
+            } else {
+                let share = u64::from(id.saturating_sub(first)) * (hi - 1 - lo) as u64 / u64::from(last - first);
+                (lo + share as usize).min(hi - 1)
+            };
+            let x = at(mid);
+            if x == id {
+                return Some(mid);
+            }
+            let before = hi - lo;
+            if x < id {
+                (lo, first) = (mid + 1, x);
+            } else {
+                (hi, last) = (mid, x);
+            }
+            // A guess that hardly narrowed it: halve once.
+            halve = !halve && hi - lo > before / 2;
+        }
+        (lo..hi).find(|&k| at(k) == id)
     }
 
     /// A finder for many lookups at once (`PersonFinder`).

@@ -1380,6 +1380,7 @@ impl World {
             open_sessions: Vec::new(),
             last_instruction: None,
             usual_drive: None,
+            logs_begun: false,
             you: Me::from(you.clone()),
             coach: id,
             job,
@@ -1558,6 +1559,11 @@ pub struct Career {
     /// as of this week (`training::hours::usual`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usual_drive: Option<crate::training::hours::Usual>,
+    /// An open career: its players' logs were begun from the books, each man
+    /// beside the men at his spot (`training::jobs`). One saved before that
+    /// has them begun on its next Monday.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub logs_begun: bool,
     /// Who you are. Your ratings are on your coach record (`coach`).
     pub you: Me,
     pub coach: usize,

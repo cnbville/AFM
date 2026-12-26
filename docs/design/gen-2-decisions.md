@@ -164,7 +164,7 @@ Read decision by decision on 26 December 2026, after D04 and D05 turned out to h
 | D13 | `open_learning.rs`, `FOCUS_YEAR`, `FADE_YEAR` | `open_development_four_college_years_of_focus` | |
 | D14 | `open_learning.rs`, `teaching`; `training/hours.rs`; `player.rs`, `takes_teaching` | `training/hours/tests.rs`, `open_development_learns_no_faster_for_coachability`, `open_development_keeps_what_a_bond_teaches` | |
 | D16 | `roots.rs`; `training/lived.rs`; `training/jobs.rs`, `contact` (his own hits make him physical) | `roots/tests.rs`, `training/lived/tests.rs`, `his_own_hits_make_him_physical`, `a_team_that_never_hits_keeps_only_the_games_part` | |
-| D17 | `training/jobs.rs`, `worth`, `Lesson`; `training/jobs/last_season.rs` | `the_same_man_becomes_what_he_does`, `his_role_moves_him_as_far_as_a_focus`, `the_usual_man_learns_as_much_as_before`, `a_game_teaches_the_spot_he_played`, `the_usual_man_does_what_the_file_says`, `last_seasons_book_tells_what_he_did` | |
+| D17 | `training/jobs.rs`, `worth`, `Lesson`; `training/jobs/last_season.rs` | `the_same_man_becomes_what_he_does`, `his_role_moves_him_as_far_as_a_focus`, `the_usual_man_learns_as_much_as_before`, `a_game_teaches_the_spot_he_played`, `the_usual_man_does_what_the_file_says`, `last_seasons_book_tells_what_he_did`, `an_older_career_begins_its_logs_on_its_next_monday_once` | |
 
 ## Where the project stands
 

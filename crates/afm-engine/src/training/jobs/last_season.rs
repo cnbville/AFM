@@ -3,16 +3,21 @@
 //! NFL player's season (`world::tally`): his carries by gap, his routes and
 //! his targets by depth, his blocks, his rushes, his coverage snaps and where
 //! he lined up for them, and what his team called and saw. So a power back is
-//! one on your first morning, and his first spring follows the seasons he just
-//! had. What no book keeps, such as how often a tackle met a bull rush, stays the usual
-//! man's share. A high school's book is only a box score, so a boy starts
-//! with what his school's system asks of him and logs his own plays from his
-//! next game on.
+//! one on your first morning, and his first spring follows the seasons he
+//! just had. What no book keeps, such as how often a tackle met a bull rush,
+//! stays the usual man's share. A book holds his games and none of his
+//! practices, and the world's games may have been played on an older engine
+//! than today's, so his season is read beside the men who played his spot
+//! that year (`beside`): their average man starts as today's usual one, and
+//! he starts as far from it as he stood from them. A high school's book is
+//! only a box score, so a boy starts with what his school's system asks of
+//! him and logs his own plays from his next game on.
 
 use super::Job::*;
 use super::*;
 use crate::calendar::Date;
 use crate::game::playbook::{Family, PASS_CONCEPTS, PassDepth, RUN_CONCEPTS};
+use crate::world::division_level;
 use crate::world::tally::depth::{self, Dc, dslot};
 use crate::world::tally::expect::run_gap;
 use crate::world::tally::{players, teams};
@@ -254,6 +259,20 @@ pub(super) fn work(s: &players::Season, team: &Called, mean: &Called, usual: &[f
     (snaps > 0.0).then_some(c)
 }
 
+/// His season beside those of the men at his spot (`all`, their books put
+/// together): of each kind of work what the usual man does, times how much
+/// more or less of it he did than they. What none of their books holds he
+/// did as often as the usual man.
+pub(super) fn beside(c: &Count, all: &Count, usual: &[f64; JOBS]) -> Count {
+    let mut out = *c;
+    for ((x, theirs), usual) in out.done.iter_mut().zip(all.done).zip(usual) {
+        let theirs = f64::from(theirs) / f64::from(all.snaps);
+        let times = if theirs > 0.0 { f64::from(*x) / f64::from(c.snaps) / theirs } else { 1.0 };
+        *x = (times * usual).min(1.0) as f32 * c.snaps;
+    }
+    out
+}
+
 /// Gives every college and NFL player his work from the last two seasons'
 /// books, as old as it is today: a season counts as if he had played it all
 /// at its middle (`FADES` a week since). A man at a new spot brings none of
@@ -261,11 +280,11 @@ pub(super) fn work(s: &players::Season, team: &Called, mean: &Called, usual: &[f
 pub(crate) fn remember(w: &mut World) {
     let mut seasons = w.tally_seasons();
     seasons.sort_unstable();
-    let level: HashMap<u32, (Position, Level)> = w
+    let here: HashMap<u32, Position> = w
         .people
         .iter()
-        .filter_map(|p| Some((p.player.id, (p.player.position, level_now(&p.player)?))))
-        .filter(|x| x.1.1 != Level::HS)
+        .filter(|p| level_now(&p.player).is_some_and(|l| l != Level::HS))
+        .map(|p| (p.player.id, p.player.position))
         .collect();
     let mut had: HashMap<u32, Count> = HashMap::new();
     for season in seasons.into_iter().rev().take(2) {
@@ -278,20 +297,35 @@ pub(crate) fn remember(w: &mut World) {
             all.sort_unstable_by_key(|x| x.0);
             Called::mean(&all.into_iter().map(|x| x.1).collect::<Vec<_>>())
         });
-        let weeks = (w.today.0 - Date::ymd(season, 11, 1).0).max(0) as f32 / 7.0;
+        // Everybody who played a spot at a level that season, the ones who
+        // have left since too, and the seasons of the men still here.
+        let mut all: HashMap<(Level, Position), Count> = HashMap::new();
+        let mut read: Vec<(u32, Level, Position, Count)> = Vec::new();
         w.tally_players(season, |s| {
-            let Some(&(pos, at)) = level.get(&s.id).filter(|x| s.pos == Some(x.0)) else { return };
             let k = usize::from(s.level.min(1));
+            let college = || Some(division_level(w.programs.get(s.team as usize)?.division));
+            let (Some(at), Some(pos)) = (if k == 1 { Some(Level::NFL) } else { college() }, s.pos) else { return };
             let team = called[k].get(&s.team).unwrap_or(&mean[k]);
             if let Some(c) = work(s, team, &mean[k], usual(at, pos)) {
-                had.entry(s.id).or_default().add(&c, FADES.powf(weeks));
+                all.entry((at, pos)).or_default().add(&c, 1.0);
+                if here.get(&s.id) == Some(&pos) {
+                    read.push((s.id, at, pos, c));
+                }
             }
         });
+        let weeks = (w.today.0 - Date::ymd(season, 11, 1).0).max(0) as f32 / 7.0;
+        for (id, at, pos, c) in read {
+            had.entry(id).or_default().add(&beside(&c, &all[&(at, pos)], usual(at, pos)), FADES.powf(weeks));
+        }
     }
     w.people.par_iter_mut().for_each(|p| {
         let p = &mut p.player;
-        if let Some(c) = had.get(&p.id).filter(|_| p.jobs.is_none()) {
+        if let Some(c) = had.get(&p.id) {
+            p.jobs = None;
             Log::book(&mut p.jobs, p.position, c);
         }
     });
+    if let Some(career) = &mut w.career {
+        career.logs_begun = true;
+    }
 }
