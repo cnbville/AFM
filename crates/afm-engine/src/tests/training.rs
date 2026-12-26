@@ -814,7 +814,7 @@ fn the_scout_team_gives_the_opponents_looks() {
     // young players' period alone, and nobody is graded on them.
     let work = |b: &crate::training::practice::Battles| -> f32 {
         let third = |id: &u32| !starters.contains(id) && !backups.contains(id);
-        b.results.iter().filter(|x| third(x.0)).filter_map(|x| x.1.jobs.as_ref()).map(|x| x.1.snaps).sum()
+        b.results.iter().filter(|x| third(x.0)).flat_map(|x| &x.1.jobs).map(|x| x.1.snaps).sum()
     };
     assert!(work(&open) > 1.2 * work(&standard), "{} {}", work(&open), work(&standard));
     let graded = |b: &crate::training::practice::Battles| b.lines.values().map(|x| x.1).sum::<u32>();
