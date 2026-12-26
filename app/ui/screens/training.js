@@ -909,7 +909,7 @@ playerTab("Development", {
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvHisWord(d) + dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -1106,6 +1106,26 @@ function dvProjection(d, x, on, coach) {
 }
 // His own hours (open careers): the film at night and the work after
 // practice, what they do for him and what moves them.
+// His word to you on his own work: your staff's sheet, week by week.
+function dvHisWord(d) {
+  const all = d.word;
+  if (!all || !all.list.length) return "";
+  const one = (x) => {
+    const weeks = x.weeks.map((k) => {
+      const tip = k.due ? `Week to ${k.monday}: ${k.done} of ${k.due}` : `Week to ${k.monday}: hurt, excused`;
+      const marks = k.due ? Array.from({ length: k.due }, (_, n) => `<i class="${n < k.done ? "on" : ""}"></i>`).join("") : '<i class="off"></i>';
+      return `<span class="dv-wk" title="${esc(tip)}">${marks}</span>`;
+    }).join("");
+    const test = x.test ? `<span>${esc(x.test.test)}: <b>${esc(x.test.then)}</b> then, <b>${esc(x.test.now)}</b> ${x.over ? "at the end" : "now"}</span>` : "";
+    const sheet = x.due ? `<b>${x.done} of ${x.due}</b> ${esc(x.sessions)}` : "His first week goes on the sheet on Monday";
+    return `<div class="dv-card"><div class="dv-ch"><b>${esc(trCap(x.what))}</b><span class="dv-word ${x.tone}">${esc(x.state)}</span></div>
+      <span class="muted">Said on ${esc(x.day)} · ${x.over ? "ended" : "runs until"} ${esc(x.until)}</span>
+      ${weeks ? `<div class="dv-wks">${weeks}</div>` : ""}<div class="dv-wfacts"><span>${sheet}</span>${test}</div></div>`;
+  };
+  const yours = all.yours.length ? `<p class="sub">What you put up for it: ${esc(all.yours.join(" and "))}. It is his if he keeps his word.</p>` : "";
+  return `<div class="panel warm"><h2>His word to you <small>your staff's sheet, one column a week</small></h2>${yours}<div class="dv-words">${all.list.map(one).join("")}</div>
+    <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button></div></div>`;
+}
 function dvHisHours(d) {
   const o = d.own;
   if (!o) return "";

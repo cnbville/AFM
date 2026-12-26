@@ -6,6 +6,7 @@
 use afm_ai::Request as Call;
 use afm_engine::calendar::Date;
 use afm_engine::positions::Position;
+use afm_engine::world::World;
 use afm_engine::world::folk::claims::{self, Stated};
 use afm_engine::world::folk::parts::heard::FactRead;
 use afm_engine::world::folk::persona::Them;
@@ -17,7 +18,7 @@ use afm_engine::world::folk::persona::room::Room;
 use afm_engine::world::folk::persona::terms::{Decision, Offer, Request};
 use afm_engine::world::folk::plans::PlanRead;
 use afm_engine::world::folk::scene::PromiseRead;
-use afm_engine::world::folk::usage::{self, Usage};
+use afm_engine::world::folk::usage::{self, Usage, What};
 use serde_json::{Value, json};
 
 use super::{EarAct, EarHit, EarKeys, EarReply, Resolve};
@@ -183,7 +184,7 @@ CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him
 DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), own_work (put in more hours on his own: film at night, work after practice, an earlier start), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), own_work (work of his own: on his upper body, his conditioning or a skill he is to get better at, film at night, work after practice; words keep what he is to work on), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
 - a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
@@ -477,7 +478,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 48] = [
     ("special_teams", "a player: play special teams"),
     ("weight", "a player: make a weight (value)"),
     ("class", "a player: go to class, summer school"),
-    ("own_work", "a player: put in more hours on his own (film at night, work after practice)"),
+    ("own_work", "a player: work on something himself: his upper body, a skill, film at night, work after practice"),
     ("keep_quiet", "keep something quiet"),
     ("play_hurt", "a player: play through an injury"),
     ("report", "a pro: report to camp or workouts"),
@@ -873,6 +874,9 @@ pub struct Tags {
     pub today: Date,
     /// The position of the man across, for a usage term's fit.
     pub pos: Option<Position>,
+    /// What "more snaps", with no number, is for your own player across
+    /// (`usage::more_snaps`); None for anyone else, who hears a role.
+    pub more: Option<Usage>,
 }
 
 fn text(t: &str) -> String {
@@ -1124,7 +1128,10 @@ pub fn plan_holds(
         return (r, promises);
     }
     let planned = r.acts.iter().any(|a| matches!(a, Act::Plan(_)));
-    let role = |a: &EarAct| PLAN_HOLDS.contains(&a.what.trim());
+    // More snaps than he plays now is a promise of its own: the game counts
+    // them.
+    let snaps = |a: &EarAct| more_snaps(&a.words) || more_snaps(&a.value);
+    let role = |a: &EarAct| PLAN_HOLDS.contains(&a.what.trim()) && !snaps(a);
     let held: Vec<&EarAct> = er
         .acts
         .iter()
@@ -1138,9 +1145,9 @@ pub fn plan_holds(
     r.acts.retain(|a| !matches!(a, Act::Promise { words: w, .. } if words.contains(w)));
     for a in &held {
         let kind = a.what.trim();
-        if let Some(i) =
-            promises.iter().position(|p| p.kind == kind && (role(a) || p.condition_words == text(&a.value)))
-        {
+        if let Some(i) = promises.iter().position(|p| {
+            (p.kind == kind || p.kind == "usage" && snaps(a)) && (role(a) || p.condition_words == text(&a.value))
+        }) {
             promises.remove(i);
         }
     }
@@ -1173,10 +1180,26 @@ pub fn own_work(mut r: Reading) -> Reading {
 }
 
 impl Tags {
+    /// The resolver for a talk about this man (a person's index), today.
+    pub fn on(w: &World, i: Option<usize>) -> Tags {
+        Tags {
+            today: w.today,
+            pos: i.map(|i| w.people[i].player.position),
+            more: i.and_then(|i| usage::more_snaps(w, i)),
+        }
+    }
+
     /// The act's usage terms the game can hold you to for him; one that
     /// doesn't fit his spot drops.
-    fn terms(&self, a: &EarAct, keys: &EarKeys) -> Vec<afm_engine::world::folk::usage::Usage> {
-        self.pos.map_or_else(Vec::new, |p| a.terms.iter().filter_map(|t| t.usage(p, keys)).collect())
+    fn terms(&self, a: &EarAct, keys: &EarKeys) -> Vec<Usage> {
+        let Some(pos) = self.pos else { return Vec::new() };
+        // The ear has no number for "more snaps" (it said "at most 50%"):
+        // the term is his own share and more, not the one it filled in.
+        let more = more_snaps(&a.words) || more_snaps(&a.value);
+        let plain =
+            |u: &Usage| *u == Usage { what: What::Snaps, n: u.n, share: u.share, most: u.most, ..Usage::default() };
+        let read = a.terms.iter().filter_map(|t| t.usage(pos, keys));
+        read.filter(|u| !(more && plain(u))).chain(self.more.filter(|_| more)).collect()
     }
 
     fn who(&self, keys: &EarKeys, tag: Option<&str>) -> Option<Them> {
@@ -1316,6 +1339,7 @@ impl Tags {
                 // Filled from the line's requests when the offer asks them
                 // back (talk direction item 18, `resolve`).
                 back: Vec::new(),
+                on_work: [&a.value, &a.words].into_iter().any(|x| condition(x) == "work"),
             }),
             K::Promise => {
                 if !promise_name(&a.what) {
@@ -1454,21 +1478,46 @@ impl Tags {
             return None;
         }
         let from = [a.words.as_str(), a.value.as_str(), line];
-        let u = self.number(&from).or_else(|| from.iter().find_map(|x| style_said(x, whole)))?;
+        let more = || self.more.filter(|_| from.iter().any(|x| more_snaps(x)));
+        let u = self.number(&from).or_else(|| from.iter().find_map(|x| style_said(x, whole))).or_else(more)?;
         Some(PromiseRead { usage: Some(u), fact: None, kind: "usage".into(), ..self.promise(a, keys) })
+    }
+
+    /// Your own word as he quoted it, when the ear named no promise in it:
+    /// what it says of his snaps, or of the football the team plays. That
+    /// it is your word is already settled (his mind took it for one).
+    pub fn quoted(&self, quote: &str) -> Option<PromiseRead> {
+        let more = || self.more.filter(|_| more_snaps(quote));
+        let u = self.number(&[quote]).or_else(|| style_said(quote, quote)).or_else(more)?;
+        Some(PromiseRead { usage: Some(u), kind: "usage".into(), ..Default::default() })
     }
 
     fn promise(&self, a: &EarAct, keys: &EarKeys) -> PromiseRead {
         // A promise on where he plays names the spot before its condition.
         let (position, value) =
             if a.what == "position" { spot_said(&a.value, &a.words) } else { (None, a.value.as_str()) };
+        // A season term is never a promise (it pays or moves a pick). A
+        // number the ear left in the words alone is read from them.
+        // A share of the snaps told as a season's fact counts too.
+        let share = a.what == FACT_KIND && a.fact.as_ref().is_some_and(|f| f.key == "snaps");
+        let counts = share || ["usage", "role", "touches"].contains(&a.what.as_str());
+        let more = counts && (more_snaps(&a.words) || more_snaps(&a.value));
+        let usage = self
+            .terms(a, keys)
+            .into_iter()
+            .find(|u| !u.season)
+            .or_else(|| (counts && !share).then(|| self.number(&[&a.words, &a.value]))?);
         PromiseRead {
             position,
             // A promise on one fact (custom promises lane PW2); a fact
             // promise the ear left without its fact is one it couldn't
             // name.
-            fact: (a.what == FACT_KIND).then(|| self.fact(a, keys)),
-            kind: a.what.clone(),
+            fact: (a.what == FACT_KIND && !(more && usage.is_some())).then(|| self.fact(a, keys)),
+            kind: match usage {
+                Some(_) if more => "usage".into(),
+                None if more && !share => "role".into(),
+                _ => a.what.clone(),
+            },
             by: Some(a.when.as_str()).filter(|b| PROMISE_BY.contains(b) && *b != "none").unwrap_or("").to_string(),
             condition: condition(value).to_string(),
             condition_words: text(value),
@@ -1476,11 +1525,7 @@ impl Tags {
             // In a room, who it's made to (group talks, item 3).
             to: self.who(keys, a.about.as_deref()),
             claim: None,
-            // A season term is never a promise (it pays or moves a pick). A
-            // number the ear left in the words alone is read from them.
-            usage: self.terms(a, keys).into_iter().find(|u| !u.season).or_else(|| {
-                ["usage", "role", "touches"].contains(&a.what.as_str()).then(|| self.number(&[&a.words, &a.value]))?
-            }),
+            usage,
         }
     }
 
@@ -1580,7 +1625,7 @@ pub(crate) fn count_said(words: &str) -> Option<(&'static str, f32, bool, bool)>
         Some(match x {
             [.., "two", "thirds"] => 2.0 / 3.0,
             [.., "three", "quarters" | "fourths"] => 0.75,
-            [.., "half"] => 0.5,
+            [.., "half" | "majority" | "most" | "bulk"] => 0.5,
             [.., "a" | "one", "third"] => 1.0 / 3.0,
             [.., "a" | "one", "quarter" | "fourth"] => 0.25,
             _ => return None,
@@ -1589,6 +1634,11 @@ pub(crate) fn count_said(words: &str) -> Option<(&'static str, f32, bool, bool)>
     let link =
         |x: &&str| matches!(*x, "of" | "the" | "our" | "your" | "his" | "all" | "defensive" | "offensive" | "those");
     let head = near.len() - near.iter().rev().take_while(|x| link(x)).count();
+    // "More snaps" is on top of what he plays, whatever number stands
+    // before it (`more_snaps`); "30 or more snaps" is the number.
+    if matches!(near, [.., x, "more"] if *x != "or") || matches!(near, ["more"]) {
+        return None;
+    }
     if let Some(n) = share(&near[..head]) {
         return Some((key, n, true, most));
     }
@@ -1616,6 +1666,37 @@ pub(crate) fn count_said(words: &str) -> Option<(&'static str, f32, bool, bool)>
         Some(_) => (n > 0.0 && n <= 100.0).then_some((key, n / 100.0, true, most)),
         None => (n > 0.0 && n <= top).then_some((key, n, false, most)),
     }
+}
+
+/// Whether these words give him more of the snaps than he plays now, with
+/// no number ("i'll get you more snaps", "more playing time", "on the field
+/// more"). Not for practice. Word lists proposed, not confirmed.
+pub(crate) fn more_snaps(words: &str) -> bool {
+    const MORE: [&str; 10] = [
+        "more snaps",
+        "more of the snaps",
+        "more playing time",
+        "more time on the field",
+        "more field time",
+        "on the field more",
+        "snaps go up",
+        "snaps will go up",
+        "bigger share of the snaps",
+        "play you more",
+    ];
+    const NOT: [&str; 9] = [
+        "no more snaps",
+        "any more snaps",
+        "not more snaps",
+        "no more playing time",
+        "any more playing time",
+        "more snaps in practice",
+        "more snaps in camp",
+        "more snaps this week in practice",
+        "more snaps with the scout team",
+    ];
+    let said = spaced(words);
+    has(&said, &MORE) && !has(&said, &NOT)
 }
 
 /// The football these words say the team will play more or less of
@@ -2063,14 +2144,39 @@ fn steer(d: &super::EarDirection) -> afm_engine::world::folk::persona::talk::dir
     out
 }
 
+/// Whether the coach's condition is the man's own work: his upper body, the
+/// weight room, the hours he puts in by himself ("if you work on that
+/// tirelessly and I see the progress"). Your staff keeps count of it
+/// (`training::word`). Work in practice is seen in practice.
+fn his_work(low: &str) -> bool {
+    let has = |xs: &[&str]| xs.iter().any(|x| low.contains(x));
+    let on =
+        |xs: &[&str]| xs.iter().any(|x| low.contains(&format!("work on {x}")) || low.contains(&format!("work at {x}")));
+    let body = ["upper body", "lower body", "weight room", "lift", "strength", "stronger", "conditioning", "in shape"];
+    let alone = [
+        "on your own",
+        "on his own",
+        "extra work",
+        "put in the work",
+        "put the work in",
+        "extra film",
+        "hold up your end",
+    ];
+    !has(&["practice"])
+        && !low.chars().any(|c| c.is_ascii_digit())
+        && (has(&body) || has(&alone) || on(&["that", "it", "your", "his", "this"]))
+}
+
 /// A condition's kind from the coach's words (lane 9's list).
-fn condition(words: &str) -> &'static str {
+pub(super) fn condition(words: &str) -> &'static str {
     let w = words.to_lowercase();
     let has = |xs: &[&str]| xs.iter().any(|x| w.contains(x));
     let k = if w.trim().is_empty() {
         "none"
     } else if has(&["grade", "class", "gpa", "eligib"]) {
         "grades"
+    } else if his_work(&w) {
+        "work"
     } else if has(&["weight", "pounds", "lbs", "body"]) {
         "body"
     } else if has(&["healthy", "health", "injur", "cleared"]) {
@@ -2197,7 +2303,10 @@ mod ask_wrap_tests {
         // Nobody named: whoever he is talking to.
         let r: EarReply = serde_json::from_str(r#"{"acts": [{"act": "ask_to_leave"}]}"#).unwrap();
         let keys = EarKeys { people: vec![("p1".into(), Them::Player(1))], ..Default::default() };
-        assert_eq!(Tags { today: Date::ymd(2037, 9, 7), pos: None }.resolve(&r, &keys).acts, vec![Act::End]);
+        assert_eq!(
+            Tags { today: Date::ymd(2037, 9, 7), pos: None, more: None }.resolve(&r, &keys).acts,
+            vec![Act::End]
+        );
     }
 
     #[test]

@@ -123,6 +123,8 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                     words::spot(to)
                 ));
             }
+            // His word to you on his own work, and whether he does it.
+            out.extend(crate::training::word::to_him(w, id));
             if let Some(d) = w.folk.mine.told_straight.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
                 out.push(format!(
                     "{} the coach told you straight what he could and couldn't promise you",

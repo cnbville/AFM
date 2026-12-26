@@ -337,7 +337,8 @@ pub struct CoachWord {
 
 /// The conditions a coach's word can rest on (lane MT2): the promise
 /// ledger's (`promise::Cond`) by their keys, "none" and "unclear".
-pub const CONDITIONS: [&str; 8] = ["none", "practice", "grades", "body", "health", "conduct", "stat", "unclear"];
+pub const CONDITIONS: [&str; 9] =
+    ["none", "practice", "work", "grades", "body", "health", "conduct", "stat", "unclear"];
 
 /// A player's yes or no to playing another position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -374,6 +375,10 @@ pub struct Record {
     /// (`talks::agreed_to_move`). None when he hasn't said yes or no.
     pub new_position: Option<SpotAnswer>,
     pub my_word: Option<String>,
+    /// What he gave you his word to work on himself, in a few words ("your
+    /// upper body"): it starts real sessions (`training::word`). Only your
+    /// players have it on their record.
+    pub work_word: Option<String>,
     pub claims: Vec<String>,
     pub standing: Standing,
     pub motive: Option<String>,
