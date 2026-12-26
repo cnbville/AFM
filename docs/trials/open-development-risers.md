@@ -40,11 +40,9 @@ Each ran on two classes of 250,000 boys beside a standard class.
 1. **His habits show once he leaves home** (`training/hours.rs`, `SHOWS`). A high schooler lives at home and his school runs his week, so his own drive counts little there. At college the hours are his and it counts most. A pro's job brings the lazy ones back toward the rest. The usual gap between two typical players goes from 20% everywhere to about 6% in high school, 30% at college and 20% in the NFL. **This changes a size Cain agreed on 24 December.**
 2. **A fighter stuck on the bench works more** (`CHIP`). A man far behind at his spot used to work less, whoever he was. Now his competitiveness beside the usual man of his level decides: the usual man still loses a little heart, a real competitor stays late, and his page says so.
 3. **A new job is taught** (`new_job.rs`). For three years after a move his staff teaches him the skills his new spot asks for and his old one didn't, more the less the two jobs have in common, and it counts on that when it weighs the move.
-4. College teaching pace 4% down (`open_learning.rs`, `pace`), so the levels stay where they were with 1 in.
-
 People do settle with age: the order of a trait holds less from year to year in the teens than later (Bleidorn et al., Psychological Bulletin 2022, read from its abstract only).
 
-On the class of 250,000 with all four at their first sizes (own hours 40% apart at college), and the playstyle rule under them:
+On the class of 250,000 with all three at their first sizes (own hours 40% apart at college, college taught 4% slower), and the playstyle rule under them:
 
 | | Standard | Open before | Open now |
 | --- | --- | --- | --- |
@@ -73,6 +71,12 @@ Late risers were there and so were position changes, and the worlds showed two t
 - **Too few five-stars made it** and slightly too many men without stars. Own hours went from 40% between two typical college men to 30% (`SHOWS`, 1.6 in place of 2).
 
 What the recruiting services get wrong was tried too: reading boys 40% worse put 20 of 100 picks at two stars or fewer. It isn't needed and it would have changed standard careers, so it was dropped.
+
+## The quick worlds stopped telling about drafts
+
+The combined draft grade merged that morning (PR 1670). It reads what college games show, and games on the stand-in show nothing, so an Open career played on them drafts almost blind: on seed 431, 52 of 100 picks had signed on two stars or fewer, 15 of 100 five-stars were drafted and the NFL's average fell from 75 to 72. A real career plays every game and isn't touched. `open_check` can now play the college and NFL games and leave the high schools on the stand-in (`college`; the workflow's `games`), which fits eleven seasons in a run.
+
+Those two worlds still told where the colleges stand with the bench fix: 0.9 under a standard career at FBS, 0.7 at FCS and 0.4 below, all with college taught 4% slower, a size set before the bench fix to hold the levels down. It is taken back: college teaches at the pace it did before.
 
 ## The final sizes
 
