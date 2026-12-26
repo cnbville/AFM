@@ -83,9 +83,14 @@ pub struct PositionProfile {
     /// scaling this shape to the player's talent, so a great guard is strong and
     /// slow while a great corner is fast and light. Unlisted attributes are 45.
     pub elite_shape: &'static [(Attr, f64)],
-    /// Years added to every attribute's decline age (QBs and specialists last
-    /// longer). Physical attributes take at most 1.5 of it.
+    /// Years added to the decline age of what he has learned (quarterbacks
+    /// and specialists last longer).
     pub aging_offset: f64,
+    /// Years added to the decline age of his body (`Attr::fades_with_body`).
+    /// Set on real careers (`data/real-world/nfl_ageing.json`): a back's
+    /// legs go when a receiver's do, and what his carries take comes on top
+    /// (`wear`). Until 2026-12-26 they went a year and a half sooner.
+    pub body_aging_offset: f64,
     /// Relative chance of injury per season (1 = league average).
     pub injury_risk: f64,
     /// Share of high school players listed at the position.
@@ -166,6 +171,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (LegDrive, 50.0),
         ],
         aging_offset: 3.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.7,
         share: 0.06,
     },
@@ -232,6 +238,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: -2.5,
+        body_aging_offset: 0.0,
         injury_risk: 1.4,
         share: 0.09,
     },
@@ -295,6 +302,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 0.0,
+        body_aging_offset: 0.0,
         injury_risk: 1.0,
         share: 0.15,
     },
@@ -364,6 +372,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 0.5,
+        body_aging_offset: 0.5,
         injury_risk: 1.1,
         share: 0.06,
     },
@@ -416,6 +425,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 1.5,
+        body_aging_offset: 1.5,
         injury_risk: 0.9,
         share: 0.09,
     },
@@ -470,6 +480,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 1.5,
+        body_aging_offset: 1.5,
         injury_risk: 0.9,
         share: 0.13,
     },
@@ -531,6 +542,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 82.0),
         ],
         aging_offset: 0.0,
+        body_aging_offset: 0.0,
         injury_risk: 1.0,
         share: 0.08,
     },
@@ -588,6 +600,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 78.0),
         ],
         aging_offset: 0.5,
+        body_aging_offset: 0.5,
         injury_risk: 1.0,
         share: 0.08,
     },
@@ -663,6 +676,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 88.0),
         ],
         aging_offset: 0.0,
+        body_aging_offset: 0.0,
         injury_risk: 1.1,
         share: 0.1,
     },
@@ -733,6 +747,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 88.0),
         ],
         aging_offset: -0.5,
+        body_aging_offset: -0.5,
         injury_risk: 1.0,
         share: 0.1,
     },
@@ -802,6 +817,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 88.0),
         ],
         aging_offset: -0.5,
+        body_aging_offset: -0.5,
         injury_risk: 1.0,
         share: 0.08,
     },
@@ -841,6 +857,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
         ],
         // Kick power and accuracy already decline late (from 36 and 37), so specialists need little extra.
         aging_offset: 2.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.25,
         share: 0.02,
     },
@@ -877,6 +894,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Strength, 45.0),
         ],
         aging_offset: 2.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.25,
         share: 0.02,
     },
@@ -900,6 +918,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
         ],
         elite_shape: &[],
         aging_offset: 2.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.25,
         share: 0.0,
     },

@@ -8,6 +8,9 @@
 //! through the season of a football year, so a person whose engine age is
 //! `a` in the season of year `y` is born between 1 September `y - a - 1`
 //! and 31 August `y - a` (he is `a` on 31 August, as the season starts).
+//! The yearly step runs on 1 August and counts the year that starts then, so
+//! from August to his next birthday `age` reads one more than the screens: a
+//! back they call 27 on opening day is 28 to the engine.
 //!
 //! About 1 in 10 boys is a year older than his class (held back a grade, or
 //! started kindergarten a year late), and about 1 in 100 a year younger

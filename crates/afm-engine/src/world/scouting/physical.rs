@@ -64,14 +64,13 @@ pub struct PhysFit {
 }
 
 /// The age a pro's body reads as: a position ages its bodies up to a year
-/// and a half early or late (`development::decline_onset`), so a running
-/// back of 27 is fitted with the men whose bodies are as old as his.
+/// and a half early or late (`PositionProfile::body_aging_offset`), so a
+/// tackle of 30 is fitted with the men whose bodies are as old as his.
 pub fn body_age(age: u32, tier: u8, pos: Position) -> u32 {
     if tier < 2 {
         return age;
     }
-    let off = clamp(pos.profile().aging_offset, -1.5, 1.5);
-    (age as f64 - off).round().max(14.0) as u32
+    (age as f64 - pos.profile().body_aging_offset).round().max(14.0) as u32
 }
 
 impl PhysFit {
