@@ -212,6 +212,11 @@ pub struct WorldOptions {
     /// history included, so the history comes from the same football as the
     /// save (Raichel, 2026-10-14). A year is for quick checks only.
     pub engine_from: Option<i32>,
+    /// Trial tooling: the NFL's games run on the match engine whatever
+    /// `engine_from` says, so a run on the stand-in still gives pros real
+    /// snaps and starts, in minutes a season (`WorldOptions::nfl_on_engine`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nfl_engine: bool,
     /// How many of the history's last seasons play their high school games
     /// on the match engine (section 8, choice 2; Cain 2026-10-20: the last
     /// 12, "for now"). Every live season does too, whatever this is (final
@@ -251,6 +256,13 @@ pub struct WorldOptions {
     pub observed_draft: bool,
 }
 
+impl WorldOptions {
+    /// Whether a season's NFL games run on the match engine.
+    pub fn nfl_on_engine(&self, year: i32) -> bool {
+        self.nfl_engine || self.engine_from.is_none_or(|from| year >= from)
+    }
+}
+
 impl Default for WorldOptions {
     fn default() -> Self {
         WorldOptions {
@@ -261,6 +273,7 @@ impl Default for WorldOptions {
             names: NameMode::Real,
             fictional_league: false,
             engine_from: None,
+            nfl_engine: false,
             hs_engine_years: Some(12),
             keep_game_log: false,
             yearly_growth: false,

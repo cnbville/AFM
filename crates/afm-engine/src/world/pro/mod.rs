@@ -2366,7 +2366,7 @@ fn camp(w: &mut World, d: Date) {
         // (`nfl_year::engine_games`): a stand-in season keeps the yearly
         // step's snaps.
         let closing = w.results.ledgers.remove(&w.people[i].player.id);
-        let nfl_engine = w.options.engine_from.is_none_or(|from| w.year >= from) && !w.clubs.is_empty();
+        let nfl_engine = w.options.nfl_on_engine(w.year) && !w.clubs.is_empty();
         let results = (w.options.results.on && team.is_some() && nfl_engine).then_some(w.options.results);
         // His real injuries since his last step (realism audit item 1),
         // when last season played on the engine.
@@ -2526,7 +2526,7 @@ pub(crate) fn preseason_dates(w: &World) -> Vec<Date> {
 /// backups and rookies playing (see `games::preseason_side`).
 fn preseason_week(w: &mut World, d: Date, week: usize, weeks: usize) {
     let year = w.year;
-    let on = w.options.engine_from.is_none_or(|from| year >= from);
+    let on = w.options.nfl_on_engine(year);
     if !on {
         return;
     }
@@ -2586,7 +2586,7 @@ fn preseason_week(w: &mut World, d: Date, week: usize, weeks: usize) {
 /// summer evening under Canton's open sky, with backups and rookies.
 pub(crate) fn hof_game(w: &mut World, d: Date) {
     let year = w.year;
-    if !w.options.engine_from.is_none_or(|from| year >= from) {
+    if !w.options.nfl_on_engine(year) {
         return;
     }
     let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ 0x40F;
@@ -3468,7 +3468,7 @@ fn season_end(w: &mut World, d: Date) {
     let season_games = w.rules.nfl_games.max(1);
     // A season on the stand-in has no box scores: a player on a roster at
     // the end played the season, a starter started it.
-    if !w.options.engine_from.is_none_or(|from| year >= from) {
+    if !w.options.nfl_on_engine(year) {
         let games = if year >= 2021 { 17 } else { 16 };
         for t in 0..w.clubs.len() {
             for pos in Position::ALL {

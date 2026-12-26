@@ -2679,7 +2679,7 @@ fn play_day(w: &mut World, d: Date, t: u16) {
 /// NFL games on the match engine once the world plays its games there
 /// (`WorldOptions::engine_from`); None for each game on the stand-in.
 fn engine_games(w: &World, games: &[Fixture]) -> Vec<Option<(crate::game::GameResult, [Side; 2])>> {
-    let on = w.options.engine_from.is_none_or(|from| w.year >= from) && !w.clubs.is_empty();
+    let on = w.options.nfl_on_engine(w.year) && !w.clubs.is_empty();
     if !on {
         return games.iter().map(|_| None).collect();
     }

@@ -1,0 +1,136 @@
+"""Undrafted men who break out, a world's careers beside the real NFL's.
+
+Reads the pros folders `open_check` writes (its last argument): `careers.csv`,
+every season of every pro career, and `pros.csv`, every man in pro football on
+the first of January, May and September and on July 15:
+
+    python3 -I tools/gen2/undrafted.py <first class> <last class> <years> <first season> NAME=FOLDER ...
+
+The classes are followed for so many NFL years each, and the league-wide
+shares count from the first season to the last on the file. The real figures
+are `data/real-world/undrafted_breakouts.json`, worked out by the same code
+(`data/real-world/scripts/undrafted_breakouts.py`, `figures`). NFL games must
+have been played on the engine: the stand-in has no snaps.
+
+The second half says where the undrafted of those classes get stuck: how good
+they are beside the men who start, season by season, and what became of the
+ones who got good enough.
+"""
+
+import importlib.util
+import json
+import pathlib
+import sys
+
+import numpy as np
+import pandas as pd
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+spec = importlib.util.spec_from_file_location(
+    "undrafted_breakouts", ROOT / "data/real-world/scripts/undrafted_breakouts.py"
+)
+breakouts = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(breakouts)
+
+
+def careers(folder):
+    m = pd.read_csv(f"{folder}/careers.csv")
+    m = m[(m.year > 0) & (m.entry > 0)].rename(columns={"year": "season", "ps_weeks": "squad", "all_pro": "ap"})
+    m["spot"], m["pos"] = m.pos, m.pos.map(breakouts.GROUP)
+    m["undrafted"], m["pb"], m["active"] = m["pick"] == 0, m.pro_bowl, m.games
+    # A side's snaps over a season, a club: eleven men are on for each.
+    side = m.groupby("season")[["off", "def"]].sum() / 11 / 32
+    m["share"] = np.maximum(m.off / m.season.map(side.off), m["def"] / m.season.map(side["def"])).fillna(0)
+    return m
+
+
+def pros(folder):
+    p = pd.read_csv(f"{folder}/pros.csv")
+    p["when"], p["year"] = p.date.str[5:7], p.date.str[:4].astype(int)
+    p["season"] = p.year - (p.when == "01")
+    p["undrafted"], p["group"] = p["pick"] == 0, p.pos.map(breakouts.GROUP)
+    return p
+
+
+def flat(f):
+    for k, v in f.items():
+        if isinstance(v, dict):
+            for a, b in flat(v):
+                yield (f"{k.replace(', undrafted', '')}: {a}" if k.startswith("a class") else f"{k}, {a}"), b
+        else:
+            yield k, v
+
+
+def side_by_side(arms, classes, years, first):
+    real = json.loads((ROOT / "data/real-world/undrafted_breakouts.json").read_text())
+    ours = real["classes of 2013 to 2021" if years <= 5 else "classes of 2013 to 2017"]
+    squads = real["classes of 2017 to 2021"]["a class, first 5 years, undrafted"]
+    t = {"real": {k: v for k, v in flat(ours) if ", drafted" not in k}}
+    for k, v in squads.items():
+        if "practice squad" in k or "there first" in k:
+            t["real"][f"a class, first {years} years: {k}"] = v
+    for name, folder in arms.items():
+        m = careers(folder)
+        f = breakouts.figures(m, classes, years, (first, m.season.max()))
+        t[name] = {k: v for k, v in flat(f) if ", drafted" not in k}
+    d = pd.DataFrame(t)
+    d.index = [i.replace(f"a class, first {years} years: ", "a class: ") for i in d.index]
+    print(f"\n## The undrafted: classes of {classes[0]} to {classes[1]}, {years} NFL years each\n")
+    print(d.to_string(float_format=lambda x: f"{x:.1f}", na_rep="-"))
+
+
+def stuck(name, folder, classes):
+    m, p = careers(folder), pros(folder)
+    p = p[p.group.notna() & (p.group != "ST")]
+    if p.season.nunique() < 2:
+        return
+    print(f"\n## {name}: where they get stuck\n")
+    ends = p[p.when == "01"].merge(m[["id", "season", "share"]], on=["id", "season"], how="left").fillna({"share": 0})
+    bar = ends[ends.share >= 0.5].groupby("pos").overall.quantile([0.25, 0.5]).unstack()
+    print("the men who start, overall (a quarter are below, half are below)")
+    print(bar.round(1).T.to_string())
+    ends["good"] = ends.overall >= ends.pos.map(bar[0.25])
+    ends["nfl_year"] = ends.season - ends.entry + 1
+    c = ends[ends.entry.between(*classes) & ends.nfl_year.between(1, 8)]
+    n = classes[1] - classes[0] + 1
+    rows = []
+    for (undrafted, year), d in c.groupby(["undrafted", "nfl_year"]):
+        g = d[d.good]
+        rows.append({
+            "who": "undrafted" if undrafted else "drafted", "NFL year": year, "in football": len(d) / n,
+            "on a club": (d.team >= 0).sum() / n, "on the 53": d.status.isin(["roster", "reserve"]).sum() / n,
+            "overall": d.overall.mean(), "best tenth": d.overall.quantile(0.9), "good enough": len(g) / n,
+            "of them on the 53": g.status.isin(["roster", "reserve"]).sum() / n, "starting": (g.share >= 0.5).sum() / n,
+            "a quarter of the snaps": (g.share >= 0.25).sum() / n,
+        })  # fmt: skip
+    print("\na class on 1 January after each NFL year; good enough: as good as the weakest quarter of starters")
+    print(pd.DataFrame(rows).to_string(index=False, float_format=lambda x: f"{x:.1f}"))
+
+    c = c.assign(ahead=c.overall - c.pos.map(bar[0.25])).sort_values("season")
+    c["gain"] = c.groupby("id").overall.shift(-1) - c.overall
+    c["next"] = c.groupby("id").season.shift(-1)
+    g = c[(c.next == c.season + 1) & c.nfl_year.between(1, 5)]
+    where = np.select(
+        [g.share >= 0.5, g.share >= 0.15, g.status.isin(["roster", "reserve"]), g.status == "squad"],
+        ["1 starts", "2 plays some", "3 on the 53", "4 practice squad"], "5 no club",
+    )  # fmt: skip
+    print("\na year's gain in overall, by what he does and his NFL year")
+    print(
+        g.groupby([np.where(g.undrafted, "undrafted", "drafted"), where, "nfl_year"])
+        .gain.mean().unstack().round(2).to_string()
+    )  # fmt: skip
+    print("\nhow far below that bar the undrafted stand after their first NFL year, and how many a class")
+    y1 = c[c.undrafted & (c.nfl_year == 1)]
+    print((pd.cut(-y1.ahead, [-99, 0, 2, 4, 6, 8, 10, 15, 99]).value_counts(sort=False) / n).round(1).to_string())
+
+
+def main():
+    lo, hi, years, first = map(int, sys.argv[1:5])
+    arms = dict(a.split("=", 1) for a in sys.argv[5:])
+    side_by_side(arms, (lo, hi), years, first)
+    for name, folder in arms.items():
+        stuck(name, folder, (lo, hi))
+
+
+if __name__ == "__main__":
+    main()

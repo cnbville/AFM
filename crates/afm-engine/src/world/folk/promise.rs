@@ -1707,7 +1707,7 @@ pub fn time_care(p: &Person, ear: Ear) -> f64 {
 /// that the chart's heads started (`season_end`), so that rule judges it.
 pub fn nfl_start_kept(w: &World, i: usize, club: usize) -> Option<bool> {
     let year = w.year;
-    if !w.options.engine_from.is_none_or(|from| year >= from) {
+    if !w.options.nfl_on_engine(year) {
         let pos = w.people[i].player.position;
         return Some(
             w.clubs[club]

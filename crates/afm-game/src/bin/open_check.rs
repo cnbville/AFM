@@ -22,13 +22,20 @@
 //! where everybody at a spot learns the same, to read beside it.
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]
-//! [engine] [skills.csv]`: one arm; run both, side by side, on the same file.
+//! [engine] [skills.csv] [pros folder]`: one arm; run both, side by side, on the same file.
 //! `men.csv` gets every college man and pro of every January 1, July 15 (before
 //! the staffs' fresh look at fall camp) and September 1 (`men`):
 //! `tools/gen2/risers.py` reads late risers, position changes and small
 //! colleges' stars from it. `skills.csv` gets every skill of every spot at
 //! every level. Games are on the stand-in, or on the match engine
-//! with the word `engine`. The world file is only read. `keep` is a folder: the
+//! with the word `engine`; with the word `nfl` only the NFL's are, which gives
+//! pros real snaps, starts and lessons from their own plays in minutes a
+//! season. The world file is only read. The pros folder gets `pros.csv`, every
+//! man in pro football, signed or not, on the first of January, May and
+//! September and on July 15 (`pros`), and at the end `careers.csv`, every
+//! season of every pro career the world has seen, its history's too
+//! (`careers`): `tools/gen2/undrafted.py` reads the undrafted from them. With
+//! 0 seasons it writes both from the file as it stands. `keep` is a folder: the
 //! world as it stands on every fifth January 1 and on the last goes there
 //! (`<date>.afmworld`), for `match_check` to play its clubs on the engine
 //! (`AFM_AB_WORLD`): what a rule does to the games shows only once the whole
@@ -46,6 +53,7 @@ use afm_engine::positions::Position;
 use afm_engine::training::hours::{self, Cause, Own};
 use afm_engine::training::jobs;
 use afm_engine::world::data::Division;
+use afm_engine::world::pro::{ProCareer, Status};
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::{Person, Stage, World};
 use afm_game::Game;
@@ -193,6 +201,125 @@ fn men(w: &World, f: &mut impl Write) {
         .unwrap();
     }
     f.flush().unwrap();
+}
+
+/// Every man in pro football today, signed or not: how he came in, where he
+/// stands on his club, how good he is, and his season so far.
+fn pros(w: &World, f: &mut impl Write) {
+    let own = hours::everyone(w);
+    let mean = |p: &afm_engine::player::Player, taught: bool| {
+        let v: Vec<f64> = Attr::ALL.iter().filter(|&&a| teachable(a) == taught).map(|&a| p.attributes.get(a)).collect();
+        v.iter().sum::<f64>() / v.len() as f64
+    };
+    for ((i, p), own) in w.people.iter().enumerate().zip(own) {
+        let Some(c) = p.pro.as_deref().filter(|_| p.stage == Stage::Pro) else { continue };
+        let q = &p.player;
+        let (drafted, round, pick, _) = c.draft.unwrap_or_default();
+        let depth = c.team.and_then(|t| w.clubs[t].depth.get(q.position.index())?.iter().position(|&j| j == i));
+        let s = c.seasons.last().filter(|s| s.year == w.year).cloned().unwrap_or_default();
+        let status = match c.status {
+            Status::Roster => "roster",
+            Status::PracticeSquad => "squad",
+            Status::Reserve => "reserve",
+            Status::FreeAgent => "free",
+            Status::Other(_) => "other",
+        };
+        writeln!(
+            f,
+            "{},{},{},{},{},{drafted},{round},{pick},{},{status},{},{},{:.2},{:.2},{:.2},{:.2},{:.2},{:.2},{:.1},{},{},\
+             {},{},{},{},{},{},{},{:.3}",
+            w.today,
+            q.id,
+            q.position,
+            q.age,
+            entry(w, c),
+            c.team.map_or(-1, |t| t as i64),
+            depth.map_or(-1, |d| d as i64),
+            c.accrued,
+            q.overall(),
+            mean(q, true),
+            mean(q, false),
+            w.truth(q).expect("the truth switch is on").potential(),
+            c.last_grade.unwrap_or_default(),
+            c.preseason.0 / c.preseason.1.max(1.0),
+            c.preseason.1,
+            c.weeks_unsigned,
+            c.out_weeks,
+            s.games,
+            s.starts,
+            s.snaps[0],
+            s.snaps[1],
+            s.snaps[2],
+            s.ps_weeks,
+            p.stars,
+            own.map_or(0.0, |o| o.worth()),
+        )
+        .unwrap();
+    }
+    f.flush().unwrap();
+}
+
+/// The spring he came into pro football.
+fn entry(w: &World, c: &ProCareer) -> i32 {
+    let left = c.alumnus.and_then(|k| w.alumni.get(k)).map(|a| a.year);
+    c.draft.map(|d| d.0).or(left).unwrap_or(c.first_year)
+}
+
+/// Every season of every pro career, a row each; a man who came in and never
+/// had one gets a row with year 0.
+fn careers(w: &World, f: &mut impl Write) {
+    writeln!(
+        f,
+        "id,name,pos,entry,round,pick,born,stars,active,year,team,games,starts,off,def,st,ps_weeks,ir_weeks,\
+         full_pay_weeks,pro_bowl,all_pro,field_starts"
+    )
+    .unwrap();
+    let mut row = |id: u32, name: &str, pos: Position, born: i32, stars: u8, c: &ProCareer| {
+        let (_, round, pick, _) = c.draft.unwrap_or_default();
+        let who = format!(
+            "{id},{},{pos},{},{round},{pick},{born},{stars},{}",
+            name.replace(',', " "),
+            entry(w, c),
+            u8::from(c.team.is_some())
+        );
+        if c.seasons.is_empty() {
+            writeln!(f, "{who},0,-1,0,0,0,0,0,0,0,0,0,0,0").unwrap();
+        }
+        for s in &c.seasons {
+            writeln!(
+                f,
+                "{who},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                s.year,
+                s.team.map_or(-1, |t| t as i64),
+                s.games,
+                s.starts,
+                s.snaps[0],
+                s.snaps[1],
+                s.snaps[2],
+                s.ps_weeks,
+                s.ir_weeks,
+                s.full_pay_weeks,
+                u8::from(s.pro_bowl),
+                s.all_pro,
+                s.field_starts.map_or(-1, |n| n as i64)
+            )
+            .unwrap();
+        }
+    };
+    let mut seen = BTreeSet::new();
+    for p in &w.people {
+        if let Some(c) = p.pro.as_deref() {
+            seen.insert(p.player.id);
+            row(p.player.id, &p.name, p.player.position, p.born.year(), p.stars, c);
+        }
+    }
+    for a in &w.alumni {
+        if let (Some(c), Some(k)) = (a.pro.as_deref(), a.player.as_ref())
+            && seen.insert(k.id)
+        {
+            row(k.id, &a.name, k.position, a.born.year(), a.stars, c);
+        }
+    }
 }
 
 fn read(w: &World) -> Men {
@@ -417,7 +544,7 @@ const STARTER: f64 = 72.0;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine] [skills.csv]";
+    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine|nfl] [skills.csv] [pros folder]";
     let world = std::path::Path::new(a.get(1).expect(usage));
     let open = match a.get(2).map(String::as_str) {
         Some("open") => true,
@@ -448,6 +575,19 @@ fn main() {
         writeln!(f, "date,level,pos,skill,n,rating,apart,regulars,used,gain,least_used,least_gain,most_used,most_gain")
             .unwrap();
     }
+    let pros_to = out(9).map(std::path::PathBuf::from);
+    let mut signed = pros_to.as_ref().map(|dir| {
+        std::fs::create_dir_all(dir).expect("the pros folder");
+        std::io::BufWriter::new(std::fs::File::create(dir.join("pros.csv")).expect("the pros' csv"))
+    });
+    if let Some(f) = &mut signed {
+        writeln!(
+            f,
+            "date,id,pos,age,entry,drafted,round,pick,team,status,depth,accrued,overall,skills,body,prime,grade,\
+             camp,camp_snaps,unsigned,out,games,starts,off,def,st,ps_weeks,stars,hours"
+        )
+        .unwrap();
+    }
     let keep = out(6).map(std::path::PathBuf::from);
     if let Some(dir) = &keep {
         std::fs::create_dir_all(dir).expect("the folder to keep worlds in");
@@ -471,6 +611,7 @@ fn main() {
     // with the games on the engine: slower, and off unless asked.
     let engine = a.get(7).is_some_and(|x| x == "engine");
     w.options.engine_from = (!engine).then_some(2100);
+    w.options.nfl_engine = a.get(7).is_some_and(|x| x == "nfl");
     let year0 = w.today.year();
     let mut before = read(w);
     let mut worked = if engine { workers(w) } else { BTreeMap::new() };
@@ -478,6 +619,11 @@ fn main() {
     let mut left = seasons;
     let start = std::time::Instant::now();
     let mut first = true;
+    if seasons == 0
+        && let Some(f) = &mut signed
+    {
+        pros(w, f);
+    }
     while left > 0 {
         let year = w.today.year();
         if !first {
@@ -487,6 +633,11 @@ fn main() {
             }
         }
         if !first && w.today.year() == year {
+            if matches!((w.today.month(), w.today.day()), (5, 1) | (7, 15) | (9, 1))
+                && let Some(f) = &mut signed
+            {
+                pros(w, f);
+            }
             if matches!((w.today.month(), w.today.day()), (7, 15) | (9, 1))
                 && let Some(f) = &mut each
             {
@@ -577,6 +728,9 @@ fn main() {
         if let Some(f) = &mut each {
             men(w, f);
         }
+        if let Some(f) = &mut signed {
+            pros(w, f);
+        }
         drafts(w, year0);
         if open {
             own_hours(w);
@@ -593,6 +747,11 @@ fn main() {
         }
         first = false;
         before = now;
+    }
+    if let Some(dir) = &pros_to {
+        let mut f = std::io::BufWriter::new(std::fs::File::create(dir.join("careers.csv")).expect("the careers' csv"));
+        careers(w, &mut f);
+        f.flush().unwrap();
     }
     drop(g);
     std::fs::remove_dir_all(dir).ok();

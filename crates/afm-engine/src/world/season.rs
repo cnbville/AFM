@@ -734,7 +734,8 @@ pub(crate) fn real_hurts(w: &World, stage: Stage) -> bool {
     let last = w.year - 1;
     match stage {
         Stage::HighSchool => super::hs_year::hs_on_engine(w, last),
-        Stage::College | Stage::Pro => w.options.engine_from.is_none_or(|from| last >= from),
+        Stage::College => w.options.engine_from.is_none_or(|from| last >= from),
+        Stage::Pro => w.options.nfl_on_engine(last),
         _ => false,
     }
 }

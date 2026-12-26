@@ -403,7 +403,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
 /// the same men and a save plays the same.
 pub(crate) fn ensure_league(w: &mut World, d: crate::calendar::Date) {
     let year = w.year;
-    let on = w.options.engine_from.is_none_or(|from| year >= from) && !w.clubs.is_empty();
+    let on = w.options.nfl_on_engine(year) && !w.clubs.is_empty();
     let Some(s) = w.nfl_season.as_ref() else { return };
     if !on || s.men.is_some() {
         return;

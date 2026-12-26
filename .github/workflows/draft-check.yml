@@ -15,7 +15,10 @@ name: Draft check (world)
 #   for tools/gen2/risers.py.
 #   With `games` on engine every game of every level is played, so each man
 #   learns from his own plays (training/jobs.rs), about half an hour a season:
-#   8 seasons fit a runner. `rules` on playstyle plays the open career twice,
+#   8 seasons fit a runner. On nfl only the NFL's games are, a few minutes a
+#   season, which is what pros' starts and snaps need. Every pro career goes to
+#   the artifact (draft-check.pros) and the undrafted who break out to the log,
+#   beside the real NFL's (tools/gen2/undrafted.py). `rules` on playstyle plays the open career twice,
 #   once as it is and once with everybody at a spot learning the same.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
@@ -28,7 +31,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers]
+        options: [demand, production, growth, risers, undrafted]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth)"
@@ -41,17 +44,17 @@ on:
       games:
         description: "The seasons' games (growth)"
         type: choice
-        options: [stand-in, engine]
+        options: [stand-in, nfl, engine]
         default: stand-in
       runs:
-        description: "Finished growth runs to read, named (risers): a=123 b=456:open"
+        description: "Finished growth runs to read, named (risers, undrafted): a=123 b=456:open"
         default: ""
 jobs:
   # Late risers, position changes and small colleges' stars of growth runs
   # already played, one beside the other (tools/gen2/risers.py): the tables
   # go to the job's log and summary in about two minutes.
   risers:
-    if: inputs.check == 'risers'
+    if: inputs.check == 'risers' || inputs.check == 'undrafted'
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -60,6 +63,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUNS: ${{ inputs.runs }}
+          CHECK: ${{ inputs.check }}
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
           mkdir -p "$RUNNER_TEMP/careers"
@@ -69,12 +73,16 @@ jobs:
             [ "$arm" = "$r" ] && arm=open
             dir="$RUNNER_TEMP/careers/$name"
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
-            arms+=("$name=$dir/draft-check.men.csv.gz")
+            if [ "$CHECK" = undrafted ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
-          "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
+          if [ "$CHECK" = undrafted ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
+          else
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
+          fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: inputs.check != 'risers'
+    if: inputs.check != 'risers' && inputs.check != 'undrafted'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -121,8 +129,12 @@ jobs:
           elif [ "$CHECK" = growth ]; then
             kept="$(dirname "$f")/kept"
             if [ "$ARM" = open-same ]; then export AFM_PLAYSTYLE=off; fi
-            target/release/open_check "$f" "${ARM%-same}" "$DRAFTS" draft-check.csv draft-check.men.csv "$kept" "$GAMES" draft-check.skills.csv 2>&1 | tee draft-check.txt
+            target/release/open_check "$f" "${ARM%-same}" "$DRAFTS" draft-check.csv draft-check.men.csv "$kept" "$GAMES" draft-check.skills.csv draft-check.pros 2>&1 | tee draft-check.txt
             gzip draft-check.men.csv
+            if [ "$GAMES" != stand-in ]; then
+              python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
+              "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 "$((2026 + DRAFTS - 5))" 5 2027 "$ARM=draft-check.pros" 2>&1 | tee -a draft-check.txt
+            fi
             rm "$f"
             shopt -s nullglob
             for w in "$kept"/*.afmworld; do
