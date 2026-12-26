@@ -610,12 +610,10 @@ pub struct Man {
     /// Practice evidence (item 16): it moves skills but isn't a game (no
     /// snaps land, no game is counted or named).
     pub practice: bool,
-    /// What he did on his plays at the spot he is listed at, by kind of work
-    /// (`training::jobs`): what an open career's lessons read.
-    pub jobs: Option<(Position, jobs::Count)>,
-    /// The same at the spot he plays on the other side of the ball, for one
-    /// who plays both ways.
-    pub also: Option<(Position, jobs::Count)>,
+    /// What he did on his plays at each spot he played, by kind of work
+    /// (`training::jobs`): what an open career's lessons read. One spot for
+    /// nearly everybody.
+    pub jobs: Vec<(Position, jobs::Count)>,
 }
 
 /// A fourth quarter this close, in points, is one score away.
@@ -669,9 +667,9 @@ pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2], big: boo
             m.pressure = if big { m.snaps } else { 0 };
         }
     }
-    for (id, pos, c) in jobs::count(&stats.plays, &|id, side| who.get(&id).map(|x| jobs::spot(x.1, side))) {
-        if let (Some(m), Some(x)) = (out.get_mut(&id), who.get(&id)) {
-            *if pos == x.1.position { &mut m.jobs } else { &mut m.also } = Some((pos, c));
+    for (id, pos, c) in jobs::count(&stats.plays, &|id, part| who.get(&id).map(|x| jobs::spot(x.1, part))) {
+        if let Some(m) = out.get_mut(&id) {
+            m.jobs.push((pos, c));
         }
     }
     let close = |r: &&PlayRecord| r.quarter >= 4 && (r.score[0] - r.score[1]).abs() <= CLOSE;
@@ -1354,7 +1352,7 @@ pub(crate) fn world_game(
         let people = &w.people;
         let mut did: Vec<(u32, usize, jobs::Rep)> = ev
             .iter()
-            .flat_map(|(&id, m)| m.jobs.into_iter().chain(m.also).map(move |x| (id, x)))
+            .flat_map(|(&id, m)| m.jobs.iter().map(move |&x| (id, x)))
             .filter_map(|(id, (pos, count))| {
                 let (i, _) = person(id)?;
                 let p = people.get(i).map(|p| &p.player).filter(|p| p.id == id)?;

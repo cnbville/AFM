@@ -448,7 +448,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     // A man who plays both ways learns each spot from the snaps he took
     // there.
     let seconds = jobs::Second::read(p);
-    let own = 1.0 - seconds.iter().map(|s| s.part).sum::<f64>();
+    let own = 1.0 - seconds.iter().map(|s| s.games).sum::<f64>();
     let ratio = |part: f64, e: f64| {
         let at = |x: f64| crate::development::reps_ratio(x * part).powf(e);
         at(before + share) - at(before)
@@ -488,7 +488,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     for there in &seconds {
         let year = crate::open_learning::everyday_year(there.pos) * g.learning(p.train.age_now());
         for (a, lesson) in there.lessons(p.position) {
-            let units = year * learns(a) * lesson.games * ratio(there.part, a.profile().experience).max(0.0);
+            let units = year * learns(a) * lesson.games * ratio(there.games, a.profile().experience).max(0.0);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), units, 0.0));
         }
     }

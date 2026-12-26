@@ -1,0 +1,226 @@
+# Playstyle as what drives growth (Open development), measured
+
+2026-12-26, thread "Make playstyle shape player growth" (D17 in `docs/design/gen-2-decisions.md`). How the rule works: [open-development.md](../reference/how-it-works/open-development.md#what-he-does-is-what-he-becomes). This page says why it is there, how its size was chosen, what it does to one man and to a league, and what the runs found that had to be fixed first. Every size here is Claude's pick under Cain's proxy of 26 December, proposed, not confirmed.
+
+## The question
+
+Cain: "when i created the gen 2 is speficically wanted playstyle to matter"; "it's the groundwork of the entire "no ceiling" aspect"; "It needs to be the [...] driving point". Two uses of the same man have to make two different players, at every position, and the league around him has to stay as real as it was.
+
+## Why it was missing
+
+- The research had it (`docs/design/gen-2/development.md`, E1 and E2): the same passer under two call sheets became two passers, in 72 of 72 pairs.
+- The open patch switched off learning from plays for all 56 taught skills, so that the same work wouldn't be paid twice (`results/mod.rs`, `apply_in`), and nothing took its place.
+- The integration filled the hole with one equal lesson for every skill of a position, sized by snaps alone (`training/mod.rs`, `reps_land`; `training/instruction.rs`, `everyday_work`). The drill a staff picked read neither its scheme nor the man's role.
+- No test asked whether two men used differently end up different. Two do now (`training/jobs/tests.rs`, `the_same_man_becomes_what_he_does`, `his_role_moves_him_as_far_as_a_focus`).
+
+## The size
+
+One number sets how far apart two uses drive two men: the most a skill can get against the usual man's (`MOST`). The rest of the curve follows from it.
+
+- The research's curve stopped at 2. On it a back thrown to six times as often as another came out three points better at catching after three seasons, less than half of what one focus gives. That isn't a driving point.
+- At 4, a man's role moves the skills it is about as far as a focus does: 12 points against 11 after three years as a college starter, on average over two uses of one man at every position (`his_role_moves_him_as_far_as_a_focus`).
+- Twenty years of real pros say the same, with a wide margin. nflverse, 2006 to 2025: how much a man's results in a kind of play moved from one year to the next against how much more than his peers he did it, about 1.7 rating points a year for one more usual man's worth of use, give or take 3.1. The rule at 4 gives a pro in his middle twenties 0.9. Results a year apart are mostly luck, so this checks the direction and rules out a size several times as big; it can't choose between 2 and 4 ("Real players", below).
+- Coordinators' view of practice agrees: a team period is run by role, and the part of a week every man at a spot does together is about a quarter (`SAME`).
+
+## How it was measured
+
+Everything below runs the game's own code: the match engine, the practice week, Monday's lessons, the staff's drill, fading, age, coaches and own hours.
+
+- **A closed league.** 32 teams that play a full season on the engine, practice every week, grow, age, leave and are replaced by a class, for twelve seasons at each of the five levels. Every man learns from his own plays. The same league without the rule stands beside it.
+- **The same man used two ways.** 60 men a spot, copied, each copy living one role for years: from high school at 14, from a college start at 18, from an NFL start at 23, to 34. The two roles are real ones of the engine's games: the tenth of a level's regulars used most one way and the tenth used most the other. Starters, backups, and men who change role at 25.
+- **The whole world.** Full-size Gen 2 worlds with every team at every level and every game on the engine, the same world played twice: with the rule, and with everybody at a spot learning the same.
+- **Real players.** The NFL's play-by-play of 2006 to 2025: who was used how, and what he did better a year later.
+
+## One man, two roles
+
+The same college freshman, 60 of each, used one way or the other for four years. "Apart" is the average gap over every skill his spot is taught.
+
+| Spot | One use / the other | Overall at 22 | Apart a skill | What each is better at | Apart a skill at 28, from 14 |
+| --- | --- | --- | --- | --- | --- |
+| QB | deep passer / short passer | 69.1 / 69.0 | 5.2 | Deep Accuracy 79/61, Touch 74/66; Short Accuracy 68/77 | 8.7 |
+| QB | runner / pocket passer | 68.5 / 69.2 | 6.8 | Ball Carrier Vision 80/54, Leg Drive 78/54; Medium Accuracy 69/75 | 14.9 |
+| RB | power back / receiving back | 69.6 / 67.9 | 6.9 | Leg Drive 68/57, Ball Carrier Vision 70/62; Catching 54/63, Ball Tracking 53/62 | 11.8 |
+| RB | inside runner / outside runner | 68.6 / 69.0 | 3.4 | Leg Drive 65/60; Elusiveness 64/71 | 6.9 |
+| WR | deep threat / slot | 70.7 / 70.3 | 4.7 | Ball Tracking 73/63, Body Control 74/66; Ball Carrier Vision 58/69, Elusiveness 66/76 | 10.1 |
+| WR | first read / blocker | 71.8 / 68.1 | 6.8 | Catching 74/64, Elusiveness 74/64; Blocking in Space 60/65, Run Blocking 55/61 | 13.4 |
+| TE | inline blocker / receiving end | 65.4 / 68.4 | 11.2 | Run Blocking 72/63, Pass Blocking 70/62; Catching 63/80, Ball Tracking 58/81 | 21.4 |
+| OT | gap run team / zone run team | 70.7 / 70.8 | 5.2 | Anchor 75/65; Blocking in Space 59/71 | 10.4 |
+| OT | run-first team / pass-first team | 70.3 / 71.1 | 3.5 | Run Blocking 72/66; Pass Blocking 69/76 | 8.1 |
+| IOL | gap run team / zone run team | 67.7 / 67.9 | 5.2 | Anchor 73/64; Blocking in Space 57/69 | 10.0 |
+| IOL | run-first team / pass-first team | 67.6 / 67.8 | 3.6 | Run Blocking 72/66; Pass Blocking 64/71 | 7.3 |
+| Edge | speed rusher / run end | 69.0 / 68.8 | 3.4 | Finesse Rush 74/64; Power Rush 69/74, Block Shedding 64/68 | 6.2 |
+| Edge | power rusher / finesse rusher | 68.9 / 68.7 | 2.5 | Power Rush 76/65; Finesse Rush 64/73 | 4.6 |
+| DT | pass rusher / run stuffer | 68.2 / 68.8 | 5.3 | Power Rush 72/65, Anticipation 68/60; Block Shedding 67/74, Traffic 64/70 | 9.1 |
+| LB | coverage man / blitzer | 66.2 / 65.8 | 4.3 | Block Shedding 66/62; Blitzing 53/84 | 6.1 |
+| LB | run stopper / coverage man | 66.5 / 65.6 | 5.1 | Block Shedding 68/61, Anchor 67/60; Zone Coverage 64/70, Blitzing 62/72 | 10.3 |
+| CB | man corner / zone corner | 69.2 / 67.1 | 6.5 | Man Coverage 79/58, Press 70/56; Zone Coverage 59/71 | 13.7 |
+| S | box safety / deep safety | 67.4 / 66.9 | 5.7 | Man Coverage 78/67, Blitzing 70/59; Zone Coverage 66/73 | 12.9 |
+| K | long kicks / short kicks | 63.7 / 65.0 | 4.5 | Kickoff Technique 64/58; Short Kick Accuracy 62/69 | 6.7 |
+| P | open field / pin punts | 65.2 / 65.3 | 0.3 | nothing: both kinds of punt teach the same leg | 0.4 |
+
+- On average 5.0 points a skill after four college years, 9.6 from 14 to 28, 2.4 from an NFL start at 23 to 28. A grown man changes slower, as real ones do.
+- The two are about as good as each other overall. A role changes what a man is, not how much he learns.
+- Without the rule every row is 0: two copies of a man stay the same man for life, whatever they do.
+
+## Starters, backups and a change of role
+
+- **The rule is the same for both.** A backup learns from his practice week, a starter from that and his games, so a backup's two uses end closer: 6.6 points a skill at 28 against 9.7 for starters from 14, 5.4 against 7.4 from a college start, 1.8 against 2.4 from an NFL start.
+- **What one more helping of use is worth a year** (a full usual man's lesson more): NFL starters 1.5 points, their backups 1.3, men who only practice 1.6; college starters 3.4, backups 2.7, men who only practice 3.1. So a man on the practice field is shaped by his work as much as one who plays, only less of it comes his way.
+- **In a year** the tenth of the NFL starters' skills used least lose a third of a point and the tenth used most gain two thirds. In college they gain 1.8 and 4.2.
+- **A man can turn.** One who changes role after his fourth pro season, at 27, is 43% of the way to the other man at 32 if he only lived the first role as a pro, 23% if he lived it since college and 18% since high school.
+
+## Pros in two roles
+
+Grown men change slower. NFL starters at 24, three seasons, the staff drilling them for the role (no focus set). Before the rule both columns were the same man.
+
+| Man | Role | What moved, start / after three seasons |
+| --- | --- | --- |
+| Jeremiah Brown | power back (Derrick Henry's 2024) | Leg Drive 88.9 / 88.9, Ball Carrier Vision 79.6 / 81.6, Catching 80.5 / 78.4, Ball Tracking 62.0 / 58.8, Route Running 65.6 / 64.0 |
+| | receiving back (James White's 2018) | Leg Drive 88.9 / 87.2, Ball Carrier Vision 79.6 / 79.5, Catching 80.5 / 83.2, Ball Tracking 62.0 / 65.4, Route Running 65.6 / 67.4 |
+| | split (Aaron Jones's 2022) | Leg Drive 88.9 / 87.7, Ball Carrier Vision 79.6 / 80.7, Catching 80.5 / 81.0, Ball Tracking 62.0 / 62.4, Route Running 65.6 / 65.7 |
+| | power, with a Leg Drive focus | Leg Drive 91.6 |
+| | receiving, with a Route Running focus | Route Running 72.8 |
+| Receiver | deep threat (Alec Pierce's 2024) | Ball Tracking 73.6 / 77.0, Body Control 74.0 / 76.4, Contested Catch 71.1 / 74.1, Catching 78.0 / 77.6, Elusiveness 74.7 / 72.5 |
+| | slot (Wan'Dale Robinson's 2024) | Ball Tracking 73.6 / 73.3, Body Control 74.0 / 72.3, Contested Catch 71.1 / 70.9, Catching 78.0 / 80.4, Elusiveness 74.7 / 75.5 |
+| Tight end | inline blocker | Run Blocking 76.0 / 78.6, Pass Blocking 69.9 / 74.1, Catching 79.5 / 79.0 |
+| | receiving end | Run Blocking 76.0 / 76.2, Pass Blocking 69.9 / 69.4, Catching 79.5 / 82.5 |
+| Tackle | run-first team | Run Blocking 73.5 / 75.9, Pass Blocking 77.5 / 78.5 |
+| | pass-first team | Run Blocking 73.5 / 73.3, Pass Blocking 77.5 / 80.3 |
+| Guard, center | gap run team | Anchor 74.2 / 75.7, Blocking in Space 70.6 / 68.9 |
+| | zone run team | Anchor 74.2 / 74.2, Blocking in Space 70.6 / 72.0 |
+| Edge | power rusher | Power Rush 74.0 / 77.5, Finesse Rush 74.7 / 74.6 |
+| | finesse rusher | Power Rush 74.0 / 73.9, Finesse Rush 74.7 / 76.8 |
+| Linebacker | run stopper | Block Shedding 73.3 / 76.0, Zone Coverage 76.0 / 76.5 |
+| | coverage man | Block Shedding 73.3 / 73.7, Zone Coverage 76.0 / 78.5 |
+| Corner | man corner | Man Coverage 76.0 / 80.6, Zone Coverage 73.5 / 72.7, Press 70.0 / 73.4 |
+| | zone corner | Man Coverage 76.0 / 74.5, Zone Coverage 73.5 / 76.9, Press 70.0 / 68.8 |
+| Safety | box safety | Man Coverage 76.6 / 80.3, Blitzing 72.3 / 75.9, Zone Coverage 79.6 / 80.5 |
+| | deep safety | Man Coverage 76.6 / 77.0, Blitzing 72.3 / 71.1, Zone Coverage 79.6 / 82.0 |
+
+All of them stay within a point of each other overall. A role moves five or six skills at once by 2 to 5 points, a focus one skill by 3 to 7.
+
+On the field the three Jeremiahs still play much alike on the same touches: 4.28, 4.26 and 4.27 yards a carry over 2,000 games each, short yardage won 65 or 66% of the time, 2.1 catches a game for all three. The engine pays a back's hands and routes little (`docs/value-vs-real.md`, "a back's hands", a known gap with its own lane), and 2 to 5 points are small beside a man's body.
+
+## Five offenses and eight defenses, the same men
+
+Sixty men a spot, ten years under one coordinator's scheme with the work that scheme really asks of the usual man there. Ratings at 28.
+
+| Spot | What a scheme makes of him |
+| --- | --- |
+| QB | Spread option: Ball Carrier Vision 83, Elusiveness 83, Leg Drive 79 (64 to 78 elsewhere), Throw on the Move 66. Wide zone: Medium Accuracy 77, Throw on the Move 79. Power gap: Deep Accuracy 74. |
+| RB | Wide zone: Elusiveness 63, Leg Drive 54. Power gap: Leg Drive 62, Pass Blocking 59. West Coast: Catching 64 (53 in the wide zone). |
+| WR | Power gap, all play action and deep balls: Ball Tracking 68 (61 in the West Coast). Air raid: Catching 69, Route Running 68. |
+| TE | Wide zone: Pass Blocking 74 (55 in the air raid). Power gap: Run Blocking 70. Air raid: Contested Catch 77. |
+| OT | Wide zone: Blocking in Space 72, Run Blocking 71. Power gap: Anchor 75, Blocking in Space 53. Air raid: Pass Blocking 75. |
+| IOL | Wide zone: Blocking in Space 71, Run Blocking 72. Power gap: Anchor 71. Air raid: Pass Blocking 70. |
+| Edge | A 3-4 with Cover 3 drops him: Zone Coverage 68, against 61 in a 4-3 that plays man. |
+| DT | 4-3: Anchor 68. 3-4: 65 to 67. |
+| LB | Man pressure: Man Coverage 73 to 74, against 52 to 61 elsewhere. A 3-4 that blitzes: Blitzing 73 to 76, against 57 in a 4-3 Cover 2. |
+| CB | Man pressure: Man Coverage 77 to 78, Press 67 to 68. Cover 2 and quarters: Man Coverage 60, Zone Coverage 67 to 69. |
+| S | Man pressure: Man Coverage 77 to 80. Cover 2: Zone Coverage 71 to 73, Man Coverage 59 to 63. |
+
+Overall at 28 stays within 2 points across schemes at every spot.
+
+## The league stays as real as it was
+
+Closed leagues, twelve seasons on the engine, seed 601, the average of seasons 5 to 12: with the rule / as it was before it.
+
+| Level | Overall, all | Starters | Points a team | Yards a carry | Yards an attempt | Sacks | Interceptions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| NFL | 73.6 / 74.0 | 76.0 / 76.4 | 23.1 / 22.1 | 4.50 / 4.28 | 6.82 / 6.71 | 1.67 / 1.80 | 0.59 / 0.63 |
+| FBS | 55.9 / 56.0 | 62.7 / 62.7 | 25.0 / 26.0 | 4.96 / 5.10 | 7.09 / 7.10 | 1.47 / 1.21 | 0.83 / 0.82 |
+| FCS | 51.1 / 51.3 | 56.1 / 56.2 | 26.0 / 24.8 | 5.45 / 5.19 | 6.83 / 6.71 | 1.61 / 1.41 | 0.81 / 0.87 |
+| Small colleges | 46.9 / 47.1 | 51.8 / 52.1 | 25.8 / 25.9 | 5.55 / 5.48 | 6.71 / 6.79 | 1.78 / 1.53 | 0.83 / 0.85 |
+| High school | 30.2 / 30.3 | 33.1 / 33.3 | 23.1 / 23.2 | 6.08 / 5.99 | 6.69 / 6.85 | 1.84 / 1.72 | 0.56 / 0.52 |
+
+- No level moves one way: points go up by one in two leagues, down by one in another and stay in two. A second FBS league with other players (seed 602) says the same: overall 55.9, starters 62.7, 25.0 points, 5.04 a carry. Against the same league on today's code where only the use doesn't count, the rule moves points by half a point and nothing else (25.0 / 25.5 points, 5.04 / 5.02 a carry, starters 62.7 / 62.6).
+- A second NFL (seed 602) says the same as the first: overall 73.5 / 74.0, starters 75.9 / 76.5, 23.3 / 22.6 points, 4.53 / 4.29 a carry (real 4.50), 6.71 / 6.81 an attempt.
+- The average starter's skill stays within a quarter of a point at every level. What changes is that two men at a spot differ more: skills spread 5 to 7% wider at the NFL, 10 to 15% wider in college and about the same in high school.
+- The best at each skill are the men whose job it is. At the NFL 1.7 to 1.9% of all starters' skills are 90 or better, against 1.6 to 1.8% on the first day and 2.1 to 2.4% as it was.
+- Starting tight ends are the ones who catch now: 18% of them catch at 90 or better, none did before.
+
+## The whole world
+
+Two full-size worlds (seeds 431 and 451), an open career from 1 January 2026 to 1 January 2029 with nobody touching anything: a million high school boys, 100,000 college players and the NFL, every game of every team on the engine. Each world was played twice, with the rule and with everybody at a spot learning the same (`open_check`, the Draft check workflow). The average of the two worlds on the last day, with the rule / learning the same:
+
+| Level | Overall | Stars | What use was worth, points a skill a year |
+| --- | --- | --- | --- |
+| High school | 27.7 / 27.7 | 9,800 / 9,589 | +1.1 / 0.0 |
+| FBS | 54.5 / 54.5 | 184 / 161 | +1.1 / -0.1 |
+| FCS | 48.4 / 48.4 | 130 / 119 | +1.0 / -0.1 |
+| D2, NAIA, D3, JUCO | 45.2 / 45.2 | 545 / 523 | +1.0 / 0.0 |
+| NFL | 74.0 / 73.9 | 21 / 22 | +0.5 / 0.0 |
+
+The last column is the point of it all: the fifth of a spot's regulars who used a skill most, against the fifth who used it least, and how much more the first gained in it in a year. Learning the same, using a skill was worth nothing. With the rule it is worth about a point a skill a year at every spot below the NFL, from half a point for defensive tackles to nearly a point and a half for tight ends and corners, and 0.3 to 0.7 for pros.
+
+- **Every level stands where it stood,** within 0.15 points in both worlds, and nearly every spot within half a point (the widest: NFL safeties in one world, 1.1 better).
+- **Games are as real as they were.** FBS teams score 26.9 points with the rule and 26.7 without it (real 27.6), with 7.1 yards an attempt both ways (7.3) and 5.4 a carry (5.1). NFL teams score 24.5 and 25.7 (real 22.5), with 7.1 and 7.3 yards an attempt (7.05) and 4.6 and 4.75 a carry (4.5).
+- **Drafts tell as much.** Up to three years on, the order of the picks goes with how good the men turned out by 0.65 with the rule and 0.63 without it.
+
+## A whole class, from 14 to the NFL
+
+A national class of 250,000 grown three ways (seed 2026): a standard career, an open career where everybody does what the usual man does, and an open career where every boy has a role of his own, drawn from the men of the engine's games at his spot.
+
+| | Standard | Open | Open, a role for everyone |
+| --- | --- | --- | --- |
+| Overall at 17 | 30.0 | 29.8 | 30.0 |
+| College men at 21 | 50.8 | 49.9 | 50.5 |
+| The best 1 in 100 at 21 | 66.4 | 66.1 | 67.2 |
+| Pros, every season | 74.3 | 71.9 | 72.4 |
+
+Roles make a class no worse at any age and a little better at the top: a man who does more of what his spot is about than the usual man learns more, and he is the one who moves on. (This class has no games and no practice weeks, so it stands a little under the leagues above for pros.)
+
+## The first day
+
+An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.95 or better for passers, backs, receivers, tight ends, corners, safeties and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles and linebackers, whose books keep least of what sets two of them apart. Edge rushers are at 0.70 in the NFL and 0.96 in college.
+
+## A standard career
+
+Nothing changes. South Carolina's head coach on a small July 2025 world (seed 823, 83,000 people), 60 days with every game on the engine, once on main and once on this build: all 125 stores of the world are the same to the last number, and so is every engine game at high school, college and the NFL.
+
+## Real players
+
+nflverse's play-by-play, 2006 to 2025. For every pro with enough plays, how his results in one kind of play moved against how much more of it he had than most men at his spot. Ten kinds: a passer's short, intermediate and deep throws, a receiver's short and deep targets, a back's targets, carries, inside runs, outside runs and short yardage. In rating points a year for one more usual man's worth of use.
+
+| Read | Points a year |
+| --- | --- |
+| The rule, NFL starters of 23 to 26 in the closed league | 0.9 |
+| The rule, all of them | 0.7 |
+| Real, each season against his later ones, by what he had done before it (which takes out the lucky year that falls back) | 1.7, give or take 3.1 |
+| Real, the first two seasons against the fourth to sixth, spread over those years | about 1.8, give or take 1.8 |
+| Real, plain comparison, lucky years left in | 0.3, give or take 1.3 |
+
+- One kind at a time it is mostly noise. Backs' outside runs (+41.9, error 17.8) and catching (+8.0, error 4.3) go with the rule, quarterbacks' deep throws go against it (-19.8, error 7.7), and the other seven are within one error of nothing.
+- So real results agree with the direction, allow the size, and rule out one several times as big. They can't choose between half of it and twice of it. The size was set so that a role weighs as much as a focus, and checked not to run past real.
+
+## What the runs found, and what was fixed
+
+1. **The usual man was measured on games only.** Practice has another mix, so a whole level learned a little less than it should. He is read on a year of games and practices now (`job_mix fit`).
+2. **The staff's drill put nearly the whole year on the one skill furthest behind**, whatever the man did. It is a rotation over his job's skills now, most weeks on what his role uses (`instruction.rs`, `drills`).
+3. **Practice was dealt out by snaps alone**, so a receiving back got his room's inside runs. Each man gets the work he does in his own log now (`jobs.rs`, `deal`, `role`).
+4. **Deep targets taught no ball tracking.** They do now, a third of a deep throw's lesson.
+5. **A high school boy who plays both ways learned nothing of his second spot.** One boy in ten does it, most of them the best of a small school. Each spot keeps its own log now: a skill both use gets the work of both, each beside the usual man at that spot, and what only the other one uses comes from the snaps he takes there (`jobs.rs`, `Log.also`, `Second`). A boy with a quarter of his snaps on the other side gains 2.6 points a year at his own spot, as before, and stands at 38.3 at the other one against 37.3 for the starters there. Twelve high school seasons with it and without it are the same league: 30.2 overall both ways, 23.3 and 23.0 points a team.
+6. **A few edge rushers ran away to 98 and past it in Power Rush.** The engine's rushers stay with their best move far more than real ones: an edge there bull rushes on 1% to 60% of his rushes, a real one on 13% to 34% (Sports Info Solutions). The moves alone made each of them better only at that one. Half of a rusher's craft comes with every rush now, and the best edge in twelve seasons is 96 in Power Rush, against 92 as it was before the rule.
+7. **Corners had a kind of work that taught them nothing** (run blocks taken on), found by the test that asks every job to teach. It is gone.
+8. **On the first day of a career nobody had a past.** A power back would have started as an average back. Every college player and pro starts with the work of his last two seasons now, read from the books.
+9. **A high school kicker who also plays receiver hardly learned to kick.** The first whole world showed it: kickers with 300 snaps or more kicked a tenth as often as the usual one, because their snaps as a receiver counted against their kicks. Kicks and punts are parts of the game of their own now, like offense and defense, so every spot a boy plays counts on its own.
+10. **The usual man was read from too few games.** He came from four league years a level. Over eight more NFL leagues corners and safeties played man coverage 11% more often than the file said and tight ends caught 9% more, so everybody at those spots learned a little too much of it. He is read from 24 league years a level now, each week of the year counted by the lessons it holds, and a test plays new games against the file (`crates/afm-tools-tests/tests/usual_man.rs`): an engine change that moves what men do says so before it merges.
+11. **Too many boys ended up at running back.** The whole worlds had 10.5 of 100 high school boys there by 2029, with the rule and without it, against 8.4 at the start: it came with Open development itself. A staff puts a boy where he fits best against a yardstick for each spot (`athlete::OPEN_FIT`), and those didn't fit how open boys grow. They are set again on classes of 250,000, once with every boy used like most men and once with a role for each. A senior class has 9.7 of 100 backs now, 10.7 before and 9.5 in a standard career, and every spot stands within half a boy of 100 of a standard class, in two classes (`tests/open_spots.rs`).
+
+## Picked by proxy
+
+Cain slept through this build and left the picks to Claude. Each is the most realistic one Claude could find, proposed, not confirmed.
+
+| Pick | Size | Why |
+| --- | --- | --- |
+| The most a skill can get against the usual man's (`MOST`) | 4 | A role then weighs as much as a focus ("The size", above) |
+| The part of a practice week that is the same for the whole room (`SAME`) | a quarter | The minutes a room drills together in the usual weeks, 15 to 34% by the time of year |
+| What his staff's system asks of his spot, beside his own snaps (`SYSTEM_SNAPS`) | 120 snaps | A man who hasn't played learns the system's work; two games of his own outweigh it |
+| How fast old plays stop counting (`FADES`) | 3% a week | A new role shows within a season; last year still counts a fifth |
+| A practice team snap beside a game snap (`PRACTICE_JOBS`) | a quarter | A starter's week of team snaps then comes to a little under his game |
+| His staff's drill: how far his role decides it, and how far what lags (`ROLE`, `BEHIND`) | twice the use, four times the weeks | A coach drills what he plays a man for |
+| Half of a rusher's craft in every rush | half | The engine's rushers stay with their best move more than real ones |
+| The part of a deep throw at a receiver that teaches Ball Tracking | a third | Finding the ball over the shoulder is what the deep ball is |
+| A boy who plays both ways, or kicks too | every spot, by his snaps there | He practices with both rooms |
+| What catching the snap teaches a punter's hands | a tenth of a target | It comes to him standing still |
+| The forecast others judge him by | his role lasts three years | A staff that scouts him sees what he is used for |

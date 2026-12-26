@@ -172,12 +172,22 @@ fn a_boy_who_plays_both_ways_learns_both_spots() {
     for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
         let (own, second) = (taught_at(P::RB, a), taught_at(P::LB, a));
         let (alone, his, theirs) = (gain(&one, a), gain(&both, a), gain(&there, a));
-        println!("{a:?} (back {own}, backer {second}): {alone:.1} as a back, {his:.1} as both, {theirs:.1} as a backer");
+        println!(
+            "{a:?} (back {own}, backer {second}): {alone:.1} as a back, {his:.1} as both, {theirs:.1} as a backer"
+        );
         if own {
-            assert!(his >= alone - 1e-9 && his < alone + 2.0, "{a:?} {his:.2} {alone:.2}");
+            // What both spots use gets more of his staff's weeks, so the rest
+            // gets a touch less of them.
+            assert!(his > alone - 0.5, "{a:?} {his:.2} {alone:.2}");
+            // He does the work of both men, and only fades once.
+            let most = if second { alone + theirs + crate::open_learning::FADE_YEAR } else { alone };
+            assert!(his < most + 0.2, "{a:?} {his:.2} {alone:.2} {theirs:.2}");
         } else if second {
             assert_eq!(alone, 0.0, "{a:?}");
-            assert!(his > 0.6 * theirs && his < theirs, "{a:?} {his:.2} {theirs:.2}");
+            // The drills the backers do together he does with the backs.
+            let about = matches!(a, Attr::Tackling | Attr::BlockShedding | Attr::Pursuit | Attr::Traffic);
+            let least = if about { 0.55 } else { 0.4 };
+            assert!(his > least * theirs && his < theirs, "{a:?} {his:.2} {theirs:.2}");
         } else {
             assert_eq!(his, alone, "{a:?}");
         }
@@ -219,21 +229,89 @@ fn the_log_keeps_both_spots() {
     assert!(log.is_none());
 }
 
-/// The other side's spot is one he could play there, his own never changes,
-/// and a kicker has none.
+/// Another part of the game gives him the spot he fits best there, the
+/// kicks the kicker's and the punts the punter's. His own never changes.
 #[test]
 fn his_other_spot_is_where_he_fits_best() {
     for p in crate::game::synthetic::synthetic_league(Level::HS, 2, 5).iter().flat_map(|t| &t.players) {
-        let own = usize::from(!offense(p.position));
-        assert_eq!(spot(p, own), p.position);
-        let other = spot(p, 1 - own);
-        if p.position.is_specialist() {
-            assert_eq!(other, p.position);
-        } else {
-            assert!(offense(other) != offense(p.position) && !other.is_specialist());
-            let there = Position::ALL.into_iter().filter(|&x| offense(x) == offense(other) && !x.is_specialist());
-            assert!(there.into_iter().all(|x| p.overall_at(x) <= p.overall_at(other)));
+        for there in 0..4 {
+            let at = spot(p, there);
+            assert_eq!(part(at), there);
+            if part(p.position) == there {
+                assert_eq!(at, p.position);
+            } else {
+                let could = Position::ALL.into_iter().filter(|&x| part(x) == there && x != P::LS);
+                assert!(could.into_iter().all(|x| p.overall_at(x) <= p.overall_at(at)));
+            }
         }
+        assert_eq!((spot(p, 2), spot(p, 3) == P::P), (if p.position == P::LS { P::LS } else { P::K }, true));
+    }
+}
+
+/// A small school's kicker who also plays receiver kicks as often as one who
+/// only kicks, so he learns to kick like him, and to play receiver from his
+/// snaps there. A receiver who kicks learns a little of it.
+#[test]
+fn a_boy_who_kicks_too_learns_both() {
+    let kicks = did(P::K, 80.0, &[(ShortKick, 0.32), (LongKick, 0.04), (Kickoff, 0.64)]);
+    let routes = did(P::WR, 550.0, &two_ways(P::WR)[0].2);
+    let year = |own: P, loads: &[(P, Count)]| {
+        let mut p = man(own);
+        p.age = 15;
+        for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
+            p.attributes.set(a, 40.0);
+        }
+        loads.iter().for_each(|(at, c)| Log::book_at(&mut p.jobs, own, *at, c));
+        let ctx = SeasonContext::new(Level::HS, 12.0, PlayingTime::Starter);
+        develop_season(&mut p, &ctx, &mut Rng::new("kicks-too"));
+        move |a: Attr| p.attributes.get(a) - 40.0
+    };
+    let (kicker, receiver) = (year(P::K, &[(P::K, kicks)]), year(P::WR, &[(P::WR, routes)]));
+    let both = year(P::K, &[(P::K, kicks), (P::WR, routes)]);
+    let and_kicks = year(P::WR, &[(P::WR, routes), (P::K, kicks)]);
+    for a in [Attr::ShortKickAccuracy, Attr::KickoffTechnique] {
+        assert!(both(a) > kicker(a) - 0.5 && kicker(a) > 1.0, "{a:?} {:.2} {:.2}", both(a), kicker(a));
+        assert!(receiver(a) == 0.0 && and_kicks(a) > 0.0 && and_kicks(a) < 0.5 * kicker(a), "{a:?}");
+    }
+    for a in [Attr::BallTracking, Attr::ContestedCatch] {
+        assert!(kicker(a) == 0.0 && both(a) > 0.5 * receiver(a) && receiver(a) > 1.0, "{a:?} {:.2}", both(a));
+    }
+}
+
+/// A game teaches each spot from the snaps he took there. A back who takes
+/// half of his at linebacker learns less of running from it than one who only
+/// runs, and some of tackling. A receiver's kicks take nothing from what it
+/// teaches him as a receiver.
+#[test]
+fn a_game_teaches_the_spot_he_played() {
+    let of = |pos: P| (pos, did(pos, 550.0, &two_ways(pos)[0].2));
+    let kicks = (P::K, did(P::K, 80.0, &[(ShortKick, 0.32), (LongKick, 0.04), (Kickoff, 0.64)]));
+    let games = |own: P, loads: &[(P, Count)]| {
+        let mut p = man(own);
+        p.age = 15;
+        for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
+            p.attributes.set(a, 40.0);
+        }
+        loads.iter().for_each(|(at, c)| Log::book_at(&mut p.jobs, own, *at, c));
+        let mut ctx = SeasonContext::new(Level::HS, 12.0, PlayingTime::Starter);
+        (ctx.defer, ctx.snaps, ctx.results) = (true, Some(0.85), Some(Default::default()));
+        p.train.year.flags |= 8;
+        develop_season(&mut p, &ctx, &mut Rng::new("one-game"));
+        let before = p.attributes;
+        crate::training::reps_land(&mut p, 0.2, 0.3, None);
+        move |a: Attr| p.attributes.get(a) - before.get(a)
+    };
+    let (back, both) = (games(P::RB, &[of(P::RB)]), games(P::RB, &[of(P::RB), of(P::LB)]));
+    let (receiver, and_kicks) = (games(P::WR, &[of(P::WR)]), games(P::WR, &[of(P::WR), kicks]));
+    for a in [Attr::BallCarrierVision, Attr::LegDrive] {
+        assert!(both(a) > 0.3 * back(a) && both(a) < back(a), "{a:?} {:.3} {:.3}", both(a), back(a));
+    }
+    for a in [Attr::Tackling, Attr::BlockShedding] {
+        assert!(back(a) == 0.0 && both(a) > 0.0, "{a:?} {:.3}", both(a));
+    }
+    for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
+        assert_eq!(receiver(a), and_kicks(a), "{a:?}");
+        assert!(receiver(a) > 0.0 || !taught_at(P::WR, a), "{a:?}");
     }
 }
 
@@ -354,13 +432,9 @@ fn two_ways(pos: P) -> [Way; 2] {
                 ],
             ),
         ],
-        P::OT => [
+        P::OT | P::IOL => [
             ("pass sets", Attr::PassBlocking, line(0.75, ZoneBlock)),
             ("run blocks", Attr::RunBlocking, line(0.35, ZoneBlock)),
-        ],
-        P::IOL => [
-            ("pass sets", Attr::PassBlocking, line(0.75, GapBlock)),
-            ("run blocks", Attr::RunBlocking, line(0.35, GapBlock)),
         ],
         P::EDGE | P::DT => {
             let rush = |power: f32, speed: f32| {
@@ -482,8 +556,9 @@ fn practice_gives_a_man_the_work_of_his_role() {
 
 /// His staff's drills follow his job (`instruction::drills`): at every spot,
 /// used either way, the skill that way is about gets more of his weeks than
-/// of most men's. A power back and a receiving back get different ones. Over
-/// two years each comes up as often as its share, with no luck in it.
+/// of most men's. A power back and a receiving back get different ones, and
+/// so do the guards of a gap run team and a zone run team. Over two years
+/// each comes up as often as its share, with no luck in it.
 #[test]
 fn his_staff_drills_him_for_his_job() {
     use crate::training::instruction::{drills, staff_drill};
@@ -516,8 +591,15 @@ fn his_staff_drills_him_for_his_job() {
             }
         }
     }
+    // A back by his role, a guard by his team's run game.
     let [inside, catches] = two_ways(P::RB).map(|way| used(P::RB, &way.2));
-    for (his, other, a) in [(&inside, &catches, Attr::LegDrive), (&catches, &inside, Attr::Catching)] {
+    let [gap, zone] = [GapBlock, ZoneBlock].map(|run| used(P::IOL, &[(PassSet, 0.5), (run, 0.5)]));
+    for (his, other, a) in [
+        (&inside, &catches, Attr::LegDrive),
+        (&catches, &inside, Attr::Catching),
+        (&gap, &zone, Attr::Anchor),
+        (&zone, &gap, Attr::BlockingInSpace),
+    ] {
         assert!(share(his, a) > 3.0 * share(other, a), "{a:?} {:.2} {:.2}", share(his, a), share(other, a));
     }
 }
@@ -595,10 +677,7 @@ fn last_seasons_book_tells_what_he_did() {
         for k in 0..36u64 {
             let (h, a) = ((k % 4) as usize, ((k + 1 + k / 4 % 3) % 4) as usize);
             let g = play_game(&GameSetup::new(&league[h], &league[a], level, 900 + k)).stats;
-            let there = |id: u32, side: usize| {
-                spot.get(&id).copied().filter(|&p| p.is_specialist() || offense(p) == (side == 0))
-            };
-            for (id, _, c) in count(&g.plays, &there) {
+            for (id, _, c) in count(&g.plays, &|id, there| spot.get(&id).copied().filter(|&p| part(p) == there)) {
                 saw.entry(id).or_default().add(&c, 1.0);
             }
             let date = Date::ymd(2026, 9, 6).add(k as i32);
@@ -636,7 +715,7 @@ fn last_seasons_book_tells_what_he_did() {
         let mut read: BTreeMap<usize, Count> = BTreeMap::new();
         let mut apart: BTreeMap<usize, Vec<[f64; 2]>> = BTreeMap::new();
         for (_, s) in men.rows() {
-            let Some(pos) = s.pos else { continue };
+            let Some(pos) = s.pos.filter(|&p| all.contains_key(&p.index())) else { continue };
             let (Some(c), Some(real)) = (work(&s, &called[&s.team], &mean, &own(pos)), saw.get(&s.id)) else {
                 continue;
             };

@@ -203,8 +203,10 @@ pub fn teaches(job: Job) -> &'static [(Attr, f64)] {
         ShortKick => &[(ShortKickAccuracy, 1.0), (KickTrajectory, 1.0), (GetOff, 1.0)],
         LongKick => &[(LongKickAccuracy, 1.0), (KickTrajectory, 1.0), (GetOff, 1.0)],
         Kickoff => &[(KickoffTechnique, 1.0)],
-        OpenPunt => &[(GetOff, 1.0), (Catching, 1.0), (PuntPlacement, 0.6)],
-        PinPunt => &[(PuntPlacement, 1.4), (GetOff, 0.6), (Catching, 0.6)],
+        // The snap comes to a punter's hands standing still: a tenth of what
+        // a target asks of a receiver's.
+        OpenPunt => &[(GetOff, 1.0), (PuntPlacement, 0.6), (Catching, 0.1)],
+        PinPunt => &[(PuntPlacement, 1.4), (GetOff, 0.6), (Catching, 0.06)],
     }
 }
 
@@ -258,27 +260,41 @@ pub fn name(job: Job) -> &'static str {
     }
 }
 
-/// The side of the ball a kind of work is done on: 0 the offense, the kicks
-/// and the returns with it, and 1 the defense.
-fn side_of(job: Job) -> usize {
-    usize::from((Job::Rush as u8..=Job::BallInAir as u8).contains(&(job as u8)))
+/// The part of a game a spot plays: 0 the offense, 1 the defense, 2 the kicks
+/// and 3 the punts.
+pub fn part(pos: Position) -> usize {
+    match pos {
+        Position::P => 3,
+        _ if pos.is_specialist() => 2,
+        _ => usize::from(!offense(pos)),
+    }
 }
 
-/// The spot a man plays on a side of the ball (0 the offense, 1 the
-/// defense): his own on his side, and on the other the one he fits best,
-/// where his staff puts him when he plays both ways
+/// The part of a game a kind of work is done in (`part`), the returns with
+/// the offense.
+fn part_of(job: Job) -> usize {
+    match job as u8 {
+        j if j >= Job::OpenPunt as u8 => 3,
+        j if j >= Job::ShortKick as u8 => 2,
+        j => usize::from(j >= Job::Rush as u8),
+    }
+}
+
+/// The spot a man plays in a part of the game (`part`): his own in his, and
+/// in another the kicker's, the punter's, or the one he fits best on that
+/// side of the ball, where his staff puts him when he plays both ways
 /// (`game::roster::depth_chart`).
-pub fn spot(p: &GamePlayer, side: usize) -> Position {
-    let there = |pos: Position| offense(pos) == (side == 0) && !pos.is_specialist();
-    if p.position.is_specialist() || there(p.position) {
+pub fn spot(p: &GamePlayer, there: usize) -> Position {
+    if part(p.position) == there {
         return p.position;
     }
     let fits = |a: &Position, b: &Position| p.overall_at(*a).total_cmp(&p.overall_at(*b));
-    Position::ALL.into_iter().filter(|&x| there(x)).max_by(fits).unwrap_or(p.position)
+    let all = Position::ALL.into_iter().filter(|&x| part(x) == there && x != Position::LS);
+    all.max_by(fits).unwrap_or(p.position)
 }
 
-/// What a play gave everyone on it, by the spot each plays on that side of
-/// the ball (`spot`). Only reads the record. The work counts whether it went
+/// What a play gave everyone on it, by the spot each plays in that part of
+/// the game (`spot`). Only reads the record. The work counts whether it went
 /// well or not.
 pub fn read(r: &PlayRecord, spot: &dyn Fn(u32, usize) -> Option<Position>, put: &mut dyn FnMut(u32, Job)) {
     use Job::*;
@@ -471,18 +487,18 @@ impl Count {
 }
 
 /// Everybody's work in a game or a practice, in the order they first
-/// appear in it, by the spot he did it at (`spot`). A man who plays both ways
-/// has one of each, with the snaps he took there.
+/// appear in it, by the spot he did it at (`spot`). A man who plays both
+/// ways, or kicks too, has one of each, with the snaps he took there.
 pub fn count(plays: &[PlayRecord], spot: &dyn Fn(u32, usize) -> Option<Position>) -> Vec<(u32, Position, Count)> {
     let mut out: Vec<(u32, Position, Count)> = Vec::new();
     let mut at: std::collections::HashMap<(u32, usize), usize> = std::collections::HashMap::new();
     for r in plays.iter().filter(|r| !r.nullified) {
-        let mut put = |id: u32, side: usize, job: Option<Job>| {
-            let k = *at.entry((id, side)).or_insert(usize::MAX);
+        let mut put = |id: u32, part: usize, job: Option<Job>| {
+            let k = *at.entry((id, part)).or_insert(usize::MAX);
             let k = if k == usize::MAX {
-                let Some(pos) = spot(id, side) else { return };
+                let Some(pos) = spot(id, part) else { return };
                 out.push((id, pos, Count::default()));
-                at.insert((id, side), out.len() - 1);
+                at.insert((id, part), out.len() - 1);
                 out.len() - 1
             } else {
                 k
@@ -502,9 +518,9 @@ pub fn count(plays: &[PlayRecord], spot: &dyn Fn(u32, usize) -> Option<Position>
                 ids.iter().for_each(|&id| put(id, side, None));
             }
         } else if let Some(k) = r.kicker {
-            put(k, 0, None);
+            put(k, if r.kind == PlayType::Punt { 3 } else { 2 }, None);
         }
-        read(r, spot, &mut |id, job| put(id, side_of(job), Some(job)));
+        read(r, spot, &mut |id, job| put(id, part_of(job), Some(job)));
     }
     out.retain(|x| x.2.snaps > 0.0);
     out
@@ -518,8 +534,8 @@ pub struct Log {
     at: Position,
     done: [f32; JOBS],
     snaps: f32,
-    /// The same for each spot he plays on the other side of the ball, for one
-    /// who plays both ways (`Second`).
+    /// The same for each spot he plays in another part of the game (`part`),
+    /// for one who plays both ways or kicks too (`Second`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     also: Option<Box<Log>>,
 }
@@ -538,10 +554,10 @@ impl Log {
         Log::book_at(log, pos, pos, c);
     }
 
-    /// Books what a man whose spot is `own` did at `pos`: there, or on the
-    /// other side of the ball.
+    /// Books what a man whose spot is `own` did at `pos`: there, or in
+    /// another part of the game.
     pub fn book_at(log: &mut Option<Box<Log>>, own: Position, pos: Position, c: &Count) {
-        if c.snaps <= 0.0 || jobs_at(pos).is_empty() || pos != own && offense(pos) == offense(own) {
+        if c.snaps <= 0.0 || jobs_at(pos).is_empty() || pos != own && part(pos) == part(own) {
             return;
         }
         let mut l = Log::own(log, own);
@@ -559,7 +575,7 @@ impl Log {
     }
 
     /// His log with the spot he plays now in front. One who moves to a spot
-    /// he already played on the other side goes on from what he did there.
+    /// he already played too goes on from what he did there.
     fn own(log: &mut Option<Box<Log>>, pos: Position) -> &mut Box<Log> {
         if log.as_ref().is_none_or(|l| l.at != pos) {
             let (mut own, mut rest) = (Log::new(pos), log.take());
@@ -568,7 +584,7 @@ impl Log {
                 if l.at == pos {
                     l.also = own.also.take();
                     own = l;
-                } else if offense(l.at) != offense(pos) {
+                } else if part(l.at) != part(pos) {
                     l.also = own.also.take();
                     own.also = Some(l);
                 }
@@ -600,19 +616,22 @@ impl Log {
         self.spots().find(|l| l.at == pos)
     }
 
-    /// What a man at `pos` did on the other side of the ball.
+    /// What a man at `pos` did in the other parts of the game.
     fn across(&self, pos: Position) -> impl Iterator<Item = &Log> {
-        self.spots().filter(move |l| offense(l.at) != offense(pos))
+        self.spots().filter(move |l| part(l.at) != part(pos))
     }
 
     pub fn snaps(&self) -> f64 {
         f64::from(self.snaps)
     }
 
-    /// His work on a skill a snap (`trains`).
-    fn work(&self, a: Attr) -> f64 {
+    /// How many times as often a snap as the usual man there he used a skill
+    /// at this spot. 0 for one the spot doesn't use.
+    fn times(&self, level: Level, a: Attr) -> f64 {
         let done = self.done.map(f64::from);
-        trains(self.at, &done, self.snaps()).find(|x| x.0 == a).map_or(0.0, |x| x.1)
+        let usual = &MIX.skills[level as usize * POSITION_COUNT + self.at.index()][0];
+        let mut work = trains(self.at, &done, self.snaps()).zip(usual);
+        work.find(|((of, _), _)| *of == a).map_or(0.0, |((_, his), &usual)| if usual > 0.0 { his / usual } else { 0.0 })
     }
 
     /// Each kind of work and how often he did it a snap.
@@ -780,10 +799,13 @@ pub const SAME: f64 = 0.25;
 /// of the same kind already buy nothing, and every point past 70 already
 /// costs more (`open_learning`): at 2 a back thrown to six times as often as
 /// another came out three points better at catching after three seasons,
-/// less than half of what one focus gives. At 4 a season of using a skill
-/// one more time than the usual man is worth 1.7 points a year to a pro in
-/// his middle twenties, where twenty years of real ones say 1.7, give or
-/// take 3.1 (`docs/trials/playstyle-growth.md`). Proposed, not confirmed.
+/// less than half of what one focus gives. At 4 a man's role moves the
+/// skills it is about as far as a focus does, 12 points against 11 after
+/// three years as a college starter (`tests`,
+/// `his_role_moves_him_as_far_as_a_focus`). To a pro in his middle twenties
+/// one more usual man's use of a skill is worth 0.9 points a year then, where
+/// twenty years of real ones say 1.7, give or take 3.1
+/// (`docs/trials/playstyle-growth.md`). Proposed, not confirmed.
 pub const MOST: f64 = 4.0;
 
 /// What using a skill `x` times as much as the usual man teaches of it.
@@ -802,8 +824,8 @@ pub struct Lesson {
 }
 
 /// What a man learns from what he does: his staff's system and what he did
-/// lately, a snap of it against the usual man's. What he does on the other
-/// side of the ball counts for the skills both spots use.
+/// lately, a snap of it against the usual man's. What he does at another
+/// spot, against the usual man there, comes on top for the skills both use.
 pub fn uses(level: Level, pos: Position, system: u8, log: Option<&Log>) -> Uses {
     let mut out = Uses::default();
     if !counts() {
@@ -819,13 +841,13 @@ pub fn uses(level: Level, pos: Position, system: u8, log: Option<&Log>) -> Uses 
     // of it at most.
     let across = |a: Attr| {
         let there = log.into_iter().flat_map(|l| l.across(pos));
-        there.map(|l| l.work(a) * (l.snaps() / snaps.max(1.0)).min(1.0)).sum::<f64>()
+        there.map(|l| l.times(level, a) * (l.snaps() / snaps.max(1.0)).min(1.0)).sum::<f64>()
     };
     for (k, (a, his)) in trains(pos, &done, 1.0).enumerate() {
         let (Some(&usual), Some(&asked)) = (usual.get(k), asked.get(k)) else { return out };
         if usual > 0.0 {
             let own = (SYSTEM_SNAPS * asked + his) / (SYSTEM_SNAPS + snaps);
-            out.0[a.index()] = worth((own + across(a)) / usual) as f32;
+            out.0[a.index()] = worth(own / usual + across(a)) as f32;
         }
     }
     out
@@ -867,15 +889,20 @@ impl Uses {
     }
 }
 
-/// A spot a man also plays on the other side of the ball: a small high
-/// school's best athletes, and the rare college man who starts at corner and
-/// at receiver. It teaches him what his own spot doesn't.
+/// Another spot a man also plays: a small high school's best athletes on
+/// both sides of the ball, its receiver who kicks, and the rare college man
+/// who starts at corner and at receiver. It teaches him what his own spot
+/// doesn't.
 #[derive(Clone, Copy, Debug)]
 pub struct Second {
     pub pos: Position,
     uses: Uses,
     /// Of all the snaps he took lately, the part he took there.
     pub part: f64,
+    /// The same of his snaps from scrimmage, the ones a game's lessons are
+    /// counted by (`training::reps_land`). Nothing for kicks: a kicker's
+    /// games add nothing to his year.
+    pub games: f64,
     /// How much of that room's practice he gets: as much as he plays there
     /// for every snap at his own spot, and all of it at most. A team whose
     /// men play both ways runs its offense and then its defense.
@@ -888,11 +915,16 @@ impl Second {
         let Some(log) = p.learning.and(p.jobs.as_deref()) else { return Vec::new() };
         let level = level_now(p).unwrap_or(Level::HS);
         let own = log.at(p.position).map_or(0.0, Log::snaps);
-        let all: f64 = own + log.across(p.position).map(Log::snaps).sum::<f64>();
+        let from_scrimmage = |l: &Log| if l.at.is_specialist() { 0.0 } else { l.snaps() };
+        let all = |of: &dyn Fn(&Log) -> f64| {
+            log.at(p.position).into_iter().chain(log.across(p.position)).map(of).sum::<f64>().max(1.0)
+        };
+        let (snaps, scrimmage) = (all(&Log::snaps), all(&from_scrimmage));
         let read = |l: &Log| Second {
             pos: l.at,
             uses: uses(level, l.at, 0, Some(l)),
-            part: l.snaps() / all.max(1.0),
+            part: l.snaps() / snaps,
+            games: from_scrimmage(l) / scrimmage,
             practice: (l.snaps() / own.max(1.0)).min(1.0),
         };
         log.across(p.position).map(read).collect()
@@ -925,8 +957,8 @@ pub struct Style {
     /// The snaps behind it, games in full and practice at its part. None yet
     /// and he learns what his staff's system asks of his spot.
     pub snaps: f64,
-    /// The spots he plays on the other side of the ball, and how many of a
-    /// hundred snaps he takes at each.
+    /// The other spots he plays, and how many of a hundred snaps he takes at
+    /// each.
     pub also: Vec<(Position, f64)>,
     pub work: Vec<(Job, f64, f64)>,
     pub skills: Vec<(Attr, f64)>,

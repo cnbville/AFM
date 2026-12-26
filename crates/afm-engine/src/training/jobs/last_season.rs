@@ -5,8 +5,9 @@
 //! what his team called and saw. So a power back is one on your first
 //! morning, and his first spring follows the seasons he just had. What no
 //! book keeps, such as how often a tackle met a bull rush, stays the usual
-//! man's share. A high school's book is only a box score, so a boy learns
-//! what his school's system asks of him until he plays for you.
+//! man's share. A high school's book is only a box score, so a boy starts
+//! with what his school's system asks of him and logs his own plays from his
+//! next game on.
 
 use super::Job::*;
 use super::*;
