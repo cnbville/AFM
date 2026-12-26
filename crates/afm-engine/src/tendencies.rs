@@ -578,8 +578,9 @@ impl Default for Centres {
 }
 
 /// One year of change (topic 3.3-3.6). From his own stream, so no other
-/// draw in development moves.
-pub fn develop_year(t: &mut Tendencies, a: &Attributes, pers: &Personality, age: u32, ctx: &YearCtx, id: u32) {
+/// draw in development moves. `takes` is how well he takes teaching
+/// (`Player::takes_teaching`).
+pub fn develop_year(t: &mut Tendencies, a: &Attributes, takes: f64, age: u32, ctx: &YearCtx, id: u32) {
     let mut r = Rng::new(id.wrapping_mul(0x9E37_79B1) ^ age.wrapping_mul(0x85EB_CA6B) ^ 0x7E4D);
     // Habits settle by about 26 and barely move after (topic 3.6).
     let settle = clamp((26.5 - age as f64) / 4.5, 0.12, 1.0);
@@ -589,7 +590,7 @@ pub fn develop_year(t: &mut Tendencies, a: &Attributes, pers: &Personality, age:
     // Coaching a hurtful habit down (topic 3.4): about 3 a year for a strong
     // coach (16+) with a coachable player (15+), about 1.5 for an average
     // pair, nothing (or worse) under 8.
-    let coach = clamp(0.375 * (ctx.teaching - 8.0) * (0.45 + 0.037 * pers.coachability), -0.5, 3.4);
+    let coach = clamp(0.375 * (ctx.teaching - 8.0) * (0.45 + 0.037 * takes), -0.5, 3.4);
     let mould = ctx.style.map_or(1.0, |s| s.mould_factor());
     for k in Tend::ALL {
         let i = k.index();

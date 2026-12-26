@@ -55,6 +55,9 @@ pub struct TeamWeek {
     /// The days with field work, Monday first (bit k): a practice injury
     /// lands on one of them.
     pub field_days: u8,
+    /// The part of each role's snaps against the scout team, or on it
+    /// (`across::scout_share`).
+    pub(super) scout: [f64; ROLES],
 }
 
 /// The year's frames: each college division, the NFL, each state.
@@ -395,7 +398,23 @@ pub fn team_week(f: &Frame, block: Block, bk: &[Book; 7], wk: &Week, nk: &Week) 
     let field_days = super::seat::field_days(wk);
     let contact = ((full + 10.0) / (nfull + 10.0)).powf(0.7);
     let limber = super::seat::limber_of(wk, nk);
-    TeamWeek { block, open: None, r, load, risk, own, voluntary, battle, prep, practices, contact, limber, field_days }
+    let scout = super::across::scout_share(wk, camp);
+    TeamWeek {
+        block,
+        open: None,
+        r,
+        load,
+        risk,
+        own,
+        voluntary,
+        battle,
+        prep,
+        practices,
+        contact,
+        limber,
+        field_days,
+        scout,
+    }
 }
 
 /// How hard a player works on his own (topic 9): his professionalism and
@@ -751,8 +770,11 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             let restricted = open_role.filter(|_| out && !absent && sport.is_none());
             let assignment = (open && p.player.train.pending()).then(|| {
                 let drill = (super::instruction::staff_drill(&p.player, d.0), None);
-                let instruction =
-                    open_role.map(|r| r.instruction).unwrap_or_default().restricted(out, absent || sport.is_some());
+                let instruction = open_role
+                    .map(|r| r.instruction)
+                    .unwrap_or_default()
+                    .restricted(out, absent || sport.is_some())
+                    .by_staff(true);
                 let makeup = restricted
                     .and_then(|r| r.recovery)
                     .filter(|slot| injury.is_some_and(|h| slot.before_return(d, h.0)))
@@ -872,6 +894,10 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                     )
                     .worth(),
                     around: super::lived::Around::of(spots[i], firm.of(p)),
+                    across: match (tw, spots[i]) {
+                        (Some(tw), Some(s)) if !out && !absent => s.across.week(tw.scout[role as usize]),
+                        _ => 1.0,
+                    },
                 };
                 // Land injury weeks immediately, using the same single physical
                 // pass as the seat. The ordinary CPU balance can still wait.

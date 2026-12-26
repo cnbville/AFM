@@ -406,6 +406,10 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
         v["sure"] = json!(sure_words(eye, w.tags_of(id).filter(|t| t.code == c as u8).map(|t| t.shows as u32).sum()));
         v["mine"] = json!(!c.is_flaw() || p.player.craft.has(c));
     }
+    if w.open_development() && afm_engine::open_learning::drilled(rating) {
+        let (pays, rest) = p.player.learning.unwrap_or_default().next_week(rating, w.today.0);
+        v["fresh"] = json!(fresh_words(pays, rest, points.iter().any(|x| x.rating() == rating)));
+    }
     // The rating it grows, by the year's end, with it and without (topic
     // 5b.6), and by his last season (9c.5), grown on copies of him.
     let open = w.open_development();
@@ -484,6 +488,26 @@ pub(super) fn project(w: &World, i: usize, eye: f64, code: u8) -> Result<Value, 
     v["now"] = read.json();
     v["eye"] = json!(eye_words(eye));
     Ok(v)
+}
+
+/// How fresh a drill is for him (open careers, Cain's D05): what it pays
+/// next week against one he hasn't done lately, as a label and a line.
+fn fresh_words(pays: f64, rest: u32, on: bool) -> [String; 2] {
+    let less = (100.0 * (1.0 - pays)).round();
+    let more = (100.0 * (1.0 / pays - 1.0)).round();
+    let back = format!("about {rest} week{}", if rest == 1 { "" } else { "s" });
+    if pays >= afm_engine::open_learning::AS_NEW {
+        ["Fresh".into(), "The same drill pays less every week, and rest brings it back.".into()]
+    } else if !on {
+        ["Not rested yet".into(), format!("He worked on it lately. It is back to fresh in {back}.")]
+    } else if pays > 0.75 {
+        ["Still paying".into(), format!("It pays {less}% less than a new drill now.")]
+    } else {
+        [
+            "Getting stale".into(),
+            format!("A new drill would pay about {more}% more now. This one is fresh again after {back} of rest."),
+        ]
+    }
 }
 
 /// Whether individual work slows a rating's fall with age: a skill's, never

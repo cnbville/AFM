@@ -115,7 +115,7 @@ fn play(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Ran> {
         if cap > 0 {
             let of = |(k, t): (usize, &GameTeam)| {
                 let [ones, twos] = lines(t);
-                let b = practice::run(t, level, battle, cap, &ones, &twos, false, true, key ^ (k as u64) << 48);
+                let b = practice::run(t, level, battle, cap, &ones, &twos, false, true, true, key ^ (k as u64) << 48);
                 let own = |p: &GamePlayer| {
                     let did = b.results.get(&p.id)?.jobs.iter().find(|x| x.0 == p.position)?;
                     Some((p.id, did.1))

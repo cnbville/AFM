@@ -19,7 +19,8 @@
 //! how often the regulars used it beside the usual man, what the year added
 //! for the fifth who used it most and the fifth who used it least, and how far
 //! apart the men of a spot stand in it. `AFM_PLAYSTYLE=off` plays an open arm
-//! where everybody at a spot learns the same, to read beside it.
+//! where everybody at a spot learns the same, to read beside it: how good the
+//! men of each spot are at each skill should not depend on the arm.
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]
 //! [engine] [skills.csv]`: one arm; run both, side by side, on the same file.
@@ -241,7 +242,7 @@ fn playstyles(
     println!(
         "a year's gain, the fifth who used a skill most over the fifth who used it least (how often they used it)"
     );
-    let mut beside = Vec::new();
+    let (mut beside, mut rated) = (Vec::new(), Vec::new());
     for ((level, _), men) in &there {
         let pos = men[0].0.pos;
         let mut said: Vec<(f64, String)> = Vec::new();
@@ -257,9 +258,11 @@ fn playstyles(
             let all = mean(&of.iter().map(|x| x.1).collect::<Vec<_>>());
             beside.push(format!("{level:<5} {pos:<5} {all:.2}; {}", off.collect::<Vec<_>>().join(", ")));
         }
+        let mut skills = Vec::new();
         for (k, &(a, _)) in men[0].0.skills.iter().enumerate() {
             let all: Vec<f64> = men.iter().map(|m| m.0.skills[k].1).collect();
             let (good, n) = (mean(&all), all.len());
+            skills.push(format!("{} {good:.2}", a.key()));
             let apart = mean(&all.iter().map(|x| (x - good).powi(2)).collect::<Vec<_>>()).sqrt();
             let mut grew: Vec<(f64, f64)> = men
                 .iter()
@@ -292,6 +295,7 @@ fn playstyles(
                 said.push((up, format!("{} {up:+.2} ({:.2} over {:.2})", a.key(), most.0, least.0)));
             }
         }
+        rated.push(format!("{level:<5} {pos:<5} {:>6}; {}", men.len(), skills.join(", ")));
         if said.is_empty() {
             continue;
         }
@@ -304,6 +308,8 @@ fn playstyles(
         "how often the regulars used a skill beside the usual man of the file: all of them, and each one off by a tenth"
     );
     beside.iter().for_each(|x| println!("{x}"));
+    println!("how good the men of each spot are at each skill");
+    rated.iter().for_each(|x| println!("{x}"));
 }
 
 /// Each draft since the first day, on this January 1: how good its men still

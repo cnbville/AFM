@@ -776,6 +776,17 @@ impl Player {
         if self.learning.is_some() { crate::outlook::ratings(self) } else { self.ceilings }
     }
 
+    /// How well he takes teaching (1-20), for everything that says how fast a
+    /// man learns. In a standard career it is his coachability. In an open
+    /// one no number he is born with sets his pace (D01, D14): everybody
+    /// reads the middle, and his coaches, his bond with them, his own hours
+    /// and what he does on the field make the difference. His coachability
+    /// stays what you see of him: he does what he is told, takes a hard word
+    /// and stays out of trouble.
+    pub fn takes_teaching(&self) -> f64 {
+        if self.learning.is_some() { 10.0 } else { self.personality.coachability }
+    }
+
     /// The same as his overall at `position`.
     pub(crate) fn outlook_at(&self, position: Position) -> f64 {
         overall_for(position, &self.outlook_ratings())

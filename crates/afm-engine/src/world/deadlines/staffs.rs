@@ -232,7 +232,7 @@ fn news_of(w: &mut World, i: usize, x: &Deadline) {
 /// Places left at his spot and whether the next man on that board is still
 /// there to take it.
 fn behind_him(w: &World, i: usize, x: &Deadline) -> (counts::PlacesLeft, usize, bool) {
-    let left = counts::places_left(w, x.prog);
+    let left = counts::places_left_kept(w, x.prog);
     let at = left.at[w.people[i].player.position.index()];
     let ready = x.next.and_then(|id| w.person_at(id)).is_some_and(|k| {
         let q = &w.people[k];
@@ -307,7 +307,7 @@ pub(super) fn slides(w: &mut World, i: usize, x: &Deadline, d: Date, why: &str) 
 /// the place. One filled meanwhile, or a staff past its plan at his spot,
 /// has none for him any more.
 pub(super) fn says_yes(w: &mut World, i: usize, x: &Deadline, d: Date) {
-    let left = counts::places_left(w, x.prog);
+    let left = counts::places_left_kept(w, x.prog);
     let k = w.people[i].player.position.index();
     if left.open == 0 || (left.at[k] == 0 && left.past[k] >= OVER_PLAN) {
         gone(w, i, x, d, None);

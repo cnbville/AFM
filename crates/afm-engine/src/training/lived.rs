@@ -9,7 +9,8 @@
 //!   flag.
 //! - Motor: his shape, hard practices, and the leaders in his room.
 //! - Competitiveness: a fight for his job, or a younger man passed him.
-//! - Physicality: contact in practice and the weight room.
+//! - Physicality: the hits he gives and takes in practice and games, by
+//!   what he does on his snaps, and the weight room.
 //!
 //! They settle as he grows up: all of it through 19, less every year, and
 //! nothing from 30, but for the biggest moments. Nothing fades. The higher
@@ -22,6 +23,7 @@ mod tests;
 use super::Family;
 use super::hours::{Spot, place, team};
 use super::instruction::Days;
+use super::jobs::{self, Uses};
 use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::development::GrowthCtx;
@@ -130,8 +132,17 @@ const PADS: f64 = 0.4;
 const GAMES: f64 = 0.6;
 const GROWING_UP: f64 = 0.3;
 const PRESSURE: f64 = 0.7;
+const LIFTING: f64 = 0.4;
 /// The share of a starter's season the typical man of a roster plays.
 const TYPICAL_SNAPS: f64 = 0.45;
+
+/// What practice's hits and games' make of a typical man's Physicality in a
+/// year. Two of three head impacts of six Division I teams came in practice
+/// (McCrea and others, 2021). The NFL allows 14 padded practices in a
+/// season, so there it is the other way round.
+fn hits(level: Level) -> (f64, f64) {
+    if level == Level::NFL { (0.2, 0.4) } else { (0.4, 0.2) }
+}
 
 /// What a season's snaps under pressure are worth to his composure, against
 /// a typical man's year: the first ones teach the most. `share` of a
@@ -151,9 +162,16 @@ pub(crate) fn week(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     let played = g.played();
     let fight = 0.4 + 1.6 * a.fight + if a.passed { 0.6 } else { 0.0 };
     let asks = asks(g.level);
+    let (practice, games) = hits(g.level);
+    let his = Uses::read(p).lesson(Attr::Physicality);
+    let hits = if p.position.is_specialist() {
+        (practice + games) * did(Family::Contact)
+    } else {
+        practice * did(Family::Contact) * his.practice + games * part * played / TYPICAL_SNAPS * his.games
+    };
     let year = [
         (Attr::Motor, did(Family::Conditioning) * (0.8 + 0.4 * a.led)),
-        (Attr::Physicality, 0.6 * did(Family::Contact) + 0.4 * did(Family::Strength)),
+        (Attr::Physicality, LIFTING * did(Family::Strength) + hits),
         (Attr::Competitiveness, part * fight),
         (Attr::Discipline, part * a.firm),
         (Attr::Toughness, PADS * did(Family::Contact) + GAMES * part * played / TYPICAL_SNAPS),
@@ -201,13 +219,21 @@ const SORE: i32 = 14;
 /// What a game puts him through.
 pub(crate) fn game(p: &mut Player, g: Played) {
     let age = p.train.age_now();
-    let asks = asks(p.train.ctx(&p.personality, None, None).level);
+    let level = p.train.ctx(p, None, None).level;
+    let asks = asks(level);
     let season = |n: f64| poise(n / PRESSURE_SNAPS);
     let close =
         usual_year(Attr::Composure, p.position) * asks * PRESSURE * (season(g.before + g.pressure) - season(g.before));
     moves(p, Attr::Composure, close * reaches(age));
     let tough = usual_year(Attr::Toughness, p.position) * asks * GAMES * g.share / TYPICAL_SNAPS * settles(age);
     moves(p, Attr::Toughness, tough + if g.hurt { HURT_GAME * reaches(age) } else { 0.0 });
+    // The hits of his own plays: a back who runs inside gives and takes more
+    // of them than one who runs routes.
+    if !p.position.is_specialist() {
+        let his = Uses::read(p).lesson(Attr::Physicality).games;
+        let year = usual_year(Attr::Physicality, p.position) * asks * hits(level).1;
+        moves(p, Attr::Physicality, year * his * g.share / TYPICAL_SNAPS * settles(age));
+    }
     moves(p, Attr::Discipline, f64::from(g.flags.min(3)) * learned(g.answer) * reaches(age));
 }
 
@@ -322,8 +348,44 @@ pub fn story(w: &World, i: usize) -> Vec<Told> {
                 _ => "The fight for a job builds it.".into(),
             },
         ),
-        told(Attr::Physicality, 0, "Contact in practice and the weight room build it.".into()),
+        hitting(w, i),
     ]
+}
+
+/// Physicality on his page: how often he hits somebody against most men at
+/// his spot, and whether his games or his practices gave him more of it this
+/// season.
+fn hitting(w: &World, i: usize) -> Told {
+    let p = &w.people[i].player;
+    let skill = Attr::Physicality;
+    let told = |pull, words| Told { skill, pull, words };
+    let level = jobs::level_now(p);
+    let log = p.jobs.as_deref().filter(|l| l.at == p.position && l.snaps() >= 1.0);
+    let (Some(level), Some(log), false) = (level, log, p.position.is_specialist()) else {
+        return told(0, "The hits of his own plays and the weight room build it.".into());
+    };
+    let rate = |jobs: &mut dyn Iterator<Item = (jobs::Job, f64)>| {
+        (100.0 * jobs.map(|(job, x)| x * jobs::contact(p.position, job)).sum::<f64>()).round()
+    };
+    let his = rate(&mut log.shares());
+    let most = rate(&mut jobs::jobs_at(p.position).iter().copied().zip(jobs::usual(level, p.position).iter().copied()));
+    let uses = Uses::read(p);
+    let lesson = uses.lesson(skill);
+    let season = w.results.ledgers.get(&p.id).filter(|l| l.year == w.year).map_or(0.0, |l| f64::from(l.reps));
+    let (practice, games) = hits(level);
+    let games = games * season / TYPICAL_SNAPS * lesson.games;
+    let practice = practice * p.train.landed(Family::Contact) * lesson.practice;
+    let from = match () {
+        _ if season <= 0.0 => "It all came in practice this season.",
+        _ if games > practice => "Games gave him more of it than practice this season.",
+        _ => "Practice gave him more of it than games this season.",
+    };
+    let pull = match uses.times(skill) {
+        x if x > 1.1 => 1,
+        x if x < 0.9 => -1,
+        _ => 0,
+    };
+    told(pull, format!("{his} hits given or taken per 100 snaps, {most} for most men at his spot. {from}"))
 }
 
 /// Monday in the training room, for every team: who came back from a long

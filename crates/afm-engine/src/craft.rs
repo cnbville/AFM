@@ -1237,7 +1237,7 @@ pub fn year(p: &mut Player, coaching: f64, level: Level, playing: f64, staff: Op
     // root of the old straight line (a 16 fixes about a third more than an
     // 11, not twice as much).
     let coach = clamp((coaching - 4.0) / 8.0, 0.0, 2.0).sqrt();
-    let take = clamp(0.6 + 0.02 * p.personality.coachability, 0.6, 1.0);
+    let take = clamp(0.6 + 0.02 * p.takes_teaching(), 0.6, 1.0);
     // Young players re-groove fastest; by about 26 a habit is set (topic
     // 6.4, the habits' settle curve).
     let settle = clamp((26.5 - p.age as f64) / 4.5, 0.12, 1.0);
@@ -1406,8 +1406,13 @@ pub const HOLD: f64 = 0.08;
 pub const TOOL_HOLD: f64 = 0.4;
 
 /// How easily a flaw goes for him: his own and fixed, 0.4 to 1.6 (some
-/// habits run deeper than others).
+/// habits run deeper than others). No screen can show it, so an open career
+/// has none: there how long a flaw takes follows how bad it is, his age, the
+/// minutes, his teacher and his trust.
 pub fn ease(p: &Player, c: Craft) -> f64 {
+    if p.learning.is_some() {
+        return 1.0;
+    }
     0.4 + 1.2 * Rng::new(p.id.wrapping_mul(0x2C1B_3C6D) ^ ((c as u32 + 1) << 8)).next()
 }
 
@@ -1427,7 +1432,7 @@ pub struct Teach {
 /// about a year over a typical flaw, a poor teacher (8) two.
 pub fn pace(p: &Player, c: Craft, t: &Teach) -> f64 {
     let teach = clamp((t.teaching - 4.0) / 11.0, 0.1, 1.1).powf(1.5);
-    let take = clamp((p.personality.coachability - 2.0) / 14.0, 0.2, 1.15).powf(1.2);
+    let take = clamp((p.takes_teaching() - 2.0) / 14.0, 0.2, 1.15).powf(1.2);
     // By about 26 a habit is set: a 30-year-old takes about twice as long
     // (sizes item 2).
     let age = clamp(1.0 - 0.0625 * (p.age as f64 - 22.0).max(0.0), 0.5, 1.0);
@@ -1444,7 +1449,7 @@ pub fn buy_in(p: &Player, trust: f64) -> f64 {
     let pe = &p.personality;
     let vet = clamp((p.age as f64 - 24.0) / 6.0, 0.0, 1.0);
     let ego = (pe.traits.ego as f64 - 10.0).max(0.0);
-    clamp(0.55 + 0.02 * (pe.coachability - 10.0) + 0.4 * (trust - 0.5) - 0.015 * ego * vet, 0.2, 1.0)
+    clamp(0.55 + 0.02 * (p.takes_teaching() - 10.0) + 0.4 * (trust - 0.5) - 0.015 * ego * vet, 0.2, 1.0)
 }
 
 /// The chance a veteran star turns down work on a flaw he doesn't believe

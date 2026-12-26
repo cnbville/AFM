@@ -204,7 +204,7 @@ fn a_kids_film_goes_to_the_schools_he_picks_and_adds_up() {
     let far_down = reach::written(p, 0.9, season, Date::ymd(season, 11, 15));
     let mut some = 0;
     for (j, q) in w.programs.iter().enumerate().filter(|x| big(&w, x.0) && x.1.plays(w.year)) {
-        let at = |x: &reach::Written| shares.chance(j, q.division, 7, x);
+        let at = |x: &reach::Written| shares.chance(j, 7, x.level(q.division), x.dream());
         assert!((0.0..=1.0).contains(&at(&fall)));
         assert!(at(&fall) >= at(&june), "more schools by the fall");
         assert_eq!(at(&far_down), 0.0, "a kid with no film to send doesn't");

@@ -133,9 +133,44 @@ pub enum Contact {
 /// the school itself is a pipeline (a kid of his did well there).
 pub(crate) fn program_part(w: &World, p: usize, h: usize) -> f32 {
     let (Some(prog), Some(s)) = (w.programs.get(p), w.high_schools.get(h)) else { return 0.0 };
-    let school = prog.hs_pipeline.get(&h).map_or(0.0, |x| x.0);
-    let area = prog.area_pipeline.get(&s.area).map_or(0.0, |x| x.0);
-    let st = s.state.min(50);
+    part_of(prog, prog.hs_pipeline.get(&h).map_or(0.0, |x| x.0), s.area, s.state)
+}
+
+/// `program_part` at every school at once, for a staff that reads them all
+/// (its signing board): the schools of one area it has no pipeline to share
+/// one value, so each area is read once and only the pipelines' own schools
+/// one by one.
+pub(crate) fn program_parts(w: &World, p: usize) -> Vec<f32> {
+    let Some(prog) = w.programs.get(p) else { return vec![0.0; w.high_schools.len()] };
+    let mut areas: Vec<Option<(usize, f32)>> = Vec::new();
+    let mut parts: Vec<f32> = w
+        .high_schools
+        .iter()
+        .map(|s| {
+            if areas.len() <= s.area {
+                areas.resize(s.area + 1, None);
+            }
+            match areas[s.area] {
+                Some((state, v)) if state == s.state => v,
+                _ => {
+                    let v = part_of(prog, 0.0, s.area, s.state);
+                    areas[s.area] = Some((s.state, v));
+                    v
+                }
+            }
+        })
+        .collect();
+    for &h in prog.hs_pipeline.keys() {
+        if h < parts.len() {
+            parts[h] = program_part(w, p, h);
+        }
+    }
+    parts
+}
+
+fn part_of(prog: &crate::world::program::Program, school: f64, area: usize, state: usize) -> f32 {
+    let area = prog.area_pipeline.get(&area).map_or(0.0, |x| x.0);
+    let st = state.min(50);
     let parts = [0.8 * school, 0.45 * area, 0.25 * prog.pipeline[st], 0.2 * prog.footprint[st]];
     let v = 100.0 * (1.0 - parts.iter().map(|x| 1.0 - x.clamp(0.0, 1.0)).product::<f64>()) as f32;
     if school < 0.05 { v.min(74.0) } else { v }

@@ -134,6 +134,10 @@ pub struct Kept {
     signees: Mutex<Option<Signees>>,
     /// Everyone committed to each program.
     commits: Mutex<Option<Commits>>,
+    /// How far down each staff's boards the last signing evening's offers
+    /// went, by program and position, with the class and whether it was a
+    /// summer one. Only says how much to read ahead (world speed lane).
+    pub(super) offers_reach: Option<(i32, bool, Vec<[u32; crate::positions::POSITION_COUNT]>)>,
 }
 
 /// Whose rows in `college_staff` a list holds.

@@ -167,6 +167,45 @@ pub fn focus_budget(week_share: f64, attended_fraction: f64) -> Result<f64, Work
     Ok(FOCUS_YEAR * week_share * attended_fraction)
 }
 
+// The same drill pays less and less (Cain's D05). Each week his drill pays
+// `fresh_pay / (1 + count / STALE)`, where his count for a skill is the weeks
+// he lately gave it: every week takes an eighth off it and adds the part of
+// the period he spent on it. So a drill he left for two months is close to
+// new, and two drills side by side stay fresher than one. Hitters who mixed
+// their extra practice got twice as much better as those who saw one pitch
+// (Hall, Domingues and Cavazos, 1994); later reviews find less, so it is
+// smaller than his coaches, his hours or his snaps. Proposed, not confirmed.
+
+/// The count at which a drill pays half of what it does fresh.
+const STALE: f64 = 16.0;
+/// The weeks it takes a count to fall to about a third.
+const FORGETS: f64 = 8.0;
+/// What a drill pays that is as good as new.
+pub const AS_NEW: f64 = 0.95;
+/// Where his position coach says it has gone stale: about 16 weeks in a row
+/// of nothing else (`training::seat`).
+pub const GONE_STALE: f64 = 0.685;
+/// How many skills he keeps a count for: his staff drills a handful in turn.
+const DRILLS_KEPT: usize = 8;
+
+/// What a drill he never did pays against `FOCUS_YEAR`. Each level's calendar
+/// leaves its own gaps in the drill, so each has its own size, all set to
+/// what Cain agreed: one focus for four years pays what it always did.
+pub(crate) fn fresh_pay(level: Level) -> f64 {
+    match level {
+        Level::HS => 1.265,
+        Level::FBS | Level::FCS | Level::SmallCollege => 1.206,
+        Level::NFL => 1.275,
+    }
+}
+
+/// What a focus that takes this part of the period pays over a whole year of
+/// the level's calendar, against one that takes all of it.
+pub(crate) fn year_pay(level: Level, part: f64) -> f64 {
+    let fresh = fresh_pay(level);
+    fresh / (1.0 + (fresh - 1.0) * part.clamp(0.0, 1.0))
+}
+
 const KNEE: f64 = 70.0;
 const SCALE: f64 = 30.0;
 
@@ -219,6 +258,8 @@ pub struct FocusWeek<'a> {
     /// How fast he learns now, against a college man of 19 with typical
     /// coaches and hours of his own (`GrowthCtx::learning`).
     pub learning: f64,
+    /// What a drill he never did pays (`fresh_pay`).
+    pub fresh: f64,
     pub first: FocusPoint,
     pub second: Option<FocusPoint>,
     pub verified: &'a [Attr],
@@ -231,6 +272,13 @@ impl FocusWeek<'_> {
             return Err(WorkError::BadBudget);
         }
         Ok(focus_budget(self.covered_share, attended_fraction)? * self.learning)
+    }
+
+    /// The part of the period he spent on each skill of his plan.
+    fn parts(&self) -> impl Iterator<Item = (Attr, f64)> {
+        let second = self.second.filter(|p| p.skill != self.first.skill);
+        let half = if second.is_some() { 0.5 } else { 1.0 };
+        std::iter::once(self.first).chain(second).map(move |p| (p.skill, half * p.attended_fraction))
     }
 }
 
@@ -295,7 +343,7 @@ pub const FOCUS_MINUTES: f64 = 30.0;
 /// the player across transfers and year-end. Do not reset it with Train.
 /// This guards one chronological focus stream, not arbitrary event batches.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "StoredHistory", into = "(i32, u16, Past)")]
+#[serde(from = "StoredHistory", into = "(i32, u16, Past, [(u8, u8); DRILLS_KEPT])")]
 pub struct FocusHistory {
     monday: i32,
     /// What his own hours were worth that week (`training::hours::worth`),
@@ -305,6 +353,9 @@ pub struct FocusHistory {
     own: NonZeroU16,
     /// Where he comes from (`roots`).
     past: Past,
+    /// The skills he lately drilled and how much, in sixteenths of a week
+    /// (`STALE`), as it stood after `monday`. No work is an empty slot.
+    drills: [(u8, u8); DRILLS_KEPT],
 }
 
 /// The bits his own hours take in `FocusHistory::own`.
@@ -312,31 +363,34 @@ const OWN: u16 = (1 << 12) - 1;
 
 impl Default for FocusHistory {
     fn default() -> Self {
-        Self { monday: i32::MIN, own: NonZeroU16::MIN, past: Past::default() }
+        Self { monday: i32::MIN, own: NonZeroU16::MIN, past: Past::default(), drills: Default::default() }
     }
 }
 
-/// The first open careers kept the Monday alone.
+/// The first open careers kept the Monday alone, the next ones no drills:
+/// theirs are all fresh.
 #[derive(serde::Deserialize)]
 #[serde(untagged)]
 enum StoredHistory {
     Monday(i32),
-    All(i32, u16, Past),
+    Hours(i32, u16, Past),
+    All(i32, u16, Past, [(u8, u8); DRILLS_KEPT]),
 }
 
 impl From<StoredHistory> for FocusHistory {
     fn from(stored: StoredHistory) -> Self {
-        let (monday, own, past) = match stored {
-            StoredHistory::Monday(monday) => (monday, 1, Past::default()),
-            StoredHistory::All(monday, own, past) => (monday, own, past),
+        let (monday, own, past, drills) = match stored {
+            StoredHistory::Monday(monday) => (monday, 1, Past::default(), Default::default()),
+            StoredHistory::Hours(monday, own, past) => (monday, own, past, Default::default()),
+            StoredHistory::All(monday, own, past, drills) => (monday, own, past, drills),
         };
-        Self { monday, own: NonZeroU16::new(own).unwrap_or(NonZeroU16::MIN), past }
+        Self { monday, own: NonZeroU16::new(own).unwrap_or(NonZeroU16::MIN), past, drills }
     }
 }
 
-impl From<FocusHistory> for (i32, u16, Past) {
+impl From<FocusHistory> for (i32, u16, Past, [(u8, u8); DRILLS_KEPT]) {
     fn from(history: FocusHistory) -> Self {
-        (history.monday, history.own.get(), history.past)
+        (history.monday, history.own.get(), history.past, history.drills)
     }
 }
 
@@ -379,6 +433,62 @@ impl FocusHistory {
         self.keep((worth * 1000.0).round().clamp(2.0, f64::from(OWN)) as u16, self.system());
     }
 
+    /// The weeks of work he lately gave a skill, on a Monday.
+    fn count(&self, a: Attr, monday: i32) -> f64 {
+        // The last Monday's week is the one just behind him.
+        let since = (i64::from(monday) - i64::from(self.monday)) / 7 - 1;
+        let kept = self.drills.iter().find(|x| x.1 > 0 && usize::from(x.0) == a.index());
+        kept.map_or(0.0, |x| f64::from(x.1) / 16.0 * (-(since.max(0) as f64) / FORGETS).exp())
+    }
+
+    /// What drilling a skill pays on a Monday, 1 for one he never did.
+    pub fn freshness(&self, a: Attr, monday: i32) -> f64 {
+        1.0 / (1.0 + self.count(a, monday) / STALE)
+    }
+
+    /// What a skill's drill would pay him next Monday (`freshness`), and
+    /// the weeks of rest until it is as good as new.
+    pub fn next_week(&self, a: Attr, today: i32) -> (f64, u32) {
+        let monday = self.monday.saturating_add(7).max(today);
+        let left = self.count(a, monday) / (STALE * (1.0 / AS_NEW - 1.0));
+        (self.freshness(a, monday), if left > 1.0 { (FORGETS * left.ln()).ceil() as u32 } else { 0 })
+    }
+
+    /// More of one drill in a week that is already closed (`training::word`):
+    /// what it pays, and it counts like the rest.
+    pub(crate) fn also(&mut self, a: Attr, part: f64) -> f64 {
+        let pays = self.freshness(a, self.monday);
+        self.add(a, part);
+        pays
+    }
+
+    /// Closes a week: the counts fall, and what he drilled is added.
+    fn close(&mut self, monday: i32, work: impl IntoIterator<Item = (Attr, f64)>) {
+        let weeks = ((i64::from(monday) - i64::from(self.monday)) / 7).max(1) as f64;
+        let left = (-weeks / FORGETS).exp();
+        for x in &mut self.drills {
+            // Always at least one, or the smallest counts would never go.
+            x.1 = ((f64::from(x.1) * left).round() as u8).min(x.1.saturating_sub(1));
+        }
+        work.into_iter().for_each(|(a, part)| self.add(a, part));
+        self.monday = monday;
+    }
+
+    fn add(&mut self, a: Attr, part: f64) {
+        let add = (part.clamp(0.0, 1.0) * 16.0).round() as u8;
+        if add == 0 || !drilled(a) {
+            return;
+        }
+        let index = a.index() as u8;
+        let slot = match self.drills.iter().position(|x| x.1 > 0 && x.0 == index) {
+            Some(slot) => slot,
+            // A ninth skill takes the place of the one he did least.
+            None => (0..DRILLS_KEPT).min_by_key(|&k| self.drills[k].1).unwrap_or(0),
+        };
+        let had = if self.drills[slot].0 == index { self.drills[slot].1 } else { 0 };
+        self.drills[slot] = (index, had.saturating_add(add));
+    }
+
     fn prepare(&self, week: FocusWeek<'_>) -> Result<Lessons, WorkError> {
         // Day zero was Thursday. The first Monday was day four.
         if week.monday.rem_euclid(7) != 4 {
@@ -391,7 +501,13 @@ impl FocusHistory {
             return Err(WorkError::OutOfOrder);
         }
         let units = week.units(1.0)?;
-        Lessons::focus_period(units, week.first, week.second, week.verified)
+        let mut batch = Lessons::focus_period(units, week.first, week.second, week.verified)?;
+        // The same drill pays less and less. What a plan loses is gone, it
+        // doesn't go to his other skill.
+        for p in std::iter::once(week.first).chain(week.second.filter(|p| p.skill != week.first.skill)) {
+            batch.credits[p.skill.index()] *= week.fresh * self.freshness(p.skill, week.monday);
+        }
+        Ok(batch)
     }
 
     pub fn preview(&self, current: &Attributes, week: FocusWeek<'_>) -> Result<Attributes, WorkError> {
@@ -458,7 +574,7 @@ impl FocusHistory {
             }
             // Merge with ordinary film before the one rounding step.
             let fraction = f64::from(work.film_minutes) / FOCUS_MINUTES;
-            batch.credits[film.index()] += week.units(fraction)?;
+            batch.credits[film.index()] += week.units(fraction)? * week.fresh * self.freshness(film, week.monday);
         }
         let mut next = batch.project(current)?;
         if work.lift_minutes > 0 {
@@ -476,7 +592,8 @@ impl FocusHistory {
             next.set(target, after);
         }
         *current = next;
-        self.monday = week.monday;
+        let film = (work.film_skill, f64::from(work.film_minutes) / FOCUS_MINUTES);
+        self.close(week.monday, week.parts().chain([film]));
         Ok(())
     }
 
@@ -485,7 +602,7 @@ impl FocusHistory {
     pub fn settle(&mut self, current: &mut Attributes, week: FocusWeek<'_>) -> Result<(), WorkError> {
         let next = self.preview(current, week)?;
         *current = next;
-        self.monday = week.monday;
+        self.close(week.monday, week.parts());
         Ok(())
     }
 }
@@ -932,6 +1049,136 @@ mod tests {
         let mut new = FocusHistory::default();
         new.set_system(5);
         assert_eq!((new.own(), new.system()), (None, 5));
+        // A career from before drills went stale starts with every one fresh;
+        // one saved in the middle of a season goes on where it was.
+        assert!(Attr::ALL.iter().all(|&a| before.freshness(a, 25) == 1.0));
+        let mut skills = Attributes::filled(55.0);
+        for day in [11, 18, 25] {
+            new.settle(&mut skills, monday(day)).unwrap();
+        }
+        let mut loaded = read(rmp_serde::to_vec_named(&new).unwrap());
+        assert_eq!(loaded, new);
+        let mut other = skills;
+        new.settle(&mut skills, monday(32)).unwrap();
+        loaded.settle(&mut other, monday(32)).unwrap();
+        assert_eq!((skills, new), (other, loaded));
+    }
+
+    /// Cain's D05: the same drill week after week pays less and less.
+    #[test]
+    fn the_same_drill_pays_less_every_week_and_rest_brings_it_back() {
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(45.0);
+        let mut day = 4;
+        let mut weeks = |history: &mut FocusHistory, n: i32, plan: FocusWeek<'static>| {
+            for _ in 0..n {
+                history.settle(&mut skills, FocusWeek { monday: day, ..plan }).unwrap();
+                day += 7;
+            }
+            history.freshness(RouteRunning, day)
+        };
+        let one = monday(4);
+        let rest = FocusWeek { first: FocusPoint { skill: RouteRunning, attended_fraction: 0.0 }, ..one };
+        let pays = [1, 7, 12, 20, 60].map(|n| weeks(&mut history, n, one));
+        assert!(pays.is_sorted_by(|a, b| a >= b) && pays[0] > 0.93 && pays[1] < 0.78, "{pays:?}");
+        // It never falls below two thirds of a new one: a drill still works.
+        assert!((0.64..0.67).contains(&pays[4]), "{pays:?}");
+        let rested = weeks(&mut history, 8, rest);
+        assert!((0.82..0.86).contains(&rested), "{rested}");
+        assert!(weeks(&mut history, 30, rest) > 0.98);
+        // Two drills side by side share the time, so both stay fresher.
+        let two = FocusWeek { second: Some(full(Release)), verified: &[RouteRunning, Release], ..one };
+        let both = weeks(&mut history, 100, two);
+        assert!((0.77..0.81).contains(&both), "{both}");
+        // Weeks nobody booked count as rest too, and the page says how many.
+        let last = history.monday;
+        let (now, rest) = history.next_week(Release, last + 2);
+        assert_eq!(now, history.freshness(Release, last + 7));
+        let after = |weeks: u32| history.freshness(Release, last + 7 * (weeks as i32 + 1));
+        assert!(after(rest) >= AS_NEW && after(rest - 1) < AS_NEW, "{rest}");
+        assert_eq!(history.next_week(Catching, last), (1.0, 0));
+    }
+
+    /// Swapping drills is no trick: four years of turns of any length between
+    /// two skills end within half a point of both side by side. Three or four
+    /// skills in turns stay fresher and win up to an eighth in all, so each
+    /// of them gets three quarters at most of what a skill in a pair does.
+    #[test]
+    fn swapping_drills_wins_nothing_over_two_side_by_side() {
+        const SKILLS: [Attr; 4] = [RouteRunning, Release, Catching, HandUse];
+        // Four years with the months nobody is there to coach him.
+        let away = |week: i32| matches!(week % 52, 0..4 | 18..22 | 30..34);
+        let years = |plan: &dyn Fn(i32) -> (Attr, Option<Attr>)| -> f64 {
+            let mut history = FocusHistory::default();
+            let mut skills = Attributes::filled(40.0);
+            for week in 0..208 {
+                let there = if away(week) { 0.0 } else { 1.0 };
+                let point = |skill| FocusPoint { skill, attended_fraction: there };
+                let (first, second) = plan(week);
+                let lesson = FocusWeek {
+                    covered_share: 1.0 / 52.0,
+                    fresh: fresh_pay(Level::FBS),
+                    first: point(first),
+                    second: second.map(point),
+                    verified: &SKILLS,
+                    ..monday(4 + 7 * week)
+                };
+                history.settle(&mut skills, lesson).unwrap();
+            }
+            SKILLS.iter().map(|&a| skills.get(a) - 40.0).sum()
+        };
+        let one = years(&|_| (SKILLS[0], None));
+        let halves = years(&|_| (SKILLS[0], Some(SKILLS[1])));
+        // What one focus pays over four years of the real calendar is held by
+        // `open_development_four_college_years_of_focus`.
+        for turn in [1, 2, 4, 8, 13, 26] {
+            for n in [2, 3, 4] {
+                let turns = years(&|week| (SKILLS[(week / turn) as usize % n], None));
+                println!("{n} skills, {turn} weeks each: {turns:.2}, side by side {halves:.2}, one {one:.2}");
+                assert!(turns < 1.125 * halves, "{n} skills in turns of {turn}: {turns:.2} beside {halves:.2}");
+                assert!(n > 2 || turns < halves + 0.5, "turns of {turn}: {turns:.2} beside {halves:.2}");
+            }
+        }
+    }
+
+    /// A year of one focus pays what Cain agreed at every level; one that
+    /// shares the period stays fresher.
+    #[test]
+    fn a_whole_year_of_one_focus_pays_what_it_always_did() {
+        for level in [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL] {
+            assert!((year_pay(level, 1.0) - 1.0).abs() < 1e-9);
+            let half = year_pay(level, 0.5);
+            assert!((1.08..1.13).contains(&half) && half < fresh_pay(level), "{level:?} {half}");
+        }
+    }
+
+    /// He keeps a count for eight skills; a ninth takes the least one's place.
+    #[test]
+    fn a_ninth_drill_takes_the_place_of_the_one_he_did_least() {
+        let mut history = FocusHistory::default();
+        let mut skills = Attributes::filled(45.0);
+        let nine = [
+            Catching,
+            Release,
+            RouteRunning,
+            BallTracking,
+            Footwork,
+            HandUse,
+            PlayRecognition,
+            ContestedCatch,
+            Elusiveness,
+        ];
+        for (k, a) in nine.into_iter().enumerate() {
+            let plan = FocusWeek { first: full(a), verified: &[], ..monday(4 + 7 * k as i32) };
+            history.settle(&mut skills, plan).unwrap();
+        }
+        let day = 4 + 7 * nine.len() as i32;
+        assert_eq!(history.freshness(Catching, day), 1.0);
+        assert!(nine[1..].iter().all(|&a| history.freshness(a, day) < 1.0));
+        // Speed work is not a drill: his body has its own limits.
+        let plan = FocusWeek { first: full(Speed), verified: &[], ..monday(day) };
+        history.settle(&mut skills, plan).unwrap();
+        assert_eq!(history.freshness(Speed, day + 7), 1.0);
     }
 
     fn monday(day: i32) -> FocusWeek<'static> {
@@ -939,6 +1186,7 @@ mod tests {
             monday: day,
             covered_share: 0.025,
             learning: 1.0,
+            fresh: 1.0,
             first: full(RouteRunning),
             second: None,
             verified: &[RouteRunning],

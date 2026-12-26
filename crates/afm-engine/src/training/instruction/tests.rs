@@ -99,7 +99,7 @@ fn calendar(role: Role) -> Vec<Scheduled> {
 
 /// A week worked as planned by a man with typical hours of his own.
 fn days(base: [f64; FAMILIES]) -> Days {
-    Days { passed: base, worked: base, own: 1.0, around: Default::default() }
+    Days { passed: base, worked: base, own: 1.0, around: Default::default(), across: 1.0 }
 }
 
 fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -> Receipt {
@@ -284,7 +284,8 @@ fn receiver(rating: f64) -> (crate::world::World, usize) {
 
 /// Cain's answers of 2026-12-24 on the real college calendar: one focus
 /// takes a skill from 45 to about 70 in four years, two at once take each to
-/// about 62, and everyday work alone still teaches him something.
+/// about 62, and everyday work alone still teaches him something. That holds
+/// with a drill that pays less every week (D05): 71.5 and 64.3.
 #[test]
 fn open_development_four_college_years_of_focus() {
     let (mut w, i) = receiver(45.0);
@@ -293,8 +294,8 @@ fn open_development_four_college_years_of_focus() {
     println!("one focus {one:.1?}, two at once {two:.1?}");
     assert_eq!((one.len(), two.len()), (4, 4));
     let ends = |years: &[(f64, f64)]| *years.last().unwrap();
-    assert!((67.0..73.0).contains(&ends(&one).1));
-    assert!((59.5..65.0).contains(&ends(&two).1));
+    assert!((68.5..73.0).contains(&ends(&one).1));
+    assert!((60.5..65.0).contains(&ends(&two).1));
     assert!((49.0..57.0).contains(&ends(&one).0));
     // Each year stands above the last, with the focus and without it.
     assert!(one.windows(2).all(|y| y[1].1 > y[0].1 && y[1].0 > y[0].0));
@@ -787,4 +788,108 @@ fn open_development_repeated_spells_by_position() {
     }
     assert_eq!(total, (512 + 13 * 64) * 2 * patterns.len());
     println!("COMPARE,{total}");
+}
+
+/// Cain's decisions D01 and D14: how fast a man learns comes from his
+/// coaches, his hours and what he does, never from a number he was born
+/// with. Two men alike but for coachability come out the same in an open
+/// career, down to the last flaw, and apart in a standard one.
+#[test]
+fn open_development_learns_no_faster_for_coachability() {
+    let weeks = calendar(Role::Starter);
+    let after = |open: bool, coachability: f64, coaching: f64| {
+        let mut p = prospect(Position::WR, 77);
+        if !open {
+            p.learning = None;
+        }
+        p.personality.coachability = coachability;
+        crate::craft::ensure(&mut p);
+        let flaw = p.craft.items.iter().find_map(|it| it.craft().filter(|c| c.is_flaw() && c.fits(p.position)));
+        let taught = crate::craft::Teach { teaching: 15.0, minutes: 30.0, buy_in: crate::craft::buy_in(&p, 0.6) };
+        if open {
+            for s in &weeks {
+                step(&mut p, s, None, 0);
+                if let Some(c) = flaw {
+                    crate::craft::work_week(&mut p, c, &taught);
+                }
+            }
+        }
+        for k in 0..2u32 {
+            p.age += 1;
+            let ctx = SeasonContext::new(Level::FBS, coaching, PlayingTime::Starter);
+            develop_season(&mut p, &ctx, &mut Rng::new(format!("alike-{k}")));
+        }
+        (p.attributes, p.craft, p.tend, crate::outlook::ratings(&p))
+    };
+    // A great staff and a poor one, whose bad habits the boy who listens
+    // used to escape.
+    for coaching in [17.0, 5.0] {
+        assert_eq!(after(true, 3.0, coaching), after(true, 17.0, coaching), "a staff of {coaching}");
+        assert_ne!(after(false, 3.0, coaching).0, after(false, 17.0, coaching).0, "a staff of {coaching}");
+    }
+}
+
+/// The bond he and his coach built still teaches him a little more.
+#[test]
+fn open_development_keeps_what_a_bond_teaches() {
+    let speed = |bond: f64| {
+        let mut p = prospect(Position::WR, 78);
+        let mut ctx = SeasonContext::new(Level::FBS, 15.0, PlayingTime::Starter);
+        ctx.defer = true;
+        ctx.bond = bond;
+        develop_season(&mut p, &ctx, &mut Rng::new("bond"));
+        p.train.ctx(&p, None, None).learning(p.age)
+    };
+    let more = speed(3.0) / speed(0.0);
+    assert!((1.005..1.04).contains(&more), "{more}");
+}
+
+/// Playing beats watching: the same freshman of the same staff gets better as
+/// a starter against men a little worse than he is than as the third man of a
+/// great room who meets its starters on every snap of the year. Facing better
+/// men is worth something, never as much as the snaps, in a big program and
+/// in a small one.
+#[test]
+fn open_development_snaps_beat_better_opponents() {
+    use crate::results::{Ledger, reps, season_snaps};
+    use crate::training::across::{Where, worth};
+    for pos in [Position::QB, Position::RB, Position::WR, Position::OT, Position::LB, Position::CB] {
+        let year = |level: Level, coaching: f64, starter: bool, across: f64| {
+            let mut gained = 0.0;
+            for k in 0..20 {
+                let mut p = prospect(pos, 300 + k);
+                p.train = Default::default();
+                p.train.year.flags |= 8;
+                let role = if starter { PlayingTime::Starter } else { PlayingTime::Backup };
+                let mut ctx = SeasonContext::new(level, coaching, role);
+                ctx.defer = true;
+                ctx.results = Some(Default::default());
+                develop_season(&mut p, &ctx, &mut Rng::new("two roads"));
+                p.slump = None;
+                assert!(p.train.reps_in_season());
+                let (before, age) = (p.overall(), p.age);
+                let g = p.train.ctx(&p, None, None);
+                let mut l = Ledger::default();
+                for week in 0..52 {
+                    let part = [1.0 / 52.0; FAMILIES];
+                    everyday_work(&mut p, &g, age, &Days { across, ..days(part) });
+                    if starter && (30..42).contains(&week) {
+                        let snaps = (0.85 * season_snaps(level) / 12.0) as u32;
+                        reps(&mut p, &mut l, snaps, level, across, None);
+                    }
+                }
+                gained += p.overall() - before;
+            }
+            gained / 20.0
+        };
+        for (level, coaching) in [(Level::FBS, 15.0), (Level::SmallCollege, 12.8)] {
+            let [bench, easy, starts] = [(false, 16.0), (false, -6.0), (true, -6.0)]
+                .map(|(starter, across)| year(level, coaching, starter, worth(level, Where::Practice, 0.0, across)));
+            println!(
+                "{pos:?} {level:?}: third man behind stars {bench:+.2}, behind weak men {easy:+.2}, starter {starts:+.2}"
+            );
+            assert!(bench > easy, "{pos:?} {level:?}");
+            assert!(starts > bench, "{pos:?} {level:?}: {starts:.2} {bench:.2}");
+        }
+    }
 }
