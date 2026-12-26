@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1406 (26 Dec, shipped): open development careers draft by what a man has done (PR #1670)
+**TLDR:** In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone.
+- Every club's board starts from the same evidence you can look up, and clubs still misread it in their own way. (PR #1670)
+- A great season against real opponents lifts a player, wherever he plays. (PR #1670)
+- Your own scouts' files on college players sharpen from film and test days, so a workout can change your mind. (PR #1670)
+- Long snappers can get drafted, the best ones late on day three. (PR #1670)
+- A career you already play picks this up right after its next draft. (PR #1670)
+- Look at: a prospect's page in the spring, under where he stands for the draft. (PR #1670)
+
 ## 0.2.1405 (26 Dec, shipped): a player's word on his own work is real work, kept or skipped (PR #1669)
 **TLDR:** When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them.
 - A yes to work on his upper body, his hands, film or his weight starts real sessions, three a week for twelve weeks. (PR #1669)
