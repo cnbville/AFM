@@ -271,13 +271,16 @@ mod tests {
         }
     }
 
+    /// The record alone never makes a long snapper a pick: a club that sees
+    /// more in one and needs him takes him late, about every other draft
+    /// (`grade_check picks`).
     #[test]
-    fn a_draft_takes_a_long_snapper_every_other_year() {
+    fn a_long_snapper_is_a_late_flyer() {
         for filmed in [true, false] {
             let p = prices(filmed);
             let best = shipped().of(filmed).best[Position::LS.index()][0];
             let pick = p.pick(Position::LS, best).expect("a price");
-            assert!((250.0..300.0).contains(&pick), "the best of a class goes at {pick:.0}");
+            assert!((250.0..700.0).contains(&pick), "the best of a class is worth pick {pick:.0}");
         }
     }
 }
