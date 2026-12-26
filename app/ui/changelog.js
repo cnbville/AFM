@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1400", date: "26 Dec", title: "Portraits show on every screen, live talks included",
+    notes: [
+      "Your players' portraits now follow them through the whole game, live talks included.",
+      "A player across from you in a live talk shows his portrait, on his card and beside every line he says.",
+      "Team and position meetings show each man's face in the list of who's in the room.",
+      "The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too.",
+      "Every table that lists only your own players has their faces.",
+      "A man without a portrait keeps his drawn head, with his expressions.",
+    ],
+  },
+  {
     v: "0.2.1399", date: "25 Dec", title: "Put every NFL scouting and draft page under NFL Ground",
     notes: [
       "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.",

@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1400 (26 Dec, shipped): portraits show on every screen, live talks included (PR #1666)
+**TLDR:** Your players' portraits now follow them through the whole game, live talks included.
+- A player across from you in a live talk shows his portrait, on his card and beside every line he says. (PR #1666)
+- Team and position meetings show each man's face in the list of who's in the room. (PR #1666)
+- The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too. (PR #1666)
+- Every table that lists only your own players has their faces. (PR #1666)
+- A man without a portrait keeps his drawn head, with his expressions. (PR #1666)
+- Look at: call one of your players in for a talk. (PR #1666)
+
 ## 0.2.1399 (25 Dec, shipped): put every NFL scouting and draft page under NFL Ground (PR #1663)
 **TLDR:** As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.
 - Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath. (PR #1663)
