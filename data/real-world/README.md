@@ -568,6 +568,14 @@ Holes (each also in `index.json` under `holes`, with the inventory areas it leav
 Checks that differ from the code (results-changing, so not changed here): Christmas Day NFL games 1999 (1, code 0) and 2004 (2, code 0) in `world/nfl_year.rs`; the college holiday games in `world/schedule.rs` (71 of 134 pair-years agree: Texas v Texas A&M was Black Friday 2001-2007, the Egg Bowl was a Saturday 2014-2016 and 2020, Oregon v Oregon State and Toledo v Bowling Green were rarely Black Friday); NFL number 0 came in 2023, not 2024 (`stories/numbers.rs`). The trade deadline weeks in `calendar/anchors.rs` agree.
 
 
+### undrafted_breakouts.json (undrafted men who break out)
+
+- Made by `scripts/undrafted_breakouts.py` (its head names the downloads) on 2026-12-26: nflverse's players, draft picks, weekly rosters and snap counts, and the All-Pro and Pro Bowl lists on Wikipedia (CC BY-SA). Kickers, punters and long snappers are left out unless a name says otherwise.
+- What it holds, for the seasons 2013-2025: the undrafted share of starters (half his side's snaps over a season), Pro Bowlers and All-Pros, by position; for a class followed five years (classes 2013-2021) and nine years (2013-2017), undrafted and drafted men beside each other: how many ever start, start two and three seasons, make a Pro Bowl or an All-Pro team, in which NFL year they first start, and how many are on a list, play six games and take a quarter of the snaps each year; and for the classes of 2017-2021 the road, weeks on a practice squad first.
+- What it shows: undrafted men are 13.1% of starters, 6.2% of Pro Bowlers and 6.4% of first-team All-Pros. Of the 363 of a class, 26 start a season within five years, 2.2 make a Pro Bowl and 0.9 a first All-Pro team. Most first start in their second or third year, and more than half of them were on a practice squad first.
+- `tools/gen2/undrafted.py` reads the same figures from a world with the same code.
+- Gaps: practice squads are only listed whole from 2017; Pro Bowl replacements count, as they do in the game.
+
 ### Ineligible man downfield by kind of play (no file)
 
 - Made by `scripts/ineligible_real.py DIR`, which prints the table: nflverse play-by-play (`pbp`) joined to FTN's charting (`ftn_charting`) on game and play, NFL regular seasons 2022-25 (2,174 team games). Accepted "Ineligible Downfield Pass" fouls a team game (0.113), by FTN's RPO, screen and play action flags (in that order; the rest are dropbacks) and its out-of-the-pocket flag, beside every pass thrown past the line. `match_check` keeps the table as `REAL_INEL` (engine gaps item 24, 2026-12-09).
