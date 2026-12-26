@@ -16,6 +16,7 @@
 //! friend on a team pulls (`people::ties_q`). Sizes are Claude's picks
 //! (proposed, not confirmed): up to 6 close friends, formed each fall camp.
 
+use rayon::prelude::*;
 use std::collections::HashMap;
 
 use super::Team;
@@ -526,7 +527,7 @@ fn week(w: &mut World, d: Date) {
 fn portal_pull(w: &mut World, d: Date) {
     let entered: Vec<u32> = w
         .people
-        .iter()
+        .par_iter()
         .filter(|p| p.cal.portal.as_ref().is_some_and(|e| e.entered == d.add(-1)))
         .map(|p| p.player.id)
         .collect();

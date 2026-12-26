@@ -858,12 +858,36 @@ pub fn places_left(w: &World, j: usize) -> PlacesLeft {
     left_of(&o, &class(w, j, o.sign_year))
 }
 
+/// `places_left`, read from the program's kept signees and commitments
+/// (`world/kept.rs`) instead of two walks of everyone. An evening of dates
+/// on offers asks it for hundreds of programs, one commitment after
+/// another (`deadlines::staffs`). Only scholarship commitments count
+/// against the plan, so the rest of the class isn't read.
+pub(crate) fn places_left_kept(w: &World, j: usize) -> PlacesLeft {
+    let o = super::recruiting::class_outlook_kept(w, j);
+    let mut held = [0; POSITION_COUNT];
+    for i in w.kept_commits(&[j]) {
+        let p = &w.people[i];
+        if in_class(w, p, j, o.sign_year) == Some((InClass::Committed, false)) {
+            held[p.player.position.index()] += 1;
+        }
+    }
+    left_after(&o, &held)
+}
+
 /// `places_left` from a class plan and its class, both already read.
 pub fn left_of(o: &ClassOutlook, c: &Class) -> PlacesLeft {
+    left_after(o, &c.aid.map(|x| x[InClass::Committed.index()]))
+}
+
+/// The plan's places less the scholarship commitments held at each
+/// position (index).
+fn left_after(o: &ClassOutlook, held: &[usize; POSITION_COUNT]) -> PlacesLeft {
     let (mut at, mut past) = ([0; POSITION_COUNT], [0; POSITION_COUNT]);
     for k in 0..POSITION_COUNT {
-        at[k] = o.need[k].saturating_sub(c.aid[k][0]);
-        past[k] = c.aid[k][0].saturating_sub(o.need[k]);
+        at[k] = o.need[k].saturating_sub(held[k]);
+        past[k] = held[k].saturating_sub(o.need[k]);
     }
-    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at, past, planned: o.planned }
+    let open = o.slots.saturating_sub(held.iter().sum());
+    PlacesLeft { year: o.sign_year, open, at, past, planned: o.planned }
 }
