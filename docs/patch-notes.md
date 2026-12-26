@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1424 (26 Dec, shipped): screens at their real share, and a tight end screen (PR #1684)
+**TLDR:** Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there.
+- Every staff calls about half as many screens, as real ones do, and saves more of them for third and long. (PR #1684)
+- A bubble off a run fake no longer beats every defense: the corner in front of him sees it coming. (PR #1684)
+- New play: the tight end screen. He blocks first, lets his man go and slips out behind the guards. (PR #1684)
+- Your blockers each find their own man, and your receiver waits for them before he turns up the field. (PR #1684)
+- Your tight ends see more of the ball on ordinary throws. (PR #1684)
+- Look at: the tight end screen in the play library, then call it on third and long. (PR #1684)
+
 ## 0.2.1423 (26 Dec, shipped): open development: late risers and position changes (PR #1672)
 **TLDR:** With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job.
 - What a boy does on his own says little of who he'll be. Once he's at college the hours are his, and that is where the workers pull away. (PR #1672)

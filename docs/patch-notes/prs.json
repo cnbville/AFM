@@ -8559,6 +8559,21 @@
   "title": "Staff proposals read the schedule and the man before they speak",
   "tldr": "Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer."
  },
+ "1684": {
+  "auto": false,
+  "bullets": [
+   "Every staff calls about half as many screens, as real ones do, and saves more of them for third and long.",
+   "A bubble off a run fake no longer beats every defense: the corner in front of him sees it coming.",
+   "New play: the tight end screen. He blocks first, lets his man go and slips out behind the guards.",
+   "Your blockers each find their own man, and your receiver waits for them before he turns up the field.",
+   "Your tight ends see more of the ball on ordinary throws."
+  ],
+  "h": "c7f677ea540b",
+  "look": "the tight end screen in the play library, then call it on third and long.",
+  "players": true,
+  "title": "Screens at their real share, and a tight end screen",
+  "tldr": "Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there."
+ },
  "1685": {
   "auto": false,
   "bullets": [

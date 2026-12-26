@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1424", date: "26 Dec", title: "Screens at their real share, and a tight end screen",
+    notes: [
+      "Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there.",
+      "Every staff calls about half as many screens, as real ones do, and saves more of them for third and long.",
+      "A bubble off a run fake no longer beats every defense: the corner in front of him sees it coming.",
+      "New play: the tight end screen. He blocks first, lets his man go and slips out behind the guards.",
+      "Your blockers each find their own man, and your receiver waits for them before he turns up the field.",
+      "Your tight ends see more of the ball on ordinary throws.",
+    ],
+  },
+  {
     v: "0.2.1423", date: "26 Dec", title: "Open development: late risers and position changes",
     notes: [
       "With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job.",
