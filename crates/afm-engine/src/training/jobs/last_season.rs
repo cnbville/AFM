@@ -320,8 +320,12 @@ pub(crate) fn remember(w: &mut World) {
     }
     w.people.par_iter_mut().for_each(|p| {
         let p = &mut p.player;
-        if let Some(c) = had.get(&p.id).filter(|_| p.jobs.is_none()) {
+        if let Some(c) = had.get(&p.id) {
+            p.jobs = None;
             Log::book(&mut p.jobs, p.position, c);
         }
     });
+    if let Some(career) = &mut w.career {
+        career.logs_begun = true;
+    }
 }

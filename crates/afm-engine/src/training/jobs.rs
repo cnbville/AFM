@@ -1032,9 +1032,11 @@ pub(crate) fn open_day(w: &mut World) {
 /// Every Monday each man of an open career has his staff's system in front
 /// of him: what his practice asks before he has played a snap in it. A man
 /// with no team keeps the last one's. A career from before players kept a
-/// log gets its last seasons here.
+/// log gets its last seasons here, and so does one from the few builds of
+/// 26 December 2026 that set a season's games beside a whole year's work,
+/// practices too: whole spots began those short.
 pub(crate) fn meet_systems(w: &mut World) {
-    if w.people.iter().all(|p| p.player.jobs.is_none()) {
+    if w.career.as_ref().is_some_and(|c| !c.logs_begun) {
         last_season::remember(w);
     }
     let of = |i: &Installed| (i.offense(), i.front(), i.shell());

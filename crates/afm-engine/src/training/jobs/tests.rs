@@ -675,6 +675,74 @@ fn his_page_tells_his_playstyle() {
     assert!(last.contains(&Attr::Catching) && last.contains(&Attr::BallTracking), "{last:?}");
 }
 
+/// A career saved before its logs were begun beside the men at each spot
+/// has them begun from the books on its next Monday, over what it had, and
+/// only once: after that his own work is all that goes on them.
+#[test]
+fn an_older_career_begins_its_logs_on_its_next_monday_once() {
+    use crate::game::synthetic::synthetic_league;
+    use crate::game::{GameSetup, play_game};
+    use crate::world::data::Division;
+    use crate::world::tally::{Level as Book, games};
+    use std::collections::BTreeMap;
+    let mut w = crate::tests::legacy::seat("college");
+    w.start_recording();
+    w.career.as_mut().unwrap().open_development = true;
+    let of = |w: &crate::world::World, i: usize| w.people[i].player.jobs.clone();
+    // One game in this season's books, played by men of two of its schools.
+    let league = synthetic_league(Level::FBS, 2, 29);
+    let spot: BTreeMap<u32, P> = league.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
+    let schools: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
+    let schools = [schools[0], schools[1]];
+    let g = play_game(&GameSetup::new(&league[0], &league[1], Level::FBS, 5)).stats;
+    let facts = games::Facts {
+        level: Book::College,
+        season: w.year,
+        date: w.today,
+        kind: "regular",
+        teams: schools.map(|j| j as u32),
+        group: String::new(),
+        neutral: false,
+        conference: false,
+        weather: Default::default(),
+        ranked: [false; 2],
+        spread: None,
+        lv: Some(Level::FBS),
+    };
+    let mut part = games::part(facts, &g, true, &|_, id| spot.get(&id).copied());
+    let mut men: Vec<usize> = Vec::new();
+    part.players.retain_mut(|p| {
+        let roster = &w.programs[schools[usize::from(p.side)]].roster;
+        let him = roster.iter().find(|&&i| Some(w.people[i].player.position) == p.pos && !men.contains(&i));
+        let Some(&i) = him else { return false };
+        men.push(i);
+        p.id = w.people[i].player.id;
+        true
+    });
+    w.tally_game(part);
+    // Someone the books don't know, with work of his own behind him.
+    let other = (0..w.people.len()).find(|&i| !men.contains(&i) && w.people[i].player.position == P::RB).unwrap();
+    Log::book(&mut w.people[other].player.jobs, P::RB, &did(P::RB, 200.0, &[(InsideRun, 0.9)]));
+    let his = of(&w, other);
+    meet_systems(&mut w);
+    let begun: Vec<_> = men.iter().map(|&i| of(&w, i)).collect();
+    assert!(begun.iter().flatten().count() > 60, "{} logs of {} men", begun.iter().flatten().count(), men.len());
+    assert!(w.career.as_ref().unwrap().logs_begun);
+    // As the first builds left them: another log, and no word of it.
+    let work = did(P::RB, 500.0, &[(InsideRun, 1.0)]);
+    let back = (0..men.len()).find(|&k| w.people[men[k]].player.position == P::RB && begun[k].is_some()).unwrap();
+    Log::book(&mut w.people[men[back]].player.jobs, P::RB, &work);
+    w.career.as_mut().unwrap().logs_begun = false;
+    meet_systems(&mut w);
+    assert_eq!(men.iter().map(|&i| of(&w, i)).collect::<Vec<_>>(), begun);
+    // From then on his own work stays, and so did the other man's all along.
+    Log::book(&mut w.people[men[back]].player.jobs, P::RB, &work);
+    let now = of(&w, men[back]);
+    meet_systems(&mut w);
+    assert_eq!(of(&w, men[back]), now);
+    assert_eq!(of(&w, other), his);
+}
+
 /// A season's book gives a man the log his plays would have: on the same
 /// games, what `last_season::work` reads out of the tallies and what `count`
 /// saw on the plays set him as far from his spot's usual man, the same way.
