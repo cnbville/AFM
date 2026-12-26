@@ -3795,7 +3795,7 @@ fn service_bias(p: &Person, world_seed: u64) -> f64 {
 }
 
 const SERVICE_MATURITY: f64 = 1.6;
-const SERVICE_MISREAD: f64 = 6.0;
+const SERVICE_MISREAD: f64 = 8.5;
 
 /// How many of a class of 250,000 the services rate at 5, 4, 3 and 2
 /// stars (minor bug 17). Five- and four-stars at ESPN's 2013-2026 means,
