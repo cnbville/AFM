@@ -447,6 +447,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     crate::world::infractions::suspension::after_load(&mut w);
     // A file from before the acts nothing can reach were let go.
     crate::world::infractions::store::after_load(&mut w);
+    // A file from before your work followed a game to another day: the plans
+    // for the games a storm has already moved.
+    crate::world::moved::after_load(&mut w);
     // A file from before the program's bar (lane PB1): its bars replayed
     // from the seasons it keeps.
     crate::world::bar::after_load(&mut w);

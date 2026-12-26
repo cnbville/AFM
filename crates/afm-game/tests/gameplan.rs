@@ -326,11 +326,26 @@ fn the_game_plan_from_the_identity_to_game_day() {
 
     // The game is played to this game's rules; the next week is back on
     // the standing ones.
-    let before = ok(&mut g, "gameday", json!({}))["date"].clone();
-    for _ in 0..20 {
+    let mut before = ok(&mut g, "gameday", json!({}))["date"].clone();
+    let mut kept_back = false;
+    for _ in 0..30 {
+        let played = g.world.as_ref().unwrap().seat_games().len();
         ok(&mut g, "day", json!({}));
         let hub = ok(&mut g, "gameday", json!({}));
-        if hub["date"] != before {
+        let w = g.world.as_ref().unwrap();
+        if hub["date"] != before && w.seat_games().len() == played {
+            // A storm moved the game: the work goes with it.
+            let to = w.plans.moved.last().expect("the game was called off: this test needs another seed").to;
+            assert_eq!(w.plans.draft.as_ref().map(|d| d.game), Some(to));
+            assert_eq!(hub["rules"]["fourth"], "conservative", "{}", hub["rules"]);
+            assert_eq!(hub["rules"]["changed"], true);
+            let same = ok(&mut g, "dp_week", json!({}));
+            assert_eq!(same["change"]["yours"], true, "{}", same["change"]);
+            for side in ["offense", "defense"] {
+                assert_eq!(ok(&mut g, "dp_sheet", json!({ "side": side }))["all_approved"], true, "{side}");
+            }
+            before = hub["date"].clone();
+        } else if hub["date"] != before {
             assert_eq!(hub["rules"]["fourth"], "aggressive", "back on the standing rules: {}", hub["rules"]);
             assert_eq!(hub["rules"]["changed"], false);
             // Your say was for that game: it comes back with it, and the
@@ -339,9 +354,11 @@ fn the_game_plan_from_the_identity_to_game_day() {
             assert_eq!(next["change"]["yours"], false, "{}", next["change"]);
             let kept = &g.world.as_ref().unwrap().plans.back.last().expect("the changes are kept").changes;
             assert!(kept.iter().any(|c| matches!(c.kind, Kind::Show(s) if s.part == Part::Rush)), "{kept:?}");
+            kept_back = true;
             break;
         }
     }
+    assert!(kept_back, "the game was played");
     the_option(&mut g);
     println!("game plan test in {:.0}s", t.elapsed().as_secs_f64());
     let _ = std::fs::remove_dir_all(dir);

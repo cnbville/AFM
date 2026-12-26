@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use crate::Reply;
 
-pub const TALK: u8 = 0;
+pub const TALK: u8 = plans::TALK_LEVER;
 pub const FILM: u8 = 1;
 pub const PLAN: u8 = plans::PLAN_LEVER;
 pub const RULES: u8 = 3;
