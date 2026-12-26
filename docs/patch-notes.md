@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1405 (26 Dec, shipped): a player's word on his own work is real work, kept or skipped (PR #1669)
+**TLDR:** When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them.
+- A yes to work on his upper body, his hands, film or his weight starts real sessions, three a week for twelve weeks. (PR #1669)
+- Whether he sticks with it depends on who he is. A hard worker almost always does, others let it slide. (PR #1669)
+- His Development tab has a new sheet with every week's sessions, his test numbers then and now, and what you put up for it. (PR #1669)
+- Your staff tells you when he starts to skip, and a word he kept or broke comes back in your next talks. (PR #1669)
+- A promise you tied to his work comes due only if he keeps his word. "More snaps" now means ten points more of the snaps than he plays today. (PR #1669)
+- Look at: ask a player in a talk to work on something, then open his Development tab after the next Monday. (PR #1669)
+
 ## 0.2.1404 (26 Dec, shipped): trade after the NFL deadline: agreed now, official in March (PR #1665)
 **TLDR:** You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.
 - No limit on how many trades you agree: only the other GM, the cap, a contract that runs out, an injury or a failed physical can stop one. (PR #1665)
