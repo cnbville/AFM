@@ -16,6 +16,7 @@
 //! and his snaps work on what his plays teach, with a focus on top. Open
 //! careers only.
 
+mod last_season;
 #[cfg(test)]
 mod tests;
 
@@ -129,7 +130,8 @@ pub fn jobs_at(pos: Position) -> &'static [Job] {
         }
         P::OT | P::IOL => &[PassSet, MetPower, MetSpeed, ZoneBlock, GapBlock, SpaceBlock],
         P::EDGE | P::DT => &[Rush, PowerMove, SpeedMove, Doubled, RunSnap, TakeOn, Tackle, Drop],
-        P::LB | P::CB | P::S => &[RunSnap, TakeOn, Tackle, ManCover, ZoneCover, Blitz, BallInAir],
+        P::LB | P::S => &[RunSnap, TakeOn, Tackle, ManCover, ZoneCover, Blitz, BallInAir],
+        P::CB => &[RunSnap, Tackle, ManCover, ZoneCover, Blitz, BallInAir],
         P::K => &[ShortKick, LongKick, Kickoff],
         P::P => &[OpenPunt, PinPunt],
         P::LS => &[],
@@ -180,7 +182,12 @@ pub fn teaches(job: Job) -> &'static [(Attr, f64)] {
         GapBlock => &[(RunBlocking, 1.0), (Anchor, 0.5), (HandUse, 0.4)],
         SpaceBlock => &[(BlockingInSpace, 1.0), (RunBlocking, 0.5), (HandUse, 0.3), (LegDrive, 0.3)],
         InlineBlock => &[(RunBlocking, 1.0), (LegDrive, 1.0), (HandUse, 0.6), (BlockingInSpace, 0.3), (Anchor, 0.3)],
-        Rush => &[(Anticipation, 1.0), (HandUse, 0.4), (PlayRecognition, 0.3)],
+        // Half of a rusher's craft is in every rush he makes: the get-off, the
+        // hands and the move he sets the other one up with. The game's
+        // rushers stay with their best move more than real ones do (an edge
+        // bull rushes on 1% to 60% of his rushes, a real one on about 13% to
+        // 34%), so the moves alone would have told them too far apart.
+        Rush => &[(Anticipation, 1.0), (PowerRush, 0.5), (FinesseRush, 0.5), (HandUse, 0.4), (PlayRecognition, 0.3)],
         PowerMove => &[(PowerRush, 1.0), (HandUse, 0.4)],
         SpeedMove => &[(FinesseRush, 1.0), (HandUse, 0.4)],
         Doubled => &[(Anchor, 1.0)],
@@ -815,10 +822,21 @@ pub fn level_now(p: &Player) -> Option<Level> {
     if p.train.pending() { Some(p.train.level()) } else { p.history.last().map(|y| y.level) }
 }
 
+/// The day an open career starts: every college and NFL player has what he
+/// did in his last seasons behind him, and his staff's system in front.
+pub(crate) fn open_day(w: &mut World) {
+    last_season::remember(w);
+    meet_systems(w);
+}
+
 /// Every Monday each man of an open career has his staff's system in front
 /// of him: what his practice asks before he has played a snap in it. A man
-/// with no team keeps the last one's.
+/// with no team keeps the last one's. A career from before players kept a
+/// log gets its last seasons here.
 pub(crate) fn meet_systems(w: &mut World) {
+    if w.people.iter().all(|p| p.player.jobs.is_none()) {
+        last_season::remember(w);
+    }
     let of = |i: &Installed| (i.offense(), i.front(), i.shell());
     let schools: Vec<_> = (0..w.high_schools.len())
         .into_par_iter()
