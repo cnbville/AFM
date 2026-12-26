@@ -89,7 +89,18 @@ pub struct SeatPlans {
     /// This week's levers on Home (sanity check J23): what you opened,
     /// handed to your staff for one week and left to them for a season.
     pub levers: Levers,
+    /// Your games that got another day (`moved`), so their plans stay the
+    /// ones made for them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub moved: Vec<super::moved::Moved>,
+    /// The work for games sent past another one, until they are next again.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub shelf: Vec<super::moved::Shelved>,
 }
+
+/// The team talk's key among the levers: kept by its week's Monday, not by
+/// a game.
+pub const TALK_LEVER: u8 = 0;
 
 /// The plan's key among the levers: handing it to your staff also keeps the
 /// plan from stopping Next for you (`for_you::plan_here`).
@@ -345,6 +356,9 @@ pub const ORDERS: [(Instruction, &str); 10] = [
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Next {
     pub date: Date,
+    /// The day it was first due, when a storm, lightning or the NFL gave it
+    /// another (`moved`): its plan is the one made for that day.
+    pub due: Date,
     pub opp: usize,
     pub home: bool,
     pub level: Level,
@@ -407,7 +421,11 @@ pub fn upcoming(w: &World) -> Vec<Next> {
     let mut out: Vec<Next> = v
         .into_iter()
         .filter(|g| g.0 >= today)
-        .map(|(date, h, a)| Next { date, opp: if h == t { a } else { h }, home: h == t, level })
+        .map(|(date, h, a)| {
+            let opp = if h == t { a } else { h };
+            let due = w.plans.moved.iter().find(|m| m.to == date && m.opp == opp).map_or(date, |m| m.due);
+            Next { date, due, opp, home: h == t, level }
+        })
         .collect();
     out.sort_by_key(|n| n.date);
     out.dedup_by_key(|n| n.date);
@@ -498,8 +516,10 @@ pub fn opp_film(w: &World, level: Level, opp: usize) -> Film {
     f
 }
 
-pub(super) fn key_of(w: &World, game: Date, opp: usize, round: u8) -> u32 {
-    w.options.seed ^ (game.0 as u32).wrapping_mul(2_654_435_761) ^ (opp as u32).rotate_left(13) ^ round as u32
+/// The stream a game's plans are drawn from: the same for the game wherever
+/// it is moved to.
+pub(super) fn key_of(w: &World, n: &Next, round: u8) -> u32 {
+    w.options.seed ^ (n.due.0 as u32).wrapping_mul(2_654_435_761) ^ (n.opp as u32).rotate_left(13) ^ round as u32
 }
 
 /// A neutral situation for a box (score level, mid-game).
@@ -1114,7 +1134,7 @@ pub fn draft_with(w: &World, team: &GameTeam, next: &Next, notes: [&[u8]; 2], ro
         qb_run,
         qb_legs,
         kill,
-        seed: key_of(w, next.date, next.opp, round),
+        seed: key_of(w, next, round),
         favs: favourites(w, qb).into_iter().map(|x| x.0).collect(),
         tells: tells(w, false),
         designs,
@@ -1194,7 +1214,7 @@ pub struct WeekMade {
 /// game alone.
 pub fn week_made(w: &World, team: &GameTeam, next: &Next) -> WeekMade {
     let r = WeekReads::of(w, team, next);
-    let mut rng = Rng::new(key_of(w, next.date, next.opp, 0) ^ WEEK_IDEA);
+    let mut rng = Rng::new(key_of(w, next, 0) ^ WEEK_IDEA);
     let (made, why) = WeekPlan::reasoned(&team.staff, &r.film, &r.them, r.nfl, &mut rng);
     let staff = made.held(&team.staff, &r.lean);
     let yours: &[Show] = if w.plans.week.game == Some(next.date) { &w.plans.week.shows } else { &[] };
@@ -1249,7 +1269,7 @@ pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f
     let mut staff = team.staff;
     staff.offense.creativity = idea(super::systems::Kind::Offense);
     staff.defense.creativity = idea(super::systems::Kind::Shell);
-    let mut rng = Rng::new(key_of(w, next.date, next.opp, 0) ^ WEEK_IDEA ^ (c as u32 + 1).wrapping_mul(0x9E37_79B1));
+    let mut rng = Rng::new(key_of(w, next, 0) ^ WEEK_IDEA ^ (c as u32 + 1).wrapping_mul(0x9E37_79B1));
     let (mut made, why) = WeekPlan::reasoned(&staff, &r.film, &r.them, r.nfl, &mut rng);
     for (p, steps) in Part::ALL.into_iter().zip(own) {
         made.push(p, steps);
@@ -1893,6 +1913,16 @@ fn redraw(
     fresh.cut = old.cut.clone();
     fresh.drafted = old.drafted;
     Ok(fresh)
+}
+
+/// A draft that waited while another game came first (`moved`): what you
+/// approved or changed as you left it, the rest from the latest film.
+pub(super) fn take_up(w: &mut World, next: &Next, old: Draft) {
+    let open = |p: usize, s: usize| old.status[s][p] != 1 && old.edits[s][p] == 0;
+    let mut d = redraw(w, next, &old, old.notes.clone(), old.round, open).unwrap_or(old);
+    d.drafted = w.today;
+    w.plans.draft = Some(d);
+    sync(w);
 }
 
 /// Your review of a side's draft: approve parts (None: all), or send it
@@ -2588,6 +2618,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // day puts the next game's on the board (a Thursday game's plan day is
     // the Saturday before: the day after a Sunday game, or that day).
     check_keys(w);
+    // A game that waited behind another one is next again.
+    if !w.plans.shelf.is_empty()
+        && let Some(n) = next_game(w)
+    {
+        super::moved::unshelve(w, &n);
+    }
     if let Some(n) = next_game(w)
         && d >= plan_day(n.level, n.date)
         && w.plans.draft.as_ref().is_some_and(|x| x.game == n.date && x.opp == n.opp && x.early_look(n.level))

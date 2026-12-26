@@ -17,6 +17,50 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1422", date: "26 Dec", title: "Your week's work follows a game that gets another day",
+    notes: [
+      "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.",
+      "The call sheet, your approvals, your game rules and your film work follow the game to its new day.",
+      "A game sent weeks away keeps your plan until it is your next game again, with the open parts drawn from the latest film.",
+      "Recruits you invited to a moved home game come on the new day.",
+      "Your own practice week moves its game day too.",
+      "Careers with a moved game get back what was left behind when you load them.",
+    ],
+  },
+  {
+    v: "0.2.1421", date: "26 Dec", title: "Running backs keep their legs as long as real ones do",
+    notes: [
+      "Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.",
+      "A back's speed, burst, agility and elusiveness hold until about 26, slip a little at 27 and fall clearly from 28. Losing 4 points by 26 is now rare.",
+      "At every position, an old body loses about the same each year instead of falling off a cliff.",
+      "The rare freak whose body lasts still has his legs at 30 and beyond, and keeps a bigger edge over the usual back than before.",
+      "Clubs pay a back as a man in his prime for a year longer, and backs retire about a year later.",
+      "The reason behind a rating now names the age it usually starts to fade at his position.",
+    ],
+  },
+  {
+    v: "0.2.1418", date: "26 Dec", title: "The back goes to the linebacker on his side in man coverage",
+    notes: [
+      "In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more.",
+      "The Mike used to take the back on almost every man call. Now the two inside linebackers share him by the side he is on.",
+      "When one linebacker blitzes, the other one picks up the back.",
+      "When the back splits out wide, a linebacker walks out with him.",
+      "Tight ends are covered on every man call, so they gain less against man coverage.",
+      "In the shotgun your back lines up on either side of the quarterback, depending on the play.",
+    ],
+  },
+  {
+    v: "0.2.1417", date: "26 Dec", title: "Staff proposals read the schedule and the man before they speak",
+    notes: [
+      "Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer.",
+      "Rest requests come only in a real game week with a good part of the season left, never in a bye week, the playoffs or the offseason",
+      "Your trainer asks for men who start today and can play, and tells you why: a jump in workload, a part that is still healing, or the wear on an older starter",
+      "Coaches push for a young starter only when there is a game ahead to start him in",
+      "An idea you never answered comes off your list once its game is played",
+      "Your yes or no stands beside the talk the whole time",
+    ],
+  },
+  {
     v: "0.2.1416", date: "26 Dec", title: "High school head coach searches look each town up once",
     notes: [
       "The January day when high schools hire their new head coaches passes much faster.",

@@ -93,6 +93,7 @@ pub mod live_seat;
 pub mod looks;
 pub mod lower;
 pub mod marks;
+pub mod moved;
 pub mod names;
 pub mod ncaa;
 pub mod needs;

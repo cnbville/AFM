@@ -326,11 +326,44 @@ fn the_game_plan_from_the_identity_to_game_day() {
 
     // The game is played to this game's rules; the next week is back on
     // the standing ones.
-    let before = ok(&mut g, "gameday", json!({}))["date"].clone();
-    for _ in 0..20 {
+    let next = |g: &Game| plans::next_game(g.world.as_ref().unwrap()).expect("a game ahead").date;
+    let (mut before, mut due) = (ok(&mut g, "gameday", json!({}))["date"].clone(), next(&g));
+    let mut kept_back = false;
+    for _ in 0..60 {
+        let played = g.world.as_ref().unwrap().seat_games().len();
         ok(&mut g, "day", json!({}));
         let hub = ok(&mut g, "gameday", json!({}));
-        if hub["date"] != before {
+        let w = g.world.as_ref().unwrap();
+        if hub["date"] != before && w.seat_games().len() == played {
+            let to = w.plans.moved.iter().find(|m| m.due == due && m.to >= w.today).map(|m| m.to);
+            if let Some(to) = to {
+                // A storm moved the game: the work goes with it.
+                assert_eq!(w.plans.draft.as_ref().map(|d| d.game), Some(to));
+                assert_eq!(hub["rules"]["fourth"], "conservative", "{}", hub["rules"]);
+                assert_eq!(hub["rules"]["changed"], true);
+                let same = ok(&mut g, "dp_week", json!({}));
+                assert_eq!(same["change"]["yours"], true, "{}", same["change"]);
+                for side in ["offense", "defense"] {
+                    assert_eq!(ok(&mut g, "dp_sheet", json!({ "side": side }))["all_approved"], true, "{side}");
+                }
+            } else {
+                // No snaps to keep anything with: a small world's opponent
+                // was short of men, so the game was a stand-in's, or it was
+                // called off. The same work for the next one.
+                assert!(w.today > due, "the game went nowhere: {} on {:?}", before, w.today);
+                println!("no snaps on {before}");
+                assert_eq!(hub["rules"]["fourth"], "aggressive", "back on the standing rules: {}", hub["rules"]);
+                to_game_week(&mut g);
+                for side in ["offense", "defense"] {
+                    ok(&mut g, "dp_sheet_review", json!({ "side": side, "approve": true }));
+                }
+                ok(&mut g, "gameday_rules", json!({ "fourth": "conservative" }));
+                let week = ok(&mut g, "dp_week", json!({}));
+                the_weeks_changes(&mut g, &week["change"]);
+                due = next(&g);
+            }
+            before = ok(&mut g, "gameday", json!({}))["date"].clone();
+        } else if hub["date"] != before {
             assert_eq!(hub["rules"]["fourth"], "aggressive", "back on the standing rules: {}", hub["rules"]);
             assert_eq!(hub["rules"]["changed"], false);
             // Your say was for that game: it comes back with it, and the
@@ -339,9 +372,11 @@ fn the_game_plan_from_the_identity_to_game_day() {
             assert_eq!(next["change"]["yours"], false, "{}", next["change"]);
             let kept = &g.world.as_ref().unwrap().plans.back.last().expect("the changes are kept").changes;
             assert!(kept.iter().any(|c| matches!(c.kind, Kind::Show(s) if s.part == Part::Rush)), "{kept:?}");
+            kept_back = true;
             break;
         }
     }
+    assert!(kept_back, "the game was played");
     the_option(&mut g);
     println!("game plan test in {:.0}s", t.elapsed().as_secs_f64());
     let _ = std::fs::remove_dir_all(dir);

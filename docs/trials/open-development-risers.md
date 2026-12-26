@@ -88,4 +88,33 @@ Worlds that played every game (four, seven or eight seasons on seeds 421 and 431
 
 ## The final sizes
 
-PLACEHOLDER
+Both fixes at their final sizes, high schools teaching 5% faster, and everything main had by the evening of 26 December except the running backs' ageing, the linebackers' share of the back and the refitted usual man (each changes standard careers the same way). Two worlds, eleven seasons each, college and NFL games played (Draft check runs 51963744992 and 51963761780), beside the two standard careers.
+
+| In 100 | Real | Standard, 421 and 431 | Open, 421 and 431 |
+| --- | --- | --- | --- |
+| Draft picks who signed on two stars or fewer, drafts 2030 to 2036 (2037 for the standard ones) | 14 to 15 | 10.1 and 8.5 | 14.5 and 10.3 |
+| The same, the last three drafts (four) | 14 to 15 | 9.8 and 7.4 | 12.8 and 8.1 |
+| Five-stars drafted within five years | about 50 on the count the world uses | 62.1 and 59.2 | 52.6 and 48.1 |
+| Bottom fifth of freshmen at the usual senior's level | not known | 6.2 and 6.0 | 2.3 and 2.4 |
+| Returning college men who change position group, first five falls | 4.4 to 6.3 | 2.9 and 2.9 | 4.5 and 4.6 |
+| The same, later falls | 4.4 to 6.3 | 2.3 and 2.3 | 2.7 and 2.8 |
+
+A single draft ran from 6 to 20 in 100 and the two seeds sit 4 apart, so luck is still large here. The two together stand at 12.4, a standard career at 9.3: most of the way to real, not all of it.
+
+**Five-stars.** The 63 in 100 the earlier sections compare with is counted on about 33 five-stars a class. The world hands out ESPN's 46 on average (`recruiting.rs`, `SERVICE_TIERS`), which reaches further down the class, and the game's own mark for those is about half (`PRO_HOPE`). On that count the Open careers are at real and the standard ones about 10 over it.
+
+| The usual man at the last January | Standard, 421 and 431 | Open, 421 and 431 |
+| --- | --- | --- |
+| High school | 27.7 and 27.7 | 27.7 and 27.7 |
+| FBS | 55.0 and 54.9 | 55.1 and 54.9 |
+| FCS | 48.9 and 49.2 | 48.8 and 49.0 |
+| Small colleges | 45.9 and 45.8 | 46.2 and 46.2 |
+| NFL | 75.1 and 75.0 | 75.4 and 75.4 |
+
+Every level ends within half a point of a standard career's. On the way the NFL dips to 73.6 in the fifth January (standard 74.8 and 75.0) and is back by the eighth.
+
+**Small-college stars are not short.** Men at or over the first January's best one in a hundred, a year over the last four Januaries: FCS 229 and 256 (standard 158 and 163), the small colleges 1,001 and 1,053 (593 and 659), FBS 321 and 312 (168 and 196). Of 100 picks 2.0 and 2.9 were last at an FCS school and 3.6 and 1.8 below it in the last three drafts (standard 2.9 and 2.6, 1.9 and 2.2; real about 6 to 7 for both together).
+
+**One focus** still takes a skill from 45 to 71 in four college years, two at once to 64.
+
+**What is left:** position changes fall by half once the classes that were there on the first day have left, in both kinds of career. The staff's bar for a move (`world/season.rs`, `reconsider_positions`) is where to look; it changes standard careers too, so it is its own piece of work.
