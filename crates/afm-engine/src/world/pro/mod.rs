@@ -600,6 +600,27 @@ pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
     crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons)
 }
 
+/// How far behind a man starts in the fight for a job because his club has
+/// not seen him do it yet: thirty-two clubs passed on him in April, and a
+/// good August doesn't wipe that out. Rounds one to seven, then the
+/// undrafted, as parts of an undrafted man's.
+const PASSED_ON: [f64; 9] = [1.0, 0.0, 0.05, 0.15, 0.3, 0.4, 0.55, 0.8, 1.0];
+/// The snaps on offense or defense that show a club all of him, and what a
+/// season in the building shows by itself.
+const SHOWN_SNAPS: f64 = 900.0;
+const SHOWN_YEAR: f64 = 0.25;
+
+/// `PASSED_ON`'s points still against a man in the depth chart. TRIAL:
+/// `AFM_UNPROVEN`, an undrafted man's on his first day.
+fn unproven(pro: &ProCareer) -> f64 {
+    static ALL: std::sync::LazyLock<f64> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_UNPROVEN").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0));
+    let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
+    let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * pro.seasons.len() as f64;
+    *ALL * PASSED_ON[round] * (1.0 - shown).max(0.0)
+}
+
 /// Orders a team's active players at each position by its view of them:
 /// last year's starter keeps the job unless clearly beaten, and staffs lean
 /// from a fading veteran to the younger man (as the class model's camp).
@@ -607,6 +628,7 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
     let mut depth: Vec<Vec<(usize, f64)>> = vec![Vec::new(); POSITION_COUNT];
     let trial = super::rest::trial(w, t);
     let job = super::qb_job::holder(w, super::stories::TeamKey::Nfl(t as u16));
+    let open = w.open_development();
     for &i in &w.clubs[t].roster {
         let p = &w.people[i];
         let Some(pro) = p.pro.as_ref() else { continue };
@@ -618,6 +640,9 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
         let age = p.player.age as f64;
         if !pos.is_specialist() {
             v -= (age - 30.0).max(0.0) * 0.6;
+        }
+        if open && !pos.is_specialist() {
+            v -= unproven(pro);
         }
         // Last season's starter here, his playoff starts counted.
         if pro.seasons.last().is_some_and(|s| s.team == Some(t) && s.starts_all() >= 8) && age < 32.0 {
