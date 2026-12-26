@@ -3,15 +3,15 @@
 //!     national classes grown from 14 to the end of their pro careers, a
 //!     minute or two for eight classes of 250,000;
 //!   age_check world <world file> <seasons> <standard|open> <out.csv> [world file to write]
-//!     a world played on, the NFL's games on the engine and every college and
+//!     a world played on, college and NFL games on the engine and every
 //!     high school game on the stand-in, with each pro's ratings as the
-//!     season opened and his season line after its last game. About ten
-//!     minutes a season on a full-size world.
+//!     season opened and his season line after its last game. About half
+//!     an hour a season on a full-size world.
 //! `data/real-world/scripts/nfl_ageing.py read <out.csv>` sets the rows
 //! beside real careers (`data/real-world/nfl_ageing.json`).
 
 use afm_engine::attributes::Attr;
-use afm_engine::calendar::{Date, Weekday};
+use afm_engine::calendar::Date;
 use afm_engine::career::{CohortOptions, watch_cohort};
 use afm_engine::player::{Level, Player};
 use afm_engine::world::{Stage, World};
@@ -57,17 +57,6 @@ fn class(a: &[String]) {
     }
 }
 
-/// The NFL's days on the engine: the preseason's, and in season every day
-/// but the ones college and high school play on.
-fn nfl_day(w: &World) -> bool {
-    let (y, d) = (&w.dates, w.today);
-    if d < y.cutdown.date {
-        return y.preseason.iter().any(|&x| d == x || d.add(1) == x);
-    }
-    d >= y.nfl_weeks[0].add(-5)
-        && (!matches!(d.weekday(), Weekday::Fri | Weekday::Sat) || d.month() == 12 && d.day() > 14)
-}
-
 fn world(a: &[String]) {
     let t0 = Instant::now();
     let mut w = afm_engine::save::read_world(Path::new(&a[1])).expect("read the world");
@@ -75,20 +64,24 @@ fn world(a: &[String]) {
     if a[3] == "open" {
         afm_engine::debug::open_career(&mut w);
     }
-    w.options.hs_engine_years = None;
+    // An Open career's draft reads college film, so college games play too.
+    w.options.engine_from = None;
+    w.options.hs_engine_years = Some(-1000_i32 as u32);
     println!("read by {:.0} s, {:?}, {}", t0.elapsed().as_secs_f64(), w.today, a[3]);
     let mut f = BufWriter::new(File::create(&a[4]).expect("the csv"));
-    head(&mut f, "year,games,starts,snaps_off,snaps_def,rush,rush_yds,yaco,missed,targets,rec,rec_yds,club,rookie");
+    head(
+        &mut f,
+        "year,games,starts,snaps_off,snaps_def,rush,rush_yds,yaco,missed,targets,rec,rec_yds,club,rookie,age_on_day",
+    );
     let first = w.today.year();
     for year in first..first + seasons {
-        let mut opened: BTreeMap<u32, String> = BTreeMap::new();
+        let mut opened: BTreeMap<u32, (String, u32)> = BTreeMap::new();
         let end = Date::ymd(year + 1, 1, 12);
         while w.today < end {
-            w.options.engine_from = if nfl_day(&w) { None } else { Some(2100) };
             w.advance_day();
             if (w.today.month(), w.today.day()) == (9, 5) {
                 for p in w.people.iter().filter(|p| p.stage == Stage::Pro) {
-                    opened.insert(p.player.id, ratings(&p.player));
+                    opened.insert(p.player.id, (ratings(&p.player), p.age_on(w.today)));
                 }
                 levels(&w, year);
             }
@@ -96,7 +89,8 @@ fn world(a: &[String]) {
         let (mut points, mut clubs) = (0.0, 0.0);
         for p in w.people.iter() {
             let Some(c) = p.pro.as_ref() else { continue };
-            let (Some(s), Some(r)) = (c.seasons.iter().find(|s| s.year == year), opened.get(&p.player.id)) else {
+            let (Some(s), Some((r, born))) = (c.seasons.iter().find(|s| s.year == year), opened.get(&p.player.id))
+            else {
                 continue;
             };
             if s.games + s.ps_weeks + s.ir_weeks == 0 {
@@ -107,7 +101,7 @@ fn world(a: &[String]) {
             clubs += l.rush_yds;
             writeln!(
                 f,
-                "{},{r},{year},{},{},{},{},{},{:.0},{:.0},{},{},{},{:.0},{},{}",
+                "{},{r},{year},{},{},{},{},{},{:.0},{:.0},{},{},{},{:.0},{},{},{born}",
                 p.player.id,
                 s.games,
                 s.starts,

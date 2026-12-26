@@ -87,6 +87,16 @@ def stays(snaps):
     }
 
 
+def ends(snaps):
+    """Age in his last season of a man who once had 400 snaps, on average:
+    men gone after the fifth season read, so a career is seen whole enough."""
+    years = sorted(snaps.season.unique())
+    d = snaps.sort_values("season").groupby("id")
+    d = d.agg(a=("a", "last"), y=("season", "last"), pos=("pos", "last"), sn=("sn", "max"))
+    d = d[(d.sn >= 400) & (d.y >= years[min(5, len(years) - 2)]) & (d.y < years[-1])]
+    return {pos: round(float(d[d.pos == pos].a.mean()), 1) for pos in ORDER if (d.pos == pos).sum() >= 10}
+
+
 def backs(d, seasons):
     """Running backs by age: `d` a row a man a season with carries and yards."""
     old = d[(d.a >= 30) & (d.yards >= 1000)]
@@ -147,6 +157,7 @@ def build(folder, out):
         "2016-2025, PFR advanced rushing 2018-2025; age on 1 September",
         "snaps": work(s),
         "back_next_season": stays(s),
+        "age_in_the_last_season": ends(s),
         "running_backs_1999_2010": backs(rb[rb.season <= 2010], 12),
         "running_backs_2011_2025": backs(rb[rb.season >= 2011], 15),
         "same_men_against_24": {
@@ -206,6 +217,10 @@ def read(files):
     for p in ORDER:
         for band, r in real["back_next_season"][p].items():
             print(f"  {p:4} {band} {r:5} |", *[f"{t[n][p].get(band, '-'):>5} |" for n in files])
+    print("\nage in the last season of men who once had 400 snaps: real, then each file")
+    t = {n: ends(d) for n, d in sets.items()}
+    for p in ORDER:
+        print(f"  {p:4} {real['age_in_the_last_season'][p]:5} |", *[f"{t[n].get(p, '-'):>5} |" for n in files])
     rb = {n: d[d.pos == "RB"] for n, d in late.items()}
     b = {n: backs(d.assign(club=d.club), 6) for n, d in rb.items()}
     r = real["running_backs_2011_2025"]

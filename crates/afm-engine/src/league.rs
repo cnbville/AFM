@@ -256,7 +256,6 @@ fn background_exit_age(pos: Position) -> f64 {
 /// goes a year before a receiver and nobody falls faster every year forever.
 fn background_ageing(pos: Position, age: u32) -> f64 {
     let shift = match pos {
-        Position::RB => -1.0,
         Position::CB | Position::S => -1.0,
         Position::QB => 3.0,
         Position::K | Position::P | Position::LS => 5.0,

@@ -88,7 +88,8 @@ pub struct PositionProfile {
     pub aging_offset: f64,
     /// Years added to the decline age of his body (`Attr::fades_with_body`).
     /// Set on real careers (`data/real-world/nfl_ageing.json`): a back's
-    /// legs go half a year before a receiver's, not a year and a half.
+    /// legs go when a receiver's do, and what his carries take comes on top
+    /// (`wear`). Until 2026-12-26 they went a year and a half sooner.
     pub body_aging_offset: f64,
     /// Relative chance of injury per season (1 = league average).
     pub injury_risk: f64,
@@ -237,7 +238,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: -2.5,
-        body_aging_offset: -0.5,
+        body_aging_offset: 0.0,
         injury_risk: 1.4,
         share: 0.09,
     },

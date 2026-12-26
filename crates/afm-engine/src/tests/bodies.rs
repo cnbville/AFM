@@ -83,28 +83,28 @@ fn only_clearly_unrelated_skills_stop_growing() {
 }
 
 /// Cain, 2026-12-26: "that feels like a way to early diminishing return".
-/// A back's legs go half a year before a receiver's, elusiveness with them,
-/// as real backs' do (`data/real-world/nfl_ageing.json`).
+/// A back's legs go when a receiver's do, elusiveness with them, as real
+/// backs' do (`data/real-world/nfl_ageing.json`). The step on 1 August that
+/// takes a man from 26 to 27 is for the season the screens call him 26 in.
 #[test]
-fn a_backs_quickness_holds_until_26() {
-    use crate::development::declines;
+fn a_backs_quickness_holds_through_26() {
     for key in [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Elusiveness] {
-        assert!(!declines(Position::RB, 0.0, key, 25.0), "{key:?} still holds in the year he turns 26");
-        assert!(declines(Position::RB, 0.0, key, 26.0), "{key:?} starts to go in the year he turns 27");
-        assert!(!declines(Position::WR, 0.0, key, 26.0), "a receiver's {key:?} holds half a year longer");
+        assert!(!declines(Position::RB, 0.0, key, 26.0), "{key:?} still holds the season he is 26");
+        assert!(declines(Position::RB, 0.0, key, 27.0), "{key:?} starts to go the season he is 27");
+        assert!(declines(Position::WR, 0.0, key, 27.0), "as a receiver's {key:?} does");
     }
 }
 
-/// Starting backs from 21 to 32: how much quickness each has left at every
-/// age beside his best by 25. Four points gone by 26 is rare, the fall is
-/// clear from 28 and no year takes much more than the one before, so a man
-/// whose body lasts still has his legs at 31.
+/// Starting backs to the season they are 32, by the age on the screens: how
+/// much quickness each has left beside his best by 24. Four points gone by
+/// 26 is rare, 27 slips, 28 falls, and no year takes much more than the one
+/// before, so a man whose body lasts still has his legs at 31.
 #[test]
 fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
     const QUICK: [Attr; 4] = [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Elusiveness];
     let quick = |p: &Player| mean(&QUICK.map(|k| p.attributes.get(k)));
     let mut rng = Rng::new("backs-age");
-    // Each man's longevity, his best by 25 and his quickness at 22 to 33.
+    // Each man's longevity, his best by 24 and his quickness at 21 to 32.
     let men: Vec<(f64, f64, Vec<f64>)> = at(Position::RB, 1200, "backs-age")
         .into_iter()
         .map(|mut p| {
@@ -116,10 +116,11 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
                     _ => Level::NFL,
                 };
                 develop_season(&mut p, &SeasonContext::new(level, 12.0, PlayingTime::Starter), &mut rng);
-                if p.age >= 22 {
+                let shown = p.age - 1;
+                if shown >= 21 {
                     by.push(quick(&p));
                 }
-                if p.age <= 25 {
+                if shown <= 24 {
                     best = best.max(quick(&p));
                 }
             }
@@ -127,12 +128,12 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
         })
         .collect();
     let lost = |age: usize, who: &dyn Fn(f64) -> bool| -> Vec<f64> {
-        men.iter().filter(|m| who(m.0)).map(|m| m.1 - m.2[age - 22]).collect()
+        men.iter().filter(|m| who(m.0)).map(|m| m.1 - m.2[age - 21]).collect()
     };
     let all = |_: f64| true;
     let share = |v: &[f64]| v.iter().filter(|&&x| x >= 4.0).count() as f64 / v.len() as f64;
     let year = |age: usize| mean(&lost(age, &all)) - mean(&lost(age - 1, &all));
-    for age in 26..=32 {
+    for age in 25..=32 {
         println!(
             "{age}: lost {:.2}, that year {:.2}, 4 or more {:.3}",
             mean(&lost(age, &all)),
