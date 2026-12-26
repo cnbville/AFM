@@ -172,7 +172,7 @@ Roles make a class no worse at any age and a little better at the top: a man who
 
 ## The first day
 
-An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.95 or better for passers, backs, receivers, tight ends, corners, safeties and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles and linebackers, whose books keep least of what sets two of them apart. Edge rushers are at 0.70 in the NFL and 0.96 in college.
+An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.94 or better for passers, backs, receivers, tight ends, corners, safeties, linebackers and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles, whose books keep least of what sets two of them apart. Safeties and linebackers got there on 2026-12-26, when the read took in where each of them lined up: before, a free safety and a strong safety of one team began a career with the same share of man coverage. Edge rushers are at 0.70 in the NFL and 0.96 in college.
 
 ## A standard career
 
