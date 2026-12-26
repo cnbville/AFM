@@ -665,7 +665,7 @@ pub(crate) fn lifts(
         };
         for (a, part) in on.into_iter().flatten().filter(|x| super::deferred(p, x.0)) {
             let left = (60.0 - focus.map_or(0.0, |f| f.minutes_on(a))).max(0.0);
-            let worth = focus_take(p.personality.coachability) * (minutes * part).min(left) / 60.0;
+            let worth = focus_take(p.takes_teaching()) * (minutes * part).min(left) / 60.0;
             if worth > 0.0 {
                 out.push((a, passed[family_of(a) as usize] * worth));
             }
@@ -689,21 +689,23 @@ fn furthest_behind(p: &Player) -> Attr {
 pub(crate) fn lessons(t: &SeatTraining, p: &mut Player, d: Date, passed: &[f64; FAMILIES]) {
     for x in t.words.iter().filter(|x| x.id == p.id) {
         let (On::Skill(a), Some(week)) = (x.on, x.week_of(d)) else { continue };
-        let g = p.train.ctx(&p.personality, None, None);
+        let g = p.train.ctx(p, None, None);
         // A corner's bench press is no part of his job's year, so it has no
         // landing to ride on: the sessions move it by themselves.
         if !super::defers(p.train.position(), a) && super::grows(p, a) {
-            let took = focus_take(p.personality.coachability) * SESSION_MINUTES * f64::from(week.done) / 60.0;
+            let took = focus_take(p.takes_teaching()) * SESSION_MINUTES * f64::from(week.done) / 60.0;
             let share = passed[family_of(a) as usize] * took;
             let rate =
                 g.rate(a, crate::development::growth_age_factor(p.train.development_age(), a.profile().growth_window));
             crate::development::grow_share(&mut p.attributes, &mut p.ceilings, a, rate, share, 0.0, 0.0);
         }
-        if !learning::drilled(a) || p.learning.is_none() {
-            continue;
-        }
-        let year = learning::FOCUS_YEAR * g.learning(p.train.age_now());
-        let part = passed[super::instruction::lesson_family(p) as usize] * f64::from(week.done) / f64::from(SESSIONS);
+        let Some(mut history) = p.learning.filter(|_| learning::drilled(a)) else { continue };
+        // The same drill as any other: it goes stale on it too.
+        let did = f64::from(week.done) / f64::from(SESSIONS);
+        let pays = learning::fresh_pay(g.level) * history.also(a, did);
+        p.learning = Some(history);
+        let year = learning::FOCUS_YEAR * g.learning(p.train.age_now()) * pays;
+        let part = passed[super::instruction::lesson_family(p) as usize] * did;
         p.attributes.set(a, learning::everyday(p.attributes.get(a), year * part, 0.0));
     }
 }

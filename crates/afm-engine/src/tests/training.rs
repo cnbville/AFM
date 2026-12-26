@@ -747,7 +747,7 @@ fn a_practice_plays_back_the_same() {
     let starters: std::collections::HashSet<u32> =
         team.players.iter().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
     let none = std::collections::HashSet::new();
-    let b = run(&team, level, &team_snaps(&wk), SEAT_CAP, &starters, &none, true, false, 99);
+    let b = run(&team, level, &team_snaps(&wk), SEAT_CAP, &starters, &none, true, false, false, 99);
     let film = PracticeFilm {
         cal: crate::calendar::Level::College,
         of: 3,
@@ -756,6 +756,7 @@ fn a_practice_plays_back_the_same() {
         starters: starters.iter().copied().collect(),
         backups: Vec::new(),
         seed: 99,
+        open: false,
     };
     let kept = PracticeFilm::unpack(&film.pack()).expect("the film reads back");
     let reel = kept.play(&wk, true);
@@ -776,6 +777,62 @@ fn a_practice_plays_back_the_same() {
     };
     assert_eq!(of(true), of(false), "every rep has a family on each side");
     assert!(of(true) as usize * 10 > b.plays.len() * 8);
+}
+
+/// In an open career this week's install is run against the scout team: the
+/// starters on one side of the ball, the young men on the other, on the
+/// downs of a usual drive and left out of the practice grades. The film
+/// plays it back the same, and a standard career keeps its old practice.
+#[test]
+fn the_scout_team_gives_the_opponents_looks() {
+    use crate::training::practice::{PracticeFilm, SEAT_CAP, run, team_snaps};
+    use std::collections::HashSet;
+    let level = crate::player::Level::FBS;
+    let team = crate::game::synthetic::synthetic_league(level, 4, 17).remove(0);
+    let wk = Week { days: neutral(Tier::College, Slot::Game) };
+    let (mut spots, mut second) = (HashSet::new(), HashSet::new());
+    let men = || team.players.iter().filter(|p| !p.position.is_specialist());
+    let starters: HashSet<u32> = men().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
+    let rest = men().filter(|p| !starters.contains(&p.id));
+    let backups: HashSet<u32> = rest.filter(|p| second.insert(p.position)).map(|p| p.id).collect();
+    let snaps = team_snaps(&wk);
+    let week = |open| run(&team, level, &snaps, SEAT_CAP, &starters, &backups, true, true, open, 99);
+    let (open, standard) = (week(true), week(false));
+    assert!(standard.tags.iter().all(|t| t.0 < 3));
+    let mut met = [0; 2];
+    let mut downs = [0; 5];
+    for (r, t) in open.plays.iter().zip(&open.tags).filter(|(r, t)| t.0 >= 3 && !r.on_field[0].is_empty()) {
+        // The scouts are on offense in the even ones.
+        let scouts = usize::from(t.0 % 2 == 1);
+        met[scouts] += 1;
+        downs[r.down as usize] += 1;
+        assert!(r.on_field[scouts].iter().all(|id| !starters.contains(id)), "a starter on the scout team");
+    }
+    assert!(met[0] > 5 && met[1] > 5, "{met:?}");
+    assert!(downs[1] + downs[2] > downs[3], "{downs:?}");
+    // The scouts' snaps teach a man of the third string more work than his
+    // young players' period alone, and nobody is graded on them.
+    let work = |b: &crate::training::practice::Battles| -> f32 {
+        let third = |id: &u32| !starters.contains(id) && !backups.contains(id);
+        b.results.iter().filter(|x| third(x.0)).flat_map(|x| &x.1.jobs).map(|x| x.1.snaps).sum()
+    };
+    assert!(work(&open) > 1.2 * work(&standard), "{} {}", work(&open), work(&standard));
+    let graded = |b: &crate::training::practice::Battles| b.lines.values().map(|x| x.1).sum::<u32>();
+    assert!(graded(&open) < graded(&standard));
+    let sorted = |s: &HashSet<u32>| s.iter().copied().collect();
+    let film = PracticeFilm {
+        cal: crate::calendar::Level::College,
+        of: 3,
+        team: team.clone(),
+        level,
+        starters: sorted(&starters),
+        backups: sorted(&backups),
+        seed: 99,
+        open: true,
+    };
+    let reel = PracticeFilm::unpack(&film.pack()).unwrap().play(&wk, false);
+    assert!(reel.units.iter().zip(&open.tags).all(|(u, t)| *u == t.0));
+    assert!(reel.plays.iter().zip(&open.plays).all(|(x, y)| x.yards == y.yards && x.on_field == y.on_field));
 }
 
 /// The drills that aren't eleven on eleven (training topic 8): a 7-on-7
@@ -803,7 +860,7 @@ fn drills_run_as_drills() {
         team.players.iter().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
     let none = std::collections::HashSet::new();
     let snaps = team_snaps(&wk);
-    let b = run(&team, level, &snaps, SEAT_CAP, &starters, &none, true, false, 41);
+    let b = run(&team, level, &snaps, SEAT_CAP, &starters, &none, true, false, false, 41);
     let kind = |k: usize| snaps[b.tags[k].1 as usize].0;
     let line_role = |x: &u8| [ORole::LT, ORole::LG, ORole::C, ORole::RG, ORole::RT].iter().any(|r| *r as u8 == *x);
     let front_slot = |x: &u8| [DSlot::LE, DSlot::RE, DSlot::DTL, DSlot::DTR, DSlot::NT].iter().any(|s| *s as u8 == *x);

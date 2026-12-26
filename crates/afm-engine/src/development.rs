@@ -966,6 +966,7 @@ pub fn take_why() -> Option<GrowthWhy> {
 /// Develop a player through one year and age him by one. Mutates the player.
 pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -> SeasonReport {
     let personality = player.personality;
+    let takes = player.takes_teaching();
     let position = player.position;
     let overall_before = player.overall();
     let potential_before = player.potential();
@@ -1391,10 +1392,11 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // --- Teaching that costs ability (fix list 4.6) ------------------------------
     // A weak position coach teaches bad habits, and a scheme that doesn't fit
     // him asks for what he can't do: his technique can go backwards, not only
-    // grow slower. Coachability protects him. Proposed, not confirmed: 4% a
-    // year per coaching point under 8, plus up to 9% for a bad situation.
+    // grow slower. A coachable man is safer from it in a standard career
+    // (`Player::takes_teaching`). Proposed, not confirmed: 4% a year per
+    // coaching point under 8, plus up to 9% for a bad situation.
     let poor = clamp(0.04 * (8.0 - ctx.coaching), 0.0, 0.2) + clamp(0.15 * (-situation - 0.4), 0.0, 0.09);
-    let poor_chance = poor * clamp(1.5 - 0.05 * personality.coachability, 0.5, 1.5);
+    let poor_chance = poor * clamp(1.5 - 0.05 * takes, 0.5, 1.5);
     why.poor_coaching_chance = if poor > 0.0 { poor_chance } else { 0.0 };
     if poor > 0.0 && rng.chance(poor_chance) {
         events.add(Ev::PoorCoaching);
@@ -1428,7 +1430,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             ctx.level == Level::NFL && age <= 24.0 && matches!(pt, PlayingTime::Backup | PlayingTime::PracticeSquad);
         // The same sum as one line, with its parts named for the log.
         let work = ((personality.work_ethic - 10.0) / 10.0) * 0.75;
-        let coachability = ((personality.coachability - 10.0) / 10.0) * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
+        let coachability = ((takes - 10.0) / 10.0) * 0.25 * ((ctx.coaching - 10.0) / 10.0 + 0.5);
         let coaching = ((ctx.coaching - 10.0) / 10.0) * 0.35;
         let surroundings = 0.25 * situation;
         let playing = (if young_pro { 0.0 } else { ctx.snaps.map_or(playing_time_potential(pt), snaps_potential) })
@@ -1437,17 +1439,15 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         let drive = work + coachability + coaching + surroundings + playing - setback + luck;
         // The physical attributes' drive reads the strength staff's mix in
         // place of the teaching mix (minor bug 302).
-        let coachability_p =
-            ((personality.coachability - 10.0) / 10.0) * 0.25 * ((physical_coaching - 10.0) / 10.0 + 0.5);
+        let coachability_p = ((takes - 10.0) / 10.0) * 0.25 * ((physical_coaching - 10.0) / 10.0 + 0.5);
         let coaching_p = ((physical_coaching - 10.0) / 10.0) * 0.35;
         // Grouped so equal mixes give exactly 0 (no strength staff: as before).
         let physical_extra = ((coachability_p - coachability) + (coaching_p - coaching)) * 1.7 * plasticity;
         // Speed and burst read only the strength head's own part: the same
         // drive at his staff's mix against the mix with a typical strength
         // head in it, so the position coach and the room don't move them.
-        let staff_mix = |c: f64| {
-            ((personality.coachability - 10.0) / 10.0) * 0.25 * ((c - 10.0) / 10.0 + 0.5) + ((c - 10.0) / 10.0) * 0.35
-        };
+        let staff_mix =
+            |c: f64| ((takes - 10.0) / 10.0) * 0.25 * ((c - 10.0) / 10.0 + 0.5) + ((c - 10.0) / 10.0) * 0.35;
         let speed_staff = if ctx.physical_coaching.is_some() {
             (staff_mix(physical_coaching) - staff_mix(physical_coaching - 0.4 * ctx.strength_dev)) * 1.7 * plasticity
         } else {
@@ -1571,7 +1571,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     let coaching_mult = 0.75 + room_coaching * 0.025; // 10 -> 1.0, 20 -> 1.25
     // How much of coaching sticks, a close bond with his teacher adding up
     // to 3 points of coachability (coach and player bonds, question 4).
-    let coachability_lean = 0.6 + (personality.coachability + ctx.bond.clamp(0.0, 3.0)) * 0.04;
+    let coachability_lean = 0.6 + (takes + ctx.bond.clamp(0.0, 3.0)) * 0.04;
     let work_mult = 0.75 + personality.work_ethic * 0.025;
     let snaps_mult =
         ctx.snaps.map_or(playing_time_growth(pt), snaps_growth) * (0.7 + 0.3 * snaps_factor) * level_growth(ctx.level);
@@ -1590,7 +1590,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     let physical_mult = 1.0 + 0.08 * clamp(ctx.physical - 0.06 * ctx.strength_dev, -1.0, 1.0);
     let mut settling = [false; ATTRIBUTE_COUNT];
     // The plan's focus (section 6b topic 5, individual practice topic 5b).
-    let focus_take = focus_take(personality.coachability);
+    let focus_take = focus_take(takes);
     let focus = ctx.focus.map(|a| Focus::two(a, ctx.focus2, ctx.focus_minutes));
     let focus = if open { crate::training::instruction::physical_focus(focus) } else { focus };
     why.coaching_boost = coaching_boost;
@@ -1890,7 +1890,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         speed_lost: (speed_before - player.attributes.get(Attr::Speed)).max(0.0),
         centre: ctx.tend_centre,
     };
-    crate::tendencies::develop_year(&mut player.tend, &player.attributes, &personality, player.age, &year, player.id);
+    crate::tendencies::develop_year(&mut player.tend, &player.attributes, takes, player.age, &year, player.id);
 
     // With growth landing through the year, the row's end is what the
     // year's growth makes of him; `training::close_year` sets it to what

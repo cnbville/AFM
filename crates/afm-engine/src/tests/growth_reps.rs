@@ -411,7 +411,7 @@ fn held_year(p: &Player, k: u64, in_season: bool) -> f64 {
         land(&mut q, &s, None, b);
         if (2..8).contains(&b) {
             for _ in 0..2 {
-                results::reps(&mut q, &mut l, per, Level::FBS, 0.0, None);
+                results::reps(&mut q, &mut l, per, Level::FBS, 1.0, None);
             }
         }
     }

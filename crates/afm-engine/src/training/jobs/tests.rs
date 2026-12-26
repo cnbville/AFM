@@ -41,13 +41,16 @@ fn every_taught_skill_has_its_work() {
         }
         for (k, &job) in jobs_at(pos).iter().enumerate() {
             assert!(!jobs_at(pos)[..k].contains(&job), "{pos:?} {job:?} twice");
-            assert!(teaches(job).iter().any(|t| taught_at(pos, t.0)), "{pos:?} {job:?} teaches him nothing");
+            // The least a kind of work does for him is a hit.
+            let taught = teaches(job).iter().any(|t| taught_at(pos, t.0));
+            assert!(taught || contact(pos, job) > 0.0, "{pos:?} {job:?} teaches him nothing");
         }
         assert!(jobs_at(pos).len() <= JOBS);
     }
 }
 
-/// The numbers behind it are there for every level, spot and skill.
+/// The numbers behind it are there for every level, spot and skill, and they
+/// were measured on today's work (`job_mix fit`).
 #[test]
 fn the_usual_man_is_known_everywhere() {
     for level in LEVELS {
@@ -56,6 +59,16 @@ fn the_usual_man_is_known_everywhere() {
             assert_eq!(rows[0].len(), TRAINED[pos.index()].len(), "{level:?} {pos:?}");
             assert!(rows[0].iter().all(|&x| x > 0.0), "{level:?} {pos:?} {:?}", rows[0]);
             assert!(usual(level, pos).iter().any(|&x| x > 0.0), "{level:?} {pos:?}");
+            // His log and what the table says he learns from it agree, or the
+            // table is older than what a kind of work teaches and everybody
+            // there grows too fast or too slow. They never match in full: the
+            // table's number is the one beside which every man of the spot
+            // learns 1 on average, and a college's third kicker hardly
+            // kicks. A skill he hardly ever uses has too few plays behind it
+            // to tell.
+            for ((a, his), &table) in trains(pos, usual(level, pos), 1.0).zip(&rows[0]).filter(|x| *x.1 >= 0.1) {
+                assert!((his / table - 1.0).abs() < 0.25, "{level:?} {pos:?} {a:?}: {his:.3} beside {table:.3}");
+            }
         }
     }
 }
@@ -190,6 +203,11 @@ fn a_boy_who_plays_both_ways_learns_both_spots() {
             // as a backer's does: only the days he works there take from it.
             assert!(his > 0.0 && his < theirs && his > 0.5 * theirs - 0.5, "{a:?} {his:.2} {theirs:.2}");
             there_all.push((his, theirs));
+        } else if a == Attr::Physicality {
+            // How often he hits somebody counts over all his snaps, so he
+            // gets what a man between the two would.
+            let (low, high) = (alone.min(theirs), alone.max(theirs));
+            assert!((low - 0.05..high + 0.05).contains(&his), "{his:.2} {alone:.2} {theirs:.2}");
         } else {
             assert_eq!(his, alone, "{a:?}");
         }
@@ -330,11 +348,7 @@ fn two_ways(pos: P) -> [Way; 2] {
         vec![(PassSet, pass), (MetPower, 0.35 * pass), (MetSpeed, 0.4 * pass), (run, 1.0 - pass), (SpaceBlock, 0.05)]
     };
     let back = |run: f32, man: f32, zone: f32| {
-        let mut jobs = vec![(RunSnap, run), (Tackle, 0.12), (ManCover, man), (ZoneCover, zone), (BallInAir, 0.05)];
-        if pos != P::CB {
-            jobs.push((TakeOn, 0.4 * run));
-        }
-        jobs
+        vec![(RunSnap, run), (TakeOn, 0.4 * run), (Tackle, 0.12), (ManCover, man), (ZoneCover, zone), (BallInAir, 0.05)]
     };
     match pos {
         P::QB => [

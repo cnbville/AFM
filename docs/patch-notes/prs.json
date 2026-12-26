@@ -8420,6 +8420,21 @@
   "title": "Your call decides who the quarterback looks at first",
   "tldr": "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it."
  },
+ "1675": {
+  "auto": false,
+  "bullets": [
+   "After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers.",
+   "A calm passer shrugs it off sooner than a shaky one.",
+   "A bad beating follows him a little into the next game. A bye week clears it.",
+   "A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him.",
+   "The plays you call yourself never change."
+  ],
+  "h": "6301aa37327a",
+  "look": "the play card right after your quarterback is sacked, and \"How often he goes down\" on his page.",
+  "players": true,
+  "title": "A quarterback who gets hit gets rid of the next ball sooner",
+  "tldr": "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter."
+ },
  "1677": {
   "auto": false,
   "bullets": [
