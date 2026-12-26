@@ -6130,7 +6130,7 @@ fn carry_lines(w: &mut World) {
                     let mut s = Scene::new(Kind::StaffLine, w.today, format!("{name} is slipping"));
                     s.a = id as u64;
                     s.stops = false;
-                    s.place = "In the hallway after practice".into();
+                    s.place = "In the hallway".into();
                     scene::add(w, s);
                 }
             }
@@ -6153,7 +6153,7 @@ fn staff_line_open(w: &mut World, s: &mut Scene) {
     // A coordinator or head coach covering an empty seat speaks as himself.
     let speaker = cover_words(covering(w, pc)).0;
     let (_, words) = concern_seen(w, i, &crate::world::stay_seen::Seer::new(w));
-    s.narrate(format!("{coach} catches you after practice about {}.", player_link(w, i)));
+    s.narrate(format!("{coach} catches you in the hallway about {}.", player_link(w, i)));
     s.them(speaker, format!("You asked me to tell you if he was slipping. He is. Best I can tell, {words}."), None);
     s.pick(400, "\"Send him to my office tomorrow.\"", "Ask", "warm", "A one-on-one on your calendar.");
     s.pick(

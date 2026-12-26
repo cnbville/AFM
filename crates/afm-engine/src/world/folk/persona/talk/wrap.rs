@@ -344,6 +344,8 @@ fn interview_over(w: &mut World, id: u32) {
 /// The action that takes a man back from his suspension (the talks'
 /// `reinstate`).
 pub const BACK: &str = "reinstate";
+/// The ear's action that moves a man on your depth chart.
+pub const DEPTH: &str = "depth";
 
 /// The meeting's own answer that a move you confirm in its talk is: letting
 /// the coach across go in his firing meeting or a holdover's, a second
@@ -372,6 +374,17 @@ pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
             (b, Decision::Cut) if b < arrests::ARREST => &[505],
             _ => &[],
         },
+        // A coach argued for a young starter and you put him ahead of the
+        // man he'd replace: that is your yes to his proposal.
+        (Kind::Proposal, Confirm::Action(a)) if a.key == DEPTH && matches!(s.c, 1 | 5) => {
+            let (young, vet) = (s.b >> 32, s.b & 0xFFFF_FFFF);
+            let ids = a.steps.iter().find_map(|x| x.1.get("ids")?.as_array());
+            let at = |id: u64| ids.and_then(|v| v.iter().position(|x| x.as_u64() == Some(id)));
+            match (at(young), at(vet)) {
+                (Some(y), Some(v)) if y < v => &[75],
+                _ => &[],
+            }
+        }
         (Kind::Discipline, Confirm::Action(a)) if a.key == BACK && a.about == Some(player) => match s.b {
             arrests::ARREST => &[523],
             arrests::COURT => &[530, 534, 533, 537],

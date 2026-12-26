@@ -87,7 +87,7 @@ async function cvScene(s, lead, pp, cast, st) {
   const over = !!T.over && !s.done;
   const peek = lead && lead.kind === "player" ? await api("peek", { kind: "player", id: lead.id }).catch(() => null) : null;
   const head = lead && lead.kind === "player" ? await cvHead(lead, s.face) : "";
-  const moves = over ? cvDecide(s) : v3 ? "" : await cvMoves(s, st, T);
+  const moves = over ? cvDecide(s) : v3 ? (s.kind === "Proposal" ? cvDecide(s, "Your call", "Talk it over, or decide now") : "") : await cvMoves(s, st, T);
   const left = cvLeft(s, lead, pp, cast, peek, head, T);
   const mid = cvCenter(s, lead, T, key, over ? null : box);
   const right = cvRight(s, pp, T, moves, v3 && !over, key, box);
@@ -336,11 +336,12 @@ function cvRight(s, pp, T, moves, v3, key, box) {
   if (!s.done) out.push(`<div class="cv-foot">${word}${hand}${end}${wrap}</div>`);
   return out.join("");
 }
-// The decision a talk didn't settle: the meeting's own picks, in full, one click each.
-function cvDecide(s) {
+// The meeting's own picks, in full, one click each: the decision a talk didn't settle,
+// and a staff proposal's yes or no, there from the first line.
+function cvDecide(s, label = "Still yours to decide", note = "The talk is over") {
   const picks = s.picks.filter((p) => p.code !== 900 && p.code !== 969);
   if (!picks.length) return "";
-  return `<div class="cv-sec cv-move"><div class="cv-h"><em>Still yours to decide</em><span>The talk is over</span></div>${picks.map((p) => `<button type="button" class="cv-opt cv-row" data-act="ppsay" data-id="${s.id}" data-code="${p.code}" title="${esc(p.hint || "")}"><span>${cvT(p.label)}</span></button>`).join("")}</div>`;
+  return `<div class="cv-sec cv-move"><div class="cv-h"><em>${label}</em><span>${note}</span></div>${picks.map((p) => `<button type="button" class="cv-opt cv-row" data-act="ppsay" data-id="${s.id}" data-code="${p.code}" title="${esc(p.hint || "")}"><span>${cvT(p.label)}</span></button>`).join("")}</div>`;
 }
 const cvEnd = (s) => {
   const end = s.picks.find((p) => p.code === 900 || p.code === 969);

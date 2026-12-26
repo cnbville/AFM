@@ -253,3 +253,36 @@ fn a_captain_one_at_a_time_hears_only_what_you_say_to_him() {
     assert_eq!(after, theirs, "the other leaders weren't there");
     assert!(!scene_of(&g, id).done, "the meeting's own picks finish it");
 }
+
+/// Cain 2026-12-26: a trainer asked to rest a starter, and the page seated
+/// the player: "Do you believe we can win here?", "How do you feel about
+/// your deal?".
+#[test]
+fn the_trainers_idea_is_a_talk_with_the_trainer_and_yours_to_answer() {
+    let (mut g, f, him) = game("rest-proposal", true);
+    let f = f.unwrap();
+    let w = g.world.as_mut().unwrap();
+    let mut s = Scene::new(Kind::Proposal, w.today, "The trainer wants to rest him");
+    (s.b, s.c, s.stops, s.team) = (him as u64, 2, false, Team::seat(w));
+    s.place = "The staff room".into();
+    let sid = scene::add(w, s);
+    let v = ok(&mut g, "people_scene", json!({ "id": sid }));
+    assert_eq!(v["who"][0]["kind"], "cast", "the trainer is across: {}", v["who"]);
+    let ideas = v["talk"]["ideas"].to_string();
+    assert!(ideas.contains("What's the risk if") && ideas.contains("Who takes his snaps"), "{ideas}");
+    assert!(!ideas.contains("your deal") && !ideas.contains("win here"), "{ideas}");
+    // The yes and no are on the page while you talk (`cvDecide`), and a
+    // yes ends the talk with him sitting the week.
+    f.push(EAR, Ok(ear(vec![act("question", "", "Football", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("He's worn down, Coach.", "")));
+    assert_eq!(say(&mut g, sid, "What are you seeing with him?")["state"], "done");
+    assert!(scene_of(&g, sid).picks.iter().any(|p| p.code == 78));
+    ok(&mut g, "people_answer", json!({ "id": sid, "code": 78 }));
+    let w = g.world.as_ref().unwrap();
+    assert!(scene_of(&g, sid).done && store::open(w, sid).is_none(), "the talk is over with it");
+    assert!(afm_engine::world::availability::out(w, folk_person(w, him)).is_some(), "he sits this week");
+}
+
+fn folk_person(w: &afm_engine::world::World, id: u32) -> usize {
+    w.people.iter().position(|p| p.player.id == id).unwrap()
+}

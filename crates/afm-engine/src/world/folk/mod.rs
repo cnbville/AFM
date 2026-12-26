@@ -72,6 +72,7 @@ pub(crate) mod podium;
 pub mod press;
 pub mod program_family;
 pub mod promise;
+pub mod proposals;
 pub(crate) mod pulled;
 pub mod pulls;
 pub mod reach;
