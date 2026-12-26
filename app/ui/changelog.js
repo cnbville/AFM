@@ -17,6 +17,14 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1410", date: "26 Dec", title: "The playstyle card says less man coverage, and the trial has its longer runs",
+    notes: [
+      "The line on a player's playstyle card reads the way you'd say it.",
+      "\"Less man coverage\" and \"more of the ball in the open field\" in place of clumsy wording.",
+      "A running quarterback has \"more runs of his own\".",
+    ],
+  },
+  {
     v: "0.2.1409", date: "26 Dec", title: "Your call decides who the quarterback looks at first",
     notes: [
       "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.",
