@@ -112,19 +112,23 @@ fn kept_world(g: &mut afm_game::Game, key: &str, build: impl FnOnce(&mut afm_gam
     }
 }
 
-/// The world's own unread mail on a career's first morning, beside the
-/// letters every career opens with: a player of yours entering the portal in
-/// a coaching-change window still open when you take the job (seed 11's
-/// Michigan on main b928a3c), and the letter naming who can't play (seed
-/// 11's Auburn, two men out on their grades or a suspension).
-pub fn world_mail(mail: &Value) -> u64 {
-    let portal = |r: &Value| r["keys"].as_array().is_some_and(|k| k.iter().any(|x| x == "Portal"));
-    let out = |r: &Value| {
-        let s = r["subject"].as_str().unwrap_or_default();
-        s.ends_with(" players ruled out") || s.contains(" is ruled out: ")
-    };
+/// The two letters every career opens with, both unread: the welcome from
+/// the man who hired you, on the school's own paper, and your No. 2's first
+/// note of the guided week (lane 8, H12). The world's own mail of that
+/// morning may lie beside them (a player in the portal, who can't play, a
+/// case left open), so a test looks for these two and never counts the rest.
+/// The welcome's letter and the note's.
+pub fn first_letters(mail: &Value) -> (Value, Value) {
     let rows = mail["rows"].as_array().unwrap();
-    rows.iter().filter(|r| r["unread"] == true && (portal(r) || out(r))).count() as u64
+    let one = |what: &str, is: &dyn Fn(&Value) -> bool| {
+        let found: Vec<&Value> = rows.iter().filter(|r| r["unread"] == true && is(r)).collect();
+        assert_eq!(found.len(), 1, "one unread {what}: {mail}");
+        found[0].clone()
+    };
+    let says = |r: &Value, key: &str, text: &str| r[key].as_str().is_some_and(|s| s.contains(text));
+    let welcome = one("welcome", &|r| r["head"] != "memo" && says(r, "subject", "Welcome to "));
+    let note = one("first note", &|r| r["head"] == "memo" && says(r, "preview", ", welcome. "));
+    (welcome, note)
 }
 
 /// A command's answer, or a panic that names it.

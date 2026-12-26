@@ -2818,6 +2818,31 @@ pub(crate) fn term_of_work(gpa: f64, line: f64, chance: f64, rng: &mut Rng) -> O
     Some(if short <= TERM_LIFT { goal + rng.range(0.0, 0.05) } else { gpa + TERM_LIFT * rng.range(0.5, 1.0) })
 }
 
+/// A term's work on the core courses of the class signing in `class`, with
+/// the staffs that have offered already: a rising or a current junior short
+/// of the NCAA's line ([`pursued`], [`term_of_work`]). One who hasn't sat the
+/// test yet, in the years it counted, works at the 2.3 from which any score
+/// lets him sign.
+pub(crate) fn work_ahead(w: &mut World, class: i32) {
+    let programs = &w.programs;
+    w.people.par_iter_mut().with_min_len(4096).for_each(|p| {
+        let gpa = p.bg.gpa;
+        if p.stage != Stage::HighSchool || p.class_of != class || gpa >= 2.3 || p.cal.early_offers.is_empty() {
+            return;
+        }
+        let line =
+            if class <= 2020 && p.cal.test_score.is_none() { 2.3 } else { line_to_sign(p.cal.test_score, class) };
+        let chance = PURSUED_WORK * pursued(programs, p);
+        if let Some(up) = term_of_work(gpa, line, chance, &mut p.rng) {
+            p.bg.gpa = up;
+            let age = p.row_age();
+            p.note(format!(
+                "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {up:.2}."
+            ));
+        }
+    });
+}
+
 /// A school's academic support, 0-1: tutors, summer school, learning
 /// specialists: the academic center (Capital lane C2, CP19).
 fn academic_support(prog: &Program) -> f64 {
@@ -7431,7 +7456,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // Senior year: a student short of an NCAA line gets pushed over it by
     // summer school and retaken courses (note 6). His own school does what
     // it can in the fall, once. The staffs that want him work at it every
-    // term, from the end of his junior year to signing day, the
+    // term to signing day, as they did in his junior year ([`work_ahead`]), the
     // harder the more of them there are, so a man half the country has
     // offered rarely misses, as real five-stars rarely do (3 of 740
     // signees, 2009-24), while a boy with two offers often does.
@@ -7467,6 +7492,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {up:.2}."
             ));
         }
+    }
+
+    // The staffs that offered the class behind already read its transcripts:
+    // from his first offer they work at a boy's core courses with him, in the
+    // summer before his junior year and over its first term. Most of his 16
+    // courses are done by his senior year, so a sophomore half the country
+    // had offered waited too long: he came to his last year two or three
+    // terms short of the line.
+    if (services_day && stage == SignStage::Summer(3)) || stage == SignStage::Final {
+        work_ahead(w, sign_year + 1);
     }
 
     if w.recording && rating {

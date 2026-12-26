@@ -243,6 +243,8 @@ pub(super) struct Grades {
     pub(super) gpa: f64,
     took: u8,
     pub(super) passed: u8,
+    /// His lowest mark in a class he passed (4.0 with none).
+    pub(super) low: f64,
 }
 
 /// One term's grades: each class lands around the term, the term around his
@@ -253,19 +255,21 @@ pub(super) fn draw(p: &Person, support: f64, classes: u8, lift: f64, seed: u64, 
     let id = p.player.id as u64;
     let lost = key_uniform(seed ^ 0x1057, id) < lost_chance(p, support, held);
     let center = p.bg.gpa + lift - if lost { LOST_DROP } else { 0.0 } + TERM_SWING * key_normal(seed ^ 0x5717, id);
-    let (mut points, mut passed) = (0.0, 0u8);
+    let (mut points, mut passed, mut low) = (0.0, 0u8, 4.0f64);
     for k in 0..classes as u64 {
         if lost && key_uniform(seed ^ (0xAB << 16) ^ k, id) < ABANDON {
             continue;
         }
         let g = center + CLASS_SPREAD * key_normal(seed ^ (0xC1A5 << 8) ^ k, id);
         if g >= FAIL_UNDER || key_uniform(seed ^ (0x5A7E << 8) ^ k, id) < SAVE * support {
-            points += clamp(g, 1.0, 4.0);
+            let mark = clamp(g, 1.0, 4.0);
+            points += mark;
             passed += HOURS;
+            low = low.min(mark);
         }
     }
     let n = classes.max(1) as f64;
-    Grades { gpa: points / n, took: classes * HOURS, passed }
+    Grades { gpa: points / n, took: classes * HOURS, passed, low }
 }
 
 /// The hours of full loads before a term in his `year` in school: what a
