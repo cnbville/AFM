@@ -581,7 +581,9 @@ fn camp_said(w: &World, f: &From, i: usize, key: u64) -> (Vec<String>, f64, f64)
     let sd = (21.0 - f.eye) / 4.0;
     let coach = p.player.personality.coachability + sd * key_normal(key ^ 2, id);
     out.push(
-        if coach >= 14.0 {
+        if coach >= 14.0 && p.player.learning.is_some() {
+            "He takes a hard word well and does what he's told."
+        } else if coach >= 14.0 {
             "He soaks up coaching: tell him once and it's fixed the next rep."
         } else if coach >= 9.0 {
             "He takes coaching fine."
