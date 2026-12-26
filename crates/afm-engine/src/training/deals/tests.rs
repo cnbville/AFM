@@ -37,7 +37,7 @@ fn the_same_deal_moves_two_men_by_who_they_are() {
         (own.hours(), own_effort(p, y, d), own.parts[Cause::Contract as usize])
     };
     // Three years left on an old deal, beside a fresh one.
-    let old = || Some(deal(Kind::Veteran, y - 2, 6, 0.06));
+    let old = || Some(deal(Kind::Veteran, y - 3, 7, 0.06));
     let new = || Some(deal(Kind::Veteran, y, 4, 0.06));
     assert_eq!(read(WORKER, old()), read(WORKER, new()));
     let (before, after) = (read(PAID, old()), read(PAID, new()));
@@ -83,7 +83,7 @@ fn a_big_deal_is_fresh_for_a_season_and_wears_off_in_the_next() {
 /// curve, and each pulls its own way.
 #[test]
 fn no_trait_tips_a_man_over() {
-    let mut p = legacy::seat("nfl").people[0].player.personality.clone();
+    let mut p = legacy::seat("nfl").people[0].player.personality;
     let mut read = |m| {
         made(&mut p, m);
         [after_a_big_deal(&p), in_a_contract_year(&p), lost_season(&p) / 10.0]
