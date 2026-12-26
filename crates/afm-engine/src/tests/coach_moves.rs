@@ -20,8 +20,9 @@ fn mine(w: &World) -> usize {
     }
 }
 
-/// Puts a high school in a town.
+/// Puts a high school in a town, before anyone has asked where it is.
 fn put(w: &mut World, h: usize, code: &str, town: &str) {
+    w.kept = Default::default();
     w.high_schools[h].state = crate::world::geo::state_index(code).unwrap();
     w.high_schools[h].town = town.into();
 }

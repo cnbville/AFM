@@ -8435,6 +8435,21 @@
   "title": "A quarterback who gets hit gets rid of the next ball sooner",
   "tldr": "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter."
  },
+ "1676": {
+  "auto": false,
+  "bullets": [
+   "Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows.",
+   "Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks.",
+   "A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay.",
+   "Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes.",
+   "One focus for four years still turns a weak skill into a strong one."
+  ],
+  "h": "bc9a4b35a57e",
+  "look": "a player's Development tab, Focus and Progress",
+  "players": true,
+  "title": "Practice that matters",
+  "tldr": "In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him."
+ },
  "1677": {
   "auto": false,
   "bullets": [
@@ -8446,6 +8461,18 @@
   "players": true,
   "title": "The playstyle card says less man coverage, and the trial has its longer runs",
   "tldr": "The line on a player's playstyle card reads the way you'd say it."
+ },
+ "1682": {
+  "auto": false,
+  "bullets": [
+   "On a wide window the picture no longer zooms in on his forehead.",
+   "On a tall window the card is a little bigger."
+  ],
+  "h": "b640ac3656df",
+  "look": "a one-on-one with a player who has a portrait.",
+  "players": true,
+  "title": "Live talk: show the whole face in his portrait on a wide window",
+  "tldr": "Player portraits in live talks now show the whole face and shoulders, on any window size."
  },
  "318": {
   "auto": true,

@@ -53,13 +53,14 @@
 //! once when the list is next read (`seen`), so a new man needs no note.
 
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use crate::calendar::Date;
 
 use super::World;
 use super::desk::KEEP_DAYS;
 use super::scan::Row;
+use super::staff::moves::Spot;
 
 /// Days kept before the oldest day the inbox writes about (its 30 days).
 const DAYS_MARGIN: i32 = 7;
@@ -138,6 +139,10 @@ pub struct Kept {
     /// went, by program and position, with the class and whether it was a
     /// summer one. Only says how much to read ahead (world speed lane).
     pub(super) offers_reach: Option<(i32, bool, Vec<[u32; crate::positions::POSITION_COUNT]>)>,
+    /// Where each high school is, in the schools' order. A school's town
+    /// never changes and a new school joins the end of the list, so only
+    /// the ones added since are looked up.
+    school_spots: Mutex<Arc<Vec<Spot>>>,
 }
 
 /// Whose rows in `college_staff` a list holds.
@@ -183,6 +188,19 @@ fn moves(p: &super::Person, mut add: impl FnMut(Date)) {
     }
     if let Some(e) = c.portal {
         add(e.entered);
+    }
+}
+
+impl World {
+    /// Where each high school is, by its place in the list (one search for a
+    /// high school coach asks it of every school in the state).
+    pub(crate) fn school_spots(&self) -> Arc<Vec<Spot>> {
+        let mut kept = self.kept.school_spots.lock().unwrap_or_else(|e| e.into_inner());
+        if kept.len() < self.high_schools.len() {
+            let spots = Arc::make_mut(&mut kept);
+            spots.extend(self.high_schools[spots.len()..].iter().map(Spot::of_school));
+        }
+        Arc::clone(&kept)
     }
 }
 

@@ -8,6 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1413 (26 Dec, shipped): practice that matters (PR #1676)
+**TLDR:** In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.
+- Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows. (PR #1676)
+- Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks. (PR #1676)
+- A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay. (PR #1676)
+- Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes. (PR #1676)
+- One focus for four years still turns a weak skill into a strong one. (PR #1676)
+- Look at: a player's Development tab, Focus and Progress (PR #1676)
+
+## 0.2.1412 (26 Dec, shipped): live talk: show the whole face in his portrait on a wide window (PR #1682)
+**TLDR:** Player portraits in live talks now show the whole face and shoulders, on any window size.
+- On a wide window the picture no longer zooms in on his forehead. (PR #1682)
+- On a tall window the card is a little bigger. (PR #1682)
+- Look at: a one-on-one with a player who has a portrait. (PR #1682)
+
 ## 0.2.1411 (26 Dec, shipped): a quarterback who gets hit gets rid of the next ball sooner (PR #1675)
 **TLDR:** A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.
 - After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers. (PR #1675)
