@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1423", date: "26 Dec", title: "Open development: late risers and position changes",
+    notes: [
+      "With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job.",
+      "What a boy does on his own says little of who he'll be. Once he's at college the hours are his, and that is where the workers pull away.",
+      "A competitive player stuck on the bench works harder instead of letting go. His Development tab says so.",
+      "A player who changes position learns what the new spot asks over three years, faster the closer the two jobs are.",
+      "Coaches move players more often, to spots that fit them.",
+    ],
+  },
+  {
     v: "0.2.1422", date: "26 Dec", title: "Your week's work follows a game that gets another day",
     notes: [
       "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.",

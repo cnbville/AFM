@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1423 (26 Dec, shipped): open development: late risers and position changes (PR #1672)
+**TLDR:** With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job.
+- What a boy does on his own says little of who he'll be. Once he's at college the hours are his, and that is where the workers pull away. (PR #1672)
+- A competitive player stuck on the bench works harder instead of letting go. His Development tab says so. (PR #1672)
+- A player who changes position learns what the new spot asks over three years, faster the closer the two jobs are. (PR #1672)
+- Coaches move players more often, to spots that fit them. (PR #1672)
+- Look at: the Development tab of a backup in his second year. (PR #1672)
+- Docs and tooling merged too, no game change: The world tools compile on every core, 15 minutes instead of 66 (PR #1690).
+
 ## 0.2.1422 (26 Dec, shipped): your week's work follows a game that gets another day (PR #1688)
 **TLDR:** Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.
 - The call sheet, your approvals, your game rules and your film work follow the game to its new day. (PR #1688)

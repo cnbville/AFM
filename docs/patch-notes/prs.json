@@ -8396,6 +8396,20 @@
   "title": "Open development: what a player does drives his growth",
   "tldr": "In Open development careers a player becomes what you use him as: hand a back the ball between the tackles and he grows into a power back, throw to him and he grows into a receiver."
  },
+ "1672": {
+  "auto": false,
+  "bullets": [
+   "What a boy does on his own says little of who he'll be. Once he's at college the hours are his, and that is where the workers pull away.",
+   "A competitive player stuck on the bench works harder instead of letting go. His Development tab says so.",
+   "A player who changes position learns what the new spot asks over three years, faster the closer the two jobs are.",
+   "Coaches move players more often, to spots that fit them."
+  ],
+  "h": "fd3e8949ea5d",
+  "look": "the Development tab of a backup in his second year.",
+  "players": true,
+  "title": "Open development: late risers and position changes",
+  "tldr": "With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job."
+ },
  "1673": {
   "auto": false,
   "bullets": [],
@@ -8590,6 +8604,15 @@
   "players": true,
   "title": "Your week's work follows a game that gets another day",
   "tldr": "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day."
+ },
+ "1690": {
+  "auto": false,
+  "bullets": [],
+  "h": "353c30730419",
+  "look": "",
+  "players": false,
+  "title": "The world tools compile on every core, 15 minutes instead of 66",
+  "tldr": ""
  },
  "318": {
   "auto": true,
