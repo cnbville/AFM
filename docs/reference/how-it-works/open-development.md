@@ -177,7 +177,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 
 - `open_learning.rs`: `EVERYDAY_YEAR` 4.75, `SPOT_YEAR` (-1.2 to +0.40 by position), `FOCUS_YEAR` 4.6, `FADE_YEAR` 2.5, `COACHES` 0.2, `RIPENS` 0.2, `FOCUS_MINUTES` 30, `STALE` 16, `FORGETS` 8, `fresh_pay` (1.206 in college), `KNEE` 70, `SCALE` 30, `PACE` (1.06 at 19 to 0.44 at 30), `BESIDES`, `pace`, `teaching`. `athlete.rs`: `OPEN_FIT`.
 - `roots.rs`: `YEAR` 1, `FADES` 0.179, `BODY` 3.4, `FEEL` 2.8, `GROWN` 1.5, `FAR` 9, `PLAYS_UP` 0.6, `TO_COME` 0.55, `RUNS_OUT` 1.8, `follows`. `outlook.rs`: `usual_gain`, `LATELY` 0.2, `KEEPS` 0.6, `SMALL_YEAR` 0.135, `TESTS` 0.25. `training/lived.rs`: `usual_year`, `COMES_DOWN_TO`, `asks`, `settles`, `HURT_GAME` 0.12, `COMEBACK` 0.6, `BROKEN` 1.5.
-- `training/across.rs`: `faces`, `worth`, `USUAL` 1.055. `training/lived.rs`: `LIFTING` 0.4, `hits`. `training/jobs.rs`: `contact`.
+- `training/across.rs`: `faces`, `rep`, `MEETS` (whom a man meets, by level), `usual`, `worth`. `training/lived.rs`: `LIFTING` 0.4, `hits`. `training/jobs.rs`: `contact`.
 - `training/hours.rs`: `typical`, `natural`, `GROWN` (the usual man's drive at each level once everyone grew up this way, for forecasts), `read`, `takes`, `HOME_DAYS` 90, `MOST` 3, `LEAST` 0.1.
 - `training/seat.rs`: `URGE_DAYS` 70, `URGE_MOST` 0.4. `world/folk/persona/asks.rs`: `own_work`. `world/folk/talks.rs`: `CHALLENGE_WORK` 4, `CHALLENGE_MOST` 0.3.
 - `training/jobs.rs`: `SAME` 0.25, `MOST` 4 (the curve `worth`), `SYSTEM_SNAPS` 120, `FADES` 0.97, `teaches` (which work trains which skill, and how much), `data/job_mix.csv` (the usual man, measured). `training/practice.rs`: `PRACTICE_JOBS` 0.25.
