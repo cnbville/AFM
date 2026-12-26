@@ -2844,14 +2844,17 @@ impl World {
     /// (HS3: their school is decided by `hs_transfer::family_moves`).
     pub(crate) fn life_events(&mut self) -> Vec<usize> {
         let programs = &self.programs;
-        let today = self.today;
+        let (today, season) = (self.today, self.year);
         self.people
             .par_iter_mut()
             .enumerate()
             .filter(|(_, p)| matches!(p.stage, Stage::HighSchool | Stage::College | Stage::PrepSchool))
             .filter_map(|(i, p)| {
                 let age = p.player.age;
-                if p.stage == Stage::HighSchool {
+                // A senior has one term left, and his final transcript grades
+                // it (`qualify::certify`): a year's drift after he signed put
+                // men who had just met the NCAA's line back under it.
+                if p.stage == Stage::HighSchool && p.class_of > season + 1 {
                     p.bg.gpa = clamp(p.bg.gpa + p.gpa_trend + p.rng.normal(0.0, 0.05), 0.0, 4.0);
                 }
                 let ev = background::roll_life_event(&mut p.bg, age, p.later.nil_income, &mut p.rng);

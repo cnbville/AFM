@@ -187,6 +187,24 @@ fn redshirts_follow_the_division() {
     assert!(sure_to_count(p, d3, 2015) && !sure_to_count(p, d2, 2015));
 }
 
+/// A senior's average holds from signing day to his final transcript, which
+/// grades the one term he has left; a junior's still moves with his year.
+#[test]
+fn a_senior_keeps_the_average_he_signed_with() {
+    let mut w = seat("college");
+    let season = w.year;
+    let of = |w: &World, class: i32| -> Vec<(usize, f64)> {
+        let boys = w.people.iter().enumerate();
+        boys.filter(|(_, p)| p.stage == Stage::HighSchool && p.class_of == class).map(|(i, p)| (i, p.bg.gpa)).collect()
+    };
+    let (seniors, juniors) = (of(&w, season + 1), of(&w, season + 2));
+    assert!(!seniors.is_empty() && !juniors.is_empty());
+    w.life_events();
+    let moved = |men: &[(usize, f64)]| men.iter().filter(|x| w.people[x.0].bg.gpa != x.1).count();
+    assert_eq!(moved(&seniors), 0);
+    assert!(moved(&juniors) > juniors.len() / 2);
+}
+
 /// A signee can fail to qualify now: hardly ever a good student, often one
 /// near the line, never at a level that certifies nobody.
 #[test]
@@ -210,4 +228,16 @@ fn a_final_transcript_can_change_a_signees_standing() {
     // The same transcript twice says the same.
     let i = men[0];
     assert_eq!(certify(&w.people[i], Division::FBS, 0.5, 2030, 9), certify(&w.people[i], Division::FBS, 0.5, 2030, 9));
+    // The staffs that want him get him there: everybody's man just over the
+    // line he signed on rarely misses, a man nobody works with often does.
+    let misses = |w: &mut World, pursued: f64| {
+        for &i in &men {
+            w.people[i].bg.gpa = 2.03;
+        }
+        let out =
+            |i: &&usize| certify(&w.people[**i], Division::FBS, pursued, 2030, 9).tier == Eligibility::NonQualifier;
+        men.iter().filter(out).count() as f64 / men.len() as f64
+    };
+    let (chased, alone) = (misses(&mut w, 1.0), misses(&mut w, 0.0));
+    assert!(chased < 0.06 && alone > 2.0 * chased, "{chased} pursued, {alone} on his own");
 }

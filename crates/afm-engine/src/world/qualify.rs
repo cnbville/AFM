@@ -9,10 +9,14 @@
 //! college term's are (`grades::draw`) around his academic level, a little
 //! under it (the senior slump), and he is certified on all 16:
 //!
-//! - **A core course he failed** can be made up once, in the summer after
-//!   graduation (Bylaw 14.3.1.3: one core course within a year of an on-time
-//!   graduation); a second leaves him short of 16, a non-qualifier. The
-//!   staffs that wanted him keep him in class (`recruiting::pursued`).
+//! - **A core course he failed** the staffs that wanted him
+//!   (`recruiting::pursued`) have him make up before he graduates, a night
+//!   or an online class passed for a D. One still missing he can make up in
+//!   the summer; a second leaves him short of 16, a non-qualifier.
+//! - **The summer course** (Bylaw 14.3.1.3: one core course within a year of
+//!   an on-time graduation) counts toward the 16 or toward the average: a
+//!   man with all 16 who is still under a line takes one more, and it
+//!   stands in for his lowest mark.
 //! - **His core GPA** may now sit across a line: an academic redshirt who
 //!   finishes strong plays as a freshman, a qualifier who slips sits his
 //!   first year, and one under the floor can't enroll.
@@ -38,6 +42,8 @@ const CORE: f64 = 16.0;
 const LEFT: u8 = 3;
 /// How far a senior's last term falls under his level.
 const SLUMP: f64 = 0.15;
+/// What a class made up before he graduates is worth: a D.
+const MADE_UP: f64 = 1.0;
 /// A non-qualifier goes on playing somewhere with half a chance and the
 /// rest by his love of the game (over 20).
 const PLAYS_ON: f64 = 0.5;
@@ -62,25 +68,36 @@ pub(crate) fn certify(p: &Person, d: Division, pursued: f64, class: i32, seed: u
     // The staffs behind him and his counselor walk him to class: the
     // held-out man's half chance of quitting on it (`grades::HELD_LOST`).
     let support = 0.3 + 0.7 * pursued;
+    let work = recruiting::PURSUED_WORK * pursued;
+    let mut rng = Rng::new((seed ^ p.player.id as u64 ^ 0x7E12) as u32);
     let last = grades::draw(p, support, LEFT, -SLUMP, seed, true);
-    let mut done = last.passed / HOURS;
-    let mut points = last.gpa * LEFT as f64;
-    if LEFT - done == 1 {
-        let again = grades::draw(p, support, 1, SUMMER_LIFT, seed ^ 0x5E4A, true);
-        done += again.passed / HOURS;
-        points += again.gpa;
-    }
-    let missing = LEFT - done;
-    let before = CORE - LEFT as f64;
-    let mut core = (level * before + points) / (before + done as f64);
+    let failed = LEFT - last.passed / HOURS;
+    // The classes the staffs have him make up before he graduates.
+    let made_up = (0..failed).filter(|_| rng.chance(work)).count() as u8;
+    let mut missing = failed - made_up;
+    let low = if made_up > 0 { MADE_UP } else { last.low };
+    let points = level * (CORE - LEFT as f64) + last.gpa * LEFT as f64 + made_up as f64 * MADE_UP;
+    let mut core = points / (CORE - missing as f64);
     let read = |g: f64| ncaa_tier(d, eligibility_gpa(g, p.cal.test_score, class));
-    // Close to a line, the staffs that want him find him the course that
-    // lifts his core average over it.
+    // Close to a line, the staffs that want him get him over it with his
+    // spring's work.
     if read(core) != Eligibility::Qualifier {
         let line = recruiting::line_to_sign(p.cal.test_score, class);
-        let mut rng = Rng::new((seed ^ p.player.id as u64 ^ 0x7E12) as u32);
-        if let Some(up) = recruiting::term_of_work(core, line, recruiting::PURSUED_WORK * pursued, &mut rng) {
+        if let Some(up) = recruiting::term_of_work(core, line, work, &mut rng) {
             core = up;
+        }
+    }
+    // The one course after graduation: the one he is short of, or one more
+    // in place of his lowest mark.
+    if missing == 1 || missing == 0 && read(core) != Eligibility::Qualifier {
+        let again = grades::draw(p, support, 1, SUMMER_LIFT, seed ^ 0x5E4A, true);
+        if again.passed > 0 {
+            if missing == 1 {
+                core = (core * (CORE - 1.0) + again.gpa) / CORE;
+                missing = 0;
+            } else {
+                core += (again.gpa - low).max(0.0) / CORE;
+            }
         }
     }
     let short = missing > 0 && d != Division::NAIA;
