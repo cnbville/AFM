@@ -7638,3 +7638,53 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 **A strip sack counts once.** Before, the passer stripped on a sack also took the fumble's momentum point. A sack now moves his habit and an interception his ratings, and no play does both.
 
 **Tests.** `crates/afm-engine/src/tests/battered.rs` (the snap, the fade, the caller, your own call, the interception against the sack, January's rule, the next game, a season in a world) and `crates/afm-tools-tests/tests/battered.rs` (`battered_passers_match_the_real_ones`: 1,360 NFL games against the real bands).
+
+## Screens at their real share (2026-12-26)
+
+**What was wrong.** Staffs called a screen on 16.0 of 100 NFL dropbacks, 16.6 in college and 15.3 in high school. Real NFL staffs call one on 8.8. The bubble off a run fake was the best play in the game: +0.26 EPA in the NFL and +0.39 at 9.0 yards in FBS games (real +0.03 and 5.5 yards). A back's screen was sacked on 7% of FBS snaps and 13% of high school's (real 0.1% in the NFL), and there was no screen to a tight end at all, who catches one real screen in seven.
+
+**Real screens** (`data/real-world/screens.json`, `scripts/screens.py`: 7,154 of them among 81,050 NFL dropbacks, 2022-25, FTN's charting on nflverse). They are worth -0.04 EPA together, a little less than every other dropback (+0.03). A back's and a tight end's gain more off a fake than straight; a receiver's never pays much. Staffs call 3 of 100 on third and 7 or less and 15 on third and 12 or more.
+
+**The causes, each fixed where it starts:**
+- **The fake fooled the men who can see the bubble.** The corner and the nickel stood and played the back's fake while the receiver in front of them stepped back for the ball. A man within 5 yards of him reads him now (`keys_screen`).
+- **Everyone chased the same defender, and linebackers couldn't get past the convoy.** Each lineman takes his own man now, and sets up where the ball will be caught. A linebacker slips a lineman in the open more often (`CONVOY_SLIP`). A back's screen goes for nothing or less on one catch in ten (real one in five).
+- **The receiver ran upfield before the ball came,** and caught a late one 10 yards past the line. He waits behind his blockers and turns up as it leaves the hand (`screen_held`). A man already split wide no longer runs out to the sideline (`BUBBLE_WIDE`).
+- **The rush was let through too soon and the passer threw too late,** so back screens were sacked. The line lets go at 1.2 s, later behind a fake.
+- **The back came back into his own fake.** Off a fake he slips out the other way now, and on any other screen the fake goes away from the man it is thrown to.
+- **The run ran at the bubble tagged on it,** 7 times in 10, which brought the linebackers to it. It goes away from it now (`run_away`), and the men near the receiver see it (`TAG_READ`).
+- **Defenders read a screen on one scale at every level,** so a high school linebacker read one a third as often as a pro. He is read against his own level's typical starter.
+- **A bubble was called with no slot on the field** and went to the split end's hitch. A screen needs its man (`readable`).
+- **The call sheet weighed every screen alike.** Each kind has its own size, straight and off a fake, and its own share by down and near the goal (`screen_kind`, `screen_down`).
+
+**The tight end's screen** is a new play in the library (the 31st): he shows pass block, lets his man go and slips out behind the guards. Older saves read the longer list as they were.
+
+**What moved with it.** Half the screens became other dropbacks, which are picked more often. A defender holds the balls he touches a little less (`HOLD`, -0.15 to -0.23).
+
+| Of 100 dropbacks, EPA a play | NFL before | NFL now | Real NFL |
+|---|---|---|---|
+| All screens | 16.4, +0.01 | 8.7, -0.01 | 8.8, -0.04 |
+| Bubble and tunnel, straight | 5.9, -0.15 | 2.5, -0.07 | 2.4, -0.11 |
+| Bubble and tunnel, off a fake | 5.4, +0.24 | 0.8, +0.09 | 0.6, +0.03 |
+| Bubble on a run-pass option | 0.7, +0.11 | 0.7, -0.13 | 0.9, -0.01 |
+| Back, straight | 4.1, -0.05 | 2.6, +0.01 | 2.4, -0.04 |
+| Back, off a fake | 0.3, -0.30 | 1.1, +0.02 | 0.9, +0.12 |
+| Tight end, straight | none | 0.6, +0.04 | 0.6, -0.02 |
+| Tight end, off a fake | none | 0.5, +0.00 | 0.5, +0.09 |
+
+| A team game (three leagues a level, seeds 11, 21, 31) | NFL before | NFL now | Real | FBS before | FBS now | Real | HS before | HS now | Real |
+|---|---|---|---|---|---|---|---|---|---|
+| Screens of 100 dropbacks | 16.4 | 8.7 | 8.8 | 16.7 | 10.1 | about 9.9 | 16.9 | 10.4 | |
+| Points | 23.4 | 23.9 | 22.5 | 25.6 | 25.6 | 27.0 | 22.7 | 22.9 | 25.9 |
+| Net passing yards | 226 | 228 | 219 | 194 | 193 | | 145 | 147 | |
+| Rushing yards | 112 | 115 | 118 | 172 | 174 | 172 | 164 | 166 | |
+| Sacks | 2.31 | 2.42 | 2.41 | 1.94 | 1.95 | 2.00 | 2.05 | 2.08 | |
+| Interceptions | 0.71 | 0.75 | 0.76 | 0.66 | 0.69 | 0.80 | 0.44 | 0.45 | |
+| Targets, receivers / tight ends / backs | 62.5 / 19.6 / 17.8 | 58.5 / 23.0 / 18.5 | 59.6 / 21.6 / 18.7 | | | | | | |
+
+NFL points rise by half a point: a screen that is now an ordinary throw often becomes a quick one, and quick throws are still caught too often (their own lane).
+
+**The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`).
+
+**Still off:** a back's screen off a fake gains 5 yards against 7.4 and screens rarely break for 20 (3 of 100 catches to backs, real 6 to 14); 79% to 85% of screens are caught, real 85% to 93%. High school screens gain 8 to 11 yards, because high school tacklers miss everywhere; no open file says what they really gain. Every size here is proposed, not confirmed.
+
+**Tests.** `crates/afm-engine/src/tests/screens.rs` (its man on the field, the run away from the bubble, older films, the tight end's throw) and `crates/afm-tools-tests/tests/screens.rs` (`screens_are_called_and_gain_like_the_real_ones`).

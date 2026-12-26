@@ -5315,7 +5315,7 @@ const SCREEN_NEAR: f64 = 5.0;
 /// a high school screen a third as often as a pro read a pro's); how much
 /// oftener the man covering him does, and everyone when it is a bubble
 /// tagged on a run, which the receiver shows at the snap.
-const SCREEN_READ: f64 = 0.12;
+const SCREEN_READ: f64 = 0.16;
 const SCREEN_ON_HIM: f64 = 4.0;
 const TAG_READ: f64 = 1.7;
 

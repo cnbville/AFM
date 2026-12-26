@@ -2212,11 +2212,6 @@ const SHED_LINE: f64 = 3.0;
 /// more in the box (real 3.40; proposed, not confirmed). Past -0.75 it
 /// barely moves: -0.8 gave 4.44 and -0.7 4.40 with `SHED_RUNNER` at 1.
 const RUN_BLOCK_START: f64 = -0.75;
-/// A pass block starts with the blocker this far ahead. It was -0.42 with 16
-/// screens in 100 dropbacks, which are never sacked; at the real 9 that made
-/// 2.7 sacks a team game (real 2.41). Sized with the screens (2026-12-26;
-/// proposed, not confirmed).
-const PASS_BLOCK_START: f64 = -0.46;
 /// How many times a ball carrier's after-contact skill over his level's
 /// typical man at his position counts in the tackle fight (`fight_tick`;
 /// backs' yards after contact): his Lower Body Strength, Leg Drive, Balance
@@ -3554,7 +3549,7 @@ impl<'a> Sim<'a> {
         // ahead, -0.4: 4.38 a carry on the test rosters (real 4.50), 16.7%
         // of backs' runs stuffed (real 17.6%; proposed, not confirmed).
         // Minor bug 253: further still (`RUN_BLOCK_START`).
-        let w0 = if pass { PASS_BLOCK_START } else { RUN_BLOCK_START }
+        let w0 = if pass { -0.42 } else { RUN_BLOCK_START }
             + 0.006 * (get_off + silent - set)
             + self.front_fit(de.label, pass)
             + 0.18 * gauss(self.rng);
