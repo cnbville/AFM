@@ -8381,6 +8381,21 @@
   "title": "Open development careers draft by what a man has done",
   "tldr": "In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone."
  },
+ "1671": {
+  "auto": false,
+  "bullets": [
+   "Every play he runs, in games and in practice, trains the skills that play uses. That is now most of what he learns.",
+   "What he never does goes backward, and a new role changes him over the next seasons.",
+   "A player who hasn't played yet learns what your scheme asks of his position, and his staff drills him for the job he has.",
+   "Every other team plays by the same rule, and everyone starts your career with what he did over the last two seasons.",
+   "His Development tab shows his playstyle: what he does more and less than most men at his spot, and what it teaches him."
+  ],
+  "h": "4c5a593a1a81",
+  "look": "a player's Development tab, \"His playstyle\".",
+  "players": true,
+  "title": "Open development: what a player does drives his growth",
+  "tldr": "In Open development careers a player becomes what you use him as: hand a back the ball between the tackles and he grows into a power back, throw to him and he grows into a receiver."
+ },
  "1673": {
   "auto": false,
   "bullets": [],
@@ -8389,6 +8404,33 @@
   "players": false,
   "title": "Draft prices from two filmed seasons",
   "tldr": ""
+ },
+ "1674": {
+  "auto": false,
+  "bullets": [
+   "Every pass, on your call sheet, in the live picker and in the play library, lists who he looks at in order.",
+   "Pick \"First look\" on any pass to name one of your men, or whoever their weak corner covers. Your week's plan has a \"Throw to first\" list for your staff's calls.",
+   "Your best receiver lines up where the play is looking more often the better he is, sometimes in the slot. A great tight end gets the same.",
+   "Go to one man all day and the defense puts a second man on him. That now costs him catches and brings interceptions. Your own bracket on their star can come on every pass or only on third and long.",
+   "The film room and the box score show who was looked at first, and why he went somewhere else when he did."
+  ],
+  "h": "7ec3238ed9b8",
+  "look": "the First look menu on a pass during a game, then \"Throw to first\" in your week's plan.",
+  "players": true,
+  "title": "Your call decides who the quarterback looks at first",
+  "tldr": "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it."
+ },
+ "1677": {
+  "auto": false,
+  "bullets": [
+   "\"Less man coverage\" and \"more of the ball in the open field\" in place of clumsy wording.",
+   "A running quarterback has \"more runs of his own\"."
+  ],
+  "h": "7944516c54c5",
+  "look": "a player's Development tab in an Open development career, His playstyle.",
+  "players": true,
+  "title": "The playstyle card says less man coverage, and the trial has its longer runs",
+  "tldr": "The line on a player's playstyle card reads the way you'd say it."
  },
  "318": {
   "auto": true,

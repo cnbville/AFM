@@ -8,6 +8,30 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1410 (26 Dec, shipped): the playstyle card says less man coverage, and the trial has its longer runs (PR #1677)
+**TLDR:** The line on a player's playstyle card reads the way you'd say it.
+- "Less man coverage" and "more of the ball in the open field" in place of clumsy wording. (PR #1677)
+- A running quarterback has "more runs of his own". (PR #1677)
+- Look at: a player's Development tab in an Open development career, His playstyle. (PR #1677)
+
+## 0.2.1409 (26 Dec, shipped): your call decides who the quarterback looks at first (PR #1674)
+**TLDR:** The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.
+- Every pass, on your call sheet, in the live picker and in the play library, lists who he looks at in order. (PR #1674)
+- Pick "First look" on any pass to name one of your men, or whoever their weak corner covers. Your week's plan has a "Throw to first" list for your staff's calls. (PR #1674)
+- Your best receiver lines up where the play is looking more often the better he is, sometimes in the slot. A great tight end gets the same. (PR #1674)
+- Go to one man all day and the defense puts a second man on him. That now costs him catches and brings interceptions. Your own bracket on their star can come on every pass or only on third and long. (PR #1674)
+- The film room and the box score show who was looked at first, and why he went somewhere else when he did. (PR #1674)
+- Look at: the First look menu on a pass during a game, then "Throw to first" in your week's plan. (PR #1674)
+
+## 0.2.1408 (26 Dec, shipped): open development: what a player does drives his growth (PR #1671)
+**TLDR:** In Open development careers a player becomes what you use him as: hand a back the ball between the tackles and he grows into a power back, throw to him and he grows into a receiver.
+- Every play he runs, in games and in practice, trains the skills that play uses. That is now most of what he learns. (PR #1671)
+- What he never does goes backward, and a new role changes him over the next seasons. (PR #1671)
+- A player who hasn't played yet learns what your scheme asks of his position, and his staff drills him for the job he has. (PR #1671)
+- Every other team plays by the same rule, and everyone starts your career with what he did over the last two seasons. (PR #1671)
+- His Development tab shows his playstyle: what he does more and less than most men at his spot, and what it teaches him. (PR #1671)
+- Look at: a player's Development tab, "His playstyle". (PR #1671)
+
 ## 0.2.1407 (26 Dec, shipped): draft prices from two filmed seasons (PR #1673)
 **TLDR:** Draft prices from two filmed seasons
 
