@@ -21,11 +21,12 @@
 //! confirmed).
 
 use super::claims::rooms;
+use super::proposals::{self, Why};
 use super::scene::{self, Doc, DocRow, Kind, Pick, Scene, Who};
 use super::talks::{self, Reason};
 use super::{Team, coach_key, coach_link, facts, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
-use crate::player::{PlayingTime, Trait};
+use crate::player::Trait;
 use crate::world::World;
 use crate::world::coach::{Contract, Employer, Group, Job, Role};
 use crate::world::data::Division;
@@ -1321,51 +1322,46 @@ fn proposals_week(w: &mut World, d: Date) {
         return;
     }
     let roster = team.roster(w);
-    let staff = facts::assistants(w, team);
-    // 1. Start the young player: a position coach thinks the backup has
-    // passed the starter (what he sees, from the ratings, with his eye).
-    let mut best: Option<(usize, usize, usize, f64)> = None;
-    for (c, role) in &staff {
-        let Role::PositionCoach(g) = role else { continue };
-        let eye = w.coaches[*c].ability().teaching[*g as usize];
-        let mut room: Vec<usize> =
-            roster.iter().copied().filter(|&i| Group::of(w.people[i].player.position) == *g).collect();
-        room.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
-        let starter = room.iter().copied().find(|&i| w.people[i].last_role == Some(PlayingTime::Starter));
-        let young = room
-            .iter()
-            .copied()
-            .find(|&i| w.people[i].last_role != Some(PlayingTime::Starter) && w.people[i].player.age <= 22);
-        if let (Some(s0), Some(y)) = (starter, young) {
-            let gap = w.people[y].player.overall() - w.people[s0].player.overall()
-                + super::roll_n(w, 0x961 ^ d.0 as u64, *c as u64) * (12.0 - 0.5 * eye).max(1.0);
-            if gap > 1.0 && best.is_none_or(|b| gap > b.3) {
-                best = Some((*c, y, s0, gap));
-            }
-        }
-    }
     let mut s = Scene::new(Kind::Proposal, d, String::new());
     s.stops = false;
     s.team = Some(team);
     s.place = "The staff room".into();
-    if let Some((c, y, s0, _)) = best {
-        s.title = format!("{} wants to start {}", w.coaches[c].name, w.people[y].name);
-        s.a = c as u64;
-        s.b = (w.people[y].player.id as u64) << 32 | w.people[s0].player.id as u64;
-        s.c = 1;
-        scene::add(w, s);
-        return;
+    // 1. Start the young player: a position coach thinks the backup has
+    // passed the starter (what he sees, from the ratings, with his eye).
+    // Only with a game ahead to start him in.
+    if let Some(game) = proposals::start_game(w) {
+        let first = proposals::starters(w);
+        let mut best: Option<(usize, usize, usize, f64)> = None;
+        for (c, role) in facts::assistants(w, team) {
+            let Role::PositionCoach(g) = role else { continue };
+            let eye = w.coaches[c].ability().teaching[g as usize];
+            let room: Vec<usize> =
+                roster.iter().copied().filter(|&i| Group::of(w.people[i].player.position) == g).collect();
+            let Some((y, s0)) = proposals::to_start(w, &first, &room) else { continue };
+            let gap = w.people[y].player.overall() - w.people[s0].player.overall()
+                + super::roll_n(w, 0x961 ^ d.0 as u64, c as u64) * (12.0 - 0.5 * eye).max(1.0);
+            if gap > 1.0 && best.is_none_or(|b| gap > b.3) {
+                best = Some((c, y, s0, gap));
+            }
+        }
+        if let Some((c, y, s0, _)) = best {
+            s.title = format!("{} wants to start {}", w.coaches[c].name, w.people[y].name);
+            s.a = c as u64;
+            s.b = proposals::pair(w, y, s0);
+            s.c = 1;
+            proposals::about(&mut s, game);
+            scene::add(w, s);
+            return;
+        }
     }
     // 2. The trainer wants to hold a starter out a week (load and soft
-    // tissue, topic 10).
-    if let Some(&i) = roster.iter().find(|&&i| {
-        w.people[i].last_role == Some(PlayingTime::Starter)
-            && w.people[i].player.age >= 27
-            && super::roll(w, 0x962 ^ d.0 as u64, i as u64) < 0.05
-    }) {
+    // tissue, topic 10): only in a game week, with the season left to gain
+    // from it (`proposals::rest_game`).
+    if let Some((i, game)) = proposals::to_rest(w, &roster) {
         s.title = format!("The trainer wants to rest {}", w.people[i].name);
         s.b = w.people[i].player.id as u64;
         s.c = 2;
+        proposals::about(&mut s, game);
         scene::add(w, s);
     }
 }
@@ -1456,6 +1452,13 @@ fn rest_open(w: &mut World, s: &mut Scene) {
 }
 
 fn proposal_open(w: &mut World, s: &mut Scene) {
+    // The world moved on before you got to it: the game was played, the
+    // season ended, or the man is hurt or gone.
+    if let Some(why) = proposals::over(w, s, true) {
+        s.narrate(why);
+        s.end();
+        return;
+    }
     match s.c {
         4 => rest_open(w, s),
         5 => {
@@ -1528,9 +1531,17 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
                 }
                 _ => String::new(),
             };
+            // The game he means: this week's, or the next one after a bye,
+            // in fall camp or before a bowl.
+            let when = match proposals::start_game(w) {
+                Some(n) if w.today.days_to(n.date) > proposals::GAME_WEEK => {
+                    format!("against {}", crate::world::plans::team_name(w, n.level, n.opp))
+                }
+                _ => "this week".to_string(),
+            };
             s.them(
                 &w.coaches[c].name.clone(),
-                format!("{young} has passed {vet}.{proof} I'd start him this week."),
+                format!("{young} has passed {vet}.{proof} I'd start him {when}."),
                 Some("He's sure. He's been sure before.".into()),
             );
             if let Some(d) = duel.filter(|d| !d.young_ahead()) {
@@ -1571,18 +1582,31 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
                 s.end();
                 return;
             };
-            s.who.push(Who::Player(id));
-            s.narrate(format!("The head trainer stops you in the hall about {}.", player_link(w, i)));
-            // What the trainer says is true of this man (talk facts item
-            // 23): his age and his place, and his load when the trainers
-            // wrote it up.
-            let age = w.people[i].player.age;
-            let why = if rooms::load_note(w, id) {
-                "His workload is up sharply this week.".to_string()
-            } else {
-                format!("He's {age} and he's our starter; the wear adds up.")
+            // The trainer is the one across from you; the player is who it's
+            // about. With only the player named the talk seated him, and
+            // the ideas asked him about his deal (Cain 2026-12-26).
+            let Some(trainer) = proposals::trainer(w, s) else {
+                s.end();
+                return;
             };
-            s.them("Head trainer", format!("{why} A week off now saves us a month later."), None);
+            s.who.push(Who::Cast(trainer.r.token()));
+            s.who.push(Who::Player(id));
+            s.narrate(format!(
+                "{}, your head trainer, stops you in the hall about {}.",
+                trainer.link(),
+                player_link(w, i)
+            ));
+            // What the trainer says is true of this man (talk facts item
+            // 23): his load when the trainers wrote it up, a part that is
+            // still healing, else his age and his place.
+            let why = match proposals::why_rest(w, i) {
+                Some(Why::Load) => "His workload is up sharply this week.".to_string(),
+                Some(Why::Healing(what)) => {
+                    format!("He's back from the {what}, but it isn't sound yet and it can go again.")
+                }
+                _ => format!("He's {} and he's our starter; the wear adds up.", w.people[i].player.age),
+            };
+            s.them(&trainer.name, format!("{why} A week off now saves us a month later."), None);
             s.pick(78, "Rest him", "Listen", "calm", "He sits a week. Lower risk of a soft-tissue injury.");
             s.pick(79, "He plays", "Tell it straight", "firm", "He plays; the risk is yours.");
         }
@@ -1682,7 +1706,15 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         Kind::Proposal => {
             s.handed = Some("the staff".into());
             s.outcome.push("You never answered; the staff kept things as they were.".into());
-            w.folk.mine.nudge(coach_key(s.a as usize), -0.02);
+            // The trainer brings his own: it was the first coach in the
+            // world who minded.
+            let who = match s.c {
+                2 => proposals::trainer(w, s).map(|c| c.key()),
+                _ => Some(coach_key(s.a as usize)),
+            };
+            if let Some(k) = who {
+                w.folk.mine.nudge(k, -0.02);
+            }
         }
         Kind::Firing => {
             s.handed = Some("nobody".into());
@@ -1710,6 +1742,7 @@ fn one_year_words(w: &mut World, d: Date, short: &[usize]) {
 /// The staff's year and week: deals renewed each February, new hires get
 /// deals, AI high school staffs turn over, proposals reach you.
 pub(crate) fn day(w: &mut World, d: Date) {
+    proposals::lapse(w);
     if d.weekday() == Weekday::Mon {
         ensure(w);
         if w.seat.is_some() {

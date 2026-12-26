@@ -191,11 +191,18 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
             (Head::Memo, n, t, s.title.clone(), vec!["We've lost a captain, and the players are asking who steps in. One of the leaders wants to see you after practice: let them vote, or name your man.".into()], PLAYERS | PEOPLE)
         }
         Kind::Proposal | Kind::StaffLine => {
-            let c = s.who.iter().find_map(|x| match x {
-                Who::Coach(c) => Some(*c),
-                _ => None,
-            });
-            let (n, t) = c.map_or_else(ops, |c| (w.coaches[c].name.clone(), crate::text::upper_first(&super::facts::coach_role(w, c))));
+            // Whoever asks signs it, also before you open it (the letter is
+            // written the day it is filed).
+            let (n, t) = super::scene::across(w, s)
+                .iter()
+                .find_map(|x| match x {
+                    Who::Coach(c) => {
+                        Some((w.coaches[*c].name.clone(), crate::text::upper_first(&super::facts::coach_role(w, *c))))
+                    }
+                    Who::Cast(t) => super::cast::from_token(w, t).map(|c| (c.name.clone(), crate::text::upper_first(&c.title))),
+                    _ => None,
+                })
+                .unwrap_or_else(ops);
             (Head::Memo, n, t, s.title.clone(), vec!["Got a minute today? Something I want to run by you.".into()], STAFF)
         }
         Kind::JobCall => (

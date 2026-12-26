@@ -8462,6 +8462,32 @@
   "title": "The playstyle card says less man coverage, and the trial has its longer runs",
   "tldr": "The line on a player's playstyle card reads the way you'd say it."
  },
+ "1678": {
+  "auto": false,
+  "bullets": [
+   "Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches.",
+   "A power back is still a power back on day one, and a receiving back a receiving back.",
+   "A career you have already started gets it too, on its next Monday."
+  ],
+  "h": "cb3b9311395a",
+  "look": "a player's Development tab in a new Open development career, His playstyle.",
+  "players": true,
+  "title": "The first morning reads every man's playstyle beside the men at his spot",
+  "tldr": "On your first morning in an Open development career, every player's playstyle is read against the men who play his position."
+ },
+ "1680": {
+  "auto": false,
+  "bullets": [
+   "Summer and fall days when high schoolers commit pass faster.",
+   "The mid-June day when high school players change schools passes faster.",
+   "Nothing about any result changes: the same world plays out the same way."
+  ],
+  "h": "c3fffce98d7e",
+  "look": "Continue through a recruiting week in July.",
+  "players": true,
+  "title": "World builds: a season in half the time, same results",
+  "tldr": "Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build."
+ },
  "1682": {
   "auto": false,
   "bullets": [
@@ -8473,6 +8499,19 @@
   "players": true,
   "title": "Live talk: show the whole face in his portrait on a wide window",
   "tldr": "Player portraits in live talks now show the whole face and shoulders, on any window size."
+ },
+ "1685": {
+  "auto": false,
+  "bullets": [
+   "Continue no longer hangs for many seconds around 20 January.",
+   "Who gets hired where stays exactly the same.",
+   "New ready-made worlds take a little less time to build."
+  ],
+  "h": "7f06a83ca724",
+  "look": "Continue through the third week of January.",
+  "players": true,
+  "title": "High school head coach searches look each town up once",
+  "tldr": "The January day when high schools hire their new head coaches passes much faster."
  },
  "318": {
   "auto": true,
