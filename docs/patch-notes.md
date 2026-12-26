@@ -8,6 +8,18 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1415 (26 Dec, shipped): the first morning reads every man's playstyle beside the men at his spot (PR #1678), world builds: a season in half the time, same results (PR #1680)
+**TLDR:** 2 changes ship together. On your first morning in an Open development career, every player's playstyle is read against the men who play his position. Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.
+- The first morning reads every man's playstyle beside the men at his spot (PR #1678): On your first morning in an Open development career, every player's playstyle is read against the men who play his position.
+- Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches. (PR #1678)
+- A power back is still a power back on day one, and a receiving back a receiving back. (PR #1678)
+- A career you have already started gets it too, on its next Monday. (PR #1678)
+- World builds: a season in half the time, same results (PR #1680): Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.
+- Summer and fall days when high schoolers commit pass faster. (PR #1680)
+- The mid-June day when high school players change schools passes faster. (PR #1680)
+- Nothing about any result changes: the same world plays out the same way. (PR #1680)
+- Look at: a player's Development tab in a new Open development career, His playstyle. (PR #1678) Continue through a recruiting week in July. (PR #1680)
+
 ## 0.2.1413 (26 Dec, shipped): practice that matters (PR #1676)
 **TLDR:** In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.
 - Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows. (PR #1676)
