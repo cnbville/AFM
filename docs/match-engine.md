@@ -7662,29 +7662,29 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 
 | Of 100 dropbacks, EPA a play | NFL before | NFL now | Real NFL |
 |---|---|---|---|
-| All screens | 16.4, +0.01 | 8.7, -0.01 | 8.8, -0.04 |
-| Bubble and tunnel, straight | 5.9, -0.15 | 2.5, -0.07 | 2.4, -0.11 |
-| Bubble and tunnel, off a fake | 5.4, +0.24 | 0.8, +0.09 | 0.6, +0.03 |
-| Bubble on a run-pass option | 0.7, +0.11 | 0.7, -0.13 | 0.9, -0.01 |
-| Back, straight | 4.1, -0.05 | 2.6, +0.01 | 2.4, -0.04 |
-| Back, off a fake | 0.3, -0.30 | 1.1, +0.02 | 0.9, +0.12 |
-| Tight end, straight | none | 0.6, +0.04 | 0.6, -0.02 |
-| Tight end, off a fake | none | 0.5, +0.00 | 0.5, +0.09 |
+| All screens | 16.4, +0.01 | 8.6, +0.02 | 8.8, -0.04 |
+| Bubble and tunnel, straight | 5.9, -0.15 | 2.5, -0.05 | 2.4, -0.11 |
+| Bubble and tunnel, off a fake | 5.4, +0.24 | 0.7, +0.09 | 0.6, +0.03 |
+| Bubble on a run-pass option | 0.7, +0.11 | 0.8, -0.12 | 0.9, -0.01 |
+| Back, straight | 4.1, -0.05 | 2.6, +0.07 | 2.4, -0.04 |
+| Back, off a fake | 0.3, -0.30 | 0.9, +0.02 | 0.9, +0.12 |
+| Tight end, straight | none | 0.7, +0.15 | 0.6, -0.02 |
+| Tight end, off a fake | none | 0.5, +0.03 | 0.5, +0.09 |
 
 | A team game (three leagues a level, seeds 11, 21, 31) | NFL before | NFL now | Real | FBS before | FBS now | Real | HS before | HS now | Real |
 |---|---|---|---|---|---|---|---|---|---|
-| Screens of 100 dropbacks | 16.4 | 8.7 | 8.8 | 16.7 | 10.1 | about 9.9 | 16.9 | 10.4 | |
-| Points | 23.4 | 23.9 | 22.5 | 25.6 | 25.6 | 27.0 | 22.7 | 22.9 | 25.9 |
-| Net passing yards | 226 | 228 | 219 | 194 | 193 | | 145 | 147 | |
-| Rushing yards | 112 | 115 | 118 | 172 | 174 | 172 | 164 | 166 | |
-| Sacks | 2.31 | 2.42 | 2.41 | 1.94 | 1.95 | 2.00 | 2.05 | 2.08 | |
-| Interceptions | 0.71 | 0.75 | 0.76 | 0.66 | 0.69 | 0.80 | 0.44 | 0.45 | |
-| Targets, receivers / tight ends / backs | 62.5 / 19.6 / 17.8 | 58.5 / 23.0 / 18.5 | 59.6 / 21.6 / 18.7 | | | | | | |
+| Screens of 100 dropbacks | 16.4 | 8.6 | 8.8 | 16.7 | 9.9 | about 9.9 | 16.9 | 10.5 | |
+| Points | 23.4 | 23.8 | 22.5 | 25.6 | 25.9 | 27.0 | 22.7 | 23.0 | 25.9 |
+| Net passing yards | 226 | 230 | 219 | 194 | 196 | | 145 | 148 | |
+| Rushing yards | 112 | 114 | 118 | 172 | 172 | 172 | 164 | 166 | |
+| Sacks | 2.31 | 2.42 | 2.41 | 1.94 | 1.97 | 2.00 | 2.05 | 2.05 | |
+| Interceptions | 0.71 | 0.74 | 0.76 | 0.66 | 0.69 | 0.80 | 0.44 | 0.45 | |
+| Targets, receivers / tight ends / backs | 62.5 / 19.6 / 17.8 | 58.3 / 23.2 / 18.5 | 59.6 / 21.6 / 18.7 | | | | | | |
 
 NFL points rise by half a point: a screen that is now an ordinary throw often becomes a quick one, and quick throws are still caught too often (their own lane).
 
 **The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`).
 
-**Still off:** a back's screen off a fake gains 5 yards against 7.4 and screens rarely break for 20 (3 of 100 catches to backs, real 6 to 14); 79% to 85% of screens are caught, real 85% to 93%. High school screens gain 8 to 11 yards, because high school tacklers miss everywhere; no open file says what they really gain. Every size here is proposed, not confirmed.
+**Still off:** a back's screen off a fake gains 5.5 yards against 7.4 and screens rarely break for 20 (3 of 100 catches to backs, real 6 to 14); 79% to 85% of screens are caught, real 85% to 93%. High school screens gain 7 to 11 yards, because high school tacklers miss everywhere; no open file says what they really gain. Every size here is proposed, not confirmed.
 
 **Tests.** `crates/afm-engine/src/tests/screens.rs` (its man on the field, the run away from the bubble, older films, the tight end's throw) and `crates/afm-tools-tests/tests/screens.rs` (`screens_are_called_and_gain_like_the_real_ones`).

@@ -624,7 +624,7 @@ fn a_sheet_throw_fakes_as_often_as_the_calls_that_draw_its_look() {
         // backfield and set: throws, fakes, the read-backs summed.
         let mut looks: HashMap<Look, Tally> = HashMap::new();
         let mut sets: HashMap<Group, Tally> = HashMap::new();
-        for _ in 0..100_000 {
+        for _ in 0..300_000 {
             let c = call_offense(&staff, &mem, &s, &ctx, &mut rng);
             let PlayKind::Pass(i) = c.kind else { continue };
             if !takes_fake(pass_concept(i)) || c.formation.set == Set::Empty {
