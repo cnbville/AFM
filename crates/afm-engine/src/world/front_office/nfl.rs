@@ -287,9 +287,12 @@ pub fn talk_open(w: &World, i: usize) -> Result<TalkKind, &'static str> {
         if k.signed >= year && !tagged {
             return Err("He signed his deal this league year: an extension waits for the next one.");
         }
-        let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
-        if k.kind == money::Kind::Rookie && year >= 2011 && seasons < 3 {
-            return Err("A rookie deal can't be extended before his third season is played.");
+        if crate::world::pro::reopen::barred(w, k).is_some() {
+            return Err(if k.kind == money::Kind::Rookie {
+                "The rules hold a drafted rookie's deal shut until his third season is over: no new deal before that."
+            } else {
+                "The rules hold an undrafted rookie's deal shut until his second season is over: no new deal before that."
+            });
         }
         return Ok(TalkKind::Extension);
     }
@@ -1769,11 +1772,15 @@ pub fn restructure(w: &mut World, id: u32, voids: u32) -> Result<String, String>
     let keep = money::minimum(year, credited);
     let voids = if void_years_allowed(year) { voids.min(4) } else { 0 };
     let lifted = super::cap_lifted(w, t);
+    let shut = crate::world::pro::reopen::barred_man(w, i);
     let c = w.people[i].pro.as_mut().ok_or("No such pro.")?;
     if c.team != Some(t) {
         return Err("He isn't yours.".into());
     }
     let k = c.contract.as_mut().ok_or("He has no contract.")?;
+    if let Some(y) = shut {
+        return Err(format!("The rules hold his rookie deal shut until the {y} season is over."));
+    }
     if k.last_year() <= year && voids == 0 {
         return Err("A deal in its last year has no years to spread a bonus over (add void years).".into());
     }

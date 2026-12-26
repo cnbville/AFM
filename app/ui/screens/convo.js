@@ -41,6 +41,9 @@ const cvIni = (n) => String(n || "").split(/\s+/).filter(Boolean).slice(0, 2).ma
 const CV_CONFIRM = {};
 // The game's words with their links, and **bold** for the part that matters.
 const cvT = (t) => rich(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+// The player a line of the game's words links to, for his face.
+const cvMan = (t) => (/\[\[p:(\d+)\|/.exec(String(t || "")) || [])[1];
+const cvFor = (id) => (id != null ? ` data-man="${esc(id)}"` : "");
 const cvPct = (v) => Math.round(100 * Math.max(0, Math.min(1, v)));
 
 // ---------- the page ----------
@@ -50,12 +53,13 @@ function cvWants(s, lead) {
   return lead.kind === "player" || lead.kind === "cast" || lead.kind === "coach" || !!(s.talk && s.talk.room);
 }
 
-// His drawn head, with the expression and the turn of the tell your read caught
-// (`s.face`, as the face-to-face page drew it), else his still, else a silhouette.
+// Your photo of him or his made portrait, as everywhere else (faces.js,
+// `still`). A man with neither shows his drawn head, with the expression and
+// the turn of the tell your read caught (`s.face`), else a silhouette.
 async function cvHead(lead, cue) {
   const f = await api("face", { id: lead.id }).catch(() => null);
-  const mine = f && f.mine && f.mine.mode !== "team" && f.mine.data;
-  if (mine) return `<img class="cv-head photo" src="${mine}" alt="">`;
+  const p = window.AFMFaces && AFMFaces.still(f);
+  if (p && p.kind !== "drawn") return `<img class="cv-head photo" src="${p.src}" alt="">`;
   if (f && f.drawn_on && f.spec && cue && window.AFMFaces && AFMFaces.liveHead) {
     const key = `${lead.id}|${cue.expression}|${cue.strength}|${cue.yaw}|${cue.down}`;
     const spec = { ...f.spec, expression: cue.expression, strength: cue.strength, view: { yaw: cue.yaw, down: cue.down } };
@@ -115,18 +119,18 @@ function cvLeft(s, lead, pp, cast, peek, head, T) {
     ? `<div class="cv-photo cv-photo-sil">${mark(T.team, 120)}</div>`
     : head
     ? `<div class="cv-photo">${num}${head}<span class="cv-tags"><b>${tagText}</b>${prime && prime.stars ? `<b>${esc(prime.stars)}</b>` : ""}</span></div>`
-    : lead.kind === "cast" ? "" : `<div class="cv-photo cv-photo-sil">${face({ name: plainText(lead.link), id: lead.id }, 120)}</div>`;
+    : lead.kind === "cast" ? "" : `<div class="cv-photo cv-photo-sil">${face({ name: plainText(lead.link), man: cvMan(lead.link) }, 120)}</div>`;
   const nameRow = `<div class="cv-namerow"><h2 class="cv-name">${cvT(lead.link)}</h2>${prime && prime.tag ? `<em class="cv-tag ${esc(prime.tagKind || "")}">${esc(prime.tag)}</em>` : ""}</div>`;
   if (T.room) return cvRoom(s, T, pic, nameRow, bio, prime);
   // A compact head for talks that are about numbers on the left (the film room).
-  const small = T.compact ? `<div class="cv-minihead"><span class="cv-minipic">${head || face({ name: plainText(lead.link), id: lead.id }, 56)}</span><div><h2 class="cv-name sm">${cvT(lead.link)}</h2><p class="cv-bio">${esc(lead.pos || "")}${peek && peek.jersey != null ? ` · #${esc(peek.jersey)}` : ""}${peek && peek["class"] ? ` · ${esc(peek["class"].toLowerCase())}` : ""}</p></div></div>` : "";
+  const small = T.compact ? `<div class="cv-minihead"><span class="cv-minipic">${head || face({ name: plainText(lead.link), man: cvMan(lead.link) }, 56)}</span><div><h2 class="cv-name sm">${cvT(lead.link)}</h2><p class="cv-bio">${esc(lead.pos || "")}${peek && peek.jersey != null ? ` · #${esc(peek.jersey)}` : ""}${peek && peek["class"] ? ` · ${esc(peek["class"].toLowerCase())}` : ""}</p></div></div>` : "";
   const tabsHtml = pp ? stTabs('aria-label="About him"', tabs, t.t, { act: "cvside" }) : "";
   let body = "";
   if (pp) body = t.t === "Now" ? cvNow(pp, T) : cvSideTab(t.t, pp, lead);
   else if (cast) body = `<div class="cv-sec"><div class="cv-h">Where you stand</div><p>${cast.trust ? esc(cast.trust.words) : "New to you"}</p></div>${(cast.reputation || []).length ? `<div class="cv-sec"><div class="cv-h">What people say</div>${cast.reputation.map((r) => `<p class="cv-small">${esc(r)}</p>`).join("")}</div>` : ""}`;
   const more = (T.left || []).map(cvSection).join("");
   const others = (s.who || []).slice(1);
-  const room = others.length ? `<div class="cv-sec"><div class="cv-h">Also in the room</div>${others.map((o) => `<div class="cv-person">${face({ name: plainText(o.link), id: o.kind === "player" ? o.id : undefined }, 30)}<span>${cvT(o.link)}${o.pos ? ` <small>${esc(o.pos)}</small>` : o.role ? ` <small>${esc(ppCap(o.role))}</small>` : ""}</span></div>`).join("")}</div>` : "";
+  const room = others.length ? `<div class="cv-sec"><div class="cv-h">Also in the room</div>${others.map((o) => `<div class="cv-person">${face({ name: plainText(o.link), man: cvMan(o.link) }, 30)}<span>${cvT(o.link)}${o.pos ? ` <small>${esc(o.pos)}</small>` : o.role ? ` <small>${esc(ppCap(o.role))}</small>` : ""}</span></div>`).join("")}</div>` : "";
   if (T.compact) return `${small}${more}${room}`;
   return `${tabsHtml}${pic}${nameRow}${bio}${body}${t.t === "Now" || !pp ? more : ""}${room}`;
 }
@@ -178,7 +182,7 @@ function cvRoom(s, T, pic, nameRow, bio, prime) {
   // The men in the room as the talk counts them (a room's own list leads with
   // the room itself).
   const n = T.roomN != null ? T.roomN : T.room.length;
-  const row = (p) => `<div class="cv-who"><span class="cv-ini ${esc(p.tone || "")}">${esc(p.ini || cvIni(p.name))}</span><div><div class="cv-whoh"><b>${p.link ? cvT(p.link) : esc(p.name)}</b>${p.tag ? `<em class="cv-tag ${esc(p.tagKind || "")}">${esc(p.tag)}</em>` : ""}</div><p>${esc(p.line || "")}</p>${p.sign ? `<p class="cv-sign">${esc(p.sign)}</p>` : ""}</div></div>`;
+  const row = (p) => `<div class="cv-who"><span class="cv-ini ${esc(p.tone || "")}"${cvFor(cvMan(p.link))}>${esc(p.ini || cvIni(p.name))}</span><div><div class="cv-whoh"><b>${p.link ? cvT(p.link) : esc(p.name)}</b>${p.tag ? `<em class="cv-tag ${esc(p.tagKind || "")}">${esc(p.tag)}</em>` : ""}</div><p>${esc(p.line || "")}</p>${p.sign ? `<p class="cv-sign">${esc(p.sign)}</p>` : ""}</div></div>`;
   // A full team sits by its rooms (the front row, each position room, the
   // old coach's men together): one section a seat, in the game's order.
   const seats = [];
@@ -222,7 +226,7 @@ function cvCenter(s, lead, T, key, box) {
     } else {
       const who = l.name || "";
       const first = bitsPrevBy(s.lines, i) !== l.by || bitsPrevName(s.lines, i) !== who;
-      bits.push(`<div class="cv-him">${first ? `<span class="cv-av">${cvAv(lead, who)}</span>` : `<span class="cv-av gap"></span>`}<div class="cv-b">${first && who && s.who && s.who.length > 1 ? `<span class="cv-who-n">${l.name_rich ? cvT(l.name_rich) : esc(who)}</span>` : ""}<p>${cvT(l.rich || l.text)}</p>${l.tell ? `<span class="cv-tell">${CV_EYE}<i>${esc(l.tell)}</i></span>` : ""}</div></div>`);
+      bits.push(`<div class="cv-him">${first ? `<span class="cv-av">${cvAv(lead, who, l.name_rich)}</span>` : `<span class="cv-av gap"></span>`}<div class="cv-b">${first && who && s.who && s.who.length > 1 ? `<span class="cv-who-n">${l.name_rich ? cvT(l.name_rich) : esc(who)}</span>` : ""}<p>${cvT(l.rich || l.text)}</p>${l.tell ? `<span class="cv-tell">${CV_EYE}<i>${esc(l.tell)}</i></span>` : ""}</div></div>`);
     }
     for (const c of after[i] || []) bits.push(cvCard(c));
   });
@@ -245,9 +249,9 @@ function cvCenter(s, lead, T, key, box) {
 }
 const bitsPrevBy = (lines, i) => (i > 0 ? lines[i - 1].by : -1);
 const bitsPrevName = (lines, i) => (i > 0 ? lines[i - 1].name : "");
-function cvAv(lead, who) {
-  if (lead && lead.kind === "player" && (!who || plainText(lead.link) === who)) return face({ name: plainText(lead.link), id: lead.id }, 34);
-  return `<span class="cv-ini">${esc(cvIni(who))}</span>`;
+function cvAv(lead, who, link) {
+  if (lead && lead.kind === "player" && (!who || plainText(lead.link) === who)) return face({ name: plainText(lead.link), man: lead.id }, 34);
+  return `<span class="cv-ini"${cvFor(cvMan(link))}>${esc(cvIni(who))}</span>`;
 }
 
 // One card under a line of the talk.
@@ -653,10 +657,10 @@ document.addEventListener("change", (ev) => {
 // most important first. Each row says who he is, your staff's read and
 // whether Continue holds for it (screen gaps 12-22, gap 8). The game sends
 //   talk_asking {open?} -> {
-//     items:  [{id, ini, name, sub, text, who, read, tone, tag, urgent, wait, small}],
-//     open:   {id, ini, name, sub, quiet:{tag, text}, days:[{day, lines:[{by, text, time, note, heard,
+//     items:  [{id, ini, man (his id when a player asks himself), name, sub, text, who, read, tone, tag, urgent, wait, small}],
+//     open:   {id, ini, man, name, sub, quiet:{tag, text}, days:[{day, lines:[{by, text, time, note, heard,
 //                 tell, kind}]}], reply:{label, ph, note, send:{cmd,args}, call:{cmd,args}}},
-//     stops:  {tag, kind, name, ini, sub, text, know:[{head?, text}], options:[{text, primary, cmd, args}],
+//     stops:  {tag, kind, name, ini, man, sub, text, know:[{head?, text}], options:[{text, primary, cmd, args}],
 //                 warn, label, why},
 //     hand:   {text, note, cmd, args} (the small ones to your position coaches, one press) }
 // A line's `kind` is "grapevine" for what reached him from someone else.
@@ -668,7 +672,7 @@ screens.asking = async (a) => {
   title("Asking for you");
   const tone = (t) => (t === "good" ? "good" : t === "bad" ? "bad" : t === "warn" ? "warn" : "");
   const on = x.stops && (x.items || []).find((i) => i.name === x.stops.name);
-  const list = (x.items || []).map((i) => `<button type="button" class="cv-ask-row ${i.urgent ? "hot" : ""} ${(a.open ? a.open === i.id : on === i) ? "on" : ""}" data-act="cvopen" data-id="${esc(i.id)}" title="${esc(i.wait || "")}"><span class="cv-ini">${esc(i.ini || cvIni(i.name))}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub || "")}</small>${i.who ? `<small class="cv-ask-who">${esc(i.who)}</small>` : ""}<span class="cv-ask-t">${cvT(i.text)}</span>${i.read ? `<small class="cv-ask-r ${tone(i.tone)}">${esc(i.read)}</small>` : ""}</span><em class="cv-ask-w">${i.tag ? `<i class="cv-tag ${i.urgent ? "hot" : ""}">${esc(i.tag)}</i>` : ""}${i.small ? `<small>Small</small>` : ""}</em></button>`).join("");
+  const list = (x.items || []).map((i) => `<button type="button" class="cv-ask-row ${i.urgent ? "hot" : ""} ${(a.open ? a.open === i.id : on === i) ? "on" : ""}" data-act="cvopen" data-id="${esc(i.id)}" title="${esc(i.wait || "")}"><span class="cv-ini"${cvFor(i.man)}>${esc(i.ini || cvIni(i.name))}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub || "")}</small>${i.who ? `<small class="cv-ask-who">${esc(i.who)}</small>` : ""}<span class="cv-ask-t">${cvT(i.text)}</span>${i.read ? `<small class="cv-ask-r ${tone(i.tone)}">${esc(i.read)}</small>` : ""}</span><em class="cv-ask-w">${i.tag ? `<i class="cv-tag ${i.urgent ? "hot" : ""}">${esc(i.tag)}</i>` : ""}${i.small ? `<small>Small</small>` : ""}</em></button>`).join("");
   const h = x.hand;
   const hand = h ? `<div class="cv-ask-hand"><button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="${esc(h.cmd)}" data-args='${esc(JSON.stringify(h.args || {}))}'>${esc(h.text)}</button><small class="cv-small">${esc(h.note || "")}</small></div>` : "";
   const left = `<div class="cv-h cv-bigh"><em>Asking for you</em></div><p class="cv-small">Most important first. Now means Continue holds for it.</p>${hand}<div class="cv-asklist">${list || '<p class="cv-small">Nobody is waiting on you.</p>'}</div>`;
@@ -678,20 +682,20 @@ screens.asking = async (a) => {
     const days = (o.days || []).map((d) => `<div class="cv-day">${esc(d.day)}</div>${d.lines.map((l) => {
       if (l.kind === "grapevine") return `<div class="cv-vine"><em class="cv-tag gold">Grapevine</em><p>${cvT(l.text)}</p></div>`;
       if (l.by === 1) return `<div class="cv-you"><p>${cvT(l.text)}</p><div class="cv-heard"><span>${esc(l.time || "")}</span>${l.heard ? `<div class="ai-ha"><span class="ai-lb">Heard as</span><span>${esc(l.heard)}</span></div>` : ""}</div></div>`;
-      return `<div class="cv-him"><span class="cv-av"><span class="cv-ini">${esc(o.ini || cvIni(o.name))}</span></span><div class="cv-b"><p>${cvT(l.text)}</p><small class="cv-time-s">${esc(l.time || "")}</small>${l.tell ? `<span class="cv-tell">${CV_EYE}<i>${esc(l.tell)}</i></span>` : ""}${l.note ? `<p class="cv-read">${CV_EYE}<span>${cvT(l.note)}</span></p>` : ""}</div></div>`;
+      return `<div class="cv-him"><span class="cv-av"><span class="cv-ini"${cvFor(o.man)}>${esc(o.ini || cvIni(o.name))}</span></span><div class="cv-b"><p>${cvT(l.text)}</p><small class="cv-time-s">${esc(l.time || "")}</small>${l.tell ? `<span class="cv-tell">${CV_EYE}<i>${esc(l.tell)}</i></span>` : ""}${l.note ? `<p class="cv-read">${CV_EYE}<span>${cvT(l.note)}</span></p>` : ""}</div></div>`;
     }).join("")}`).join("");
     const r = o.reply || {};
     const quiet = o.quiet ? `<div class="cv-quiet-tag"><em class="cv-tag">${esc(o.quiet.tag)}</em><small>${esc(o.quiet.text)}</small></div>` : "";
     const key = "ask:" + o.id;
     const box = r.send ? aiFlag({ say: { cmd: r.send.cmd, args: r.send.args, limit: 400 } }, "say", null) : null;
-    mid = `<header class="cv-top"><div class="cv-ask-head"><span class="cv-ini big">${esc(o.ini || cvIni(o.name))}</span><div><h2 class="cv-title">${esc(o.name)}</h2><p class="cv-lede">${esc(o.sub || "")}</p></div></div>${quiet}</header>
+    mid = `<header class="cv-top"><div class="cv-ask-head"><span class="cv-ini big"${cvFor(o.man)}>${esc(o.ini || cvIni(o.name))}</span><div><h2 class="cv-title">${esc(o.name)}</h2><p class="cv-lede">${esc(o.sub || "")}</p></div></div>${quiet}</header>
       <div class="cv-log"><div>${days}</div></div>
       <div class="cv-comp">${box ? aiSayBox({ say: box }, key, { log: key, words: { title: r.label || "Text " + o.name.split(" ")[0], ph: r.ph || "Write it the way you'd text a recruit you want.", btn: "Send" } }) : ""}${r.note ? `<div class="cv-b3"><small>${esc(r.note)}</small>${r.call ? `<button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="${esc(r.call.cmd)}" data-args='${esc(JSON.stringify(r.call.args || {}))}'>Call him instead</button>` : ""}</div>` : ""}</div>`;
   }
   const st = x.stops;
   const right = st
     ? `<div class="cv-stopline"><em class="cv-tag ${st.tag === "Now" ? "hot" : ""}">${esc(st.tag || "Waiting")}</em><small>${esc(st.kind || "")}</small></div>
-       <div class="cv-who big"><span class="cv-ini big">${esc(st.ini || cvIni(st.name))}</span><div><h2 class="cv-title">${esc(st.name)}</h2><p class="cv-small">${esc(st.sub || "")}</p></div></div>
+       <div class="cv-who big"><span class="cv-ini big"${cvFor(st.man)}>${esc(st.ini || cvIni(st.name))}</span><div><h2 class="cv-title">${esc(st.name)}</h2><p class="cv-small">${esc(st.sub || "")}</p></div></div>
        <p class="cv-bigq">${cvT(st.text)}</p>
        ${(st.know || []).length ? `<div class="cv-sec"><div class="cv-h"><em>What your staff knows</em></div>${st.know.map((k) => `${k.head ? `<span class="st-label">${esc(k.head)}</span>` : ""}<p>${cvT(k.text)}</p>`).join("")}</div>` : ""}
        ${(st.options || []).map((op) => op.go

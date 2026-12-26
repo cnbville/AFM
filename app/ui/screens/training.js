@@ -818,7 +818,7 @@ function trRosterFocus(r) {
   const choices = pl.options.map(o => {
     const current = o.key === pl.focus;
     const label = current && pl.open_development && pl.focus_tool ? pl.focus_tool : o.label;
-    return [o.key, label, { off: !current && second && o.key === second.key }];
+    return [o.key, label, { off: !current && (o.stuck || (second && o.key === second.key)), tip: o.stuck ? "No focus moves it: his seasons do" : "" }];
   });
   const dis = r.may_plan === false ? 'disabled title="The head coach plans him"' : "";
   const menu = stMenu(`class="small" data-act="tr-focus" data-id="${r.id}" ${pl.open_development ? "data-open" : ""} ${dis}`,
@@ -982,10 +982,11 @@ async function dvFocus(d) {
   const onOf = (code) => (cr.by === "you" ? codes.indexOf(code) + 1 : 0);
   const coach = cr.teacher.name ? surname(cr.teacher.name) : "His coach";
   const flaws = cr.seen.filter((x) => x.kind === "flaw");
+  const stuck = cr.ratings.filter((o) => o.stuck);
   const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : stEmpty("", "Nothing named yet.", "His coaches name a flaw once the tape or practice shows it.")}
     ${cr.unexplained ? `<div class="dv-unx"><span class="muted">${trPlural(cr.unexplained, "loss", "losses")} on tape lately the staff can't explain yet.</span></div>` : ""}
     <span class="st-label">New skills he could learn</span>${cr.seen.filter((x) => x.kind === "tool").concat(cr.tools).map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") || stEmpty("", "He already uses every new skill his position has.")}
-    <span class="st-label">Or a rating, all round</span>${stMenu('data-act="tr-dvrating"', [["", "Pick a rating"], ...cr.ratings.map((o) => [o.code, o.label])], (v) => v === pk.code)}
+    <span class="st-label">Or a rating, all round</span>${stMenu('data-act="tr-dvrating"', [["", "Pick a rating"], ...cr.ratings.filter((o) => !o.stuck).map((o) => [o.code, o.label]), ...(stuck.length ? [{ group: "No focus moves these", items: stuck.map((o) => [o.code, o.label]) }] : [])], (v) => v === pk.code)}
     <div class="dv-foot"><span class="st-label">Gains are ${esc(coach)}'s guesses</span><span class="muted">Rating points in that situation, the middle of his range. How well he spots flaws: ${esc(cr.eye)}.</span></div></div>`;
   let proj = ('<div class="panel warm">' + stEmpty("", "Pick a flaw, a skill or a rating to see what working on it gets him.") + '</div>');
   if (pk.code != null) {
@@ -1068,9 +1069,12 @@ function dvBodyProj(d, b, st, dis) {
   return `<div class="dv-card">${head}${list}${proj}<div class="dv-acts"><button class="st-btn glass" data-act="tr-pjcancel">Cancel</button><button class="st-btn primary" data-act="tr-pjstart" data-id="${d.id}" data-kind="body" data-k="${pick.key}" ${dis}>Confirm the ${esc(pick.label.toLowerCase())}</button></div></div>`;
 }
 function dvProjection(d, x, on, coach) {
+  if (x.stuck) {
+    return `<div class="panel dv-proj"><div class="dv-ch"><span class="st-label gold">${esc(x.name)} · what moves it</span></div><div class="dv-card"><span>${esc(x.stuck)}</span></div></div>`;
+  }
   const dis = d.may_plan ? "" : 'disabled title="The head coach plans him"';
   const sit = x.situation ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} in that situation</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.situation.now)}</div><div class="dv-rrow"><span class="b">${x.kind === "flaw" ? "Fixed" : "Learned"}</span>${dvScale(x.situation.fixed, "gold")}</div><span class="muted">${esc(x.situation.tell)}</span></div>` : "";
-  const ye = x.year_end ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} by the year's end</span><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.year_end.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.year_end.with, "gold")}</div><span class="muted">${x.year_end.gap > 0 ? `About ${x.year_end.gap} more with it, at ${x.minutes} min a week.` : d.plan.open_development ? "His coach expects little visible change in the remaining practice weeks." : "Little difference this year: he is close to where he can get, or the minutes are thin."}</span></div>` : "";
+  const ye = x.year_end ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} a year from now</span><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.year_end.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.year_end.with, "gold")}</div><span class="muted">${x.year_end.gap > 0 ? `About ${x.year_end.gap} more with it, at ${x.year_end.minutes} min a week over the year.` : esc(x.year_end.why)}</span></div>` : "";
   let clock = "";
   if (x.kind !== "rating") {
     const h = x.hold;
@@ -1079,7 +1083,10 @@ function dvProjection(d, x, on, coach) {
     const late = h && h.payoff === 0 ? `<span class="dv-warn">It likely won't land in time for his games here.</span>` : "";
     clock = `<div class="dv-card"><div class="dv-ch"><span class="st-label">When it holds in games</span><span>${pay}</span></div><span class="dv-when">${when}</span>${late}<span class="muted">${x.minutes} min a week with ${esc(coach)}.${x.sooner ? ` 15 more a week lands it about ${trPlural(x.sooner, "week")} sooner.` : ""}${x.mine === false ? "" : ""}</span></div>`;
   }
-  const last = x.last_season ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} · by ${x.last_season.years > 1 ? `${x.last_season.years} seasons from now` : "next year"}</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.now)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.last_season.with, "hatch")}</div><span class="muted">${esc(coach)}'s guess, not a promise.</span></div>` : "";
+  const lg = x.last_season && x.last_season.gap;
+  const last = x.last_season && x.last_season.years > 1 ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} · ${x.last_season.years} years from now</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.now)}</div><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.last_season.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.last_season.with, "hatch")}</div><span class="muted">${lg > 0 ? `About ${lg} more with it by then.` : "The same with it or without it by then."} ${esc(coach)}'s guess, not a promise.</span></div>` : "";
+  const sp = x.split;
+  const notes = `${x.age ? `<p class="dv-warn">${esc(x.age)}</p>` : ""}${sp ? `<p class="muted">${sp.set ? "Two focuses split his individual time" : "A second focus splits his individual time"}: ${esc(sp.with)} ${sp.set ? "gets" : "drops from"} ${sp.set ? `${sp.to} of ${sp.from}` : `${sp.from} to ${sp.to}`} min a week.</p>` : ""}`;
   const sure = `<div class="dv-card"><span class="st-label">How sure</span><b class="dv-sure">${esc(trCap(x.sure || "only a guess"))}</b><span class="muted">${x.kind === "rating" ? "" : "about the fix · "}only a guess on the whole skill</span><div class="kv"><dt>Spots flaws</dt><dd>${esc(trCap(x.eye))}</dd><dt>On board</dt><dd>${esc(trCap(x.buy_in))}</dd></div></div>`;
   const choose = (slot, label) => `<button class="st-btn ${slot === 1 ? "primary" : "glass"}" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="${slot}" ${dis}>${label}</button>`;
   const acts = on
@@ -1092,9 +1099,9 @@ function dvProjection(d, x, on, coach) {
   const years = dvYears(x, coach);
   const cards = years
     ? `<div class="dv-two">${sit || years}${sit ? years : sure}</div>${clock}${sit ? sure : ""}`
-    : `<div class="dv-two">${sit || ye}${sit ? ye : sure}</div>${clock}<div class="dv-two">${last}${sit ? sure : ""}</div>`;
+    : `<div class="dv-two">${sit || ye}${sit ? ye : sure}</div>${clock}${last || sit ? `<div class="dv-two">${last}${sit ? sure : ""}</div>` : ""}`;
   return `<div class="panel dv-proj"><div class="dv-ch"><span class="st-label gold">${esc(x.name)} · what ${x.kind === "flaw" ? "fixing" : "working on"} it gets you</span><span class="muted">${esc(coach)}'s projection</span></div>
-    ${cards}
+    ${cards}${notes}
     <div class="dv-acts"><span class="muted">On board: <b>${esc(x.buy_in)}</b>.</span>${acts}</div></div>`;
 }
 // His own hours (open careers): the film at night and the work after
@@ -1123,9 +1130,9 @@ function dvLived(d) {
 // alone.
 function dvYears(x, coach) {
   if (!x.years || !x.years.length || !x.years[0].with) return "";
-  const label = (k) => (k === 0 ? "This year" : k === 1 ? "Next year" : `In ${k + 1} years`);
+  const label = (k) => (x.from_today ? (k ? `In ${k + 1} years` : "In a year") : k === 0 ? "This year" : k === 1 ? "Next year" : `In ${k + 1} years`);
   const rows = x.years.map((y, k) => `<tr><td>${label(k)}</td><td class="muted">${rpair(y.without)}</td><td><b class="gold">${rpair(y.with)}</b></td><td>${y.gap > 0 ? `+${y.gap}` : "0"}</td></tr>`).join("");
-  return `<div class="dv-card"><span class="st-label">${esc(x.rating)} by the end of</span>${stTable('class="tw-small plain"', "<tr><th></th><th>Without it</th><th>With it</th><th>Gain</th></tr>", rows)}<span class="muted">Without it, everyday work teaches what his job uses. ${esc(coach)}'s guess, not a promise.</span></div>`;
+  return `<div class="dv-card"><span class="st-label">${esc(x.rating)} ${x.from_today ? "as the years go" : "by the end of"}</span>${stTable('class="tw-small plain"', "<tr><th></th><th>Without it</th><th>With it</th><th>Gain</th></tr>", rows)}<span class="muted">${x.from_today ? (x.year_end && x.year_end.why ? esc(x.year_end.why) : "") : "Without it, everyday work teaches what his job uses."} ${esc(coach)}'s guess, not a promise.</span></div>`;
 }
 function dvIndividualWork(pl, progress = false) {
   if (!pl.open_development) return "";

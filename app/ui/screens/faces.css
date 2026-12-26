@@ -28,6 +28,12 @@
 /* His face from crown to chin: 340 of the drawn head's 480 x 576. */
 .fce-dz img { position: absolute; width: 141%; left: -20.5%; top: -14%; }
 
+/* A man's own place on any screen (`data-man`: a talk, the hover card,
+   compare): his face from crown to chin at whatever size the place is, over
+   the initials or the silhouette. Your photo is his face already. */
+.fce-man { background: #23262e; }
+.fce-man.photo img { width: 100%; height: 100%; left: 0; top: 0; object-fit: cover; object-position: 50% 22%; }
+
 /* The crop box. */
 .overlay .box.fce-crop { width: min(720px, calc(100vw - 48px)); }
 .fce-stage { position: relative; justify-self: center; max-width: 100%; overflow: hidden; border-radius: 12px; user-select: none; touch-action: none; }

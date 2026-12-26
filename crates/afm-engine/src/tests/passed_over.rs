@@ -162,11 +162,12 @@ fn the_public_hears_the_clubs_doctors() {
     assert!(med_news::words(&w, id(&w, hurt_man)).unwrap().contains("failed him on his physical"));
     for i in [frail, sound] {
         assert_eq!(med_news::heard(&w, id(&w, i)), (0, 0));
-        assert_eq!(public::public_score(&w, i), w.people[i].cal.draft_read.map(|r| r.score));
+        assert_eq!(public::spring_news(&w, id(&w, i)), 0.0);
     }
     // The public's read falls; the one the clubs start from stands.
     w.today = draft;
-    assert!(public::public_score(&w, hurt_man).unwrap() < public::public_score(&w, sound).unwrap());
+    let reading = public::Reading::of(&w, &men);
+    assert!(reading.score(&w, hurt_man).unwrap() < reading.score(&w, sound).unwrap());
     assert_eq!(w.people[hurt_man].cal.draft_read.unwrap().grade, 90.0);
     let ranks = crate::world::scouting::board::public_ranks(&w);
     assert!(ranks[&id(&w, hurt_man)] > ranks[&id(&w, sound)], "behind the sound man on the public's list");
@@ -279,7 +280,7 @@ fn the_public_moves_on_workouts() {
     let [fast, slow, skipped, usual] = men[..] else { unreachable!() };
     let id = |w: &World, i: usize| w.people[i].player.id;
     w.scouting.predraft.choices.insert(id(&w, skipped), crate::world::scouting::predraft::SKIP_COMBINE);
-    let score = |w: &World, i: usize| public::public_score(w, i).unwrap() - w.people[i].cal.draft_read.unwrap().score;
+    let score = |w: &World, i: usize| public::spring_news(w, id(w, i));
 
     w.today = w.dates.combine_end;
     recruiting::combine(&mut w);

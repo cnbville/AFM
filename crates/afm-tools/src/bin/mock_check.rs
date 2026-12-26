@@ -9,9 +9,16 @@
 //! (4 drafts by default; the csv has a row for every declared prospect). The
 //! report is printed after each draft on all of them so far. A world that
 //! stands in July reads its first draft the April after.
+//!
+//! `mock_check <world file> gap <last day YYYY-MM-DD> [out.csv]` reads where
+//! the mocks have a man beside his public rank, every Friday to that day or
+//! draft morning: how many places apart by date and position, and the widest
+//! (the csv has a row for every man a desk mocks). About 6 minutes from
+//! 1 January to the draft on a full-size world.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
+use afm_engine::calendar::Weekday;
 use afm_engine::positions::{POSITION_COUNT, Position};
 use afm_engine::world::eligibility::{division_of, exhausted_after};
 use afm_engine::world::scouting::{board, public};
@@ -66,6 +73,10 @@ fn main() {
     let mut w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
     w.options.engine_from = Some(2100);
     println!("{file}: {}", w.today);
+    if args.get(2).is_some_and(|a| a == "gap") {
+        let last = args.get(3).expect("the last day, YYYY-MM-DD");
+        return gaps(&mut w, last, args.get(4).map(String::as_str));
+    }
     let mut said: HashMap<u32, Said> = HashMap::new();
     let mut out: Vec<Draft> = Vec::new();
     while out.len() < drafts {
@@ -122,6 +133,88 @@ fn main() {
         std::fs::write(path, s).expect("write the csv");
     }
     println!("\ndone in {:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// A man in a desk's latest mock: his earliest pick there and his public
+/// rank, both from 1.
+struct Apart {
+    rank: usize,
+    spot: public::MockSpot,
+    pos: Position,
+    name: String,
+}
+
+impl Apart {
+    fn places(&self) -> usize {
+        self.rank.abs_diff(self.spot.first as usize)
+    }
+}
+
+/// Every Friday to `last` or draft morning: the mocked men's public ranks
+/// beside their picks.
+fn gaps(w: &mut World, last: &str, csv: Option<&str>) {
+    let mut rows = String::from("date,id,name,pos,rank,first,last,desks,of\n");
+    println!("{:<11} {:>4} {:>7} {:>5} {:>4} {:>4} {:>4}", "", "men", "median", "90th", "max", ">50", ">100");
+    loop {
+        let draft = w.today == w.dates.draft[0].date;
+        let day = w.today.to_string();
+        if w.today.weekday() == Weekday::Fri || draft {
+            let ranks = board::public_ranks(w);
+            let mut v: Vec<(u32, Apart)> = public::mock_spots(w)
+                .into_iter()
+                .filter_map(|(id, spot)| {
+                    let p = &w.people[w.person_at(id)?];
+                    let pos = p.cal.pro_position.unwrap_or(p.player.position);
+                    Some((id, Apart { rank: ranks.get(&id)? + 1, spot, pos, name: p.name.clone() }))
+                })
+                .collect();
+            v.sort_by_key(|(id, a)| (std::cmp::Reverse(a.places()), *id));
+            for (id, a) in &v {
+                let s = a.spot;
+                rows += &format!(
+                    "{day},{id},{},{},{},{},{},{},{}\n",
+                    a.name,
+                    a.pos.name(),
+                    a.rank,
+                    s.first,
+                    s.last,
+                    s.desks,
+                    s.of
+                );
+            }
+            if !v.is_empty() {
+                let at = |share: f64| v[((v.len() - 1) as f64 * (1.0 - share)).round() as usize].1.places();
+                let over = |n: usize| v.iter().filter(|x| x.1.places() > n).count();
+                println!(
+                    "{day:<11} {:>4} {:>7} {:>5} {:>4} {:>4} {:>4}",
+                    v.len(),
+                    at(0.5),
+                    at(0.9),
+                    at(1.0),
+                    over(50),
+                    over(100)
+                );
+                for (_, a) in v.iter().take(4) {
+                    let (s, pos) = (a.spot, a.pos.name());
+                    println!("    {} {pos}: public {}, mocked {} by {} of {}", a.name, a.rank, s.text(), s.desks, s.of);
+                }
+                let mut by: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+                v.iter().for_each(|x| by.entry(x.1.pos.name()).or_default().push(x.1.places()));
+                let by: Vec<String> = by
+                    .iter()
+                    .map(|(k, g)| format!("{k} {:.0} ({})", g.iter().sum::<usize>() as f64 / g.len() as f64, g.len()))
+                    .collect();
+                println!("    places apart on average (men): {}", by.join(", "));
+            }
+        }
+        if draft || day.as_str() >= last {
+            break;
+        }
+        w.advance_day();
+    }
+    if let Some(path) = csv {
+        std::fs::write(path, rows).expect("write the csv");
+    }
 }
 
 type Mocks = Vec<(String, Vec<u32>)>;

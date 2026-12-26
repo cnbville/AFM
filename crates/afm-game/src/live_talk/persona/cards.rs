@@ -1151,6 +1151,16 @@ fn booster_men(w: &World, me: Them) -> Vec<Tagged> {
 /// real-model replays, 2026-12-11: "Friday the 4th works for me, so put me
 /// down for it.", and the next line found the call over).
 pub fn ending(room: &Room, t: &Turn) -> &'static str {
+    // The coach closed the talk, or closed it and stays a moment (he was
+    // asked whether to go on): he takes his leave and opens nothing new.
+    if t.closing || matches!(t.ends, Some(Ends::You)) {
+        return match room.channel {
+            Channel::Text => "the coach just signed off: sign off too in a few words, and bring up nothing",
+            _ => {
+                "the coach just closed the talk: answer that in a few words and say goodbye, in your own words; ask nothing, and bring up nothing you hadn't raised"
+            }
+        };
+    }
     if !matches!(t.ends, Some(Ends::Time)) {
         return "";
     }

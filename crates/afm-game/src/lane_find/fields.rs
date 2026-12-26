@@ -205,7 +205,7 @@ pub struct Draft {
     pub desks: Vec<(usize, HashMap<u32, u32>)>,
     /// Each player's earliest and latest pick across the desks' latest
     /// mocks.
-    pub mocks: HashMap<u32, (u16, u16)>,
+    pub mocks: HashMap<u32, afm_engine::world::scouting::public::MockSpot>,
     pub lists: HashMap<u32, u8>,
     pub year: i32,
 }
@@ -878,8 +878,8 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
         }
         "camp_stars" => Val::N(p.camp_stars as f64),
         "cons" => ctx.draft.public.get(&id).map_or(Val::None, |&r| Val::N(r as f64 + 1.0)),
-        "mock_hi" => ctx.draft.mocks.get(&id).map_or(Val::None, |m| Val::N(m.0 as f64)),
-        "mock_lo" => ctx.draft.mocks.get(&id).map_or(Val::None, |m| Val::N(m.1 as f64)),
+        "mock_hi" => ctx.draft.mocks.get(&id).map_or(Val::None, |m| Val::N(m.first as f64)),
+        "mock_lo" => ctx.draft.mocks.get(&id).map_or(Val::None, |m| Val::N(m.last as f64)),
         "vsd" => match (ctx.draft.board.get(&id), ctx.draft.public.get(&id)) {
             (Some(b), Some(&c)) => Val::N(c as f64 - b.0 as f64),
             _ => Val::None,
