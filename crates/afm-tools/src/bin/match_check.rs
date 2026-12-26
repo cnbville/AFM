@@ -12245,7 +12245,7 @@ fn doubles_read(
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
     let mut out = String::from(
-        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air,kind,cmp,hit,ttt\n",
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air,kind,cmp,hit,ttt,pick,press,first,drop,pbu,sep\n",
     );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
@@ -12279,7 +12279,7 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1},{},{},{},{:.3}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1},{},{},{},{:.3},{},{},{},{},{},{:.2}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12313,6 +12313,12 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 p.complete as u8,
                 p.hits.len(),
                 p.time_to_throw,
+                p.interception as u8,
+                p.pressured as u8,
+                p.first_look.as_ref().map_or(0, |f| f.man),
+                p.drop as u8,
+                p.pbu.is_some() as u8,
+                p.separation,
             );
         }
     }

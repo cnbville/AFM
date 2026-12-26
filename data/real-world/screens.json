@@ -1,0 +1,348 @@
+{
+ "source": "nflverse play-by-play, FTN charting and participation, NFL regular seasons 2022-25",
+ "dropbacks": 81050,
+ "all": {
+  "plays": 7154,
+  "per_100_dropbacks": 8.83,
+  "epa": -0.044,
+  "epa_se": 0.012,
+  "yards": 5.43,
+  "completion": 0.852,
+  "interceptions": 0.0059,
+  "sacks": 0.0008,
+  "hit": 0.029,
+  "drops": 0.032,
+  "air_yards": -3.12,
+  "time_to_throw": 1.78,
+  "catches_for_nothing_or_less": 0.183,
+  "catches_of_10": 0.239,
+  "catches_of_20": 0.054
+ },
+ "to": {
+  "RB, straight": {
+   "plays": 1965,
+   "per_100_dropbacks": 2.42,
+   "epa": -0.044,
+   "epa_se": 0.025,
+   "yards": 5.63,
+   "completion": 0.863,
+   "interceptions": 0.0051,
+   "sacks": 0.0,
+   "hit": 0.037,
+   "drops": 0.037,
+   "air_yards": -4.06,
+   "time_to_throw": 1.98,
+   "catches_for_nothing_or_less": 0.217,
+   "catches_of_10": 0.271,
+   "catches_of_20": 0.064
+  },
+  "RB, play fake": {
+   "plays": 723,
+   "per_100_dropbacks": 0.89,
+   "epa": 0.115,
+   "epa_se": 0.045,
+   "yards": 7.41,
+   "completion": 0.83,
+   "interceptions": 0.0138,
+   "sacks": 0.0,
+   "hit": 0.055,
+   "drops": 0.035,
+   "air_yards": -4.47,
+   "time_to_throw": 2.62,
+   "catches_for_nothing_or_less": 0.22,
+   "catches_of_10": 0.388,
+   "catches_of_20": 0.137
+  },
+  "RB, run-pass option": {
+   "plays": 57,
+   "per_100_dropbacks": 0.07,
+   "epa": 0.072,
+   "epa_se": 0.14,
+   "yards": 5.35,
+   "completion": 0.877,
+   "interceptions": 0.0175,
+   "sacks": 0.0,
+   "hit": 0.0,
+   "drops": 0.07,
+   "air_yards": -3.68,
+   "time_to_throw": 1.49,
+   "catches_for_nothing_or_less": 0.1,
+   "catches_of_10": 0.18,
+   "catches_of_20": 0.04
+  },
+  "TE, straight": {
+   "plays": 487,
+   "per_100_dropbacks": 0.6,
+   "epa": -0.021,
+   "epa_se": 0.048,
+   "yards": 5.59,
+   "completion": 0.889,
+   "interceptions": 0.0062,
+   "sacks": 0.0,
+   "hit": 0.037,
+   "drops": 0.035,
+   "air_yards": -2.56,
+   "time_to_throw": 1.83,
+   "catches_for_nothing_or_less": 0.15,
+   "catches_of_10": 0.229,
+   "catches_of_20": 0.051
+  },
+  "TE, play fake": {
+   "plays": 368,
+   "per_100_dropbacks": 0.45,
+   "epa": 0.088,
+   "epa_se": 0.053,
+   "yards": 6.83,
+   "completion": 0.853,
+   "interceptions": 0.0054,
+   "sacks": 0.0,
+   "hit": 0.052,
+   "drops": 0.033,
+   "air_yards": -3.14,
+   "time_to_throw": 2.38,
+   "catches_for_nothing_or_less": 0.131,
+   "catches_of_10": 0.357,
+   "catches_of_20": 0.073
+  },
+  "TE, run-pass option": {
+   "plays": 120,
+   "per_100_dropbacks": 0.15,
+   "epa": 0.032,
+   "epa_se": 0.084,
+   "yards": 5.14,
+   "completion": 0.917,
+   "interceptions": 0.0,
+   "sacks": 0.0,
+   "hit": 0.008,
+   "drops": 0.025,
+   "air_yards": -2.47,
+   "time_to_throw": 1.35,
+   "catches_for_nothing_or_less": 0.136,
+   "catches_of_10": 0.173,
+   "catches_of_20": 0.027
+  },
+  "WR, straight": {
+   "plays": 1955,
+   "per_100_dropbacks": 2.41,
+   "epa": -0.107,
+   "epa_se": 0.023,
+   "yards": 5.03,
+   "completion": 0.888,
+   "interceptions": 0.0082,
+   "sacks": 0.0,
+   "hit": 0.007,
+   "drops": 0.031,
+   "air_yards": -2.13,
+   "time_to_throw": 1.28,
+   "catches_for_nothing_or_less": 0.16,
+   "catches_of_10": 0.179,
+   "catches_of_20": 0.028
+  },
+  "WR, play fake": {
+   "plays": 519,
+   "per_100_dropbacks": 0.64,
+   "epa": 0.031,
+   "epa_se": 0.036,
+   "yards": 5.47,
+   "completion": 0.9,
+   "interceptions": 0.0,
+   "sacks": 0.0,
+   "hit": 0.006,
+   "drops": 0.025,
+   "air_yards": -2.64,
+   "time_to_throw": 1.68,
+   "catches_for_nothing_or_less": 0.193,
+   "catches_of_10": 0.223,
+   "catches_of_20": 0.047
+  },
+  "WR, run-pass option": {
+   "plays": 720,
+   "per_100_dropbacks": 0.89,
+   "epa": -0.011,
+   "epa_se": 0.025,
+   "yards": 4.82,
+   "completion": 0.933,
+   "interceptions": 0.0,
+   "sacks": 0.0,
+   "hit": 0.006,
+   "drops": 0.032,
+   "air_yards": -2.4,
+   "time_to_throw": 1.29,
+   "catches_for_nothing_or_less": 0.168,
+   "catches_of_10": 0.156,
+   "catches_of_20": 0.021
+  }
+ },
+ "man": {
+  "RB": {
+   "plays": 819,
+   "per_100_dropbacks": 1.01,
+   "epa": 0.001,
+   "epa_se": 0.044,
+   "yards": 6.07,
+   "completion": 0.833,
+   "interceptions": 0.011,
+   "sacks": 0.0,
+   "hit": 0.05,
+   "drops": 0.039,
+   "air_yards": -4.24,
+   "time_to_throw": 2.05,
+   "catches_for_nothing_or_less": 0.277,
+   "catches_of_10": 0.326,
+   "catches_of_20": 0.109
+  },
+  "TE": {
+   "plays": 329,
+   "per_100_dropbacks": 0.41,
+   "epa": -0.073,
+   "epa_se": 0.059,
+   "yards": 4.79,
+   "completion": 0.857,
+   "interceptions": 0.0091,
+   "sacks": 0.0,
+   "hit": 0.03,
+   "drops": 0.052,
+   "air_yards": -2.65,
+   "time_to_throw": 1.84,
+   "catches_for_nothing_or_less": 0.202,
+   "catches_of_10": 0.22,
+   "catches_of_20": 0.05
+  },
+  "WR": {
+   "plays": 1040,
+   "per_100_dropbacks": 1.28,
+   "epa": -0.067,
+   "epa_se": 0.034,
+   "yards": 4.94,
+   "completion": 0.888,
+   "interceptions": 0.0087,
+   "sacks": 0.0,
+   "hit": 0.009,
+   "drops": 0.028,
+   "air_yards": -2.15,
+   "time_to_throw": 1.31,
+   "catches_for_nothing_or_less": 0.196,
+   "catches_of_10": 0.17,
+   "catches_of_20": 0.039
+  }
+ },
+ "zone": {
+  "RB": {
+   "plays": 1920,
+   "per_100_dropbacks": 2.37,
+   "epa": -0.001,
+   "epa_se": 0.024,
+   "yards": 6.1,
+   "completion": 0.864,
+   "interceptions": 0.0062,
+   "sacks": 0.0,
+   "hit": 0.038,
+   "drops": 0.035,
+   "air_yards": -4.12,
+   "time_to_throw": 2.18,
+   "catches_for_nothing_or_less": 0.19,
+   "catches_of_10": 0.288,
+   "catches_of_20": 0.071
+  },
+  "TE": {
+   "plays": 646,
+   "per_100_dropbacks": 0.8,
+   "epa": 0.077,
+   "epa_se": 0.039,
+   "yards": 6.62,
+   "completion": 0.89,
+   "interceptions": 0.0031,
+   "sacks": 0.0,
+   "hit": 0.043,
+   "drops": 0.023,
+   "air_yards": -2.83,
+   "time_to_throw": 2.05,
+   "catches_for_nothing_or_less": 0.111,
+   "catches_of_10": 0.292,
+   "catches_of_20": 0.059
+  },
+  "WR": {
+   "plays": 2151,
+   "per_100_dropbacks": 2.65,
+   "epa": -0.061,
+   "epa_se": 0.018,
+   "yards": 5.11,
+   "completion": 0.906,
+   "interceptions": 0.0033,
+   "sacks": 0.0,
+   "hit": 0.006,
+   "drops": 0.031,
+   "air_yards": -2.34,
+   "time_to_throw": 1.36,
+   "catches_for_nothing_or_less": 0.153,
+   "catches_of_10": 0.186,
+   "catches_of_20": 0.025
+  }
+ },
+ "share_of_dropbacks_without_options": {
+  "first down": {
+   "dropbacks": 28086,
+   "screens": 8.9
+  },
+  "second, 1 to 3": {
+   "dropbacks": 2553,
+   "screens": 7.0
+  },
+  "second, 4 to 7": {
+   "dropbacks": 7856,
+   "screens": 8.6
+  },
+  "second, 8 to 11": {
+   "dropbacks": 11958,
+   "screens": 9.2
+  },
+  "second, 12 or more": {
+   "dropbacks": 4190,
+   "screens": 10.6
+  },
+  "third and fourth, 1 to 3": {
+   "dropbacks": 4965,
+   "screens": 2.8
+  },
+  "third and fourth, 4 to 7": {
+   "dropbacks": 8611,
+   "screens": 3.0
+  },
+  "third and fourth, 8 to 11": {
+   "dropbacks": 6509,
+   "screens": 5.6
+  },
+  "third and fourth, 12 or more": {
+   "dropbacks": 3891,
+   "screens": 14.8
+  },
+  "inside the 5": {
+   "dropbacks": 2473,
+   "screens": 2.7
+  },
+  "the 6 to the 10": {
+   "dropbacks": 2507,
+   "screens": 6.5
+  },
+  "the 11 to the 20": {
+   "dropbacks": 5747,
+   "screens": 9.8
+  },
+  "last two minutes of a half": {
+   "dropbacks": 12038,
+   "screens": 4.9
+  }
+ },
+ "other_dropbacks": {
+  "epa": 0.031,
+  "sacks": 0.0717,
+  "interceptions": 0.0213,
+  "completion": 0.544,
+  "air_yards": 8.96
+ },
+ "targets": {
+  "WR": 0.593,
+  "TE": 0.222,
+  "RB": 0.184
+ }
+}
