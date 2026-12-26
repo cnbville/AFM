@@ -45,6 +45,13 @@ pub struct Spot {
     pub state: usize,
 }
 
+impl Spot {
+    /// Where a high school is.
+    pub(crate) fn of_school(h: &crate::world::high_school::HighSchool) -> Spot {
+        Spot { at: geo::town(h.state, &h.town), state: h.state }
+    }
+}
+
 /// Where a job at `e` was in `year`. None for another league's club: its
 /// coaches keep the family home and go for the season.
 pub fn spot(w: &World, e: Employer, year: i32) -> Option<Spot> {
@@ -149,11 +156,7 @@ pub fn cost(u: f64) -> f64 {
 
 /// Straight-line miles between two high schools.
 pub(crate) fn school_miles(w: &World, a: usize, b: usize) -> f64 {
-    let at = |s: usize| {
-        let h = &w.high_schools[s];
-        Spot { at: geo::town(h.state, &h.town), state: h.state }
-    };
-    miles(at(a), at(b))
+    miles(Spot::of_school(&w.high_schools[a]), Spot::of_school(&w.high_schools[b]))
 }
 
 /// The town and state of a job in words: "Tyler", or its state when the
