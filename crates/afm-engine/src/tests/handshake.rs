@@ -154,6 +154,30 @@ fn either_side_can_end_an_agreed_trade() {
 }
 
 #[test]
+fn a_man_you_agreed_to_trade_talks_no_new_deal_with_you() {
+    let mut w = february();
+    let me = mine(&w);
+    let mut p = a_yes(&w);
+    let open = |w: &World, i: usize| crate::world::front_office::nfl::talk_open(w, i).err();
+    let i = w.clubs[me]
+        .roster
+        .iter()
+        .copied()
+        .find(|&i| {
+            let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
+            k.is_some_and(|k| k.last_year() >= w.year)
+        })
+        .unwrap();
+    let before = open(&w, i);
+    p.give.players = vec![w.people[i].player.id];
+    let h = handshake::between(&w, me, p);
+    w.market.handshakes.push(h);
+    assert_eq!(open(&w, i), Some("You've agreed to trade him: a new deal is up to his next club."));
+    w.market.handshakes.clear();
+    assert_eq!(open(&w, i), before);
+}
+
+#[test]
 fn a_club_over_the_new_cap_loses_its_agreed_trade() {
     let mut w = february();
     let me = mine(&w);
