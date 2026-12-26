@@ -336,6 +336,7 @@ mod scoreboard;
 mod scout_year;
 mod scouting;
 mod scouting_moves;
+mod screens;
 mod search_interest;
 mod season_mood;
 mod season_stores;

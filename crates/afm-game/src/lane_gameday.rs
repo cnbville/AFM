@@ -1596,6 +1596,11 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
     let f = Formation { personnel, backfield, set, strength, motion };
     let mut c = OffCall::new(f, kind, dir, false);
     calling::option_look(&mut c);
+    if matches!(kind, PlayKind::Rpo(..)) {
+        // The run goes away from a bubble tagged on it, whatever the menu says.
+        calling::run_away(&mut c);
+        return Ok(c);
+    }
     if c.dir != dir {
         // The option goes away from its tail man, so your side of the field
         // decides where the strength is.

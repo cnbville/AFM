@@ -156,6 +156,8 @@ fn main() {
             motions[k % motions.len()]
         });
     let dir = if kind == PlayKind::Run(RunConcept::JetSweep) { -1.0 } else { 1.0 };
+    // AFM_DIR=-1 sends the run to the weak side.
+    let dir = std::env::var("AFM_DIR").ok().and_then(|v| v.parse().ok()).unwrap_or(dir);
     let mut call = OffCall::new(formation, kind, dir, false);
     // AFM_FAKE=1 fakes the run before the throw (play action).
     call.fake = std::env::var("AFM_FAKE").is_ok_and(|v| v == "1");

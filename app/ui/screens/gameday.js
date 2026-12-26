@@ -885,7 +885,7 @@
       ${orders ? `<label>The read</label>${stMenu('data-act="lv-sheetv" data-k="order"', orders, s.order || "")}` : ""}
       ${LV.card && LV.card.reads ? `<label>First look</label>${stMenu('data-act="lv-sheetv" data-k="look"', window.lookItems(LV.card), s.look || LV.card.now || "drawn")}` : ""}
       ${s.kind === "rpo" ? sel("run", sh.runs, "The run") : ""}
-      ${s.kind !== "pass" ? `<label>Direction</label>${stMenu('data-act="lv-sheetv" data-k="dir"', [["left", "Left"], ["right", "Right"]], s.dir)}` : ""}</div>
+      ${s.kind !== "pass" && !(s.kind === "rpo" && s.play === "RPO bubble") ? `<label>Direction</label>${stMenu('data-act="lv-sheetv" data-k="dir"', [["left", "Left"], ["right", "Right"]], s.dir)}` : ""}</div>
       ${LV.card && LV.card.order.length ? `<small class="lv-first">${esc(window.lookOrder(LV.card))}</small>${[LV.card.owed, LV.card.price].filter(Boolean).map((t) => `<small class="sub">${esc(t)}</small>`).join("")}` : ""}
       <div class="ask-actions"><button class="st-btn glass" data-act="lv-sheet-x">Cancel</button><button class="st-btn primary" data-act="lv-sheet-go">Call it</button></div></div></div>`;
   }
