@@ -26,6 +26,7 @@ use crate::world::front_office::deals::Condition;
 use crate::world::pro::money::{self, Incentive};
 use crate::world::program::ProgramSeason;
 use crate::world::tally::depth::{dslot, orole};
+use rayon::prelude::*;
 
 fn play(kind: PlayType, offense: usize) -> PlayRecord {
     PlayRecord::new(1, 1, 600.0, offense, kind)
@@ -165,6 +166,7 @@ fn a_high_school_box_score_judges_its_counts() {
 
 fn games(home: &GameTeam, away: &GameTeam, n: u64, seed: u64) -> Vec<GameResult> {
     (0..n)
+        .into_par_iter()
         .map(|k| {
             let mut s = GameSetup::new(home, away, Level::NFL, seed + k);
             s.keep = true;
@@ -546,10 +548,11 @@ fn your_coordinators_play_the_football_you_said() {
     }
     let t = synthetic_league(Level::NFL, 4, 81);
     // One way against the other, not each against the plain team: your word
-    // leaves the two at least 1.5 steps apart (96 games), while one team's
-    // share drifts by about a fifth of a step over 48 games on its own, so
-    // the bar sits halfway.
-    const N: u64 = 48;
+    // leaves the two at least 1.5 steps apart (the run share 0.075 over 768
+    // games a way), while the gap drifts by about 0.4 of a step over 48 games
+    // on its own (0.033 to 0.118 there), half of that over 192. So the bar
+    // sits halfway, almost four drifts below.
+    const N: u64 = 192;
     let mut short = Vec::new();
     for (k, s) in STYLES.iter().enumerate() {
         let kind = k as u8 + 1;
