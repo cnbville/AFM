@@ -187,9 +187,18 @@ fn produces_realistic_pro_careers() {
 fn peaks_at_realistic_ages_by_position() {
     let p = &s().nfl.median_peak_age;
     assert!(p.all_but_kp >= 25.0 && p.all_but_kp <= 28.0, "{p:?}");
-    assert!(p.rb <= 26.0);
     assert!(p.qb >= 28.0);
     assert!(p.qb > p.rb);
+    // One class holds few backs with four pro seasons, so their median swings by a
+    // year between seeds: it is read on all 32, as the reaches are. The class's
+    // seasons carry the age he turns in them, one more than the screens show
+    // (`calendar/born.rs`). A back's quickness holds through 26, so his best year
+    // comes by then, and about a year before everyone else's.
+    let shown = |read: fn(&Summary) -> f64| mean_of(read) - 1.0;
+    let rb = shown(|s| s.nfl.median_peak_age.rb);
+    let all = shown(|s| s.nfl.median_peak_age.all_but_kp);
+    println!("best season, by the age on screen: backs {rb:.2}, everyone but kickers {all:.2}");
+    assert!(rb <= 26.0 && rb < all - 0.75, "backs {rb:.2}, everyone {all:.2}");
 }
 
 #[test]

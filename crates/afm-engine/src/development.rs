@@ -584,14 +584,20 @@ pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key
     age + 1.0 - decline_onset(position, longevity, key) > 0.0
 }
 
-/// The age an attribute starts to decline. A position moves the body's
-/// decline at most 1.5 years either way, so a running back's speed goes
-/// 1.5 years early, not 2.5 (update 3, F15; `docs/development-model.md`).
+/// Years past its decline age after which the body loses the same each year.
+/// Real legs do: baseball's sprint speed falls about half a percent a year
+/// from the late twenties to the middle thirties, 0.13 to 0.16 feet a second
+/// and 0.21 at 33 (`data/real-world/nfl_ageing.json`), about 2 points of
+/// Speed. Until 2026-12-26 the loss grew every year, to 5 points at 32,
+/// which ended every fast man's career at 30. Proposed, not confirmed.
+pub const BODY_LEVELS: f64 = 2.5;
+
+/// The age an attribute starts to decline: its own, a year or more later or
+/// earlier by how his body is made (`longevity`), and by his position, whose
+/// bodies and whose craft each have their own years.
 fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr) -> f64 {
-    let profile = key.profile();
-    let pos_offset = position.profile().aging_offset;
-    let physical = profile.group == AttributeGroup::Physical;
-    profile.decline_age + longevity + if physical { pos_offset.clamp(-1.5, 1.5) } else { pos_offset }
+    let at = position.profile();
+    key.profile().decline_age + longevity + if key.fades_with_body() { at.body_aging_offset } else { at.aging_offset }
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -1751,8 +1757,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             Some(f) if f.has(key) && !physical => 1.0 - f.lift_on(key, focus_take) / 3.0,
             _ => 1.0,
         };
+        let years = if key.fades_with_body() { years_past.min(BODY_LEVELS) } else { years_past };
         let loss = profile.decline_rate
-            * years_past
+            * years
             * decline_resistance
             * rng.log_normal(0.3)
             * if physical { wear_mult } else { 1.0 }
