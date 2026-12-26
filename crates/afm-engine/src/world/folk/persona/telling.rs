@@ -274,6 +274,17 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
     } else {
         Answer::Deflects
     };
+    // What your own staff has on record about him (a rule he broke, the
+    // staff's notes on his work, his grades) he doesn't flatly deny to the
+    // coach who has the report, however bad things are between you: he
+    // plays it down (Cain 2026-12-25: a player who skipped a lift said he
+    // was there). A break your staff never saw he can still lie about.
+    let on_record = !about_other
+        && matches!(topic, Topic::RuleBreak | Topic::Effort | Topic::Grades)
+        && known.iter().any(|k| k.point.is_some())
+        && matches!(him, Them::Player(id)
+            if crate::world::folk::person(w, id).is_some_and(|i| crate::world::folk::noticed::mine(w, i)));
+    let answer = if on_record && answer == Answer::Lies { Answer::Partly } else { answer };
     // Football and what he saw on the tape, a man tells straight unless
     // it's touchy; nothing about football is a secret worth a lie, nor his
     // scheme or his recruiting.

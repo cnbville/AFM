@@ -53,8 +53,10 @@ fn the_model_reads_known_fourth_downs_and_tries() {
         // A punt is no choice inside the 30's reach, a kick none from deep.
         let deep = m.fourth_at(&st(2, 600.0, 0.0, 5.0, 85.0));
         assert!(deep.kick.is_none() && deep.punt.is_some(), "{level:?} {deep:?}");
-        // Kicks get harder with distance, and short ones are near sure.
-        assert!(m.fg_make(5.0) > 0.85, "{level:?} a 22-yard kick {:.2}", m.fg_make(5.0));
+        // Kicks get harder with distance, and short ones are near sure, less
+        // so for high school kickers (real: 61 of 100 of all their kicks).
+        let sure = if level == Level::HS { 0.75 } else { 0.85 };
+        assert!(m.fg_make(5.0) > sure, "{level:?} a 22-yard kick {:.2}", m.fg_make(5.0));
         assert!(m.fg_make(5.0) > m.fg_make(25.0) && m.fg_make(25.0) > m.fg_make(35.0), "{level:?}");
         // Converting: more likely from 1 yard than from 8.
         assert!(

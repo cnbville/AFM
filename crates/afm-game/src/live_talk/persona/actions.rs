@@ -28,9 +28,11 @@ use afm_engine::progression as pg;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
+use afm_engine::world::folk::persona::mind_player;
 use afm_engine::world::folk::persona::talk::dates::Dated;
+use afm_engine::world::folk::persona::talk::wrap;
 use afm_engine::world::folk::persona::terms::{Decision, Request};
-use afm_engine::world::folk::{self as folk, talks};
+use afm_engine::world::folk::{self as folk, arrests, talks};
 use afm_engine::world::front_office::{Duty, Owner, redshirt, reserve, walk_ons};
 use serde_json::{Value, json};
 
@@ -40,7 +42,7 @@ use crate::lane_frontoffice::dates as desk_dates;
 use crate::lane_training::projects;
 
 /// Every action the ear may name with `do`, and what it means.
-pub const ROWS: [(&str, &str); 22] = [
+pub const ROWS: [(&str, &str); 23] = [
     ("skill_project", "start a skill project for a player of the coach's (value: the skill, from the actions list)"),
     ("end_skill_project", "end a player's skill project"),
     ("body_project", "start a body project for a player (value: strength or speed)"),
@@ -53,6 +55,10 @@ pub const ROWS: [(&str, &str); 22] = [
     ("reserve", "put a hurt player on injured reserve"),
     ("reserve_back", "bring a player back from injured reserve"),
     ("scholarship", "put a walk-on on scholarship"),
+    (
+        "reinstate",
+        "take a player back from a suspension, his suspension over and him with the team again today (never a wish or a condition: \"you'll be back if\")",
+    ),
     ("block", "put a pro on the trading block"),
     ("off_block", "take a pro off the trading block"),
     ("trade_yes", "let the agent of a pro who asked for a trade find one"),
@@ -374,6 +380,7 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
             plannable(w, id, i)?;
             let pt = point_of(w, id, p.position, value)
                 .ok_or("That isn't a skill or a piece of technique at his position.")?;
+            crate::lane_training::craft::drillable(w, pt.rating())?;
             let now = w.points_of(id);
             let mut codes = vec![pt.code()];
             // The new focus first; his other one stays beside it (two at most).
@@ -426,6 +433,14 @@ fn check_plain(w: &World, key: &str, about: Option<(u32, usize)>, value: &str, a
                 one("set_depth", json!({ "pos": pos.name(), "ids": order })),
                 None,
             ))
+        }
+        wrap::BACK => {
+            // In the meeting that rules on him it is that meeting's answer
+            // (`wrap::own_answer`); anywhere else it lifts the suspension.
+            if !arrests::in_ruling(w, id) {
+                arrests::can_return(w, id)?;
+            }
+            Ok(act(format!("Take {name} back?"), one("people_reinstate", json!({ "id": id })), None))
         }
         _ => {
             let (cmd, args) = from_moves(w, id, key, value).ok_or_else(|| why_not(w, id, key))?;
@@ -630,6 +645,12 @@ pub fn run(g: &mut Game, a: &Action) -> Vec<String> {
         }
     }
     out.insert(0, format!("Done: {}.", card_short(&a.card)));
+    // The weight he said yes to is his word: your staff weighs him.
+    if a.key == "weight"
+        && let (Some(id), Some(lbs), Some(w)) = (a.about, a.steps[0].1["body"][0].as_u64(), g.world.as_mut())
+    {
+        out.extend(mind_player::weight_word(w, id, lbs as f32));
+    }
     out
 }
 
@@ -673,6 +694,9 @@ pub fn card_lines(w: &World, keys: &EarKeys) -> Vec<String> {
         }
         if w.seat_game_depth().is_some_and(|d| d.iter().any(|(_, v)| v.contains(&id))) {
             can.push("depth".into());
+        }
+        if check_plain(w, wrap::BACK, Some((id, i)), "", false).is_ok() {
+            can.push(wrap::BACK.into());
         }
         for key in [
             "redshirt",

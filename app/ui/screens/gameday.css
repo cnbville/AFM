@@ -166,6 +166,7 @@
 .lv-callw { display: grid; gap: 6px; }
 .lv-orders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-left: 46px; }
 .lv-orders small { color: var(--fg3); font-size: 12px; }
+.lv-first { display: block; color: var(--fg2); font-size: 12.5px; margin-top: 3px; }
 .lv-call:hover { background: var(--fill-1); border-color: var(--edge); transform: translateX(2px); }
 .lv-call b { display: block; font-size: 14.5px; font-weight: 700; text-transform: capitalize; }
 .lv-call small { display: block; color: var(--fg3); font-size: 12px; margin-top: 1px; }

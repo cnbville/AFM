@@ -743,9 +743,9 @@ pub fn seen(w: &World, p: &Person) -> Seen {
 /// traits grown, with speed and burst from the times and the film, not
 /// from his hidden ceilings.
 pub fn seen_links(p: &Person, s: &Seen) -> crate::links::Links {
-    let mut grown = p.player.ceilings;
+    let mut grown = p.player.outlook_ratings();
     for a in Attr::ALL {
-        grown.set(a, 0.96 * p.player.ceilings.get(a));
+        grown.set(a, 0.96 * grown.get(a));
     }
     grown.set(Attr::Speed, s.grown.0);
     grown.set(Attr::Acceleration, s.grown.1);

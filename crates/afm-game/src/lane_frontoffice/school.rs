@@ -546,7 +546,7 @@ fn player(w: &World, id: u32) -> Result<Value, String> {
         }));
     }
     if let Some(x) = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today) {
-        let until = afm_engine::world::folk::arrests::open_ended(w, &x.2)
+        let until = afm_engine::world::folk::arrests::open_ended(w, id, &x.2)
             .map_or_else(|| format!("Through {}", date_text(x.1)), afm_engine::text::upper_first);
         eligibility.push(json!({ "what": "Out", "words": x.2, "ok": false, "note": until }));
     } else if afm_engine::world::folk::rules::sitting(w, id, w.today) {

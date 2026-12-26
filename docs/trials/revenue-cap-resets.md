@@ -18,6 +18,6 @@ Before, a ruling on the cap changed only the rule book, which no money read, and
 - Why spending doesn't run away: the cap follows the Pool Revenue it is read from, so the sharing line stays between 12% and 14% of a Power 4 department's revenue, and the departments' net stays within -$2.6M to $0 a year, about 1% of revenue, as it ran before.
 
 ## Law on
-Rulings in this world: 0.81 from 2032, 1.05 from 2035. The cap is the same store, so the fund's limit follows it: the Power 4's sharing line (cap share plus the fund) is $35.9M in 2027, $46.1M in 2031, $42.0M in 2032 after the ruling down, $45.9M in 2034. Third-party money under the cap from 2028 leaves a Power 4 program $43.3M of NIL money in 2035-36 against $51.5M with the law off.
+Rulings in this world: 0.81 from 2032, 1.05 from 2035. The cap was the same store then, so the fund's limit followed it in this run (since 25 December 2026 the fund stays at the law's own $22.5M and closes after nine years, `docs/design/college-sports-act.md`): the Power 4's sharing line (cap share plus the fund) is $35.9M in 2027, $46.1M in 2031, $42.0M in 2032 after the ruling down, $45.9M in 2034. Third-party money under the cap from 2028 leaves a Power 4 program $43.3M of NIL money in 2035-36 against $51.5M with the law off.
 
 Sizes beyond the settlement's are proposed, not confirmed: the cycle after 2034-35, the two-year lag of the books a reset reads, the Pool Revenue lines, and the ruling's start in the next money year.

@@ -1038,10 +1038,13 @@ pub fn season_so_far(w: &World, id: u32) -> Option<SeasonSoFar> {
 /// The season is over: its lines go into the book for good, with norms,
 /// record books, and the Hall of Fame vote that follows the season.
 pub(crate) fn close_season(w: &mut World) {
-    let Some(cs) = w.college.as_mut() else { return };
-    if !cs.started || cs.book.is_empty() {
+    if w.college.as_ref().is_none_or(|cs| !cs.started || cs.book.is_empty()) {
         return;
     }
+    // The season's film is solved while its lines still stand beside it (the
+    // combined draft grade; nothing with the observed draft off).
+    super::grade::season::close(w);
+    let Some(cs) = w.college.as_mut() else { return };
     let year = cs.year;
     let book = std::mem::take(&mut cs.book);
     let mut recs = season_records(w, year, &book);

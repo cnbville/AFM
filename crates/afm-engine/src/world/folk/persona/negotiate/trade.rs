@@ -158,7 +158,14 @@ pub fn make(w: &mut World, club: usize, offer: &Offer) -> Vec<String> {
     let Some(p) = proposal(w, club, offer) else { return vec!["There's no trade to make.".into()] };
     let said = describe(w, &p);
     match deals::propose(w, &p) {
-        Ok(a) if a.accept => vec![format!("Trade made with the {}. {said}", w.nfl[club].name)],
+        Ok(a) if a.accept => match crate::world::pro::handshake::official(w) {
+            None => vec![format!("Trade made with the {}. {said}", w.nfl[club].name)],
+            Some(day) => vec![format!(
+                "Trade agreed with the {}. {said} It becomes official on {}.",
+                w.nfl[club].name,
+                crate::calendar::date_words(day)
+            )],
+        },
         Ok(a) => vec![a.text],
         Err(e) => vec![e],
     }
@@ -253,6 +260,6 @@ pub fn lede(w: &World, s: &mut Scene, club: usize, about: Option<usize>) {
         s.narrate(format!("The call is about {}.", w.people[i].name));
     }
     if !deals::window_open(w) {
-        s.narrate("Trades are closed until the new league year.");
+        s.narrate("A trade you agree now becomes official when the new league year opens.");
     }
 }

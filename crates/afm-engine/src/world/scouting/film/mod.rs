@@ -498,7 +498,7 @@ pub(crate) fn split_with(w: &World, id: u32, extra: &[Catch]) -> Vec<Option<Spli
             && fresh <= 30
             && let Some(i) = i
         {
-            sp.exact = Some(w.people[i].player.attributes.get(Attr::ALL[k]));
+            sp.exact = Some(crate::world::grade::skills::yours(w, i, Attr::ALL[k]));
         }
         out[k] = Some(sp);
     }

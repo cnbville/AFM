@@ -54,7 +54,7 @@ screens.fo_finder = async (a = {}) => {
   const p = x.player;
   const status = p.mine === false ? `<span class="gold">Traded to the ${esc(p.gone_to || "")}</span>` : p.wants_out ? '<span class="gold">Trade request</span>' : p.leverage.length ? `<span class="gold">${esc(p.leverage[0])}</span>` : "Under contract";
   const strip = `<div class="p3-strip"><div>${mark(p.team || x.team, 40)}<b class="nm">${playerLink(p.id, p.name)}</b><span class="sub"><span>${esc(p.pos)} · ${p.age}</span>${range(p.ovr, null, { p: p.id, k: "ovr" })}</span></div>
-    <div><span class="lb">Cap hit this year</span><b>${foM(p.hit)}</b></div>
+    <div><span class="lb">Cap hit ${x.later ? `in ${x.later.year}` : "this year"}</span><b>${foM(p.hit)}</b></div>
     <div><span class="lb">Signed through</span><b>${p.through ?? "-"}</b></div>
     <div><span class="lb">Worth to you</span><b class="${p.points < 0 ? "gold" : ""}">${p.points == null ? "-" : numText(p.points) + " pts"}</b></div>
     <div><span class="lb">Status</span><b>${status}</b></div></div>`;
@@ -64,20 +64,18 @@ screens.fo_finder = async (a = {}) => {
     setColors(team.colors);
     return `<div class="film"><div class="pad fo p3 p3-review">
       <header class="p3-review-head"><div class="h1">Trade finder</div>${tabline}
-        <span class="t3">${x.open ? `Deadline · ${esc(x.deadline_short)}` : "Trading closed"}</span></header>
+        <span class="t3">${x.later ? `Official from ${esc(x.later.short)}` : `Deadline · ${esc(x.deadline_short)}`}</span></header>
       ${strip}${body}${gotoFor(S.route.screen, S.route.args)}
     </div></div>`;
   }
-  const sub = x.open
-    ? `Trades close ${esc(x.deadline)}. Your staff compares offers on ${x.classic ? "the classic chart" : "a surplus-value chart"}.`
-    : `Trades are closed until the new league year. Your chart: ${x.classic ? "the classic one" : "a surplus-value chart"}.`;
+  const sub = `${x.later ? `A trade agreed now becomes official on ${esc(x.later.date)}.` : `Trades close ${esc(x.deadline)}.`} Your staff compares offers on ${x.classic ? "the classic chart" : "a surplus-value chart"}.`;
   return `<div class="film"><div class="pad fo p3">${foHead(team, "Trade finder", sub)}${tabline}${st.tab === "draft" ? "" : strip}${x.shopping_other ? `<div class="p3-note">You already requested proposals for <b>${esc(x.shopping_other)}</b>. Close that request before sending another. ${foBtn("shop", "Review proposals", { id: x.other_id })}</div>` : ""}${body}</div></div>`;
 };
 
 async function tfPicker() {
   const x = await api("fo_trades");
   const rows = x.roster.slice().sort((a, b) => b.points - a.points).map((r) => `<tr><td>${playerLink(r.id, r.name)}</td><td>${esc(r.pos)}</td><td>${r.age}</td><td>${range(r.ovr, null, { p: r.id, k: "ovr" })}</td><td class="num">${foM(r.hit)}</td><td class="num">${r.points}</td><td>${r.unavailable ? `<small>${esc(r.unavailable)}</small>` : tfBtn("pick", "Shop him", { id: r.id }, "primary")}</td></tr>`).join("");
-  return `<div class="film"><div class="pad fo p3">${foHead(x.team, "Trade finder", x.open ? "Pick the player you want to shop." : esc(x.shut))}
+  return `<div class="film"><div class="pad fo p3">${foHead(x.team, "Trade finder", `Pick the player you want to shop.${x.later ? ` A trade agreed now becomes official on ${esc(x.later.date)}.` : ""}`)}
     <div class="panel"><h2>Your players <small>Choose the terms before you send a request.</small></h2>${stTable('class="p3-t"', `<tr><th>Player</th><th>Pos</th><th>Age</th><th>Rating</th><th class="num">Cap hit</th><th class="num">Worth to you</th><th></th></tr>`, rows, { text: true, empty: stEmpty("", "No players under contract to shop.") })}</div></div></div>`;
 }
 
@@ -106,7 +104,7 @@ function tfShop(x, st) {
   const reply = x.deadline_day ? "Immediately" : st.open ? esc(x.reply_time) : "Within two days";
   const terms = { best: "Best offers", second: "A second", first: "A first", starter: "A starter and a pick" }[st.ask];
   const summary = `${st.open ? "Whole league" : "Private calls"} · ${terms}${st.paydown ? ` · paying ${st.paydown === 0.5 ? "half" : "a quarter"} down` : ""}`;
-  const blocked = !x.open || !!x.shopping_other || !!x.player.unavailable || !reach;
+  const blocked = !!x.shopping_other || !!x.player.unavailable || !reach;
   const setup = live ? `<div class="p3-note"><b>Request sent</b> · ${summary} · ${st.agent ? "Extension talks allowed" : "No extension talks"}</div>` : `<div class="p3-grid p3-g21">
       <div class="panel"><h2>Request trade proposals</h2>
         <div class="body">
@@ -121,9 +119,9 @@ function tfShop(x, st) {
       <div class="p3-grid">
         <div class="panel"><h2>Before you send</h2><div class="body">
           <div class="p3-field"><span class="lb">Reach</span><b>${reach} of ${reads.length} clubs</b></div>
-          <div class="p3-field"><span class="lb">Replies due</span><b>${x.open ? reply : "Trading is closed"}</b></div>
+          <div class="p3-field"><span class="lb">Replies due</span><b>${reply}</b></div>
           <div class="p3-field"><span class="lb">Player trust</span><span class="t2">${x.player.wants_out ? `${esc(x.player.name)} asked for a trade. Shopping him won't cost you his trust.` : st.open ? `The press and ${esc(x.player.name)} will hear about the request. He'll lose trust in the club.` : "Each call could leak to the press and hurt his trust."}</span></div>
-          ${x.player.over ? `<div class="p3-field"><span class="lb">Your cap</span><span class="t2">Trading him today puts you ${foM(x.player.over)} over the cap: the bonus you keep costs more than his pay frees. You can ask now, but make room before you accept.</span></div>` : ""}
+          ${x.player.over ? `<div class="p3-field"><span class="lb">Your cap</span><span class="t2">Trading him puts you ${foM(x.player.over)} over the ${x.later ? `${x.later.year} ` : ""}cap: the bonus you keep costs more than his pay frees. ${x.later ? `Make room by ${esc(x.later.short)}, or the league turns the trade down.` : "You can ask now, but make room before you accept."}</span></div>` : ""}
           ${x.player.unavailable ? `<span class="t2">${esc(x.player.unavailable)}</span>` : ""}
           ${tfBtn("start", st.open ? "Request proposals" : "Send private requests", {}, "primary", blocked)}
           <span class="t3">You decide whether to accept any offer.</span>
@@ -308,7 +306,8 @@ function tfClosing(x) {
   const steps = [...c.owners, ...(c.deal ? [c.deal] : []), c.physical];
   const done = steps.filter((x) => x.done === true).length;
   const now = steps.findIndex((x) => x.done == null);
-  const finished = c.result === "Done";
+  const waits = c.result === "Agreed";
+  const finished = c.result === "Done" || waits;
   const left = steps.length - done;
   const step = (k, st) => {
     const cls = st.done === true ? "done" : st.done === false ? "" : k === now ? "now" : "";
@@ -319,18 +318,18 @@ function tfClosing(x) {
   const cap = c.cap;
   const deadPct = cap.hit > 0 ? Math.min(100, (100 * cap.dead) / cap.hit) : 0;
   const revised = c.revised ? `<div class="p3-note"><b>Their doctors found something.</b> They now offer ${esc(c.revised.text)}. ${tfBtn("revised", "Take the new terms", { yes: 1 }, "primary")} ${tfBtn("revised", "Walk away", { yes: 0 })}</div>` : "";
-  const result = c.result ? `<div class="p3-note"><b>${c.result === "Done" ? "The trade is done." : esc(c.result)}</b></div>` : "";
+  const result = c.result ? `<div class="p3-note"><b>${waits ? `The trade is agreed.${x.later ? ` It becomes official on ${esc(x.later.date)}.` : ""}` : finished ? "The trade is done." : esc(c.result)}</b></div>` : "";
   return `${revised}${result}<div class="p3-grid p3-g21">
-      <div class="panel"><h2><span class="p3-club">${mark(c.team, 22)} ${finished ? "Traded to" : "Agreed with"} ${teamLink(c.team)}</span> <small>${finished ? "the trade is on the books" : c.result ? "the deal fell through" : `${left} step${left === 1 ? "" : "s"} before it counts`}</small></h2>
+      <div class="panel"><h2><span class="p3-club">${mark(c.team, 22)} ${finished && !waits ? "Traded to" : "Agreed with"} ${teamLink(c.team)}</span> <small>${waits ? "it waits for the new league year" : finished ? "the trade is on the books" : c.result ? "the deal fell through" : `${left} step${left === 1 ? "" : "s"} before it counts`}</small></h2>
         <div class="p3-cells" style="border-bottom:1px solid var(--hair)"><div><span class="lb">You give</span><b>${esc(x.player.name)}</b><span class="t3">${esc(x.player.pos)} · ${x.player.age} · ${foM(x.player.hit)}</span></div><div><span class="lb">You get</span><b>${c.package.worth} pts</b><span class="t3">${esc(c.package.text)}</span></div><div><span class="lb">Progress</span><b>${done} of ${steps.length} done</b><div class="p3-bar" style="margin-top:4px"><i class="f" style="width:${(100 * done) / steps.length}%"></i></div></div></div>
         <div class="p3-steps">${steps.map((st, k) => step(k, st)).join("")}</div></div>
       <div style="display:grid;gap:18px">
         <div class="panel"><h2>What it does to your cap</h2>
-          <div class="p3-cells" style="grid-auto-flow:row;grid-template-columns:1fr 1fr"><div><span class="lb">Cap hit gone</span><b>${foM(cap.hit)}</b><span class="t3">this year</span></div><div><span class="lb">Dead money</span><b>${foM(cap.dead)}</b><span class="t3">${cap.paydown ? "his bonus, pay so far and the pay-down" : "his bonus and pay so far"}</span></div><div style="border-top:1px solid var(--hair)"><span class="lb">Pay-down</span><b>${cap.paydown ? foM(cap.paydown) : "None"}</b><span class="t3">${cap.paydown ? "stays on your cap" : "he fit their cap"}</span></div><div style="border-top:1px solid var(--hair)"><span class="lb">Coming back</span><b>${foM(cap.back)}</b><span class="t3">players in the deal</span></div></div>
-          <div class="body" style="border-top:1px solid var(--hair)"><div class="p3-bar tall"><i class="f hatch" style="width:${deadPct}%"></i><i class="f" style="left:${deadPct}%;width:${100 - deadPct}%"></i></div><span class="t3">Hatched: dead money still on your cap. Solid: his pay that leaves. In all ${cap.saved < 0 ? `${foM(-cap.saved)} more on your cap` : `${foM(cap.saved)} freed`} this year.</span></div></div>
+          <div class="p3-cells" style="grid-auto-flow:row;grid-template-columns:1fr 1fr"><div><span class="lb">Cap hit gone</span><b>${foM(cap.hit)}</b><span class="t3">${x.later ? `in ${x.later.year}` : "this year"}</span></div><div><span class="lb">Dead money</span><b>${foM(cap.dead)}</b><span class="t3">${cap.paydown ? "his bonus, pay so far and the pay-down" : "his bonus and pay so far"}</span></div><div style="border-top:1px solid var(--hair)"><span class="lb">Pay-down</span><b>${cap.paydown ? foM(cap.paydown) : "None"}</b><span class="t3">${cap.paydown ? "stays on your cap" : "he fit their cap"}</span></div><div style="border-top:1px solid var(--hair)"><span class="lb">Coming back</span><b>${foM(cap.back)}</b><span class="t3">players in the deal</span></div></div>
+          <div class="body" style="border-top:1px solid var(--hair)"><div class="p3-bar tall"><i class="f hatch" style="width:${deadPct}%"></i><i class="f" style="left:${deadPct}%;width:${100 - deadPct}%"></i></div><span class="t3">Hatched: dead money still on your cap. Solid: his pay that leaves. In all ${cap.saved < 0 ? `${foM(-cap.saved)} more on your cap` : `${foM(cap.saved)} freed`} ${x.later ? `in ${x.later.year}` : "this year"}.</span></div></div>
         <div class="panel"><h2>How he's taking it</h2><div class="body"><b class="tx">${x.player.wants_out || x.mood.trust >= 60 ? "Ready to go" : x.mood.trust >= 35 ? "Unsettled" : "Angry"}</b><span class="t2">${esc(x.mood.words)}</span></div></div>
       </div></div>
-    ${c.result ? tfAct(tfBtn("go_offers", "Back to the offers"), c.result === "Done" ? "The trade is on the books" : "The deal fell through", tfBtn("another", "Shop another player", {}, "primary")) : tfAct(tfBtn("go_offers", "Back to the offers"), "A trade counts only after the physical", tfBtn("noop", "Complete after the physical", {}, "primary", true))}`;
+    ${c.result ? tfAct(tfBtn("go_offers", "Back to the offers"), waits ? "See it on the Trades screen under Agreed" : finished ? "The trade is on the books" : "The deal fell through", tfBtn("another", "Shop another player", {}, "primary")) : tfAct(tfBtn("go_offers", "Back to the offers"), "A trade counts only after the physical", tfBtn("noop", "Complete after the physical", {}, "primary", true))}`;
 }
 
 function tfDraft(x, st) {
@@ -378,10 +377,10 @@ function tfMove(x, st) {
   const sel = opts.find((o) => o.club === st.dump);
   const rel = m.release;
   return `${m.worth < 0 ? `<div class="p3-note"><b>Nobody takes his deal as it is.</b> Every club's read has him worth less than his pay (${m.worth} pts to you). To move him you pay with a pick, take a worse deal back or pay part of his salary down.</div>` : `<div class="p3-note"><b>His deal still has value</b> (${m.worth} pts to you). Shop him for offers instead; these are the prices to move him for nothing back.</div>`}
-    <div class="panel"><h2>What it costs, club by club <small>cheapest first · hatched is your dead money, solid is cap saved this year</small></h2>
+    <div class="panel"><h2>What it costs, club by club <small>cheapest first · hatched is your dead money, solid is cap saved ${x.later ? `in ${x.later.year}` : "this year"}</small></h2>
       ${stTable('class="p3-t"', `<tr><th></th><th>Club</th><th>What it takes</th><th class="num">Your dead money</th><th class="num">Cap saved</th><th></th></tr>`, `${rows || `<tr><td colspan="6">${stEmpty("", "No club takes him on any terms.")}</td></tr>`}`, { text: true, pin: 2 })}
       ${rel ? `<div class="body" style="border-top:1px solid var(--hair)"><span class="t2"><b style="color:var(--fg)">Or release him.</b> No pick leaves: ${foM(rel.dead)} lands on your cap now${rel.later ? ` and ${foM(rel.later)} next year` : ""}, saving ${foM(rel.saved)} this year.</span><span class="t3">Real example: in 2017 Houston gave Cleveland a second-round pick to take Brock Osweiler's contract.</span></div>` : ""}</div>
-    ${tfAct(`<a class="st-btn small glass" data-go="fo_cap">Open the cap sheet</a>`, sel ? `${esc(sel.team.name)} · ${sel.cost > 0 ? sel.cost + " pts" : "no picks"}` : "", tfBtn("dumpgo", "Make this offer", {}, "primary", !sel || !x.open))}`;
+    ${tfAct(`<a class="st-btn small glass" data-go="fo_cap">Open the cap sheet</a>`, sel ? `${esc(sel.team.name)} · ${sel.cost > 0 ? sel.cost + " pts" : "no picks"}` : "", tfBtn("dumpgo", "Make this offer", {}, "primary", !sel))}`;
 }
 
 // The desk shortcut always asks for the best offers with no salary pay-down.

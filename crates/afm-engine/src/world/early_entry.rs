@@ -119,6 +119,12 @@ fn by_round(round: f64) -> f64 {
     BY_ROUND[k - 1] + (BY_ROUND[k] - BY_ROUND[k - 1]) * f
 }
 
+/// How often a man with a year left goes from where he reads (1.0 the top
+/// pick, 8.0 just past the last), all else even.
+pub(crate) fn goes(round: f64) -> f64 {
+    1.0 / (1.0 + (-by_round(round)).exp())
+}
+
 /// What he weighs, before the weights: kept apart so a trial can dump
 /// them and the weights can be checked against real counts.
 #[derive(Clone, Copy, Debug)]

@@ -407,6 +407,9 @@ pub struct Agent {
     pub habits: f64,
     #[serde(default)]
     pub flinch: f64,
+    /// A passer just hit: points off his habit of holding the ball
+    /// (`talk::Pulse::rattle`).
+    pub rattle: f64,
     /// What his legs did this play with nobody touching him (engine gaps
     /// item 2): seconds near his top speed, and the speed he took off and
     /// turned (yards a second, read by how fast he was going) braking,
@@ -511,6 +514,7 @@ impl Agent {
             power: 0.0,
             habits: 0.0,
             flinch: 0.0,
+            rattle: 0.0,
             sprint: 0.0,
             plant: 0.0,
             grind: 0.0,
@@ -531,6 +535,7 @@ impl Agent {
         self.power = t.power;
         self.habits = t.habits;
         self.flinch = t.flinch;
+        self.rattle = t.rattle;
         let bound = crate::attributes::RATING_BOUND;
         if t.power != 0.0 {
             for a in super::talk::POWER_WORK {
@@ -602,6 +607,7 @@ impl Agent {
             power: self.power,
             habits: self.habits,
             flinch: self.flinch,
+            rattle: self.rattle,
             sprint: self.sprint,
             plant: self.plant,
             grind: self.grind,
@@ -1582,6 +1588,9 @@ pub struct Notes {
     /// it, and a double team's second man, are read by nobody.
     #[serde(skip)]
     pub beaten: Vec<u32>,
+    /// `PlayRecord::man_routes`.
+    #[serde(skip)]
+    pub man_routes: Vec<super::stats::ManRoute>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -1911,6 +1920,21 @@ pub enum Ball {
     Dead(V2),
 }
 
+/// A second man on a receiver (lane D06).
+#[derive(Clone, Copy, Debug)]
+pub struct Double {
+    /// The receiver.
+    pub man: usize,
+    /// The second man: over the top of him in man coverage, underneath where
+    /// his route breaks in zone.
+    pub help: usize,
+    /// The passer saw the second man go with him.
+    pub seen: bool,
+    /// From where he plays now to where the coverage usually has him: a
+    /// passer who missed him takes him to be there.
+    pub from: V2,
+}
+
 /// A play in progress.
 pub struct Sim<'a> {
     pub teams: [&'a [GamePlayer]; 2],
@@ -1974,6 +1998,8 @@ pub struct Sim<'a> {
     /// Seconds sooner the defense reads each receiver's route, by agent,
     /// from the plays it was told to expect (`repeat::sooner`).
     pub sooner: [f64; MAX_AGENTS],
+    /// The receiver the defense keeps a second man on (lane D06).
+    pub doubled: Option<Double>,
     /// Deep men who read the passer's throwing motion (scheme-fit item 13):
     /// who, the receiver the motion was for, when, and the spot he broke for
     /// (None when it was out of his range, so he played on).
@@ -2958,10 +2984,13 @@ impl<'a> Sim<'a> {
     fn tend_fresh(&self, i: usize, t: Tend) -> f64 {
         let a = &self.agents[i];
         let gp = &self.teams[a.side][a.p];
+        // A passer who was just hit gets rid of it sooner, told to hold it
+        // or not (a battered passer, Gen 2 D07).
+        let hurried = if t == Tend::Hold { a.rattle } else { 0.0 };
         if let Some(v) = gp.orders.sets(t)
             && self.obeys(i)
         {
-            return v;
+            return if hurried != 0.0 { clamp(v - hurried, 1.0, 20.0) } else { v };
         }
         let base = gp.tend.get(t);
         let was = gp.tend.was[t.index()] as f64;
@@ -2972,7 +3001,7 @@ impl<'a> Sim<'a> {
         // more, cooled down less; a big hit he took makes him shy of
         // contact for a stretch.
         let fire = if t.fiery() { a.habits } else { 0.0 } - if t == Tend::Contact { a.flinch } else { 0.0 };
-        clamp(base + stress * (was - base) / 3.0 + gamble + fire, 1.0, 20.0)
+        clamp(base + stress * (was - base) / 3.0 + gamble + fire - hurried, 1.0, 20.0)
     }
 
     /// His tendency as a lean, -1 at 1 to +1 at 20.
@@ -3412,7 +3441,7 @@ impl<'a> Sim<'a> {
             return;
         }
         let (mv, picked) = if pass { self.pick_move(b, d) } else { (Move::Power, None) };
-        if pass && self.record.is_some() {
+        if pass {
             self.notes.rush_moves.push((self.agents[d].id, mv));
         }
         let (bl, de) = (&self.agents[b], &self.agents[d]);
@@ -4117,9 +4146,7 @@ impl<'a> Sim<'a> {
                         if to > edge {
                             self.eng[k].mv = mv;
                             edge = to;
-                            if self.record.is_some() {
-                                self.notes.rush_moves.push((self.agents[d].id, mv));
-                            }
+                            self.notes.rush_moves.push((self.agents[d].id, mv));
                         }
                     }
                 }

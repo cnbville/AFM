@@ -1094,6 +1094,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     let focus = w.focus_by_person();
     let seat_mine: std::collections::HashSet<usize> = w.seat_roster().iter().copied().collect();
     let defer = !w.options.yearly_growth;
+    let open_development = w.open_development();
     let staff_of = |h: usize, g: Group| seat_staff.and_then(|(s, t)| if s == h { t[g as usize] } else { None });
     // Each division's typical room teaching by group and strength head
     // (minor bug 302), over the programs with players.
@@ -1115,8 +1116,9 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // Growth from results: the season ahead plays on the engine (results
     // on) or not, and each player's last season of results closes here.
     let mode = w.options.results;
-    let college_engine = mode.on && w.options.engine_from.is_none_or(|from| w.year >= from);
-    let hs_engine = mode.on && super::hs_year::hs_on_engine(w, w.year);
+    // Whose games run on the engine this season: college's, high schools'.
+    let plays_on = (w.options.engine_from.is_none_or(|from| w.year >= from), super::hs_year::hs_on_engine(w, w.year));
+    let (college_engine, hs_engine) = (mode.on && plays_on.0, mode.on && plays_on.1);
     let closing: super::idmap::IdMap<crate::results::Ledger> = {
         let ids: std::collections::HashSet<u32> =
             role_of.iter().enumerate().filter(|(_, r)| r.is_some()).map(|(i, _)| w.people[i].player.id).collect();
@@ -1371,6 +1373,10 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             room_time: room_time[i],
             ..SeasonContext::new(level, clamp(coaching, 1.0, 20.0), role)
         };
+        // New cohorts can reach this checkpoint before their first Monday.
+        if open_development {
+            p.player.learning.get_or_insert_default();
+        }
         // Last season's results name its row (growth from results).
         if let Some(l) = closing.get(&p.player.id) {
             crate::results::close(&mut p.player, l);
@@ -1419,6 +1425,21 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         p.last_role = Some(role);
         if let Some(m) = p.cal.more.stored_mut() {
             m.nil_role = None;
+        }
+        // The step drew how he would play this season, which is what games on
+        // the stand-in are decided by. Games on the engine are really played,
+        // so nothing is known yet: his rating over the year stands until they
+        // show it (`production::settle`).
+        let real = match p.stage {
+            Stage::College => plays_on.0,
+            Stage::HighSchool => plays_on.1,
+            _ => false,
+        };
+        if let Some(h) = p.player.history.last_mut()
+            && real
+            && h.performance.is_some()
+        {
+            h.performance = Some((h.opened() + h.overall) / 2.0).into();
         }
         p.last_performance = p.player.history.last().and_then(|h| h.performance.get()).into();
         p.sit_out = 0.0;
@@ -1516,9 +1537,9 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     }
 }
 
-/// A team's strength from its starters as they play this season (form,
-/// slumps and breakouts included), its preseason strength, and its
-/// off-field incidents.
+/// A team's strength from its starters as they play this season (over the
+/// year, with their form where games run on the stand-in), its preseason
+/// strength, and its off-field incidents.
 pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64, f64, u32) {
     let (sum, pre, n, incidents) = starters(roster, people);
     if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
@@ -1539,10 +1560,7 @@ fn starters(roster: &[usize], people: &[super::Person]) -> (f64, f64, f64, u32) 
         if p.last_role != Some(PlayingTime::Starter) || p.player.position.is_specialist() {
             continue;
         }
-        // The rating he plays the season at: an early enrollee's row opens
-        // with his first college spring step (F2), taken before the season.
-        let camp =
-            p.player.history.last().map_or(p.player.overall(), |h| h.overall_start + h.spring_open.unwrap_or(0.0));
+        let camp = p.player.history.last().map_or(p.player.overall(), |h| h.opened());
         pre += camp;
         sum += p.last_performance.get().unwrap_or(camp);
         n += 1.0;

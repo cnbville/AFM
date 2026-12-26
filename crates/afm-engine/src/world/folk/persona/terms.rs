@@ -237,6 +237,11 @@ pub struct Offer {
     /// his word once it's made (talk direction item 18, `his_word`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub back: Vec<Request>,
+    /// It hangs on work of his own ("if you work on that and I see the
+    /// progress"), asked in this line or already promised: what it gives
+    /// him comes due if he keeps his word (`training::word`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_work: bool,
 }
 
 fn is_zero(x: &f32) -> bool {
@@ -319,6 +324,10 @@ pub enum Request {
     /// Make weight, go to class, summer school.
     Weight(f32),
     Class,
+    /// Put in more work on his own (film at night, throws after practice),
+    /// in your words. In an open career a yes moves his hours
+    /// (`training::hours`).
+    OwnWork(String),
     /// Tell you when something happens (about a man, or anyone).
     TellMe(Option<u32>),
     /// Report to workouts or camp (a holdout).

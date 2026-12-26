@@ -69,7 +69,14 @@ fn fill(w: &mut World, team: Team, d: Date) -> u32 {
         offer: Default::default(),
     });
     f.rules.council.push(id);
-    f.rules.rulings.push(Ruling { date: d, id, kind: RuleKind::Curfew, response: Response::Talk, star: false });
+    f.rules.rulings.push(Ruling {
+        date: d,
+        id,
+        kind: RuleKind::Curfew,
+        response: Response::Talk,
+        star: false,
+        held: 0,
+    });
     f.commit_calls = Some((prog, d, true));
     f.commits_heard.push((id, true));
     f.mine.expectation = 0.5;

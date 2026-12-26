@@ -28,6 +28,7 @@ fn frame(today: Date) -> Frame {
         names: vec!["Coach Pruitt".into(), "Marcus Hill".into()],
         coach_lines: vec!["Sit down, Marcus.".into(), "You'll get first-group reps in camp, every day of it.".into()],
         means: None,
+        own_work: false,
     }
 }
 

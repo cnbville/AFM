@@ -68,6 +68,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             scout::view(w, args)
         })(),
         "dp_sheet" => (|| sheet::view(game.wm()?, args))(),
+        "dp_look_menu" => (|| sheet::look_menu(game.w()?, args))(),
         "dp_sheet_review" => (|| {
             let w = game.wm()?;
             sheet::review(w, args)?;

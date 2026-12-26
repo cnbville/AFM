@@ -1,0 +1,31 @@
+Pinned AFM 68252ad559936ad1de7591ae4f00de994468a6d6
+Standalone module
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+Week and duration regressions, with the updated module
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 81.59s
+TOTAL 2176 players 16 patterns 2 injury sites 69632 pairs
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 127.04s
+The 69632 original rows and 106 calendar rows exactly match the earlier files.
+
+Current engine with the seven plans and annual controls
+TOTAL 2176 players 6 patterns 2 injury sites 7 plans 182784 pairs
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 295.71s
+All 26112 overlapping player results for the original plan matched at return and in February.
+The 2176 annual controls also matched the independent audit run.
+Reload check added after this run
+test return_then_second_injury_survives_reload ... RELOAD 8 restricted weeks, 2 healthy weeks, 120 lift minutes, 10 duplicate and 4 stale payments rejected
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 22 filtered out; finished in 31.40s
+
+Current engine verification
+upper changed at opening 762 of 768
+upper changed after opening 0 of 768
+lower changed at opening 765 of 768
+lower changed after opening 0 of 768
+Paired rows per engine 182784
+current-year 3aae7f118fc63f4be2d3dd32eb91be23d9e9da96b3a24fbf48b22430ebffab09
+current 1710e892c7ef6a38568121c81f806b7c481a5ebc261958cbe2a82bd65cc03e4d
+schedule 91f40909a9b6179af151502a2caba825752ca410e01cd017f6a4d22dc7bfd60a
+
+Local build note
+The original build-script debug-symbol stripping step was missing libLLVM. Cargo still built and executed the test binaries.

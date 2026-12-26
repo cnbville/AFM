@@ -43,7 +43,7 @@ pub fn scout_player(player: &Player, opts: ScoutOptions, rng: &mut Rng) -> Scout
     let skill = 1.4 - opts.accuracy * 0.04; // 10 -> 1.0, 20 -> 0.6
     let visibility = level_visibility(opts.level);
     let true_overall = player.overall();
-    let true_potential = player.potential();
+    let true_potential = player.outlook();
 
     let overall_sd = 2.5 * skill * visibility;
     // Potential is hardest to read in young players whose ceilings still move.
@@ -189,7 +189,9 @@ pub fn potential_outlook(player: &Player, opts: ScoutOptions, rng: &mut Rng) -> 
         clue(young && player.has_had(DevelopmentEvent::BodyStalled), Hint::BodyMayBeDoneGrowing, None, rng);
         clue(p.work_ethic >= 15.0, Hint::TirelessWorker, Some(Hint::WorkEthicQuestions), rng);
         clue(p.work_ethic <= 5.0, Hint::WorkEthicQuestions, Some(Hint::TirelessWorker), rng);
-        clue(p.coachability >= 15.0, Hint::SoaksUpCoaching, None, rng);
+        // It says he'll get better faster, which only a standard career's
+        // growth does (`Player::takes_teaching`).
+        clue(p.coachability >= 15.0 && player.learning.is_none(), Hint::SoaksUpCoaching, None, rng);
         hints.dedup();
     }
     PotentialOutlook { tier: PotentialTier::from_rating(report.potential), confidence, hints }

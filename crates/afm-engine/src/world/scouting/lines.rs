@@ -32,7 +32,7 @@ pub fn trait_word(k: usize, c: f64) -> &'static str {
     };
     const W: [[&str; 5]; 13] = [
         ["won't put the work in", "needs a push", "does what's asked", "a hard worker", "first in, last out"],
-        ["tunes coaches out", "hard to coach", "takes coaching", "soaks up coaching", "a coach's dream"],
+        ["tunes coaches out", "hard to coach", "takes coaching", "easy to coach", "a coach's dream"],
         [
             "shies from the fight",
             "competes in spurts",

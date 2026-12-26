@@ -4,7 +4,8 @@
 //! the commands the pool screens call. A pool goes by its number (`pool`), a
 //! man by his `id`, and a place counts from 1 (`to`):
 //!
-//! - `pools`: your pools in your order, each with its counts and its top men;
+//! - `pools`: your pools in your order, each with its counts and its top men,
+//!   and every man in any of them (`ids`, for the star on any list);
 //! - `pool` `{pool}`: one pool: its men in your order, the ones who are gone
 //!   with where they went, and your open jobs;
 //! - `pool_for` `{id}`: which of your pools he is in, for "Add to a pool" on
@@ -251,8 +252,11 @@ fn list(w: &World) -> Reply {
             })
         })
         .collect();
+    // Every man in play in any pool, once, for the star on any list.
+    let mut ids: Vec<u32> = all.iter().copied().collect();
+    ids.sort_unstable();
     Ok(json!({
-        "team": team_brief(w, TeamRef::Nfl(t)), "year": year, "pools": rows, "men": all.len(),
+        "team": team_brief(w, TeamRef::Nfl(t)), "year": year, "pools": rows, "men": all.len(), "ids": ids,
         "name_max": pools::NAME,
     }))
 }

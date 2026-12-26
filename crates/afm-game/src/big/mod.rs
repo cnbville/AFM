@@ -113,6 +113,7 @@ pub const TABLE: &[Big] = &[
     big("fo_restructure", Kind::Contract, said::fo_restructure),
     big("fo_release", Kind::Roster, said::fo_release),
     big("fo_trade_propose", Kind::Roster, said::fo_trade_propose),
+    big("fo_trade_backout", Kind::Roster, said::fo_trade_backout),
     big("fo_call", Kind::Roster, said::fo_call),
     big("tf_accept", Kind::Roster, said::tf_accept),
     big("tf_revised", Kind::Roster, said::tf_revised),

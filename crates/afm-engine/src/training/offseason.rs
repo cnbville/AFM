@@ -53,6 +53,22 @@ const TRAINERS: [&str; 8] = [
     "his old high school's weight room",
 ];
 
+/// What a staff note says he skipped, as he knows it himself: his summer
+/// sessions, the strength coach's check-ins, a week he never came in. None
+/// for a note that has him doing the work, and for one only the grapevine
+/// has. The words are `sign`'s own (a test holds the two together).
+pub fn skipped(note: &str) -> Option<&'static str> {
+    [
+        ("has missed summer sessions", "you had missed summer sessions, and your numbers were down"),
+        ("has barely been to summer weights", "you had barely been to summer weights"),
+        ("hasn't answered the strength coach's check-ins", "you hadn't answered the strength coach's check-ins"),
+        ("hasn't been in the building this week", "you hadn't been in the building that week"),
+    ]
+    .into_iter()
+    .find(|x| note.contains(x.0))
+    .map(|x| x.1)
+}
+
 /// A sign of how his time off is going, or None this week. `effort` is
 /// the truth; `noise` a fixed draw for the week in -1..1; `pick` a
 /// uniform for the source.

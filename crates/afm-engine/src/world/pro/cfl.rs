@@ -903,7 +903,7 @@ fn bureau(w: &mut World, d: Date, draft: i32, edition: u8) {
 }
 
 fn bureau_order(w: &World, class: &[usize]) -> Vec<u32> {
-    let ctx = scouts::Ctx::new(w, class);
+    let ctx = scouts::Ctx::rated(w, class);
     // In the clubs' order, so their grades add up the same on every run.
     let cl = clubs(w, w.year + 1).into_iter().chain(clubs(w, w.year)).collect::<BTreeSet<_>>();
     let boards: Vec<HashMap<usize, f64>> = cl.iter().map(|&fr| board(w, fr, class, &ctx)).collect();
@@ -999,7 +999,7 @@ fn ai_choice(w: &World, fr: usize, year: i32, global: bool) -> Option<usize> {
     if left.is_empty() {
         return None;
     }
-    let ctx = scouts::Ctx::new(w, &left);
+    let ctx = scouts::Ctx::rated(w, &left);
     let b = board(w, fr, &left, &ctx);
     let have = |pos: Position| {
         w.others.teams[fr].roster.iter().filter(|&&i| w.people[i as usize].player.position == pos).count() as f64
@@ -1029,7 +1029,7 @@ pub fn seat_board(w: &World) -> Vec<(usize, f64)> {
     if pool.is_empty() {
         return Vec::new();
     }
-    let ctx = scouts::Ctx::new(w, &pool);
+    let ctx = scouts::Ctx::rated(w, &pool);
     let b = board(w, fr, &pool, &ctx);
     let mut v: Vec<(usize, f64)> = b.into_iter().collect();
     v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -1165,7 +1165,7 @@ pub fn there_odds(w: &World) -> (Option<usize>, HashMap<u32, u8>) {
     if pool.is_empty() {
         return (Some(mine), HashMap::new());
     }
-    let ctx = scouts::Ctx::new(w, &pool);
+    let ctx = scouts::Ctx::rated(w, &pool);
     let between: Vec<usize> = (r.next()..mine).filter(|&s| r.order[s] != r.team).collect();
     let mut boards: HashMap<u16, HashMap<usize, f64>> = HashMap::new();
     for &s in &between {

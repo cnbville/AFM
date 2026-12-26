@@ -297,7 +297,7 @@ fn hopes_and_promises_are_no_plan_he_counts_on() {
     use afm_engine::positions::Position;
     let kinds = |acts: Vec<Value>, line: &str| {
         let v = serde_json::json!({ "acts": acts, "hits": [], "dodged": false, "not_talk": false });
-        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::CB) };
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::CB), more: None };
         tags.plans(&reply(&v).unwrap(), &Default::default(), line, false)
     };
     let said = |a: &str, what: &str, words: &str| {
@@ -334,7 +334,7 @@ fn hopes_and_promises_are_no_plan_he_counts_on() {
         let mut x = said("promise", "position", words);
         x["value"] = value.into();
         let v = serde_json::json!({ "acts": [x], "hits": [], "dodged": false, "not_talk": false });
-        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::CB) };
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::CB), more: None };
         let p = tags.promises(&reply(&v).unwrap(), &Default::default()).remove(0);
         (p.position, p.condition, p.condition_words)
     };
@@ -354,7 +354,7 @@ fn hopes_and_promises_are_no_plan_he_counts_on() {
 /// the ear named its kind (it left it empty on one snap count in two).
 #[test]
 fn a_snap_count_is_a_plan_whatever_the_ear_calls_it() {
-    use super::super::ear::{Tags, count_said, reply};
+    use super::super::ear::{Tags, count_said, more_snaps, reply};
     use afm_engine::positions::Position;
     use afm_engine::world::folk::usage::What;
     let said = |x: &str| count_said(x).map(|(k, n, share, most)| (k, (n * 100.0).round() / 100.0, share, most));
@@ -370,6 +370,8 @@ fn a_snap_count_is_a_plan_whatever_the_ear_calls_it() {
         ("no more than 40 snaps a game", ("snaps", 40.0, false, true)),
         ("get you 15 carries a game", ("carries", 15.0, false, false)),
         ("eight targets a game", ("targets", 8.0, false, false)),
+        ("the majority of the snaps", ("snaps", 0.5, true, false)),
+        ("30 or more snaps a game", ("snaps", 30.0, false, false)),
     ] {
         assert_eq!(said(words), Some(want), "{words}");
     }
@@ -378,11 +380,23 @@ fn a_snap_count_is_a_plan_whatever_the_ear_calls_it() {
     {
         assert_eq!(said(words), None, "{words}");
     }
+    // More, with no number, is on top of what he plays now.
+    assert_eq!(said("3 sessions a week and i'll get you more snaps"), None);
+    for (words, want) in [
+        ("i'll get you more snaps", true),
+        ("you'll see more playing time", true),
+        ("if you show me in practice, i'll get you more snaps", true),
+        ("there won't be any more snaps", false),
+        ("more snaps in practice", false),
+        ("30 snaps a game", false),
+    ] {
+        assert_eq!(more_snaps(words), want, "{words}");
+    }
     let plans = |what: &str, words: &str, line: &str, pos: Position| {
         let mut x = act("plan", what, "", "");
         x["words"] = words.into();
         let v = serde_json::json!({ "acts": [x], "hits": [], "dodged": false, "not_talk": false });
-        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(pos) };
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(pos), more: None };
         tags.plans(&reply(&v).unwrap(), &Default::default(), line, false)
     };
     let line = "My plan is to get you on the field for about 30 snaps a game this year.";
@@ -442,7 +456,7 @@ fn a_plan_for_the_teams_football_names_its_style() {
             })
             .collect();
         let v = serde_json::json!({ "acts": acts, "hits": [], "dodged": false, "not_talk": false });
-        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::LB) };
+        let tags = Tags { today: afm_engine::calendar::Date::ymd(2038, 1, 1), pos: Some(Position::LB), more: None };
         tags.plans(&reply(&v).unwrap(), &Default::default(), line, false)
     };
     // Beside a number of his own, both are kept.

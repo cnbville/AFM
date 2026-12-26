@@ -60,6 +60,7 @@ use crate::game::{GamePlayer, GameTeam};
 use crate::player::{Level, Player};
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::training::{jobs, lived};
 use crate::world::idmap::IdMap;
 
 /// How many skill reads there are.
@@ -601,14 +602,38 @@ pub struct Man {
     pub reads: Vec<(Read, f32, f32)>,
     pub snaps: u32,
     pub opp: f32,
+    /// Of those snaps, the ones under pressure: a close fourth quarter or
+    /// overtime, and a playoff or bowl game's every one.
+    pub pressure: u32,
+    /// Flags on him that counted.
+    pub flags: u32,
     /// Practice evidence (item 16): it moves skills but isn't a game (no
     /// snaps land, no game is counted or named).
     pub practice: bool,
+    /// What he did on his plays at each spot he played, by kind of work
+    /// (`training::jobs`): what an open career's lessons read. One spot for
+    /// nearly everybody.
+    pub jobs: Vec<(Position, jobs::Count)>,
+    /// Open careers: what a snap of the game taught him by who was across
+    /// (`training::across`), beside the usual one. 0 when it wasn't read.
+    pub across: f32,
 }
 
+impl Man {
+    /// What a snap of this game counts for his growth: by the men across
+    /// from him in an open career, by the other team's strength otherwise.
+    fn weight(&self, open: bool) -> f64 {
+        if open && self.across > 0.0 { f64::from(self.across) } else { opp_weight(self.opp as f64) }
+    }
+}
+
+/// A fourth quarter this close, in points, is one score away.
+const CLOSE: i32 = 8;
+
 /// Reads a game: every man's evidence. `teams` are the sides as they
-/// played (home, away), their ratings as they stood in the game.
-pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2]) -> HashMap<u32, Man> {
+/// played (home, away), their ratings as they stood in the game. `big`: a
+/// playoff or bowl game.
+pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2], big: bool) -> HashMap<u32, Man> {
     let z = [strength_z(level, teams[0]), strength_z(level, teams[1])];
     let mut who: HashMap<u32, (usize, &GamePlayer)> = HashMap::new();
     for (side, t) in teams.iter().enumerate() {
@@ -649,9 +674,35 @@ pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2]) -> HashM
             let m = out.entry(id).or_default();
             m.snaps = l.snaps_off + l.snaps_def;
             m.opp = z[1 - side] as f32;
+            m.flags = l.penalties;
+            m.pressure = if big { m.snaps } else { 0 };
+        }
+    }
+    for (id, pos, c) in jobs::count(&stats.plays, &|id, part| who.get(&id).map(|x| jobs::spot(x.1, part))) {
+        if let Some(m) = out.get_mut(&id) {
+            m.jobs.push((pos, c));
+        }
+    }
+    let close = |r: &&PlayRecord| r.quarter >= 4 && (r.score[0] - r.score[1]).abs() <= CLOSE;
+    let snap = |r: &&PlayRecord| matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+    for r in stats.plays.iter().filter(|_| !big).filter(close).filter(snap) {
+        for id in r.on_field.iter().flatten() {
+            if let Some(m) = out.get_mut(id) {
+                m.pressure += 1;
+            }
         }
     }
     out
+}
+
+/// Open careers: what the game taught each man by who was across from him,
+/// put beside the rest of his evidence.
+pub(crate) fn faced(level: Level, stats: &GameStats, teams: [&GameTeam; 2], ev: &mut HashMap<u32, Man>) {
+    for (id, x) in crate::training::across::game(level, stats, teams) {
+        if let Some(m) = ev.get_mut(&id) {
+            m.across = x;
+        }
+    }
 }
 
 /// One trial's shown level over his rating, in rating points.
@@ -806,6 +857,14 @@ pub struct Ledger {
     pub past: Vec<Past>,
     /// The share of a full starter's season his snaps have landed.
     pub reps: f32,
+    /// What he went through, in an open career (`training::lived`): his
+    /// snaps under pressure, the flags on him and the games he played hurt.
+    #[serde(default)]
+    pub pressure: f32,
+    #[serde(default)]
+    pub flags: u16,
+    #[serde(default)]
+    pub sore: u16,
     pub games: u16,
     /// Overall points the results have moved this season.
     pub total: f32,
@@ -953,8 +1012,14 @@ pub fn apply_in(
         if !m.practice || e.n - e.np <= 0.0 {
             e.v = if mode.spread { fit(level, read, p.position).over(e.n as f64, &theirs) as f32 } else { 1.0 };
         }
-        let t = target(level, read, p.position, e.n as f64, e.centred(), own, e.v as f64, mode);
         let a = read.attr();
+        // An open career learns from what a play asked of him, good or bad
+        // (`training::jobs`), not from how far his numbers sit from what
+        // his rating should give: that would pay the same reps twice.
+        if p.learning.is_some() && crate::open_learning::teachable(a) {
+            continue;
+        }
+        let t = target(level, read, p.position, e.n as f64, e.centred(), own, e.v as f64, mode);
         let was = p.attributes.get(a);
         let now = clamp(was + t - e.applied as f64, MIN_RATING, RATING_BOUND);
         let now = crate::athlete::top_up_attr(a, was, now);
@@ -1025,7 +1090,7 @@ pub fn season_snaps(level: Level) -> f64 {
 }
 
 /// Lands the growth a game's snaps add (item 1): his share of a starter's
-/// season, weighted by the opponent, moves the year's rate from a
+/// season, weighted by whom he played (`Man::weight`), moves the year's rate from a
 /// backup's toward a starter's as the yearly step's snaps did. Only a year
 /// opened with snaps landing in season takes it.
 pub fn reps(
@@ -1033,16 +1098,22 @@ pub fn reps(
     l: &mut Ledger,
     snaps: u32,
     level: Level,
-    opp: f64,
+    weight: f64,
     focus: Option<crate::development::Focus>,
 ) -> f64 {
     if snaps == 0 || p.position.is_specialist() {
         return 0.0;
     }
-    let d = snaps as f64 / season_snaps(level) * opp_weight(opp);
+    let d = snap_share(snaps, level, weight);
     let gained = crate::training::reps_land(p, l.reps as f64, d, focus);
     l.reps += d as f32;
     gained
+}
+
+/// A game's snaps as a share of a starter's season, weighed by whom he
+/// played.
+fn snap_share(snaps: u32, level: Level, weight: f64) -> f64 {
+    snaps as f64 / season_snaps(level) * weight
 }
 
 /// At his checkpoint, before the year closes: a year opened with snaps
@@ -1296,6 +1367,32 @@ pub(crate) fn world_game(
         return;
     }
     let year = w.year;
+    // What each man did goes on his own log, in the spring too: the week's
+    // lessons follow it (`training::jobs`). His team's practice gives him
+    // the reps of his own role.
+    if w.open_development() {
+        let people = &w.people;
+        let mut did: Vec<(u32, usize, jobs::Rep)> = ev
+            .iter()
+            .flat_map(|(&id, m)| m.jobs.iter().map(move |&x| (id, x)))
+            .filter_map(|(id, (pos, count))| {
+                let (i, _) = person(id)?;
+                let p = people.get(i).map(|p| &p.player).filter(|p| p.id == id)?;
+                p.learning?;
+                let role = jobs::role(pos, p.jobs.as_deref(), jobs::usual(level, pos));
+                Some((id, i, jobs::Rep { pos, count, role }))
+            })
+            .collect();
+        did.sort_unstable_by_key(|x| (x.0, x.2.pos.index()));
+        let (men, mut reps): (Vec<usize>, Vec<jobs::Rep>) = did.into_iter().map(|x| (x.1, x.2)).unzip();
+        if ev.values().any(|m| m.practice) {
+            jobs::deal(&mut reps);
+        }
+        for (i, r) in men.into_iter().zip(&reps) {
+            let p = &mut w.people[i].player;
+            jobs::Log::book_at(&mut p.jobs, p.position, r.pos, &r.count);
+        }
+    }
     let mut big: Vec<(usize, crate::world::stories::TeamKey, Read, f64)> = Vec::new();
     // In id order, so the world plays the same on every run.
     let mut men: Vec<(u32, usize, Option<crate::world::stories::TeamKey>, Man)> = ev
@@ -1328,8 +1425,9 @@ pub(crate) fn world_game(
         }
     }
     for (id, i, team, m) in men {
-        let focus = w.focus_of(id);
         let q = &w.people[i].player;
+        let focus =
+            crate::training::instruction::snap_focus(&w.points_of(id), q.train.focus_minutes(), w.open_development());
         let cs: Vec<(Read, Peers)> = m
             .reads
             .iter()
@@ -1341,14 +1439,29 @@ pub(crate) fn world_game(
             })
             .collect();
         let peers = |r: Read| cs.iter().find(|x| x.0 == r).map_or(Peers::default(), |x| x.1);
+        // What the game put him through, for the ratings no drill moves.
+        let lived = (q.learning.is_some() && m.snaps > 0 && !m.practice).then(|| lived::Played {
+            share: snap_share(m.snaps, level, m.weight(true)),
+            pressure: f64::from(m.pressure),
+            hurt: lived::plays_hurt(w, id, w.today),
+            flags: m.flags,
+            answer: if m.flags > 0 { lived::answer(w, &w.people[i]) } else { 0 },
+            before: 0.0,
+        });
         let p = &mut w.people[i].player;
+        let weight = m.weight(p.learning.is_some());
         let l = w.results.ledgers.entry(id).or_insert_with(|| Ledger { year, ..Ledger::default() });
         if l.year != year {
             l.roll(year);
         }
         let moved = apply_in(p, l, &m, level, &mode, &peers);
-        let focus = focus.map(|a| crate::development::Focus::new(a, p.train.focus_minutes()));
-        reps(p, l, m.snaps, level, m.opp as f64, focus);
+        reps(p, l, m.snaps, level, weight, focus);
+        if let Some(played) = lived {
+            lived::game(p, lived::Played { before: f64::from(l.pressure), ..played });
+            l.pressure += m.pressure as f32;
+            l.flags = l.flags.saturating_add(m.flags as u16);
+            l.sore += u16::from(played.hurt);
+        }
         if let (Some(t), Some((r, d))) = (team, moved.up)
             && d >= BIG_GAME
             && !m.practice

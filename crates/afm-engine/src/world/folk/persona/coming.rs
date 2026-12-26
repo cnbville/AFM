@@ -17,11 +17,18 @@
 //! you can answer with a talk from the list (your man's snaps or contract,
 //! a call back to his family about his playing time or to a recruit with a
 //! rival's offer) costs the same once it has waited a week with no talk.
+//!
+//! A player never comes about his pay himself (`own_pay`): his agent, or
+//! his family while he is in school, takes it to the people who run the
+//! money, and it reaches you as their report. It stays on your list until
+//! you talk it out or tell them not now (`pay_not_now`): nobody settles it
+//! or drops it for you.
 //! Every size here is Claude's (proposed, not confirmed).
 
 use super::Them;
 use super::makeup;
 use super::memory::Treated;
+use super::own_pay;
 use crate::calendar::Date;
 use crate::world::World;
 use crate::world::folk::Team;
@@ -38,7 +45,8 @@ pub enum Come {
     Snaps,
     /// A pro wants out: a trade.
     TradeRequest,
-    /// A pro wants a new deal.
+    /// More money for one of your players, asked for by whoever speaks for
+    /// him (`own_pay::speaker`).
     Pay,
     /// The portal is on his mind and he asked to see you.
     Future,
@@ -107,8 +115,14 @@ pub fn comes(w: &World) -> Vec<Approach> {
                     if pt.is("trade", "yes") && p.pro.as_ref().is_none_or(|c| asks::wants_answer(c, w.today)) =>
                 {
                     let why = p.pro.as_ref().and_then(|c| c.open_ask()).map(|a| a.why.words());
+                    // Over his pay his agent asks; for any other reason he
+                    // comes himself.
+                    let over_pay =
+                        p.pro.as_ref().and_then(|c| c.open_ask()).is_some_and(|a| a.why == asks::Reason::Pay);
+                    let who =
+                        if over_pay && own_pay::can_ask(w, i) { own_pay::speaker(w, i) } else { Them::Player(id) };
                     out.push(Approach {
-                        who: Them::Player(id),
+                        who,
                         why: Come::TradeRequest,
                         about: id,
                         urgent: true,
@@ -118,16 +132,17 @@ pub fn comes(w: &World) -> Vec<Approach> {
                         },
                     })
                 }
-                Pk::Pay if pt.is("gap", "big") && m.greed >= 12.0 => out.push(Approach {
-                    who: Them::Player(id),
-                    why: Come::Pay,
-                    about: id,
-                    urgent: false,
-                    words: match pt.get("mate") {
-                        Some(m) => format!("{name} wants to talk about his money: what {m} makes bothers him."),
-                        None => format!("{name} wants to talk about his contract."),
-                    },
-                }),
+                // His people ask when he is well under what players like him
+                // get and cares about it, or it is what sours him.
+                Pk::Pay if pt.is("gap", "big") && (m.greed >= 12.0 || sour_on_pay(w, i)) && own_pay::can_ask(w, i) => {
+                    out.push(Approach {
+                        who: own_pay::speaker(w, i),
+                        why: Come::Pay,
+                        about: id,
+                        urgent: false,
+                        words: own_pay::report(w, i, pt.get("mate")),
+                    })
+                }
                 Pk::Portal if pt.is("asked", "yes") => out.push(Approach {
                     who: Them::Player(id),
                     why: Come::Future,
@@ -249,11 +264,15 @@ pub fn comes(w: &World) -> Vec<Approach> {
     if Team::run(w).is_none() {
         out.retain(|a| brought_to_assistant(w, a));
     }
-    // One approach a man: the urgent one first.
+    // A trade request over his deal is the same ask, pressed harder.
+    let pressed: Vec<u32> = out.iter().filter(|a| a.why == Come::TradeRequest).map(|a| a.about).collect();
+    out.retain(|a| a.why != Come::Pay || !pressed.contains(&a.about));
+    // One approach a man: the urgent one first. An agent asks for each of
+    // his clients, and a family's word on money is its own.
     out.sort_by_key(|a| !a.urgent);
     let mut seen = Vec::new();
     out.retain(|a| {
-        let k = makeup::key(a.who);
+        let k = (makeup::key(a.who), a.about, a.why == Come::Pay);
         if seen.contains(&k) {
             false
         } else {
@@ -264,14 +283,26 @@ pub fn comes(w: &World) -> Vec<Approach> {
     out
 }
 
+/// Whether his pay is what sours him.
+fn sour_on_pay(w: &World, i: usize) -> bool {
+    use crate::world::people::Why;
+    let p = &w.people[i];
+    p.mood <= SNAPS_MOOD && Why::from_u8(p.mood_why) == Why::Money
+}
+
 /// You let an approach go: he remembers it, and it costs a little trust
-/// (and a player's mood).
+/// (and a player's mood). Asked through his agent or his family about his
+/// pay, it is still the player you left waiting.
 pub fn ignored(w: &mut World, a: &Approach) {
-    super::stores::treat(w, a.who, Treated::Ignored);
-    let m = makeup::makeup(w, a.who);
+    let who = match a.why {
+        Come::Pay | Come::TradeRequest => Them::Player(a.about),
+        _ => a.who,
+    };
+    super::stores::treat(w, who, Treated::Ignored);
+    let m = makeup::makeup(w, who);
     let cost = (0.02 + 0.02 * super::makeup::Makeup::z(m.ego).max(0.0) + if a.urgent { 0.02 } else { 0.0 }) as f32;
-    super::stores::nudge_trust(w, a.who, -cost);
-    if let Them::Player(id) = a.who {
+    super::stores::nudge_trust(w, who, -cost);
+    if let Them::Player(id) = who {
         crate::world::folk::talks::mood_event(w, id, crate::world::folk::talks::Reason::Talk, -cost);
     }
 }
@@ -311,6 +342,10 @@ pub struct Asked {
     /// left him waiting): he asks again only after `AGAIN_HEARD` or
     /// `AGAIN_LEFT` days.
     pub done: Option<(Date, bool)>,
+    /// The last day leaving it unanswered cost you, for an ask that stays
+    /// on your list all the same (his pay).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<Date>,
 }
 
 impl Asked {
@@ -318,7 +353,7 @@ impl Asked {
         Approach { who: self.who, why: self.why, about: self.about, urgent: self.urgent, words: String::new() }
     }
     fn is(&self, a: &Approach) -> bool {
-        self.who == a.who && self.why == a.why
+        self.who == a.who && self.why == a.why && self.about == a.about
     }
 }
 
@@ -331,7 +366,9 @@ fn answers(a: &Approach, s: &Scene) -> bool {
     match a.why {
         Come::RivalOffer => s.kind.is_pitch(),
         Come::AgentDeadline => s.kind == Kind::Negotiation,
-        Come::ParentTime => matches!(s.kind, Kind::Parents | Kind::ParentCall),
+        Come::Pay => s.kind == Kind::Negotiation || s.kind == Kind::ParentCall && talks::pay_call(s),
+        Come::TradeRequest => s.kind == Kind::Negotiation || s.kind == Kind::OneOnOne && !talks::is_check_in(s),
+        Come::ParentTime => s.kind == Kind::Parents || s.kind == Kind::ParentCall && !talks::pay_call(s),
         _ => s.kind == Kind::OneOnOne && !talks::is_check_in(s),
     }
 }
@@ -352,6 +389,12 @@ fn held_since(w: &World, a: &Approach, since: Date) -> bool {
 /// Whether he has had his word with you since he asked: a meeting that
 /// answers it held by you, or (your own player) any talk with you.
 fn heard_since(w: &World, a: &Approach, since: Date) -> bool {
+    if a.why == Come::Pay {
+        // Terms you put to his agent from the desk are your word on it; a
+        // talk with the player about anything else isn't.
+        return held_since(w, a, since)
+            || w.front_office.nfl.talk(a.about).is_some_and(|t| t.lines.iter().any(|l| l.ours && l.date >= since));
+    }
     held_since(w, a, since)
         || (matches!(a.who, Them::Player(_)) && w.folk.bonds.talked.get(&a.about).is_some_and(|&d| d >= since))
 }
@@ -365,7 +408,7 @@ fn heard_since(w: &World, a: &Approach, since: Date) -> bool {
 /// with no cost).
 fn answerable(w: &World, b: &Asked) -> bool {
     match (b.who, b.why) {
-        (Them::Player(_), Come::Snaps | Come::Pay) | (Them::Kin(..), Come::ParentTime) => true,
+        (Them::Player(_), Come::Snaps) | (Them::Kin(..), Come::ParentTime) | (_, Come::Pay) => true,
         (Them::Player(_), Come::RivalOffer) => {
             reach::call_rule(w, b.about).is_ok() || reach::message_rule(w, b.about).is_ok()
         }
@@ -380,14 +423,15 @@ pub fn open_meeting(w: &World, a: &Approach) -> Option<u32> {
     open_with(w, a)
 }
 
-/// You call his family back about his playing time from the list: a call
-/// on your calendar today, opened on its page (`talks`'s parent call, its
-/// opening said as your call back). A call with them already open is the
-/// same call.
-pub fn call_family(w: &mut World, id: u32) -> Result<u32, String> {
+/// You call his family back from the list, about his playing time or about
+/// his money: a call on your calendar today, opened on its page (`talks`'s
+/// parent call, its opening said as your call back). A call with them
+/// already open about it is the same call.
+pub fn call_family(w: &mut World, id: u32, about_pay: bool) -> Result<u32, String> {
+    let why = if about_pay { Come::Pay } else { Come::ParentTime };
     let a = comes(w)
         .into_iter()
-        .find(|a| a.why == Come::ParentTime && a.about == id)
+        .find(|a| a.why == why && a.about == id && matches!(a.who, Them::Kin(..)))
         .ok_or("His family isn't waiting on a call from you.")?;
     if let Some(sid) = open_with(w, &a) {
         return Ok(sid);
@@ -396,10 +440,43 @@ pub fn call_family(w: &mut World, id: u32) -> Result<u32, String> {
     let name = w.people[i].name.clone();
     let mut s = Scene::new(Kind::ParentCall, w.today, format!("You call {name}'s family back"));
     s.a = id as u64;
-    s.c = talks::PARENT_CALL_BACK;
+    s.c = if about_pay { talks::PARENT_PAY_BACK } else { talks::PARENT_CALL_BACK };
     s.stops = false;
     s.place = "On the phone".into();
     Ok(scene::add(w, s))
+}
+
+/// You tell whoever asked for more money for him that it's not now. It
+/// changes nothing about his deal and it isn't leaving them waiting: you
+/// gave an answer, and they may ask again once `AGAIN_HEARD` days have
+/// passed and it still stands.
+pub fn pay_not_now(w: &mut World, id: u32) -> Result<String, String> {
+    let a = comes(w)
+        .into_iter()
+        .find(|a| a.why == Come::Pay && a.about == id)
+        .ok_or("Nobody is asking about his money.")?;
+    let today = w.today;
+    let book = &mut w.folk.live.persona.asked;
+    match book.iter_mut().find(|b| b.is(&a)) {
+        Some(b) => b.done = Some((today, true)),
+        None => book.push(Asked {
+            who: a.who,
+            why: a.why,
+            about: a.about,
+            urgent: false,
+            since: today,
+            scene: 0,
+            done: Some((today, true)),
+            left: None,
+        }),
+    }
+    let name = crate::world::folk::person(w, id).map_or_else(String::new, |i| w.people[i].name.clone());
+    let to = match a.who {
+        Them::Agent(_) => format!("{name}'s agent"),
+        Them::Kin(..) => format!("{name}'s family"),
+        _ => name,
+    };
+    Ok(format!("You told {to} not now. His deal stays as it is. They can ask again in a month."))
 }
 
 /// The meeting an urgent ask becomes: in your office after practice for
@@ -419,7 +496,7 @@ fn file(w: &mut World, a: &Approach) -> Option<u32> {
             s.b = prog as u64;
             s
         }
-        (Them::Agent(ag), Come::AgentDeadline) => {
+        (Them::Agent(ag), Come::AgentDeadline | Come::TradeRequest) => {
             crate::world::front_office::nfl::negotiable(w, i)?;
             let agent = w.market.agents.get(ag).map_or_else(|| "His agent".to_string(), |x| x.name.clone());
             let mut s = Scene::new(Kind::Negotiation, today, format!("{agent} calls about {name}"));
@@ -440,7 +517,6 @@ fn file(w: &mut World, a: &Approach) -> Option<u32> {
                     Subject::Future,
                 ),
                 Come::FamilyCrisis => (format!("{name} needs a word: something at home"), Subject::Life),
-                Come::Pay => (format!("{name} wants to talk about his contract"), Subject::Money),
                 _ => (format!("{name} wants to talk about his snaps"), Subject::Role),
             };
             let mut s = Scene::new(Kind::OneOnOne, today, title);
@@ -493,6 +569,15 @@ pub(crate) fn day(w: &mut World) {
     let mut left = Vec::new();
     for b in book.iter_mut() {
         if b.done.is_none() && b.scene == 0 && !b.urgent && answerable(w, b) && b.since.days_to(today) >= WAIT_DAYS {
+            // His pay stays on your list: only you answer it. Left again,
+            // it costs again as often as a man who asks anew would.
+            if b.why == Come::Pay {
+                if b.left.is_none_or(|d| d.days_to(today) >= WAIT_DAYS + AGAIN_LEFT) {
+                    b.left = Some(today);
+                    left.push(b.approach());
+                }
+                continue;
+            }
             b.done = Some((today, false));
             left.push(b.approach());
         }
@@ -516,6 +601,7 @@ pub(crate) fn day(w: &mut World) {
                     since: today,
                     scene: 0,
                     done: None,
+                    left: None,
                 });
                 if a.urgent {
                     fresh.push(a.clone());
@@ -694,8 +780,9 @@ pub fn stay_words(w: &World, i: usize) -> Option<String> {
 /// You answered his trade request from the screens: the meeting he asked
 /// for, if you hadn't opened it, has nothing left to settle.
 pub(crate) fn trade_answered(w: &mut World, id: u32, words: &str) {
-    let a = Approach { who: Them::Player(id), why: Come::TradeRequest, about: id, urgent: true, words: String::new() };
-    let Some(sid) = meeting(w, &a) else { return };
+    // Asked by him or, over his pay, by his agent.
+    let asked = w.folk.live.persona.asked.iter().find(|b| b.why == Come::TradeRequest && b.about == id);
+    let Some(sid) = asked.map(Asked::approach).and_then(|a| meeting(w, &a)) else { return };
     if w.folk.scenes.iter().any(|s| s.id == sid && !s.opened) {
         scene::leave(w, sid, |_, s| s.outcome.push(words.to_string()));
     }

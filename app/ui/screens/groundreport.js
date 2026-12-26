@@ -157,10 +157,10 @@ document.addEventListener("change", (ev) => {
       api("face", { id }).then((f) => {
         const b = document.querySelector(`.gr-ph[data-grface="${id}"]`);
         if (!b || b.querySelector("img")) return;
-        const mine = f.mine && f.mine.mode !== "team" ? f.mine.data : null;
-        const src = mine || f.drawn;
-        if (src) { b.innerHTML = `<img src="${src}" alt="${esc(f.name)}">`; return; }
-        if (!f.drawn_on || !f.spec || !window.AFMFaces || !AFMFaces.liveHead) return;
+        if (!window.AFMFaces) return;
+        const p = AFMFaces.still(f);
+        if (p) { b.innerHTML = `<img src="${p.src}" alt="${esc(f.name)}">`; return; }
+        if (!f.drawn_on || !f.spec) return;
         AFMFaces.liveHead(`gr${f.id}-${f.drawn_key}`, JSON.parse(JSON.stringify(f.spec))).then((url) => {
           if (!url) return;
           const c = document.querySelector(`.gr-ph[data-grface="${id}"]`);

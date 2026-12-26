@@ -1,0 +1,32 @@
+{
+  "what": "How long a high school football power stays one, read from MaxPreps' own rankings (long-run world gap 5; world/high_school.rs, earn_names).",
+  "read": "2026-12-24",
+  "state_best": {
+    "what": "Each state's most dominant program over 2004-13 (the MaxPreps era to 2014) that was still its most dominant over 2009-19. California's is its best section's; Massachusetts and New Jersey had no first list.",
+    "kept": ["AL Hoover", "AK Soldotna", "CA De La Salle", "CT New Canaan", "KY Trinity", "LA John Curtis", "MN Eden Prairie", "MS South Panola", "MO Webb City", "NV Bishop Gorman", "NY Aquinas Institute", "RI Bishop Hendricken", "TN Maryville", "VT Hartford", "WA Bellevue", "WV Martinsburg"],
+    "states": 48,
+    "share": 0.33,
+    "sources": [
+      "https://www.maxpreps.com/news/Dg1HAhibtEOmdLpf9Z1KBg/top-20-most-dominant-high-school-football-teams-in-the-maxpreps-era,-national-and-state.htm",
+      "https://www.maxpreps.com/m/news/Kh1ucSrdOU-jPLdSgNxz-A/most-dominant-football-programs-of-the-past-decade-in-all-50-states.htm"
+    ]
+  },
+  "national_top_25": {
+    "what": "Of the national top 25 of 2003-12, the programs with three or more seasons in the MaxPreps Top 25 over 2014-23.",
+    "kept": ["De La Salle (CA)", "Katy (TX)", "Allen (TX)", "St. Thomas Aquinas (FL)", "Trinity (KY)"],
+    "programs": 25,
+    "share": 0.2,
+    "sources": [
+      "https://www.maxpreps.com/news/Pc-KkJ4L7USeerBC32QOAA/top-25-high-school-football-dynasties.htm",
+      "https://www.maxpreps.com/news/_X70u-wR8UmlVEN4lxTT6w/high-school-football-teams-with-most-maxpreps-top-25-finishes-over-last-decade.htm"
+    ]
+  },
+  "century": {
+    "what": "Each state's dynasty of the 20th century that is also its dynasty of the 21st (MaxPreps, August 2022).",
+    "kept": ["HI St. Louis", "MA Everett", "MI Muskegon", "NH Plymouth", "WY Sheridan"],
+    "states": 50,
+    "share": 0.1,
+    "sources": ["https://www.maxpreps.com/news/m1HRm9Xrzk-6UHECzDxKog/greatest-high-school-football-dynasties-in-all-50-states-%E2%80%93-then-and-now.htm"]
+  },
+  "gaps": "The windows of state_best overlap by five seasons. MaxPreps' points weigh ranking and strength, not only wins and titles. No real list of a state's top five by decade was found, so how many of five stay is not known."
+}

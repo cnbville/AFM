@@ -4,18 +4,17 @@
 //! lists (`world::scouting::film::tape`, `cues_of`) can be checked against
 //! what the engine really reads for each man on each kind of snap.
 //!
-//! A read falls in one of three parts of the play:
+//! A read falls in one of two parts of the play:
 //! - before the snap: the call, the alignment and each man's assignment,
-//!   the coaches' choices about him (`Part::Before`);
-//! - another man's look at him after the snap: the passer weighing a
-//!   receiver he may throw to, a defender weighing whom to chase (`look`);
+//!   the coaches' choices about him and who the passer will look at first
+//!   (`Part::Before`);
 //! - the play: what he does and what happens to him (`Part::Play`).
 //!
 //! A read is not yet a rating that counts: a check can read a rating and
 //! change nothing. So the log can also probe each play (`probe`): it plays
 //! the snap again, the same draws, with one of a man's ratings 10 points
-//! further from the middle, once for every rating the play read of him
-//! (another man's look aside), and marks the ratings that changed what
+//! further from the middle, once for every rating the play read of him,
+//! and marks the ratings that changed what
 //! happened (`ManReads::moved`).
 //!
 //! Only test builds and the `engine-reads` feature (the `tape_check` tool)
@@ -28,12 +27,11 @@ use std::panic::Location;
 use crate::attributes::Attr;
 
 /// One man's reads on a play: his id, then the ratings read before the
-/// snap, in another man's look and in the play, as bits of `Attr::index`.
+/// snap and in the play, as bits of `Attr::index`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ManReads {
     pub id: u32,
     pub before: u128,
-    pub looked: u128,
     pub play: u128,
     /// The ratings that changed the play when moved (`probe`).
     pub moved: u128,
@@ -64,7 +62,6 @@ thread_local! {
     static PROBE: Cell<bool> = const { Cell::new(false) };
     static NUDGE: Cell<Option<(u32, Attr, f64)>> = const { Cell::new(None) };
     static PART: Cell<Part> = const { Cell::new(Part::Off) };
-    static LOOK: Cell<u32> = const { Cell::new(0) };
     static NOW: RefCell<PlayReads> = RefCell::new(PlayReads::default());
     static BOOK: RefCell<Vec<PlayReads>> = const { RefCell::new(Vec::new()) };
 }
@@ -77,7 +74,6 @@ pub fn arm(on: bool, sites: bool, probe: bool) {
     PROBE.with(|a| a.set(probe));
     NUDGE.with(|a| a.set(None));
     PART.with(|o| o.set(Part::Off));
-    LOOK.with(|o| o.set(0));
     NOW.with(|n| *n.borrow_mut() = PlayReads::default());
     BOOK.with(|b| b.borrow_mut().clear());
 }
@@ -86,7 +82,6 @@ pub fn arm(on: bool, sites: bool, probe: bool) {
 pub(crate) fn begin() {
     if ARMED.with(|a| a.get()) {
         NOW.with(|n| *n.borrow_mut() = PlayReads::default());
-        LOOK.with(|o| o.set(0));
         PART.with(|o| o.set(Part::Before));
     }
 }
@@ -98,21 +93,6 @@ pub(crate) fn snap() {
             o.set(Part::Play);
         }
     });
-}
-
-/// Another man's look at a rating runs while the guard lives.
-pub(crate) struct Look;
-
-/// Reads until the guard drops are another man's look (`ManReads::looked`).
-pub(crate) fn look() -> Look {
-    LOOK.with(|o| o.set(o.get() + 1));
-    Look
-}
-
-impl Drop for Look {
-    fn drop(&mut self) {
-        LOOK.with(|o| o.set(o.get().saturating_sub(1)));
-    }
 }
 
 /// The play is over: its reads go in the book under its number.
@@ -132,7 +112,6 @@ pub(crate) fn note(id: u32, a: Attr) {
     if part == Part::Off {
         return;
     }
-    let looked = LOOK.with(|o| o.get()) > 0;
     let at = Location::caller();
     NOW.with(|x| {
         let mut x = x.borrow_mut();
@@ -145,24 +124,23 @@ pub(crate) fn note(id: u32, a: Attr) {
             }
         };
         let e = &mut x.men[k];
-        match (part, looked) {
-            (Part::Before, _) => e.before |= bit,
-            (_, true) => e.looked |= bit,
+        match part {
+            Part::Before => e.before |= bit,
             _ => e.play |= bit,
         }
         let before = part == Part::Before;
-        if !looked && SITES.with(|s| s.get()) && !x.sites.iter().any(|s| s.0 == id && s.1 == a && s.2 == at) {
+        if SITES.with(|s| s.get()) && !x.sites.iter().any(|s| s.0 == id && s.1 == a && s.2 == at) {
             x.sites.push((id, a, at, before));
         }
     });
 }
 
 /// The probe's move on a rating as it is read: 10 points on one man's one
-/// rating while a probe plays the snap again, nothing in another man's look.
+/// rating while a probe plays the snap again.
 #[inline]
 pub(crate) fn nudged(id: u32, a: Attr) -> f64 {
     match NUDGE.with(|n| n.get()) {
-        Some((i, x, d)) if i == id && x == a && LOOK.with(|o| o.get()) == 0 => d,
+        Some((i, x, d)) if i == id && x == a => d,
         _ => 0.0,
     }
 }

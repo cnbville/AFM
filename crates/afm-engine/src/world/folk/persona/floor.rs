@@ -84,8 +84,6 @@ pub const YOU_SIZE: f32 = 0.5;
 /// For this many days after you take over (fresh at the start, half at the
 /// end).
 pub const YOU_DAYS: i32 = 45;
-/// The NIL and revenue share money at your program under a new staff.
-pub const MONEY_SIZE: f32 = 0.45;
 /// A teammate out for a suspension or a rule he broke weighs on his
 /// position room at this share of what it weighs on him.
 pub const TEAMMATE_SHARE: f32 = 0.5;
@@ -572,26 +570,14 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
             }
         }
     }
-    // You, new: how you'll run things, and the money under a new staff.
+    // You, new: how you'll run things. Never their money: that is their
+    // agents' and families' to ask the people who run it (`own_pay`).
     if let Some(fresh) = takeover_fresh(w, team) {
-        let money = matches!(team, Team::College(p) if w.programs.get(p).is_some_and(|pr| crate::world::ncaa::nil_open(pr, w.year)));
-        let share = match team {
-            Team::College(p) => w.programs.get(p).is_some_and(|pr| crate::world::ncaa::shares_revenue(pr, w.year)),
-            _ => false,
-        };
         for &i in &men {
             let who = Them::Player(id_of(i));
             let care = |t: Trait| 1.0 + claims::CARE_SWING * talk::z(w, who, t);
             let words = "how you're going to run things, and whether every man gets a fair shot".to_string();
             push(&mut out, On::You, who, YOU_SIZE * fresh * care(Trait::Ambition), None, words);
-            if money {
-                let words = if share {
-                    "whether the NIL and revenue share money stays the same under the new staff".to_string()
-                } else {
-                    "whether the NIL money stays the same under the new staff".to_string()
-                };
-                push(&mut out, On::Money, who, MONEY_SIZE * fresh * care(Trait::Greed), None, words);
-            }
         }
     }
     // Last week's game, lost: on the men who played in it, and less on the

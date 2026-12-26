@@ -417,7 +417,7 @@ pub(crate) fn held(w: &World, e: Employer, r: Role) -> bool {
 /// Moeller let Gerry Faust go to Notre Dame and Southlake Carroll let Todd
 /// Dodge go to North Texas (proposed, not confirmed).
 ///
-/// The college sports law holds a man on an FBS staff to his team's season
+/// The college sports law holds an FBS head coach or coordinator to his team's season
 /// before a head job at another school (`sports_act::coach_held_until`).
 pub fn starts_on(w: &World, e: Employer, r: Role) -> Option<Date> {
     if let Some(d) = law_holds(w, e, r) {
@@ -1115,6 +1115,9 @@ pub(crate) fn hired(w: &mut World, e: Employer, r: Role) {
     super::super::finance::hs::open_seat(w);
     w.prune_tapes();
     move_family(w, e);
+    // The old club's draft board, lists and staff work stay there, before
+    // the new job's own file comes in.
+    crate::world::scouting::handover::changed(w);
     // A college job comes with the program's recruiting file (minor bug 248),
     // and with the portal open, its staff's portal board (lane J11).
     crate::world::scouting::dept::inherit(w);

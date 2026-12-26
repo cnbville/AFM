@@ -1423,8 +1423,7 @@ pub fn second_join(out: &Path) -> Result<(), String> {
 /// of his position's flaws and tools in full at a time, in turn. For each:
 /// the games he carried it, the snaps it was in play for him, and the
 /// snaps in those games the engine read its owner rating of him (before
-/// the snap, in another man's look or in the play); its share is the one
-/// over the other.
+/// the snap or in the play); its share is the one over the other.
 #[cfg(feature = "engine-reads")]
 pub fn situations(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {
     use afm_engine::game::reads;
@@ -1490,7 +1489,7 @@ pub fn situations(level: Level, games: usize, seed: u32, out: &Path) -> Result<(
                         let bit = 1u128 << c.owner().index();
                         let reads_n = book
                             .iter()
-                            .filter(|pr| pr.men.iter().any(|x| x.id == id && (x.before | x.looked | x.play) & bit != 0))
+                            .filter(|pr| pr.men.iter().any(|x| x.id == id && (x.before | x.play) & bit != 0))
                             .count();
                         let tags = res
                             .stats

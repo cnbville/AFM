@@ -125,6 +125,8 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     f.young.retain(|y| now == Some(y.team));
     f.asks.retain(|a| !before(a.date));
     f.cases.retain(|v| !before(v.date));
+    // What your people there noticed about their men.
+    f.checks.noticed.retain(|n| !before(n.date));
     if live {
         // His yes to more staff, recruiting or squad money was for that job. The
         // buyouts of the staff you let go there stay on its books.

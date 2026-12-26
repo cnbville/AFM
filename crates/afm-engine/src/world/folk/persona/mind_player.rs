@@ -34,10 +34,11 @@
 //!
 //! Sizes are proposed, not confirmed.
 
-use super::Them;
 use super::mind::{
     BOWL_MOVES, By, Dir, Event, Minds, Move, PLAYER_MOVES, Source, SpotAnswer, Window, WordState, trust_after,
 };
+use super::terms::Request;
+use super::{Them, asks};
 use crate::calendar::Date;
 use crate::calendar::rules::TransferRule;
 use crate::world::folk::parts::{self, Ctx, heard};
@@ -206,6 +207,37 @@ pub fn carry_out(w: &mut World, decision: u32) {
     crate::world::recruiting::mind_go(w, i, enters);
 }
 
+/// Whether how much he works on his own is his to change in a talk with
+/// you: your player in an open career.
+pub fn owns_his_hours(w: &World, id: u32) -> bool {
+    w.person_at(id).is_some_and(|i| crate::training::seat::hours_of(w, i).is_some())
+}
+
+/// He made up his mind to work more on his own, or less: his hours move by
+/// how well he does what he says (`asks::effort`). What happened, in words.
+pub fn own_work(w: &mut World, id: u32, more: bool) -> Option<String> {
+    let how = asks::effort(w, Them::Player(id), &Request::OwnWork(String::new()));
+    crate::training::hours::moved_by_talk(w, id, asks::own_work(more, how))
+}
+
+/// He gave you his word on work of his own ("your upper body"): it is kept
+/// and he does the sessions or skips them (`training::word`). What
+/// happened, in words.
+pub fn work_word(w: &mut World, id: u32, on: &str) -> Option<String> {
+    his_word(w, id, &Request::OwnWork(on.to_string()))
+}
+
+/// He said yes to making a weight: his word too.
+pub fn weight_word(w: &mut World, id: u32, lbs: f32) -> Option<String> {
+    his_word(w, id, &Request::Weight(lbs))
+}
+
+fn his_word(w: &mut World, id: u32, ask: &Request) -> Option<String> {
+    let on = crate::training::word::on(&w.people[w.person_at(id)?].player, ask)?;
+    let how = asks::effort(w, Them::Player(id), ask);
+    crate::training::word::give(w, id, on, how)
+}
+
 /// His answer to playing another position, kept where every talk keeps it
 /// (`Folk.moves_agreed`): a yes stands until the move is made, he takes it
 /// back, or you tell him he stays. Returns what "Heard as" says of it.
@@ -266,7 +298,13 @@ pub fn word_promise(w: &mut World, word: usize, read: &PromiseRead, scene: u32) 
         let shape = parts::build(w, &c, &d)?;
         match parts::repeat(w, &c, &shape) {
             Some(k) => k,
-            None => parts::make(w, &c, &d)?,
+            None => {
+                let k = parts::make(w, &c, &d)?;
+                if read.condition == "work" {
+                    parts::hang_on_work(w, k);
+                }
+                k
+            }
         }
     } else {
         // A role in words is no promise the game can judge (section 15:

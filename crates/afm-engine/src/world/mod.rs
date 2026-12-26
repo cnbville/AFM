@@ -17,6 +17,7 @@ pub mod availability;
 pub mod award_vote;
 pub mod background;
 pub mod bar;
+pub mod battered;
 pub mod bowl_talk;
 pub mod bowls;
 pub mod broadcast;
@@ -26,6 +27,7 @@ pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
+pub mod observed;
 pub use clock::{Back, Holiday, portal_windows_for};
 pub mod big_days;
 pub mod class_rank;
@@ -42,6 +44,7 @@ pub mod decisions;
 pub mod desk;
 pub mod dev_gap;
 pub mod developer;
+pub mod draft_case;
 pub mod draft_scale;
 pub(crate) mod early_entry;
 pub mod editor;
@@ -64,6 +67,7 @@ pub mod franchise;
 pub mod front_office;
 pub mod game_log;
 pub mod geo;
+pub mod grade;
 pub mod grades;
 pub mod ground;
 pub mod growth;
@@ -123,6 +127,7 @@ pub(crate) mod portal_room;
 pub mod postseason;
 pub mod power;
 pub mod pro;
+pub mod production;
 pub mod program;
 pub mod progress;
 pub mod pronoun;
@@ -179,6 +184,7 @@ use rayon::prelude::*;
 use crate::career::{Step, first_year_adjustment};
 use crate::player::{Level, Player, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::{Rng, clamp};
+use crate::roots;
 use background::{Background, BackgroundSeed, Family, apply_background, generate_background, generate_family};
 use coach::Coach;
 use data::Division;
@@ -240,6 +246,11 @@ pub struct WorldOptions {
     /// doesn't rise; with it off, placing a kid works as before.
     #[serde(default)]
     pub favors: bool,
+    /// The observed draft (`observed`, with the combined draft grade,
+    /// `grade`): every draft read comes from what anyone could look up. On
+    /// in Open development careers (`grade::start`), off everywhere else.
+    #[serde(default)]
+    pub observed_draft: bool,
 }
 
 impl Default for WorldOptions {
@@ -258,6 +269,7 @@ impl Default for WorldOptions {
             stop_jan1: false,
             results: crate::results::Mode::default(),
             favors: false,
+            observed_draft: false,
         }
     }
 }
@@ -489,6 +501,17 @@ pub struct DraftRead {
     pub round: u32,
 }
 
+/// What the grade of that read is made of, in its own points (Cain,
+/// 2026-12-24): his film (what he can do now), his production, what he can
+/// still learn and, in an open career, his tests (`outlook::tests`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DraftParts {
+    pub film: f32,
+    pub made: f32,
+    pub room: f32,
+    pub tests: f32,
+}
+
 /// When a recruit makes up his mind (T5.2): a commitment wave before the
 /// early period (0 after junior days in March, 1 late April, 2 mid-June, 3
 /// late August, 4 late October), at the early signing period, or late
@@ -612,6 +635,8 @@ pub struct CalMore {
     /// A whisper about his leaving is out (T3).
     pub whispered: bool,
     pub draft_read: Option<DraftRead>,
+    /// What that read is made of. None in a file from before it was kept.
+    pub draft_parts: Option<DraftParts>,
     /// Where December's pro scouts project him, when it isn't his college
     /// position: he moves there when he leaves for the pros, not before.
     pub pro_position: Option<crate::positions::Position>,
@@ -1106,6 +1131,11 @@ pub struct World {
     /// (`tally/`). Only reads games and seasons.
     #[serde(default)]
     pub tallies: tally::Tallies,
+    /// What the combined draft grade looks back on (`grade::Store`): the
+    /// season's film, the last three seasons' and the prospects' test days.
+    /// Empty, and not in the file, unless the observed draft is on.
+    #[serde(default, skip_serializing_if = "grade::Store::is_empty")]
+    pub(crate) draft_film: grade::Store,
     /// The version of the recruiting footprints, the states' talent and
     /// their share of the boys ([`MIX_REV`]): an older file brings them up to
     /// date when it loads.
@@ -1480,6 +1510,10 @@ pub struct World {
     /// between games (`qb_job`).
     #[serde(default)]
     pub qb_forms: qb_job::Forms,
+    /// How often each passer went down this season, and what it left on him
+    /// (`battered`).
+    #[serde(default)]
+    pub battered: battered::Book,
     /// The days put on offers, yours and other schools', and what each head
     /// coach did with his (exploding offers, `deadlines`).
     #[serde(default)]
@@ -2081,6 +2115,7 @@ impl World {
             stats: records::StatBook::default(),
             marks: Default::default(),
             tallies: tally::Tallies::new(),
+            draft_film: Default::default(),
             mix_rev: MIX_REV,
             frame_rev: FRAME_REV,
             nil_rev: nil_bid::NIL_REV,
@@ -2190,6 +2225,7 @@ impl World {
             prizes: Default::default(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
+            battered: Default::default(),
             deadlines: Default::default(),
             fill_ins: Default::default(),
             kept: Default::default(),
@@ -2430,7 +2466,39 @@ impl World {
     /// twenty reads; a whole-list map or scan reads every person, about 1.8
     /// GB on a full world (speed lane SP4). None: he has left the world.
     pub fn person_at(&self, id: u32) -> Option<usize> {
-        self.people.binary_search_by_key(&id, |p| p.player.id).ok()
+        let at = |k: usize| self.people[k].player.id;
+        // `lo..hi` may still hold him; `first` and `last` are the ids at its
+        // ends. Ids run up through the people nearly evenly, so a guess by
+        // where his falls between the two lands close: each look at a person
+        // is a read from far memory, and halving over a million of them
+        // takes 20.
+        let (mut lo, mut hi) = (0, self.people.len());
+        if hi == 0 || id < at(0) || id > at(hi - 1) {
+            return None;
+        }
+        let (mut first, mut last) = (at(0), at(hi - 1));
+        let mut halve = false;
+        while hi - lo > 8 {
+            let mid = if halve || last <= first {
+                lo + (hi - lo) / 2
+            } else {
+                let share = u64::from(id.saturating_sub(first)) * (hi - 1 - lo) as u64 / u64::from(last - first);
+                (lo + share as usize).min(hi - 1)
+            };
+            let x = at(mid);
+            if x == id {
+                return Some(mid);
+            }
+            let before = hi - lo;
+            if x < id {
+                (lo, first) = (mid + 1, x);
+            } else {
+                (hi, last) = (mid, x);
+            }
+            // A guess that hardly narrowed it: halve once.
+            halve = !halve && hi - lo > before / 2;
+        }
+        (lo..hi).find(|&k| at(k) == id)
     }
 
     /// A finder for many lookups at once (`PersonFinder`).
@@ -2503,16 +2571,60 @@ impl World {
         self.people.par_extend(kids.par_iter().enumerate().map(|(k, &(s, hs, seed))| {
             new_kid(seed_world, s, &schools[hs], hs, seed, first_id + k as u32, age, year, None)
         }));
+        self.learn_openly(start);
         // The family weighs football at 14 (HS2): a few leave the school
         // they were drawn to for a stronger football school.
         school_choice::choose(self, start);
         self.draw_home_ties(start);
         self.place_new_class(start);
         // The sports each plays besides football, on the spot his staff gave
-        // him: keyed, so no draw moves.
-        self.people[start..]
-            .par_iter_mut()
-            .for_each(|p| p.sports = crate::training::sports::draw(&p.player, seed_world));
+        // him: keyed, so no draw moves. An open career's boys have theirs:
+        // they set where he starts.
+        self.people[start..].par_iter_mut().filter(|p| !p.sports.decided()).for_each(|p| {
+            p.sports = crate::training::sports::draw(&p.player, seed_world);
+        });
+    }
+
+    /// The boys from `start` on join an open career: his past sets where he
+    /// starts, and from his first day he learns without a ceiling and is
+    /// judged without one.
+    fn learn_openly(&mut self, start: usize) {
+        if self.open_development() {
+            let (states, seed) = (&self.states, self.options.seed);
+            self.people[start..].par_iter_mut().for_each(|p| {
+                p.sports = crate::training::sports::draw(&p.player, seed);
+                let culture = states[p.home_state].culture;
+                roots::start(&mut p.player, culture, p.family.bloodline, p.sports, roots::Road::Football);
+            });
+        }
+    }
+
+    /// Your career starts with Open development (Cain, 2026-12-24): from
+    /// today every player learns without a ceiling. The ratings he has stay
+    /// (a boy in high school gets what his ceiling still had coming, spread
+    /// over his class: `roots::keep_promise`), a past is drawn to fit them,
+    /// and a skill project of the years before ends, so it takes none of his
+    /// coaches' time.
+    pub fn start_open_development(&mut self) {
+        let usual = crate::training::hours::usual(self);
+        let Some(career) = &mut self.career else { return };
+        career.open_development = true;
+        career.usual_drive = Some(usual);
+        for p in &mut self.people {
+            crate::progression::end_project(&mut p.player);
+        }
+        let stands = roots::stand(self.people.iter().map(|p| &p.player));
+        let states = &self.states;
+        self.people.par_iter_mut().zip(stands).for_each(|(p, stands)| {
+            roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, p.sports, stands);
+            roots::keep_promise(&mut p.player, stands);
+        });
+        crate::training::jobs::open_day(self);
+        // Its drafts go by what a man has done (Cain, 2026-12-25). One
+        // under way ends as it began (`grade::draft_over`).
+        if self.draft_run.is_none() && self.scouting.live.is_none() {
+            grade::start(self);
+        }
     }
 
     /// A boy out of another sport who comes out for football at your
@@ -2554,12 +2666,19 @@ impl World {
         p.name = name.to_string();
         p.ethnicity = ethnicity;
         p.class_of = class_of;
+        let open = self.open_development();
+        if open {
+            // He begins today: his start says what he never learned.
+            let culture = self.states[p.home_state].culture;
+            let keeps = sport.map_or_else(Default::default, |x| crate::training::sports::Sports::default().with(x));
+            roots::start(&mut p.player, culture, p.family.bloodline, keeps, roots::Road::Other);
+        }
         let a = &mut p.player.attributes;
         for x in Attr::ALL {
             let v = a.get(x);
             if built.contains(&x) {
                 a.set(x, (v + 6.0).min(crate::attributes::RATING_BOUND));
-            } else if !matches!(x.category(), Category::Physical | Category::Mental) {
+            } else if !open && !matches!(x.category(), Category::Physical | Category::Mental) {
                 // Football skills he never learned.
                 a.set(x, (v * 0.8).max(1.0));
             }

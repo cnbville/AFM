@@ -1590,7 +1590,7 @@ pub fn draft_board(w: &World) -> Reply {
         .live
         .as_ref()
         .map_or(HashSet::new(), |l| l.run.picked.iter().map(|x| w.people[x.0].player.id).collect());
-    let best_mock = &w.scouting.public.best_mock;
+    let mocks = public::mock_spots(w);
     let rows: Vec<Value> = order
         .iter()
         .take(board::DEPTH)
@@ -1612,7 +1612,10 @@ pub fn draft_board(w: &World) -> Reply {
             r["pfa"] = json!(b.pfa.iter().any(|x| x.0 == id));
             r["lists"] = json!(w.scouting.predraft.lists.iter().filter(|x| x.0 == id).map(|x| x.1).collect::<Vec<_>>());
             r["taken"] = json!(taken.contains(&id));
-            r["mock"] = json!(best_mock.get(&id));
+            // Where the desks' mocks have him today, and how many of them do.
+            let mock = mocks.get(&id);
+            r["mock"] = json!(mock.map(|m| m.text()));
+            r["mock_desks"] = json!(mock.map(|m| format!("{} of {}", m.desks, m.of)));
             r["group"] = json!(Group::of(p.player.position).name());
             r["choices"] =
                 json!(w.scouting.predraft.choices.get(&id).map_or(Vec::new(), |&c| predraft::choice_words(c)));

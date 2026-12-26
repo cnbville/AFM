@@ -107,6 +107,7 @@ pub fn fingerprint(w: &afm_engine::world::World) -> u64 {
 
 pub mod ab;
 pub mod bar;
+pub mod battered;
 pub mod dashboard;
 pub mod fit;
 pub mod infractions;
@@ -114,4 +115,5 @@ pub mod league;
 pub mod raw;
 pub mod schedule;
 pub mod stats;
+pub mod usual_man;
 pub mod world_report;

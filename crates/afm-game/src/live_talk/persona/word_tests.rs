@@ -1,0 +1,92 @@
+//! His word on his own work (Cain 2026-12-25, a hurt running back who said
+//! "he'll make it happen": "so how can i trust that he actually does it"),
+//! on Cain's own two lines: the first holds nobody, the second starts real
+//! sessions and hangs the coach's side on them.
+
+use afm_engine::attributes::Attr;
+use afm_engine::training::word::On;
+use afm_engine::world::folk::person;
+use serde_json::Value;
+
+use super::super::ear::{EAR, condition};
+use super::super::voice::VOICE;
+use super::tests::{act, ear, game, ok, say, talk, voice};
+
+#[test]
+fn his_own_work_is_a_condition_of_its_own() {
+    for w in [
+        "if you promise to work on that tirelessly and i see that progress",
+        "if his upper body gets stronger",
+        "if you put in the work on your own",
+    ] {
+        assert_eq!(condition(w), "work", "{w}");
+    }
+    assert_eq!(condition("if you show me in practice"), "practice");
+    assert_eq!(condition("if you get to 225 pounds"), "body");
+}
+
+#[test]
+fn a_yes_to_his_own_work_starts_real_sessions() {
+    let (mut g, f, him) = game("own-word", true);
+    let f = f.unwrap();
+    {
+        let w = g.world.as_mut().unwrap();
+        let i = person(w, him).unwrap();
+        w.people[i].trust = 0.8;
+    }
+    let id = talk(&mut g, him, "role");
+    let mut said = |asks: &str, text: &str| -> Value {
+        let mut a = act("request", "own_work", "", "");
+        a["words"] = asks.into();
+        f.push(EAR, Ok(ear(vec![a], vec![], false)));
+        f.push(VOICE, Ok(voice("Yes sir.", "")));
+        say(&mut g, id, text)
+    };
+    let v = said("promise me one thing", "I got big plans for you, but only if you can promise me one thing.");
+    assert!(v.to_string().contains("haven't told him to what"), "{v}");
+    let v = said("work on your upper body tirelessly", "Promise me you'll work on your upper body tirelessly.");
+    assert!(v.to_string().contains("He gave you his word to lift for his upper body on his own"), "{v}");
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.len(), 1);
+    assert_eq!(w.training.words[0].on, On::Skill(Attr::Strength));
+    let i = person(w, him).unwrap();
+    let page = crate::lane_training::word::tab(w, i);
+    assert_eq!(page["list"][0]["state"], "Just started", "{page}");
+}
+
+/// On the ear and the voice your side of it is an offer: once you make it,
+/// more snaps than he plays now hang on the work he promised.
+#[test]
+fn an_offer_of_more_snaps_hangs_on_his_work() {
+    use afm_engine::world::folk::{promise, talks::PromiseTo};
+    let (mut g, f, him) = game("own-word-offer", true);
+    let f = f.unwrap();
+    let now = {
+        let w = g.world.as_mut().unwrap();
+        let i = person(w, him).unwrap();
+        w.people[i].trust = 0.8;
+        promise::share_now(w, i) as f32
+    };
+    let id = talk(&mut g, him, "role");
+    let mut offer = act("offer", "", "", "");
+    offer["deal"] = "Promise".into();
+    offer["words"] = "if you work on that and I see progress, I'll get you more snaps".into();
+    let mut ask = act("request", "own_work", "", "");
+    ask["words"] = "work on your upper body tirelessly".into();
+    f.push(EAR, Ok(ear(vec![offer, ask], vec![], false)));
+    f.push(VOICE, Ok(voice("Yes sir, I'll be in there.", "")));
+    let line = "Work on your upper body tirelessly. If you work on that and I see progress, I'll get you more snaps.";
+    let v = say(&mut g, id, line);
+    let c = v["confirm"].as_array().and_then(|c| c.first()).cloned().unwrap_or_else(|| panic!("a card: {v}"));
+    assert_eq!(c["cmd"], "talk_confirm");
+    let mut args = c["args"].clone();
+    args["yes"] = true.into();
+    ok(&mut g, "talk_confirm", args);
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(w.training.words.len(), 1, "one word, not two");
+    let p = w.folk.promises.iter().find(|p| p.to == PromiseTo::Player(him)).expect("on the ledger");
+    let u = p.terms.usage.expect("a share");
+    assert!(u.share && !u.most && u.n > now, "{now}: {u:?}");
+    assert_eq!(p.terms.cond, promise::Cond::Work, "{}", p.words());
+    assert_eq!(afm_engine::training::word::stakes(w, him).len(), 1);
+}

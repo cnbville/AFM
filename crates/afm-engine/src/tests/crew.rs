@@ -66,6 +66,23 @@ fn no_hand_is_a_thread_of_the_standard_library() {
     assert_eq!(theirs.load(Ordering::SeqCst), 0);
 }
 
+/// The caller only waits: `here` runs on a crew thread of its own, so a
+/// forked copy never parks the thread that forked, whose wait object a Mac
+/// doesn't carry into the copy (`crew.rs`, an autosave crash on 0.2.1390).
+#[cfg(unix)]
+#[test]
+fn the_caller_only_waits() {
+    // SAFETY: only asks which thread this is.
+    let caller = unsafe { libc::pthread_self() } as usize;
+    let here = run(vec![Box::new(|| ())], || {
+        // SAFETY: as above.
+        (unsafe { libc::pthread_self() } as usize, librarys_own())
+    })
+    .unwrap();
+    assert_ne!(here.0, caller, "`here` ran on the caller's thread");
+    assert!(!here.1, "`here` ran on one of the standard library's threads");
+}
+
 /// Copies of this process start a crew each while other threads start and
 /// end without a pause: every copy ends. With the standard library's
 /// threads about one in a hundred never did.
@@ -100,6 +117,15 @@ fn a_copy_never_waits_for_a_lock_left_shut() {
         let start = Instant::now();
         let mut failed = None;
         while failed.is_none() && start.elapsed() < Duration::from_secs(4) {
+            // This thread waits once on a channel first, as a save by hand
+            // does, so its parking holds a wait object from before the fork.
+            let (tx, rx) = sync_channel(0);
+            let late = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_micros(300));
+                tx.send(()).unwrap();
+            });
+            rx.recv().unwrap();
+            late.join().unwrap();
             // SAFETY: the copy runs one crew and leaves; the parent waits
             // for it, or ends it, by the number it was given.
             unsafe {

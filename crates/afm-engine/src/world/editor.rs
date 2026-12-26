@@ -479,18 +479,22 @@ pub fn view(w: &World, id: u32) -> Result<Value, String> {
     let p = &w.people[i];
     let pl = &p.player;
     let locks: Vec<&Lock> = w.career.iter().flat_map(|k| k.editor.locks.iter()).filter(|l| l.id == id).collect();
-    // Skills, with each one's ceiling and (for 17 of them) limit.
+    // Skills, with each one's ceiling and (for 17 of them) limit. In an open
+    // career a skill coaches teach has neither, and no knack or aptitude
+    // stands behind it: only his body keeps its ceilings and its knack.
+    let open = w.open_development();
     let skills: Vec<Value> = Attr::ALL
         .iter()
         .map(|&a| {
             let k = a.key();
-            let lim = progression::limited_index(a).is_some();
+            let free = open && crate::open_learning::teachable(a);
+            let lim = !free && progression::limited_index(a).is_some();
             json!({
                 "key": k,
                 "label": a.label(),
                 "group": category_name(a.category()),
                 "now": r2(pl.attributes.get(a)),
-                "ceil": r2(pl.ceilings.get(a)),
+                "ceil": (!free).then(|| r2(pl.ceilings.get(a))),
                 "limit": lim.then(|| r2(read(w, i, Slot::Limit(a)))),
                 "locked": locks.iter().any(|l| l.key == k),
             })
@@ -500,14 +504,16 @@ pub fn view(w: &World, id: u32) -> Result<Value, String> {
         ["h.consistency", "h.temperament", "h.recovery", "h.injury", "h.wear", "h.bloom", "h.longevity"]
             .map(String::from)
             .to_vec();
-    let knacks: Vec<String> = (0..7).map(|k| format!("k.{k}")).collect();
+    let knacks: Vec<String> = (if open { 6 } else { 0 }..7).map(|k| format!("k.{k}")).collect();
     let mut hid = fields(w, i, &hidden);
     hid.extend(fields(w, i, &knacks));
     let mut pers: Vec<String> =
         ["p.work_ethic", "p.coachability", "p.competitiveness", "p.love_of_game"].map(String::from).to_vec();
     pers.extend(TRAIT_KEYS.iter().map(|k| format!("t.{k}")));
     pers.push("t.aura".into());
-    pers.push("t.aptitude".into());
+    if !open {
+        pers.push("t.aptitude".into());
+    }
     let tends: Vec<String> = Tend::ALL.iter().map(|t| format!("n.{}", t.index())).collect();
     let body: Vec<String> =
         ["b.height", "b.weight", "b.frame", "b.arm", "b.hand", "b.wingspan"].map(String::from).to_vec();

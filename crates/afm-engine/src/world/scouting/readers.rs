@@ -659,8 +659,9 @@ fn former(w: &World, staff: Staff, i: usize) -> Vec<(u32, Kind, crate::calendar:
     v
 }
 
-/// The context a read's biases react to.
-pub fn norms(w: &World, i: usize) -> super::file::Norms {
+/// The context a read's biases react to, and what his record says of him to
+/// a club's scouts (`grade::skills`).
+pub fn norms(w: &World, staff: Staff, i: usize) -> super::file::Norms {
     use crate::world::data::Division;
     let p = &w.people[i];
     let prog = p.college.map(|c| &w.programs[c]);
@@ -671,13 +672,16 @@ pub fn norms(w: &World, i: usize) -> super::file::Norms {
         -1.5,
         1.5,
     );
-    let z_speed = clamp((p.player.attributes.get(crate::attributes::Attr::Speed) - 70.0) / 9.0, -1.5, 1.5);
+    let says = crate::world::grade::skills::seen_by(w, staff, i);
+    let speed = says.as_ref().map_or(&p.player.attributes, |s| &s.ratings).get(crate::attributes::Attr::Speed);
+    let z_speed = clamp((speed - 70.0) / 9.0, -1.5, 1.5);
     super::file::Norms {
         z_size,
         z_speed,
         small_school: prog.is_some_and(|g| g.division != Division::FBS),
         region: prog.map_or(99, |g| scouts::region_of(g.state)),
         home: scouts::region_of(p.home_state),
+        says,
         conf_key: prog.map_or(0, |g| g.conference.bytes().fold(7u64, |h, b| h.wrapping_mul(31).wrapping_add(b as u64))),
     }
 }
@@ -703,7 +707,7 @@ pub fn read(w: &World, staff: Staff, id: u32) -> Option<(Vec<Reader>, Vec<Eviden
     if !looks.iter().any(|l| l.date.add(readers[l.reader].lag(l.kind, id, l.date)) <= w.today) {
         return None;
     }
-    let mut f = super::file::read(w, i, &readers, &looks, &norms(w, i), medical_rating(w, staff), Some(w.today));
+    let mut f = super::file::read(w, i, &readers, &looks, &norms(w, staff, i), medical_rating(w, staff), Some(w.today));
     if seat_staff(w) == Some(staff) {
         super::own::interview_traits(w, id, &mut f.traits);
         super::own::source_traits(w, id, &mut f.traits);

@@ -516,12 +516,12 @@ screens.draftboard = async () => {
         <td class="l">${scName(r.id, r.name)}<small class="sc-sub">${esc(r.pos)} · ${esc(r.school)} · ${esc(r.class)}</small></td>
         <td class="l div">${esc(r.grade_words)}${r.dnd ? ' <span class="st-pill live" title="' + esc(r.dnd) + '">DND</span>' : ""}</td>
         <td class="div">${r.public ?? '<span class="muted">-</span>'}${r.limb ? ` <span class="sc-limb ${r.limb > 0 ? "up" : "down"}" title="${r.limb > 0 ? "Out on a limb: you have him far higher than the public" : "Out on a limb: you have him far lower than the public"}">LIMB${r.limb > 0 ? "↑" : "↓"}</span>` : ""}</td>
-        <td>${r.mock ?? '<span class="muted">-</span>'}</td>
+        <td>${r.mock ? `${esc(r.mock)}<small class="sc-sub">${esc(r.mock_desks)} mocks</small>` : '<span class="muted">-</span>'}</td>
         <td class="l">${marks}</td>
         <td class="l">${r.taken ? '<span class="muted">Taken</span>' : r.choices && r.choices.length ? `<small class="muted">${esc(r.choices.join(", "))}</small>` : ""}</td>
         ${headDoes(`<td class="sc-move-c"><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${Math.max(1, r.rank - 1)}" title="Move up one" ${r.rank === 1 ? "disabled" : ""}>▲</button><button class="sc-mini" data-act="sc-move" data-id="${r.id}" data-to="${r.rank + 1}" title="Move down one">▼</button></td>`)}</tr>`;
     }).join("");
-    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="The best mock's pick">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th>${headDoes("<th>Move</th>")}</tr>`, `${body || `<tr><td class="l" colspan="9">${boardNone || scEmpty("Nobody on your board yet.")}</td></tr>`}`, { pin: 2 })}`;
+    main = `${filt}${stTable('class="warm sc-boardtbl"', `<tr><th>#</th><th class="l">Player</th><th class="l div">Your grade</th><th class="div" title="The public's consensus rank; LIMB: far from yours">Public</th><th title="Where the analysts' latest mock drafts have him, and how many of them do">Mock</th><th class="l" title="V visit · I interview · W workout · M medical recheck">Lists</th><th class="l">Status</th>${headDoes("<th>Move</th>")}</tr>`, `${body || `<tr><td class="l" colspan="9">${boardNone || scEmpty("Nobody on your board yet.")}</td></tr>`}`, { pin: 2 })}`;
   } else if (tab.t === "Horizontal") {
     const cols = x.groups.map((g) => {
       const list = x.rows.filter((r) => r.group === g && !(k.hideTaken && r.taken)).slice(0, 30);

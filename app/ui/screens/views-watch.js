@@ -177,10 +177,12 @@
             </div>
             <div class="vw-scrub" role="slider" aria-label="Time in the snap" tabindex="0"><div class="vw-track"><div class="vw-fill"></div></div><div class="vw-mks"></div><div class="vw-knob"></div></div>
             <span class="vw-time st-tnum">0.0 s</span>
+            <div class="vw-opts">
             ${stSwitch('class="small vw-rate" aria-label="Speed"', [[0.25, "¼×"], [0.5, "½×"], [1, "1×"], [2, "2×"]], SET.speed, (s) => `data-vw="speed" data-s="${s}"`)}
             <span class="vw-views"></span>
             ${this.inline ? "" : `<button class="vw-ib" data-vw="side" title="Show or hide the panel (P)" aria-label="Show or hide the panel" aria-pressed="${SET.side !== false}">${ico(IC.side)}</button>`}
             <button class="vw-ib" data-vw="full" title="${this.full ? "Leave full screen (Esc)" : "Full screen (F)"}" aria-label="Full screen">${ico(this.full ? IC.shrink : IC.full)}</button>
+            </div>
           </div>
         </div>
         ${side}

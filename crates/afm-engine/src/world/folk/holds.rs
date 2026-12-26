@@ -144,17 +144,19 @@ const REMEMBERED: i32 = 365;
 pub fn between(w: &World, who: Them) -> Vec<Mark> {
     let mut out: Vec<Mark> = Vec::new();
     for (a, _) in coming::waiting(w) {
-        if a.who == who {
+        // His agent or his family asking about his pay is his ask too.
+        let his = matches!(who, Them::Player(id) if a.about == id)
+            && matches!(a.why, coming::Come::Pay | coming::Come::TradeRequest);
+        if a.who == who || his {
             out.push(Mark { date: None, words: a.words, good: None });
         }
     }
-    if let Them::Coach(c) = who {
-        out.extend(his_word::to_you(w, c).into_iter().map(|(d, words, kept)| Mark {
-            date: Some(d),
-            words,
-            good: kept,
-        }));
-    }
+    let his_words = match who {
+        Them::Coach(c) => his_word::to_you(w, c),
+        Them::Player(id) => crate::training::word::to_you(w, id),
+        _ => Vec::new(),
+    };
+    out.extend(his_words.into_iter().map(|(d, words, kept)| Mark { date: Some(d), words, good: kept }));
     // The last of each kind is what he brings up.
     let mut seen: Vec<Treated> = Vec::new();
     for t in w.folk.live.persona.treated.iter().rev() {

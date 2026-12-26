@@ -171,7 +171,13 @@ thread_local! {
 
 impl KeptPlayer {
     pub fn new(p: &crate::player::Player) -> KeptPlayer {
-        let raw = rmp_serde::to_vec(p).expect("a player packs");
+        // Packed by position, so no part may be missing before another one
+        // that is there: his plays end with his career.
+        let raw = match p.jobs {
+            None => rmp_serde::to_vec(p),
+            Some(_) => rmp_serde::to_vec(&crate::player::Player { jobs: None, ..p.clone() }),
+        };
+        let raw = raw.expect("a player packs");
         let bytes = PACK.with(|c| c.borrow_mut().compress(&raw)).expect("a player packs").into_boxed_slice();
         KeptPlayer { id: p.id, position: p.position, raw: raw.len() as u32, bytes }
     }

@@ -1,8 +1,14 @@
 # Scouting: how it works today
 
+Your own scouts' files in an Open development career, which start from a prospect's record (`world/grade/skills.rs`), over main ae9c5eb on 2026-12-26, before it merged.
+
+Your old job's board, lists and staff work staying behind when you change jobs (`scouting/handover.rs`) over main 88568b1 on 2026-12-25, before it merged.
+
 The clubs' scouting year ends with the draft's last pick (`scouts::coming_draft`, `ScoutYear::after`) over main 27a0c32 on 2026-12-25, before it merged.
 
 A day at a school as an NFL head coach, and leaked interest half believed from a club that never went (`scouting/schools.rs`, `predraft.rs`, `leak_pull`; NFL Ground lane NF3) over main 62f9149 on 2026-12-25, before it merged.
+
+My pool, Team needs, Schools & visits and This week on screen, and the pool star in Find prospects and Draft data (`app/ui/screens/nflground.js`) over main a013a5f on 2026-12-25, before it merged.
 
 A former scout's sources read from his old place alone (`first_region`) over main abb78470 on 2026-12-25, before it merged.
 
@@ -288,6 +294,8 @@ Your college seat; AI staffs work theirs by the same rules (NR15, [ground.md](gr
 
 ## The NFL clubs' files (AI and yours)
 
+In an Open development career your own club's files on college men never start from a rating (Cain's D15): every look, range, ceiling and film catch is centred on what the man's record says of the skill (`world/grade/skills.rs`, `seen_by`), as the other 31 clubs' boards are on what it says of the whole man. How far such men land from their record is part of the range, so more looks sharpen it only down to that. How the record is read: [draft.md](draft.md), "The combined draft grade". Everywhere else (a standard career, your own players, other seats) a file reads the man as this page says.
+
 The scouting year per club, all 32 the same (`world/pro/scout_year.rs`, `ScoutYear`, played one day at a time by `day`; who works, reads and covers what in `world/pro/scouts.rs`). Every look is filed on the day it is made. Before NFL Ground lane NF1 (2026-12-24) the whole fall was filed on one December evening and the whole spring on the visit deadline, with earlier dates written on them, and nothing happened from May to August. The number of looks is the same; days, weeks and shares are proposed, not confirmed:
 
 - Department size: 6 area scouts to 1994, 7 to 2004, 8 to 2014, 9 after; ±1 for owners 15+ or 5-; nationals 1, 2 (1995-2009), then 3; one director (`sizes`). Area coverage (`covers`): with eight area scouts or fewer each covers the regions r with r % areas = his region; a ninth man shares the Deep South and a tenth Texas and Louisiana, the region's schools alternating between its two men (before update 2 lane 8 the ninth and tenth covered nothing). Ratings N(12 director / 11 national / 9 area + 3 × (budget - 0.6), 2.8) (`hire`).
@@ -316,6 +324,18 @@ How an AI club reads its file (`world/pro/scouts.rs`, `read`, `eye`). Same lean-
 - A category nobody saw gets a prior of 9 × visibility; potential nobody read gets (3 + 7 × plasticity) × 1.6 × visibility.
 - Your NFL seat's file screen uses `readers.rs` (coach eye = `evaluation()`), while its draft board grades come from this `scouts::read` (coach eye = teaching). The two can differ for the same coach.
 
+## When you change jobs
+
+The old club's (or school's) scouting stays there and yours comes with you (`world/scouting/handover.rs`, `hand_over`; `tests/scouting_moves.rs`). `Scouting.of` says whose department, board and lists the store holds. `changed` runs at every move: from `market::hired` before the new job's own file comes in (`dept::inherit`, `pro::take_over`), from `seat::job_changed` when you are out of work, and from `start_career_as`. A promotion at the same team changes nothing. Before 2026-12-25 all of it followed you, and the old staff's looks read as the new staff's, since a look keeps only the reader's place on a staff. Which is whose is Claude's reading of real life (proposed, not confirmed).
+
+- **What stays with the old job?** The draft board: your moves, tiers, do-not-draft list and undrafted offers. The war room's lists (visits, interviews, workouts, rechecks) and supplemental bids. Every look its staff took, its assignments, instructions, asks, areas, sweeps, board meetings, minimums, scouting service, tryouts, your film queue, and the questions you sent its people to find out. A college's personnel hires and how open its practices were.
+- **The May review?** It closes with your job: the club's scouts stay on, a man you had signed from 1 June is free again (`Scouting.market`), and each scout keeps the record he made with you (`own::keep_records`).
+- **What comes with me?** Your pools, notes, stars and "my players"; every look of your own, private workouts you ran as head coach included (they were filed under the head coach's place and turn into yours); your film reports, visits, interviews and sources; your word with NFL clubs, your eye, and your look-backs. The look-backs drop the old staff's names, so the new club's scouts no longer start with the old ones' hits and misses.
+- **What if I leave during the draft?** The club makes the rest of its picks as the other clubs do (`leave_draft`): from the next night on, or at once on the last day.
+- **A family I talked to about my old high school?** Its answer no longer brings the boy to your new school (`Pitch.done`).
+- **A save from before?** `handover::after_load`: what carries a date goes by the first day of the job you have now. What only an NFL club keeps goes when you aren't at one. At a second NFL club nothing tells your old board from new work on it, so it stays until the draft, which clears every board (`board::turn`).
+- **Undo** never puts the old club's board back at the new one (`big/undo.rs`, `Stash::DraftPlace`).
+
 ## Your own scouting pools
 
 Lists of men you name and order yourself, at an NFL club (`world/scouting/pools.rs`, `Pools`, kept on `Scouting.pools`; the commands in `crates/afm-game/src/lane_pools.rs`). NFL Ground lane NF2 (`docs/design/nfl-ground.md`, section 4), added over main 28eef41 on 2026-12-25. No screen lists them yet: Cain's pool screens are lane NF8. Sizes and rules below are proposed, not confirmed.
@@ -325,9 +345,10 @@ Lists of men you name and order yourself, at an NFL club (`world/scouting/pools.
 - What does ranking a man do? Only he moves, among the men still in play (`place`). A new man goes in at the bottom.
 - Does a pool ever make a pick? No. Nothing in it touches the draft board, a grade or a look, and nothing on draft night reads it (`tests/pools.rs`, `a_pool_never_makes_a_pick`: the board, its grades and what your staff would pick are the same with a man at the top of every pool).
 - Who is gone? A man out of football, and one who has turned pro since he went in (`gone`). He leaves the ranking and stays on the pool's list of men who are gone, with the club, the round and the pick, until the draft after his (`turn`, run with the rush's end) or until you clear him (`clear`). A man who goes back to school stays in play for his next draft. A pro you put in as a pro stays while he plays.
-- Do they come with you to another club? Yes, they are your notebook. What you said about the old club's jobs stays there (`jobs::left`, from `seat.rs`, `job_changed`).
+- Do they come with you to another club? Yes, they are your notebook. What you said about the old club's jobs stays there (`jobs::left`, from `seat.rs`, `job_changed`). So does its draft board ("When you change jobs" above).
 - Who can keep them? Anyone at an NFL club, an assistant too.
 - Can I take a change back? Taking a man out, moving him, clearing the men who are gone and taking a pool away each offer Undo, which puts back only what that change took (`big/undo.rs`, `Stash::PoolMen`, `PoolPlace`, `Pool`).
+- Where do I keep them? In NFL Ground, My pool: one pool at a time from its menu, its men in your order with the public rank, your staff's grade or read, the looks in his file and the open jobs he could fill; the man you pick shows his read today against the day he went in, moves up or down, a luxury switch, his other pools and the way to his file, Compare and his school (`app/ui/screens/nflground.js`, `screens.nfl_pool`). The star beside a man in Find prospects, Draft data, Schools & visits and My pool puts him in your first pool, making one if you have none, or takes him out of every pool he is in, asking first when that is more than one (`ngStar`; `pools` answers `ids`, every man in play in any pool). The sidebar's My pool counts them.
 
 ### Your open jobs
 
@@ -342,6 +363,7 @@ What your depth chart, the contracts and the men's ages leave open, with your wo
 - What does signing a veteran do? The map reads the roster, so his job asks for less the same day. No prospect's file changes (`tests/pools.rs`, `a_job_follows_the_depth_chart_and_no_prospect_moves_with_it`). His grade on the board can move by a hair: the draft's scale weighs each position by the places the whole league has to fill ([draft.md](draft.md)).
 - What does drafting a man do? Until the draft is over he is the plan for one job and not yet on the depth chart, on every night (`list`, `Map::without`). A man from rounds 1-3 (`career::drafts_starters`) settles the starting job that asks most at his position. One from the rounds after settles only the place behind the starters. Before 2026-12-25 the draft room read the depth chart alone, which is rebuilt when the draft is over, so after you drafted a tackle it still called tackles your top need.
 - Do they change what your club drafts? No. A club's staff drafts from its own board and its own needs (`draft.md`).
+- Where do I see them? In NFL Ground, Team needs: every job with who has it, what it asks for, the men in your pools there and its status (the depth chart's, open or closed; the head coach's to change), the job you pick with why, what to do and the men on the roster, and your luxuries. The open ones also sit at the foot of the NFL Ground section and on This week (`screens.nfl_needs`, `nflgSide`).
 
 ## A day at a school
 
@@ -364,6 +386,7 @@ An NFL head coach's own day on a campus (`world/scouting/schools.rs`, kept on `S
 - What if I skip a stop, or the day? What you skip your area scout asks on his own school call, if he has one left there (`follows`, `scout_year::next_call`). A day you plan and leave alone runs as planned the next morning. It is called off when your bye moves, your team is still playing or you are out on your doctor's orders.
 - Do others notice? The clubs that signed in are read from their scouts' own calls that day (`signed_in`). Each man you watched or asked about has a 15% chance to be reported, as on a practice trip, three a day at most, and that leaks to the other clubs (`own::leak`). The night counts as one away from home. Staying away shows too: on draft day a club's leaked interest pulls half as much when nobody there has seen the man in person, on any club's side (`seen_live`, `predraft::leak_pull`).
 - What goes with me to another club? The names, the days you had and what they did for your own name. A day not yet had is off (`left_club`).
+- Where do I plan one? In NFL Ground, Schools & visits: the schools with men on your lists on a map (gold where a man is in your pool) and in a list, the school you pick with your standing and why, the clubs that have been, the day's stops, your past days' notes and the names you came away with, and "From campus", its men with their stars. Visit school opens the campus visit: the day from the open days ahead, each stop on or off with its minutes and what it tells (a closed one says why), and the hours it costs against those left in your week. On the day itself a panel on top makes each stop, says what you heard, who else signed in, and lets you leave (`screens.nfl_schools`, `ngVisit`, `ngToday`). `schools` answers each school's place (`place_json`) and your talk hours this week, and each booked day its minutes. This week shows your hours, the days booked, your scouts' assignments, the work they filed and your oldest open name with File him, Into my pool and Let him go (`screens.nfl_week`).
 
 ## Potential, hints and comparisons
 
@@ -385,6 +408,7 @@ An NFL head coach's own day on a campus (`world/scouting/schools.rs`, kept on `S
 - Traits (`file.rs`, `TRAIT_NAMES`, `trait_value`): work ethic, coachability, competitiveness, love of the game, ambition, loyalty, money, temper, ego, leadership, professionalism, adaptability, handling setbacks (his background's stability).
 - Which look shows which, base error in trait points (`trait_sees`): school call 3.0, interview 2.6, top-30 or local visit 2.4, background 2.2, social 3.0, practice and game 3.0, camp/workout 3.2, campus visits 2.8, home visit 2.4, calls 3.0, old staff 3.0, all-star 3.0, director/GM 3.2, coach 3.4, film 4.0 (competitiveness and love only), transcript 4.0 (professionalism). sd = base × sharp(character).
 - Shading (`Shade`, `kind_shade`): calls, practice and games run warm (+1.5 toward good); campus and home visits defend him (+2.0); his old staff runs cold (-1.6). A reader sees through clamp((character + network - 16)/24, 0, 0.8) of it. Trait reads weigh by 1/variance only; say plays no part (`trait_reads`).
+- In an Open development career an NFL club's doctors know a college man's injury record only: his major and moderate injuries as above, nothing about how he is built to last (`file.rs`, `medical_read`, `injury_record`). The AI clubs' doctors read the same (`pro/scouts.rs`, `medical_cost`).
 - AI clubs' character read (`world/pro/scouts.rs`, `read`, `true_risk`): risk = clamp((0.6 × low professionalism + 0.5 × temper, in z) / 0.28, -3, 4) in sd; per-look error school 1.3, interview 0.9, visit 0.8, director/GM 1.2, × sharp(character). Nobody asked: 0.3 × true risk + 1.2 × a draw.
 - Medical (`file.rs`, `medical_read`): examined only with a medical, top-30 visit or local day look; records come from school calls, calls, old staff, background, official visits and the combine. Concern = 0.45 × (proneness - 10)/5 + his injuries + 0.3 × the wear of playing - 0.2 × longevity/2, misread sd (0.35 examined, 0.8 not) × sharp(medical rating). Grades: 0.6 minor, 1.4 major, 2.4 failed (only when your doctors examined him; else major). A major injury weighs 1.0 the season it happened, 0.5 with a season behind it, 1.5 for good when it never healed right (`LostBurst`); a moderate one 0.25 in the last two seasons, 0.1 before (`medical_truth`, `MAJOR_FRESH` and the rest). The 1.5 wear a major one leaves (`development::MAJOR_WEAR`) is taken out, so each injury counts once (proposed, not confirmed). Proneness and longevity notes appear only when examined. Medical rating: the club's or program's medical head, 7 at a high school, 0 read as 10 (`readers.rs`, `medical_rating`).
 

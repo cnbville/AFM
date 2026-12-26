@@ -5,9 +5,12 @@
 //! badly. You approve it part by part, edit a line, or send it back with a
 //! note; the bad-weather version sits beside it.
 
+use afm_engine::game::GameTeam;
 use afm_engine::game::option::{self, Order};
 use afm_engine::game::playbook::{Backfield, Coverage, PASS_CONCEPTS, Pressure, RUN_CONCEPTS};
+use afm_engine::game::roster::Depth;
 use afm_engine::game::sheet;
+use afm_engine::player::Level;
 use afm_engine::training::seat::{SheetKind, SheetPlay};
 use afm_engine::world::World;
 use afm_engine::world::plans::{self, BREAKER, CUT, Entry, FAV, NOTES, PARTS, Play, WET, YOURS};
@@ -17,6 +20,7 @@ use serde_json::{Value, json};
 use super::{SIDES, coach_link, lvl, may, may_json, seat, side_arg, team_link};
 use crate::Reply;
 use crate::lane_training::{backfield_of, personnel_of, set_of};
+use crate::looks;
 use crate::views::date_text;
 
 pub(crate) const PRESSURES: [Pressure; 6] =
@@ -46,7 +50,14 @@ fn back_words(b: Backfield) -> &'static str {
     }
 }
 
-fn play_json(w: &World, i: usize, e: &Entry) -> Value {
+/// Your offense as it dresses, for the sheet's reading orders.
+struct Side {
+    team: GameTeam,
+    depth: Depth,
+    level: Level,
+}
+
+fn play_json(w: &World, i: usize, e: &Entry, side: Option<&Side>) -> Value {
     let (_, hash) = sheet::split(e.k);
     let (name, look, kind) = match e.play {
         Play::Off(p) => {
@@ -75,7 +86,13 @@ fn play_json(w: &World, i: usize, e: &Entry) -> Value {
         }
         _ => (None, Vec::new()),
     };
+    // Who the passer looks at, in order (D06).
+    let first = match (e.play, side) {
+        (Play::Off(p), Some(s)) => looks::sheet_order(&s.team, &s.depth, s.level, &p, &|id| looks::name_in(w, id)),
+        _ => Value::Null,
+    };
     json!({
+        "first": first,
         "order": order, "orders": orders,
         "i": i, "name": name, "look": look, "kind": kind, "hash": hash,
         "fav": e.marks & FAV != 0, "breaker": e.marks & BREAKER != 0, "cut": e.marks & CUT != 0,
@@ -93,7 +110,8 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
     // How closely your callers hold to the card, by the head coach's word on
     // it (yours when you are the head coach).
     let stick = s.team.staff.guide.stick.to.unwrap_or(0.85);
-    drop(s);
+    let on_field = plans::level_of(level);
+    let ours = (side == 0).then(|| Side { depth: looks::depth_of(&s.team, on_field), team: s.team, level: on_field });
     if !plans::ensure_draft(w) {
         return Ok(json!({
             "has": false, "level": lvl(level), "head": w.seat_head(), "may": may_json(w),
@@ -114,7 +132,7 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
             .iter()
             .filter(|(_, e)| sheet::split(e.k).0 == k)
             .map(|(i, e)| {
-                let mut v = play_json(w, *i, e);
+                let mut v = play_json(w, *i, e, ours.as_ref());
                 v["twin"] = json!(plans::twin(list, *i).is_some());
                 v
             })
@@ -192,6 +210,19 @@ pub(super) fn view(w: &mut World, a: &Value) -> Reply {
     }))
 }
 
+/// The First look menu of one line of your sheet: who can be named and what
+/// it does (`looks::sheet_menu`).
+pub(super) fn look_menu(w: &World, a: &Value) -> Reply {
+    let i = a.get("i").and_then(Value::as_u64).ok_or("Missing play.")? as usize;
+    let s = seat(w)?;
+    let d = w.plans.draft.as_ref().ok_or("No draft.")?;
+    let Some(Entry { play: Play::Off(p), .. }) = d.off.get(i) else { return Ok(Value::Null) };
+    let level = plans::level_of(s.level);
+    let depth = looks::depth_of(&s.team, level);
+    let corners = crate::lane_gameday::corners_of(w, s.level, d.opp);
+    Ok(looks::sheet_menu(&s.team, &depth, level, p, &corners, &|id| looks::name_in(w, id)))
+}
+
 pub(super) fn review(w: &mut World, a: &Value) -> Result<(), String> {
     let side = side_arg(w, a);
     may(w, side)?;
@@ -241,6 +272,7 @@ pub(super) fn edit(w: &mut World, a: &Value) -> Result<(), String> {
                 play,
                 hash: p.get("hash").and_then(Value::as_u64).unwrap_or(0).min(2) as u8,
                 order: crate::lane_training::order_of(play, &s("order"))?,
+                look: None,
             })
         } else {
             let c = p.get("coverage").and_then(Value::as_u64).ok_or("Pick a coverage.")? as usize;
@@ -258,6 +290,13 @@ pub(super) fn edit(w: &mut World, a: &Value) -> Result<(), String> {
         }
         let o = a.get("order").and_then(Value::as_str).unwrap_or("");
         return plans::set_order(w, i, Order::of(o), both);
+    }
+    if act == "look" {
+        if side != 0 {
+            return Err("Only a pass takes a first look.".into());
+        }
+        let l = looks::parse(a.get("look").and_then(Value::as_str).unwrap_or(""))?;
+        return plans::set_look(w, i, l, both);
     }
     plans::edit(w, side, i, act, add, both)
 }

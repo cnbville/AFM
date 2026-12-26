@@ -132,7 +132,7 @@ pub fn physical_fit(w: &World) -> PhysFit {
             // starts where he ends the year.
             crate::training::close_year(&mut q, None);
             let before = PHYSICAL.map(|a| q.attributes.get(a));
-            let (o0, gap) = (q.overall(), (q.potential() - q.overall()).max(0.0));
+            let (o0, gap) = (q.overall(), (q.outlook() - q.overall()).max(0.0));
             let role = p.last_role.unwrap_or(PlayingTime::Backup);
             let ctx = SeasonContext::new(level, 10.0, role);
             let mut rng = Rng::new(p.player.id ^ (seed as u32) ^ 0x51_F17);

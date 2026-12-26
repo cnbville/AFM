@@ -94,7 +94,7 @@ const DraftClass = (() => {
     const items = b.top.map((r, i) => {
       if (i && r.v !== b.top[i - 1].v) place = i + 1;
       const sample = m.unit === "%" && m.min > 1 && r.base != null ? " · " + numText(r.base) + " " + h(def(m.base).short.toLowerCase()) : "";
-      return `<li><span class="dc-rank">${place}</span>${person(r.p, sample)}<strong>${fmt(r.v, k)}</strong></li>`;
+      return `<li><span class="dc-rank">${place}</span>${person(r.p, sample)}<strong>${fmt(r.v, k)}</strong>${ngStar(r.p.id, r.p.name)}</li>`;
     }).join("");
     return `<section class="dc-panel dc-tile"><div class="dc-line"><div><div class="dc-label">${h(m.group)} · ${h(m.short)}</div><h2>${h(m.title)}</h2></div>
       ${btn("expand", numText(b.n) + " →", k, "dc-more", `aria-label="Open the full ranking for ${h(m.title)}" title="Open the ranking in the stat finder"`)}</div>
@@ -135,7 +135,7 @@ const DraftClass = (() => {
     const cols = x.cols, offset = x.page * x.per;
     const label = (k) => (cols.some((j) => j !== k && def(j).short === def(k).short) ? def(k).group + " " + def(k).short : def(k).short);
     const hdr = cols.map((k) => `<th>${btn("sort", h(label(k)) + (s.sort === k ? (s.dir === 1 ? " ↑" : " ↓") : ""), k, "dc-sort", `title="${h(def(k).title)}" aria-label="Sort by ${h(def(k).title)}"`)}</th>`).join("");
-    const trs = x.rows.map((r, i) => `<tr><td class="l"><div class="dc-bar"><span class="dc-rank">${numText(offset + i + 1)}</span>${person(r.p)}</div></td>
+    const trs = x.rows.map((r, i) => `<tr><td class="l"><div class="dc-bar"><span class="dc-rank">${numText(offset + i + 1)}</span>${person(r.p)}${ngStar(r.p.id, r.p.name)}</div></td>
       <td class="l">${h(r.p.status)}</td><td>${r.p.rank ? "#" + numText(r.p.rank) : "—"}</td>${cols.map((k, j) => `<td class="${k === s.sort ? "dc-number" : ""}">${fmt(r.vals[j], k)}</td>`).join("")}</tr>`).join("");
     const nav = `<div class="dc-bar">${x.page ? btn("prev", "← Previous") : ""}<small>${numText(offset + 1)}–${numText(offset + x.rows.length)} of ${numText(x.total)}</small>${offset + x.per < x.total ? btn("next", "Next →") : ""}</div>`;
     const extra = s.extra.map((k) => btn("dropcol", h(def(k).title) + " ×", k, "dc-more")).join("");
@@ -274,9 +274,10 @@ CRUMBS.draftclass = "Draft data";
 GOTO.draftclass = () => [["Prospects", "prospects"], ["Stat finder", "statfind"], ["Player analytics", "analytics"]];
 screens.draftclass = async () => {
   const s = keep("draftclass", DraftClass.fresh());
-  const x = await DraftClass.load(s);
+  // The stars beside each man say whether he is in one of your pools (NFL Ground).
+  const [x] = await Promise.all([DraftClass.load(s), ngIds()]);
   title("Draft data", x.year + " NFL draft");
-  const head = pageHead({ kicker: "Data · " + x.year + " NFL draft", title: "Draft data",
+  const head = pageHead({ kicker: (seatKind() === "nfl" ? "NFL Ground · " : "Data · ") + x.year + " NFL draft", title: "Draft data",
     sub: "College numbers for everyone eligible or declared for the coming draft.", goto: gotoFor("draftclass") });
   return `<div class="pad sl dt grd">${head}${DraftClass.draw(x, s)}</div>`;
 };

@@ -117,19 +117,24 @@ const MIN_TEAMS: usize = 10;
 /// The fewest snaps a side needs for its expected points to be read.
 const MIN_PLAYS: u32 = 200;
 
-/// A roster's starters' mean rating on offense and on defense as they play
-/// this season (form included), with how many there were.
-fn college_sides(roster: &[usize], people: &[super::super::Person]) -> [(f64, u32); 2] {
+/// A roster's starters' mean rating on offense and on defense over this
+/// season, with how many there were. Games on the stand-in are played on
+/// their form too; on the engine what they made of the season is what the
+/// coordinator is judged on, so it stays out of the men he had.
+fn college_sides(roster: &[usize], people: &[super::super::Person], engine: bool) -> [(f64, u32); 2] {
     let mut out = [(0.0, 0), (0.0, 0)];
     for &i in roster {
         let p = &people[i];
         if p.last_role != Some(PlayingTime::Starter) || p.player.position.is_specialist() {
             continue;
         }
-        let camp =
-            p.player.history.last().map_or(p.player.overall(), |h| h.overall_start + h.spring_open.unwrap_or(0.0));
+        let row = p.player.history.last();
+        let play = match row {
+            Some(h) if engine => (h.opened() + h.overall) / 2.0,
+            _ => p.last_performance.get().unwrap_or_else(|| row.map_or(p.player.overall(), |h| h.opened())),
+        };
         let side = if Group::of(p.player.position).offense() { 0 } else { 1 };
-        out[side].0 += p.last_performance.get().unwrap_or(camp);
+        out[side].0 += play;
         out[side].1 += 1;
     }
     out
@@ -186,7 +191,7 @@ fn college_reads(w: &World, made: impl Fn(usize) -> Option<Made>) -> Vec<[Option
         .programs
         .iter()
         .map(|p| {
-            let s = college_sides(&p.roster, &w.people);
+            let s = college_sides(&p.roster, &w.people, cs.on_engine);
             [mean(s[0]), mean(s[1])]
         })
         .collect();

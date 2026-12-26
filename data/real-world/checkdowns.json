@@ -5,8 +5,8 @@
   2023,
   2024
  ],
- "targets": 50843,
- "targets_designed_out": 45355,
+ "targets": 50844,
+ "targets_designed_out": 45356,
  "classes": {
   "first_read": {
    "share": 0.618,
@@ -17,9 +17,9 @@
    "yards_a_target": 8.238,
    "int": 0.0273,
    "groups": {
-    "WR": 0.778,
-    "TE": 0.162,
-    "back": 0.047
+    "WR": 0.728,
+    "TE": 0.223,
+    "back": 0.048
    }
   },
   "later_read": {
@@ -31,23 +31,23 @@
    "yards_a_target": 7.744,
    "int": 0.0333,
    "groups": {
-    "WR": 0.715,
-    "TE": 0.19,
-    "back": 0.08
+    "WR": 0.675,
+    "TE": 0.243,
+    "back": 0.081
    }
   },
   "checkdown": {
    "share": 0.172,
    "time_to_throw": 2.888,
    "time_to_throw_median": 2.803,
-   "air_yards": 0.742,
+   "air_yards": 0.743,
    "catch": 0.821,
    "yards_a_target": 5.628,
    "int": 0.0071,
    "groups": {
-    "WR": 0.174,
-    "TE": 0.175,
-    "back": 0.64
+    "WR": 0.141,
+    "TE": 0.213,
+    "back": 0.646
    }
   },
   "scramble_drill": {
@@ -59,22 +59,22 @@
    "yards_a_target": 8.058,
    "int": 0.0359,
    "groups": {
-    "WR": 0.659,
-    "TE": 0.185,
-    "back": 0.138
+    "WR": 0.617,
+    "TE": 0.24,
+    "back": 0.142
    }
   }
  },
  "backs": {
-  "share_of_targets": 0.183,
-  "share_of_targets_designed_out": 0.16,
+  "share_of_targets": 0.186,
+  "share_of_targets_designed_out": 0.162,
   "by_class_designed_out": {
-   "first_read": 0.18,
-   "later_read": 0.071,
-   "checkdown": 0.689,
+   "first_read": 0.183,
+   "later_read": 0.07,
+   "checkdown": 0.685,
    "scramble_drill": 0.061
   },
-  "designed_share_of_theirs": 0.223
+  "designed_share_of_theirs": 0.222
  },
  "checkdown_by_down": {
   "1": 0.197,

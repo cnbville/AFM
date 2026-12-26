@@ -25,6 +25,7 @@ pub mod file;
 pub mod film;
 pub mod footage;
 pub mod grades;
+pub mod handover;
 pub mod hs;
 pub mod jobs;
 pub mod letters;
@@ -444,6 +445,10 @@ pub struct Scouting {
     /// classes (lane DL10).
     #[serde(default)]
     pub grades: grades::Grades,
+    /// The team whose department, board and lists this holds (`handover`):
+    /// None out of work, and in a file from before it kept one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub of: Option<crate::world::folk::Team>,
 }
 
 /// The daily scouting work (called from the clock each day, after the
@@ -494,6 +499,9 @@ pub(crate) fn after_load(w: &mut crate::world::World) {
         public::staff_desks(w);
     }
     services::catch_up(w);
+    // A save past a job change from before the handover: what it still held
+    // of the job you left.
+    handover::after_load(w);
     // A save from before minor bug 248 takes over its program's file.
     dept::inherit(w);
     // A save from before screen gap 10 takes over its club's pro work.

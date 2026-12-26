@@ -389,6 +389,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     team.medical = crate::world::departments::sideline(w, crate::world::people::Who::Club(t)) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
+    w.battered.mark(&mut team, w.today);
     super::super::chemistry::apply(w, &mut team, super::super::chemistry::Unit::Nfl);
     // The league's own typical men this season (realism audit, the run lean).
     team.league = w.nfl_season.as_ref().and_then(|s| s.men.clone());
@@ -526,6 +527,7 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
         indoor: neutral || closed,
         keep: w.seat_plays(crate::calendar::Level::Nfl, [home, away]),
         playoff: false,
+        routes: false,
     }
 }
 
@@ -799,12 +801,17 @@ pub(crate) fn record(
     // Growth from results: his plays move his skills, his snaps land.
     if w.options.results.on {
         use crate::world::stories::TeamKey;
-        let ev = crate::results::evidence(crate::player::Level::NFL, &r.stats, [&sides[0].team, &sides[1].team]);
+        let playoff = w.nfl_season.as_ref().is_some_and(|s| s.booked);
+        let (level, pair) = (crate::player::Level::NFL, [&sides[0].team, &sides[1].team]);
+        let mut ev = crate::results::evidence(level, &r.stats, pair, playoff);
+        if w.open_development() {
+            crate::results::faced(level, &r.stats, pair, &mut ev);
+        }
         // order-ok: a man plays for one side.
         let ids: HashMap<u32, (usize, Option<TeamKey>)> = (0..2)
             .flat_map(|s| sides[s].who.iter().map(move |(&id, &(i, _))| (id, (i, Some(TeamKey::Nfl(teams[s] as u16))))))
             .collect();
-        crate::results::world_game(w, crate::player::Level::NFL, ev, &|id| ids.get(&id).copied());
+        crate::results::world_game(w, level, ev, &|id| ids.get(&id).copied());
     }
     // The league's numbers for the game boards (lane 9), by season.
     let season = w.nfl_season.as_ref().map_or(year, |s| s.year);

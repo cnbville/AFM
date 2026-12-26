@@ -1,0 +1,547 @@
+//! Open development measured over whole seasons (Gen 2 player development,
+//! `docs/design/gen-2-decisions.md`): one world file, a high school head
+//! coach's career started on it and played on, once with the career switch
+//! off and once with it on. Every other team is the world's own either way,
+//! and a high school desk is the quickest to play a day on. Every January 1
+//! it prints how good players are by level and age, how far the men who were
+//! there a year before have come, the same for each position, and how good the
+//! last draft's picks are, so the two rules can be read side by side. Beside
+//! it stands how good everybody takes them to be in their prime (ceilings, or
+//! an open career's forecast) and how that moved on the year: people keep a
+//! fair picture of a man as long as it holds on average. It counts each
+//! level's stars too: the men at or above the mark its best 1% reach on the
+//! first day, which is the same day in both arms. The open arm also prints the
+//! hours men put in on their own, what they are worth to what they learn and
+//! what moves them (`training::hours`).
+//!
+//! What a man does is what he becomes (`training::jobs`), so with the games
+//! on the engine it reads that too, position by position and skill by skill:
+//! how often the regulars used it beside the usual man, what the year added
+//! for the fifth who used it most and the fifth who used it least, and how far
+//! apart the men of a spot stand in it. `AFM_PLAYSTYLE=off` plays an open arm
+//! where everybody at a spot learns the same, to read beside it: how good the
+//! men of each spot are at each skill should not depend on the arm.
+//!
+//! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]
+//! [engine] [skills.csv]`: one arm; run both, side by side, on the same file.
+//! `men.csv` gets every man of every January 1, with the stars he was signed on
+//! and where he was drafted (0 and 0 if he wasn't); `skills.csv` every skill of
+//! every spot at every level. Games are on the stand-in, or on the match engine
+//! with the word `engine`. The world file is only read. `keep` is a folder: the
+//! world as it stands on every fifth January 1 and on the last goes there
+//! (`<date>.afmworld`), for `match_check` to play its clubs on the engine
+//! (`AFM_AB_WORLD`): what a rule does to the games shows only once the whole
+//! league grew up under it. An empty name skips a file. A scale 0.05 world
+//! holds about 100 draft picks' worth of talent in the real 224, so read the
+//! draft against the other arm, never against real.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
+
+use afm_engine::Attr;
+use afm_engine::open_learning::teachable;
+use afm_engine::positions::Position;
+use afm_engine::training::hours::{self, Cause, Own};
+use afm_engine::training::jobs;
+use afm_engine::world::data::Division;
+use afm_engine::world::sandbox::Switch;
+use afm_engine::world::{Person, Stage, World};
+use afm_game::Game;
+use serde_json::json;
+
+#[global_allocator]
+static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+/// One player on January 1: his position, overall, his taught skills' mean
+/// and his body's, and how good everybody takes him to be in his prime
+/// before they misread it.
+#[derive(Clone, Copy)]
+struct Now {
+    pos: Position,
+    overall: f64,
+    skills: f64,
+    body: f64,
+    prime: f64,
+}
+
+/// A level and age's men: each as he is, and as he was a year before if he
+/// was there.
+type Group = Vec<(Now, Option<Now>)>;
+
+fn level(w: &World, p: &Person) -> Option<&'static str> {
+    Some(match p.stage {
+        Stage::HighSchool => "HS",
+        Stage::College => match w.programs[p.college?].division {
+            Division::FBS => "FBS",
+            Division::FCS => "FCS",
+            _ => "Small",
+        },
+        Stage::Pro if p.pro.as_ref().is_some_and(|c| c.team.is_some()) => "NFL",
+        _ => return None,
+    })
+}
+
+/// How the men of each level work on their own today.
+fn own_hours(w: &World) {
+    let start = std::time::Instant::now();
+    let all = hours::everyone(w);
+    println!("own hours a week, read in {:.0} ms", start.elapsed().as_secs_f64() * 1e3);
+    println!("level       n  p10  p50  p90  mean | worth, mean and spread | spread by cause (log hours)");
+    let mut levels: BTreeMap<&str, Vec<Own>> = BTreeMap::new();
+    for (p, own) in w.people.iter().zip(all) {
+        if let (Some(l), Some(own)) = (level(w, p), own) {
+            levels.entry(l).or_default().push(own);
+        }
+    }
+    let spread = |v: &[f64]| {
+        let n = v.len() as f64;
+        let mean = v.iter().sum::<f64>() / n;
+        (mean, (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n).sqrt())
+    };
+    for (l, men) in &levels {
+        let mut h: Vec<f64> = men.iter().map(Own::hours).collect();
+        h.sort_by(f64::total_cmp);
+        let at = |q: f64| h[((h.len() - 1) as f64 * q) as usize];
+        let (worth, worth_sd) = spread(&men.iter().map(Own::worth).collect::<Vec<_>>());
+        let by: Vec<String> = Cause::ALL
+            .iter()
+            .map(|&c| (c, spread(&men.iter().map(|m| m.parts[c as usize]).collect::<Vec<_>>())))
+            .filter(|(_, (mean, sd))| mean.abs() + sd > 0.0)
+            .map(|(c, (mean, sd))| format!("{c:?} {mean:+.2} ({sd:.2})"))
+            .collect();
+        println!(
+            "{l:<7} {:>5} {:>4.1} {:>4.1} {:>4.1} {:>5.1} | {worth:>5.2} {worth_sd:>5.2} | {}",
+            men.len(),
+            at(0.1),
+            at(0.5),
+            at(0.9),
+            spread(&h).0,
+            by.join(", ")
+        );
+    }
+}
+
+type Men = BTreeMap<u32, (&'static str, u32, Now)>;
+
+/// The overall a level's best 1% reach.
+fn star_marks(men: &Men) -> BTreeMap<&'static str, f64> {
+    let mut levels: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    for &(level, _, v) in men.values() {
+        levels.entry(level).or_default().push(v.overall);
+    }
+    let mark = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[(v.len() - 1) * 99 / 100]
+    };
+    levels.into_iter().map(|(l, v)| (l, mark(v))).collect()
+}
+
+fn read(w: &World) -> Men {
+    let mean = |p: &afm_engine::player::Player, taught: bool| {
+        let v: Vec<f64> = Attr::ALL.iter().filter(|&&a| teachable(a) == taught).map(|&a| p.attributes.get(a)).collect();
+        v.iter().sum::<f64>() / v.len() as f64
+    };
+    w.people
+        .iter()
+        .filter_map(|p| {
+            let level = level(w, p)?;
+            let q = &p.player;
+            let now = Now {
+                pos: q.position,
+                overall: q.overall(),
+                skills: mean(q, true),
+                body: mean(q, false),
+                prime: w.truth(q).expect("the truth switch is on").potential(),
+            };
+            Some((q.id, (level, q.age, now)))
+        })
+        .collect()
+}
+
+/// Each position at each level: its share of the men there, how good they
+/// are, and what the year added to those who played it a year before.
+fn spots(now: &Men, before: &Men) {
+    let levels: BTreeSet<&str> = now.values().map(|x| x.0).collect();
+    println!("by position: its men in a hundred, their overall, a year's gain");
+    println!("      {}", levels.iter().map(|l| format!("{l:<18}")).collect::<Vec<_>>().join(" "));
+    for pos in Position::ALL {
+        let cells: Vec<String> = levels
+            .iter()
+            .map(|l| {
+                let there = now.values().filter(|x| x.0 == *l).count() as f64;
+                let (mut n, mut good, mut stayed, mut up) = (0.0, 0.0, 0.0, 0.0);
+                for (id, (_, _, v)) in now.iter().filter(|(_, x)| x.0 == *l && x.2.pos == pos) {
+                    (n, good) = (n + 1.0, good + v.overall);
+                    if let Some(was) = before.get(id).map(|x| x.2).filter(|was| was.pos == pos) {
+                        (stayed, up) = (stayed + 1.0, up + v.overall - was.overall);
+                    }
+                }
+                let (good, up) = (good / f64::max(n, 1.0), up / f64::max(stayed, 1.0));
+                format!("{:>4.1} {good:>5.1} {up:>+5.2}  ", 100.0 * n / there)
+            })
+            .collect();
+        println!("{:<5} {}", format!("{pos}"), cells.join(" "));
+    }
+}
+
+/// A man as his work of the year left him: his level and spot, and every
+/// skill his spot's work trains, how good he is at it and how many times as
+/// often as the usual man of his level he used it a snap. No uses for a man
+/// who hardly played (`REGULAR`).
+struct Worker {
+    level: &'static str,
+    pos: Position,
+    skills: Vec<(Attr, f64)>,
+    used: Option<Vec<f64>>,
+    snaps: f64,
+}
+
+/// The snaps of a regular, as his log holds them on January 1.
+const REGULAR: f64 = 300.0;
+
+fn workers(w: &World) -> BTreeMap<u32, Worker> {
+    let per_snap = |p, done: &[f64; jobs::JOBS], snaps| jobs::trains(p, done, snaps).collect::<Vec<_>>();
+    w.people
+        .iter()
+        .filter_map(|p| {
+            let (level, q) = (level(w, p)?, &p.player);
+            let usual = per_snap(q.position, jobs::usual(jobs::level_now(q)?, q.position), 1.0);
+            let his_spot = |l: &jobs::Log| l.shares().map(|x| x.0).eq(jobs::jobs_at(q.position).iter().copied());
+            let used = q.jobs.as_deref().filter(|l| his_spot(l) && l.snaps() >= REGULAR).map(|l| {
+                let mut done = [0.0; jobs::JOBS];
+                done.iter_mut().zip(l.shares()).for_each(|(d, (_, share))| *d = share);
+                let his = per_snap(q.position, &done, 1.0);
+                his.iter().zip(&usual).map(|(his, usual)| if usual.1 > 0.0 { his.1 / usual.1 } else { 1.0 }).collect()
+            });
+            let skills = usual.iter().map(|&(a, _)| (a, q.attributes.get(a))).collect();
+            let snaps = q.jobs.as_deref().map_or(0.0, jobs::Log::snaps);
+            Some((q.id, Worker { level, pos: q.position, skills, used, snaps }))
+        })
+        .collect()
+}
+
+/// A man today, and a year before if he was at the same spot.
+type Year<'a> = (&'a Worker, Option<&'a Worker>);
+
+/// What the year did to each skill of each spot: the men there and how far
+/// apart they stand in it, how the regulars who were there a year before used
+/// it, and what they gained, beside the fifth who used it most and the fifth
+/// who used it least. Then whether the file's usual man fits this world.
+fn playstyles(
+    date: &str,
+    now: &BTreeMap<u32, Worker>,
+    before: &BTreeMap<u32, Worker>,
+    mut csv: Option<&mut std::fs::File>,
+) {
+    let mut there: BTreeMap<(&str, usize), Vec<Year>> = BTreeMap::new();
+    for (id, w) in now {
+        let was = before.get(id).filter(|b| b.pos == w.pos);
+        there.entry((w.level, w.pos.index())).or_default().push((w, was));
+    }
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    println!(
+        "a year's gain, the fifth who used a skill most over the fifth who used it least (how often they used it)"
+    );
+    let (mut beside, mut rated) = (Vec::new(), Vec::new());
+    for ((level, _), men) in &there {
+        let pos = men[0].0.pos;
+        let mut said: Vec<(f64, String)> = Vec::new();
+        // How often this world's regulars use each skill, a snap, beside the
+        // usual man of `data/job_mix.csv`: 1 when the file fits the world.
+        let regulars: Vec<(&Vec<f64>, f64)> =
+            men.iter().filter_map(|(m, _)| Some((m.used.as_ref()?, m.snaps))).collect();
+        let snaps: f64 = regulars.iter().map(|x| x.1).sum();
+        let use_of = |k: usize| regulars.iter().map(|x| x.0[k] * x.1).sum::<f64>() / snaps;
+        if regulars.len() >= 25 {
+            let of: Vec<(Attr, f64)> = men[0].0.skills.iter().enumerate().map(|(k, x)| (x.0, use_of(k))).collect();
+            let off = of.iter().filter(|x| (x.1 - 1.0).abs() >= 0.1).map(|x| format!("{} {:.2}", x.0.key(), x.1));
+            let all = mean(&of.iter().map(|x| x.1).collect::<Vec<_>>());
+            beside.push(format!("{level:<5} {pos:<5} {all:.2}; {}", off.collect::<Vec<_>>().join(", ")));
+        }
+        let mut skills = Vec::new();
+        for (k, &(a, _)) in men[0].0.skills.iter().enumerate() {
+            let all: Vec<f64> = men.iter().map(|m| m.0.skills[k].1).collect();
+            let (good, n) = (mean(&all), all.len());
+            skills.push(format!("{} {good:.2}", a.key()));
+            let apart = mean(&all.iter().map(|x| (x - good).powi(2)).collect::<Vec<_>>()).sqrt();
+            let mut grew: Vec<(f64, f64)> = men
+                .iter()
+                .filter_map(|(m, was)| Some((m.used.as_ref()?[k], m.skills[k].1 - was.as_ref()?.skills[k].1)))
+                .collect();
+            grew.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
+            let side = |v: &[(f64, f64)]| {
+                (mean(&v.iter().map(|x| x.0).collect::<Vec<_>>()), mean(&v.iter().map(|x| x.1).collect::<Vec<_>>()))
+            };
+            let fifth = grew.len() / 5;
+            let (least, most) = (side(&grew[..fifth]), side(&grew[grew.len() - fifth..]));
+            let usual = side(&grew);
+            if let Some(f) = csv.as_mut() {
+                writeln!(
+                    f,
+                    "{date},{level},{pos},{},{n},{good:.2},{apart:.2},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                    a.key(),
+                    grew.len(),
+                    usual.0,
+                    usual.1,
+                    least.0,
+                    least.1,
+                    most.0,
+                    most.1
+                )
+                .unwrap();
+            }
+            if fifth >= 5 {
+                let up = most.1 - least.1;
+                said.push((up, format!("{} {up:+.2} ({:.2} over {:.2})", a.key(), most.0, least.0)));
+            }
+        }
+        rated.push(format!("{level:<5} {pos:<5} {:>6}; {}", men.len(), skills.join(", ")));
+        if said.is_empty() {
+            continue;
+        }
+        let all = mean(&said.iter().map(|x| x.0).collect::<Vec<_>>());
+        said.sort_by(|x, y| y.0.total_cmp(&x.0).then_with(|| x.1.cmp(&y.1)));
+        let first: Vec<&str> = said.iter().take(4).map(|x| x.1.as_str()).collect();
+        println!("{level:<5} {pos:<5} {all:>+5.2} a skill; {}", first.join(", "));
+    }
+    println!(
+        "how often the regulars used a skill beside the usual man of the file: all of them, and each one off by a tenth"
+    );
+    beside.iter().for_each(|x| println!("{x}"));
+    println!("how good the men of each spot are at each skill");
+    rated.iter().for_each(|x| println!("{x}"));
+}
+
+/// Each draft since the first day, on this January 1: how good its men still
+/// in the league are by where they went, how well the order of the picks
+/// told the better ones, and how many were recruits with two stars or fewer
+/// (real 14.5 of 100, drafts 2017-2026).
+fn drafts(w: &World, since: i32) {
+    let mut by: BTreeMap<i32, Vec<(f64, f64)>> = BTreeMap::new();
+    let mut late: BTreeMap<i32, (usize, usize)> = BTreeMap::new();
+    for p in &w.people {
+        let Some(c) = &p.pro else { continue };
+        if let Some(d) = c.draft.filter(|d| d.0 >= since) {
+            let n = late.entry(d.0).or_default();
+            *n = (n.0 + usize::from(p.stars <= 2), n.1 + 1);
+        }
+        let Some(d) = c.draft.filter(|d| d.0 >= since && c.team.is_some()) else { continue };
+        by.entry(d.0).or_default().push((f64::from(d.2), p.player.overall()));
+    }
+    for (year, v) in by {
+        let part = |lo: f64, hi: f64| {
+            let of: Vec<f64> = v.iter().filter(|x| x.0 >= lo && x.0 <= hi).map(|x| x.1).collect();
+            let n = of.len().max(1) as f64;
+            let starters = of.iter().filter(|&&o| o >= STARTER).count() as f64;
+            format!(
+                "{} at {:.1} ({:.0}% {STARTER} or better)",
+                of.len(),
+                of.iter().sum::<f64>() / n,
+                100.0 * starters / n
+            )
+        };
+        let n = v.len() as f64;
+        let mean = |f: &dyn Fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / n;
+        let (x, y) = (mean(&|a| -a.0.ln()), mean(&|a| a.1));
+        let with = mean(&|a| (-a.0.ln() - x) * (a.1 - y));
+        let sd = |f: &dyn Fn(&(f64, f64)) -> f64| mean(f).sqrt();
+        let told = with / (sd(&|a| (-a.0.ln() - x).powi(2)) * sd(&|a| (a.1 - y).powi(2)));
+        println!(
+            "draft {year}: first round {}, rounds 2 and 3 {}, later {}; the order told {told:.2}; {} of {} two stars or fewer",
+            part(1.0, 32.0),
+            part(33.0, 100.0),
+            part(101.0, 999.0),
+            late[&year].0,
+            late[&year].1
+        );
+    }
+}
+
+/// The overall a pro who starts has (`career::NFL_LEVELS`), a little under
+/// it so a young man counts.
+const STARTER: f64 = 72.0;
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine] [skills.csv]";
+    let world = std::path::Path::new(a.get(1).expect(usage));
+    let open = match a.get(2).map(String::as_str) {
+        Some("open") => true,
+        Some("standard") => false,
+        _ => panic!("{usage}"),
+    };
+    let seasons: usize = a.get(3).and_then(|s| s.parse().ok()).expect(usage);
+    let out = |n: usize| a.get(n).filter(|to| !to.is_empty());
+    let mut csv = out(4).map(|to| std::fs::File::create(to).expect("the csv"));
+    if let Some(f) = &mut csv {
+        writeln!(
+            f,
+            "arm,date,level,age,n,overall,p90,p99,skills,body,stayed,up_overall,up_skills,up_body,ahead,up_prime"
+        )
+        .unwrap();
+    }
+    let mut each = out(5).map(|to| std::io::BufWriter::new(std::fs::File::create(to).expect("the men's csv")));
+    if let Some(f) = &mut each {
+        writeln!(f, "date,id,level,age,pos,overall,skills,body,stars,drafted,pick").unwrap();
+    }
+    let mut skills = out(8).map(|to| std::fs::File::create(to).expect("the skills' csv"));
+    if let Some(f) = &mut skills {
+        writeln!(f, "date,level,pos,skill,n,rating,apart,regulars,used,gain,least_used,least_gain,most_used,most_gain")
+            .unwrap();
+    }
+    let keep = out(6).map(std::path::PathBuf::from);
+    if let Some(dir) = &keep {
+        std::fs::create_dir_all(dir).expect("the folder to keep worlds in");
+    }
+    let arm = if open { "open" } else { "standard" };
+    let dir = std::env::temp_dir().join(format!("afm-open-check-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let mut g = Game::new(dir.clone());
+    g.world = Some(afm_engine::save::read_world(world).unwrap_or_else(|e| panic!("{e}")));
+    let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
+    g.call(
+        "start_career_seat",
+        &json!({"name": "Test Coach", "age": 41, "background": "hs_coach", "job": job,
+                "start": "head", "seed": 99, "open_development": open}),
+    )
+    .expect("start");
+    let w = g.world.as_mut().unwrap();
+    assert_eq!(w.open_development(), open);
+    w.set_sandbox_switch(Switch::Truth, true);
+    // His own plays teach him (`training::jobs`), so a playstyle shows only
+    // with the games on the engine: slower, and off unless asked.
+    let engine = a.get(7).is_some_and(|x| x == "engine");
+    w.options.engine_from = (!engine).then_some(2100);
+    let year0 = w.today.year();
+    let mut before = read(w);
+    let mut worked = if engine { workers(w) } else { BTreeMap::new() };
+    let marks = star_marks(&before);
+    let mut left = seasons;
+    let start = std::time::Instant::now();
+    let mut first = true;
+    while left > 0 {
+        let year = w.today.year();
+        if !first {
+            w.advance_day();
+            if w.today.day() == 1 {
+                eprintln!("{} after {:.0} s", w.today, start.elapsed().as_secs_f64());
+            }
+        }
+        if !first && w.today.year() == year {
+            continue;
+        }
+        let now = read(w);
+        println!("== {arm}, {}", w.today);
+        println!("(Small: D2, NAIA, D3 and the junior colleges)");
+        println!(
+            "level age     n  overall   p90   p99 skills  body | stayed  overall skills  body, up on the year | \
+             his prime: points ahead, moved on the year"
+        );
+        let mut groups: BTreeMap<(&str, u32), Group> = BTreeMap::new();
+        for (id, &(level, age, v)) in &now {
+            let was = before.get(id).map(|x| x.2);
+            groups.entry((level, age)).or_default().push((v, was));
+            groups.entry((level, 0)).or_default().push((v, was));
+        }
+        for ((level, age), v) in &groups {
+            let n = v.len() as f64;
+            if n < 20.0 {
+                continue;
+            }
+            let of = |f: fn(&Now) -> f64| v.iter().map(|x| f(&x.0)).sum::<f64>() / n;
+            let stayed: Vec<(Now, Now)> = v.iter().filter_map(|x| x.1.map(|was| (x.0, was))).collect();
+            let up =
+                |f: fn(&Now) -> f64| stayed.iter().map(|(b, a)| f(b) - f(a)).sum::<f64>() / stayed.len().max(1) as f64;
+            let mut top: Vec<f64> = v.iter().map(|x| x.0.overall).collect();
+            top.sort_by(f64::total_cmp);
+            let best = |per_cent: usize| top[(top.len() - 1) * per_cent / 100];
+            let r = [of(|x| x.overall), best(90), best(99), of(|x| x.skills), of(|x| x.body)];
+            let u = [up(|x| x.overall), up(|x| x.skills), up(|x| x.body)];
+            let prime = [of(|x| x.prime) - r[0], up(|x| x.prime)];
+            let who = if *age == 0 { "all".to_string() } else { age.to_string() };
+            println!(
+                "{level:<7} {who:>3} {:>5} {:>7.2} {:>5.1} {:>5.1} {:>6.2} {:>5.2} | {:>5} {:>+7.2} {:>+6.2} {:>+5.2} \
+                 | {:>5.2} {:>+5.2}",
+                v.len(),
+                r[0],
+                r[1],
+                r[2],
+                r[3],
+                r[4],
+                stayed.len(),
+                u[0],
+                u[1],
+                u[2],
+                prime[0],
+                prime[1]
+            );
+            if let Some(f) = &mut csv {
+                writeln!(
+                    f,
+                    "{arm},{},{level},{who},{},{:.3},{:.2},{:.2},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                    w.today,
+                    v.len(),
+                    r[0],
+                    r[1],
+                    r[2],
+                    r[3],
+                    r[4],
+                    stayed.len(),
+                    u[0],
+                    u[1],
+                    u[2],
+                    prime[0],
+                    prime[1]
+                )
+                .unwrap();
+            }
+        }
+        let stars: Vec<String> = marks
+            .iter()
+            .map(|(l, mark)| {
+                let n = now.values().filter(|(level, _, v)| level == l && v.overall >= *mark).count();
+                format!("{l} {n} at {mark:.1} or better")
+            })
+            .collect();
+        println!("stars: {}", stars.join(", "));
+        spots(&now, &before);
+        if engine {
+            let work = workers(w);
+            playstyles(&w.today.to_string(), &work, &worked, skills.as_mut());
+            worked = work;
+        }
+        if let Some(f) = &mut each {
+            for p in &w.people {
+                if let Some((level, age, v)) = now.get(&p.player.id) {
+                    let (id, pos) = (p.player.id, p.player.position);
+                    let (drafted, _, pick, _) = p.pro.as_ref().and_then(|c| c.draft).unwrap_or_default();
+                    writeln!(
+                        f,
+                        "{},{id},{level},{age},{pos},{:.2},{:.2},{:.2},{},{drafted},{pick}",
+                        w.today, v.overall, v.skills, v.body, p.stars
+                    )
+                    .unwrap();
+                }
+            }
+            f.flush().unwrap();
+        }
+        drafts(w, year0);
+        if open {
+            own_hours(w);
+        }
+        if !first {
+            left -= 1;
+        }
+        if let Some(dir) = &keep
+            && !first
+            && (left == 0 || (seasons - left).is_multiple_of(5))
+        {
+            let to = dir.join(format!("{}.afmworld", w.today));
+            afm_engine::save::write_world(w, &to, "open_check", "open_check", None).expect("write the world");
+        }
+        first = false;
+        before = now;
+    }
+    drop(g);
+    std::fs::remove_dir_all(dir).ok();
+}

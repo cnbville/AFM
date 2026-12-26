@@ -4,6 +4,8 @@ Checked against the progression update steps 1-2 branch over main 69db832 on 202
 
 The split ceiling: the limit, the knacks, everyday closing, breakouts that close room, skill projects and the trims (designs `docs/design/progression.md` and `docs/design/progression-everyday.md`). Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`. Everything here is in `progression.rs` unless named.
 
+This page is the standard career. A career started with Open development teaches 56 skills another way: [open-development.md](open-development.md).
+
 ## Quick answers
 
 - Which skills have a limit? 17: man and zone coverage, press, tackling, block shedding, contested catch, route running, release, power and finesse rush, pass and run blocking, footwork, leg drive, pursuit, blitzing, throw on the move (`LIMITED`). Every other skill grows as it did before, with no limit.

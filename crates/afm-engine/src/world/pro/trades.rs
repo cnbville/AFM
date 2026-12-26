@@ -11,7 +11,7 @@
 
 use super::market::{consensus, post, worth};
 use super::office::Mode;
-use super::{Status, cap_room, money};
+use super::{cap_room, money};
 use crate::calendar::{Date, Kind, Loudness};
 use crate::league::depth_slots;
 use crate::positions::Position;
@@ -54,6 +54,10 @@ pub struct Trade {
     #[serde(default)]
     pub change: Option<(i32, u32, usize)>,
     pub text: String,
+    /// The day the clubs shook hands, for a trade that waited for the new
+    /// league year (`handshake`).
+    #[serde(default)]
+    pub agreed: Option<Date>,
 }
 
 /// Who owns each pick and which compensatory picks exist.
@@ -618,19 +622,20 @@ pub(crate) fn money_price(w: &World, dollars: f64) -> f64 {
 /// it sells one with a year or two left cheaply; and each year further off
 /// counts less (`NEXT_SEASON`). What he costs over his worth counts in full.
 pub(crate) fn deal_price(w: &World, t: usize, i: usize, last: i32, pay: impl Fn(i32) -> f64) -> f64 {
-    let year = w.year;
-    let a_year = worth(w, t, i).1 / money::price_cap(year);
+    let year = super::handshake::first_year(w);
+    let next = year > w.year;
+    let a_year = worth(w, t, i).1 / money::price_cap(w.year);
     let pos = w.people[i].player.position;
     let age = w.people[i].player.age;
     let rebuild = w.clubs[t].office.mode == Mode::Rebuild && age >= 27;
-    let left = 1.0 - paid_share(w, w.today);
-    let race = super::bargain::race(w, t);
+    let left = if next { 1.0 } else { 1.0 - paid_share(w, w.today) };
+    let race = if next { super::bargain::planned_race(w, t) } else { super::bargain::race(w, t) };
     let now = super::market::decline(pos, age);
     let mut pts = 0.0;
     for y in year..=last {
         let on = y - year;
         let part = if on == 0 { left } else { 1.0 };
-        let plays = a_year * super::market::decline(pos, age + on as u32) / now * part;
+        let plays = a_year * super::market::decline(pos, age + (y - w.year) as u32) / now * part;
         let bought = plays.min(MONEY_BUYS * part);
         let gives = plays - bought + MONEY_IN_PICKS * (bought - pay(y) / money::price_cap(y));
         let used = if gives <= 0.0 {
@@ -669,6 +674,9 @@ pub(crate) enum Window {
     Offseason,
     Season,
     Deadline,
+    /// Between the deadline and the new league year: what clubs agree waits
+    /// for it (`handshake`).
+    Agreed,
 }
 
 /// One trade window: a team with a hole at a starting spot (a contender
@@ -700,7 +708,7 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
         let mut holes: Vec<(Position, f64)> = Position::ALL
             .iter()
             .filter(|p| !p.is_specialist())
-            .map(|&p| (p, crate::career::need(&w.nfl[buyer], p)))
+            .map(|&p| (p, super::handshake::need(w, buyer, p)))
             .filter(|x| x.1 >= 1.2)
             .collect();
         holes.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -711,9 +719,13 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
         // trades.csv; the world made 7 and 5).
         let weeks = w.dates.nfl_kickoff.days_to(d).max(0) as f64 / 7.0;
         let calls = match window {
+            // Real clubs agreed 9 trades before a league year opened in
+            // 2022-2026 and 7 in the month after (`handshake::calls`).
+            Window::Offseason if d < w.dates.draft[0].date.add(-10) => 0.35,
             Window::Offseason => 0.45,
             Window::Season => 0.1 * (weeks / 5.0).clamp(0.15, 1.2),
             Window::Deadline => 0.45,
+            Window::Agreed => super::handshake::official(w).map_or(0.0, |y| super::handshake::calls(d.days_to(y))),
         } * match w.clubs[buyer].office.mode {
             Mode::Contend => 1.5,
             Mode::Middle => 1.0,
@@ -726,11 +738,14 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
         }
         w.market.year_mut(year).trade_funnel[0] += 1;
         let mut reached = 0;
-        let worst = w.clubs[buyer].depth[pos.index()]
-            .iter()
-            .take(depth_slots(pos).starters)
-            .map(|&j| super::grade(w, buyer, j))
-            .fold(f64::MAX, f64::min);
+        if super::camp_jobs::spring_full(w, buyer, pos) {
+            continue;
+        }
+        let starts = depth_slots(pos).starters;
+        let there = super::handshake::next_depth(w, buyer, pos);
+        let worst = there.iter().take(starts).map(|&j| super::grade(w, buyer, j)).fold(f64::MAX, f64::min);
+        // Starting jobs its own men leave open in March: a body will do.
+        let worst = if window == Window::Agreed && there.len() < starts { 60.0 } else { worst };
         let mut best: Option<(usize, usize, f64, f64)> = None;
         for &seller in &teams {
             if seller == buyer
@@ -747,9 +762,10 @@ pub(crate) fn trade_window(w: &mut World, d: Date, window: Window) {
                     continue;
                 }
                 if w.clubs[seller].office.owner.pet == Some(i)
-                    || c.status != Status::Roster
-                    || c.out_weeks > 0
+                    || !super::handshake::fit(w, i)
                     || !super::bargain::settled(w, i)
+                    || super::handshake::spoken(w, w.people[i].player.id)
+                    || c.contract.as_ref().is_some_and(|k| k.last_year() < super::handshake::first_year(w))
                 {
                     continue;
                 }
@@ -845,24 +861,27 @@ pub(crate) fn cap_fits(w: &World, d: Date, buyer: usize, seller: usize, i: usize
         return false;
     }
     // What a club has agreed with a free agent is spent too.
-    let after = |t, gone: &[usize], inn: &[usize]| room_after(w, d, t, gone, inn) - super::market::agreed(w, t, w.year);
+    let year = super::handshake::first_year(w);
+    let after = |t, gone: &[usize], inn: &[usize]| room_after(w, d, t, gone, inn) - super::market::agreed(w, t, year);
     after(buyer, &[], &[i]) >= -1.0 && after(seller, &[i], &[]) >= -1.0
 }
 
-/// Club `t`'s room this league year under the league's cap once a trade on
-/// day `d` has taken the men `gone` off its books and put the men `inn` on
+/// Club `t`'s room under the league's cap, in the league year the trade counts
+/// for (`handshake::first_year`), once a trade on day `d` has taken the men `gone` off its books and put the men `inn` on
 /// them. It takes on the pay still to come of the men it gets and keeps, of
 /// the men it sends, the bonus and the pay it has handed out (`trade_cost`);
 /// what counts is read on the rule of 51 until the first game
 /// (`pro::payroll_after`).
 pub(crate) fn room_after(w: &World, d: Date, t: usize, gone: &[usize], inn: &[usize]) -> f64 {
-    let year = w.year;
+    let year = super::handshake::first_year(w);
+    // What the buyer takes on and the seller keeps.
     let cost = |i: &usize| {
         let k = w.people[*i].pro.as_ref().and_then(|c| c.contract.as_ref());
-        k.map_or(TradeCost::default(), |k| trade_cost(w, k, d))
+        let c = k.map_or(TradeCost::default(), |k| trade_cost(w, k, d));
+        if year > w.year { (c.buyer_next, c.seller_next) } else { (c.buyer, c.seller_now) }
     };
-    let hits: Vec<f64> = inn.iter().map(|i| cost(i).buyer).collect();
-    let kept: f64 = gone.iter().map(|i| cost(i).seller_now).sum();
+    let hits: Vec<f64> = inn.iter().map(|i| cost(i).0).collect();
+    let kept: f64 = gone.iter().map(|i| cost(i).1).sum();
     cap_room(w, t, year) + super::payroll(w, t, year) - super::payroll_after(w, t, year, gone, &hits) - kept
 }
 
@@ -1035,6 +1054,11 @@ pub(crate) fn close_deal(
         return true;
     }
     let others: Vec<usize> = bids.iter().skip(1).map(|b| b.club).collect();
+    if window == Window::Agreed {
+        let h = super::handshake::for_package(w, buyer, seller, i, &pk, &others);
+        super::handshake::agree(w, h);
+        return true;
+    }
     execute(w, d, buyer, seller, i, &pk, window, &others);
     true
 }
@@ -1086,6 +1110,7 @@ pub(crate) fn depth_trades(w: &mut World, d: Date, teams: &[usize], moved: &mut 
                 .iter()
                 .copied()
                 .filter(|&b| b != seller && !bought.contains(&b) && !yours(w, b, Duty::Trades))
+                .filter(|&b| !super::camp_jobs::spring_full(w, b, w.people[i].player.position))
                 .filter_map(|b| keeps_over(w, d, seller, b, i).map(|v| (v, b)))
                 .collect();
             wants.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -1207,7 +1232,9 @@ pub(crate) fn kept_bonus(k: &money::Contract, year: i32, june1: bool) -> (f64, f
 /// the buyer takes the pay still to come (`left_to_pay`); the seller keeps
 /// what it has paid him this year and his bonus's proration (`kept_bonus`),
 /// part of it on next year's cap from 1 June. `buyer_next` is next year's
-/// pay and likely incentives, which go with him. No salary paydown.
+/// pay and likely incentives, which go with him. No salary paydown. Once the
+/// deadline has passed a trade counts from the next league year, so all of
+/// it lands there.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TradeCost {
     pub buyer: f64,
@@ -1220,14 +1247,26 @@ pub struct TradeCost {
 
 pub fn trade_cost(w: &World, k: &money::Contract, d: Date) -> TradeCost {
     let year = w.year;
+    let buyer_next = k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe);
+    if super::handshake::first_year(w) > year {
+        let seller_next = kept_bonus(k, year + 1, false).0;
+        return TradeCost { buyer_next, seller_next, ..Default::default() };
+    }
     let (now, next) = kept_bonus(k, year, super::after_june1(w, d));
     TradeCost {
         buyer: left_to_pay(k, year, paid_share(w, d)),
-        buyer_next: k.year(year + 1).filter(|y| !y.void).map_or(0.0, |y| y.pay() + y.ltbe),
+        buyer_next,
         seller_now: now + k.paid_in(year).pay(),
         seller_bonus: now,
         seller_next: next,
     }
+}
+
+/// What a club that trades for a man today takes on in the league year the
+/// trade counts for.
+pub(crate) fn taken_on(w: &World, k: &money::Contract) -> f64 {
+    let c = trade_cost(w, k, w.today);
+    if super::handshake::first_year(w) > w.year { c.buyer_next } else { c.buyer }
 }
 
 /// How much being traded away stings (update 3, F6; section 6 topic 2):
@@ -1351,8 +1390,17 @@ pub(crate) fn execute(
         }
     };
     let text = format!("The {from} trade {who}{with} to the {to} for {list}.");
-    let loud = if fair >= 82.0 { Loudness::Big } else { Loudness::Medium };
+    // The league heard of an agreed trade the day the clubs shook hands.
+    let booked = window == Window::Agreed;
+    let loud = if booked {
+        Loudness::Small
+    } else if fair >= 82.0 {
+        Loudness::Big
+    } else {
+        Loudness::Medium
+    };
     let news = match others {
+        _ if booked => format!("Official with the new league year: {}", crate::text::lower_first(&text)),
         [] => text.clone(),
         [a] => format!("{text} The {} bid for him too.", w.nfl[*a].name),
         [a, b, ..] => format!("{text} The {} and the {} bid for him too.", w.nfl[*a].name, w.nfl[*b].name),
@@ -1396,7 +1444,7 @@ pub(crate) fn execute(
     if window == Window::Deadline {
         my.deadline_trades += 1;
     }
-    if window != Window::Offseason {
+    if matches!(window, Window::Season | Window::Deadline) {
         my.season_trades += 1;
     }
     let c = w.people[i].pro.as_mut().unwrap();
@@ -1408,7 +1456,7 @@ pub(crate) fn execute(
     }
     let player = w.people[i].player.id;
     let change = pk.change.map(|p| (p.year, p.round, p.orig));
-    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, change, text });
+    w.market.picks.trades.push(Trade { date: d, buyer, seller, player, picks, change, text, agreed: None });
 }
 
 /// A shopping effort that leaks (topic 6 question 4): the player hears it;

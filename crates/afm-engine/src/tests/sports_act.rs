@@ -8,7 +8,7 @@
 use super::legacy::seat;
 use crate::calendar::Date;
 use crate::player::PlayingTime;
-use crate::world::coach::{Contract, Employer, Role};
+use crate::world::coach::{Contract, Employer, Group, Role};
 use crate::world::data::Division;
 use crate::world::folk::persona::{Them, manner};
 use crate::world::front_office::{college as desk, market, your_deal};
@@ -69,9 +69,9 @@ fn the_first_move_is_free_and_the_next_sits_a_season() {
     let sits = |w: &World, to| recruiting::sits_there(w, &w.people[i], to, true);
     assert!(!sits(&w, Division::FBS));
     sports_act::moved(&mut w, i, Division::FCS);
-    assert!(sits(&w, Division::FBS) && sits(&w, Division::FCS));
-    // The law holds Division I alone.
-    assert!(!sits(&w, Division::D2) && !sits(&w, Division::JUCO));
+    // Every four-year school, a junior college never.
+    assert!([Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3].iter().all(|&d| sits(&w, d)));
+    assert!(!sits(&w, Division::JUCO));
 }
 
 #[test]
@@ -158,7 +158,7 @@ fn the_fund_opens_when_signed_and_deals_count_from_2028() {
     sports_act::day(&mut w);
     let d = w.programs[j].collective.clone();
     let cap = ncaa::FOOTBALL_SHARE * ncaa::revenue_cap(&w.changes, 2028).unwrap();
-    let limit = ncaa::FOOTBALL_SHARE * 22.5e6 * 1.04f64.powi(2);
+    let limit = ncaa::FOOTBALL_SHARE * 22.5e6;
     assert!((d.budget - d.retention - cap).abs() < 1.0, "{d:?}");
     assert!(d.retention > c.retention && d.retention <= limit + 1.0);
     assert!(d.budget < c.budget && d.school <= d.budget && d.school >= d.retention);
@@ -167,6 +167,14 @@ fn the_fund_opens_when_signed_and_deals_count_from_2028() {
     sports_act::gift(&mut w, j);
     let e = &w.programs[j].collective;
     assert!((e.budget - cap - limit).abs() < 1.0, "{e:?}");
+
+    // The fund closes after nine years: a money year past them has the cap
+    // alone, and the year they end in still has it.
+    for (year, open) in [(2035, true), (2036, false)] {
+        power(&mut w, year, 20.0e6);
+        sports_act::settle(&mut w, year);
+        assert_eq!(w.programs[j].collective.retention > 0.0, open, "{year}");
+    }
 }
 
 #[test]
@@ -257,7 +265,7 @@ fn december() -> (World, Vec<usize>) {
     (w, fbs)
 }
 
-/// Sec. 110: a man on an FBS staff this season can't be another FBS
+/// Sec. 110: an FBS head coach or coordinator can't be another FBS
 /// school's head coach before his own team's season is over, let go in the
 /// middle of it or not. Everything else is open to him.
 #[test]
@@ -275,7 +283,17 @@ fn a_coach_waits_for_his_own_seasons_end() {
     sign(&mut w);
     let after = Date::ymd(w.dates.season, 12, 29);
     assert_eq!(held(&w, head, e, Role::HeadCoach), Some(after));
-    assert_eq!(held(&w, oc, e, Role::HeadCoach), Some(after), "an assistant is on the staff too");
+    assert_eq!(held(&w, oc, e, Role::HeadCoach), Some(after), "a coordinator is held too");
+    // A position coach isn't, unless he led the team as its interim.
+    let room = fbs.iter().copied().filter(|&p| p != b && p != mine).take(fbs.len() - 4);
+    let (q, man) =
+        room.into_iter().find_map(|p| Some((p, w.programs[p].position_coaches[Group::RB as usize]?))).unwrap();
+    assert_eq!(held(&w, man, e, Role::HeadCoach), None, "a position coach is free");
+    let special = w.programs[a].position_coaches[Group::Specialists as usize].unwrap();
+    assert_eq!(held(&w, special, e, Role::HeadCoach), Some(after), "the special teams coordinator isn't");
+    w.programs[q].sideline = Some(man);
+    assert_eq!(held(&w, man, e, Role::HeadCoach), Some(after), "an interim head coach isn't");
+    w.programs[q].sideline = None;
     assert_eq!(held(&w, oc, e, Role::OffensiveCoordinator), None, "an assistant's job isn't covered");
     assert_eq!(held(&w, oc, Employer::College(a), Role::HeadCoach), None, "nor a promotion at home");
     assert_eq!(held(&w, head, Employer::Nfl(0), Role::HeadCoach), None, "nor the NFL");
@@ -314,7 +332,7 @@ fn a_search_waits_for_the_man_the_law_holds() {
     let role = Role::HeadCoach;
     let mut waiting: Vec<(usize, usize)> =
         open.iter().filter_map(|&p| Some((p, sports_act::promised_to(&w, Employer::College(p))?))).collect();
-    assert!(waiting.len() >= 3, "{} head jobs wait for a man", waiting.len());
+    assert!(waiting.len() >= 2, "{} head jobs wait for a man", waiting.len());
     for &(p, c) in &waiting {
         assert!(w.programs[p].head_coach.is_none());
         // Still on his team's staff, or let go by its new head coach.
@@ -325,13 +343,17 @@ fn a_search_waits_for_the_man_the_law_holds() {
         let name = &w.coaches[c].name;
         assert!(w.news.iter().any(|n| n.text.starts_with(&format!("{name} agrees to be"))), "no news of {name}");
     }
-    // Nobody hired since came from another FBS staff.
+    // No head coach or coordinator hired since came from another FBS staff.
     let season = w.dates.season;
     for &p in open.iter().filter(|&&p| w.programs[p].head_coach.is_some()) {
         let c = w.programs[p].head_coach.unwrap();
         let from = w.coaches[c].history.last().filter(|s| s.to >= season).map(|s| s.employer);
         // Every FBS team but the last two still has its bowl.
-        let early = matches!(from, Some(Employer::College(q)) if q != p && fbs[..fbs.len() - 2].contains(&q));
+        let led = w.coaches[c]
+            .history
+            .last()
+            .is_some_and(|s| !matches!(s.role, Role::PositionCoach(g) if g != Group::Specialists));
+        let early = led && matches!(from, Some(Employer::College(q)) if q != p && fbs[..fbs.len() - 2].contains(&q));
         assert!(!early, "he came early");
     }
     // A head coach who still has his team: he leaves it the day after its

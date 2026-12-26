@@ -1252,13 +1252,13 @@ pub(crate) fn hs_camp_mood(w: &mut World, schools: &[usize], roles: &[(usize, Pl
 /// league under its worth, and NFL moods averaged -0.10. A deal the rules
 /// price (the rookie scale, an undrafted or reserve/future deal, the
 /// practice squad, a restricted tender) is read against that scale until
-/// he may negotiate after three seasons, as the CBA has allowed since 2011;
-/// then a star on his rookie deal feels it (proposed, not confirmed).
+/// he may negotiate (`reopen::barred`); then a star on his rookie deal
+/// feels it (proposed, not confirmed).
 pub fn pay_and_worth(w: &World, i: usize) -> Option<(f64, f64)> {
     let p = &w.people[i];
     let c = p.pro.as_ref()?;
     let apy = c.contract.as_ref().map_or(0.0, |k| k.apy());
-    if rule_priced(c) {
+    if rule_priced(w, c) {
         return Some((apy, apy));
     }
     let pos = p.player.position;
@@ -1267,10 +1267,12 @@ pub fn pay_and_worth(w: &World, i: usize) -> Option<(f64, f64)> {
 }
 
 /// Whether the rules priced a pro's deal and he may not negotiate yet
-/// (`pay_and_worth`).
-pub(crate) fn rule_priced(c: &super::pro::ProCareer) -> bool {
+/// (`pay_and_worth`): a rookie contract while the rules hold it shut
+/// (`pro::reopen`), the other scale deals until he has three seasons.
+pub(crate) fn rule_priced(w: &World, c: &super::pro::ProCareer) -> bool {
     c.contract.as_ref().is_some_and(|k| match k.kind {
         money::Kind::Tender => true,
+        money::Kind::Rookie if k.signed >= super::pro::reopen::SINCE => super::pro::reopen::barred(w, k).is_some(),
         money::Kind::Rookie | money::Kind::Undrafted | money::Kind::Future | money::Kind::PracticeSquad => {
             c.accrued < 3
         }

@@ -6,7 +6,7 @@
 use afm_engine::calendar::{Date, day_text, zone};
 use afm_engine::world::World;
 use afm_engine::world::front_office::{self as fo, deals, finder};
-use afm_engine::world::pro::{self, bargain, money};
+use afm_engine::world::pro::{self, bargain, handshake, money};
 use afm_engine::world::scouting::live;
 use serde_json::{Value, json};
 
@@ -212,7 +212,7 @@ fn view(w: &World, args: &Value) -> Reply {
         return Ok(json!({ "pick": true }));
     };
     let i = fo::index_of(w, pid).ok_or("No such player.")?;
-    let year = w.year;
+    let year = handshake::first_year(w);
     let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
     let mut player = prow(w, i);
     player["points"] = json!(deals::player_points(w, me, i).round());
@@ -259,7 +259,8 @@ fn view(w: &World, args: &Value) -> Reply {
         "open": deals::window_open(w),
         "deadline": views::date_text(w.dates.trade_deadline.date),
         "deadline_short": day_text(w.dates.trade_deadline.date),
-        "deadline_day": w.today >= w.dates.trade_deadline.date,
+        "deadline_day": finder::last_day(w),
+        "later": super::nfl::later(w),
         "reply_time": reply_time(w),
         "today": views::date_text(w.today),
         "ask": ask_key(ask_v),
@@ -306,7 +307,7 @@ fn view(w: &World, args: &Value) -> Reply {
                 "physical": step_json(&c.physical),
                 "result": c.result,
                 "cap": { "hit": cap.hit.round(), "dead": cap.dead.round(), "paydown": cap.paydown.round(),
-                         "back": cap.back.round(), "room": pro::cap_room(w, me, year).round(),
+                         "back": cap.back.round(), "room": deals::room_for(w, me).round(),
                          "saved": cap.saved.round() },
             })
         });

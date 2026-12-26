@@ -82,7 +82,7 @@ fn designed_plays_go_on_film_and_into_the_calls() {
     // On the sheet in a box no snap reaches, so only the caller's own
     // calls can use it.
     a.prep.sheet =
-        vec![(250, vec![SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(k), None)])];
+        vec![(250, vec![SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(k), None, None)])];
     let mut called = 0;
     for seed in 0..6 {
         let g = quick_game(&a, &b, Level::NFL, seed);

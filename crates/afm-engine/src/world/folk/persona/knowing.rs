@@ -804,9 +804,20 @@ fn wants_known(w: &World, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) 
     } else {
         return Vec::new();
     };
+    // A player asked what he wants doesn't answer with his pay: that is his
+    // agent's or his family's to say (`own_pay`).
+    let quiet = s.own && super::own_pay::keeps_quiet(w, None, Them::Player(id));
     let wants = super::wanting::raw(w, Them::Player(id));
     let n = if s.own || s.family || s.agent { 3 } else { 1 };
-    let words: Vec<&str> = wants.iter().take(n).map(|x| super::wanting::want_words(x.0)).collect();
+    let words: Vec<&str> = wants
+        .iter()
+        .filter(|x| !(quiet && super::own_pay::is_pay(x.0)))
+        .take(n)
+        .map(|x| match x.0 {
+            super::wants::WantKind::Security if quiet => super::own_pay::PLACE,
+            k => super::wanting::want_words(k),
+        })
+        .collect();
     if words.is_empty() {
         return Vec::new();
     }

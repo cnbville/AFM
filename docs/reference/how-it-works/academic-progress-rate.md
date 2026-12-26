@@ -31,7 +31,7 @@ Files: `world/apr.rs` (all of it), `world/ncaa.rs` (`ProgramEra::apr`, `banned`,
 ## What reads it
 
 - The postseason: `ProgramEra::banned`, so the standings, the bowls, the playoffs, your boss's goals and a job's file treat it as any ban (`infractions/arrive.rs`, `closed_through`, `running`).
-- Practice: each program under a penalty has its own year (`week::program_frame`, `Frame::cut`) and rule book (`Book::cut`). A plan is cut to fit, AI and yours alike. Growth reads the lost work against a full week (`Frame::whole`): a level 2 spring week gives the technique families 15% of a full one's work. A staff's own season week runs 15 of the 20 hours with two days off, so level 1 cuts only a plan longer than that.
+- Practice: each program under a penalty has its own year (`week::program_frame`, `Frame::cut`) and rule book (`Book::cut`). A plan is cut to fit, AI and yours alike. Growth reads the lost work against a full week (`Frame::whole`): a level 2 spring week gives the technique families 15% of a full one's work. A staff's own season week runs 15 of the 20 hours with two days off, so level 1 cuts only a plan longer than that. An open career's forecast of a skill reads the same weeks (`training/seat.rs`, `instruction_projection`).
 - Five-win teams (`bowls::by_rate`): since the 2015 season they fill the last bowl places by the rate, the best first. From 2026 a bowl's own league may first send one of its own at 930 or better. Before 2015, and for a team without a rate, the committee's order.
 - Other code reads the rate through `apr::public_rate` (the last May's), `apr::notice` (a season's ruling), `apr::forecast` (the next one as it stands) and `apr::loses_spring`.
 

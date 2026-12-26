@@ -401,6 +401,190 @@ pub fn tryout(w: &mut World, id: u32) -> Result<(), String> {
     Ok(())
 }
 
+/// The observed draft's rookie minicamps (Codex's `minicamp`, setting
+/// d74): each club with room invites up to 12 men left on its board at 46
+/// or better, only where its camp wants a rookie (`Jobs::wants_rookie`),
+/// best first by its board. Camps fall on one of two weekends after the
+/// draft, and a man takes the first invite he gets on his weekend: the
+/// clubs' top invites first. A club that lost an invite looks once more at a
+/// man within 2 points of its cutoff whom nobody has asked and who has a
+/// strong earlier season on his record, then fills by its board. A club
+/// with one rookie and two or three quarterbacks may ask one more passer.
+/// Each invite becomes a contract at 13% to 18% by his place on the list
+/// (15.5% for the extra passer), the ordinary ones first and only while the
+/// camp has room. Returns the clubs that tried each man and who signed him.
+#[allow(clippy::type_complexity)]
+fn observed_camps(
+    w: &World,
+    unsigned: &[usize],
+    boards: &[Board],
+    teams: &[usize],
+) -> (HashMap<usize, Vec<usize>>, HashMap<usize, usize>) {
+    use crate::positions::Position;
+    use crate::world::pro::camp_jobs::{CampPlan, Jobs};
+    use std::collections::HashSet;
+    let year = w.year;
+    let cap = w.rules.nfl_offseason as usize;
+    let seed = w.options.seed as u64;
+    let n = w.nfl.len();
+    // Which of the two weekends after the draft each club holds its camp.
+    let weekend =
+        |t: usize| 1 + u8::from(key_uniform(seed ^ 0x51DE_CA77 ^ (year as u64) << 8, w.nfl[t].id as u64) < 0.5);
+    let mut after: Vec<CampPlan> = (0..n).map(|t| CampPlan::new(w, t)).collect();
+    let strong = crate::world::observed::strong_seasons(w, year, unsigned);
+    let grade = |t: usize, i: usize| boards[t].grade.get(&i).copied().unwrap_or(0.0);
+    let pos = |i: usize| w.people[i].player.position;
+    let id = |i: usize| w.people[i].player.id;
+    let mut list = vec![Vec::<usize>::new(); n];
+    let mut spare = Vec::new();
+    for &t in teams {
+        if t >= boards.len() || t >= after.len() {
+            continue;
+        }
+        let a = &after[t];
+        if a.total >= cap && !crate::world::front_office::roster_lifted(w, t) {
+            continue;
+        }
+        for &i in unsigned {
+            if boards[t].dnd.contains(&i) || grade(t, i) < 46.0 || !boards[t].grade.contains_key(&i) {
+                continue;
+            }
+            let j = a.jobs[pos(i).index()];
+            if j.wants_rookie(pos(i)) {
+                list[t].push(i);
+            } else if pos(i) == Position::QB && (2..=3).contains(&j.players) && j.rookies == 1 {
+                spare.push((t, i));
+            }
+        }
+        list[t].sort_by(|&i, &j| grade(t, j).total_cmp(&grade(t, i)).then(i.cmp(&j)));
+    }
+    let mut invites = vec![Vec::new(); n];
+    let mut booked = HashSet::new();
+    let mut reached = HashSet::new();
+    let mut order = Vec::new();
+    for (t, q) in list.iter().enumerate() {
+        for (rank, &i) in q.iter().take(12).enumerate() {
+            order.push((rank, t, i));
+        }
+    }
+    order.sort_by(|&(r, t, i), &(s, u, j)| r.cmp(&s).then(grade(u, j).total_cmp(&grade(t, i))).then(t.cmp(&u)));
+    for (_, t, i) in order {
+        if booked.insert((weekend(t), i)) {
+            invites[t].push(i);
+            reached.insert(i);
+        }
+    }
+    // One close look again for a club that lost an invite.
+    let mut refill = Vec::new();
+    for (t, q) in list.iter().enumerate() {
+        if q.is_empty() || invites[t].len() == q.len().min(12) {
+            continue;
+        }
+        let cutoff = grade(t, q[q.len().min(12) - 1]);
+        for &i in q.iter().skip(12) {
+            let gap = cutoff - grade(t, i);
+            if gap > 2.0 {
+                break;
+            }
+            let years = strong.get(&i).copied().unwrap_or(0);
+            if years > 0 && !reached.contains(&i) {
+                refill.push((years, gap, t, i));
+            }
+        }
+    }
+    refill.sort_by(|&(a, g, t, i), &(b, h, u, j)| b.cmp(&a).then(g.total_cmp(&h)).then(t.cmp(&u)).then(i.cmp(&j)));
+    let mut used = HashSet::new();
+    for (_, _, t, i) in refill {
+        if used.contains(&t) || reached.contains(&i) {
+            continue;
+        }
+        used.insert(t);
+        invites[t].push(i);
+        booked.insert((weekend(t), i));
+        reached.insert(i);
+    }
+    let mut next = Vec::new();
+    for (t, q) in list.iter().enumerate() {
+        if invites[t].len() < 12 {
+            for (r, &i) in q.iter().enumerate().skip(12) {
+                next.push((r, t, i));
+            }
+        }
+    }
+    next.sort_by(|&(r, t, i), &(s, u, j)| r.cmp(&s).then(grade(u, j).total_cmp(&grade(t, i))).then(t.cmp(&u)));
+    for (_, t, i) in next {
+        if invites[t].len() < 12 && booked.insert((weekend(t), i)) {
+            invites[t].push(i);
+        }
+    }
+    // Each invite's chance of a contract, ordinary tryouts settled before
+    // any extra passer.
+    let mut offers = Vec::new();
+    let draw = |t: usize, i: usize| key_uniform(0x3C17 ^ (t as u64) << 24 ^ year as u64, id(i) as u64);
+    for (t, q) in invites.iter_mut().enumerate() {
+        q.sort_by(|&i, &j| grade(t, j).total_cmp(&grade(t, i)).then(i.cmp(&j)));
+        let m = q.len();
+        for (k, &i) in q.iter().enumerate() {
+            let chance = 0.13 + 0.05 * if m > 1 { (m - 1 - k) as f64 / (m - 1) as f64 } else { 0.5 };
+            let d = draw(t, i);
+            if chance > d {
+                offers.push((0usize, chance - d, t, i));
+            }
+        }
+    }
+    let count = |a: &[CampPlan], t: usize| a[t].jobs[Position::QB.index()].players;
+    spare.sort_by(|&(t, i), &(u, j)| {
+        count(&after, t)
+            .cmp(&count(&after, u))
+            .then(grade(u, j).total_cmp(&grade(t, i)))
+            .then(i.cmp(&j))
+            .then(t.cmp(&u))
+    });
+    let mut opened = HashSet::new();
+    for (t, i) in spare {
+        if invites[t].len() >= 12 || opened.contains(&t) || !booked.insert((weekend(t), i)) {
+            continue;
+        }
+        opened.insert(t);
+        invites[t].push(i);
+        let d = draw(t, i);
+        if 0.155 > d {
+            offers.push((count(&after, t) + 1, 0.155 - d, t, i));
+        }
+    }
+    offers.sort_by(|&(a, g, t, i), &(b, h, u, j)| {
+        a.cmp(&b).then(h.total_cmp(&g)).then(t.cmp(&u)).then(id(i).cmp(&id(j)))
+    });
+    let mut won: HashMap<usize, usize> = HashMap::new();
+    for (extra, _, t, i) in offers {
+        let p = pos(i);
+        let a = &mut after[t];
+        let j = a.jobs[p.index()];
+        if (a.total >= cap && !crate::world::front_office::roster_lifted(w, t)) || won.contains_key(&i) {
+            continue;
+        }
+        if extra == 0 {
+            if !j.wants_rookie(p) {
+                continue;
+            }
+        } else if p != Position::QB || j.players + 1 != extra || j.rookies != 1 || j.players >= Jobs::camp_limit(p) {
+            continue;
+        }
+        won.insert(i, t);
+        a.add_rookie(p);
+    }
+    let mut tried: HashMap<usize, Vec<usize>> = HashMap::new();
+    for (t, q) in invites.iter().enumerate() {
+        for &i in q {
+            tried.entry(i).or_default().push(t);
+        }
+    }
+    for v in tried.values_mut() {
+        v.sort_unstable();
+    }
+    (tried, won)
+}
+
 /// Rookie minicamp tryouts (topic 12): the best players left unsigned get a
 /// trial weekend at a club with room, by its board (one to three invites
 /// each), and about one in seven earns a contract on the spot (proposed,
@@ -416,7 +600,14 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
     let limit = w.rules.nfl_offseason as usize;
     let full =
         |w: &World, t: usize| w.clubs[t].roster.len() >= limit && !crate::world::front_office::roster_lifted(w, t);
-    for &t in &teams {
+    // The observed draft's minicamps (Codex's system): invites by the places
+    // in each camp and the weekend it falls on, a contract by the man's
+    // place on the club's list, never his rating.
+    let observed = crate::world::observed::on(w).then(|| observed_camps(w, unsigned, boards, &teams));
+    if let Some((invited, _)) = &observed {
+        out = invited.clone();
+    }
+    for &t in teams.iter().filter(|_| observed.is_none()) {
         if t >= boards.len() || full(w, t) {
             continue;
         }
@@ -439,9 +630,12 @@ pub(crate) fn minicamp_tryouts(w: &mut World, unsigned: &[usize], boards: &[Boar
     tried.sort_by_key(|x| x.0);
     for (i, clubs) in tried {
         let id = w.people[i].player.id;
-        let ov = w.people[i].player.overall();
+        let ov = if observed.is_some() { 0.0 } else { w.people[i].player.overall() };
         let mut signed = None;
-        for &t in &clubs {
+        if let Some((_, won)) = &observed {
+            signed = won.get(&i).copied();
+        }
+        for &t in clubs.iter().filter(|_| observed.is_none()) {
             if full(w, t) {
                 continue;
             }

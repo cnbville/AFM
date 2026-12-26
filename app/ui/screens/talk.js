@@ -313,9 +313,9 @@ async function tkFaceToFace(s, lead, pp, st) {
   const f = await api("face", { id: lead.id }).catch(() => null);
   const cue = s.face || { expression: "slight_smile", strength: 1, yaw: 0, down: 0, words: "" };
   const key = `${lead.id}|${cue.expression}|${cue.strength}|${cue.yaw}|${cue.down}`;
-  const mine = f && f.mine && f.mine.mode !== "team" && f.mine.data;
+  const pic = window.AFMFaces && AFMFaces.still(f);
   let head;
-  if (mine) head = `<img class="tk-fhead photo" src="${mine}" alt="">`;
+  if (pic && pic.kind !== "drawn") head = `<img class="tk-fhead photo" src="${pic.src}" alt="">`;
   else if (f && f.drawn_on && f.spec && window.AFMFaces && AFMFaces.liveHead) {
     const spec = { ...f.spec, expression: cue.expression, strength: cue.strength, view: { yaw: cue.yaw, down: cue.down } };
     const fallback = f.drawn ? `src="${f.drawn}"` : "";
@@ -324,7 +324,7 @@ async function tkFaceToFace(s, lead, pp, st) {
       const el = document.querySelector(`[data-tkhead="${CSS.escape(key)}"]`);
       if (url && el) { el.src = url; el.classList.add("on"); }
     });
-  } else head = `<div class="tk-fsil">${face({ name: plainText(lead.link), id: lead.id }, 260)}</div>`;
+  } else head = `<div class="tk-fsil">${face({ name: plainText(lead.link), man: lead.id }, 260)}</div>`;
 
   // The talk so far, an exchange at a time: what you said, what he said and
   // what your read caught.

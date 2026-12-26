@@ -3,7 +3,8 @@
 //! the combine, and how often players change position. Since update 3 lane 1
 //! also each position's combine forty against the real combine, skills a
 //! position never uses, and how much of his top speed a high schooler has.
-//! Usage: `positions [size] [seed]`.
+//! Usage: `positions [size] [seed] [open]`, `open` for a class of an open
+//! career (`docs/reference/how-it-works/open-development.md`).
 
 use afm_engine::attributes::Attr;
 use afm_engine::attributes::{AttributeGroup, Attributes};
@@ -183,7 +184,9 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let size: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(250_000);
     let seed = args.get(2).cloned().unwrap_or_else(|| "national-class".to_string());
-    let result = simulate_cohort(CohortOptions::new(size, seed.as_str()));
+    let class = CohortOptions::new(size, seed.as_str());
+    let class = if args.get(3).is_some_and(|a| a == "open") { class.open() } else { class };
+    let result = simulate_cohort(class);
     let recs = &result.records;
     let real = real_draft_shares();
     let mut hs = [0usize; POSITION_COUNT];

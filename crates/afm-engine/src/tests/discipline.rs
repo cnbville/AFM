@@ -712,21 +712,3 @@ fn a_man_back_too_soon_costs_the_rooms_trust() {
     let e = arrests::reinstate(&mut w, other).unwrap_err();
     assert!(e.contains("court day"), "{e}");
 }
-
-/// "He's suspended indefinitely" at the podium is the ruling: it goes on
-/// file, closes the arrest meeting you hadn't got to and lasts until you
-/// take him back.
-#[test]
-fn suspending_him_at_the_podium_is_your_ruling() {
-    let (mut w, p, v) = room(2);
-    let who = id(&w, v[0]);
-    let s = arrest_filed(&mut w, v[0], "a DUI");
-    w.today = s.date;
-    arrests::said_out(&mut w, Team::College(p), who);
-    assert!(w.folk.scenes.iter().find(|x| x.id == s.id).unwrap().done, "you have ruled");
-    let r = w.folk.rules.arrests.last().unwrap();
-    assert_eq!((r.id, r.response, r.court), (who, Response::Indefinite, false));
-    past_games(&mut w, p, 3);
-    assert!(rules::sitting(&w, who, w.today), "no date ends it");
-    assert!(arrests::reinstate(&mut w, who).unwrap().contains("after 3 games"));
-}

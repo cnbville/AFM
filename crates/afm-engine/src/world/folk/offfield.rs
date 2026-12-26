@@ -288,8 +288,8 @@ pub fn owed(w: &World, id: u32) -> Option<&Owed> {
     b.at(id).ok().map(|k| &b.owed[k])
 }
 
-/// Why a college or high school player isn't playing by a ruling, in a few
-/// words for his status (none for a family leave, a rest or an injury).
+/// Why a player isn't playing by a ruling, or while he waits on yours, in a
+/// few words for his status (none for a family leave, a rest or an injury).
 pub fn status(w: &World, id: u32) -> Option<String> {
     let yours = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today);
     if yours.is_none() && w.folk.ai_out.get(&id).is_none_or(|&d| d < w.today) {
@@ -303,7 +303,7 @@ pub fn status(w: &World, id: u32) -> Option<String> {
         return Some(if x.games == 0 { format!("Ineligible, {games}") } else { format!("Suspended, {games}") });
     }
     if let Some(x) = yours {
-        return x.2.contains("suspended").then(|| "Suspended".into());
+        return super::podium::short(&x.2).map(Into::into);
     }
     Some(if rules::is_dismissed(w, id, w.today) { "Dismissed from the team" } else { "Suspended" }.into())
 }

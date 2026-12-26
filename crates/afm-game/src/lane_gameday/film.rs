@@ -762,6 +762,39 @@ pub fn options_on(snaps: &[&Snap]) -> (usize, bool) {
 
 /// Their option as your staff tagged it: how often, which plays, where the
 /// ball goes and for how much, and how well their quarterback reads it.
+/// Whom their passer looks at first, from the snaps read in order: the first
+/// two men with their share of all of them and of third down. Nothing on film
+/// from before the first look was kept.
+fn first_look_lines(off: &[&Snap], tag: &Tagger, tagged: f64, n: &Names) -> Vec<Value> {
+    let looks: Vec<(u32, bool)> = off.iter().filter_map(|s| s.looked.map(|id| (id, s.down == 3))).collect();
+    let all = looks.len() as u32;
+    if all < 15 {
+        return Vec::new();
+    }
+    let mut men: Vec<(u32, u32, u32)> = Vec::new();
+    for &(id, third) in &looks {
+        match men.iter_mut().find(|m| m.0 == id) {
+            Some(m) => (m.1, m.2) = (m.1 + 1, m.2 + third as u32),
+            None => men.push((id, 1, third as u32)),
+        }
+    }
+    men.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    let thirds = looks.iter().filter(|x| x.1).count() as u32;
+    men.iter()
+        .take(2)
+        .map(|&(id, k, t)| {
+            let who = n.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
+            let q = tag.pct(&format!("first{id}"), k, all);
+            let on_third = if thirds >= 6 {
+                format!(", {} on third down", tag.pct(&format!("first third{id}"), t, thirds))
+            } else {
+                String::new()
+            };
+            line(format!("They look at {who} first on {q} of 100 passes{on_third}"), all, tagged)
+        })
+        .collect()
+}
+
 fn option_lines(off: &[&Snap], tag: &Tagger, tagged: f64) -> Vec<Value> {
     if !options_on(off).1 {
         return Vec::new();
@@ -883,6 +916,11 @@ pub fn report(tapes: &[&Tape], team: usize, film_study: f64, seed: u32, n: &Name
         .collect();
     if !lines.is_empty() {
         sections.push(json!({ "title": "By personnel", "unit": "Their offense", "lines": lines }));
+    }
+    // Whom the passer looks at first (D06), and who gets it on third down.
+    let lines = first_look_lines(&off, &tag, tagged, n);
+    if !lines.is_empty() {
+        sections.push(json!({ "title": "Who he looks at first", "unit": "Their offense", "lines": lines }));
     }
     // Favourite plays by situation.
     let mut lines = Vec::new();

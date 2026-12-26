@@ -119,7 +119,6 @@
 .fo-tbanner { gap: 4px; box-shadow: inset 3px 0 0 var(--gold), inset 0 0 0 1px var(--hair); }
 .fo-tbanner small { color: var(--fg2); }
 .fo-tpair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.fo-tpair.shut .fo-tboard { opacity: .7; }
 .fo-tboard {
   --fo-tone: color-mix(in oklab, var(--fo-tm) 52%, var(--raised));
   --fo-bg: color-mix(in oklab, var(--fo-tm) 22%, var(--raised));
@@ -222,7 +221,14 @@
 .fo-tbal > span:not(.st-label) { color: var(--fg2); }
 .fo-tsep { border-left: 1px solid var(--hair); border-radius: 0; padding-left: 18px; }
 .fo-tstop { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: color-mix(in oklab, var(--live) 60%, var(--fg)); }
+.fo-tcall > .fo-tstop { grid-column: 1 / -1; }
+.fo-tdeals { display: grid; gap: 10px; min-width: 0; }
+.fo-tdeal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fo-tdeal .st-label { min-width: 74px; }
+.fo-tdeal .fo-tchip { padding-right: 12px; }
 .fo-tstop::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+.fo-tstop.warn { color: var(--gold); }
+.fo-tstop.warn::before { background: var(--gold); }
 
 /* Calls, the block and history. */
 .fo-tlist { display: grid; gap: 10px; align-content: start; }

@@ -325,10 +325,10 @@ pub fn public_ranks(w: &World) -> HashMap<u32, usize> {
     }
     let top = super::public::deep_consensus(w);
     let on: std::collections::HashSet<u32> = top.iter().copied().collect();
-    let mut v: Vec<(f64, u32)> = super::public::prospects(w)
-        .into_iter()
-        .filter_map(|i| super::public::public_score(w, i).map(|s| (s, w.people[i].player.id)))
-        .collect();
+    let pool = super::public::prospects(w);
+    let reading = super::public::Reading::standing(w, &pool);
+    let mut v: Vec<(f64, u32)> =
+        pool.into_iter().filter_map(|i| reading.score(w, i).map(|s| (s, w.people[i].player.id))).collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut order = top;
     order.extend(v.into_iter().map(|x| x.1).filter(|id| !on.contains(id)));

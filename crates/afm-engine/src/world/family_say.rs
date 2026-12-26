@@ -118,7 +118,11 @@ impl Side {
 
     /// His family's feel for program `j`, in spreads.
     pub(crate) fn their_feel(&self, seed: u64, j: usize) -> f64 {
-        let his = self.his_feel(seed, j);
+        self.theirs_beside(self.his_feel(seed, j), seed, j)
+    }
+
+    /// `their_feel` beside his own feel, already read.
+    fn theirs_beside(&self, his: f64, seed: u64, j: usize) -> f64 {
         if self.word <= 0.0 {
             return his;
         }
@@ -137,10 +141,15 @@ impl Side {
     /// to him before anyone's wants, in appeal points: its own feel and its
     /// past there. `sd` is a feel's spread.
     pub(crate) fn more(&self, seed: u64, j: usize, head: Option<usize>, sd: f64) -> f64 {
+        self.more_than(self.his_feel(seed, j), seed, j, head, sd)
+    }
+
+    /// `more` than his own feel, already read.
+    fn more_than(&self, his: f64, seed: u64, j: usize, head: Option<usize>, sd: f64) -> f64 {
         if self.word <= 0.0 {
             return 0.0;
         }
-        sd * (self.their_feel(seed, j) - self.his_feel(seed, j)) + self.ties(j, head).iter().sum::<f64>()
+        sd * (self.theirs_beside(his, seed, j) - his) + self.ties(j, head).iter().sum::<f64>()
     }
 
     /// The feel for program `j` a view of it carries, in appeal points.
@@ -150,7 +159,8 @@ impl Side {
             View::His => 0.0,
             View::Theirs => 1.0,
         };
-        sd * self.his_feel(seed, j) + if k > 0.0 { k * self.more(seed, j, head, sd) } else { 0.0 }
+        let his = self.his_feel(seed, j);
+        sd * his + if k > 0.0 { k * self.more_than(his, seed, j, head, sd) } else { 0.0 }
     }
 }
 

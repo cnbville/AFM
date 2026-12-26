@@ -17,6 +17,234 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1415", date: "26 Dec", title: "World builds: a season in half the time, same results and 1 more",
+    notes: [
+      "On your first morning in an Open development career, every player's playstyle is read against the men who play his position.",
+      "Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches.",
+      "A power back is still a power back on day one, and a receiving back a receiving back.",
+      "A career you have already started gets it too, on its next Monday.",
+      "Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.",
+      "Summer and fall days when high schoolers commit pass faster.",
+    ],
+  },
+  {
+    v: "0.2.1413", date: "26 Dec", title: "Practice that matters",
+    notes: [
+      "In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.",
+      "Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows.",
+      "Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks.",
+      "A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay.",
+      "Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes.",
+      "One focus for four years still turns a weak skill into a strong one.",
+    ],
+  },
+  {
+    v: "0.2.1412", date: "26 Dec", title: "Live talk: show the whole face in his portrait on a wide window",
+    notes: [
+      "Player portraits in live talks now show the whole face and shoulders, on any window size.",
+      "On a wide window the picture no longer zooms in on his forehead.",
+      "On a tall window the card is a little bigger.",
+    ],
+  },
+  {
+    v: "0.2.1411", date: "26 Dec", title: "A quarterback who gets hit gets rid of the next ball sooner",
+    notes: [
+      "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.",
+      "After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers.",
+      "A calm passer shrugs it off sooner than a shaky one.",
+      "A bad beating follows him a little into the next game. A bye week clears it.",
+      "A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him.",
+      "The plays you call yourself never change.",
+    ],
+  },
+  {
+    v: "0.2.1410", date: "26 Dec", title: "The playstyle card says less man coverage, and the trial has its longer runs",
+    notes: [
+      "The line on a player's playstyle card reads the way you'd say it.",
+      "\"Less man coverage\" and \"more of the ball in the open field\" in place of clumsy wording.",
+      "A running quarterback has \"more runs of his own\".",
+    ],
+  },
+  {
+    v: "0.2.1409", date: "26 Dec", title: "Your call decides who the quarterback looks at first",
+    notes: [
+      "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.",
+      "Every pass, on your call sheet, in the live picker and in the play library, lists who he looks at in order.",
+      "Pick \"First look\" on any pass to name one of your men, or whoever their weak corner covers. Your week's plan has a \"Throw to first\" list for your staff's calls.",
+      "Your best receiver lines up where the play is looking more often the better he is, sometimes in the slot. A great tight end gets the same.",
+      "Go to one man all day and the defense puts a second man on him. That now costs him catches and brings interceptions. Your own bracket on their star can come on every pass or only on third and long.",
+      "The film room and the box score show who was looked at first, and why he went somewhere else when he did.",
+    ],
+  },
+  {
+    v: "0.2.1408", date: "26 Dec", title: "Open development: what a player does drives his growth",
+    notes: [
+      "In Open development careers a player becomes what you use him as: hand a back the ball between the tackles and he grows into a power back, throw to him and he grows into a receiver.",
+      "Every play he runs, in games and in practice, trains the skills that play uses. That is now most of what he learns.",
+      "What he never does goes backward, and a new role changes him over the next seasons.",
+      "A player who hasn't played yet learns what your scheme asks of his position, and his staff drills him for the job he has.",
+      "Every other team plays by the same rule, and everyone starts your career with what he did over the last two seasons.",
+      "His Development tab shows his playstyle: what he does more and less than most men at his spot, and what it teaches him.",
+    ],
+  },
+  {
+    v: "0.2.1406", date: "26 Dec", title: "Open development careers draft by what a man has done",
+    notes: [
+      "In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone.",
+      "Every club's board starts from the same evidence you can look up, and clubs still misread it in their own way.",
+      "A great season against real opponents lifts a player, wherever he plays.",
+      "Your own scouts' files on college players sharpen from film and test days, so a workout can change your mind.",
+      "Long snappers can get drafted, the best ones late on day three.",
+      "A career you already play picks this up right after its next draft.",
+    ],
+  },
+  {
+    v: "0.2.1405", date: "26 Dec", title: "A player's word on his own work is real work, kept or skipped",
+    notes: [
+      "When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them.",
+      "A yes to work on his upper body, his hands, film or his weight starts real sessions, three a week for twelve weeks.",
+      "Whether he sticks with it depends on who he is. A hard worker almost always does, others let it slide.",
+      "His Development tab has a new sheet with every week's sessions, his test numbers then and now, and what you put up for it.",
+      "Your staff tells you when he starts to skip, and a word he kept or broke comes back in your next talks.",
+      "A promise you tied to his work comes due only if he keeps his word. \"More snaps\" now means ten points more of the snaps than he plays today.",
+    ],
+  },
+  {
+    v: "0.2.1404", date: "26 Dec", title: "Trade after the NFL deadline: agreed now, official in March",
+    notes: [
+      "You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.",
+      "No limit on how many trades you agree: only the other GM, the cap, a contract that runs out, an injury or a failed physical can stop one.",
+      "A new Agreed tab shows every deal that waits, both sides of it, the day it becomes official and a Back out button.",
+      "Back out of a deal and that GM wants more from you for a year.",
+      "Other clubs do it too, about as often as real ones, most of them in the last days before the league year.",
+      "Agreed deals already count on next year's cap sheet, and you are warned in time if you are over.",
+    ],
+  },
+  {
+    v: "0.2.1403", date: "26 Dec", title: "Focus on any rating",
+    notes: [
+      "You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus.",
+      "The rating menu on Development, Focus lists every rating his job uses, with upper and lower body strength next to each other.",
+      "The projection is a fair expectation now, not one lucky or unlucky year. It shows both sides: with the focus and without it.",
+      "When a focus adds little, the card tells you why: his age, his minutes, or how close he is to where he can get.",
+      "When age is what lowers a rating, the card says so.",
+      "A second focus splits his time, and the card shows how many minutes the first one gives up.",
+    ],
+  },
+  {
+    v: "0.2.1402", date: "26 Dec", title: "Players never ask their coach for money; their agent or family does, and you decide",
+    notes: [
+      "Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide.",
+      "No player on your NFL or college team raises a new deal or more money with you. Ask him yourself and he can still answer.",
+      "Requests show on Asking for you with the numbers and your people's view. Talk terms, call back or say not now.",
+      "Nobody settles or drops a request for you. It stays on your list until you answer.",
+      "A drafted rookie's deal stays shut until after his third season, two if he went undrafted, for every club.",
+      "When you send a player out of your office, he says goodbye and leaves.",
+    ],
+  },
+  {
+    v: "0.2.1401", date: "26 Dec", title: "Mock drafts and public ranks now talk about the same day",
+    notes: [
+      "The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.",
+      "Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick.",
+      "It now shows his pick, or the span of picks, in the analysts' latest mocks, and how many of them have him.",
+      "Analysts' boards, public ranks and mocks now value a position the same way, so a quarterback no longer goes 7th in a mock while the same analyst's board has him past 100th.",
+      "One analyst can still love a man the others don't. You now see it as \"1 of 3 mocks\".",
+    ],
+  },
+  {
+    v: "0.2.1400", date: "26 Dec", title: "Portraits show on every screen, live talks included",
+    notes: [
+      "Your players' portraits now follow them through the whole game, live talks included.",
+      "A player across from you in a live talk shows his portrait, on his card and beside every line he says.",
+      "Team and position meetings show each man's face in the list of who's in the room.",
+      "The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too.",
+      "Every table that lists only your own players has their faces.",
+      "A man without a portrait keeps his drawn head, with his expressions.",
+    ],
+  },
+  {
+    v: "0.2.1399", date: "25 Dec", title: "Put every NFL scouting and draft page under NFL Ground",
+    notes: [
+      "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.",
+      "Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath.",
+      "Schools & visits shows the schools with men on your lists on a map. Plan a six-hour day there, then work through film, practice and the coaches' doors stop by stop.",
+      "My pool is your own short list. Press the star beside any prospect to add him, then order the list, mark luxuries and compare each man's read with the day you added him.",
+      "Team needs lists every job with who holds it and why it is open, and you decide when a job is filled.",
+      "This week brings together your hours, your days booked, your scouts' work and your next open name.",
+    ],
+  },
+  {
+    v: "0.2.1398", date: "25 Dec", title: "Players know what your staff saw them do",
+    notes: [
+      "Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.",
+      "Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it.",
+      "He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there.",
+      "He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL.",
+      "A broken team rule that waits on your ruling is on his mind too.",
+      "His family hears what your staff saw, never what he told someone in private.",
+    ],
+  },
+  {
+    v: "0.2.1397", date: "25 Dec", title: "Stop autosaves crashing on a Mac",
+    notes: [
+      "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs.",
+      "The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost.",
+      "Autosaves now finish on every Mac.",
+    ],
+  },
+  {
+    v: "0.2.1396", date: "25 Dec", title: "Open development",
+    notes: [
+      "You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.",
+      "Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before.",
+      "A focus takes one skill from 45 to about 70 in four years. Everything else his job uses grows from practice and games, and his page shows his own hours and what moves them.",
+      "His page tells where he comes from, what builds the six skills no drill can teach, and why he stands where he does for the draft.",
+      "Production now counts on draft boards in every career, so a record season sends a receiver up the board. The portal and a recruit's stars read the season he really played, too.",
+      "A hurt player can use the practice he misses for extra film, and for lifting with the healthy half of his body.",
+    ],
+  },
+  {
+    v: "0.2.1395", date: "25 Dec", title: "High school names change during careers",
+    notes: [
+      "High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.",
+      "Every career starts with today's real powers on top.",
+      "From there each school's name follows its wins, playoff runs and state titles.",
+      "A new power takes years to build, and an old one lives on its tradition for a while.",
+      "Each state keeps about the same number of big-name programs. Who they are changes.",
+    ],
+  },
+  {
+    v: "0.2.1394", date: "25 Dec", title: "Your old club keeps its draft board",
+    notes: [
+      "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.",
+      "Your old club keeps its draft board, tiers, do-not-draft list and visit lists.",
+      "Your scouting pools, notes, your own film and visits, and your players all come with you.",
+      "Your new club's scouts and doctors have their own reports, and their own track record.",
+      "Leave during the draft and your old club finishes its picks without you.",
+      "A high school family you talked to no longer follows you to a different school.",
+    ],
+  },
+  {
+    v: "0.2.1393", date: "25 Dec", title: "Suspensions told to the press are real",
+    notes: [
+      "When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.",
+      "Announcing a suspension in any news story about a player's conduct now sits him, goes on your rulings list and counts for how fair your discipline looks.",
+      "The answer is only offered when you can really suspend him. In the NFL it is one game, since clubs can't suspend a man without an end date.",
+      "Tell a suspended player in a talk that he's back, confirm it, and he plays again.",
+      "A player's page now shows that he is held out, for how long and by whom, at every level.",
+      "You can take back a player you suspended for something other than an arrest, from his menu or your rules.",
+    ],
+  },
+  {
+    v: "0.2.1391", date: "25 Dec", title: "Watch tab: no film control cut off",
+    notes: [
+      "Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows.",
+      "The controls move to a second line when the window is narrow.",
+      "The speed buttons now stay on screen in small windows.",
+    ],
+  },
+  {
     v: "0.2.1390", date: "25 Dec", title: "A saved world carries on the same, and three more full-size world checks fixed and 1 more",
     notes: [
       "You can now see where your own job stands, what your coaches and players hold when you deal with them, and everything you're still waiting on. Open any man on your staff or roster before you sit down with him.",
@@ -28,7 +256,18 @@ const CHANGELOG = [
     ],
   },
   {
-    v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 44 more",
+    v: "0.2.1386", date: "25 Dec", title: "Trades for one pick and 16 more",
+    notes: [
+      "You can order the give, the keep or the pitch on any option, and see after the play who your quarterback read and whether he got it right.",
+      "On a live call and on your call sheet, leave an option to your quarterback's read or order the give, the keep or the pitch.",
+      "The play log and the film room show the man he read, what that man did and whether the read was right.",
+      "When an option team is next, your staff shows who has the dive, the quarterback and the pitch, and who may leave his job.",
+      "The scouting report on an option team opens with where the ball goes and how well their quarterback reads it.",
+      "The flexbone is on your call sheet, your identity page and your answers for the week.",
+    ],
+  },
+  {
+    v: "0.2.1379", date: "25 Dec", title: "Signing day keeps its class page and 27 more",
     notes: [
       "High school players now live where they really do. Texas is the giant it is in real life, and every state's schools carry the number of boys they really have.",
       "Texas has about one in six of the country's high school players, twice as many as before.",

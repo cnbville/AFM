@@ -482,8 +482,8 @@ fn a_familys_playing_time_ask_is_answered_by_your_call_and_costs_when_left() {
     let (i, pid) = (v[0], id(&w, v[0]));
     set(&mut w, i);
     coming::day(&mut w);
-    let sid = coming::call_family(&mut w, pid).expect("you can call them back");
-    assert_eq!(coming::call_family(&mut w, pid), Ok(sid), "a call open with them is the same call");
+    let sid = coming::call_family(&mut w, pid, false).expect("you can call them back");
+    assert_eq!(coming::call_family(&mut w, pid, false), Ok(sid), "a call open with them is the same call");
     let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
     assert!(s.kind == scene::Kind::ParentCall && !s.stops && s.a == pid as u64);
     let a = coming::comes(&w).into_iter().find(|a| a.why == Come::ParentTime).unwrap();
@@ -501,7 +501,7 @@ fn a_familys_playing_time_ask_is_answered_by_your_call_and_costs_when_left() {
     let pid = id(&w, v[0]);
     w.people[v[0]].last_role = Some(PlayingTime::Starter);
     set(&mut w, v[0]);
-    assert!(coming::call_family(&mut w, pid).is_err());
+    assert!(coming::call_family(&mut w, pid, false).is_err());
 }
 
 /// The list of who asks for you reads the meeting an ask holds (screen

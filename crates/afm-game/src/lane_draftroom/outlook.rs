@@ -54,7 +54,7 @@ pub fn view(w: &World) -> Reply {
     let reads_out = before_draft || w.today > w.dates.fbs_regular_end;
     let advisory_out = before_draft || w.today >= Date::ymd(w.year, 12, 16);
     let consensus = public::consensus(w).unwrap_or_default();
-    let best_mock = &w.scouting.public.best_mock;
+    let mocks = public::mock_spots(w);
     let bars = w.draft_bars();
     let ours = |p: &afm_engine::world::Person| match me {
         TeamRef::College(c) => p.college == Some(c),
@@ -105,7 +105,7 @@ pub fn view(w: &World) -> Reply {
         };
         let scouts = read_now.map(|d| d.round);
         let pub_rank = if this_cycle { consensus.iter().position(|&x| x == id).map(|x| x + 1) } else { None };
-        let mock = if this_cycle { best_mock.get(&id).copied() } else { None };
+        let mock = if this_cycle { mocks.get(&id).map(|m| m.text()) } else { None };
         // His invitations this cycle, once the December reads are out: an
         // all-star game (or the one he turned down; "declined" is the
         // engine's mark for it) and, for a declared player, the combine.

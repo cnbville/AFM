@@ -1,0 +1,15 @@
+position,key,tracked_key,missing_key,measured,unmeasured
+QB,14,3,11,ShortAccuracy MediumAccuracy DeepAccuracy,Touch ThrowOnMove QuickRelease Footwork PocketPresence EyeManipulation FootballIq PlayRecognition Anticipation Decisions Composure
+RB,9,4,5,BallCarrierVision Catching RouteRunning PassBlocking,BallSecurity Elusiveness LegDrive FootballIq Toughness
+WR,9,3,6,Catching RouteRunning Release,Elusiveness ContestedCatch BallTracking BodyControl FootballIq Concentration
+TE,13,4,9,Catching RouteRunning PassBlocking RunBlocking,ContestedCatch BallTracking BodyControl Release BlockingInSpace HandUse FootballIq Concentration Toughness
+OT,8,2,6,PassBlocking RunBlocking,BlockingInSpace HandUse Anchor FootballIq Concentration Discipline
+IOL,10,2,8,PassBlocking RunBlocking,BlockingInSpace HandUse Anchor FootballIq Concentration Discipline Communication Physicality
+EDGE,10,3,7,HandUse BlockShedding Tackling,Anchor PowerRush FinesseRush Pursuit PlayRecognition Anticipation Motor
+DT,10,3,7,HandUse BlockShedding Tackling,Anchor PowerRush FinesseRush Traffic PlayRecognition Anticipation Motor
+LB,14,5,9,BlockShedding ManCoverage ZoneCoverage Tackling Blitzing,Pursuit Traffic FootballIq PlayRecognition Anticipation Discipline Communication Motor Physicality
+CB,10,4,6,ManCoverage ZoneCoverage Press Tackling,ContestedCatch BallTracking FootballIq PlayRecognition Anticipation Discipline
+S,11,3,8,ManCoverage ZoneCoverage Tackling,ContestedCatch BallTracking Disguise Pursuit FootballIq PlayRecognition Anticipation Communication
+K,7,2,5,ShortKickAccuracy LongKickAccuracy,KickTrajectory KickoffTechnique GetOff Composure Concentration
+P,5,1,4,PuntPlacement,Catching GetOff Composure Concentration
+LS,7,1,6,LongSnapping,PassBlocking Anchor Tackling FootballIq Composure Concentration

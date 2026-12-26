@@ -335,7 +335,7 @@ fn faked(own: &OffCall, x: &SheetCall, fake: &impl Fn(&Formation, usize) -> f64,
 }
 
 fn to_call(own: &OffCall, x: SheetCall, why: &'static str, fake: bool) -> OffCall {
-    let SheetCall(pers, back, set, kind, order) = x;
+    let SheetCall(pers, back, set, kind, order, look) = x;
     let mut f = own.formation;
     f.personnel = pers;
     f.backfield = back;
@@ -354,6 +354,7 @@ fn to_call(own: &OffCall, x: SheetCall, why: &'static str, fake: bool) -> OffCal
     c.alt = own.alt.filter(|a| runs(*a) != runs(kind));
     c.why = why;
     c.order = order;
+    c.look = look;
     c
 }
 
@@ -432,7 +433,10 @@ pub fn off_call(
         let mine = |mut c: OffCall| {
             c.why = "on the call sheet";
             // An option on the box with your order on it carries the order.
-            c.order = pool.iter().find(|x| same_play(x.3, c.kind)).and_then(|x| x.4);
+            let line = pool.iter().find(|x| same_play(x.3, c.kind));
+            c.order = line.and_then(|x| x.4);
+            // A pass on the box carries the first look you named on it.
+            c.look = line.and_then(|x| x.5);
             Some((c, false))
         };
         if on(own) {

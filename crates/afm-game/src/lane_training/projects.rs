@@ -358,6 +358,9 @@ fn yours(w: &World, id: u32) -> Result<(usize, TeamRef), String> {
 /// all taken (the one with the fewest weeks in).
 pub(crate) fn skill_check(w: &World, id: u32, key: &str) -> Result<Option<u32>, String> {
     let (i, t) = yours(w, id)?;
+    if w.open_development() {
+        return Err("Choose a weekly priority under Development → Focus in this career.".into());
+    }
     let a = Attr::ALL.iter().copied().find(|a| a.key() == key).ok_or("No such skill.")?;
     let p = &w.people[i].player;
     let room = Room::of(p.position).ok_or("His room has no project slots.")?;
@@ -524,8 +527,12 @@ pub(super) fn clues(w: &World, t: TeamRef, i: usize) -> Value {
         tech.push(json!({
             "who": "Your staff's file",
             "says": words,
-            "hint": "A small part of how fast he learns new technique.",
-            "sure": "a small part",
+            "hint": if p.player.learning.is_some() {
+                "Whether he does what he's told. How fast he learns comes from his coaches, his hours and what he does on the field."
+            } else {
+                "A small part of how fast he learns new technique."
+            },
+            "sure": if p.player.learning.is_some() { "not how fast he learns" } else { "a small part" },
         }));
     }
     if let Some((a, z)) = project_read(w, t, i) {

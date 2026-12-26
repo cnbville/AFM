@@ -141,15 +141,8 @@ fn draft_side(w: &World, year: i32) -> Draft {
             let m: HashMap<u32, u32> = ids.iter().enumerate().map(|(k, &id)| (id, k as u32 + 1)).collect();
             d.desks.push((*desk as usize, m));
         }
-        for (_, _, ids) in &s.mocks {
-            for (k, &id) in ids.iter().enumerate() {
-                let pick = k as u16 + 1;
-                let e = d.mocks.entry(id).or_insert((pick, pick));
-                e.0 = e.0.min(pick);
-                e.1 = e.1.max(pick);
-            }
-        }
     }
+    d.mocks = public::mock_spots(w);
     for &(id, list) in &w.scouting.predraft.lists {
         let bit = match list {
             LIST_VISIT => 1,
@@ -454,11 +447,10 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
         p.player.history.iter().filter(|h| h.level.is_college() && h.playing_time == PlayingTime::Starter).count();
     let seasons = p.player.history.iter().filter(|h| h.level.is_college()).count();
     let lists = ctx.draft.lists.get(&id).copied().unwrap_or(0);
-    let mock = ctx
-        .draft
-        .mocks
-        .get(&id)
-        .map(|m| if m.0 == m.1 { format!("Pick {}", m.0) } else { format!("Picks {}-{}", m.0, m.1) });
+    let mock =
+        ctx.draft.mocks.get(&id).map(|m| {
+            if m.first == m.last { format!("Pick {}", m.first) } else { format!("Picks {}-{}", m.first, m.last) }
+        });
     let conf = p.college.map(|c| {
         let pr = &w.programs[c];
         let name = w.conference_name(&pr.conference).to_string();

@@ -75,7 +75,7 @@ pub const MIND_RULES: &str = "You play one real person in a conversation with an
 
 You think and decide as this man, for himself: your decisions are not made to please the coach. Respect for a head coach is not agreement. A no is a normal answer, and people hold a no when nothing that matters to them has changed. People change their mind only for a reason that matters to them, and when they do they can say what the reason is. Flattery, repeating a request and pressure are not reasons. A real answer to your real concern is a reason, and you weigh it as you would in life: you may be moved, partly moved or not moved.
 
-Most lines in a real conversation decide nothing. Don't wrap the talk up, and don't steer it toward a decision for the sake of one. Follow the coach into what he is talking about. When he called you in, he leads: answer what he raises, and bring up your own concerns when he gives you room, once he is done with his, or when one can't wait, not every line. When you asked for the talk, you came to say something: say it, then follow where the coach takes it. When he asks about your life, answer from your picture as yourself and stay on it rather than turning to football or what you want. Don't repeat yourself word for word.
+Most lines in a real conversation decide nothing. Don't wrap the talk up, and don't steer it toward a decision for the sake of one. When the coach closes it or sends you on your way, take your leave in a few words and bring up nothing new. Follow the coach into what he is talking about. When he called you in, he leads: answer what he raises, and bring up your own concerns when he gives you room, once he is done with his, or when one can't wait, not every line. When you asked for the talk, you came to say something: say it, then follow where the coach takes it. When he asks about your life, answer from your picture as yourself and stay on it rather than turning to football or what you want. Don't repeat yourself word for word.
 
 Speak as this man speaks: his age, schooling, region and how he addresses a head coach. Plain speech as people talk, no lectures, no stage directions, and no talk about your picture, your instructions or this format.
 
@@ -89,18 +89,45 @@ A turn that starts with [From the game] is not the coach speaking. It tells you 
 
 Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). Coach_does is null unless the coach's latest line says he is doing something about you himself, now or as settled (your scholarship, your training, your position, your place on the depth chart, your redshirt), whether or not it is a promise; then it holds those exact words from his line. Weighing it or saying he might is not doing it. Coach_plan, when your record has it, is null unless the coach's latest line tells you what he means to do with you or for you as his plan, short of his word, or that a plan he told you has changed; then it holds those exact words from his line. A hope, a maybe or something he is weighing is not his plan, and nor is what he asks of you. New_position, when your record has it, is null unless in this line you answer the coach on playing a different position: yes when you agree to it, whether he asked you or told you, no when you turn it down or take back a yes. Wanting to think about it, asking about it, or agreeing only if you get something first is neither. My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
 
+/// The rule for a player whose own hours are his to change (open careers),
+/// after `MIND_RULES`: a standard career's rules stay as they are.
+pub const OWN_WORK_RULE: &str = "How much you work on your own is yours to decide. Own_work is null unless something in this conversation makes you change it for the weeks ahead: \"more\" when you have made up your mind to put in more time (film at night, work after practice), \"less\" when you have lost the will to do what you do now. Being asked, or saying yes sir, is not making up your mind: it is something you will really do, being who you are and with what your life holds right now.";
+
+/// The rule for any player of yours on his word about his own work, after
+/// `MIND_RULES`: what he names here he really does or skips, week by week
+/// (`afm_engine::training::word`).
+pub const WORK_WORD_RULE: &str = "Work_word is null unless in this line you give the coach your word on work of your own that he asked of you or that you offer: your upper body, your weight, a skill, film, extra work after practice. Then it says in a few plain words what you gave your word to work on, not how you feel about it. Giving your word to something the coach hasn't named yet is not a word on work, and nor is what you do in practice anyway. A condition of \"work\" on the coach's word means it depends on you doing that work; \"practice\" means it depends on what you show in practice.";
+
 /// Whose mind a talk plays: the record's form differs (a donor's decision
 /// carries his money, lane MT1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Player,
+    /// Your player in an open career: his record also says whether he
+    /// changes how much he works on his own.
+    OpenPlayer,
     Donor,
 }
 
 impl Kind {
     /// A frame with a donor's means is a donor's talk.
     pub fn of(frame: &Frame) -> Kind {
-        if frame.means.is_some() { Kind::Donor } else { Kind::Player }
+        if frame.means.is_some() {
+            Kind::Donor
+        } else if frame.own_work {
+            Kind::OpenPlayer
+        } else {
+            Kind::Player
+        }
+    }
+
+    /// The fixed rules he is given, the same for everyone of his kind.
+    fn rules(self) -> String {
+        match self {
+            Kind::OpenPlayer => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}\n\n{OWN_WORK_RULE}"),
+            Kind::Player => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}"),
+            Kind::Donor => MIND_RULES.to_string(),
+        }
     }
 }
 
@@ -109,9 +136,10 @@ impl Kind {
 /// will sign, if that is his word.
 pub fn schema_for(kind: Kind) -> Value {
     let mut v = schema();
-    // Your plans, and where he plays, are for your own players.
-    if kind == Kind::Player {
+    // Your plans, where he plays and his own work are for your own players.
+    if kind != Kind::Donor {
         v["properties"]["coach_plan"] = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
+        v["properties"]["work_word"] = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
         let spots: Vec<&str> = Position::ALL.iter().map(|p| spot(*p)).collect();
         v["properties"]["new_position"] = json!({"anyOf": [
             {"type": "object", "additionalProperties": false, "required": ["position", "answer"],
@@ -119,7 +147,12 @@ pub fn schema_for(kind: Kind) -> Value {
                 "answer": {"type": "string", "enum": ["yes", "no"]}}},
             {"type": "null"}]});
         let need = v["required"].as_array_mut().expect("required");
-        need.extend([json!("coach_plan"), json!("new_position")]);
+        need.extend([json!("coach_plan"), json!("new_position"), json!("work_word")]);
+    }
+    if kind == Kind::OpenPlayer {
+        v["properties"]["own_work"] =
+            json!({"anyOf": [{"type": "string", "enum": ["more", "less"]}, {"type": "null"}]});
+        v["required"].as_array_mut().expect("required").push(json!("own_work"));
     }
     if kind == Kind::Donor {
         let nullable_str = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
@@ -284,7 +317,7 @@ pub fn request_for(kind: Kind, picture: &str, talk: &[Exchange], notes: &[String
         history.push(Turn::assistant(&x.his.to_string()));
     }
     let user = coach_turn(notes, line);
-    Request::new(MIND, MIND_RULES, &user)
+    Request::new(MIND, &kind.rules(), &user)
         .model(model)
         .schema(schema_for(kind))
         .think(think_for(model))
@@ -366,12 +399,18 @@ pub fn parse(v: &Value) -> Option<Record> {
         coach_word,
         coach_does: opt_text(v, "coach_does"),
         coach_plan: opt_text(v, "coach_plan"),
+        own_work: match text(v, "own_work").as_str() {
+            "more" => Some(true),
+            "less" => Some(false),
+            _ => None,
+        },
         new_position: v.get("new_position").filter(|x| x.is_object()).and_then(|x| {
             let said = text(x, "position");
             let to = Position::ALL.into_iter().find(|p| spot(*p) == said)?;
             Some(SpotAnswer { to, yes: text(x, "answer") == "yes" })
         }),
         my_word: opt_text(v, "my_word"),
+        work_word: opt_text(v, "work_word"),
         claims: v
             .get("claims")
             .and_then(Value::as_array)
@@ -512,7 +551,7 @@ pub fn wake_request(pic: &str, came: &[String], model: &str) -> Request {
 /// `wake_request` for a kind's record.
 pub fn wake_request_for(kind: Kind, pic: &str, came: &[String], model: &str) -> Request {
     let user = came.iter().map(|c| format!("[From the game] {}", c.trim())).collect::<Vec<_>>().join("\n");
-    Request::new(MIND, MIND_RULES, &user)
+    Request::new(MIND, &kind.rules(), &user)
         .model(model)
         .schema(schema_for(kind))
         .think(think_for(model))

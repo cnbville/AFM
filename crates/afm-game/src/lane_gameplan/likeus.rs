@@ -351,7 +351,15 @@ fn sheet_play_of(name: &str, look: &str) -> Option<SheetPlay> {
         .find(|x| matches!(**x, "doubles" | "trips" | "bunch" | "stack" | "empty" | "wing"))
         .copied()
         .unwrap_or("doubles");
-    Some(SheetPlay { personnel, backfield: backfield_of(back), set: set_of(set), play, hash: 0, order: None })
+    Some(SheetPlay {
+        personnel,
+        backfield: backfield_of(back),
+        set: set_of(set),
+        play,
+        hash: 0,
+        order: None,
+        look: None,
+    })
 }
 
 /// Your coordinator's suggestion taken: the play goes on the first-down

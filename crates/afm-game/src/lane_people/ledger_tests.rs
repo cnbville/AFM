@@ -362,3 +362,20 @@ fn an_arrest_ruling_shows_on_the_rules_tab_and_its_suspension_ends_there() {
     assert_eq!(r["rulings"][0]["response"], "reinstated");
     assert_eq!(rows(&r, "rulings").len(), 2);
 }
+
+/// A pro's status says he is suspended, and by whom, for as long as he sits.
+#[test]
+fn a_suspended_pros_status_says_so() {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let t = (0..w.clubs.len())
+        .filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year))
+        .max_by_key(|&t| w.clubs[t].roster.len())
+        .unwrap();
+    w.start_career(&you(), Job::Nfl(t), 7);
+    let i = w.clubs[t].roster[0];
+    w.people[i].pro.as_mut().unwrap().suspended = 2;
+    let text = |w: &World| crate::views::status_text(w, &w.people[i]);
+    assert_eq!(text(&w), "Suspended by the league, 2 games to sit");
+    w.people[i].pro.as_mut().unwrap().suspended = 0;
+    assert_eq!(text(&w), "");
+}

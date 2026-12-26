@@ -215,7 +215,8 @@ fn stake(w: &World, s: Option<&Scene>, i: usize, team: Team, road: Road) -> (Str
     let topic = about
         .filter(|s| s.kind == SceneKind::OneOnOne)
         .map(|s| crate::world::folk::talk_points::Topic::of(s.b).subject());
-    // A star's word: 0 his role, 3 his money (`life::star_week`).
+    // A star's word: 0 his role, 3 his money (a meeting from before
+    // 2026-12-25, `life::star_open`).
     let star = about.filter(|s| s.kind == SceneKind::StarPower).map(|s| s.b);
     if road == Road::Deciding && (topic == Some(Subject::Future) || standing::scouts_word(w, i).is_some()) {
         return ("whether you declare for the draft or come back for another season".into(), Decides::Him, true);
@@ -336,6 +337,11 @@ fn case(w: &World, i: usize, team: Team, sheet: &Sheet, f: &mut Vec<Factor>) -> 
     if let Some(pt) = sheet.get(K::Effort) {
         let prep = pt.check("prep").unwrap_or("unprepared");
         push(f, Part::Case, -EFFORT_BY, format!("your position coach has had you down as {prep} two weeks running"));
+    }
+    // His word to you on his own work: kept, he can point at it; not kept,
+    // you can.
+    if let Some((words, kept)) = crate::training::word::on_the_table(w, p.player.id) {
+        push(f, Part::Case, if kept { EFFORT_BY } else { -EFFORT_BY }, words);
     }
     if let Some(pt) = sheet.get(K::Award) {
         let award = pt.get("award").unwrap_or("an award");

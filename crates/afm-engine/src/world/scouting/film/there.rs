@@ -21,6 +21,7 @@ use super::{Catch, Target, words};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Weekday};
 use crate::rng::clamp;
+use crate::world::grade::skills::yours;
 use crate::world::scouting::file;
 use crate::world::scouting::own::TripKind;
 use crate::world::scouting::readers::{self, COACH, Staff};
@@ -318,7 +319,7 @@ pub(crate) fn watch(w: &mut World, id: u32, attrs: &[Attr], salt: u64) -> Vec<St
             continue;
         }
         catch_one(w, i, a, k, salt);
-        lines.push(words::cue(a, words::band(w.people[i].player.attributes.get(a), mark)).to_string());
+        lines.push(words::cue(a, words::band(yours(w, i, a), mark)).to_string());
     }
     lines
 }
@@ -343,7 +344,7 @@ fn catch_one(w: &mut World, i: usize, a: Attr, k: usize, salt: u64) {
     let form = super::GAME_SD * file::sharp(e);
     let day = super::game_key("there", d.0);
     let steady = super::session::lasting_eye(w, w.people[i].player.position);
-    let truth = w.people[i].player.attributes.get(a);
+    let truth = yours(w, i, a);
     let noise = key_normal(w.options.seed as u64 ^ salt ^ 0x5EE ^ (d.0 as u64) << 24, id as u64 ^ (k as u64) << 40);
     // Your eye's lasting misjudgment of him rides along (minor bugs 320
     // and 352), the same as on tape: your eye at rest on his position.

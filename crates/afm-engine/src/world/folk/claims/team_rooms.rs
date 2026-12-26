@@ -263,6 +263,17 @@ pub fn family(w: &World, i: usize) -> Option<Family> {
     Some(Family { complaint, point, group: group_of(w, i), games: seen(w, team, i), penalty })
 }
 
+/// [`family`], for a call about his money whatever else weighs on them.
+pub fn family_on_pay(w: &World, i: usize) -> Option<Family> {
+    let team = Team::seat(w)?;
+    if !team.roster(w).contains(&i) {
+        return None;
+    }
+    let point = super::player(w, i).known().find(|p| p.kind == Kind::Pay).cloned()?;
+    let complaint = Complaint::Money;
+    Some(Family { complaint, point: Some(point), group: group_of(w, i), games: seen(w, team, i), penalty: None })
+}
+
 /// Whether the position he is learning on your plan is one he wanted: you
 /// promised or planned it with him, or he said yes to it.
 fn wants_his_move(w: &World, i: usize) -> bool {
@@ -482,7 +493,7 @@ impl Leaving {
         match self {
             Leaving::OldCoach => "close to the coach you replaced",
             Leaving::Courted => "other programs are already calling",
-            Leaving::Deal => "wants a new deal",
+            Leaving::Deal => "his agent wants a new deal",
             Leaving::Unhappy => "hasn't been happy for a while",
             Leaving::Role => "unhappy with his role",
             _ => "his plans for next year are open",

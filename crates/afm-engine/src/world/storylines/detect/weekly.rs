@@ -2096,11 +2096,11 @@ fn season_ending(w: &World, s: &crate::world::storylines::Story) -> Option<&'sta
         K::ConferenceRace => "lost",
         K::PlayoffPush => "out",
         K::TeamRules => {
-            if on_team {
-                "reinstated"
-            } else {
-                "dismissed"
+            // Out until you take him back: it isn't over.
+            if lead.is_some_and(|id| crate::world::folk::arrests::indefinite(w, id)) {
+                return None;
             }
+            if on_team { "reinstated" } else { "dismissed" }
         }
         K::Academics => {
             if li.is_some_and(|i| w.people[i].cal.fall_ineligible || w.people[i].cal.academic_sit) {

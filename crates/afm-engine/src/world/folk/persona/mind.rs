@@ -224,6 +224,9 @@ pub struct Frame {
     pub coach_lines: Vec<String>,
     /// A donor's means (lane MT1); None for anyone else.
     pub means: Option<Means>,
+    /// How much he works on his own is his to change in this talk: your
+    /// player in an open career (`training::hours`).
+    pub own_work: bool,
 }
 
 impl Frame {
@@ -334,7 +337,8 @@ pub struct CoachWord {
 
 /// The conditions a coach's word can rest on (lane MT2): the promise
 /// ledger's (`promise::Cond`) by their keys, "none" and "unclear".
-pub const CONDITIONS: [&str; 8] = ["none", "practice", "grades", "body", "health", "conduct", "stat", "unclear"];
+pub const CONDITIONS: [&str; 9] =
+    ["none", "practice", "work", "grades", "body", "health", "conduct", "stat", "unclear"];
 
 /// A player's yes or no to playing another position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -362,11 +366,19 @@ pub struct Record {
     /// reads them onto the plans he counts on (`folk::plans`). Quoted, or
     /// none.
     pub coach_plan: Option<String>,
+    /// He made up his mind to do more on his own from here (film at night,
+    /// work after practice), or less (false). Only your player in an open
+    /// career has it on his record (`Frame::own_work`).
+    pub own_work: Option<bool>,
     /// His answer to playing another position, when his line gives one: his
     /// yes is his as much as yours, so making the move goes back on nothing
     /// (`talks::agreed_to_move`). None when he hasn't said yes or no.
     pub new_position: Option<SpotAnswer>,
     pub my_word: Option<String>,
+    /// What he gave you his word to work on himself, in a few words ("your
+    /// upper body"): it starts real sessions (`training::word`). Only your
+    /// players have it on their record.
+    pub work_word: Option<String>,
     pub claims: Vec<String>,
     pub standing: Standing,
     pub motive: Option<String>,
@@ -551,6 +563,9 @@ pub fn check(frame: &Frame, rec: &Record) -> Checked {
         && !quoted(p, frame.coach_lines.last().map(std::slice::from_ref).unwrap_or_default())
     {
         out.rec.coach_plan = None;
+    }
+    if !frame.own_work {
+        out.rec.own_work = None;
     }
     for n in unknown_names(&rec.line, frame) {
         out.conflicts.push(Conflict::Name(n));

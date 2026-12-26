@@ -144,6 +144,7 @@ pub(crate) fn page(w: &World) -> Result<Value, String> {
         "fourth": fourth,
         "talk": talk(w, g),
         "trainers": trainers(w, g, me),
+        "taken": super::page::taken(w, s, mine, &names, g.date),
         "open": still_open(w, g),
     }))
 }

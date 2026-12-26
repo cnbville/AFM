@@ -171,9 +171,14 @@ pub fn on_mind(sheet: &Sheet) -> Option<&Point> {
 
 /// What he raises himself before you start: an open case always, else
 /// his top point when it weighs on him (`LEADS_WITH`). A point you don't
-/// know is his to raise or not (`opens_up`).
+/// know is his to raise or not (`opens_up`). Never his pay, nor a trade he
+/// wants over it: his agent or his family takes that to the people who run
+/// the money (`persona::own_pay`).
 pub fn leads(sheet: &Sheet) -> Option<&Point> {
-    sheet.get(K::Arrest).or_else(|| sheet.top().filter(|p| talkable(p.kind) && p.mind >= LEADS_WITH))
+    let over_pay = |p: &Point| p.kind == K::Pay || p.kind == K::WantsOut && p.is("why", asks::Reason::Pay.key());
+    sheet
+        .get(K::Arrest)
+        .or_else(|| sheet.points.iter().find(|p| !over_pay(p)).filter(|p| talkable(p.kind) && p.mind >= LEADS_WITH))
 }
 
 /// The points you can raise: the ones you know, the one most on his mind
@@ -1314,7 +1319,7 @@ pub fn moves(w: &World, i: usize, p: &Point) -> Vec<Opt> {
 /// What your team rules say comes next for an arrest: your book's conduct
 /// rule as your staff would rule it (`rules::staff_response`).
 pub fn book_says(w: &World, id: u32, level: Level) -> String {
-    let prior = w.folk.rules.rulings.iter().filter(|r| r.id == id).count().min(2) as u8;
+    let prior = rules::breaks(w, id).min(2);
     rules::staff_response(w.folk.rules.strict(RuleKind::Conduct) + prior, level).words(level)
 }
 

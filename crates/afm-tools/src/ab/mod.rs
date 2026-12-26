@@ -311,6 +311,8 @@ pub enum Knob {
     AtLevel(Part, f64, f64, f64),
     /// Add points to his own rating.
     Rating(Attr, f64),
+    /// Set his rating to this number (the two-man comparison, `duo`).
+    Rated(Attr, f64),
     /// Set a tendency.
     Tend(Tend, f64),
     /// Set a Dynamic Link's strength (0 none, 1 full) after his body is read.
@@ -829,6 +831,10 @@ fn change(gp: &mut GamePlayer, person: &Player, knobs: &[Knob], level: Level) {
             Knob::Rating(a, d) => {
                 again = true;
                 at.set(a, clamp(at.get(a) + d, MIN_RATING, MAX_RATING));
+            }
+            Knob::Rated(a, v) => {
+                again = true;
+                at.set(a, clamp(v, MIN_RATING, MAX_RATING));
             }
             Knob::Tend(t, v) => gp.tend.set(t, v),
             Knob::Consistency(v) => gp.traits.consistency = v,
@@ -2811,5 +2817,6 @@ fn line_jobs() -> Vec<Stat> {
     v
 }
 
+pub mod duo;
 pub mod run;
 pub mod table;

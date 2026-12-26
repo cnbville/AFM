@@ -1016,6 +1016,10 @@ pub struct ProjectYear {
 /// (`GrowthCtx`), and his other technique skills pay `PROJECT_COST`.
 pub(crate) fn project_year(p: &mut Player, coaching: f64, level: Level, trouble: bool) -> ProjectYear {
     let Some(a) = p.prog.project() else { return ProjectYear::default() };
+    if p.learning.is_some() && crate::open_learning::teachable(a) {
+        end_project(p);
+        return ProjectYear::default();
+    }
     if !part(PART_PROJECTS) || !works(p, a, level == Level::HS) {
         end_project(p);
         return ProjectYear::default();
@@ -1051,6 +1055,11 @@ pub(crate) fn project_year(p: &mut Player, coaching: f64, level: Level, trouble:
 /// Starts a skill project (you, or an AI staff's pick). Only on a limited
 /// skill his position works.
 pub fn start_project(p: &mut Player, a: Attr, yours: bool) -> bool {
+    // All LIMITED projects raise ceilings on skills already taught in practice.
+    // Taking a room slot would sell a benefit this career never receives.
+    if p.learning.is_some() {
+        return false;
+    }
     let Some(li) = limited_index(a) else { return false };
     if weight(p.position, a) <= 0.0 {
         return false;
@@ -1139,6 +1148,9 @@ pub fn room_noise(eye: f64) -> f64 {
 /// position leans on at least half as much as its most-used one (the pool
 /// `best_bet` picks from), most-used first.
 pub fn project_skills(p: &Player) -> Vec<Attr> {
+    if p.learning.is_some() {
+        return Vec::new();
+    }
     let top = LIMITED.iter().map(|&a| weight(p.position, a)).fold(0.0, f64::max);
     if top <= 0.0 {
         return Vec::new();
@@ -1216,6 +1228,9 @@ pub const YOUR_SHARP: f64 = 1.0;
 /// The skill a staff would bet on for him and what it reads the bet as
 /// worth: his best by the read, weighted by what his position asks of it.
 pub fn best_bet(p: &Player, sharp: f64, eye: f64, r: &mut Rng) -> Option<(Attr, f64)> {
+    if p.learning.is_some() {
+        return None;
+    }
     let top = LIMITED.iter().map(|&a| weight(p.position, a)).fold(0.0, f64::max);
     if top <= 0.0 {
         return None;

@@ -450,6 +450,7 @@ fn your_history_with_him_grows_with_your_years_here() {
         kind: RuleKind::Curfew,
         response: Response::Running,
         star: false,
+        held: 0,
     });
     let words = between::words(&w, Them::Player(id)).join(". ");
     assert!(words.contains("has been head coach here since") && words.contains("about 4 years ago"), "{words}");
@@ -460,7 +461,7 @@ fn your_history_with_him_grows_with_your_years_here() {
         "{words}"
     );
     assert!(
-        words.contains("you broke the team rule on curfew, and the coach gave you early-morning running"),
+        words.contains("you broke the team rule on curfew (you missed curfew the night before the game), and the coach gave you early-morning running"),
         "{words}"
     );
     assert!(words.contains("You trust the coach"), "{words}");

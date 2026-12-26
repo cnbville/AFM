@@ -28,8 +28,9 @@ pub enum Stash {
     /// A recruit moved on your board: where he was.
     BoardPlace { id: u32, at: usize },
     /// A man moved on your draft board: the places you had given
-    /// (his and the men's he passed) and his tier.
-    DraftPlace { id: u32, moved: Vec<(u32, u32)>, tier: Option<u8> },
+    /// (his and the men's he passed) and his tier, at the club whose board
+    /// it is.
+    DraftPlace { id: u32, moved: Vec<(u32, u32)>, tier: Option<u8>, club: Option<usize> },
     /// Men out of one of your scouting pools (the pool's number), each with
     /// his place on its list.
     PoolMen { pool: u32, men: Vec<(usize, Member)> },
@@ -37,6 +38,11 @@ pub enum Stash {
     PoolPlace { pool: u32, at: usize, man: Member },
     /// A scouting pool you took away, with its place among them.
     Pool { at: usize, pool: Pool },
+}
+
+/// Your NFL club, whose draft board you move men on.
+fn club(w: &World) -> Option<usize> {
+    w.seat.and_then(|s| s.nfl_team)
 }
 
 /// What a command will take, read before it runs; None for every command
@@ -77,7 +83,7 @@ pub fn stash(w: &World, cmd: &str, args: &Value) -> Option<Stash> {
             // Last year's moves aren't this board's.
             let this = b.year == afm_engine::world::scouting::public::draft_year(w);
             let moved = if this { b.moved.clone() } else { Vec::new() };
-            Some(Stash::DraftPlace { id, moved, tier: b.tier_of(id) })
+            Some(Stash::DraftPlace { id, moved, tier: b.tier_of(id), club: club(w) })
         }
         "pool_take" | "pool_move" | "pool_clear" | "pool_remove" => {
             let k = args.get("pool").and_then(Value::as_u64)? as u32;
@@ -202,7 +208,10 @@ pub fn apply(g: &mut crate::Game, args: &Value) -> crate::Reply {
             }
             Ok(json!({ "text": format!("Back at No. {}.", at + 1) }))
         }
-        Stash::DraftPlace { id, mut moved, tier } => {
+        Stash::DraftPlace { id, mut moved, tier, club: at } => {
+            if club(w) != at {
+                return Err("That board stayed with the club you left.".into());
+            }
             let b = &mut w.scouting.board;
             // A man placed since keeps his place.
             moved.extend(

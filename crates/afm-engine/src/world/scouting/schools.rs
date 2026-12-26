@@ -33,6 +33,7 @@ use crate::text::{list, lower_first, upper_first};
 use crate::world::coach::Group;
 use crate::world::data::Division;
 use crate::world::folk::{network, noun, talks, you as life};
+use crate::world::grade;
 use crate::world::ground::standing::Level;
 use crate::world::pro::scout_year;
 use crate::world::pro::scouts::{self, GM, LookKind};
@@ -782,7 +783,7 @@ fn saw(w: &World, t: usize, i: usize, kind: Kind, d: Date) -> String {
     let group = Group::of(p.player.position) as usize;
     let Some(rd) = readers::reader(w, Staff::Club(t), COACH + you as u32, group) else { return String::new() };
     let one = [file::Evidence { reader: 0, kind, date: d }];
-    let read = file::read_in(w, i, &[rd], &one, None, &readers::norms(w, i), 10.0, None);
+    let read = file::read_in(w, i, &[rd], &one, None, &readers::norms(w, Staff::Club(t), i), 10.0, None);
     let mark = words::level_mark(p.stage);
     let asked: BTreeSet<usize> =
         words::asks(p.player.position).iter().flat_map(|a| a.attrs.iter().map(|x| x.index())).collect();
@@ -954,7 +955,7 @@ fn stands_out(w: &World, i: usize, kind: Kind, eye: f64, salt: u64, notice: bool
             if notice && key_uniform(salt ^ 0xCA7C, id ^ (k as u64) << 40) >= see {
                 return None;
             }
-            let read = p.player.attributes.get(a) + sd * key_normal(salt ^ 0x5EE, id ^ (k as u64) << 40);
+            let read = grade::skills::yours(w, i, a) + sd * key_normal(salt ^ 0x5EE, id ^ (k as u64) << 40);
             Some((read - mark, a))
         })
         .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.index().cmp(&x.1.index())))

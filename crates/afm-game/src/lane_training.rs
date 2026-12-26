@@ -18,6 +18,7 @@ use afm_engine::game::playbook::{
     self as pb, Backfield, Drop, Family as PFamily, Formation, Motion, ORole, PASS_CONCEPTS, Personnel, Protection,
     RUN_CONCEPTS, Route, Set,
 };
+use afm_engine::player::Player;
 use afm_engine::positions::Position;
 use afm_engine::tendencies::Tend;
 use afm_engine::training::offseason;
@@ -27,7 +28,7 @@ use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesi
 use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family};
+use afm_engine::training::{FAMILIES, Family, across, hours, instruction, jobs};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -35,6 +36,7 @@ pub(crate) mod craft;
 pub(crate) mod days;
 pub(crate) mod projects;
 mod week;
+pub(crate) mod word;
 
 #[cfg(test)]
 mod board_tests;
@@ -105,7 +107,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "player_dev_project" => (|| {
             let w = game.wm()?;
             let id = id()?;
-            let code = args.get("code").and_then(Value::as_u64).ok_or("Missing focus.")? as u8;
+            let code = args.get("code").and_then(Value::as_u64).ok_or("Missing focus.")?;
+            let code = u8::try_from(code).map_err(|_| "No such focus.")?;
             let i = person_index(w, id).ok_or("No such player.")?;
             let t = mine(w).ok_or("You have no team.")?;
             if !roster_people(w, t).contains(&i) {
@@ -610,20 +613,148 @@ pub(crate) fn teacher(w: &World, t: TeamRef, i: usize) -> Value {
     })
 }
 
-fn focus_options(pos: Position) -> Vec<Value> {
-    let mut opts: Vec<(f64, Attr)> =
-        Attr::ALL.iter().map(|&a| (afm_engine::positions::weight(pos, a), a)).filter(|x| x.0 > 0.0).collect();
-    opts.sort_by(|a, b| b.0.total_cmp(&a.0));
-    opts.iter().take(16).map(|(_, a)| json!({ "key": a.key(), "label": a.label(), "code": a.index() })).collect()
+/// The ratings his job uses, for a focus: every one, the heaviest at his
+/// position first, his upper and lower body side by side. In an open career
+/// also the skills his games ask of him beside his rating, and the film
+/// rating the coaches use during a player's missed practice. The six no
+/// drill moves are listed as `stuck`, so the screen can say what does.
+pub(crate) fn focus_options(pos: Position, open: bool) -> Vec<Value> {
+    use afm_engine::open_learning::{lived, taught_at};
+    use afm_engine::positions::weight;
+    let body = |a: Attr| matches!(a, Attr::Strength | Attr::LowerBody);
+    let place =
+        |a: Attr| if body(a) { weight(pos, Attr::Strength) + weight(pos, Attr::LowerBody) } else { weight(pos, a) };
+    let mut opts: Vec<Attr> = Attr::ALL
+        .into_iter()
+        .filter(|&a| weight(pos, a) > 0.0 || open && (taught_at(pos, a) || a == Attr::PlayRecognition))
+        .collect();
+    opts.sort_by(|&a, &b| {
+        place(b).total_cmp(&place(a)).then(body(b).cmp(&body(a))).then(weight(pos, b).total_cmp(&weight(pos, a)))
+    });
+    opts.into_iter()
+        .map(|a| json!({ "key": a.key(), "label": a.label(), "code": a.index(), "stuck": open && lived(a) }))
+        .collect()
 }
 
-fn plan_json(w: &World, id: u32, pos: Position) -> Value {
+/// Every rating a position's job uses is on the menu once, in both kinds of
+/// career, and the upper and lower body stand together (Cain, 2026-12-25:
+/// a running back's menu had Lower Body Strength and not Upper).
+#[test]
+fn a_focus_menu_offers_every_rating_his_job_uses() {
+    use Attr::*;
+    for pos in Position::ALL {
+        for open in [false, true] {
+            let codes: Vec<usize> =
+                focus_options(pos, open).iter().map(|o| o["code"].as_u64().unwrap() as usize).collect();
+            let at = |a: Attr| codes.iter().position(|&c| c == a.index());
+            for a in Attr::ALL {
+                let count = codes.iter().filter(|&&c| c == a.index()).count();
+                assert!(count <= 1, "{} {}", pos.name(), a.label());
+                if afm_engine::positions::weight(pos, a) > 0.0 {
+                    assert_eq!(count, 1, "{} misses {}", pos.name(), a.label());
+                }
+            }
+            match (at(Strength), at(LowerBody)) {
+                (Some(x), Some(y)) => assert_eq!(x.abs_diff(y), 1, "{}", pos.name()),
+                (None, None) => {}
+                _ => panic!("{} has one half of the body", pos.name()),
+            }
+        }
+        let open = focus_options(pos, true);
+        for o in &open {
+            let a = Attr::ALL.into_iter().find(|a| o["code"] == json!(a.index())).unwrap();
+            assert_eq!(o["stuck"], json!(afm_engine::open_learning::lived(a)), "{}", a.label());
+        }
+        assert!(focus_options(pos, false).iter().all(|o| o["stuck"] == json!(false)));
+        // Film stands in for a missed practice at every spot.
+        assert!(open.iter().any(|o| o["code"] == json!(PlayRecognition.index())), "{}", pos.name());
+    }
+    assert!(focus_options(Position::WR, true).iter().any(|o| o["code"] == json!(Release.index())));
+}
+
+/// A single total per rating. Replacement minutes are part of that total.
+/// The player view exposes time and the date, never raw skill changes.
+fn instruction_json(r: &afm_engine::training::instruction::Receipt) -> Value {
+    let mut totals: Vec<(Attr, u16, u16)> = Vec::new();
+    for (items, replacement) in [(&r.assignments, false), (&r.replacements, true)] {
+        for &(skill, minutes) in items {
+            let Some(a) = skill else { continue };
+            let n = u16::from(minutes);
+            let extra = if replacement { n } else { 0 };
+            if let Some(row) = totals.iter_mut().find(|row| row.0 == a) {
+                row.1 += n;
+                row.2 += extra;
+            } else {
+                totals.push((a, n, extra));
+            }
+        }
+    }
+    let work = totals
+        .into_iter()
+        .map(|(a, minutes, extra)| {
+            let mut item = json!({"label":a.label(), "minutes":minutes});
+            if extra != 0 {
+                item["reassigned"] = json!(extra);
+            }
+            item
+        })
+        .collect::<Vec<_>>();
+    json!({"date": date_text(Date(r.monday)), "work": work})
+}
+
+#[test]
+fn open_development_work_log_separates_reassigned_minutes() {
+    let mut r = afm_engine::training::instruction::Receipt {
+        monday: Date::ymd(2026, 9, 7).0,
+        id: 8,
+        assignments: [(Some(Attr::FinesseRush), 0), (Some(Attr::PlayRecognition), 15)],
+        replacements: [(Some(Attr::PlayRecognition), 15), (Some(Attr::Strength), 15)],
+    };
+    let work = instruction_json(&r);
+    assert_eq!(
+        work["work"],
+        json!([
+            {"label":Attr::FinesseRush.label(), "minutes":0},
+            {"label":Attr::PlayRecognition.label(), "minutes":30, "reassigned":15},
+            {"label":Attr::Strength.label(), "minutes":15, "reassigned":15}
+        ])
+    );
+    r.replacements = [(None, 0); 2];
+    let regular = instruction_json(&r);
+    assert_eq!(regular["work"].as_array().unwrap().len(), 2);
+    assert_eq!(regular["work"][1], json!({"label":Attr::PlayRecognition.label(), "minutes":15}));
+}
+
+fn plan_json(w: &World, id: u32, pos: Position, tr: &afm_engine::training::Train) -> Value {
+    // The position that opened this training year determines its weekly work.
+    let at = if tr.pending() { tr.position() } else { pos };
+    let weekly_strength = [Attr::Strength, Attr::LowerBody].into_iter().any(|a| afm_engine::training::defers(at, a));
     let plan = w.training.plan_of(id);
-    let focus = w.focus_of(id);
+    let points = w.points_of(id);
+    let focus = points.first().map(|pt| pt.rating());
+    // The roster shortcut replaces just the first point. If it is cleared
+    // the second one moves up, so the menu needs its actual name and key.
+    let first_tool = points.first().filter(|_| w.open_development()).and_then(|pt| pt.craft()).map(|tool| tool.name());
+    let second = points.get(1).filter(|_| w.open_development()).map(|pt| {
+        let label = pt.craft().map_or_else(|| pt.rating().label(), |tool| tool.name());
+        json!({"key": pt.rating().key(), "label": label})
+    });
     let staff = w.staff_focus(id);
+    let session = w
+        .career
+        .as_ref()
+        .filter(|c| c.open_development)
+        .and_then(|c| c.open_sessions.iter().find(|r| r.id == id))
+        .map(instruction_json);
     json!({
+        "open_development": w.open_development(),
+        "instruction": session,
+        "weekly_strength": weekly_strength,
+        "recovery": plan.recovery,
         "focus": focus.map(|a| a.key()),
-        "focus_label": focus.or(staff).map(|a| a.label()),
+        "focus_tool": first_tool,
+        "second_focus": second,
+        "focus_label": first_tool.or_else(|| focus.or(staff).map(|a| a.label())),
         "focus_by": if focus.is_some() { "you" } else { "staff" },
         "staff_focus": staff.map(|a| a.label()),
         "habit": plan.habit.map(|(k, t)| json!({ "k": k, "label": Tend::ALL[k as usize % Tend::ALL.len()].label(), "target": t })),
@@ -631,7 +762,7 @@ fn plan_json(w: &World, id: u32, pos: Position) -> Value {
         "moving": plan.moving.map(|(to, prog)| json!({ "to": Position::ALL[to as usize % Position::ALL.len()].name(), "progress": prog })),
         "extra": { "film": plan.extra & 1 != 0, "work": plan.extra & 2 != 0, "lift": plan.extra & 4 != 0 },
         "rest": plan.rest,
-        "options": focus_options(pos),
+        "options": focus_options(pos, w.open_development()),
     })
 }
 
@@ -766,6 +897,7 @@ fn practice(w: &World) -> Reply {
     let by_id: HashMap<u32, f32> = w.training.moved.iter().copied().collect();
     let live = w.today == monday;
     let mut preps: Vec<(usize, u8, afm_engine::training::prep::Prep)> = Vec::new();
+    let own = ts::team_hours(w);
     let mut players: Vec<(usize, Value)> = st
         .roster
         .iter()
@@ -775,6 +907,7 @@ fn practice(w: &World) -> Reply {
             let pos = p.player.position;
             let eye = eye_for(w, t, pos);
             let mut v = row(w, i, t, true, reader);
+            v["own"] = json!(own.get(&i).map(|o| (o.hours() * 10.0).round() / 10.0));
             let role = *roles.get(&i).unwrap_or(&Role::Young);
             let tr = &p.player.train;
             let (lvl, trend) = load_words(tr.load[0], tr.load[1]);
@@ -789,7 +922,7 @@ fn practice(w: &World) -> Reply {
             v["practice"] = json!(status);
             v["practice_why"] = json!(why);
             v["growth"] = json!(by_id.get(&id).map(|&m| growth_words(m as f64, eye, lean(reader, id))));
-            v["plan"] = plan_json(w, id, pos);
+            v["plan"] = plan_json(w, id, pos, tr);
             v["may_plan"] = json!(w.may_plan(id));
             v["sport"] = json!((st.tier == Tier::High).then(|| p.sports.words()).flatten());
             let hurt_why =
@@ -1168,11 +1301,23 @@ fn set_plan(w: &mut World, args: &Value) -> Result<(), String> {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
     }
     let mut plan = w.training.plan_of(id);
+    if let Some(choice) = args.get("recovery") {
+        if !w.open_development() {
+            return Err("This career uses standard development.".into());
+        }
+        plan.recovery = choice.as_u64().filter(|&v| v <= 2).ok_or("Unknown injury plan.")? as u8;
+    }
     if let Some(f) = args.get("focus") {
         let focus = match f.as_str() {
             Some(k) if !k.is_empty() => Some(Attr::ALL.into_iter().find(|a| a.key() == k).ok_or("No such skill.")?),
             _ => None,
         };
+        if let Some(a) = focus {
+            craft::drillable(w, a)?;
+        }
+        if w.open_development() && focus.is_some() && w.points_of(id).get(1).map(|p| p.rating()) == focus {
+            return Err("He already has that rating as his second priority.".into());
+        }
         w.set_focus(id, focus);
     }
     if let Some(h) = args.get("habit") {
@@ -1226,6 +1371,20 @@ fn set_points(w: &mut World, id: u32, args: &Value) -> Result<Option<String>, St
     if !w.may_plan(id) {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
     }
+    if w.open_development() {
+        let points = args.get("points").and_then(Value::as_array).ok_or("Choose up to two priorities.")?;
+        if points.len() > 2 {
+            return Err("Choose up to two priorities.".into());
+        }
+        let codes: Vec<u8> = points
+            .iter()
+            .map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()).ok_or("No such focus."))
+            .collect::<Result<_, _>>()?;
+        if codes.len() == 2 && codes[0] == codes[1] {
+            return Err("Choose two different priorities.".into());
+        }
+        return craft::set(w, id, &codes);
+    }
     let codes: Vec<u8> = args
         .get("points")
         .and_then(Value::as_array)
@@ -1235,6 +1394,73 @@ fn set_points(w: &mut World, id: u32, args: &Value) -> Result<Option<String>, St
 }
 
 // ---------- the Development tab (L8) ----------
+
+/// His own hours a week, what they are worth to what he learns and why
+/// they stand where they do (open careers).
+fn own_json(w: &World, i: usize, own: &hours::Own) -> Value {
+    let tenth = |x: f64| (x * 10.0).round() / 10.0;
+    let why: Vec<Value> =
+        hours::reasons(w, i, own).into_iter().map(|r| json!({ "h": tenth(r.hours), "text": r.words })).collect();
+    json!({
+        "hours": tenth(own.hours()),
+        "typical": own.typical,
+        "learns": ((own.worth() - 1.0) * 100.0).round(),
+        "why": why,
+    })
+}
+
+/// His playstyle (open careers): what he does on the field beside the usual
+/// man of his level and spot, and how much more or less of each skill that
+/// teaches him, in percent.
+fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Value> {
+    let s = jobs::style(p)?;
+    let work: Vec<Value> = s
+        .work
+        .iter()
+        .map(|&(job, his, usual)| json!({ "name": jobs::name(job), "his": his.round(), "usual": usual.round() }))
+        .collect();
+    // How his position coach splits the weeks when you set no focus. To the
+    // nearest 5 of a hundred: a lagging skill gets a little more, and his
+    // true ratings stay his staff's reads.
+    let drills: Vec<(Attr, f64)> =
+        instruction::drills(p.position, &p.attributes, &jobs::Uses::read(p)).map(|(a, x)| (a, 20.0 * x)).collect();
+    let weeks = |a: Attr| drills.iter().find(|x| x.0 == a).map_or(0.0, |x| 5.0 * x.1.round());
+    let skills: Vec<Value> = s
+        .skills
+        .iter()
+        .map(|&(a, x)| {
+            json!({
+                "key": a.key(), "label": a.label(), "read": read_of(a),
+                "learns": (100.0 * (x - 1.0)).round(), "drill": weeks(a),
+            })
+        })
+        .collect();
+    let words = crate::lane_ratings::pos_words;
+    // The other spots he plays, by the snaps there.
+    let also: Vec<Value> = s.also.iter().map(|&(x, n)| json!({ "at": words(x).0, "his": n.round() })).collect();
+    let most = words(p.position).1;
+    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills, "also": also }))
+}
+
+/// Whom he works against in practice this week (open careers), in a
+/// sentence: a better man across teaches him more.
+fn across_words(w: &World, i: usize) -> Option<String> {
+    let m = across::practice(w, i)?;
+    let names: Vec<String> = m.men.iter().map(|&k| link_player(w, w.people[k].player.id)).collect();
+    let better = match (m.better, m.men.len()) {
+        (0, 1) => "who isn't better than he is",
+        (_, 1) => "a better player than he is",
+        (0, _) => "neither of them better than he is",
+        (1, _) => "one of them better than he is",
+        _ => "both better than he is",
+    };
+    let worth = match m.worth {
+        x if x >= 1.03 => "His snaps there teach him a bit more than most men's do.",
+        x if x <= 0.97 => "His snaps there teach him a bit less than most men's do.",
+        _ => "His snaps there teach him about what most men's do.",
+    };
+    Some(format!("In practice he mostly faces {}, {better}. {worth}", names.join(" and ")))
+}
 
 fn dev(w: &World, id: u32) -> Reply {
     let i = person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -1308,12 +1534,19 @@ fn dev(w: &World, id: u32) -> Reply {
         "age": p.age_on(w.today),
         "role": role.label(),
         "may_plan": w.may_plan(id),
-        "plan": plan_json(w, id, pos),
+        "plan": plan_json(w, id, pos, tr),
         "teacher": teacher(w, t, i),
         "load": { "level": lvl, "trend": trend, "spike": tr.spike() > 1.45, "acute": tr.load[0], "chronic": tr.load[1] },
         "practice": { "status": status, "why": why },
         "grade": { "value": tr.grade, "words": grade_words(tr.grade) },
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
+        "word": word::tab(w, i),
+        "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
+        "style": style_json(&p.player, &read_of),
+        "across": across_words(w, i),
+        "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({
+            "key": t.skill.key(), "label": t.skill.label(), "read": read_of(t.skill), "pull": t.pull, "text": t.words,
+        })).collect::<Vec<_>>(),
         "year": offseason::year_words(landed),
         "key": key,
         "habit": habit,
@@ -1369,6 +1602,7 @@ fn sheet_play_json(w: &World, sp: &SheetPlay) -> Value {
         "backfield": backfield_name(sp.backfield),
         "set": sp.set.name(),
         "order": sp.order.map(|o| o.name()),
+        "first": sp.look.map_or(String::new(), |l| crate::looks::key(&l)),
         "kind": kind,
         "play": play,
         "name": name,
@@ -1427,7 +1661,7 @@ pub(crate) fn personnel_of(s: &str) -> Personnel {
     }
 }
 
-/// Refuses a run its group has nobody for (the triple option's pitch man,
+/// Refuses a play its group has nobody for (the triple option's pitch man,
 /// the rocket toss's slotback).
 pub(crate) fn runs_from(play: SheetKind, group: Personnel) -> Result<(), String> {
     match play {
@@ -1502,6 +1736,11 @@ fn plans(w: &World) -> Reply {
         })
         .collect();
     // The playbook by family: runs, the library's pass concepts, your designs.
+    let side = crate::lane_gameplan::seat(w).ok().map(|s| {
+        let level = afm_engine::world::plans::level_of(s.level);
+        let depth = crate::looks::depth_of(&s.team, level);
+        (s.team, depth, level)
+    });
     let families: Vec<Value> = PFamily::ALL
         .iter()
         .filter(|f| {
@@ -1511,9 +1750,21 @@ fn plans(w: &World) -> Reply {
             let runs: Vec<&str> = RUN_CONCEPTS.iter().filter(|r| r.family() == f).map(|r| r.name()).collect();
             let passes: Vec<&str> = PASS_CONCEPTS.iter().filter(|c| pb::pass_family(c) == f).map(|c| c.name).collect();
             let inst = tp.installs.iter().find(|i| i.key == InstallKey::Family(f as u8));
+            // Who the passer looks at on each pass, with your men in it (D06).
+            let orders: serde_json::Map<String, Value> = side
+                .as_ref()
+                .into_iter()
+                .flat_map(|(team, depth, level)| {
+                    PASS_CONCEPTS.iter().enumerate().filter(move |(_, c)| pb::pass_family(c) == f).map(move |(i, c)| {
+                        let first =
+                            crate::looks::book_order(team, depth, *level, i, &|id| crate::looks::name_in(w, id));
+                        (c.name.to_string(), json!(first))
+                    })
+                })
+                .collect();
             json!({
                 "family": f.name(), "k": f as u8,
-                "runs": runs, "passes": passes,
+                "runs": runs, "passes": passes, "orders": orders,
                 "install": inst.map_or(0.0, |i| (i.level * 100.0).round()),
                 "reps": inst.map_or(0, |i| i.reps),
                 "words": family_words(inst.map_or(0, |i| i.reps), inst.map_or(0.0, |i| i.level)),
@@ -1638,6 +1889,7 @@ fn sheet_set(w: &mut World, args: &Value) -> Result<(), String> {
             play,
             hash: v.get("hash").and_then(Value::as_u64).unwrap_or(0).min(2) as u8,
             order: order_of(play, &s("order"))?,
+            look: crate::looks::parse(&s("first"))?,
         });
     }
     let sheet = &mut w.training.plan.sheet;

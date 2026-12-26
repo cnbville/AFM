@@ -720,6 +720,7 @@ fn conditions(w: &World, g: &Game, k: usize) -> (Venue, Played) {
         keep: false,
         year: w.year,
         playoff,
+        routes: super::grade::on(w),
     };
     let played = Played {
         temperature: wx.temperature,
@@ -1035,6 +1036,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
                 // The parts still healing (engine gaps item 17).
                 w.training.mark_weak(&mut t, date);
+                w.battered.mark(&mut t, date);
                 t
             };
             let context = [(g.home, g.away), (g.away, g.home)]
@@ -1186,6 +1188,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
     }
     .into_iter();
     // Growth from results: each game's evidence, worked out on all cores.
+    let open = w.open_development();
     let mut to_results = if w.options.results.on {
         outcomes
             .par_iter()
@@ -1194,7 +1197,29 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             .map(|((r, j), &level)| {
                 let r = r.as_ref()?;
                 let (a, b) = j.teams.as_ref()?;
-                Some((level, crate::results::evidence(level, &r.stats, [a, b])))
+                let big = cs.games[j.k].kind != GameKind::Regular;
+                let mut ev = crate::results::evidence(level, &r.stats, [a, b], big);
+                if open {
+                    crate::results::faced(level, &r.stats, [a, b], &mut ev);
+                }
+                Some((level, ev))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    }
+    .into_iter();
+    // The combined draft grade's film: every snap of the games a Division I
+    // team plays, worked out on all cores.
+    let mut to_film = if w.recording && super::grade::on(w) {
+        outcomes
+            .par_iter()
+            .zip(jobs.par_iter())
+            .map(|(r, j)| {
+                let g = &cs.games[j.k];
+                let filmed = |t: usize| matches!(w.programs[t].division, Division::FBS | Division::FCS);
+                let r = r.as_ref().filter(|_| filmed(g.home) || filmed(g.away))?;
+                Some(super::grade::film::Film::of(&r.stats))
             })
             .collect()
     } else {
@@ -1210,6 +1235,9 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         let log_part = to_log.next().flatten();
         let tally_part = to_tally.next().flatten();
         let results_part = to_results.next().flatten();
+        if let Some(film) = to_film.next().flatten() {
+            w.draft_film.add(year, film);
+        }
         let mut played = j.played;
         let (home, away, division, kind, conference) = {
             let g = &w.college.as_ref().unwrap().games[k];
@@ -2401,10 +2429,12 @@ fn declines_title_game(w: &World, cs: &CollegeSeason, t: usize, opp: usize, fiel
 /// sharing its best record (co-champions), and its tiebreak winner takes
 /// the automatic bid.
 pub(crate) fn regular_season_end(w: &mut World, division: Division) {
-    let Some(cs) = w.college.as_ref() else { return };
-    if !cs.started {
+    if !w.college.as_ref().is_some_and(|cs| cs.started) {
         return;
     }
+    // How each man played it, from his games.
+    super::production::settle(w, Some(division));
+    let Some(cs) = w.college.as_ref() else { return };
     let rank: HashMap<usize, usize> =
         ranking(w, division).into_iter().enumerate().map(|(k, (t, _))| (t, k + 1)).collect();
     let season = cs.year;
@@ -3609,7 +3639,10 @@ fn heisman_vote(
                 .and_then(|c| c.heisman_reads.binary_search_by_key(&id, |x| x.0).ok().map(|k| c.heisman_reads[k].1))
                 .map_or(0.0, |r| (r as f64).clamp(0.0, 1.4));
             let was_finalist = prev.is_some_and(|c| c.heisman_vote.iter().any(|r| r.id == id && r.finalist));
-            let hype = last + if was_finalist { 0.4 } else { 0.0 } + 0.05 * (p.stars as f64 - 3.0).max(0.0);
+            // His high school stars start the talk, but an award counts in the
+            // combined draft grade, which may not read them (`grade`).
+            let stars = if super::grade::on(w) { 0.0 } else { 0.05 * (p.stars as f64 - 3.0).max(0.0) };
+            let hype = last + if was_finalist { 0.4 } else { 0.0 } + stars;
             let big_wins = cs
                 .games
                 .iter()
@@ -4451,7 +4484,6 @@ pub(crate) fn settle_eligibility(w: &mut World) {
     let team_games: Vec<u32> = cs.results.iter().map(|r| r.games()).collect();
     // The team he played his games for: a December transfer has moved on by now.
     let prog_of: HashMap<u32, usize> = cs.lines.iter().map(|(&id, l)| (id, l.program)).collect();
-    let seed = w.options.seed as u64 ^ ((cs.year as u64) << 24) ^ 0x5E77;
     // The men of the teams still playing, with the seasons they had used.
     let on: Vec<bool> = (0..w.programs.len()).map(|t| playing_on(cs, t)).collect();
     let before: Vec<(usize, u32)> = (season != el::COVID_SEASON)
@@ -4461,6 +4493,8 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         .filter(|&i| w.people[i].stage == Stage::College)
         .map(|i| (i, w.people[i].college_seasons))
         .collect();
+    // The bowls count in how each man played his season.
+    let shown = super::production::settle(w, None);
     let programs = &w.programs;
     let mut kept = 0u32;
     let mut hardships = 0u32;
@@ -4532,7 +4566,8 @@ pub(crate) fn settle_eligibility(w: &mut World) {
                     "Played in {played} {games} at {age} and kept his redshirt year: the rule lets him have {free}."
                 ));
             }
-            played_as_redshirt(p, burned && !hardship, seed);
+            let shown = shown.as_ref().and_then(|s| s.get(&p.player.id).copied());
+            played_as_redshirt(p, burned && !hardship, shown);
             continue;
         }
         p.cal.count_pending = false;
@@ -4619,51 +4654,27 @@ pub(crate) fn settle_for_new_career(w: &mut World) {
 
 /// A camp redshirt who got into games (F1): his season row counts them.
 /// His growth stays the year his staff planned at camp (practice and the
-/// weight room); the row shows his play over the games he got and the form
-/// of his year, as the yearly step reads a backup's season (his games missed
-/// are counted game by game, minor bug 315). When the year counts against his eligibility it was a
+/// weight room); the row shows how he played in the games he got (`shown`,
+/// `production::settle`: a few snaps move it little off his rating), as
+/// every other man's does (his games missed are counted game by game, minor
+/// bug 315). When the year counts against his eligibility it was a
 /// backup's season, and his row and role say so. A redshirt kept under the
-/// four-game rule (2018 on, four games or fewer) gets the same play and
-/// form, but his row and role stay a redshirt's: a year of four
+/// four-game rule (2018 on, four games or fewer) gets the same play, but his
+/// row and role stay a redshirt's: a year of four
 /// games or fewer is a redshirt year in real football, and the role feeds
 /// the staff's roster read and the portal's role records (proposed, not
 /// confirmed: F1's text said the row says backup).
-fn played_as_redshirt(p: &mut super::Person, burned: bool, seed: u64) {
-    use crate::player::DevelopmentEvent as Ev;
-    let id = p.player.id as u64;
+fn played_as_redshirt(p: &mut super::Person, burned: bool, shown: Option<f64>) {
+    let now = p.player.overall();
     let Some(h) = p.player.history.last_mut() else { return };
-    // The rating he played the season at: an early enrollee's row opens
-    // with his first college spring step (F2), taken before the season.
-    let camp = h.overall_start + h.spring_open.unwrap_or(0.0);
-    // His play, as the yearly step reads a backup's season (development.rs):
-    // his rating through the year, a first-year dip and the year's form. A
-    // lost season (drawn at camp) costs 3-7 points of play and no other
-    // form follows it; otherwise a slump costs 4-9 (6%) and a hot year adds
-    // 3-7 (a backup's breakout chance, 2.1%; not in a year a major injury
-    // mostly took). Each is named on the row, so a page gives the reason.
-    let dip = h.adjustment.unwrap_or(0.0);
-    let mut play = 2.0 * key_normal(seed, id) - 7.0 * dip;
-    let form = key_uniform(seed ^ 0xF0, id);
-    let size = key_uniform(seed ^ 0xF1, id);
-    if h.events.has(Ev::LostSeason) {
-        play -= 3.0 + 4.0 * size;
-    } else if form < 0.06 {
-        play -= 4.0 + 5.0 * size;
-        h.events.add(Ev::Slump);
-    } else if form > 1.0 - 0.035 * 0.6 && !h.events.has(Ev::MajorInjury) {
-        play += 3.0 + 4.0 * size;
-        // A big year from a player whose rating still fell is not a breakout.
-        if h.overall >= camp {
-            h.events.add(Ev::Breakout);
-        }
-    }
+    let play = shown.unwrap_or((h.opened() + now) / 2.0);
     if burned {
         h.playing_time = PlayingTime::Backup;
         p.last_role = Some(PlayingTime::Backup);
     }
-    let perf = clamp((camp + h.overall) / 2.0 + play, crate::attributes::MIN_RATING, crate::attributes::MAX_RATING);
-    h.performance = Some(perf).into();
-    p.last_performance = Some(perf).into();
+    let play = clamp(play, crate::attributes::MIN_RATING, crate::attributes::MAX_RATING);
+    h.performance = Some(play).into();
+    p.last_performance = Some(play).into();
 }
 
 /// The lean to leave at which a benched veteran takes the redshirt trick: a
@@ -5269,6 +5280,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
         super::qb_job::apply(w, super::stories::TeamKey::College(me as u32), &mut t);
         // The parts still healing (engine gaps item 17), as `play_day`.
         w.training.mark_weak(&mut t, date);
+        w.battered.mark(&mut t, date);
         t
     };
     let mut home = strip(cs.teams.get(g.home)?.as_ref()?, g.home);
@@ -5297,6 +5309,7 @@ pub(crate) fn seat_setup(w: &World, p: usize) -> Option<super::live_seat::SeatSe
     setup.context = context;
     setup.kickoff = venue.kickoff;
     setup.indoor = venue.indoor;
+    setup.routes = venue.routes;
     let params = crate::game::live::Params::of(&setup);
     Some(super::live_seat::SeatSetup {
         begun: game.begun.map(|x| x.0),

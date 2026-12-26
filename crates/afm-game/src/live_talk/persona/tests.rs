@@ -78,7 +78,7 @@ fn the_draft_sides_requests_read() {
     let r: EarReply = serde_json::from_str(json).unwrap();
     let keys =
         EarKeys { people: vec![("p1".into(), Them::Player(7)), ("p2".into(), Them::Player(9))], ..Default::default() };
-    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None };
+    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None, more: None };
     let got: Vec<Request> = tags
         .resolve(&r, &keys)
         .acts
@@ -112,7 +112,7 @@ fn a_game_plan_ask_names_its_setting() {
         {"act": "request", "what": "plan", "value": "", "words": "Run the ball more"}]}"#;
     let r: EarReply = serde_json::from_str(json).unwrap();
     let keys = EarKeys { people: vec![("p1".into(), Them::Player(7))], ..Default::default() };
-    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None };
+    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None, more: None };
     let got: Vec<Request> = tags
         .resolve(&r, &keys)
         .acts
@@ -146,7 +146,7 @@ fn an_ask_for_his_read_is_a_request_and_a_decision_on_another_man_drops() {
     let r: EarReply = serde_json::from_str(json).unwrap();
     let keys =
         EarKeys { people: vec![("p1".into(), Them::Coach(3)), ("p2".into(), Them::Player(9))], ..Default::default() };
-    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None };
+    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None, more: None };
     let got = tags.resolve(&r, &keys).acts;
     // A decision tagged on someone else is news about him, not a decision
     // on the man across; an evaluation with nobody named drops.
@@ -173,7 +173,7 @@ fn a_thank_you_ends_a_talk_only_with_a_goodbye() {
         ear::EAR_RULES.contains("Thanks or praise alone is not an end, nor is agreeing; thanks with a goodbye is.")
     );
     let r: EarReply = serde_json::from_str(r#"{"acts": [{"act": "end"}]}"#).unwrap();
-    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None };
+    let tags = ear::Tags { today: afm_engine::calendar::Date::ymd(2030, 3, 1), pos: None, more: None };
     assert_eq!(tags.resolve(&r, &EarKeys::default()).acts, vec![Act::End]);
 }
 

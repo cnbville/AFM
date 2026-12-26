@@ -8,7 +8,7 @@
 use afm_engine::positions::Position;
 use afm_engine::world::folk::terms;
 use afm_engine::world::front_office::{self as fo, Duty, Owner, deals, nfl, reserve, roster};
-use afm_engine::world::pro::{self, Status, asks, money, release};
+use afm_engine::world::pro::{self, Status, asks, handshake, money, release};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -58,6 +58,10 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             let p = proposal(w, args)?;
             let a = if cmd == "fo_trade_eval" { deals::evaluate(w, &p)? } else { deals::propose(w, &p)? };
             Ok(answer_json(w, &a))
+        }),
+        "fo_trade_backout" => game.world.as_mut().map(|w| {
+            let id = args.get("id").and_then(Value::as_u64).ok_or("Which trade?")? as u32;
+            handshake::back_out(w, id).map(|t| json!({ "text": t }))
         }),
         // Both clubs' cap panels for a trade as you build it (NFL-003):
         // this year and next, and what stops it today, without asking.
@@ -921,8 +925,52 @@ fn free_agents(w: &World, args: &Value) -> Reply {
 
 // --- Trades -------------------------------------------------------------------------------------
 
+/// When a trade agreed today becomes official, while none can be made: the
+/// first day of the next league year.
+pub(crate) fn later(w: &World) -> Option<Value> {
+    handshake::official(w).map(|d| {
+        json!({
+            "date": views::date_text(d), "short": afm_engine::calendar::short_text(d),
+            "year": handshake::first_year(w), "days": w.today.days_to(d),
+        })
+    })
+}
+
+/// The trades that wait for the new league year: yours to look at and back
+/// out of, and the rest of the league's.
+fn agreed(w: &World, me: usize) -> Value {
+    let row = |h: &handshake::Handshake| {
+        let mine = h.clubs().contains(&me);
+        let other = if mine { h.with(me) } else { h.p.other };
+        let man = |id: u32| fo::index_of(w, id).map(|i| prow(w, i));
+        let side = |s: &deals::Side| {
+            json!({
+                "players": s.players.iter().filter_map(|&id| man(id)).collect::<Vec<_>>(),
+                "picks": s.picks.iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
+            })
+        };
+        // Your side first, whoever proposed it.
+        let (give, get) = if mine && h.club != me { (&h.p.get, &h.p.give) } else { (&h.p.give, &h.p.get) };
+        json!({
+            "id": h.id, "date": views::date_text(h.date), "mine": mine,
+            "from": views::team_brief(w, TeamRef::Nfl(if mine { me } else { h.club })),
+            "team": views::team_brief(w, TeamRef::Nfl(other)),
+            "gm": w.clubs[other].office.gm.name,
+            "give": side(give), "get": side(get),
+            "terms": handshake::terms(w, h), "finding": h.finding,
+        })
+    };
+    let all = &w.market.handshakes;
+    json!({
+        "mine": all.iter().filter(|h| h.clubs().contains(&me)).map(row).collect::<Vec<_>>(),
+        "league": all.iter().rev().filter(|h| !h.clubs().contains(&me)).map(row).collect::<Vec<_>>(),
+        "short": handshake::short_of_room(w).map(f64::round),
+    })
+}
+
 fn trade_desk(w: &World) -> Reply {
     let t = my_club(w)?;
+    let year = handshake::first_year(w);
     let calls: Vec<Value> = w
         .front_office
         .trades
@@ -950,7 +998,7 @@ fn trade_desk(w: &World) -> Reply {
             let off = &w.clubs[o].office;
             v["mode"] = json!(mode_words(off.mode));
             v["gm"] = json!(off.gm.name);
-            v["room"] = json!(pro::cap_room(w, o, w.year).round());
+            v["room"] = json!(deals::room_for(w, o).round());
             v
         })
         .collect();
@@ -978,7 +1026,7 @@ fn trade_desk(w: &World) -> Reply {
             let mut v = prow(w, i);
             v["points"] = json!(deals::player_points(w, t, i).round());
             v["hit"] = json!(
-                w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(w.year)).round()
+                w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()).map_or(0.0, |k| k.cap_hit(year)).round()
             );
             let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
             v["through"] = json!(k.map(|k| k.last_year()));
@@ -991,7 +1039,8 @@ fn trade_desk(w: &World) -> Reply {
     Ok(json!({
         "team": views::team_brief(w, TeamRef::Nfl(t)),
         "open": deals::window_open(w),
-        "shut": deals::window_shut(w),
+        "later": later(w),
+        "agreed": agreed(w, t),
         "deadline": views::date_text(w.dates.trade_deadline.date),
         "league_year": views::date_text(w.dates.league_year.date),
         "finder": super::finder::active(w),
@@ -1009,11 +1058,13 @@ fn trade_desk(w: &World) -> Reply {
 }
 
 /// A player who belongs on the Trades screen: on the active roster (nobody
-/// trades a man on injured reserve) on a deal that runs this league year. One
-/// hurt on the active roster shows with why he can't go today.
+/// trades a man on injured reserve, though after the deadline clubs agree on
+/// one who is healthy again by the new league year) on a deal that runs this
+/// league year. One who can't go today shows with why (`finder::ready`).
 fn tradable(w: &World, t: usize, i: usize) -> bool {
     w.people[i].pro.as_ref().is_some_and(|c| {
-        c.status == Status::Roster && c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() >= w.year)
+        (c.status == Status::Roster || handshake::fit(w, i))
+            && c.contract.as_ref().is_some_and(|k| k.team == t && k.last_year() >= w.year)
     })
 }
 
@@ -1040,11 +1091,10 @@ fn trade_team(w: &World, args: &Value) -> Reply {
             let mut v = prow(w, i);
             v["points"] = json!(deals::player_points(w, me, i).round());
             let k = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref());
-            v["hit"] = json!(k.map_or(0.0, |k| k.cap_hit(w.year)).round());
+            v["hit"] = json!(k.map_or(0.0, |k| k.cap_hit(handshake::first_year(w))).round());
             v["through"] = json!(k.map(|k| k.last_year()));
             v["no_trade"] = json!(k.is_some_and(|k| k.no_trade));
-            let hurt = w.people[i].pro.as_ref().is_some_and(|c| c.out_weeks > 0);
-            v["unavailable"] = json!(hurt.then_some("He's hurt, and no club trades for an injured player."));
+            v["unavailable"] = json!(fo::finder::ready(w, i).err());
             v
         })
         .collect();
@@ -1055,7 +1105,7 @@ fn trade_team(w: &World, args: &Value) -> Reply {
     Ok(json!({
         "team": team, "rows": rows,
         "picks": deals::picks_of(w, o).iter().map(|p| pick_json(w, p)).collect::<Vec<_>>(),
-        "room": pro::cap_room(w, o, w.year).round(),
+        "room": deals::room_for(w, o).round(),
     }))
 }
 
@@ -1106,18 +1156,27 @@ pub(crate) fn proposal(w: &World, args: &Value) -> Result<deals::Proposal, Strin
     Ok(deals::Proposal { other, give, get, conditional })
 }
 
-/// One club's cap panel, rounded to dollars.
+/// One club's cap panel, rounded to dollars. While trades wait for the new
+/// league year, what the club has agreed already comes off the room it has
+/// in the year they count for, and `over` says how far this one would put it
+/// over that year's cap.
 fn books_json(w: &World, b: &deals::Books) -> Value {
     let r = |x: f64| x.round();
+    let counts = handshake::first_year(w);
+    let (now, next) = if counts > w.year { (0.0, b.agreed) } else { (b.agreed, 0.0) };
+    let after = if counts > w.year { b.next_room_after - next } else { b.room_after - now };
+    let over = handshake::official(w).is_some() && money::capped(counts) && !b.lifted && after < -1.0;
     json!({
         "team": views::team_brief(w, TeamRef::Nfl(b.team)),
         "year": w.year, "capped": b.capped, "lifted": b.lifted,
         "limit": r(b.limit), "carryover": r(b.carryover), "committed": r(b.committed), "room": r(b.room),
         "kept_paid": r(b.kept_paid), "kept_bonus": r(b.kept_bonus), "taken_on": r(b.taken_on),
-        "committed_after": r(b.committed_after), "change": r(b.change), "room_after": r(b.room_after),
+        "committed_after": r(b.committed_after), "change": r(b.change), "room_after": r(b.room_after - now),
+        "counts": counts, "agreed": r(now), "over": over.then(|| r(-after)),
         "next": {
             "year": w.year + 1, "limit": r(b.next_limit), "carryover": r(b.next_carryover), "committed": r(b.next_committed),
-            "kept_bonus": r(b.next_kept_bonus), "change": r(b.next_change), "room_after": r(b.next_room_after),
+            "kept_bonus": r(b.next_kept_bonus), "change": r(b.next_change),
+            "agreed": r(next), "room_after": r(b.next_room_after - next),
         },
     })
 }

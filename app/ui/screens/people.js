@@ -424,10 +424,10 @@ const ppCase = (s) => (s.case == null ? "" : `<div class="pp-roomteam">${linkTo(
 
 function ppSide(s, lead, pp, cast) {
   const others = (s.who || []).slice(1);
-  const room = others.length ? `<div class="pp-sidesec"><div class="st-label">Also in the room</div>${others.map((o) => `<div class="pp-person-row">${face({ name: plainText(o.link), id: o.kind === "player" ? o.id : undefined }, 30)}<span>${rich(o.link)}${o.pos ? ` <small>${esc(o.pos)}</small>` : o.role ? `<small> ${esc(ppCap(o.role))}</small>` : ""}</span></div>`).join("")}</div>` : "";
+  const room = others.length ? `<div class="pp-sidesec"><div class="st-label">Also in the room</div>${others.map((o) => `<div class="pp-person-row">${face({ name: plainText(o.link), man: o.kind === "player" ? o.id : undefined }, 30)}<span>${rich(o.link)}${o.pos ? ` <small>${esc(o.pos)}</small>` : o.role ? `<small> ${esc(ppCap(o.role))}</small>` : ""}</span></div>`).join("")}</div>` : "";
   if (!lead) return `<aside class="pp-side">${room || '<div class="muted small">The room is yours.</div>'}</aside>`;
   const name = plainText(lead.link);
-  let head = `<div class="pp-sidehead">${face({ name, id: lead.kind === "player" ? lead.id : undefined }, 84)}<div><p class="bigline">${rich(lead.link)}</p><p class="muted small">${esc(lead.pos || ppCap(lead.role || ""))}</p></div></div>`;
+  let head = `<div class="pp-sidehead">${face({ name, man: lead.kind === "player" ? lead.id : undefined }, 84)}<div><p class="bigline">${rich(lead.link)}</p><p class="muted small">${esc(lead.pos || ppCap(lead.role || ""))}</p></div></div>`;
   let body = "";
   if (pp) {
     const t = keep("ppside", { t: "Now" });

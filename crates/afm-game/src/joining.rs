@@ -397,7 +397,7 @@ fn pro_for_nfl(w: &World, k: usize, t: usize) -> Option<Line> {
             let can = if open {
                 format!("under contract with the {club}, trades open until {}", date_text(d(w.dates.trade_deadline)))
             } else {
-                format!("under contract with the {club}, trades open again {}", date_text(at))
+                format!("under contract with the {club}: a trade agreed now is official on {}", date_text(at))
             };
             Some(Line::new("If traded", first).why(why).can(can))
         }

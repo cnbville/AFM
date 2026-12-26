@@ -55,6 +55,7 @@ fn frame_of(w: &World, id: u32) -> Frame {
         names: Vec::new(),
         coach_lines: vec!["I need to know where your head is, son.".into(), "You have my word on that.".into()],
         means: None,
+        own_work: false,
     }
 }
 
@@ -183,6 +184,29 @@ fn a_wait_he_said_passes_on_the_window_is_a_stay_for_this_one() {
     decide(&mut w, id, "wait", Some(wait));
     open_window(&mut w, win);
     assert_eq!(mp::call(&w, id), Some(Call::Stay));
+}
+
+#[test]
+fn his_own_hours_are_his_to_change_in_an_open_career() {
+    let (mut w, i, id, _) = backup(60);
+    let mind = |own_work| Record { line: "Yes sir.".into(), own_work, ..Record::default() };
+    let said = |w: &World| check(&Frame { own_work: mp::owns_his_hours(w, id), ..frame_of(w, id) }, &mind(Some(true)));
+    // A standard career never has it on his record.
+    assert!(!mp::owns_his_hours(&w, id));
+    assert_eq!(said(&w).rec.own_work, None);
+    assert_eq!(mp::own_work(&mut w, id, true), None);
+    w.career.as_mut().unwrap().open_development = true;
+    assert_eq!(said(&w).rec.own_work, Some(true));
+    let hours = |w: &World| crate::training::seat::hours_of(w, i).unwrap().hours();
+    let before = hours(&w);
+    let words = mp::own_work(&mut w, id, true).unwrap();
+    assert!(words.contains("up from"), "{words}");
+    let more = hours(&w);
+    assert!(more > before);
+    // A week later he has had enough of it.
+    w.today = w.today.add(7);
+    mp::own_work(&mut w, id, false).unwrap();
+    assert!(hours(&w) < more);
 }
 
 #[test]

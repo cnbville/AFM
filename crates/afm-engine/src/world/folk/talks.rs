@@ -354,11 +354,11 @@ impl Promise {
     /// What you promised, in words, with a usage term's own words.
     pub fn words(&self) -> String {
         if let Some(s) = self.shape.as_deref() {
-            return s.plain.clone();
+            return format!("{}{}", s.plain, self.terms.hangs());
         }
         match self.terms.usage {
             Some(u) if matches!(self.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
-                u.words()
+                format!("{}{}", u.words(), self.terms.hangs())
             }
             // With its season and condition, when you said them.
             _ => format!("{}{}", self.kind.words(), self.terms.words(self.due)),
@@ -2172,6 +2172,9 @@ pub(crate) fn open_one_on_one(w: &mut World, id: u32, topic: Topic, check: Optio
     {
         return Ok(s.id);
     }
+    // What your people noticed about him at the stop you stand at is his to
+    // know in this talk (`noticed`).
+    super::noticed::keep(w);
     if check.is_none() && !spend(w, 1.0) {
         return Err("Your week is full: no hours left for one-on-ones until Monday.".into());
     }
@@ -3022,6 +3025,14 @@ pub(crate) fn praise_truth(w: &World, i: usize) -> f32 {
     (0.5 + 0.9 * work + 0.25 * starters_place(w, i) as u8 as f64).clamp(0.0, 1.0) as f32
 }
 
+/// A challenge in a one-on-one moves his own hours in an open career
+/// (`training::hours`) by this times what it does to his mood, as a
+/// logarithm, and no further than `CHALLENGE_MOST` either way: a driven
+/// competitor puts in a quarter more, a shaky man a fifth less. Proposed,
+/// not confirmed.
+const CHALLENGE_WORK: f64 = 4.0;
+const CHALLENGE_MOST: f64 = 0.3;
+
 /// How a move lands on him (topic 5): (trust, mood). Fit with his
 /// personality, what the move rests on (`Rest`: a fact on his mind, a fact,
 /// nothing, or against the facts; talk facts lane L4) and the tone; noise
@@ -3566,6 +3577,7 @@ pub(crate) fn read_terms(
         "grades" => Cond::Grades,
         "body" => Cond::Weight,
         "health" => Cond::Health,
+        "work" => Cond::Work,
         _ => Cond::None,
     };
     let mut t = Terms { by, dated: !p.by.is_empty(), cond, ahead: p.against, ..Terms::default() };
@@ -4027,6 +4039,12 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             w.folk.rules.warned.push((id, w.today));
             w.folk.rules.warned.retain(|x| x.1.days_to(w.today) < 120);
         }
+        // A challenge he rises to puts him in the film room; one that breaks
+        // him keeps him out of it (open careers).
+        (Move::Challenge, _) => {
+            let by = (CHALLENGE_WORK * f64::from(dm)).clamp(-CHALLENGE_MOST, CHALLENGE_MOST);
+            s.outcome.extend(crate::training::hours::moved_by_talk(w, id, by));
+        }
         (Move::Hand, Topic::Subject(Subject::Team)) => {
             if !w.folk.rules.council.contains(&id) {
                 w.folk.rules.council.push(id);
@@ -4197,12 +4215,14 @@ pub enum PAct {
     Help,
     /// Section 6: dodge.
     Dodge,
+    /// If he keeps his word on his own work (`training::word`): typed only.
+    Work,
 }
 
 const PACT_FIRST: u32 = 1100;
 
 impl PAct {
-    const ALL: [PAct; 24] = [
+    const ALL: [PAct; 25] = [
         PAct::Name,
         PAct::Straight,
         PAct::TakeBack,
@@ -4227,6 +4247,7 @@ impl PAct {
         PAct::NewCond,
         PAct::Help,
         PAct::Dodge,
+        PAct::Work,
     ];
     pub fn code(self) -> u32 {
         PACT_FIRST + PAct::ALL.iter().position(|x| *x == self).unwrap_or(0) as u32
@@ -4240,7 +4261,7 @@ impl PAct {
             PAct::Straight => "straight",
             PAct::TakeBack => "take_back",
             PAct::BarFair | PAct::BarHigh => "stat",
-            PAct::Practice => "practice",
+            PAct::Practice | PAct::Work => "practice",
             PAct::Conduct => "conduct",
             PAct::Grades => "grades",
             PAct::Weight => "weight",
@@ -4594,6 +4615,7 @@ pub fn rework(w: &mut World, i: usize, k: usize, a: PAct, bar: Option<f32>) -> R
             }
         }
         PAct::Practice => t.cond = Cond::Practice,
+        PAct::Work => t.cond = Cond::Work,
         PAct::Conduct => t.cond = Cond::Conduct,
         PAct::Grades => t.cond = Cond::Grades,
         PAct::Weight => t.cond = Cond::Weight,
@@ -4754,6 +4776,7 @@ pub fn amend_act(w: &World, i: usize, k: usize, a: &super::persona::ear::Amend) 
         H::Condition => match a.condition.as_str() {
             "stat" => (PAct::BarFair, a.bar),
             "practice" => (PAct::Practice, None),
+            "work" => (PAct::Work, None),
             "conduct" => (PAct::Conduct, None),
             "grades" => (PAct::Grades, None),
             "body" => (PAct::Weight, None),
@@ -5567,6 +5590,14 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
 /// A parent call you made from "Asking for you", returning the family's
 /// call about his playing time (`Scene.c`; `coming::call_family`).
 pub const PARENT_CALL_BACK: i64 = 1;
+/// The same, returning the family's call about his money.
+pub const PARENT_PAY_BACK: i64 = 2;
+
+/// Whether a parent's call is about his money: one you returned on it, or
+/// one that opened on it.
+pub(crate) fn pay_call(s: &Scene) -> bool {
+    s.c == PARENT_PAY_BACK || s.opened && complaint_of(s.b) == claims::team_rooms::Complaint::Money
+}
 
 fn parent_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
@@ -5581,10 +5612,15 @@ fn parent_open(w: &mut World, s: &mut Scene) {
     // What the family calls about and what it can see (talk facts lane L9):
     // the real complaint, his group in practice as he tells it at home, his
     // snaps and starts in your last two games.
-    let fam = claims::team_rooms::family(w, i);
-    let complaint = fam.as_ref().map_or(claims::team_rooms::Complaint::Role, |x| x.complaint);
+    let about_pay = s.c == PARENT_PAY_BACK;
+    let fam = if about_pay { claims::team_rooms::family_on_pay(w, i) } else { claims::team_rooms::family(w, i) };
+    let complaint = match (&fam, about_pay) {
+        (Some(x), _) => x.complaint,
+        (None, true) => claims::team_rooms::Complaint::Money,
+        (None, false) => claims::team_rooms::Complaint::Role,
+    };
     s.b = complaint_code(complaint);
-    let opens = if s.c == PARENT_CALL_BACK {
+    let opens = if matches!(s.c, PARENT_CALL_BACK | PARENT_PAY_BACK) {
         format!("You call {} back about {}.", crate::text::lower_first(who), player_link(w, i))
     } else {
         format!("{who} calls about {}.", player_link(w, i))
@@ -6094,7 +6130,7 @@ fn carry_lines(w: &mut World) {
                     let mut s = Scene::new(Kind::StaffLine, w.today, format!("{name} is slipping"));
                     s.a = id as u64;
                     s.stops = false;
-                    s.place = "In the hallway after practice".into();
+                    s.place = "In the hallway".into();
                     scene::add(w, s);
                 }
             }
@@ -6117,7 +6153,7 @@ fn staff_line_open(w: &mut World, s: &mut Scene) {
     // A coordinator or head coach covering an empty seat speaks as himself.
     let speaker = cover_words(covering(w, pc)).0;
     let (_, words) = concern_seen(w, i, &crate::world::stay_seen::Seer::new(w));
-    s.narrate(format!("{coach} catches you after practice about {}.", player_link(w, i)));
+    s.narrate(format!("{coach} catches you in the hallway about {}.", player_link(w, i)));
     s.them(speaker, format!("You asked me to tell you if he was slipping. He is. Best I can tell, {words}."), None);
     s.pick(400, "\"Send him to my office tomorrow.\"", "Ask", "warm", "A one-on-one on your calendar.");
     s.pick(
@@ -6333,6 +6369,9 @@ pub(crate) fn exit_reason(w: &World, s: &mut Scene, i: usize, staff: Option<&str
     use claims::team_rooms::Leaving;
     let why = claims::team_rooms::leaving(w, i, staff);
     let topic: Topic = match why {
+        // On the list over his pay: you called him in about his future
+        // here, and his agent or family has the money (`persona::own_pay`).
+        Leaving::Point(PointKind::Pay) => Subject::Future.into(),
         Leaving::Point(k) if tp::talkable(k) => Topic::Point(k),
         Leaving::Point(k) => tp::subject_of(k).into(),
         Leaving::Role => Subject::Role.into(),

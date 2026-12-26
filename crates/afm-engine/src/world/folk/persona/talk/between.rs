@@ -123,6 +123,8 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
                     words::spot(to)
                 ));
             }
+            // His word to you on his own work, and whether he does it.
+            out.extend(crate::training::word::to_him(w, id));
             if let Some(d) = w.folk.mine.told_straight.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
                 out.push(format!(
                     "{} the coach told you straight what he could and couldn't promise you",
@@ -1072,23 +1074,46 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             Response::Dismiss => "the coach dismissed you".into(),
             Response::Council => "the coach let the leadership council decide".into(),
             Response::Indefinite => "the coach suspended you indefinitely".into(),
+            Response::Reinstate if matches!(r.over, Broke::Rule { .. }) => "the coach took you back".into(),
             Response::Reinstate => "the coach took you back before your case was settled".into(),
             Response::Wait => "the coach let you keep playing while your case runs".into(),
         };
         let when = upper_first(&when(w, r.date));
         out.push(match r.over {
-            Broke::Rule(kind) => {
-                format!("{when} you broke the team rule on {}, and {did}", crate::text::lower_first(kind.name()))
+            // Taken back is no new break of the rule.
+            Broke::Rule { kind, held } if r.response == Response::Reinstate => format!(
+                "{when} {did} from the suspension over {}, after {}",
+                crate::text::lower_first(kind.name()),
+                crate::world::news::count(held as u32, "game")
+            ),
+            Broke::Rule { kind, .. } => {
+                format!(
+                    "{when} you broke the team rule on {} ({}), and {did}",
+                    crate::text::lower_first(kind.name()),
+                    crate::text::lower_first(kind.to_him(level))
+                )
             }
             Broke::Arrest { charge, court: false, .. } => format!("{when} the coach ruled on {charge}: {did}"),
             Broke::Arrest { charge, .. } => format!("{when} your case ({charge}) was settled, and {did}"),
         });
     }
+    // One the coach hasn't ruled on yet: he knows what he did before the
+    // coach says a word about it.
+    for v in w.folk.cases.iter().filter(|v| v.id == id) {
+        out.push(format!(
+            "{} you broke the team rule on {} ({}). The staff has it on record and the coach hasn't ruled on it yet: asked about it, you never deny it, though you may play it down or give your reason",
+            upper_first(&when(w, v.date)),
+            crate::text::lower_first(v.kind.name()),
+            crate::text::lower_first(v.kind.to_him(level))
+        ));
+    }
     let sits = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today);
     if sits.is_some_and(|x| x.2 == arrests::HELD) {
         out.push("The coach's staff is holding you out of games until the coach rules on your arrest".into());
     } else if let Some(x) = sits.filter(|x| x.2.starts_with(arrests::INDEFINITELY)) {
-        out.push(format!("The coach has you out until he takes you back or your case is settled: {}", x.2));
+        let ends = arrests::open_ended(w, id, &x.2).is_some_and(|e| e.contains("case"));
+        let or = if ends { " or your case is settled" } else { "" };
+        out.push(format!("The coach has you out until he takes you back{or}: {}", x.2));
     } else if let Some((_, through, why)) = sits
         && (why.contains("by you") || why.contains("suspended"))
     {

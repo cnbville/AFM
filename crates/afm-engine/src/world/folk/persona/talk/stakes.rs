@@ -195,9 +195,13 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     // it the family's heaviest wants sat here whatever the call was about,
     // so a call about a coach leaving turned to the money.
     let about = super::call_about::of(w, s);
+    // A player's pay isn't something he wants from a talk with his coach:
+    // his people take it to the front office (`own_pay`).
+    let quiet = super::super::own_pay::keeps_quiet(w, Some(s), him);
     let named: Vec<String> = wants
         .iter()
         .filter(|x| about.is_none_or(|a| a.touches(x.kind)))
+        .filter(|x| !(quiet && super::super::own_pay::is_pay(x.kind)))
         .take(MAX_WANTS)
         .map(|x| {
             // Only a coach calls plays: your trainer's career is a bigger
@@ -232,6 +236,9 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
             "What you want from it, most first (raise these when the talk gets there or the coach gives you room; they drive you, never a list to recite): {}",
             named.join("; ")
         ));
+    }
+    if quiet && let Some(x) = super::super::own_pay::card(w, him) {
+        out.push(x);
     }
     let on_trial = hold.is_some() || s.kind == SceneKind::Firing;
     if let (Them::Coach(c), Kind::Staff) = (him, kind) {

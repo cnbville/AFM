@@ -740,6 +740,11 @@ impl World {
         co.history.iter().fold(now, |a, s| (a.0 + s.wins, a.1 + s.losses))
     }
 
+    /// Stored per career. History generation and older saves stay unchanged.
+    pub fn open_development(&self) -> bool {
+        self.career.as_ref().is_some_and(|career| career.open_development)
+    }
+
     /// Sets (or with None clears) a player's plan focus: his first point
     /// of emphasis as a plain rating, keeping a second point.
     pub fn set_focus(&mut self, player: u32, focus: Option<crate::attributes::Attr>) {
@@ -1371,6 +1376,11 @@ impl World {
         });
         let today = self.today;
         self.career = Some(Career {
+            open_development: false,
+            open_sessions: Vec::new(),
+            last_instruction: None,
+            usual_drive: None,
+            logs_begun: false,
             you: Me::from(you.clone()),
             coach: id,
             job,
@@ -1457,6 +1467,8 @@ impl World {
         super::college::settle_for_new_career(self);
         // Your first two weeks: the meetings of a new job (takeover).
         super::folk::takeover::begin(self);
+        // Whose scouting it is from here on.
+        super::scouting::handover::changed(self);
         // The program's recruiting file stays with it (minor bug 248).
         super::scouting::dept::inherit(self);
         // An NFL job comes with the club's pro department and its film
@@ -1483,8 +1495,9 @@ impl World {
 /// The program's stay with the program and close here: the old job's mail
 /// is filed under its team (read, out of the unread count, cleared on its
 /// own day), Ground's program stores and the program's people go, your word
-/// on an NFL club's open jobs stays with the club, and the stories whose
-/// only tie was the team let you go. Yours come with you: your notes, "my
+/// on an NFL club's open jobs stays with the club, so do its draft board,
+/// its war room's lists and what its staff saw (`scouting::handover`), and
+/// the stories whose only tie was the team let you go. Yours come with you: your notes, "my
 /// players", your scouting pools, your watches, your finds, your own people
 /// and roots, and the stories that cast you by name. Last, the people side
 /// changes hands the same way (`folk::job`): the old job's meetings,
@@ -1493,6 +1506,10 @@ impl World {
 pub(crate) fn job_changed(w: &mut World) {
     let now = super::folk::Team::seat(w);
     let today = w.today;
+    // Out of work, the scouting lets go here (a hire did it before the new
+    // job's file came in); the draft's war room at a club you left, always.
+    super::scouting::handover::changed(w);
+    super::scouting::handover::leave_draft(w);
     let Some(c) = w.career.as_mut() else { return };
     let desk = &mut c.desk;
     let new = super::desk::DeskOf::of(now);
@@ -1531,6 +1548,22 @@ pub(crate) fn job_changed(w: &mut World) {
 /// change nothing in the world and follow the person through his career).
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Career {
+    /// Chosen at the start of this career. Earlier saves keep legacy growth.
+    #[serde(default)]
+    pub open_development: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub open_sessions: Vec<crate::training::instruction::Receipt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_instruction: Option<Date>,
+    /// An open career: how hard the usual man of each level works on his own
+    /// as of this week (`training::hours::usual`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usual_drive: Option<crate::training::hours::Usual>,
+    /// An open career: its players' logs were begun from the books, each man
+    /// beside the men at his spot (`training::jobs`). One saved before that
+    /// has them begun on its next Monday.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub logs_begun: bool,
     /// Who you are. Your ratings are on your coach record (`coach`).
     pub you: Me,
     pub coach: usize,
@@ -2206,8 +2239,6 @@ impl World {
         super::dev_gap::after_load(self);
         // A file from before the one class rank reads its classes again.
         super::class_rank::after_load(self);
-        // The chain reaction (Ground GR21): each school's start.
-        super::high_school::chain_after_load(self);
         self.fill_final_build_fields();
         // Faces (F3, F4): looks numbers and the Asian groups for an older file.
         self.faces_after_load();

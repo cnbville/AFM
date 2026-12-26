@@ -256,9 +256,18 @@ fn a_trade_needs_the_other_gm_to_gain_on_his_own_chart() {
     assert!(a.accept);
     assert_eq!(w.market.picks.owner_of(first.year, first.round, first.orig), o);
     assert_eq!(w.market.picks.owner_of(their_last.year, their_last.round, their_last.orig), t);
-    // Outside the window no trade is made.
+    // After the deadline the clubs only shake hands: the picks change hands
+    // with the new league year, and until then they are promised.
     w.today = w.dates.trade_deadline.date.add(1);
-    assert!(deals::evaluate(&w, &good).is_err());
+    let later = |w: &World, t: usize| deals::picks_of(w, t).into_iter().find(|p| p.year > w.year + 1).unwrap();
+    let mine = deals::picks_of(&w, t).into_iter().find(|p| p.round == 1 && p.orig == t).unwrap();
+    let swap = deals::Proposal { other: o, give: side(vec![mine]), get: side(vec![later(&w, o)]), conditional: None };
+    if deals::propose(&mut w, &swap).unwrap().accept {
+        assert_eq!(w.market.handshakes.len(), 1);
+        assert_eq!(w.market.picks.owner_of(mine.year, mine.round, mine.orig), t);
+        assert!(!deals::picks_of(&w, t).contains(&mine));
+        assert!(deals::evaluate(&w, &swap).is_err());
+    }
 }
 
 #[test]

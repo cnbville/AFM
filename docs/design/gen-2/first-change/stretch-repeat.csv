@@ -1,0 +1,9 @@
+injury,continuous,split,n,film_mean,film_higher,film_tied,film_lower,body_mean,body_higher,body_tied,body_lower,field_mean,field_higher,field_tied,field_lower
+knee,four,two_twice,512,-0.0000000,0,510,2,0.0002638,278,3,231,0.0000000,0,512,0
+knee,eight,four_twice,512,0.0000000,0,512,0,-0.0002189,246,2,264,0.0000000,0,512,0
+knee,eight,two_four_times,512,-0.0000000,0,510,2,-0.0001192,238,2,272,0.0000000,0,512,0
+knee,twelve,six_twice,512,-0.0124228,0,0,512,-0.0000623,260,2,250,0.0372710,512,0,0
+shoulder,four,two_twice,512,-0.0000000,0,510,2,0.0002535,281,3,228,0.0000000,0,512,0
+shoulder,eight,four_twice,512,0.0000000,0,512,0,-0.0001431,247,3,262,0.0000000,0,512,0
+shoulder,eight,two_four_times,512,-0.0000000,0,510,2,-0.0000637,247,3,262,0.0000000,0,512,0
+shoulder,twelve,six_twice,512,-0.0124228,0,0,512,0.0001775,265,3,244,0.0372710,512,0,0

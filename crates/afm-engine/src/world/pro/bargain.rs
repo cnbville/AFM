@@ -45,15 +45,20 @@ pub fn style(w: &World, t: usize) -> Style {
 /// a club goes by its own plan: a contender expects to be in it, a
 /// rebuilding club doesn't.
 pub fn race(w: &World, t: usize) -> f64 {
-    let by_mode = || match w.clubs[t].office.mode {
-        Mode::Contend => 0.7,
-        Mode::Rebuild => 0.15,
-        _ => 0.45,
-    };
-    let Some(r) = run(w, t) else { return by_mode() };
+    let Some(r) = run(w, t) else { return planned_race(w, t) };
     let left = r.games - r.played;
     let sd = (left * r.p * (1.0 - r.p)).sqrt() + 0.8;
     crate::world::power::phi((r.expect - 0.56 * r.games) / sd)
+}
+
+/// The chance of the playoffs a club plans on for a season that hasn't
+/// started.
+pub(crate) fn planned_race(w: &World, t: usize) -> f64 {
+    match w.clubs[t].office.mode {
+        Mode::Contend => 0.7,
+        Mode::Rebuild => 0.15,
+        _ => 0.45,
+    }
 }
 
 /// A club's season so far as its front office reads it.
@@ -133,11 +138,13 @@ pub fn leverage(w: &World, seller: usize, i: usize) -> (f64, Vec<&'static str>) 
         keep *= 0.7;
         why.push("He's holding out");
     }
-    if c.contract.as_ref().is_some_and(|k| k.last_year() == w.year) {
+    // A trade agreed after the deadline is read for the year it counts from.
+    let year = super::handshake::first_year(w);
+    if c.contract.as_ref().is_some_and(|k| k.last_year() == year) {
         keep *= 0.75;
         why.push("It's the last year of his deal");
     }
-    if money::capped(w.year) && super::cap_room(w, seller, w.year) < 0.0 {
+    if money::capped(year) && super::cap_room(w, seller, year) < 0.0 {
         keep *= 0.7;
         why.push("Your club is over the cap");
     }
@@ -164,7 +171,7 @@ pub fn reservation(w: &World, seller: usize, i: usize) -> f64 {
 pub fn sunk_bonus(w: &World, i: usize) -> f64 {
     let year = w.year;
     let Some(k) = w.people[i].pro.as_ref().and_then(|c| c.contract.as_ref()) else { return 0.0 };
-    if k.signed != year || k.kind == money::Kind::Rookie {
+    if k.signed != year || k.kind == money::Kind::Rookie || super::handshake::first_year(w) > year {
         return 0.0;
     }
     let left = 1.0 - super::trades::paid_share(w, w.today);
@@ -182,6 +189,10 @@ pub fn sunk_bonus(w: &World, i: usize) -> f64 {
 pub fn settled(w: &World, i: usize) -> bool {
     let Some(c) = w.people[i].pro.as_ref() else { return false };
     let Some(k) = c.contract.as_ref() else { return false };
+    // By next March last spring's men have been there a year.
+    if super::handshake::first_year(w) > w.year {
+        return true;
+    }
     let signed_here = k.signed == w.year && k.kind != money::Kind::Rookie;
     if c.teams.len() > 1 && c.new_team && (!signed_here || traded_since(w, w.people[i].player.id, k.signed)) {
         return false;
@@ -383,18 +394,18 @@ pub fn few(w: &World, (buyer, seller): (usize, usize), aim: f64, most: f64, lim:
 
 /// Whether club `t` can trade player `i` today: on its roster, healthy,
 /// under contract, no no-trade clause, not the owner's pet, there long
-/// enough (`settled`).
+/// enough (`settled`), and in no trade that waits for the league year.
 pub fn movable(w: &World, t: usize, i: usize) -> bool {
     let Some(c) = w.people[i].pro.as_ref() else { return false };
     let Some(k) = c.contract.as_ref() else { return false };
     c.team == Some(t)
         && k.team == t
         && !k.no_trade
-        && c.status == super::Status::Roster
-        && c.out_weeks == 0
+        && super::handshake::fit(w, i)
         && w.clubs[t].office.owner.pet != Some(i)
         && settled(w, i)
-        && k.last_year() >= w.year
+        && k.last_year() >= super::handshake::first_year(w)
+        && !super::handshake::spoken(w, w.people[i].player.id)
 }
 
 /// The buyer's package worth `value` on his own chart, built from what the
@@ -408,7 +419,7 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
     if value <= 0.0 {
         return None;
     }
-    let year = w.year;
+    let year = super::handshake::first_year(w);
     let mut left = value;
     let mut pk = Package::default();
     if lim.back {
@@ -623,11 +634,8 @@ pub fn kept_now(w: &World, i: usize) -> f64 {
 pub fn upgrade(w: &World, t: usize, i: usize) -> f64 {
     let pos = w.people[i].player.position;
     let n = crate::league::depth_slots(pos).starters.max(1);
-    let worst = w.clubs[t]
-        .depth
-        .get(pos.index())
-        .map(|d| d.iter().filter(|&&j| j != i).take(n).map(|&j| super::grade(w, t, j)).fold(f64::MAX, f64::min))
-        .unwrap_or(f64::MAX);
+    let there = super::handshake::next_depth(w, t, pos);
+    let worst = there.iter().filter(|&&j| j != i).take(n).map(|&j| super::grade(w, t, j)).fold(f64::MAX, f64::min);
     let worst = if worst == f64::MAX { 40.0 } else { worst };
     super::grade(w, t, i) - worst
 }

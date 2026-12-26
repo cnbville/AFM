@@ -33,9 +33,10 @@ pub(crate) mod holds;
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 52] = [
+const COMMANDS: [&str; 53] = [
     "people_agenda",
     "people_call_family",
+    "people_pay_wait",
     "people_sitdown",
     "people_reference",
     "people_expect",
@@ -173,7 +174,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_answer" => (|| {
             let id = num(args, "id")? as u32;
             let code = num(args, "code")? as u32;
-            folk::scene::answer(w, id, code)?;
+            // A pick that ends the meeting ends its talk too (a proposal's
+            // yes or no while you're still talking).
+            if folk::scene::answer(w, id, code)?.done {
+                folk::persona::office::prune(w);
+            }
             scene(w, id)
         })(),
         "people_expect" => (|| {
@@ -274,12 +279,20 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 None => json!({ "asks_first": true, "picks": [] }),
             })
         })(),
-        // Call his family back about his playing time, from "Asking for
-        // you" (`coming::call_family`).
+        // Call his family back about his playing time, or his money (`pay`),
+        // from "Asking for you" (`coming::call_family`).
         "people_call_family" => (|| {
             let id = num(args, "id")? as u32;
-            let sid = folk::persona::coming::call_family(w, id)?;
+            let pay = args.get("pay").and_then(Value::as_bool).unwrap_or(false);
+            let sid = folk::persona::coming::call_family(w, id, pay)?;
             Ok(json!({ "scene": sid }))
+        })(),
+        // Tell whoever asked for more money for him that it's not now
+        // (`coming::pay_not_now`): nothing about his deal changes.
+        "people_pay_wait" => (|| {
+            let id = num(args, "id")? as u32;
+            let text = folk::persona::coming::pay_not_now(w, id)?;
+            Ok(json!({ "done": true, "text": text }))
         })(),
         "people_talk" => (|| {
             let id = num(args, "id")? as u32;
@@ -311,7 +324,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_room" => Ok(room(w)),
         "people_rules" => Ok(rules(w)),
         "people_rules_set" => rules_set(w, args),
-        // A man you suspended indefinitely, back before his court day.
+        // A man you suspended indefinitely, taken back.
         "people_reinstate" => (|| {
             let said = folk::arrests::reinstate(w, num(args, "id")? as u32)?;
             let mut v = rules(w);
@@ -1097,12 +1110,13 @@ fn player(w: &World, id: u32) -> Reply {
         .filter_map(|(o, words)| folk::person(w, o).map(|j| json!({ "link": folk::player_link(w, j), "words": words })))
         .collect();
     let line = w.folk.lines.iter().find(|x| x.0 == id).map(|x| x.1.words());
-    let out = w
-        .folk
-        .out
-        .iter()
-        .find(|x| x.0 == id && x.1 >= w.today)
-        .map(|x| format!("{} (through {})", x.2, date_text(x.1)));
+    let out =
+        w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today).map(|x| match folk::arrests::open_ended(w, id, &x.2) {
+            // No last day: what ends it, unless the words say so themselves.
+            Some(_) if x.2 == folk::arrests::HELD => x.2.clone(),
+            Some(until) => format!("{}, {until}", x.2),
+            None => format!("{} (through {})", x.2, date_text(x.1)),
+        });
     // Your word to him, each with where it stands (sanity check J5).
     let promises: Vec<Value> = w
         .folk
@@ -1246,7 +1260,7 @@ fn rules(w: &World) -> Value {
         .take(60)
         .map(|r| {
             let (rule, held) = match r.over {
-                Broke::Rule(kind) => (kind.name().to_string(), 0),
+                Broke::Rule { kind, held } => (kind.name().to_string(), held),
                 Broke::Arrest { charge, court: false, held, .. } => (upper_first(charge), held),
                 Broke::Arrest { charge, .. } => (format!("{}, his court day", upper_first(charge)), 0),
             };
@@ -1280,7 +1294,7 @@ fn rules(w: &World) -> Value {
             // Your men only: a league's sit goes with a man who left
             // (sanity check J4); one in the portal is still yours, marked.
             folk::person(w, x.0).filter(|&i| folk::leaving::on_books(w, i, team)).map(|i| {
-                let until = folk::arrests::open_ended(w, &x.2);
+                let until = folk::arrests::open_ended(w, x.0, &x.2);
                 // A man held for your ruling: the meeting to rule in.
                 let scene = w.folk.scenes.iter().find(|s| s.a == x.0 as u64 && folk::arrests::is_held(w, s));
                 json!({

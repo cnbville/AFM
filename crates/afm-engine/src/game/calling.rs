@@ -44,6 +44,10 @@ pub struct Film {
     pub fronts: [f32; 6],
     /// Passes and plays by down.
     pub by_down: [[f32; 2]; 4],
+    /// Whom the passer looked at first, by player id, and on how many
+    /// dropbacks (lane D06).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub firsts: Vec<(u32, f32)>,
 }
 
 /// An array saved before its list grew (run concepts, lane OP1) reads as it
@@ -68,6 +72,10 @@ where
     Ok(v)
 }
 
+/// First looks on film before a staff reads whom an offense throws to: about
+/// two games.
+const FIRSTS_SEEN: f32 = 50.0;
+
 fn no_fakes() -> Vec<f32> {
     vec![0.0; PASS_CONCEPTS.len()]
 }
@@ -85,6 +93,7 @@ impl Default for Film {
             blitz: 0.0,
             fronts: [0.0; 6],
             by_down: [[0.0; 2]; 4],
+            firsts: Vec::new(),
         }
     }
 }
@@ -117,6 +126,23 @@ impl Film {
             a[1] += b[1];
         }
         self.blitz += o.blitz;
+        for &(id, n) in &o.firsts {
+            self.looked(id, n);
+        }
+    }
+    /// The passer looked at him first on `n` dropbacks.
+    pub fn looked(&mut self, id: u32, n: f32) {
+        match self.firsts.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += n,
+            None => self.firsts.push((id, n)),
+        }
+    }
+    /// A man's share of the first looks on film, 0 before there are enough of
+    /// them to say.
+    pub fn first_share(&self, id: u32) -> f64 {
+        let all: f32 = self.firsts.iter().map(|x| x.1).sum();
+        let his = self.firsts.iter().find(|x| x.0 == id).map_or(0.0, |x| x.1);
+        if all < FIRSTS_SEEN { 0.0 } else { (his / all) as f64 }
     }
     /// Last season's film as this season starts: staffs still study it, at
     /// less weight (topic 7.7).
@@ -131,6 +157,8 @@ impl Film {
         self.fronts.iter_mut().for_each(|x| *x *= k);
         self.by_down.iter_mut().flatten().for_each(|x| *x *= k);
         self.blitz *= k;
+        self.firsts.iter_mut().for_each(|x| x.1 *= k);
+        self.firsts.retain(|x| x.1 >= 1.0);
     }
     /// The share of snaps in each concept family (topic 9.9): offense
     /// families over offensive snaps, defense over defensive ones.
@@ -206,7 +234,19 @@ impl Film {
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Plan {
     pub target_cb: Option<usize>,
+    /// You set `target_cb`: it goes on the cards of the passes you call
+    /// (`first_look`), where a corner your staff would attack doesn't.
+    #[serde(default)]
+    pub cb_yours: bool,
     pub bracket: Option<usize>,
+    /// How often two men go with `bracket` on an ordinary down
+    /// (`bracket_rate`); every snap when you set him yourself.
+    #[serde(default)]
+    pub bracket_rate: f64,
+    /// Only on third and fourth down with 4 or more to go, and there every
+    /// time (`live::BracketWhen::Long`).
+    #[serde(default)]
+    pub bracket_long: bool,
     pub spy: bool,
     /// Their pass rusher to slide to, chip and double (A8).
     #[serde(default)]
@@ -809,6 +849,11 @@ pub struct OffCtx {
     /// on a kill down (`flow::kill_share`).
     #[serde(default)]
     pub kill: f64,
+    /// How much of a sack sits in the caller's head on this snap: 1 on the
+    /// dropback after one, `talk::HIT_FELT` after a hit as his man threw,
+    /// with what last week's hits left (`after_hit`).
+    #[serde(default)]
+    pub shaken: f64,
 }
 
 impl OffCtx {
@@ -828,6 +873,7 @@ impl OffCtx {
             players: 11,
             fit: Default::default(),
             kill: 0.0,
+            shaken: 0.0,
         }
     }
 }
@@ -899,7 +945,7 @@ pub const PERSONNEL_LEAN: f64 = 0.8;
 pub fn sheet_designs(prep: &Prep) -> [Option<(u16, Personnel, Backfield, Set)>; 8] {
     let mut out: [Option<(u16, Personnel, Backfield, Set)>; 8] = [None; 8];
     let mut n = 0;
-    for &SheetCall(p, b, set, kind, _) in prep.sheet.iter().chain(&prep.wet).flat_map(|x| &x.1) {
+    for &SheetCall(p, b, set, kind, ..) in prep.sheet.iter().chain(&prep.wet).flat_map(|x| &x.1) {
         if let PlayKind::Pass(i) = kind
             && i >= PASS_CONCEPTS.len()
             && n < out.len()
@@ -974,6 +1020,33 @@ fn era(year: i32, from: i32, years: f64) -> f64 {
 /// `dynasty_check value` so an 18 against a 4 swings the real 3-7 points a
 /// game (proposed, not confirmed).
 pub const TRUST: f64 = 0.55;
+
+/// How far a caller of the usual creativity leans to the plays that look at
+/// his best man first (lane D06), on the log of a pass's weight a 10 points
+/// the man it looks at first is behind his best man on the field, both as
+/// receivers over their league's typical man (`roster_fit::Hands`). Fitted
+/// last, on both call tables, to how real NFL clubs spread their targets
+/// over their top five men (32.2, 23.6, 17.8, 14.5 and 11.9 of 100;
+/// `docs/match-engine.md`, "Your call sets the passer's first look").
+/// Proposed, not confirmed.
+pub const LOOK_LEAN: f64 = 0.9;
+
+/// The lean of each pass's weight (its log) toward the plays that look at the
+/// caller's best man first, about the mean of the plays that are read in
+/// order, so a screen is called as often as without it.
+fn look_leans(ctx: &OffCtx, p: Personnel, cr: f64) -> impl Fn(usize) -> f64 + use<> {
+    let hands = ctx.fit.hands;
+    let size = LOOK_LEAN * cr / trust(12.0) / 10.0;
+    let behind = move |i: usize| hands.first(i, p).map(|[man, best]| man - best);
+    let own: Vec<f64> = if size > 0.0 && hands != Default::default() {
+        (0..PASS_CONCEPTS.len()).filter(|&i| !is_rpo_half(&PASS_CONCEPTS[i])).filter_map(behind).collect()
+    } else {
+        Vec::new()
+    };
+    let mean = own.iter().sum::<f64>() / own.len().max(1) as f64;
+    let on = !own.is_empty();
+    move |i| if on { behind(i).map_or(0.0, |b| size * (b - mean)) } else { 0.0 }
+}
 
 fn trust(skill: f64) -> f64 {
     let x = clamp((skill - 1.0) / 19.0, 0.0, 1.0);
@@ -2315,14 +2388,13 @@ fn pick_concept(
         return draw(rng, &concept_weights(staff, mem, sit, f, ctx, fake));
     };
     // The weights read the formation only for a boot from the gun, an empty
-    // set and, with designs on the sheet or on third and fourth down (the
-    // routes that reach the sticks), the personnel; on those downs also the
+    // set, the personnel (the man each play looks at first, `look_leans`)
+    // and, on third and fourth down (the routes that reach the sticks), the
     // set of a group whose extra tight ends run missing receivers' routes
     // (`route_set`: 22's second tight end runs the flanker's route from the
     // wing, his own from across the ball).
-    let designs = ctx.designs.iter().any(|d| d.is_some());
     let sticks = reads_sticks(sit);
-    let group = (designs || sticks).then_some(f.personnel);
+    let group = Some(f.personnel);
     let set = if sticks { route_set(&fielded) } else { 0 };
     let key = (slot, f.backfield == Backfield::Shotgun, f.set == Set::Empty, group, set, fake);
     let k = match m.concepts.iter().position(|x| x.0 == key) {
@@ -2392,6 +2464,21 @@ const SHOT_FIELD: f64 = 1.4;
 /// it, so its staffs keep the pros' (proposed, not confirmed).
 const COLLEGE_SHOT: f64 = 1.6;
 
+/// Plays called less or more so the routes thrown come out at the real NFL's
+/// shares (nflverse participation, 2023-25), now that the passer looks first
+/// where the play says (lane D06): the back's angle route is 1.0% of real
+/// throws (6.1% with Texas called as often as before, 2.1% so), shallow
+/// crosses 6.8% (10.3%, 8.3%) and slants 6.2% (4.5%, 5.4%). Proposed, not
+/// confirmed.
+fn by_route(name: &str) -> f64 {
+    match name {
+        "Texas" => 0.25,
+        "shallow cross" | "drive" => 0.7,
+        "slant-flat" => 1.2,
+        _ => 1.0,
+    }
+}
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -2426,6 +2513,7 @@ fn concept_weights(
     // rule book fields it (`sticks_depth`).
     let sticks = reads_sticks(sit);
     let fielded = Formation { personnel: f.personnel.for_players(ctx.players), ..*f };
+    let looks = look_leans(ctx, fielded.personnel, cr);
     // Designed plays on this week's sheet (update 3, F27), drawn for this
     // personnel, are weighed like the library concept each looks like,
     // without the scheme's favorite lean.
@@ -2442,7 +2530,7 @@ fn concept_weights(
             let like = film_concept(i);
             let own = like == i;
             let name = PASS_CONCEPTS[like].name;
-            let mut w = 1.0;
+            let mut w = by_route(name);
             match pc.depth {
                 // Screens are a staple, called on about 9% of real NFL
                 // dropbacks whatever their average gain: they slow the rush
@@ -2543,6 +2631,8 @@ fn concept_weights(
             let faked = fake && takes_fake(&PASS_CONCEPTS[like]);
             let mine = if faked { ctx.fit.fake[like] } else { ctx.fit.pass[like] } as f64;
             w *= (tr * (ev[like] - mean) + cr * mine).exp();
+            // Toward the plays that look at his best man first (lane D06).
+            w *= looks(i).exp();
             // Away from the play the defense has been sitting on, and to
             // the ones that start like it (`repeat`).
             w *= super::repeat::answer_back(mem, c, i).exp();
@@ -2571,6 +2661,11 @@ fn concept_weights(
                 PassDepth::Quick => w *= 1.0 + l.quick,
                 _ => {}
             }
+            // His passer just went down: a screen or a quick one before
+            // another seven-step drop.
+            if ctx.shaken != 0.0 {
+                w *= after_hit(pc.depth, ctx.shaken);
+            }
             if pc.protection != Protection::Standard {
                 w *= 1.0 + l.protect;
             }
@@ -2589,6 +2684,23 @@ fn concept_weights(
             (i, w.max(0.01))
         })
         .collect()
+}
+
+/// What a caller does with his passes on the dropback after a sack
+/// (`shaken` 1, `talk::HIT_FELT` after a hit as his man threw): more
+/// screens, a little more of the quick game, three in ten of the deep
+/// drops gone. Real NFL callers after a sack: screens +2.1 points of all
+/// dropbacks, throws of 20 yards and more -1.7, and about half of it after
+/// a hit (a battered passer, Gen 2 D07). Never a call you make yourself.
+/// Proposed, not confirmed.
+pub fn after_hit(depth: PassDepth, shaken: f64) -> f64 {
+    let by = match depth {
+        PassDepth::Screen => 0.22,
+        PassDepth::Quick => 0.05,
+        PassDepth::Deep => -0.30,
+        _ => return 1.0,
+    };
+    (1.0 + by * shaken).max(0.1)
 }
 
 /// Football knowledge: what each concept gains against each look, measured
@@ -2787,18 +2899,25 @@ fn live_concepts() -> &'static [usize] {
 /// What each coverage gives up (four rushers) against the pass concepts a
 /// defensive coordinator expects. A sharp one trusts what he has seen; a
 /// poor one assumes every concept is as likely.
-fn coverage_values(mem: &Memory, sharp: f64) -> [f64; COVERAGE_COUNT] {
+///
+/// After a hit on the passer (`shaken`) he looks for the short game too, as
+/// far as he reads: each concept's share moves the way the caller's own
+/// weights do (`after_hit`). He sends no more men: real defenses don't.
+fn coverage_values(mem: &Memory, sharp: f64, shaken: f64) -> [f64; COVERAGE_COUNT] {
     let t = call_values();
     let seen: f64 = mem.opp_concepts.iter().sum();
     let live = live_concepts();
     let n = live.len() as f64;
     let mut out = [0.0; COVERAGE_COUNT];
+    let share = |i: usize| sharp * (mem.opp_concepts[i] + 4.0 / n) / (seen + 4.0) + (1.0 - sharp) / n;
+    let now = |i: usize| 1.0 + sharp * (after_hit(pass_concept(i).depth, shaken) - 1.0);
+    let all = if shaken == 0.0 { 1.0 } else { live.iter().map(|&i| share(i) * now(i)).sum() };
     for (k, o) in out.iter_mut().enumerate() {
         let c = col(Coverage::ALL[k], false);
         *o = live
             .iter()
             .map(|&i| {
-                let q = sharp * (mem.opp_concepts[i] + 4.0 / n) / (seen + 4.0) + (1.0 - sharp) / n;
+                let q = if shaken == 0.0 { share(i) } else { share(i) * now(i) / all };
                 q * t[i][c]
             })
             .sum();
@@ -2895,6 +3014,10 @@ pub struct DefCtx {
     /// `roster_fit`): nothing for the typical team.
     #[serde(skip)]
     pub fit: super::roster_fit::DefFit,
+    /// How freshly the passer was hit, as the other caller has it
+    /// (`OffCtx::shaken`): the short game is a little likelier.
+    #[serde(default)]
+    pub shaken: f64,
 }
 
 /// How far what the look says moves the two-high shells (`guess::Guess::look`,
@@ -3028,7 +3151,7 @@ pub fn call_defense_memo(
         // What each coverage gives up against the passes this coordinator
         // expects (topic 2): a sharp one leans away from the coverages they
         // beat.
-        let given = coverage_values(mem, read);
+        let given = coverage_values(mem, read, ctx.shaken);
         let mean = given.iter().sum::<f64>() / COVERAGE_COUNT as f64;
         let tr = trust(c.reading);
         // And what each coverage gives up with his own men (lane SF10, item
@@ -3583,6 +3706,37 @@ const HELP_GAP: f64 = 3.0;
 /// charted shells.
 pub const SHELL_FEAR: f64 = 0.3;
 
+/// A staff's read of how much their offense runs through one man, for the
+/// second man on him: rating points for each share of the first looks he gets
+/// past an offense's usual first man (29 of 100 in the real NFL).
+const FED_READ: f64 = 20.0;
+const FED_USUAL: f64 = 0.29;
+
+/// How often two men go with their best receiver on an ordinary down:
+/// `BRACKET_EVEN` when our best corner is as good, `BRACKET_POINT` more for
+/// each point he isn't, at most `BRACKET_MAX`, so it is a choice snap by snap
+/// and not a coverage for the whole game. The most doubled NFL receivers see
+/// a second man on 25 to 36 of 100 snaps against man; most see one rarely.
+/// (Proposed, not confirmed.)
+pub const BRACKET_EVEN: f64 = 0.04;
+const BRACKET_POINT: f64 = 0.008;
+pub const BRACKET_MAX: f64 = 0.25;
+
+/// That rate on this down, by how often NFL defenses play 2-man there
+/// against their average (130,546 dropbacks, 2018-24): most on third and
+/// long, seldom on early downs, in short yardage and inside the 10.
+pub fn bracket_down(down: u8, togo: f64, to_goal: f64) -> f64 {
+    match down {
+        _ if to_goal <= 10.0 => 0.45,
+        1 => 0.7,
+        2 if togo < 8.0 => 0.73,
+        2 => 1.0,
+        _ if togo < 4.0 => 0.6,
+        _ if togo < 8.0 => 1.6,
+        _ => 1.9,
+    }
+}
+
 /// A staff's matchup plan (topic 5.4), made at the start of the game from
 /// what its scouts see of the other team's starters: rating estimates with
 /// an error that shrinks with film study.
@@ -3596,6 +3750,7 @@ pub fn make_plan(
     their_rushers: &[(usize, f64)],
     our_blockers: &[f64],
     speeds: (&[(usize, f64)], &[f64]),
+    fed: &[(usize, f64)],
     rng: &mut Rng,
 ) -> Plan {
     let err = 0.8 * (20.0 - own.film_study).max(1.0);
@@ -3624,10 +3779,17 @@ pub fn make_plan(
     // Bracket their best receiver when no corner of ours can match him,
     // read partly by deep speed (S10c): a Jameson Williams can draw it
     // over an Amon-Ra St. Brown.
-    let bracket = {
-        let best = their_wrs.iter().map(|&(i, v)| (i, seen(v, rng) + 0.6 * edge(i))).max_by(|a, b| a.1.total_cmp(&b.1));
+    // Whom their passer looks at first on film is one more reason beside how
+    // good he is (lane D06).
+    let share = |i: usize| fed.iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
+    let (bracket, bracket_rate) = {
+        let best = their_wrs
+            .iter()
+            .map(|&(i, v)| (i, seen(v, rng) + 0.6 * edge(i) + FED_READ * (share(i) - FED_USUAL).max(0.0)))
+            .max_by(|a, b| a.1.total_cmp(&b.1));
         let our = our_cbs.iter().copied().fold(0.0, f64::max);
-        best.filter(|b| b.1 - our > 5.0).map(|b| b.0)
+        let rate = |over: f64| clamp(BRACKET_EVEN + BRACKET_POINT * over, 0.0, BRACKET_MAX);
+        best.map(|b| (b.0, rate(b.1 - our))).filter(|b| b.1 > 0.0).map_or((None, 0.0), |b| (Some(b.0), b.1))
     };
     let spy = their_qb_run > 0.6 && rng.chance(0.4 + 0.03 * own.defense.reading);
     // Help against their best rusher (A8): every staff slides to a rusher
@@ -3641,7 +3803,10 @@ pub fn make_plan(
     };
     Plan {
         target_cb,
+        cb_yours: false,
         bracket,
+        bracket_rate,
+        bracket_long: false,
         spy,
         help_on,
         vs: VsHabits::default(),

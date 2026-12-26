@@ -27,6 +27,7 @@
 use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, date_text};
+use afm_engine::world::folk::talks;
 use afm_engine::world::scouting::film::words;
 use afm_engine::world::scouting::readers::{self, Staff};
 use afm_engine::world::scouting::schools::{self, Act, Day, Lead, Made, Standing, State, Stop};
@@ -35,7 +36,7 @@ use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
 use crate::lane_scouting::{brief_read, row};
-use crate::views::{TeamRef, team_brief};
+use crate::views::{TeamRef, team_brief, team_line};
 use crate::{Game, Reply};
 
 /// How far ahead you can book, in days, and how many open days a screen
@@ -125,6 +126,13 @@ fn act(w: &mut World, cmd: &str, args: &Value) -> Reply {
     Ok(json!({ "text": text }))
 }
 
+/// Where a school is, for the map: its campus, state and city, and its line.
+fn place_json(w: &World, s: usize) -> Value {
+    let (lat, lon) = afm_engine::world::ground::areas::campus(w, s);
+    let p = &w.programs[s];
+    json!({ "at": [lat, lon], "st": w.states[p.state].code, "city": p.city, "line": team_line(w, TeamRef::College(s)) })
+}
+
 fn date_json(d: Date) -> Value {
     json!({ "day": d.0, "date": date_text(d), "weekday": d.weekday().name() })
 }
@@ -160,7 +168,7 @@ fn list(w: &World) -> Reply {
             let points = at.points;
             let v = json!({
                 "school": s, "team": team_brief(w, TeamRef::College(s)), "standing": standing_json(&at),
-                "men": men.len(), "ranked": ranked, "in_pools": yours, "top": top,
+                "place": place_json(w, s), "men": men.len(), "ranked": ranked, "in_pools": yours, "top": top,
             });
             (yours, ranked, points, v)
         })
@@ -173,6 +181,7 @@ fn list(w: &World) -> Reply {
         "team": team_brief(w, TeamRef::Nfl(t)), "year": public::draft_year(w),
         "rows": rows.into_iter().map(|r| r.3).collect::<Vec<_>>(),
         "days": days.into_iter().map(date_json).collect::<Vec<_>>(), "why_not_today": why, "booked": booked,
+        "hours": { "left": talks::hours_left(w), "week": talks::week_budget(w) },
     }))
 }
 
@@ -186,6 +195,8 @@ fn brief(w: &World, d: &Day) -> Value {
     json!({
         "school": d.school, "team": team_brief(w, TeamRef::College(d.school as usize)), "when": date_json(d.date),
         "state": state, "why": d.why, "plan": d.plan.iter().map(|s| s.key()).collect::<Vec<_>>(),
+        // The day's length in your week: the stops planned, or the usual day.
+        "minutes": if d.plan.is_empty() { schools::DAY } else { d.plan.iter().map(|s| s.minutes()).sum() },
     })
 }
 
@@ -266,7 +277,8 @@ fn one(w: &World, s: usize, day: Option<Date>) -> Reply {
     let leads: Vec<Value> =
         w.scouting.schools.leads.iter().filter(|l| l.school as usize == s).map(|l| lead_json(w, l)).collect();
     Ok(json!({
-        "school": s, "team": team_brief(w, TeamRef::College(s)), "standing": standing_json(&at), "men": men,
+        "school": s, "team": team_brief(w, TeamRef::College(s)), "standing": standing_json(&at),
+        "place": place_json(w, s), "men": men,
         "on": date_json(day), "stops": stops, "minutes": schools::DAY,
         "days": days.into_iter().map(date_json).collect::<Vec<_>>(), "why_not_today": why,
         "been": been.keys().map(|&c| team_brief(w, TeamRef::Nfl(c))).collect::<Vec<_>>(), "not_been": not,

@@ -33,7 +33,7 @@ fn today(name: &str, n: usize, epa: f32, series: u16, now: u16, others: usize) -
     let mut add = |k: usize, epa: f32| {
         m.opp_concepts[k] += 1.0;
         let target = Some(3);
-        m.opp_pass_log.push(Seen { concept: k as u8, look: gun().look() as u16, series, epa, target });
+        m.opp_pass_log.push(Seen { concept: k as u8, look: gun().look() as u16, series, epa, target, first: None });
     };
     for _ in 0..n {
         add(concept(name), epa);
@@ -106,11 +106,12 @@ fn the_calls_lean_away_from_what_it_beats() {
             .count();
         hit as f64 / calls as f64
     };
-    // Mesh eats man (the call table), where the pick is.
+    // Speed outs eat man and little else (the call table: 9.8 yards a call
+    // against Cover 1, 1.7 to 3.8 against the zones).
     let man = |c: Coverage| c == Coverage::Cover1;
-    let stopped = today("mesh", 8, -0.3, 1, 2, 4);
+    let stopped = today("speed outs", 8, -0.3, 1, 2, 4);
     let mut hurt = stopped.clone();
-    hurt.opp_pass_log.iter_mut().filter(|s| s.concept as usize == concept("mesh")).for_each(|s| s.epa = 0.9);
+    hurt.opp_pass_log.iter_mut().filter(|s| s.concept as usize == concept("speed outs")).for_each(|s| s.epa = 0.9);
     let (a, b) = (share(&stopped, &man), share(&hurt, &man));
     println!("Cover 1: stopped {a:.3}, hurt {b:.3}");
     assert!(b < a - 0.01, "stopped {a:.3}, hurt {b:.3}");

@@ -193,6 +193,8 @@ pub fn own_read_with(
             return None;
         }
         let n = lk.len();
+        let norms = readers::norms(w, staff, i);
+        let says = norms.says.clone();
         let read = |rd: &file::Reader, some: &[file::Evidence]| {
             file::read_in(
                 w,
@@ -200,7 +202,7 @@ pub fn own_read_with(
                 std::slice::from_ref(rd),
                 some,
                 Some(lk.as_slice()),
-                &readers::norms(w, i),
+                &norms,
                 readers::medical_rating(w, staff),
                 Some(w.today),
             )
@@ -241,7 +243,7 @@ pub fn own_read_with(
             // so a trait your tape reads for the first time keeps it too.
             for (k, o) in others.iter_mut().enumerate() {
                 if o.is_none() {
-                    *o = Some(file::guess(w, i, crate::attributes::Attr::ALL[k]));
+                    *o = Some(file::guess(w, i, crate::attributes::Attr::ALL[k], says.as_deref()));
                 }
             }
         }
@@ -388,7 +390,7 @@ pub(super) fn tape_sd(w: &World, staff: Staff, id: u32, kind: Kind, n: usize) ->
         std::slice::from_ref(&rd),
         &lk,
         Some(lk.as_slice()),
-        &readers::norms(w, i),
+        &readers::norms(w, staff, i),
         readers::medical_rating(w, staff),
         Some(w.today),
     );

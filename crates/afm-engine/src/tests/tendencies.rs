@@ -72,7 +72,7 @@ fn a_good_coach_takes_a_bad_habit_down() {
                 .map(|p| {
                     let mut t = p.tend;
                     t.set(Tend::Reach, 18.0);
-                    develop_year(&mut t, &p.ceilings, &p.personality, 19, &ctx, p.id);
+                    develop_year(&mut t, &p.ceilings, p.personality.coachability, 19, &ctx, p.id);
                     18.0 - t.get(Tend::Reach)
                 })
                 .collect::<Vec<_>>(),
@@ -103,7 +103,7 @@ fn habits_settle_with_age() {
                 .map(|p| {
                     let mut t = p.tend;
                     t.set(Tend::Gunslinger, 18.0);
-                    develop_year(&mut t, &p.ceilings, &p.personality, age, &ctx, p.id);
+                    develop_year(&mut t, &p.ceilings, p.personality.coachability, age, &ctx, p.id);
                     (18.0 - t.get(Tend::Gunslinger)).abs()
                 })
                 .collect::<Vec<_>>(),
@@ -178,7 +178,7 @@ fn habits_keep_a_real_spread_through_a_career() {
                 speed_lost: 0.0,
                 centre: centres.get(level, p.position),
             };
-            develop_year(t, &p.attributes, &p.personality, age, &ctx, p.id);
+            develop_year(t, &p.attributes, p.personality.coachability, age, &ctx, p.id);
         }
     }
     let sds: Vec<f64> = Tend::ALL.iter().map(|&k| sd(&tends.iter().map(|t| t.get(k)).collect::<Vec<_>>())).collect();

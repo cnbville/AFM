@@ -731,7 +731,17 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
         if c.out_weeks > 0 {
             return format!("Injured, {} wk", c.out_weeks);
         }
-        return hurt.unwrap_or_else(|| s.to_string());
+        if let Some(h) = hurt {
+            return h;
+        }
+        // Held out by the league, his club or your ruling.
+        if let Some(i) = person_index(w, p.player.id)
+            && let Some(o) = afm_engine::world::availability::out(w, i)
+        {
+            return afm_engine::world::folk::offfield::status(w, p.player.id)
+                .unwrap_or_else(|| afm_engine::text::upper_first(&o.why));
+        }
+        return s.to_string();
     }
     if let Some(e) = p.cal.portal {
         return portal_words(e, w.today);
@@ -897,6 +907,7 @@ pub fn status(w: &World) -> Value {
         "save_name": w.career.as_ref().map(|c| c.save_name.clone()).filter(|n| !n.is_empty()),
         // Sandbox mode (Settings, a test switch): the frame's badge.
         "sandbox": w.career.as_ref().is_some_and(|c| c.sandbox.on),
+        "open_development": w.open_development(),
         // The in-game editor is on (Settings): players' pages carry its tab.
         "editor": w.editor_on(),
         // The truth switch is lifted: screens carry the truth beside every
@@ -3153,6 +3164,8 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
     // Your own star rating of him, in half stars (outside the json! above:
     // it is at the macro's recursion limit).
     v["my_stars"] = json!(w.my_stars(id));
+    // How often a passer went down (Gen 2 D07).
+    v["taken"] = json!(afm_engine::world::battered::line(w, id));
     Ok(v)
 }
 
@@ -3764,7 +3777,7 @@ fn role_name(r: Role) -> &'static str {
 }
 
 /// Training (section 6b topic 5): each of your players and his plan's
-/// focus, with the skills his position uses most to pick from.
+/// focus, with every rating his position uses to pick from.
 pub fn training(w: &World) -> Value {
     let Some(t) = mine(w) else { return json!({ "rows": [] }) };
     let reader = reader_key(w);
@@ -3774,18 +3787,12 @@ pub fn training(w: &World) -> Value {
             let p = &w.people[k];
             let mut v = row(w, k, t, true, reader);
             let pos = p.player.position;
-            let mut opts: Vec<(f64, afm_engine::attributes::Attr)> = afm_engine::attributes::Attr::ALL
-                .iter()
-                .map(|&a| (afm_engine::positions::weight(pos, a), a))
-                .filter(|x| x.0 > 0.0)
-                .collect();
-            opts.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let mut opts = crate::lane_training::focus_options(pos, w.open_development());
+            opts.retain(|o| o["stuck"] == json!(false));
             v["focus"] = json!(w.focus_of(p.player.id).map(|a| a.key()));
             // An assistant plans only his own job's players (lane 10).
             v["may_plan"] = json!(w.may_plan(p.player.id));
-            v["options"] = json!(
-                opts.iter().take(14).map(|(_, a)| json!({ "key": a.key(), "label": a.label() })).collect::<Vec<_>>()
-            );
+            v["options"] = json!(opts);
             (pos.index(), v)
         })
         .collect();
@@ -3807,6 +3814,9 @@ pub fn set_focus(w: &mut World, args: &Value) -> Result<Value, String> {
     }
     if !w.may_plan(id) {
         return Err(format!("His plan is the head coach's. Your job covers {}.", w.your_controls()));
+    }
+    if let Some(a) = focus {
+        crate::lane_training::craft::drillable(w, a)?;
     }
     w.set_focus(id, focus);
     Ok(json!({ "id": id, "focus": focus.map(|a| a.key()) }))

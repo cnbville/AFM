@@ -3028,12 +3028,17 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
             score += 0.3;
             why.push("other programs are already calling");
         }
+        // His agent's word, and only once the rules let anyone talk about
+        // one (`pro::reopen`).
         if let Some(c) = &p.pro
-            && c.contract.as_ref().is_some_and(|k| k.years.last().is_some_and(|y| y.year <= w.year + 1))
+            && c.contract.as_ref().is_some_and(|k| {
+                k.years.last().is_some_and(|y| y.year <= w.year + 1)
+                    && crate::world::pro::reopen::barred(w, k).is_none()
+            })
             && t.get(Trait::Greed) >= 13.0
         {
             score += 0.5;
-            why.push("wants a new deal");
+            why.push("his agent wants a new deal");
         }
         if p.mood < -0.3 {
             score += 0.3;

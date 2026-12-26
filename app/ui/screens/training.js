@@ -452,7 +452,7 @@ function twSide(x, draft, edit) {
       <div class="tw-cells">${twCell("Runs it", whoCell)}${twCell(who && who.teach === false ? "Your read of his work" : "Teaching", who && who.words ? `${esc(who.words)}${who.sure ? ` <small>· ${esc(who.sure.toLowerCase())}</small>` : ""}` : "—")}${twCell("Family", esc(fam || "None"))}${twCell("The rule", esc(twCountedText(x, p, day.game)))}</div>
       ${over ? `<div class="tw-sec"><span class="tw-k">What it gave back</span><p>${trPeriodLine(over.p.gave)}</p>${trWatch(over.r, over.p)}${trGave(over.p.gave)}</div>` : ""}
       <div class="tw-sec"><span class="tw-k">What it is</span><p>${esc(twIs(p))}</p></div>
-      <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}</p></div>`;
+      <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}${attrOpen() && p.kind === "team" && p.who === "ones" && Number(p.what) > 0 ? '<br>This week\'s opponent, run by your scout team. Your young players meet your starters here and learn a bit more from it; your starters learn a bit less.' : ""}</p></div>`;
     if (edit && !day.game) h += twEditor(x, p, i, meta.allowed);
     else if (!edit) h += `<p class="muted tw-note">${x.own ? "The players are on their own: nothing here is your staff's." : "The head coach runs practice: you see his week."}</p>`;
   } else if (TW.side && TW.side.kind === "coach") {
@@ -782,6 +782,7 @@ function trInstalled(x) {
     <div class="tw-mini">Reps are the ones your staff charted, for all units. Won is the concept's own side: a run or pass on schedule for the offense, a stop for the defense.${n.ready != null ? ` ${n.ready}% is ready for a game.` : ""} <a class="link" data-go="plans" data-tab="Installs">Installs</a> has each group.</div></div>`;
 }
 function playersTab(x) {
+  const open = x.players.some((r) => r.plan.open_development);
   const cols = [
     { k: "name", t: "Name", l: true, f: (r) => playerLink(r.id, r.name, "Development") + pmvMark(r.id) },
     { k: "pos", t: "Pos", l: true },
@@ -794,25 +795,47 @@ function playersTab(x) {
     { k: "practice", t: "Status", l: true, f: trStatus },
     { k: "load", t: "Load", l: true, div: true, f: trLoad, v: (r) => ["light", "moderate", "heavy", "very heavy"].indexOf(r.load) },
     { k: "load_trend", t: "Trend", l: true, hide: true },
-    { k: "focus", t: "Main focus", l: true, div: true, v: (r) => r.plan.focus_label || "", f: (r) => stMenu(`class="small" data-act="tr-focus" data-id="${r.id}" ${r.may_plan === false ? 'disabled title="The head coach plans him"' : ""}`, [["", r.plan.staff_focus ? "Staff: " + r.plan.staff_focus : "Balanced"], ...r.plan.options.map((o) => [o.key, o.label])], (v) => v === r.plan.focus) },
+    { k: "focus", t: open ? "First focus" : "Main focus", l: true, div: true, v: (r) => r.plan.focus_label || "", f: trRosterFocus },
     { k: "habit", t: "Habit", l: true, v: (r) => (r.plan.habit ? r.plan.habit.label : ""), f: (r) => (r.plan.habit ? esc(r.plan.habit.label) : '<span class="muted">-</span>') },
     { k: "body", t: "Body", l: true, v: (r) => (r.plan.body ? r.plan.body.target : 0), f: (r) => (r.plan.body ? `${r.wt} → ${r.plan.body.target} lb` : '<span class="muted">-</span>') },
     { k: "moving", t: "Learning", l: true, v: (r) => (r.plan.moving ? r.plan.moving.to : ""), f: (r) => (r.plan.moving ? `${esc(r.plan.moving.to)} <small class="muted">${r.plan.moving.progress}%</small>` : '<span class="muted">-</span>') },
+    { k: "own", t: "Own hours", hide: !open, tip: "Hours a week he works on his own, beside the team's week: film at night, work after practice", f: (r) => (r.own == null ? "" : r.own.toFixed(1)) },
     { k: "extra", t: "Extra", l: true, hide: true, v: (r) => Object.entries(r.plan.extra).filter(([, v]) => v).map(([k]) => k).join(", ") },
     { k: "rest", t: "Rest days", hide: true, v: (r) => r.plan.rest },
     { k: "sport", t: "Other sport", l: true, hide: x.tier !== "hs", v: (r) => r.sport || "" },
   ];
   const set = x.players.filter((r) => r.plan.focus).length;
-  return `${trProjects(x.projects)}<p class="sub">Every player's plan. A main focus takes the bigger share of his individual periods; how much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest. ${set} of ${x.players.length} have a focus you set.</p>
+  const guide = open
+    ? "Open development · A player becomes what he does: the plays he runs in games and practice decide which skills grow. A focus takes one well past that, and two split his individual time evenly. Open a player's Development tab for his playstyle, his focus, his injury work and what moves his own hours."
+    : "Every player's plan. A main focus takes the bigger share of his individual periods. How much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest.";
+  return `${trProjects(x.projects, open)}<p class="sub">${guide} ${set} of ${x.players.length} have a focus you set.</p>
     ${table("trplayers", cols, x.players, { groupBy: (r) => r.pos })}`;
+}
+function trRosterFocus(r) {
+  const pl = r.plan;
+  const second = pl.open_development && pl.second_focus;
+  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? (pl.open_development ? "This week: " : "Staff: ") + pl.staff_focus : "Balanced";
+  const choices = pl.options.map(o => {
+    const current = o.key === pl.focus;
+    const label = current && pl.open_development && pl.focus_tool ? pl.focus_tool : o.label;
+    return [o.key, label, { off: !current && (o.stuck || (second && o.key === second.key)), tip: o.stuck ? "No focus moves it: his seasons do" : "" }];
+  });
+  const dis = r.may_plan === false ? 'disabled title="The head coach plans him"' : "";
+  const menu = stMenu(`class="small" data-act="tr-focus" data-id="${r.id}" ${pl.open_development ? "data-open" : ""} ${dis}`,
+    [["", fallback], ...choices], v => v === pl.focus);
+  return second ? `${menu}<div><small class="muted">Focus 2 · ${esc(second.label)}</small></div>` : menu;
 }
 // Development projects by room: the skill slots each position room has and
 // the strength staff's one body project a room (start them on a player's
 // Development tab, under Focus).
-function trProjects(pj) {
+function trProjects(pj, open = false) {
   if (!pj || !pj.rooms) return "";
   const end = (o, kind) => (o.yours ? "" : ` <button class="st-btn small glass" data-act="tr-pjend" data-id="${o.id}" data-kind="${kind}" title="Set by the staff before you: it runs until you end it">End</button>`);
   const names = (v, kind) => v.map((o) => `${playerLink(o.id, o.name, "Development")} <small class="muted">${esc(o.what || "")}${o.yours ? "" : " · set before you"}</small>${end(o, kind)}`).join("<br>");
+  if (open) {
+    const cells = pj.rooms.map((r) => `<div class="tr-pjroom"><span class="st-label">${esc(r.room)}</span><b>${r.body_used}/${r.body_slots}</b>${r.body_on.length ? `<span class="tr-pjwho">${names(r.body_on, "body")}</span>` : ""}</div>`).join("");
+    return `<div class="panel warm tr-pj"><div class="dv-ch"><h2>Body projects <small>${pj.body_used} of ${pj.body_slots} slots</small></h2><span class="muted">Choose a player and open Development → Focus to start a body project.</span></div><div class="tr-pjrooms">${cells}</div></div>`;
+  }
   const before = pj.rooms.some((r) => r.on.concat(r.body_on).some((o) => !o.yours));
   const over = pj.rooms.some((r) => r.used > r.slots || r.body_used > r.body_slots);
   const cells = pj.rooms.map((r) => `<div class="tr-pjroom"><span class="st-label">${esc(r.room)}</span><b class="${r.used > r.slots ? "amber" : r.used === r.slots ? "gold" : ""}">${r.used}/${r.slots}</b><small class="muted">skill${r.body_used ? ` · body ${r.body_used}/${r.body_slots}` : ""}</small>${r.on.length || r.body_on.length ? `<span class="tr-pjwho">${[names(r.on, "skill"), names(r.body_on, "body")].filter(Boolean).join("<br>")}</span>` : ""}</div>`).join("");
@@ -884,9 +907,9 @@ playerTab("Development", {
     if (!DEV_SUBS.includes(sub.t)) sub.t = "Progress";
     // A gold dot on Progress when a point moved up a stage lately (topic 9b.2).
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
-    const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div></div>`;
+    const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvProgress(d) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvHisWord(d) + dvStyle(d) + dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -922,7 +945,7 @@ function dvProgress(d) {
     const head = `<span class="st-label">Focus ${pt.n} · ${DV_KIND[pt.kind]}${pt.by === "staff" ? " · his coach's pick" : ""}</span>`;
     if (pt.kind === "rating") {
       const key = d.key.find((x) => x.label === pt.rating);
-      return `<div class="panel dv-point slim">${dvRing(0, 44)}<div class="dv-pn">${head}<b>${esc(pt.name)}</b></div><span class="muted">${pt.minutes} min a week. It grows his ${esc(pt.rating.toLowerCase())} faster, but fixes no one situation.</span>${key ? range(key.read, "your position coach", { p: d.id, k: key.key }) : ""}</div>`;
+      return `<div class="panel dv-point slim">${dvRing(0, 44)}<div class="dv-pn">${head}<b>${esc(pt.name)}</b></div><span class="muted">${d.plan.open_development ? `Planned share · ${pt.minutes} min a week. See Individual work for completed minutes.` : `${pt.minutes} min a week. It grows his ${esc(pt.rating.toLowerCase())} faster, but fixes no one situation.`}</span>${key ? range(key.read, "your position coach", { p: d.id, k: key.key }) : ""}</div>`;
     }
     const g = Math.min(4, pt.game_rows);
     const hero = pt.game_rows && pt.now.shows ? `<span class="dv-hero">${dvPct(pt.now.lost, pt.now.shows)}%</span><span class="muted">of his reps in that situation lost, his last ${g === 1 ? "game" : `${g} games`}</span><div class="dv-bars">${pt.game_rows > 4 ? dvBar("First", pt.before.lost, pt.before.shows, false) : ""}${dvBar("Now", pt.now.lost, pt.now.shows, true)}</div>` : `<span class="dv-hero sm">No games yet</span><span class="muted">with this in his tape</span>`;
@@ -944,6 +967,14 @@ function dvCand(c, on, pick) {
   const rate = c.shows >= 5 ? ` Lost ${Math.round((100 * c.lost) / c.shows)}% of ${c.shows} reps in that situation in his games lately.` : "";
   return `<button class="dv-cand ${pick ? "on" : ""}" data-act="tr-dvpick" data-code="${c.code}"><span><b>${esc(c.name)}</b>${on ? ` <span class="tag soft">Focus ${on}</span>` : ""}<small class="muted">${esc(c.what)}${rate}${c.sure ? ` ${esc(trCap(c.sure))}.` : ""}</small></span>${held ? `<span class="dv-gain gold dv-fixed">${c.kind === "flaw" ? "Fixed" : "His"}<small>in games</small></span>` : `<span class="dv-gain ${pick ? "gold" : ""}">+${c.gain}<small>${c.kind === "flaw" ? "if fixed" : "if learned"}</small></span>`}</button>`;
 }
+function dvPriorityGuide(d, selected) {
+  if (!d.plan.open_development) return "";
+  const cr = d.craft;
+  const picks = cr.by === "you" ? cr.points.map((p, i) =>
+    `<button class="st-btn small ${p.code === selected ? "primary" : "glass"}" data-act="tr-dvpick" data-code="${p.code}" aria-pressed="${p.code === selected}">Focus ${i + 1} · ${esc(p.name)}</button>`
+  ).join("") : "";
+  return `<p class="sub">Two priorities split the same individual period evenly. A missed drill earns no credit.</p><div class="st-actions">${picks}<button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Injury plan</button></div>`;
+}
 async function dvFocus(d) {
   const cr = d.craft;
   const codes = cr.points.map((x) => x.code);
@@ -951,10 +982,11 @@ async function dvFocus(d) {
   const onOf = (code) => (cr.by === "you" ? codes.indexOf(code) + 1 : 0);
   const coach = cr.teacher.name ? surname(cr.teacher.name) : "His coach";
   const flaws = cr.seen.filter((x) => x.kind === "flaw");
+  const stuck = cr.ratings.filter((o) => o.stuck);
   const list = `<div class="panel dv-list"><span class="st-label">Flaws his coaches have seen</span>${flaws.length ? flaws.map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") : stEmpty("", "Nothing named yet.", "His coaches name a flaw once the tape or practice shows it.")}
     ${cr.unexplained ? `<div class="dv-unx"><span class="muted">${trPlural(cr.unexplained, "loss", "losses")} on tape lately the staff can't explain yet.</span></div>` : ""}
     <span class="st-label">New skills he could learn</span>${cr.seen.filter((x) => x.kind === "tool").concat(cr.tools).map((c) => dvCand(c, onOf(c.code), pk.code === c.code)).join("") || stEmpty("", "He already uses every new skill his position has.")}
-    <span class="st-label">Or a rating, all round</span>${stMenu('data-act="tr-dvrating"', [["", "Pick a rating"], ...cr.ratings.map((o) => [o.code, o.label])], (v) => v === pk.code)}
+    <span class="st-label">Or a rating, all round</span>${stMenu('data-act="tr-dvrating"', [["", "Pick a rating"], ...cr.ratings.filter((o) => !o.stuck).map((o) => [o.code, o.label]), ...(stuck.length ? [{ group: "No focus moves these", items: stuck.map((o) => [o.code, o.label]) }] : [])], (v) => v === pk.code)}
     <div class="dv-foot"><span class="st-label">Gains are ${esc(coach)}'s guesses</span><span class="muted">Rating points in that situation, the middle of his range. How well he spots flaws: ${esc(cr.eye)}.</span></div></div>`;
   let proj = ('<div class="panel warm">' + stEmpty("", "Pick a flaw, a skill or a rating to see what working on it gets him.") + '</div>');
   if (pk.code != null) {
@@ -962,7 +994,8 @@ async function dvFocus(d) {
     try { x = await api("player_dev_project", { id: d.id, code: pk.code }); } catch (e) { x = null; }
     if (x) proj = dvProjection(d, x, onOf(x.code), coach);
   }
-  return `<div class="dv-focus">${list}${proj}</div>${dvProjects(d)}`;
+  const guide = dvPriorityGuide(d, pk.code);
+  return `${guide}<div class="dv-focus">${list}${proj}</div>${dvProjects(d)}`;
 }
 // Development projects (the progression update): a skill project with his
 // position room and a body project with the strength staff, each on your
@@ -974,6 +1007,9 @@ function dvProjects(d) {
   if (pj.none) return `<div class="panel warm dv-pj"><h2>Development projects</h2>${stEmpty("", esc(pj.none))}</div>`;
   const st = keep("devproj:" + d.id, { open: null, pick: null });
   const dis = pj.may_plan ? "" : 'disabled title="The head coach plans him"';
+  if (d.plan.open_development) {
+    return `<div class="panel warm dv-pj"><h2>Body projects <small>Strength staff</small></h2>${dvBodyProj(d, pj.body, st, dis)}</div>`;
+  }
   const coach = d.craft.teacher.name ? surname(d.craft.teacher.name) : "His coach";
   return `<div class="panel warm dv-pj"><h2>Development projects <small>a bet on more than he shows today, on your staff's read</small></h2><div class="dv-two">${dvSkillProj(d, pj.skill, st, dis, coach, pj.eye)}${dvBodyProj(d, pj.body, st, dis)}</div></div>`;
 }
@@ -1020,7 +1056,7 @@ function dvBodyProj(d, b, st, dis) {
       <div class="dv-acts"><span class="muted">Extra wear ${esc(wear)}.</span><button class="st-btn glass" data-act="tr-pjend" data-id="${d.id}" data-kind="body" ${dis}>End the project</button></div></div>`;
   }
   if (st.open !== "body") {
-    return `<div class="dv-card">${head}${b.left ? `<span class="muted">His last staff's ${esc(b.left.toLowerCase())} ended when he moved.</span>` : ""}<span class="muted">The strength staff rebuilds his body past where it is heading on its own. It runs beside a skill project, on the body's clock (to ${b.until}).${b.hs_note ? " At your school it is your coaches' own time in the weight room." : ""}</span>${b.blocked ? `<span class="b">${esc(b.blocked)}</span>` : ""}<div class="dv-acts"><button class="st-btn primary" data-act="tr-pjopen" data-kind="body" ${b.blocked ? "disabled" : dis}>Start body project</button></div></div>`;
+    return `<div class="dv-card">${head}${b.left ? `<span class="muted">His last staff's ${esc(b.left.toLowerCase())} ended when he moved.</span>` : ""}<span class="muted">The strength staff rebuilds his body past where it is heading on its own. ${d.plan.open_development ? "It runs on the body's own clock" : "It runs beside a skill project, on the body's clock"} (to ${b.until}).${b.hs_note ? " At your school it is your coaches' own time in the weight room." : ""}</span>${b.blocked ? `<span class="b">${esc(b.blocked)}</span>` : ""}<div class="dv-acts"><button class="st-btn primary" data-act="tr-pjopen" data-kind="body" ${b.blocked ? "disabled" : dis}>Start body project</button></div></div>`;
   }
   const pick = b.options.find((o) => o.key === st.pick) || b.options[0];
   const list = b.options.map((o) => `<button class="dv-cand ${o.key === pick.key ? "on" : ""}" data-act="tr-pjpick" data-k="${o.key}"><span><b>${esc(o.label)}</b><small class="muted">${esc(o.what)}</small></span><span class="dv-gain ${o.key === pick.key ? "gold" : ""}">${dvGain(o.rows[0].gain)}<small>${esc(o.rows[0].label.toLowerCase())}</small></span></button>`).join("");
@@ -1033,9 +1069,12 @@ function dvBodyProj(d, b, st, dis) {
   return `<div class="dv-card">${head}${list}${proj}<div class="dv-acts"><button class="st-btn glass" data-act="tr-pjcancel">Cancel</button><button class="st-btn primary" data-act="tr-pjstart" data-id="${d.id}" data-kind="body" data-k="${pick.key}" ${dis}>Confirm the ${esc(pick.label.toLowerCase())}</button></div></div>`;
 }
 function dvProjection(d, x, on, coach) {
+  if (x.stuck) {
+    return `<div class="panel dv-proj"><div class="dv-ch"><span class="st-label gold">${esc(x.name)} · what moves it</span></div><div class="dv-card"><span>${esc(x.stuck)}</span></div></div>`;
+  }
   const dis = d.may_plan ? "" : 'disabled title="The head coach plans him"';
   const sit = x.situation ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} in that situation</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.situation.now)}</div><div class="dv-rrow"><span class="b">${x.kind === "flaw" ? "Fixed" : "Learned"}</span>${dvScale(x.situation.fixed, "gold")}</div><span class="muted">${esc(x.situation.tell)}</span></div>` : "";
-  const ye = x.year_end ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} by the year's end</span><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.year_end.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.year_end.with, "gold")}</div><span class="muted">${x.year_end.gap > 0 ? `About ${x.year_end.gap} more with it, at ${x.minutes} min a week.` : "Little difference this year: he is close to where he can get, or the minutes are thin."}</span></div>` : "";
+  const ye = x.year_end ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} a year from now</span><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.year_end.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.year_end.with, "gold")}</div><span class="muted">${x.year_end.gap > 0 ? `About ${x.year_end.gap} more with it, at ${x.year_end.minutes} min a week over the year.` : esc(x.year_end.why)}</span></div>` : "";
   let clock = "";
   if (x.kind !== "rating") {
     const h = x.hold;
@@ -1044,22 +1083,138 @@ function dvProjection(d, x, on, coach) {
     const late = h && h.payoff === 0 ? `<span class="dv-warn">It likely won't land in time for his games here.</span>` : "";
     clock = `<div class="dv-card"><div class="dv-ch"><span class="st-label">When it holds in games</span><span>${pay}</span></div><span class="dv-when">${when}</span>${late}<span class="muted">${x.minutes} min a week with ${esc(coach)}.${x.sooner ? ` 15 more a week lands it about ${trPlural(x.sooner, "week")} sooner.` : ""}${x.mine === false ? "" : ""}</span></div>`;
   }
-  const last = x.last_season ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} · by ${x.last_season.years > 1 ? `${x.last_season.years} seasons from now` : "next year"}</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.now)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.last_season.with, "hatch")}</div><span class="muted">${esc(coach)}'s guess, not a promise.</span></div>` : "";
+  const lg = x.last_season && x.last_season.gap;
+  const last = x.last_season && x.last_season.years > 1 ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} · ${x.last_season.years} years from now</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.now)}</div><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.last_season.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.last_season.with, "hatch")}</div><span class="muted">${lg > 0 ? `About ${lg} more with it by then.` : "The same with it or without it by then."} ${esc(coach)}'s guess, not a promise.</span></div>` : "";
+  const sp = x.split;
+  const notes = `${x.fresh ? `<p class="muted dv-fresh"><b class="${x.fresh[0] === "Getting stale" ? "gold" : ""}">${esc(x.fresh[0])}.</b> ${esc(x.fresh[1])}</p>` : ""}${x.age ? `<p class="dv-warn">${esc(x.age)}</p>` : ""}${sp ? `<p class="muted">${sp.set ? "Two focuses split his individual time" : "A second focus splits his individual time"}: ${esc(sp.with)} ${sp.set ? "gets" : "drops from"} ${sp.set ? `${sp.to} of ${sp.from}` : `${sp.from} to ${sp.to}`} min a week.</p>` : ""}`;
   const sure = `<div class="dv-card"><span class="st-label">How sure</span><b class="dv-sure">${esc(trCap(x.sure || "only a guess"))}</b><span class="muted">${x.kind === "rating" ? "" : "about the fix · "}only a guess on the whole skill</span><div class="kv"><dt>Spots flaws</dt><dd>${esc(trCap(x.eye))}</dd><dt>On board</dt><dd>${esc(trCap(x.buy_in))}</dd></div></div>`;
+  const choose = (slot, label) => `<button class="st-btn ${slot === 1 ? "primary" : "glass"}" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="${slot}" ${dis}>${label}</button>`;
   const acts = on
     ? `<button class="st-btn glass" data-act="tr-dvoff" data-id="${d.id}" data-code="${x.code}" ${dis}>Take it off his focus</button>`
+    : d.plan.open_development
+      ? d.craft.set === 0 ? choose(1, "Set first focus")
+        : d.craft.set === 1 ? choose(2, "Add second focus")
+          : choose(1, "Replace focus 1") + choose(2, "Replace focus 2")
     : `${d.craft.set < 2 ? "" : '<span class="muted">Two points are set: this one replaces focus 2.</span>'}<button class="st-btn glass" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="2" ${dis}>Make it focus 2</button><button class="st-btn primary" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="1" ${dis}>Make it focus 1</button>`;
+  const years = dvYears(x, coach);
+  const cards = years
+    ? `<div class="dv-two">${sit || years}${sit ? years : sure}</div>${clock}${sit ? sure : ""}`
+    : `<div class="dv-two">${sit || ye}${sit ? ye : sure}</div>${clock}${last || sit ? `<div class="dv-two">${last}${sit ? sure : ""}</div>` : ""}`;
   return `<div class="panel dv-proj"><div class="dv-ch"><span class="st-label gold">${esc(x.name)} · what ${x.kind === "flaw" ? "fixing" : "working on"} it gets you</span><span class="muted">${esc(coach)}'s projection</span></div>
-    <div class="dv-two">${sit || ye}${sit ? ye : sure}</div>${clock}<div class="dv-two">${last}${sit ? sure : ""}</div>
+    ${cards}${notes}
     <div class="dv-acts"><span class="muted">On board: <b>${esc(x.buy_in)}</b>.</span>${acts}</div></div>`;
+}
+// How much of one kind of work: "fewer deep targets", but "less man coverage",
+// "less of the ball in the open field" and "more runs of his own".
+function dvAmount(how, name) {
+  const what = name === "his own runs" ? "runs of his own" : name.replace(/^the /, "of the ");
+  const mass = /^(of the .*|(man|zone) coverage|play action|short yardage)$/.test(what);
+  return `${how === "fewer" && mass ? "less" : how} ${esc(what)}`;
+}
+// His playstyle (open careers): what he does in games and practice beside
+// the usual man at his spot, and what those plays teach him.
+function dvStyle(d) {
+  const s = d.style;
+  if (!s) return "";
+  const pct = (x) => (x ? `${x > 0 ? "+" : "−"}${Math.abs(x)}%` : "the same");
+  const tone = (x) => (x >= 10 ? "gold" : x <= -10 ? "muted" : "");
+  const more = s.work.find((x) => x.his - x.usual >= 3);
+  const less = [...s.work].reverse().find((x) => x.usual - x.his >= 3);
+  const line = !s.snaps ? `No snaps lately: he learns what your staff's system asks of ${esc(s.most)}.`
+    : more || less ? `${trCap([more && dvAmount("more", more.name), less && dvAmount("fewer", less.name)].filter(Boolean).join(", "))} than most ${esc(s.most)}.`
+    : `He does what most ${esc(s.most)} do.`;
+  const both = s.also.filter((x) => x.his >= 5).map((x) => `${esc(x.at)} on ${x.his} of a hundred snaps`);
+  const two = both.length ? ` He also plays ${both.join(" and ")}, and learns that job from them.` : "";
+  const work = s.work.length ? stTable('class="tw-small plain"', `<tr><th>Of a hundred snaps</th><th>His</th><th>Most ${esc(s.most)}</th></tr>`,
+    s.work.map((x) => `<tr><td>${esc(trCap(x.name))}</td><td><b class="${x.his - x.usual >= 3 ? "gold" : ""}">${x.his}</b></td><td class="muted">${x.usual}</td></tr>`).join(""), { sort: false }) : "";
+  const skills = stTable('class="tw-small plain"', `<tr><th>What it teaches</th><th>His read</th><th>Against most</th><th>His coach drills it</th></tr>`,
+    s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td><td class="${x.drill >= 10 ? "" : "muted"}">${x.drill ? `${x.drill}% of weeks` : "Hardly ever"}</td></tr>`).join(""), { sort: false });
+  return `<div class="panel warm dv-style"><h2>His playstyle <small>what he does on the field is what he becomes</small></h2>
+    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."}${two} The more he does of something, the more of the skills it takes he learns. With no focus from you, his coach drills them in turn, most of all what he uses.</p>
+    <div class="${work ? "dv-two" : ""}">${work}${skills}</div>${d.across ? `<p class="sub">${rich(d.across)}</p>` : ""}
+    <div class="st-actions"><button class="st-btn small glass" data-go="depth" data-tab="Packages">His packages</button><button class="st-btn small glass" data-go="plans">What you call</button></div></div>`;
+}
+// His own hours (open careers): the film at night and the work after
+// practice, what they do for him and what moves them.
+// His word to you on his own work: your staff's sheet, week by week.
+function dvHisWord(d) {
+  const all = d.word;
+  if (!all || !all.list.length) return "";
+  const one = (x) => {
+    const weeks = x.weeks.map((k) => {
+      const tip = k.due ? `Week to ${k.monday}: ${k.done} of ${k.due}` : `Week to ${k.monday}: hurt, excused`;
+      const marks = k.due ? Array.from({ length: k.due }, (_, n) => `<i class="${n < k.done ? "on" : ""}"></i>`).join("") : '<i class="off"></i>';
+      return `<span class="dv-wk" title="${esc(tip)}">${marks}</span>`;
+    }).join("");
+    const test = x.test ? `<span>${esc(x.test.test)}: <b>${esc(x.test.then)}</b> then, <b>${esc(x.test.now)}</b> ${x.over ? "at the end" : "now"}</span>` : "";
+    const sheet = x.due ? `<b>${x.done} of ${x.due}</b> ${esc(x.sessions)}` : "His first week goes on the sheet on Monday";
+    return `<div class="dv-card"><div class="dv-ch"><b>${esc(trCap(x.what))}</b><span class="dv-word ${x.tone}">${esc(x.state)}</span></div>
+      <span class="muted">Said on ${esc(x.day)} · ${x.over ? "ended" : "runs until"} ${esc(x.until)}</span>
+      ${weeks ? `<div class="dv-wks">${weeks}</div>` : ""}<div class="dv-wfacts"><span>${sheet}</span>${test}</div></div>`;
+  };
+  const yours = all.yours.length ? `<p class="sub">What you put up for it: ${esc(all.yours.join(" and "))}. It is his if he keeps his word.</p>` : "";
+  return `<div class="panel warm"><h2>His word to you <small>your staff's sheet, one column a week</small></h2>${yours}<div class="dv-words">${all.list.map(one).join("")}</div>
+    <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button></div></div>`;
+}
+function dvHisHours(d) {
+  const o = d.own;
+  if (!o) return "";
+  const rows = o.why.map((r) => `<div class="item"><span class="when ${r.h < 0 ? "amber" : ""}">${r.h < 0 ? "−" : "+"}${Math.abs(r.h).toFixed(1)} h</span><span>${esc(r.text)}</span></div>`).join("");
+  const does = Math.abs(o.learns) < 1
+    ? "He learns at the usual pace for it."
+    : `He learns about ${Math.abs(o.learns)}% ${o.learns > 0 ? "faster" : "slower"} than a man who does ${o.typical}.`;
+  return `<div class="panel warm dv-own"><h2>His own hours <small>film at night and work after practice, beside the team's week</small></h2>
+    <p class="bigline">${o.hours.toFixed(1)} hours a week</p><p class="sub">Most players at your level do about ${o.typical}. ${does}</p>
+    ${rows ? `<div class="items">${rows}</div>` : ""}
+    <div class="st-actions"><button class="st-btn small glass" data-act="pptalkmenu" data-id="${d.id}">Talk to him</button><button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Extra sessions</button></div></div>`;
+}
+// The six no drill moves (open careers): your staff's read of each and what
+// moved it this season.
+function dvLived(d) {
+  if (!d.lived || !d.lived.length) return "";
+  const side = (k) => (k ? ` <span class="tag soft">${k > 0 ? "More" : "Less"} than most</span>` : "");
+  const rows = d.lived.map((s) => `<div class="attr"><span>${esc(s.label)}${side(s.pull)} <small class="muted">${esc(s.text)}</small></span>${range(s.read, "your position coach", { p: d.id, k: s.key })}</div>`).join("");
+  return `<div class="panel warm dv-lived"><h2>What he goes through <small>no drill moves these six, his seasons do</small></h2>${rows}</div>`;
+}
+// What a focus brings year by year (open careers), beside everyday work
+// alone.
+function dvYears(x, coach) {
+  if (!x.years || !x.years.length || !x.years[0].with) return "";
+  const label = (k) => (x.from_today ? (k ? `In ${k + 1} years` : "In a year") : k === 0 ? "This year" : k === 1 ? "Next year" : `In ${k + 1} years`);
+  const rows = x.years.map((y, k) => `<tr><td>${label(k)}</td><td class="muted">${rpair(y.without)}</td><td><b class="gold">${rpair(y.with)}</b></td><td>${y.gap > 0 ? `+${y.gap}` : "0"}</td></tr>`).join("");
+  return `<div class="dv-card"><span class="st-label">${esc(x.rating)} ${x.from_today ? "as the years go" : "by the end of"}</span>${stTable('class="tw-small plain"', "<tr><th></th><th>Without it</th><th>With it</th><th>Gain</th></tr>", rows)}<span class="muted">${x.from_today ? (x.year_end && x.year_end.why ? esc(x.year_end.why) : "") : "Without it, everyday work teaches what his job uses."} ${esc(coach)}'s guess, not a promise.</span></div>`;
+}
+function dvIndividualWork(pl, progress = false) {
+  if (!pl.open_development) return "";
+  // Film can include both an ordinary priority and a replacement period.
+  const completed = new Map();
+  for (const { label, minutes } of pl.instruction?.work || []) {
+    completed.set(label, (completed.get(label) || 0) + minutes);
+  }
+  const lines = [...completed].map(([label, minutes]) => {
+    const extra = pl.instruction.work.find((x) => x.label === label)?.reassigned || 0;
+    const source = extra > 0
+      ? ` <small class="muted">· ${extra === minutes ? "from missed practice" : `includes ${extra} min from missed practice`}</small>` : "";
+    return `<dt>${esc(label)}</dt><dd>${minutes} min${source}</dd>`;
+  }).join("");
+  const links = progress ? `<div class="st-actions">
+    <button class="st-btn small glass" data-act="tr-dvsub" data-t="Focus">Focus</button>
+    <button class="st-btn small glass" data-act="tr-dvsub" data-t="Plan">Injury plan</button></div>` : "";
+  return `<div class="panel warm"><h2>Individual work <small>${pl.instruction ? esc(pl.instruction.date) : "Open development"}</small></h2>
+    ${lines ? `<dl class="kv">${lines}</dl>` : stEmpty("", "The staff will log his work after practice.")}${links}</div>`;
 }
 function dvPlan(d) {
   const pl = d.plan;
+  const recoveryChoices = [[0, "Keep the schedule"], [1, "Study more film"]];
+  const annual = pl.weekly_strength === false;
+  if (!annual || pl.recovery === 2) {
+    recoveryChoices.push([2, annual ? "Film only this year" : "Film + unaffected strength"]);
+  }
   const dis = d.may_plan ? "" : 'disabled title="The head coach plans him"';
   const t = d.teacher;
   const cr = d.craft;
   const teacher = t.name ? `${t.you ? "You" : coachLink(t.id, t.name)}, ${esc(t.title)}${t.you ? "" : ` · ${esc(t.words)}`}` : "Nobody on the staff";
-  const habit = d.habit ? `<div class="attr"><span>${esc(d.habit.label)} <small class="muted">now</small></span>${range(d.habit.read)}</div><div class="sub">Coaching it toward ${d.habit.target_read} of 99: a habit moves slowly, faster with a good teacher and a coachable player.</div>` : "";
+  const habit = d.habit ? `<div class="attr"><span>${esc(d.habit.label)} <small class="muted">now</small></span>${range(d.habit.read)}</div><div class="sub">Coaching it toward ${d.habit.target_read} of 99: a habit moves slowly, faster with a good teacher${attrOpen() ? "" : " and a coachable player"}.</div>` : "";
   const ex = pl.extra;
   const plan = `<div class="gd-form">
       <label>A habit to coach<small>how often he tries something, not how well</small></label>
@@ -1070,29 +1225,44 @@ function dvPlan(d) {
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="body_emph" ${dis}`, [["strength", "Strength first"], ["speed", "Keep his speed"], ["lean", "Lean mass"]], (v) => pl.body && pl.body.emphasis === v)}</div>
       <label>Learn a new position<small>${pl.moving ? `${esc(pl.moving.to)}: ${pl.moving.progress}% of the way` : "reps at another spot in individual periods"}</small></label>
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="moving" ${dis}`, [["", `Stay at ${d.pos}`], ...d.positions.filter((x) => x !== d.pos)], (v) => pl.moving && pl.moving.to === v)}
-      <label>Extra work<small>on top of the team's week; it adds load</small></label>
+      <label>Extra work<small>on top of the team's week; it adds load${pl.open_development ? ". An hour of film or technique counts on top of his own hours, in the weeks he really does it" : ""}</small></label>
       <div class="tr-checks">${[["film", 1, "Extra film"], ["work", 2, "Extra technique"], ["lift", 4, "Extra lifting"]].map(([k, bit, l]) => `<label class="gd-check"><input type="checkbox" data-act="tr-dev" data-id="${d.id}" data-f="extra" data-bit="${bit}" ${ex[k] ? "checked" : ""} ${dis}> ${l}</label>`).join("")}</div>
+      ${pl.open_development ? `<label>During injury<small>${annual ? "Strength is updated once a year at his position. He can use missed field time for film." : "Use missed field time after treatment. Extra lifting needs clearance and a weight room session."}</small></label>
+        ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="recovery" ${dis}`, recoveryChoices, (v) => pl.recovery === v)}` : ""}
       <label>Rest<small>days a week he sits out practice</small></label>
       ${stMenu(`data-act="tr-dev" data-id="${d.id}" data-f="rest" ${dis}`, [[0, "Practises every day"], [1, "One rest day"], [2, "Two rest days"], [3, "Three rest days"]], (v) => pl.rest === v)}
     </div>`;
   return `<div class="grid2"><div class="panel warm"><h2>The rest of his plan <small>${d.may_plan ? "yours to set" : "the head coach's"}</small></h2>${plan}</div>
       <div class="sc-col"><div class="panel warm"><h2>Who teaches him</h2><p class="bigline tr-teach">${teacher}</p><div class="kv"><dt>Individual time</dt><dd>${cr.minutes.field} min a week on the field · ${cr.minutes.film} in the film room</dd><dt>Practice</dt><dd>${trDot(d.practice.status)}${esc(trCap(d.practice.status))}${d.practice.why ? ` · ${esc(d.practice.why)}` : ""}</dd><dt>Mood</dt><dd>${esc(d.mood)}</dd>${d.sport ? `<dt>Other sport</dt><dd>${esc(trCap(d.sport.name))}${d.sport.now ? " · in season now" : ""}</dd>` : ""}</div><p class="sub">His focus points share his individual time. The room's periods are set in the week.</p><div class="st-actions"><button class="st-btn small glass" data-go="training">The practice week</button></div></div>
+      ${dvIndividualWork(pl)}
       ${habit ? `<div class="panel warm"><h2>The habit</h2>${habit}</div>` : ""}</div></div>`;
 }
 function dvReports(d, p) {
   const key = d.key.map((k) => `<div class="attr ${k.focus ? "tr-focus" : ""}"><span>${esc(k.label)} <small class="muted">${esc(k.family)}</small>${k.focus ? ' <span class="tag soft">Focus</span>' : ""}</span>${range(k.read, "your position coach", { p: p.id, k: k.key })}</div>`).join("");
   const notes = d.notes.length ? `<div class="items">${d.notes.map((n) => `<div class="item"><span class="when">${esc(n.date)}</span><span><b>${esc(n.dept)}</b> ${rich(n.text)}</span></div>`).join("")}</div>` : stEmpty("", "No staff notes on him yet.");
   const log = d.practice_log.length ? `<div class="items">${d.practice_log.map((l) => `<div class="item"><span class="when">${esc(l.monday)}</span><span>${l.grade != null ? `Practice grade <b>${l.grade}</b>. ` : ""}${l.battles.map(rich).join(" · ")}</span></div>`).join("")}</div>` : stEmpty("", "No practice reps logged yet.");
-  return `<div class="dv-rep"><div class="panel warm"><h2>What matters at ${esc(d.pos)} <small>your position coach's read, as ranges</small></h2>${key}<p class="sub">Your staff reads where he is, not where he could end up: nobody sees a ceiling.</p></div>${dvClues(d.clues)}<div class="panel warm"><h2>Staff notes</h2>${notes}</div><div class="panel warm"><h2>Practice <small>grades and one-on-ones</small></h2>${log}</div></div>`;
+  return `<div class="dv-rep"><div class="panel warm"><h2>What matters at ${esc(d.pos)} <small>your position coach's read, as ranges</small></h2>${key}<p class="sub">Your staff reads where he is, not where he could end up: nobody sees a ceiling.</p></div>${dvClues(d.clues, d.plan.open_development)}<div class="panel warm"><h2>Staff notes</h2>${notes}</div><div class="panel warm"><h2>Practice <small>grades and one-on-ones</small></h2>${log}</div></div>`;
 }
 // The knack's clues (the progression design, item 3): what his staff has
 // to go on about how fast he takes new technique and how his body takes to
 // a program. Words only: nobody knows the knack itself.
-function dvClues(c) {
+// An open career has no skill project and no knack for technique: his body
+// alone.
+function dvClues(c, open = false) {
   if (!c) return "";
   const rows = (v) => v.map((x) => `<div class="item"><span class="when">${esc(x.who)}</span><span>${x.on ? `<small class="muted">${esc(x.on)} · </small>` : ""}<b>${esc(trCap(x.says))}</b> <small class="muted">· ${esc(x.sure)}</small><br><small class="muted">${esc(x.hint)}</small></span></div>`).join("");
-  const tech = c.technique.length ? `<div class="items">${rows(c.technique)}</div>` : stEmpty("", "Nothing to go on yet: a project shows how he takes to new technique.");
-  return `<div class="panel warm"><h2>How he takes to new work <small>clues, never a number</small></h2><span class="st-label">New technique</span>${tech}<span class="st-label">His body</span><div class="items">${rows(c.body)}</div></div>`;
+  const tech = open ? "" : `<span class="st-label">New technique</span>${c.technique.length ? `<div class="items">${rows(c.technique)}</div>` : stEmpty("", "Nothing to go on yet: a project shows how he takes to new technique.")}`;
+  return `<div class="panel warm"><h2>How he takes to new work <small>clues, never a number</small></h2>${tech}<span class="st-label">His body</span><div class="items">${rows(c.body)}</div></div>`;
+}
+function dvNextCodes(d, code, slot) {
+  const mine = d.craft.by === "you" ? d.craft.points.map((x) => x.code) : [];
+  if (d.plan.open_development) {
+    // Replace only the named slot. Ignore a stale double click on an existing pick.
+    if (!mine.includes(code)) mine[Math.min(slot === "1" ? 0 : 1, mine.length)] = code;
+    return mine;
+  }
+  const rest = mine.filter((c) => c !== code);
+  return slot === "1" ? [code, ...rest].slice(0, 2) : [rest[0], code].filter((c) => c != null).slice(0, 2);
 }
 async function dvSetPoints(el, codes) {
   const r = await trDo("practice_points", { id: Number(el.dataset.id), points: codes }, (x) => (x.refused ? `He doesn't believe he has it: "${x.refused.toLowerCase()}" is off his focus.` : "Focus saved."));
@@ -1141,7 +1311,7 @@ function sheetTabHtml(x) {
   const add = keep("tradd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", play: x.passes[0].name });
   const playOpts = add.kind === "run" ? x.runs.map((r) => [r.name, `${trCap(r.name)} · ${r.family}`]) : add.kind === "design" ? x.designs.map((d) => [d.k, d.design.name]) : x.passes.map((p) => [p.name, `${trCap(p.name)} · ${p.family}`]);
   const orders = add.kind === "run" && window.optionOrders(x.options, add.play);
-  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
+  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${p.first ? "first look named · " : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
       ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || ('<tr><td class="l" colspan="5">' + stEmpty("", "No plays on the card for this situation.") + '</td></tr>')}`, { pin: 2 })}
@@ -1151,7 +1321,7 @@ function sheetTabHtml(x) {
 function bookTabHtml(x) {
   const fam = x.families.map((f) => `<div class="panel warm tr-fam"><h2>${esc(trCap(f.family))} <small>${f.reps} reps</small></h2>${trInstall(f.install, f.words)}
     ${f.runs.length ? `<div class="tr-plays"><span class="st-label">Runs</span>${f.runs.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}
-    ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}</div>`).join("");
+    ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tr-pass"><span class="tag soft">${esc(trCap(r))}</span>${f.orders && f.orders[r] ? `<small class="muted">${esc(f.orders[r])}</small>` : ""}</span>`).join("")}</div>` : ""}</div>`).join("");
   const def = x.defense.map((f) => `<div class="attr"><span>${esc(trCap(f.family))} <small class="muted">${f.reps} reps</small></span>${trInstall(f.install, f.words)}</div>`).join("");
   const des = x.designs.length ? x.designs.map((d) => `<div class="item"><span class="when">${esc(d.saved)}</span><span><a class="link" data-go="designer" data-args='${esc(JSON.stringify({ k: d.k }))}'>${esc(d.design.name)}</a> <small class="muted">${esc(d.design.personnel)} · ${esc(d.design.set)}${d.on_sheet ? " · on the card" : ""}</small> ${trInstall(d.install, d.words)}</span></div>`).join("") : stEmpty("", "No plays of your own yet.", "", { label: "Draw one", screen: "designer" });
   return `<p class="sub">Your playbook by family. Your players know the base playbook; plays on the call sheet get the team periods' reps this year, and plays in a family share their rules, so reps on one sharpen the others.</p>
@@ -1495,7 +1665,7 @@ function trDays() {
   return { draft: TR.week, tpl: null };
 }
 async function trSaveSheet(k, plays) {
-  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "" })) });
+  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "", first: p.first || "" })) });
   if (r) trRedraw();
 }
 const trDesignRedraw = trRedraw;
@@ -1653,11 +1823,7 @@ document.addEventListener("click", async (ev) => {
       }
       case "tr-dvset": {
         const dv = await api("player_dev", { id: Number(d.id) });
-        const mine = dv.craft.by === "you" ? dv.craft.points.map((x) => x.code) : [];
-        const code = Number(d.code);
-        const rest = mine.filter((c) => c !== code);
-        const codes = d.n === "1" ? [code, ...rest].slice(0, 2) : [rest[0], code].filter((c) => c != null).slice(0, 2);
-        await dvSetPoints(el, codes);
+        await dvSetPoints(el, dvNextCodes(dv, Number(d.code), d.n));
         break;
       }
       case "tr-pjopen":
@@ -1788,7 +1954,10 @@ document.addEventListener("change", async (ev) => {
       if (!TR.week || !TR.week.dirty) TR.week = null;
       trRedraw();
     } break;
-    case "tr-focus": await trDo("practice_plan", { id: Number(d.id), focus: el.value }, "Plan saved."); break;
+    case "tr-focus":
+      await trDo("practice_plan", { id: Number(d.id), focus: el.value }, "Plan saved.");
+      if (el.hasAttribute("data-open")) trRedraw();
+      break;
     case "tr-dvrating": if (el.value !== "") {
       const box = el.closest(".dv");
       keep("devpick:" + Number(box.dataset.pid), {}).code = Number(el.value);
@@ -1805,7 +1974,7 @@ document.addEventListener("change", async (ev) => {
       else if (d.f === "body") args.body = el.value === "" ? null : [Number(el.value), ["strength", "speed", "lean"].indexOf(pl.body ? pl.body.emphasis : "strength")];
       else if (d.f === "body_emph") args.body = [pl.body ? pl.body.target : Math.round(dv.weight), ["strength", "speed", "lean"].indexOf(el.value)];
       else if (d.f === "moving") args.moving = el.value;
-      else if (d.f === "rest") args.rest = Number(el.value);
+      else if (d.f === "rest" || d.f === "recovery") args[d.f] = Number(el.value);
       else if (d.f === "extra") {
         const bits = (pl.extra.film ? 1 : 0) | (pl.extra.work ? 2 : 0) | (pl.extra.lift ? 4 : 0);
         args.extra = el.checked ? bits | Number(d.bit) : bits & ~Number(d.bit);

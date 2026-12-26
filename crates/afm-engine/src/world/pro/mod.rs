@@ -11,9 +11,11 @@
 
 pub mod asks;
 pub mod bargain;
+pub mod camp_jobs;
 pub mod cfl;
 pub mod climb;
 pub mod games;
+pub mod handshake;
 pub mod honors;
 pub mod kicks;
 pub mod late;
@@ -27,6 +29,7 @@ pub(crate) mod passed_over;
 pub mod pay;
 pub mod playoff_pay;
 pub mod release;
+pub mod reopen;
 pub mod role;
 pub mod roles;
 pub mod scout_year;
@@ -975,6 +978,9 @@ pub(crate) fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed:
     let family = super::background::generate_family(&bg, Some(structure), &mut rng);
     super::background::apply_background(&mut player, &mut bg, &family, &mut rng);
     super::people::sync_new(&mut player, &bg, &family);
+    if w.open_development() {
+        crate::roots::recall(&mut player, w.states[state].culture, family.bloodline, Default::default(), 0.0);
+    }
     let ethnicity = super::ethnicity::player_ethnicity(state, z, Some(pos), &mut rng);
     let year = w.year;
     // His college: an FBS program by its prestige, a few from below; one
@@ -1525,6 +1531,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 market::staff_agents(w);
             }
             super::clock::timed("pro leagues", || leagues::day(w, d));
+            handshake::day(w, d);
             // The books closed in January: from the day after the Super Bowl each
             // club knows the room it carries into the new league year.
             if d == y.start {
@@ -1636,6 +1643,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 trades::trade_window(w, d, trades::Window::Season);
                 changed = true;
             }
+            // From late January clubs agree the trades that count from March.
+            handshake::window(w, d);
             if d == y.trade_deadline.date.add(-4) || d == y.trade_deadline.date {
                 trades::trade_window(w, d, trades::Window::Deadline);
                 changed = true;
@@ -1660,6 +1669,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             }
             if d == y.league_year.date {
                 league_year(w, d);
+                handshake::complete(w, d);
                 changed = true;
             }
             if d == y.fifth_year_option {
@@ -2052,6 +2062,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 || w.clubs[t].roster.len() + coming[t] >= limit + if in_season { 20 } else { 0 }
                 || super::front_office::yours(w, t, super::front_office::Duty::FreeAgency)
                 || super::front_office::nfl::talking(w, t, i)
+                || camp_jobs::spring_full(w, t, pos)
             {
                 continue;
             }
@@ -2173,6 +2184,7 @@ fn camp(w: &mut World, d: Date) {
     let seat_mine: std::collections::HashSet<usize> = w.seat_roster().iter().copied().collect();
     let mut kept_ctx: Vec<(u32, crate::development::SeasonContext)> = Vec::new();
     let defer = !w.options.yearly_growth;
+    let open_development = w.open_development();
     // The clubs' skill projects (the progression update, design item 16):
     // by pro season inside the step, the same room counts; your club's are
     // yours to set. NFL staffs run them as balanced staffs (proposed, not
@@ -2426,6 +2438,9 @@ fn camp(w: &mut World, d: Date) {
             room_time: room_time.get(&i).copied().unwrap_or(1.0),
             ..crate::development::SeasonContext::new(Level::NFL, clamp(coaching, 1.0, 20.0), role)
         };
+        if open_development {
+            p.player.learning.get_or_insert_default();
+        }
         if let Some(l) = &closing {
             crate::results::close(&mut p.player, l);
         }

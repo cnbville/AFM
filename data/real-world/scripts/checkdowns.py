@@ -37,8 +37,9 @@ m = pd.concat(rows)
 m = m[(m.season_type == "REG") & (m.pass_attempt == 1) & (m.sack == 0) & (m.two_point_attempt == 0)
       & (m.qb_spike == 0) & m.read_thrown.isin(["1", "2", "CHK", "SD", "DES"])
       & m.receiver_player_id.notna() & (m.is_throw_away != True)]
-pl = pd.read_parquet(f"{d}/players.parquet", columns=["gsis_id", "position", "ngs_position"])
-pl["pos"] = pl.ngs_position.fillna(pl.position)
+# The roster's position, not the tracking system's: that one files many tight
+# ends as slot receivers (first reads 16% to tight ends instead of 23%).
+pl = pd.read_parquet(f"{d}/players.parquet", columns=["gsis_id", "position"]).rename(columns={"position": "pos"})
 m = m.merge(pl[["gsis_id", "pos"]], left_on="receiver_player_id", right_on="gsis_id", how="left")
 
 

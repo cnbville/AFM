@@ -186,8 +186,13 @@ fn late_request_cancel_private_calls_and_deadline_day() {
     assert!(s.bids.iter().all(|b| b.state != finder::State::Waiting));
     assert!(s.bids.iter().filter(|b| b.state == finder::State::Offer).all(|b| b.until == w.today));
     finder::close(&mut w).unwrap();
+    // The day after, a trade can still be agreed: it waits for March.
     w.today = w.today.add(1);
-    assert!(finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.5, false).is_err());
+    let i = crate::world::front_office::index_of(&w, id).unwrap();
+    let last = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().last_year();
+    let asked = finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.5, false);
+    assert_eq!(asked.is_ok(), last > w.year, "{asked:?}");
+    assert!(asked.is_err() || w.front_office.trades.shop.as_ref().unwrap().later);
 }
 
 #[test]
@@ -551,8 +556,20 @@ fn trades_shut_at_the_deadlines_own_hour() {
     w.played = minute + 1;
     assert_eq!(live(&w), 0);
     assert!(w.front_office.trades.shop.as_ref().unwrap().closed);
-    assert!(deals::window_shut(&w).unwrap().contains("has passed"));
-    assert!(finder::can_start(&w, shoppable(&w)[1]).is_err());
+    assert!(!deals::window_open(&w));
+    // From then on a trade waits for the next league year: a man whose deal
+    // ends before it can't be in one, and the deadline behind it doesn't
+    // close a request.
+    let next = pro::handshake::official(&w).unwrap();
+    assert!(next > w.dates.league_year.date && next.year() == day.year() + 1, "{next:?}");
+    let last = |w: &World, i: usize| w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap().last_year();
+    let roster = w.clubs[mine(&w)].roster.clone();
+    let ends = roster.iter().copied().find(|&i| pro::handshake::fit(&w, i) && last(&w, i) == w.year).unwrap();
+    assert!(finder::can_start(&w, ends).unwrap_err().contains("runs out"));
+    let id = w.people[shoppable(&w)[0]].player.id;
+    finder::start(&mut w, id, true, finder::Ask::Best, vec![], 0.0, false).unwrap();
+    finder::day(&mut w, day.add(1));
+    assert!(!w.front_office.trades.shop.as_ref().unwrap().closed);
 }
 
 #[test]

@@ -237,7 +237,7 @@ pub(crate) fn file(w: &World, id: u32, f: &mut FileRead) {
     for (date, minutes, salt) in sessions {
         for (k, &(a, base)) in SD.iter().enumerate() {
             let sd = base * (6.0 / minutes.max(1) as f64).sqrt() * sharpness;
-            let truth = p.player.attributes.get(a);
+            let truth = crate::world::grade::skills::yours(w, i, a);
             let v = sd * key_normal(salt ^ (date.0 as u64) << 16 ^ (k as u64) << 48, id as u64);
             let r = &mut f.attrs[a.index()];
             let (acc, prec) = if r.seen && r.sd > 0.0 {

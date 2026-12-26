@@ -226,6 +226,10 @@ depth_codes!(
     FreeRush,
     FreePrs,
     FreeSacks,
+    // Who the passer looks at first (lane D06): his own first looks, and his
+    // team's in the games he played.
+    Firsts,
+    TeamFirsts,
 );
 
 /// The throw grid: 3 roles (the passer, the target, the man covering) by
@@ -475,6 +479,8 @@ pub fn game(g: &GameStats) -> HashMap<(usize, u32), Depth> {
     let mut m = Dense(HashMap::new());
     // The team's aimed targets and air yards, for each receiver's share.
     let mut team = [(0f64, 0f64); 2];
+    // And its first looks (lane D06).
+    let mut firsts = [0f64; 2];
     for r in &g.plays {
         let o = r.offense.min(1);
         let d = 1 - o;
@@ -524,6 +530,10 @@ pub fn game(g: &GameStats) -> HashMap<(usize, u32), Depth> {
         }
         if dropback {
             pass_play(&mut m, r, o, d, level, &mut team[o]);
+            if let Some(l) = &r.first_look {
+                m.one(o, l.man, Dc::Firsts);
+                firsts[o] += 1.0;
+            }
         }
         if r.kind == PlayType::Run
             && let Some(c) = r.carrier
@@ -565,6 +575,7 @@ pub fn game(g: &GameStats) -> HashMap<(usize, u32), Depth> {
         for (&id, l) in &g.players[side] {
             if l.snaps_off > 0 {
                 m.put(side, id, Dc::TeamTgt, team[side].0);
+                m.put(side, id, Dc::TeamFirsts, firsts[side]);
                 m.put(side, id, Dc::TeamAir, team[side].1);
             }
             if let Some(f) = &l.facets {

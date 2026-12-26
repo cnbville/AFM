@@ -13,6 +13,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [body.md](body.md) | Height, weight, arms, hands, body growth by age, the weight room, the combine and the forty, speed "for his size" |
 | [development.md](development.md) | Potential, ceilings, growth by age, slumps and breakouts, coaching × coachability, ageing |
 | [progression.md](progression.md) | The split ceiling: each technique skill's limit from body and makeup, the hidden knacks, everyday room closing, breakouts that close room, skill projects and AI staffs' bets, the trims |
+| [open-development.md](open-development.md) | Open development (Gen 2), the choice at the start of a career: skills with no ceiling that grow only from attended coaching time, two priorities a week, hurt players' film and lifting, the format 3 save |
 | [tendencies.md](tendencies.md) | The 15 tendencies, where they come from, coaching styles, instructions, how the engine reads them |
 | [match-engine.md](match-engine.md) | How a snap is simulated and every check: what it reads and what it doesn't |
 | [play-calling.md](play-calling.md) | Play calling, playbooks, game plans, coach quality in calls, level rule differences |

@@ -192,12 +192,12 @@ A lot of people want to know my plans right now. Including you, I guess.
 I'm hearing from places. I want to know why I should stay.
 
 @key talk.exit.open.deal
-Coach, my deal's almost up. I want to know where I stand.
-I'll be straight. I want a new contract, and I want to know if it's coming.
-I've outplayed my deal. I think we both know that.
-My agent's been asking me questions I can't answer. Can you?
-I want to be here. I also want to get paid. Can those be the same thing?
-Next year's the last on my deal. That's what's on my mind.
+My agent handles the contract, Coach. What I want to know is where I fit next year.
+The deal's for my agent and the front office. You and me, I'd rather talk football.
+I leave the contract to my agent. I'd just like to know how you see me here.
+If this is about my deal, my agent's the man to call. I'm here to play.
+I want to be here, Coach. My agent will handle the rest of it upstairs.
+My agent's got the contract stuff. I came in to hear what you think of my game.
 
 @key talk.exit.open.unhappy
 Coach, I'm not going to lie. It hasn't been a good year for me.

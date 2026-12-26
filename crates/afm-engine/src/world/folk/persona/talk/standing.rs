@@ -408,6 +408,12 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
             upper_first(v.your())
         ));
     }
+    // What your people noticed about him lately, a skipped lift or class
+    // (Cain 2026-12-25: a player who missed a lift said he was there).
+    out.extend(match v {
+        Voice::You => folk::noticed::yours(w, i),
+        _ => folk::noticed::on_him(w, i, v.obj()),
+    });
     // An injury he knows he has.
     let chart = super::super::office::doctor::chart(w, i);
     if chart.hurt() {
@@ -918,12 +924,30 @@ pub fn spoken(w: &World, speaker: Them, him: Them) -> Vec<String> {
     }
 }
 
+/// What your player does on his own in an open career, and why, as he
+/// knows it himself.
+fn own_hours(w: &World, i: usize) -> Option<String> {
+    use crate::training::hours::in_words;
+    let own = crate::training::seat::hours_of(w, i)?;
+    Some(format!(
+        "On your own, beside what the team has you do, you put in about {} hours a week (film at night, work after practice). Most players at your level do about {}",
+        in_words(own.hours()),
+        in_words(own.typical)
+    ))
+}
+
 /// Where the man across stands, in the second person, for the voice's card
 /// ("Where you stand"). Empty for a man whose situation the card already
 /// carries (a coach of yours makes his case from `stakes::case_facts`).
 pub fn words(w: &World, him: Them) -> Vec<String> {
     match him {
-        Them::Player(id) => folk::person(w, id).map(|i| player(w, i, Voice::You)).unwrap_or_default(),
+        Them::Player(id) => folk::person(w, id)
+            .map(|i| {
+                let mut out = player(w, i, Voice::You);
+                out.extend(own_hours(w, i));
+                out
+            })
+            .unwrap_or_default(),
         Them::Kin(id, k) => folk::person(w, id)
             .map(|i| player(w, i, Voice::Son(super::channels::son_word(w, i, k))))
             .unwrap_or_default(),

@@ -74,6 +74,10 @@ pub struct Snap {
     /// snaps and on film kept before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub option: Option<OptionCut>,
+    /// The man the passer looked at first (lane D06); None on other snaps
+    /// and on film kept before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub looked: Option<u32>,
 }
 
 /// An option as the film shows it.
@@ -228,6 +232,7 @@ impl Tape {
                 throw: Throw::of(r),
                 ret_look: r.look,
                 option: r.option.as_ref().map(|o| OptionCut { play: o.play, went: o.went, right: o.right() }),
+                looked: r.first_look.as_ref().map(|l| l.man),
             });
             if kind == 1 && !r.nullified {
                 for blocker in r.blockers() {
@@ -298,6 +303,9 @@ impl Tape {
                 let d = (s.down.clamp(1, 4) - 1) as usize;
                 f.by_down[d][1] += 1.0;
                 f.by_down[d][0] += pass as u8 as f32;
+                if let Some(id) = s.looked {
+                    f.looked(id, 1.0);
+                }
             } else {
                 f.def_snaps += 1.0;
                 if let Some(c) = Coverage::ALL.iter().position(|c| c.name() == s.coverage) {

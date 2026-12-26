@@ -41,7 +41,7 @@ use crate::world::folk::claims::words::spot;
 use crate::world::folk::scene::Scene;
 use crate::world::front_office::nfl::{self, TagBar, TalkKind};
 use crate::world::front_office::{self as fo, deals};
-use crate::world::pro::{self, market, office::Mode};
+use crate::world::pro::{self, handshake, market, office::Mode};
 
 // ---------------------------------------------------------------------------
 // Sizes, all proposed, not confirmed (the spec's "Sizes").
@@ -526,7 +526,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
             } else if buyers == 0 {
                 push(&mut f, Part::WayOut, -OTHERS_BY, format!("no other club needs a {at} right now"));
             }
-            let need = crate::career::need(&w.nfl[me], pos);
+            let need = handshake::need(w, me, pos);
             if need >= market::EAGER_NEED {
                 push(&mut f, Part::YourWayOut, NEED_BY, format!("the {mine} need a {at} badly"));
             } else if need >= knows::HOLE {
@@ -549,7 +549,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
                     Part::Clock,
                     -CLOCK_BY,
                     format!(
-                        "the trade deadline is {deadline}: after it you can't move {name} until the new league year"
+                        "the trade deadline is {deadline}: after it a trade of {name} only counts from the new league year"
                     ),
                 );
             } else if near && need >= knows::HOLE {
@@ -567,7 +567,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
             let name = w.people[i].name.clone();
             let pos = w.people[i].player.position;
             let at = spot(pos);
-            let need = crate::career::need(&w.nfl[club], pos);
+            let need = handshake::need(w, club, pos);
             if need >= market::EAGER_NEED {
                 push(&mut f, Part::Case, -NEED_BY, format!("you need a {at} badly"));
             } else if need >= knows::HOLE {
@@ -609,7 +609,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
                     Part::Clock,
                     CLOCK_BY,
                     format!(
-                        "the trade deadline is {deadline}: after it the {mine} can't move {name} until the new league year"
+                        "the trade deadline is {deadline}: after it a trade of {name} only counts from the new league year"
                     ),
                 );
             }
@@ -626,7 +626,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
             let mut holes: Vec<(Position, f64)> = Position::ALL
                 .iter()
                 .filter(|p| !p.is_specialist())
-                .map(|&p| (p, crate::career::need(&w.nfl[club], p)))
+                .map(|&p| (p, handshake::need(w, club, p)))
                 .filter(|x| x.1 >= knows::HOLE)
                 .collect();
             holes.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -663,13 +663,24 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
             format!("you caught him bluffing you: you want more from him until {}", date_words(until)),
         );
     }
+    if let Some(day) = handshake::official(w) {
+        push(
+            &mut f,
+            Part::Clock,
+            0.0,
+            format!(
+                "a trade you agree now becomes official on {}, when the new league year opens: until then either of you can still back out",
+                date_words(day)
+            ),
+        );
+    }
     let case = Hand::of(sum(&f, Some(Part::Case)), CASE_BAR);
     let hand = Hand::of(sum(&f, None), HAND_BAR);
     Some(Leverage {
         him,
         stake,
         decides: Decides::Both,
-        on_the_line: open,
+        on_the_line: true,
         case,
         hand,
         factors: f,
@@ -682,7 +693,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
 fn needing(w: &World, pos: Position, skip: &[usize]) -> usize {
     (0..w.clubs.len())
         .filter(|o| !skip.contains(o) && crate::world::franchise::active_in(w, *o, w.year))
-        .filter(|&o| crate::career::need(&w.nfl[o], pos) >= knows::HOLE)
+        .filter(|&o| handshake::need(w, o, pos) >= knows::HOLE)
         .count()
 }
 
@@ -793,9 +804,6 @@ pub fn stance(l: &Leverage, m: &Makeup) -> String {
 }
 
 fn gm_stance(l: &Leverage, m: &Makeup) -> String {
-    if !l.on_the_line {
-        return "Trades are closed until the new league year, so you only talk about what might work once they open, and you commit to nothing".into();
-    }
     let base = match l.hand {
         Hand::Weak => {
             "Your hand is weak here, and you know it. You're open to a deal: you say plainly what you'd need back, and you listen"

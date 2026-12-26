@@ -4,21 +4,22 @@
 //! Congress passed it in December 2026 (the Senate's last vote was 71-27
 //! on December 19); it waits for the president's signature. [`SIGNED`] is
 //! the switch: with no date nothing in the game changes, and with one the
-//! law works from that day in every world. How it works and what is still
-//! open: `docs/design/college-sports-act.md`.
+//! law works from that day in every world. Checked against the enrolled
+//! text (govinfo.gov, BILLS-119s4668enr) on December 25, 2026. How it works
+//! and what is still open: `docs/design/college-sports-act.md`.
 //!
 //! - **Transfers** ([`sits`]): from the day it is signed an undergraduate
 //!   moves once between four-year schools and plays at once; each later
-//!   move into Division I sits a season. A graduate, a man from a junior
+//!   move sits a season, whatever the division. A graduate, a man from a junior
 //!   college, one whose head coach left, one whose school dropped football
 //!   and one harassed by someone at his school never sit. Moves made before
 //!   the law don't count.
 //! - **Money** ([`settle`]): a school may pay up to $22.5M a year over the
 //!   House cap, only to its own players who finished a season there (the
-//!   retention fund). From January 1, 2028 the third party's deals
+//!   retention fund), for nine years. From January 1, 2028 the third party's deals
 //!   (collectives, boosters, marketing partners) count toward the cap.
-//! - **Coaches** ([`coach_held_until`]): a man on an FBS staff this season
-//!   can't do a head coach's work for another FBS school until his own
+//! - **Coaches** ([`coach_held_until`]): the head coach or a coordinator
+//!   of an FBS team this season can't do a head coach's work for another FBS school until his own
 //!   team's season is over, fired in the middle of it or not. And a buyout
 //!   ([`buyout_cap`]), either way, is no more than one year's pay on a deal
 //!   signed under the law at a school that takes in over $80M.
@@ -42,7 +43,7 @@
 
 use crate::calendar::{ChangeState, Date};
 
-use super::coach::{Contract, Employer, Role};
+use super::coach::{Contract, Employer, Group, Role};
 use super::data::Division;
 use super::folk::Team;
 use super::front_office::planned;
@@ -53,10 +54,11 @@ use super::{Person, World, ncaa};
 /// 22, 2026), so nothing here is in force.
 pub const SIGNED: Option<Date> = None;
 
-/// The retention fund's limit a school, over the House cap, for its first
-/// year. It is read to grow with the cap (proposed, not confirmed: the
-/// reports give no growth of its own).
+/// The retention fund's limit a school, over the House cap, in a
+/// money year: the text gives one figure, and it never grows (sec. 114).
 const FUND_LIMIT: f64 = 22.5e6;
+/// The fund is open for this many years from the signing (sec. 114).
+const FUND_YEARS: i32 = 9;
 
 /// The share of what its athletic department earns that a school puts in
 /// the fund, up to the limit: about $10M at a department that earns $100M,
@@ -115,15 +117,16 @@ fn exempt(w: &World, p: &Person) -> bool {
 }
 
 /// Whether the law has him sit his first season at a school of `to`: a
-/// later undergraduate move into Division I, with none of its exceptions.
-/// Never while the law isn't in force.
+/// later undergraduate move to any four-year school (sec. 112 names no
+/// division), with none of its exceptions. Never while the law isn't in
+/// force.
 pub fn sits(w: &World, p: &Person, to: Division) -> bool {
-    in_force(w) && p.roads.act_transfers > 0 && matches!(to, Division::FBS | Division::FCS) && !exempt(w, p)
+    in_force(w) && p.roads.act_transfers > 0 && to != Division::JUCO && !exempt(w, p)
 }
 
 /// He moves to a school of `to` today (read before he moves): his one free
-/// transfer is used, unless one of the law's exceptions carried him
-/// (proposed, not confirmed: no report says an exception uses it up).
+/// transfer is used, unless one of the law's exceptions carried him (they
+/// come on top of it, sec. 112).
 pub(crate) fn moved(w: &mut World, i: usize, to: Division) {
     if in_force(w) && to != Division::JUCO && !exempt(w, &w.people[i]) {
         let n = &mut w.people[i].roads.act_transfers;
@@ -148,26 +151,28 @@ pub(crate) fn bid_share(w: &World, j: usize, p: &Person) -> f64 {
 
 /// The most football can pay from the retention fund in money year `year`:
 /// its share of the school's limit, as of the cap (`ncaa::FOOTBALL_SHARE`).
-fn football_limit(rules: &ChangeState, year: i32) -> f64 {
-    let growth = match (ncaa::revenue_cap(rules, year), ncaa::revenue_cap(rules, 2026)) {
-        (Some(now), Some(first)) => (now / first).max(1.0),
-        _ => 1.0,
-    };
-    ncaa::FOOTBALL_SHARE * FUND_LIMIT * growth
+/// Nothing once a money year begins past the fund's nine years.
+fn football_limit(w: &World, year: i32) -> f64 {
+    let open = signed(w).is_some_and(|d| {
+        let (y, m, day) = d.parts();
+        Date::ymd(year, 7, 1) < Date::ymd(y + FUND_YEARS, m, day)
+    });
+    if open { ncaa::FOOTBALL_SHARE * FUND_LIMIT } else { 0.0 }
 }
 
 /// Football's part of the fund at a school whose department earns `earned`
 /// a year, from its own money.
-fn own_fund(rules: &ChangeState, year: i32, earned: f64) -> f64 {
-    (ncaa::FOOTBALL_SHARE * FUND_SHARE * earned.max(0.0)).min(football_limit(rules, year))
+fn own_fund(w: &World, year: i32, earned: f64) -> f64 {
+    (ncaa::FOOTBALL_SHARE * FUND_SHARE * earned.max(0.0)).min(football_limit(w, year))
 }
 
 /// Puts the law on a program's money for `year`: `own`, the school's own
 /// money for the retention fund, and with `counts` the third party's deals
 /// under the cap. Money over the cap goes to the fund while it has room
 /// (the donors give it to the school instead) and is gone past that. A
-/// second pass on the same money changes nothing.
-fn put_on(c: &mut Collective, rules: &ChangeState, year: i32, own: f64, counts: bool) {
+/// second pass on the same money changes nothing. `limit` is the most the
+/// fund holds (`football_limit`).
+fn put_on(c: &mut Collective, rules: &ChangeState, year: i32, limit: f64, own: f64, counts: bool) {
     let share = (c.school - c.retention).max(0.0);
     let third = (c.budget - c.school).max(0.0);
     let mut fund = c.retention.max(own);
@@ -176,7 +181,7 @@ fn put_on(c: &mut Collective, rules: &ChangeState, year: i32, own: f64, counts: 
         let cap = ncaa::FOOTBALL_SHARE * ncaa::revenue_cap(rules, year).unwrap_or(f64::INFINITY);
         let over = (open - cap).max(0.0);
         open -= over;
-        fund = (fund + over).min(football_limit(rules, year).max(fund));
+        fund = (fund + over).min(limit.max(fund));
     }
     let part = if share + third > 0.0 { share / (share + third) } else { 1.0 };
     c.retention = fund;
@@ -199,10 +204,11 @@ pub(crate) fn settle(w: &mut World, year: i32) {
         return;
     }
     let counts = year >= counts_from().year();
+    let limit = football_limit(w, year);
     for j in 0..w.programs.len() {
         if reaches(&w.programs[j], year) {
-            let own = own_fund(&w.changes, year, super::staff::program_earned(w, j));
-            put_on(&mut w.programs[j].collective, &w.changes, year, own, counts);
+            let own = own_fund(w, year, super::staff::program_earned(w, j));
+            put_on(&mut w.programs[j].collective, &w.changes, year, limit, own, counts);
         }
     }
 }
@@ -235,7 +241,8 @@ pub fn after_load(w: &mut World) {
 pub(crate) fn gift(w: &mut World, j: usize) {
     let year = w.today.year();
     if in_force(w) && year >= counts_from().year() && reaches(&w.programs[j], year) {
-        put_on(&mut w.programs[j].collective, &w.changes, year, 0.0, true);
+        let limit = football_limit(w, year);
+        put_on(&mut w.programs[j].collective, &w.changes, year, limit, 0.0, true);
     }
 }
 
@@ -259,7 +266,7 @@ pub(crate) fn newcomer_budget(w: &World, j: usize) -> f64 {
 /// money year `year`, for its books.
 pub(crate) fn department_fund(w: &World, prog: &Program, year: i32, earned: f64) -> f64 {
     let on = signed(w).is_some_and(|d| d <= Date::ymd(year, 7, 1));
-    if on && reaches(prog, year) { own_fund(&w.changes, year, earned) / ncaa::FOOTBALL_SHARE } else { 0.0 }
+    if on && reaches(prog, year) { own_fund(w, year, earned) / ncaa::FOOTBALL_SHARE } else { 0.0 }
 }
 
 // --- Coaches -------------------------------------------------------------------------------
@@ -329,18 +336,28 @@ fn season_until(w: &World, p: usize) -> Option<Date> {
     Some(if sure { last } else { w.dates.title_game.add(1) })
 }
 
+/// The staff the law names: the head coach and the coordinators, special
+/// teams' included (his room is the specialists').
+fn leads(r: Role) -> bool {
+    !matches!(r, Role::PositionCoach(g) if g != Group::Specialists)
+}
+
 /// The first day coach `c` may work as head coach at `e`, when the law
-/// makes him wait: he is on another FBS staff, or was at any point this
-/// season, and that team still plays. An assistant's job, the NFL, a
-/// smaller college and a promotion at his own school aren't covered.
+/// makes him wait: he is another FBS team's head coach or coordinator, or
+/// was at any point this season (its interim head coach counts), and that
+/// team still plays. A position coach, an assistant's job, the NFL, a
+/// smaller college and a promotion at his own school aren't covered
+/// (sec. 110). His new team's own bowl stays its interim's.
 pub fn coach_held_until(w: &World, c: usize, e: Employer, role: Role) -> Option<Date> {
     if role != Role::HeadCoach || !in_force(w) {
         return None;
     }
     fbs(w, e)?;
     let co = &w.coaches[c];
-    let now = co.job.map(|j| j.employer);
-    let earlier = co.history.iter().rev().take_while(|s| s.to >= w.dates.season).map(|s| s.employer);
+    let led = |x: Employer, r: Role| leads(r) || fbs(w, x).is_some_and(|p| w.programs[p].sideline == Some(c));
+    let now = co.job.filter(|j| led(j.employer, j.role)).map(|j| j.employer);
+    let season = |s: &&super::coach::Stint| s.to >= w.dates.season;
+    let earlier = co.history.iter().rev().take_while(season).filter(|s| led(s.employer, s.role)).map(|s| s.employer);
     now.into_iter().chain(earlier).filter(|&x| x != e).filter_map(|x| season_until(w, fbs(w, x)?)).max()
 }
 
@@ -498,9 +515,9 @@ pub fn rules(w: &World) -> Vec<Rule> {
         },
         Rule {
             name: "Head coaches finish the season",
-            what: "Nobody on an FBS staff this season does a head coach's work for another FBS school until his team's last game, its bowl or playoff included. It holds a man fired during the season too.",
+            what: "An FBS head coach or coordinator does no head coach's work for another FBS school until his team's last game, its bowl or playoff included. It holds a man fired during the season too. Position coaches are free.",
             costs: "He can't be a head coach for the rest of the season and all of the next.",
-            binds: "head coaches, coordinators, position coaches, staff and schools",
+            binds: "head coaches, coordinators and schools",
         },
         Rule {
             name: "Buyouts capped at a year's pay",

@@ -671,7 +671,7 @@ pub fn calls(w: &World, d: Date, seller: usize, i: usize) -> Calls {
 /// hold out for. A man tired of losing says no to a club that isn't trying
 /// to win. Whether a deal was struck.
 pub(crate) fn shop(w: &mut World, d: Date, window: Window) -> bool {
-    if !fo::deals::window_open(w) {
+    if window != Window::Agreed && !fo::deals::window_open(w) {
         return false;
     }
     let mut moved = false;
@@ -683,10 +683,10 @@ pub(crate) fn shop(w: &mut World, d: Date, window: Window) -> bool {
                 continue;
             }
             let Some(k) = c.contract.as_ref().filter(|k| k.team == seller) else { continue };
-            if c.status != Status::Roster || c.out_weeks > 0 || w.clubs[seller].office.owner.pet == Some(i) {
+            if !super::handshake::fit(w, i) || w.clubs[seller].office.owner.pet == Some(i) {
                 continue;
             }
-            if !tradable(k, w.year) {
+            if !tradable(k, super::handshake::first_year(w)) || super::handshake::spoken(w, w.people[i].player.id) {
                 continue;
             }
             // Talks take weeks; the deadline makes everyone decide.
