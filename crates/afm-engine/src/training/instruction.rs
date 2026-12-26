@@ -18,13 +18,8 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-<<<<<<< HEAD
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, pace, ripens, same_staff, set_apart, stakes,
-    taught_at, teachable, usual_pro,
-=======
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, fresh_pay, ripens, taught_at,
-    teachable, year_pay,
->>>>>>> origin/claude/project-thread-cy9hkq
+    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, fresh_pay, pace, ripens,
+    same_staff, set_apart, stakes, taught_at, teachable, usual_pro, year_pay,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::{Level, Player};
@@ -450,18 +445,14 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
-<<<<<<< HEAD
-        let usual = everyday_year(pos) * pace(age, g.level) * same_staff(g.staff()) * ripens(a, age) * usual_pro() * days.passed[f];
-        let practice = set_apart(year * days.worked[f] * days.own, usual, g.level) * lesson.practice;
-        let games = year * stakes(g.level) * games * lesson.games;
-        let units = practice + games + past.catches_up(age) * days.worked[f];
-=======
+        let usual = everyday_year(pos) * pace(age, g.level) * same_staff(g.staff()) * ripens(a, age);
+        let usual = usual * usual_pro() * days.passed[f];
         // Who is across changes what his plays teach, not the drills his
         // whole room does together.
         let plays = SAME + (lesson.practice - SAME) * days.across;
-        let practice = days.worked[f] * days.own * plays;
-        let units = year * (practice + games * lesson.games) + past.catches_up(age) * days.worked[f];
->>>>>>> origin/claude/project-thread-cy9hkq
+        let practice = set_apart(year * days.worked[f] * days.own, usual, g.level) * plays;
+        let games = year * stakes(g.level) * games * lesson.games;
+        let units = practice + games + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
 }

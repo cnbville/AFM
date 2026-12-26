@@ -179,6 +179,37 @@ def by_year(name, folder):
     print(stars.drop(columns="id").sort_values(["entry", "min"]).to_string(index=False))
 
 
+def arrivals(name, folder, since=2028):
+    """Whom the drafts leave: each position's picks beside the real drafts',
+    how good the picks and the best men left over are on the first September,
+    and who starts in his first season."""
+    m, p = careers(folder), pros(folder)
+    real = json.loads((ROOT / "data/real-world/draft_demand.json").read_text())["draft_share"]
+    r = p[(p.when == "09") & (p.entry == p.year) & (p.year >= since) & p.pos.isin(list(STARTERS))]
+    if r.empty:
+        return
+    n = r.year.nunique()
+    y1 = m[(m.season == m.entry) & (m.season >= since) & (m.share >= 0.5)]
+    rows = []
+    for pos in STARTERS:
+        d, u = r[(r.pos == pos) & ~r.undrafted], r[(r.pos == pos) & r.undrafted]
+        late = d[d["round"] >= 4].overall
+        top = u.sort_values("overall", ascending=False).groupby("year")
+        old = p[(p.when == "09") & (p.year >= since) & (p.pos == pos) & (p.entry < p.year)]
+        best = old.sort_values("overall", ascending=False).groupby("year").head(32 * STARTERS[pos])
+        s = y1[y1.spot == pos]
+        rows.append({
+            "pos": pos, "picks": len(d) / n, "in 100": 100 * len(d) / max((~r.undrafted).sum(), 1), "real": real[pos],
+            "undrafted men": len(u) / n, "rounds 1-3": d[d["round"] <= 3].overall.mean(), "rounds 4-7": late.mean(),
+            "best 2 left": top.head(2).overall.mean(), "best 5 left": top.head(5).overall.mean(),
+            "left over the usual late pick": (u.overall > late.median()).sum() / n, "typical starter": best.overall.median(),
+            "start at once, drafted": (~s.undrafted).sum() / s.season.nunique() if len(s) else 0.0,
+            "undrafted": s.undrafted.sum() / s.season.nunique() if len(s) else 0.0,
+        })  # fmt: skip
+    print(f"\n## {name}: whom the drafts leave, classes since {since}, a year\n")
+    print(pd.DataFrame(rows).to_string(index=False, float_format=lambda x: f"{x:.1f}"))
+
+
 def stuck(name, folder, classes):
     m, p = careers(folder), pros(folder)
     p = p[p.group.notna() & (p.group != "ST")]
@@ -242,6 +273,7 @@ def main():
     side_by_side(arms, (lo, hi), years, first)
     for name, folder in arms.items():
         by_year(name, folder)
+        arrivals(name, folder)
         stuck(name, folder, (lo, hi))
 
 
