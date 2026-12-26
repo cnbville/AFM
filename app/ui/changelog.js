@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1406", date: "26 Dec", title: "Open development careers draft by what a man has done",
+    notes: [
+      "In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone.",
+      "Every club's board starts from the same evidence you can look up, and clubs still misread it in their own way.",
+      "A great season against real opponents lifts a player, wherever he plays.",
+      "Your own scouts' files on college players sharpen from film and test days, so a workout can change your mind.",
+      "Long snappers can get drafted, the best ones late on day three.",
+      "A career you already play picks this up right after its next draft.",
+    ],
+  },
+  {
     v: "0.2.1405", date: "26 Dec", title: "A player's word on his own work is real work, kept or skipped",
     notes: [
       "When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them.",
