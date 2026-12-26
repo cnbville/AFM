@@ -56,7 +56,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUNS: ${{ inputs.runs }}
         run: |
-          python3 -m pip install -q pandas numpy
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
           mkdir -p "$RUNNER_TEMP/careers"
           arms=()
           for r in $RUNS; do
@@ -66,7 +66,7 @@ jobs:
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
             arms+=("$name=$dir/draft-check.men.csv.gz")
           done
-          python3 -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
+          "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
     if: inputs.check != 'risers'
