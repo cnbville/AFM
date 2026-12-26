@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1404", date: "26 Dec", title: "Trade after the NFL deadline: agreed now, official in March",
+    notes: [
+      "You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.",
+      "No limit on how many trades you agree: only the other GM, the cap, a contract that runs out, an injury or a failed physical can stop one.",
+      "A new Agreed tab shows every deal that waits, both sides of it, the day it becomes official and a Back out button.",
+      "Back out of a deal and that GM wants more from you for a year.",
+      "Other clubs do it too, about as often as real ones, most of them in the last days before the league year.",
+      "Agreed deals already count on next year's cap sheet, and you are warned in time if you are over.",
+    ],
+  },
+  {
     v: "0.2.1403", date: "26 Dec", title: "Focus on any rating",
     notes: [
       "You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus.",

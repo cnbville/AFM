@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1404 (26 Dec, shipped): trade after the NFL deadline: agreed now, official in March (PR #1665)
+**TLDR:** You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.
+- No limit on how many trades you agree: only the other GM, the cap, a contract that runs out, an injury or a failed physical can stop one. (PR #1665)
+- A new Agreed tab shows every deal that waits, both sides of it, the day it becomes official and a Back out button. (PR #1665)
+- Back out of a deal and that GM wants more from you for a year. (PR #1665)
+- Other clubs do it too, about as often as real ones, most of them in the last days before the league year. (PR #1665)
+- Agreed deals already count on next year's cap sheet, and you are warned in time if you are over. (PR #1665)
+- Look at: the Trades screen after the deadline, and its Agreed tab. (PR #1665)
+
 ## 0.2.1403 (26 Dec, shipped): focus on any rating (PR #1667)
 **TLDR:** You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus.
 - The rating menu on Development, Focus lists every rating his job uses, with upper and lower body strength next to each other. (PR #1667)
