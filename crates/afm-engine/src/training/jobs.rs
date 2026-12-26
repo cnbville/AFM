@@ -21,6 +21,7 @@ mod last_season;
 mod tests;
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr};
+use crate::game::GamePlayer;
 use crate::game::playbook::Family;
 use crate::game::sim::Move;
 use crate::game::stats::{PlayRecord, PlayType};
@@ -203,8 +204,10 @@ pub fn teaches(job: Job) -> &'static [(Attr, f64)] {
         ShortKick => &[(ShortKickAccuracy, 1.0), (KickTrajectory, 1.0), (GetOff, 1.0)],
         LongKick => &[(LongKickAccuracy, 1.0), (KickTrajectory, 1.0), (GetOff, 1.0)],
         Kickoff => &[(KickoffTechnique, 1.0)],
-        OpenPunt => &[(GetOff, 1.0), (Catching, 1.0), (PuntPlacement, 0.6)],
-        PinPunt => &[(PuntPlacement, 1.4), (GetOff, 0.6), (Catching, 0.6)],
+        // The snap comes to a punter's hands standing still: a tenth of what
+        // a target asks of a receiver's.
+        OpenPunt => &[(GetOff, 1.0), (PuntPlacement, 0.6), (Catching, 0.1)],
+        PinPunt => &[(PuntPlacement, 1.4), (GetOff, 0.6), (Catching, 0.06)],
     }
 }
 
@@ -275,9 +278,43 @@ pub fn name(job: Job) -> &'static str {
     }
 }
 
-/// What a play gave everyone on it, by the spot each is listed at. Only
-/// reads the record. The work counts whether it went well or not.
-pub fn read(r: &PlayRecord, pos_of: &dyn Fn(u32) -> Option<Position>, put: &mut dyn FnMut(u32, Job)) {
+/// The part of a game a spot plays: 0 the offense, 1 the defense, 2 the kicks
+/// and 3 the punts.
+pub fn part(pos: Position) -> usize {
+    match pos {
+        Position::P => 3,
+        _ if pos.is_specialist() => 2,
+        _ => usize::from(!offense(pos)),
+    }
+}
+
+/// The part of a game a kind of work is done in (`part`), the returns with
+/// the offense.
+fn part_of(job: Job) -> usize {
+    match job as u8 {
+        j if j >= Job::OpenPunt as u8 => 3,
+        j if j >= Job::ShortKick as u8 => 2,
+        j => usize::from(j >= Job::Rush as u8),
+    }
+}
+
+/// The spot a man plays in a part of the game (`part`): his own in his, and
+/// in another the kicker's, the punter's, or the one he fits best on that
+/// side of the ball, where his staff puts him when he plays both ways
+/// (`game::roster::depth_chart`).
+pub fn spot(p: &GamePlayer, there: usize) -> Position {
+    if part(p.position) == there {
+        return p.position;
+    }
+    let fits = |a: &Position, b: &Position| p.overall_at(*a).total_cmp(&p.overall_at(*b));
+    let all = Position::ALL.into_iter().filter(|&x| part(x) == there && x != Position::LS);
+    all.max_by(fits).unwrap_or(p.position)
+}
+
+/// What a play gave everyone on it, by the spot each plays in that part of
+/// the game (`spot`). Only reads the record. The work counts whether it went
+/// well or not.
+pub fn read(r: &PlayRecord, spot: &dyn Fn(u32, usize) -> Option<Position>, put: &mut dyn FnMut(u32, Job)) {
     use Job::*;
     use Position as P;
     if r.nullified {
@@ -288,7 +325,7 @@ pub fn read(r: &PlayRecord, pos_of: &dyn Fn(u32) -> Option<Position>, put: &mut 
         let family = |f: Family| r.families[0] == f as u8 + 1;
         let gap = crate::world::tally::expect::run_gap(&r.call);
         for &id in &r.on_field[0] {
-            let Some(pos) = pos_of(id) else { continue };
+            let Some(pos) = spot(id, 0) else { continue };
             let route = if r.coverage_man { ManRoute } else { ZoneRoute };
             match pos {
                 P::QB if dropback => {
@@ -381,7 +418,7 @@ pub fn read(r: &PlayRecord, pos_of: &dyn Fn(u32) -> Option<Position>, put: &mut 
         }
         let rushers = if dropback { r.rushers() } else { Vec::new() };
         for (k, &id) in r.on_field[1].iter().enumerate() {
-            let Some(pos) = pos_of(id) else { continue };
+            let Some(pos) = spot(id, 1) else { continue };
             let bit = |bits: u16| k < 16 && bits >> k & 1 == 1;
             let line = matches!(pos, P::EDGE | P::DT);
             if !dropback {
@@ -468,17 +505,18 @@ impl Count {
 }
 
 /// Everybody's work in a game or a practice, in the order they first
-/// appear in it.
-pub fn count(plays: &[PlayRecord], pos_of: &dyn Fn(u32) -> Option<Position>) -> Vec<(u32, Position, Count)> {
+/// appear in it, by the spot he did it at (`spot`). A man who plays both
+/// ways, or kicks too, has one of each, with the snaps he took there.
+pub fn count(plays: &[PlayRecord], spot: &dyn Fn(u32, usize) -> Option<Position>) -> Vec<(u32, Position, Count)> {
     let mut out: Vec<(u32, Position, Count)> = Vec::new();
-    let mut at: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
-    for r in plays {
-        let mut put = |id: u32, job: Option<Job>| {
-            let k = *at.entry(id).or_insert(usize::MAX);
+    let mut at: std::collections::HashMap<(u32, usize), usize> = std::collections::HashMap::new();
+    for r in plays.iter().filter(|r| !r.nullified) {
+        let mut put = |id: u32, part: usize, job: Option<Job>| {
+            let k = *at.entry((id, part)).or_insert(usize::MAX);
             let k = if k == usize::MAX {
-                let Some(pos) = pos_of(id) else { return };
+                let Some(pos) = spot(id, part) else { return };
                 out.push((id, pos, Count::default()));
-                at.insert(id, out.len() - 1);
+                at.insert((id, part), out.len() - 1);
                 out.len() - 1
             } else {
                 k
@@ -493,21 +531,16 @@ pub fn count(plays: &[PlayRecord], pos_of: &dyn Fn(u32) -> Option<Position>) -> 
                 }
             }
         };
-        if r.nullified {
-            continue;
-        }
         if matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble) {
-            // A high schooler who plays both ways: the snaps on the other
-            // side say nothing about how he plays his own spot.
             for (side, ids) in r.on_field.iter().enumerate() {
-                let at_his = |&&id: &&u32| pos_of(id).is_some_and(|p| offense(p) == (side == 0));
-                ids.iter().filter(at_his).for_each(|&id| put(id, None));
+                ids.iter().for_each(|&id| put(id, side, None));
             }
         } else if let Some(k) = r.kicker {
-            put(k, None);
+            put(k, if r.kind == PlayType::Punt { 3 } else { 2 }, None);
         }
-        read(r, pos_of, &mut |id, job| put(id, Some(job)));
+        read(r, spot, &mut |id, job| put(id, part_of(job), Some(job)));
     }
+    out.retain(|x| x.2.snaps > 0.0);
     out
 }
 
@@ -519,6 +552,10 @@ pub struct Log {
     pub(super) at: Position,
     done: [f32; JOBS],
     snaps: f32,
+    /// The same for each spot he plays in another part of the game (`part`),
+    /// for one who plays both ways or kicks too (`Second`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    also: Option<Box<Log>>,
 }
 
 /// What a week takes off the log: after a football year a fifth is left.
@@ -530,33 +567,89 @@ const FADES: f32 = 0.97;
 pub const SYSTEM_SNAPS: f64 = 120.0;
 
 impl Log {
+    /// Books what he did at his own spot, `pos`.
     pub fn book(log: &mut Option<Box<Log>>, pos: Position, c: &Count) {
-        if c.snaps <= 0.0 || jobs_at(pos).is_empty() {
+        Log::book_at(log, pos, pos, c);
+    }
+
+    /// Books what a man whose spot is `own` did at `pos`: there, or in
+    /// another part of the game.
+    pub fn book_at(log: &mut Option<Box<Log>>, own: Position, pos: Position, c: &Count) {
+        if c.snaps <= 0.0 || jobs_at(pos).is_empty() || pos != own && part(pos) == part(own) {
             return;
         }
-        if log.as_ref().is_none_or(|l| l.at != pos) {
-            *log = Some(Box::new(Log { at: pos, done: [0.0; JOBS], snaps: 0.0 }));
+        let mut l = Log::own(log, own);
+        while l.at != pos {
+            l = l.also.get_or_insert_with(|| Log::new(pos));
         }
-        let Some(l) = log else { return };
         for (a, b) in l.done.iter_mut().zip(c.done) {
             *a += b;
         }
         l.snaps += c.snaps;
     }
 
+    fn new(at: Position) -> Box<Log> {
+        Box::new(Log { at, done: [0.0; JOBS], snaps: 0.0, also: None })
+    }
+
+    /// His log with the spot he plays now in front. One who moves to a spot
+    /// he already played too goes on from what he did there.
+    fn own(log: &mut Option<Box<Log>>, pos: Position) -> &mut Box<Log> {
+        if log.as_ref().is_none_or(|l| l.at != pos) {
+            let (mut own, mut rest) = (Log::new(pos), log.take());
+            while let Some(mut l) = rest {
+                rest = l.also.take();
+                if l.at == pos {
+                    l.also = own.also.take();
+                    own = l;
+                } else if part(l.at) != part(pos) {
+                    l.also = own.also.take();
+                    own.also = Some(l);
+                }
+            }
+            *log = Some(own);
+        }
+        log.as_mut().expect("just made")
+    }
+
     /// A week goes by. An old log worth less than a few snaps goes.
     pub fn week(log: &mut Option<Box<Log>>) {
         if let Some(l) = log {
+            Log::week(&mut l.also);
             l.done.iter_mut().for_each(|x| *x *= FADES);
             l.snaps *= FADES;
             if l.snaps < 4.0 {
-                *log = None;
+                *log = l.also.take();
             }
         }
     }
 
+    /// What he did at each spot he plays.
+    fn spots(&self) -> impl Iterator<Item = &Log> {
+        std::iter::successors(Some(self), |l| l.also.as_deref())
+    }
+
+    /// What he did at `pos`.
+    fn at(&self, pos: Position) -> Option<&Log> {
+        self.spots().find(|l| l.at == pos)
+    }
+
+    /// What a man at `pos` did in the other parts of the game.
+    fn across(&self, pos: Position) -> impl Iterator<Item = &Log> {
+        self.spots().filter(move |l| part(l.at) != part(pos))
+    }
+
     pub fn snaps(&self) -> f64 {
         f64::from(self.snaps)
+    }
+
+    /// How many times as often a snap as the usual man there he used a skill
+    /// at this spot. 0 for one the spot doesn't use.
+    fn times(&self, level: Level, a: Attr) -> f64 {
+        let done = self.done.map(f64::from);
+        let usual = &MIX.skills[level as usize * POSITION_COUNT + self.at.index()][0];
+        let mut work = trains(self.at, &done, self.snaps()).zip(usual);
+        work.find(|((of, _), _)| *of == a).map_or(0.0, |((_, his), &usual)| if usual > 0.0 { his / usual } else { 0.0 })
     }
 
     /// Each kind of work and how often he did it a snap.
@@ -577,7 +670,7 @@ pub struct Rep {
 /// How many times as often as the `usual` man a man does each kind of work
 /// at `pos`, by his log. 1 all round before he has played.
 pub fn role(pos: Position, log: Option<&Log>, usual: &[f64; JOBS]) -> [f64; JOBS] {
-    let log = log.filter(|l| l.at == pos);
+    let log = log.and_then(|l| l.at(pos));
     std::array::from_fn(|j| {
         let (done, snaps) = log.map_or((0.0, 0.0), |l| (f64::from(l.done[j]), l.snaps()));
         if usual[j] > 0.0 { (SYSTEM_SNAPS * usual[j] + done) / ((SYSTEM_SNAPS + snaps) * usual[j]) } else { 1.0 }
@@ -729,10 +822,13 @@ pub const SAME: f64 = 0.25;
 /// of the same kind already buy nothing, and every point past 70 already
 /// costs more (`open_learning`): at 2 a back thrown to six times as often as
 /// another came out three points better at catching after three seasons,
-/// less than half of what one focus gives. At 4 a season of using a skill
-/// one more time than the usual man is worth 1.7 points a year to a pro in
-/// his middle twenties, where twenty years of real ones say 1.7, give or
-/// take 3.1 (`docs/trials/playstyle-growth.md`). Proposed, not confirmed.
+/// less than half of what one focus gives. At 4 a man's role moves the
+/// skills it is about as far as a focus does, 12 points against 11 after
+/// three years as a college starter (`tests`,
+/// `his_role_moves_him_as_far_as_a_focus`). To a pro in his middle twenties
+/// one more usual man's use of a skill is worth 0.9 points a year then, where
+/// twenty years of real ones say 1.7, give or take 3.1
+/// (`docs/trials/playstyle-growth.md`). Proposed, not confirmed.
 pub const MOST: f64 = 4.0;
 
 /// What using a skill `x` times as much as the usual man teaches of it.
@@ -751,7 +847,8 @@ pub struct Lesson {
 }
 
 /// What a man learns from what he does: his staff's system and what he did
-/// lately, a snap of it against the usual man's.
+/// lately, a snap of it against the usual man's. What he does at another
+/// spot, against the usual man there, comes on top for the skills both use.
 pub fn uses(level: Level, pos: Position, system: u8, log: Option<&Log>) -> Uses {
     let mut out = Uses::default();
     if !counts() {
@@ -760,13 +857,30 @@ pub fn uses(level: Level, pos: Position, system: u8, log: Option<&Log>) -> Uses 
     let rows = &MIX.skills[level as usize * POSITION_COUNT + pos.index()];
     let (usual, asked) = (&rows[0], rows.get(usize::from(system)).unwrap_or(&rows[0]));
     let (mut done, mut snaps) = ([0.0; JOBS], 0.0);
-    if let Some(l) = log.filter(|l| l.at == pos) {
+    if let Some(l) = log.and_then(|l| l.at(pos)) {
         (done, snaps) = (l.done.map(f64::from), l.snaps());
     }
+    // As much of it as he plays there for every snap at his own spot, and all
+    // of it at most.
+    let across = |a: Attr| {
+        let there = log.into_iter().flat_map(|l| l.across(pos));
+        there.map(|l| l.times(level, a) * (l.snaps() / snaps.max(1.0)).min(1.0)).sum::<f64>()
+    };
+    // How often he hits somebody goes by all his snaps: `lived` counts the
+    // ones he takes at both spots.
+    let every_snap = |own: f64| {
+        let n = SYSTEM_SNAPS + snaps;
+        let there = log.into_iter().flat_map(|l| l.across(pos)).filter(|l| !l.at.is_specialist());
+        let (hits, all) = there
+            .fold((own * n, n), |(h, all), l| (h + l.times(level, Attr::Physicality) * l.snaps(), all + l.snaps()));
+        hits / all
+    };
     for (k, (a, his)) in trains(pos, &done, 1.0).enumerate() {
         let (Some(&usual), Some(&asked)) = (usual.get(k), asked.get(k)) else { return out };
         if usual > 0.0 {
-            let x = (SYSTEM_SNAPS * asked + his) / ((SYSTEM_SNAPS + snaps) * usual);
+            let own = (SYSTEM_SNAPS * asked + his) / (SYSTEM_SNAPS + snaps);
+            let own = own / usual;
+            let x = if a == Attr::Physicality { every_snap(own) } else { own + across(a) };
             out.0[a.index()] = worth(x) as f32;
         }
     }
@@ -809,6 +923,65 @@ impl Uses {
     }
 }
 
+/// Another spot a man also plays: a small high school's best athletes on
+/// both sides of the ball, its receiver who kicks, and the rare college man
+/// who starts at corner and at receiver. It teaches him what his own spot
+/// doesn't.
+#[derive(Clone, Copy, Debug)]
+pub struct Second {
+    pub pos: Position,
+    uses: Uses,
+    /// Of all the snaps he took lately, the part he took there.
+    pub part: f64,
+    /// The same of his snaps from scrimmage, the ones a game's lessons are
+    /// counted by (`training::reps_land`). Nothing for kicks: a kicker's
+    /// games add nothing to his year.
+    pub games: f64,
+    /// How much of that room's practice he gets: as much as he plays there
+    /// for every snap at his own spot, and all of it at most. A team whose
+    /// men play both ways runs its offense and then its defense.
+    practice: f64,
+}
+
+impl Second {
+    /// None for a man who plays one way, and outside an open career.
+    pub fn read(p: &Player) -> Vec<Second> {
+        let Some(log) = p.learning.and(p.jobs.as_deref()) else { return Vec::new() };
+        let level = level_now(p).unwrap_or(Level::HS);
+        let own = log.at(p.position).map_or(0.0, Log::snaps);
+        let from_scrimmage = |l: &Log| if l.at.is_specialist() { 0.0 } else { l.snaps() };
+        let all = |of: &dyn Fn(&Log) -> f64| {
+            log.at(p.position).into_iter().chain(log.across(p.position)).map(of).sum::<f64>().max(1.0)
+        };
+        let (snaps, scrimmage) = (all(&Log::snaps), all(&from_scrimmage));
+        let read = |l: &Log| Second {
+            pos: l.at,
+            uses: uses(level, l.at, 0, Some(l)),
+            part: l.snaps() / snaps,
+            games: from_scrimmage(l) / scrimmage,
+            practice: (l.snaps() / own.max(1.0)).min(1.0),
+        };
+        log.across(p.position).map(read).collect()
+    }
+
+    /// The skills he learns only there, and how much of each: the snaps he
+    /// takes there, and as much of the week's practice as he gets with that
+    /// room, without the drills it does together (`SAME`), since he does his
+    /// own room's.
+    pub fn lessons(&self, own: Position) -> impl Iterator<Item = (Attr, Lesson)> + '_ {
+        let only = move |a: &Attr| taught_at(self.pos, *a) && !taught_at(own, *a);
+        Attr::ALL.into_iter().filter(only).map(|a| {
+            let games = self.uses.of(a);
+            (a, Lesson { practice: (1.0 - SAME) * games * self.practice, games })
+        })
+    }
+
+    /// The part of its days that count for him there.
+    pub fn practice(&self) -> f64 {
+        self.practice
+    }
+}
+
 /// A man's playstyle as his page tells it: his kinds of work, how many of a
 /// hundred snaps had each and what it is for the usual man of his level, the
 /// ones he does most against that man first, and how much of each skill they
@@ -818,6 +991,9 @@ pub struct Style {
     /// The snaps behind it, games in full and practice at its part. None yet
     /// and he learns what his staff's system asks of his spot.
     pub snaps: f64,
+    /// The other spots he plays, and how many of a hundred snaps he takes at
+    /// each.
+    pub also: Vec<(Position, f64)>,
     pub work: Vec<(Job, f64, f64)>,
     pub skills: Vec<(Attr, f64)>,
 }
@@ -825,7 +1001,7 @@ pub struct Style {
 /// None outside an open career, and for a spot with one kind of work.
 pub fn style(p: &Player) -> Option<Style> {
     let level = level_now(p).filter(|_| p.learning.is_some() && !jobs_at(p.position).is_empty())?;
-    let log = p.jobs.as_deref().filter(|l| l.at == p.position);
+    let log = p.jobs.as_deref().and_then(|l| l.at(p.position));
     let mut work: Vec<(Job, f64, f64)> = log
         .into_iter()
         .flat_map(|l| l.shares().zip(usual(level, p.position)))
@@ -836,7 +1012,8 @@ pub fn style(p: &Player) -> Option<Style> {
     let mut skills: Vec<(Attr, f64)> =
         trains(p.position, &[0.0; JOBS], 1.0).map(|(a, _)| (a, uses.lesson(a).practice)).collect();
     skills.sort_by(|a, b| b.1.total_cmp(&a.1));
-    Some(Style { snaps: log.map_or(0.0, Log::snaps), work, skills })
+    let also = Second::read(p).iter().map(|s| (s.pos, 100.0 * s.part)).collect();
+    Some(Style { snaps: log.map_or(0.0, Log::snaps), also, work, skills })
 }
 
 /// Where he plays: this football year, or between two of them the last.

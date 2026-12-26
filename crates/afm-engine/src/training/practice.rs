@@ -450,8 +450,12 @@ pub fn run(
                 let e = out.results.entry(id).or_default();
                 e.practice = true;
                 e.opp = m.opp;
-                if let Some((pos, c)) = m.jobs {
-                    e.jobs.get_or_insert((pos, Default::default())).1.add(&c, (PRACTICE_JOBS * stand) as f32);
+                for (pos, c) in m.jobs {
+                    let k = e.jobs.iter().position(|x| x.0 == pos).unwrap_or(e.jobs.len());
+                    if k == e.jobs.len() {
+                        e.jobs.push((pos, Default::default()));
+                    }
+                    e.jobs[k].1.add(&c, (PRACTICE_JOBS * stand) as f32);
                 }
                 for (r, n, s) in m.reads {
                     match e.reads.iter_mut().find(|x| x.0 == r) {

@@ -1435,8 +1435,11 @@ fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Val
             })
         })
         .collect();
-    let most = crate::lane_ratings::pos_words(p.position).1;
-    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills }))
+    let words = crate::lane_ratings::pos_words;
+    // The other spots he plays, by the snaps there.
+    let also: Vec<Value> = s.also.iter().map(|&(x, n)| json!({ "at": words(x).0, "his": n.round() })).collect();
+    let most = words(p.position).1;
+    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills, "also": also }))
 }
 
 /// Whom he works against in practice this week (open careers), in a
@@ -1599,6 +1602,7 @@ fn sheet_play_json(w: &World, sp: &SheetPlay) -> Value {
         "backfield": backfield_name(sp.backfield),
         "set": sp.set.name(),
         "order": sp.order.map(|o| o.name()),
+        "first": sp.look.map_or(String::new(), |l| crate::looks::key(&l)),
         "kind": kind,
         "play": play,
         "name": name,
@@ -1657,7 +1661,7 @@ pub(crate) fn personnel_of(s: &str) -> Personnel {
     }
 }
 
-/// Refuses a run its group has nobody for (the triple option's pitch man,
+/// Refuses a play its group has nobody for (the triple option's pitch man,
 /// the rocket toss's slotback).
 pub(crate) fn runs_from(play: SheetKind, group: Personnel) -> Result<(), String> {
     match play {
@@ -1732,6 +1736,11 @@ fn plans(w: &World) -> Reply {
         })
         .collect();
     // The playbook by family: runs, the library's pass concepts, your designs.
+    let side = crate::lane_gameplan::seat(w).ok().map(|s| {
+        let level = afm_engine::world::plans::level_of(s.level);
+        let depth = crate::looks::depth_of(&s.team, level);
+        (s.team, depth, level)
+    });
     let families: Vec<Value> = PFamily::ALL
         .iter()
         .filter(|f| {
@@ -1741,9 +1750,21 @@ fn plans(w: &World) -> Reply {
             let runs: Vec<&str> = RUN_CONCEPTS.iter().filter(|r| r.family() == f).map(|r| r.name()).collect();
             let passes: Vec<&str> = PASS_CONCEPTS.iter().filter(|c| pb::pass_family(c) == f).map(|c| c.name).collect();
             let inst = tp.installs.iter().find(|i| i.key == InstallKey::Family(f as u8));
+            // Who the passer looks at on each pass, with your men in it (D06).
+            let orders: serde_json::Map<String, Value> = side
+                .as_ref()
+                .into_iter()
+                .flat_map(|(team, depth, level)| {
+                    PASS_CONCEPTS.iter().enumerate().filter(move |(_, c)| pb::pass_family(c) == f).map(move |(i, c)| {
+                        let first =
+                            crate::looks::book_order(team, depth, *level, i, &|id| crate::looks::name_in(w, id));
+                        (c.name.to_string(), json!(first))
+                    })
+                })
+                .collect();
             json!({
                 "family": f.name(), "k": f as u8,
-                "runs": runs, "passes": passes,
+                "runs": runs, "passes": passes, "orders": orders,
                 "install": inst.map_or(0.0, |i| (i.level * 100.0).round()),
                 "reps": inst.map_or(0, |i| i.reps),
                 "words": family_words(inst.map_or(0, |i| i.reps), inst.map_or(0.0, |i| i.level)),
@@ -1868,6 +1889,7 @@ fn sheet_set(w: &mut World, args: &Value) -> Result<(), String> {
             play,
             hash: v.get("hash").and_then(Value::as_u64).unwrap_or(0).min(2) as u8,
             order: order_of(play, &s("order"))?,
+            look: crate::looks::parse(&s("first"))?,
         });
     }
     let sheet = &mut w.training.plan.sheet;

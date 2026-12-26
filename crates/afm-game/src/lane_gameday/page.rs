@@ -286,10 +286,15 @@ fn play_line(r: &PlayRecord, names: &Names, sides: &[String; 2], wp: f64, swing:
     })
 }
 
-/// The option as the quarterback read it, in words (option offense lane
-/// OP3); nothing on any other play.
+/// The play as the quarterback read it, in words: an option's reads (option
+/// offense lane OP3), or who he looked at first on a pass and what came of it
+/// (D06); nothing on any other play.
 pub fn read_words(r: &PlayRecord, names: &Names) -> Option<String> {
-    r.option.as_ref().map(|o| o.words(|id| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone())))
+    let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
+    match r.option.as_ref() {
+        Some(o) => Some(o.words(name)),
+        None => crate::looks::after(r, &name),
+    }
 }
 
 /// Everyone a play names, for its links: (id, name).
@@ -691,6 +696,7 @@ fn box_plus(v: &Value, s: &GameStats) -> Value {
                 let tg: Vec<&&&PlayRecord> =
                     own.iter().filter(|r| r.kind == PlayType::Pass && r.target == Some(id)).collect();
                 let caught: Vec<&&&&PlayRecord> = tg.iter().filter(|r| r.complete).collect();
+                row["first"] = json!(crate::looks::firsts(own.iter().map(|r| **r), id));
                 row["air"] = json!(caught.iter().map(|r| r.air_yards).sum::<f64>());
                 row["yac"] = json!(caught.iter().map(|r| r.yac).sum::<f64>());
                 row["sep"] = if caught.is_empty() {

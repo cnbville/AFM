@@ -201,26 +201,34 @@ pub(crate) fn scout_share(wk: &Week, camp: bool) -> [f64; ROLES] {
 /// What a game's snaps taught each man by who was on the field across from
 /// him, snap by snap: `worth`, averaged over his snaps.
 pub(crate) fn game(level: Level, stats: &GameStats, teams: [&GameTeam; 2]) -> HashMap<u32, f32> {
-    let men: HashMap<u32, (Position, f64)> = teams
+    // By the spot each plays on offense and on defense: a high school's best
+    // men play both.
+    let men: HashMap<u32, [(Position, f64); 2]> = teams
         .iter()
         .flat_map(|t| &t.players)
-        .map(|p| (p.id, (p.position, over(level, p.position, p.overall_at(p.position)))))
+        .map(|p| {
+            let at = |side: usize| {
+                let pos = super::jobs::spot(p, side);
+                (pos, over(level, pos, p.overall_at(pos)))
+            };
+            (p.id, [at(0), at(1)])
+        })
         .collect();
     let mut sums: HashMap<u32, (f64, u32)> = HashMap::new();
     let snap = |k: PlayType| matches!(k, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
     for r in stats.plays.iter().filter(|r| snap(r.kind)) {
-        let side = |ids: &[u32]| -> Side {
+        let side = |k: usize| -> Side {
             let mut s = [(0.0, 0u32); POSITION_COUNT];
-            for &(p, v) in ids.iter().filter_map(|id| men.get(id)) {
+            for (p, v) in r.on_field[k].iter().filter_map(|id| men.get(id)).map(|m| m[k]) {
                 s[p.index()].0 += v;
                 s[p.index()].1 += 1;
             }
             s.map(|x| (x.1 > 0).then(|| x.0 / f64::from(x.1)))
         };
-        let sides = [side(&r.on_field[0]), side(&r.on_field[1])];
+        let sides = [side(0), side(1)];
         for (k, ids) in r.on_field.iter().enumerate() {
             for id in ids {
-                let Some(&(pos, own)) = men.get(id) else { continue };
+                let Some((pos, own)) = men.get(id).map(|m| m[k]) else { continue };
                 let x = sums.entry(*id).or_default();
                 x.0 += against(pos, own, &sides[1 - k]);
                 x.1 += 1;

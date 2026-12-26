@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::jobs::{Lesson, Log, SAME, Uses};
+use super::jobs::{Lesson, Log, SAME, Second, Uses};
 use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
@@ -407,7 +407,21 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     for a in Attr::ALL {
         skill_week((p.position, past), &mut p.attributes, a, uses.lesson(a), g, age, days, 0.0);
     }
+    second_spots(p, g, age, days);
     lived::week(p, g, age, days);
+}
+
+/// The same days at a spot he plays on the other side of the ball, as much
+/// of them as he plays there: what only that spot teaches (`jobs::Second`).
+fn second_spots(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
+    for there in Second::read(p) {
+        let year = everyday_year(there.pos) * g.learning(age) * days.own;
+        for (a, lesson) in there.lessons(p.position) {
+            let f = family_of(a) as usize;
+            let units = year * ripens(a, age) * g.snaps(a) * days.worked[f] * lesson.practice;
+            p.attributes.set(a, everyday(p.attributes.get(a), units, days.passed[f] * there.practice()));
+        }
+    }
 }
 
 /// The same days for one skill of a man at `pos` with his `past`, a late
