@@ -612,13 +612,55 @@ const SHOWN_YEAR: f64 = 0.25;
 
 /// `PASSED_ON`'s points still against a man in the depth chart. TRIAL:
 /// `AFM_UNPROVEN`, an undrafted man's on his first day.
-fn unproven(pro: &ProCareer) -> f64 {
+fn unproven(pro: &ProCareer, year: i32) -> f64 {
     static ALL: std::sync::LazyLock<f64> =
         std::sync::LazyLock::new(|| std::env::var("AFM_UNPROVEN").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0));
     let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
     let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
-    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * pro.seasons.len() as f64;
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * pro.seasons.iter().filter(|s| s.year < year).count() as f64;
     *ALL * PASSED_ON[round] * (1.0 - shown).max(0.0)
+}
+
+/// How good team `t` holds player `i` for when it names its starters: its
+/// own grade, less for an old man and for one it has yet to see do it
+/// (`unproven`, in an open career), more for last season's starter here.
+fn standing(w: &World, t: usize, i: usize) -> f64 {
+    let p = &w.people[i];
+    let mut v = grade(w, t, i);
+    let Some(pro) = p.pro.as_ref() else { return v };
+    let pos = p.player.position;
+    let age = p.player.age as f64;
+    if !pos.is_specialist() {
+        v -= (age - 30.0).max(0.0) * 0.6;
+        if w.open_development() {
+            v -= unproven(pro, w.year);
+        }
+    }
+    // Last season's starter here, his playoff starts counted. An open career
+    // reads it all season; a standard one loses it on opening day until he
+    // has started eight, which only says who dresses there (`held_for`).
+    let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
+    let job = if w.open_development() {
+        pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
+    } else {
+        pro.seasons.last().is_some_and(started)
+    };
+    if job && age < 32.0 {
+        v += if pos == Position::QB { 3.0 } else { 1.5 };
+    }
+    v
+}
+
+/// The points between what his club holds a man for and what he is
+/// (`standing`), for the match engine, which names its starters from the
+/// ratings: without them a club's depth chart said who dressed and never who
+/// played. Open careers only; a standard one plays as it always has.
+pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
+    let p = &w.people[i].player;
+    if !w.open_development() || p.position.is_specialist() {
+        return 0.0;
+    }
+    standing(w, t, i) - p.overall()
 }
 
 /// Orders a team's active players at each position by its view of them:
@@ -628,7 +670,6 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
     let mut depth: Vec<Vec<(usize, f64)>> = vec![Vec::new(); POSITION_COUNT];
     let trial = super::rest::trial(w, t);
     let job = super::qb_job::holder(w, super::stories::TeamKey::Nfl(t as u16));
-    let open = w.open_development();
     for &i in &w.clubs[t].roster {
         let p = &w.people[i];
         let Some(pro) = p.pro.as_ref() else { continue };
@@ -636,18 +677,7 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
             continue;
         }
         let pos = p.player.position;
-        let mut v = grade(w, t, i);
-        let age = p.player.age as f64;
-        if !pos.is_specialist() {
-            v -= (age - 30.0).max(0.0) * 0.6;
-        }
-        if open && !pos.is_specialist() {
-            v -= unproven(pro);
-        }
-        // Last season's starter here, his playoff starts counted.
-        if pro.seasons.last().is_some_and(|s| s.team == Some(t) && s.starts_all() >= 8) && age < 32.0 {
-            v += if pos == Position::QB { 3.0 } else { 1.5 };
-        }
+        let mut v = standing(w, t, i);
         if pro.out_weeks > 0 || pro.hold == market::Hold::Out {
             v -= 50.0;
         }
