@@ -174,9 +174,7 @@ pub fn position_value(pos: Position) -> f64 {
 pub fn retire_age(pos: Position) -> f64 {
     match pos {
         Position::QB => 35.0,
-        // Real backs who once started play their last season at 28.8 on
-        // average, 2018-2024 (`data/real-world/nfl_ageing.json`).
-        Position::RB => 29.0,
+        Position::RB => 28.0,
         Position::WR | Position::EDGE | Position::LB | Position::CB | Position::S => 30.0,
         Position::TE | Position::DT => 31.0,
         Position::OT | Position::IOL => 32.0,

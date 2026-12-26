@@ -251,11 +251,10 @@ fn background_exit_age(pos: Position) -> f64 {
     }
 }
 
-/// Yearly rating change of a background player with age: what the years take
-/// from the class's own men on average (`development`, "Ageing"), so a back
-/// goes a year before a receiver and nobody falls faster every year forever.
+/// Yearly rating change of a background player with age.
 fn background_ageing(pos: Position, age: u32) -> f64 {
     let shift = match pos {
+        Position::RB => -2.0,
         Position::CB | Position::S => -1.0,
         Position::QB => 3.0,
         Position::K | Position::P | Position::LS => 5.0,
@@ -269,7 +268,7 @@ fn background_ageing(pos: Position, age: u32) -> f64 {
     } else if a < 30.0 {
         -0.6
     } else {
-        -(1.4 + 0.7 * (a - 30.0).min(1.5))
+        -(1.4 + 0.7 * (a - 30.0))
     }
 }
 

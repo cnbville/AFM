@@ -549,7 +549,13 @@ pub fn market_share(top5: f64, grade: f64) -> f64 {
 /// confirmed: stars in their prime four or five years, a 30-year-old two,
 /// a fringe player one).
 pub fn usual_years(pos: Position, grade: f64, age: u32) -> u32 {
-    let left = super::market::prime_end(pos) as i32 - age as i32;
+    let prime_end = match pos {
+        Position::RB => 27,
+        Position::QB | Position::K | Position::P | Position::LS => 33,
+        Position::OT | Position::IOL => 30,
+        _ => 29,
+    };
+    let left = prime_end - age as i32;
     let base = if grade >= 82.0 {
         5
     } else if grade >= 76.0 {
