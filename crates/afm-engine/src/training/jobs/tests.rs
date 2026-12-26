@@ -128,8 +128,12 @@ fn a_play_teaches_whether_it_worked_or_not() {
     assert!(count(&[gone], &at).is_empty());
 }
 
-/// Two ways to use one man at every spot, with the skill each is after.
-fn two_ways(pos: P) -> [(&'static str, Attr, Vec<(Job, f32)>); 2] {
+/// A way to use a man: its name, the skill it is after and what he does a
+/// snap.
+type Way = (&'static str, Attr, Vec<(Job, f32)>);
+
+/// Two ways to use one man at every spot.
+fn two_ways(pos: P) -> [Way; 2] {
     let line = |pass: f32, run: Job| {
         vec![(PassSet, pass), (MetPower, 0.35 * pass), (MetSpeed, 0.4 * pass), (run, 1.0 - pass), (SpaceBlock, 0.05)]
     };
@@ -306,24 +310,30 @@ fn the_same_man_becomes_what_he_does() {
     }
 }
 
-/// The staff drills what it plays him for before it patches what it never
-/// asks of him.
+/// With every skill as good as the others, his staff drills one he uses at
+/// least as much as the usual man, at every spot and in either use. A power
+/// back and a receiving back get different drills.
 #[test]
 fn his_staff_drills_him_for_his_job() {
     use crate::training::instruction::staff_drill;
-    let mut p = man(P::RB);
-    for a in Attr::ALL.into_iter().filter(|&a| taught_at(P::RB, a)) {
-        p.attributes.set(a, 60.0);
-    }
-    let [inside, catches] = two_ways(P::RB);
-    let mut drilled = |jobs: &[(Job, f32)]| {
-        p.jobs = None;
-        Log::book(&mut p.jobs, P::RB, &did(P::RB, 900.0, jobs));
-        staff_drill(&p)
+    let drilled = |pos: P, jobs: &[(Job, f32)]| {
+        let mut p = man(pos);
+        for a in Attr::ALL.into_iter().filter(|&a| taught_at(pos, a)) {
+            p.attributes.set(a, 60.0);
+        }
+        Log::book(&mut p.jobs, pos, &did(pos, 900.0, jobs));
+        (staff_drill(&p), Uses::read(&p))
     };
-    let (power, receiving) = (drilled(&inside.2), drilled(&catches.2));
-    assert!(matches!(power, Attr::BallCarrierVision | Attr::LegDrive | Attr::BallSecurity), "{power:?}");
-    assert!(matches!(receiving, Attr::Catching | Attr::RouteRunning), "{receiving:?}");
+    for pos in Position::ALL.into_iter().filter(|&p| p != P::LS) {
+        for (name, _, jobs) in two_ways(pos) {
+            let (a, uses) = drilled(pos, &jobs);
+            println!("{pos:?} {name}: his staff drills {a:?}, {:.2} of the usual man's work", uses.of(a));
+            assert!(uses.of(a) >= 1.0, "{pos:?} {name}: {a:?}");
+        }
+    }
+    let [inside, catches] = two_ways(P::RB).map(|way| drilled(P::RB, &way.2).0);
+    assert!(matches!(inside, Attr::BallCarrierVision | Attr::LegDrive | Attr::BallSecurity), "{inside:?}");
+    assert_eq!(catches, Attr::Catching);
 }
 
 /// Old plays fade by the week, a new spot starts a new log and a standard

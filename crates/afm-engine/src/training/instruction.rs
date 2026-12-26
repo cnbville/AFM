@@ -257,11 +257,12 @@ impl Makeup {
     }
 }
 
-/// The skills a staff drills at each spot, with what each one counts there.
+/// The skills a staff may drill at each spot, with what each one counts
+/// there.
 static DRILLS: LazyLock<[Vec<(Attr, f64)>; POSITION_COUNT]> = LazyLock::new(|| {
     Position::ALL.map(|pos| {
         let asked = |a| (a, crate::positions::weight(pos, a));
-        Attr::ALL.into_iter().filter(|&a| drilled(a)).map(asked).filter(|x| x.1 >= 0.04).collect()
+        Attr::ALL.into_iter().filter(|&a| drilled(a)).map(asked).filter(|x| x.1 > 0.0).collect()
     })
 });
 
@@ -274,7 +275,13 @@ const STAFF_LEANS: f64 = 40.0;
 /// uses all the time beside one he uses as much as the usual man, and the
 /// other way for one he never uses: his staff sharpens what it plays him for
 /// before it patches what it never asks of him (proposed, not confirmed).
-const ROLE_LEANS: f64 = 40.0;
+const ROLE_LEANS: f64 = 80.0;
+
+/// How much of the job a skill has to be before a man gets a drill of his own
+/// in it, at his spot or as he plays it: blitzing is no part of the usual
+/// linebacker's drills, and it is of a man's who blitzes twice as often. A
+/// skill that counts less than this at his spot leans less for it.
+const PART_OF_JOB: f64 = 0.04;
 
 /// A player without a manual plan still receives one explicit coaching
 /// assignment: the skill furthest behind for what his staff's system and
@@ -288,7 +295,11 @@ pub fn staff_drill(p: &Player) -> Attr {
 pub(crate) fn drill_at(pos: Position, ratings: &Attributes, uses: &Uses) -> Attr {
     let mut choice = None;
     for &(a, w) in &DRILLS[pos.index()] {
-        let score = STAFF_LEANS * w + ROLE_LEANS * (uses.of(a) - 1.0) - ratings.get(a);
+        if w * uses.times(a).max(1.0) < PART_OF_JOB {
+            continue;
+        }
+        let leans = ROLE_LEANS * (uses.of(a) - 1.0) * (w / PART_OF_JOB).min(1.0);
+        let score = STAFF_LEANS * w + leans - ratings.get(a);
         if choice.is_none_or(|(_, best)| score > best) {
             choice = Some((a, score));
         }

@@ -547,10 +547,13 @@ pub fn system(pos: Position, off: crate::game::OffScheme, front: crate::game::Fr
     }
 }
 
+/// A skill, and how much of it each kind of work at a spot trains.
+type Trained = (Attr, [f64; JOBS]);
+
 /// The skills of a spot that some kind of work there trains, with each kind's
 /// share, so a snap's work reads in one pass. The rest of what a spot is
 /// taught (football IQ, talking on the field) comes with every snap.
-static TRAINED: LazyLock<[Vec<(Attr, [f64; JOBS])>; POSITION_COUNT]> = LazyLock::new(|| {
+static TRAINED: LazyLock<[Vec<Trained>; POSITION_COUNT]> = LazyLock::new(|| {
     Position::ALL.map(|pos| {
         let row = |a: Attr| {
             let mut by = [0.0; JOBS];
@@ -693,6 +696,13 @@ impl Uses {
     /// 1 as much as the usual man of his level and spot.
     pub fn of(&self, a: Attr) -> f64 {
         f64::from(self.0[a.index()])
+    }
+
+    /// How many times as often as the usual man he uses it (`worth` the
+    /// other way round).
+    pub fn times(&self, a: Attr) -> f64 {
+        let u = self.of(a);
+        u / (2.0 - u)
     }
 
     pub fn lesson(&self, a: Attr) -> Lesson {
