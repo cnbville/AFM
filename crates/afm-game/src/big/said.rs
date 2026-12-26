@@ -13,7 +13,7 @@ use afm_engine::world::deadlines::yours::{self, Ask};
 use afm_engine::world::folk::{self, scene, talks};
 use afm_engine::world::front_office::college::{self as fc, VisitKind};
 use afm_engine::world::front_office::{finder, market, nfl, redshirt, reserve, roster, walk_ons, your_deal as deal};
-use afm_engine::world::pro::{self, Status};
+use afm_engine::world::pro::{self, Status, handshake};
 use afm_engine::world::sandbox::Switch;
 use afm_engine::world::scouting::{live, own};
 use afm_engine::world::{Stage, World};
@@ -889,9 +889,19 @@ pub fn fo_release(w: &World, a: &Value) -> Option<Said> {
     said(
         format!("Release {}{}?", name(w, id(a)), if june1 { " with the post-June 1 designation" } else { "" }),
         what,
-        release_cost(w, a, june1),
+        format!("{}{}", release_cost(w, a, june1), agreed_trade(w, id(a))),
         FINAL,
         "Release him",
+    )
+}
+
+/// A man in a trade you have agreed: letting him go breaks your word.
+fn agreed_trade(w: &World, id: Option<u32>) -> String {
+    let h = id.and_then(|id| w.market.handshakes.iter().find(|h| h.men().any(|m| m.0 == id)));
+    let Some((h, me)) = h.zip(my_club(w)) else { return String::new() };
+    let other = w.nfl[h.with(me)].name;
+    format!(
+        " He is in the trade you agreed with the {other}: that is off, and their GM will want more from you for a year."
     )
 }
 
@@ -912,6 +922,19 @@ fn side(w: &World, a: &Value, players: &str, picks: &str) -> String {
     if out.is_empty() { "nothing".into() } else { out.join(", ") }
 }
 
+/// When a trade you agree now counts, and what going back on it costs:
+/// today and for good, or on the first day of the new league year.
+fn trade_when(w: &World) -> (String, &'static str, &'static str) {
+    match handshake::official(w) {
+        None => ("it's done today".into(), "A trade can't be taken back.", "Make the trade"),
+        Some(d) => (
+            format!("it's agreed today and becomes official on {}, when the new league year opens", date_words(d)),
+            "You can back out until then, but their GM will want more from you for a year.",
+            "Agree the trade",
+        ),
+    }
+}
+
 pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
     let other = club(w, num(a, "team"));
     // The condition on one of your picks, as the trade itself reads it.
@@ -927,16 +950,41 @@ pub fn fo_trade_propose(w: &World, a: &Value) -> Option<Said> {
             )
         },
     );
+    let (when, back, _) = trade_when(w);
     said(
         format!("Propose this trade to the {other}?"),
         format!(
-            "If they say yes, it's done today: you give {} and get {}.{cond}",
+            "If they say yes, {when}: you give {} and get {}.{cond}",
             side(w, a, "give_players", "give_picks"),
             side(w, a, "get_players", "get_picks")
         ),
         "Every player in it comes with his contract and its cap money.",
-        "A trade can't be taken back.",
+        back,
         "Propose it",
+    )
+}
+
+/// Going back on a trade that waits for the new league year.
+pub fn fo_trade_backout(w: &World, a: &Value) -> Option<Said> {
+    let me = my_club(w)?;
+    let h = w.market.handshakes.iter().find(|h| Some(h.id as u64) == num(a, "id") && h.clubs().contains(&me))?;
+    let other = w.nfl[h.with(me)].name;
+    let (cost, back) = match &h.finding {
+        Some(who) => (
+            format!("Your doctors found something on {who}, so nobody holds it against you."),
+            "Agreeing it again needs their GM's yes.",
+        ),
+        None => (
+            "Their GM will want more from you in every trade for a year.".into(),
+            "Agreeing it again needs their GM's yes, at a higher price.",
+        ),
+    };
+    said(
+        format!("Back out of the trade with the {other}?"),
+        "It isn't official yet, so either club can still walk away. Every player and pick in it stays where it is, and the men who thought they were leaving trust their club a little less.",
+        cost,
+        back,
+        "Back out",
     )
 }
 
@@ -946,15 +994,16 @@ pub fn fo_call(w: &World, a: &Value) -> Option<Said> {
     }
     let call = w.front_office.trades.calls.get(num(a, "k")? as usize)?;
     let picks: Vec<String> = call.picks.iter().map(|p| format!("a {} round {} pick", p.year, p.round)).collect();
+    let (when, back, ok) = trade_when(w);
     said(
         format!("Trade {} to the {}?", name(w, Some(call.player)), w.nfl[call.buyer].name),
         format!(
-            "It's done today: he goes with his contract, and you get {}.",
+            "If you say yes, {when}: he goes with his contract, and you get {}.",
             if picks.is_empty() { "what they offered".into() } else { picks.join(", ") }
         ),
         "",
-        "A trade can't be taken back.",
-        "Make the trade",
+        back,
+        ok,
     )
 }
 
@@ -970,13 +1019,19 @@ pub fn tf_accept(w: &World, a: &Value) -> Option<Said> {
         let c = finder::cap_effect(w, i, pk, s.paydown);
         let net =
             if c.saved >= 0.0 { format!("{} freed", money(c.saved)) } else { format!("{} more used", money(-c.saved)) };
-        format!("{} in dead money on your cap this year, {net} in all.", money(c.dead))
+        format!("{} in dead money on your {} cap, {net} in all.", money(c.dead), handshake::first_year(w))
+    });
+    let back = trade_when(w).1;
+    let when = handshake::official(w).map_or(String::new(), |d| {
+        format!(" It becomes official on {}, when the new league year opens.", date_words(d))
     });
     said(
         format!("Take the {} offer for {who}?", pro::possessive(&to)),
-        format!("{who} goes to them with his contract, and you get {get}. It counts once he passes their physical."),
+        format!(
+            "{who} goes to them with his contract, and you get {get}. It counts once he passes their physical.{when}"
+        ),
         cost,
-        "A trade can't be taken back.",
+        back,
         "Take it",
     )
 }
@@ -990,13 +1045,16 @@ pub fn tf_revised(w: &World, a: &Value) -> Option<Said> {
     let shop = w.front_office.trades.shop.as_ref();
     let who = name(w, shop.map(|s| s.player));
     let to = club(w, shop.and_then(|s| s.closing.as_ref()).map(|c| c.club as u64));
+    let when = handshake::official(w).map_or(String::new(), |d| {
+        format!(" It becomes official on {}, when the new league year opens.", date_words(d))
+    });
     said(
         format!("Take the {} new terms for {who}?", pro::possessive(&to)),
         format!(
-            "The deal closes today on the terms they set after his physical: {who} goes to them with his contract."
+            "The deal closes today on the terms they set after his physical: {who} goes to them with his contract.{when}"
         ),
         "",
-        "A trade can't be taken back.",
+        trade_when(w).1,
         "Take the terms",
     )
 }
@@ -1019,15 +1077,17 @@ pub fn tf_dump(w: &World, a: &Value) -> Option<Said> {
         if let Some(b) = d.back {
             with.push(format!("{} comes back to you with his deal", name(w, Some(b))));
         }
-        cost = format!("{} in dead money this year, and {} off your cap.", money(d.dead), money(d.saved));
+        let year = handshake::first_year(w);
+        cost = format!("{} in dead money in {year}, and {} off your cap that year.", money(d.dead), money(d.saved));
     }
+    let (when, back, ok) = trade_when(w);
     let with = if with.is_empty() { String::new() } else { format!("; with him: {}", with.join(", ")) };
     said(
         format!("Trade {who} to the {to}?"),
-        format!("They said yes at this price, so it's done today: {who} goes to them with his contract{with}."),
+        format!("They said yes at this price, so {when}: {who} goes to them with his contract{with}."),
         cost,
-        "A trade can't be taken back.",
-        "Make the trade",
+        back,
+        ok,
     )
 }
 

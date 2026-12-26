@@ -74,8 +74,8 @@ impl CampPlan {
     }
 
     /// Club `t`'s camp today: men under contract through this league year
-    /// (reserves count toward the total, only active men take a job), and
-    /// the agreements waiting to be signed.
+    /// (reserves count toward the total, only active men take a job), the
+    /// agreements waiting to be signed, and the trades agreed for March.
     pub fn new(w: &World, t: usize) -> Self {
         let mut plan = Self::default();
         let Some(club) = w.clubs.get(t) else { return plan };
@@ -84,6 +84,10 @@ impl CampPlan {
             let Some(c) = &p.pro else { continue };
             // In the negotiating window, project through contract expiry.
             if c.contract.as_ref().is_some_and(|k| k.last_year() < w.year) {
+                continue;
+            }
+            // A trade agreed for March takes him away and brings others.
+            if super::handshake::spoken(w, p.player.id) {
                 continue;
             }
             plan.total += 1;
@@ -103,6 +107,11 @@ impl CampPlan {
             plan.total += 1;
             spot.players += 1;
             spot.promised += usize::from(deal.offer.start);
+        }
+        for pos in Position::ALL {
+            let coming = super::handshake::coming(w, t, pos).count();
+            plan.total += coming;
+            plan.jobs[pos.index()].players += coming;
         }
         plan
     }
