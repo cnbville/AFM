@@ -285,7 +285,7 @@ fn receiver(rating: f64) -> (crate::world::World, usize) {
 /// Cain's answers of 2026-12-24 on the real college calendar: one focus
 /// takes a skill from 45 to about 70 in four years, two at once take each to
 /// about 62, and everyday work alone still teaches him something. That holds
-/// with a drill that pays less every week (D05): one focus from 69.5 to 71.
+/// with a drill that pays less every week (D05): 71.5 and 64.3.
 #[test]
 fn open_development_four_college_years_of_focus() {
     let (mut w, i) = receiver(45.0);
@@ -294,8 +294,8 @@ fn open_development_four_college_years_of_focus() {
     println!("one focus {one:.1?}, two at once {two:.1?}");
     assert_eq!((one.len(), two.len()), (4, 4));
     let ends = |years: &[(f64, f64)]| *years.last().unwrap();
-    assert!((67.0..73.0).contains(&ends(&one).1));
-    assert!((59.5..65.0).contains(&ends(&two).1));
+    assert!((68.5..73.0).contains(&ends(&one).1));
+    assert!((60.5..65.0).contains(&ends(&two).1));
     assert!((49.0..57.0).contains(&ends(&one).0));
     // Each year stands above the last, with the focus and without it.
     assert!(one.windows(2).all(|y| y[1].1 > y[0].1 && y[1].0 > y[0].0));
@@ -844,10 +844,11 @@ fn open_development_keeps_what_a_bond_teaches() {
     assert!((1.005..1.04).contains(&more), "{more}");
 }
 
-/// Playing beats watching: the same freshman gets better as a starter at a
-/// small school, against men a little worse than he is, than as the third
-/// man of a great room whose starters he meets on the scout team all year.
-/// Facing better men is worth something, never as much as the snaps.
+/// Playing beats watching: the same freshman of the same staff gets better as
+/// a starter against men a little worse than he is than as the third man of a
+/// great room who meets its starters on every snap of the year. Facing better
+/// men is worth something, never as much as the snaps, in a big program and
+/// in a small one.
 #[test]
 fn open_development_snaps_beat_better_opponents() {
     use crate::results::{Ledger, reps, season_snaps};
@@ -881,13 +882,14 @@ fn open_development_snaps_beat_better_opponents() {
             }
             gained / 20.0
         };
-        let (bench, small) =
-            (year(Level::FBS, 15.0, false, worth(16.0)), year(Level::SmallCollege, 12.8, true, worth(-6.0)));
-        let easy = year(Level::FBS, 15.0, false, worth(-6.0));
-        println!(
-            "{pos:?}: third man behind stars {bench:+.2}, behind weak men {easy:+.2}, small-school starter {small:+.2}"
-        );
-        assert!(bench > easy, "{pos:?}");
-        assert!(small > bench, "{pos:?}: {small:.2} {bench:.2}");
+        for (level, coaching) in [(Level::FBS, 15.0), (Level::SmallCollege, 12.8)] {
+            let [bench, easy, starts] = [(false, 16.0), (false, -6.0), (true, -6.0)]
+                .map(|(starter, across)| year(level, coaching, starter, worth(across)));
+            println!(
+                "{pos:?} {level:?}: third man behind stars {bench:+.2}, behind weak men {easy:+.2}, starter {starts:+.2}"
+            );
+            assert!(bench > easy, "{pos:?} {level:?}");
+            assert!(starts > bench, "{pos:?} {level:?}: {starts:.2} {bench:.2}");
+        }
     }
 }

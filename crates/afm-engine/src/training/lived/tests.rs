@@ -226,12 +226,12 @@ fn his_own_hits_make_him_physical() {
         let four = |role, work: &[_]| hits_his_way(level, role, work);
         let starts = PlayingTime::Starter;
         let (power, usual, hands) = (four(starts, &inside), four(starts, &[]), four(starts, &catches));
-        let (backup, never) = (four(PlayingTime::Backup, &[]), four(PlayingTime::Redshirt, &[]));
+        let (part, never) = (four(PlayingTime::Rotation, &[]), four(PlayingTime::Redshirt, &[]));
         println!(
-            "{level:?}: inside {power:.2} usual {usual:.2} catches {hands:.2} backup {backup:.2} never {never:.2}"
+            "{level:?}: inside {power:.2} usual {usual:.2} catches {hands:.2} in the rotation {part:.2} never {never:.2}"
         );
         assert!(power > usual && usual > hands, "{level:?}");
-        assert!(usual > backup && backup > never && never > 0.0, "{level:?}");
+        assert!(usual > part && part > never && never > 0.0, "{level:?}");
         let apart = if level == Level::HS { 0.3 } else { 1.0 };
         assert!(power - hands > apart, "{level:?} {power:.2} beside {hands:.2}");
     }

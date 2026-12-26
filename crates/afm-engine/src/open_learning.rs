@@ -1100,8 +1100,9 @@ mod tests {
     }
 
     /// Swapping drills is no trick: four years of turns of any length between
-    /// two skills end within half a point of both side by side, and no plan
-    /// of up to four skills wins more than a twentieth in all.
+    /// two skills end within half a point of both side by side. Three or four
+    /// skills in turns stay fresher and win up to an eighth in all, so each
+    /// of them gets three quarters at most of what a skill in a pair does.
     #[test]
     fn swapping_drills_wins_nothing_over_two_side_by_side() {
         const SKILLS: [Attr; 4] = [RouteRunning, Release, Catching, HandUse];
@@ -1134,7 +1135,7 @@ mod tests {
             for n in [2, 3, 4] {
                 let turns = years(&|week| (SKILLS[(week / turn) as usize % n], None));
                 println!("{n} skills, {turn} weeks each: {turns:.2}, side by side {halves:.2}, one {one:.2}");
-                assert!(turns < 1.05 * halves, "{n} skills in turns of {turn}: {turns:.2} beside {halves:.2}");
+                assert!(turns < 1.125 * halves, "{n} skills in turns of {turn}: {turns:.2} beside {halves:.2}");
                 assert!(n > 2 || turns < halves + 0.5, "turns of {turn}: {turns:.2} beside {halves:.2}");
             }
         }
