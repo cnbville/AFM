@@ -8306,6 +8306,21 @@
   "title": "Portraits show on every screen, live talks included",
   "tldr": "Your players' portraits now follow them through the whole game, live talks included."
  },
+ "1668": {
+  "auto": false,
+  "bullets": [
+   "No player on your NFL or college team raises a new deal or more money with you. Ask him yourself and he can still answer.",
+   "Requests show on Asking for you with the numbers and your people's view. Talk terms, call back or say not now.",
+   "Nobody settles or drops a request for you. It stays on your list until you answer.",
+   "A drafted rookie's deal stays shut until after his third season, two if he went undrafted, for every club.",
+   "When you send a player out of your office, he says goodbye and leaves."
+  ],
+  "h": "1c5055b7e4df",
+  "look": "Asking for you, for a player's agent or family asking about his money.",
+  "players": true,
+  "title": "Players never ask their coach for money; their agent or family does, and you decide",
+  "tldr": "Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide."
+ },
  "318": {
   "auto": true,
   "bullets": [],

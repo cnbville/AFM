@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1402 (26 Dec, shipped): players never ask their coach for money; their agent or family does, and you decide (PR #1668)
+**TLDR:** Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide.
+- No player on your NFL or college team raises a new deal or more money with you. Ask him yourself and he can still answer. (PR #1668)
+- Requests show on Asking for you with the numbers and your people's view. Talk terms, call back or say not now. (PR #1668)
+- Nobody settles or drops a request for you. It stays on your list until you answer. (PR #1668)
+- A drafted rookie's deal stays shut until after his third season, two if he went undrafted, for every club. (PR #1668)
+- When you send a player out of your office, he says goodbye and leaves. (PR #1668)
+- Look at: Asking for you, for a player's agent or family asking about his money. (PR #1668)
+
 ## 0.2.1401 (26 Dec, shipped): mock drafts and public ranks now talk about the same day (PR #1664)
 **TLDR:** The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.
 - Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick. (PR #1664)

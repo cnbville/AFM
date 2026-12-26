@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1402", date: "26 Dec", title: "Players never ask their coach for money; their agent or family does, and you decide",
+    notes: [
+      "Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide.",
+      "No player on your NFL or college team raises a new deal or more money with you. Ask him yourself and he can still answer.",
+      "Requests show on Asking for you with the numbers and your people's view. Talk terms, call back or say not now.",
+      "Nobody settles or drops a request for you. It stays on your list until you answer.",
+      "A drafted rookie's deal stays shut until after his third season, two if he went undrafted, for every club.",
+      "When you send a player out of your office, he says goodbye and leaves.",
+    ],
+  },
+  {
     v: "0.2.1401", date: "26 Dec", title: "Mock drafts and public ranks now talk about the same day",
     notes: [
       "The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.",
