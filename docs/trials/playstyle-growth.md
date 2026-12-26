@@ -197,7 +197,7 @@ Then the two full-size worlds of "The whole world" below, once more from 1 Janua
 | NFL | 73.8 / 73.7 / 74.5 | 22 / 23 / 24 |
 
 - **The rule moves no level.** In both worlds every level ends within 0.25 points of everybody learning the same (seeds 431 and 451: high school -0.02 and -0.01, FBS +0.24 and +0.09, FCS +0.01 and +0.05, the small colleges +0.04 and +0.04, the NFL +0.10 and +0.18).
-- **Use pays what it paid.** Between the fifth of a spot's regulars who used a skill most and the fifth who used it least, the four skills that part most at each spot still part by 1.8 points a year in high school, 2.4 in the FBS and the FCS, 2.2 in the small colleges and 1.2 in the NFL (1.8, 2.5, 2.4, 2.3 and 1.2 before). With everybody learning the same it is 0.2, and 0.5 in the NFL.
+- **Use pays what it paid.** Between the fifth of a spot's regulars who used a skill most and the fifth who used it least, the four skills that part most at each spot still part by 1.8 points a year in high school, 2.4 in the FBS and the FCS, 2.2 in the small colleges and 1.2 in the NFL (1.8, 2.5, 2.4, 2.3 and 1.2 before). With everybody learning the same it is 0.2, and 0.5 in the NFL. Over all of a spot's skills the check prints 1.0 points a skill a year in high school, 1.1 to 1.3 at the colleges and 0.6 in the NFL, against 1.1, 1.3 to 1.4 and 0.6 before: since the toughness fix it counts Physicality among them, one more skill that use moves little at most spots. Over the same skills as before it moved by less than 0.1.
 - **Beside a standard career** every level but the NFL ends within 0.4 points. The NFL ends 0.64 points lower in both worlds, the same with and without the rule: backs, tight ends and defensive tackles stand 1.2 to 1.3 lower, tackles and the interior line about 1.
 - **Where the colleges' extra sits.** In the eight-season world (seed 421) most of the colleges' 0.3 to 0.6 sits where two men's use differs most: FBS tight ends +1.8 (levelling off at +1.9 to +2.0), receivers +1.1, corners +0.7, backs +0.5, safeties +0.4, quarterbacks and defensive tackles +0.3, the lines 0. College quarterbacks also run better than with everybody learning the same (FBS seeds 431 and 451: ball carrier vision +2.6 and +1.9, leg drive +2.2 and +1.7, elusiveness +1.8 and +1.0) while their accuracy stays within 0.6. They arrive that way: in three classes of 250,000 the ones who sign stand 2.2 points better in the running skills at 18 and 1.8 at 20, since a boy who runs in high school learns it there. A closed FBS league, which signs no class, gains nothing in them (-0.2 to -0.7).
 - **Scoring.** The NFL scores 25.3 / 24.7 / 25.5 points a team (real 22.5) at 7.3 / 7.2 / 7.2 yards an attempt (7.05) and 4.7 / 4.6 / 4.8 a carry (4.5); the FBS 26.7 / 27.1 / 26.8 points (27.6) at 7.0 / 7.1 / 7.2 (7.3) and 5.5 / 5.4 / 5.4 (5.1). The NFL's points over real come from one world: seed 431's league scores 26.9 / 25.9 / 27.3, seed 451's 23.7 / 23.5 / 23.7. It does so with the rule, without it and in a standard career, so it is the world's own (a lead stands in section 1 of `docs/trials/worlds-421-431-451.md`).
@@ -209,12 +209,12 @@ Two full-size worlds (seeds 431 and 451), an open career from 1 January 2026 to 
 | Level | Overall | Stars | What use was worth, points a skill a year |
 | --- | --- | --- | --- |
 | High school | 27.7 / 27.7 | 9,800 / 9,589 | +1.1 / 0.0 |
-| FBS | 54.5 / 54.5 | 184 / 161 | +1.1 / -0.1 |
-| FCS | 48.4 / 48.4 | 130 / 119 | +1.0 / -0.1 |
-| D2, NAIA, D3, JUCO | 45.2 / 45.2 | 545 / 523 | +1.0 / 0.0 |
-| NFL | 74.0 / 73.9 | 21 / 22 | +0.5 / 0.0 |
+| FBS | 54.5 / 54.5 | 184 / 161 | +1.4 / -0.1 |
+| FCS | 48.4 / 48.4 | 130 / 119 | +1.3 / -0.1 |
+| D2, NAIA, D3, JUCO | 45.2 / 45.2 | 545 / 523 | +1.3 / 0.0 |
+| NFL | 74.0 / 73.9 | 21 / 22 | +0.6 / 0.0 |
 
-The last column is the point of it all: the fifth of a spot's regulars who used a skill most, against the fifth who used it least, and how much more the first gained in it in a year. Learning the same, using a skill was worth nothing. With the rule it is worth about a point a skill a year at every spot below the NFL, from half a point for defensive tackles to nearly a point and a half for tight ends and corners, and 0.3 to 0.7 for pros.
+The last column is the point of it all: the fifth of a spot's regulars who used a skill most, against the fifth who used it least, and how much more the first gained in it in a year. Learning the same, using a skill was worth nothing. With the rule it is worth 1.1 to 1.4 points a skill a year below the NFL, from about half a point for defensive tackles to nearly two points for college tight ends and corners, and 0.5 to 0.8 for pros.
 
 - **Every level stands where it stood,** within 0.15 points in both worlds, and nearly every spot within half a point (the widest: NFL safeties in one world, 1.1 better).
 - **Games are as real as they were.** FBS teams score 26.9 points with the rule and 26.7 without it (real 27.6), with 7.1 yards an attempt both ways (7.3) and 5.4 a carry (5.1). NFL teams score 24.5 and 25.7 (real 22.5), with 7.1 and 7.3 yards an attempt (7.05) and 4.6 and 4.75 a carry (4.5).
