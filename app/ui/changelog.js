@@ -17,6 +17,25 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1413", date: "26 Dec", title: "Practice that matters",
+    notes: [
+      "In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.",
+      "Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows.",
+      "Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks.",
+      "A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay.",
+      "Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes.",
+      "One focus for four years still turns a weak skill into a strong one.",
+    ],
+  },
+  {
+    v: "0.2.1412", date: "26 Dec", title: "Live talk: show the whole face in his portrait on a wide window",
+    notes: [
+      "Player portraits in live talks now show the whole face and shoulders, on any window size.",
+      "On a wide window the picture no longer zooms in on his forehead.",
+      "On a tall window the card is a little bigger.",
+    ],
+  },
+  {
     v: "0.2.1411", date: "26 Dec", title: "A quarterback who gets hit gets rid of the next ball sooner",
     notes: [
       "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.",
