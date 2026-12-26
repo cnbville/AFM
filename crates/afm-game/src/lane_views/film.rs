@@ -80,9 +80,21 @@ pub struct Film {
     pub practice: Option<Practice>,
 }
 
+/// Who ran a practice snap, by the unit kept beside it
+/// (`training::practice`): the last four are the scout team's looks.
+const UNITS: [&str; 7] = [
+    "The ones",
+    "The twos",
+    "The young players",
+    "The ones on offense, the scout team on defense",
+    "The scout team on offense, the ones on defense",
+    "The twos on offense, the scout team on defense",
+    "The scout team on offense, the twos on defense",
+];
+
 /// What a week of practice adds to its film.
 pub struct Practice {
-    /// Each snap's unit (0 ones, 1 twos, 2 young), in the plays' order.
+    /// Each snap's unit (`UNITS`), in the plays' order.
     pub units: Vec<u8>,
     /// The name painted on the field.
     pub field: String,
@@ -447,7 +459,7 @@ impl Film {
             plays.retain(|x| x["i"].as_u64().is_some_and(|i| p.plays.contains(&(i as u16))));
             for x in plays {
                 let unit = x["i"].as_u64().and_then(|i| units.get(i as usize)).copied().unwrap_or(0);
-                x["unit"] = json!(["The ones", "The twos", "The young players"][unit.min(2) as usize]);
+                x["unit"] = json!(UNITS[usize::from(unit).min(UNITS.len() - 1)]);
             }
         }
         v["date"] = json!(crate::views::date_text(date));

@@ -1185,6 +1185,7 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
     }
     .into_iter();
     // Growth from results: each game's evidence, worked out on all cores.
+    let open = w.open_development();
     let mut to_results = if w.options.results.on {
         outcomes
             .par_iter()
@@ -1194,7 +1195,11 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
                 let r = r.as_ref()?;
                 let (a, b) = j.teams.as_ref()?;
                 let big = cs.games[j.k].kind != GameKind::Regular;
-                Some((level, crate::results::evidence(level, &r.stats, [a, b], big)))
+                let mut ev = crate::results::evidence(level, &r.stats, [a, b], big);
+                if open {
+                    crate::results::faced(level, &r.stats, [a, b], &mut ev);
+                }
+                Some((level, ev))
             })
             .collect()
     } else {

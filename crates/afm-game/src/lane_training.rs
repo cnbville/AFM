@@ -28,7 +28,7 @@ use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesi
 use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family, hours, jobs};
+use afm_engine::training::{FAMILIES, Family, across, hours, jobs};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1429,6 +1429,26 @@ fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Val
     Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills }))
 }
 
+/// Whom he works against in practice this week (open careers), in a
+/// sentence: a better man across teaches him more.
+fn across_words(w: &World, i: usize) -> Option<String> {
+    let m = across::practice(w, i)?;
+    let names: Vec<String> = m.men.iter().map(|&k| link_player(w, w.people[k].player.id)).collect();
+    let better = match (m.better, m.men.len()) {
+        (0, 1) => "who isn't better than he is",
+        (_, 1) => "a better player than he is",
+        (0, _) => "neither of them better than he is",
+        (1, _) => "one of them better than he is",
+        _ => "both better than he is",
+    };
+    let worth = match m.worth {
+        x if x >= 1.03 => "His snaps there teach him a bit more than most men's do.",
+        x if x <= 0.97 => "His snaps there teach him a bit less than most men's do.",
+        _ => "His snaps there teach him about what most men's do.",
+    };
+    Some(format!("In practice he mostly faces {}, {better}. {worth}", names.join(" and ")))
+}
+
 fn dev(w: &World, id: u32) -> Reply {
     let i = person_index(w, id).ok_or("That player is no longer in football.")?;
     let t = mine(w).ok_or("You have no team.")?;
@@ -1509,6 +1529,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
         "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
         "style": style_json(&p.player, &read_of),
+        "across": across_words(w, i),
         "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({
             "key": t.skill.key(), "label": t.skill.label(), "read": read_of(t.skill), "pull": t.pull, "text": t.words,
         })).collect::<Vec<_>>(),

@@ -30,13 +30,13 @@ fn year(p: &mut Player, level: Level, role: PlayingTime) {
 /// the weeks his growth lands in.
 fn week_of(p: &Player, days: Days) -> Player {
     let mut p = p.clone();
-    let g = p.train.ctx(&p.personality, None, None);
+    let g = p.train.ctx(&p, None, None);
     week(&mut p, &g, 19, &days);
     p
 }
 
 fn whole_year(around: Around) -> Days {
-    Days { passed: [1.0; 7], worked: [1.0; 7], own: 1.0, around }
+    Days { passed: [1.0; 7], worked: [1.0; 7], own: 1.0, around, across: 1.0 }
 }
 
 /// Cain, 2026-12-24: "They move as far as today: 5 to 9 points from 15 to
@@ -188,4 +188,70 @@ fn the_training_room_on_monday() {
     w.training.healing.values_mut().for_each(|h| *h = Healing { from: h.from.add(-7), back: h.back.add(-7), ..*h });
     training_room(&mut w, d);
     assert_eq!(tough(&w), now);
+}
+
+/// A back of 18 who has done these kinds of work on that share of his
+/// snaps, and four years of it at a level.
+fn hits_his_way(level: Level, role: PlayingTime, work: &[(jobs::Job, f32)]) -> f64 {
+    let mut p = {
+        let how = ProspectOptions { id: Some(16), position: Some(Position::RB), age: Some(18), ..Default::default() };
+        generate_prospect(&mut Rng::new("lived-hits"), how)
+    };
+    p.learning = Some(Default::default());
+    let before = p.attributes.get(Attr::Physicality);
+    for _ in 0..4 {
+        let mut c = jobs::Count { snaps: 900.0, ..Default::default() };
+        for &(job, share) in work {
+            let k = jobs::jobs_at(Position::RB).iter().position(|&j| j == job).unwrap();
+            c.done[k] = share * c.snaps;
+        }
+        if !work.is_empty() {
+            jobs::Log::book(&mut p.jobs, Position::RB, &c);
+        }
+        year(&mut p, level, role);
+        (0..52).for_each(|_| jobs::Log::week(&mut p.jobs));
+    }
+    p.attributes.get(Attr::Physicality) - before
+}
+
+/// D16: the hits a man gives and takes build his Physicality, not his
+/// room's drill. The same back, the same plan, used two ways and as the
+/// usual man, and one who never plays.
+#[test]
+fn his_own_hits_make_him_physical() {
+    use jobs::Job::*;
+    let inside = [(InsideRun, 0.5), (OutsideRun, 0.1), (PassSet, 0.15), (ZoneRoute, 0.15)];
+    let catches = [(InsideRun, 0.1), (OutsideRun, 0.1), (OpenField, 0.12), (PassSet, 0.1), (ZoneRoute, 0.5)];
+    for level in [Level::HS, Level::FBS, Level::NFL] {
+        let four = |role, work: &[_]| hits_his_way(level, role, work);
+        let starts = PlayingTime::Starter;
+        let (power, usual, hands) = (four(starts, &inside), four(starts, &[]), four(starts, &catches));
+        let (backup, never) = (four(PlayingTime::Backup, &[]), four(PlayingTime::Redshirt, &[]));
+        println!("{level:?}: inside {power:.2} usual {usual:.2} catches {hands:.2} backup {backup:.2} never {never:.2}");
+        assert!(power > usual && usual > hands, "{level:?}");
+        assert!(usual > backup && backup > never && never > 0.0, "{level:?}");
+        let apart = if level == Level::HS { 0.3 } else { 1.0 };
+        assert!(power - hands > apart, "{level:?} {power:.2} beside {hands:.2}");
+    }
+}
+
+/// A plan without contact leaves him the weight room and his games.
+#[test]
+fn a_team_that_never_hits_keeps_only_the_games_part() {
+    let p = {
+        let mut p = boy(4);
+        year(&mut p, Level::HS, PlayingTime::Starter);
+        p
+    };
+    let days = whole_year(Around::default());
+    let mut soft = days;
+    soft.worked[Family::Contact as usize] = 0.0;
+    let mut nothing = soft;
+    nothing.worked[Family::Strength as usize] = 0.0;
+    let gain = |d| week_of(&p, d).attributes.get(Attr::Physicality) - p.attributes.get(Attr::Physicality);
+    let (all, soft, games) = (gain(days), gain(soft), gain(nothing));
+    assert!(all > soft && soft > games && games >= 0.0, "{all} {soft} {games}");
+    let mut after = p.clone();
+    game(&mut after, Played { share: 0.1, ..Default::default() });
+    assert!(after.attributes.get(Attr::Physicality) > p.attributes.get(Attr::Physicality));
 }

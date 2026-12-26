@@ -15,6 +15,7 @@
 #[cfg(test)]
 mod tests;
 
+use super::across::{Across, Rooms};
 use super::rules::Tier;
 use super::seat;
 use crate::calendar::Date;
@@ -116,6 +117,8 @@ pub struct Spot {
     /// (`VOICE`), and whose it is.
     pub led: f32,
     pub leader: Option<u32>,
+    /// What a practice snap teaches him by who is across (`across`).
+    pub across: Across,
 }
 
 /// The `Trait::Leadership` a room's best voice speaks with at 0 and at 1.
@@ -423,30 +426,39 @@ fn row(w: &World, i: usize) -> Option<Row> {
 fn line_up(w: &World, mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
     rows.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
     let man = |m: &Row| &w.people[m.2 as usize].player;
-    for men in rows.chunk_by(|a, b| a.0 == b.0) {
-        let spot = Position::ALL[(men[0].0 % POSITION_COUNT as u64) as usize];
-        let jobs = crate::league::depth_slots(spot).starters;
-        // The two strongest voices in the room: the first one hears the other.
-        let mut voices = [None::<(f64, u32)>; 2];
-        for (k, m) in men.iter().enumerate() {
-            let voice = man(m).personality.traits.get(Trait::Leadership) * if k < jobs { 1.0 } else { UNHEARD };
-            if voices[0].is_none_or(|v| voice > v.0) {
-                voices = [Some((voice, m.2)), voices[0]];
-            } else if voices[1].is_none_or(|v| voice > v.0) {
-                voices[1] = Some((voice, m.2));
+    let spot_of = |m: &Row| Position::ALL[(m.0 % POSITION_COUNT as u64) as usize];
+    let team_of = |m: &Row| m.0 / POSITION_COUNT as u64;
+    for team in rows.chunk_by(|a, b| team_of(a) == team_of(b)) {
+        // Who each man works against, from the same rooms.
+        let level = level(&w.people[team[0].2 as usize], &w.programs).unwrap_or(Level::NFL);
+        let rooms = Rooms::read(level, team.iter().map(|m| (spot_of(m), m.1)));
+        for men in team.chunk_by(|a, b| a.0 == b.0) {
+            let spot = spot_of(&men[0]);
+            let jobs = crate::league::depth_slots(spot).starters;
+            // The two strongest voices in the room: the first one hears the
+            // other.
+            let mut voices = [None::<(f64, u32)>; 2];
+            for (k, m) in men.iter().enumerate() {
+                let voice = man(m).personality.traits.get(Trait::Leadership) * if k < jobs { 1.0 } else { UNHEARD };
+                if voices[0].is_none_or(|v| voice > v.0) {
+                    voices = [Some((voice, m.2)), voices[0]];
+                } else if voices[1].is_none_or(|v| voice > v.0) {
+                    voices[1] = Some((voice, m.2));
+                }
             }
-        }
-        for (k, m) in men.iter().enumerate() {
-            let starts = k < jobs;
-            let other = if starts { men.get(jobs) } else { men.get(jobs - 1) };
-            let gap = other.map_or(0.0, |o| (m.1 - o.1).abs()) as f32;
-            let passed = !starts && other.is_some_and(|o| man(o).age < man(m).age);
-            let leader = voices.into_iter().flatten().find(|v| v.1 != m.2);
-            let led = leader.map_or(0.5, |v| ((v.0 - VOICE[0]) / (VOICE[1] - VOICE[0])).clamp(0.0, 1.0)) as f32;
-            give(
-                m.2 as usize,
-                Spot { starts, gap, rival: other.map(|o| o.2), passed, led, leader: leader.map(|v| v.1) },
-            );
+            for (k, m) in men.iter().enumerate() {
+                let starts = k < jobs;
+                let other = if starts { men.get(jobs) } else { men.get(jobs - 1) };
+                let gap = other.map_or(0.0, |o| (m.1 - o.1).abs()) as f32;
+                let passed = !starts && other.is_some_and(|o| man(o).age < man(m).age);
+                let leader = voices.into_iter().flatten().find(|v| v.1 != m.2);
+                let led = leader.map_or(0.5, |v| ((v.0 - VOICE[0]) / (VOICE[1] - VOICE[0])).clamp(0.0, 1.0)) as f32;
+                let (rival, leader) = (other.map(|o| o.2), leader.map(|v| v.1));
+                give(
+                    m.2 as usize,
+                    Spot { starts, gap, rival, passed, led, leader, across: rooms.man(spot, k, m.1) },
+                );
+            }
         }
     }
 }

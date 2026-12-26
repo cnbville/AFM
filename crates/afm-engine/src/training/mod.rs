@@ -17,6 +17,7 @@
 //! checkpoint whatever the calendar never reached lands (`close_year`) and
 //! his season row gets the rating he really ended on.
 
+pub mod across;
 pub mod days;
 pub mod hours;
 pub mod instruction;
@@ -278,12 +279,12 @@ impl Train {
 
     pub(crate) fn ctx(
         &self,
-        personality: &crate::player::Personality,
+        p: &Player,
         focus: Option<Focus>,
         project: Option<Attr>,
     ) -> GrowthCtx {
         let y = &self.year;
-        let (work_ethic, coachability) = (personality.work_ethic, personality.coachability);
+        let personality = &p.personality;
         GrowthCtx {
             project,
             aptitude: crate::development::aptitude_lean(personality.traits.aptitude),
@@ -292,7 +293,7 @@ impl Train {
             coaching_boost: 0.5 + y.coach as f64 / 250.0,
             physical_boost: 0.5 + if y.pcoach == 0 { y.coach } else { y.pcoach } as f64 / 250.0,
             snaps_mult: y.snaps as f64 / 200.0,
-            work_mult: 0.75 + work_ethic * 0.025,
+            work_mult: 0.75 + personality.work_ethic * 0.025,
             form: y.form as f64 / 4000.0,
             growth_multiplier: 1.0,
             morale_mult: 0.8 + y.morale as f64 / 600.0,
@@ -301,7 +302,7 @@ impl Train {
             college: y.flags & 2 != 0,
             redshirt: y.flags & 4 != 0,
             focus,
-            focus_take: focus_take(coachability),
+            focus_take: focus_take(p.takes_teaching()),
             tested: if y.flags & 16 != 0 { crate::results::tested(self.position(), self.level()) } else { 0 },
             form_tested: y.form as f64 / 4000.0 * ((y.form_tested as f64 - 128.0) / 32.0).exp2(),
         }
@@ -366,7 +367,7 @@ fn land_adjusted(
         return 0.0;
     }
     let before = p.overall();
-    let g = p.train.ctx(&p.personality, focus, p.prog.project());
+    let g = p.train.ctx(p, focus, p.prog.project());
     let dev_age = p.train.development_age();
     let mut rng = Rng::new((key ^ (p.id as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x7A11) as u32);
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
@@ -426,7 +427,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     }
     let start = p.overall();
     // His plan's focus counts on this part of the year as on the rest.
-    let g = p.train.ctx(&p.personality, focus, p.prog.project());
+    let g = p.train.ctx(p, focus, p.prog.project());
     let dev_age = p.train.development_age();
     let (r0, r1) = (crate::development::reps_ratio(before), crate::development::reps_ratio(before + share));
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
@@ -533,7 +534,7 @@ pub fn close_year(p: &mut Player, focus: Option<Focus>) {
 /// everyday work, and what fades (`instruction::usual_work`).
 fn usual_lessons(p: &mut Player, rest: &[f64; FAMILIES], focus: Option<Focus>) {
     if p.learning.is_some() {
-        let g = p.train.ctx(&p.personality, None, None);
+        let g = p.train.ctx(p, None, None);
         instruction::usual_work(p, &g, p.train.age_now(), rest, focus);
     }
 }
@@ -541,7 +542,7 @@ fn usual_lessons(p: &mut Player, rest: &[f64; FAMILIES], focus: Option<Focus>) {
 /// The overall he ends the year on if the whole year's growth lands at
 /// the default (no noise): the season row's end until the year closes.
 pub fn projected_overall(p: &Player) -> f64 {
-    let g = p.train.ctx(&p.personality, None, p.prog.project());
+    let g = p.train.ctx(p, None, p.prog.project());
     let dev_age = p.train.development_age();
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     for a in Attr::ALL {

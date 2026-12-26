@@ -1,6 +1,6 @@
 # Open development (Gen 2): how it works today
 
-Written with the lane that built it, over main at 27a0c32ab on 2026-12-25. The focus menu and the projection card over main 5207113c the same day, before it merged. "What he does is what he becomes" with its own lane, over main at 7f4fe1f6 on 2026-12-26.
+Written with the lane that built it, over main at 27a0c32ab on 2026-12-25. The focus menu and the projection card over main 5207113c the same day, before it merged. "What he does is what he becomes" with its own lane, over main at 7f4fe1f6 on 2026-12-26. Whom he faces in practice, Physicality from his own hits, drills that go stale and learning without coachability: the lane after it, the same day.
 
 Cain's Gen 2 player development. A choice at the start of a career, off by default. Cain's growth decisions of 2026-12-24 (what a year teaches, why two players grow apart), the design and its evidence: `docs/design/gen-2-decisions.md` and `docs/design/gen-2/`. Everything a standard career does is on [development.md](development.md), [progression.md](progression.md) and [training.md](training.md).
 
@@ -18,7 +18,9 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - What makes a drilled skill grow? What he does on the field, first of all: the plays he runs in games and practice decide which skills grow ("What he does is what he becomes", below). A focus comes on top. His coaches and his own hours set how fast all of it lands. No dice (`training/jobs.rs`, `Uses`; `training/instruction.rs`, `apply`, `skill_week`; `training/mod.rs`, `reps_land`).
 - Does a player's role change who he becomes? Yes, it is what drives his growth. A back who runs inside builds Leg Drive and Vision, a back who runs routes and catches builds his hands and his routes, and what a man never does goes backward (`training/jobs.rs`, `teaches`, `uses`).
 - How much is there to learn in a year? Practice, meetings and film are worth about 5 points of work a year in each skill his position is taught, for a typical college man of 20 who does what the usual man at his spot does. The skills taught are the ones his rating counts, and the few his games ask for beside them (a receiver's Run Blocking, Hand Use and Leg Drive, a quarterback's Ball Carrier Vision and Leg Drive, a tight end's Elusiveness; `open_learning.rs`, `taught_at`, `BESIDES`). The year is worth most at corner, tight end and edge, least for a kicker or a snapper (`open_learning.rs`, `EVERYDAY_YEAR`, `SPOT_YEAR`). A job is made of few skills or many, and a skill already good costs more to raise, so on the same work the spots drifted apart; now a year adds what it does there in a standard career.
-- What does a focus add? One period of 30 minutes a week, 4.6 points of work a year on one skill, on top of what his plays teach him; two share it. It takes a skill from 45 to about 70 in four college years, two at once each to about 62 (`open_learning.rs`, `FOCUS_YEAR`, `FOCUS_MINUTES`).
+- What does a focus add? One period of 30 minutes a week, 4.6 points of work a year on one skill, on top of what his plays teach him; two share it. It takes a skill from 45 to about 70 in four college years, two at once each to about 62 (`open_learning.rs`, `FOCUS_YEAR`, `FOCUS_MINUTES`). The same drill pays less every week and rest brings it back ("The same drill goes stale", below).
+- Does coachability make him learn faster? No. Nothing he is born with sets how fast he learns: his coaches, his own hours, his snaps and what he does on the field do. Every learning formula asks `Player::takes_teaching`, which is 10 for everybody in an open career (growth, flaws and tools, habits, a poor staff's damage, a focus on his body). His bond with his teacher still adds up to about 4% (`world/folk/bonds.rs`, `coachability_lift`). A flaw's hidden hold on him is gone too (`craft.rs`, `ease`). Coachability is how he behaves: he follows instructions, takes a hard word, settles in, stays out of trouble.
+- Does it matter whom he practices against? A little: "Whom he faces", below.
 - What does the focus menu offer? Every rating his job uses, the skills his games ask of him beside his rating, and Play Recognition. The six no drill moves stand in a group of their own: pick one and the card says what moves it (`crates/afm-game/src/lane_training.rs`, `focus_options`; `lane_training/craft.rs`, `project`).
 - What fades? Every drilled skill his position uses loses 2.5 points of work a year, worked on or not. A hurt man keeps the meetings and film; a man on a mission or in the service has nothing against it (`open_learning.rs`, `FADE_YEAR`; `training/instruction.rs`, `classroom`; `training/week.rs`, `Stage::Away`).
 - Does age matter? Full speed through 19, falling fastest from 20 to 24, half of it from 28 (`open_learning.rs`, `PACE`). Each level has its own pace on top, set so that it stands where a standard career puts it: high schools 0.80, small colleges 1.03, the FCS 1.07, the FBS 1.12 and the pros 1.02 (`pace`).
@@ -72,6 +74,29 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 - The forecast others judge him by takes his staff's system and his plays to last three years (`outlook.rs`).
 - Your levers: his snaps, his packages, the plays you call, your scheme and his position. His Development tab shows what he does beside most men at his spot and what that teaches him ("His playstyle"; `style`; `crates/afm-game/src/lane_training.rs`, `style_json`; `app/ui/screens/training.js`, `dvStyle`), and a rating's hover says it when it is a tenth or more either way (`crates/afm-game/src/lane_help.rs`, `reasons`).
 
+## Whom he faces
+
+`training/across.rs` (Cain's D04, opposition). A rep teaches most against a man who is a bit better, and it is the same rule for every team at every level.
+
+- How hard his day is: the men across from him against himself, both in points over the level's typical starter at their spot (`over`). By spot: a tackle meets edges, a corner receivers, a back linebackers, safeties and tackles, a passer the whole pass defense (`faces`). A kicker, a punter and a snapper meet nobody.
+- What a rep is worth: 0.91 against men 20 points worse, 1.00 at 6 worse, 1.06 as good, 1.10 at 12 better, and past 20 better it falls again, since he loses every time (`worth`). It is read against the usual day, 1.055, so no level's average moves (`USUAL`).
+- Which unit: the ones meet the ones, the next ones each other, the rest each other. In a game week the team periods on this week's opponent are the scout team's: the men who dress meet the young men and the young men meet the men who dress, by the minutes of the plan (`scouts`, `scout_share`; `training/hours.rs`, `line_up`). A room too small for a unit takes the men above it (`Rooms`).
+- In games it is the men on the field across from him, snap by snap, in place of the other team's strength (`across::game`; `results/mod.rs`, `faced`, `Man::weight`).
+- It works on what his plays teach him and never on the drills of his whole room, meetings, film, his own drill or the weight room (`training/instruction.rs`, `skill_week`).
+- The scout team is on the practice film too: in an open career those periods are played starters against young men, on the downs of a usual drive, and each man's work is kept like any practice snap. Nobody is graded on them, so beating boys lifts nobody on the depth chart (`training/practice.rs`, `plan_snaps`, `pair_code`, `against_scouts`).
+- It stays small on purpose: 28,970 real signees of 2008 to 2019 were drafted no more often behind a better group across the line. Over four years it is worth up to about a point.
+- The Development tab names the men he mostly faces under his playstyle (`crates/afm-game/src/lane_training.rs`, `across_words`).
+
+## The same drill goes stale
+
+`open_learning.rs` (Cain's D05, "repeated work should have diminishing returns").
+
+- Each skill he drills on the side has a count: every week takes an eighth off it and adds the part of the 30 minutes he gave it. A week pays the fresh size divided by 1 + count / 16: a new drill 1.2 times the old flat pay in college, about 0.8 after half a year of nothing else, and after eight weeks of rest most of the way back (`freshness`, `STALE`, `FORGETS`, `fresh_pay`).
+- One focus for four years still pays what it always did, 45 to about 70. Two side by side stay fresher and end about a point higher each than before. Swapping drills every week wins nothing over two side by side.
+- It holds for your drills, film on a mental skill and the film a hurt man gets. The drill his staff picks goes stale the same way, and is read against what it usually pays, since they move it on (`staff_pay`). A focus on his body keeps its own limits.
+- Four skills keep a count with him, saved with his ratings; a fifth takes the place of the one he did least. A career saved before this loads with every drill fresh (`FocusHistory`, `StoredHistory`).
+- The Focus card says how fresh a drill is and what a new one would pay, and his position coach writes when one of yours has gone stale (`crates/afm-game/src/lane_training/craft.rs`, `fresh_words`; `training/seat.rs`, `GONE_STALE`).
+
 ## His own hours
 
 - The typical man: 3 hours a week in high school, 5 in college, 6 as a pro (`training/hours.rs`, `typical`). He is the usual man of that level as it stands today: every Monday the game reads how driven the men at each level are, and everyone's hours count beside theirs (`usual`, `beside`; `world/seat.rs`, `Career.usual_drive`). The hard workers are the ones who reach college and the NFL, more so with every class that grows up this way, so a man of middling drive puts in less than most up there, and a level learns at its own pace whoever makes it there.
@@ -112,9 +137,10 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 | Discipline | Growing up, his head coach's rules, what follows a flag or a broken rule | 3.3 |
 | Motor | Conditioning and hard practices, the strongest voice in his room | 1.9 |
 | Competitiveness | How close the fight for his job is; a younger man with the job | 1.3 |
-| Physicality | Contact in practice and the weight room | 1.9 |
+| Physicality | The hits he gives and takes on his own snaps, and the weight room | 1.9 |
 
 - The higher he plays the more it asks of him: high school 45% of an FBS year, small colleges 79%, FCS 92%, the NFL 2.4 times (`asks`).
+- Physicality's year is 0.4 from the weight room and the rest from hits: 0.4 in practice and 0.2 in games in high school and college, the other way round in the NFL, where 14 practices a season are in pads (`LIFTING`, `hits`). The practice part takes the contact in the week's plan times how often his own plays make him hit somebody against the usual man at his spot (`training/jobs.rs`, `contact`); the games' part his snaps times the same. So a back who runs inside ends above one who runs routes, and a starter above a man who watches. A team that never hits in practice keeps the games' part.
 - They settle as he grows up: all of it through 19, less every year, nothing from 30, but the biggest moments still reach a veteran at 30% (`settles`, `reaches`). Nothing fades.
 - From 15 to 22 the typical man gains 5 to 9 points in each, about 15 in Discipline, as in a standard career (`usual_year`).
 - By the week: everybody's on Monday (`week`). By the game: pressure snaps, games played hurt and flags (`game`; `results/mod.rs`, `world_game`, `Man::pressure`). Your ruling on a broken rule (`ruled`; `world/folk/rules.rs`, `carry_out`). The training room every Monday (`training_room`).
@@ -143,8 +169,9 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 
 ## Where the knobs are
 
-- `open_learning.rs`: `EVERYDAY_YEAR` 4.75, `SPOT_YEAR` (-1.2 to +0.40 by position), `FOCUS_YEAR` 4.6, `FADE_YEAR` 2.5, `COACHES` 0.2, `RIPENS` 0.2, `FOCUS_MINUTES` 30, `KNEE` 70, `SCALE` 30, `PACE` (1.06 at 19 to 0.44 at 30), `BESIDES`, `pace`, `teaching`. `athlete.rs`: `OPEN_FIT`.
+- `open_learning.rs`: `EVERYDAY_YEAR` 4.75, `SPOT_YEAR` (-1.2 to +0.40 by position), `FOCUS_YEAR` 4.6, `FADE_YEAR` 2.5, `COACHES` 0.2, `RIPENS` 0.2, `FOCUS_MINUTES` 30, `STALE` 16, `FORGETS` 8, `fresh_pay` (1.206 in college), `staff_pay`, `KNEE` 70, `SCALE` 30, `PACE` (1.06 at 19 to 0.44 at 30), `BESIDES`, `pace`, `teaching`. `athlete.rs`: `OPEN_FIT`.
 - `roots.rs`: `YEAR` 1, `FADES` 0.179, `BODY` 3.4, `FEEL` 2.8, `GROWN` 1.5, `FAR` 9, `PLAYS_UP` 0.6, `TO_COME` 0.55, `RUNS_OUT` 1.8, `follows`. `outlook.rs`: `usual_gain`, `LATELY` 0.2, `KEEPS` 0.6, `SMALL_YEAR` 0.135, `TESTS` 0.25. `training/lived.rs`: `usual_year`, `COMES_DOWN_TO`, `asks`, `settles`, `HURT_GAME` 0.12, `COMEBACK` 0.6, `BROKEN` 1.5.
+- `training/across.rs`: `faces`, `worth`, `USUAL` 1.055. `training/lived.rs`: `LIFTING` 0.4, `hits`. `training/jobs.rs`: `contact`.
 - `training/hours.rs`: `typical`, `natural`, `GROWN` (the usual man's drive at each level once everyone grew up this way, for forecasts), `read`, `takes`, `HOME_DAYS` 90, `MOST` 3, `LEAST` 0.1.
 - `training/seat.rs`: `URGE_DAYS` 70, `URGE_MOST` 0.4. `world/folk/persona/asks.rs`: `own_work`. `world/folk/talks.rs`: `CHALLENGE_WORK` 4, `CHALLENGE_MOST` 0.3.
 - `training/jobs.rs`: `SAME` 0.25, `SYSTEM_SNAPS` 120, `FADES` 0.97, `worth` (the curve), `teaches` (which work trains which skill, and how much), `data/job_mix.csv` (the usual man, measured). `training/practice.rs`: `PRACTICE_JOBS` 0.25.
@@ -155,7 +182,7 @@ Cain's Gen 2 player development. A choice at the start of a career, off by defau
 
 - `cargo run --release --bin job_mix -- fit [leagues] [seed] [file] [men.csv]`: writes `data/job_mix.csv` again and prints how far a level's regulars differ, about 10 minutes on 4 cores. Run it when the engine calls or plays differently: the usual man changes with it. `job_mix world <world file>` reads what a career's own men learn against the usual man (the averages should stand at 1).
 - `open_check` takes `engine` as its seventh argument: every game on the match engine, so each man learns from his own plays; `AFM_PLAYSTYLE=off` plays the same world with everybody learning the same.
-- `training::jobs::tests`, `open_learning::tests`, `training::instruction::tests`, `training::hours::tests`, `roots::tests`, `training::lived::tests`, `crates/afm-game/src/open_development_tests.rs`; `tools/gen2-career-smoke.py`, `tools/gen2-injury-report.py`, `tools/gen2-ui-smoke.mjs`.
+- `training::jobs::tests`, `open_learning::tests`, `training::instruction::tests`, `training::hours::tests`, `roots::tests`, `training::lived::tests`, `training::across::tests`, `tests::training::the_scout_team_gives_the_opponents_looks`, `crates/afm-game/src/open_development_tests.rs`; `tools/gen2-career-smoke.py`, `tools/gen2-injury-report.py`, `tools/gen2-ui-smoke.mjs`.
 - `cargo run --release -p afm-game --bin open_check -- <world file> <standard|open> <seasons> [csv]`: the same world played on under each rule, with how good players are by level and age every January, their yearly gains and how far the forecast of each man's prime moved on the year (it should hold).
 - `cargo run --release --bin open_class -- [size] [seed]`: a class of 250,000 grown both ways side by side: how good they are at every age, how many stand out, the six, the skills by the age a boy began, and the draft.
 - `cargo run --release --bin positions -- [size] [seed] open`: the bodies an open career's class sends to the draft beside the real combine.

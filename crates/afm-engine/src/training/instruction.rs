@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::jobs::{Lesson, Log, Uses};
+use super::jobs::{Lesson, Log, SAME, Uses};
 use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
@@ -18,7 +18,8 @@ use crate::attributes::{Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, ripens, taught_at, teachable,
+    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, fresh_pay, ripens, staff_pay, taught_at,
+    teachable, year_pay,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::Player;
@@ -35,6 +36,10 @@ pub struct Instruction {
     ball: bool,
     routes: bool,
     paired: bool,
+    /// His staff chose the drill, not you or his own plan. It moves on by
+    /// itself, so it is always a little fresh and pays what it usually does
+    /// (`open_learning::staff_pay`).
+    staff: bool,
 }
 
 impl Instruction {
@@ -60,6 +65,12 @@ impl Instruction {
         a.field = fraction(false, minutes.0);
         a.film = fraction(true, minutes.1);
         a
+    }
+
+    /// The drill is his staff's own pick.
+    pub fn by_staff(mut self, staff: bool) -> Self {
+        self.staff = staff;
+        self
     }
 
     pub fn restricted(mut self, out: bool, away: bool) -> Self {
@@ -338,6 +349,9 @@ pub(crate) struct Days {
     pub own: f64,
     /// What stands around him, for the ratings no drill moves (`lived`).
     pub around: lived::Around,
+    /// What his practice snaps teach by who was across from him (`across`):
+    /// 1 for the usual week.
+    pub across: f64,
 }
 
 /// What a man learns who is hurt or held off the field: the meetings and
@@ -379,7 +393,10 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
-        let practice = days.worked[f] * days.own * lesson.practice;
+        // Who is across changes what his plays teach, not the drills his
+        // whole room does together.
+        let plays = SAME + (lesson.practice - SAME) * days.across;
+        let practice = days.worked[f] * days.own * plays;
         let units = year * (practice + games * lesson.games) + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
@@ -390,12 +407,15 @@ pub(crate) fn skill_week(
 /// drill.
 pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; FAMILIES], plan: Option<Focus>) {
     let own = hours::usual_worth(&p.personality, g.level);
-    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default() });
+    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default(), across: 1.0 });
+    let staff = plan.is_none();
     let plan = plan.unwrap_or_else(|| Focus::new(staff_drill(p), FOCUS_MINUTES));
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
     for a in plan.attrs().filter(|&a| drilled(a)) {
         let attended = (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0);
-        let units = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share * attended;
+        // A drill of his own goes stale over the year; his staff's moves on.
+        let pay = if staff { 1.0 } else { year_pay(g.level, attended) };
+        let units = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share * attended * pay;
         p.attributes.set(a, everyday(p.attributes.get(a), units, 0.0));
     }
 }
@@ -465,7 +485,7 @@ pub(crate) fn apply(
 ) -> Result<Receipt, WorkError> {
     let mut history = p.learning.unwrap_or_default();
     let passed = days.passed[lesson_family(p) as usize];
-    let g = p.train.ctx(&p.personality, None, None);
+    let g = p.train.ctx(p, None, None);
     let age = p.train.age_now();
     let first = instruction.point(assigned.0);
     let second = assigned.1.filter(|&a| a != first.skill).map(|a| instruction.point(a));
@@ -496,7 +516,9 @@ pub(crate) fn apply(
         }
     }
     let learning = g.learning(age) * days.own;
-    let lesson = FocusWeek { monday, covered_share: passed, learning, first, second, verified: &evidence[..count] };
+    let fresh = if instruction.staff { staff_pay(g.level) } else { fresh_pay(g.level) };
+    let verified = &evidence[..count];
+    let lesson = FocusWeek { monday, covered_share: passed, learning, fresh, first, second, verified };
     if let Some(m) = makeup {
         let window =
             InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };

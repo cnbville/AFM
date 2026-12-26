@@ -196,6 +196,23 @@ pub fn teaches(job: Job) -> &'static [(Attr, f64)] {
     }
 }
 
+/// How often a kind of work is a collision at a spot: every carry, block,
+/// tackle, take-on and rush is one, and four of five snaps under pressure.
+/// A starter's come to 0.67 a snap for an FBS back, 0.50 for a receiver,
+/// 0.92 for a tackle and 1.02 for an edge when every hit of a game is
+/// counted (272 NFL and 260 FBS games), and these give the same to about
+/// 0.05. A lineman who pulls hits one man, so his block counts it.
+pub fn contact(pos: Position, job: Job) -> f64 {
+    use Job::*;
+    match job {
+        SpaceBlock if matches!(pos, Position::OT | Position::IOL) => 0.0,
+        OwnRun | InsideRun | OutsideRun | OpenField | PassSet | ZoneBlock | GapBlock | InlineBlock | SpaceBlock
+        | Rush | TakeOn | Tackle | Blitz => 1.0,
+        Pressured => 0.8,
+        _ => 0.0,
+    }
+}
+
 /// How a page says it: "short throws", "runs between the tackles".
 pub fn name(job: Job) -> &'static str {
     use Job::*;
@@ -482,7 +499,7 @@ pub fn count(plays: &[PlayRecord], pos_of: &dyn Fn(u32) -> Option<Position>) -> 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Log {
     /// The spot he did it at: a new spot starts a new log.
-    at: Position,
+    pub(super) at: Position,
     done: [f32; JOBS],
     snaps: f32,
 }
@@ -553,16 +570,21 @@ type Trained = (Attr, [f64; JOBS]);
 /// The skills of a spot that some kind of work there trains, with each kind's
 /// share, so a snap's work reads in one pass. The rest of what a spot is
 /// taught (football IQ, talking on the field) comes with every snap.
+/// Physicality stands beside them, by the hits (`contact`): no drill moves
+/// it, his plays do (`lived`).
 static TRAINED: LazyLock<[Vec<Trained>; POSITION_COUNT]> = LazyLock::new(|| {
     Position::ALL.map(|pos| {
         let row = |a: Attr| {
             let mut by = [0.0; JOBS];
             for (x, &job) in by.iter_mut().zip(jobs_at(pos)) {
-                *x = teaches(job).iter().find(|t| t.0 == a).map_or(0.0, |t| t.1);
+                *x = match a {
+                    Attr::Physicality => contact(pos, job),
+                    _ => teaches(job).iter().find(|t| t.0 == a).map_or(0.0, |t| t.1),
+                };
             }
             by.iter().any(|&x| x > 0.0).then_some((a, by))
         };
-        Attr::ALL.into_iter().filter(|&a| taught_at(pos, a)).filter_map(row).collect()
+        Attr::ALL.into_iter().filter(|&a| a == Attr::Physicality || taught_at(pos, a)).filter_map(row).collect()
     })
 });
 

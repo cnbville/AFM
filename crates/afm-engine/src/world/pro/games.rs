@@ -800,13 +800,16 @@ pub(crate) fn record(
     if w.options.results.on {
         use crate::world::stories::TeamKey;
         let playoff = w.nfl_season.as_ref().is_some_and(|s| s.booked);
-        let ev =
-            crate::results::evidence(crate::player::Level::NFL, &r.stats, [&sides[0].team, &sides[1].team], playoff);
+        let (level, pair) = (crate::player::Level::NFL, [&sides[0].team, &sides[1].team]);
+        let mut ev = crate::results::evidence(level, &r.stats, pair, playoff);
+        if w.open_development() {
+            crate::results::faced(level, &r.stats, pair, &mut ev);
+        }
         // order-ok: a man plays for one side.
         let ids: HashMap<u32, (usize, Option<TeamKey>)> = (0..2)
             .flat_map(|s| sides[s].who.iter().map(move |(&id, &(i, _))| (id, (i, Some(TeamKey::Nfl(teams[s] as u16))))))
             .collect();
-        crate::results::world_game(w, crate::player::Level::NFL, ev, &|id| ids.get(&id).copied());
+        crate::results::world_game(w, level, ev, &|id| ids.get(&id).copied());
     }
     // The league's numbers for the game boards (lane 9), by season.
     let season = w.nfl_season.as_ref().map_or(year, |s| s.year);

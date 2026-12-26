@@ -452,7 +452,7 @@ function twSide(x, draft, edit) {
       <div class="tw-cells">${twCell("Runs it", whoCell)}${twCell(who && who.teach === false ? "Your read of his work" : "Teaching", who && who.words ? `${esc(who.words)}${who.sure ? ` <small>· ${esc(who.sure.toLowerCase())}</small>` : ""}` : "—")}${twCell("Family", esc(fam || "None"))}${twCell("The rule", esc(twCountedText(x, p, day.game)))}</div>
       ${over ? `<div class="tw-sec"><span class="tw-k">What it gave back</span><p>${trPeriodLine(over.p.gave)}</p>${trWatch(over.r, over.p)}${trGave(over.p.gave)}</div>` : ""}
       <div class="tw-sec"><span class="tw-k">What it is</span><p>${esc(twIs(p))}</p></div>
-      <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}</p></div>`;
+      <div class="tw-sec"><span class="tw-k">What it grows</span><p>${esc(trCap(kd.grows || ""))}${famGrows ? `<br><span class="muted">${esc(fam)}: ${esc(famGrows)}</span>` : ""}${attrOpen() && p.kind === "team" && p.who === "ones" && Number(p.what) > 0 ? '<br>This week\'s opponent, run by your scout team. Your young players meet your starters here and learn a bit more from it; your starters learn a bit less.' : ""}</p></div>`;
     if (edit && !day.game) h += twEditor(x, p, i, meta.allowed);
     else if (!edit) h += `<p class="muted tw-note">${x.own ? "The players are on their own: nothing here is your staff's." : "The head coach runs practice: you see his week."}</p>`;
   } else if (TW.side && TW.side.kind === "coach") {
@@ -1086,7 +1086,7 @@ function dvProjection(d, x, on, coach) {
   const lg = x.last_season && x.last_season.gap;
   const last = x.last_season && x.last_season.years > 1 ? `<div class="dv-card"><span class="st-label">${esc(x.rating)} · ${x.last_season.years} years from now</span><div class="dv-rrow"><span class="muted">Now</span>${dvScale(x.now)}</div><div class="dv-rrow"><span class="muted">Without</span>${dvScale(x.last_season.without)}</div><div class="dv-rrow"><span class="b">With it</span>${dvScale(x.last_season.with, "hatch")}</div><span class="muted">${lg > 0 ? `About ${lg} more with it by then.` : "The same with it or without it by then."} ${esc(coach)}'s guess, not a promise.</span></div>` : "";
   const sp = x.split;
-  const notes = `${x.age ? `<p class="dv-warn">${esc(x.age)}</p>` : ""}${sp ? `<p class="muted">${sp.set ? "Two focuses split his individual time" : "A second focus splits his individual time"}: ${esc(sp.with)} ${sp.set ? "gets" : "drops from"} ${sp.set ? `${sp.to} of ${sp.from}` : `${sp.from} to ${sp.to}`} min a week.</p>` : ""}`;
+  const notes = `${x.fresh ? `<p class="muted dv-fresh"><b class="${x.fresh[0] === "Getting stale" ? "gold" : ""}">${esc(x.fresh[0])}.</b> ${esc(x.fresh[1])}</p>` : ""}${x.age ? `<p class="dv-warn">${esc(x.age)}</p>` : ""}${sp ? `<p class="muted">${sp.set ? "Two focuses split his individual time" : "A second focus splits his individual time"}: ${esc(sp.with)} ${sp.set ? "gets" : "drops from"} ${sp.set ? `${sp.to} of ${sp.from}` : `${sp.from} to ${sp.to}`} min a week.</p>` : ""}`;
   const sure = `<div class="dv-card"><span class="st-label">How sure</span><b class="dv-sure">${esc(trCap(x.sure || "only a guess"))}</b><span class="muted">${x.kind === "rating" ? "" : "about the fix · "}only a guess on the whole skill</span><div class="kv"><dt>Spots flaws</dt><dd>${esc(trCap(x.eye))}</dd><dt>On board</dt><dd>${esc(trCap(x.buy_in))}</dd></div></div>`;
   const choose = (slot, label) => `<button class="st-btn ${slot === 1 ? "primary" : "glass"}" data-act="tr-dvset" data-id="${d.id}" data-code="${x.code}" data-n="${slot}" ${dis}>${label}</button>`;
   const acts = on
@@ -1122,7 +1122,7 @@ function dvStyle(d) {
     s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td></tr>`).join(""), { sort: false });
   return `<div class="panel warm dv-style"><h2>His playstyle <small>what he does on the field is what he becomes</small></h2>
     <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."} The more he does of something, the more of the skills it takes he learns.</p>
-    <div class="${work ? "dv-two" : ""}">${work}${skills}</div>
+    <div class="${work ? "dv-two" : ""}">${work}${skills}</div>${d.across ? `<p class="sub">${rich(d.across)}</p>` : ""}
     <div class="st-actions"><button class="st-btn small glass" data-go="depth" data-tab="Packages">His packages</button><button class="st-btn small glass" data-go="plans">What you call</button></div></div>`;
 }
 // His own hours (open careers): the film at night and the work after
@@ -1185,7 +1185,7 @@ function dvPlan(d) {
   const t = d.teacher;
   const cr = d.craft;
   const teacher = t.name ? `${t.you ? "You" : coachLink(t.id, t.name)}, ${esc(t.title)}${t.you ? "" : ` · ${esc(t.words)}`}` : "Nobody on the staff";
-  const habit = d.habit ? `<div class="attr"><span>${esc(d.habit.label)} <small class="muted">now</small></span>${range(d.habit.read)}</div><div class="sub">Coaching it toward ${d.habit.target_read} of 99: a habit moves slowly, faster with a good teacher and a coachable player.</div>` : "";
+  const habit = d.habit ? `<div class="attr"><span>${esc(d.habit.label)} <small class="muted">now</small></span>${range(d.habit.read)}</div><div class="sub">Coaching it toward ${d.habit.target_read} of 99: a habit moves slowly, faster with a good teacher${attrOpen() ? "" : " and a coachable player"}.</div>` : "";
   const ex = pl.extra;
   const plan = `<div class="gd-form">
       <label>A habit to coach<small>how often he tries something, not how well</small></label>

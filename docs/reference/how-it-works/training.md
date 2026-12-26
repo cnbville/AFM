@@ -104,7 +104,7 @@ Blocks: winter, spring, quiet, summer, camp, season, postseason, NFL phase 1, ph
 - Contact column × contact factor: air 0, bags 0.35, control 0.65, thud 0.9, live 1.0; mat drills' contact isn't scaled (`contact_factor`, `period_work`).
 - Tempo: walk 0.1 conditioning, 0.3 skills, no contact or speed work, 0.9 mental; fast 1.4 conditioning, 1.15 skills (`period_work`).
 - Reps by role (`reps`): a period for all gives everyone 1.0. A ones' period gives starters 0.75 (0.6 in camp), backups 0.4 (0.5 in camp), young players 0.35 as the scout team. The young players' period gives young 1.0, backups 0.5, starters 0.
-- Scout-team reps teach only 40% of the mental work (they run the opponent's plays) (`period_work`).
+- Scout-team reps teach only 40% of the mental work (they run the opponent's plays) (`period_work`). With Open development whom he meets counts too, and those periods are played starters against young men on the practice film ([open-development.md](open-development.md), "Whom he faces").
 - Daily absorb cap per family: `cap × (1 − e^(−raw/cap))`, caps 60/30/60/60/35/50/90 work-minutes (`DAY_CAP`, `day_work`). Technique, kicking and mental caps × `absorb_factor` = clamp(0.75 + 0.005 × (football IQ − 50) + 0.02 × (work ethic − 10) + 0.015 × min(age − 17, 8), 0.6, 1.3).
 - Absorb is used for your players' ratio (`training/seat.rs`, `week`). The AI's ratio is worked out once per week shape with absorb 1.0 (`training/week.rs`, `team_week`).
 - Roles: starter, backup (two-deep), young (outside it), specialist (`training/work.rs`, `Role`). AI college and high school take it from last season's playing time; pros from their depth slot; you from your depth chart (`Role::of`; `training/week.rs`, `monday`; `training/seat.rs`, `roles`).

@@ -2273,6 +2273,7 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
     let trial_log = w.options.keep_game_log && w.recording;
     let tallying = w.tallying();
     let results_on = w.options.results.on;
+    let open = w.open_development();
     let world = w;
     // Your game, played live on the game day screens (section 9).
     let yours = seat.is_some_and(|x| bills.iter().any(|b| b.state == world.high_schools[x].state));
@@ -2380,7 +2381,11 @@ fn play_bills(w: &World, bills: &[Bill], day: Date) -> Vec<Vec<HsGame>> {
             super::tally::games::part(facts, &r.stats, false, &|_, _| None)
         });
         let results = results_on.then(|| {
-            let ev = crate::results::evidence(crate::player::Level::HS, &r.stats, [&home, &away], setup.playoff);
+            let level = crate::player::Level::HS;
+            let mut ev = crate::results::evidence(level, &r.stats, [&home, &away], setup.playoff);
+            if open {
+                crate::results::faced(level, &r.stats, [&home, &away], &mut ev);
+            }
             let key = |x: usize| seat.filter(|&s| s == x).map(|s| super::stories::TeamKey::Hs(s as u32));
             let ids: HashMap<u32, (usize, Option<super::stories::TeamKey>)> = hid
                 .iter()
@@ -3367,7 +3372,7 @@ fn spring_mix(w: &World, i: usize, teaching: f64, open: bool) -> f64 {
     let room = room / f64::max(n, 1.0);
     let body = if p.player.age <= 19 { 0.3 } else { 0.0 };
     0.3 * (pers.work_ethic - 10.0) / 3.0
-        + 0.2 * (pers.coachability - 10.0) / 3.0
+        + 0.2 * (p.player.takes_teaching() - 10.0) / 3.0
         + 0.25 * (teaching - 10.0) / 3.0
         + 0.35 * (room - 8.0) / 4.0
         + if open { 0.35 } else { -0.2 }

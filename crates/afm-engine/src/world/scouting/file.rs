@@ -1333,7 +1333,14 @@ pub fn hints(w: &World, i: usize, readers: &[Reader], looks: &[Evidence]) -> Vec
         (body_gap >= 15.0, "a frame to add 20 pounds", "maxed out on his frame", 4),
         (per.work_ethic >= 15.0, "a tireless worker", "questions about his work ethic", 5),
         (per.work_ethic <= 5.0, "questions about his work ethic", "a tireless worker", 6),
-        (per.coachability >= 15.0, "soaks up coaching", "doesn't take coaching well", 7),
+        // Open development: how he behaves, never how fast he learns
+        // (`Player::takes_teaching`).
+        (
+            per.coachability >= 15.0,
+            if p.player.learning.is_some() { "does what his coaches tell him" } else { "soaks up coaching" },
+            if p.player.learning.is_some() { "argues with his coaches" } else { "doesn't take coaching well" },
+            7,
+        ),
         (per.love_of_game <= 5.0, "questions about his love of the game", "lives for football", 8),
         (per.love_of_game >= 16.0, "lives for football", "questions about his love of the game", 9),
         (
