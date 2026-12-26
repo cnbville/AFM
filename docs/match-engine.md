@@ -7683,7 +7683,7 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 
 NFL points rise by half a point: a screen that is now an ordinary throw often becomes a quick one, and quick throws are still caught too often (their own lane).
 
-**The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`).
+**The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`). The fit had one fault of its own: all 32 teams of a league drew the same practice plays all year, so one draw moved a whole league (an NFL linebacker's blitzing read 0.66 to 1.72 of the usual man's between leagues). Every team and week has its own draw now (`crates/afm-tools/src/usual_man.rs`, `play`; 1.10 to 1.16), and the file was measured on it.
 
 **A battered passer** still gets rid of the next ball as real ones do on half as many screens (seeds 11 and 21): the throw after a sack 0.61 yards shorter (real 0.60), 2.2 more screens in 100 dropbacks (real 2.1).
 
