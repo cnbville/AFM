@@ -8,17 +8,19 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1421 (26 Dec, shipped): playstyle growth: the last runs with everything in (PR #1686), nightly walks of the staffs' open promises run on every core (PR #1687), running backs keep their legs as long as real ones do (PR #1679)
-**TLDR:** 3 changes ship together. Playstyle growth: the last runs with everything in Nightly walks of the staffs' open promises run on every core Plus 1 more below.
-- Playstyle growth: the last runs with everything in (PR #1686): no summary in the PR
-- Nightly walks of the staffs' open promises run on every core (PR #1687): no summary in the PR
-- Running backs keep their legs as long as real ones do (PR #1679): Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.
+## 0.2.1421 (26 Dec, shipped): running backs keep their legs as long as real ones do (PR #1679)
+**TLDR:** Running backs keep their legs as long as real ones do. A 26-year-old back is in his prime now, so build around yours with a clear head.
 - A back's speed, burst, agility and elusiveness hold until about 26, slip a little at 27 and fall clearly from 28. Losing 4 points by 26 is now rare. (PR #1679)
 - At every position, an old body loses about the same each year instead of falling off a cliff. (PR #1679)
 - The rare freak whose body lasts still has his legs at 30 and beyond, and keeps a bigger edge over the usual back than before. (PR #1679)
 - Clubs pay a back as a man in his prime for a year longer, and backs retire about a year later. (PR #1679)
 - The reason behind a rating now names the age it usually starts to fade at his position. (PR #1679)
 - Look at: the Attributes tab of your running backs between 25 and 29. (PR #1679)
+
+## 0.2.1420 (26 Dec, shipped): playstyle growth: the last runs with everything in (PR #1686), nightly walks of the staffs' open promises run on every core (PR #1687)
+**TLDR:** 2 changes ship together. Playstyle growth: the last runs with everything in Nightly walks of the staffs' open promises run on every core
+- Playstyle growth: the last runs with everything in (PR #1686): no summary in the PR
+- Nightly walks of the staffs' open promises run on every core (PR #1687): no summary in the PR
 
 ## 0.2.1418 (26 Dec, shipped): the back goes to the linebacker on his side in man coverage (PR #1681)
 **TLDR:** In man coverage your running back now goes to the linebacker on his side, so your Mike and your Will both cover backs. Tight ends and fullbacks don't get forgotten any more.
