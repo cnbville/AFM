@@ -849,6 +849,11 @@ pub struct OffCtx {
     /// on a kill down (`flow::kill_share`).
     #[serde(default)]
     pub kill: f64,
+    /// How much of a sack sits in the caller's head on this snap: 1 on the
+    /// dropback after one, `talk::HIT_FELT` after a hit as his man threw,
+    /// with what last week's hits left (`after_hit`).
+    #[serde(default)]
+    pub shaken: f64,
 }
 
 impl OffCtx {
@@ -868,6 +873,7 @@ impl OffCtx {
             players: 11,
             fit: Default::default(),
             kill: 0.0,
+            shaken: 0.0,
         }
     }
 }
@@ -2655,6 +2661,11 @@ fn concept_weights(
                 PassDepth::Quick => w *= 1.0 + l.quick,
                 _ => {}
             }
+            // His passer just went down: a screen or a quick one before
+            // another seven-step drop.
+            if ctx.shaken != 0.0 {
+                w *= after_hit(pc.depth, ctx.shaken);
+            }
             if pc.protection != Protection::Standard {
                 w *= 1.0 + l.protect;
             }
@@ -2673,6 +2684,23 @@ fn concept_weights(
             (i, w.max(0.01))
         })
         .collect()
+}
+
+/// What a caller does with his passes on the dropback after a sack
+/// (`shaken` 1, `talk::HIT_FELT` after a hit as his man threw): more
+/// screens, a little more of the quick game, three in ten of the deep
+/// drops gone. Real NFL callers after a sack: screens +2.1 points of all
+/// dropbacks, throws of 20 yards and more -1.7, and about half of it after
+/// a hit (a battered passer, Gen 2 D07). Never a call you make yourself.
+/// Proposed, not confirmed.
+pub fn after_hit(depth: PassDepth, shaken: f64) -> f64 {
+    let by = match depth {
+        PassDepth::Screen => 0.22,
+        PassDepth::Quick => 0.05,
+        PassDepth::Deep => -0.30,
+        _ => return 1.0,
+    };
+    (1.0 + by * shaken).max(0.1)
 }
 
 /// Football knowledge: what each concept gains against each look, measured
@@ -2871,18 +2899,25 @@ fn live_concepts() -> &'static [usize] {
 /// What each coverage gives up (four rushers) against the pass concepts a
 /// defensive coordinator expects. A sharp one trusts what he has seen; a
 /// poor one assumes every concept is as likely.
-fn coverage_values(mem: &Memory, sharp: f64) -> [f64; COVERAGE_COUNT] {
+///
+/// After a hit on the passer (`shaken`) he looks for the short game too, as
+/// far as he reads: each concept's share moves the way the caller's own
+/// weights do (`after_hit`). He sends no more men: real defenses don't.
+fn coverage_values(mem: &Memory, sharp: f64, shaken: f64) -> [f64; COVERAGE_COUNT] {
     let t = call_values();
     let seen: f64 = mem.opp_concepts.iter().sum();
     let live = live_concepts();
     let n = live.len() as f64;
     let mut out = [0.0; COVERAGE_COUNT];
+    let share = |i: usize| sharp * (mem.opp_concepts[i] + 4.0 / n) / (seen + 4.0) + (1.0 - sharp) / n;
+    let now = |i: usize| 1.0 + sharp * (after_hit(pass_concept(i).depth, shaken) - 1.0);
+    let all = if shaken == 0.0 { 1.0 } else { live.iter().map(|&i| share(i) * now(i)).sum() };
     for (k, o) in out.iter_mut().enumerate() {
         let c = col(Coverage::ALL[k], false);
         *o = live
             .iter()
             .map(|&i| {
-                let q = sharp * (mem.opp_concepts[i] + 4.0 / n) / (seen + 4.0) + (1.0 - sharp) / n;
+                let q = if shaken == 0.0 { share(i) } else { share(i) * now(i) / all };
                 q * t[i][c]
             })
             .sum();
@@ -2979,6 +3014,10 @@ pub struct DefCtx {
     /// `roster_fit`): nothing for the typical team.
     #[serde(skip)]
     pub fit: super::roster_fit::DefFit,
+    /// How freshly the passer was hit, as the other caller has it
+    /// (`OffCtx::shaken`): the short game is a little likelier.
+    #[serde(default)]
+    pub shaken: f64,
 }
 
 /// How far what the look says moves the two-high shells (`guess::Guess::look`,
@@ -3112,7 +3151,7 @@ pub fn call_defense_memo(
         // What each coverage gives up against the passes this coordinator
         // expects (topic 2): a sharp one leans away from the coverages they
         // beat.
-        let given = coverage_values(mem, read);
+        let given = coverage_values(mem, read, ctx.shaken);
         let mean = given.iter().sum::<f64>() / COVERAGE_COUNT as f64;
         let tr = trust(c.reading);
         // And what each coverage gives up with his own men (lane SF10, item

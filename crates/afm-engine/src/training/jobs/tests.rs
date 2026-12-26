@@ -767,9 +767,9 @@ fn last_seasons_book_tells_what_he_did() {
                 each.collect::<Vec<_>>().join(", ")
             );
             assert!((c.snaps / plays.snaps - 1.0).abs() < 0.01, "{level:?} {pos:?} snaps {} {}", c.snaps, plays.snaps);
-            // The book doesn't say how a tackle was rushed or which
-            // linebacker had the back, only which moves a rusher won with.
-            let least = if matches!(pos, P::OT | P::LB | P::EDGE | P::DT) { 0.5 } else { 0.85 };
+            // The book doesn't say how a tackle was rushed, only which moves
+            // a rusher won with.
+            let least = if matches!(pos, P::OT | P::EDGE | P::DT) { 0.5 } else { 0.85 };
             if r < least {
                 short.push(format!("{level:?} {pos:?}: {r:.2}"));
             }

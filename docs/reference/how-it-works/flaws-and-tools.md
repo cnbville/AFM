@@ -1,5 +1,7 @@
 # Flaws and tools: how it works today
 
+What a beaten-up year leaves on a passer (Gen 2 decision D07; `craft::beaten_up`, `world/battered.rs`) checked over main 0c8d2541 on 2026-12-26, before it merged.
+
 The projection card (what to expect, the year's minutes, the real reason) over main 5207113c on 2026-12-25, before it merged. The renamed flaw "Rushes without a plan" and the practice news lines over main f6a05a12 on 2026-12-24, before it merged. Checked against main at 700398e on 2026-11-15 (only real weeks count for your plan; individual practice PR 4: the Development tab; PR 3, working on them, at 05f50b1; PR 2, the engine layer, at 1bb7575). Every size on this page is proposed, not confirmed.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` or `app/`.
@@ -56,6 +58,14 @@ Tacklers: Dives at ankles (Tackling, at a runner moving over 5 yards a second, `
 - A poor staff (coaching under 7): each flaw grows `0.06 × (7 − coaching) / 6` a year, and a new one comes with chance `0.08 × (7 − coaching) / 6`.
 - Tools grow `(0.12 + 0.18 × playing) × min(coach, 1.5) × take × (0.5 + u) × max(settle, 0.4)` a year; playing is 1 for a starter, 0.6 rotation, 0.3 backup, 0.1 otherwise (`development.rs`).
 - A new tool: chance `0.3 × gift × min(coach, 1.5) × (0.4 + 0.6 × playing) × take × max(settle, 0.3) / (1 + tools held)`, gift the mean lean toward the ones left to learn, squared; picked by lean.
+
+## What a beaten-up year leaves (Gen 2 decision D07)
+
+- Who: a young, shaky passer among the most hit at his level ([match-engine.md](match-engine.md), "A battered passer"). About one in ten of them, one a man ever (`world/battered.rs`, `season_over`).
+- What: one of `EyesDown`, `BackFoot` and `FirstRead` (`craft::SCARS`), mild, 0.25 to 0.40. A man who already carries one of the three gets that one 0.15 deeper instead of a second (`beaten_up`). With no slot free a lighter flaw makes room; a tool never does.
+- It is a flaw like any other: his staff works it, you can put him on it, it comes back a third of the way under stress, and in an open career it takes nothing from what his own plays teach him.
+- A later season in the less hit half of his level's starters takes a third of it off by itself (`clean_year`).
+- Sizes proposed, not confirmed.
 
 ## Working on them (your seat)
 

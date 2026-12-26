@@ -139,6 +139,21 @@ Closed leagues, twelve seasons on the engine, seed 601, the average of seasons 5
 - The best at each skill are the men whose job it is. At the NFL 1.7 to 1.9% of all starters' skills are 90 or better, against 1.6 to 1.8% on the first day and 2.1 to 2.4% as it was.
 - Starting tight ends are the ones who catch now: 18% of them catch at 90 or better, none did before.
 
+## Once more with the passer's first look
+
+The passer's first look (D06, PR 1674) merged right after this. It moves who gets the ball, so the usual man was read again on both changes together and everything above was played again (seed 601, seasons 5 to 12): both together / this change alone.
+
+| Level | Overall, all | Starters | Points a team | Yards a carry | Yards an attempt |
+| --- | --- | --- | --- | --- | --- |
+| NFL | 73.5 / 73.6 | 76.0 / 76.0 | 22.1 / 23.1 | 4.34 / 4.50 | 6.62 / 6.82 |
+| FBS | 55.9 / 55.9 | 62.7 / 62.7 | 26.1 / 25.0 | 5.28 / 4.96 | 7.01 / 7.09 |
+| FCS | 51.1 / 51.1 | 56.0 / 56.1 | 25.8 / 26.0 | 5.42 / 5.45 | 6.77 / 6.83 |
+| Small colleges | 47.0 / 46.9 | 51.9 / 51.8 | 26.4 / 25.8 | 5.58 / 5.55 | 6.80 / 6.71 |
+| High school | 30.1 / 30.2 | 33.1 / 33.1 | 22.9 / 23.1 | 6.00 / 6.08 | 6.85 / 6.69 |
+
+- With everybody at a spot learning the same instead: NFL overall 73.5, starters 75.9, 22.2 points, 4.33 a carry; FBS 55.9, 62.6, 25.9 points, 5.17 a carry. So the rule still moves nothing for a league as a whole.
+- Two uses of one man end as far apart as before: 5.0 points a skill at 22 from a college start and 7.5 at 28, 9.8 at 28 from high school, 2.4 over the first five seasons in the NFL. The thirteen schemes, the pros in two roles and the three Jeremiahs stand within half a point of the tables above.
+
 ## The whole world
 
 Two full-size worlds (seeds 431 and 451), an open career from 1 January 2026 to 1 January 2029 with nobody touching anything: a million high school boys, 100,000 college players and the NFL, every game of every team on the engine. Each world was played twice, with the rule and with everybody at a spot learning the same (`open_check`, the Draft check workflow). The average of the two worlds on the last day, with the rule / learning the same:
@@ -156,6 +171,22 @@ The last column is the point of it all: the fifth of a spot's regulars who used 
 - **Every level stands where it stood,** within 0.15 points in both worlds, and nearly every spot within half a point (the widest: NFL safeties in one world, 1.1 better).
 - **Games are as real as they were.** FBS teams score 26.9 points with the rule and 26.7 without it (real 27.6), with 7.1 yards an attempt both ways (7.3) and 5.4 a carry (5.1). NFL teams score 24.5 and 25.7 (real 22.5), with 7.1 and 7.3 yards an attempt (7.05) and 4.6 and 4.75 a carry (4.5).
 - **Drafts tell as much.** Up to three years on, the order of the picks goes with how good the men turned out by 0.65 with the rule and 0.63 without it.
+- **Beside a standard career.** The second of these worlds (seed 451) was played as a standard career too. After the same three seasons, open with the rule / standard: high school 27.7 / 27.7, FBS 54.6 / 54.4, FCS 48.4 / 48.6, D2 and below 45.2 / 45.4, NFL 74.1 / 74.6. The NFL scores 22.6 / 23.7 points (real 22.5) and the FBS 27.4 / 28.0 (real 27.6).
+
+A third world (seed 421) ran longer, from 1 January 2026 to 1 January 2034. The average man at the end of each of these seasons, with the rule / learning the same:
+
+| Level | 2028 | 2030 | 2032 | 2034 |
+| --- | --- | --- | --- | --- |
+| High school | 27.7 / 27.7 | 27.9 / 27.9 | 27.9 / 27.9 | 27.9 / 27.9 |
+| FBS | 54.0 / 53.8 | 54.8 / 54.5 | 55.1 / 54.5 | 55.0 / 54.6 |
+| FCS | 48.1 / 48.1 | 48.4 / 48.0 | 48.8 / 48.2 | 49.0 / 48.4 |
+| D2, NAIA, D3, JUCO | 45.2 / 45.1 | 44.9 / 44.8 | 45.7 / 45.3 | 45.8 / 45.5 |
+| NFL | 73.9 / 74.0 | 73.7 / 73.5 | 73.7 / 73.5 | 73.8 / 73.7 |
+
+- The NFL and the high schools stand where they stood. Colleges end 0.3 to 0.6 better, and that stops growing after six seasons. It comes in from below: a year in college teaches as much both ways (2.6 points at FBS), but the best boys come out of high school a little better, since a boy who does what his spot is about gets more of what he needs (the best tenth of high school players 36.9 / 36.7, the best hundredth 45.2 / 44.9).
+- Scoring doesn't follow: the NFL 22.7 / 22.2 points (real 22.5), the FBS 25.7 / 26.0 (real 27.6).
+- Use was worth 1.2 to 1.4 points a skill a year in high school and at every college level and 0.7 in the NFL, and 0.1 at most when everybody learned the same.
+- The first version of the rule, from before the first three fixes below, cost the FBS 0.9 points in seven seasons of the same world (53.7 / 54.6). That is gone.
 
 ## A whole class, from 14 to the NFL
 
@@ -172,7 +203,7 @@ Roles make a class no worse at any age and a little better at the top: a man who
 
 ## The first day
 
-An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.95 or better for passers, backs, receivers, tight ends, corners, safeties and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles and linebackers, whose books keep least of what sets two of them apart. Edge rushers are at 0.70 in the NFL and 0.96 in college.
+An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.94 or better for passers, backs, receivers, tight ends, corners, safeties, linebackers and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles, whose books keep least of what sets two of them apart. Safeties and linebackers got there on 2026-12-26, when the read took in where each of them lined up: before, a free safety and a strong safety of one team began a career with the same share of man coverage. Edge rushers are at 0.70 in the NFL and 0.96 in college.
 
 ## A standard career
 

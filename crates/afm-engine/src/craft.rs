@@ -1026,6 +1026,60 @@ impl Worn {
     }
 }
 
+// --- A beaten-up season (Gen 2 D07, `world::battered`) -------------------
+
+/// The habits a passer can pick up from a year of getting hit: his eyes
+/// drop to the rush, he throws falling away, he never leaves his first
+/// read.
+pub const SCARS: [Craft; 3] = [Craft::EyesDown, Craft::BackFoot, Craft::FirstRead];
+
+/// A year of getting hit leaves its mark on a passer: one of `SCARS`, mild,
+/// the one his body and mind lean him to; or, for a man who carries one
+/// already, his deepest a step deeper. `u` are two draws, 0-1. None when
+/// every slot holds something worse. Proposed, not confirmed: both sizes.
+pub fn beaten_up(p: &mut Player, u: [f64; 2]) -> Option<Craft> {
+    ensure(p);
+    let held = SCARS
+        .into_iter()
+        .filter(|&c| p.craft.sev(c) >= GONE)
+        .max_by(|a, b| p.craft.sev(*a).total_cmp(&p.craft.sev(*b)).then(b.index().cmp(&a.index())));
+    if let Some(c) = held {
+        let v = clamp(p.craft.sev(c) + 0.15, 0.0, 1.0);
+        p.craft.set(c, v);
+        return Some(c);
+    }
+    let w = SCARS.map(|c| lean(p, c));
+    let mut x = u[0] * w.iter().sum::<f64>();
+    let mut pick = SCARS[2];
+    for (c, w) in SCARS.into_iter().zip(w) {
+        if x < w {
+            pick = c;
+            break;
+        }
+        x -= w;
+    }
+    let v = 0.25 + 0.15 * u[1];
+    // A full card gives up its lightest flaw, never a tool.
+    if !p.craft.has(pick) && p.craft.items.iter().all(|it| it.code != 0) {
+        let (k, light) = (0..SLOTS)
+            .filter(|&k| p.craft.items[k].craft().is_some_and(|c| c.is_flaw()))
+            .map(|k| (k, p.craft.items[k].sev()))
+            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
+        if light >= v {
+            return None;
+        }
+        p.craft.items[k] = Item::default();
+    }
+    p.craft.set(pick, v);
+    Some(pick)
+}
+
+/// A season of clean pockets makes such a habit a third shallower, without
+/// anyone working on it. Proposed, not confirmed.
+pub fn clean_year(p: &mut Player, c: Craft) {
+    p.craft.shift(c, -p.craft.sev(c) / 3.0);
+}
+
 // --- Where they come from (topic 3) -------------------------------------
 
 /// His own keyed stream for his flaws and tools: nothing else in the world

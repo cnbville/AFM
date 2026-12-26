@@ -617,6 +617,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     // The college desks read what reached them and move each case on
     // (infractions lane IF5).
     super::infractions::case::day(w);
+    // What a season of hits leaves on a young passer (Gen 2 D07).
+    super::battered::day(w, d);
     // Your front office's day: reminders, answers, calls (lane 10).
     super::front_office::day(w, d);
     // The spring portal window (2023-2025).

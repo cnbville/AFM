@@ -517,6 +517,21 @@ pub struct Pending {
     /// Your men for the lineup picker, by position in the chart's order.
     #[serde(default)]
     pub men: Vec<super::pull::Man>,
+    /// The passer of the side with the ball, when his last dropback ended
+    /// in a sack or a hit as he threw.
+    #[serde(default)]
+    pub rattled: Option<Rattled>,
+}
+
+/// The passer who just went down, for the card and the call (a battered
+/// passer, Gen 2 D07).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Rattled {
+    pub id: u32,
+    /// Who got to him, when the play names a man.
+    pub by: Option<u32>,
+    /// A sack; false for a hit as he threw.
+    pub sack: bool,
 }
 
 /// A player waiting for a word (dialogue D6). At most one comes to you at a

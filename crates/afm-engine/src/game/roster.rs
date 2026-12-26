@@ -98,6 +98,11 @@ pub struct GamePlayer {
     /// for the game's day from his last injury (`SeatTraining::weak`).
     #[serde(default)]
     pub weak: Option<super::sim::Weak>,
+    /// A passer's last game when he was hit more than his level's usual,
+    /// as a share of a sack still in his head today (`talk::carried`): 0
+    /// after a bye or a week out. The world sets it for the game's day.
+    #[serde(default)]
+    pub battered: f32,
 }
 
 fn half() -> f32 {
@@ -171,6 +176,7 @@ impl GamePlayer {
             soft: 1.0,
             craft: p.craft.worn(),
             weak: None,
+            battered: 0.0,
         }
     }
 

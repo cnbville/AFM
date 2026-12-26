@@ -226,7 +226,8 @@
     const trRows = tr.rows.map((r) => `<tr><td class="l">${playerLink(r.id, r.name)}</td><td class="l">${esc(r.pos)}</td><td class="l muted">${esc(r.role || "")} · ${r.game ? "from the game" : "still out"}</td><td class="l">${esc(r.what)}</td><td>${esc(r.back)}</td></tr>`).join("");
     const trainers = `<div class="panel warm">${head2("The trainers", `${esc(x.weekday)}, 8 AM: ${tr.from_game ? `${tr.from_game} hurt in the game` : "nobody hurt in the game"}`, door("Training", 'data-go="training"'))}
       ${trRows ? stTable("", `<tr><th class="l">Player</th><th class="l">Pos</th><th class="l"></th><th class="l">What</th><th>Back in</th></tr>`, trRows) : stEmpty("", "Nobody on the trainers' list.", "Everyone came out of the game healthy.")}
-      ${tr.more.length ? `<div class="sub">+${tr.more.length} more: ${tr.more.map((r) => `${playerLink(r.id, r.name)}, ${esc(r.pos)}, ${esc(r.back)}`).join("; ")}.</div>` : ""}</div>`;
+      ${tr.more.length ? `<div class="sub">+${tr.more.length} more: ${tr.more.map((r) => `${playerLink(r.id, r.name)}, ${esc(r.pos)}, ${esc(r.back)}`).join("; ")}.</div>` : ""}
+      ${x.taken ? `<div class="sub">${playerLink(x.taken.id, x.taken.name)}: ${esc(x.taken.text)}</div>` : ""}</div>`;
 
     // Still open from the game: it stays in the inbox too.
     const open = x.open.length
@@ -660,11 +661,17 @@
     return `<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-def" data-i="${i}">${key}<span><b>${esc(c.coverage)}, ${esc(c.pressure)}</b><small>${esc(c.personnel)} · ${esc(c.front)} front${c.stunt && c.stunt !== "none" ? " · " + esc(c.stunt) : ""}${c.spy ? " · QB spy" : ""}${c.disguise ? " · disguised" : ""}</small>${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>`;
   }
 
+  // The passer who just went down, and what most callers do next.
+  function rattledHtml(r) {
+    if (!r) return "";
+    return `<div class="lv-advice" ${r.tip ? `title="${esc(r.tip)}"` : ""}><b>Rattled:</b> ${esc(r.text)}${r.hint ? ` ${esc(r.hint)}` : ""}</div>`;
+  }
+
   function decision(st) {
     const p = st.pending;
     const v = p.view;
     const mine = st.mine;
-    const advice = (p.advice || []).map((a) => `<div class="lv-advice">${esc(a)}</div>`).join("");
+    const advice = `${rattledHtml(p.rattled)}${(p.advice || []).map((a) => `<div class="lv-advice">${esc(a)}</div>`).join("")}`;
     const ruling = p.ruling ? `<div class="lv-ruling">${esc(p.ruling)}</div>` : "";
     const clock = st.settings.clock === "realism" && !NO_CLOCK.includes(p.ask) && !LV.watch ? `<div class="lv-timer"><b id="lv-secs">25</b><div class="st-bar"><i id="lv-tbar" style="width:100%"></i></div></div>` : "";
     let head = "", body = "", foot = "";
@@ -931,6 +938,7 @@
             ${planBack(a.plan_back)}
             <div class="panel warm"><h2>Game balls</h2>${balls || stEmpty("", "Nobody stood out.")}</div>
             ${a.hurt.length ? `<div class="panel warm"><h2>The trainers <small>scans tomorrow</small></h2>${a.hurt.map((x) => `<div class="lv-hurt">${esc(x)}</div>`).join("")}</div>` : ""}
+            ${a.taken ? `<div class="panel warm"><h2>Your quarterback</h2><div class="sub">${playerLink(a.taken.id, a.taken.name)}: ${esc(a.taken.text)}</div></div>` : ""}
             <div class="panel warm"><h2>The officials</h2><div class="sub">${off.close ? `${off.close} close call${off.close === 1 ? "" : "s"}: ${off.wrong} wrong on the field, ${off.fixed} fixed by replay.` : "No close calls."}</div></div>
             ${standsPanel(st, true)}
           </div></div></div>`;

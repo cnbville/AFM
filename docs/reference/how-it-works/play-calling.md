@@ -1,5 +1,7 @@
 # Play calling: how it works today
 
+The call after a passer is hit (Gen 2 decision D07; `calling::after_hit`) checked over main 0c8d2541 on 2026-12-26, before it merged.
+
 The first look on your sheet and the caller's lean to his best man (Gen 2 decision D06) checked over main 7f4fe1f6 on 2026-12-26, before it merged.
 
 Your order on an option, the flexbone on the call sheet and the fifth answer by personnel group (option offense lane OP3) checked over main d10054bc on 2026-12-25, before it merged.
@@ -177,6 +179,12 @@ Paths are under `crates/afm-engine/src/` unless they start with `crates/`. Coach
 - Value: × exp(trust(reading) × (its expected value - the mean) + trust(creativity) × mine), read with sharp = (reading + adaptation) / 40 (`expected_values`); mine is what the concept gains from his men, off a fake its faked row's (a play-action concept's own row is its faked play; lane SF10, `OffFit::pass`, `OffFit::fake`). On 3rd and 4th, not short: × (1 + 0.8s) if one of the first two reads breaks at or past the sticks, else × (1 - 0.48s), s = clamp((situational - 4) / 14, 0, 1), reading the reads and routes as his group lines up and the rule book fields it, so a second tight end in the slot's place runs his own flat there (lane SF2; `sticks_depth`, `reads_in`, `route_in`; the memo keeps these weights by personnel on those downs and, for a group whose extra tight ends take missing receivers' places (12, 13 and 22), by its set, `route_set`). Deep, after 3+ deep throws today: × clamp(1 + deep EPA a throw × 0.4 × adaptation / 20, 0.5, 1.6).
 - Aggressiveness: deep × (1 + 0.03 (agg - 10)), others × (1 - 0.009 (agg - 10)). Easing: deep and the PA shot × (1 - 0.3 × ease). The week's plan: non-favorites × clamp(playbook × plan share / 0.75, 0.2, 1.4) (`INSTALL`). Every weight is at least 0.01, but the RPO halves are never called alone, and on a straight drop the three play-action concepts (and any play-action design) weigh 0.
 - Kill call: on 1st and 2nd down outside the hurry-up and short yardage, a second play goes in the huddle: a pass with a run or RPO (curl-flat at 8+ to go, else slant-flat), inside zone with a pass. The why line is the coordinator's reason, for example "they keep two safeties deep, so the box is light" on a run when over 55% of the coverages seen were two-high (`call_why`).
+
+### After his passer is hit (Gen 2 decision D07)
+
+- On the next dropback after a sack his caller weighs screens × 1.22, the quick game × 1.05 and deep calls × 0.70; after a hit as he threw, half of each change (`after_hit`, in `concept_weights`; `OffCtx::shaken`). Whether he runs or throws doesn't move. Last week's beating leans the same way by its share (`flow::shaken`). Sizes proposed, not confirmed: set so the calls on the field move as real ones do the snap after a sack (nflverse 2006-2025), since a script, a shot play and part of the week's sheet don't read it.
+- Never a play you called. The live card tells you what he would do.
+- The defense expects a little more of the short game after its sack, as far as its coordinator reads (`coverage_values`, `DefCtx::shaken`). It doesn't blitz more: real ones don't.
 
 ### Play action (scheme-fit item 3)
 

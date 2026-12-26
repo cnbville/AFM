@@ -1104,6 +1104,13 @@ function dvProjection(d, x, on, coach) {
     ${cards}${notes}
     <div class="dv-acts"><span class="muted">On board: <b>${esc(x.buy_in)}</b>.</span>${acts}</div></div>`;
 }
+// How much of one kind of work: "fewer deep targets", but "less man coverage",
+// "less of the ball in the open field" and "more runs of his own".
+function dvAmount(how, name) {
+  const what = name === "his own runs" ? "runs of his own" : name.replace(/^the /, "of the ");
+  const mass = /^(of the .*|(man|zone) coverage|play action|short yardage)$/.test(what);
+  return `${how === "fewer" && mass ? "less" : how} ${esc(what)}`;
+}
 // His playstyle (open careers): what he does in games and practice beside
 // the usual man at his spot, and what those plays teach him.
 function dvStyle(d) {
@@ -1114,7 +1121,7 @@ function dvStyle(d) {
   const more = s.work.find((x) => x.his - x.usual >= 3);
   const less = [...s.work].reverse().find((x) => x.usual - x.his >= 3);
   const line = !s.snaps ? `No snaps lately: he learns what your staff's system asks of ${esc(s.most)}.`
-    : more || less ? `${[more && `more ${esc(more.name)}`, less && `${more ? "fewer" : "Fewer"} ${esc(less.name)}`].filter(Boolean).join(", ")} than most ${esc(s.most)}.`.replace(/^more/, "More")
+    : more || less ? `${trCap([more && dvAmount("more", more.name), less && dvAmount("fewer", less.name)].filter(Boolean).join(", "))} than most ${esc(s.most)}.`
     : `He does what most ${esc(s.most)} do.`;
   const both = s.also.filter((x) => x.his >= 5).map((x) => `${esc(x.at)} on ${x.his} of a hundred snaps`);
   const two = both.length ? ` He also plays ${both.join(" and ")}, and learns that job from them.` : "";

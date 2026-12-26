@@ -7591,3 +7591,50 @@ In zone the help costs him less, as the deep men are there anyway: 34.2% > 33.6%
 **The tables.** The coaches' call table and the roster lean's weights are measured again on it, the weights for the first time since the four-man rush: a shaky line and blocking tight ends now lean the calls about half as far as before, which is what the engine has paid them since that lane.
 
 **Tests:** `tests/first_look.rs`.
+
+## A battered passer (Gen 2 decision D07, 2026-12-26)
+
+**The cause.** Cain's decision D07 asks for hot stretches and slumps that stay, and for pressure that can still bother a passer once the protection is better. Nothing in the engine did that. On 600,000 of the engine's own dropbacks a sack changed nothing on the next one: the same throw, the same time, the same call.
+
+**Real passers** (nflverse play by play 2006 to 2025 and the league's tracking 2022 to 2025, each dropback against the same passer's others in the same down, distance, field and score). After a sack the next throw travels 0.6 yards less, the ball is out 0.056 s sooner and his caller sends in more screens. After a hit as he threw, about half of that. Two dropbacks later nothing is left. A hard hit does no more than a soft one, and twenty seasons can't tell one passer from another here.
+
+**What was built** (how it works: `docs/reference/how-it-works/match-engine.md`, "A battered passer"; `play-calling.md`, "After his passer is hit"; `flaws-and-tools.md`, "What a beaten-up year leaves"). A sack takes a point off how long he likes to hold the ball, a hit half of that, and 0.3 of it is left a dropback later. His caller goes short on the next one. Many hits in one game leave a little for the next. A beaten-up year can leave a young, shaky passer one mild habit. No rating moves. Every size is proposed, not confirmed.
+
+**What it measures** (`AFM_BATTERED=1 match_check`, 8,160 NFL games, 5,440 college and 5,440 high school, on the joined code with the call setting the read; each dropback against the same passer's others in the same spot, as the real numbers; the error is about 0.08 yards, 0.25 points and 0.005 s after a sack):
+
+| The dropback after a sack | NFL before | NFL | FBS | High school | Real NFL |
+|---|---|---|---|---|---|
+| Throws travel, yards | -0.09 | -0.59 | -0.78 | -0.41 | -0.60 (0.08) |
+| Without the screens | -0.10 | -0.42 | -0.63 | -0.29 | -0.56 (0.21) |
+| Throws of 20 yards and more, points | -0.6 | -1.9 | -2.1 | -1.2 | -1.7 (0.3) |
+| The ball comes out, seconds | -0.012 | -0.079 | -0.066 | -0.063 | -0.056 (0.012) |
+| Screens, points of dropbacks | +0.0 | +2.6 | +2.1 | +2.3 | +2.1 (0.6) |
+| He scrambles, points | +0.2 | -0.4 | -0.3 | -0.9 | -0.6 (0.3) |
+
+| The dropback after a hit as he threw | NFL before | NFL | FBS | High school | Real NFL |
+|---|---|---|---|---|---|
+| Throws travel, yards | -0.14 | -0.21 | -0.32 | -0.16 | -0.25 (0.08) |
+| Without the screens | -0.16 | -0.11 | -0.23 | -0.13 | -0.11 (0.18) |
+| Throws of 20 yards and more, points | -0.4 | -0.6 | -0.9 | -0.7 | -0.7 (0.2) |
+| The ball comes out, seconds | -0.007 | -0.037 | -0.030 | -0.029 | -0.033 (0.010) |
+| Screens, points of dropbacks | +0.1 | +1.0 | +1.1 | +0.7 | 0.0 (0.5) on four seasons, +1.0 (0.3) for throws behind the line on twenty |
+| He scrambles, points | +0.1 | -0.0 | -0.1 | -0.2 | 0.0 (0.3) |
+
+| A team game, before and now | NFL | FBS | High school |
+|---|---|---|---|
+| Points | 24.36 to 24.44 | 25.41 to 25.46 | 23.61 to 23.66 |
+| Sacks | 2.04 to 2.01 | 1.73 to 1.72 | 1.91 to 1.92 |
+| Interceptions | 0.74 to 0.73 | 0.64 to 0.64 | 0.44 to 0.44 |
+| Yards an attempt | 7.25 to 7.25 | 7.32 to 7.35 | 7.23 to 7.21 |
+
+Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A play you call yourself never changes.
+
+**Most of the shorter throws come from the calls.** With the passer alone hurried the ball came out sooner than in real games and the throws hardly got shorter (the plan's own runs: 0.36 yards, real 0.60). Real passers get shorter plays and are a blink quicker with them.
+
+**The next game.** A hit over the usual leaves 4% of a sack for the whole next game. The plan measured 0.15 yards off his throws the next Sunday (real 0.14 for a passer hit six times or more over the usual). The whole NFL playing with six such hits (8,160 games) scores 24.9 points a team game against 24.8 and throws for 7.31 yards an attempt against 7.35, so nobody is made worse by it.
+
+**The season's habit.** Of 1,000 passers in their first three seasons as a starter, among the most hit fifth of their level and under its typical Composure, 116 picked one up: eyes that come down to the rush, throws off the back foot or a first read he can't leave. Nobody outside that group did, and nobody twice.
+
+**A strip sack counts once.** Before, the passer stripped on a sack also took the fumble's momentum point. A sack now moves his habit and an interception his ratings, and no play does both.
+
+**Tests.** `crates/afm-engine/src/tests/battered.rs` (the snap, the fade, the caller, your own call, the interception against the sack, January's rule, the next game, a season in a world) and `crates/afm-tools-tests/tests/battered.rs` (`battered_passers_match_the_real_ones`: 1,360 NFL games against the real bands).
