@@ -450,6 +450,17 @@ st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 .dv-acts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--hair); }
 .dv-acts > .muted:first-child { flex: 1; }
 .dv-pj { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding: 16px 20px; }
+.dv-words { display: grid; gap: 10px; }
+.dv-word { font-size: 12.5px; font-weight: 600; color: var(--fg2); }
+.dv-word.good { color: var(--good); }
+.dv-word.warn { color: var(--tw-amber, #f0a35e); }
+.dv-word.bad { color: var(--live); }
+.dv-wks { display: flex; flex-wrap: wrap; gap: 6px; }
+.dv-wk { display: flex; flex-direction: column-reverse; gap: 3px; width: 18px; }
+.dv-wk i { height: 6px; border-radius: 2px; box-shadow: inset 0 0 0 1px var(--hair); }
+.dv-wk i.on { background: var(--gold); box-shadow: none; }
+.dv-wk i.off { height: 2px; margin-top: auto; background: var(--fg3); box-shadow: none; }
+.dv-wfacts { display: flex; flex-wrap: wrap; gap: 4px 18px; font-variant-numeric: tabular-nums; }
 .dv-pj .dv-card .kv { margin: 0; }
 .dv-pj .dv-two { align-items: start; }
 .dv-pj .dv-card { display: flex; flex-direction: column; align-content: start; }

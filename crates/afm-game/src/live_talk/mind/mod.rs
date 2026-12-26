@@ -93,6 +93,11 @@ Each turn, return the record as JSON. Your line is what you say aloud. Your note
 /// after `MIND_RULES`: a standard career's rules stay as they are.
 pub const OWN_WORK_RULE: &str = "How much you work on your own is yours to decide. Own_work is null unless something in this conversation makes you change it for the weeks ahead: \"more\" when you have made up your mind to put in more time (film at night, work after practice), \"less\" when you have lost the will to do what you do now. Being asked, or saying yes sir, is not making up your mind: it is something you will really do, being who you are and with what your life holds right now.";
 
+/// The rule for any player of yours on his word about his own work, after
+/// `MIND_RULES`: what he names here he really does or skips, week by week
+/// (`afm_engine::training::word`).
+pub const WORK_WORD_RULE: &str = "Work_word is null unless in this line you give the coach your word on work of your own that he asked of you or that you offer: your upper body, your weight, a skill, film, extra work after practice. Then it says in a few plain words what you gave your word to work on, not how you feel about it. Giving your word to something the coach hasn't named yet is not a word on work, and nor is what you do in practice anyway. A condition of \"work\" on the coach's word means it depends on you doing that work; \"practice\" means it depends on what you show in practice.";
+
 /// Whose mind a talk plays: the record's form differs (a donor's decision
 /// carries his money, lane MT1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -119,8 +124,9 @@ impl Kind {
     /// The fixed rules he is given, the same for everyone of his kind.
     fn rules(self) -> String {
         match self {
-            Kind::OpenPlayer => format!("{MIND_RULES}\n\n{OWN_WORK_RULE}"),
-            Kind::Player | Kind::Donor => MIND_RULES.to_string(),
+            Kind::OpenPlayer => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}\n\n{OWN_WORK_RULE}"),
+            Kind::Player => format!("{MIND_RULES}\n\n{WORK_WORD_RULE}"),
+            Kind::Donor => MIND_RULES.to_string(),
         }
     }
 }
@@ -130,9 +136,10 @@ impl Kind {
 /// will sign, if that is his word.
 pub fn schema_for(kind: Kind) -> Value {
     let mut v = schema();
-    // Your plans, and where he plays, are for your own players.
+    // Your plans, where he plays and his own work are for your own players.
     if kind != Kind::Donor {
         v["properties"]["coach_plan"] = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
+        v["properties"]["work_word"] = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
         let spots: Vec<&str> = Position::ALL.iter().map(|p| spot(*p)).collect();
         v["properties"]["new_position"] = json!({"anyOf": [
             {"type": "object", "additionalProperties": false, "required": ["position", "answer"],
@@ -140,7 +147,7 @@ pub fn schema_for(kind: Kind) -> Value {
                 "answer": {"type": "string", "enum": ["yes", "no"]}}},
             {"type": "null"}]});
         let need = v["required"].as_array_mut().expect("required");
-        need.extend([json!("coach_plan"), json!("new_position")]);
+        need.extend([json!("coach_plan"), json!("new_position"), json!("work_word")]);
     }
     if kind == Kind::OpenPlayer {
         v["properties"]["own_work"] =
@@ -403,6 +410,7 @@ pub fn parse(v: &Value) -> Option<Record> {
             Some(SpotAnswer { to, yes: text(x, "answer") == "yes" })
         }),
         my_word: opt_text(v, "my_word"),
+        work_word: opt_text(v, "work_word"),
         claims: v
             .get("claims")
             .and_then(Value::as_array)

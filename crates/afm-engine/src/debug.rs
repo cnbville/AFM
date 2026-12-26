@@ -1315,6 +1315,28 @@ pub fn lower_years(w: &mut World, years: u32) {
     }
 }
 
+/// The AI clubs' calls from today to the eve of the new league year, played
+/// without the rest of the world: the trades they agree
+/// (`pro::handshake`), dropped again after, and how many of them died.
+pub fn winter_calls(w: &mut crate::world::World) -> (Vec<crate::world::pro::handshake::Handshake>, usize) {
+    use crate::world::pro::handshake;
+    let (today, before) = (w.today, std::mem::take(&mut w.market.handshakes));
+    let mut all = Vec::new();
+    let Some(day) = handshake::official(w) else { return (all, 0) };
+    for k in 0..today.days_to(day) {
+        let d = today.add(k);
+        w.today = d;
+        handshake::day(w, d);
+        handshake::window(w, d);
+        let new: Vec<_> = w.market.handshakes.iter().filter(|h| h.date == d).cloned().collect();
+        all.extend(new);
+    }
+    w.today = today;
+    let left = std::mem::replace(&mut w.market.handshakes, before).len();
+    let fell = all.len() - left;
+    (all, fell)
+}
+
 /// One AI trade window opened today, as deadline week's, a Tuesday's in the
 /// season or one of the offseason's, cutdown week's depth trades with it in
 /// its week (`trade_check`; trial tooling only).
@@ -1369,4 +1391,274 @@ pub fn market_clubs(w: &crate::world::World, i: usize) -> (f64, f64, Vec<(usize,
         why.push((t, k));
     }
     (grade, price, why)
+}
+
+// --- The combined draft grade (`grade_check`; trial tooling only) ---------------------------
+
+/// One man of the coming draft as the combined grade has him.
+#[derive(Clone, Debug)]
+pub struct GradeRow {
+    pub i: usize,
+    pub id: u32,
+    pub pos: crate::positions::Position,
+    /// The public's read of him, and his rank on the public order from 1.
+    pub read: crate::world::DraftRead,
+    pub rank: usize,
+    /// His record's grade with its parts, before anybody's misread, and the
+    /// miss everybody shares.
+    pub grade: crate::world::grade::Grade,
+    pub shared: f64,
+    /// What he would have to beat the pick by: the board number of his record.
+    pub number: f64,
+    /// Each club's read of him, by club, as a board number, and his place on
+    /// its board on draft morning.
+    pub clubs: Vec<Option<f64>>,
+    pub boards: Vec<Option<f64>>,
+    /// The clubs that have taken him off their boards.
+    pub off: Vec<usize>,
+    /// The game's own rating of him today. It only scores a grade here.
+    pub overall: f64,
+}
+
+/// An Open development career in a world without one: the first high
+/// school's head coach, a middling man, with his staff running things. What
+/// a new career does to the world's drafts, without a game around it.
+pub fn open_career(w: &mut crate::world::World) {
+    let you = serde_json::json!({
+        "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 40.0,
+        "teaching": vec![10.0; crate::world::coach::GROUP_COUNT], "scheme": 10.0, "game_management": 10.0,
+        "motivation": 10.0, "discipline": 10.0, "recruiting": 10.0, "network": 10.0, "relationships": 10.0,
+        "style": { "risk": 10.0, "freedom": 10.0, "physical": 10.0, "ball_hunting": 10.0, "mould": 10.0 },
+        "yours": { "play_calling": 10.0, "adaptation": 10.0, "evaluation": 10.0, "negotiating": 10.0 }
+    });
+    let you = serde_json::from_value(you).expect("a coach");
+    w.start_career(&you, crate::world::seat::Job::HighSchool(0), 99);
+    w.start_open_development();
+}
+
+/// The man he should be at 24, by the game's own hidden numbers: what the
+/// checks score a class with, never a read.
+pub fn at_24(p: &Player) -> f64 {
+    crate::world::pro::scouts::at_24(p)
+}
+
+/// One man for learning what a record says of a man's skills
+/// (`grade::skills`).
+pub struct SkillRow {
+    pub set: &'static str,
+    pub pos: crate::positions::Position,
+    /// In the public's class for the coming draft.
+    pub class: bool,
+    pub facts: Vec<Option<f64>>,
+    /// Every rating in `Attr::ALL`'s order, then his overall today and in his
+    /// prime.
+    pub truth: Vec<f64>,
+}
+
+/// Every college man on a scout's list this morning, for
+/// `grade_check skills`.
+pub fn skill_rows(w: &mut crate::world::World) -> Vec<SkillRow> {
+    use crate::world::Stage;
+    let run = crate::world::recruiting::draft_begin(w);
+    let class: std::collections::HashSet<usize> = run.pool.iter().map(|x| x.0).collect();
+    let people: Vec<usize> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            class.contains(&i) || p.stage == Stage::College && p.cal.draft_read.is_some()
+        })
+        .collect();
+    crate::world::grade::skills::rows(w, &people)
+        .into_iter()
+        .map(|(i, set, pos, facts)| {
+            let p = &w.people[i].player;
+            let mut truth: Vec<f64> = crate::attributes::Attr::ALL.iter().map(|&a| p.attributes.get(a)).collect();
+            truth.extend([p.overall(), p.outlook().max(p.overall())]);
+            SkillRow { set, pos, class: class.contains(&i), facts, truth }
+        })
+        .collect()
+}
+
+/// Reads the filmed seasons' team strengths again
+/// (`world::grade::season::relevel`).
+pub fn relevel(w: &mut crate::world::World) {
+    crate::world::grade::season::relevel(w);
+}
+
+/// The facts' names in `SkillRow::facts`' order.
+pub fn skill_facts() -> Vec<&'static str> {
+    crate::world::grade::formula::fact_names()
+}
+
+/// The coming draft's class as the combined grade has it this morning. The
+/// draft is set up on the way.
+pub fn grade_rows(w: &mut crate::world::World) -> Vec<GradeRow> {
+    use crate::world::grade::board::Class;
+    let run = crate::world::recruiting::draft_begin(w);
+    let people: Vec<usize> = run.pool.iter().map(|x| x.0).collect();
+    let class = Class::of(w, &people, crate::world::pro::scouts::coming_draft(w));
+    let reads = crate::world::pro::scouts::reads(w, &people);
+    let rows = people
+        .iter()
+        .map(|&i| {
+            let p = &w.people[i];
+            let shown = class.get(i);
+            GradeRow {
+                i,
+                id: p.player.id,
+                pos: p.player.position,
+                read: p.cal.draft_read.expect("a read on everyone in the draft"),
+                rank: run.public_rank.get(&i).copied().unwrap_or(usize::MAX - 1) + 1,
+                grade: shown.grade,
+                shared: shown.shared,
+                number: class.number(w, i),
+                clubs: reads.iter().map(|r| r.get(&i).map(|x| x.grade)).collect(),
+                boards: run.boards.iter().map(|b| b.grade.get(&i).copied()).collect(),
+                off: (0..run.boards.len()).filter(|&t| run.boards[t].dnd.contains(&i)).collect(),
+                overall: p.player.overall(),
+            }
+        })
+        .collect();
+    w.draft_run = Some(run);
+    rows
+}
+
+/// The hidden numbers of every college man and draft entrant dealt out again
+/// among them: ratings, ceilings, potential, growth, health, makeup, habits,
+/// flaws, learning and high school stars. What anyone can see of a man (his
+/// games, his size, his test marks, his injuries, his record) stays his. How
+/// many changed hands. The world is no good for anything but reading a draft
+/// afterwards.
+pub fn deal_hidden(w: &mut crate::world::World, seed: u32) -> usize {
+    use crate::world::Stage;
+    let men: Vec<usize> =
+        (0..w.people.len()).filter(|&i| matches!(w.people[i].stage, Stage::College | Stage::Declared)).collect();
+    let mut rng = crate::rng::Rng::new(seed);
+    let mut to = men.clone();
+    for k in (1..to.len()).rev() {
+        to.swap(k, (rng.next() * (k + 1) as f64) as usize);
+    }
+    let taken: Vec<_> = men
+        .iter()
+        .map(|&i| {
+            let p = &w.people[i];
+            (p.player.clone(), p.stars, p.camp_stars, p.last_performance, p.mood, p.trust)
+        })
+        .collect();
+    for ((from, stars, camp, last, mood, trust), &i) in taken.into_iter().zip(&to) {
+        let p = &mut w.people[i];
+        let him = &mut p.player;
+        him.attributes = from.attributes;
+        him.ceilings = from.ceilings;
+        him.original_potential = from.original_potential;
+        him.bloom = from.bloom;
+        him.longevity = from.longevity;
+        him.injury_proneness = from.injury_proneness;
+        him.wear = from.wear;
+        him.personality = from.personality;
+        him.game = from.game;
+        him.tend = from.tend;
+        him.train = from.train;
+        him.craft = from.craft;
+        him.prog = from.prog;
+        him.learning = from.learning;
+        him.slump = from.slump;
+        (p.stars, p.camp_stars, p.last_performance, p.mood, p.trust) = (stars, camp, last, mood, trust);
+    }
+    men.iter().zip(&to).filter(|(a, b)| a != b).count()
+}
+
+/// Writes a man's last college season over (`grade_check receiver`): the
+/// receiver whose touchdowns alone change (150 targets, 100 catches, 2,100
+/// yards on 510 routes, 75 first downs, 4 drops), as open as the average
+/// starter, with the season's best receiver award or the Heisman if he is
+/// given one. His earlier seasons and awards go. The world is no good for
+/// anything but reading a draft afterwards.
+pub fn give_receiver(w: &mut crate::world::World, i: usize, touchdowns: u32, award: Option<&'static str>) {
+    use crate::positions::Position;
+    use crate::world::records::Stat;
+    let id = w.people[i].player.id;
+    let Some(year) = w.stats.year_index.last().map(|x| x.0) else { return };
+    // The FBS's starters at receiver: seven in ten of the routes the 180th
+    // busiest man ran, or more.
+    let mut routes: Vec<(f64, u32, f64)> = w
+        .stats
+        .year(year)
+        .iter()
+        .filter(|r| r.pos == Position::WR && r.division == crate::world::data::Division::FBS)
+        .map(|r| (r.get(Stat::Routes), r.id, r.get(Stat::SepSum) / r.get(Stat::Targets).max(1.0)))
+        .collect();
+    routes.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    let full = routes.get(179).or(routes.last()).map_or(0.0, |r| r.0);
+    routes.retain(|r| r.0 >= 0.7 * full);
+    let starters: Vec<u32> = routes.iter().map(|r| r.1).collect();
+    let apart = routes.iter().map(|r| r.2).sum::<f64>() / routes.len().max(1) as f64;
+    let rows = w.stats.by_player.get(&id).cloned().unwrap_or_default();
+    for k in rows {
+        let r = &mut w.stats.seasons[k as usize];
+        let mut s = r.s.to_array();
+        let last = i32::from(r.year) == year;
+        let line = [
+            (Stat::Targets, 150.0),
+            (Stat::Rec, 100.0),
+            (Stat::RecYds, 2100.0),
+            (Stat::Routes, 510.0),
+            (Stat::RecTd, touchdowns as f32),
+            (Stat::SepSum, (150.0 * apart) as f32),
+        ];
+        for (stat, x) in line {
+            s[stat as usize] = if last { x } else { 0.0 };
+        }
+        if !last {
+            s = [0.0; crate::world::records::STAT_COUNT];
+        }
+        r.s = s.into();
+    }
+    // On film he gets open and wins the contested balls like the average
+    // starter, and his line is worth what such lines came to in the trial
+    // worlds, in expected points a route over the typical receiver's.
+    use crate::world::grade::formula::M;
+    let like = |m: M| w.draft_film.over_typical(&starters, year, Position::WR, m);
+    let worth = 0.171 + 2.13 * f64::from(touchdowns) / 510.0;
+    let film =
+        [(M::ManOpen, like(M::ManOpen), 150.0), (M::Contested, like(M::Contested), 30.0), (M::EpaRoute, worth, 510.0)];
+    w.draft_film.make_up(id, year, Position::WR, &film);
+    let h = w.stats.honors.entry(id).or_default();
+    h.awards.clear();
+    h.awards.extend(award.map(|a| (year, a)));
+}
+
+pub use crate::world::grade::prices::{Graded, Shipped, Typical};
+
+/// Prices from a folder that holds the four files of `data/draft_grade`
+/// (`places.json`, `typical.json` and the two first drafts').
+pub fn prices_from(folder: &std::path::Path) -> Shipped {
+    crate::world::grade::prices::shipped_from(|name| std::fs::read_to_string(folder.join(name)).expect("a price file"))
+}
+
+/// The prices the combined grade ships, or the ones a check is trying.
+pub fn draft_prices() -> Shipped {
+    (*crate::world::grade::prices::shipped()).clone()
+}
+
+/// Try other prices than the shipped ones from here on (None: back to them).
+pub fn try_prices(s: Option<Shipped>) {
+    *crate::world::grade::prices::TRY.write().expect("one check at a time") = s.map(std::sync::Arc::new);
+}
+
+/// The coming draft's class as the prices see it.
+pub fn draft_class(w: &crate::world::World) -> Option<Graded> {
+    w.draft_film.market.now.clone()
+}
+
+/// The combined grade's store as the save writes it, for a check that a
+/// reload brings back the same.
+pub fn draft_store(w: &crate::world::World) -> &crate::world::grade::Store {
+    &w.draft_film
+}
+
+/// How much of the season's FBS and FCS dropbacks so far is on the combined
+/// grade's film; none without film. Under three quarters the season is read
+/// from the stat book.
+pub fn draft_film_share(w: &crate::world::World) -> Option<f64> {
+    crate::world::grade::season::running_share(w)
 }

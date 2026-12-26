@@ -6,7 +6,7 @@ use crate::tests::legacy;
 use crate::world::folk::life::Happening;
 
 fn man(parts: &[(Cause, f64)], asked: f64) -> Own {
-    let mut own = Own { typical: typical(Tier::College), parts: [0.0; CAUSES], asked, spot: None };
+    let mut own = Own { typical: typical(Tier::College), parts: [0.0; CAUSES], asked, sworn: 0.0, spot: None };
     for &(c, v) in parts {
         own.parts[c as usize] = v;
     }

@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use crate::calendar::{Date, Weekday};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
-use crate::world::draft_scale::{DraftScale, franchise_chance, pro_spot, worth};
+use crate::world::draft_scale::{DraftScale, pro_spot};
 use crate::world::season::key_normal;
 use crate::world::{Person, Stage, World};
 
@@ -177,9 +177,11 @@ pub fn draft_year(w: &World) -> i32 {
 /// What the spring's news has done to a man with the public, in grade
 /// points: his published workout (`workouts::lift`), less what's out on his
 /// medicals (`med_news::price`). Every public board, mock and rank adds it
-/// to December's read.
+/// to December's read. The combined draft grade reads his test day itself
+/// (`grade::test_day`), so only the doctors' word is news to it.
 pub fn spring_news(w: &World, id: u32) -> f64 {
-    super::workouts::lift(w, id) - super::med_news::price(w, id)
+    let lift = if crate::world::grade::on(w) { 0.0 } else { super::workouts::lift(w, id) };
+    lift - super::med_news::price(w, id)
 }
 
 /// The public's read of the class on one day: December's raw grades on the
@@ -276,6 +278,19 @@ fn desk_eye(w: &World, desk: &Desk, i: usize, week: i32, f: &super::footage::Foo
         .college
         .is_some_and(|c| w.programs[c].division == crate::world::data::Division::FBS && w.programs[c].prestige >= 0.6);
     let size = crate::body::combine_size(p.player.position);
+    // The combined draft grade's boards know a man by what anyone can see:
+    // his listed weight, his test marks, what his season is worth in his
+    // read (`grade::board`). His tape's leans read ratings, so they stay out.
+    if crate::world::grade::on(w) {
+        let read = p.cal.draft_parts.unwrap_or_default();
+        return g + match desk.lean {
+            Lean::BigPrograms if big => 1.0,
+            Lean::Size => 0.8 * clamp((super::file::listed(&p.player).1 - 6.0 - size.2) / size.3.max(1.0), -1.5, 1.5),
+            Lean::Viral => 0.6 * clamp(f64::from(read.tests) / 2.0, -1.5, 1.5),
+            Lean::Production => 0.6 * clamp(f64::from(read.made) / 2.0, -1.5, 1.5),
+            _ => 0.0,
+        };
+    }
     let z_size = clamp((p.player.body.weight - size.2) / size.3.max(1.0), -1.5, 1.5);
     g += match desk.lean {
         Lean::BigPrograms if big => 1.0,
@@ -585,13 +600,16 @@ pub fn big_board(w: &World, desk: &Desk, pool: &[usize], week: i32) -> Vec<u32> 
     big_board_with(w, desk, &Reading::of(w, pool), &tapes(w, pool), week)
 }
 
+/// A prospect's tape as the desks read it; nothing while the combined draft
+/// grade reads his film itself (`grade`).
+fn tape(w: &World, i: usize) -> super::footage::Footage {
+    if crate::world::grade::on(w) { Default::default() } else { super::footage::footage(w, i) }
+}
+
 /// The pool's tapes, read on the calling thread, for the boards and mocks:
 /// only a prospect with a read is graded, so only his tape is read.
 pub(super) fn tapes(w: &World, pool: &[usize]) -> Vec<(usize, super::footage::Footage)> {
-    pool.iter()
-        .filter(|&&i| w.people[i].cal.draft_read.is_some())
-        .map(|&i| (i, super::footage::footage(w, i)))
-        .collect()
+    pool.iter().filter(|&&i| w.people[i].cal.draft_read.is_some()).map(|&i| (i, tape(w, i))).collect()
 }
 
 /// `big_board` from the tapes: every grade on all cores, kept in pool
@@ -673,10 +691,12 @@ fn mock_with(
         let value = |&(_, g, pos, _): &(f64, f64, Position, usize)| {
             let n = need(pos);
             let chance = match qbs[..] {
-                [best, next, ..] if pos == Position::QB && g == best => franchise_chance(best, next, round, n),
+                [best, next, ..] if pos == Position::QB && g == best => {
+                    reading.scale.franchise_chance(best, next, round, n)
+                }
                 _ => 0.0,
             };
-            worth(pos, g, round, k as u32 + 1, n, 1.0).total + chance
+            reading.scale.worth(pos, g, round, k as u32 + 1, n, 1.0).total + chance
         };
         let Some((idx, _)) =
             cands.iter().enumerate().map(|(j, c)| (j, value(c))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))

@@ -135,7 +135,7 @@ fn nfl(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
     );
     out.push(Hit::under(
         y.trade_deadline.date,
-        "Last day for trades. There are none from tomorrow until the new league year.",
+        "Last day for trades this season. What clubs agree from tomorrow becomes official when the new league year opens.",
     ));
     out.push(Hit::own(
         y.trade_deadline.date.add(1),

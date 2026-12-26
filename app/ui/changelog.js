@@ -17,6 +17,61 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1406", date: "26 Dec", title: "Open development careers draft by what a man has done",
+    notes: [
+      "In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone.",
+      "Every club's board starts from the same evidence you can look up, and clubs still misread it in their own way.",
+      "A great season against real opponents lifts a player, wherever he plays.",
+      "Your own scouts' files on college players sharpen from film and test days, so a workout can change your mind.",
+      "Long snappers can get drafted, the best ones late on day three.",
+      "A career you already play picks this up right after its next draft.",
+    ],
+  },
+  {
+    v: "0.2.1405", date: "26 Dec", title: "A player's word on his own work is real work, kept or skipped",
+    notes: [
+      "When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them.",
+      "A yes to work on his upper body, his hands, film or his weight starts real sessions, three a week for twelve weeks.",
+      "Whether he sticks with it depends on who he is. A hard worker almost always does, others let it slide.",
+      "His Development tab has a new sheet with every week's sessions, his test numbers then and now, and what you put up for it.",
+      "Your staff tells you when he starts to skip, and a word he kept or broke comes back in your next talks.",
+      "A promise you tied to his work comes due only if he keeps his word. \"More snaps\" now means ten points more of the snaps than he plays today.",
+    ],
+  },
+  {
+    v: "0.2.1404", date: "26 Dec", title: "Trade after the NFL deadline: agreed now, official in March",
+    notes: [
+      "You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.",
+      "No limit on how many trades you agree: only the other GM, the cap, a contract that runs out, an injury or a failed physical can stop one.",
+      "A new Agreed tab shows every deal that waits, both sides of it, the day it becomes official and a Back out button.",
+      "Back out of a deal and that GM wants more from you for a year.",
+      "Other clubs do it too, about as often as real ones, most of them in the last days before the league year.",
+      "Agreed deals already count on next year's cap sheet, and you are warned in time if you are over.",
+    ],
+  },
+  {
+    v: "0.2.1403", date: "26 Dec", title: "Focus on any rating",
+    notes: [
+      "You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus.",
+      "The rating menu on Development, Focus lists every rating his job uses, with upper and lower body strength next to each other.",
+      "The projection is a fair expectation now, not one lucky or unlucky year. It shows both sides: with the focus and without it.",
+      "When a focus adds little, the card tells you why: his age, his minutes, or how close he is to where he can get.",
+      "When age is what lowers a rating, the card says so.",
+      "A second focus splits his time, and the card shows how many minutes the first one gives up.",
+    ],
+  },
+  {
+    v: "0.2.1402", date: "26 Dec", title: "Players never ask their coach for money; their agent or family does, and you decide",
+    notes: [
+      "Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide.",
+      "No player on your NFL or college team raises a new deal or more money with you. Ask him yourself and he can still answer.",
+      "Requests show on Asking for you with the numbers and your people's view. Talk terms, call back or say not now.",
+      "Nobody settles or drops a request for you. It stays on your list until you answer.",
+      "A drafted rookie's deal stays shut until after his third season, two if he went undrafted, for every club.",
+      "When you send a player out of your office, he says goodbye and leaves.",
+    ],
+  },
+  {
     v: "0.2.1401", date: "26 Dec", title: "Mock drafts and public ranks now talk about the same day",
     notes: [
       "The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.",

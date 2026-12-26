@@ -80,6 +80,8 @@ pub enum Cond {
     Weight,
     /// Once he is cleared.
     Health,
+    /// His word to you on his own work, kept (`training::word`).
+    Work,
 }
 
 /// The stat line a condition reads, the one that fits his spot.
@@ -274,20 +276,23 @@ impl Terms {
                 By::NextSeason => format!(" in the {season} season"),
             });
         }
+        out.push_str(&self.hangs());
+        out
+    }
+
+    /// What it hangs on, after a comma; empty for nothing.
+    pub fn hangs(&self) -> String {
         let cond = match self.cond {
-            Cond::None => String::new(),
+            Cond::None => return String::new(),
             Cond::Stat => format!("as long as he gives you {}", self.stat.words(self.bar)),
             Cond::Practice => "if he earns it in practice".into(),
             Cond::Conduct => "if he stays out of trouble".into(),
             Cond::Grades => "if he stays eligible".into(),
             Cond::Weight => "if he makes weight by camp".into(),
             Cond::Health => "once he's healthy".into(),
+            Cond::Work => "if he keeps his word on his own work".into(),
         };
-        if !cond.is_empty() {
-            out.push_str(", ");
-            out.push_str(&cond);
-        }
-        out
+        format!(", {cond}")
     }
 }
 
@@ -1296,7 +1301,12 @@ pub fn cond_met(w: &World, i: usize, p: &Promise, games: &[seen::Game]) -> Optio
             let v = n / d;
             Some(if t.stat.lower() { v <= t.bar as f64 } else { v >= t.bar as f64 })
         }
-        Cond::Practice => {
+        // His word, as your staff's sheet has it. Without one (he never
+        // said yes to it), what he shows in practice.
+        Cond::Work if crate::training::word::held(w, q.player.id, p.made).is_some() => {
+            crate::training::word::held(w, q.player.id, p.made).flatten()
+        }
+        Cond::Practice | Cond::Work => {
             // He has to have had the work to earn it (lane MT2, section 2.6
             // of the talk design: the old read passed him with nobody ahead
             // and fell back on the two men's overall): his healthy weeks in
@@ -1926,6 +1936,7 @@ fn cond_words(w: &World, t: &Terms) -> String {
         Cond::Grades => "staying eligible".into(),
         Cond::Weight => format!("{} lb by camp", t.bar.round() as i32),
         Cond::Health => "being cleared to play".into(),
+        Cond::Work => "keeping his word on his own work".into(),
     }
 }
 

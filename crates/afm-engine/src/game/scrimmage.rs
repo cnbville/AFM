@@ -202,6 +202,8 @@ pub struct Snap<'a> {
     pub record: bool,
     /// Keep the line chart (lane 9): your games.
     pub chart: bool,
+    /// Note the routes a man is on (`GameSetup::routes`).
+    pub routes: bool,
     /// The offense needs the clock stopped (two-minute drill): runners get
     /// out of bounds and receivers work the sideline.
     pub hurry: bool,
@@ -1216,6 +1218,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         && f.backfield == Backfield::UnderCenter;
     let mut pitch_man: Option<usize> = None;
     let mut throw_info: Option<(V2, usize, f64, f64, f64)> = None;
+    // Every route so far (`GameSetup::routes`): the receiver, the man on
+    // him, how far apart the two are and how far past the line he got.
+    let mut routes: Vec<(usize, Option<usize>, f64, f64)> = Vec::new();
 
     // ----------------------------------------------------------- assignments
     match s.call.kind {
@@ -2647,6 +2652,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             }
         }
 
+        // The routes, until the ball comes out or the passer gives up on
+        // throwing it.
+        if s.routes
+            && pass.is_some()
+            && (throw_start == Some(t) || (throw_start.is_none() && matches!(sim.agents[qb].job, Job::Passer)))
+        {
+            watch_routes(&sim, off_n, los, t, &mut routes);
+        }
+
         // ---- the option pitch: the quarterback reads the man on the edge
         let veer = sim.opt.as_ref().is_some_and(|o| o.live);
         if (option_live || veer)
@@ -3123,9 +3137,46 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             }
         }
     }
+    // Routes with a man on them that got past the line.
+    sim.notes.man_routes = routes
+        .iter()
+        .filter(|r| r.3 >= MAN_ROUTE_DEPTH)
+        .filter_map(|&(k, man, apart, _)| {
+            Some(super::stats::ManRoute { receiver: sim.agents[k].id, man: sim.agents[man?].id, apart: apart as f32 })
+        })
+        .collect();
     res.notes = std::mem::take(&mut sim.notes);
     res.frames = sim.record.take();
     res
+}
+
+/// How far past the line a route has to get to count as one in man coverage
+/// (`PlayRecord::man_routes`), in yards: a screen or a man kept at the line
+/// says nothing about who covers whom.
+const MAN_ROUTE_DEPTH: f64 = 1.0;
+
+/// Each route now: who is on him in man coverage, how far apart the two are
+/// and how deep he has been. Reads the play and changes nothing in it.
+fn watch_routes(sim: &Sim, off_n: usize, los: f64, t: f64, out: &mut Vec<(usize, Option<usize>, f64, f64)>) {
+    for k in 0..off_n {
+        if !matches!(sim.agents[k].job, Job::Route { .. }) || !sim.agents[k].up(t) {
+            continue;
+        }
+        let at = sim.agents[k].pos;
+        let slot = out.iter().position(|r| r.0 == k).unwrap_or_else(|| {
+            out.push((k, None, 0.0, f64::NEG_INFINITY));
+            out.len() - 1
+        });
+        let r = &mut out[slot];
+        // The man he drew first stays his man, even once he peels off.
+        r.1 = r.1.or_else(|| {
+            (off_n..sim.agents.len())
+                .rev()
+                .find(|&d| matches!(sim.agents[d].job, Job::Man { target, .. } if target == k))
+        });
+        r.2 = r.1.map_or(0.0, |d| sim.agents[d].pos.dist(at));
+        r.3 = r.3.max(at.x - los);
+    }
 }
 
 // ------------------------------------------------------------- alignment

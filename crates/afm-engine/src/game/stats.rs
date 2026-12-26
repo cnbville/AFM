@@ -106,6 +106,11 @@ pub struct PlayRecord {
     pub snapper: Option<u32>,
     #[serde(skip)]
     pub holder: Option<u32>,
+    /// A punt's snap in seconds, from the snapper's hands to the punter's
+    /// (0: not a punt). Never written: the draft boards' film reads it as the
+    /// game is played (`world::grade::film`).
+    #[serde(skip)]
+    pub snap_time: f32,
     pub returner: Option<u32>,
     pub kick_distance: f64,
     pub return_yards: f64,
@@ -133,8 +138,8 @@ pub struct PlayRecord {
     #[serde(default)]
     pub laterals: u8,
     pub rush_wins: Vec<(u32, Move, f64)>,
-    /// Every move a pass rusher tried (his counter too), on plays that keep
-    /// frames only; never written (minor bug 317, `film::tape`).
+    /// Every move a pass rusher tried (his counter too); never written
+    /// (minor bug 317, `film::tape`, `training::jobs`).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
     /// The backs whose eyes read a blitzer for the pickup, on plays that keep
@@ -182,6 +187,11 @@ pub struct PlayRecord {
     /// `Notes::beaten`).
     #[serde(skip)]
     pub beaten: Vec<u32>,
+    /// Every route a man was on in man coverage that got past the line, on
+    /// plays that note them (`GameSetup::routes`): the draft grade's film
+    /// (`world::grade::film`). Never written.
+    #[serde(skip)]
+    pub man_routes: Vec<ManRoute>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -377,6 +387,17 @@ pub struct PlayRecord {
     pub option: Option<Box<super::option::OptionRead>>,
 }
 
+/// A route in man coverage as the ball came out (or as the passer gave up
+/// on throwing it).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ManRoute {
+    pub receiver: u32,
+    /// Who had him.
+    pub man: u32,
+    /// Yards between the two.
+    pub apart: f32,
+}
+
 /// A designed run this long or longer keeps the block that sprang it
 /// (`PlayRecord::sprung`): the box score's explosive run.
 pub const SPRUNG_RUN: f64 = 10.0;
@@ -466,6 +487,7 @@ impl PlayRecord {
             motor: Vec::new(),
             fought: Vec::new(),
             beaten: Vec::new(),
+            man_routes: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
@@ -493,6 +515,7 @@ impl PlayRecord {
             dpers: 0,
             look: false,
             bad_snap: false,
+            snap_time: 0.0,
             roles: [Vec::new(), Vec::new()],
             hang: 0.0,
             freedom: 0,

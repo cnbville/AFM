@@ -20,6 +20,7 @@
 pub mod days;
 pub mod hours;
 pub mod instruction;
+pub mod jobs;
 pub mod lived;
 pub mod offseason;
 pub mod plan;
@@ -30,6 +31,7 @@ pub mod seat;
 pub mod sports;
 pub mod testing;
 pub mod week;
+pub mod word;
 pub mod work;
 
 use crate::attributes::{Attr, AttributeGroup, Category};
@@ -314,16 +316,19 @@ impl Train {
 /// Whether an attribute's growth this year lands through training: his
 /// checkpoint position uses it, it still grows, and it doesn't decline.
 fn deferred(p: &Player, key: Attr) -> bool {
+    defers(p.train.position(), key) && grows(p, key)
+}
+
+/// Whether work moves an attribute at his age, at his job or not.
+fn grows(p: &Player, key: Attr) -> bool {
     // Includes delayed team practice, snap bonuses, projections and year close.
     // A missed assignment is never filled in from a family balance.
     if p.learning.is_some() && crate::open_learning::teachable(key) {
         return false;
     }
     let t = &p.train;
-    let pos = t.position();
-    defers(pos, key)
-        && growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
-        && !declines(pos, p.longevity, key, t.year.age as f64)
+    growth_age_factor(t.development_age(), key.profile().growth_window) > 0.01
+        && !declines(t.position(), p.longevity, key, t.year.age as f64)
 }
 
 /// A cheap normal draw (four uniforms), for the many small installments.
@@ -336,8 +341,20 @@ fn quick_normal(rng: &mut Rng) -> f64 {
 /// focus. The noise comes from its own keyed stream, so nothing else in
 /// the world draws differently. Returns the overall gained.
 pub fn land(p: &mut Player, share: &[f64; FAMILIES], focus: Option<Focus>, key: u64) -> f64 {
+    land_with(p, share, focus, key, &[])
+}
+
+/// `land` with work of his own on single ratings, each an extra part of
+/// that rating's year (`word::lifts`).
+pub(crate) fn land_with(
+    p: &mut Player,
+    share: &[f64; FAMILIES],
+    focus: Option<Focus>,
+    key: u64,
+    lifts: &[(Attr, f64)],
+) -> f64 {
     let done: [f64; FAMILIES] = std::array::from_fn(|f| p.train.landed(Family::ALL[f]) - share[f]);
-    land_after(p, share, &done, focus, key)
+    land_adjusted(p, share, &done, focus, key, lifts)
 }
 
 /// `land` with the share of each family already landed given (`done`).
@@ -348,10 +365,10 @@ pub fn land_after(
     focus: Option<Focus>,
     key: u64,
 ) -> f64 {
-    land_adjusted(p, share, done, focus, key, None)
+    land_adjusted(p, share, done, focus, key, &[])
 }
 
-/// The amended lift changes the selected rating's work inside the original
+/// An amended lift changes the selected rating's work inside the original
 /// landing. It never advances an entire family or creates a second draw.
 fn land_adjusted(
     p: &mut Player,
@@ -359,9 +376,9 @@ fn land_adjusted(
     done: &[f64; FAMILIES],
     focus: Option<Focus>,
     key: u64,
-    lift: Option<(Attr, f64)>,
+    lifts: &[(Attr, f64)],
 ) -> f64 {
-    if !p.train.pending() || share.iter().all(|&s| s <= 0.0) && lift.is_none() {
+    if !p.train.pending() || share.iter().all(|&s| s <= 0.0) && lifts.is_empty() {
         return 0.0;
     }
     let before = p.overall();
@@ -371,7 +388,8 @@ fn land_adjusted(
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut extra: Vec<(Attr, f64)> = Vec::new();
     for a in Attr::ALL {
-        let s = share[family_of(a) as usize] + lift.filter(|(target, _)| *target == a).map_or(0.0, |(_, extra)| extra);
+        let own: f64 = lifts.iter().filter(|(target, _)| *target == a).map(|(_, extra)| extra).sum();
+        let s = share[family_of(a) as usize] + own;
         if s <= 0.0 || !deferred(p, a) {
             continue;
         }
@@ -417,7 +435,8 @@ fn focus_extra(
 /// in the snaps' rate gives (`development::reps_ratio` raised to the
 /// skill's experience weight, as the yearly step's snaps). Returns the
 /// overall gained. Only a year opened with snaps landing in season. In an
-/// open career the snaps add the same part to a year of everyday work.
+/// open career the snaps add the same part to a year of everyday work, each
+/// skill's by how much he uses it (`jobs`).
 pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) -> f64 {
     if !p.train.reps_in_season() || share <= 0.0 {
         return 0.0;
@@ -426,22 +445,30 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     // His plan's focus counts on this part of the year as on the rest.
     let g = p.train.ctx(&p.personality, focus, p.prog.project());
     let dev_age = p.train.development_age();
-    let (r0, r1) = (crate::development::reps_ratio(before), crate::development::reps_ratio(before + share));
+    // A man who plays both ways learns each spot from the snaps he took
+    // there.
+    let seconds = jobs::Second::read(p);
+    let own = 1.0 - seconds.iter().map(|s| s.games).sum::<f64>();
+    let ratio = |part: f64, e: f64| {
+        let at = |x: f64| crate::development::reps_ratio(x * part).powf(e);
+        at(before + share) - at(before)
+    };
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut gave: Vec<(Attr, f64)> = Vec::new();
     let played = p.learning.map(|_| crate::open_learning::everyday_year(p.position) * g.learning(p.train.age_now()));
+    let uses = jobs::Uses::read(p);
+    let learns = |a: Attr| crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
     for a in Attr::ALL {
         let lesson = played.filter(|_| crate::open_learning::taught_at(p.position, a));
         if lesson.is_none() && !deferred(p, a) {
             continue;
         }
-        let e = a.profile().experience;
-        let extra = r1.powf(e) - r0.powf(e);
+        let extra = ratio(own, a.profile().experience);
         if extra <= 0.0 {
             continue;
         }
         if let Some(year) = lesson {
-            let year = year * crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
+            let year = year * learns(a) * uses.of(a);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * extra, 0.0));
             continue;
         }
@@ -457,6 +484,13 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     }
     for (a, x) in gave {
         focus_cost(p.position, &p.attributes, &mut attrs, a, x);
+    }
+    for there in &seconds {
+        let year = crate::open_learning::everyday_year(there.pos) * g.learning(p.train.age_now());
+        for (a, lesson) in there.lessons(p.position) {
+            let units = year * learns(a) * lesson.games * ratio(there.games, a.profile().experience).max(0.0);
+            attrs.set(a, crate::open_learning::everyday(attrs.get(a), units, 0.0));
+        }
     }
     p.attributes = attrs;
     p.ceilings = ceil;

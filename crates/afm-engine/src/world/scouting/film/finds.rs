@@ -213,7 +213,7 @@ fn read(w: &mut World, id: u32, on: u32, watch: &Watch) {
             }
             let rest = (1.0 / more).sqrt();
             let noise = key_normal(seed, id as u64 ^ (a.index() as u64) << 50);
-            let v = p.player.attributes.get(a) + noise * rest + lean * super::eye_lean(w, id, a);
+            let v = crate::world::grade::skills::yours(w, i, a) + noise * rest + lean * super::eye_lean(w, id, a);
             Some(Catch {
                 id,
                 attr: a.index() as u8,

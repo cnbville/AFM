@@ -625,5 +625,6 @@ fn yours(w: &mut World, id: u32) {
         t.claims.retain(|x| x.1 != id);
     }
     w.training.plans.retain(|p| p.id != id);
+    crate::training::word::he_left(&mut w.training, id);
     w.training.yours_moved.retain(|&x| x != id);
 }

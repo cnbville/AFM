@@ -270,6 +270,10 @@ pub struct Battles {
 /// starter's, and starters' named big games stay within 1 to 3 points of
 /// games alone (seeds 89 and 90).
 pub const PRACTICE_RESULTS: f64 = 0.025;
+/// How much of a game snap a practice snap counts in what a man does
+/// (`jobs::Log`, open careers): a starter's week of team snaps comes to a
+/// little under his game (proposed, not confirmed).
+pub const PRACTICE_JOBS: f64 = 0.25;
 
 /// The men who practise with a unit: the ones are the team as it dresses,
 /// the twos leave the starters out and the young players the backups too.
@@ -389,6 +393,13 @@ pub fn run(
                 let e = out.results.entry(id).or_default();
                 e.practice = true;
                 e.opp = m.opp;
+                for (pos, c) in m.jobs {
+                    let k = e.jobs.iter().position(|x| x.0 == pos).unwrap_or(e.jobs.len());
+                    if k == e.jobs.len() {
+                        e.jobs.push((pos, Default::default()));
+                    }
+                    e.jobs[k].1.add(&c, (PRACTICE_JOBS * stand) as f32);
+                }
                 for (r, n, s) in m.reads {
                     match e.reads.iter_mut().find(|x| x.0 == r) {
                         Some(x) => {

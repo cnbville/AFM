@@ -18,6 +18,7 @@ use afm_engine::game::playbook::{
     self as pb, Backfield, Drop, Family as PFamily, Formation, Motion, ORole, PASS_CONCEPTS, Personnel, Protection,
     RUN_CONCEPTS, Route, Set,
 };
+use afm_engine::player::Player;
 use afm_engine::positions::Position;
 use afm_engine::tendencies::Tend;
 use afm_engine::training::offseason;
@@ -27,7 +28,7 @@ use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesi
 use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family, hours};
+use afm_engine::training::{FAMILIES, Family, hours, instruction, jobs};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -35,6 +36,7 @@ pub(crate) mod craft;
 pub(crate) mod days;
 pub(crate) mod projects;
 mod week;
+pub(crate) mod word;
 
 #[cfg(test)]
 mod board_tests;
@@ -1407,6 +1409,39 @@ fn own_json(w: &World, i: usize, own: &hours::Own) -> Value {
     })
 }
 
+/// His playstyle (open careers): what he does on the field beside the usual
+/// man of his level and spot, and how much more or less of each skill that
+/// teaches him, in percent.
+fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Value> {
+    let s = jobs::style(p)?;
+    let work: Vec<Value> = s
+        .work
+        .iter()
+        .map(|&(job, his, usual)| json!({ "name": jobs::name(job), "his": his.round(), "usual": usual.round() }))
+        .collect();
+    // How his position coach splits the weeks when you set no focus. To the
+    // nearest 5 of a hundred: a lagging skill gets a little more, and his
+    // true ratings stay his staff's reads.
+    let drills: Vec<(Attr, f64)> =
+        instruction::drills(p.position, &p.attributes, &jobs::Uses::read(p)).map(|(a, x)| (a, 20.0 * x)).collect();
+    let weeks = |a: Attr| drills.iter().find(|x| x.0 == a).map_or(0.0, |x| 5.0 * x.1.round());
+    let skills: Vec<Value> = s
+        .skills
+        .iter()
+        .map(|&(a, x)| {
+            json!({
+                "key": a.key(), "label": a.label(), "read": read_of(a),
+                "learns": (100.0 * (x - 1.0)).round(), "drill": weeks(a),
+            })
+        })
+        .collect();
+    let words = crate::lane_ratings::pos_words;
+    // The other spots he plays, by the snaps there.
+    let also: Vec<Value> = s.also.iter().map(|&(x, n)| json!({ "at": words(x).0, "his": n.round() })).collect();
+    let most = words(p.position).1;
+    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills, "also": also }))
+}
+
 fn dev(w: &World, id: u32) -> Reply {
     let i = person_index(w, id).ok_or("That player is no longer in football.")?;
     let t = mine(w).ok_or("You have no team.")?;
@@ -1485,7 +1520,9 @@ fn dev(w: &World, id: u32) -> Reply {
         "practice": { "status": status, "why": why },
         "grade": { "value": tr.grade, "words": grade_words(tr.grade) },
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
+        "word": word::tab(w, i),
         "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
+        "style": style_json(&p.player, &read_of),
         "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({
             "key": t.skill.key(), "label": t.skill.label(), "read": read_of(t.skill), "pull": t.pull, "text": t.words,
         })).collect::<Vec<_>>(),

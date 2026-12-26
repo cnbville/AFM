@@ -158,7 +158,8 @@ pub fn his_read(w: &World, staff: Staff, code: u32, id: u32) -> Vec<String> {
     if !looks.iter().any(|l| l.reader == r) {
         return Vec::new();
     }
-    let f = file::read(w, i, &rds, &looks, &readers::norms(w, i), readers::medical_rating(w, staff), Some(w.today));
+    let f =
+        file::read(w, i, &rds, &looks, &readers::norms(w, staff, i), readers::medical_rating(w, staff), Some(w.today));
     let Some((centre, best, worst)) = own_centre(w, i, &f, r) else { return Vec::new() };
     let p = &w.people[i];
     let (lo, hi) = crate::world::scouting::yours::range((centre, (f.now.1 * 1.4).max(2.0)));

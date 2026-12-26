@@ -622,7 +622,7 @@ fn hit_fits(h: &KeptHit, want: &HitLabel) -> bool {
 pub fn resolve(reply: &Value, set: &EarSet) -> Result<(Reading, Vec<PromiseRead>, EarKeys, bool), String> {
     let er = persona_ear::reply(reply).ok_or("the answer didn't read")?;
     let keys = set.keys();
-    let tags = Tags { today: set.date(), pos: None };
+    let tags = Tags { today: set.date(), pos: None, more: None };
     let reading = tags.resolve(&er, &keys);
     let promises = tags.promises(&er, &keys);
     Ok((reading, promises, keys, er.dodged))
@@ -639,7 +639,7 @@ pub fn grade(reply: &Value, set: &EarSet, line: &EarLine) -> Result<(), String> 
     };
     // The plans he'll count on, as the talk keeps them (`folk::plans`).
     let plans: Vec<String> = persona_ear::reply(reply).map_or_else(Vec::new, |er| {
-        Tags { today: set.date(), pos: None }
+        Tags { today: set.date(), pos: None, more: None }
             .plans(&er, &keys, &line.text, false)
             .iter()
             .map(|p| p.read.fact.as_ref().map_or_else(|| p.read.kind.clone(), |f| format!("fact:{}", f.key)))

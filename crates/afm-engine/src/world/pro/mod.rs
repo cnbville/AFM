@@ -11,9 +11,11 @@
 
 pub mod asks;
 pub mod bargain;
+pub mod camp_jobs;
 pub mod cfl;
 pub mod climb;
 pub mod games;
+pub mod handshake;
 pub mod honors;
 pub mod kicks;
 pub mod late;
@@ -1529,6 +1531,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 market::staff_agents(w);
             }
             super::clock::timed("pro leagues", || leagues::day(w, d));
+            handshake::day(w, d);
             // The books closed in January: from the day after the Super Bowl each
             // club knows the room it carries into the new league year.
             if d == y.start {
@@ -1640,6 +1643,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 trades::trade_window(w, d, trades::Window::Season);
                 changed = true;
             }
+            // From late January clubs agree the trades that count from March.
+            handshake::window(w, d);
             if d == y.trade_deadline.date.add(-4) || d == y.trade_deadline.date {
                 trades::trade_window(w, d, trades::Window::Deadline);
                 changed = true;
@@ -1664,6 +1669,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             }
             if d == y.league_year.date {
                 league_year(w, d);
+                handshake::complete(w, d);
                 changed = true;
             }
             if d == y.fifth_year_option {
@@ -2056,6 +2062,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 || w.clubs[t].roster.len() + coming[t] >= limit + if in_season { 20 } else { 0 }
                 || super::front_office::yours(w, t, super::front_office::Duty::FreeAgency)
                 || super::front_office::nfl::talking(w, t, i)
+                || camp_jobs::spring_full(w, t, pos)
             {
                 continue;
             }

@@ -26,6 +26,7 @@ pub mod career_end;
 pub mod charts;
 pub(crate) mod chemistry;
 pub(crate) mod clock;
+pub mod observed;
 pub use clock::{Back, Holiday, portal_windows_for};
 pub mod big_days;
 pub mod class_rank;
@@ -65,6 +66,7 @@ pub mod franchise;
 pub mod front_office;
 pub mod game_log;
 pub mod geo;
+pub mod grade;
 pub mod grades;
 pub mod ground;
 pub mod growth;
@@ -242,6 +244,11 @@ pub struct WorldOptions {
     /// doesn't rise; with it off, placing a kid works as before.
     #[serde(default)]
     pub favors: bool,
+    /// The observed draft (`observed`, with the combined draft grade,
+    /// `grade`): every draft read comes from what anyone could look up. On
+    /// in Open development careers (`grade::start`), off everywhere else.
+    #[serde(default)]
+    pub observed_draft: bool,
 }
 
 impl Default for WorldOptions {
@@ -260,6 +267,7 @@ impl Default for WorldOptions {
             stop_jan1: false,
             results: crate::results::Mode::default(),
             favors: false,
+            observed_draft: false,
         }
     }
 }
@@ -1121,6 +1129,11 @@ pub struct World {
     /// (`tally/`). Only reads games and seasons.
     #[serde(default)]
     pub tallies: tally::Tallies,
+    /// What the combined draft grade looks back on (`grade::Store`): the
+    /// season's film, the last three seasons' and the prospects' test days.
+    /// Empty, and not in the file, unless the observed draft is on.
+    #[serde(default, skip_serializing_if = "grade::Store::is_empty")]
+    pub(crate) draft_film: grade::Store,
     /// The version of the recruiting footprints, the states' talent and
     /// their share of the boys ([`MIX_REV`]): an older file brings them up to
     /// date when it loads.
@@ -2096,6 +2109,7 @@ impl World {
             stats: records::StatBook::default(),
             marks: Default::default(),
             tallies: tally::Tallies::new(),
+            draft_film: Default::default(),
             mix_rev: MIX_REV,
             frame_rev: FRAME_REV,
             nil_rev: nil_bid::NIL_REV,
@@ -2566,6 +2580,12 @@ impl World {
             roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, p.sports, stands);
             roots::keep_promise(&mut p.player, stands);
         });
+        crate::training::jobs::open_day(self);
+        // Its drafts go by what a man has done (Cain, 2026-12-25). One
+        // under way ends as it began (`grade::draft_over`).
+        if self.draft_run.is_none() && self.scouting.live.is_none() {
+            grade::start(self);
+        }
     }
 
     /// A boy out of another sport who comes out for football at your

@@ -9,7 +9,7 @@ use super::plan::{Kind, Period, SLOTS, Slot, Template, Week, fit, neutral, style
 use super::rules::{BLOCKS, Block, Book, Breach, Counts, Frame, Tier, block_limits, check_week, weekly_base};
 use super::week::{Frames, block_of_week, books};
 use super::work::{Role, absorb_factor, ratio, share, week_load, week_work};
-use super::{FAMILIES, Family, cover, family_of, land};
+use super::{FAMILIES, Family, cover, family_of};
 use crate::attributes::Attr;
 use crate::calendar::{Date, Level as Cal, Moment};
 use crate::game::playbook::{Backfield, Personnel, PlayKind, RunConcept, Set};
@@ -643,6 +643,10 @@ pub struct SeatTraining {
     /// day you did, and how much it moved them (`hours::Cause::Talk`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub urged: Vec<(u32, Date, f32)>,
+    /// Your players' words to you on their own work, with your staff's
+    /// sheet on each (`word`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<super::word::Word>,
     /// Every other college and high school team's practice injuries,
     /// waiting the same way: when, who, back on, what.
     #[serde(default)]
@@ -1737,6 +1741,8 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
     let amount = (minutes / FOCUS_MINUTES).clamp(0.0, 1.0);
     let g = p.train.ctx(&p.personality, None, None);
     let own = hours_of(w, i).map_or(1.0, |h| h.worth());
+    // What he does now, taken to last.
+    let lesson = super::jobs::Uses::read(p).lesson(rating);
     // The games his role plays teach him too, spread over the season.
     let played = if p.train.reps_in_season() {
         let share = person.last_role.map_or(0.0, |r| match r {
@@ -1802,7 +1808,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
             let _ = history.settle(&mut attrs[1], lesson);
         }
         for a in &mut attrs {
-            skill_week((p.position, history.past()), a, rating, &g, age, &days, games);
+            skill_week((p.position, history.past()), a, rating, lesson, &g, age, &days, games);
         }
     });
     if year.is_some() && result.len() < years as usize {
@@ -1963,6 +1969,7 @@ fn own_hours(
         // An hour each: the film session and the technique session after
         // practice (bit 4 is the weight room, which teaches no skill).
         asked: f64::from((extra & 3).count_ones()),
+        sworn: super::word::sworn(&w.training, id),
     };
     super::hours::read(p, st.tier, w.year, life)
 }
@@ -2206,7 +2213,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 let staff = w.staff_points_of(id);
                 match staff.first() {
                     Some(c) => (c.owner(), staff.get(1).map(|other| other.owner())),
-                    None => (super::instruction::staff_drill(&p.player), None),
+                    None => (super::instruction::staff_drill(&p.player, d.0), None),
                 }
             });
             // A medical or academic status can mask another absence on the
@@ -2294,7 +2301,18 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         }
         // Not at a voluntary week, he doesn't take the team week's load
         // (update 3, F10): his own work's, as on his own time.
+        let own_load = {
+            // The sessions he gave you his word on, on top.
+            let mut with = Week::default();
+            for (kind, n) in super::word::did(&w.training, id, d) {
+                for day in with.days.iter_mut().take(n as usize) {
+                    day.periods.push(Period::new(kind, 20, super::plan::Gear::None, super::plan::Contact::Air));
+                }
+            }
+            week_load(&with, role, camp).0
+        };
         let load = if absent { 150.0 } else { week_load(&mine, role, camp).0 }
+            + own_load
             + assignment.and_then(|(_, _, makeup)| makeup).map_or(0.0, |m| m.load);
         if absent || pulled {
             absent_ids.push(id);
@@ -2331,8 +2349,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let mut s = share(&b, &r, 1.0);
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            // The sessions he gave you his word on and did.
+            let mut lifts = super::word::lifts(&w.training, &p.player, d, &b, focus_of);
             let gain = if let Some((pair, instruction, makeup)) = assignment {
-                let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, 1.0));
+                lifts.extend(makeup.and_then(|m| m.additional(&p.player, &b, &r, 1.0)));
                 let days = super::instruction::Days {
                     passed: b,
                     worked: if hurt || pulled { super::instruction::classroom(&b, &r, 1.0) } else { s },
@@ -2350,7 +2370,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                     pair,
                     instruction,
                     makeup,
-                    lift,
+                    &lifts,
                 ) else {
                     continue;
                 };
@@ -2363,8 +2383,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 for f in 0..FAMILIES {
                     s[f] += due[f];
                 }
-                land(&mut p.player, &s, focus_of, seed)
+                super::land_with(&mut p.player, &s, focus_of, seed, &lifts)
             };
+            super::word::lessons(&w.training, &mut p.player, d, &b);
             if let Some(m) = moved.iter_mut().find(|m| m.0 == id) {
                 m.1 += gain as f32;
             } else {
@@ -2411,13 +2432,15 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         }
         // The body plan: a real rate toward the weight target.
         if let Some((target, _)) = plan.body {
+            let sworn = super::word::weight_pace(&w.training, w.people[i].player.id, d);
             let p = &mut w.people[i];
             let now = crate::body::body_now(&p.player).weight;
             let gap = target as f64 - now;
             let rate = if gap > 0.0 { 1.5 } else { 1.2 }
                 * clamp(0.7 + 0.03 * p.player.personality.work_ethic, 0.7, 1.3)
                 * fuel
-                * kitchen;
+                * kitchen
+                * sworn;
             let step = gap.signum() * gap.abs().min(rate);
             if step.abs() > 0.05 {
                 body_change(&mut p.player, step);
@@ -3527,14 +3550,15 @@ impl World {
     }
 
     /// The default plan your position coach would set (his read of the
-    /// player's weakest skill that matters at his position).
+    /// player's weakest skill that matters at his position; in an open career
+    /// this week's drill of those his job asks for, `instruction::drills`).
     pub fn staff_focus(&self, id: u32) -> Option<Attr> {
         let p = self.people.iter().find(|p| p.player.id == id)?;
         if self.open_development() {
             return Some(
                 self.staff_points_of(id)
                     .first()
-                    .map_or_else(|| super::instruction::staff_drill(&p.player), |c| c.owner()),
+                    .map_or_else(|| super::instruction::staff_drill(&p.player, self.today.0), |c| c.owner()),
             );
         }
         let pos = p.player.position;

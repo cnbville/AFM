@@ -1237,12 +1237,15 @@ fn up_front(w: &World, t: usize, apy: f64, years: u32, committed: f64, start: i3
 /// the first-year hit, and everything else a club did in the week between
 /// the handshake and the signature didn't see it at all.
 pub(crate) fn agreed(w: &World, t: usize, year: i32) -> f64 {
-    let mut hits = w.market.pending.iter().filter(|p| p.offer.team == t).map(|p| agreed_hit(w, p, year)).peekable();
-    if hits.peek().is_none() {
+    let mut hits: Vec<f64> =
+        w.market.pending.iter().filter(|p| p.offer.team == t).map(|p| agreed_hit(w, p, year)).collect();
+    // The trades it has shaken hands on, both ways.
+    let (gone, inn, kept) = super::handshake::books(w, t, year).unwrap_or_default();
+    if hits.is_empty() && inn.is_empty() && gone.is_empty() {
         return 0.0;
     }
-    let hits: Vec<f64> = hits.collect();
-    super::payroll_after(w, t, year, &[], &hits) - payroll(w, t, year)
+    hits.extend(inn);
+    super::payroll_after(w, t, year, &gone, &hits) + kept - payroll(w, t, year)
 }
 
 /// An agreed deal's cap hit in a league year, written as the club will
@@ -1284,13 +1287,17 @@ pub(crate) fn draft_room(w: &World, d: Date) -> usize {
 /// a club sees whom it has just won, as a real front office does.
 fn ahead(w: &World, t: usize, i: usize, view: f64) -> usize {
     let pos = w.people[i].player.position;
-    let here =
-        w.clubs[t].depth.get(pos.index()).map_or(0, |d| d.iter().filter(|&&j| j != i && grade(w, t, j) > view).count());
+    let leaving = |j: usize| super::handshake::spoken(w, w.people[j].player.id);
+    let here = w.clubs[t]
+        .depth
+        .get(pos.index())
+        .map_or(0, |d| d.iter().filter(|&&j| j != i && !leaving(j) && grade(w, t, j) > view).count());
     here + coming(w, t, i).filter(|&j| grade(w, t, j) > view).count()
 }
 
 /// The men at man `i`'s position who have agreed to come to club `t` and
-/// haven't signed yet.
+/// haven't signed yet, and those coming in a trade that waits for the league
+/// year.
 fn coming(w: &World, t: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
     let pos = w.people[i].player.position;
     w.market
@@ -1298,6 +1305,7 @@ fn coming(w: &World, t: usize, i: usize) -> impl Iterator<Item = usize> + '_ {
         .iter()
         .filter(move |p| p.offer.team == t && p.person != i && w.people[p.person].player.position == pos)
         .map(|p| p.person)
+        .chain(super::handshake::coming(w, t, pos).filter(move |&j| j != i))
 }
 
 /// The starting jobs at man `i`'s position club `t` has promised this league
@@ -1536,7 +1544,10 @@ pub(crate) fn market_day(w: &mut World, d: Date) {
         let former = w.people[i].pro.as_ref().unwrap().teams.last().copied();
         let mut offers: Vec<(Offer, f64)> = Vec::new();
         for &t in &teams {
-            if fo::yours(w, t, Duty::FreeAgency) || fo::nfl::talking(w, t, i) {
+            if fo::yours(w, t, Duty::FreeAgency)
+                || fo::nfl::talking(w, t, i)
+                || super::camp_jobs::spring_full(w, t, w.people[i].player.position)
+            {
                 continue;
             }
             if let Some(o) = make_offer(w, t, i, &ideal, days, 0.0, year)
@@ -1846,7 +1857,10 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
     for (t, i) in expiring(w) {
         // Your own players are yours to re-sign (lane 10), and one you're
         // talking to while your staff runs contracts (SC6).
-        if fo::yours(w, t, Duty::Contracts) || fo::nfl::talking(w, t, i) {
+        if fo::yours(w, t, Duty::Contracts)
+            || fo::nfl::talking(w, t, i)
+            || super::camp_jobs::spring_full(w, t, w.people[i].player.position)
+        {
             continue;
         }
         let c = w.people[i].pro.as_ref().unwrap();
@@ -1948,6 +1962,7 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
         let id = w.people[i].player.id;
         if fo::yours(w, t, Duty::Tags)
             || fo::nfl::talking(w, t, i)
+            || super::camp_jobs::spring_full(w, t, w.people[i].player.position)
             || (fo::seat_head_club(w, t) && w.front_office.nfl.withdrawn.iter().any(|x| x.0 == id && x.1 == year))
         {
             continue;
@@ -2461,6 +2476,7 @@ pub(crate) fn extendable(w: &World, i: usize, d: Date, asked: bool) -> bool {
     let (Some(t), Some(k)) = (c.team, c.contract.as_ref()) else { return false };
     if !c.held()
         || k.team != t
+        || super::handshake::spoken(w, w.people[i].player.id)
         || matches!(k.kind, money::Kind::Minimum | money::Kind::Future | money::Kind::PracticeSquad)
     {
         return false;
@@ -2931,9 +2947,10 @@ fn restructurable(
                 spring && y.base > money::minimum(year, 4) * 3.0 && grade(w, t, i) >= 74.0 && !word.contains_key(&i);
             let any = !spring && y.base > money::minimum(year, 4) * 2.0;
             let spreads = k.last_year() > year || voids > 0;
+            let leaving = super::handshake::spoken(w, w.people[i].player.id);
             // A rookie deal the rules hold shut can't be reworked either.
             let shut = super::reopen::barred(w, k).is_some();
-            (k.team == t && spreads && !shut && (core || any)).then_some((i, y.base))
+            (k.team == t && !leaving && spreads && !shut && (core || any)).then_some((i, y.base))
         })
         .collect();
     core.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -3181,6 +3198,10 @@ fn casualties(
             if k.team != t || w.clubs[t].office.owner.pet == Some(i) || kept.contains(&i) {
                 return None;
             }
+            // He is on his way to another club.
+            if super::handshake::spoken(w, w.people[i].player.id) {
+                return None;
+            }
             // A deal signed this league year stays before it opens: a team
             // doesn't guarantee a player money in February to cut him in
             // March (real; it restructures or cuts someone else).
@@ -3258,7 +3279,9 @@ pub(crate) fn plan_cuts(
         .filter_map(|(&i, &said)| {
             let c = w.people[i].pro.as_ref()?;
             let k = c.contract.as_ref()?;
-            if k.team != t || c.team != Some(t) || w.clubs[t].office.owner.pet == Some(i) || k.signed >= year {
+            let leaving = super::handshake::spoken(w, w.people[i].player.id);
+            let pet = w.clubs[t].office.owner.pet == Some(i);
+            if k.team != t || c.team != Some(t) || pet || leaving || k.signed >= year {
                 return None;
             }
             let save = if_cut(w, i, d, split)?.saves;
@@ -3427,7 +3450,9 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
             .collect();
         let mut signed = 0;
         for i in squad {
-            let keep = grade(w, t, i) >= 58.0 && w.people[i].player.age <= 28;
+            let keep = super::camp_jobs::future_room(w, t, i, year + 1)
+                && grade(w, t, i) >= 58.0
+                && w.people[i].player.age <= 28;
             if keep {
                 future_deal(w, i, t, year, d);
                 signed += 1;
@@ -3448,7 +3473,9 @@ pub(crate) fn futures(w: &mut World, d: Date, teams: &[usize]) {
             .collect();
         street.sort_by(|a, b| b.1.total_cmp(&a.1));
         for (i, _) in street.into_iter().take(12usize.saturating_sub(signed).min(4)) {
-            if w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent) {
+            if super::camp_jobs::future_room(w, t, i, year + 1)
+                && w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent)
+            {
                 let c = w.people[i].pro.as_mut().unwrap();
                 c.team = None;
                 future_deal(w, i, t, year, d);
@@ -3725,6 +3752,9 @@ pub(crate) fn wanted(w: &World, i: usize, but: usize) -> Option<usize> {
 fn club_takes(w: &World, t: usize, i: usize, limit: usize, d: Date, cost: f64) -> Option<Option<usize>> {
     let year = w.year;
     let pos = w.people[i].player.position;
+    if super::camp_jobs::spring_full(w, t, pos) {
+        return None;
+    }
     let playbook = CLAIM_PLAYBOOK;
     let sure = grade(w, t, i) - CLAIM_DOUBT * super::read_doubt(w, t, i);
     let healthy = |j: usize, s: Status| w.people[j].pro.as_ref().is_some_and(|c| c.status == s && c.out_weeks == 0);
@@ -4073,6 +4103,9 @@ pub struct Market {
     pub pending: Vec<Pending>,
     pub sheets: Vec<Sheet>,
     pub picks: super::trades::PickBook,
+    /// Trades agreed after the deadline that wait for the new league year.
+    #[serde(default)]
+    pub handshakes: Vec<super::handshake::Handshake>,
     /// Last season's totals read by position (player id → rating scale).
     pub totals: std::collections::HashMap<u32, f64>,
     pub years: Vec<MarketYear>,

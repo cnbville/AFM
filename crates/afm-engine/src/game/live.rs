@@ -930,6 +930,9 @@ pub struct Params {
     /// morning's build was not the one the day kept (minor bug 364).
     #[serde(default)]
     pub year: i32,
+    /// `GameSetup::routes`.
+    #[serde(default)]
+    pub routes: bool,
 }
 
 impl Params {
@@ -948,6 +951,7 @@ impl Params {
             kickoff: s.kickoff,
             indoor: s.indoor,
             year: s.year,
+            routes: s.routes,
         }
     }
     pub fn setup<'a>(&self, home: &'a GameTeam, away: &'a GameTeam) -> GameSetup<'a> {
@@ -964,6 +968,7 @@ impl Params {
         s.kickoff = self.kickoff;
         s.indoor = self.indoor;
         s.year = self.year;
+        s.routes = self.routes;
         s
     }
 }

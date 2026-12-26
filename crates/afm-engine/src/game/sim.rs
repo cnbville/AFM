@@ -1582,6 +1582,9 @@ pub struct Notes {
     /// it, and a double team's second man, are read by nobody.
     #[serde(skip)]
     pub beaten: Vec<u32>,
+    /// `PlayRecord::man_routes`.
+    #[serde(skip)]
+    pub man_routes: Vec<super::stats::ManRoute>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -3429,7 +3432,7 @@ impl<'a> Sim<'a> {
             return;
         }
         let (mv, picked) = if pass { self.pick_move(b, d) } else { (Move::Power, None) };
-        if pass && self.record.is_some() {
+        if pass {
             self.notes.rush_moves.push((self.agents[d].id, mv));
         }
         let (bl, de) = (&self.agents[b], &self.agents[d]);
@@ -4134,9 +4137,7 @@ impl<'a> Sim<'a> {
                         if to > edge {
                             self.eng[k].mv = mv;
                             edge = to;
-                            if self.record.is_some() {
-                                self.notes.rush_moves.push((self.agents[d].id, mv));
-                            }
+                            self.notes.rush_moves.push((self.agents[d].id, mv));
                         }
                     }
                 }

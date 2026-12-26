@@ -11,6 +11,10 @@ name: Draft check (world)
 #   The world is played on once under each rule, a runner each. Then its NFL
 #   clubs and FBS programs, as they stand on every fifth January 1 and at the
 #   end, play on the match engine beside real numbers (match_check).
+#   With `games` on engine every game of every level is played, so each man
+#   learns from his own plays (training/jobs.rs), about half an hour a season:
+#   8 seasons fit a runner. `rules` on playstyle plays the open career twice,
+#   once as it is and once with everybody at a spot learning the same.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
@@ -30,16 +34,21 @@ on:
       rules:
         description: "The careers to play (growth)"
         type: choice
-        options: [both, standard, open]
+        options: [both, standard, open, playstyle]
         default: both
+      games:
+        description: "The seasons' games (growth)"
+        type: choice
+        options: [stand-in, engine]
+        default: stand-in
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.check != 'growth' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || format('["{0}"]', inputs.rules)) }}
+        arm: ${{ fromJSON(inputs.check != 'growth' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
     defaults:
@@ -72,12 +81,14 @@ jobs:
         env:
           CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
+          GAMES: ${{ inputs.games }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = growth ]; then
-            target/release/open_check "$f" "$ARM" "$DRAFTS" draft-check.csv "" "$(dirname "$f")/kept" 2>&1 | tee draft-check.txt
+            if [ "$ARM" = open-same ]; then export AFM_PLAYSTYLE=off; fi
+            target/release/open_check "$f" "${ARM%-same}" "$DRAFTS" draft-check.csv "" "$(dirname "$f")/kept" "$GAMES" draft-check.skills.csv 2>&1 | tee draft-check.txt
             rm "$f"
             for w in "$(dirname "$f")"/kept/*.afmworld; do
               for level in nfl fbs; do
