@@ -660,7 +660,7 @@ pub(crate) fn lifts(
         let on: [Option<(Attr, f64)>; 2] = match x.on {
             On::Skill(a) => [Some((a, 1.0)), None],
             On::Film => [Some((Attr::PlayRecognition, 0.5)), Some((Attr::FootballIq, 0.5))],
-            On::Extra => [Some((super::instruction::staff_drill(p), 0.7)), Some((Attr::PlayRecognition, 0.3))],
+            On::Extra => [Some((furthest_behind(p), 0.7)), Some((Attr::PlayRecognition, 0.3))],
             On::Weight(_) => [None, None],
         };
         for (a, part) in on.into_iter().flatten().filter(|x| super::deferred(p, x.0)) {
@@ -672,6 +672,16 @@ pub(crate) fn lifts(
         }
     }
     out
+}
+
+/// Where a man who works extra on nothing in particular puts it: the skill
+/// of his job he is furthest behind in, a little sooner the more his job asks
+/// of it (one that is a fifth of the job may be 6 points better than one that
+/// is a twentieth).
+fn furthest_behind(p: &Player) -> Attr {
+    let asked = Attr::ALL.into_iter().filter(|&a| learning::drilled(a)).map(|a| (a, weight(p.position, a)));
+    let behind = asked.filter(|x| x.1 >= 0.04).map(|(a, w)| (a, 40.0 * w - p.attributes.get(a)));
+    behind.reduce(|worst, x| if x.1 > worst.1 { x } else { worst }).map_or(Attr::PlayRecognition, |x| x.0)
 }
 
 /// The same for a taught skill in an open career: an hour a week alone is

@@ -26,7 +26,7 @@ use crate::game::stats::{PlayRecord, PlayType};
 use crate::open_learning::taught_at;
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
-use crate::world::systems::Installed;
+use crate::world::systems::{Installed, offense};
 use crate::world::{Stage, World};
 use rayon::prelude::*;
 use std::sync::LazyLock;
@@ -472,7 +472,12 @@ pub fn count(plays: &[PlayRecord], pos_of: &dyn Fn(u32) -> Option<Position>) -> 
             continue;
         }
         if matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble) {
-            r.on_field.iter().flatten().for_each(|&id| put(id, None));
+            // A high schooler who plays both ways: the snaps on the other
+            // side say nothing about how he plays his own spot.
+            for (side, ids) in r.on_field.iter().enumerate() {
+                let at_his = |&&id: &&u32| pos_of(id).is_some_and(|p| offense(p) == (side == 0));
+                ids.iter().filter(at_his).for_each(|&id| put(id, None));
+            }
         } else if let Some(k) = r.kicker {
             put(k, None);
         }
@@ -582,7 +587,7 @@ pub const SYSTEMS: usize = 8;
 pub fn system(pos: Position, off: crate::game::OffScheme, front: crate::game::Front, shell: crate::game::Shell) -> u8 {
     if pos.is_specialist() {
         0
-    } else if crate::world::systems::offense(pos) {
+    } else if offense(pos) {
         1 + off as u8
     } else {
         1 + 4 * front as u8 + shell as u8

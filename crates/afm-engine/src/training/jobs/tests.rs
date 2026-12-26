@@ -132,6 +132,12 @@ fn a_play_teaches_whether_it_worked_or_not() {
     let mut gone = PlayRecord::new(1, 1, 600.0, 0, PlayType::Run);
     (gone.on_field, gone.carrier, gone.nullified) = ([vec![1], vec![4]], Some(1), true);
     assert!(count(&[gone], &at).is_empty());
+    // A tackle who helps out on offense, as at a small high school: that snap
+    // says nothing about how he plays his own spot.
+    let mut both = PlayRecord::new(1, 1, 600.0, 0, PlayType::Run);
+    (both.on_field, both.carrier) = ([vec![1, 3], vec![4]], Some(1));
+    let snaps: Vec<_> = count(&[both], &at).iter().map(|x| (x.0, x.2.snaps)).collect();
+    assert_eq!(snaps, [(1, 1.0), (4, 1.0)]);
 }
 
 /// A way to use a man: its name, the skill it is after and what he does a
@@ -289,6 +295,20 @@ fn two_ways(pos: P) -> [Way; 2] {
     }
 }
 
+/// Three years of one man as a college starter who does this work, with a
+/// focus or with his staff's drills.
+fn grown(pos: P, jobs: &[(Job, f32)], focus: Option<Attr>) -> crate::attributes::Attributes {
+    let mut p = man(pos);
+    for year in 0..3 {
+        Log::book(&mut p.jobs, pos, &did(pos, 900.0, jobs));
+        let mut ctx = SeasonContext::new(Level::FBS, 15.0, PlayingTime::Starter);
+        ctx.focus = focus;
+        develop_season(&mut p, &ctx, &mut Rng::new(format!("job-year-{year}")));
+        (0..52).for_each(|_| Log::week(&mut p.jobs));
+    }
+    p.attributes
+}
+
 /// What he does drives his growth (D17). One man, the same coaches and the
 /// same three years, used two ways: at every spot each one is ahead in the
 /// skill his plays were about.
@@ -296,24 +316,39 @@ fn two_ways(pos: P) -> [Way; 2] {
 fn the_same_man_becomes_what_he_does() {
     for pos in Position::ALL.into_iter().filter(|&p| p != P::LS) {
         let ways = two_ways(pos);
-        let grown = ways.each_ref().map(|(_, _, jobs)| {
-            let mut p = man(pos);
-            for year in 0..3 {
-                Log::book(&mut p.jobs, pos, &did(pos, 900.0, jobs));
-                let ctx = SeasonContext::new(Level::FBS, 15.0, PlayingTime::Starter);
-                develop_season(&mut p, &ctx, &mut Rng::new(format!("job-year-{year}")));
-                (0..52).for_each(|_| Log::week(&mut p.jobs));
-            }
-            p.attributes
-        });
+        let ends = ways.each_ref().map(|(_, _, jobs)| grown(pos, jobs, None));
         for (k, (name, a, _)) in ways.iter().enumerate() {
-            let (his, other) = (grown[k].get(*a), grown[1 - k].get(*a));
+            let (his, other) = (ends[k].get(*a), ends[1 - k].get(*a));
             println!("{pos:?} {name}: {a:?} {his:.1}, used the other way {other:.1}");
             // A punter's two jobs share most of their skills.
             let clear = if pos == P::P { 1.5 } else { 4.0 };
             assert!(his > other + clear, "{pos:?} {name}: {a:?} {his:.1} beside {other:.1}");
         }
     }
+}
+
+/// How he is used is the driving point (D17), not a side modifier: it moves
+/// a man at least as far as his coach's focus does. The gap between the two
+/// ways in the skill each is after, beside what a focus on it adds to a man
+/// who does what the usual one does, in the same three years.
+#[test]
+fn his_role_moves_him_as_far_as_a_focus() {
+    let (mut role, mut focus, mut n) = (0.0, 0.0, 0.0);
+    for pos in Position::ALL.into_iter().filter(|&p| !matches!(p, P::LS | P::P)) {
+        let ways = two_ways(pos);
+        let ends = ways.each_ref().map(|(_, _, jobs)| grown(pos, jobs, None));
+        let usual: Vec<(Job, f32)> =
+            jobs_at(pos).iter().zip(usual(Level::FBS, pos)).map(|(&job, &x)| (job, x as f32)).collect();
+        let plain = grown(pos, &usual, None);
+        for (k, &(name, a, _)) in ways.iter().enumerate() {
+            let gap = ends[k].get(a) - ends[1 - k].get(a);
+            let lift = grown(pos, &usual, Some(a)).get(a) - plain.get(a);
+            println!("{pos:?} {name}: {a:?} {gap:.1} apart by his role, {lift:.1} more with a focus");
+            (role, focus, n) = (role + gap, focus + lift, n + 1.0);
+        }
+    }
+    println!("on average {:.1} by his role, {:.1} by a focus", role / n, focus / n);
+    assert!(role > focus, "{:.1} by his role, {:.1} by a focus", role / n, focus / n);
 }
 
 /// Practice gives each man the work of his own role (`deal`): two backs who
