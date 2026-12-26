@@ -12,5 +12,11 @@
 # doesn't.
 set -euo pipefail
 here=$(dirname "$0")
+# The engine in 16 parts: in one part (Cargo.toml's release profile, which the
+# app keeps) it compiled on a single core for 50 minutes before every world.
+# Thin LTO joins the parts again, so the tools run as fast and give the same
+# results (2026-12-26, the world builder at full size, seed 853: 15 minutes of
+# compiling instead of 66, a season 192 s against 191, every store the same).
+export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 [ -e /swapfile-engine ] || "$here/more_swap.sh" 16
 exec python3 "$here/heavy_step.py" -- cargo build --release "$@"
