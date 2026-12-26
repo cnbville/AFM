@@ -814,6 +814,10 @@ pub fn across(w: &World, s: &Scene) -> Vec<Who> {
     if let Some(id) = subject_player(s) {
         return vec![Who::Player(id)];
     }
+    // The trainer brings his rest proposal himself.
+    if s.kind == Kind::Proposal && s.c == 2 {
+        return super::proposals::trainer(w, s).map(|c| vec![Who::Cast(c.r.token())]).unwrap_or_default();
+    }
     subject_coach(w, s).map(|c| vec![Who::Coach(c)]).unwrap_or_default()
 }
 

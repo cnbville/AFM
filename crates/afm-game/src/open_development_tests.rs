@@ -264,7 +264,7 @@ fn open_development_full_year_and_two_returns() {
         }),
     );
     let w = g.world.as_mut().unwrap();
-    let year = w.year;
+    let (year, seat) = (w.year, w.seat);
     let kickoff = w.dates.fall_camp.add(7).on_or_after(Weekday::Mon);
     while w.today < kickoff {
         w.advance_day();
@@ -321,6 +321,11 @@ fn open_development_full_year_and_two_returns() {
     assert!(returns.iter().all(|&n| n > 0));
     w.advance_year();
     assert_eq!(w.year, year + 1);
+    // The year can cost him his job (an NCAA case has), and a coach without
+    // a team has no week to log: he sits down at the same college again.
+    if w.training_team().is_none() {
+        w.seat = seat;
+    }
     let next = w.today.on_or_after(Weekday::Mon);
     while w.today <= next {
         w.advance_day();
