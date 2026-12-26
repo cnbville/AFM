@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use super::jobs::{Lesson, Log, Second, Uses};
+use super::jobs::{Lesson, Log, SAME, Second, Uses};
 use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
@@ -18,10 +18,11 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, ripens, taught_at, teachable,
+    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, fresh_pay, ripens, taught_at,
+    teachable, year_pay,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
-use crate::player::Player;
+use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::Past;
 use std::sync::LazyLock;
@@ -35,6 +36,10 @@ pub struct Instruction {
     ball: bool,
     routes: bool,
     paired: bool,
+    /// His staff chose the drill, not you or his own plan. It moves on by
+    /// itself, so it is always a little fresh and pays what it usually does
+    /// (`usual_drill`).
+    staff: bool,
 }
 
 impl Instruction {
@@ -60,6 +65,12 @@ impl Instruction {
         a.field = fraction(false, minutes.0);
         a.film = fraction(true, minutes.1);
         a
+    }
+
+    /// The drill is his staff's own pick.
+    pub fn by_staff(mut self, staff: bool) -> Self {
+        self.staff = staff;
+        self
     }
 
     pub fn restricted(mut self, out: bool, away: bool) -> Self {
@@ -295,6 +306,33 @@ pub fn drills(pos: Position, ratings: &Attributes, uses: &Uses) -> impl Iterator
     skills.iter().zip(share).map(move |(&(a, _), x)| (a, if all > 0.0 { x / all } else { 0.0 }))
 }
 
+/// What a year of his staff's drills pays the usual man of a level and spot
+/// against `FOCUS_YEAR`, a fresh drill at `fresh_pay`: the more skills share
+/// the weeks, the fresher each stays (`open_learning::year_pay`). His
+/// staff's drills are read against it, so the usual man learns what he did
+/// before a drill could go stale and no level moves, and a man drilled on
+/// little else than one skill learns a bit less of it than one who mixes.
+fn usual_drill(level: Level, pos: Position) -> f64 {
+    static USUAL: LazyLock<[[f64; POSITION_COUNT]; 5]> = LazyLock::new(|| {
+        [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL].map(|level| {
+            Position::ALL.map(|pos| {
+                let mut ratings = Attributes::default();
+                for a in Attr::ALL {
+                    ratings.set(a, crate::game::synthetic::typical_starter(level, pos, a));
+                }
+                drills(pos, &ratings, &Uses::default()).map(|(_, part)| part * year_pay(level, part)).sum()
+            })
+        })
+    });
+    USUAL[level as usize][pos.index()]
+}
+
+/// What a skill gets in a year of his staff's drills that gives it this part
+/// of the weeks, in whole focuses: `drills`, with how stale it goes.
+pub(crate) fn drilled_year(level: Level, pos: Position, part: f64) -> f64 {
+    part * year_pay(level, part) / usual_drill(level, pos)
+}
+
 /// What his position coach drills with him in the week of `monday`, when he
 /// has no plan of his own: his drills in turn, each as often as its share.
 /// The golden ratio deals them out evenly, so there is no luck in it.
@@ -346,6 +384,9 @@ pub(crate) struct Days {
     pub own: f64,
     /// What stands around him, for the ratings no drill moves (`lived`).
     pub around: lived::Around,
+    /// What his practice snaps teach by who was across from him (`across`):
+    /// 1 for the usual week.
+    pub across: f64,
 }
 
 /// What a man learns who is hurt or held off the field: the meetings and
@@ -401,7 +442,10 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
-        let practice = days.worked[f] * days.own * lesson.practice;
+        // Who is across changes what his plays teach, not the drills his
+        // whole room does together.
+        let plays = SAME + (lesson.practice - SAME) * days.across;
+        let practice = days.worked[f] * days.own * plays;
         let units = year * (practice + games * lesson.games) + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
@@ -412,7 +456,7 @@ pub(crate) fn skill_week(
 /// drill.
 pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; FAMILIES], plan: Option<Focus>) {
     let own = hours::usual_worth(&p.personality, g.level);
-    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default() });
+    everyday_work(p, g, age, &Days { passed: *rest, worked: *rest, own, around: Default::default(), across: 1.0 });
     let share = rest[lesson_family(p) as usize].clamp(0.0, 1.0);
     let year = crate::open_learning::FOCUS_YEAR * g.learning(age) * own * share;
     let (now, uses) = (p.attributes, Uses::read(p));
@@ -420,10 +464,15 @@ pub(crate) fn usual_work(p: &mut Player, g: &GrowthCtx, age: u32, rest: &[f64; F
     match plan {
         Some(plan) => {
             for a in plan.attrs().filter(|&a| drilled(a)) {
-                give(a, (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0));
+                // A drill of his own goes stale over the year.
+                let part = (plan.minutes_on(a) / FOCUS_MINUTES).clamp(0.0, 1.0);
+                give(a, part * year_pay(g.level, part));
             }
         }
-        None => drills(p.position, &now, &uses).for_each(|(a, part)| give(a, part)),
+        None => {
+            let pos = p.position;
+            drills(pos, &now, &uses).for_each(|(a, part)| give(a, drilled_year(g.level, pos, part)));
+        }
     }
 }
 
@@ -492,7 +541,7 @@ pub(crate) fn apply(
 ) -> Result<Receipt, WorkError> {
     let mut history = p.learning.unwrap_or_default();
     let passed = days.passed[lesson_family(p) as usize];
-    let g = p.train.ctx(&p.personality, None, None);
+    let g = p.train.ctx(p, None, None);
     let age = p.train.age_now();
     let first = instruction.point(assigned.0);
     let second = assigned.1.filter(|&a| a != first.skill).map(|a| instruction.point(a));
@@ -523,7 +572,10 @@ pub(crate) fn apply(
         }
     }
     let learning = g.learning(age) * days.own;
-    let lesson = FocusWeek { monday, covered_share: passed, learning, first, second, verified: &evidence[..count] };
+    let usual = if instruction.staff { usual_drill(g.level, p.position) } else { 1.0 };
+    let fresh = fresh_pay(g.level) / usual;
+    let verified = &evidence[..count];
+    let lesson = FocusWeek { monday, covered_share: passed, learning, fresh, first, second, verified };
     if let Some(m) = makeup {
         let window =
             InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };
