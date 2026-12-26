@@ -323,6 +323,10 @@ pub struct PlayRecord {
     /// decided to go, still inside the box.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub out_of_pocket: bool,
+    /// Who the passer looked at first and why (lane D06, `first_look`).
+    /// None for a run, a screen and a play from before 26 December 2026.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_look: Option<Box<super::first_look::FirstLook>>,
     /// What fire did on the play (coach fire): the big hit, the spark, the
     /// men it carried, footsteps and ejections. Empty on most plays.
     #[serde(default, skip_serializing_if = "super::sim::FireNotes::is_empty")]
@@ -502,6 +506,7 @@ impl PlayRecord {
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
+            first_look: None,
             fire: Default::default(),
             fumble: None,
             recovered: None,

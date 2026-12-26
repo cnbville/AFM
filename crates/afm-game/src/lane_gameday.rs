@@ -34,6 +34,7 @@ use afm_engine::world::World;
 use serde_json::{Value, json};
 
 use crate::lane_boards::flow::Wp;
+use crate::looks;
 use crate::views::{self, TeamRef};
 use crate::{Game, Reply};
 
@@ -55,6 +56,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "talk_room" => game.w().and_then(|w| talk::room(w, args)),
         "talk_say" => game.wm().and_then(|w| talk::say(w, args)),
         "live" => game.wm().and_then(live_state),
+        "live_card" => game.wm().and_then(|w| custom_card(w, args)),
         "live_answer" => game.wm().and_then(|w| answer(w, args)),
         "live_take" => game.wm().and_then(|w| {
             let l = w.live.as_mut().ok_or("No game is being played.")?;
@@ -728,6 +730,15 @@ fn weather_json(c: &afm_engine::game::Conditions, level: afm_engine::player::Lev
     })
 }
 
+/// The corners of a team you are about to play, the ones on their tapes most
+/// first, for "whoever he covers" on your sheet.
+pub(crate) fn corners_of(w: &World, level: CalLevel, opp: usize) -> Vec<(u32, String)> {
+    let r = team_ref(level, opp);
+    let v = plan_options(w, r, None, &names(w, &[r]), &w.tapes_of(opp));
+    let list = v["corners"].as_array().cloned().unwrap_or_default();
+    list.iter().filter_map(|c| Some((c["id"].as_u64()? as u32, c["name"].as_str()?.to_string()))).collect()
+}
+
 /// The matchup plan's choices.
 fn plan_options(
     w: &World,
@@ -1020,6 +1031,18 @@ fn with_order(mut c: OffCall, a: &Value) -> Result<OffCall, String> {
     Ok(c)
 }
 
+/// The first look you named on a call (`looks::parse`); nothing sent leaves
+/// the one on the card.
+fn with_look(mut c: OffCall, a: &Value) -> Result<OffCall, String> {
+    if let Some(l) = a.get("look").and_then(Value::as_str) {
+        c.look = looks::parse(l)?;
+        if c.look.is_some() && !afm_engine::game::first_look::can_name(&c) {
+            return Err("Only a pass that is read in order takes a first look.".into());
+        }
+    }
+    Ok(c)
+}
+
 fn off_json(c: &OffCall, today: &[&PlayRecord]) -> Value {
     let f = c.formation;
     let back = match f.backfield {
@@ -1172,6 +1195,10 @@ fn pending_json(
         offense.push(v);
     }
     offense.extend(p.off_options.iter().map(|c| off_json(c, today)));
+    let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
+    for (v, c) in offense.iter_mut().zip(&p.cards) {
+        v["first"] = looks::live_card(c, today, &name);
+    }
     let mut defense: Vec<Value> = Vec::new();
     if let Some(c) = &p.staff_def {
         let mut v = def_json(c, today);
@@ -1480,6 +1507,20 @@ fn sheet(nfl: bool) -> Value {
     })
 }
 
+/// The card of a call you are building on the full sheet (`LiveGame::card`).
+fn custom_card(w: &mut World, a: &Value) -> Reply {
+    let c = a.get("custom").ok_or("Pick a play.")?;
+    let call = with_look(with_order(custom_off(c)?, c)?, c)?;
+    let l = w.live.as_mut().ok_or("No game is being played.")?;
+    let (level, teams, mine) = (l.level, l.teams, l.game.ctl.team);
+    let Some(card) = l.game.card(call) else { return Ok(Value::Null) };
+    let step = l.game.run();
+    let w: &World = w;
+    let names = names(w, &[team_ref(level, teams[0]), team_ref(level, teams[1])]);
+    let today: Vec<&PlayRecord> = step.result.stats.plays.iter().filter(|p| p.offense == mine).collect();
+    Ok(looks::live_card(&card, &today, &|id| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone())))
+}
+
 /// A call you built on the full sheet.
 fn custom_off(a: &Value) -> Result<OffCall, String> {
     let s = |k: &str| a.get(k).and_then(Value::as_str).unwrap_or("");
@@ -1525,6 +1566,9 @@ fn custom_off(a: &Value) -> Result<OffCall, String> {
     {
         let why = if rc == RunConcept::RocketToss { "a slotback to run it" } else { "a man to pitch to" };
         return Err(format!("The {} needs {why}: {} personnel has none.", rc.name(), personnel.name()));
+    }
+    if let PlayKind::Pass(i) = kind {
+        crate::lane_training::runs_from(afm_engine::training::seat::SheetKind::Pass(i as u16), personnel)?;
     }
     let f = Formation { personnel, backfield, set, strength, motion };
     let mut c = OffCall::new(f, kind, dir, false);
@@ -1635,7 +1679,7 @@ fn answer(w: &mut World, a: &Value) -> Reply {
     }
     let offense = |p: &Pending| -> Result<Option<OffCall>, String> {
         if let Some(c) = a.get("custom") {
-            return with_order(custom_off(c)?, c).map(Some);
+            return with_look(with_order(custom_off(c)?, c)?, c).map(Some);
         }
         let call = match opt {
             None => None,
@@ -1645,7 +1689,7 @@ fn answer(w: &mut World, a: &Value) -> Reply {
                 Some(*p.off_options.get(k).ok_or("No such call.")?)
             }
         };
-        call.map(|c| with_order(c, a)).transpose()
+        call.map(|c| with_look(with_order(c, a)?, a)).transpose()
     };
     let input = match kind {
         "timeout" => {

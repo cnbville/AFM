@@ -631,8 +631,9 @@ pub struct GameTeam {
 }
 
 /// A call sheet play: the formation's personnel, backfield and set, the
-/// play, and your order on an option (`OffCall::order`, lane OP3; a sheet
-/// written before has none).
+/// play, your order on an option (`OffCall::order`, lane OP3) and the first
+/// look you named on a pass (`OffCall::look`, lane D06); a sheet written
+/// before has neither.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SheetCall(
     pub Personnel,
@@ -640,6 +641,7 @@ pub struct SheetCall(
     pub Set,
     pub PlayKind,
     #[serde(default)] pub Option<super::option::Order>,
+    #[serde(default)] pub Option<super::first_look::Look>,
 );
 
 /// A defensive call sheet play (update 2, G8): the coverage and the
@@ -745,6 +747,11 @@ pub struct Prep {
     /// kickoff.
     #[serde(default)]
     pub week: Option<super::week::WeekPlan>,
+    /// "Throw to first" (lane D06): up to two men the passing game runs
+    /// through this week, by player id. Your staff names them as the first
+    /// look on its own calls at the rates a promise gets (`staff_look`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<u32>,
 }
 
 /// The plan settings that keep a usage promise (`world::folk::usage`), by
@@ -964,6 +971,7 @@ impl Default for Prep {
             planned: false,
             keep: Keep::default(),
             week: None,
+            first: Vec::new(),
         }
     }
 }

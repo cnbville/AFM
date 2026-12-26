@@ -5,6 +5,7 @@
 use super::books::Rouge;
 use super::calling::{self, FourthDown, Memory, Situation};
 use super::experiment;
+use super::first_look::{self, Look, LookWhy, Tag};
 use super::fouls;
 use super::garbage;
 use super::geom::{FieldGuard, V2, goal, mid, v2};
@@ -822,6 +823,9 @@ struct Side<'a> {
     /// with them. A game's players never change, so the same men give the
     /// same fit, and it is worked out again only when the men change.
     off_memo: std::cell::Cell<Option<(roster_fit::Men, roster_fit::OffFit)>>,
+    /// Its league's typical receiver, tight end and back as receivers
+    /// (`scrimmage::feed_refs`).
+    feed_refs: Option<[f64; 3]>,
     def_memo: std::cell::Cell<Option<(roster_fit::Men, roster_fit::DefFit)>>,
     /// Script calls used this game, offense then defense (G11): a script
     /// call counts once it is run.
@@ -1070,6 +1074,7 @@ impl<'a> Side<'a> {
             ifs: team.prep.ifs.clone(),
             card: super::sheet::Card::of(&team.prep),
             off_memo: std::cell::Cell::new(None),
+            feed_refs: scrimmage::feed_refs(team.league.as_deref()),
             def_memo: std::cell::Cell::new(None),
             scripted: [0, 0],
             turn: team
@@ -2475,6 +2480,8 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
                 their_deep.push((b, deep(them, b)));
             }
             let our_deep: Vec<f64> = me.depth.list(Position::CB).iter().take(2).map(|&i| deep(me, i)).collect();
+            let fed: Vec<(usize, f64)> =
+                their_wrs.iter().map(|&(i, _)| (i, them.team.film.first_share(them.team.players[i].id))).collect();
             calling::make_plan(
                 &me.team.staff,
                 &their_cbs,
@@ -2484,6 +2491,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
                 &rushers,
                 &our_ol,
                 (&their_deep, &our_deep),
+                &fed,
                 &mut prep,
             )
         })
@@ -5313,7 +5321,7 @@ impl<'a> Game<'a> {
             rushers: &rush_on,
             all_out,
             crew: self.crew,
-            level: self.s.rules.level,
+            level: self.rules().level,
             los: goal() - (dist - kick_add()),
             snapper_guard: fouls::snapper_guard(self.s.rules.foul_book(), false),
             kick_league: side.team.league.as_deref(),
@@ -5330,7 +5338,7 @@ impl<'a> Game<'a> {
             kicking::season_form(ps[k].id, self.s.year),
             &self.cond,
             along,
-            self.s.rules.level,
+            self.rules().level,
             &mut self.rng,
         );
         r.kicker = Some(ps[k].id);
@@ -6342,8 +6350,6 @@ impl<'a> Game<'a> {
         let find = |ids: &[u32], line: bool| {
             off.iter().find(|&&(rl, i)| rl.is_line() == line && ids.contains(&players[i].id)).map(|x| x.1)
         };
-        k.shots = find(&keep.shots, false);
-        k.feature = find(&keep.feature, false);
         k.help = find(&keep.help, true);
         let mut rel = off.iter().filter(|&&(rl, i)| !rl.is_line() && keep.release.contains(&players[i].id));
         k.release = [rel.next().map(|x| x.1), rel.next().map(|x| x.1)];
@@ -6882,7 +6888,7 @@ impl<'a> Game<'a> {
             kicking::season_form(ps[k].id, self.s.year),
             &self.cond,
             along,
-            self.s.rules.level,
+            self.rules().level,
             &mut self.rng,
         );
         r.kicker = Some(ps[k].id);
@@ -7603,7 +7609,7 @@ impl<'a> Game<'a> {
     /// stream is untouched.
     fn deep_man(&self, call: &OffCall, off: &mut [(ORole, usize)], burner: Option<usize>) {
         let PlayKind::Pass(ci) = call.kind else { return };
-        let c = pass_concept(ci);
+        let c = drawn(ci, call.inside);
         if call.hail || call.laterals || c.depth == PassDepth::Screen || goal() - self.x <= DEEP_ROOM {
             return;
         }
@@ -7649,6 +7655,476 @@ impl<'a> Game<'a> {
             off[who].0 = off[at].0;
             off[at].0 = r;
         }
+    }
+
+    /// Who sits by the week's plan this snap (G14, G15).
+    fn ready_sides(&mut self, sit: &Situation) {
+        let (o, d) = (self.poss, 1 - self.poss);
+        let passing = passing_down(sit);
+        let gone = if self.ot { 1.0 } else { 1.0 - self.game_left() / (4.0 * self.rules().quarter) };
+        for k in 0..2 {
+            self.sides[k].passing = passing;
+            self.sides[k].series = self.stats.team[1 - k].drives as u16;
+            self.sides[k].scrimmage = true;
+            self.sides[k].defending = k == d;
+            if !self.sides[k].counts.is_empty() {
+                self.sides[k].pace(&self.stats.players[k], gone, self.stats.team[o].drives);
+            }
+        }
+    }
+
+    /// The cards of the calls offered to you, your staff's first, each as the
+    /// snap would settle it (`settle_look`): the name your staff would put on
+    /// its own call goes on that call, and a corner your plan attacks is named
+    /// on every other pass until you take it off. Only for a game that stops
+    /// here: it readies the sides as the snap does.
+    fn look_cards(&mut self, p: &mut Pending) {
+        let sit = self.situation();
+        self.ready_sides(&sit);
+        let mine = &self.sides[self.poss].mem.plan;
+        let corner = mine.target_cb.filter(|_| mine.cb_yours);
+        let plan =
+            corner.map(|k| Look { man: self.sides[1 - self.poss].team.players[k].id, theirs: true, tag: Tag::You });
+        if let Some(c) = p.staff_off.as_mut()
+            && c.look.is_none()
+        {
+            c.look = self.seated(*c).0.look;
+        }
+        for c in p.off_options.iter_mut().filter(|c| c.look.is_none() && first_look::can_name(c)) {
+            c.look = plan;
+        }
+        self.mark.0 = true;
+        p.cards = p.staff_off.iter().chain(&p.off_options).map(|c| self.look_card(*c)).collect();
+        if let Some(c) = self.ctl.as_ref().and_then(|c| c.card) {
+            p.card = Some(self.look_card(c));
+        }
+        self.mark.0 = false;
+        for side in self.sides.iter_mut() {
+            side.scrimmage = false;
+        }
+    }
+
+    /// The offense as the snap would send it out for `call`, with the call as
+    /// it would be settled.
+    fn seated(&self, mut call: OffCall) -> (OffCall, Lineup) {
+        call.formation.personnel = call.formation.personnel.for_players(self.rules().code.players);
+        calling::option_look(&mut call);
+        let dcall = DefCall::new(DefPersonnel::Nickel, Coverage::Cover3, Pressure::Four);
+        let (mut off, mut def) = self.lineup(&call, &dcall);
+        self.settle_look(&mut call, &dcall, &mut off, &mut def);
+        (call, (off, def))
+    }
+
+    /// One call's card (`live::LookCard`).
+    fn look_card(&self, call: OffCall) -> live::LookCard {
+        let mut card = live::LookCard::default();
+        let (settled, (off, def)) = self.seated(call);
+        let Some(c) = settled.pass() else { return card };
+        let ps = &self.sides[self.poss].team.players;
+        let order = |call: &OffCall, off: &[(ORole, usize)]| -> Vec<live::LookMan> {
+            let Some(c) = call.pass() else { return Vec::new() };
+            let mut v: Vec<live::LookMan> = reads_in(c, &call.formation)
+                .iter()
+                .filter_map(|&r| off.iter().find(|x| x.0 == r))
+                .map(|&(r, k)| live::LookMan { id: ps[k].id, role: r, route: route_in(c, &call.formation, r) })
+                .collect();
+            if let Some(l) = call.look.filter(|l| !l.theirs) {
+                match v.iter().position(|m| m.id == l.man) {
+                    Some(k) => v[..=k].rotate_right(1),
+                    None => {
+                        if let Some(&(r, _)) = off.iter().find(|x| ps[x.1].id == l.man) {
+                            let route = route_in(c, &call.formation, r);
+                            v.insert(0, live::LookMan { id: l.man, role: r, route });
+                        }
+                    }
+                }
+            }
+            v
+        };
+        card.look = settled.look;
+        card.order = order(&settled, &off);
+        card.reads = first_look::can_name(&settled);
+        if !card.reads {
+            // A screen and a throw off a run call go to one man.
+            if !c.reads.is_empty() {
+                card.order.truncate(1);
+            }
+            return card;
+        }
+        let side = &self.sides[self.poss];
+        let on_field = |i: usize| off.iter().any(|x| x.1 == i);
+        let mut men: Vec<usize> = off
+            .iter()
+            .filter(|x| wide_role(x.0) || tight_role(x.0) || matches!(x.0, ORole::RB | ORole::FB))
+            .map(|x| x.1)
+            .collect();
+        for pos in [Position::WR, Position::TE, Position::RB] {
+            men.extend(side.depth.list(pos).iter().copied().filter(|&i| !on_field(i)));
+        }
+        let was: Vec<(ORole, usize)> = off.clone();
+        for i in men {
+            let id = ps[i].id;
+            if card.men.iter().any(|m| m.id == id) {
+                continue;
+            }
+            if !on_field(i) && !side.can_go(i) {
+                card.men.push(live::LookName { id, how: live::LookHow::Out, order: Vec::new() });
+                continue;
+            }
+            let (named, (on, _)) = self.seated(OffCall { look: Some(Look::at(id, Tag::You)), ..call });
+            let Some(_) = named.look else {
+                if on_field(i) {
+                    card.men.push(live::LookName { id, how: live::LookHow::NoRoute, order: Vec::new() });
+                }
+                continue;
+            };
+            let first = reads_in(named.pass().unwrap_or(c), &named.formation)
+                .into_iter()
+                .find(|r| on.iter().any(|x| x.0 == *r));
+            let at = on.iter().find(|x| x.1 == i).map(|x| x.0);
+            let how = if !was.iter().any(|x| x.1 == i) {
+                live::LookHow::ComesIn
+            } else if at == first {
+                live::LookHow::Seat
+            } else {
+                live::LookHow::Alert
+            };
+            card.men.push(live::LookName { id, how, order: order(&named, &on) });
+        }
+        let ds = &self.sides[1 - self.poss].team.players;
+        card.corners = def
+            .iter()
+            .filter(|x| matches!(x.0, DSlot::CBL | DSlot::CBR | DSlot::NCB))
+            .map(|&(_, k)| ds[k].id)
+            .collect();
+        // Your word: a man you owe a first look on this play.
+        let keep = &side.team.prep.keep;
+        let owed = |ids: &[u32]| ids.iter().copied().find(|id| card.order.iter().any(|m| m.id == *id));
+        card.owed = owed(&keep.shots)
+            .or_else(|| owed(&keep.feature))
+            .filter(|id| card.order.first().is_none_or(|m| m.id != *id));
+        card
+    }
+
+    /// Settles before the snap who the passer looks at first (lane D06,
+    /// `first_look`) and who stands where for it: the slot man or the tight
+    /// end on the inside route, the best receiver's place, the burner and the
+    /// deep man, your word on where men line up, and the man the call names.
+    /// The snap and the card's preview (`preview_look`) both go through here
+    /// with keyed draws, so the card says what the passer does.
+    fn settle_look(
+        &self,
+        call: &mut OffCall,
+        dcall: &DefCall,
+        off: &mut Vec<(ORole, usize)>,
+        def: &mut [(DSlot, usize)],
+    ) {
+        call.inside = self.inside_man(call, off);
+        self.best_seat(call, off);
+        let burner = self.speed_package(call, off);
+        self.deep_man(call, off, burner);
+        self.keep_lineup(call, dcall, off, def);
+        if !first_look::can_name(call) {
+            call.look = None;
+            return;
+        }
+        let mut alert_ok = true;
+        if call.look.is_none() && !self.mark.0 {
+            call.look = self.staff_look(call, off, def);
+            // An alert on third or fourth and short wins yards and loses
+            // first downs: a staff goes at its matchup there only from the
+            // place the play looks first.
+            let sit = self.situation();
+            alert_ok = !(call.look.is_some_and(|l| l.tag == Tag::Matchup) && sit.down >= 3 && sit.togo <= NO_ALERT);
+        }
+        self.name_look(call, off, alert_ok);
+    }
+
+    /// How good a receiver player `i` of the offense is for his kind, in
+    /// points over his league's typical starter (`scrimmage::receiving_read`).
+    fn hands_of(&self, i: usize) -> f64 {
+        let side = &self.sides[self.poss];
+        scrimmage::receiving_read(self.rules().level, &side.team.players[i], side.feed_refs)
+    }
+
+    /// The slot receiver, not the tight end, runs the inside route this play
+    /// looks at first (`first_look::inside_chance`).
+    fn inside_man(&self, call: &OffCall, off: &[(ORole, usize)]) -> bool {
+        let PlayKind::Pass(i) = call.kind else { return false };
+        let at = |r: ORole| off.iter().find(|x| x.0 == r).map(|x| x.1);
+        if pass_concept(i).drop == Drop::Screen {
+            let (Some(back), Some(te)) = (at(ORole::RB), at(ORole::TE)) else { return false };
+            let after = |k: usize| first_look::after_catch(self.rules().level, &self.sides[self.poss].team.players[k]);
+            return super::playbook::turned(i).is_some()
+                && crate::world::season::key_uniform(self.s.seed ^ 0x1D51_DE01, self.n as u64)
+                    < first_look::end_screen_chance(after(te) - after(back));
+        }
+        let (Some(slot), Some(te)) = (at(ORole::Slot), at(ORole::TE)) else { return false };
+        super::playbook::turned(i).is_some()
+            && crate::world::season::key_uniform(self.s.seed ^ 0x1D51_DE00, self.n as u64)
+                < first_look::inside_chance(self.hands_of(slot) - self.hands_of(te))
+    }
+
+    /// The best receiver on the field stands where the play looks first, when
+    /// that is a receiver's place (`first_look::seat_chance`), the way the
+    /// tight ends already trade places (`lineup`). On a run he stands in the
+    /// slot as often as he does on passes (`RUN_SLOT`), so his place gives
+    /// nothing away.
+    fn best_seat(&self, call: &OffCall, off: &mut [(ORole, usize)]) {
+        let flex = call.formation.personnel == Personnel::Flex;
+        let (to, share, key) = match call.kind {
+            PlayKind::Pass(i) if first_look::can_name(call) => {
+                let reads = reads_in(drawn(i, call.inside), &call.formation);
+                let Some(&r) = reads.iter().find(|&&r| off.iter().any(|x| x.0 == r)) else { return };
+                (r, 1.0, 0x5EA7_0001)
+            }
+            PlayKind::Run(rc) if rc != RunConcept::JetSweep => {
+                (ORole::Slot, first_look::knob("LK_RUN", RUN_SLOT), 0x5EA7_0002)
+            }
+            _ => return,
+        };
+        let place = |r: ORole| wide_role(r) && !back_in(flex, r);
+        if !place(to) {
+            return;
+        }
+        let Some(at) = off.iter().position(|x| x.0 == to) else { return };
+        let mut best = at;
+        // The depth chart's order (X, Z, slot) breaks a tie.
+        for k in (0..off.len()).filter(|&k| place(off[k].0)) {
+            if self.hands_of(off[k].1) > self.hands_of(off[best].1) {
+                best = k;
+            }
+        }
+        if best == at {
+            return;
+        }
+        let gap = self.hands_of(off[best].1) - self.hands_of(off[at].1);
+        if crate::world::season::key_uniform(self.s.seed ^ key, self.n as u64) < share * first_look::seat_chance(gap) {
+            let r = off[best].0;
+            off[best].0 = off[at].0;
+            off[at].0 = r;
+        }
+    }
+
+    /// The receiver defense `d` keeps two men on this snap: the one its plan
+    /// brackets, on `BRACKET_SNAPS` of them, or the one the passer keeps looking at first today
+    /// (`repeat::fed`), a keyed draw. A bracket you ordered yourself stays
+    /// where you put it, and a defense you call yourself gets no second man
+    /// you didn't ask for.
+    fn second_man(&self, d: usize, yours: bool) -> Option<usize> {
+        let side = &self.sides[d];
+        let plan = side.mem.plan.bracket;
+        let force = first_look::knob("LK_FORCE", 0.0);
+        if force > 0.0 {
+            let o = &self.sides[1 - d].team;
+            let r = |k: usize| scrimmage::receiving_edge(self.rules().level, &o.players[k]);
+            let best = (0..o.players.len())
+                .filter(|&k| o.players[k].position == crate::positions::Position::WR)
+                .max_by(|&a, &b| r(a).total_cmp(&r(b)));
+            return best
+                .filter(|_| crate::world::season::key_uniform(self.s.seed ^ 0x2ED0_0002, self.n as u64) < force);
+        }
+        if yours || self.user_is(d) && plan.is_some() {
+            return plan;
+        }
+        match super::repeat::fed(&side.mem, &side.team.staff.defense) {
+            Some((man, p)) if crate::world::season::key_uniform(self.s.seed ^ 0x2ED0_0001, self.n as u64) < p => {
+                Some(man)
+            }
+            _ => plan.filter(|_| {
+                crate::world::season::key_uniform(self.s.seed ^ 0x2ED0_0003, self.n as u64)
+                    < first_look::knob("LK_BR", BRACKET_SNAPS)
+            }),
+        }
+    }
+
+    /// Who the staff names as the first look on a call of its own: the man
+    /// your word promised shots, on his deep route, and the man it promised to
+    /// feature (`SHOTS_FIRST`, `FEATURE_FIRST`), the men the week's plan
+    /// throws to first at the same rates, then the matchup it likes.
+    fn staff_look(&self, call: &OffCall, off: &[(ORole, usize)], def: &[(DSlot, usize)]) -> Option<Look> {
+        let PlayKind::Pass(i) = call.kind else { return None };
+        let o = self.poss;
+        let c = drawn(i, call.inside);
+        let ps = &self.sides[o].team.players;
+        let prep = &self.sides[o].team.prep;
+        let role = |id: u32| off.iter().find(|&&(r, k)| !r.is_line() && r != ORole::QB && ps[k].id == id).map(|x| x.0);
+        let deep = |r: ORole| route_in(c, &call.formation, r).reach() >= scrimmage::DEEP_ROUTE;
+        let draw = |k: u64| crate::world::season::key_uniform(self.s.seed ^ (0x7A60_0000 + k), self.n as u64);
+        let runs = |r: ORole| first_look::sent_out(route_in(c, &call.formation, r));
+        let shot = prep.keep.shots.iter().find(|&&id| role(id).is_some_and(|r| runs(r) && deep(r)));
+        if let Some(&id) = shot
+            && draw(1) < scrimmage::SHOTS_FIRST
+        {
+            return Some(Look::at(id, Tag::Word));
+        }
+        let feature = prep.keep.feature.iter().find(|&&id| role(id).is_some_and(runs));
+        if let Some(&id) = feature
+            && draw(2) < scrimmage::FEATURE_FIRST
+        {
+            return Some(Look::at(id, Tag::Word));
+        }
+        for (k, &id) in prep.first.iter().enumerate() {
+            let Some(r) = role(id).filter(|&r| runs(r)) else { continue };
+            let rate = if deep(r) { scrimmage::SHOTS_FIRST } else { scrimmage::FEATURE_FIRST };
+            let rate = rate.max(first_look::knob("LK_FEED", 0.0));
+            if draw(3 + k as u64) < rate {
+                return Some(Look::at(id, Tag::Plan));
+            }
+        }
+        self.matchup_look(call, off, def, draw(9))
+    }
+
+    /// The matchup a play caller goes at himself, on about one call in ten
+    /// (`MATCHUP`): the man with the biggest edge over the man across from
+    /// him, more often the bigger it is and the more creative the caller, and
+    /// seldom at a man they keep two on. A plan that attacks a corner names
+    /// whoever he covers.
+    fn matchup_look(&self, call: &OffCall, off: &[(ORole, usize)], def: &[(DSlot, usize)], draw: f64) -> Option<Look> {
+        let PlayKind::Pass(i) = call.kind else { return None };
+        let c = drawn(i, call.inside);
+        let (o, d) = (self.poss, 1 - self.poss);
+        let (ps, ds) = (&self.sides[o].team.players, &self.sides[d].team.players);
+        let level = self.rules().level;
+        let cover = |slots: &[DSlot]| {
+            let v: Vec<f64> = def
+                .iter()
+                .filter(|x| slots.contains(&x.0))
+                .map(|&(_, k)| {
+                    ds[k].a(Attr::ManCoverage)
+                        - super::synthetic::typical_starter(level, ds[k].position, Attr::ManCoverage)
+                })
+                .collect();
+            if v.is_empty() { 0.0 } else { v.iter().sum::<f64>() / v.len() as f64 }
+        };
+        let (outside, inside) = (cover(&[DSlot::CBL, DSlot::CBR]), cover(&[DSlot::NCB, DSlot::DCB, DSlot::SS]));
+        let best = off
+            .iter()
+            .filter(|&&(r, _)| (wide_role(r) || tight_role(r)) && first_look::sent_out(route_in(c, &call.formation, r)))
+            .map(|&(r, k)| {
+                let on = match r {
+                    ORole::X | ORole::Z => outside,
+                    _ => inside,
+                };
+                (k, self.hands_of(k) - on)
+            })
+            .fold(None, |b: Option<(usize, f64)>, x| if b.is_none_or(|b| x.1 > b.1) { Some(x) } else { b })?;
+        let creative = clamp(self.sides[o].team.staff.offense.creativity / 12.0, 0.0, 1.6);
+        let two_on = self.sides[d].mem.plan.bracket == Some(best.0);
+        let p = first_look::knob("LK_TAG", first_look::MATCHUP)
+            * creative
+            * (first_look::knob("LK_TAGE", first_look::MATCHUP_EDGE) * best.1).exp().clamp(0.4, 2.5)
+            * if two_on { first_look::MATCHUP_TWO_ON } else { 1.0 };
+        if draw >= p {
+            return None;
+        }
+        let weak = self.sides[o].mem.plan.target_cb.filter(|&t| def.iter().any(|x| x.1 == t));
+        Some(match weak {
+            Some(t) => Look { man: ds[t].id, theirs: true, tag: Tag::Matchup },
+            None => Look::at(ps[best.0].id, Tag::Matchup),
+        })
+    }
+
+    /// The man the call names, seated: he comes in from the bench when he can
+    /// play, and stands where the play looks first when he can (a receiver in
+    /// a receiver's place, a tight end in a tight end's); any other man keeps
+    /// his own route, an alert the passer looks at before the play. A deep
+    /// route your word promised him stays his. The name is dropped when the
+    /// man can't play, has no route in this play, or (`alert_ok` false) would
+    /// only be an alert.
+    fn name_look(&self, call: &mut OffCall, off: &mut [(ORole, usize)], alert_ok: bool) {
+        let PlayKind::Pass(i) = call.kind else { return };
+        let Some(look) = call.look.filter(|l| !l.theirs) else { return };
+        let side = &self.sides[self.poss];
+        let ps = &side.team.players;
+        let f = call.formation;
+        let flex = f.personnel == Personnel::Flex;
+        let place = |r: ORole| wide_role(r) && !back_in(flex, r);
+        call.look = None;
+        let Some(man) = ps.iter().position(|p| p.id == look.man) else { return };
+        let mut at = off.iter().position(|x| x.1 == man);
+        if at.is_none() && side.can_go(man) && !side.held(man) {
+            // In for the man of his position the play needs least: a
+            // receiver, a tight end or a back, the last on the depth chart.
+            let pos = ps[man].position;
+            at = (0..off.len())
+                .filter(|&k| {
+                    let r = off[k].0;
+                    match pos {
+                        Position::WR => place(r),
+                        Position::TE => tight_role(r),
+                        Position::RB => r == ORole::RB,
+                        _ => false,
+                    }
+                })
+                .min_by(|&a, &b| self.hands_of(off[a].1).total_cmp(&self.hands_of(off[b].1)));
+            if let Some(k) = at {
+                off[k].1 = man;
+            }
+        }
+        let Some(at) = at else { return };
+        let role = off[at].0;
+        let kind = |r: ORole| {
+            if place(r) {
+                1
+            } else if tight_role(r) {
+                2
+            } else {
+                0
+            }
+        };
+        let first = |inside: bool, off: &[(ORole, usize)]| {
+            reads_in(drawn(i, inside), &f).iter().copied().find(|&r| off.iter().any(|x| x.0 == r))
+        };
+        let stays = matches!(look.tag, Tag::Word | Tag::Plan)
+            && place(role)
+            && route_in(drawn(i, call.inside), &f, role).reach() >= scrimmage::DEEP_ROUTE;
+        let both = off.iter().any(|x| x.0 == ORole::Slot) && off.iter().any(|x| x.0 == ORole::TE);
+        let turns = [call.inside, !call.inside];
+        let turns = &turns[..if both && super::playbook::turned(i).is_some() { 2 } else { 1 }];
+        let seat = turns.iter().find_map(|&t| {
+            let to = first(t, off)?;
+            (to == role || kind(to) != 0 && kind(to) == kind(role)).then_some((t, to))
+        });
+        match seat {
+            _ if stays => call.look = Some(look),
+            Some((t, to)) => {
+                call.inside = t;
+                if to != role
+                    && let Some(k) = off.iter().position(|x| x.0 == to)
+                {
+                    off[k].0 = role;
+                    off[at].0 = to;
+                }
+                call.look = Some(look);
+            }
+            None if alert_ok && first_look::sent_out(route_in(drawn(i, call.inside), &f, role)) => {
+                call.look = Some(look);
+            }
+            None => {}
+        }
+    }
+
+    /// After a check at the line the men stand where they stand: the new
+    /// play's order is read from them, and the named man stays the first look
+    /// when the new play has a route for him. Gives the name it lost.
+    fn look_after_check(&self, call: &mut OffCall, off: &[(ORole, usize)]) -> Option<Tag> {
+        let look = call.look.take();
+        call.inside = self.inside_man(call, off);
+        let look = look?;
+        let PlayKind::Pass(i) = call.kind else { return None };
+        if !first_look::can_name(call) {
+            return None;
+        }
+        let ps = &self.sides[self.poss].team.players;
+        let c = drawn(i, call.inside);
+        let runs =
+            off.iter().any(|&(r, k)| ps[k].id == look.man && first_look::sent_out(route_in(c, &call.formation, r)));
+        if look.theirs || runs {
+            call.look = Some(look);
+            return None;
+        }
+        Some(look.tag)
     }
 
     /// The spare edge a staff puts inside for its second tackle (the
@@ -7798,7 +8274,7 @@ impl<'a> Game<'a> {
             && tes.len() > 1
             && te_men.len() == tes.len()
         {
-            let reads = reads_in(pass_concept(i), &call.formation);
+            let reads = reads_in(drawn(i, call.inside), &call.formation);
             let first = (0..tes.len()).filter_map(|k| reads.iter().position(|x| *x == tes[k]).map(|at| (at, k))).min();
             if reads.iter().any(|r| matches!(r, ORole::TE2 | ORole::TE3))
                 && let Some((_, first)) = first
@@ -8050,7 +8526,7 @@ impl<'a> Game<'a> {
     fn hard_count(&self, o: usize, qb: usize, silent: f64) -> f64 {
         let qp = &self.sides[o].team.players[qb];
         let vs = self.sides[o].mem.plan.vs.hard_count;
-        let count = 0.25 * qp.craft_vs(crate::craft::Craft::HardCount, self.s.rules.level, 0.0);
+        let count = 0.25 * qp.craft_vs(crate::craft::Craft::HardCount, self.rules().level, 0.0);
         let h = clamp(1.5 + 0.05 * (qp.trait20(Attr::FootballIq, self.s.rules.level) + count - 10.0), 1.0, 2.5)
             * (1.0 + 0.5 * vs);
         1.0 + (h - 1.0) * (1.0 - silent)
@@ -8324,7 +8800,7 @@ impl<'a> Game<'a> {
         let qp = &self.sides[o].team.players[qb];
         let ts = |lv: Level, l| roster_fit::typical_passer(lv, l, Attr::FootballIq);
         let league = self.sides[o].team.league.as_deref();
-        let fiq = qp.a(Attr::FootballIq) - ts(self.s.rules.level, league) + ts(Level::NFL, None);
+        let fiq = qp.a(Attr::FootballIq) - ts(self.rules().level, league) + ts(Level::NFL, None);
         if self.rng.chance(DELAY * by_down * (1.3 - fiq / 120.0) * (1.0 + 0.52 * crowd) * crew) {
             // Your timeout rule (update 2, G4): a timeout instead of five
             // yards when the rule leaves one to spend.
@@ -8383,7 +8859,7 @@ impl<'a> Game<'a> {
             te_count,
             qb_run: qb_threat,
             qb_legs: legs,
-            level: self.s.rules.level,
+            level: self.rules().level,
             plan: self.sides[o].team.plan().0,
             designs: calling::sheet_designs(&self.sides[o].team.prep),
             burner: self.sides[o].burner_lean(),
@@ -8450,6 +8926,7 @@ impl<'a> Game<'a> {
                 p.staff_off = Some(call);
                 p.staff_two = two_point;
                 p.off_options = self.off_options(&sit, &ctx, &call);
+                self.look_cards(&mut p);
                 self.hold(p);
                 return PlayRecord::new(0, self.quarter, self.clock, o, PlayType::NoPlay);
             }
@@ -8696,18 +9173,7 @@ impl<'a> Game<'a> {
             call.formation.backfield = Backfield::Shotgun;
         }
         self.sides[d].frozen = self.no_huddle;
-        // Who sits by the week's plan this snap (G14, G15).
-        let passing = passing_down(&sit);
-        let gone = if self.ot { 1.0 } else { 1.0 - self.game_left() / (4.0 * self.rules().quarter) };
-        for k in 0..2 {
-            self.sides[k].passing = passing;
-            self.sides[k].series = self.stats.team[1 - k].drives as u16;
-            self.sides[k].scrimmage = true;
-            self.sides[k].defending = k == d;
-            if !self.sides[k].counts.is_empty() {
-                self.sides[k].pace(&self.stats.players[k], gone, self.stats.team[o].drives);
-            }
-        }
+        self.ready_sides(&sit);
         let (off, def) = match &fake {
             Some((off, def, _)) => (off.clone(), def.clone()),
             None => {
@@ -8715,9 +9181,7 @@ impl<'a> Game<'a> {
                 // off in their own look (`option_look`).
                 calling::option_look(&mut call);
                 let (mut off, mut def) = self.lineup(&call, &dcall);
-                let burner = self.speed_package(&call, &mut off);
-                self.deep_man(&call, &mut off, burner);
-                self.keep_lineup(&call, &dcall, &mut off, &mut def);
+                self.settle_look(&mut call, &dcall, &mut off, &mut def);
                 self.drill_lineup(&mut off, &mut def);
                 (off, def)
             }
@@ -8765,7 +9229,7 @@ impl<'a> Game<'a> {
             .map(|&(s, i)| {
                 let p = &self.sides[d].team.players[i];
                 let late = if matches!(s, DSlot::FS | DSlot::SS) {
-                    p.craft_vs(crate::craft::Craft::LateRotation, self.s.rules.level, 0.0)
+                    p.craft_vs(crate::craft::Craft::LateRotation, self.rules().level, 0.0)
                 } else {
                     0.0
                 };
@@ -8784,6 +9248,7 @@ impl<'a> Game<'a> {
         let numbers = box_n - blockers;
         let noise = line_noise(self.home_crowd(o));
         let mut audible = false;
+        let mut checked_out = None;
         // A drill is the call it was set up as: no check to a run.
         if !sit.hurry() && !last && call.kind != PlayKind::Kneel && fake.is_none() && self.drill == Drill::Team {
             let run_called = matches!(call.kind, PlayKind::Run(_));
@@ -8835,6 +9300,7 @@ impl<'a> Game<'a> {
                 if let Some(k) = new {
                     call.kind = k;
                     audible = true;
+                    checked_out = self.look_after_check(&mut call, &off);
                 }
             }
         }
@@ -8970,8 +9436,7 @@ impl<'a> Game<'a> {
             study: self.sides[d].team.staff.film_study,
             pre_read,
             fooled,
-            target_cb: self.sides[o].mem.plan.target_cb,
-            bracket: self.sides[d].mem.plan.bracket,
+            bracket: self.second_man(d, r.yours & 2 != 0),
             burner: self.sides[d].mem.plan.burner,
             fear: self.sides[d].mem.plan.fear,
             help_on: self.sides[o].mem.plan.help_on,
@@ -8997,9 +9462,8 @@ impl<'a> Game<'a> {
                 }
                 k
             },
-            qb_legs: qb_legs(&self.sides[o].team.players[qb], self.s.rules.level, self.sides[o].team.league.as_deref()),
+            qb_legs: qb_legs(&self.sides[o].team.players[qb], self.rules().level, self.sides[o].team.league.as_deref()),
             cut: self.sides[o].team.staff.off_scheme == OffScheme::Option,
-            feed_ref: scrimmage::feed_refs(self.sides[o].team.league.as_deref()),
             pass_down: {
                 let c = sit.college;
                 let rate = tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, c);
@@ -9089,6 +9553,12 @@ impl<'a> Game<'a> {
             off.iter().map(|&(_, i)| self.sides[o].team.players[i].id).collect(),
             def.iter().map(|&(_, i)| self.sides[d].team.players[i].id).collect(),
         ];
+        // The name on the call that the check at the line cost (lane D06).
+        if let (Some(tag), Some(l)) = (checked_out, res.first_look.as_mut())
+            && l.why == LookWhy::Card
+        {
+            l.why = LookWhy::Checked(tag);
+        }
         // Where each lined up, for the Data section (lane NB4).
         r.roles = [off.iter().map(|&(rl, _)| rl as u8).collect(), def.iter().map(|&(s, _)| s as u8).collect()];
         // Who rushed the passer (scheme-fit lane SF8), on the same order.
@@ -9646,6 +10116,7 @@ impl<'a> Game<'a> {
         r.pressured = res.pressured;
         r.moving = res.moving;
         r.out_of_pocket = res.out_of_pocket;
+        r.first_look = res.first_look.map(Box::new);
         r.out_of_bounds = res.out_of_bounds;
         r.laterals = res.notes.laterals;
         r.pbu = res.pbu;
@@ -10164,6 +10635,9 @@ impl<'a> Game<'a> {
         // The tape (topic 5.1): every real snap goes on both teams' film.
         if matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble) {
             self.res.film[o].offense(&call, r.down);
+            if let Some(l) = &r.first_look {
+                self.res.film[o].looked(l.man, 1.0);
+            }
             self.res.film[d].defense(&dcall);
         }
         // Coordinator memory.
@@ -10209,13 +10683,15 @@ impl<'a> Game<'a> {
                 super::repeat::notice(&mut self.sides[o].mem, &on);
                 self.sat_notes(o, &on);
                 let men = &self.sides[o].team.players;
-                let target = r.target.and_then(|id| men.iter().position(|p| p.id == id)).map(|k| k as u16);
+                let at = |id: Option<u32>| id.and_then(|id| men.iter().position(|p| p.id == id)).map(|k| k as u16);
+                let target = at(r.target);
                 self.sides[d].mem.opp_pass_log.push(super::repeat::Seen {
                     concept: super::playbook::film_concept(i) as u8,
                     look: look as u16,
                     series: self.stats.team[o].drives as u16,
                     epa: epa_est as f32,
                     target,
+                    first: at(r.first_look.as_ref().map(|l| l.man)),
                 });
             }
             let md = &mut self.sides[d].mem;
@@ -10925,8 +11401,8 @@ impl<'a> Game<'a> {
             let id = res.target?;
             let at = r.on_field[0].iter().position(|&x| x == id).and_then(|k| r.roles[0].get(k))?;
             let role = call.formation.personnel.roles().iter().copied().find(|x| *x as u8 == *at)?;
-            let ran = super::playbook::route_in(pass_concept(i), &call.formation, role);
-            let fooled = sooner(&[Some(*w), None], &call.formation, role, ran) < 0.0;
+            let ran = super::playbook::route_in(drawn(i, call.inside), &call.formation, role);
+            let fooled = sooner(&[Some(*w), None], &call.formation, role, ran, call.inside) < 0.0;
             (fooled && r.yards >= 10.0)
                 .then(|| format!(" They were sitting on the {}, and he broke another way.", name(w.concept as usize)))
         }
@@ -11094,6 +11570,8 @@ impl<'a> Game<'a> {
             free_kick: false,
             off_options: Vec::new(),
             def_options: Vec::new(),
+            cards: Vec::new(),
+            card: None,
             their_personnel: None,
             advice: Vec::new(),
             ruling: None,
@@ -11191,7 +11669,7 @@ impl<'a> Game<'a> {
             te_count,
             qb_run: qb_threat,
             qb_legs: legs,
-            level: self.s.rules.level,
+            level: self.rules().level,
             plan: self.sides[o].team.plan().0,
             designs: calling::sheet_designs(&self.sides[o].team.prep),
             burner: self.sides[o].burner_lean(),
@@ -11382,6 +11860,7 @@ impl<'a> Game<'a> {
         let plan = &mut self.sides[team].mem.plan;
         if let Some(t) = pc.target_cb {
             plan.target_cb = t;
+            plan.cb_yours = t.is_some();
             said.push(t.map_or("stop picking on one corner".to_string(), |i| format!("attack #{}", id(i))));
         }
         if let Some(b) = pc.bracket {
@@ -12274,6 +12753,24 @@ pub(crate) fn snap_having_seen(
     g.run_scrimmage_call(call, Some(dcall))
 }
 
+/// Tests only: `trace_snap_opt` against a defense that keeps a second man on
+/// this receiver.
+#[cfg(test)]
+pub(crate) fn snap_with_two_on(
+    off: &GameTeam,
+    def: &GameTeam,
+    level: Level,
+    call: OffCall,
+    dcall: DefCall,
+    man: u32,
+    seed: u64,
+) -> PlayRecord {
+    let setup = GameSetup::new(off, def, level, seed);
+    let mut g = bare_game(&setup, off, def, 35.0, seed);
+    g.sides[1].mem.plan.bracket = off.players.iter().position(|p| p.id == man);
+    g.run_scrimmage_call(call, Some(dcall))
+}
+
 /// Tests only: whether the staff calls a kneel on this snap, and whether
 /// the half's last snap is thrown deep instead (`Last::Heave`). `off` has
 /// the ball `los` yards from its own goal line, the score tied.
@@ -12556,6 +13053,12 @@ pub fn seating(team: &GameTeam, level: Level) -> Seating {
     }
 }
 
+/// How often a defense whose plan brackets a receiver has two men on him: the
+/// most doubled receivers in the NFL see it on 25 to 36 of 100 snaps against
+/// man (it was every snap while a second man took nothing away; lane D06,
+/// proposed, not confirmed).
+const BRACKET_SNAPS: f64 = 0.35;
+
 /// A route that can take a ball this far downfield or more is a deep
 /// route for the staff that lines its fastest receiver up on it
 /// (`Game::deep_man`): a go, seam, fade, wheel, post or corner (`Route::reach`).
@@ -12796,7 +13299,7 @@ pub fn qb_spy(p: &GamePlayer) -> f64 {
 impl<'a> Game<'a> {
     fn talk_cx(&self, k: usize, moment: super::talk::Moment) -> super::talk::Ctx<'a> {
         let team: &'a GameTeam = self.sides[k].team;
-        super::talk::ctx(team, self.s.rules.level, self.s.playoff, &self.s.context[k], moment)
+        super::talk::ctx(team, self.rules().level, self.s.playoff, &self.s.context[k], moment)
     }
 
     /// A talk to one side's whole room (dialogue D4, D5): yours, or the
@@ -13451,4 +13954,24 @@ impl Game<'_> {
         }
         out
     }
+}
+
+/// A receiver's place, split out or in the slot.
+fn wide_role(r: ORole) -> bool {
+    matches!(r, ORole::X | ORole::Z | ORole::Slot | ORole::Slot2 | ORole::Slot3)
+}
+
+/// How often the best receiver stands in the slot on a run, as a share of
+/// how often he would trade places for a play that looks there first
+/// (`Game::best_seat`): as often as he does on passes. Proposed, not
+/// confirmed.
+const RUN_SLOT: f64 = 0.5;
+
+/// Third or fourth down with this many yards to go or fewer: a staff goes at
+/// a matchup only from the place the play looks first (`Game::settle_look`).
+const NO_ALERT: f64 = 3.0;
+
+/// A tight end's place.
+fn tight_role(r: ORole) -> bool {
+    matches!(r, ORole::TE | ORole::TE2 | ORole::TE3)
 }

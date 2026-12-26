@@ -1911,6 +1911,21 @@ pub enum Ball {
     Dead(V2),
 }
 
+/// A second man on a receiver (lane D06).
+#[derive(Clone, Copy, Debug)]
+pub struct Double {
+    /// The receiver.
+    pub man: usize,
+    /// The second man: over the top of him in man coverage, underneath where
+    /// his route breaks in zone.
+    pub help: usize,
+    /// Help is over the top of man coverage, so his corner has the deep ball
+    /// taken care of and plays from underneath and inside.
+    pub over: bool,
+    /// The passer saw the second man go with him.
+    pub seen: bool,
+}
+
 /// A play in progress.
 pub struct Sim<'a> {
     pub teams: [&'a [GamePlayer]; 2],
@@ -1974,6 +1989,8 @@ pub struct Sim<'a> {
     /// Seconds sooner the defense reads each receiver's route, by agent,
     /// from the plays it was told to expect (`repeat::sooner`).
     pub sooner: [f64; MAX_AGENTS],
+    /// The receiver the defense keeps a second man on (lane D06).
+    pub doubled: Option<Double>,
     /// Deep men who read the passer's throwing motion (scheme-fit item 13):
     /// who, the receiver the motion was for, when, and the spot he broke for
     /// (None when it was out of his range, so he played on).

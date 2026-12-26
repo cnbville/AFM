@@ -158,6 +158,7 @@ pub enum Cm {
     Box8Ypc,
     // Catching.
     RAdot,
+    FirstShare,
     TgtShare,
     AirShare,
     Separation,
@@ -396,6 +397,7 @@ impl Cm {
             Box8Rate => ("8+ box%", "Carries against eight or more in the box", Pct, true),
             Box8Ypc => ("8+ Y/C", "Yards a carry against eight or more in the box", One, true),
             RAdot => ("aDOT", "Average depth of his targets", One, true),
+            FirstShare => ("1st look%", "Share of his team's dropbacks he is looked at first on", Pct, true),
             TgtShare => ("Tgt%", "Share of the team's targets", Pct, true),
             AirShare => ("Air%", "Share of the team's air yards", Pct, true),
             Separation => ("Sep/T", "Separation when targeted", Two, true),
@@ -639,6 +641,7 @@ impl Cm {
             Box8Rate => pct(c(Dc::RBox8), c(Dc::RAtt)),
             Box8Ypc => r(c(Dc::RBox8Yds), c(Dc::RBox8)),
             RAdot => r(c(Dc::TgtAir), c(Dc::Tgt)),
+            FirstShare => pct(c(Dc::Firsts), c(Dc::TeamFirsts)),
             TgtShare => pct(c(Dc::Tgt), c(Dc::TeamTgt)),
             AirShare => pct(c(Dc::TgtAir), c(Dc::TeamAir)),
             Separation => r(c(Dc::Sep), c(Dc::Tgt)),
@@ -1052,7 +1055,10 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                     ("Against the box", &[Box8Rate, Box8Ypc, Ryoe, Ypc, Stuff]),
                     (
                         "Receiving and usage",
-                        &[TgtShare, Yprr, CatchRate, Drop, YacR, Yacoe, EpaTgt, RAdot, BackRate, SlotRate, WideRate],
+                        &[
+                            FirstShare, TgtShare, Yprr, CatchRate, Drop, YacR, Yacoe, EpaTgt, RAdot, BackRate,
+                            SlotRate, WideRate,
+                        ],
                     ),
                     ("Blocking", &[Pbe, PbWr, PrsAllowedN, SacksAllowedN, PenN, BustN, SprungN, Sprung20N]),
                     ("Grades", &[Grade, GrRush, GrRecv, GrPb, GrSt]),
@@ -1065,8 +1071,8 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                 (
                     "Routes and separation",
                     &[
-                        Separation, Sep, ContRate, RAdot, TgtShare, AirShare, FdRoute, EpaTgt, TgtRating, Yacoe, Drop,
-                        Yprr,
+                        Separation, Sep, ContRate, RAdot, FirstShare, TgtShare, AirShare, FdRoute, EpaTgt, TgtRating,
+                        Yacoe, Drop, Yprr,
                     ],
                 ),
                 ("Where he lines up", &[WideRate, SlotRate, InlineRate, BackRate]),

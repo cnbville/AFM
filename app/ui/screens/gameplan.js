@@ -373,7 +373,16 @@ function dpPl(p, n, script) {
   const on = DP.sel.play === p.i;
   const marks = `${p.fav ? '<span class="m" title="The quarterback\'s favourite">★</span>' : ""}${p.breaker ? '<span class="m" title="Breaks a tendency">↺</span>' : ""}${p.cut ? '<span class="m bad" title="Your coordinator would cut it">✂</span>' : ""}${p.yours ? '<span class="m" title="Yours">●</span>' : ""}`;
   const tail = script && p.tests ? p.tests : p.look;
-  return `<button class="dp-pl${on ? " on" : ""}${p.cut ? " cut" : ""}" data-act="dpsel" data-k="play" data-v="${p.i}" title="${esc(`${dpCap(p.name)} · ${p.look}${p.why ? " · " + p.why : ""}`)}"><span class="i">${n}</span><span class="n">${esc(dpCap(p.name))}${p.order ? ` <small class="gold">${esc(p.order)}</small>` : ""}</span>${marks}<span class="t">${esc(tail)}</span></button>`;
+  return `<button class="dp-pl${on ? " on" : ""}${p.cut ? " cut" : ""}" data-act="dpsel" data-k="play" data-v="${p.i}" title="${esc(`${dpCap(p.name)} · ${p.look}${p.why ? " · " + p.why : ""}`)}"><span class="i">${n}</span><span class="n">${esc(dpCap(p.name))}${p.order ? ` <small class="gold">${esc(p.order)}</small>` : ""}${p.first && p.first.named ? ` <small class="gold">${esc(p.first.named.theirs ? `at ${p.first.named.name}` : p.first.named.name)}</small>` : ""}</span>${marks}<span class="t">${esc(tail)}</span></button>`;
+}
+// Who the passer looks at on a pass on your sheet, and the First look menu.
+function dpFirst(play, menu, may) {
+  const f = play.first;
+  if (!f || !f.order.length) return "";
+  const at = f.named && f.named.theirs ? `First at whoever ${f.named.name} covers, then as drawn. ` : "";
+  const out = f.named_out ? `${f.named.name} can't be first on this play now, so it goes as drawn. ` : "";
+  const line = `${out}${at}${window.lookOrder(f)}${f.alert ? ". An alert: he comes first, then the play" : ""}`;
+  return `<div class="dp-kv2"><span>${f.reads ? "In order" : "Thrown to"}</span><span>${esc(line)}</span></div>${menu ? `<div class="dp-kv2"><span>First look</span><span>${stMenu(`class="dp-wsel" data-dpch="dplookplay" data-i="${play.i}" aria-label="Who the passer looks at first"`, window.lookItems(menu), menu.now || "drawn")}</span></div>` : ""}`;
 }
 function dpBox(b, split) {
   let inner;
@@ -411,6 +420,7 @@ async function dpSheetTab() {
   const psel = DP.sel.part != null ? Number(DP.sel.part) : null;
   const parts = x.parts.map((p) => `<button class="dp-prt" data-act="dpsel" data-k="part" data-v="${p.i}" style="${psel === p.i ? "background:var(--dp-sel);box-shadow:inset 2px 0 0 var(--dp-gold)" : ""}"><span>${esc(p.name)}</span><span>${p.n}</span><span class="${p.approved && p.n ? "ok" : p.edited ? "ed" : ""}">${esc(p.state)}</span></button>`).join("");
   const play = dpAllPlays(x).find((p) => p.i === DP.sel.play);
+  const menu = play && may && play.first && play.first.reads ? await api("dp_look_menu", { i: play.i }) : null;
   // A change holds on the dry and the wet sheet unless you keep it to the
   // one on screen.
   const here = k.wet ? "wet" : "dry";
@@ -420,7 +430,7 @@ async function dpSheetTab() {
   if (play) {
     const marks = [play.fav && "the quarterback's favourite", play.breaker && "breaks a tendency", play.cut && `your ${own ? "staff" : "coordinator"} would cut it`, play.yours && "yours", play.wet && "for wet weather"].filter(Boolean).join(" · ");
     const hash = play.hash === 1 ? "left hash" : play.hash === 2 ? "right hash" : "either hash";
-    card = `<div class="dp-card"><span class="dp-lbl">${esc(dpBoxOf(x, play.i))} · ${hash}</span><b>${esc(dpCap(play.name))}</b>${marks ? `<small class="${play.cut ? "bad" : "gold"}">${esc(marks)}</small>` : ""}<small>${esc(play.look)}</small><small>${play.twin ? "On the dry and the wet sheet" : `Only on the ${here} sheet`}</small><span class="dp-lbl">Why ${play.yours || own ? "it's there" : x.by ? `${esc(plainText(x.by))} has it` : "your coordinator has it"}</span><span>${esc(play.why || "your call")}</span>${play.tests ? `<div class="dp-kv2"><span>Tests</span><span>${esc(play.tests)}</span></div>` : ""}${(play.orders || []).length ? `<div class="dp-kv2"><span>The read</span><span>${may ? stMenu(`class="dp-wsel" data-dpch="dporderplay" data-i="${play.i}" aria-label="What the quarterback does with it"`, [["", "He reads it"], ...play.orders.map((o) => [o, `Order the ${o}`])], play.order || "") : play.order ? `ordered: ${esc(play.order)}` : "he reads it"}</span></div>` : ""}
+    card = `<div class="dp-card"><span class="dp-lbl">${esc(dpBoxOf(x, play.i))} · ${hash}</span><b>${esc(dpCap(play.name))}</b>${marks ? `<small class="${play.cut ? "bad" : "gold"}">${esc(marks)}</small>` : ""}<small>${esc(play.look)}</small><small>${play.twin ? "On the dry and the wet sheet" : `Only on the ${here} sheet`}</small><span class="dp-lbl">Why ${play.yours || own ? "it's there" : x.by ? `${esc(plainText(x.by))} has it` : "your coordinator has it"}</span><span>${esc(play.why || "your call")}</span>${play.tests ? `<div class="dp-kv2"><span>Tests</span><span>${esc(play.tests)}</span></div>` : ""}${(play.orders || []).length ? `<div class="dp-kv2"><span>The read</span><span>${may ? stMenu(`class="dp-wsel" data-dpch="dporderplay" data-i="${play.i}" aria-label="What the quarterback does with it"`, [["", "He reads it"], ...play.orders.map((o) => [o, `Order the ${o}`])], play.order || "") : play.order ? `ordered: ${esc(play.order)}` : "he reads it"}</span></div>` : ""}${dpFirst(play, menu, may)}
       ${may ? `<div class="dp-btns">${play.cut ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="keep">Keep it</button>` : ""}<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="up">Move up</button><button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="cut">Cut it</button>${play.twin ? `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="other_off">Take it off the ${there} sheet</button>` : `<button class="st-btn small glass" data-act="dpedit" data-i="${play.i}" data-a="other_on">Put it on the ${there} sheet too</button>`}</div>` : ""}</div>`;
   } else {
     const favs = !def && x.favourites.length ? `<span class="dp-lbl">The quarterback's favourites</span>${x.favourites.slice(0, 4).map((f) => `<div class="dp-opt"><span>★ ${esc(dpCap(f.name))}</span><small>${dpPlural(f.n, "throw")} · ${f.epa >= 0 ? "+" : ""}${f.epa} EPA a throw</small></div>`).join("")}` : "";
@@ -653,7 +663,16 @@ window.dpWeekTab = async (h, parts) => {
     return `<div class="dp-st"><span>${esc(o.name)}<br><small>${esc(o.for)}</small></span><span>${given ? `<span class="dp-notes">${given}</span>` : '<small class="muted">nobody this week</small>'}${may && left.length ? stMenu(`class="dp-wsel" data-dpch="dporder" data-k="${o.k}" aria-label="Give it to"`, [["", "Give it to…"], ...left.map((p) => [p.id, `${p.name} (${p.pos})`])], "") : ""}</span></div>`;
   }).join("");
   const checks = x.checks.map((c) => `<div class="dp-if"><span><b>${esc(c.text)}</b><small>${c.staff ? "on unless you take it off" : "off unless you put it on"}</small></span>${stToggle(`${wk({ check: { k: c.k, on: !c.on } })}${disOf("offense")} aria-label="${esc(c.text)}"`, c.on)}</div>`).join("");
+  // Who the passing game runs through (D06): up to two men.
+  const f = x.first;
+  const firstOff = f && f.may ? "" : " disabled";
+  const firstMenu = (n) => stMenu(`class="dp-wsel" data-dpch="dpfirst" aria-label="${n ? "And after him" : "Throw to first"}"${firstOff}`, [["", n ? "Nobody else" : "Your staff's call"], ...f.men.map((m) => [m.id, `${m.name} (${m.pos})`, { off: f.now[1 - n] === m.id }])], f.now[n] || "");
+  const firsts = f && f.men.length ? `<div><div class="dp-sec"><b>Throw to first</b><small>who the passing game runs through</small></div>
+    <div class="dp-st"><span>First look<br><small>stays until you change it</small></span><span>${firstMenu(0)}${f.now.length ? firstMenu(1) : ""}</span></div>
+    ${f.word.length ? `<div class="dp-foot">You owe ${esc(f.word.join(" and "))} throws by your word; your staff's calls look for him too.</div>` : ""}
+    <div class="dp-foot">Your play caller names him on some of the passes that send him out. The more the ball goes to one man, the more often the defense puts a second man on him.</div></div>` : "";
   const p2 = `<div class="panel"><div><div class="dp-sec"><b>If they do this, we go to</b><small>the play callers switch on the look</small></div>${ifs}</div>
+    ${firsts}
     <div><div class="dp-sec"><b>Player instructions</b><small>for ${esc(x.opp_name)} only</small></div>${orders}</div>
     <div><div class="dp-sec"><b>The quarterback's checks</b><small>at the line, from what he sees</small></div>${checks}</div></div>`;
   const filmOf = (key) => (x.teams.film && x.teams.film[key] ? `<small class="muted">${esc(x.teams.film[key])}</small>` : "");
@@ -1007,6 +1026,16 @@ document.addEventListener("change", (ev) => {
     case "dporderplay": {
       const k = keep("dpsheet", { side: "offense", wet: false });
       dpDo("dp_sheet_edit", { side: k.side, i: Number(d.i), act: "order", order: v, only: !!k.only }, el, `${v ? `Ordered: ${v}.` : "He reads it."}${k.only ? "" : " Both sheets."}`);
+      break;
+    }
+    case "dplookplay": {
+      const k = keep("dpsheet", { side: "offense", wet: false });
+      dpDo("dp_sheet_edit", { side: k.side, i: Number(d.i), act: "look", look: v, only: !!k.only }, el, `${v === "drawn" ? "The reads as drawn." : "First look named."}${k.only ? "" : " Both sheets."}`);
+      break;
+    }
+    case "dpfirst": {
+      const men = [...document.querySelectorAll('[data-dpch="dpfirst"]')].map((m) => Number(m.value)).filter(Boolean);
+      dpDo("dp_week_set", { first: men }, el, men.length ? "Your passing game runs through him on about three of ten passes, six of ten on his deep routes." : "Your staff decides who is thrown to first.");
       break;
     }
     case "dpaddd":

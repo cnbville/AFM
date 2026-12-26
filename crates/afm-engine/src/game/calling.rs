@@ -44,6 +44,10 @@ pub struct Film {
     pub fronts: [f32; 6],
     /// Passes and plays by down.
     pub by_down: [[f32; 2]; 4],
+    /// Whom the passer looked at first, by player id, and on how many
+    /// dropbacks (lane D06).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub firsts: Vec<(u32, f32)>,
 }
 
 /// An array saved before its list grew (run concepts, lane OP1) reads as it
@@ -68,6 +72,10 @@ where
     Ok(v)
 }
 
+/// First looks on film before a staff reads whom an offense throws to: about
+/// two games.
+const FIRSTS_SEEN: f32 = 50.0;
+
 fn no_fakes() -> Vec<f32> {
     vec![0.0; PASS_CONCEPTS.len()]
 }
@@ -85,6 +93,7 @@ impl Default for Film {
             blitz: 0.0,
             fronts: [0.0; 6],
             by_down: [[0.0; 2]; 4],
+            firsts: Vec::new(),
         }
     }
 }
@@ -117,6 +126,23 @@ impl Film {
             a[1] += b[1];
         }
         self.blitz += o.blitz;
+        for &(id, n) in &o.firsts {
+            self.looked(id, n);
+        }
+    }
+    /// The passer looked at him first on `n` dropbacks.
+    pub fn looked(&mut self, id: u32, n: f32) {
+        match self.firsts.iter_mut().find(|x| x.0 == id) {
+            Some(x) => x.1 += n,
+            None => self.firsts.push((id, n)),
+        }
+    }
+    /// A man's share of the first looks on film, 0 before there are enough of
+    /// them to say.
+    pub fn first_share(&self, id: u32) -> f64 {
+        let all: f32 = self.firsts.iter().map(|x| x.1).sum();
+        let his = self.firsts.iter().find(|x| x.0 == id).map_or(0.0, |x| x.1);
+        if all < FIRSTS_SEEN { 0.0 } else { (his / all) as f64 }
     }
     /// Last season's film as this season starts: staffs still study it, at
     /// less weight (topic 7.7).
@@ -131,6 +157,8 @@ impl Film {
         self.fronts.iter_mut().for_each(|x| *x *= k);
         self.by_down.iter_mut().flatten().for_each(|x| *x *= k);
         self.blitz *= k;
+        self.firsts.iter_mut().for_each(|x| x.1 *= k);
+        self.firsts.retain(|x| x.1 >= 1.0);
     }
     /// The share of snaps in each concept family (topic 9.9): offense
     /// families over offensive snaps, defense over defensive ones.
@@ -206,6 +234,10 @@ impl Film {
 #[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Plan {
     pub target_cb: Option<usize>,
+    /// You set `target_cb`: it goes on the cards of the passes you call
+    /// (`first_look`), where a corner your staff would attack doesn't.
+    #[serde(default)]
+    pub cb_yours: bool,
     pub bracket: Option<usize>,
     pub spy: bool,
     /// Their pass rusher to slide to, chip and double (A8).
@@ -899,7 +931,7 @@ pub const PERSONNEL_LEAN: f64 = 0.8;
 pub fn sheet_designs(prep: &Prep) -> [Option<(u16, Personnel, Backfield, Set)>; 8] {
     let mut out: [Option<(u16, Personnel, Backfield, Set)>; 8] = [None; 8];
     let mut n = 0;
-    for &SheetCall(p, b, set, kind, _) in prep.sheet.iter().chain(&prep.wet).flat_map(|x| &x.1) {
+    for &SheetCall(p, b, set, kind, ..) in prep.sheet.iter().chain(&prep.wet).flat_map(|x| &x.1) {
         if let PlayKind::Pass(i) = kind
             && i >= PASS_CONCEPTS.len()
             && n < out.len()
@@ -974,6 +1006,37 @@ fn era(year: i32, from: i32, years: f64) -> f64 {
 /// `dynasty_check value` so an 18 against a 4 swings the real 3-7 points a
 /// game (proposed, not confirmed).
 pub const TRUST: f64 = 0.55;
+
+/// How far a caller of the usual creativity leans to the plays that look at
+/// his best man first (lane D06), on the log of a pass's weight a 10 points
+/// the man it looks at first is behind his best man on the field, both as
+/// receivers over their league's typical man (`roster_fit::Hands`). Fitted
+/// last, on both call tables, to how real NFL clubs spread their targets
+/// over their top five men (32.2, 23.6, 17.8, 14.5 and 11.9 of 100;
+/// `docs/match-engine.md`, "Your call sets the passer's first look").
+/// Proposed, not confirmed.
+pub const LOOK_LEAN: f64 = 0.9;
+
+/// The lean of each pass's weight (its log) toward the plays that look at the
+/// caller's best man first, about the mean of the plays that are read in
+/// order, so a screen is called as often as without it.
+fn look_leans(ctx: &OffCtx, p: Personnel, cr: f64) -> impl Fn(usize) -> f64 + use<> {
+    let hands = ctx.fit.hands;
+    let size = look_lean() * cr / trust(12.0) / 10.0;
+    let behind = move |i: usize| hands.first(i, p).map(|[man, best]| man - best);
+    let own: Vec<f64> = if size > 0.0 && hands != Default::default() {
+        (0..PASS_CONCEPTS.len()).filter(|&i| !is_rpo_half(&PASS_CONCEPTS[i])).filter_map(behind).collect()
+    } else {
+        Vec::new()
+    };
+    let mean = own.iter().sum::<f64>() / own.len().max(1) as f64;
+    let on = !own.is_empty();
+    move |i| if on { behind(i).map_or(0.0, |b| size * (b - mean)) } else { 0.0 }
+}
+
+fn look_lean() -> f64 {
+    super::first_look::knob("LK_LEAN", LOOK_LEAN)
+}
 
 fn trust(skill: f64) -> f64 {
     let x = clamp((skill - 1.0) / 19.0, 0.0, 1.0);
@@ -2315,14 +2378,13 @@ fn pick_concept(
         return draw(rng, &concept_weights(staff, mem, sit, f, ctx, fake));
     };
     // The weights read the formation only for a boot from the gun, an empty
-    // set and, with designs on the sheet or on third and fourth down (the
-    // routes that reach the sticks), the personnel; on those downs also the
+    // set, the personnel (the man each play looks at first, `look_leans`)
+    // and, on third and fourth down (the routes that reach the sticks), the
     // set of a group whose extra tight ends run missing receivers' routes
     // (`route_set`: 22's second tight end runs the flanker's route from the
     // wing, his own from across the ball).
-    let designs = ctx.designs.iter().any(|d| d.is_some());
     let sticks = reads_sticks(sit);
-    let group = (designs || sticks).then_some(f.personnel);
+    let group = Some(f.personnel);
     let set = if sticks { route_set(&fielded) } else { 0 };
     let key = (slot, f.backfield == Backfield::Shotgun, f.set == Set::Empty, group, set, fake);
     let k = match m.concepts.iter().position(|x| x.0 == key) {
@@ -2426,6 +2488,7 @@ fn concept_weights(
     // rule book fields it (`sticks_depth`).
     let sticks = reads_sticks(sit);
     let fielded = Formation { personnel: f.personnel.for_players(ctx.players), ..*f };
+    let looks = look_leans(ctx, fielded.personnel, cr);
     // Designed plays on this week's sheet (update 3, F27), drawn for this
     // personnel, are weighed like the library concept each looks like,
     // without the scheme's favorite lean.
@@ -2447,7 +2510,15 @@ fn concept_weights(
                 // Screens are a staple, called on about 9% of real NFL
                 // dropbacks whatever their average gain: they slow the rush
                 // and punish blitzes (proposed, not confirmed).
-                PassDepth::Screen => w *= if long { 1.2 } else { 1.6 },
+                PassDepth::Screen => {
+                    w *= if long { 1.2 } else { 1.6 }
+                        * if name == "RB screen" {
+                            super::first_look::knob("LK_SCRB", 1.0)
+                        } else {
+                            super::first_look::knob("LK_SCRW", 1.0)
+                        }
+                        * if fake { super::first_look::knob("LK_SF", 1.0) } else { 1.0 }
+                }
                 PassDepth::Quick => {
                     w *= if short {
                         2.2
@@ -2528,6 +2599,10 @@ fn concept_weights(
             if own && fav.contains(&name) {
                 w *= 2.2;
             }
+            // A bubble needs a man in the slot.
+            if name == "bubble screen" && !super::playbook::has_bubble(fielded.personnel) {
+                return (i, 0.0);
+            }
             // No receiver to bubble or tunnel for beside two split ends and
             // two slotbacks in the backfield.
             if f.personnel == Personnel::Flex && matches!(name, "bubble screen" | "tunnel screen") {
@@ -2543,6 +2618,8 @@ fn concept_weights(
             let faked = fake && takes_fake(&PASS_CONCEPTS[like]);
             let mine = if faked { ctx.fit.fake[like] } else { ctx.fit.pass[like] } as f64;
             w *= (tr * (ev[like] - mean) + cr * mine).exp();
+            // Toward the plays that look at his best man first (lane D06).
+            w *= looks(i).exp();
             // Away from the play the defense has been sitting on, and to
             // the ones that start like it (`repeat`).
             w *= super::repeat::answer_back(mem, c, i).exp();
@@ -2634,7 +2711,8 @@ struct Values {
 fn values() -> &'static Values {
     static T: std::sync::OnceLock<Values> = std::sync::OnceLock::new();
     T.get_or_init(|| {
-        let mut lines = CALL_VALUES_CSV.lines();
+        let own = std::env::var("LK_CALLS").ok().and_then(|p| std::fs::read_to_string(p).ok());
+        let mut lines = own.as_deref().unwrap_or(CALL_VALUES_CSV).lines();
         let head: Vec<String> = lines.next().unwrap_or_default().split(',').map(|s| s.to_string()).collect();
         let mut rows = std::collections::HashMap::new();
         for line in lines {
@@ -3587,6 +3665,12 @@ pub const SHELL_FEAR: f64 = 0.3;
 /// what its scouts see of the other team's starters: rating estimates with
 /// an error that shrinks with film study.
 #[allow(clippy::too_many_arguments)]
+/// A staff's read of how much their offense runs through one man, for the
+/// second man on him: rating points for each share of the first looks he gets
+/// past an offense's usual first man (29 of 100 in the real NFL).
+const FED_READ: f64 = 20.0;
+const FED_USUAL: f64 = 0.29;
+
 pub fn make_plan(
     own: &Staff,
     their_cbs: &[(usize, f64)],
@@ -3596,6 +3680,7 @@ pub fn make_plan(
     their_rushers: &[(usize, f64)],
     our_blockers: &[f64],
     speeds: (&[(usize, f64)], &[f64]),
+    fed: &[(usize, f64)],
     rng: &mut Rng,
 ) -> Plan {
     let err = 0.8 * (20.0 - own.film_study).max(1.0);
@@ -3624,8 +3709,14 @@ pub fn make_plan(
     // Bracket their best receiver when no corner of ours can match him,
     // read partly by deep speed (S10c): a Jameson Williams can draw it
     // over an Amon-Ra St. Brown.
+    // Whom their passer looks at first on film is one more reason beside how
+    // good he is (lane D06).
+    let share = |i: usize| fed.iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
     let bracket = {
-        let best = their_wrs.iter().map(|&(i, v)| (i, seen(v, rng) + 0.6 * edge(i))).max_by(|a, b| a.1.total_cmp(&b.1));
+        let best = their_wrs
+            .iter()
+            .map(|&(i, v)| (i, seen(v, rng) + 0.6 * edge(i) + FED_READ * (share(i) - FED_USUAL).max(0.0)))
+            .max_by(|a, b| a.1.total_cmp(&b.1));
         let our = our_cbs.iter().copied().fold(0.0, f64::max);
         best.filter(|b| b.1 - our > 5.0).map(|b| b.0)
     };
@@ -3641,6 +3732,7 @@ pub fn make_plan(
     };
     Plan {
         target_cb,
+        cb_yours: false,
         bracket,
         spy,
         help_on,

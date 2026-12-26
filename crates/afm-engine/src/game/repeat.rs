@@ -39,7 +39,9 @@
 //! confirmed.
 
 use super::calling::Memory;
-use super::playbook::{Formation, ORole, PASS_CONCEPTS, PassDepth, Route, film_concept, pass_concept, route_for};
+use super::playbook::{
+    Formation, ORole, PASS_CONCEPTS, PassDepth, Route, drawn, film_concept, pass_concept, route_for,
+};
 use super::roster::Caller;
 use crate::rng::clamp;
 
@@ -55,6 +57,10 @@ pub struct Seen {
     pub epa: f32,
     /// The man thrown to, by player index.
     pub target: Option<u16>,
+    /// The man the passer looked at first, by player index (lane D06). None
+    /// on a screen, a throw off a run call and a drive saved before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<u16>,
 }
 
 /// What a coordinator makes of one pass play today.
@@ -137,6 +143,44 @@ pub fn expect(mem: &Memory, c: &Caller, look: usize) -> Vec<Expect> {
         .collect();
     out.sort_by(|a, b| b.sure.total_cmp(&a.sure).then(a.concept.cmp(&b.concept)));
     out
+}
+
+/// From this many of today's dropbacks on, a coordinator sees whom the passer
+/// looks at first.
+const FED_FROM: usize = 10;
+/// The share of today's first looks one man may have before he answers, the
+/// chance of a second man on him each share past it, and the most he does it.
+const FED_SHARE: f64 = 0.35;
+const FED_SLOPE: f64 = 3.0;
+const FED_MAX: f64 = 0.4;
+
+/// The man the offense keeps looking at first today and how likely
+/// coordinator `c` puts a second man on him this snap (lane D06): the further
+/// one man's share of today's first looks is past a third, the more often. He
+/// places as many of them rightly as he does their plays (`PLACED`), so a poor
+/// reader is slow to see it. The price is real: with two men on one receiver
+/// the others see single coverage.
+pub fn fed(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
+    let mut men: Vec<(u16, usize)> = Vec::new();
+    let mut all = 0;
+    for f in mem.opp_pass_log.iter().filter_map(|s| s.first) {
+        all += 1;
+        match men.iter_mut().find(|m| m.0 == f) {
+            Some(m) => m.1 += 1,
+            None => men.push((f, 1)),
+        }
+    }
+    if all < super::first_look::knob("LK_FROM", FED_FROM as f64) as usize {
+        return None;
+    }
+    let (man, n) = men.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))?;
+    let share = from_to(PLACED, c.reading) * n as f64 / all as f64;
+    let p = clamp(
+        (share - super::first_look::knob("LK_SHARE", FED_SHARE)) * super::first_look::knob("LK_SLOPE", FED_SLOPE),
+        0.0,
+        super::first_look::knob("LK_FMAX", FED_MAX),
+    );
+    (p > 0.0).then_some((man as usize, p))
 }
 
 /// The man a play has gained the most with today.
@@ -270,11 +314,13 @@ const SOONER: f64 = 0.6;
 
 /// Seconds sooner (below nothing, later) the defense reads the man at `role`
 /// on the route he `ran`, from the plays it was told to expect.
-pub fn sooner(on: &[Option<Watch>; 2], f: &Formation, role: ORole, ran: Route) -> f64 {
+/// (`inside`: with the slot receiver on the play's inside route; a defense
+/// told to expect a play knows it both ways.)
+pub fn sooner(on: &[Option<Watch>; 2], f: &Formation, role: ORole, ran: Route, inside: bool) -> f64 {
     on.iter()
         .flatten()
         .map(|w| {
-            let told = super::playbook::route_in(&PASS_CONCEPTS[w.concept as usize], f, role);
+            let told = super::playbook::route_in(drawn(w.concept as usize, inside), f, role);
             SOONER * w.sure * telling(told, ran)
         })
         .sum()

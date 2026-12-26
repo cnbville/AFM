@@ -2405,6 +2405,7 @@ fn kick_sim<'a>(
         lane: None,
         lane_at: f64::INFINITY,
         bites: Vec::new(),
+        doubled: None,
         sooner: [0.0; super::sim::MAX_AGENTS],
         triggers: Vec::new(),
         two_gap: false,

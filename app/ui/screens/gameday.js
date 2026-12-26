@@ -256,6 +256,22 @@
     return o && o.orders.length ? [["", "He reads it"], ...o.orders.map((k) => [k, `Order the ${k}`])] : null;
   };
 
+  // Who the passer looks at on a pass, in order (D06): "Looks at: 1 Gesicki
+  // (stick), 2 Brown (flat)". A screen goes to one man. Nothing on a run.
+  window.lookOrder = (f, order) => {
+    const v = order || (f && f.order) || [];
+    if (!v.length) return "";
+    const man = (m, k) => `${f.reads ? `${k + 1} ` : ""}${m.name}${f.reads ? ` (${m.route})` : ""}${m.of10 && m.of10 < 10 ? ` on ${m.of10} of 10` : ""}`;
+    return `${f.reads ? "Looks at" : "To"}: ${v.map(man).join(", ")}`;
+  };
+  // The First look menu: as drawn, each of your men with what naming him
+  // does, whoever one of their corners covers.
+  window.lookItems = (f) => [
+    ["drawn", "As drawn"],
+    { group: "Your men", items: f.men.map((m) => [`ours ${m.id}`, `${m.name}: ${m.how}`, { off: !m.ok }]) },
+    ...(f.corners.length ? [{ group: "Go at a corner", items: f.corners.map((c) => [`theirs ${c.id}`, `Whoever ${c.name} covers`]) }] : []),
+  ];
+
   // An option team is next (lane OP3): who of your men has the dive, the
   // quarterback and the pitch, and who your staff expects to leave his part.
   // On the opponent page and in the week's plan.
@@ -621,7 +637,18 @@
       const orders = (c.orders || []).length
         ? `<div class="lv-orders" role="group" aria-label="${esc(`Order it: ${c.play}`)}"><small>He reads it, or you order:</small>${c.orders.map((o) => `<button class="st-btn small glass" data-act="lv-call" data-i="${i}" data-order="${o}" title="${ORDER_SAYS[o]}">${upper(o)}</button>`).join("")}</div>`
         : "";
-      return `${orders ? '<div class="lv-callw">' : ""}<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-call" data-i="${i}">${key}<span><b>${esc(c.play)}</b><small>${esc(c.look)} · ${esc(c.family)}</small>${c.staff && c.why ? `<em>${esc(c.why)}</em>` : ""}${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>${orders ? `${orders}</div>` : ""}`;
+      const f = c.first;
+      const pick = LV.looks && LV.looks[i] != null ? LV.looks[i] : f ? f.now : "";
+      const named = f && (f.men || []).find((m) => `ours ${m.id}` === pick);
+      const at = f && f.corners.find((x) => `theirs ${x.id}` === pick);
+      const line = f ? window.lookOrder(f, pick !== f.now && named ? named.order : null) : "";
+      const by = f && f.named && pick === f.now && f.named.by !== "you" ? ` (${f.named.by})` : "";
+      const why = [line && `${line}${by}`, at && `First at whoever ${at.name} covers`].filter(Boolean).map((t) => `<small class="lv-first">${esc(t)}</small>`).join("");
+      const looks = f && f.reads
+        ? `<div class="lv-orders"><small>First look:</small>${stMenu(`class="small" data-act="lv-look" data-i="${i}" aria-label="${esc(`First look on ${c.play}`)}"`, window.lookItems(f), pick || "drawn")}</div>${[f.owed, f.price].filter(Boolean).map((t) => `<div class="lv-orders"><small>${esc(t)}</small></div>`).join("")}`
+        : "";
+      const under = orders || looks;
+      return `${under ? '<div class="lv-callw">' : ""}<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-call" data-i="${i}">${key}<span><b>${esc(c.play)}</b><small>${esc(c.look)} · ${esc(c.family)}</small>${c.staff && c.why ? `<em>${esc(c.why)}</em>` : ""}${why}${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>${under ? `${orders}${looks}</div>` : ""}`;
     }
     return `<button class="lv-call ${c.staff ? "staff" : ""}" data-act="lv-def" data-i="${i}">${key}<span><b>${esc(c.coverage)}, ${esc(c.pressure)}</b><small>${esc(c.personnel)} · ${esc(c.front)} front${c.stunt && c.stunt !== "none" ? " · " + esc(c.stunt) : ""}${c.spy ? " · QB spy" : ""}${c.disguise ? " · disguised" : ""}</small>${today}</span>${c.staff ? '<span class="lv-tag">Staff\'s call</span>' : ""}</button>`;
   }
@@ -810,6 +837,18 @@
       <div class="lv-row"><button class="st-btn primary" data-act="lv-half">Start the second half <kbd>↵</kbd></button></div></div>`;
   }
 
+  // The card of the call on the full sheet: who the passer looks at, asked of
+  // the game each time the call changes.
+  async function askCard() {
+    const s = LV.sheet;
+    if (!s || !LV.state || LV.state.pending.ask === "defense") return;
+    const t = (LV.cardAsk = (LV.cardAsk || 0) + 1);
+    const card = await api("live_card", { custom: s }).catch(() => null);
+    if (t !== LV.cardAsk || LV.sheet !== s) return;
+    LV.card = card;
+    render($(".view").scrollTop);
+  }
+
   function sheetPanel(st) {
     const sh = st.sheet;
     const p = st.pending;
@@ -830,8 +869,10 @@
       <label>Kind</label>${stMenu('data-act="lv-sheetv" data-k="kind"', [["pass", "Pass"], ["run", "Run"], ["rpo", "RPO"]], s.kind)}
       ${sel("play", plays, "Play")}
       ${orders ? `<label>The read</label>${stMenu('data-act="lv-sheetv" data-k="order"', orders, s.order || "")}` : ""}
+      ${LV.card && LV.card.reads ? `<label>First look</label>${stMenu('data-act="lv-sheetv" data-k="look"', window.lookItems(LV.card), s.look || LV.card.now || "drawn")}` : ""}
       ${s.kind === "rpo" ? sel("run", sh.runs, "The run") : ""}
       ${s.kind !== "pass" ? `<label>Direction</label>${stMenu('data-act="lv-sheetv" data-k="dir"', [["left", "Left"], ["right", "Right"]], s.dir)}` : ""}</div>
+      ${LV.card && LV.card.order.length ? `<small class="lv-first">${esc(window.lookOrder(LV.card))}</small>${[LV.card.owed, LV.card.price].filter(Boolean).map((t) => `<small class="sub">${esc(t)}</small>`).join("")}` : ""}
       <div class="ask-actions"><button class="st-btn glass" data-act="lv-sheet-x">Cancel</button><button class="st-btn primary" data-act="lv-sheet-go">Call it</button></div></div></div>`;
   }
 
@@ -904,6 +945,7 @@
       LV.two = null;
       LV.onTry = null;
       if (!opts.keepSheet) LV.sheet = null;
+      LV.looks = {};
       if (input.kind !== "lineup") LV.line = LV.lineOpen = null;
       LV.busy = false;
       if (S.route.screen === "live") render();
@@ -964,7 +1006,8 @@
     },
     "lv-call": (d) => {
       const p = LV.state.pending;
-      const order = d.order ? { order: d.order } : {};
+      const look = LV.looks && LV.looks[d.i] != null ? { look: LV.looks[d.i] } : {};
+      const order = { ...(d.order ? { order: d.order } : {}), ...look };
       if (p.ask === "pat") return send({ kind: "pat", two: true, option: Number(d.i), ...order });
       return send({ kind: "call", option: Number(d.i), ...order, ...(p.view.down === 4 || p.staff_fourth ? { fourth: "go" } : {}) });
     },
@@ -1084,6 +1127,8 @@
       LV.sheet = p.ask === "defense"
         ? { personnel: "Nickel", coverage: sh.coverages[4] || sh.coverages[0], pressure: sh.pressures[0], front: sh.fronts[0], stunt: sh.stunts[0], disguise: false, spy: false }
         : { personnel: "11", backfield: "shotgun", set: "doubles", motion: "none", strength: "left", kind: "pass", play: sh.passes[0].name, run: sh.runs[0], dir: "left" };
+      LV.card = null;
+      askCard();
       render($(".view").scrollTop);
     },
     "lv-sheet-x": () => { LV.sheet = null; render($(".view").scrollTop); },
@@ -1123,8 +1168,14 @@
         const sheet = LV.state.sheet;
         if (LV.sheet.kind === "run") Object.assign(LV.sheet, optionFit(sheet.options, sheet.runs, LV.sheet, d.k === "personnel"));
         LV.sheet.order = "";
+        LV.sheet.look = "";
         render($(".view").scrollTop);
       }
+      askCard();
+    }
+    if (d.act === "lv-look") {
+      LV.looks = { ...LV.looks, [d.i]: ev.target.value };
+      render($(".view").scrollTop);
     }
     if (d.act === "lv-line") {
       LV.line = { ...LV.line, [d.k]: ev.target.value, ...(d.k === "out" ? { in: "" } : {}) };
@@ -1296,7 +1347,7 @@
         return `<div class="panel warm"><h2>${esc(s.name)}</h2>
         ${tbl(["Passing", "C/A", "Yds", "TD", "Int", "Sk", "Clean", "Pressured", "aDOT"], (b.passing || s.passing.map((r) => ({ ...r }))).map((r) => [playerLink(r.id, r.name), `${r.cmp}/${r.att}`, r.yds, r.td, r.int, r.sk, r.clean || "", r.pressured || "", r.adot != null ? one(r.adot) : ""]))}
         ${tbl(["Rushing", "Car", "Yds", "TD", "Long", "Before contact"], (b.rushing || s.rushing).map((r) => [playerLink(r.id, r.name), r.car, r.yds, r.td, r.long, r.bc != null ? one(r.bc) : ""]))}
-        ${tbl(["Receiving", "Rec", "Tgt", "Yds", "TD", "Air yds", "YAC", "Sep"], (b.receiving || s.receiving).map((r) => [playerLink(r.id, r.name), r.rec, r.tgt, r.yds, r.td, r.air != null ? Math.round(r.air) : "", r.yac != null ? Math.round(r.yac) : "", r.sep != null ? one(r.sep) : ""]))}
+        ${tbl(["Receiving", "Rec", "Tgt", "Looked at first", "Yds", "TD", "Air yds", "YAC", "Sep"], (b.receiving || s.receiving).map((r) => [playerLink(r.id, r.name), r.rec, r.tgt, r.first || "", r.yds, r.td, r.air != null ? Math.round(r.air) : "", r.yac != null ? Math.round(r.yac) : "", r.sep != null ? one(r.sep) : ""]))}
         ${tbl(["Defense", "Tkl", "TFL", "Sk", "Pres", "Int", "PD"], (b.defense || s.defense).map((r) => [playerLink(r.id, r.name), r.tkl, r.tfl, r.sk, r.pres ?? "", r.int, r.pd]))}
         ${b.kicking && b.kicking.length ? tbl(["Kicking", "FG", "Long", "XP", "Punts", "Avg", "In 20"], b.kicking.map((r) => [playerLink(r.id, r.name), r.fg, r.long || "", r.xp, r.punts || "", r.avg ? one(r.avg) : "", r.in20 || ""])) : ""}
         ${b.returns && b.returns.length ? tbl(["Returns", "KR", "Yds", "PR", "Yds", "Long"], b.returns.map((r) => [playerLink(r.id, r.name), r.kr, r.kr_yds, r.pr, r.pr_yds, r.long])) : ""}</div>`;

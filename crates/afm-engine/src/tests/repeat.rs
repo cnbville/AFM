@@ -33,7 +33,7 @@ fn today(name: &str, n: usize, epa: f32, series: u16, now: u16, others: usize) -
     let mut add = |k: usize, epa: f32| {
         m.opp_concepts[k] += 1.0;
         let target = Some(3);
-        m.opp_pass_log.push(Seen { concept: k as u8, look: gun().look() as u16, series, epa, target });
+        m.opp_pass_log.push(Seen { concept: k as u8, look: gun().look() as u16, series, epa, target, first: None });
     };
     for _ in 0..n {
         add(concept(name), epa);

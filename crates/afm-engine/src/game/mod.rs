@@ -12,6 +12,7 @@ pub mod chart;
 pub mod designer;
 pub mod drives;
 pub mod experiment;
+pub mod first_look;
 pub mod flow;
 pub mod fouls;
 pub mod garbage;
