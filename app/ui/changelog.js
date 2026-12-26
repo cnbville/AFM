@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1417", date: "26 Dec", title: "Staff proposals read the schedule and the man before they speak",
+    notes: [
+      "Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer.",
+      "Rest requests come only in a real game week with a good part of the season left, never in a bye week, the playoffs or the offseason",
+      "Your trainer asks for men who start today and can play, and tells you why: a jump in workload, a part that is still healing, or the wear on an older starter",
+      "Coaches push for a young starter only when there is a game ahead to start him in",
+      "An idea you never answered comes off your list once its game is played",
+      "Your yes or no stands beside the talk the whole time",
+    ],
+  },
+  {
     v: "0.2.1416", date: "26 Dec", title: "High school head coach searches look each town up once",
     notes: [
       "The January day when high schools hire their new head coaches passes much faster.",

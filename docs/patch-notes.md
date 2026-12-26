@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1417 (26 Dec, shipped): staff proposals read the schedule and the man before they speak (PR #1683)
+**TLDR:** Your staff now looks at the schedule and the injury list before it brings you an idea. When the trainer wants to rest a man, you talk to the trainer.
+- Rest requests come only in a real game week with a good part of the season left, never in a bye week, the playoffs or the offseason (PR #1683)
+- Your trainer asks for men who start today and can play, and tells you why: a jump in workload, a part that is still healing, or the wear on an older starter (PR #1683)
+- Coaches push for a young starter only when there is a game ahead to start him in (PR #1683)
+- An idea you never answered comes off your list once its game is played (PR #1683)
+- Your yes or no stands beside the talk the whole time (PR #1683)
+- Look at: a staff proposal on your People list in a game week (PR #1683)
+
 ## 0.2.1416 (26 Dec, shipped): high school head coach searches look each town up once (PR #1685)
 **TLDR:** The January day when high schools hire their new head coaches passes much faster.
 - Continue no longer hangs for many seconds around 20 January. (PR #1685)
