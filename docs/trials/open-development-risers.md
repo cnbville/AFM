@@ -78,6 +78,14 @@ The combined draft grade merged that morning (PR 1670). It reads what college ga
 
 Those two worlds still told where the colleges stand with the bench fix: 0.9 under a standard career at FBS, 0.7 at FCS and 0.4 below, all with college taught 4% slower, a size set before the bench fix to hold the levels down. It is taken back: college teaches at the pace it did before.
 
+## The freshmen arrived a little weaker
+
+Worlds that played every game (four, seven or eight seasons on seeds 421 and 431, before the last changes) showed what the quick ones hid: from the classes of 2030 on, FBS men stood 1.8 points under a standard career's, FCS men 1.8 and the small colleges 1.3. `risers.py` reads every level by years since high school now, and the gap was there on the first January after high school.
+
+- **Not the position changes.** A man who changed spots stands about as far behind as one in a standard career does (FBS 2.7 points beside his class three years on, 1.4 there), and they are 16 of 100 men, so they cost a level 0.2.
+- **It was the first fix.** With each part switched off in turn on the same class of 250,000, only high school's share of the own hours moved it: men signed by colleges stood at 43.25 at 18 with it and 44.13 without. The boys who worked used to pull ahead in high school, and they are the ones colleges sign. Counting their hours less there took almost a point off the best boys while the average hardly moved.
+- **The fix is where it starts:** a high school teaches about 5% faster (`pace`, 0.835 in place of 0.795). The same class arrives at 43.85 beside a standard class's 43.92, and the usual boy of 17 stands at 29.9 beside 30.0.
+
 ## The final sizes
 
 PLACEHOLDER
