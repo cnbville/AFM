@@ -142,6 +142,28 @@ pub(super) fn beside(w: &World, p: &Person) -> f64 {
     level(p, &w.programs).map_or(0.0, |l| usual[l as usize].into())
 }
 
+/// The usual man's Competitiveness at each level today: a fighter is one
+/// beside the men around him. `trait_norm` is what the men who dress have,
+/// so read on it nearly every man behind a starter was short of fire and
+/// whole levels let their work go.
+pub(crate) fn usual_fire(w: &World) -> Usual {
+    let mut sums = [(0.0, 0.0); 5];
+    for p in &w.people {
+        if let Some(level) = level(p, &w.programs) {
+            let (sum, men) = &mut sums[level as usize];
+            *sum += p.player.attributes.get(Attr::Competitiveness);
+            *men += 1.0;
+        }
+    }
+    std::array::from_fn(|k| if sums[k].1 > 0.0 { (sums[k].0 / sums[k].1) as f32 } else { 0.0 })
+}
+
+/// That at this man's level, as of this week.
+pub(super) fn fire_beside(w: &World, p: &Person) -> Option<f64> {
+    let usual = w.career.as_ref()?.usual_fire?;
+    level(p, &w.programs).map(|l| usual[l as usize].into())
+}
+
 /// The level a man plays at, by his team.
 pub(super) fn level(p: &Person, programs: &[Program]) -> Option<Level> {
     Some(match team(p)? {
@@ -343,6 +365,9 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
 pub(crate) struct Life {
     /// The usual man's `natural` at his level (`usual`).
     pub usual: f64,
+    /// The usual man's Competitiveness there (`usual_fire`); `None` reads
+    /// him beside the men who dress.
+    pub fire: Option<f64>,
     pub spot: Option<Spot>,
     /// What goes on at home takes this much (`homes`).
     pub home: f64,
@@ -366,7 +391,7 @@ const CHIP: f64 = 0.5;
 /// His Competitiveness beside the usual man's of his level, in spreads. It
 /// moves with what he goes through (`lived`): a younger man who passes him
 /// raises it.
-fn fire(p: &Person, tier: Tier) -> f64 {
+fn fire(p: &Person, tier: Tier, usual: Option<f64>) -> f64 {
     let level = match tier {
         Tier::High => Level::HS,
         Tier::Pro => Level::NFL,
@@ -374,7 +399,8 @@ fn fire(p: &Person, tier: Tier) -> f64 {
     };
     let level = if tier == Tier::College && !level.is_college() { Level::FBS } else { level };
     let a = Attr::Competitiveness;
-    ((p.player.attributes.get(a) - trait_norm(level, a)) / (3.5 * TRAIT_STEP)).clamp(-2.5, 2.5)
+    let usual = usual.unwrap_or_else(|| trait_norm(level, a));
+    ((p.player.attributes.get(a) - usual) / (3.5 * TRAIT_STEP)).clamp(-2.5, 2.5)
 }
 
 /// A man's own hours in a week of the season `year` (for his contract).
@@ -390,7 +416,7 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
         set(Cause::Fight, 0.2 * s.fight());
         if !s.starts {
             let far = 1.0 - (-f64::from(s.gap) / 10.0).exp();
-            set(Cause::Buried, far * (BURIED + CHIP * fire(p, tier)));
+            set(Cause::Buried, far * (BURIED + CHIP * fire(p, tier, life.fire)));
         }
     }
     set(Cause::Home, life.home);
@@ -419,12 +445,13 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
 /// what his makeup, his spot, his home, his mood and his contract bring,
 /// without your talks, his plan or another sport (`open_check` reads it).
 pub fn everyone(w: &World) -> Vec<Option<Own>> {
-    let (spots, homes, usual) = (spots(w), homes(w, w.today), usual(w));
+    let (spots, homes, usual, fire) = (spots(w), homes(w, w.today), usual(w), usual_fire(w));
     let one = |(i, p): (usize, &Person)| {
         let level = level(p, &w.programs)?;
         let tier = tier_of(level);
         let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
-        let life = Life { usual: usual[level as usize].into(), spot: spots[i], home, ..Default::default() };
+        let (usual, fire) = (usual[level as usize].into(), Some(fire[level as usize].into()));
+        let life = Life { usual, fire, spot: spots[i], home, ..Default::default() };
         Some(read(p, tier, w.year, life))
     };
     w.people.par_iter().enumerate().map(one).collect()

@@ -432,16 +432,18 @@ pub(crate) fn monday(w: &mut World, d: Date) {
         return;
     }
     let open = w.open_development();
-    let mut usual = super::hours::GROWN;
+    let (mut usual, mut fire) = (super::hours::GROWN, None);
     if open {
         if w.career.as_ref().and_then(|c| c.last_instruction).is_some_and(|paid| paid >= d) {
             return;
         }
         usual = super::hours::usual(w);
+        fire = Some(super::hours::usual_fire(w));
         if let Some(career) = w.career.as_mut() {
             career.last_instruction = Some(d);
             career.open_sessions.clear();
             career.usual_drive = Some(usual);
+            career.usual_fire = fire;
         }
         super::lived::training_room(w, d);
         super::jobs::meet_systems(w);
@@ -864,6 +866,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         year,
                         super::hours::Life {
                             usual: super::hours::level(p, programs).map_or(0.0, |l| usual[l as usize].into()),
+                            fire: super::hours::level(p, programs).and_then(|l| Some(fire?[l as usize].into())),
                             spot: spots[i],
                             home: homes.get(&p.player.id).copied().unwrap_or(0.0),
                             sport: sport.is_some(),

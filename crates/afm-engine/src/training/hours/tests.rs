@@ -156,6 +156,36 @@ fn a_man_works_beside_his_own_level() {
     assert!((usual_now - usual_then - 0.26).abs() < 0.01, "{usual_then} to {usual_now}");
 }
 
+/// A fighter is one beside the men he plays with. What the men who dress
+/// have is above most of a roster, and read on it whole levels let their
+/// work go behind a starter (their usual man lost a third of his hours).
+#[test]
+fn a_fighter_is_one_beside_the_men_around_him() {
+    let mut w = legacy::seat("nfl");
+    let a = Attr::Competitiveness;
+    let pros: Vec<usize> =
+        (0..w.people.len()).filter(|&i| level(&w.people[i], &w.programs) == Some(Level::NFL)).collect();
+    let buried = |w: &World| {
+        let all = everyone(w);
+        let parts: Vec<f64> = pros
+            .iter()
+            .map(|&i| all[i].unwrap())
+            .filter(|o| !o.spot.unwrap().starts)
+            .map(|o| o.parts[Cause::Buried as usize])
+            .collect();
+        parts.iter().sum::<f64>() / parts.len() as f64
+    };
+    let before = buried(&w);
+    for &i in &pros {
+        let had = w.people[i].player.attributes.get(a);
+        w.people[i].player.attributes.set(a, had - 8.0);
+    }
+    let after = buried(&w);
+    assert!((after - before).abs() < 0.01, "{before} to {after}");
+    // The usual man still loses a little heart, not a third of his work.
+    assert!((-0.25..0.0).contains(&before), "{before}");
+}
+
 #[test]
 fn your_talk_moves_his_hours_and_wears_off() {
     let mut w = legacy::seat("nfl");

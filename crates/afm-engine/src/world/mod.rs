@@ -2567,10 +2567,11 @@ impl World {
     /// and a skill project of the years before ends, so it takes none of his
     /// coaches' time.
     pub fn start_open_development(&mut self) {
-        let usual = crate::training::hours::usual(self);
+        let (usual, fire) = (crate::training::hours::usual(self), crate::training::hours::usual_fire(self));
         let Some(career) = &mut self.career else { return };
         career.open_development = true;
         career.usual_drive = Some(usual);
+        career.usual_fire = Some(fire);
         for p in &mut self.people {
             crate::progression::end_project(&mut p.player);
         }
