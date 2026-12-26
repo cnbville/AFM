@@ -11,7 +11,7 @@ use crate::world::grades::{self, SHORT_GPA, SHORT_YEAR, Term, TermKind};
 use crate::world::program::Admit;
 use crate::world::progress;
 use crate::world::qualify::certify;
-use crate::world::recruiting::Eligibility;
+use crate::world::recruiting::{self, Eligibility};
 use crate::world::{Stage, World};
 
 const ALL: [Division; 6] = [Division::FBS, Division::FCS, Division::D2, Division::NAIA, Division::D3, Division::JUCO];
@@ -207,6 +207,30 @@ fn a_senior_keeps_the_average_he_signed_with() {
     let moved = |men: &[(usize, f64)]| men.iter().filter(|x| w.people[x.0].bg.gpa != x.1).count();
     assert_eq!(moved(seniors), 0);
     assert!(moved(juniors) > juniors.len() / 2);
+}
+
+/// The staffs that offered him work at a junior's core courses before his
+/// senior year: a boy ten schools offered comes to it nearer the line, one
+/// nobody has offered doesn't, and the class behind them waits its turn.
+#[test]
+fn staffs_work_at_a_juniors_grades_from_their_first_offer() {
+    let mut w = seat("college");
+    let class = w.year + 2;
+    let men = at(&mut w, 0, 60, 1, 1.8);
+    let d1: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).take(10).collect();
+    for (k, &i) in men.iter().enumerate() {
+        let p = &mut w.people[i];
+        (p.stage, p.college, p.bg.gpa) = (Stage::HighSchool, None, 1.8);
+        p.class_of = class + i32::from(k >= 40);
+        p.cal.offers = Vec::new();
+        p.cal.commit = None;
+        p.cal.early_offers = if k < 20 || k >= 40 { d1.iter().map(|&j| (j, w.today)).collect() } else { Vec::new() };
+    }
+    recruiting::work_ahead(&mut w, class);
+    let up = |men: &[usize]| men.iter().filter(|&&i| w.people[i].bg.gpa > 1.8).count();
+    assert!(up(&men[..20]) >= 10, "{} of 20", up(&men[..20]));
+    assert_eq!([up(&men[20..40]), up(&men[40..])], [0, 0]);
+    assert!(men.iter().all(|&i| w.people[i].bg.gpa <= 1.8 + recruiting::TERM_LIFT));
 }
 
 /// A signee can fail to qualify now: hardly ever a good student, often one
