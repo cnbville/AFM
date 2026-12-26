@@ -1,0 +1,47 @@
+# A one-off measure (world speed lane, 2026-12-26): the same season of a
+# full-size world on GitHub's usual machine and on its free ARM one.
+name: ARM season (one-off)
+on:
+  push:
+    branches: [claude/project-thread-uaq0us]
+permissions:
+  contents: read
+jobs:
+  season:
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@1.100.1
+      - name: Compile
+        run: |
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          s=$SECONDS
+          .github/scripts/compile_tools.sh --bin afm_world
+          .github/scripts/compile_tools.sh --bin engine_hash
+          echo "compile $((SECONDS - s)) s"
+      - name: Games alone
+        run: |
+          for i in 1 2; do s=$SECONDS; target/release/engine_hash 3000 11 | tail -8; echo "games $((SECONDS - s)) s"; done
+      - name: One season
+        env:
+          AFM_WORLD_LOG: "off"
+          AFM_PROFILE: "1"
+          AFM_PAUSE_AFTER: "0.1"
+          AFM_PRINTS: prints.txt
+        run: |
+          s=$SECONDS
+          target/release/afm_world 853 30 out 1.0 2>&1 | cut -c1-900
+          echo "season $((SECONDS - s)) s"
+          sha256sum prints.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prints-${{ matrix.machine }}
+          path: prints.txt
+          retention-days: 2
