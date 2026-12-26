@@ -399,8 +399,9 @@ impl Film {
                     "why": with_names(&r.why, |id| self.bodies.get(&id).map(|b| b.name.clone())),
                     "call": r.call,
                     "defcall": r.defense_call,
-                    // The option as he read it (option offense lane OP3).
-                    "read": r.option.as_ref().map(|o| o.words(name)),
+                    // The option as he read it (option offense lane OP3), or who
+                    // he looked at on a pass (D06).
+                    "read": r.option.as_ref().map(|o| o.words(name)).or_else(|| crate::looks::after(r, &name)),
                     "personnel": r.personnel,
                     "score": r.score,
                     "film": true,

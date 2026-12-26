@@ -286,10 +286,15 @@ fn play_line(r: &PlayRecord, names: &Names, sides: &[String; 2], wp: f64, swing:
     })
 }
 
-/// The option as the quarterback read it, in words (option offense lane
-/// OP3); nothing on any other play.
+/// The play as the quarterback read it, in words: an option's reads (option
+/// offense lane OP3), or who he looked at first on a pass and what came of it
+/// (D06); nothing on any other play.
 pub fn read_words(r: &PlayRecord, names: &Names) -> Option<String> {
-    r.option.as_ref().map(|o| o.words(|id| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone())))
+    let name = |id: u32| names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
+    match r.option.as_ref() {
+        Some(o) => Some(o.words(name)),
+        None => crate::looks::after(r, &name),
+    }
 }
 
 /// Everyone a play names, for its links: (id, name).
@@ -691,6 +696,7 @@ fn box_plus(v: &Value, s: &GameStats) -> Value {
                 let tg: Vec<&&&PlayRecord> =
                     own.iter().filter(|r| r.kind == PlayType::Pass && r.target == Some(id)).collect();
                 let caught: Vec<&&&&PlayRecord> = tg.iter().filter(|r| r.complete).collect();
+                row["first"] = json!(crate::looks::firsts(own.iter().map(|r| **r), id));
                 row["air"] = json!(caught.iter().map(|r| r.air_yards).sum::<f64>());
                 row["yac"] = json!(caught.iter().map(|r| r.yac).sum::<f64>());
                 row["sep"] = if caught.is_empty() {
@@ -1234,6 +1240,23 @@ pub fn halftime(r: &GameResult, mine: usize, names: &Names, sides: &[String; 2])
     })
 }
 
+/// Your passer, when he went down far more often than usual in a game (Gen 2
+/// D07): the final whistle's page and the morning after say so.
+pub(crate) fn taken(
+    w: &World,
+    s: &GameStats,
+    mine: usize,
+    names: &Names,
+    date: afm_engine::calendar::Date,
+) -> Option<Value> {
+    let team = afm_engine::world::stories::seat_team(w)?;
+    let line = |id: u32| s.players[mine].get(&id).map_or(0, |l| l.sacked + l.hit_throwing);
+    let id = s.players[mine].iter().map(|x| *x.0).filter(|&id| line(id) > 0).max_by_key(|&id| (line(id), id))?;
+    let text = afm_engine::world::battered::after(w, team, date, line(id))?;
+    let name = names.get(&id).map_or(format!("No. {id}"), |x| x.0.clone());
+    Some(json!({ "id": id, "name": name, "text": text }))
+}
+
 /// The final whistle (topic 11): the result, your calls against your
 /// staff's, the plays that decided it, game balls, injuries and the
 /// officials.
@@ -1275,6 +1298,7 @@ pub fn after_game(
         "key_plays": key_plays(s, names, sides, m, Some(mine), 6),
         "stars": stars(s, names, sides),
         "hurt": hurt,
+        "taken": taken(w, s, mine, names, date),
         "officials": officiating(s, sides, names),
         "advanced": advanced(s, sides),
     })

@@ -129,6 +129,11 @@ pub struct Today {
     pub attempts: u16,
     pub completions: u16,
     pub interceptions: u8,
+    /// Times he went down with the ball, and hits as he threw it.
+    #[serde(default)]
+    pub sacks: u8,
+    #[serde(default)]
+    pub hits: u8,
     /// Expected points his dropbacks have been worth.
     pub epa: f32,
     /// Balls he lost.
@@ -176,6 +181,8 @@ pub fn read(r: &PlayRecord, man: &mut dyn FnMut(u32, Adds)) {
             t.attempts += threw as u16;
             t.completions += (threw && r.complete) as u16;
             t.interceptions += (threw && r.interception) as u8;
+            t.sacks += (r.kind == PlayType::Sack) as u8;
+            t.hits += (threw && !r.hits.is_empty()) as u8;
         });
     }
     if r.kind == PlayType::Pass

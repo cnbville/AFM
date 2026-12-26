@@ -682,7 +682,7 @@ fn main() {
         let plays: Vec<_> = names
             .split('+')
             .map(|n| PASS_CONCEPTS.iter().position(|c| c.name == n).expect("AFM_SPAM: a pass concept's name"))
-            .map(|i| SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i), None))
+            .map(|i| SheetCall(Personnel::P11, Backfield::Shotgun, Set::Doubles, PlayKind::Pass(i), None, None))
             .collect();
         let stick = stick.parse().expect("AFM_SPAM: a share");
         for t in teams.iter_mut() {
@@ -690,6 +690,22 @@ fn main() {
                 (1..14).filter(|&b| b != afm_engine::game::sheet::SHOTS).map(|b| (b, plays.clone())).collect();
             t.prep.wet = t.prep.sheet.clone();
             t.prep.stick = stick;
+        }
+    }
+    // AFM_FEED=1: every other team's plan throws to its best receiver first
+    // (`Prep::first`, lane D06): what feeding one man gains.
+    if std::env::var("AFM_FEED").is_ok() {
+        for t in teams.iter_mut().step_by(2) {
+            let best = t
+                .players
+                .iter()
+                .filter(|p| p.position == afm_engine::positions::Position::WR)
+                .max_by(|a, b| {
+                    let r = |p| afm_engine::game::scrimmage::receiving_ability(level, p);
+                    r(a).total_cmp(&r(b)).then(b.id.cmp(&a.id))
+                })
+                .map(|p| p.id);
+            t.prep.first = best.into_iter().collect();
         }
     }
     // AFM_STAR=RB:15 makes each team's best player at a position that many
@@ -3153,6 +3169,10 @@ fn main() {
     if std::env::var("AFM_DEPTH").is_ok() {
         depth_read(&results, level);
     }
+    // AFM_LOOKS=1: whom the passer looks at first and why (lane D06).
+    if std::env::var("AFM_LOOKS").is_ok() {
+        look_read(&results, &teams, level);
+    }
     // AFM_KICKS=1: what became of the punts, the place kicks by distance and
     // the kickoff returns, against `college_kicks.json`.
     if std::env::var("AFM_KICKS").is_ok() {
@@ -3236,6 +3256,12 @@ fn main() {
             }
         }
         std::fs::write(&f, out).unwrap();
+    }
+    // AFM_BATTERED=1: the dropback after a sack or a hit as he threw against
+    // the ones around it, beside the real plays (Gen 2 D07).
+    if std::env::var("AFM_BATTERED").is_ok() {
+        let sides: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
+        afm_tools::battered::print(&afm_tools::battered::rows(&results, &sides), results.len());
     }
     // AFM_GASH=file.csv: every scrimmage snap as a row, for how defenses
     // answer a run that is working (`run_answers.py rows file.csv` beside the real
@@ -12214,7 +12240,7 @@ fn doubles_read(
 fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
     use std::fmt::Write;
     let mut out = String::from(
-        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air\n",
+        "g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call,te,ngun,motion,passer,route,target,air,kind,cmp,hit,ttt\n",
     );
     for (g, r) in results.iter().enumerate() {
         for p in &r.stats.plays {
@@ -12248,7 +12274,7 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
             let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
             let _ = writeln!(
                 out,
-                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1}",
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{},{te},{},{},{},{},{},{:.1},{},{},{},{:.3}",
                 ids[o],
                 ids[1 - o],
                 sharp[ids[1 - o]],
@@ -12273,6 +12299,15 @@ fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)],
                 p.route,
                 p.target.unwrap_or(0),
                 p.air_yards,
+                match p.kind {
+                    PlayType::Run => 'r',
+                    PlayType::Sack => 's',
+                    PlayType::Scramble => 'c',
+                    _ => 'p',
+                },
+                p.complete as u8,
+                p.hits.len(),
+                p.time_to_throw,
             );
         }
     }
@@ -12348,6 +12383,208 @@ fn late_calls(results: &[afm_engine::game::GameResult], level: Level) {
             );
         }
     }
+}
+
+/// `AFM_LOOKS=1`: whom the passer looks at first (lane D06, `first_look`): how
+/// often it is the man on the call's card and why when it isn't, his position
+/// and how the first looks spread over a team's men, against FTN's charting
+/// (2022-25, `data/real-world/checkdowns.json`), and how often a second man is
+/// on him.
+fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game::GameTeam], level: Level) {
+    use afm_engine::game::first_look::LookWhy;
+    use afm_engine::positions::Position as P;
+    use std::collections::{BTreeMap, HashMap};
+    let pos: HashMap<u32, P> = teams.iter().flat_map(|t| &t.players).map(|p| (p.id, p.position)).collect();
+    let of: HashMap<u32, usize> =
+        teams.iter().enumerate().flat_map(|(k, t)| t.players.iter().map(move |p| (p.id, k))).collect();
+    let mut why = [0.0f64; 9];
+    let (mut n, mut kept, mut two) = (0.0f64, 0.0f64, 0.0f64);
+    // By position (receiver, tight end, back): on the card, looked at first,
+    // and thrown to on the first look; then each team's.
+    let mut kinds = [[0.0f64; 3]; 3];
+    let mut by_team: BTreeMap<usize, (BTreeMap<u32, f64>, [f64; 3])> = BTreeMap::new();
+    for p in results.iter().flat_map(|g| &g.stats.plays) {
+        let Some(l) = p.first_look.as_deref().filter(|_| !p.nullified) else { continue };
+        n += 1.0;
+        kept += l.as_called() as u8 as f64;
+        two += (l.on_him >= 2) as u8 as f64;
+        why[match l.why {
+            LookWhy::Card => 0,
+            LookWhy::Tag(t) => 1 + t as usize,
+            LookWhy::Covered(_) => 5,
+            LookWhy::Alone => 6,
+            LookWhy::Hot => 7,
+            LookWhy::Checked(_) => 8,
+        }] += 1.0;
+        let kind = |id: u32| match pos.get(&id) {
+            Some(P::WR) => Some(0),
+            Some(P::TE) => Some(1),
+            Some(P::RB) => Some(2),
+            _ => None,
+        };
+        if let Some(k) = kind(l.card) {
+            kinds[0][k] += 1.0;
+        }
+        if let Some(k) = kind(l.man) {
+            kinds[1][k] += 1.0;
+        }
+        if l.thrown == 1
+            && let Some(t) = p.target
+            && let Some(k) = kind(t)
+        {
+            kinds[2][k] += 1.0;
+            let x = by_team.entry(of[&t]).or_default();
+            *x.0.entry(t).or_default() += 1.0;
+            x.1[k] += 1.0;
+        }
+    }
+    let pc = |v: &[f64]| {
+        let all = v.iter().sum::<f64>().max(1.0);
+        v.iter().map(|x| format!("{:.1}", 100.0 * x / all)).collect::<Vec<_>>().join(" / ")
+    };
+    println!("\n=== The first look (AFM_LOOKS, {level:?}) === {n:.0} dropbacks read in order");
+    // The even teams are the ones AFM_FEED feeds: set beside a plain run of
+    // the same games, what naming one man gains or costs them.
+    let mut half = [[0.0f64; 4]; 2];
+    for g in results {
+        for o in 0..2u8 {
+            let mine = g.stats.plays.iter().filter(|p| p.offense == o as usize && !p.nullified);
+            let Some(&t) = mine.clone().find_map(|p| of.get(&p.first_look.as_deref()?.card)) else { continue };
+            let h = &mut half[t % 2];
+            h[0] += 1.0;
+            h[1] += g.stats.score[o as usize] as f64;
+            for p in mine.filter(|p| p.first_look.is_some()) {
+                h[2] += 1.0;
+                h[3] += p.epa;
+            }
+        }
+    }
+    println!(
+        "the even teams (AFM_FEED's) and the odd ones: points a game {:.2} / {:.2}, EPA a dropback read in order {:+.4} / {:+.4}",
+        half[0][1] / half[0][0].max(1.0),
+        half[1][1] / half[1][0].max(1.0),
+        half[0][3] / half[0][2].max(1.0),
+        half[1][3] / half[1][2].max(1.0),
+    );
+    println!(
+        "the man on the card is the man he looks at first: {:.1} of 100 | why: card, you, matchup, word, plan, a deep man on the tag, alone outside, hot, checked out of it {}",
+        100.0 * kept / n.max(1.0),
+        pc(&why),
+    );
+    println!(
+        "receivers / tight ends / backs: on the card {} | looked at first {} | thrown to on the first look {} (real NFL 72 / 23 / 5) | two or more on him {:.1} of 100",
+        pc(&kinds[0]),
+        pc(&kinds[1]),
+        pc(&kinds[2]),
+        100.0 * two / n.max(1.0),
+    );
+    // A second man on a receiver against the same receivers without one: his
+    // share of the throws, what a throw to him and the whole dropback gain,
+    // and his picks, by man and zone.
+    let doubled: std::collections::HashSet<u32> = results
+        .iter()
+        .flat_map(|g| &g.stats.plays)
+        .filter_map(|p| p.first_look.as_deref().map(|l| l.doubled).filter(|&d| d != 0))
+        .collect();
+    let mut cells = [[[0.0f64; 7]; 2]; 2];
+    let mut second = 0.0;
+    for g in results {
+        for p in &g.stats.plays {
+            let Some(l) = p.first_look.as_deref().filter(|_| !p.nullified) else { continue };
+            second += (l.doubled != 0) as u8 as f64;
+            let on = |id: u32| of.get(&id).is_some_and(|&t| Some(&t) == of.get(&l.card));
+            // His teammates' receiver who gets doubled most.
+            let Some(man) = doubled.iter().copied().filter(|&d| on(d)).min() else { continue };
+            let man = if l.doubled != 0 { l.doubled } else { man };
+            // Only plays he is on the field for.
+            if !p.on_field[p.offense.min(1)].contains(&man) {
+                continue;
+            }
+            let c = &mut cells[p.coverage_man as usize][(l.doubled != 0) as usize];
+            c[0] += 1.0;
+            c[1] += p.epa;
+            let thrown = matches!(p.kind, PlayType::Pass) && p.target.is_some();
+            c[2] += thrown as u8 as f64;
+            if thrown && p.target == Some(man) {
+                c[3] += 1.0;
+                c[4] += p.epa;
+                c[5] += p.interception as u8 as f64;
+            }
+            c[6] += (thrown && p.interception) as u8 as f64;
+        }
+    }
+    // Screens (real NFL, FTN charting with nflverse 2022-25: 8.8 of 100
+    // dropbacks; receivers, backs and tight ends 46 / 40 / 14).
+    let (mut drops, mut thrown) = (0.0f64, [0.0f64; 3]);
+    let mut calls: std::collections::BTreeMap<String, [f64; 2]> = Default::default();
+    for p in results.iter().flat_map(|g| &g.stats.plays) {
+        let drop = matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+        if p.nullified || !drop {
+            continue;
+        }
+        drops += 1.0;
+        let fake = if p.play_action { " off a fake" } else { "" };
+        let c = calls.entry(format!("{}{fake}", p.call)).or_default();
+        c[0] += 1.0;
+        c[1] += p.epa;
+        if p.call.contains("screen")
+            && let Some(k) = p.target.and_then(|t| match pos.get(&t) {
+                Some(P::WR) => Some(0),
+                Some(P::TE) => Some(1),
+                Some(P::RB) => Some(2),
+                _ => None,
+            })
+        {
+            thrown[k] += 1.0;
+        }
+    }
+    let screens: f64 = calls.iter().filter(|k| k.0.contains("screen")).map(|k| k.1[0]).sum();
+    println!(
+        "screens: {:.1} of 100 dropbacks (real NFL 8.8), to receivers / tight ends / backs {} (real 46 / 14 / 40)",
+        100.0 * screens / drops.max(1.0),
+        pc(&thrown),
+    );
+    let mut by: Vec<_> = calls.into_iter().filter(|k| k.1[0] >= 0.002 * drops).collect();
+    by.sort_by(|a, b| (b.1[1] / b.1[0]).total_cmp(&(a.1[1] / a.1[0])).then(a.0.cmp(&b.0)));
+    let say =
+        |k: &(String, [f64; 2])| format!("{} {:+.3} ({:.1})", k.0, k.1[1] / k.1[0], 100.0 * k.1[0] / drops.max(1.0));
+    println!("worth a play (and calls of 100 dropbacks): {}", by.iter().map(say).collect::<Vec<_>>().join(" | "));
+    println!("a second man on a receiver: {:.1} of 100 dropbacks", 100.0 * second / n.max(1.0));
+    for (m, name) in ["zone", "man"].iter().enumerate() {
+        for (d, what) in ["alone", "two on him"].iter().enumerate() {
+            let c = cells[m][d];
+            println!(
+                "  {name}, {what}: {:.0} dropbacks at {:+.3} | his share of throws {:.1} at {:+.3} with {:.2} picks of 100 | all picks {:.2}",
+                c[0],
+                c[1] / c[0].max(1.0),
+                100.0 * c[3] / c[2].max(1.0),
+                c[4] / c[3].max(1.0),
+                100.0 * c[5] / c[3].max(1.0),
+                100.0 * c[6] / c[2].max(1.0),
+            );
+        }
+    }
+    let (mut top, mut ends): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
+    for (men, k) in by_team.values() {
+        let all: f64 = men.values().sum();
+        if all >= 100.0 {
+            top.push(men.values().copied().fold(0.0, f64::max) / all);
+            ends.push(k[1] / all);
+        }
+    }
+    let at = |v: &mut Vec<f64>, q: f64| {
+        v.sort_by(f64::total_cmp);
+        v.get(((v.len().max(1) - 1) as f64 * q).round() as usize).map_or(f64::NAN, |x| 100.0 * x)
+    };
+    println!(
+        "a team's first-look throws: its top man's share 10th / 50th / 90th {:.1} / {:.1} / {:.1} (real top man 29 on average) | its tight ends' {:.1} / {:.1} / {:.1} (real 15 to 33 for the middle eight in ten)",
+        at(&mut top, 0.1),
+        at(&mut top, 0.5),
+        at(&mut top, 0.9),
+        at(&mut ends, 0.1),
+        at(&mut ends, 0.5),
+        at(&mut ends, 0.9),
+    );
 }
 
 /// `AFM_DEPTH=1`: how often a throw goes 20 or more yards by down and field,

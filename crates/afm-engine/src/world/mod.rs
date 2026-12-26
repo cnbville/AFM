@@ -17,6 +17,7 @@ pub mod availability;
 pub mod award_vote;
 pub mod background;
 pub mod bar;
+pub mod battered;
 pub mod bowl_talk;
 pub mod bowls;
 pub mod broadcast;
@@ -1508,6 +1509,10 @@ pub struct World {
     /// between games (`qb_job`).
     #[serde(default)]
     pub qb_forms: qb_job::Forms,
+    /// How often each passer went down this season, and what it left on him
+    /// (`battered`).
+    #[serde(default)]
+    pub battered: battered::Book,
     /// The days put on offers, yours and other schools', and what each head
     /// coach did with his (exploding offers, `deadlines`).
     #[serde(default)]
@@ -2219,6 +2224,7 @@ impl World {
             prizes: Default::default(),
             qb_jobs: Vec::new(),
             qb_forms: Default::default(),
+            battered: Default::default(),
             deadlines: Default::default(),
             fill_ins: Default::default(),
             kept: Default::default(),

@@ -14,6 +14,7 @@
 use super::World;
 use crate::calendar::{Date, Level};
 use crate::game::calling::{ANSWERS, Answer, DefCtx, Memory, OffCtx, Situation};
+use crate::game::first_look::Look;
 use crate::game::guide::{self, Guidelines};
 use crate::game::option::{Order, orders};
 use crate::game::playbook::{
@@ -64,6 +65,11 @@ pub struct SeatPlans {
     /// The defensive line rotation by series (G15): id and role (1 whole
     /// series, 2 every other series, 3 rush downs only).
     pub rotation: Vec<(u32, u8)>,
+    /// "Throw to first" (lane D06): up to two men your passing game runs
+    /// through, by player id, until you change it. Empty leaves it to the
+    /// staff.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub first: Vec<u32>,
     /// The last month the coordinators' trust moved for the identity.
     pub trust_month: Option<(i32, u8)>,
     /// The team's grasp of the week's plan each day (G14): offense,
@@ -619,6 +625,7 @@ fn to_sheet(c: &OffCall, hash: u8) -> Option<SheetPlay> {
         play,
         hash,
         order: None,
+        look: None,
     })
 }
 
@@ -1326,6 +1333,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         lean: crate::game::flow::plan_lean(&team.prep, on),
         players: inp.players,
         kill: inp.kill,
+        shaken: 0.0,
         // Your coordinator drafts for your own men (lane SF10).
         fit: {
             let margin = if inp.level == crate::player::Level::HS { 4.0 } else { 99.0 };
@@ -1409,6 +1417,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
                         play: kind,
                         hash,
                         order: None,
+                        look: None,
                     },
                     1.0,
                 ));
@@ -1444,7 +1453,15 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
         } else {
             SheetKind::Run(crate::game::playbook::RunConcept::InsideZone)
         };
-        let p = SheetPlay { personnel: f.personnel, backfield: f.backfield, set: f.set, play, hash: 0, order: None };
+        let p = SheetPlay {
+            personnel: f.personnel,
+            backfield: f.backfield,
+            set: f.set,
+            play,
+            hash: 0,
+            order: None,
+            look: None,
+        };
         off.push(Entry {
             k: sheet::FIRST,
             play: Play::Off(p),
@@ -1462,6 +1479,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
             play: SheetKind::Design(i),
             hash: 0,
             order: None,
+            look: None,
         };
         let marks = if learned < 0.35 { CUT } else { 0 };
         off.push(Entry {
@@ -1676,7 +1694,7 @@ pub fn sheet_calls(off: &[Entry], wet: bool, design: impl Fn(u16) -> Option<usiz
                 None => continue,
             },
         };
-        let call = SheetCall(p.personnel, p.backfield, p.set, kind, p.order);
+        let call = SheetCall(p.personnel, p.backfield, p.set, kind, p.order, p.look);
         match v.iter_mut().find(|x| x.0 == e.k) {
             Some(x) => x.1.push(call),
             None => v.push((e.k, vec![call])),
@@ -1971,6 +1989,60 @@ pub fn set_order(w: &mut World, i: usize, order: Option<Order>, both: bool) -> R
     d.status[0][part] = 2;
     sync(w);
     w.refresh_seat_team();
+    Ok(())
+}
+
+/// The first look you name on a pass already on the sheet (lane D06,
+/// `game::first_look`): one of your men, whoever a defender covers, or the
+/// play as drawn (None). The line is yours from then on, on the other version
+/// too when `both`.
+pub fn set_look(w: &mut World, i: usize, look: Option<Look>, both: bool) -> Result<(), String> {
+    if !ensure_draft(w) {
+        return Err("No game ahead to plan for.".into());
+    }
+    let name = look.map(|l| super::folk::person(w, l.man).map_or("him".to_string(), |k| w.people[k].name.clone()));
+    let d = w.plans.draft.as_mut().ok_or("No draft.")?;
+    let part = part_of(d.off.get(i).ok_or("No such play.")?.k);
+    look_line(&mut d.off, i, look, name, both)?;
+    let n = &mut d.edits[0][part];
+    *n = n.saturating_add(1);
+    d.status[0][part] = 2;
+    sync(w);
+    w.refresh_seat_team();
+    Ok(())
+}
+
+/// `set_look` on a side's lines.
+pub(crate) fn look_line(
+    list: &mut [Entry],
+    i: usize,
+    look: Option<Look>,
+    name: Option<String>,
+    both: bool,
+) -> Result<(), String> {
+    let reads = match list.get(i).map(|e| e.play) {
+        Some(Play::Off(SheetPlay { play: SheetKind::Pass(k), .. })) => {
+            crate::game::first_look::has_reads(pass_concept(k as usize))
+        }
+        Some(Play::Off(SheetPlay { play: SheetKind::Design(_), .. })) => true,
+        _ => false,
+    };
+    if !reads {
+        return Err("Only a pass that is read in order takes a first look.".into());
+    }
+    let tw = if both { twin(list, i) } else { None };
+    for j in [Some(i), tw].into_iter().flatten() {
+        let e = &mut list[j];
+        if let Play::Off(p) = &mut e.play {
+            p.look = look;
+        }
+        e.marks = (e.marks & !CUT) | YOURS;
+        e.why = match (look, &name) {
+            (Some(l), Some(n)) if l.theirs => format!("your first look: whoever {n} covers"),
+            (Some(_), Some(n)) => format!("your first look: {n}"),
+            _ => "your call: the reads as drawn".into(),
+        };
+    }
     Ok(())
 }
 
@@ -2426,6 +2498,8 @@ pub(crate) fn prepare(w: &World, team: &mut GameTeam) {
     // Depth and rotation (G15): the season's.
     prep.backups = w.plans.depth.iter().map(|(b, v)| (*b as u8, v.clone())).collect();
     prep.rotation = w.plans.rotation.clone();
+    // The men you run the passing game through (lane D06): the season's.
+    prep.first = w.plans.first.clone();
     // The week against this opponent (G17-G20).
     let film = next.map(|n| opp_film(w, n.level, n.opp)).unwrap_or_default();
     prep.limits = if this { wk.limits.clone() } else { Vec::new() };

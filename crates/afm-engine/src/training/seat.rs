@@ -255,6 +255,10 @@ pub struct SheetPlay {
     /// Your order on an option: give, keep or pitch, no read (lane OP3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<crate::game::option::Order>,
+    /// The first look you named on a pass (lane D06, `game::first_look`): a
+    /// man, or whoever a defender covers. None: as drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<crate::game::first_look::Look>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -3448,7 +3452,14 @@ pub(crate) fn prepare(w: &World, team: &mut crate::game::GameTeam) {
                                 PlayKind::Pass(*t.design_ids.get(k as usize)?)
                             }
                         };
-                        Some(crate::game::roster::SheetCall(sp.personnel, sp.backfield, sp.set, kind, sp.order))
+                        Some(crate::game::roster::SheetCall(
+                            sp.personnel,
+                            sp.backfield,
+                            sp.set,
+                            kind,
+                            sp.order,
+                            sp.look,
+                        ))
                     })
                     .collect(),
             )

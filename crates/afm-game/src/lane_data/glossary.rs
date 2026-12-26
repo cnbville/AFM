@@ -1125,6 +1125,13 @@ pub const TERMS: &[Term] = &[
         1,
     ),
     t("RAdot", "Average depth of target", "How far downfield the passes thrown his way were, on average.", "", 0),
+    t(
+        "FirstShare",
+        "First look share",
+        "The share of his team's dropbacks on which the passer looked at him first, in the games he played.",
+        "Who the play looks at first, before what the coverage makes of it. A team's first man gets about 29 of 100.",
+        1,
+    ),
     t("TgtShare", "Target share", "The share of his team's targets that went to him, in the games he played.", "", 1),
     t(
         "AirShare",
@@ -2308,6 +2315,7 @@ pub fn cm_key(cm: Cm) -> &'static str {
         Box8Rate => "Box8Rate",
         Box8Ypc => "Box8Ypc",
         RAdot => "RAdot",
+        FirstShare => "FirstShare",
         TgtShare => "TgtShare",
         AirShare => "AirShare",
         Separation => "SepT",
