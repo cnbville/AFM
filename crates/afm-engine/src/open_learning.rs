@@ -150,7 +150,7 @@ pub(crate) fn teaching(boost: f64, level: Level) -> f64 {
 }
 
 /// How many times over a pro's year counts what sets him apart from the
-/// usual man of his level: his plays, his snaps, his coaches and his own
+/// usual man of his level: his snaps, his coaches, his mood and his own
 /// hours. TRIAL: `AFM_STAKES` (1 is the college's and today's), with
 /// `AFM_STAKES_USUAL` what the usual pro's work comes to.
 pub(crate) fn stakes(level: Level) -> f64 {
@@ -169,10 +169,10 @@ pub(crate) fn usual_pro() -> f64 {
 
 /// A pro's everyday work once what sets him apart counts `stakes` times:
 /// `units` his own, `usual` what the usual man's come to over the same days.
-/// It never takes more from him than time does on its own.
-pub(crate) fn set_apart(units: f64, usual: f64, year_share: f64, level: Level) -> f64 {
+/// At worst he learns nothing.
+pub(crate) fn set_apart(units: f64, usual: f64, level: Level) -> f64 {
     let s = stakes(level);
-    if s == 1.0 { units } else { (s * units - (s - 1.0) * usual).max(-FADE_YEAR * year_share) }
+    if s == 1.0 { units } else { (s * units - (s - 1.0) * usual).max(0.0) }
 }
 
 /// Everyday work on a skill (`units`), and what the same part of the year
