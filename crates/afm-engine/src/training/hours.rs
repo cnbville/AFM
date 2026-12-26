@@ -454,10 +454,7 @@ fn line_up(w: &World, mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
                 let leader = voices.into_iter().flatten().find(|v| v.1 != m.2);
                 let led = leader.map_or(0.5, |v| ((v.0 - VOICE[0]) / (VOICE[1] - VOICE[0])).clamp(0.0, 1.0)) as f32;
                 let (rival, leader) = (other.map(|o| o.2), leader.map(|v| v.1));
-                give(
-                    m.2 as usize,
-                    Spot { starts, gap, rival, passed, led, leader, across: rooms.man(spot, k, m.1) },
-                );
+                give(m.2 as usize, Spot { starts, gap, rival, passed, led, leader, across: rooms.man(spot, k, m.1) });
             }
         }
     }

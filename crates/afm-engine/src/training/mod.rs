@@ -277,12 +277,7 @@ impl Train {
         self.load = [a.round() as u8, c.round() as u8];
     }
 
-    pub(crate) fn ctx(
-        &self,
-        p: &Player,
-        focus: Option<Focus>,
-        project: Option<Attr>,
-    ) -> GrowthCtx {
+    pub(crate) fn ctx(&self, p: &Player, focus: Option<Focus>, project: Option<Attr>) -> GrowthCtx {
         let y = &self.year;
         let personality = &p.personality;
         GrowthCtx {

@@ -227,7 +227,9 @@ fn his_own_hits_make_him_physical() {
         let starts = PlayingTime::Starter;
         let (power, usual, hands) = (four(starts, &inside), four(starts, &[]), four(starts, &catches));
         let (backup, never) = (four(PlayingTime::Backup, &[]), four(PlayingTime::Redshirt, &[]));
-        println!("{level:?}: inside {power:.2} usual {usual:.2} catches {hands:.2} backup {backup:.2} never {never:.2}");
+        println!(
+            "{level:?}: inside {power:.2} usual {usual:.2} catches {hands:.2} backup {backup:.2} never {never:.2}"
+        );
         assert!(power > usual && usual > hands, "{level:?}");
         assert!(usual > backup && backup > never && never > 0.0, "{level:?}");
         let apart = if level == Level::HS { 0.3 } else { 1.0 };

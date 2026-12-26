@@ -884,7 +884,9 @@ fn open_development_snaps_beat_better_opponents() {
         let (bench, small) =
             (year(Level::FBS, 15.0, false, worth(16.0)), year(Level::SmallCollege, 12.8, true, worth(-6.0)));
         let easy = year(Level::FBS, 15.0, false, worth(-6.0));
-        println!("{pos:?}: third man behind stars {bench:+.2}, behind weak men {easy:+.2}, small-school starter {small:+.2}");
+        println!(
+            "{pos:?}: third man behind stars {bench:+.2}, behind weak men {easy:+.2}, small-school starter {small:+.2}"
+        );
         assert!(bench > easy, "{pos:?}");
         assert!(small > bench, "{pos:?}: {small:.2} {bench:.2}");
     }

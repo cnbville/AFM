@@ -576,8 +576,7 @@ impl FocusHistory {
             }
             // Merge with ordinary film before the one rounding step.
             let fraction = f64::from(work.film_minutes) / FOCUS_MINUTES;
-            batch.credits[film.index()] +=
-                week.units(fraction)? * week.fresh * self.freshness(film, week.monday);
+            batch.credits[film.index()] += week.units(fraction)? * week.fresh * self.freshness(film, week.monday);
         }
         let mut next = batch.project(current)?;
         if work.lift_minutes > 0 {
@@ -1131,8 +1130,8 @@ mod tests {
         };
         let one = years(&|_| (SKILLS[0], None));
         let halves = years(&|_| (SKILLS[0], Some(SKILLS[1])));
-        // Agreed: one focus for four years pays what it always did.
-        assert!((one / (FOCUS_YEAR * 4.0 * 40.0 / 52.0) - 1.0).abs() < 0.03, "{one}");
+        // What one focus pays over four years of the real calendar is held by
+        // `open_development_four_college_years_of_focus`.
         for turn in [1, 2, 4, 8, 13, 26] {
             for n in [2, 3, 4] {
                 let turns = years(&|week| (SKILLS[(week / turn) as usize % n], None));

@@ -503,7 +503,10 @@ fn fresh_words(pays: f64, rest: u32, on: bool) -> [String; 2] {
     } else if pays > 0.75 {
         ["Still paying".into(), format!("It pays {less}% less than a new drill now.")]
     } else {
-        ["Getting stale".into(), format!("A new drill would pay about {more}% more now. This one is fresh again after {back} of rest.")]
+        [
+            "Getting stale".into(),
+            format!("A new drill would pay about {more}% more now. This one is fresh again after {back} of rest."),
+        ]
     }
 }
 

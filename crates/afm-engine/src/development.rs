@@ -1439,17 +1439,15 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
         let drive = work + coachability + coaching + surroundings + playing - setback + luck;
         // The physical attributes' drive reads the strength staff's mix in
         // place of the teaching mix (minor bug 302).
-        let coachability_p =
-            ((takes - 10.0) / 10.0) * 0.25 * ((physical_coaching - 10.0) / 10.0 + 0.5);
+        let coachability_p = ((takes - 10.0) / 10.0) * 0.25 * ((physical_coaching - 10.0) / 10.0 + 0.5);
         let coaching_p = ((physical_coaching - 10.0) / 10.0) * 0.35;
         // Grouped so equal mixes give exactly 0 (no strength staff: as before).
         let physical_extra = ((coachability_p - coachability) + (coaching_p - coaching)) * 1.7 * plasticity;
         // Speed and burst read only the strength head's own part: the same
         // drive at his staff's mix against the mix with a typical strength
         // head in it, so the position coach and the room don't move them.
-        let staff_mix = |c: f64| {
-            ((takes - 10.0) / 10.0) * 0.25 * ((c - 10.0) / 10.0 + 0.5) + ((c - 10.0) / 10.0) * 0.35
-        };
+        let staff_mix =
+            |c: f64| ((takes - 10.0) / 10.0) * 0.25 * ((c - 10.0) / 10.0 + 0.5) + ((c - 10.0) / 10.0) * 0.35;
         let speed_staff = if ctx.physical_coaching.is_some() {
             (staff_mix(physical_coaching) - staff_mix(physical_coaching - 0.4 * ctx.strength_dev)) * 1.7 * plasticity
         } else {
