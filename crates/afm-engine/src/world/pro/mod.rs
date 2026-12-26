@@ -2305,9 +2305,7 @@ fn camp(w: &mut World, d: Date) {
     for i in pros {
         let (team, first, new_team, payday) = {
             let c = w.people[i].pro.as_ref().unwrap();
-            // A year's deal, a tag included, secures nothing yet: he plays
-            // for the next one.
-            let payday = c.paid && c.contract.as_ref().is_none_or(|k| k.real_years() > 1);
+            let payday = c.paid && c.contract.as_ref().is_some_and(crate::training::deals::payday);
             (c.team, c.seasons.is_empty(), c.new_team, payday)
         };
         let role = role_of(w, i);

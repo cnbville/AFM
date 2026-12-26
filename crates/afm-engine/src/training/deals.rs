@@ -68,19 +68,24 @@ pub(crate) fn lost_season(p: &Personality) -> f64 {
 pub struct Now {
     /// How fresh his big deal is: 1 from the day he signs through his first
     /// season on the new money, then less every day until it is an ordinary
-    /// contract a year later. A deal of one year secures nothing and never
-    /// counts, a tag included.
+    /// contract a year later (`payday`).
     pub fresh: f64,
-    /// The last year of his contract (void years left out), or none at all.
+    /// The last year of his contract (void years left out).
     pub last: bool,
+}
+
+/// Whether a deal is the big one he worked for: a veteran's, over 3% of the
+/// cap a year, for more than a year. A year's deal, a tag included, secures
+/// nothing yet: he plays for the next one.
+pub(crate) fn payday(k: &Contract) -> bool {
+    matches!(k.kind, Kind::Veteran | Kind::Extension) && k.big() && k.real_years() > 1
 }
 
 impl Now {
     pub(crate) fn of(k: Option<&Contract>, year: i32, d: Date) -> Now {
         let Some(k) = k else { return Now::default() };
-        let signed_big = matches!(k.kind, Kind::Veteran | Kind::Extension) && k.big() && k.real_years() > 1;
         let old = f64::from(league_year_day(k.new_from + 1).days_to(d));
-        let fresh = if signed_big { (1.0 - old / 365.0).clamp(0.0, 1.0) } else { 0.0 };
+        let fresh = if payday(k) { (1.0 - old / 365.0).clamp(0.0, 1.0) } else { 0.0 };
         Now { fresh, last: k.last_year() <= year }
     }
 
@@ -104,13 +109,14 @@ pub fn moves(p: &Person, year: i32, d: Date) -> f64 {
 /// Who he is behind what his deal does, for his page. `more`: it brings
 /// hours.
 pub(super) fn words(p: &Personality, more: bool) -> &'static str {
-    let greedy = p.traits.get(Trait::Greed) - 10.0;
+    let greed = spreads(p.traits.get(Trait::Greed));
     match more {
-        true if 2.0 * greedy >= p.traits.get(Trait::Ambition) - 10.0 => {
+        true if 2.0 * greed >= spreads(p.traits.get(Trait::Ambition)) => {
             "He's playing for his next contract, and he wants the money."
         }
         true => "He's playing for his next contract, and he wants more than he has.",
-        false if greedy >= 10.0 - p.work_ethic => "He has his big contract, and the money was what he worked for.",
+        // At least half of it is the money itself.
+        false if greed >= for_the_money(p) => "He has his big contract, and the money was what he worked for.",
         false => "He has his big contract, and he was never one to do more than he had to.",
     }
 }
