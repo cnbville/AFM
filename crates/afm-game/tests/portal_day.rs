@@ -8,7 +8,7 @@
 mod common;
 
 use afm_engine::world::data::Division;
-use afm_engine::world::{Stage, World, portal_day};
+use afm_engine::world::{Stage, World, ncaa, portal_day};
 use afm_game::Game;
 use afm_game::views::{self, TeamRef};
 use serde_json::{Value, json};
@@ -22,14 +22,16 @@ fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
 
 /// A college career on the seed-12 world with `n` of your players wanting
 /// out, the takeover's meetings handed on and the clock on the day before
-/// the window opens.
+/// the window opens, with the ids of those `n`.
 ///
 /// The program is a middling FBS one with a full roster. A program still in
 /// the playoff on the window's first day has its men held until its run ends
 /// (T3, `recruiting::portal_open`): none of them asks to see you that day.
 /// On this world the best known program, the job list's first, plays a
-/// semifinal ten days after the window opens.
-fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
+/// semifinal ten days after the window opens. Never a service academy:
+/// nobody caps its roster, so it is the fullest of all, and a cadet in his
+/// third year owes his service and can't leave (`ncaa::service_owed`).
+fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf, Vec<u32>) {
     let dir = std::env::temp_dir().join(format!("afm-portal-day-{tag}-{}", std::process::id()));
     let mut g = Game::new(dir.clone());
     common::build_world(&mut g, json!({ "seed": 12, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
@@ -44,6 +46,7 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
         fbs[third..2 * third]
             .iter()
             .copied()
+            .filter(|&j| !ncaa::service_academy(&w.programs[j]))
             .max_by_key(|&j| (w.programs[j].roster.len(), std::cmp::Reverse(j)))
             .unwrap()
     };
@@ -54,6 +57,7 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
     ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
     ok(&mut g, "continue", json!({ "staff": true }));
     let open = world(&g).dates.portal_open;
+    let mut men = Vec::new();
     holiday_to(&mut g, open.add(-1));
     {
         let w = g.world.as_mut().unwrap();
@@ -63,8 +67,8 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
         // Out of the playoff by the window, or its men would be held.
         let left = w.college_fixtures(Some(pi)).into_iter().filter(|f| f.score.is_none() && !f.cancelled).count();
         assert_eq!(left, 0, "{} still plays: its men are held until its run ends", w.program_name(pi));
-        let mut k = 0;
-        for (i, p) in w.people.iter_mut().enumerate() {
+        for p in w.people.iter_mut() {
+            let k = men.len();
             // Underclassmen: a man with no season left never asks to leave.
             if k < n
                 && p.stage == Stage::College
@@ -79,13 +83,12 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf) {
                 // one, so the day's sweep keeps him leaning.
                 p.cal.lean_events.push((today, "wants more playing time", 3.0));
                 p.cal.lean = 3.0;
-                k += 1;
-                let _ = i;
+                men.push(p.player.id);
             }
         }
-        assert_eq!(k, n, "enough players of yours");
+        assert_eq!(men.len(), n, "enough players of yours");
     }
-    (g, dir)
+    (g, dir, men)
 }
 
 /// The draft live from your chair: your staff picks through the night, then
@@ -142,7 +145,7 @@ fn world(g: &Game) -> &World {
 
 #[test]
 fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
-    let (mut g, dir) = career("board", 12);
+    let (mut g, dir, men) = career("board", 12);
     // Not today: the board says when the next window opens.
     let b = ok(&mut g, "portal_day_board", json!({}));
     assert_eq!(b["day"], json!(false));
@@ -157,7 +160,8 @@ fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
     assert_eq!(b["day"], json!(true));
     assert_eq!(b["stage"], json!("day"));
     let asked = b["asked"].as_array().unwrap().clone();
-    assert!(asked.len() >= 7, "most of the twelve asked to see you: {}", asked.len());
+    let twelve = asked.iter().filter(|r| men.iter().any(|id| r["id"] == json!(id))).count();
+    assert!(twelve >= 7, "most of the twelve asked to see you: {twelve} of {} who asked", asked.len());
     // Ranked best first and numbered.
     for (k, r) in asked.iter().enumerate() {
         assert_eq!(r["rank"], json!(k + 1));
@@ -216,7 +220,7 @@ fn the_portal_opens_into_a_board_and_the_choices_move_the_talks() {
 
 #[test]
 fn holiday_mode_passes_the_opening_day() {
-    let (mut g, dir) = career("holiday", 8);
+    let (mut g, dir, _) = career("holiday", 8);
     let open = world(&g).dates.portal_open;
     // It never comes back for the board. It can come back for a huge
     // moment of yours on the way (a starter's arrest, J19), and goes again

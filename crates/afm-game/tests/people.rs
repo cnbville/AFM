@@ -44,11 +44,7 @@ fn takeover(level: &str, seed: u64) {
     // Two letters on day one: the welcome, with the first two weeks in it,
     // and your No. 2's first note of the guided week (lane 8, H12). The
     // world's own mail of that morning may come beside them.
-    let mail = ok(&mut g, "mail", json!({}));
-    assert_eq!(mail["unread"], 2 + common::world_mail(&mail), "{level}: {mail}");
-    let rows = mail["rows"].as_array().unwrap();
-    assert!(rows.iter().any(|r| r["head"] == "memo"), "{level}: {mail}");
-    let welcome = rows.iter().find(|r| r["head"] != "memo").unwrap_or_else(|| panic!("{level}: {mail}"));
+    let (welcome, _) = common::first_letters(&ok(&mut g, "mail", json!({})));
     let id = welcome["id"].as_str().unwrap().to_string();
     let letter = ok(&mut g, "letter", json!({ "id": id }));
     let table = letter["table"].as_array().unwrap();
