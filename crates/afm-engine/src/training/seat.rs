@@ -2204,7 +2204,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 let staff = w.staff_points_of(id);
                 match staff.first() {
                     Some(c) => (c.owner(), staff.get(1).map(|other| other.owner())),
-                    None => (super::instruction::staff_drill(&p.player), None),
+                    None => (super::instruction::staff_drill(&p.player, d.0), None),
                 }
             });
             // A medical or academic status can mask another absence on the
@@ -3518,14 +3518,15 @@ impl World {
     }
 
     /// The default plan your position coach would set (his read of the
-    /// player's weakest skill that matters at his position).
+    /// player's weakest skill that matters at his position; in an open career
+    /// this week's drill of those his job asks for, `instruction::drills`).
     pub fn staff_focus(&self, id: u32) -> Option<Attr> {
         let p = self.people.iter().find(|p| p.player.id == id)?;
         if self.open_development() {
             return Some(
                 self.staff_points_of(id)
                     .first()
-                    .map_or_else(|| super::instruction::staff_drill(&p.player), |c| c.owner()),
+                    .map_or_else(|| super::instruction::staff_drill(&p.player, self.today.0), |c| c.owner()),
             );
         }
         let pos = p.player.position;

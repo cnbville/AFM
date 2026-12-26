@@ -28,7 +28,7 @@ use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesi
 use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family, hours, jobs};
+use afm_engine::training::{FAMILIES, Family, hours, instruction, jobs};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1418,11 +1418,20 @@ fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Val
         .iter()
         .map(|&(job, his, usual)| json!({ "name": jobs::name(job), "his": his.round(), "usual": usual.round() }))
         .collect();
+    // How his position coach splits the weeks when you set no focus. To the
+    // nearest 5 of a hundred: a lagging skill gets a little more, and his
+    // true ratings stay his staff's reads.
+    let drills: Vec<(Attr, f64)> =
+        instruction::drills(p.position, &p.attributes, &jobs::Uses::read(p)).map(|(a, x)| (a, 20.0 * x)).collect();
+    let weeks = |a: Attr| drills.iter().find(|x| x.0 == a).map_or(0.0, |x| 5.0 * x.1.round());
     let skills: Vec<Value> = s
         .skills
         .iter()
         .map(|&(a, x)| {
-            json!({ "key": a.key(), "label": a.label(), "read": read_of(a), "learns": (100.0 * (x - 1.0)).round() })
+            json!({
+                "key": a.key(), "label": a.label(), "read": read_of(a),
+                "learns": (100.0 * (x - 1.0)).round(), "drill": weeks(a),
+            })
         })
         .collect();
     let most = crate::lane_ratings::pos_words(p.position).1;

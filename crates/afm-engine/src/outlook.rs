@@ -24,7 +24,7 @@ use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::training::Family;
 use crate::training::hours::{GROWN, usual_worth, worth};
-use crate::training::instruction::{drill_at, lesson_family};
+use crate::training::instruction::{drills, lesson_family};
 use crate::training::jobs::Uses;
 use crate::training::lived::{asks, settles, usual_year};
 use crate::training::rules::Tier;
@@ -93,9 +93,9 @@ pub(crate) fn tests(p: &Player, pos: Position, misread: f64) -> f64 {
     TESTS * (body(pos, &p.attributes) + misread - TESTED[pos.index()])
 }
 
-/// How many steps his coaching periods to come are dealt out in, each to
-/// the skill his staff would drill by then (`instruction::drill_at`).
-const PERIODS: u32 = 16;
+/// How many steps his coaching periods to come are dealt out in, each split
+/// as his staff would split it by then (`instruction::drills`).
+const PERIODS: u32 = 4;
 
 /// How much of his place this year he still has a year later: most starters
 /// keep the job, and a man who sits gets his turn in time (`open_class`).
@@ -289,8 +289,10 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     for k in 0..PERIODS {
         // His staff drills what it plays him for while that lasts.
         let uses = if f64::from(k) + 0.5 < his { uses } else { Uses::default() };
-        let key = drill_at(p.position, &out, &uses);
-        out.set(key, everyday(out.get(key), period, 0.0).min(RATING_BOUND));
+        let now = out;
+        for (key, share) in drills(p.position, &now, &uses) {
+            out.set(key, everyday(now.get(key), period * share, 0.0).min(RATING_BOUND));
+        }
     }
     out
 }

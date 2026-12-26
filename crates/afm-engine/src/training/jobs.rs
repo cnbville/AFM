@@ -9,10 +9,12 @@
 //! each skill gets of what he is taught (`Uses`). Only the drills his whole
 //! room does together are the same for everybody (`SAME`).
 //!
-//! More of the same play adds less and less, and a call, a touchdown or a
-//! win alone earns nothing. How much a man learns in all is what it was: his
-//! coaches, his own hours, his age and the snaps he starts, with a focus on
-//! top. Open careers only.
+//! More of the same work adds less and less, and a call, a touchdown or a
+//! win alone earns nothing. What the usual man learns in a year is the size
+//! of it all (`open_learning`): a man asked for more than him learns more, and
+//! one the ball never finds learns less. His coaches, his own hours, his age
+//! and his snaps work on what his plays teach, with a focus on top. Open
+//! careers only.
 
 #[cfg(test)]
 mod tests;
@@ -165,10 +167,12 @@ pub fn teaches(job: Job) -> &'static [(Attr, f64)] {
         ShortYardage => &[(LegDrive, 1.0)],
         ManRoute => &[(RouteRunning, 1.0), (Release, 1.0), (HandUse, 0.4)],
         ZoneRoute => &[(RouteRunning, 1.0), (Release, 0.3)],
-        Target => &[(Catching, 1.0), (BallTracking, 0.4), (RouteRunning, 0.5)],
-        DeepTarget => &[(BallTracking, 1.0), (BodyControl, 0.6)],
+        // A short ball is on him at once. A long one hangs over two seconds
+        // and he has to find it over his shoulder.
+        Target => &[(Catching, 1.0), (BallTracking, 0.25), (RouteRunning, 0.5)],
+        DeepTarget => &[(BallTracking, 1.6), (BodyControl, 0.6)],
         Contested => &[(ContestedCatch, 1.0), (BodyControl, 1.0)],
-        OpenField => &[(Elusiveness, 1.0), (BallCarrierVision, 0.7), (BallSecurity, 1.0), (LegDrive, 0.5)],
+        OpenField => &[(Elusiveness, 1.0), (BallCarrierVision, 0.7), (BallSecurity, 1.0), (LegDrive, 0.3)],
         PassSet => &[(PassBlocking, 1.0), (HandUse, 0.4)],
         MetPower => &[(Anchor, 1.0), (HandUse, 0.2)],
         MetSpeed => &[(HandUse, 0.6), (PassBlocking, 0.3)],
@@ -532,6 +536,44 @@ impl Log {
     }
 }
 
+/// One man's part of his team's practice, for `deal`.
+pub struct Rep {
+    pub pos: Position,
+    pub count: Count,
+    /// How often he does each kind of work beside the usual man (`role`).
+    pub role: [f64; JOBS],
+}
+
+/// How many times as often as the `usual` man a man does each kind of work
+/// at `pos`, by his log. 1 all round before he has played.
+pub fn role(pos: Position, log: Option<&Log>, usual: &[f64; JOBS]) -> [f64; JOBS] {
+    let log = log.filter(|l| l.at == pos);
+    std::array::from_fn(|j| {
+        let (done, snaps) = log.map_or((0.0, 0.0), |l| (f64::from(l.done[j]), l.snaps()));
+        if usual[j] > 0.0 { (SYSTEM_SNAPS * usual[j] + done) / ((SYSTEM_SNAPS + snaps) * usual[j]) } else { 1.0 }
+    })
+}
+
+/// A team's practice, dealt out by role: what its periods ran at a spot
+/// stays what it was, and each man there gets of it what he does on
+/// Saturday or Sunday. The back who runs inside takes the inside runs and
+/// the one who catches the targets, whoever lined up first when the practice
+/// ran. `team` is one team's men in a fixed order.
+pub fn deal(team: &mut [Rep]) {
+    for pos in Position::ALL {
+        for j in 0..jobs_at(pos).len() {
+            let there = |r: &&Rep| r.pos == pos;
+            let ran: f64 = team.iter().filter(there).map(|r| f64::from(r.count.done[j])).sum();
+            let asks: f64 = team.iter().filter(there).map(|r| f64::from(r.count.snaps) * r.role[j]).sum();
+            if ran > 0.0 && asks > 0.0 {
+                for r in team.iter_mut().filter(|r| r.pos == pos) {
+                    r.count.done[j] = (ran * f64::from(r.count.snaps) * r.role[j] / asks) as f32;
+                }
+            }
+        }
+    }
+}
+
 /// Which systems a man's side can run: the offense's, or the defense's
 /// front with its shell.
 pub const SYSTEMS: usize = 8;
@@ -628,7 +670,7 @@ pub fn usual(level: Level, pos: Position) -> &'static [f64; JOBS] {
 
 /// How much each skill gets of what he is taught, by how much what he does
 /// uses it: 1 what the usual man of his level and spot learns, nothing for
-/// one he never uses and up to twice as much for one he uses all the time.
+/// one he never uses and up to `MOST` for one he uses all the time.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Uses([f32; ATTRIBUTE_COUNT]);
 
@@ -645,12 +687,24 @@ impl Default for Uses {
 /// top, so for him it is a fifth. Proposed, not confirmed.
 pub const SAME: f64 = 0.25;
 
-/// What using a skill `x` times as much as the usual man teaches of it: the
-/// research's curve (`docs/design/gen-2/development.md`, E1). Nothing comes
-/// of never using it, twice the plays teach a third more, and four times the
-/// same play never pay four times.
+/// The most a skill can get, against what the usual man's work gives it, by
+/// `worth`. The research's curve (`docs/design/gen-2/development.md`, E1)
+/// had 2 here: it counted a season's plays, where a passer could throw one
+/// call four times as often. A man's use is read a snap here, so more plays
+/// of the same kind already buy nothing, and every point past 70 already
+/// costs more (`open_learning`): at 2 a back thrown to six times as often as
+/// another came out three points better at catching after three seasons,
+/// less than half of what one focus gives. At 4 a season of using a skill
+/// one more time than the usual man is worth 1.7 points a year to a pro in
+/// his middle twenties, where twenty years of real ones say 1.7, give or
+/// take 3.1 (`docs/trials/playstyle-growth.md`). Proposed, not confirmed.
+pub const MOST: f64 = 4.0;
+
+/// What using a skill `x` times as much as the usual man teaches of it.
+/// Nothing comes of never using it, half the plays teach a bit more than
+/// half, twice the plays 1.6 times as much and four times the plays 2.3.
 pub fn worth(x: f64) -> f64 {
-    2.0 * x / (1.0 + x)
+    MOST * x / (MOST - 1.0 + x)
 }
 
 /// What a man's work teaches him of a skill: his plays, and the practice
@@ -702,7 +756,7 @@ impl Uses {
     /// other way round).
     pub fn times(&self, a: Attr) -> f64 {
         let u = self.of(a);
-        u / (2.0 - u)
+        u * (MOST - 1.0) / (MOST - u)
     }
 
     pub fn lesson(&self, a: Attr) -> Lesson {

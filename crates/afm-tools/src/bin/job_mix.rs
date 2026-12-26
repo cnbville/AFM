@@ -6,29 +6,38 @@
 //! Usage: job_mix fit [leagues] [seed] [file] [men.csv]
 //!        job_mix world <world file>
 //!
-//! `fit` plays test leagues of 32 teams through a season at every level,
-//! once as they are and eight times with every team in another system, and
-//! writes `crates/afm-engine/data/job_mix.csv`: the numbers at which the
-//! regulars of a level learn as much of every skill on average as when
-//! everybody learned the same. Then it prints how far those regulars
-//! differ. 3 leagues take about 10 minutes on 4 cores. `men.csv` keeps a
-//! row for each regular: how often a snap he did each kind of work.
+//! `fit` plays test leagues of 32 teams through a year at every level, its
+//! games and the practices a world runs on the engine, and writes
+//! `crates/afm-engine/data/job_mix.csv`: the numbers at which the men of a
+//! level learn as much of every skill on average as when everybody learned
+//! the same. `leagues` of them play eight more years with every team in
+//! another system, for what each system asks, and three times as many more
+//! play as they are. Then it prints how far the regulars differ. 3 leagues
+//! take about 15 minutes on 4 cores. `men.csv` keeps a row for each regular:
+//! how often a snap of his log he did each kind of work.
 //! `world` reads an open career's world: what its men's own plays make of
 //! their lessons, by level and spot. The averages should stand at 1.
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::{Front, GameTeam, OffScheme, Shell, quick_game};
+use afm_engine::league::depth_slots;
 use afm_engine::player::Level;
-use afm_engine::positions::Position;
-use afm_engine::training::jobs::{self, Count, JOBS, SYSTEM_SNAPS, SYSTEMS, Uses, worth};
+use afm_engine::positions::{POSITION_COUNT, Position};
+use afm_engine::training::jobs::{self, Count, JOBS, Log, Rep, SYSTEM_SNAPS, SYSTEMS, Uses, worth};
+use afm_engine::training::practice;
+use afm_engine::training::rules::Block;
+use afm_engine::training::week::usual_year;
+use afm_engine::world::systems::offense;
 use afm_tools::league::test_league;
 use afm_tools::schedule::league_pair;
 use rayon::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write;
 
 const LEVELS: [Level; 5] = [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege, Level::NFL];
 const TEAMS: usize = 32;
+/// Leagues that play as they are for each one that also plays every system.
+const OWN: u32 = 4;
 const OFFENSES: [OffScheme; 7] = [
     OffScheme::WestCoast,
     OffScheme::AirRaid,
@@ -40,59 +49,146 @@ const OFFENSES: [OffScheme; 7] = [
 ];
 const SHELLS: [Shell; 4] = [Shell::Cover3, Shell::Quarters, Shell::ManPressure, Shell::Cover2];
 
-fn rounds(level: Level) -> usize {
-    match level {
-        Level::HS => 10,
-        Level::NFL => 17,
-        _ => 12,
-    }
-}
-
-/// A man's season: his spot, his staff's system, and what a snap of his
-/// trains of each skill, in `jobs::trains`' order.
-struct Season {
+/// A man's year in the test league.
+struct Man {
     pos: Position,
     system: u8,
+    /// His game snaps.
     snaps: f64,
-    jobs: [f64; JOBS],
-    work: Vec<f64>,
+    /// On the field for a seventh of his side's snaps, or a kicker.
+    regular: bool,
+    /// His log (`jobs::Log`) every fourth week, as his lessons read it: the
+    /// snaps on it and how often a snap he did each kind of work.
+    log: Vec<(f64, [f64; JOBS])>,
 }
 
-/// The seasons of a league's regulars: a man on the field for a seventh of
-/// his side's snaps, and every kicker.
-fn season(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Season> {
-    let games: Vec<Vec<(u32, Position, Count)>> = (0..rounds(level) * TEAMS / 2)
-        .into_par_iter()
-        .map(|k| {
-            let (h, a) = league_pair(2 * k + (k / (TEAMS / 2)) % 2, TEAMS);
-            let (h, a) = (&teams[h], &teams[a]);
-            let game = quick_game(h, a, level, seed ^ (k as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
-            let of = |id: u32| h.players.iter().chain(&a.players).find(|p| p.id == id).map(|p| p.position);
-            jobs::count(&game.stats.plays, &of)
-        })
-        .collect();
-    let mut men: BTreeMap<u32, (Position, Count)> = BTreeMap::new();
-    for (id, pos, c) in games.iter().flatten() {
-        men.entry(*id).or_insert((*pos, Count::default())).1.add(c, 1.0);
+impl Man {
+    /// The same for the year: each kind of work a snap.
+    fn work(&self) -> [f64; JOBS] {
+        let n: f64 = self.log.iter().map(|x| x.0).sum();
+        std::array::from_fn(|j| self.log.iter().map(|x| x.0 * x.1[j]).sum::<f64>() / n.max(1.0))
     }
+}
+
+/// The ones and the twos of a team, as its practices split them.
+fn lines(t: &GameTeam) -> [HashSet<u32>; 2] {
+    let mut out = [HashSet::new(), HashSet::new()];
+    for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+        let mut at: Vec<_> = t.players.iter().filter(|p| p.position == pos).collect();
+        at.sort_by(|a, b| b.overall_at(pos).total_cmp(&a.overall_at(pos)).then(a.id.cmp(&b.id)));
+        let n = depth_slots(pos).starters;
+        at.iter().take(2 * n).enumerate().for_each(|(k, p)| {
+            out[usize::from(k >= n)].insert(p.id);
+        });
+    }
+    out
+}
+
+/// A week of a league: each team's practice, and what everybody did in its
+/// games.
+#[derive(Default)]
+struct Ran {
+    practice: Vec<Vec<(u32, Count)>>,
+    games: BTreeMap<u32, Count>,
+}
+
+/// A league's year as a world plays it: a game a week in season, and what
+/// `training::practice` runs of every college and NFL team's week (a high
+/// school's is only graded).
+fn play(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Ran> {
+    let mut round = 0;
+    let week = |(w, (block, game, battle)): (usize, &(Block, bool, Vec<_>))| {
+        let key = seed ^ (w as u64 + 1) << 32;
+        let mut ran = Ran::default();
+        let cap = if level == Level::HS || battle.is_empty() { 0 } else { practice::ai_cap(*block) };
+        if cap > 0 {
+            let of = |(k, t): (usize, &GameTeam)| {
+                let [ones, twos] = lines(t);
+                let b = practice::run(t, level, battle, cap, &ones, &twos, false, true, key ^ (k as u64) << 48);
+                let mut men: Vec<(u32, Count)> =
+                    b.results.into_iter().filter_map(|(id, m)| Some((id, m.jobs?.1))).collect();
+                men.sort_unstable_by_key(|x| x.0);
+                men
+            };
+            ran.practice = teams.par_iter().enumerate().map(of).collect();
+        }
+        if *game {
+            let of = |i: usize| {
+                let (h, a) = league_pair(2 * (round * TEAMS / 2 + i) + round % 2, TEAMS);
+                let (h, a) = (&teams[h], &teams[a]);
+                let game = quick_game(h, a, level, key ^ (i as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+                let at = |id: u32| h.players.iter().chain(&a.players).find(|p| p.id == id).map(|p| p.position);
+                jobs::count(&game.stats.plays, &at)
+            };
+            let games: Vec<Vec<(u32, Position, Count)>> = (0..TEAMS / 2).into_par_iter().map(of).collect();
+            ran.games = games.into_iter().flatten().map(|(id, _, c)| (id, c)).collect();
+            round += 1;
+        }
+        ran
+    };
+    usual_year(level, 2026).iter().enumerate().map(week).collect()
+}
+
+/// Every man's log through that year: his team's practices dealt by role
+/// (`jobs::deal`), his games, and the weeks that go by.
+fn year(teams: &[GameTeam], level: Level, seed: u64) -> Vec<Man> {
+    let weeks = play(teams, level, seed);
+    let at: BTreeMap<u32, Position> = teams.iter().flat_map(|t| &t.players).map(|p| (p.id, p.position)).collect();
+    // How often a snap a spot did each kind of work that year.
+    let mut usual = [[0.0; JOBS]; POSITION_COUNT];
+    let mut snaps = [0.0; POSITION_COUNT];
+    for (id, c) in weeks.iter().flat_map(|w| w.practice.iter().flatten().map(|x| (&x.0, &x.1)).chain(&w.games)) {
+        let k = at[id].index();
+        usual[k].iter_mut().zip(c.done).for_each(|(x, d)| *x += f64::from(d));
+        snaps[k] += f64::from(c.snaps);
+    }
+    usual.iter_mut().zip(snaps).for_each(|(u, n)| u.iter_mut().for_each(|x| *x /= n.max(1.0)));
     let mut out = Vec::new();
-    for t in teams {
-        let his = |p: Position| jobs::system(p, t.staff.off_scheme, t.staff.front, t.staff.shell);
-        let mine: Vec<&(Position, Count)> = t.players.iter().filter_map(|p| men.get(&p.id)).collect();
-        for &&(pos, c) in &mine {
-            let side: f64 = mine
+    for (k, t) in teams.iter().enumerate() {
+        let men: Vec<(u32, Position)> =
+            t.players.iter().map(|p| (p.id, p.position)).filter(|p| !jobs::jobs_at(p.1).is_empty()).collect();
+        let mut logs: BTreeMap<u32, Option<Box<Log>>> = men.iter().map(|m| (m.0, None)).collect();
+        let mut read: BTreeMap<u32, Vec<(f64, [f64; JOBS])>> = BTreeMap::new();
+        // Last year's work is on his log when this one starts.
+        for (w, ran) in weeks.iter().enumerate().chain(weeks.iter().enumerate().map(|(w, r)| (w + weeks.len(), r))) {
+            let there: Vec<&(u32, Count)> =
+                ran.practice.get(k).into_iter().flatten().filter(|x| logs.contains_key(&x.0)).collect();
+            let mut reps: Vec<Rep> = there
                 .iter()
-                .filter(|m| !m.0.is_specialist() && !pos.is_specialist())
-                .filter(|m| afm_engine::world::systems::offense(m.0) == afm_engine::world::systems::offense(pos))
-                .map(|m| f64::from(m.1.snaps) / 11.0)
-                .sum();
-            let snaps = f64::from(c.snaps);
-            if snaps < (side / 7.0).max(20.0) {
-                continue;
+                .map(|&&(id, count)| {
+                    let pos = at[&id];
+                    Rep { pos, count, role: jobs::role(pos, logs[&id].as_deref(), &usual[pos.index()]) }
+                })
+                .collect();
+            jobs::deal(&mut reps);
+            for (x, r) in there.iter().zip(&reps) {
+                Log::book(logs.get_mut(&x.0).expect("his log"), r.pos, &r.count);
             }
-            let done = c.done.map(f64::from);
-            let work = jobs::trains(pos, &done, snaps).map(|x| x.1).collect();
-            out.push(Season { pos, system: his(pos), snaps, jobs: done.map(|x| x / snaps), work });
+            for &(id, pos) in &men {
+                let log = logs.get_mut(&id).expect("his log");
+                if let Some(c) = ran.games.get(&id) {
+                    Log::book(log, pos, c);
+                }
+                if w >= weeks.len() && w % 4 == 3 {
+                    let mut share = [0.0; JOBS];
+                    share.iter_mut().zip(log.iter().flat_map(|l| l.shares())).for_each(|(x, (_, y))| *x = y);
+                    read.entry(id).or_default().push((log.as_ref().map_or(0.0, |l| l.snaps()), share));
+                }
+                Log::week(log);
+            }
+        }
+        let played = |id: u32| weeks.iter().filter_map(|w| w.games.get(&id)).map(|c| f64::from(c.snaps)).sum::<f64>();
+        for &(id, pos) in &men {
+            let side = |p: &(u32, Position)| !p.1.is_specialist() && offense(p.1) == offense(pos);
+            let side: f64 = men.iter().filter(|p| side(p)).map(|p| played(p.0) / 11.0).sum();
+            let snaps = played(id);
+            out.push(Man {
+                pos,
+                system: jobs::system(pos, t.staff.off_scheme, t.staff.front, t.staff.shell),
+                snaps,
+                regular: snaps >= if pos.is_specialist() { 20.0 } else { (side / 7.0).max(20.0) },
+                log: read.remove(&id).unwrap_or_default(),
+            });
         }
     }
     out
@@ -114,24 +210,24 @@ fn centre(values: &[f64], of: impl Fn(f64) -> f64) -> f64 {
     (lo * hi).sqrt()
 }
 
-/// What stands on a man's log on an average day of the year, as a part of
-/// his season's snaps: it builds up through the fall and fades to summer.
-const ON_THE_LOG: f64 = 0.6;
-
-/// His work a snap as his lessons read it: his own plays with what his
-/// staff's system asks of the usual man there.
-fn read(m: &Season, k: usize, asks: &[Vec<f64>]) -> f64 {
-    let snaps = ON_THE_LOG * m.snaps;
-    (SYSTEM_SNAPS * asks[usize::from(m.system)][k] + snaps * m.work[k]) / (SYSTEM_SNAPS + snaps)
+/// His work on each skill a snap, week by week, as his lessons read it: his
+/// own log with what his staff's system asks of the usual man there.
+fn read(m: &Man, asks: &[Vec<f64>]) -> Vec<Vec<f64>> {
+    let asked = &asks[usize::from(m.system)];
+    let of = |&(snaps, ref jobs): &(f64, [f64; JOBS])| {
+        let own = jobs::trains(m.pos, jobs, 1.0);
+        own.zip(asked).map(|((_, x), y)| (SYSTEM_SNAPS * y + snaps * x) / (SYSTEM_SNAPS + snaps)).collect()
+    };
+    m.log.iter().map(of).collect()
 }
 
 fn fit(level: Level, leagues: u32, seed: u32, csv: &mut String, rows: &mut String) {
     let (mut own, mut set) = (Vec::new(), Vec::new());
-    for l in 0..leagues {
+    for l in 0..OWN * leagues {
         let league = test_league(level, TEAMS, seed + l * 1000);
         let game = |v: usize| u64::from(seed + l) << 20 | (v as u64) << 8 | level as u64;
-        own.extend(season(&league, level, game(0)));
-        for v in 0..8 {
+        own.extend(year(&league, level, game(0)));
+        for v in 0..if l < leagues { 8 } else { 0 } {
             let mut teams = league.clone();
             for (i, t) in teams.iter_mut().enumerate() {
                 let d = (3 * i + v) % 8;
@@ -139,52 +235,52 @@ fn fit(level: Level, leagues: u32, seed: u32, csv: &mut String, rows: &mut Strin
                 t.staff.front = if d < 4 { Front::FourThree } else { Front::ThreeFour };
                 t.staff.shell = SHELLS[d % 4];
             }
-            set.extend(season(&teams, level, game(v + 1)));
+            set.extend(year(&teams, level, game(v + 1)).into_iter().filter(|m| m.regular));
         }
     }
-    for m in &own {
-        let of =
-            |j: usize| jobs::jobs_at(m.pos).get(j).map_or(String::new(), |job| format!(",{job:?}={:.4}", m.jobs[j]));
-        let work: String = (0..JOBS).map(of).collect();
-        let games = rounds(level) as f64;
-        writeln!(rows, "{},{},{},{:.1}{work}", level.name(), m.pos.name(), m.system, m.snaps / games).unwrap();
+    let games = usual_year(level, 2026).iter().filter(|w| w.1).count() as f64;
+    for m in own.iter().filter(|m| m.regular) {
+        let jobs: String =
+            jobs::jobs_at(m.pos).iter().zip(m.work()).map(|(job, x)| format!(",{job:?}={x:.4}")).collect();
+        writeln!(rows, "{},{},{},{:.1}{jobs}", level.name(), m.pos.name(), m.system, m.snaps / games).unwrap();
     }
     for pos in Position::ALL {
         let skills: Vec<Attr> = jobs::trains(pos, &[0.0; JOBS], 1.0).map(|x| x.0).collect();
-        let men: Vec<&Season> = own.iter().filter(|m| m.pos == pos).collect();
-        if skills.is_empty() || men.is_empty() {
+        let men: Vec<&Man> = own.iter().filter(|m| m.pos == pos).collect();
+        let regulars: Vec<&Man> = men.iter().copied().filter(|m| m.regular).collect();
+        if skills.is_empty() || regulars.is_empty() {
             continue;
         }
-        let n = men.len() as f64;
         let of = |values: &[f64], c: f64| values.iter().map(|h| worth(h / c)).sum::<f64>() / values.len() as f64;
         // What each system asks: its own regulars' number. A kicker has none.
         let mut asks: Vec<Vec<f64>> = vec![Vec::new(); SYSTEMS + 1];
         for (s, ask) in asks.iter_mut().enumerate() {
-            let there: Vec<&Season> = if s == 0 {
-                men.clone()
+            let there: Vec<&Man> = if s == 0 {
+                regulars.clone()
             } else {
                 set.iter().filter(|m| m.pos == pos && usize::from(m.system) == s).collect()
             };
             if !there.is_empty() {
-                *ask = (0..skills.len())
-                    .map(|k| {
-                        let v: Vec<f64> = there.iter().map(|m| m.work[k]).collect();
-                        centre(&v, |c| of(&v, c))
-                    })
-                    .collect();
+                let work: Vec<Vec<f64>> =
+                    there.iter().map(|m| jobs::trains(pos, &m.work(), 1.0).map(|x| x.1).collect()).collect();
+                let value = |k: usize| work.iter().map(|w| w[k]).collect::<Vec<f64>>();
+                *ask = (0..skills.len()).map(|k| centre(&value(k), |c| of(&value(k), c))).collect();
             }
         }
-        // The usual man: the same with his staff's system beside his plays.
+        // The usual man: everybody's log with his staff's system beside it.
+        let weeks: Vec<Vec<f64>> = men.iter().flat_map(|m| read(m, &asks)).collect();
+        let value = |k: usize| weeks.iter().map(|w| w[k]).collect::<Vec<f64>>();
         let usual: Vec<f64> = (0..skills.len())
             .map(|k| {
-                let v: Vec<f64> = men.iter().map(|m| read(m, k, &asks)).collect();
+                let v = value(k);
                 centre(&v, |c| of(&v, c))
             })
             .collect();
         let start = |s: usize, what: &str| format!("{},{},{s},{what}", level.name(), pos.name());
         write!(csv, "{}", start(0, "jobs")).unwrap();
+        let work: Vec<[f64; JOBS]> = regulars.iter().map(|m| m.work()).collect();
         for (j, job) in jobs::jobs_at(pos).iter().enumerate() {
-            write!(csv, ",{job:?}={:.4}", men.iter().map(|m| m.jobs[j]).sum::<f64>() / n).unwrap();
+            write!(csv, ",{job:?}={:.4}", work.iter().map(|w| w[j]).sum::<f64>() / work.len() as f64).unwrap();
         }
         csv.push('\n');
         for (s, ask) in asks.iter().enumerate().filter(|a| !a.1.is_empty()) {
@@ -195,20 +291,31 @@ fn fit(level: Level, leagues: u32, seed: u32, csv: &mut String, rows: &mut Strin
             csv.push('\n');
         }
 
-        println!("\n{} {}: {} regulars", level.name(), pos.name(), men.len());
-        println!("{:<18} {:>7}  what the regulars learn of it   | what each system's newcomer learns", "", "a snap");
-        println!("{:<18} {:>7} {:>6} {:>5} {:>5} {:>5} {:>5} |", "", "", "mean", "10%", "mid", "90%", "best");
+        println!("\n{} {}: {} men, {} regulars", level.name(), pos.name(), men.len(), regulars.len());
+        println!(
+            "{:<18} {:>7} {:>5}  what the regulars learn of it   | what each system's newcomer learns",
+            "", "", ""
+        );
+        println!(
+            "{:<18} {:>7} {:>5} {:>6} {:>5} {:>5} {:>5} {:>5} |",
+            "", "a snap", "all", "mean", "10%", "mid", "90%", "best"
+        );
+        let learns = |m: &Man, k: usize| {
+            let w = read(m, &asks);
+            w.iter().map(|w| worth(w[k] / usual[k])).sum::<f64>() / w.len() as f64
+        };
         for (k, a) in skills.iter().enumerate() {
-            let mut v: Vec<f64> = men.iter().map(|m| worth(read(m, k, &asks) / usual[k])).collect();
+            let mut v: Vec<f64> = regulars.iter().map(|m| learns(m, k)).collect();
             v.sort_by(f64::total_cmp);
             let at = |q: usize| v[(v.len() - 1) * q / 100];
             let new: Vec<String> =
                 asks[1..].iter().filter(|x| !x.is_empty()).map(|x| format!("{:.2}", worth(x[k] / usual[k]))).collect();
             println!(
-                "{:<18} {:>7.4} {:>6.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} | {}",
+                "{:<18} {:>7.4} {:>5.2} {:>6.2} {:>5.2} {:>5.2} {:>5.2} {:>5.2} | {}",
                 a.key(),
                 usual[k],
-                v.iter().sum::<f64>() / n,
+                of(&value(k), usual[k]),
+                v.iter().sum::<f64>() / v.len() as f64,
                 at(10),
                 at(50),
                 at(90),
