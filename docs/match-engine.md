@@ -7586,6 +7586,6 @@ Still off: the top man gets 37% of the middle NFL team's first-look throws (real
 
 In zone the help costs him less, as the deep men are there anyway: 34.2% > 33.6% of the throws, value about the same, picks 2.82 > 3.31. In ordinary games a defense sends a second man on about 15 of 100 dropbacks.
 
-**Feeding one man has a price.** Every other NFL team told to look at its best receiver first on every pass (the other teams play as usual, same games): its dropbacks go from -0.052 to -0.092 EPA, the best receiver leads with 38% of the top five's targets, and a second man comes on 23 of 100 dropbacks instead of 15. "Throw to first" in the week's plan, which names him about six times in ten where the play has a read for him, costs nothing and gains nothing: -0.071 to -0.073 EPA.
+**Feeding one man has a price.** Every other NFL team told to look at its best receiver first on every pass (the other teams play as usual, same games): its dropbacks go from -0.052 to -0.092 EPA, the best receiver leads with 38% of the top five's targets, and a second man comes on 23 of 100 dropbacks instead of 15. "Throw to first" in the week's plan, which names him on three in ten of the passes he has a route on (six in ten when it is a deep one), costs nothing and gains nothing: -0.071 to -0.073 EPA.
 
 **Tests:** `tests/first_look.rs`.
