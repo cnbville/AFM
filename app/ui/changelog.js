@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1405", date: "26 Dec", title: "A player's word on his own work is real work, kept or skipped",
+    notes: [
+      "When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them.",
+      "A yes to work on his upper body, his hands, film or his weight starts real sessions, three a week for twelve weeks.",
+      "Whether he sticks with it depends on who he is. A hard worker almost always does, others let it slide.",
+      "His Development tab has a new sheet with every week's sessions, his test numbers then and now, and what you put up for it.",
+      "Your staff tells you when he starts to skip, and a word he kept or broke comes back in your next talks.",
+      "A promise you tied to his work comes due only if he keeps his word. \"More snaps\" now means ten points more of the snaps than he plays today.",
+    ],
+  },
+  {
     v: "0.2.1404", date: "26 Dec", title: "Trade after the NFL deadline: agreed now, official in March",
     notes: [
       "You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.",

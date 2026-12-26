@@ -526,6 +526,7 @@ pub(crate) fn venue(w: &World, home: usize, away: usize, at: Moment, neutral: bo
         indoor: neutral || closed,
         keep: w.seat_plays(crate::calendar::Level::Nfl, [home, away]),
         playoff: false,
+        routes: false,
     }
 }
 

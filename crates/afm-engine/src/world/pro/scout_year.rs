@@ -37,6 +37,11 @@ pub struct ScoutYear {
     /// What an unlisted senior must look like (`scouts::FallList`), read
     /// again each Monday of the calls.
     bars: (f64, f64),
+    /// What each rising senior has done as a board number, by player id,
+    /// while the combined draft grade is on: what a scout's eye starts from.
+    /// Read with the bars.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    records: Vec<(u32, f64)>,
     /// Each area scout's calls, set on August 1.
     routes: Vec<Route>,
     /// Single looks with their day, in the order they were booked.
@@ -240,6 +245,37 @@ fn spring_mondays(w: &World) -> Vec<Date> {
     v
 }
 
+/// The spring lists by player id, sorted: the two services' and the clubs'
+/// own.
+fn lists_from(w: &World, fl: &scouts::FallList) -> [Vec<u32>; 3] {
+    let slots = scouts::draft_slots(w);
+    let ids = |s: HashSet<usize>| {
+        let mut v: Vec<u32> = s.into_iter().map(|i| w.people[i].player.id).collect();
+        v.sort_unstable();
+        v
+    };
+    [
+        ids(scouts::service_list(w, fl, slots, Service::National)),
+        ids(scouts::service_list(w, fl, slots, Service::Blesto)),
+        ids(fl.on_list.clone()),
+    ]
+}
+
+/// The combined draft grade takes over (`grade::start`): the lists the
+/// scouts work from this year are drawn again from what the men have done.
+/// Once the calls are under way or the season is over, the routes and the
+/// looks stand.
+pub(crate) fn lists_again(w: &mut World) {
+    if w.scouting.nfl_year.draft != scouts::coming_draft(w) {
+        return;
+    }
+    let fl = scouts::fall_list(w);
+    let lists = lists_from(w, &fl);
+    let records = by_id(w, fl.shown.clone().unwrap_or_default());
+    let y = &mut w.scouting.nfl_year;
+    (y.lists, y.bars, y.records) = (lists, (fl.bar, fl.bar24), records);
+}
+
 /// The class opens: a department in every club, the services' lists and the
 /// clubs' own, and at the spring meetings each area scout's own names, the
 /// ones no service lists. A save from before the year ran day by day picks
@@ -247,18 +283,14 @@ fn spring_mondays(w: &World) -> Vec<Date> {
 fn begin(w: &mut World, draft: i32, last_draft: Date) {
     scouts::staff(w, false, draft);
     let fl = scouts::fall_list(w);
-    let slots = scouts::draft_slots(w);
-    let ids = |w: &World, s: HashSet<usize>| {
-        let mut v: Vec<u32> = s.into_iter().map(|i| w.people[i].player.id).collect();
-        v.sort_unstable();
-        v
+    let lists = lists_from(w, &fl);
+    let mut y = ScoutYear {
+        draft,
+        lists,
+        bars: (fl.bar, fl.bar24),
+        records: by_id(w, fl.shown.clone().unwrap_or_default()),
+        ..Default::default()
     };
-    let lists = [
-        ids(w, scouts::service_list(w, &fl.seniors, slots, Service::National)),
-        ids(w, scouts::service_list(w, &fl.seniors, slots, Service::Blesto)),
-        ids(w, fl.on_list.clone()),
-    ];
-    let mut y = ScoutYear { draft, lists, bars: (fl.bar, fl.bar24), ..Default::default() };
     let mine = w.seat.and_then(|s| s.nfl_team);
     let filed = |w: &World, kind: LookKind| {
         w.clubs.iter().enumerate().any(|(t, c)| {
@@ -344,6 +376,21 @@ pub(crate) fn list_of(w: &World, t: usize) -> &[u32] {
         Service::Blesto => &y.lists[1],
         _ => &y.lists[2],
     }
+}
+
+/// Records by player id, in id order, for [`record`].
+fn by_id(w: &World, records: std::collections::HashMap<usize, f64>) -> Vec<(u32, f64)> {
+    let mut v: Vec<(u32, f64)> = records.into_iter().map(|(i, x)| (w.people[i].player.id, x)).collect();
+    v.sort_unstable_by_key(|x| x.0);
+    v
+}
+
+/// What a rising senior has done, as a board number, as the clubs last read
+/// it. None while the combined draft grade is off, and for a man out of the
+/// class.
+pub(crate) fn record(w: &World, id: u32) -> Option<f64> {
+    let v = &w.scouting.nfl_year.records;
+    v.binary_search_by_key(&id, |x| x.0).ok().map(|k| v[k].1)
 }
 
 pub(crate) fn bars(w: &World) -> (f64, f64) {
@@ -469,6 +516,13 @@ fn school_calls(w: &mut World, season: i32, d: Date) {
         return;
     }
     if d.weekday() == Weekday::Mon {
+        if crate::world::grade::on(w) {
+            let window = Window::of(w);
+            let men = (0..w.people.len())
+                .filter(|&i| w.people[i].stage == Stage::College && window.listed(w, i))
+                .collect::<Vec<_>>();
+            w.scouting.nfl_year.records = by_id(w, scouts::records(w, &men));
+        }
         w.scouting.nfl_year.bars = scouts::list_bars(w, &w.scouting.nfl_year.lists[2]);
     }
     let days = weekdays(from, to);

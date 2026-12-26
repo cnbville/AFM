@@ -390,8 +390,8 @@ fn practice_gives_a_man_the_work_of_his_role() {
 }
 
 /// His staff's drills follow his job (`instruction::drills`): at every spot,
-/// used either way, most of the weeks go to what he uses at least as much as
-/// the usual man. A power back and a receiving back get different ones. Over
+/// used either way, the skill that way is about gets more of his weeks than
+/// of most men's. A power back and a receiving back get different ones. Over
 /// two years each comes up as often as its share, with no luck in it.
 #[test]
 fn his_staff_drills_him_for_his_job() {

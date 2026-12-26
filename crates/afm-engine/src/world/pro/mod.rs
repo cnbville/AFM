@@ -11,6 +11,7 @@
 
 pub mod asks;
 pub mod bargain;
+pub mod camp_jobs;
 pub mod cfl;
 pub mod climb;
 pub mod games;
@@ -2061,6 +2062,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 || w.clubs[t].roster.len() + coming[t] >= limit + if in_season { 20 } else { 0 }
                 || super::front_office::yours(w, t, super::front_office::Duty::FreeAgency)
                 || super::front_office::nfl::talking(w, t, i)
+                || camp_jobs::spring_full(w, t, pos)
             {
                 continue;
             }

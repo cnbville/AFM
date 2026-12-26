@@ -2532,7 +2532,9 @@ function draftCase(p) {
     { part: "Film", what: "What he can do now, against the level he plays at", place: at(c.film) },
     c.made != null ? { part: "Production", what: c.season ? `What he did there. ${c.season.year}: ${c.season.line}` : "What he did there", place: at(c.made) } : null,
     { part: "Tests and body", what: "Size, length, speed and burst nobody can teach him", place: c.body != null ? at(c.body) : '<span class="muted">Nothing that stands out</span>' },
-    { part: "Can still learn", what: "How much better the scouts think he gets", place: at(c.room) },
+    c.by_age
+      ? { part: "Age", what: "How young he is on draft day: a younger man has more football ahead of him", place: at(c.room) }
+      : { part: "Can still learn", what: "How much better the scouts think he gets", place: at(c.room) },
   ].filter(Boolean);
   const head = c.place > 300 ? "Not in the picture for the draft today" : `${TP_ORD(c.place)} in the class, ${TP_ORD(c.at_spot)} at ${esc(c.pos)}`;
   const film = c.place <= 300 && c.on_film !== c.place ? `On film alone he'd be ${TP_ORD(c.on_film)}.` : "";

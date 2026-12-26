@@ -594,6 +594,10 @@ pub struct GameSetup<'a> {
     /// roof over the field.
     pub kickoff: f32,
     pub indoor: bool,
+    /// Note how far each route is from the man on it as the ball comes out
+    /// (`PlayRecord::man_routes`): the draft grade's film reads it. Only
+    /// watches; every play comes out the same.
+    pub routes: bool,
 }
 
 impl<'a> GameSetup<'a> {
@@ -617,6 +621,7 @@ impl<'a> GameSetup<'a> {
             keep: false,
             kickoff: 0.0,
             indoor: false,
+            routes: false,
         }
     }
 }
@@ -7353,6 +7358,7 @@ impl<'a> Game<'a> {
         super::reads::end(r.n);
         r.kicker = Some(kt.kick[p].id);
         r.snapper = Some(kt.kick[sn].id);
+        r.snap_time = kr.snap_time as f32;
         r.on_field = [kick_on.iter().map(|&i| kt.kick[i].id).collect(), ret_on.iter().map(|&i| kt.ret[i].id).collect()];
         if let Some(f) = at_snap {
             kr.kick_fouls.insert(0, f);
@@ -9037,6 +9043,7 @@ impl<'a> Game<'a> {
             record: self.recording(),
             // Your games keep the line chart (lane 9); no other game does.
             chart: self.s.keep || self.ctl.is_some(),
+            routes: self.s.routes,
             hurry: sit.hurry() && !last,
             clock_run: self.clock_run(),
             drill: self.drill,
@@ -9658,6 +9665,7 @@ impl<'a> Game<'a> {
         r.motor = res.notes.motor.clone();
         r.fought = res.notes.fought.clone();
         r.beaten = res.notes.beaten.clone();
+        r.man_routes = res.notes.man_routes.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
@@ -11972,6 +11980,9 @@ pub struct Venue {
     /// A playoff game: overtime is played out (update 3, F25).
     #[serde(default)]
     pub playoff: bool,
+    /// `GameSetup::routes`.
+    #[serde(default)]
+    pub routes: bool,
 }
 
 /// A quick game at a venue.
@@ -12000,6 +12011,7 @@ pub fn quick_game_in(
     s.year = venue.year;
     s.context = context;
     s.keep = venue.keep;
+    s.routes = venue.routes;
     s.kickoff = venue.kickoff;
     s.indoor = venue.indoor;
     play_game(&s)

@@ -8351,6 +8351,21 @@
   "title": "Players never ask their coach for money; their agent or family does, and you decide",
   "tldr": "Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide."
  },
+ "1669": {
+  "auto": false,
+  "bullets": [
+   "A yes to work on his upper body, his hands, film or his weight starts real sessions, three a week for twelve weeks.",
+   "Whether he sticks with it depends on who he is. A hard worker almost always does, others let it slide.",
+   "His Development tab has a new sheet with every week's sessions, his test numbers then and now, and what you put up for it.",
+   "Your staff tells you when he starts to skip, and a word he kept or broke comes back in your next talks.",
+   "A promise you tied to his work comes due only if he keeps his word. \"More snaps\" now means ten points more of the snaps than he plays today."
+  ],
+  "h": "d06fcab803ac",
+  "look": "ask a player in a talk to work on something, then open his Development tab after the next Monday.",
+  "players": true,
+  "title": "A player's word on his own work is real work, kept or skipped",
+  "tldr": "When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them."
+ },
  "318": {
   "auto": true,
   "bullets": [],
