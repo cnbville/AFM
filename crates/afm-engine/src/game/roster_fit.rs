@@ -642,6 +642,83 @@ pub struct OffFit {
     pub run: [f32; RUN_N],
     /// Each group's runs and passes (`GROUPS` order).
     pub group: [[f32; 2]; 6],
+    /// How good a receiver each man is for his kind (`Hands`).
+    pub hands: Hands,
+}
+
+/// The offense's men as receivers, in points over their league's typical
+/// starter (`scrimmage::receiving_read`), None where nobody can go: the
+/// receivers and tight ends in the depth chart's order, the back and the
+/// fullback. The play caller leans to the plays that look at his best man
+/// first (lane D06, `look_lean`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Hands {
+    pub wr: [Option<f32>; 3],
+    pub te: [Option<f32>; 3],
+    pub rb: Option<f32>,
+    pub fb: Option<f32>,
+    /// How often his level gives a tight end a place he could have
+    /// (`first_look::ends_share`).
+    pub ends: f32,
+}
+
+impl Hands {
+    fn of(players: &[GamePlayer], men: &Men, level: Level, league: Option<&LeagueMen>) -> Hands {
+        use Slot as S;
+        let refs = super::scrimmage::feed_refs(league);
+        let at = |s: Slot| men[s as usize].map(|i| super::scrimmage::receiving_read(level, &players[i], refs) as f32);
+        Hands {
+            wr: [at(S::Wr1), at(S::Wr2), at(S::Wr3)],
+            te: [at(S::Te1), at(S::Te2), at(S::Te3)],
+            rb: at(S::Rb),
+            fb: at(S::Fb),
+            ends: super::first_look::ends_share(level) as f32,
+        }
+    }
+
+    /// The man in receiver's or tight end's place `k` of `n`, as the staff
+    /// seats its best one there (`first_look::seat_chance`).
+    fn seated(room: &[Option<f32>; 3], k: usize, n: usize) -> Option<f64> {
+        let his = (*room.get(k)?)? as f64;
+        let best = room.iter().take(n).flatten().fold(his, |b, &x| b.max(x as f64));
+        Some(if best > his { his + (best - his) * super::first_look::seat_chance(best - his) } else { his })
+    }
+
+    /// How good the man is whom pass `i` looks at first with group `p`, and
+    /// the best man on the field, both as `Hands` reads them. None for a
+    /// screen, a throw off a run call and a group with nobody to read.
+    pub fn first(&self, i: usize, p: Personnel) -> Option<[f64; 2]> {
+        use super::playbook::{ORole, can_turn, drawn, extra_ends, reads_of};
+        if !super::first_look::has_reads(super::playbook::pass_concept(i)) {
+            return None;
+        }
+        let wides = p.wide_receivers().min(3);
+        let ends = p.has(ORole::TE) as usize + extra_ends(p).len();
+        let at = |r: ORole| match r {
+            ORole::X => Hands::seated(&self.wr, 0, wides),
+            ORole::Z => Hands::seated(&self.wr, 1, wides),
+            ORole::Slot | ORole::Slot2 | ORole::Slot3 => Hands::seated(&self.wr, 2, wides),
+            ORole::TE => Hands::seated(&self.te, 0, ends),
+            ORole::TE2 => Hands::seated(&self.te, 1, ends),
+            ORole::TE3 => Hands::seated(&self.te, 2, ends),
+            ORole::RB => self.rb.map(|x| x as f64),
+            ORole::FB => self.fb.map(|x| x as f64),
+            _ => None,
+        };
+        let first = |inside: bool| reads_of(drawn(i, inside), p).find_map(at);
+        let mut man = first(false)?;
+        // The play drawn its other way, as often as the staff draws it so.
+        let slot = self.wr[2].filter(|_| p.has(ORole::Slot));
+        if can_turn(i, slot.is_some(), p.has(ORole::TE))
+            && let (Some(te), Some(his)) = (self.te[0], first(true))
+        {
+            let best = self.wr[..wides].iter().flatten().fold(f32::MIN, |b, &x| b.max(x));
+            let q = super::first_look::turn_chance(i, slot.map(|x| x as f64), te as f64, best as f64, self.ends as f64);
+            man = (1.0 - q) * man + q * his;
+        }
+        let best = self.wr[..wides].iter().chain(&self.te[..ends.min(3)]).chain([&self.rb]).flatten();
+        Some([man, best.fold(man, |b, &x| b.max(x as f64))])
+    }
 }
 
 /// What each defensive look gives up with the defense's men, in yards the
@@ -670,6 +747,7 @@ impl OffFit {
         for g in 0..GROUPS.len() {
             f.group[g] = [value(&dev, Cell::Group(g, false)), value(&dev, Cell::Group(g, true))];
         }
+        f.hands = Hands::of(players, men, level, league);
         f
     }
 

@@ -131,6 +131,9 @@ pub struct WeekPlan {
     pub target_cb: Option<Option<u32>>,
     /// Bracket this receiver of theirs (Some(None): no bracket).
     pub bracket: Option<Option<u32>>,
+    /// How often two men go with him.
+    #[serde(default)]
+    pub bracket_when: crate::game::live::BracketWhen,
     pub spy: Option<bool>,
     pub kick_away: Option<bool>,
     /// Hints you added: (tape date, home, away, the hint's key, its snaps).
@@ -349,6 +352,7 @@ impl World {
             PlanChange {
                 target_cb: at(gd.plan.target_cb),
                 bracket: at(gd.plan.bracket),
+                bracket_when: gd.plan.bracket_when,
                 spy: gd.plan.spy,
                 kick_away: gd.plan.kick_away,
                 draws: gd.plan.draws,

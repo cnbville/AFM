@@ -1914,6 +1914,21 @@ pub enum Ball {
     Dead(V2),
 }
 
+/// A second man on a receiver (lane D06).
+#[derive(Clone, Copy, Debug)]
+pub struct Double {
+    /// The receiver.
+    pub man: usize,
+    /// The second man: over the top of him in man coverage, underneath where
+    /// his route breaks in zone.
+    pub help: usize,
+    /// The passer saw the second man go with him.
+    pub seen: bool,
+    /// From where he plays now to where the coverage usually has him: a
+    /// passer who missed him takes him to be there.
+    pub from: V2,
+}
+
 /// A play in progress.
 pub struct Sim<'a> {
     pub teams: [&'a [GamePlayer]; 2],
@@ -1977,6 +1992,8 @@ pub struct Sim<'a> {
     /// Seconds sooner the defense reads each receiver's route, by agent,
     /// from the plays it was told to expect (`repeat::sooner`).
     pub sooner: [f64; MAX_AGENTS],
+    /// The receiver the defense keeps a second man on (lane D06).
+    pub doubled: Option<Double>,
     /// Deep men who read the passer's throwing motion (scheme-fit item 13):
     /// who, the receiver the motion was for, when, and the spot he broke for
     /// (None when it was out of his range, so he played on).
@@ -3415,7 +3432,7 @@ impl<'a> Sim<'a> {
             return;
         }
         let (mv, picked) = if pass { self.pick_move(b, d) } else { (Move::Power, None) };
-        if pass && self.record.is_some() {
+        if pass {
             self.notes.rush_moves.push((self.agents[d].id, mv));
         }
         let (bl, de) = (&self.agents[b], &self.agents[d]);
@@ -4120,9 +4137,7 @@ impl<'a> Sim<'a> {
                         if to > edge {
                             self.eng[k].mv = mv;
                             edge = to;
-                            if self.record.is_some() {
-                                self.notes.rush_moves.push((self.agents[d].id, mv));
-                            }
+                            self.notes.rush_moves.push((self.agents[d].id, mv));
                         }
                     }
                 }

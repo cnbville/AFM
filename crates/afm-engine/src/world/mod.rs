@@ -2580,6 +2580,7 @@ impl World {
             roots::recall(&mut p.player, states[p.home_state].culture, p.family.bloodline, p.sports, stands);
             roots::keep_promise(&mut p.player, stands);
         });
+        crate::training::jobs::open_day(self);
         // Its drafts go by what a man has done (Cain, 2026-12-25). One
         // under way ends as it began (`grade::draft_over`).
         if self.draft_run.is_none() && self.scouting.live.is_none() {

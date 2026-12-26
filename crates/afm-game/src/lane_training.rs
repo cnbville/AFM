@@ -18,6 +18,7 @@ use afm_engine::game::playbook::{
     self as pb, Backfield, Drop, Family as PFamily, Formation, Motion, ORole, PASS_CONCEPTS, Personnel, Protection,
     RUN_CONCEPTS, Route, Set,
 };
+use afm_engine::player::Player;
 use afm_engine::positions::Position;
 use afm_engine::tendencies::Tend;
 use afm_engine::training::offseason;
@@ -27,7 +28,7 @@ use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesi
 use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family, hours};
+use afm_engine::training::{FAMILIES, Family, hours, instruction, jobs};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1408,6 +1409,39 @@ fn own_json(w: &World, i: usize, own: &hours::Own) -> Value {
     })
 }
 
+/// His playstyle (open careers): what he does on the field beside the usual
+/// man of his level and spot, and how much more or less of each skill that
+/// teaches him, in percent.
+fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Value> {
+    let s = jobs::style(p)?;
+    let work: Vec<Value> = s
+        .work
+        .iter()
+        .map(|&(job, his, usual)| json!({ "name": jobs::name(job), "his": his.round(), "usual": usual.round() }))
+        .collect();
+    // How his position coach splits the weeks when you set no focus. To the
+    // nearest 5 of a hundred: a lagging skill gets a little more, and his
+    // true ratings stay his staff's reads.
+    let drills: Vec<(Attr, f64)> =
+        instruction::drills(p.position, &p.attributes, &jobs::Uses::read(p)).map(|(a, x)| (a, 20.0 * x)).collect();
+    let weeks = |a: Attr| drills.iter().find(|x| x.0 == a).map_or(0.0, |x| 5.0 * x.1.round());
+    let skills: Vec<Value> = s
+        .skills
+        .iter()
+        .map(|&(a, x)| {
+            json!({
+                "key": a.key(), "label": a.label(), "read": read_of(a),
+                "learns": (100.0 * (x - 1.0)).round(), "drill": weeks(a),
+            })
+        })
+        .collect();
+    let words = crate::lane_ratings::pos_words;
+    // The other spots he plays, by the snaps there.
+    let also: Vec<Value> = s.also.iter().map(|&(x, n)| json!({ "at": words(x).0, "his": n.round() })).collect();
+    let most = words(p.position).1;
+    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills, "also": also }))
+}
+
 fn dev(w: &World, id: u32) -> Reply {
     let i = person_index(w, id).ok_or("That player is no longer in football.")?;
     let t = mine(w).ok_or("You have no team.")?;
@@ -1488,6 +1522,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
         "word": word::tab(w, i),
         "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
+        "style": style_json(&p.player, &read_of),
         "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({
             "key": t.skill.key(), "label": t.skill.label(), "read": read_of(t.skill), "pull": t.pull, "text": t.words,
         })).collect::<Vec<_>>(),
@@ -1546,6 +1581,7 @@ fn sheet_play_json(w: &World, sp: &SheetPlay) -> Value {
         "backfield": backfield_name(sp.backfield),
         "set": sp.set.name(),
         "order": sp.order.map(|o| o.name()),
+        "first": sp.look.map_or(String::new(), |l| crate::looks::key(&l)),
         "kind": kind,
         "play": play,
         "name": name,
@@ -1604,7 +1640,7 @@ pub(crate) fn personnel_of(s: &str) -> Personnel {
     }
 }
 
-/// Refuses a run its group has nobody for (the triple option's pitch man,
+/// Refuses a play its group has nobody for (the triple option's pitch man,
 /// the rocket toss's slotback).
 pub(crate) fn runs_from(play: SheetKind, group: Personnel) -> Result<(), String> {
     match play {
@@ -1679,6 +1715,11 @@ fn plans(w: &World) -> Reply {
         })
         .collect();
     // The playbook by family: runs, the library's pass concepts, your designs.
+    let side = crate::lane_gameplan::seat(w).ok().map(|s| {
+        let level = afm_engine::world::plans::level_of(s.level);
+        let depth = crate::looks::depth_of(&s.team, level);
+        (s.team, depth, level)
+    });
     let families: Vec<Value> = PFamily::ALL
         .iter()
         .filter(|f| {
@@ -1688,9 +1729,21 @@ fn plans(w: &World) -> Reply {
             let runs: Vec<&str> = RUN_CONCEPTS.iter().filter(|r| r.family() == f).map(|r| r.name()).collect();
             let passes: Vec<&str> = PASS_CONCEPTS.iter().filter(|c| pb::pass_family(c) == f).map(|c| c.name).collect();
             let inst = tp.installs.iter().find(|i| i.key == InstallKey::Family(f as u8));
+            // Who the passer looks at on each pass, with your men in it (D06).
+            let orders: serde_json::Map<String, Value> = side
+                .as_ref()
+                .into_iter()
+                .flat_map(|(team, depth, level)| {
+                    PASS_CONCEPTS.iter().enumerate().filter(move |(_, c)| pb::pass_family(c) == f).map(move |(i, c)| {
+                        let first =
+                            crate::looks::book_order(team, depth, *level, i, &|id| crate::looks::name_in(w, id));
+                        (c.name.to_string(), json!(first))
+                    })
+                })
+                .collect();
             json!({
                 "family": f.name(), "k": f as u8,
-                "runs": runs, "passes": passes,
+                "runs": runs, "passes": passes, "orders": orders,
                 "install": inst.map_or(0.0, |i| (i.level * 100.0).round()),
                 "reps": inst.map_or(0, |i| i.reps),
                 "words": family_words(inst.map_or(0, |i| i.reps), inst.map_or(0.0, |i| i.level)),
@@ -1815,6 +1868,7 @@ fn sheet_set(w: &mut World, args: &Value) -> Result<(), String> {
             play,
             hash: v.get("hash").and_then(Value::as_u64).unwrap_or(0).min(2) as u8,
             order: order_of(play, &s("order"))?,
+            look: crate::looks::parse(&s("first"))?,
         });
     }
     let sheet = &mut w.training.plan.sheet;

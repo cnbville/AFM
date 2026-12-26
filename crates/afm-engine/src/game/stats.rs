@@ -138,8 +138,8 @@ pub struct PlayRecord {
     #[serde(default)]
     pub laterals: u8,
     pub rush_wins: Vec<(u32, Move, f64)>,
-    /// Every move a pass rusher tried (his counter too), on plays that keep
-    /// frames only; never written (minor bug 317, `film::tape`).
+    /// Every move a pass rusher tried (his counter too); never written
+    /// (minor bug 317, `film::tape`, `training::jobs`).
     #[serde(skip)]
     pub rush_moves: Vec<(u32, Move)>,
     /// The backs whose eyes read a blitzer for the pickup, on plays that keep
@@ -333,6 +333,10 @@ pub struct PlayRecord {
     /// decided to go, still inside the box.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub out_of_pocket: bool,
+    /// Who the passer looked at first and why (lane D06, `first_look`).
+    /// None for a run, a screen and a play from before 26 December 2026.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_look: Option<Box<super::first_look::FirstLook>>,
     /// What fire did on the play (coach fire): the big hit, the spark, the
     /// men it carried, footsteps and ejections. Empty on most plays.
     #[serde(default, skip_serializing_if = "super::sim::FireNotes::is_empty")]
@@ -525,6 +529,7 @@ impl PlayRecord {
             contact: Vec::new(),
             moving: false,
             out_of_pocket: false,
+            first_look: None,
             fire: Default::default(),
             fumble: None,
             recovered: None,
@@ -1243,20 +1248,21 @@ pub fn fg_band(d: f64) -> usize {
 /// +4.0) and on the test league built like a world, whose passers complete
 /// less than the old one's (on it the old league's fit read college CPOE
 /// -1.4 to -1.8), and 2026-12-24 with college long runs (the old weights
-/// read CPOE -0.2 to +0.6).
+/// read CPOE -0.2 to +0.6), and 2026-12-26 with the call that sets the
+/// passer's first look (the old weights read CPOE -3.2 to -0.7).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 25,734 throws, 65.2% complete.
-    [1.4945, -0.2891, -0.4486, -1.0370, -1.5683, -1.9460, -2.2162, -2.1935, -0.9599, -0.4901, -0.2735, -0.2436],
-    // FBS: 35,072 throws, 63.9%.
-    [1.3920, -0.1830, -0.3034, -0.8299, -1.0777, -1.4349, -1.5202, -1.9358, -1.0467, -0.5201, -0.2991, -0.4633],
-    // FCS: 35,322 throws, 63.8%.
-    [1.4741, -0.2592, -0.3949, -1.0025, -1.3090, -1.6639, -1.8455, -2.1236, -0.8663, -0.4172, -0.1372, -0.3715],
-    // Small colleges: 35,098 throws, 63.0%.
-    [1.4281, -0.2445, -0.4054, -1.0001, -1.2919, -1.6981, -1.7969, -2.0722, -0.8303, -0.3319, -0.1930, -0.3828],
-    // NFL: 40,273 throws, 68.6%.
-    [1.6726, -0.2492, -0.3232, -0.8943, -1.0837, -1.1157, -1.3618, -1.4962, -1.5085, -0.9314, -0.5906, -0.3804],
+    // High school: 25,789 throws, 62.3% complete.
+    [1.4166, -0.2008, -0.4052, -1.0249, -1.5903, -2.0325, -2.3779, -2.5522, -1.2980, -0.8362, -0.3233, -0.3504],
+    // FBS: 34,431 throws, 62.8%.
+    [1.4013, -0.1120, -0.2544, -0.8403, -1.3646, -1.6799, -2.0649, -2.3400, -1.1249, -0.9217, -0.4993, -0.4933],
+    // FCS: 34,339 throws, 62.6%.
+    [1.5445, -0.2336, -0.4196, -1.0870, -1.6631, -1.9720, -2.3509, -2.5593, -1.0386, -0.7807, -0.4225, -0.4871],
+    // Small colleges: 34,363 throws, 62.4%.
+    [1.4498, -0.1755, -0.3135, -1.0404, -1.4550, -2.0641, -2.2383, -2.6483, -1.0346, -0.7219, -0.4673, -0.4863],
+    // NFL: 39,219 throws, 68.9%.
+    [1.5901, -0.0874, -0.1818, -0.8716, -1.2184, -1.4961, -1.7777, -2.2003, -1.1410, -0.9052, -0.5292, -0.4156],
 ];
 
 /// How many terms the expected-completion model reads.

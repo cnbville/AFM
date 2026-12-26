@@ -8366,6 +8366,30 @@
   "title": "A player's word on his own work is real work, kept or skipped",
   "tldr": "When a player gives you his word to work on something, he now really does the work or skips it, and you can see which. If you promised him more snaps for it, he has to earn them."
  },
+ "1670": {
+  "auto": false,
+  "bullets": [
+   "Every club's board starts from the same evidence you can look up, and clubs still misread it in their own way.",
+   "A great season against real opponents lifts a player, wherever he plays.",
+   "Your own scouts' files on college players sharpen from film and test days, so a workout can change your mind.",
+   "Long snappers can get drafted, the best ones late on day three.",
+   "A career you already play picks this up right after its next draft."
+  ],
+  "h": "67ae02b57f9e",
+  "look": "a prospect's page in the spring, under where he stands for the draft.",
+  "players": true,
+  "title": "Open development careers draft by what a man has done",
+  "tldr": "In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone."
+ },
+ "1673": {
+  "auto": false,
+  "bullets": [],
+  "h": "ae7c1ac94ade",
+  "look": "",
+  "players": false,
+  "title": "Draft prices from two filmed seasons",
+  "tldr": ""
+ },
  "318": {
   "auto": true,
   "bullets": [],

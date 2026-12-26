@@ -255,6 +255,10 @@ pub struct SheetPlay {
     /// Your order on an option: give, keep or pitch, no read (lane OP3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<crate::game::option::Order>,
+    /// The first look you named on a pass (lane D06, `game::first_look`): a
+    /// man, or whoever a defender covers. None: as drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<crate::game::first_look::Look>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -1737,6 +1741,8 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
     let amount = (minutes / FOCUS_MINUTES).clamp(0.0, 1.0);
     let g = p.train.ctx(&p.personality, None, None);
     let own = hours_of(w, i).map_or(1.0, |h| h.worth());
+    // What he does now, taken to last.
+    let lesson = super::jobs::Uses::read(p).lesson(rating);
     // The games his role plays teach him too, spread over the season.
     let played = if p.train.reps_in_season() {
         let share = person.last_role.map_or(0.0, |r| match r {
@@ -1802,7 +1808,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
             let _ = history.settle(&mut attrs[1], lesson);
         }
         for a in &mut attrs {
-            skill_week((p.position, history.past()), a, rating, &g, age, &days, games);
+            skill_week((p.position, history.past()), a, rating, lesson, &g, age, &days, games);
         }
     });
     if year.is_some() && result.len() < years as usize {
@@ -2207,7 +2213,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 let staff = w.staff_points_of(id);
                 match staff.first() {
                     Some(c) => (c.owner(), staff.get(1).map(|other| other.owner())),
-                    None => (super::instruction::staff_drill(&p.player), None),
+                    None => (super::instruction::staff_drill(&p.player, d.0), None),
                 }
             });
             // A medical or academic status can mask another absence on the
@@ -3445,7 +3451,14 @@ pub(crate) fn prepare(w: &World, team: &mut crate::game::GameTeam) {
                                 PlayKind::Pass(*t.design_ids.get(k as usize)?)
                             }
                         };
-                        Some(crate::game::roster::SheetCall(sp.personnel, sp.backfield, sp.set, kind, sp.order))
+                        Some(crate::game::roster::SheetCall(
+                            sp.personnel,
+                            sp.backfield,
+                            sp.set,
+                            kind,
+                            sp.order,
+                            sp.look,
+                        ))
                     })
                     .collect(),
             )
@@ -3537,14 +3550,15 @@ impl World {
     }
 
     /// The default plan your position coach would set (his read of the
-    /// player's weakest skill that matters at his position).
+    /// player's weakest skill that matters at his position; in an open career
+    /// this week's drill of those his job asks for, `instruction::drills`).
     pub fn staff_focus(&self, id: u32) -> Option<Attr> {
         let p = self.people.iter().find(|p| p.player.id == id)?;
         if self.open_development() {
             return Some(
                 self.staff_points_of(id)
                     .first()
-                    .map_or_else(|| super::instruction::staff_drill(&p.player), |c| c.owner()),
+                    .map_or_else(|| super::instruction::staff_drill(&p.player, self.today.0), |c| c.owner()),
             );
         }
         let pos = p.player.position;

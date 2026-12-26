@@ -1,36 +1,61 @@
 name: Draft check (world)
-# How bodies age over whole careers on a published full-size world
-# (docs/reference/how-it-works/development.md, "Ageing and decline"): the
-# world is played on with the NFL's games on the engine (age_check world),
-# once under each kind of career, and its pros' seasons are set beside real
-# careers (data/real-world/nfl_ageing.json). Then its clubs, as the last
-# season left them, play on the match engine beside real numbers.
-# By hand only, two to three hours. Nothing is published: the report goes to
-# the run's summary and an artifact.
+# The draft on a published full-size world (docs/reference/how-it-works/draft.md),
+# one of four reads:
+# - demand: drafted positions (draft_need_check demand). The world is played on,
+#   games on the stand-in, and each draft morning's draft is made twice, on the
+#   boards' scale before 2026-12-22 and on today's, beside the real drafts.
+# - production: how much college production counts on draft boards
+#   (production_check), beside where real award winners and leaders went.
+# - growth: how good players get under a standard career and under Open
+#   development (open_check, docs/reference/how-it-works/open-development.md).
+#   The world is played on once under each rule, a runner each. Then its NFL
+#   clubs and FBS programs, as they stand on every fifth January 1 and at the
+#   end, play on the match engine beside real numbers (match_check).
+#   With `games` on engine every game of every level is played, so each man
+#   learns from his own plays (training/jobs.rs), about half an hour a season:
+#   8 seasons fit a runner. `rules` on playstyle plays the open career twice,
+#   once as it is and once with everybody at a spot learning the same.
+# - ageing: how pros age over whole careers (age_check world,
+#   docs/reference/how-it-works/development.md, "Ageing and decline"). The
+#   world is played on once under each rule with the NFL's games on the
+#   engine, a quarter of an hour a season, 12 seasons the most, and each man's
+#   seasons come back as rows for data/real-world/scripts/nfl_ageing.py read.
+# By hand only, about an hour on a runner. Nothing is published: the report
+# goes to the run's summary and an artifact.
 on:
   workflow_dispatch:
     inputs:
       tag:
         description: "The worlds page release to read"
         default: "world-2026-seed421-jan2026-b745c35"
-      seasons:
-        description: "Seasons to play"
-        default: "12"
-      arms:
-        description: "Careers to play, one runner each: standard, open"
-        default: '["standard", "open"]'
-      sizes:
-        description: "Sizes to try (AFM_AGE), one runner each beside every arm"
-        default: '[""]'
+      check:
+        description: "What to read"
+        type: choice
+        options: [demand, production, growth, ageing]
+        default: demand
+      drafts:
+        description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
+        default: "4"
+      rules:
+        description: "The careers to play (growth, ageing)"
+        type: choice
+        options: [both, standard, open, playstyle]
+        default: both
+      games:
+        description: "The seasons' games (growth)"
+        type: choice
+        options: [stand-in, engine]
+        default: stand-in
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.arms) }}
-        size: ${{ fromJSON(inputs.sizes) }}
+        arm: ${{ fromJSON(inputs.check != 'growth' && inputs.check != 'ageing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
+    env:
+      ARM: ${{ matrix.arm }}
     defaults:
       run:
         shell: bash
@@ -40,12 +65,13 @@ jobs:
         run: .github/scripts/make-room.sh
       - uses: dtolnay/rust-toolchain@1.100.1
       - uses: Swatinem/rust-cache@v2
-      - name: Compile the tools
+      - name: Compile the tool
         env:
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: .github/scripts/compile_tools.sh -p afm-tools --bin age_check --bin match_check
+        run: .github/scripts/compile_tools.sh $TOOL
       - name: Download the world
         env:
           GH_TOKEN: ${{ github.token }}
@@ -56,24 +82,40 @@ jobs:
           f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
           if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
           ls -la && df -h / /mnt
-      - name: Play the seasons
+      - name: The drafts
         env:
-          ARM: ${{ matrix.arm }}
-          AFM_AGE: ${{ matrix.size }}
-          SEASONS: ${{ inputs.seasons }}
+          CHECK: ${{ inputs.check }}
+          DRAFTS: ${{ inputs.drafts }}
+          GAMES: ${{ inputs.games }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          { echo "== $ARM $AFM_AGE"
-            target/release/age_check world "$f" "$SEASONS" "$ARM" age-check.csv "$(dirname "$f")/after.afmworld"; } 2>&1 | tee age-check.txt
-          rm "$f"
-          for level in nfl fbs; do
-            echo "== games, $level" | tee -a age-check.txt
-            AFM_AB_WORLD="$(dirname "$f")/after.afmworld" target/release/match_check $level 800 2>&1 | tee -a age-check.txt
-          done
-          { echo '```'; cat age-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$CHECK" = production ]; then
+            target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
+          elif [ "$CHECK" = ageing ]; then
+            after="$(dirname "$f")/after.afmworld"
+            target/release/age_check world "$f" "$DRAFTS" "$ARM" draft-check.csv "$after" 2>&1 | tee draft-check.txt
+            rm "$f"
+            for level in nfl fbs; do
+              echo "== $ARM, games after the last season, $level" | tee -a draft-check.txt
+              AFM_AB_WORLD="$after" target/release/match_check $level 800 2>&1 | tee -a draft-check.txt
+            done
+          elif [ "$CHECK" = growth ]; then
+            if [ "$ARM" = open-same ]; then export AFM_PLAYSTYLE=off; fi
+            target/release/open_check "$f" "${ARM%-same}" "$DRAFTS" draft-check.csv "" "$(dirname "$f")/kept" "$GAMES" draft-check.skills.csv 2>&1 | tee draft-check.txt
+            rm "$f"
+            for w in "$(dirname "$f")"/kept/*.afmworld; do
+              for level in nfl fbs; do
+                echo "== $ARM, games of $(basename "$w" .afmworld), $level" | tee -a draft-check.txt
+                AFM_AB_WORLD="$w" target/release/match_check $level 800 2>&1 | tee -a draft-check.txt
+              done
+            done
+          else
+            target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
+          fi
+          { echo '```'; cat draft-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: age-check-${{ matrix.arm }}-${{ strategy.job-index }}
-          path: age-check.*
+          name: draft-check-${{ matrix.arm }}
+          path: draft-check.*
           retention-days: 30

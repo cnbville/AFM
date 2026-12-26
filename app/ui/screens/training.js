@@ -806,7 +806,7 @@ function playersTab(x) {
   ];
   const set = x.players.filter((r) => r.plan.focus).length;
   const guide = open
-    ? "Open development · Practice, meetings and games teach every skill his job uses. A focus goes well past that, and two split his individual time evenly. Open a player's Development tab to set his focus, his injury work and what moves his own hours."
+    ? "Open development · A player becomes what he does: the plays he runs in games and practice decide which skills grow. A focus takes one well past that, and two split his individual time evenly. Open a player's Development tab for his playstyle, his focus, his injury work and what moves his own hours."
     : "Every player's plan. A main focus takes the bigger share of his individual periods. How much sticks depends on his coachability and who teaches him. Open a player's Development tab for his habit, body, a new position, extra work and rest.";
   return `${trProjects(x.projects, open)}<p class="sub">${guide} ${set} of ${x.players.length} have a focus you set.</p>
     ${table("trplayers", cols, x.players, { groupBy: (r) => r.pos })}`;
@@ -814,7 +814,7 @@ function playersTab(x) {
 function trRosterFocus(r) {
   const pl = r.plan;
   const second = pl.open_development && pl.second_focus;
-  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? "Staff: " + pl.staff_focus : "Balanced";
+  const fallback = second ? "Keep only " + second.label : pl.staff_focus ? (pl.open_development ? "This week: " : "Staff: ") + pl.staff_focus : "Balanced";
   const choices = pl.options.map(o => {
     const current = o.key === pl.focus;
     const label = current && pl.open_development && pl.focus_tool ? pl.focus_tool : o.label;
@@ -909,7 +909,7 @@ playerTab("Development", {
     const fresh = cr.points.some((x) => x.note && x.stage > 0);
     const strip = `<div class="panel dv-strip"><div><span class="st-label">Growth</span><b>${trGrowth(d.growth)}</b></div><div><span class="st-label">This year's growth</span><b>${esc(d.year)}</b></div><div><span class="st-label">Practice</span><b>${esc(trCap(d.grade.words))}${d.grade.value ? ` · ${d.grade.value}` : ""}</b></div><div><span class="st-label">Load</span><b>${esc(trCap(d.load.level))}</b></div><div><span class="st-label">Practice role</span><b>${esc(d.role)}</b></div>${d.own ? `<div><span class="st-label">Own hours</span><b>${d.own.hours.toFixed(1)} a week</b></div>` : ""}</div>`;
     const subs = `<div class="dv-subline">${stTabs('class="sub" aria-label="Development"', DEV_SUBS.map((t) => [t, t + (t === "Progress" && fresh ? '<span class="dv-dot"></span>' : ""), { badge: t === "Focus" ? `${cr.set}/2` : null }]), sub.t, (t) => `data-act="tr-dvsub" data-t="${t}"`)}<span class="muted">${cr.set ? `${trPlural(cr.set, "focus point")} set by you` : cr.points.length ? "His position coach picks his focus" : "No focus yet"}</span></div>`;
-    const body = sub.t === "Progress" ? dvHisWord(d) + dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
+    const body = sub.t === "Progress" ? dvHisWord(d) + dvStyle(d) + dvProgress(d) + dvHisHours(d) + dvLived(d) + dvIndividualWork(d.plan, true) : sub.t === "Focus" ? await dvFocus(d) : sub.t === "Plan" ? dvPlan(d) : dvReports(d, p);
     return `<div class="dv" data-pid="${d.id}">${strip}${subs}${body}</div>`;
   },
 });
@@ -1104,6 +1104,36 @@ function dvProjection(d, x, on, coach) {
     ${cards}${notes}
     <div class="dv-acts"><span class="muted">On board: <b>${esc(x.buy_in)}</b>.</span>${acts}</div></div>`;
 }
+// How much of one kind of work: "fewer deep targets", but "less man coverage",
+// "less of the ball in the open field" and "more runs of his own".
+function dvAmount(how, name) {
+  const what = name === "his own runs" ? "runs of his own" : name.replace(/^the /, "of the ");
+  const mass = /^(of the .*|(man|zone) coverage|play action|short yardage)$/.test(what);
+  return `${how === "fewer" && mass ? "less" : how} ${esc(what)}`;
+}
+// His playstyle (open careers): what he does in games and practice beside
+// the usual man at his spot, and what those plays teach him.
+function dvStyle(d) {
+  const s = d.style;
+  if (!s) return "";
+  const pct = (x) => (x ? `${x > 0 ? "+" : "−"}${Math.abs(x)}%` : "the same");
+  const tone = (x) => (x >= 10 ? "gold" : x <= -10 ? "muted" : "");
+  const more = s.work.find((x) => x.his - x.usual >= 3);
+  const less = [...s.work].reverse().find((x) => x.usual - x.his >= 3);
+  const line = !s.snaps ? `No snaps lately: he learns what your staff's system asks of ${esc(s.most)}.`
+    : more || less ? `${trCap([more && dvAmount("more", more.name), less && dvAmount("fewer", less.name)].filter(Boolean).join(", "))} than most ${esc(s.most)}.`
+    : `He does what most ${esc(s.most)} do.`;
+  const both = s.also.filter((x) => x.his >= 5).map((x) => `${esc(x.at)} on ${x.his} of a hundred snaps`);
+  const two = both.length ? ` He also plays ${both.join(" and ")}, and learns that job from them.` : "";
+  const work = s.work.length ? stTable('class="tw-small plain"', `<tr><th>Of a hundred snaps</th><th>His</th><th>Most ${esc(s.most)}</th></tr>`,
+    s.work.map((x) => `<tr><td>${esc(trCap(x.name))}</td><td><b class="${x.his - x.usual >= 3 ? "gold" : ""}">${x.his}</b></td><td class="muted">${x.usual}</td></tr>`).join(""), { sort: false }) : "";
+  const skills = stTable('class="tw-small plain"', `<tr><th>What it teaches</th><th>His read</th><th>Against most</th><th>His coach drills it</th></tr>`,
+    s.skills.map((x) => `<tr><td>${esc(x.label)}</td><td>${x.read ? range(x.read, "your position coach", { p: d.id, k: x.key }) : ""}</td><td><b class="${tone(x.learns)}">${pct(x.learns)}</b></td><td class="${x.drill >= 10 ? "" : "muted"}">${x.drill ? `${x.drill}% of weeks` : "Hardly ever"}</td></tr>`).join(""), { sort: false });
+  return `<div class="panel warm dv-style"><h2>His playstyle <small>what he does on the field is what he becomes</small></h2>
+    <p class="bigline">${line}</p><p class="sub">${s.snaps ? `His last ${numText(s.snaps)} snaps: games in full, practice at a quarter, old ones fading.` : "Once he plays, his own plays decide it."}${two} The more he does of something, the more of the skills it takes he learns. With no focus from you, his coach drills them in turn, most of all what he uses.</p>
+    <div class="${work ? "dv-two" : ""}">${work}${skills}</div>
+    <div class="st-actions"><button class="st-btn small glass" data-go="depth" data-tab="Packages">His packages</button><button class="st-btn small glass" data-go="plans">What you call</button></div></div>`;
+}
 // His own hours (open careers): the film at night and the work after
 // practice, what they do for him and what moves them.
 // His word to you on his own work: your staff's sheet, week by week.
@@ -1281,7 +1311,7 @@ function sheetTabHtml(x) {
   const add = keep("tradd", { personnel: "11", backfield: "shotgun", set: "doubles", kind: "pass", play: x.passes[0].name });
   const playOpts = add.kind === "run" ? x.runs.map((r) => [r.name, `${trCap(r.name)} · ${r.family}`]) : add.kind === "design" ? x.designs.map((d) => [d.k, d.design.name]) : x.passes.map((p) => [p.name, `${trCap(p.name)} · ${p.family}`]);
   const orders = add.kind === "run" && window.optionOrders(x.options, add.play);
-  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
+  const list = sit.plays.map((p, i) => `<tr><td class="l">${i + 1}</td><td class="l"><b>${esc(trCap(p.name))}</b> <small class="muted">${p.order ? `ordered ${esc(p.order)} · ` : ""}${p.first ? "first look named · " : ""}${esc(p.kind)} · ${esc(p.family)}</small></td><td class="l">${esc(p.personnel)} · ${esc(p.backfield)} · ${esc(p.set)}</td><td>${trInstall(p.install, p.words)}</td><td><button class="sc-mini" data-act="tr-sup" data-i="${i}" ${i === 0 ? "disabled" : ""}>↑</button> <button class="sc-mini" data-act="tr-sdel" data-i="${i}">×</button></td></tr>`).join("");
   return `<div class="tr-sheet"><div class="tr-sits">${x.sheet.map((s) => `<button class="tr-sit" data-act="tr-sit" data-k="${s.k}" aria-pressed="${s.k === sit.k}"><b>${esc(s.name)}</b><small>${trPlural(s.plays.length, "play")}</small></button>`).join("")}</div>
     <div><div class="panel warm"><h2>${esc(sit.name)} <small>${sit.plays.length ? "your play caller reaches for these first, top to bottom" : "empty: your play caller calls his own"}</small></h2>
       ${stTable("", `<tr><th class="l">#</th><th class="l">Play</th><th class="l">Personnel · backfield · set</th><th>Install</th><th></th></tr>`, `${list || ('<tr><td class="l" colspan="5">' + stEmpty("", "No plays on the card for this situation.") + '</td></tr>')}`, { pin: 2 })}
@@ -1291,7 +1321,7 @@ function sheetTabHtml(x) {
 function bookTabHtml(x) {
   const fam = x.families.map((f) => `<div class="panel warm tr-fam"><h2>${esc(trCap(f.family))} <small>${f.reps} reps</small></h2>${trInstall(f.install, f.words)}
     ${f.runs.length ? `<div class="tr-plays"><span class="st-label">Runs</span>${f.runs.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}
-    ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tag soft">${esc(trCap(r))}</span>`).join("")}</div>` : ""}</div>`).join("");
+    ${f.passes.length ? `<div class="tr-plays"><span class="st-label">Passes</span>${f.passes.map((r) => `<span class="tr-pass"><span class="tag soft">${esc(trCap(r))}</span>${f.orders && f.orders[r] ? `<small class="muted">${esc(f.orders[r])}</small>` : ""}</span>`).join("")}</div>` : ""}</div>`).join("");
   const def = x.defense.map((f) => `<div class="attr"><span>${esc(trCap(f.family))} <small class="muted">${f.reps} reps</small></span>${trInstall(f.install, f.words)}</div>`).join("");
   const des = x.designs.length ? x.designs.map((d) => `<div class="item"><span class="when">${esc(d.saved)}</span><span><a class="link" data-go="designer" data-args='${esc(JSON.stringify({ k: d.k }))}'>${esc(d.design.name)}</a> <small class="muted">${esc(d.design.personnel)} · ${esc(d.design.set)}${d.on_sheet ? " · on the card" : ""}</small> ${trInstall(d.install, d.words)}</span></div>`).join("") : stEmpty("", "No plays of your own yet.", "", { label: "Draw one", screen: "designer" });
   return `<p class="sub">Your playbook by family. Your players know the base playbook; plays on the call sheet get the team periods' reps this year, and plays in a family share their rules, so reps on one sharpen the others.</p>
@@ -1635,7 +1665,7 @@ function trDays() {
   return { draft: TR.week, tpl: null };
 }
 async function trSaveSheet(k, plays) {
-  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "" })) });
+  const r = await trDo("plans_sheet", { sit: k, plays: plays.map((p) => ({ personnel: p.personnel, backfield: p.backfield, set: p.set, kind: p.kind, play: p.play, order: p.order || "", first: p.first || "" })) });
   if (r) trRedraw();
 }
 const trDesignRedraw = trRedraw;

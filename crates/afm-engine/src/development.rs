@@ -804,7 +804,7 @@ pub(crate) fn reps_base(pt: PlayingTime) -> f64 {
 
 /// The year's rate against its base after a share of a starter's season
 /// of snaps, as the yearly step's snaps would give it.
-pub(crate) fn reps_ratio(share: f64) -> f64 {
+pub fn reps_ratio(share: f64) -> f64 {
     snaps_growth(share) / snaps_growth(0.0)
 }
 
