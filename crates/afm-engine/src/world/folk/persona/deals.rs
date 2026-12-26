@@ -1395,11 +1395,23 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
     }
     .unwrap_or_else(|| "He".into());
     let across = if let Them::Player(id) = him { crate::world::folk::person(w, id) } else { None };
+    // What he gets for work of his own hangs on that work: his word is the
+    // condition (`training::word`).
+    let his_work = across.is_some_and(|i| {
+        offer.on_work || offer.back.iter().any(|r| crate::training::word::on(&w.people[i].player, r).is_some())
+    });
+    let hangs = |w: &mut World, k: usize| {
+        if his_work && let Some(p) = w.folk.promises.get_mut(k) {
+            (p.terms.cond, p.terms.fair) = (crate::world::folk::promise::Cond::Work, 1);
+        }
+    };
     for g in &offer.gives {
         match (g, promise_kind(w, across, g), to) {
             (_, Some(kind), Some(to)) if matches!(whom, Who::Own(_) | Who::Pro(_, true)) => {
                 talks::promise(w, to, kind, 0);
-                out.promised.push((w.folk.promises.len() - 1) as u32);
+                let k = w.folk.promises.len() - 1;
+                hangs(w, k);
+                out.promised.push(k as u32);
                 out.done.push(format!("You promised {name} {}.", kind.words()));
             }
             (Give::TimeAway, _, Some(talks::PromiseTo::Player(id))) => {
@@ -1426,7 +1438,9 @@ pub fn agree(w: &mut World, deals: &Deals, him: Them, offer: &Offer) -> Agreemen
         for u in offer.terms.iter().filter(|u| !u.shown_only() && !u.season) {
             talks::promise(w, to, PromiseKind::Usage, 0);
             let k = w.folk.promises.len() - 1;
-            talks::set_terms(w, k, Terms { usage: Some(*u), ..Terms::default() });
+            hangs(w, k);
+            let t = Terms { usage: Some(*u), ..w.folk.promises[k].terms };
+            talks::set_terms(w, k, t);
             out.promised.push(k as u32);
             out.done.push(format!("You promised {name} {}.", u.words()));
         }

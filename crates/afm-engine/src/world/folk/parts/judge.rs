@@ -246,12 +246,20 @@ fn weighed(w: &World, p: &Promise, f: Option<Fact>, d: Date) -> Weigh {
     w8
 }
 
+/// Whether he failed what it hung on: a part of his side, or his word on
+/// work of his own (`parts::hang_on_work`).
+fn failed_side(w: &World, p: &Promise, s: &super::Shape) -> bool {
+    s.side.iter().any(|x| matches!(x.done, Some(Done::Broken(_))))
+        || p.terms.cond != promise::Cond::None
+            && person_of(w, p).is_some_and(|i| promise::cond_now(w, i, p) == Some(false))
+}
+
 /// A part's verdict paid out: its share of the promise, on its own day.
 pub(crate) fn land(w: &mut World, k: usize, x: usize, v: Done, d: Date) {
     let p = w.folk.promises[k].clone();
     let Some(shape) = p.shape.as_deref() else { return };
     let Some(part) = shape.parts.get(x).cloned() else { return };
-    let failed_side = shape.side.iter().any(|s| matches!(s.done, Some(Done::Broken(_))));
+    let failed_side = failed_side(w, &p, shape);
     let v = match v {
         Done::Broken(_) if failed_side => Done::Released,
         v => v,
@@ -540,7 +548,7 @@ fn rank(s: State) -> u8 {
 /// missed once he failed his side.
 pub fn state(w: &World, p: &Promise) -> State {
     let Some(s) = p.shape.as_deref() else { return State::Waiting };
-    if s.side.iter().any(|x| matches!(x.done, Some(Done::Broken(_)))) {
+    if failed_side(w, p, s) {
         return State::Missed;
     }
     s.parts
@@ -651,7 +659,7 @@ pub fn standing(w: &World, p: &Promise) -> Standing {
             test.push(test_words(w, part));
         }
     }
-    if s.side.iter().any(|x| matches!(x.done, Some(Done::Broken(_)))) {
+    if failed_side(w, p, s) {
         why.push("He didn't hold up his side.".into());
     }
     Standing { state, why: why.join(" "), test: test.join(" "), read: None, next: None }

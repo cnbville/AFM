@@ -84,7 +84,7 @@ pub const PROMISE_KINDS: [&str; 13] = [
     "captain",
 ];
 pub const PROMISE_BY: [&str; 6] = ["next_game", "opener", "midseason", "this_season", "next_season", "none"];
-pub const CONDITIONS: [&str; 7] = ["stat", "practice", "conduct", "grades", "body", "health", "none"];
+pub const CONDITIONS: [&str; 8] = ["stat", "practice", "work", "conduct", "grades", "body", "health", "none"];
 
 /// The reader's fixed rules for any scene (the Appendix's, made generic:
 /// the options come from the card).

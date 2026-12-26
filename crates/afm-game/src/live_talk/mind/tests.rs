@@ -95,7 +95,8 @@ fn the_talk_is_a_real_conversation_with_his_picture_cached() {
     }];
     let notes = vec!["Coach Pruitt was hired on Saturday 2 January 2027.".to_string()];
     let req = request(&pic, &talk, &notes, LINE, HAIKU);
-    assert_eq!((req.label.as_str(), req.rules.as_str(), req.cache_rules), (MIND, MIND_RULES, true));
+    let rules = format!("{MIND_RULES}\n\n{WORK_WORD_RULE}");
+    assert_eq!((req.label.as_str(), req.rules.as_str(), req.cache_rules), (MIND, rules.as_str(), true));
     assert_eq!(req.history.len(), 3);
     assert!(
         req.history[0].cache && req.history[0].role == "user" && req.history[0].text == pic,

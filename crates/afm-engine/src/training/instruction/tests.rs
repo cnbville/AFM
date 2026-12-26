@@ -111,7 +111,7 @@ fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -
     let mut staged = p.train;
     let base = cover(&mut staged, &s.base);
     let shares = share(&base, &rates, 1.0);
-    let lift = makeup.and_then(|m| m.additional(p, &base, &rates, 1.0));
+    let lift: Vec<_> = makeup.and_then(|m| m.additional(p, &base, &rates, 1.0)).into_iter().collect();
     let worked = if out { classroom(&base, &rates, 1.0) } else { shares };
     land_week(
         p,
@@ -124,7 +124,7 @@ fn step(p: &mut Player, s: &Scheduled, injury: Option<InjuryKind>, choice: u8) -
         pair,
         if out { s.hurt } else { s.intact },
         makeup,
-        lift,
+        &lift,
     )
     .unwrap()
     .0
@@ -465,7 +465,7 @@ fn open_development_all_positions_two_points_and_year_close() {
         }
         let paid = (low.attributes, low.train, low.learning, low.ceilings);
         let result =
-            land_week(&mut low, s.day.0, paid.1, &days(s.base), s.base, None, 9, (field, None), s.intact, None, None);
+            land_week(&mut low, s.day.0, paid.1, &days(s.base), s.base, None, 9, (field, None), s.intact, None, &[]);
         assert_eq!(result, Err(WorkError::AlreadySettled));
         assert_eq!(paid, (low.attributes, low.train, low.learning, low.ceilings));
         let mut cpu = prospect(pos, 1);
@@ -859,7 +859,7 @@ fn open_development_snaps_beat_better_opponents() {
                 let mut p = prospect(pos, 300 + k);
                 p.train = Default::default();
                 p.train.year.flags |= 8;
-                let role = if starter { PlayingTime::Starter } else { PlayingTime::Bench };
+                let role = if starter { PlayingTime::Starter } else { PlayingTime::Backup };
                 let mut ctx = SeasonContext::new(level, coaching, role);
                 ctx.defer = true;
                 ctx.results = Some(Default::default());

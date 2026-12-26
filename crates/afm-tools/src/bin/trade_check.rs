@@ -33,9 +33,19 @@
 //! paid within a quarter of their position's top five, 2011-2026: a median
 //! of 106 (28 men), half of them 100 or more, one in five 20 or less.
 //!
+//! Trades agreed between the deadline and the new league year, official once
+//! it opens (`pro::handshake`; nflverse `trades.csv`, player trades booked on
+//! the league year's first days, with the day they were agreed): 8.5 a year in
+//! 2016-2026 (2 to 13), 9.0 in 2022-2026. In five of those years (44 trades)
+//! 20 were agreed 1 or 2 days before it, 17 from 3 to 7, 7 from 8 to 15, and
+//! none between the November deadline and 30 January; one before that last
+//! fortnight every two years. 7 more a year in the 31 days after it opened
+//! in 2022-2026, so 16 in all. About one agreed trade in ninety fell through.
+//!
 //! Usage: trade_check <world file> <days> [engine]
-//! `AFM_SNAP=<folder>` writes the world on five trade windows' mornings (camp,
-//! before cutdown, a Tuesday in October, deadline week, deadline day).
+//! `AFM_SNAP=<folder>` writes the world on eight trade windows' mornings (camp,
+//! before cutdown, a Tuesday in October, deadline week, deadline day, late
+//! January, a week after the Super Bowl, the eve of the league year).
 //! Games are on the stand-in unless `engine` is given. With `probe` in
 //! place of the days it plays nothing: for every man off his club's
 //! starting places, whether some other club's points for him clear the
@@ -43,7 +53,9 @@
 //! `window [n] [deadline|season|offseason]` opens one of today's trade
 //! windows, deadline week's unless another is named, n times (6 unless
 //! given), the calls drawn again each time, and prints what every man went
-//! for: a change of price on a written world in a minute. `market` prints
+//! for: a change of price on a written world in a minute. `winter [n]` plays
+//! only the clubs' calls from today to the eve of the league year, n times:
+//! how many trades they agree and when. `market` prints
 //! each man of 26 or more with his club's ask, how many clubs would bid and
 //! what the two best would give.
 
@@ -119,11 +131,20 @@ fn main() {
         market(&w);
         return;
     }
+    if a[2] == "winter" {
+        winter(&mut w, a.get(3).and_then(|n| n.parse().ok()).unwrap_or(6));
+        return;
+    }
     if a[2] == "window" {
         window(&mut w, a.get(3).and_then(|n| n.parse().ok()).unwrap_or(6), a.get(4).map_or("deadline", |k| k.as_str()));
         return;
     }
     let days: u32 = a[2].parse().expect("days");
+    // Every trade agreed for a new league year: the day, the days left to it
+    // and the line on the wire once it is official.
+    let mut agreed: Vec<(afm_engine::calendar::Date, i32)> = Vec::new();
+    let mut official: Vec<String> = Vec::new();
+    let mut fell: Vec<String> = Vec::new();
     let mut seen = w.market.picks.trades.len();
     let mut years: BTreeMap<i32, Year> = BTreeMap::new();
     let mut big: Vec<String> = Vec::new();
@@ -142,6 +163,10 @@ fn main() {
                 y.nfl_kickoff.add(33),
                 y.trade_deadline.date.add(-4),
                 y.trade_deadline.date,
+                // The weeks clubs agree trades for the new league year in
+                // (the dates turn to the new season after the Super Bowl).
+                y.trade_deadline.date.add(80),
+                y.league_year.date.add(-16),
             ];
             if on.contains(&w.today) {
                 let to = Path::new(&dir).join(format!("{:?}.afmworld", w.today));
@@ -169,6 +194,13 @@ fn main() {
         let date = w.today;
         let deadline = w.dates.trade_deadline.date;
         w.advance_day();
+        for h in w.market.handshakes.iter().filter(|h| h.date == date) {
+            let left = afm_engine::world::pro::handshake::official(&w).map_or(0, |y| date.days_to(y));
+            agreed.push((h.date, left));
+        }
+        for e in w.calendar.events.get(&date).into_iter().flatten().filter(|e| e.text.contains(" after all: ")) {
+            fell.push(format!("off {date:?}: {}", e.text));
+        }
         if playing && w.year == year {
             let s = seasons.entry(year).or_default();
             s.turns += (0..modes.len()).filter(|&t| w.clubs[t].office.mode != modes[t]).count() as u32;
@@ -184,6 +216,9 @@ fn main() {
         while seen < w.market.picks.trades.len() {
             let x = w.market.picks.trades[seen].clone();
             seen += 1;
+            if let Some(day) = x.agreed {
+                official.push(format!("agreed {day:?}, official {:?}: {}", x.date, x.text));
+            }
             let y = years.entry(x.date.year()).or_default();
             if x.player == u32::MAX {
                 y.night += 1;
@@ -291,6 +326,12 @@ fn main() {
         );
         form.print();
     }
+    println!("\nAgreed before a league year opened: {} trades, {} of them official", agreed.len(), official.len());
+    println!("days before it: {:?}", agreed.iter().map(|x| x.1).collect::<Vec<_>>());
+    fell.iter().for_each(|x| println!("{x}"));
+    for b in &official {
+        println!("{b}");
+    }
     for b in &inseason {
         println!("{b}");
     }
@@ -299,6 +340,43 @@ fn main() {
         println!("{b}");
     }
     eprintln!("done {:.0} s", t0.elapsed().as_secs_f64());
+}
+
+/// The winter's calls `n` times over, drawn again each time.
+fn winter(w: &mut World, n: u32) {
+    let own = w.options.seed;
+    let day = afm_engine::world::pro::handshake::official(w).expect("a morning when no trade can be made");
+    println!("{} days to the league year", w.today.days_to(day));
+    let mut when = [0u32; 5];
+    for s in 0..n {
+        w.options.seed = own ^ (s << 16);
+        let (all, fell) = afm_engine::debug::winter_calls(w);
+        let mut left: Vec<i32> = all.iter().map(|h| h.date.days_to(day)).collect();
+        left.sort_unstable();
+        for &l in &left {
+            when[[2, 7, 15, 30].iter().position(|&x| l <= x).unwrap_or(4)] += 1;
+        }
+        println!("{} agreed, {fell} fell through, days before: {left:?}", all.len());
+        for h in &all {
+            let i = afm_engine::world::front_office::index_of(w, h.p.give.players[0]).expect("the man");
+            let p = &w.people[i];
+            println!(
+                "  {:?}\t{:?} {}\t{:.0}\t{} to {} for {:?} and {} men",
+                h.date,
+                p.player.position,
+                p.player.age,
+                p.player.overall(),
+                w.nfl[h.club].name,
+                w.nfl[h.p.other].name,
+                h.p.get.picks.iter().map(|x| (x.year, x.round)).collect::<Vec<_>>(),
+                h.p.get.players.len()
+            );
+        }
+    }
+    w.options.seed = own;
+    let per = when.map(|x| x as f64 / n as f64);
+    println!("a year: {:.1}; 1-2 days before / 3-7 / 8-15 / 16-30 / earlier {per:.1?}", per.iter().sum::<f64>());
+    println!("real, 2022-2026: 9.0; 4.0 / 3.4 / 1.4, and one a fortnight or more before every two years");
 }
 
 /// Men off their club's starting places today whose best buyer's points

@@ -5,11 +5,12 @@
 //! share one worked-out week, so a full world's Monday stays quick. Your
 //! own team runs its real plan (`seat::week`).
 
-use super::plan::{Slot, Template, Week, extras, fit, fit_block, neutral, styled, week_from};
+use super::plan::{Kind, Slot, Template, Week, Who, extras, fit, fit_block, neutral, styled, week_from};
 use super::rules::{BLOCKS, Block, Book, Counts, Frame, Tier, block_limits, book, weekly_base};
 use super::work::{ROLES, Role, ratio, week_load, week_work};
 use super::{FAMILIES, cover, owe, settle};
-use crate::calendar::{Date, YearDates};
+use crate::calendar::{Date, Weekday, YearDates};
+use crate::player::Level;
 use crate::rng::clamp;
 use crate::tendencies::Style;
 use crate::world::data::Division;
@@ -132,6 +133,32 @@ pub fn division_frame(y: &YearDates, d: Division) -> Frame {
     let mut f = Frame::college(y, end, spring);
     f.big = d == Division::FBS;
     f
+}
+
+/// A usual team's year at a level, a week at a time: the time of year, whether
+/// the week ends in a game, and the team snaps its practices run (`battle`).
+/// For a tool that reads a season outside a world (`job_mix`).
+#[allow(clippy::type_complexity)]
+pub fn usual_year(level: Level, season: i32) -> Vec<(Block, bool, Vec<(Kind, Who, u8, f32)>)> {
+    let y = YearDates::new(season);
+    let (tier, state, f) = match level {
+        Level::HS => (Tier::High, "TX", Frame::high(&y, Date::ymd(season, 8, 28), Date::ymd(season, 12, 5), true)),
+        Level::NFL => (Tier::Pro, "", Frame::pro(&y, false)),
+        Level::FBS => (Tier::College, "", division_frame(&y, Division::FBS)),
+        Level::FCS => (Tier::College, "", division_frame(&y, Division::FCS)),
+        Level::SmallCollege => (Tier::College, "", division_frame(&y, Division::D2)),
+    };
+    let first = f.start.on_or_after(Weekday::Mon);
+    (0..60)
+        .map(|k| first.add(7 * k))
+        .take_while(|&monday| monday <= f.end)
+        .map(|monday| {
+            let block = block_of_week(&f, monday);
+            let games = usual_games(tier, block, monday);
+            let week = work_out_for(tier, &f, monday, &Style::default(), &games, false, state, false, 0, false).0;
+            (block, !games.is_empty(), if week.own { Vec::new() } else { week.battle })
+        })
+        .collect()
 }
 
 /// State `s`'s high school frame for the football year of `y`, with the
@@ -443,6 +470,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 24 ^ 0x7EA1;
     let pkey = super::prep::key(w.options.seed as u64, d);
     // Your team first: its real plan, its battles, its notes.
+    super::word::monday(w, d);
     let seat_people = crate::world::clock::timed("training seat", || super::seat::week(w, d, &frames));
     // The week's games by team.
     let next = |x: Date| x >= d && x < d.add(7);
@@ -741,7 +769,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             let open_role = tw.and_then(|t| t.open.as_deref()).map(|roles| &roles[role as usize]);
             let restricted = open_role.filter(|_| out && !absent && sport.is_none());
             let assignment = (open && p.player.train.pending()).then(|| {
-                let drill = (super::instruction::staff_drill(&p.player), None);
+                let drill = (super::instruction::staff_drill(&p.player, d.0), None);
                 let instruction = open_role
                     .map(|r| r.instruction)
                     .unwrap_or_default()
@@ -874,7 +902,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 // Land injury weeks immediately, using the same single physical
                 // pass as the seat. The ordinary CPU balance can still wait.
                 if restricted.is_some() {
-                    let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, attend));
+                    let lift: Vec<_> =
+                        makeup.and_then(|m| m.additional(&p.player, &b, &r, attend)).into_iter().collect();
                     let result = super::instruction::land_week(
                         &mut p.player,
                         d.0,
@@ -886,7 +915,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         pair,
                         instruction,
                         makeup,
-                        lift,
+                        &lift,
                     );
                     debug_assert!(result.is_ok(), "invalid CPU recovery plan: {result:?}");
                     return star.then_some(i);

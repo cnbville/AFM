@@ -185,8 +185,8 @@ pub const AS_NEW: f64 = 0.95;
 /// Where his position coach says it has gone stale: about 16 weeks in a row
 /// of nothing else (`training::seat`).
 pub const GONE_STALE: f64 = 0.685;
-/// How many skills he keeps a count for.
-const DRILLS_KEPT: usize = 4;
+/// How many skills he keeps a count for: his staff drills a handful in turn.
+const DRILLS_KEPT: usize = 8;
 
 /// What a drill he never did pays against `FOCUS_YEAR`. Each level's calendar
 /// leaves its own gaps in the drill, so each has its own size, all set to
@@ -197,18 +197,6 @@ pub(crate) fn fresh_pay(level: Level) -> f64 {
         Level::FBS | Level::FCS | Level::SmallCollege => 1.206,
         Level::NFL => 1.275,
     }
-}
-
-/// The same for the drill his staff picks. It moves on by itself to what his
-/// job asks next, so it is always a little fresh; read against what that
-/// usually pays, it teaches the typical man what it did before drills went
-/// stale and the leagues stay where they were.
-pub(crate) fn staff_pay(level: Level) -> f64 {
-    let usual = match level {
-        Level::HS => 1.12,
-        _ => 1.11,
-    };
-    fresh_pay(level) / usual
 }
 
 /// What a focus that takes this part of the period pays over a whole year of
@@ -466,6 +454,14 @@ impl FocusHistory {
         (self.freshness(a, monday), if left > 1.0 { (FORGETS * left.ln()).ceil() as u32 } else { 0 })
     }
 
+    /// More of one drill in a week that is already closed (`training::word`):
+    /// what it pays, and it counts like the rest.
+    pub(crate) fn also(&mut self, a: Attr, part: f64) -> f64 {
+        let pays = self.freshness(a, self.monday);
+        self.add(a, part);
+        pays
+    }
+
     /// Closes a week: the counts fall, and what he drilled is added.
     fn close(&mut self, monday: i32, work: impl IntoIterator<Item = (Attr, f64)>) {
         let weeks = ((i64::from(monday) - i64::from(self.monday)) / 7).max(1) as f64;
@@ -474,21 +470,23 @@ impl FocusHistory {
             // Always at least one, or the smallest counts would never go.
             x.1 = ((f64::from(x.1) * left).round() as u8).min(x.1.saturating_sub(1));
         }
-        for (a, part) in work {
-            let add = (part.clamp(0.0, 1.0) * 16.0).round() as u8;
-            if add == 0 || !drilled(a) {
-                continue;
-            }
-            let index = a.index() as u8;
-            let slot = match self.drills.iter().position(|x| x.1 > 0 && x.0 == index) {
-                Some(slot) => slot,
-                // A fifth skill takes the place of the one he did least.
-                None => (0..DRILLS_KEPT).min_by_key(|&k| self.drills[k].1).unwrap_or(0),
-            };
-            let had = if self.drills[slot].0 == index { self.drills[slot].1 } else { 0 };
-            self.drills[slot] = (index, had.saturating_add(add));
-        }
+        work.into_iter().for_each(|(a, part)| self.add(a, part));
         self.monday = monday;
+    }
+
+    fn add(&mut self, a: Attr, part: f64) {
+        let add = (part.clamp(0.0, 1.0) * 16.0).round() as u8;
+        if add == 0 || !drilled(a) {
+            return;
+        }
+        let index = a.index() as u8;
+        let slot = match self.drills.iter().position(|x| x.1 > 0 && x.0 == index) {
+            Some(slot) => slot,
+            // A ninth skill takes the place of the one he did least.
+            None => (0..DRILLS_KEPT).min_by_key(|&k| self.drills[k].1).unwrap_or(0),
+        };
+        let had = if self.drills[slot].0 == index { self.drills[slot].1 } else { 0 };
+        self.drills[slot] = (index, had.saturating_add(add));
     }
 
     fn prepare(&self, week: FocusWeek<'_>) -> Result<Lessons, WorkError> {
@@ -1153,18 +1151,29 @@ mod tests {
         }
     }
 
-    /// He keeps a count for four skills; a fifth takes the least one's place.
+    /// He keeps a count for eight skills; a ninth takes the least one's place.
     #[test]
-    fn a_fifth_drill_takes_the_place_of_the_one_he_did_least() {
+    fn a_ninth_drill_takes_the_place_of_the_one_he_did_least() {
         let mut history = FocusHistory::default();
         let mut skills = Attributes::filled(45.0);
-        for (k, a) in [Catching, Release, RouteRunning, RouteRunning, BallTracking, Footwork].into_iter().enumerate() {
+        let nine = [
+            Catching,
+            Release,
+            RouteRunning,
+            BallTracking,
+            Footwork,
+            HandUse,
+            PlayRecognition,
+            ContestedCatch,
+            Elusiveness,
+        ];
+        for (k, a) in nine.into_iter().enumerate() {
             let plan = FocusWeek { first: full(a), verified: &[], ..monday(4 + 7 * k as i32) };
             history.settle(&mut skills, plan).unwrap();
         }
-        let day = 4 + 7 * 6;
+        let day = 4 + 7 * nine.len() as i32;
         assert_eq!(history.freshness(Catching, day), 1.0);
-        assert!([Release, RouteRunning, BallTracking, Footwork].iter().all(|&a| history.freshness(a, day) < 1.0));
+        assert!(nine[1..].iter().all(|&a| history.freshness(a, day) < 1.0));
         // Speed work is not a drill: his body has its own limits.
         let plan = FocusWeek { first: full(Speed), verified: &[], ..monday(day) };
         history.settle(&mut skills, plan).unwrap();

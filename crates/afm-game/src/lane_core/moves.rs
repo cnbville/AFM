@@ -16,7 +16,7 @@ use afm_engine::world::deadlines::yours;
 use afm_engine::world::folk::{arrests, reach};
 use afm_engine::world::front_office::college::{self as fc, Standing};
 use afm_engine::world::front_office::planned::{self, When, Who};
-use afm_engine::world::front_office::{deals, finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
+use afm_engine::world::front_office::{finder, nfl, portal, redshirt, reserve, roster, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::pro::asks::Said;
 use afm_engine::world::scouting::{own as scouting_own, predraft, public};
@@ -233,7 +233,7 @@ fn nfl_moves(w: &World, k: usize, own: bool, out: &mut Vec<Value>) {
         let mut v = mv("trade", "Trade for him");
         v["team"] = json!(t);
         let squad = c.is_some_and(|c| !matches!(c.status, Status::Roster | Status::Reserve));
-        let shut = squad.then_some("Only players on a club's roster can be traded.").or_else(|| deals::window_shut(w));
+        let shut = squad.then_some("Only players on a club's roster can be traded.");
         out.push(ruled(main(v), shut.map_or(Ok(()), Err)));
     }
     // A free agent you can bring in.
@@ -439,7 +439,7 @@ pub fn team(w: &World, t: TeamRef) -> Vec<Value> {
         (Some(TeamRef::Nfl(me)), TeamRef::Nfl(o)) if me != o && w.seat_head() => {
             let mut v = mv("trade_with", "Trade with them");
             v["team"] = json!(o);
-            vec![ruled(v, deals::window_shut(w).map_or(Ok(()), Err))]
+            vec![v]
         }
         _ => Vec::new(),
     }

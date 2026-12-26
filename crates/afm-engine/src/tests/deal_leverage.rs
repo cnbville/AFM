@@ -227,11 +227,12 @@ fn a_gm_reads_his_club_and_yours_by_the_trade_rules() {
         Some(0.0)
     };
     assert_eq!(case, expect, "{need}: {:?}", l.factors);
-    // Before the new league year trades are closed: nothing is on the line.
+    // Before the new league year a trade can be agreed, and he knows when it
+    // becomes official.
     w.today = w.dates.league_year.date.add(-10);
     let l = leverage::read(&w, Some(&s), him).unwrap();
-    assert!(!l.on_the_line);
-    assert!(l.stance(&Makeup::default()).starts_with("Trades are closed"), "{}", l.stance(&Makeup::default()));
+    assert!(l.on_the_line);
+    assert!(l.factors.iter().any(|f| f.words.contains("becomes official on")), "{:?}", l.factors);
     // A fair challenge on his club hits home only while his numbers back it.
     let wants = vec![Want { kind: WantKind::Club, weight: 0.5, met: false }];
     let doubt = Hit { on: him, item: Item::Want(0), how: How::Doubted };

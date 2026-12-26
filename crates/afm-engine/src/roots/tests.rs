@@ -23,7 +23,7 @@ fn mean(xs: impl Iterator<Item = f64>) -> f64 {
 
 #[test]
 fn a_past_reads_back_as_it_was_kept() {
-    assert_eq!(size_of::<Option<FocusHistory>>(), 16);
+    assert_eq!(size_of::<Option<FocusHistory>>(), 24);
     assert!(!Past::default().known());
     assert_eq!((Past::default().at_start(), Past::default().catches_up(14)), (0.0, 0.0));
     let fathers = [Bloodline::None, Bloodline::CollegePlayer, Bloodline::NflPlayer];

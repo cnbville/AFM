@@ -307,7 +307,7 @@ fn a_staff_coachs_card_names_the_men_he_coaches_so_work_with_lands() {
     let said =
         json!({ "acts": [act("request", "work_with", "none", &tag)], "hits": [], "dodged": false, "not_talk": false });
     let er = reply(&said).unwrap();
-    let read = Tags { today: w.today, pos: None }.resolve(&er, &keys);
+    let read = Tags { today: w.today, pos: None, more: None }.resolve(&er, &keys);
     assert!(read.acts.contains(&Act::Request(Request::WorkWith(him))), "{:?}", read.acts);
     // Another club's coach, or nobody's, names no one.
     assert!(afm_engine::world::folk::talks::coached_by(w, usize::MAX).is_empty());

@@ -28,6 +28,7 @@ use afm_engine::progression as pg;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{ActKind, Action, Confirm, Turn};
+use afm_engine::world::folk::persona::mind_player;
 use afm_engine::world::folk::persona::talk::dates::Dated;
 use afm_engine::world::folk::persona::talk::wrap;
 use afm_engine::world::folk::persona::terms::{Decision, Request};
@@ -644,6 +645,12 @@ pub fn run(g: &mut Game, a: &Action) -> Vec<String> {
         }
     }
     out.insert(0, format!("Done: {}.", card_short(&a.card)));
+    // The weight he said yes to is his word: your staff weighs him.
+    if a.key == "weight"
+        && let (Some(id), Some(lbs), Some(w)) = (a.about, a.steps[0].1["body"][0].as_u64(), g.world.as_mut())
+    {
+        out.extend(mind_player::weight_word(w, id, lbs as f32));
+    }
     out
 }
 
