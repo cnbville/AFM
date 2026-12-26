@@ -7694,6 +7694,8 @@ The points come off because nobody forgets the tight end any more. Runs don't mo
 
 That is a whole group at both ends, which no real team has. One man alone moves his team by less than the check can see, and his own yards don't move, as in real life: the work shows on his teammates' plays.
 
+In the value measure (`fit_check worth nfl`, 40,000 games, seed 905) a point of a wide receiver's Motor is worth 0.006 team points a game on average over the three spots (error 0.002), a fifth of a point of his Route Running (0.026), so effort never beats talent. The nightly value tables read it on many more games.
+
 **What the averages did** (`match_check`, the same seeds before and after, 12,000 games a level):
 
 | A team game, before and now | NFL | FBS | High school |
