@@ -10,6 +10,7 @@
 
 use super::Them;
 use super::knows::Topic;
+use super::own_pay;
 use super::talk::store;
 use super::wants::{Want, WantKind};
 use crate::world::World;
@@ -100,9 +101,15 @@ fn draw(w: &World, him: Them) -> f64 {
 /// What he's after, as your read has it today.
 pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
     let you = talks::sharpness(w).clamp(0.0, 1.0);
-    let (open, raised, asked) = opened(w, scene, him);
+    let (open, mut raised, asked) = opened(w, scene, him);
+    // A player's pay is his agent's or his family's to bring to you: it is
+    // on this list only once you asked him about it yourself (`own_pay`).
+    let sc = w.folk.scenes.iter().find(|s| s.id == scene);
+    let quiet = own_pay::keeps_quiet(w, sc, him);
+    let hide = |k: WantKind| own_pay::is_pay(k) && sc.is_some_and(|s| !own_pay::shows(w, s, him));
+    raised.retain(|k| !hide(*k));
     let sharp = (0.5 * you + 0.6 * open).min(1.0);
-    let mut top: Vec<Want> = wants.iter().copied().filter(|x| !x.met && x.weight > 0.0).collect();
+    let mut top: Vec<Want> = wants.iter().copied().filter(|x| !x.met && x.weight > 0.0 && !hide(x.kind)).collect();
     // A weak read can have it backwards: his second want read as his
     // first. What he has raised himself is never misread.
     if you < WRONG_BELOW
@@ -129,6 +136,7 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
     let named = |k: WantKind, sharp: bool| -> String {
         match job.as_ref().and_then(|j| j.after(k, sharp)) {
             Some(x) => x,
+            None if quiet && k == WantKind::Security => own_pay::PLACE.into(),
             None if sharp => specific(k),
             None => super::wanting::want_words(k).into(),
         }
@@ -142,7 +150,11 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
     // a plain read's words for it differ ("the offensive coordinator job"
     // beside "the offensive coordinator job and calling plays").
     for x in top.iter().take(n).filter(|x| !raised.contains(&x.kind)) {
-        push(if sharp < PLAIN { vague(x.kind).into() } else { named(x.kind, sharp >= SHARP) });
+        push(if sharp < PLAIN && !(quiet && x.kind == WantKind::Security) {
+            vague(x.kind).into()
+        } else {
+            named(x.kind, sharp >= SHARP)
+        });
     }
     let first = raised.first().copied().or_else(|| top.first().map(|x| x.kind));
     lines.truncate(4);
