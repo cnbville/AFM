@@ -144,7 +144,10 @@ const REMEMBERED: i32 = 365;
 pub fn between(w: &World, who: Them) -> Vec<Mark> {
     let mut out: Vec<Mark> = Vec::new();
     for (a, _) in coming::waiting(w) {
-        if a.who == who {
+        // His agent or his family asking about his pay is his ask too.
+        let his = matches!(who, Them::Player(id) if a.about == id)
+            && matches!(a.why, coming::Come::Pay | coming::Come::TradeRequest);
+        if a.who == who || his {
             out.push(Mark { date: None, words: a.words, good: None });
         }
     }

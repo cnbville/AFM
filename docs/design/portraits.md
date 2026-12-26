@@ -18,7 +18,7 @@ Optional photo-like portraits for the players on your own team, made once by Ope
 
 ## Step 4, picked by Claude (proposed, not confirmed)
 - **The NFL camp.** A club holds 90 men until the final cuts and lets 37 go. Before that day only the men who would make the 53 get a portrait: your own cut plan first, your staff's ranking for the rest. After it the 53 and the reserve list do, and the practice squad, which changes every week, waits until a man makes the 53. From Black Monday on a man whose deal ends waits for a new one. A portrait he has already stays his.
-- **Where it shows.** The player page and every list with a face. A live talk keeps the drawn head, which carries his expression. Your own photo of a man always comes first.
+- **Where it shows.** Everywhere he has a face, live talks too (Cain, 2026-12-25: "The new faces don't carry over to livetalk or certain screens"). Until then a live talk kept the drawn head, for its expression; the tell is still there in words. Your own photo of a man always comes first.
 - **The price first.** The card names the men, the price and what this month's limit covers; a second question repeats the price before the first one is asked for. Another team asks again.
 - **No key, no internet, no career, high school:** the drawn heads, as before, with one line on the card saying why.
 

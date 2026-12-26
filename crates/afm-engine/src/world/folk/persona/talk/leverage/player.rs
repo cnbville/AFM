@@ -215,7 +215,8 @@ fn stake(w: &World, s: Option<&Scene>, i: usize, team: Team, road: Road) -> (Str
     let topic = about
         .filter(|s| s.kind == SceneKind::OneOnOne)
         .map(|s| crate::world::folk::talk_points::Topic::of(s.b).subject());
-    // A star's word: 0 his role, 3 his money (`life::star_week`).
+    // A star's word: 0 his role, 3 his money (a meeting from before
+    // 2026-12-25, `life::star_open`).
     let star = about.filter(|s| s.kind == SceneKind::StarPower).map(|s| s.b);
     if road == Road::Deciding && (topic == Some(Subject::Future) || standing::scouts_word(w, i).is_some()) {
         return ("whether you declare for the draft or come back for another season".into(), Decides::Him, true);

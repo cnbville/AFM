@@ -255,6 +255,9 @@ fn rules(w: &World, id: u32) -> String {
     if folk::person(w, id).is_some_and(|i| !mp::can_move(w, i)) {
         out.push("Staying or transferring isn't open to you right now.".to_string());
     }
+    if let Some(i) = folk::person(w, id) {
+        out.extend(afm_engine::world::folk::persona::own_pay::card(w, Them::Player(w.people[i].player.id)));
+    }
     if afm_engine::world::bowl_talk::doubt(w, id).is_some() {
         out.push(
             "Sitting out a bowl to get ready for the draft is your own choice. It costs you no scholarship, and many players headed for the draft do it."

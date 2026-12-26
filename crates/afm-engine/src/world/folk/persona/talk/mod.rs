@@ -1376,6 +1376,9 @@ impl Resolving for Conversation<'_> {
         // goodbye the game held back to ask about first still made its act
         // (`Reading::wrapped`): it can dodge his question.
         let greet_only = !reading.acts.is_empty() && reading.acts.iter().all(|a| matches!(a, Act::Greet));
+        // You closed the talk with a goodbye, and the page asks whether you
+        // meant it: he takes it as one and opens nothing new.
+        t.closing = reading.wrapped;
         t.greeting = open.lines == 0
             && !reading.wrapped
             && reading.asks_of.is_empty()
@@ -1574,7 +1577,11 @@ impl Resolving for Conversation<'_> {
                 | super::room::Channel::Text
                 | super::room::Channel::Letter
         );
+        // His pay is his agent's or his family's to raise, never his own
+        // with his coach (`own_pay`).
+        let quiet = super::own_pay::keeps_quiet(w, s, him);
         if t.ends.is_none()
+            && !t.closing
             && !(call && !open.raised.is_empty() && !open_floor)
             && !put_to_him
             && !staff_answers
@@ -1588,6 +1595,7 @@ impl Resolving for Conversation<'_> {
                 .find(|x| {
                     !x.met
                         && x.weight >= bar
+                        && !(quiet && super::own_pay::is_pay(x.kind))
                         && !open.raised(x.kind)
                         && !asked_about(reading, &open, x.kind)
                         && his_moment(x)
@@ -1626,7 +1634,7 @@ impl Resolving for Conversation<'_> {
         }
         // The room's question a man stands up to ask (group meetings GM2,
         // item 1): his one ask on the line, for the men who share it.
-        if let Some(a) = floor.as_ref().and_then(|f| f.ask.as_ref()).filter(|_| t.ends.is_none()) {
+        if let Some(a) = floor.as_ref().and_then(|f| f.ask.as_ref()).filter(|_| t.ends.is_none() && !t.closing) {
             t.his_asks.clear();
             t.his_asks.push(HisAsk {
                 why: Want { kind: a.on.want(), weight: a.stake, met: false },
@@ -1737,6 +1745,9 @@ impl Resolving for Conversation<'_> {
         if !crowd
             && let Some(sc) = s
             && !sc.held.is_empty()
+            // Sent on his way, he goes: what he came in with is said only
+            // by a man who asked for the talk to say it.
+            && (!t.closing || sc.his_ask)
             && (!(sc.kind == SceneKind::OneOnOne || sc.held_own)
                 || held_moment(w, sc, &t.direction, leads, open_floor, wrap, questioned))
         {

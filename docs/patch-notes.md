@@ -8,6 +8,24 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1400 (26 Dec, shipped): portraits show on every screen, live talks included (PR #1666)
+**TLDR:** Your players' portraits now follow them through the whole game, live talks included.
+- A player across from you in a live talk shows his portrait, on his card and beside every line he says. (PR #1666)
+- Team and position meetings show each man's face in the list of who's in the room. (PR #1666)
+- The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too. (PR #1666)
+- Every table that lists only your own players has their faces. (PR #1666)
+- A man without a portrait keeps his drawn head, with his expressions. (PR #1666)
+- Look at: call one of your players in for a talk. (PR #1666)
+
+## 0.2.1399 (25 Dec, shipped): put every NFL scouting and draft page under NFL Ground (PR #1663)
+**TLDR:** As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.
+- Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath. (PR #1663)
+- Schools & visits shows the schools with men on your lists on a map. Plan a six-hour day there, then work through film, practice and the coaches' doors stop by stop. (PR #1663)
+- My pool is your own short list. Press the star beside any prospect to add him, then order the list, mark luxuries and compare each man's read with the day you added him. (PR #1663)
+- Team needs lists every job with who holds it and why it is open, and you decide when a job is filled. (PR #1663)
+- This week brings together your hours, your days booked, your scouts' work and your next open name. (PR #1663)
+- Look at: NFL Ground › Schools & visits, then Visit school. (PR #1663)
+
 ## 0.2.1398 (25 Dec, shipped): players know what your staff saw them do (PR #1662)
 **TLDR:** Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.
 - Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it. (PR #1662)

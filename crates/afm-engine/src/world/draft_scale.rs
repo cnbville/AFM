@@ -38,6 +38,7 @@ pub(crate) fn pro_spot(p: &Person) -> Position {
 }
 
 /// One class on the draft's scale.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct DraftScale {
     pub align: PositionAligner,
     /// The scale's grade in the middle of rounds 1-2, 3-4 and 5-7: how much

@@ -1676,6 +1676,52 @@ fn work_calendar(w: &World, n: u32, mut visit: impl FnMut(&Frame, Date, &Week, &
     out
 }
 
+/// The minutes a week a focus on a rating gets over the coming year, as
+/// growth reads them: every week's own minutes (`focus_minutes`), each
+/// counted by how much of the rating's year lands in it. A week with no
+/// individual time gives none, so a rating that grows in winter's weight
+/// room gets fewer than a skill that grows in the season. The usual weeks
+/// and his plan as they are today, and no future injuries.
+pub(crate) fn focus_minutes_ahead(w: &World, i: usize, rating: Attr) -> f64 {
+    use super::instruction::Instruction;
+    let person = &w.people[i];
+    let p = &person.player;
+    let role = Role::of(p.position, person.last_role);
+    let plan = w.training.plan_of(p.id);
+    let family = family_of(rating);
+    let mental = family == Family::Mental;
+    let own = super::offseason::own_effort(p, person.pro.as_ref().is_some_and(|c| c.paid), false);
+    let extra = extra_chance(p);
+    let (mut year, mut blocks) = (None, [0; BLOCKS]);
+    let (mut minutes, mut reach) = (0.0, 0.0);
+    let _ = work_calendar(w, 52, |frame, day, week, usual, coaches| {
+        if year != Some(frame.season) {
+            year = Some(frame.season);
+            blocks = frame.weeks();
+        }
+        let block = block_of_week(frame, day);
+        let lands = weekly_base(frame, &blocks, block)[family as usize];
+        let camp = block == Block::Camp;
+        let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
+        let plain = own_week(week, &plan, hurt, false);
+        let mins = |mine: &Week, mental| {
+            focus_minutes(&plain, usual, mine, role, camp, mental, if coaches { None } else { Some(own) })
+        };
+        let got = if w.open_development() {
+            Instruction::from_week(&plain, usual, role, camp, (mins(&plain, false), mins(&plain, true)))
+                .restricted(hurt, !coaches)
+                .field_minutes()
+        } else {
+            let alone = mins(&plain, mental);
+            alone + extra * (mins(&own_week(week, &plan, hurt, true), mental) - alone)
+        };
+        // A focus lifts no more past an hour (`Focus::lift`).
+        minutes += lands * got.min(60.0);
+        reach += lands;
+    });
+    if reach > 0.0 { minutes / reach } else { crate::development::USUAL_FOCUS_MINUTES }
+}
+
 /// A taught skill's rating by each coming year's end in an open career:
 /// with a priority on it, and with everyday work alone. Only the calendar
 /// and copies of the rating advance: the usual weeks, less what a practice
@@ -1861,9 +1907,13 @@ pub(crate) fn seat_seed(w: &World, d: Date) -> u64 {
 
 /// Whether he really does the extra work he says he'll do this week.
 fn does_extra(p: &crate::world::Person, seed: u64) -> bool {
-    let t = &p.player.personality;
-    crate::world::season::key_uniform(seed ^ 0xE7, p.player.id as u64)
-        < clamp(0.35 + 0.04 * t.work_ethic + 0.1 * t.traits.z(crate::player::Trait::Professionalism), 0.1, 0.98)
+    crate::world::season::key_uniform(seed ^ 0xE7, p.player.id as u64) < extra_chance(&p.player)
+}
+
+/// How often he really does it.
+fn extra_chance(p: &crate::player::Player) -> f64 {
+    let t = &p.personality;
+    clamp(0.35 + 0.04 * t.work_ethic + 0.1 * t.traits.z(crate::player::Trait::Professionalism), 0.1, 0.98)
 }
 
 /// A man's own hours on your team today, for his page and his talks (open

@@ -234,7 +234,7 @@ pub(crate) fn club(w: &World, roster: &[usize], role: impl Fn(usize) -> Option<P
                 i,
                 apy: k.apy(),
                 worth: market::market_price(w, p.player.position, view, c.credited, p.player.age),
-                scale: crate::world::people::rule_priced(c),
+                scale: crate::world::people::rule_priced(w, c),
                 new: k.signed + 1 >= year && k.kind != money::Kind::Rookie,
             })
         })

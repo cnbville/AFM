@@ -1,6 +1,6 @@
 # Portraits of your own team: how it works today
 
-Checked against main at 816fcc6 on 2026-12-24 with the screens of step 4 on top (written before it merged).
+Checked against main at 816fcc6 on 2026-12-24 with the screens of step 4 on top (written before it merged). The screens part on 6ca59ae, 2026-12-25.
 
 Photo-like portraits, made once each by OpenAI from a man's drawn head. The library, the worker, the money and the screens (`docs/design/portraits.md`, steps 3 and 4). Off until you switch it on.
 
@@ -70,7 +70,11 @@ Paths starting `portraits/` are in `crates/afm-ai/src/portraits/`; the game's si
 - When is the price shown? Before anything is asked for: on the card and its button, then once more in the question that follows. The yes carries the number you saw, and the game refuses it when the roster has changed (`lane_portraits.rs`, `switch`).
 - Who draws the heads? The page, with the same drawn head (`heads.js`, `framed`) on the grey ground the trial used. The feeder keeps at most 10 waiting and looks every 20 seconds, so a man who leaves is seldom on the list. The page has to be open for new ones to be asked for; the worker makes those already waiting.
 - What if another save is opened while a head is drawn? Each due man carries the name of the picture the head is for, and a head for another picture is turned away (`ask`, `for`).
-- Where does a portrait show? On the player page (click it to see it large) in every list with a face, and over his name in the side panel of the Squad and the depth chart. Your own photo of him comes first, then the portrait, then the drawn head. A live talk keeps the drawn head, which carries his expression.
+- Where does a portrait show? Everywhere he has a face (Cain, 2026-12-25). On his page (click it to see it large), in every list with a face, over his name in the side panel of the Squad and the depth chart, in a live talk (his card, beside his lines, "Also in the room" and a meeting's list), in Asking for you, on the hover card, in Compare, in the Hall of Fame, on Home, on Ground, and on the page opened beside the screen.
+- Which picture wins? Your own photo of him, then the portrait, then the drawn head. One function chooses, for every screen (`faces.js`, `still`). A screen that shows a man marks the place with his id (`data-man`, or `man` in `face()` of `core.js`) and never picks a picture itself.
+- Does a portrait change with his mood in a talk? No, it is one picture. The drawn head's expression and turned head show only for a man with no portrait and no photo; the tell is in words under his line for everyone (`convo.js`, `cvHead`).
+- Which tables have faces? Squad, depth chart, recruiting, training, contracts and trades always; any other table when every man in it is on your roster (`faces.js`, `ownLinks`; the ids are `faces_squad` in `lane_faces.rs`).
+- Does the hover card draw a head? No, it shows a picture he already has, since a head takes longer than the card stays (`draws`).
 - What does his page say while he has none? That it is on its way, still to come, waiting for a surer place, or that none came, with a link to the card (`lane_portraits.rs`, `on_page`). With portraits off it says nothing.
 - The other commands are listed at the top of `lane_portraits.rs`.
 

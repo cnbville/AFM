@@ -27,6 +27,7 @@ pub(crate) mod passed_over;
 pub mod pay;
 pub mod playoff_pay;
 pub mod release;
+pub mod reopen;
 pub mod role;
 pub mod roles;
 pub mod scout_year;
