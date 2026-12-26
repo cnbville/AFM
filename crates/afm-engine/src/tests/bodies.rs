@@ -144,7 +144,7 @@ fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
     assert!(year(26) < 0.6, "26 hardly shows: {:.2}", year(26));
     assert!(year(27) < 1.0 && year(27) > year(26), "27 slips: {:.2}", year(27));
     assert!(year(28) > 1.0, "28 falls: {:.2}", year(28));
-    assert!(year(32) < 3.0 && year(32) < 1.4 * year(30), "the fall levels off: {:.2} then {:.2}", year(30), year(32));
+    assert!(year(32) < 1.25 * year(30), "the fall levels off: {:.2} then {:.2}", year(30), year(32));
     // The rare bodies: a man in fifteen has a body made to last two years
     // longer, and at 31 he has lost less than the usual back has at 29.
     let rare = |l: f64| l >= 2.0;
