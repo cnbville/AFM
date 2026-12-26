@@ -1,5 +1,7 @@
 # Match engine: how it works today
 
+A battered passer (Gen 2 decision D07; `game/talk.rs`, `Pulse::rattle`; `world/battered.rs`) checked over main 0c8d2541 on 2026-12-26, before it merged.
+
 Who the passer looks at first and a second man on a star (Gen 2 decision D06; `game/first_look.rs`) checked over main 7f4fe1f6 on 2026-12-26, before it merged.
 
 The order on an option and the read kept on the play (option offense lane OP3; `game/option.rs`, `Order`, `OptionRead`, `loses_job`) checked over main d10054bc on 2026-12-25, before it merged.
@@ -757,10 +759,26 @@ Game day topics 5, 8 and 9 (`game/pull.rs`; the game's side in `game/flow.rs`, "
 
 ## Momentum
 
-- -1 for a foul, an interception thrown, a drop or a fumble; -0.6 a missed tackle; +1 for an interception, a sack, a touchdown carry (`game/flow.rs`, `resolve`).
+- -1 for a foul, an interception thrown, a drop or a fumble (a passer stripped on a sack takes the sack's rattle instead, below); -0.6 a missed tackle; +1 for an interception, a sack, a touchdown carry (`game/flow.rs`, `resolve`).
 - A loss counts amount × 1.5 × (1.25 - Composure20 / 20), a gain amount × 0.8; the edge stays within -3 and +2 (`edge_hit`).
 - Each snap a negative edge shrinks to × max(0.8 - 0.03 × Composure20, 0.2), a positive one × 0.7 (`decay_edges`).
 - A spark (a big hit, a forced fumble, a 4th down stop) adds +1 to the man who made it and up to 0.4 to his teammates on the field: see "Fire on the field" (`fire_after`).
+
+## A battered passer (Gen 2 decision D07)
+
+What the build measured: `docs/match-engine.md`, "A battered passer" (`AFM_BATTERED=1 match_check`). Every size is proposed, not confirmed. No rating moves: a passer who gets hit does things differently, he doesn't get worse at them.
+
+- **In the game** (`game/talk.rs`, `Pulse::rattle`, `dropped_back`; `game/flow.rs`, `passer_hit`; `game/sim.rs`, `tend_fresh`): a sack takes 1 point off how long he likes to hold the ball (`Tend::Hold`, the 1-20 habit; `SACK_RATTLE`), a hit as he throws half a point (`HIT_FELT`). Each dropback after it keeps 0.3 of what was left (`RATTLE_KEEP`), so it is plain once, small twice and gone the third time. Runs between his dropbacks don't clear it. Halftime does; overtime doesn't.
+- **Composure** (`talk::rattles`): × 1 + 0.03 × (10 - Composure20), between 0.7 and 1.3. How hard the hit was doesn't count: real passers do the same after a big one.
+- **An order to hold it** doesn't shield him: the rattle comes off what he was told too (`tend_fresh`).
+- **What doesn't count**: a kneel, a spike and the Hail Mary neither add nor fade it; a play a penalty wiped out never happened; a back or receiver who throws keeps nothing; a backup who comes in starts clean. A sack on a try counts.
+- **His caller** goes short on the next dropback: [play-calling.md](play-calling.md), "After his passer is hit".
+- **One play, one blow.** An interception moves his ratings (Momentum, above) and a sack his habit. A strip sack is a sack: it no longer also takes the fumble's momentum point off the passer (`resolve`, `stripped`).
+- **The next game** (`world/battered.rs`, `Book::carried`; `talk::carried`): each hit over his level's usual (sacks and hits as he throws, a team game) is 4% of a sack from the first snap of the next one, at most 6 hits' worth, never faded during the game (`CARRY`, `CARRY_HITS`). His caller leans short by the same share. A game more than 11 days ago leaves nothing, so a bye or a week out hurt clears it.
+- **The season** (`world/battered.rs`, `season_over`, `chance`): once his level's season is over, a passer in his first three seasons as a starter, among the most hit fifth of his level's starters and under its typical Composure, may pick up one flaw: about one in ten of them do, more the more he was hit and the shakier he is. Which one and what fixes it: [flaws-and-tools.md](flaws-and-tools.md), "What a beaten-up year leaves". One a man, ever.
+- **Who counts as a starter**: 230 dropbacks in the pros, 180 in college, 120 in high school (`STARTER`).
+- **Where**: every engine game at every level, AI and yours alike, in standard and open careers. A game off the engine has no hits to count, so it leaves nothing.
+- **On screen**: the live card says he just went down and what his caller will do (`Pending.rattled`); his page's Overview says how often he goes down (`battered::line`), and the final whistle's page and the morning after name a passer who took at least three hits over the usual (`battered::after`); on December 1 his coach warns you about your own young passer (`battered::warn`), and in January tells you what the year left (`told`).
 
 ## Fire on the field (coach fire)
 
