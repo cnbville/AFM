@@ -21,8 +21,8 @@ jobs:
           run-id: ${{ inputs.tag }}
           github-token: ${{ github.token }}
       - run: |
-          pip install -q pandas numpy
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pandas numpy
           for d in rows/*/; do mv "$d"*.csv "rows/$(basename "$d" | sed 's/.*-check-//').csv"; done
           ls -la rows
-          python3 -I data/real-world/scripts/nfl_ageing.py read rows/*.csv
-          python3 -I .github/scripts/ageing_scratch.py rows/*.csv
+          /tmp/v/bin/python -I data/real-world/scripts/nfl_ageing.py read rows/*.csv
+          /tmp/v/bin/python -I .github/scripts/ageing_scratch.py rows/*.csv
