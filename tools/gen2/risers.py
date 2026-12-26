@@ -223,6 +223,23 @@ def growth(arms):
     table("A year's gain", rows)
 
 
+def levels(arms):
+    """How good each year of college is every January: whether a level moves
+    with what the men learn or with who is on the rosters."""
+    rows = []
+    for name, d in arms.items():
+        jan = d[(d.when == "01") & (d.level != "NFL")]
+        for (tier, year), j in jan.groupby(["tier", "year"]):
+            out = (j.year - j["class"]).clip(1, 5)
+            row = {"career": name, "tier": tier, "January": year, "men": len(j), "overall": j.overall.mean()}
+            for k in range(1, 6):
+                row[f"year {k}"] = j.overall[out == k].mean()
+            for k in range(1, 6):
+                row[f"in 100, {k}"] = 100 * (out == k).mean()
+            rows.append(row | {"skills": j.skills.mean(), "body": j.body.mean()})
+    table("How good they are by years since high school", rows)
+
+
 def main():
     arms = {k: load(v) for k, v in (a.split("=", 1) for a in sys.argv[1:])}
     late_risers(arms)
@@ -230,6 +247,7 @@ def main():
     moves(arms)
     stars(arms)
     growth(arms)
+    levels(arms)
 
 
 if __name__ == "__main__":
