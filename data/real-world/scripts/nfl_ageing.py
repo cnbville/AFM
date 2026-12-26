@@ -187,7 +187,9 @@ def read(files):
         real = json.load(f)
     sets = {}
     for name in files:
-        d = pd.read_csv(name).rename(columns={"age": "a", "year": "season", "rush_yds": "yards", "rush": "carries"})
+        d = pd.read_csv(name).rename(columns={"year": "season", "rush_yds": "yards", "rush": "carries"})
+        # The engine's age runs a year ahead of the birthday's during a season.
+        d["a"] = d.age_on_day if "age_on_day" in d else d.age - 1
         d["sn"] = d.snaps_off + d.snaps_def
         d["ypc"] = d.yards / d.carries.clip(lower=1)
         sets[name] = d

@@ -2,7 +2,7 @@ import sys
 import pandas as pd, numpy as np
 O=["QB","RB","WR","TE","OT","IOL","EDGE","DT","LB","CB","S"]
 for f in sys.argv[1:]:
-    d=pd.read_csv(f); d["sn"]=d.snaps_off+d.snaps_def; d["quick"]=(d.Speed+d.Acceleration+d.Agility+d.Elusiveness)/4
+    d=pd.read_csv(f); d["age"]=d.age-1; d["sn"]=d.snaps_off+d.snaps_def; d["quick"]=(d.Speed+d.Acceleration+d.Agility+d.Elusiveness)/4
     ys=sorted(d.year.unique()); L=d[d.year>=ys[-6]]
     print("\n##",f,len(d))
     # bodies built to last against the rest, backs and everyone
@@ -21,7 +21,7 @@ for f in sys.argv[1:]:
     print("  lead backs by age a season:",(lead.groupby("age").size()/6).round(1).to_dict())
     print("  overall of 200+ snap men by age:")
     for p in O:
-        x=L[(L.pos==p)&(L.sn>=200)]; g=x.groupby(x.age.clip(21,36)); print("   ",p,{int(k):(round(v.overall.mean(),1),round(v.Speed.mean(),1),round(len(v)/6,1)) for k,v in g})
+        x=L[(L.pos==p)&(L.sn>=200)]; g=x.groupby(x.age.clip(21,36)); print("   ",p,{int(k):(float(round(v.overall.mean(),1)),float(round(v.Speed.mean(),1)),round(len(v)/6,1)) for k,v in g})
     # snap share 30+ by year
     for p in O:
         x=d[d.pos==p]; s=x.groupby("year")[["sn","age"]].apply(lambda t:t[t.age>=30].sn.sum()/t.sn.sum()*100); print("    30+ snap share by year",p,s.round(0).astype(int).tolist())
