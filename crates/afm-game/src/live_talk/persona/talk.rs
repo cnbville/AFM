@@ -324,7 +324,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // A line the ear read as a goodbye doesn't close the talk by itself:
         // it counts as said and you're asked whether to wrap up
         // (`ear::ask_wrap`).
-        let (reading, wrap_ask) = ear::ask_wrap(reading, &words);
+        let (reading, wrap_ask) = ear::ask_wrap(ear::sent_out(reading, &room, &words), &words);
         let reading =
             if matches!(talk::across(&room), Some(Them::Player(_))) { ear::own_work(reading) } else { reading };
         let promises = tags.promises(&er, &keys);

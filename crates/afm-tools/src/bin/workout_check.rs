@@ -24,10 +24,12 @@ fn ranked(w: &World) -> Ranks {
 
 /// The public's order on its scores alone, best first: the class today.
 fn order(w: &World) -> Vec<(f64, u32)> {
-    let mut v: Vec<(f64, u32)> = public::prospects(w)
+    let pool = public::prospects(w);
+    let reading = public::Reading::standing(w, &pool);
+    let mut v: Vec<(f64, u32)> = pool
         .into_iter()
         .filter(|&i| w.people[i].stage == Stage::Declared)
-        .filter_map(|i| Some((public::public_score(w, i)?, w.people[i].player.id)))
+        .filter_map(|i| Some((reading.score(w, i)?, w.people[i].player.id)))
         .collect();
     v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     v

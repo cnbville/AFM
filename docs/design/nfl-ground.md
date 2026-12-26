@@ -111,7 +111,15 @@ In February you set two or three goals with your director ("an early-down end", 
 
 ## 10. Screens
 
-One section in the sidebar, **NFL Ground**, laid out like college Ground: **This week** (what came back, who goes where next, what stays uncovered; one click hands the week to your director), **The map** (the regions and schools, and who has standing there), **My pools**, **Visits** (it takes over the Pre-draft page), **Cases**. Department, Evaluation, Film room, The hunt, Draft board, Find prospects and Pro scouting stay as they are. 
+One section in the sidebar at an NFL seat, **NFL Ground**, and every scouting and draft page lives in it (Cain, 2026-12-25: "i want everything under NFL ground"). It is laid out as his mock-ups' own sidebar, in three groups with the open needs under them:
+
+- **NFL Ground:** Find prospects, Draft data, Team needs, My pool, Compare.
+- **On the road:** Schools & visits, This week, then the pages already built that the mock-ups keep on the road: Film room (the reports), Evaluation, Department (your scouts), Pro scouting, The hunt.
+- **Draft:** My draft board, Pre-draft, and the Draft room while the draft is on.
+- **Open needs:** each job Team needs has open, which opens it there.
+
+Nothing scouting or draft is left outside it at an NFL seat: Draft data leaves Data there, the Scouting section's pages come in, and the draft board, Pre-draft and Draft room leave the Season section. College and high school seats keep their own menus. This replaces the line written on 2026-12-24 that kept Department, Evaluation, Film room, The hunt, Draft board, Find prospects and Pro scouting where they were.
+
 **The screens are Cain's own.** Cain, 2026-12-24: "there should already be mock ups". Their two Detroit mock-ups (35 screens, in Cain's folder `Codex Researches/NFL Scouting/`) are used as they are and not redrawn:
 
 | Part of the season | Cain's screens |
@@ -207,7 +215,7 @@ For the lanes before it: a man in one of your pools is `Pools::has` (NF5's deadl
 
 ### NF3 built (2026-12-25)
 
-A day at a school (`world/scouting/schools.rs`) and its commands (`crates/afm-game/src/lane_schools.rs`). How it works is in `docs/reference/how-it-works/scouting.md`, "A day at a school". Its screens come with NF8, so no player can plan a day yet.
+A day at a school (`world/scouting/schools.rs`) and its commands (`crates/afm-game/src/lane_schools.rs`). How it works is in `docs/reference/how-it-works/scouting.md`, "A day at a school". Its screens came on 2026-12-25 (Schools & visits, below).
 
 - **Reads narrow exactly as the same looks do today.** The film room files your film look, practice your practice look, and the people answer as a source you phone does. A test plays a day, files the same looks and calls by hand on a second copy, and every man's file is the same to the last digit (`tests/schools.rs`).
 - **Standing never narrows a read.** It opens doors, and a coach who trusts you drops his sales talk.
@@ -239,6 +247,17 @@ What NF8's screens call:
 | The man you didn't come for | `school_leads`, `school_lead` |
 
 For the lanes after it: `schools::standing` is any club's standing at a school, for NF4's visits and NF8's map; `schools::seen_live` says whether a club has seen a man in person; `Schools::leads` with nothing done yet are open names for NF5's weekly meeting.
+
+### The first screens of NF8 (2026-12-25)
+
+Cain asked for every NFL scouting page under one NFL Ground section (2026-12-25). Built with it, on NF1-NF3's rules: This week, Schools & visits with the campus visit and the day at a school, My pool and Team needs, and the star beside each man in Find prospects and Draft data that puts him in your pool or takes him out (`app/ui/screens/nflground.js`). How it works: `docs/reference/how-it-works/sidebar.md`, "NFL Ground", and `scouting.md`, "Your own scouting pools" and "A day at a school".
+
+Left out until their rules are built: Field reports (the Film room keeps the reports), the season screens by month, the agent call, My valuation and the case for a pick, the visit book, goals and the verdict (NF4-NF7). Picks in the build, proposed, not confirmed:
+
+1. This week's "Next question" is your oldest open name from a day at a school; "Still open" is Team needs' open jobs with how many men in your pools play there.
+2. The star puts a man in your first pool (making one if you have none); in more than one pool, taking him out asks first.
+3. The sidebar lists at most six open needs, in Team needs' order.
+4. Compare is the existing compare page, listed under NFL Ground at an NFL seat.
 
 ## 12. Cain's four answers (2026-12-24, "agree on all")
 

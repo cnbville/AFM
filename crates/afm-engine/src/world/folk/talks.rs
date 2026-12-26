@@ -2172,6 +2172,9 @@ pub(crate) fn open_one_on_one(w: &mut World, id: u32, topic: Topic, check: Optio
     {
         return Ok(s.id);
     }
+    // What your people noticed about him at the stop you stand at is his to
+    // know in this talk (`noticed`).
+    super::noticed::keep(w);
     if check.is_none() && !spend(w, 1.0) {
         return Err("Your week is full: no hours left for one-on-ones until Monday.".into());
     }
@@ -5581,6 +5584,14 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
 /// A parent call you made from "Asking for you", returning the family's
 /// call about his playing time (`Scene.c`; `coming::call_family`).
 pub const PARENT_CALL_BACK: i64 = 1;
+/// The same, returning the family's call about his money.
+pub const PARENT_PAY_BACK: i64 = 2;
+
+/// Whether a parent's call is about his money: one you returned on it, or
+/// one that opened on it.
+pub(crate) fn pay_call(s: &Scene) -> bool {
+    s.c == PARENT_PAY_BACK || s.opened && complaint_of(s.b) == claims::team_rooms::Complaint::Money
+}
 
 fn parent_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
@@ -5595,10 +5606,15 @@ fn parent_open(w: &mut World, s: &mut Scene) {
     // What the family calls about and what it can see (talk facts lane L9):
     // the real complaint, his group in practice as he tells it at home, his
     // snaps and starts in your last two games.
-    let fam = claims::team_rooms::family(w, i);
-    let complaint = fam.as_ref().map_or(claims::team_rooms::Complaint::Role, |x| x.complaint);
+    let about_pay = s.c == PARENT_PAY_BACK;
+    let fam = if about_pay { claims::team_rooms::family_on_pay(w, i) } else { claims::team_rooms::family(w, i) };
+    let complaint = match (&fam, about_pay) {
+        (Some(x), _) => x.complaint,
+        (None, true) => claims::team_rooms::Complaint::Money,
+        (None, false) => claims::team_rooms::Complaint::Role,
+    };
     s.b = complaint_code(complaint);
-    let opens = if s.c == PARENT_CALL_BACK {
+    let opens = if matches!(s.c, PARENT_CALL_BACK | PARENT_PAY_BACK) {
         format!("You call {} back about {}.", crate::text::lower_first(who), player_link(w, i))
     } else {
         format!("{who} calls about {}.", player_link(w, i))
@@ -6347,6 +6363,9 @@ pub(crate) fn exit_reason(w: &World, s: &mut Scene, i: usize, staff: Option<&str
     use claims::team_rooms::Leaving;
     let why = claims::team_rooms::leaving(w, i, staff);
     let topic: Topic = match why {
+        // On the list over his pay: you called him in about his future
+        // here, and his agent or family has the money (`persona::own_pay`).
+        Leaving::Point(PointKind::Pay) => Subject::Future.into(),
         Leaving::Point(k) if tp::talkable(k) => Topic::Point(k),
         Leaving::Point(k) => tp::subject_of(k).into(),
         Leaving::Role => Subject::Role.into(),

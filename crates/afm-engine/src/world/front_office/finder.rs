@@ -215,10 +215,11 @@ fn ext_price(w: &World, t: usize, i: usize, o: &Offer) -> f64 {
 }
 
 /// The new deal a club would offer him to make the trade (TF11): only for
-/// a man in the last year or two of his deal, two years or more.
+/// a man in the last year or two of his deal, two years or more, and never
+/// on a rookie deal the rules still hold shut (`pro::reopen`).
 fn ext_offer(w: &World, t: usize, i: usize) -> Option<Offer> {
     let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
-    if k.last_year() > handshake::first_year(w) + 1 {
+    if k.last_year() > handshake::first_year(w) + 1 || crate::world::pro::reopen::barred(w, k).is_some() {
         return None;
     }
     let id = market::ideal(w, i, w.today);

@@ -1017,15 +1017,22 @@ mod nav_table {
             }
             let key = field(line, "go").unwrap().to_string();
             *rows.entry(key.clone()).or_default() += 1;
-            let sec = field(line, "sec");
+            // A line's section, or one a seat (`sec: { nfl: "nflground", _: "scout" }`).
+            let secs: Vec<&str> = match field(line, "sec") {
+                Some(sec) => vec![sec],
+                None => line
+                    .find("sec: {")
+                    .map(|at| {
+                        line[at + 6..].split('}').next().unwrap_or_default().split('"').skip(1).step_by(2).collect()
+                    })
+                    .unwrap_or_default(),
+            };
             let tab = line.contains("tab: true");
             let page = line.contains("page: true");
-            if [sec.is_some(), tab, page].iter().filter(|x| **x).count() != 1 {
+            if [!secs.is_empty(), tab, page].iter().filter(|x| **x).count() != 1 {
                 bad.push(format!("{key}: a row is one of a line (sec), a tab (tab: true) or a page (page: true)"));
             }
-            if let Some(sec) = sec
-                && !sections.contains(&sec)
-            {
+            for sec in secs.iter().filter(|sec| !sections.contains(sec)) {
                 bad.push(format!("{key}: no section \"{sec}\" in NAV_SECTIONS"));
             }
             if tab && !hosts.contains(&format!("go: \"{key}\"")) {
@@ -1140,7 +1147,18 @@ mod nav_table {
                 continue;
             }
             let key = field(line, "go").unwrap().to_string();
-            let sec = field(line, "sec");
+            // A section by seat (`sec: { nfl: "nflground", _: "data" }`):
+            // out of work reads its own, else the rest's.
+            let by_seat = line.split_once("sec: {").and_then(|(_, r)| r.split_once('}')).map(|(m, _)| m);
+            let sec = match by_seat {
+                Some(m) => {
+                    let of = |k: &str| {
+                        m.split_once(&format!("{k}: \"")).and_then(|(_, r)| r.split_once('"')).map(|(v, _)| v)
+                    };
+                    of("out").or_else(|| of("_"))
+                }
+                None => field(line, "sec"),
+            };
             // A tab takes its seats from its host (hosts.js); a page opened
             // only from a link is in no list.
             if sec.is_none() && !line.contains("find: true") {

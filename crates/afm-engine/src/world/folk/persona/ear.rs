@@ -722,6 +722,10 @@ pub struct Turn {
     /// nothing of anyone's touched. His question waits for the next line
     /// (`store::Open::greeted`).
     pub greeting: bool,
+    /// You closed the talk with a goodbye (`Reading::wrapped`): he answers
+    /// it with his own and opens nothing new, whether or not you then
+    /// carry on.
+    pub closing: bool,
     /// Each commitment and how he took it (`folk::commit`).
     pub committed: Vec<(crate::world::folk::commit::Commitment, crate::world::folk::commit::Took)>,
     /// How each man in the room took your manner (coach voice), sized.

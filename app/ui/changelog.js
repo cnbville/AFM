@@ -17,6 +17,79 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1400", date: "26 Dec", title: "Portraits show on every screen, live talks included",
+    notes: [
+      "Your players' portraits now follow them through the whole game, live talks included.",
+      "A player across from you in a live talk shows his portrait, on his card and beside every line he says.",
+      "Team and position meetings show each man's face in the list of who's in the room.",
+      "The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too.",
+      "Every table that lists only your own players has their faces.",
+      "A man without a portrait keeps his drawn head, with his expressions.",
+    ],
+  },
+  {
+    v: "0.2.1399", date: "25 Dec", title: "Put every NFL scouting and draft page under NFL Ground",
+    notes: [
+      "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.",
+      "Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath.",
+      "Schools & visits shows the schools with men on your lists on a map. Plan a six-hour day there, then work through film, practice and the coaches' doors stop by stop.",
+      "My pool is your own short list. Press the star beside any prospect to add him, then order the list, mark luxuries and compare each man's read with the day you added him.",
+      "Team needs lists every job with who holds it and why it is open, and you decide when a job is filled.",
+      "This week brings together your hours, your days booked, your scouts' work and your next open name.",
+    ],
+  },
+  {
+    v: "0.2.1398", date: "25 Dec", title: "Players know what your staff saw them do",
+    notes: [
+      "Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.",
+      "Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it.",
+      "He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there.",
+      "He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL.",
+      "A broken team rule that waits on your ruling is on his mind too.",
+      "His family hears what your staff saw, never what he told someone in private.",
+    ],
+  },
+  {
+    v: "0.2.1397", date: "25 Dec", title: "Stop autosaves crashing on a Mac",
+    notes: [
+      "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs.",
+      "The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost.",
+      "Autosaves now finish on every Mac.",
+    ],
+  },
+  {
+    v: "0.2.1396", date: "25 Dec", title: "Open development",
+    notes: [
+      "You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.",
+      "Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before.",
+      "A focus takes one skill from 45 to about 70 in four years. Everything else his job uses grows from practice and games, and his page shows his own hours and what moves them.",
+      "His page tells where he comes from, what builds the six skills no drill can teach, and why he stands where he does for the draft.",
+      "Production now counts on draft boards in every career, so a record season sends a receiver up the board. The portal and a recruit's stars read the season he really played, too.",
+      "A hurt player can use the practice he misses for extra film, and for lifting with the healthy half of his body.",
+    ],
+  },
+  {
+    v: "0.2.1395", date: "25 Dec", title: "High school names change during careers",
+    notes: [
+      "High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.",
+      "Every career starts with today's real powers on top.",
+      "From there each school's name follows its wins, playoff runs and state titles.",
+      "A new power takes years to build, and an old one lives on its tradition for a while.",
+      "Each state keeps about the same number of big-name programs. Who they are changes.",
+    ],
+  },
+  {
+    v: "0.2.1394", date: "25 Dec", title: "Your old club keeps its draft board",
+    notes: [
+      "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.",
+      "Your old club keeps its draft board, tiers, do-not-draft list and visit lists.",
+      "Your scouting pools, notes, your own film and visits, and your players all come with you.",
+      "Your new club's scouts and doctors have their own reports, and their own track record.",
+      "Leave during the draft and your old club finishes its picks without you.",
+      "A high school family you talked to no longer follows you to a different school.",
+    ],
+  },
+  {
     v: "0.2.1393", date: "25 Dec", title: "Suspensions told to the press are real",
     notes: [
       "When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.",

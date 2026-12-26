@@ -13,6 +13,7 @@ use afm_engine::world::folk::persona::ear::{Act, Hit, Invite, Item, Reading, Rep
 use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::manner::{self, Manner};
 use afm_engine::world::folk::persona::office::asks::plan_setting;
+use afm_engine::world::folk::persona::room::Room;
 use afm_engine::world::folk::persona::terms::{Decision, Offer, Request};
 use afm_engine::world::folk::plans::PlanRead;
 use afm_engine::world::folk::scene::PromiseRead;
@@ -807,6 +808,40 @@ pub fn reply(v: &Value) -> Option<EarReply> {
     Some(r)
 }
 
+/// A coach's ways of sending the man in front of him out, wherever they sit
+/// in the line.
+const SEND_OFFS: &[&str] = &["door behind you", "door on your way out", "door on the way out", "out of my office"];
+/// The same, only as a whole clause ("you can go", never "you can go pro").
+const DISMISSALS: &[&str] =
+    &["you can go", "you can go now", "you may go", "you're free to go", "you're dismissed", "dismissed", "off you go"];
+
+/// Sending out the only man in the room ends the talk (Cain 2026-12-25):
+/// the ear heard "Good, close the door behind you" as an ask to leave, as a
+/// favor he gave his word on, or as nothing, never as the end, so he
+/// answered with business of his own. Someone sent out of a talk with
+/// others in it leaves it to them.
+pub fn sent_out(mut r: Reading, room: &Room, line: &str) -> Reading {
+    let [only] = room.present.as_slice() else { return r };
+    let l = line.to_lowercase().replace('\u{2019}', "'");
+    let clause = |c: &str| {
+        let c = c.trim();
+        let kept = [" not ", "n't ", " never "].iter().any(|x| format!(" {c} ").contains(x));
+        !kept && (SEND_OFFS.iter().any(|x| c.contains(x)) || DISMISSALS.contains(&c))
+    };
+    let said = l.split(['.', '!', '?', ',', ';']).any(clause);
+    let asked = |a: &Act| matches!(a, Act::AskToLeave(x) if *x == only.who);
+    if !said && !r.acts.iter().any(asked) {
+        return r;
+    }
+    // The door is his way out, no favor to give his word on.
+    let door = |a: &Act| matches!(a, Act::Request(Request::Other(x)) if x.to_lowercase().contains("door"));
+    r.acts.retain(|a| !asked(a) && !(said && door(a)));
+    if !r.acts.contains(&Act::End) {
+        r.acts.push(Act::End);
+    }
+    r
+}
+
 /// A goodbye the ear read in your line doesn't close the talk on its own
 /// (it was a bit too sensitive, Cain 2026-11-17): the line counts as said
 /// with the end taken out, and the page asks "What you just said wrapped
@@ -1333,7 +1368,8 @@ impl Tags {
                 _ => return None,
             }),
             K::BringIn => Act::BringIn(about()?),
-            K::AskToLeave => Act::AskToLeave(about()?),
+            // Nobody named: he sends off whoever he is talking to.
+            K::AskToLeave => about().map_or(Act::End, Act::AskToLeave),
             K::Show => Act::Show(match a.what.as_str() {
                 "film" => Show::Film,
                 "numbers" => Show::Numbers,
@@ -2127,6 +2163,41 @@ mod ask_wrap_tests {
         assert!(ask_wrap(ends(), "Okay, that's all for now.").1);
         assert!(ask_wrap(ends(), "Okay, that's all for now.").0.acts.is_empty());
         assert!(ask_wrap(ends(), "Okay, that's all for now.").0.wrapped, "still a goodbye, never a hello");
+    }
+
+    #[test]
+    fn asking_the_only_man_there_to_leave_ends_the_talk() {
+        use afm_engine::world::folk::persona::room::{Channel, Present, Seat};
+        let here = |ids: &[u32]| Room {
+            channel: Channel::Phone,
+            present: ids.iter().map(|&x| Present { who: Them::Player(x), seat: Seat::Across, speaks: false }).collect(),
+        };
+        let out = |x: u32| Reading { acts: vec![Act::AskToLeave(Them::Player(x))], ..Reading::default() };
+        let go = "Give me a minute here.";
+        assert_eq!(sent_out(out(1), &here(&[1]), go).acts, vec![Act::End]);
+        assert_eq!(
+            sent_out(out(1), &here(&[1, 2]), go).acts,
+            vec![Act::AskToLeave(Them::Player(1))],
+            "his friend stays"
+        );
+        // Heard as a favor, or as nothing.
+        let favor = Reading {
+            acts: vec![Act::Request(Request::Other("close the door behind you".into()))],
+            ..Reading::default()
+        };
+        for r in [favor, Reading::default()] {
+            assert_eq!(sent_out(r, &here(&[1]), "Good, close the door behind you.").acts, vec![Act::End]);
+        }
+        assert_eq!(sent_out(Reading::default(), &here(&[1]), "Alright, you can go.").acts, vec![Act::End]);
+        for no in
+            ["Come on in, shut the door and sit down.", "You can go pro after this year.", "You can't go, not yet."]
+        {
+            assert!(sent_out(Reading::default(), &here(&[1]), no).acts.is_empty(), "{no}");
+        }
+        // Nobody named: whoever he is talking to.
+        let r: EarReply = serde_json::from_str(r#"{"acts": [{"act": "ask_to_leave"}]}"#).unwrap();
+        let keys = EarKeys { people: vec![("p1".into(), Them::Player(1))], ..Default::default() };
+        assert_eq!(Tags { today: Date::ymd(2037, 9, 7), pos: None }.resolve(&r, &keys).acts, vec![Act::End]);
     }
 
     #[test]

@@ -184,6 +184,11 @@ fn script(facet: &str) -> &'static str {
         "mom" => {
             "No football today. How's your mom doing?|That's good to hear. How's school going?|Anything you want to ask me?"
         }
+        // Cain 2026-12-25: a third-round pick after his second season,
+        // sent out of the office, answered with the new deal he wanted.
+        "door" => {
+            "You had a good year. I'm proud of how you handled yourself.|I want you to come back even stronger in the spring.|Good, close the door behind you.|One more thing. Are you happy with your deal?"
+        }
         "family" => {
             "How's your family doing?|How's your mom?|Where are you from originally?|I grew up in a small town too. My dad worked at the mill.|Do you have any brothers or sisters?|What do you do on your off days?|Do you have any brothers or sisters?|Good talk, see you at practice."
         }
@@ -407,6 +412,20 @@ fn open(facet: &str) -> Option<(Game, u32)> {
         "family" => {
             let (mut g, _, him) = game("replay-family", true);
             let id = talk(&mut g, him, "a check-in");
+            Some((g, id))
+        }
+        "door" => {
+            use afm_engine::world::pro::money;
+            let (mut g, _, t, him) = super::super::calls::tests::game("replay-door", true);
+            let w = g.world.as_mut().unwrap();
+            let year = w.year;
+            let i = afm_engine::world::folk::person(w, him).unwrap();
+            let q = &mut w.people[i];
+            q.player.personality.traits.set(afm_engine::player::Trait::Greed, 18.0);
+            let c = q.pro.as_mut().unwrap();
+            c.accrued = 2;
+            c.contract = Some(money::build(t, money::Kind::Rookie, year - 1, &money::Terms::flat(4, 1.2e6)));
+            let id = talk(&mut g, him, "role");
             Some((g, id))
         }
         "meet" => {
@@ -863,6 +882,7 @@ fn print_side(v: &Value) {
 
 const FACETS: &[&str] = &[
     "meet",
+    "door",
     "ad_goals",
     "ad",
     "booster",

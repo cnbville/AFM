@@ -5879,6 +5879,21 @@
   "title": "Cut player button on a player's page",
   "tldr": "You can now cut a player straight from his page."
  },
+ "1483": {
+  "auto": false,
+  "bullets": [
+   "Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before.",
+   "A focus takes one skill from 45 to about 70 in four years. Everything else his job uses grows from practice and games, and his page shows his own hours and what moves them.",
+   "His page tells where he comes from, what builds the six skills no drill can teach, and why he stands where he does for the draft.",
+   "Production now counts on draft boards in every career, so a record season sends a receiver up the board. The portal and a recruit's stars read the season he really played, too.",
+   "A hurt player can use the practice he misses for extra film, and for lifting with the healthy half of his body."
+  ],
+  "h": "181394bb2b0e",
+  "look": "New career, Your coaching style, then the Overview and Development tabs of one of your receivers.",
+  "players": true,
+  "title": "Open development",
+  "tldr": "You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him."
+ },
  "1484": {
   "auto": false,
   "bullets": [
@@ -6446,6 +6461,20 @@
   "players": false,
   "title": "Trace the endless high school title runs",
   "tldr": ""
+ },
+ "1526": {
+  "auto": false,
+  "bullets": [
+   "Every career starts with today's real powers on top.",
+   "From there each school's name follows its wins, playoff runs and state titles.",
+   "A new power takes years to build, and an old one lives on its tradition for a while.",
+   "Each state keeps about the same number of big-name programs. Who they are changes."
+  ],
+  "h": "a64cb485a2ee",
+  "look": "your state's top high schools ten years into a career.",
+  "players": true,
+  "title": "High school names change during careers",
+  "tldr": "High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades."
  },
  "1527": {
   "auto": false,
@@ -8181,6 +8210,87 @@
   "players": true,
   "title": "Watch tab: no film control cut off",
   "tldr": "Every control under a film can now be clicked, including full screen and all the camera views, on laptop-sized windows."
+ },
+ "1659": {
+  "auto": false,
+  "bullets": [
+   "Your old club keeps its draft board, tiers, do-not-draft list and visit lists.",
+   "Your scouting pools, notes, your own film and visits, and your players all come with you.",
+   "Your new club's scouts and doctors have their own reports, and their own track record.",
+   "Leave during the draft and your old club finishes its picks without you.",
+   "A high school family you talked to no longer follows you to a different school."
+  ],
+  "h": "b854a70189e6",
+  "look": "the draft board on your first day at a new NFL club.",
+  "players": true,
+  "title": "Your old club keeps its draft board",
+  "tldr": "Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along."
+ },
+ "1660": {
+  "auto": false,
+  "bullets": [],
+  "h": "fd5cfb78e8a8",
+  "look": "",
+  "players": false,
+  "title": "Compare two players in the A/B tool",
+  "tldr": ""
+ },
+ "1661": {
+  "auto": false,
+  "bullets": [
+   "The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost.",
+   "Autosaves now finish on every Mac."
+  ],
+  "h": "e83750ef5bcd",
+  "look": "play past an autosave and check the sidebar says it saved.",
+  "players": true,
+  "title": "Stop autosaves crashing on a Mac",
+  "tldr": "Autosaves no longer make macOS show \"afm-app quit unexpectedly\" on some Macs."
+ },
+ "1662": {
+  "auto": false,
+  "bullets": [
+   "Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it.",
+   "He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there.",
+   "He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL.",
+   "A broken team rule that waits on your ruling is on his mind too.",
+   "His family hears what your staff saw, never what he told someone in private."
+  ],
+  "h": "03f64390655c",
+  "look": "the stop card, then Check in or a one-on-one with the player it names.",
+  "players": true,
+  "title": "Players know what your staff saw them do",
+  "tldr": "Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it."
+ },
+ "1663": {
+  "auto": false,
+  "bullets": [
+   "Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath.",
+   "Schools & visits shows the schools with men on your lists on a map. Plan a six-hour day there, then work through film, practice and the coaches' doors stop by stop.",
+   "My pool is your own short list. Press the star beside any prospect to add him, then order the list, mark luxuries and compare each man's read with the day you added him.",
+   "Team needs lists every job with who holds it and why it is open, and you decide when a job is filled.",
+   "This week brings together your hours, your days booked, your scouts' work and your next open name."
+  ],
+  "h": "cd386f46020b",
+  "look": "NFL Ground › Schools & visits, then Visit school.",
+  "players": true,
+  "title": "Put every NFL scouting and draft page under NFL Ground",
+  "tldr": "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill."
+ },
+ "1666": {
+  "auto": false,
+  "bullets": [
+   "A player across from you in a live talk shows his portrait, on his card and beside every line he says.",
+   "Team and position meetings show each man's face in the list of who's in the room.",
+   "The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too.",
+   "Every table that lists only your own players has their faces.",
+   "A man without a portrait keeps his drawn head, with his expressions."
+  ],
+  "h": "9fc1fb339188",
+  "look": "call one of your players in for a talk.",
+  "players": true,
+  "title": "Portraits show on every screen, live talks included",
+  "tldr": "Your players' portraits now follow them through the whole game, live talks included."
  },
  "318": {
   "auto": true,

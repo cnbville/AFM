@@ -962,7 +962,7 @@ pub(crate) fn rush_back(w: &mut World, team: Team, id: u32) -> (bool, String) {
 // P4: star player power.
 
 /// A star on your team pushes for something (P4): the ball, a coordinator
-/// out, a friend kept, a new deal. How hard he pushes reads his ego and his
+/// out, a friend kept. How hard he pushes reads his ego and his
 /// mood; how much weight it carries reads his standing.
 fn star_week(w: &mut World, d: Date) {
     let Some(team) = Team::run(w) else { return };
@@ -978,6 +978,9 @@ fn star_week(w: &mut World, d: Date) {
             p.last_role == Some(PlayingTime::Starter)
                 && p.player.personality.traits.get(Trait::Ego) >= 14.0
                 && p.mood < -0.15
+                // His money is his agent's or his family's to bring to you
+                // (`persona::own_pay`), never his across your desk.
+                && crate::world::people::Why::from_u8(p.mood_why) != crate::world::people::Why::Money
                 && (p.stars >= 5
                     || p.pro.as_ref().is_some_and(|c| c.seasons.iter().any(|s| s.pro_bowl || s.all_pro > 0))
                     || p.player.position == crate::positions::Position::QB)
@@ -989,7 +992,6 @@ fn star_week(w: &mut World, d: Date) {
     }
     let p = &w.people[i];
     let want = match crate::world::people::Why::from_u8(p.mood_why) {
-        crate::world::people::Why::Money => 3,
         crate::world::people::Why::Role => 0,
         crate::world::people::Why::Coach | crate::world::people::Why::Losing => 1,
         _ => 0,
@@ -1011,6 +1013,12 @@ fn star_open(w: &mut World, s: &mut Scene) {
     };
     s.who.push(Who::Player(id));
     let name = w.people[i].name.clone();
+    // A meeting about his money set before 2026-12-25: his people carry it.
+    if s.b == 3 {
+        s.outcome.push(format!("{name} left his money to the people who speak for him."));
+        s.end();
+        return;
+    }
     let team = s.team.unwrap_or(Team::College(0));
     let oc = match team {
         Team::College(p) => w.programs[p].oc,
@@ -1025,14 +1033,6 @@ fn star_open(w: &mut World, s: &mut Scene) {
                 None => "He wants the offense changed, and he says the room agrees.".into(),
             },
             "With respect, Coach, this scheme isn't working and everybody in that room knows it.",
-        ),
-        3 => (
-            "He wants a new deal, or he wants out.".into(),
-            if matches!(team, Team::College(_)) {
-                "I know what some guys in this room make, and I know what I make. Fix it, or I'll go somewhere that will."
-            } else {
-                "I've outplayed this contract. Either they pay me or I'd like to play somewhere that will."
-            },
         ),
         _ => (
             "He wants the ball more, and a say in the game plan.".into(),

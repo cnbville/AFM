@@ -29,6 +29,11 @@
 //!   man who trusts you or is closer, until you have been there for it
 //!   (`for_you::here`).
 //!
+//! - **He knows it too**: each sign is said two ways from one table
+//!   (`sayings`), about him to you and to him as his own, and what your
+//!   people noticed at a stop you stood at is kept on him for every talk
+//!   with him (`noticed`).
+//!
 //! Only a read: nothing here changes the world, and a stop's moments are
 //! drawn from keyed rolls on the day, the stop and the man, so the same
 //! stop always shows the same moments. A cause comes up at most once a
@@ -309,6 +314,9 @@ pub struct Moment {
     pub by: Option<String>,
     /// What you see or hear, in a sentence that starts with his name.
     pub sign: String,
+    /// The same, as he knows it himself ("you missed the 6 AM lift"): what
+    /// he did, kept on him for his talks with you (`noticed`).
+    pub did: String,
     pub good: bool,
     /// A hard moment: a death, a sick parent, an injury of four weeks or
     /// more (the Next for you rule, lane CD3).
@@ -784,85 +792,161 @@ fn hard(c: Cause) -> bool {
     matches!(c, Cause::Life(Event::Death | Event::ParentIll) | Cause::Hurt)
 }
 
-/// What the one who noticed tells you, starting with his name.
-fn sign(c: Cause, eye: Eye, name: &str, k: u64) -> String {
-    let pick = |opts: &[&str]| opts[(k % opts.len() as u64) as usize].to_string();
-    let says = match c.sort() {
+/// A sign, said two ways: about him, as the one who noticed tells you (after
+/// his name), and to him, as he knows it himself. One table holds both, so
+/// what you were told and what he knows he did are always the same thing
+/// (`noticed`).
+pub(crate) type Said = (&'static str, &'static str);
+
+/// Every way a sign can be said for this cause, seen by this eye.
+pub(crate) fn sayings(c: Cause, eye: Eye) -> &'static [Said] {
+    match c.sort() {
         Sort::Personal => match eye {
-            Eye::Strength => pick(&[
-                "missed the 6 AM lift",
-                "went through the motions in the weight room",
-                "was late to the lift, which isn't like him",
-            ]),
-            Eye::Adviser => {
-                pick(&["skipped class and his tutor", "hasn't been to class since Monday", "missed his study hall"])
+            Eye::Strength => &[
+                ("missed the 6 AM lift", "you missed the 6 AM lift"),
+                ("went through the motions in the weight room", "you went through the motions in the weight room"),
+                ("was late to the lift, which isn't like him", "you were late to the lift"),
+            ],
+            Eye::Adviser => &[
+                ("skipped class and his tutor", "you skipped class and your tutor"),
+                ("hasn't been to class since Monday", "you hadn't been to class since that Monday"),
+                ("missed his study hall", "you missed your study hall"),
+            ],
+            Eye::Trainer => &[
+                (
+                    "came in asking for something to help him sleep",
+                    "you asked the trainers for something to help you sleep",
+                ),
+                (
+                    "has been sitting in the training room a lot, quiet",
+                    "you had been sitting in the training room a lot, quiet",
+                ),
+            ],
+            Eye::Coach => &[
+                ("was somewhere else in meetings", "your mind was somewhere else in meetings"),
+                ("has been a step slow and quiet all week", "you had been a step slow and quiet all week"),
+            ],
+            Eye::You => &[
+                ("is eating alone, phone out", "you ate alone with your phone out"),
+                ("sat by himself and left first", "you sat by yourself and left first"),
+                ("hasn't said a word to anyone today", "you hadn't said a word to anyone all day"),
+            ],
+            Eye::Captain => &[
+                ("hasn't been himself in the locker room", "you hadn't been yourself in the locker room"),
+                (
+                    "keeps to himself lately, the guys have noticed",
+                    "you had been keeping to yourself, and the guys noticed",
+                ),
+            ],
+            Eye::Friend => &[
+                ("has been quiet back at the dorm", "you had been quiet back at the dorm"),
+                ("isn't sleeping, his friend says", "you weren't sleeping"),
+            ],
+            Eye::Teacher => &[
+                ("fell asleep in class", "you fell asleep in class"),
+                ("hasn't turned in his work this week", "you hadn't turned in your work that week"),
+            ],
+            Eye::Family => {
+                &[("has had a rough week at home, his family says", "you had been having a rough week at home")]
             }
-            Eye::Trainer => pick(&[
-                "came in asking for something to help him sleep",
-                "has been sitting in the training room a lot, quiet",
-            ]),
-            Eye::Coach => pick(&["was somewhere else in meetings", "has been a step slow and quiet all week"]),
-            Eye::You => pick(&[
-                "is eating alone, phone out",
-                "sat by himself and left first",
-                "hasn't said a word to anyone today",
-            ]),
-            Eye::Captain => {
-                pick(&["hasn't been himself in the locker room", "keeps to himself lately, the guys have noticed"])
-            }
-            Eye::Friend => pick(&["has been quiet back at the dorm", "isn't sleeping, his friend says"]),
-            Eye::Teacher => pick(&["fell asleep in class", "hasn't turned in his work this week"]),
-            Eye::Family => pick(&["has had a rough week at home, his family says"]),
-            Eye::Himself => pick(&["texts you late: \"Coach, you up?\""]),
+            Eye::Himself => &[("texts you late: \"Coach, you up?\"", "you texted the coach late: \"Coach, you up?\"")],
         },
         Sort::School => match c {
-            Cause::DeansList => "made the dean's list".to_string(),
+            Cause::DeansList => &[("made the dean's list", "you made the dean's list")],
             _ => match eye {
-                Eye::Adviser | Eye::Teacher => pick(&["is behind in two classes", "missed class and a tutor session"]),
-                Eye::Coach => "is on the study hall report again".to_string(),
-                Eye::Family => "is struggling in class, his family says".to_string(),
-                _ => "is worried about his grades".to_string(),
+                Eye::Adviser | Eye::Teacher => &[
+                    ("is behind in two classes", "you were behind in two classes"),
+                    ("missed class and a tutor session", "you missed class and a tutor session"),
+                ],
+                Eye::Coach => &[("is on the study hall report again", "you were on the study hall report again")],
+                Eye::Family => &[("is struggling in class, his family says", "you were struggling in class")],
+                _ => &[("is worried about his grades", "you were worried about your grades")],
             },
         },
         Sort::Body => match c {
-            Cause::Back => "is close to being cleared to go full".to_string(),
+            Cause::Back => &[("is close to being cleared to go full", "you were close to being cleared to go full")],
             _ => match eye {
-                Eye::Trainer | Eye::Strength => {
-                    pick(&["is grinding through rehab alone most mornings", "is down about how slow it's coming back"])
+                Eye::Trainer | Eye::Strength => &[
+                    (
+                        "is grinding through rehab alone most mornings",
+                        "you were grinding through rehab alone most mornings",
+                    ),
+                    ("is down about how slow it's coming back", "you were down about how slow it was coming back"),
+                ],
+                _ => {
+                    &[("watches practice from the side, on his own", "you watched practice from the side, on your own")]
                 }
-                _ => "watches practice from the side, on his own".to_string(),
             },
         },
         Sort::Football => match c {
-            Cause::FirstStart => pick(&[
-                "stayed late to get extra work before his first start",
-                "is getting his first start and can't stop talking about it",
-            ]),
-            Cause::Scholarship => "still can't stop smiling about his scholarship".to_string(),
-            Cause::Mood(Reason::Benched) => pick(&[
-                "has been sulking since he lost the job",
-                "went through practice with his head down after losing his spot",
-            ]),
-            Cause::Mood(Reason::JobWon) => pick(&[
-                "has been first on the field since his snaps went up",
-                "is practicing like a man who means to keep the bigger role",
-            ]),
-            Cause::Mood(Reason::Discipline) => "thinks he was treated unfairly and is telling people".to_string(),
-            Cause::Mood(Reason::ArrestShame) => "has kept his head down since the arrest".to_string(),
-            Cause::Mood(Reason::ArrestAnger) => "has been snapping at everyone since the arrest".to_string(),
-            _ => "has been off since last week".to_string(),
+            Cause::FirstStart => &[
+                (
+                    "stayed late to get extra work before his first start",
+                    "you stayed late to get extra work before your first start",
+                ),
+                (
+                    "is getting his first start and can't stop talking about it",
+                    "you were getting your first start and couldn't stop talking about it",
+                ),
+            ],
+            Cause::Scholarship => &[(
+                "still can't stop smiling about his scholarship",
+                "you still couldn't stop smiling about your scholarship",
+            )],
+            Cause::Mood(Reason::Benched) => &[
+                ("has been sulking since he lost the job", "you had been sulking since you lost the job"),
+                (
+                    "went through practice with his head down after losing his spot",
+                    "you went through practice with your head down after losing your spot",
+                ),
+            ],
+            Cause::Mood(Reason::JobWon) => &[
+                (
+                    "has been first on the field since his snaps went up",
+                    "you had been first on the field since your snaps went up",
+                ),
+                (
+                    "is practicing like a man who means to keep the bigger role",
+                    "you were practicing like a man who means to keep the bigger role",
+                ),
+            ],
+            Cause::Mood(Reason::Discipline) => &[(
+                "thinks he was treated unfairly and is telling people",
+                "you thought you were treated unfairly and were telling people",
+            )],
+            Cause::Mood(Reason::ArrestShame) => {
+                &[("has kept his head down since the arrest", "you had kept your head down since the arrest")]
+            }
+            Cause::Mood(Reason::ArrestAnger) => &[(
+                "has been snapping at everyone since the arrest",
+                "you had been snapping at everyone since the arrest",
+            )],
+            _ => &[("has been off since last week", "you had been off since the week before")],
         },
         Sort::News => match c {
-            Cause::Life(Event::Birth) => "became a father".to_string(),
-            Cause::Life(Event::Wedding) => "just got married".to_string(),
-            Cause::Life(Event::Graduation) => "finished his degree".to_string(),
-            Cause::Life(Event::Community) => "is starting a youth camp back home".to_string(),
-            Cause::Mood(Reason::Praise) => "is walking taller since you singled him out".to_string(),
-            Cause::Mood(Reason::PromiseKept) => "is telling people you kept your word to him".to_string(),
-            _ => "is in a good place".to_string(),
+            Cause::Life(Event::Birth) => &[("became a father", "you became a father")],
+            Cause::Life(Event::Wedding) => &[("just got married", "you had just got married")],
+            Cause::Life(Event::Graduation) => &[("finished his degree", "you finished your degree")],
+            Cause::Life(Event::Community) => {
+                &[("is starting a youth camp back home", "you were starting a youth camp back home")]
+            }
+            Cause::Mood(Reason::Praise) => &[(
+                "is walking taller since you singled him out",
+                "you were walking taller since the coach singled you out",
+            )],
+            Cause::Mood(Reason::PromiseKept) => &[(
+                "is telling people you kept your word to him",
+                "you were telling people the coach kept his word to you",
+            )],
+            _ => &[("is in a good place", "you were in a good place")],
         },
-    };
-    format!("{name} {says}.")
+    }
+}
+
+/// The sign one roll picks.
+fn sign(c: Cause, eye: Eye, k: u64) -> Said {
+    let all = sayings(c, eye);
+    all[(k % all.len() as u64) as usize]
 }
 
 /// Today's chance a fact comes up at all: fresh in its first week, then
@@ -925,7 +1009,8 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
             }
             let name = super::player_link(w, i);
             if door {
-                let sign = drop_by_sign(&name, here.door().unwrap_or("office"), roll(w, 0xB01D_0006, k));
+                let door = here.door().unwrap_or("office");
+                let sign = drop_by_sign(&name, door, roll(w, 0xB01D_0006, k));
                 let m = Moment {
                     id,
                     who: i,
@@ -934,6 +1019,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                     eye: Eye::Himself,
                     by: None,
                     sign,
+                    did: format!("you came by the coach's {door} just to talk"),
                     good: true,
                     hard: false,
                     trusts_you,
@@ -956,11 +1042,12 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
             if roll(w, 0xB01D_0004, k) >= chance {
                 continue;
             }
-            let sign = if c == Cause::Birthday {
+            let (sign, did) = if c == Cause::Birthday {
                 let years = today.parts().0 - w.people[i].born.parts().0;
-                format!("{name} turns {years} today.")
+                (format!("{name} turns {years} today."), format!("you turned {years}"))
             } else {
-                sign(c, e, &name, (roll(w, 0xB01D_0006, k) * 1e6) as u64)
+                let (his, yours) = sign(c, e, (roll(w, 0xB01D_0006, k) * 1e6) as u64);
+                (format!("{name} {his}."), yours.to_string())
             };
             let m = Moment {
                 id,
@@ -970,6 +1057,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 eye: e,
                 by,
                 sign,
+                did,
                 good: c.good(),
                 hard: hard(c),
                 trusts_you,

@@ -8,6 +8,66 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1400 (26 Dec, shipped): portraits show on every screen, live talks included (PR #1666)
+**TLDR:** Your players' portraits now follow them through the whole game, live talks included.
+- A player across from you in a live talk shows his portrait, on his card and beside every line he says. (PR #1666)
+- Team and position meetings show each man's face in the list of who's in the room. (PR #1666)
+- The card you get by resting on a name, Compare, the Hall of Fame and pages opened beside the screen show them too. (PR #1666)
+- Every table that lists only your own players has their faces. (PR #1666)
+- A man without a portrait keeps his drawn head, with his expressions. (PR #1666)
+- Look at: call one of your players in for a talk. (PR #1666)
+
+## 0.2.1399 (25 Dec, shipped): put every NFL scouting and draft page under NFL Ground (PR #1663)
+**TLDR:** As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill.
+- Every scouting and draft page is in one NFL Ground section, grouped as NFL Ground, On the road and Draft, with your open needs underneath. (PR #1663)
+- Schools & visits shows the schools with men on your lists on a map. Plan a six-hour day there, then work through film, practice and the coaches' doors stop by stop. (PR #1663)
+- My pool is your own short list. Press the star beside any prospect to add him, then order the list, mark luxuries and compare each man's read with the day you added him. (PR #1663)
+- Team needs lists every job with who holds it and why it is open, and you decide when a job is filled. (PR #1663)
+- This week brings together your hours, your days booked, your scouts' work and your next open name. (PR #1663)
+- Look at: NFL Ground › Schools & visits, then Visit school. (PR #1663)
+
+## 0.2.1398 (25 Dec, shipped): players know what your staff saw them do (PR #1662)
+**TLDR:** Players now know what your staff saw them do, so when you bring up a skipped lift or a missed class you get a real conversation about it.
+- Confront a player about a skipped lift, a missed class, study hall or a late arrival and he answers for it. (PR #1662)
+- He can own it, play it down, give his reason or keep the reason to himself. He no longer claims he was there. (PR #1662)
+- He remembers it for four weeks, in a check-in or any later talk, at high school, college and the NFL. (PR #1662)
+- A broken team rule that waits on your ruling is on his mind too. (PR #1662)
+- His family hears what your staff saw, never what he told someone in private. (PR #1662)
+- Look at: the stop card, then Check in or a one-on-one with the player it names. (PR #1662)
+
+## 0.2.1397 (25 Dec, shipped): stop autosaves crashing on a Mac (PR #1661)
+**TLDR:** Autosaves no longer make macOS show "afm-app quit unexpectedly" on some Macs.
+- The background autosave could crash, mostly on Macs with a slower disk; the game went on but that autosave was lost. (PR #1661)
+- Autosaves now finish on every Mac. (PR #1661)
+- Look at: play past an autosave and check the sidebar says it saved. (PR #1661)
+
+## 0.2.1396 (25 Dec, shipped): open development (PR #1483)
+**TLDR:** You can now start a career where no player has a hidden ceiling. What he becomes comes from his coaches, his snaps, the hours he puts in on his own and the focus you give him.
+- Turn it on under Your coaching style when you start a career. It is off by default, and the careers you already have play on as before. (PR #1483)
+- A focus takes one skill from 45 to about 70 in four years. Everything else his job uses grows from practice and games, and his page shows his own hours and what moves them. (PR #1483)
+- His page tells where he comes from, what builds the six skills no drill can teach, and why he stands where he does for the draft. (PR #1483)
+- Production now counts on draft boards in every career, so a record season sends a receiver up the board. The portal and a recruit's stars read the season he really played, too. (PR #1483)
+- A hurt player can use the practice he misses for extra film, and for lifting with the healthy half of his body. (PR #1483)
+- Look at: New career, Your coaching style, then the Overview and Development tabs of one of your receivers. (PR #1483)
+
+## 0.2.1395 (25 Dec, shipped): high school names change during careers (PR #1526)
+**TLDR:** High school football's powers rise and fall during your career. Win for years and your school becomes a name families move for; an old power that stops winning fades.
+- Every career starts with today's real powers on top. (PR #1526)
+- From there each school's name follows its wins, playoff runs and state titles. (PR #1526)
+- A new power takes years to build, and an old one lives on its tradition for a while. (PR #1526)
+- Each state keeps about the same number of big-name programs. Who they are changes. (PR #1526)
+- Look at: your state's top high schools ten years into a career. (PR #1526)
+- Docs and tooling merged too, no game change: Compare two players in the A/B tool (PR #1660).
+
+## 0.2.1394 (25 Dec, shipped): your old club keeps its draft board (PR #1659)
+**TLDR:** Take a new job and you start with your new team's own draft board and scouting work, while everything that is really yours comes along.
+- Your old club keeps its draft board, tiers, do-not-draft list and visit lists. (PR #1659)
+- Your scouting pools, notes, your own film and visits, and your players all come with you. (PR #1659)
+- Your new club's scouts and doctors have their own reports, and their own track record. (PR #1659)
+- Leave during the draft and your old club finishes its picks without you. (PR #1659)
+- A high school family you talked to no longer follows you to a different school. (PR #1659)
+- Look at: the draft board on your first day at a new NFL club. (PR #1659)
+
 ## 0.2.1393 (25 Dec, shipped): suspensions told to the press are real (PR #1646)
 **TLDR:** When you tell the press a player is suspended, he is suspended. When you tell him he's back, he's back.
 - Announcing a suspension in any news story about a player's conduct now sits him, goes on your rulings list and counts for how fair your discipline looks. (PR #1646)

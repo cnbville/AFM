@@ -1085,11 +1085,25 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
                 crate::world::news::count(held as u32, "game")
             ),
             Broke::Rule { kind, .. } => {
-                format!("{when} you broke the team rule on {}, and {did}", crate::text::lower_first(kind.name()))
+                format!(
+                    "{when} you broke the team rule on {} ({}), and {did}",
+                    crate::text::lower_first(kind.name()),
+                    crate::text::lower_first(kind.to_him(level))
+                )
             }
             Broke::Arrest { charge, court: false, .. } => format!("{when} the coach ruled on {charge}: {did}"),
             Broke::Arrest { charge, .. } => format!("{when} your case ({charge}) was settled, and {did}"),
         });
+    }
+    // One the coach hasn't ruled on yet: he knows what he did before the
+    // coach says a word about it.
+    for v in w.folk.cases.iter().filter(|v| v.id == id) {
+        out.push(format!(
+            "{} you broke the team rule on {} ({}). The staff has it on record and the coach hasn't ruled on it yet: asked about it, you never deny it, though you may play it down or give your reason",
+            upper_first(&when(w, v.date)),
+            crate::text::lower_first(v.kind.name()),
+            crate::text::lower_first(v.kind.to_him(level))
+        ));
     }
     let sits = w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today);
     if sits.is_some_and(|x| x.2 == arrests::HELD) {

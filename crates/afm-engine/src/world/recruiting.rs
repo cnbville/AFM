@@ -492,6 +492,7 @@ pub(crate) fn class_is_set(w: &mut World) {
     for (i, read, _) in class_reads(w, &rows, slots) {
         w.people[i].cal.draft_read = Some(read);
     }
+    w.scouting.public.reading = None;
 }
 
 /// What the pro scouts together make of a man, `seen` at the position they
@@ -631,6 +632,7 @@ pub(crate) fn draft_reads(w: &mut World) {
     // snapper stands far down the board and combine invites go to real
     // prospects.
     let class = class_reads(w, &rows, slots);
+    w.scouting.public.reading = None;
     for &(i, read, rank) in &class {
         let round = read.round;
         let p = &mut w.people[i];

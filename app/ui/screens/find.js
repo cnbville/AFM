@@ -372,7 +372,9 @@ function frTable(x, st, views) {
   }).join("");
   const picked = new Set(st.picked);
   const all = x.rows.length > 0 && x.rows.every((r) => picked.has(r.id));
-  const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.name)}"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
+  // An NFL club's star: the man into your pool, or out of it (NFL Ground).
+  const pool = FR.last && FR.last.seat === "nfl" && seatKind() === "nfl";
+  const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.name)}"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}${pool ? `<td>${ngStar(r.id, r.name)}</td>` : ""}</tr>`).join("");
   const from = x.page * 50 + 1, to = x.page * 50 + x.rows.length;
   const pager = `<div class="fr-more"><span>${x.rows.length ? `${numText(from)}-${numText(to)} of ${esc(x.count_text)}` : "Nobody matches"} · 50 a page</span><span>${x.page > 0 ? '<button class="fr-chipbtn" data-act="fr-page" data-d="-1">Previous 50</button>' : ""}${x.page + 1 < x.pages ? `<button class="fr-chipbtn" data-act="fr-page" data-d="1">Next 50</button>` : ""}</span></div>`;
   const hint = `Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or take` : "Take"} a filter off.`;
@@ -382,7 +384,7 @@ function frTable(x, st, views) {
   // The game pages the rows (50 at a time) and sorts them, and the room picks
   // its columns by view: the table's own search and picker stay off.
   const tickAll = x.rows.length ? `<input type="checkbox" data-act="fr-tickall" ${all ? "checked" : ""} aria-label="Tick every player on this page">` : "";
-  return `${stTable('class="fr-tbl"', `<tr><th class="tick">${tickAll}</th>${head}</tr>`, body, { text: true, pin: 2, find: false, cols: false, empty })}${pager}`;
+  return `${stTable('class="fr-tbl"', `<tr><th class="tick">${tickAll}</th>${head}${pool ? '<th title="In one of your pools">Pool</th>' : ""}</tr>`, body, { text: true, pin: 2, find: false, cols: false, empty })}${pager}`;
 }
 // The ticked players' film (NR14): to your personnel staff's film study
 // (a college), or a quick look at each from your own hours.
@@ -518,7 +520,7 @@ screens.find_prospects = async () => {
   if (st.level == null) st.level = "all";
   const args = frArgs(st, { conf: st.place || null });
   if (st.openSaved != null) { args.saved = st.openSaved; st.openSaved = null; }
-  const x = await api("find_prospects", args);
+  const [x] = await Promise.all([api("find_prospects", args), ngIds()]);
   FR.last = { seat: "nfl", x };
   if (x.team && x.team.colors) setColors(x.team.colors);
   st.cls = x.class; st.level = x.level; st.sort = x.sort;
@@ -533,7 +535,7 @@ screens.find_prospects = async () => {
   const note = x.combine_done
     ? "Testing shows the combine's numbers, or his pro day's once it is done; school numbers are marked self."
     : `Combine numbers arrive ${esc(x.combine.join("-"))} and pro days run through April; until then testing shows school numbers, marked self.`;
-  const head = frFindHead(x, "nfl", `${teamLink(x.team)} · Scouting`, "Find prospects", sub, x.dist, cells, note);
+  const head = frFindHead(x, "nfl", `${teamLink(x.team)} · NFL Ground`, "Find prospects", sub, x.dist, cells, note);
   const foot = `<div class="fr-foot"><div class="fr-panel"><div class="fr-ph"><span class="fr-k">The desks' records</span></div><ul class="fr-list">${x.desks.map((d) => `<li><span>${esc(d.name)}</span><span>${d.top100 ? `top 100: ${d.top100.pct} of 100 went in the first 100 picks a year, ${esc(d.top100.years)}` : "no draft scored yet"}${d.mocks ? ` · mocks ${d.mocks.exact} exact, ${d.mocks.near} within three in ${d.mocks.drafts}` : ""}${d.grades ? ` · draft grades ${d.grades.held} of ${d.grades.classes} held up` : ""}</span></li>`).join("")}<li><span>Consensus</span><span>the desks' weekly top 50, then their grades</span></li></ul></div>
     <div class="fr-panel"><div class="fr-ph"><span class="fr-k">Your board</span></div><p class="fr-mute">Your board's order and grades come from your scouts' files; ${linkTo("draftboard", {}, "the draft board")} sets them. "You vs the desks" marks a prospect at least 12 places (or a third of your rank) from the consensus.</p></div>
     <div class="fr-panel"><div class="fr-ph"><span class="fr-k">The year</span></div><ul class="fr-list"><li><span>Senior Bowl</span><span>${esc(x.senior_bowl)}</span></li><li><span>The combine</span><span>${esc(x.combine.join("-"))}</span></li><li><span>The draft</span><span>${esc(x.draft_date)}</span></li></ul></div></div>`;

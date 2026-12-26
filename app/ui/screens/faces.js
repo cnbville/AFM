@@ -5,7 +5,10 @@
 //   with "Change photo" (a crop box), "Copy AI prompt", "Remove your photo",
 //   the "new team photo" note and his looks.
 // - Small round faces in the squad, depth chart, recruiting, training and
-//   contracts lists, and head-and-shoulders on the trade screen's cards.
+//   contracts lists, in every other table that lists only your own men, and
+//   head-and-shoulders on the trade screen's cards.
+// - Any place that shows one man (`data-man`: a talk, the hover card, compare,
+//   the Hall): it names him, and his picture is chosen and put in here.
 // - The "Faces and portraits" page: a folder import with a review table and
 //   undo, "Export AI prompts", one file per player, and the drawn heads switch.
 // - Drawn heads (F14, on unless that switch turns them off): a face with no
@@ -47,6 +50,31 @@
     if (f.drawn) return `<span class="fce-dot fce-dz"><img src="${f.drawn}" alt=""></span>`;
     const [c1, c2] = f.colors || ["#3a3f4b", "#9aa3b2"];
     return `<span class="fce-dot fce-ini" style="background:${c1};box-shadow:inset 0 0 0 2px ${c2}66">${esc(f.initials || "")}</span>`;
+  }
+
+  // The picture he shows, from `face` or from `faces`: your own photo, then his
+  // made portrait, then his drawn head. Every place that shows a man asks
+  // here, so none of them chooses for itself.
+  function still(f) {
+    if (!f) return null;
+    const mine = typeof f.photo === "string" ? f.photo : f.mine && f.mine.mode !== "team" ? f.mine.data : null;
+    const made = f.portrait && (typeof f.portrait === "string" ? f.portrait : f.portrait.pic && f.portrait.pic.data);
+    const src = mine || made || f.drawn;
+    return src ? { src, kind: mine ? "photo" : made ? "made" : "drawn" } : null;
+  }
+  // One man's place (`data-man`), over the initials or the silhouette it holds.
+  function paint(el, f) {
+    const p = still(f);
+    if (!p) return;
+    el.classList.remove("photo", "fce-made");
+    el.classList.add("fce-man", "fce-dz");
+    if (p.kind !== "drawn") el.classList.add(p.kind === "made" ? "fce-made" : "photo");
+    el.innerHTML = `<img src="${p.src}" alt="">`;
+  }
+  // His picture everywhere on the page it has a place.
+  function show(f) {
+    document.querySelectorAll(`.fce-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(f)));
+    document.querySelectorAll(`[data-man="${f.id}"]`).forEach((el) => paint(el, f));
   }
 
   // ---------- drawn heads ----------
@@ -95,8 +123,8 @@
   // of sight (scrolled away, a closed tab), absent when its page is gone.
   function places() {
     const at = new Map();
-    for (const el of document.querySelectorAll(".fce-slot[data-face-id], .fce-portrait[data-id], .hr-face[data-face]")) {
-      const id = Number(el.dataset.faceId || el.dataset.id || el.dataset.face);
+    for (const el of document.querySelectorAll(".fce-slot[data-face-id], .fce-portrait[data-id], [data-face], [data-man]")) {
+      const id = Number(el.dataset.faceId || el.dataset.man || el.dataset.face || el.dataset.id);
       if (at.get(id) === 2) continue;
       const r = el.getBoundingClientRect();
       const seen = (r.width || r.height) && r.bottom > -150 && r.top < innerHeight + 150 && r.right > 0 && r.left < innerWidth;
@@ -162,7 +190,7 @@
     if (!box.isConnected) return;
     const mine = f.mine && f.mine.mode !== "team" ? f.mine : null;
     const made = (f.portrait && f.portrait.pic) || null;
-    const src = (mine && mine.data) || (made && made.data) || f.drawn;
+    const src = (still(f) || {}).src;
     const round = box.closest(".hero").querySelector(".phero-in > .face");
     if (round) {
       if (!round._sil) round._sil = round.innerHTML;
@@ -205,15 +233,47 @@
   }
 
   // ---------- small faces in lists ----------
-  function decorate(view) {
+  const LINKS = ".st-table td a.link.name[data-go=player]:not([data-face-dot])";
+  // Your own men's ids, read once a screen, for the tables outside `LISTS`.
+  let squad = null, squadFor = null;
+  // The names to put a face before on any other screen: a table's name column
+  // when every man in it is yours. A name inside a sentence gets none.
+  function ownLinks(view) {
+    const names = [...view.querySelectorAll(LINKS)];
+    if (!names.length) return names;
+    if (squadFor !== S.route) {
+      squadFor = S.route;
+      squad = null;
+      api("faces_squad", {}).then((x) => { squad = new Set(x.ids); scan(); }).catch(() => {});
+    }
+    if (!squad || !squad.size) return [];
+    const tables = new Map();
+    for (const a of names) {
+      const t = a.closest("table");
+      if (!tables.has(t)) tables.set(t, []);
+      tables.get(t).push(a);
+    }
+    const out = [];
+    for (const [t, list] of tables) {
+      if (!t || ![...t.querySelectorAll("td a.link.name[data-go=player]")].every((a) => squad.has(Number(a.dataset.id)))) continue;
+      out.push(...list.filter((a) => {
+        const td = a.closest("td");
+        return td.querySelectorAll("a[data-go=player]").length === 1 && td.textContent.trimStart().startsWith(a.textContent.trim());
+      }));
+    }
+    return out;
+  }
+  function decorate(view, route = S.route) {
     // Marked data-face-dot, never data-fc: that is the recruiting desks'
     // click (fo-college.js), which swallowed every click on a name in a
     // table (Cain, 2026-11-02).
-    const links = [...view.querySelectorAll(".st-table td a.link.name[data-go=player]:not([data-face-dot])")];
+    const all = LISTS.has((route || {}).screen);
+    const links = all ? [...view.querySelectorAll(LINKS)] : ownLinks(view);
     // A screen may leave a place of its own for a face (the squad's and the
     // depth chart's side panel).
     const own = [...view.querySelectorAll(".fce-slot[data-face-id]:empty")];
-    if (!links.length && !own.length) return;
+    const men = [...view.querySelectorAll("[data-man]:not([data-man-on])")];
+    if (!links.length && !own.length && !men.length) return;
     fresh();
     const need = [];
     const put = (span, id) => {
@@ -224,6 +284,14 @@
       } else if (!waiting.has(id)) need.push(id);
     };
     for (const span of own) put(span, Number(span.dataset.faceId));
+    for (const el of men) {
+      el.dataset.manOn = "1";
+      const id = Number(el.dataset.man), f = cache.get(id);
+      if (f) {
+        paint(el, f);
+        if (f.spec && draws(id)) askHead(f);
+      } else if (!waiting.has(id)) need.push(id);
+    }
     for (const a of links) {
       a.dataset.faceDot = "1";
       const id = Number(a.dataset.id);
@@ -243,8 +311,8 @@
         const x = await api("faces", { ids: part });
         for (const f of x.faces) {
           cache.set(f.id, f);
-          document.querySelectorAll(`.fce-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(f)));
-          if (f.spec) askHead(f);
+          show(f);
+          if (f.spec && draws(f.id)) askHead(f);
         }
       } catch (e) { /* the list still works without faces */ }
       part.forEach((i) => waiting.delete(i));
@@ -256,9 +324,12 @@
       if (!url) return;
       const g = { ...f, drawn: url, spec: null };
       cache.set(f.id, g);
-      document.querySelectorAll(`.fce-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(g)));
+      show(g);
     });
   }
+  // Whether a head is drawn for him now: not for the hover card alone, which
+  // is gone before a head is done. It shows a picture he has already.
+  const draws = (id) => !![...document.querySelectorAll(`.fce-slot[data-face-id="${id}"], [data-man="${id}"]`)].find((el) => !el.closest(".peek"));
 
   // ---------- picking and cropping a photo ----------
   function pickFile(accept, dir) {
@@ -566,14 +637,17 @@
   let queued = false;
   function scan() {
     queued = false;
-    const r = S.route || {};
-    const view = document.querySelector(".view");
+    // the screen, and the page open beside it (core.js, `openBeside`)
+    scanPane(document.querySelector(".view"), S.route || {});
+    if (S.beside) scanPane(document.querySelector(".beside-body"), S.beside);
+  }
+  function scanPane(view, r) {
     if (!view) return;
     if (r.screen === "player") {
       const hero = view.querySelector(".hero");
       if (hero && !hero.querySelector(".fce-portrait")) portrait(hero, Number(r.args.id));
     }
-    if (LISTS.has(r.screen)) decorate(view);
+    decorate(view, r);
     if (r.screen === "roster") {
       const filters = view.querySelector(".filters");
       if (filters && !filters.querySelector("[data-fact=faces-page]")) {
@@ -588,7 +662,7 @@
   }
   new MutationObserver(() => {
     if (!queued) { queued = true; requestAnimationFrame(scan); }
-  }).observe(document.getElementById("app"), { childList: true, subtree: true });
+  }).observe(document.body, { childList: true, subtree: true });
 
   // Pictures for any screen (the Home hero's plates, team photo and wall):
   // put(id, src) for each face as it comes, from the cache, the save's
@@ -659,7 +733,7 @@
     for (const [k, src] of Object.entries(x.small)) {
       const id = Number(k), g = { ...cache.get(id), portrait: src, spec: null };
       cache.set(id, g);
-      document.querySelectorAll(`.fce-slot[data-face-id="${id}"]`).forEach((s) => (s.innerHTML = dot(g)));
+      show(g);
     }
     const box = document.querySelector(".fce-portrait[data-id]");
     if (box && box._face && box._face.portrait && box._face.portrait.next && box._face.portrait.next.state !== "have") await refresh(Number(box.dataset.id));
@@ -690,5 +764,5 @@
     return live.get(key);
   }
 
-  window.AFMFaces = { refresh, silhouette, dot, liveHead, pics, framedHead, renew };
+  window.AFMFaces = { decorate, still, refresh, silhouette, dot, liveHead, pics, framedHead, renew };
 })();
