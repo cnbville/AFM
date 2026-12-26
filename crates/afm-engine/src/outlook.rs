@@ -23,7 +23,7 @@ use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::training::Family;
-use crate::training::hours::{GROWN, usual_worth, worth};
+use crate::training::hours::{foreseen, usual_there};
 use crate::training::instruction::{drills, lesson_family};
 use crate::training::jobs::Uses;
 use crate::training::lived::{asks, settles, usual_year};
@@ -170,12 +170,12 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         Tier::College => Level::FBS,
         Tier::Pro => Level::NFL,
     };
-    let own = |tier| usual_worth(&p.personality, level_at(tier));
+    let own = |tier| foreseen(&p.personality, level_at(now), level_at(tier));
     // What moves his hours today, past where his makeup puts them.
     let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
     // The usual man of his level puts in fewer hours than the usual one of
     // the next.
-    let usual = |tier| worth(f64::from(GROWN[level_at(now) as usize] - GROWN[level_at(tier) as usize]));
+    let usual = |tier| usual_there(level_at(now), level_at(tier));
     let past = p.learning.map_or_else(Default::default, |l| l.past());
     let mut a = Ahead {
         now: 0.0,
@@ -293,6 +293,10 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         for (key, share) in drills(p.position, &now, &uses) {
             out.set(key, everyday(now.get(key), period * share, 0.0).min(RATING_BOUND));
         }
+    }
+    // A man who changed positions is still learning the new one.
+    if let Some((job, years)) = crate::new_job::learning(p, g.level, age) {
+        job.learns(&mut out, years);
     }
     out
 }

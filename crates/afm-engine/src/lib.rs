@@ -23,6 +23,7 @@ pub mod game;
 pub mod league;
 pub mod level_rating;
 pub mod links;
+mod new_job;
 pub mod numbers;
 pub mod open_learning;
 mod outlook;

@@ -8,6 +8,7 @@ use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 use crate::roots::{Road, start};
 use crate::training::close_year;
+use crate::training::hours::{usual_worth, worth};
 use crate::training::sports::Sports;
 use crate::world::background::Bloodline;
 
@@ -77,14 +78,16 @@ fn what_anyone_can_see_moves_it() {
     let taught = of(&|id| ahead_of(&opened(senior(id), 18.0, PlayingTime::Rotation)));
     let plays = of(&|id| ahead_of(&opened(senior(id), 14.0, PlayingTime::Starter)));
     assert!(taught > typical + 0.5 && plays > typical + 0.3, "{typical:.2}, {taught:.2} taught, {plays:.2} plays");
-    // Twice the hours of his own for three years, not for life.
+    // Twice the hours of his own for three years, not for life. They teach
+    // him two fifths more, and what fades stays the same, so what he gains
+    // in the end is a little more than that.
     let works = of(&|id| {
         let mut p = opened(senior(id), 14.0, PlayingTime::Rotation);
         let usual = usual_worth(&p.personality, Level::FBS);
         p.learning.as_mut().unwrap().keep_own(usual * worth(2f64.ln()));
         ahead_of(&p)
     });
-    assert!((1.1..1.5).contains(&(works / typical)), "{works:.2} of {typical:.2}");
+    assert!((1.1..1.6).contains(&(works / typical)), "{works:.2} of {typical:.2}");
     // The same ratings four years later have less ahead of them.
     let older = of(&|id| {
         let mut p = opened(senior(id), 14.0, PlayingTime::Rotation);

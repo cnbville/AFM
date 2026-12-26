@@ -349,7 +349,8 @@ fn open_development_small_college_keeps_its_share_of_a_year() {
                     if open {
                         p.learning = Some(Default::default());
                         // The hours of the usual man there.
-                        let short = f64::from(hours::GROWN[level as usize]) - hours::natural(&p.personality);
+                        let his = hours::natural(&p.personality, hours::tier_of(level));
+                        let short = (f64::from(hours::GROWN[level as usize]) - his) / 2.0;
                         p.personality.work_ethic += short * 3.5 / 0.3;
                     }
                     let before = skills(&p);

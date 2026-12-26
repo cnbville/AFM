@@ -6,7 +6,8 @@
 //! mood, his contract, another sport and your talks move them.
 //!
 //! Twice the typical man's hours teach him 41% more and half of them 29%
-//! less (`worth`), which puts about 20% between two typical players. The
+//! less (`worth`), which puts about 20% between two typical pros, 30%
+//! in college and about 6% in high school (`SHOWS`). The
 //! NCAA's 2025 GOALS study has FBS players at 45 hours a week on their
 //! sport against the 20 a staff may run, most of the rest games, travel and
 //! treatment; Kyler Murray's 2022 contract asked for four hours of film on
@@ -17,8 +18,10 @@ mod tests;
 
 use super::rules::Tier;
 use super::seat;
+use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::calendar::text::date_text;
+use crate::game::rules::{TRAIT_STEP, trait_norm};
 use crate::player::{Level, Personality, Trait};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::world::folk::Team;
@@ -49,27 +52,74 @@ pub fn worth(hours: f64) -> f64 {
     (hours.clamp(LEAST.ln(), MOST.ln()) / 2.0).exp()
 }
 
+/// How far his makeup shows in his hours, by `Tier`. A boy lives at home, his
+/// school runs his week and his habits are still forming, so what he does on
+/// his own says little of the man he'll be. At college nobody wakes him: the
+/// hours are his, and that is where the workers pull away. A pro's job
+/// brings the lazy ones back toward the rest.
+///
+/// So the order of a class isn't settled at 14. With the same share in high
+/// school as after it, the boys who worked were ahead at 18 and pulled
+/// further away every year: 5 of 100 freshmen from the bottom fifth reached
+/// the usual senior's level, against 11 in a standard class and 12 with
+/// these (whole classes of 250,000, `docs/trials/open-development-risers.md`).
+/// People do settle with age: the order of a trait like this one holds less
+/// from year to year in the teens than at any age after 25 (Bleidorn et al.,
+/// Psychological Bulletin 2022). Sizes proposed, not confirmed.
+const SHOWS: [f64; 3] = [0.3, 1.6, 1.0];
+
 /// Where his hours start, beside a man of middling drive: his work ethic,
-/// and a little his professionalism.
-pub fn natural(p: &Personality) -> f64 {
+/// and a little his professionalism, as far as they show where he plays.
+pub fn natural(p: &Personality, tier: Tier) -> f64 {
     let drive = (p.work_ethic - 10.0) / 3.5;
     let habits = (p.traits.get(Trait::Professionalism) - 10.0) / 3.5;
-    0.3 * drive + 0.1 * habits
+    shows(tier) * (0.3 * drive + 0.1 * habits)
+}
+
+fn shows(tier: Tier) -> f64 {
+    match tier {
+        Tier::High => SHOWS[0],
+        Tier::College => SHOWS[1],
+        Tier::Pro => SHOWS[2],
+    }
+}
+
+pub(crate) fn tier_of(level: Level) -> Tier {
+    match level {
+        Level::HS => Tier::High,
+        Level::NFL => Tier::Pro,
+        _ => Tier::College,
+    }
 }
 
 /// The usual man's `natural` at each level, by `Level`.
 pub type Usual = [f32; 5];
 
 /// That in a league whose players all grew up in an open career: the ones
-/// who worked are the ones who made it, more so at every step up (a
-/// full-size world played twelve seasons on). A forecast and a year no
-/// calendar plays read it; the world's weeks read its own men (`usual`).
-pub(crate) const GROWN: Usual = [0.0, 0.3, 0.25, 0.23, 0.64];
+/// who worked are the ones who made it, most of all in the pros. A forecast
+/// and a year no calendar plays read it; the world's weeks read its own men
+/// (`usual`).
+pub(crate) const GROWN: Usual = [0.0, 0.24, 0.08, 0.14, 0.6];
 
 /// What a man's own hours are worth at a level by his makeup alone, in a
 /// league that grew up this way.
 pub(crate) fn usual_worth(p: &Personality, level: Level) -> f64 {
-    worth(natural(p) - f64::from(GROWN[level as usize]))
+    worth(natural(p, tier_of(level)) - f64::from(GROWN[level as usize]))
+}
+
+/// What the hours of the usual man at `now` are worth beside the men at
+/// `then`, working as men do there.
+pub(crate) fn usual_there(now: Level, then: Level) -> f64 {
+    let (from, to) = (tier_of(now), tier_of(then));
+    worth(f64::from(GROWN[now as usize]) * shows(to) / shows(from) - f64::from(GROWN[then as usize]))
+}
+
+/// What anyone who sees how he works at `now` takes his hours to be worth
+/// at `then`: the same habits beside the men there, as far as they show
+/// today. A boy's hardly do, so nobody knows who will work at college.
+pub(crate) fn foreseen(p: &Personality, now: Level, then: Level) -> f64 {
+    let (now, there) = (tier_of(now), tier_of(then));
+    worth(natural(p, now) - f64::from(GROWN[then as usize]) * shows(now) / shows(there))
 }
 
 /// The usual man's `natural` at each level today. His hours count beside
@@ -79,7 +129,7 @@ pub(crate) fn usual(w: &World) -> Usual {
     for p in &w.people {
         if let Some(level) = level(p, &w.programs) {
             let (sum, men) = &mut sums[level as usize];
-            *sum += natural(&p.player.personality);
+            *sum += natural(&p.player.personality, tier_of(level));
             *men += 1.0;
         }
     }
@@ -90,6 +140,28 @@ pub(crate) fn usual(w: &World) -> Usual {
 pub(super) fn beside(w: &World, p: &Person) -> f64 {
     let usual = w.career.as_ref().and_then(|c| c.usual_drive).unwrap_or(GROWN);
     level(p, &w.programs).map_or(0.0, |l| usual[l as usize].into())
+}
+
+/// The usual man's Competitiveness at each level today: a fighter is one
+/// beside the men around him. `trait_norm` is what the men who dress have,
+/// so read on it nearly every man behind a starter was short of fire and
+/// whole levels let their work go.
+pub(crate) fn usual_fire(w: &World) -> Usual {
+    let mut sums = [(0.0, 0.0); 5];
+    for p in &w.people {
+        if let Some(level) = level(p, &w.programs) {
+            let (sum, men) = &mut sums[level as usize];
+            *sum += p.player.attributes.get(Attr::Competitiveness);
+            *men += 1.0;
+        }
+    }
+    std::array::from_fn(|k| if sums[k].1 > 0.0 { (sums[k].0 / sums[k].1) as f32 } else { 0.0 })
+}
+
+/// That at this man's level, as of this week.
+pub(super) fn fire_beside(w: &World, p: &Person) -> Option<f64> {
+    let usual = w.career.as_ref()?.usual_fire?;
+    level(p, &w.programs).map(|l| usual[l as usize].into())
 }
 
 /// The level a man plays at, by his team.
@@ -263,6 +335,7 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
         Cause::Job => "The job is his, and the work comes with it.".into(),
         Cause::Fight if own.spot.is_some_and(|s| s.starts) => format!("{rival} is pushing him for the job."),
         Cause::Fight => format!("He's close to taking {rival}'s job."),
+        Cause::Buried if more => format!("He's a long way behind {rival}, and he can't stand it."),
         Cause::Buried => format!("He's a long way behind {rival}."),
         Cause::Home => match home_event(w, id, w.today) {
             Some((e, true)) => format!("He {}.", e.words()),
@@ -292,6 +365,9 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
 pub(crate) struct Life {
     /// The usual man's `natural` at his level (`usual`).
     pub usual: f64,
+    /// The usual man's Competitiveness there (`usual_fire`); `None` reads
+    /// him beside the men who dress.
+    pub fire: Option<f64>,
     pub spot: Option<Spot>,
     /// What goes on at home takes this much (`homes`).
     pub home: f64,
@@ -306,18 +382,41 @@ pub(crate) struct Life {
     pub sworn: f64,
 }
 
+/// What a long line ahead of a man does to his hours, and what each spread
+/// of his Competitiveness moves that: the usual man lets go, one in three or
+/// so works more than he would with a job.
+const BURIED: f64 = -0.25;
+const CHIP: f64 = 0.5;
+
+/// His Competitiveness beside the usual man's of his level, in spreads. It
+/// moves with what he goes through (`lived`): a younger man who passes him
+/// raises it.
+fn fire(p: &Person, tier: Tier, usual: Option<f64>) -> f64 {
+    let level = match tier {
+        Tier::High => Level::HS,
+        Tier::Pro => Level::NFL,
+        Tier::College => p.player.train.level(),
+    };
+    let level = if tier == Tier::College && !level.is_college() { Level::FBS } else { level };
+    let a = Attr::Competitiveness;
+    let usual = usual.unwrap_or_else(|| trait_norm(level, a));
+    ((p.player.attributes.get(a) - usual) / (3.5 * TRAIT_STEP)).clamp(-2.5, 2.5)
+}
+
 /// A man's own hours in a week of the season `year` (for his contract).
 pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
     let mut parts = [0.0; CAUSES];
     let mut set = |c: Cause, v: f64| parts[c as usize] = v;
-    set(Cause::Drive, natural(&p.player.personality) - life.usual);
+    set(Cause::Drive, natural(&p.player.personality, tier) - life.usual);
     if let Some(s) = life.spot {
         // The job brings the work with it; a man close behind or just ahead
-        // brings more; a man far from the field lets it go.
+        // brings more. A man far from the field lets it go, unless he is one
+        // who can't stand sitting there.
         set(Cause::Job, if s.starts { 0.1 } else { 0.0 });
         set(Cause::Fight, 0.2 * s.fight());
         if !s.starts {
-            set(Cause::Buried, -0.25 * (1.0 - (-f64::from(s.gap) / 10.0).exp()));
+            let far = 1.0 - (-f64::from(s.gap) / 10.0).exp();
+            set(Cause::Buried, far * (BURIED + CHIP * fire(p, tier, life.fire)));
         }
     }
     set(Cause::Home, life.home);
@@ -346,16 +445,13 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
 /// what his makeup, his spot, his home, his mood and his contract bring,
 /// without your talks, his plan or another sport (`open_check` reads it).
 pub fn everyone(w: &World) -> Vec<Option<Own>> {
-    let (spots, homes, usual) = (spots(w), homes(w, w.today), usual(w));
+    let (spots, homes, usual, fire) = (spots(w), homes(w, w.today), usual(w), usual_fire(w));
     let one = |(i, p): (usize, &Person)| {
         let level = level(p, &w.programs)?;
-        let tier = match level {
-            Level::HS => Tier::High,
-            Level::NFL => Tier::Pro,
-            _ => Tier::College,
-        };
+        let tier = tier_of(level);
         let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
-        let life = Life { usual: usual[level as usize].into(), spot: spots[i], home, ..Default::default() };
+        let (usual, fire) = (usual[level as usize].into(), Some(fire[level as usize].into()));
+        let life = Life { usual, fire, spot: spots[i], home, ..Default::default() };
         Some(read(p, tier, w.year, life))
     };
     w.people.par_iter().enumerate().map(one).collect()
