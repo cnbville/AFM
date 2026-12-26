@@ -82,13 +82,76 @@ fn only_clearly_unrelated_skills_stop_growing() {
     }
 }
 
+/// Cain, 2026-12-26: "that feels like a way to early diminishing return".
+/// A back's legs go half a year before a receiver's, elusiveness with them,
+/// as real backs' do (`data/real-world/nfl_ageing.json`).
 #[test]
-fn running_backs_slow_down_at_most_a_year_and_a_half_early() {
+fn a_backs_quickness_holds_until_26() {
     use crate::development::declines;
-    // Speed declines from 27: a back's from 25.5, not 24.5.
-    assert!(!declines(Position::RB, 0.0, Attr::Speed, 24.0));
-    assert!(declines(Position::RB, 0.0, Attr::Speed, 25.0));
-    assert!(!declines(Position::WR, 0.0, Attr::Speed, 25.0));
+    for key in [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Elusiveness] {
+        assert!(!declines(Position::RB, 0.0, key, 25.0), "{key:?} still holds in the year he turns 26");
+        assert!(declines(Position::RB, 0.0, key, 26.0), "{key:?} starts to go in the year he turns 27");
+        assert!(!declines(Position::WR, 0.0, key, 26.0), "a receiver's {key:?} holds half a year longer");
+    }
+}
+
+/// Starting backs from 21 to 32: how much quickness each has left at every
+/// age beside his best by 25. Four points gone by 26 is rare, the fall is
+/// clear from 28 and no year takes much more than the one before, so a man
+/// whose body lasts still has his legs at 31.
+#[test]
+fn backs_age_as_real_ones_do_and_the_rare_bodies_last() {
+    const QUICK: [Attr; 4] = [Attr::Speed, Attr::Acceleration, Attr::Agility, Attr::Elusiveness];
+    let quick = |p: &Player| mean(&QUICK.map(|k| p.attributes.get(k)));
+    let mut rng = Rng::new("backs-age");
+    // Each man's longevity, his best by 25 and his quickness at 22 to 33.
+    let men: Vec<(f64, f64, Vec<f64>)> = at(Position::RB, 1200, "backs-age")
+        .into_iter()
+        .map(|mut p| {
+            let (mut best, mut by) = (0.0f64, Vec::new());
+            while p.age < 33 {
+                let level = match p.age {
+                    ..18 => Level::HS,
+                    18..22 => Level::FBS,
+                    _ => Level::NFL,
+                };
+                develop_season(&mut p, &SeasonContext::new(level, 12.0, PlayingTime::Starter), &mut rng);
+                if p.age >= 22 {
+                    by.push(quick(&p));
+                }
+                if p.age <= 25 {
+                    best = best.max(quick(&p));
+                }
+            }
+            (p.longevity, best, by)
+        })
+        .collect();
+    let lost = |age: usize, who: &dyn Fn(f64) -> bool| -> Vec<f64> {
+        men.iter().filter(|m| who(m.0)).map(|m| m.1 - m.2[age - 22]).collect()
+    };
+    let all = |_: f64| true;
+    let share = |v: &[f64]| v.iter().filter(|&&x| x >= 4.0).count() as f64 / v.len() as f64;
+    let year = |age: usize| mean(&lost(age, &all)) - mean(&lost(age - 1, &all));
+    for age in 26..=32 {
+        println!(
+            "{age}: lost {:.2}, that year {:.2}, 4 or more {:.3}",
+            mean(&lost(age, &all)),
+            year(age),
+            share(&lost(age, &all))
+        );
+    }
+    assert!(share(&lost(26, &all)) < 0.06, "4 points gone by 26 is rare: {:.3}", share(&lost(26, &all)));
+    assert!(year(26) < 0.6, "26 hardly shows: {:.2}", year(26));
+    assert!(year(27) < 1.0 && year(27) > year(26), "27 slips: {:.2}", year(27));
+    assert!(year(28) > 1.0, "28 falls: {:.2}", year(28));
+    assert!(year(32) < 3.0 && year(32) < 1.4 * year(30), "the fall levels off: {:.2} then {:.2}", year(30), year(32));
+    // The rare bodies: a man in fifteen has a body made to last two years
+    // longer, and at 31 he has lost less than the usual back has at 29.
+    let rare = |l: f64| l >= 2.0;
+    let kept = lost(31, &rare);
+    println!("{} rare bodies, at 31 they have lost {:.2}", kept.len(), mean(&kept));
+    assert!(kept.len() > 40, "{}", kept.len());
+    assert!(mean(&kept) < mean(&lost(29, &all)), "{:.2} at 31", mean(&kept));
 }
 
 #[test]

@@ -584,33 +584,20 @@ pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key
     age + 1.0 - decline_onset(position, longevity, key) > 0.0
 }
 
-/// The age an attribute starts to decline. A position moves the body's
-/// decline at most 1.5 years either way, so a running back's speed goes
-/// 1.5 years early, not 2.5 (update 3, F15; `docs/development-model.md`).
-fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr) -> f64 {
-    let profile = key.profile();
-    let pos_offset = position.profile().aging_offset;
-    let physical = profile.group == AttributeGroup::Physical;
-    let code = format!("{position:?}");
-    let quick = physical || knob("q", 0.0) > 0.0 && key == Attr::Elusiveness;
-    let off = if quick {
-        knob(&format!("b.{code}"), pos_offset.clamp(-1.5, 1.5))
-    } else {
-        knob(&format!("t.{code}"), pos_offset)
-    };
-    let l = longevity * knob(if longevity < 0.0 { "ln" } else { "lp" }, 1.0);
-    profile.decline_age + l + off + if quick && profile.decline_age < 28.5 { knob("s", 0.0) } else { 0.0 }
-}
+/// Years past its decline age after which the body loses the same each year.
+/// Real legs do: baseball's sprint speed falls about half a percent a year
+/// from the late twenties to the middle thirties, 0.13 to 0.16 feet a second
+/// and 0.21 at 33 (`data/real-world/nfl_ageing.json`), about 2 points of
+/// Speed. Until 2026-12-26 the loss grew every year, to 5 points at 32,
+/// which ended every fast man's career at 30. Proposed, not confirmed.
+pub const BODY_LEVELS: f64 = 2.5;
 
-/// Sizing knobs (scratch).
-pub fn knob(name: &str, or: f64) -> f64 {
-    static K: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
-    let k = K.get_or_init(|| {
-        std::env::var("AFM_AGE").map_or(Default::default(), |v| {
-            v.split(',').filter_map(|x| x.split_once('=')).map(|(a, b)| (a.to_string(), b.parse().unwrap())).collect()
-        })
-    });
-    if k.is_empty() { or } else { k.get(name).copied().unwrap_or(or) }
+/// The age an attribute starts to decline: its own, a year or more later or
+/// earlier by how his body is made (`longevity`), and by his position, whose
+/// bodies and whose craft each have their own years.
+fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr) -> f64 {
+    let at = position.profile();
+    key.profile().decline_age + longevity + if key.fades_with_body() { at.body_aging_offset } else { at.aging_offset }
 }
 
 /// Where age has a man on a rating, for the screens' reasons.
@@ -1754,7 +1741,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // --- Ageing ----------------------------------------------------------------
     let decline_resistance = 1.15 - personality.work_ethic * 0.015; // 10 -> 1.0, 20 -> 0.85
     // Years of heavy hits wear a body down faster; a rare body (high longevity) shrugs off more of it.
-    let wear_mult = 1.0 + knob("w", 0.06) * (player.wear - 3.0).max(0.0) * clamp(1.0 - 0.15 * player.longevity, 0.5, 1.5);
+    let wear_mult = 1.0 + 0.06 * (player.wear - 3.0).max(0.0) * clamp(1.0 - 0.15 * player.longevity, 0.5, 1.5);
     for key in Attr::ALL {
         let profile = key.profile();
         let physical = profile.group == AttributeGroup::Physical;
@@ -1770,10 +1757,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
             Some(f) if f.has(key) && !physical => 1.0 - f.lift_on(key, focus_take) / 3.0,
             _ => 1.0,
         };
-        let steep = if physical || key == Attr::Elusiveness { (knob("r", 1.0), knob("p", 1.0), knob("cap", 99.0)) } else { (1.0, 1.0, 99.0) };
+        let years = if key.fades_with_body() { years_past.min(BODY_LEVELS) } else { years_past };
         let loss = profile.decline_rate
-            * steep.0
-            * years_past.powf(steep.1).min(steep.2)
+            * years
             * decline_resistance
             * rng.log_normal(0.3)
             * if physical { wear_mult } else { 1.0 }

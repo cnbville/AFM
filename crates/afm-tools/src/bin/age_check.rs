@@ -22,15 +22,8 @@ use std::path::Path;
 use std::time::Instant;
 
 fn ratings(p: &Player) -> String {
-    let mut s = format!(
-        "{},{},{:.2},{:.3},{:.2},{:.1}",
-        p.position,
-        p.age,
-        p.overall(),
-        p.longevity,
-        p.wear,
-        p.body.weight
-    );
+    let mut s =
+        format!("{},{},{:.2},{:.3},{:.2},{:.1}", p.position, p.age, p.overall(), p.longevity, p.wear, p.body.weight);
     for k in Attr::ALL {
         s += &format!(",{:.2}", p.attributes.get(k));
     }
@@ -178,6 +171,8 @@ fn main() {
     match a.first().map(String::as_str) {
         Some("class") => class(&a),
         Some("world") => world(&a),
-        _ => eprintln!("age_check class <size> <classes> <standard|open> <out.csv> | world <file> <seasons> <standard|open> <out.csv> [out world]"),
+        _ => eprintln!(
+            "age_check class <size> <classes> <standard|open> <out.csv> | world <file> <seasons> <standard|open> <out.csv> [out world]"
+        ),
     }
 }
