@@ -154,6 +154,54 @@ The passer's first look (D06, PR 1674) merged right after this. It moves who get
 - With everybody at a spot learning the same instead: NFL overall 73.5, starters 75.9, 22.2 points, 4.33 a carry; FBS 55.9, 62.6, 25.9 points, 5.17 a carry. So the rule still moves nothing for a league as a whole.
 - Two uses of one man end as far apart as before: 5.0 points a skill at 22 from a college start and 7.5 at 28, 9.8 at 28 from high school, 2.4 over the first five seasons in the NFL. The thirteen schemes, the pros in two roles and the three Jeremiahs stand within half a point of the tables above.
 
+Then a full-size world with everything merged by that morning (seed 421, three seasons, every game on the engine), beside the same world played with everybody at a spot learning the same and none of the other changes. On 1 January 2029:
+
+| Level | Overall | Stars |
+| --- | --- | --- |
+| High school | 27.6 / 27.7 | 8,969 / 9,389 |
+| FBS | 54.4 / 54.5 | 186 / 171 |
+| FCS | 48.3 / 48.3 | 139 / 114 |
+| D2, NAIA, D3, JUCO | 45.1 / 45.2 | 550 / 500 |
+| NFL | 73.5 / 73.7 | 26 / 23 |
+
+- The usual man fits the world: the regulars of every spot at every level use their skills 0.95 to 1.04 times as much as the file says, NFL receivers 1.00 with no skill off by a tenth.
+- The NFL scores 23.9 points (real 22.5) and the FBS 26.4 (27.6). 9.2 of 100 high school boys are running backs, 10.5 before the fix (11, below).
+- Its first morning showed one more thing to fix (14, below).
+
+## With everything in
+
+The other learning fixes came in the same day (PR 1676: who a man faces in practice, a drill that pays less every week it comes back, learning without coachability, Physicality from his own hits), and so did the first day's log (PR 1678, below). Everything was played once more on all of it together, with the usual man measured again.
+
+- **Two uses of one man end just as far apart:** 3.2 points a skill for pros, 8.9 from a college start and 9.8 from high school, over the skills the pair shares (3.2, 8.9 and 9.8 before; the same men in both runs). The thirteen schemes part the same men as far too: 5.6 points a skill over 120 skills (5.5 before).
+- **The three Jeremiahs** stand where they stood after three seasons, none of them off by more than 0.3: Leg Drive 88.7 for the power back, 87.5 split and 87.0 receiving, Catching 78.2, 80.9 and 83.1. The eight other pros moved as far in their roles as in the table above, within a few tenths.
+- **Twelve seasons of the closed leagues** (seed 601, seasons 5 to 12), with everything in / with the passer's first look alone:
+
+| Level | Overall, all | Starters | Points a team | Yards a carry | Yards an attempt |
+| --- | --- | --- | --- | --- | --- |
+| NFL | 73.4 / 73.5 | 75.8 / 76.0 | 22.4 / 22.1 | 4.54 / 4.34 | 6.55 / 6.62 |
+| FBS | 55.8 / 55.9 | 62.6 / 62.7 | 24.8 / 26.1 | 5.15 / 5.28 | 6.86 / 7.01 |
+| FCS | 51.2 / 51.1 | 56.1 / 56.0 | 25.1 / 25.8 | 5.39 / 5.42 | 6.53 / 6.77 |
+| Small colleges | 46.9 / 47.0 | 51.8 / 51.9 | 25.6 / 26.4 | 5.54 / 5.58 | 6.67 / 6.80 |
+| High school | 30.1 / 30.1 | 33.1 / 33.1 | 22.9 / 22.9 | 5.90 / 6.00 | 6.95 / 6.85 |
+
+- **A class of 250,000 from 14 to the NFL,** three seeds, a standard career / open / open with a role for everyone: 30.0 / 29.7 / 29.9 at 17, college men at 21 50.8 / 49.9 / 50.5, the best 1 in 100 of them 66.4 / 66.0 / 66.9.
+
+Then the two full-size worlds of "The whole world" below, once more from 1 January 2026 with every game on the engine, beside the same worlds with everybody at a spot learning the same and beside a standard career. The average of seeds 431 and 451 on 1 January 2029, with the rule / learning the same / standard:
+
+| Level | Overall | Stars |
+| --- | --- | --- |
+| High school | 27.6 / 27.6 / 27.7 | 9,272 / 8,701 / 9,622 |
+| FBS | 54.4 / 54.2 / 54.4 | 171 / 164 / 159 |
+| FCS | 48.3 / 48.2 / 48.6 | 122 / 122 / 102 |
+| D2, NAIA, D3, JUCO | 45.1 / 45.0 / 45.4 | 498 / 482 / 535 |
+| NFL | 73.8 / 73.7 / 74.5 | 22 / 23 / 24 |
+
+- **The rule moves no level.** In both worlds every level ends within 0.25 points of everybody learning the same (seeds 431 and 451: high school -0.02 and -0.01, FBS +0.24 and +0.09, FCS +0.01 and +0.05, the small colleges +0.04 and +0.04, the NFL +0.10 and +0.18).
+- **Use pays what it paid.** Between the fifth of a spot's regulars who used a skill most and the fifth who used it least, the four skills that part most at each spot still part by 1.8 points a year in high school, 2.4 in the FBS and the FCS, 2.2 in the small colleges and 1.2 in the NFL (1.8, 2.5, 2.4, 2.3 and 1.2 before). With everybody learning the same it is 0.2, and 0.5 in the NFL. Over all of a spot's skills the check prints 1.0 points a skill a year in high school, 1.1 to 1.3 at the colleges and 0.6 in the NFL, against 1.1, 1.3 to 1.4 and 0.6 before: since the toughness fix it counts Physicality among them, one more skill that use moves little at most spots. Over the same skills as before it moved by less than 0.1, and in the closed leagues, read over the same 120 skills, it is 1.18 in high school, 1.46 in the FBS, 1.43 in the FCS, 1.34 at the small colleges and 0.62 in the NFL (1.22, 1.40, 1.41, 1.29 and 0.61 before).
+- **Beside a standard career** every level but the NFL ends within 0.4 points. The NFL ends 0.64 points lower in both worlds, the same with and without the rule: backs, tight ends and defensive tackles stand 1.2 to 1.3 lower, tackles and the interior line about 1.
+- **Where the colleges' extra sits.** In the eight-season world (seed 421) most of the colleges' 0.3 to 0.6 sits where two men's use differs most: FBS tight ends +1.8 (levelling off at +1.9 to +2.0), receivers +1.1, corners +0.7, backs +0.5, safeties +0.4, quarterbacks and defensive tackles +0.3, the lines 0. College quarterbacks also run better than with everybody learning the same (FBS seeds 431 and 451: ball carrier vision +2.6 and +1.9, leg drive +2.2 and +1.7, elusiveness +1.8 and +1.0) while their accuracy stays within 0.6. They arrive that way: in three classes of 250,000 the ones who sign stand 2.2 points better in the running skills at 18 and 1.8 at 20, since a boy who runs in high school learns it there. A closed FBS league, which signs no class, gains nothing in them (-0.2 to -0.7).
+- **Scoring.** The NFL scores 25.3 / 24.7 / 25.5 points a team (real 22.5) at 7.3 / 7.2 / 7.2 yards an attempt (7.05) and 4.7 / 4.6 / 4.8 a carry (4.5); the FBS 26.7 / 27.1 / 26.8 points (27.6) at 7.0 / 7.1 / 7.2 (7.3) and 5.5 / 5.4 / 5.4 (5.1). The NFL's points over real come from one world: seed 431's league scores 26.9 / 25.9 / 27.3, seed 451's 23.7 / 23.5 / 23.7. It does so with the rule, without it and in a standard career, so it is the world's own (a lead stands in section 1 of `docs/trials/worlds-421-431-451.md`).
+
 ## The whole world
 
 Two full-size worlds (seeds 431 and 451), an open career from 1 January 2026 to 1 January 2029 with nobody touching anything: a million high school boys, 100,000 college players and the NFL, every game of every team on the engine. Each world was played twice, with the rule and with everybody at a spot learning the same (`open_check`, the Draft check workflow). The average of the two worlds on the last day, with the rule / learning the same:
@@ -161,12 +209,12 @@ Two full-size worlds (seeds 431 and 451), an open career from 1 January 2026 to 
 | Level | Overall | Stars | What use was worth, points a skill a year |
 | --- | --- | --- | --- |
 | High school | 27.7 / 27.7 | 9,800 / 9,589 | +1.1 / 0.0 |
-| FBS | 54.5 / 54.5 | 184 / 161 | +1.1 / -0.1 |
-| FCS | 48.4 / 48.4 | 130 / 119 | +1.0 / -0.1 |
-| D2, NAIA, D3, JUCO | 45.2 / 45.2 | 545 / 523 | +1.0 / 0.0 |
-| NFL | 74.0 / 73.9 | 21 / 22 | +0.5 / 0.0 |
+| FBS | 54.5 / 54.5 | 184 / 161 | +1.4 / -0.1 |
+| FCS | 48.4 / 48.4 | 130 / 119 | +1.3 / -0.1 |
+| D2, NAIA, D3, JUCO | 45.2 / 45.2 | 545 / 523 | +1.3 / 0.0 |
+| NFL | 74.0 / 73.9 | 21 / 22 | +0.6 / 0.0 |
 
-The last column is the point of it all: the fifth of a spot's regulars who used a skill most, against the fifth who used it least, and how much more the first gained in it in a year. Learning the same, using a skill was worth nothing. With the rule it is worth about a point a skill a year at every spot below the NFL, from half a point for defensive tackles to nearly a point and a half for tight ends and corners, and 0.3 to 0.7 for pros.
+The last column is the point of it all: the fifth of a spot's regulars who used a skill most, against the fifth who used it least, and how much more the first gained in it in a year. Learning the same, using a skill was worth nothing. With the rule it is worth 1.1 to 1.4 points a skill a year below the NFL, from about half a point for defensive tackles to nearly two points for college tight ends and corners, and 0.5 to 0.8 for pros.
 
 - **Every level stands where it stood,** within 0.15 points in both worlds, and nearly every spot within half a point (the widest: NFL safeties in one world, 1.1 better).
 - **Games are as real as they were.** FBS teams score 26.9 points with the rule and 26.7 without it (real 27.6), with 7.1 yards an attempt both ways (7.3) and 5.4 a carry (5.1). NFL teams score 24.5 and 25.7 (real 22.5), with 7.1 and 7.3 yards an attempt (7.05) and 4.6 and 4.75 a carry (4.5).
@@ -203,11 +251,15 @@ Roles make a class no worse at any age and a little better at the top: a man who
 
 ## The first day
 
-An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.94 or better for passers, backs, receivers, tight ends, corners, safeties, linebackers and kickers, 0.90 to 0.96 for guards, centers and defensive tackles, and 0.57 to 0.70 for offensive tackles, whose books keep least of what sets two of them apart. Safeties and linebackers got there on 2026-12-26, when the read took in where each of them lined up: before, a free safety and a strong safety of one team began a career with the same share of man coverage. Edge rushers are at 0.70 in the NFL and 0.96 in college.
+An open career starts from a world that never kept a log. Every college player and pro gets one from the books of his last two seasons (`last_season.rs`). On test games, where both his book and his real plays are known, how far each man stands from the usual one agrees between the two (1 is the same): 0.94 or better for passers, backs, receivers, tight ends, corners, safeties, linebackers and kickers, 0.92 to 0.97 for guards, centers and the defensive line, and 0.58 to 0.73 for offensive tackles, whose books keep least of what sets two of them apart. Safeties and linebackers got there on 2026-12-26, when the read took in where each of them lined up: before, a free safety and a strong safety of one team began a career with the same share of man coverage.
+
+A book holds games and no practices, though, and maybe an older engine's games. Set beside a usual man whose year holds both, whole spots started short: on the first morning of a full-size world receivers stood at 0.72 to 0.78 of the usual man's work, corners at 0.81 with half the usual work on the ball, backs at 0.82 to 0.88 with 0.6 to 0.8 of the usual catching. Each season is read beside everybody who played his spot at his level that year now (`beside`). Checked on a small world that had played the 2025 season with logs, where the log its books make can be set beside the one each man really had, games and practices: what a whole spot learns is off by 4% on average, 6% before, and by 3 to 4% in the FBS and the NFL. One man's skill is off by 9%: what his own practices added is in no book.
 
 ## A standard career
 
 Nothing changes. South Carolina's head coach on a small July 2025 world (seed 823, 83,000 people), 60 days with every game on the engine, once on main and once on this build: all 125 stores of the world are the same to the last number, and so is every engine game at high school, college and the NFL.
+
+With the other learning fixes and the corrected first day in too (PRs 1676 and 1678), the same 60 days were played again beside the game without them: all 126 stores and every engine game the same to the last number.
 
 ## Real players
 
@@ -239,6 +291,7 @@ nflverse's play-by-play, 2006 to 2025. For every pro with enough plays, how his 
 11. **Too many boys ended up at running back.** The whole worlds had 10.5 of 100 high school boys there by 2029, with the rule and without it, against 8.4 at the start: it came with Open development itself. A staff puts a boy where he fits best against a yardstick for each spot (`athlete::OPEN_FIT`), and those didn't fit how open boys grow. They are set again on classes of 250,000, once with every boy used like most men and once with a role for each. A senior class has 9.7 of 100 backs now, 10.7 before and 9.5 in a standard career, and every spot stands within half a boy of 100 of a standard class, in two classes (`tests/open_spots.rs`).
 12. **A boy with two spots was set beside the wrong man.** What both his spots use, ball tracking for a back who also plays linebacker, got the work of both, but all of it was set beside the usual back, who does little of it, so he learned it three times as fast as a linebacker does. Each spot's work stands beside its own usual man now: 0.3 points a year as a back, 2.4 as a linebacker, 3.2 as both.
 13. **What only his second spot uses faded as if he lived there.** He gets three quarters of that room's days at most, since he does his own room's drills, but time took from those skills for every day, so a back who also played linebacker full time lost half a point a year at holding his ground while a linebacker gained half a point. Those skills fade by the days he gets there now, and he gains 0.1. One test found this and the one before it, and it reads every skill of both spots (`a_boy_who_plays_both_ways_learns_both_spots`).
+14. **On the first day whole spots started short of the usual man**, corners at half the usual work on the ball, because a book of last season holds no practices. They would have learned a little less of it through their first spring, and a typical corner's card would have said he plays the ball less than most. It was gone by the first January. A season is read beside the men who played his spot that year now ("The first day", above). Careers begun in between have their logs made again on their next Monday.
 
 ## Picked by proxy
 

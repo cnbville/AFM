@@ -17,6 +17,64 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1416", date: "26 Dec", title: "High school head coach searches look each town up once",
+    notes: [
+      "The January day when high schools hire their new head coaches passes much faster.",
+      "Continue no longer hangs for many seconds around 20 January.",
+      "Who gets hired where stays exactly the same.",
+      "New ready-made worlds take a little less time to build.",
+    ],
+  },
+  {
+    v: "0.2.1415", date: "26 Dec", title: "World builds: a season in half the time, same results and 1 more",
+    notes: [
+      "On your first morning in an Open development career, every player's playstyle is read against the men who play his position.",
+      "Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches.",
+      "A power back is still a power back on day one, and a receiving back a receiving back.",
+      "A career you have already started gets it too, on its next Monday.",
+      "Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.",
+      "Summer and fall days when high schoolers commit pass faster.",
+    ],
+  },
+  {
+    v: "0.2.1413", date: "26 Dec", title: "Practice that matters",
+    notes: [
+      "In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.",
+      "Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows.",
+      "Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks.",
+      "A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay.",
+      "Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes.",
+      "One focus for four years still turns a weak skill into a strong one.",
+    ],
+  },
+  {
+    v: "0.2.1412", date: "26 Dec", title: "Live talk: show the whole face in his portrait on a wide window",
+    notes: [
+      "Player portraits in live talks now show the whole face and shoulders, on any window size.",
+      "On a wide window the picture no longer zooms in on his forehead.",
+      "On a tall window the card is a little bigger.",
+    ],
+  },
+  {
+    v: "0.2.1411", date: "26 Dec", title: "A quarterback who gets hit gets rid of the next ball sooner",
+    notes: [
+      "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.",
+      "After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers.",
+      "A calm passer shrugs it off sooner than a shaky one.",
+      "A bad beating follows him a little into the next game. A bye week clears it.",
+      "A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him.",
+      "The plays you call yourself never change.",
+    ],
+  },
+  {
+    v: "0.2.1410", date: "26 Dec", title: "The playstyle card says less man coverage, and the trial has its longer runs",
+    notes: [
+      "The line on a player's playstyle card reads the way you'd say it.",
+      "\"Less man coverage\" and \"more of the ball in the open field\" in place of clumsy wording.",
+      "A running quarterback has \"more runs of his own\".",
+    ],
+  },
+  {
     v: "0.2.1409", date: "26 Dec", title: "Your call decides who the quarterback looks at first",
     notes: [
       "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.",

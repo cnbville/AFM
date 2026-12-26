@@ -53,6 +53,8 @@
 //! are Claude's, proposed, not confirmed. Whether a man in the portal is
 //! still yours is the plan's pick 6 (proposed, not confirmed).
 
+use rayon::prelude::*;
+
 use super::Team;
 use super::scene;
 use crate::calendar::Date;
@@ -353,17 +355,26 @@ fn strays(w: &World, gone: &mut Vec<(u32, Team, Exit)>) {
         }
     }
     let here = |i: usize, t: crate::world::stories::TeamKey| storylines::detect::team_of(w, i) == Some(t);
-    for x in w.folk.ai_promises.promises.iter().filter(|x| x.kept.is_none() && !x.lapsed) {
-        let Some(i) = super::person(w, x.to) else { continue };
-        let t = Team::College(x.prog as usize);
-        if !matches!(w.people[i].stage, Stage::HighSchool | Stage::PrepSchool) && !here(i, storylines::team_key(t)) {
-            add(i, t);
-        }
+    // The staffs' book of open promises is long and each one is a man to
+    // find, so it is read on every core, in its order.
+    let left: Vec<(usize, Team)> = (w.folk.ai_promises.promises.par_iter())
+        .filter(|x| x.kept.is_none() && !x.lapsed)
+        .filter_map(|x| {
+            let i = super::person(w, x.to)?;
+            let t = Team::College(x.prog as usize);
+            let to_come = matches!(w.people[i].stage, Stage::HighSchool | Stage::PrepSchool);
+            (!to_come && !here(i, storylines::team_key(t))).then_some((i, t))
+        })
+        .collect();
+    for (i, t) in left {
+        add(i, t);
     }
-    for s in w.storylines.open.iter().filter(|s| s.phase.open()) {
+    // Only a story of these kinds is looked at, so its kind is asked before
+    // its man is found.
+    for s in w.storylines.open.iter().filter(|s| s.phase.open() && STORIES.contains(&s.def().key)) {
         let (Some(id), Some(t)) = (s.lead_player(), s.team) else { continue };
         let Some(i) = super::person(w, id) else { continue };
-        if !here(i, t) && STORIES.contains(&s.def().key) {
+        if !here(i, t) {
             add(i, storylines::folk_team(t));
         }
     }

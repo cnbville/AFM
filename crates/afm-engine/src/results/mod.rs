@@ -614,6 +614,17 @@ pub struct Man {
     /// (`training::jobs`): what an open career's lessons read. One spot for
     /// nearly everybody.
     pub jobs: Vec<(Position, jobs::Count)>,
+    /// Open careers: what a snap of the game taught him by who was across
+    /// (`training::across`), beside the usual one. 0 when it wasn't read.
+    pub across: f32,
+}
+
+impl Man {
+    /// What a snap of this game counts for his growth: by the men across
+    /// from him in an open career, by the other team's strength otherwise.
+    fn weight(&self, open: bool) -> f64 {
+        if open && self.across > 0.0 { f64::from(self.across) } else { opp_weight(self.opp as f64) }
+    }
 }
 
 /// A fourth quarter this close, in points, is one score away.
@@ -682,6 +693,16 @@ pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2], big: boo
         }
     }
     out
+}
+
+/// Open careers: what the game taught each man by who was across from him,
+/// put beside the rest of his evidence.
+pub(crate) fn faced(level: Level, stats: &GameStats, teams: [&GameTeam; 2], ev: &mut HashMap<u32, Man>) {
+    for (id, x) in crate::training::across::game(level, stats, teams) {
+        if let Some(m) = ev.get_mut(&id) {
+            m.across = x;
+        }
+    }
 }
 
 /// One trial's shown level over his rating, in rating points.
@@ -1069,7 +1090,7 @@ pub fn season_snaps(level: Level) -> f64 {
 }
 
 /// Lands the growth a game's snaps add (item 1): his share of a starter's
-/// season, weighted by the opponent, moves the year's rate from a
+/// season, weighted by whom he played (`Man::weight`), moves the year's rate from a
 /// backup's toward a starter's as the yearly step's snaps did. Only a year
 /// opened with snaps landing in season takes it.
 pub fn reps(
@@ -1077,21 +1098,22 @@ pub fn reps(
     l: &mut Ledger,
     snaps: u32,
     level: Level,
-    opp: f64,
+    weight: f64,
     focus: Option<crate::development::Focus>,
 ) -> f64 {
     if snaps == 0 || p.position.is_specialist() {
         return 0.0;
     }
-    let d = snap_share(snaps, level, opp);
+    let d = snap_share(snaps, level, weight);
     let gained = crate::training::reps_land(p, l.reps as f64, d, focus);
     l.reps += d as f32;
     gained
 }
 
-/// A game's snaps as a share of a starter's season, weighed by the opponent.
-fn snap_share(snaps: u32, level: Level, opp: f64) -> f64 {
-    snaps as f64 / season_snaps(level) * opp_weight(opp)
+/// A game's snaps as a share of a starter's season, weighed by whom he
+/// played.
+fn snap_share(snaps: u32, level: Level, weight: f64) -> f64 {
+    snaps as f64 / season_snaps(level) * weight
 }
 
 /// At his checkpoint, before the year closes: a year opened with snaps
@@ -1419,7 +1441,7 @@ pub(crate) fn world_game(
         let peers = |r: Read| cs.iter().find(|x| x.0 == r).map_or(Peers::default(), |x| x.1);
         // What the game put him through, for the ratings no drill moves.
         let lived = (q.learning.is_some() && m.snaps > 0 && !m.practice).then(|| lived::Played {
-            share: snap_share(m.snaps, level, m.opp as f64),
+            share: snap_share(m.snaps, level, m.weight(true)),
             pressure: f64::from(m.pressure),
             hurt: lived::plays_hurt(w, id, w.today),
             flags: m.flags,
@@ -1427,12 +1449,13 @@ pub(crate) fn world_game(
             before: 0.0,
         });
         let p = &mut w.people[i].player;
+        let weight = m.weight(p.learning.is_some());
         let l = w.results.ledgers.entry(id).or_insert_with(|| Ledger { year, ..Ledger::default() });
         if l.year != year {
             l.roll(year);
         }
         let moved = apply_in(p, l, &m, level, &mode, &peers);
-        reps(p, l, m.snaps, level, m.opp as f64, focus);
+        reps(p, l, m.snaps, level, weight, focus);
         if let Some(played) = lived {
             lived::game(p, lived::Played { before: f64::from(l.pressure), ..played });
             l.pressure += m.pressure as f32;

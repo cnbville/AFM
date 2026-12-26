@@ -34,11 +34,16 @@
 
 /* the left: him */
 .cv-photo { position: relative; flex: none; height: 200px; border-radius: 22px; overflow: hidden; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 60%, #000), color-mix(in oklab, var(--accent-2) 40%, #000)); box-shadow: inset 0 0 0 1px var(--edge); }
+.cv-photo:not(.cv-photo-sil) { --cv-ph: clamp(200px, 26vh, 300px); height: var(--cv-ph); }
 .cv-photo .cv-num { position: absolute; left: 10px; top: 0; font-size: 190px; line-height: 1; -webkit-text-stroke-color: rgba(255, 255, 255, .22); }
 .cv-head { position: absolute; right: -4px; bottom: -8px; height: 118%; width: auto; max-width: 78%; object-fit: contain; object-position: bottom right; }
-/* A picture with ground behind him (his made portrait, your photo) fills the
-   card's right side and melts into the team colours, clear of his number. */
-.cv-photo .cv-head.photo { right: 0; bottom: 0; height: 100%; width: 72%; max-width: none; object-fit: cover; object-position: 50% 22%; -webkit-mask: linear-gradient(90deg, transparent, #000 38%); mask: linear-gradient(90deg, transparent, #000 38%); }
+/* A picture with ground behind him (his made portrait, your photo) stands on
+   the card's right side and melts into the team colours, clear of his number.
+   It keeps a portrait's own shape, 4 by 5 of the card's height: sized by the
+   card's width it grew with the window while the card didn't, and a wide
+   window showed only his forehead and eyes (Cain 2026-12-26). The card grows
+   a little on a tall window so he isn't small on a wide one. */
+.cv-photo .cv-head.photo { right: 0; bottom: 0; height: 100%; width: calc(var(--cv-ph) * .8); max-width: 100%; object-fit: cover; object-position: 50% 22%; -webkit-mask: linear-gradient(90deg, transparent, #000 38%); mask: linear-gradient(90deg, transparent, #000 38%); }
 .cv-photo-sil { display: grid; place-items: center; }
 .cv-tags { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 6px; justify-items: start; }
 .cv-tags b { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); }

@@ -14,6 +14,7 @@ use crate::attributes::Attr;
 use crate::calendar::{Date, Level as Cal, Moment};
 use crate::game::playbook::{Backfield, Personnel, PlayKind, RunConcept, Set};
 use crate::game::sim::InjuryKind;
+use crate::open_learning::GONE_STALE;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
 use crate::world::data::Division;
@@ -1732,6 +1733,7 @@ pub(crate) fn focus_minutes_ahead(w: &World, i: usize, rating: Attr) -> f64 {
 /// penalty takes away, his age, his coaches, his role and his own hours as
 /// they are today, and no future injuries.
 pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes: f64, years: u32) -> Vec<(f64, f64)> {
+    use super::across::scout_share;
     use super::instruction::{Days, Instruction, classroom, skill_week};
     use crate::open_learning::{FOCUS_MINUTES, FocusWeek};
     let person = &w.people[i];
@@ -1739,10 +1741,15 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
     let role = Role::of(p.position, person.last_role);
     let plan = w.training.plan_of(p.id);
     let amount = (minutes / FOCUS_MINUTES).clamp(0.0, 1.0);
-    let g = p.train.ctx(&p.personality, None, None);
+    let g = p.train.ctx(p, None, None);
     let own = hours_of(w, i).map_or(1.0, |h| h.worth());
     // What he does now, taken to last.
     let lesson = super::jobs::Uses::read(p).lesson(rating);
+    // Whom he works against today, taken to last too.
+    let across = w
+        .training_team()
+        .and_then(|st| super::hours::team_spots(w, &st.roster).remove(&i))
+        .map_or(Default::default(), |s| s.across);
     // The games his role plays teach him too, spread over the season.
     let played = if p.train.reps_in_season() {
         let share = person.last_role.map_or(0.0, |r| match r {
@@ -1788,7 +1795,8 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
         let hurt = w.training.hurt_on(p.id, day).is_some_and(|h| h.from <= day);
         let r = ratio(&week_work(week, role, camp, absorb), &week_work(usual, role, camp, absorb));
         let worked = if hurt { classroom(&base, &r, 1.0) } else { share(&base, &r, 1.0) };
-        let days = Days { passed: base, worked, own, around: Default::default() };
+        let across = if hurt { 1.0 } else { across.week(scout_share(week, camp)[role as usize]) };
+        let days = Days { passed: base, worked, own, around: Default::default(), across };
         let games = if block == Block::Season && !hurt { played / blocks[block as usize].max(1) as f64 } else { 0.0 };
         if coaches && amount > 0.0 {
             let restricted = own_week(week, &plan, hurt, false);
@@ -1801,6 +1809,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
                 monday: day.0,
                 covered_share: base[super::instruction::lesson_family(p) as usize],
                 learning: g.learning(age) * own,
+                fresh: crate::open_learning::fresh_pay(g.level),
                 first,
                 second: None,
                 verified: &[rating],
@@ -2150,6 +2159,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     let (spots, homes) =
         if open { (super::hours::team_spots(w, &st.roster), super::hours::homes(w, d)) } else { Default::default() };
     let firm = if open { super::lived::firm(w, crate::world::folk::Team::seat(w)) } else { 1.0 };
+    let scout = super::across::scout_share(&pw.week, pw.block == Block::Camp);
     for &i in &st.roster {
         let id = w.people[i].player.id;
         if open && super::instruction::given(&w.people[i].player, d.0) {
@@ -2230,7 +2240,8 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                     && !super::week::attends(&p.player, super::prep::key(w.options.seed as u64, d)));
             let held = pulled || (hurt && crate::world::folk::grades_rule::sits_practice(w, id));
             let instruction = super::instruction::Instruction::from_week(&mine, &pw.neutral, role, camp, mins)
-                .restricted(hurt || held, away);
+                .restricted(hurt || held, away)
+                .by_staff(!focus.contains_key(&i));
             if away {
                 craft_minutes.insert(i, (0.0, 0.0));
             } else if hurt || held {
@@ -2350,6 +2361,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let mut s = share(&b, &r, 1.0);
             // A run of poor prep slows the season's growth (TR40).
             super::prep::slow(&p.player.train, &mut s);
+            let old = p.player.learning;
             // The sessions he gave you his word on and did.
             let mut lifts = super::word::lifts(&w.training, &p.player, d, &b, focus_of);
             let gain = if let Some((pair, instruction, makeup)) = assignment {
@@ -2359,6 +2371,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                     worked: if hurt || pulled { super::instruction::classroom(&b, &r, 1.0) } else { s },
                     own: own_hours.map_or(1.0, |h| h.worth()),
                     around: super::lived::Around::of(spots.get(&i).copied(), firm),
+                    across: match spots.get(&i) {
+                        Some(s) if !hurt && !pulled => s.across.week(scout[role as usize]),
+                        _ => 1.0,
+                    },
                 };
                 let Ok((receipt, gain)) = super::instruction::land_week(
                     &mut p.player,
@@ -2387,6 +2403,20 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
                 super::land_with(&mut p.player, &s, focus_of, seed, &lifts)
             };
             super::word::lessons(&w.training, &mut p.player, d, &b);
+            // A drill you set for him that has just gone stale (D05).
+            if let (Some(old), Some(new)) = (old, p.player.learning) {
+                for a in focus.get(&i).into_iter().flat_map(|&(a, b)| std::iter::once(a).chain(b)) {
+                    let pays = new.freshness(a, d.0 + 7);
+                    if pays < GONE_STALE && old.freshness(a, d.0) >= GONE_STALE {
+                        let less = (100.0 * (1.0 - pays)).round();
+                        let text = format!(
+                            "has had the same drill for months: {} pays him about {less}% less than a new one. Two months on something else would make it fresh again",
+                            a.label()
+                        );
+                        notes.push((id, "position", text));
+                    }
+                }
+            }
             if let Some(m) = moved.iter_mut().find(|m| m.0 == id) {
                 m.1 += gain as f32;
             } else {
@@ -2420,7 +2450,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             let tend = crate::tendencies::Tend::ALL[k as usize % crate::tendencies::Tend::ALL.len()];
             let teach = staff_teaching(w, &st, i);
             let p = &mut w.people[i];
-            let per_week = habit_rate(teach, p.player.personality.coachability, p.player.age) / 30.0;
+            let per_week = habit_rate(teach, p.player.takes_teaching(), p.player.age) / 30.0;
             let disc = p.player.attributes.get(Attr::Discipline) / 5.0;
             let obey = crate::tendencies::obey_chance(disc, p.player.personality.coachability, 0.5, 10.0);
             let v = p.player.tend.get(tend);
@@ -2979,9 +3009,9 @@ fn camp_news(w: &mut World, st: &SeatTeam, d: Date, log: &WeekLog, roles: &HashM
 
 /// The coaching of a habit (tendencies topic 3.4): about 3 a year for a
 /// strong coach with a coachable player, 1.5 for an average pair.
-pub fn habit_rate(teaching: f64, coachability: f64, age: u32) -> f64 {
+pub fn habit_rate(teaching: f64, takes: f64, age: u32) -> f64 {
     let settle = clamp((26.5 - age as f64) / 4.5, 0.12, 1.0);
-    clamp(0.375 * (teaching - 8.0) * (0.45 + 0.037 * coachability), 0.0, 3.4) * settle.max(0.35)
+    clamp(0.375 * (teaching - 8.0) * (0.45 + 0.037 * takes), 0.0, 3.4) * settle.max(0.35)
 }
 
 /// His position coach's teaching.

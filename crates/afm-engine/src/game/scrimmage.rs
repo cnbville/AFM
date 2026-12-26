@@ -759,7 +759,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         } else if s.fake_kick {
             kick_spot(&f, r, los, by)
         } else {
-            align(&f, r, los, by)
+            let at = align(&f, r, los, by);
+            if r == ORole::RB && sets_strong(s, rng) { v2(at.x, 2.0 * by - at.y) } else { at }
         };
         let mut a = Agent::new(0, p, &gp, orole_label(r), pos, s.energy[0][p], s.edge[0][p]);
         if let Some(t) = s.pulse[0].get(p) {
@@ -942,8 +943,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         in_man: Vec::new(),
         contain: Vec::new(),
     };
-    res.box_count =
-        sim.agents.iter().filter(|a| a.side == 1 && a.pos.x < los + 7.0 && (a.pos.y - by).abs() < 7.5).count() as u8;
+    res.box_count = box_count(&sim, los, by);
 
     // Kneel and spike end at once.
     match s.call.kind {
@@ -1393,6 +1393,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.fake = Some(b);
             }
             assign_defense(&mut sim, s, off_n, &slot_of, &role_of, true, travel);
+            // A linebacker walked out over the back of an empty set is out of
+            // the box.
+            if f.set == Set::Empty {
+                res.box_count = res.box_count.min(box_count(&sim, los, by));
+            }
             // The man in a receiver's one-on-one is on him, man to man.
             if s.drill == Drill::Routes
                 && let Some(&r) = pass.as_ref().and_then(|ps| ps.reads.first())
@@ -3910,8 +3915,11 @@ fn assign_defense(
     // Eligible receivers, outside in on each side.
     let mut recv: Vec<usize> = (0..off_n).filter(|&i| roles[i].is_some_and(|r| r.is_receiver())).collect();
     recv.sort_by(|&a, &b| (sim.agents[b].pos.y - by).abs().total_cmp(&(sim.agents[a].pos.y - by).abs()));
-    let back = (0..off_n).find(|&i| roles[i] == Some(ORole::RB));
+    // The back, split out of an empty backfield.
+    let split = (0..off_n).find(|&i| roles[i] == Some(ORole::RB) && s.call.formation.set == Set::Empty);
     let mut taken: Vec<usize> = Vec::new();
+    // Man defenders without a man yet, and still in the coverage.
+    let mut left: Vec<usize> = Vec::new();
     let pick_wide = |sim: &Sim, taken: &Vec<usize>, side: f64| -> Option<usize> {
         recv.iter()
             .copied()
@@ -4071,8 +4079,18 @@ fn assign_defense(
                 // at about ten yards, robbing crossers and digs.
                 DSlot::SS if cov == Coverage::Cover1Robber => zone(v2(los + 9.5, by), false, 11.0),
                 DSlot::Mike if s.dcall.spy => Job::Spy,
+                // The linebackers inside take the backs, and a tight end
+                // nobody has, once the backs and safeties have their men
+                // (`backers_men`).
+                DSlot::Mike | DSlot::Will => {
+                    left.push(i);
+                    middle.clone()
+                }
+                // The Sam and the safeties: a tight end first, then any
+                // receiver left, a back who splits out for a safety; else
+                // they rob the middle, or take the back when the
+                // linebackers all rush.
                 _ => {
-                    // Tight ends first, then the back, else rob the middle.
                     let te = recv
                         .iter()
                         .copied()
@@ -4080,14 +4098,17 @@ fn assign_defense(
                             !taken.contains(r)
                                 && roles[*r].is_some_and(|x| matches!(x, ORole::TE | ORole::TE2 | ORole::TE3))
                         })
-                        .or_else(|| recv.iter().copied().find(|r| !taken.contains(r)));
-                    let pick = if d == DSlot::SS || d == DSlot::Sam || d == DSlot::FS { te } else { None };
-                    match pick.or_else(|| back.filter(|b| !taken.contains(b))) {
+                        .or_else(|| recv.iter().copied().find(|r| !taken.contains(r)))
+                        .or_else(|| split.filter(|b| d.is_db() && !taken.contains(b)));
+                    match te {
                         Some(r) => {
                             taken.push(r);
                             man_job(sim, i, r)
                         }
-                        None => middle.clone(),
+                        None => {
+                            left.push(i);
+                            middle.clone()
+                        }
                     }
                 }
             }
@@ -4161,6 +4182,9 @@ fn assign_defense(
                 _ => middle.clone(),
             }
         };
+    }
+    if cov.is_man() {
+        backers_men(sim, s, off_n, slots, roles, &taken, &left);
     }
     // A blown coverage (scheme-fit item 19): a coverage man who busts takes
     // the job of the coverage man nearest him and leaves his own man or area
@@ -4698,6 +4722,175 @@ fn man_job(sim: &Sim, d: usize, r: usize) -> Job {
     let cushion = (da.pos.x - ra.pos.x).max(0.5);
     Job::Man { target: r, cushion, lag }
 }
+
+/// The defenders in the box: within 7 yards of the line and 7.5 of the ball.
+fn box_count(sim: &Sim, los: f64, by: f64) -> u8 {
+    sim.agents.iter().filter(|a| a.side == 1 && a.pos.x < los + 7.0 && (a.pos.y - by).abs() < 7.5).count() as u8
+}
+
+/// Whether the back in the gun sets on the strong side of the quarterback.
+/// Where he stands follows the call: on a straight dropback away from the
+/// side with more receivers, where the protection is short, on play action
+/// and a run-pass option mostly toward it, on a run and behind an even set
+/// either side alike. On the zone read he stands opposite the way he runs,
+/// so his path crosses the quarterback and the man he reads is on his side.
+/// `align` stands him on the weak side, where he used to be on every snap.
+fn sets_strong(s: &Snap, rng: &mut Rng) -> bool {
+    let f = &s.call.formation;
+    let beside = f.backfield == Backfield::Shotgun
+        && f.set != Set::Empty
+        && f.personnel != Personnel::Flex
+        && f.motion_man() != Some(ORole::RB)
+        && s.drill == Drill::Team;
+    if !beside {
+        return false;
+    }
+    let side = if f.strength > 0.0 { 1.0 } else { -1.0 };
+    let more = match s.call.kind {
+        PlayKind::Run(RunConcept::ZoneRead) | PlayKind::Rpo(RunConcept::ZoneRead, _) => return s.call.dir * side < 0.0,
+        // The option's back has his own path (`option`).
+        PlayKind::Run(rc) | PlayKind::Rpo(rc, _) if rc.read_front() || rc == RunConcept::SpeedOption => return false,
+        PlayKind::Rpo(..) => STRONG_RPO,
+        PlayKind::Pass(_) if s.call.play_action() => STRONG_FAKE,
+        PlayKind::Pass(_) => STRONG_DROP,
+        _ => 0.5,
+    };
+    let lean: f64 = s
+        .offense
+        .iter()
+        .filter(|(r, _)| r.is_receiver())
+        .map(|&(r, _)| (align(f, r, s.los, s.ball_y).y - s.ball_y).signum() * side)
+        .sum();
+    let strong = if lean > 0.5 {
+        more
+    } else if lean < -0.5 {
+        1.0 - more
+    } else {
+        0.5
+    };
+    rng.chance(strong)
+}
+
+/// How often a back in the gun stands on the side with more receivers: on a
+/// straight dropback, on play action and on a run-pass option. Read on the
+/// NFL's own player tracking (2022, weeks 1 to 9); proposed, not confirmed.
+const STRONG_DROP: f64 = 0.14;
+const STRONG_FAKE: f64 = 0.66;
+const STRONG_RPO: f64 = 0.68;
+
+/// The men the linebackers take in man coverage: the back, a fullback, and a
+/// tight end the backs and safeties left (the robber call and two-man under
+/// give both safeties other jobs). Each takes the man nearest his side, no
+/// two crossing (`pair_in_order`), and who has the back is his side's
+/// linebacker (`back_side`). Whoever has nobody robs the middle; with every
+/// linebacker rushing, spying or on a man, a safety or the Sam still free
+/// takes who is left, and on the robber call and two-man under the strong
+/// safety comes down for a man still open.
+///
+/// The first linebacker in the list, the Mike, used to take the back on
+/// every snap he didn't rush, whichever side the back stood on, a fullback
+/// was nobody's, and with both safeties on other jobs nobody had the tight
+/// end on two in three.
+fn backers_men(
+    sim: &mut Sim,
+    s: &Snap,
+    off_n: usize,
+    slots: &[Option<DSlot>],
+    roles: &[Option<ORole>],
+    taken: &[usize],
+    left: &[usize],
+) {
+    let by = s.ball_y;
+    let (mut backers, mut rest): (Vec<usize>, Vec<usize>) =
+        left.iter().copied().partition(|&i| slots[i].is_some_and(|d| matches!(d, DSlot::Mike | DSlot::Will)));
+    // Short of men, the strong safety comes down for one nobody else can
+    // take: the robber off the hole, and two-man under becomes man free.
+    if matches!(s.dcall.coverage, Coverage::Cover1Robber | Coverage::Cover2Man) {
+        rest.extend(
+            (off_n..sim.agents.len())
+                .find(|&i| slots[i] == Some(DSlot::SS) && matches!(sim.agents[i].job, Job::Zone { .. })),
+        );
+    }
+    // Who is open and where he will be as they see it: the receivers left,
+    // the back, the fullback. Short of men, the fullback is left first.
+    let empty = s.call.formation.set == Set::Empty;
+    let mut open: Vec<(usize, f64)> = (0..off_n)
+        .filter(|i| !taken.contains(i) && roles[*i].is_some_and(|r| r.is_receiver()))
+        .map(|i| (i, sim.agents[i].pos.y))
+        .collect();
+    let ends = open.len();
+    for (role, out) in [(ORole::RB, BACK_OUT), (ORole::FB, FULLBACK_OUT)] {
+        let Some(i) = (0..off_n).find(|&i| roles[i] == Some(role) && !taken.contains(&i)) else { continue };
+        open.push((i, if empty { sim.agents[i].pos.y } else { by + out * draw_side(sim, i, by) }));
+    }
+    open.truncate(backers.len() + rest.len());
+    // The linebackers have the backs first; a safety left over helps on a
+    // tight end.
+    let ends = ends.min(open.len());
+    open.rotate_left(ends);
+    let over = open.split_off(open.len().min(backers.len()));
+    backers.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    open.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let at: Vec<f64> = backers.iter().map(|&i| sim.agents[i].pos.y).collect();
+    let men: Vec<f64> = open.iter().map(|m| m.1).collect();
+    for (k, m) in pair_in_order(&at, &men, None, by).into_iter().enumerate() {
+        if let Some((r, y)) = m.map(|j| open[j]) {
+            let i = backers[k];
+            // He walks out over a back who splits out, seen before the snap.
+            if empty && roles[r] == Some(ORole::RB) {
+                sim.agents[i].pos.y = y - WALK_IN * (y - by).signum();
+            }
+            sim.agents[i].job = man_job(sim, i, r);
+        }
+    }
+    for (i, (r, _)) in rest.into_iter().zip(over) {
+        sim.agents[i].job = man_job(sim, i, r);
+    }
+}
+
+/// The side whose linebacker has a back in man coverage, from where he sets
+/// and where his route takes him first (+1 the offense's left, -1 its
+/// right, 0 straight behind the ball or staying in), and how often it is
+/// that side. The linebacker on the side he sets to has him; when his route
+/// takes him across the formation they pass him off about half the time, and
+/// the rest of the time the first one runs with him. A back straight behind
+/// the quarterback belongs to the side he comes out on, called right most of
+/// the time.
+pub(crate) fn back_side(set: f64, out: f64) -> (f64, f64) {
+    if set == 0.0 {
+        return if out == 0.0 { (1.0, 0.5) } else { (out, BACK_BEHIND) };
+    }
+    (set, if out == -set { BACK_CROSS } else { BACK_SET })
+}
+
+/// `back_side` drawn for this snap.
+fn draw_side(sim: &mut Sim, b: usize, by: f64) -> f64 {
+    let off = |y: f64| if (y - by).abs() < 0.5 { 0.0 } else { (y - by).signum() };
+    let set = off(sim.agents[b].pos.y);
+    // Where his route takes him first.
+    let out = match &sim.agents[b].job {
+        Job::Route { pts, .. } => pts.iter().find(|p| (p.y - by).abs() > OUT_THERE).map_or(0.0, |p| off(p.y)),
+        _ => 0.0,
+    };
+    let (side, holds) = back_side(set, out);
+    if sim.rng.chance(holds) { side } else { -side }
+}
+
+/// How often the linebacker on his side has the back in man coverage: set
+/// beside the quarterback and staying or going out there, set there with a
+/// route across, and straight behind him with a route to that side. Read on
+/// the NFL's own player tracking; proposed, not confirmed.
+const BACK_SET: f64 = 0.94;
+const BACK_CROSS: f64 = 0.5;
+const BACK_BEHIND: f64 = 0.73;
+/// How far to his side a back and a fullback count when the linebackers
+/// share out who is there, yards.
+const BACK_OUT: f64 = 3.0;
+const FULLBACK_OUT: f64 = 2.0;
+/// A back's route has a side once it is this far from the ball, yards.
+const OUT_THERE: f64 = 2.5;
+/// How far inside a split back his linebacker walks out, yards.
+const WALK_IN: f64 = 0.8;
 
 /// Pass protection, big on big: the linemen take the men rushing from the
 /// line of scrimmage in order across the formation, no two crossing, the

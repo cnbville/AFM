@@ -8420,6 +8420,99 @@
   "title": "Your call decides who the quarterback looks at first",
   "tldr": "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it."
  },
+ "1675": {
+  "auto": false,
+  "bullets": [
+   "After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers.",
+   "A calm passer shrugs it off sooner than a shaky one.",
+   "A bad beating follows him a little into the next game. A bye week clears it.",
+   "A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him.",
+   "The plays you call yourself never change."
+  ],
+  "h": "6301aa37327a",
+  "look": "the play card right after your quarterback is sacked, and \"How often he goes down\" on his page.",
+  "players": true,
+  "title": "A quarterback who gets hit gets rid of the next ball sooner",
+  "tldr": "A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter."
+ },
+ "1676": {
+  "auto": false,
+  "bullets": [
+   "Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows.",
+   "Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks.",
+   "A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay.",
+   "Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes.",
+   "One focus for four years still turns a weak skill into a strong one."
+  ],
+  "h": "bc9a4b35a57e",
+  "look": "a player's Development tab, Focus and Progress",
+  "players": true,
+  "title": "Practice that matters",
+  "tldr": "In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him."
+ },
+ "1677": {
+  "auto": false,
+  "bullets": [
+   "\"Less man coverage\" and \"more of the ball in the open field\" in place of clumsy wording.",
+   "A running quarterback has \"more runs of his own\"."
+  ],
+  "h": "7944516c54c5",
+  "look": "a player's Development tab in an Open development career, His playstyle.",
+  "players": true,
+  "title": "The playstyle card says less man coverage, and the trial has its longer runs",
+  "tldr": "The line on a player's playstyle card reads the way you'd say it."
+ },
+ "1678": {
+  "auto": false,
+  "bullets": [
+   "Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches.",
+   "A power back is still a power back on day one, and a receiving back a receiving back.",
+   "A career you have already started gets it too, on its next Monday."
+  ],
+  "h": "cb3b9311395a",
+  "look": "a player's Development tab in a new Open development career, His playstyle.",
+  "players": true,
+  "title": "The first morning reads every man's playstyle beside the men at his spot",
+  "tldr": "On your first morning in an Open development career, every player's playstyle is read against the men who play his position."
+ },
+ "1680": {
+  "auto": false,
+  "bullets": [
+   "Summer and fall days when high schoolers commit pass faster.",
+   "The mid-June day when high school players change schools passes faster.",
+   "Nothing about any result changes: the same world plays out the same way."
+  ],
+  "h": "c3fffce98d7e",
+  "look": "Continue through a recruiting week in July.",
+  "players": true,
+  "title": "World builds: a season in half the time, same results",
+  "tldr": "Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build."
+ },
+ "1682": {
+  "auto": false,
+  "bullets": [
+   "On a wide window the picture no longer zooms in on his forehead.",
+   "On a tall window the card is a little bigger."
+  ],
+  "h": "b640ac3656df",
+  "look": "a one-on-one with a player who has a portrait.",
+  "players": true,
+  "title": "Live talk: show the whole face in his portrait on a wide window",
+  "tldr": "Player portraits in live talks now show the whole face and shoulders, on any window size."
+ },
+ "1685": {
+  "auto": false,
+  "bullets": [
+   "Continue no longer hangs for many seconds around 20 January.",
+   "Who gets hired where stays exactly the same.",
+   "New ready-made worlds take a little less time to build."
+  ],
+  "h": "7f06a83ca724",
+  "look": "Continue through the third week of January.",
+  "players": true,
+  "title": "High school head coach searches look each town up once",
+  "tldr": "The January day when high schools hire their new head coaches passes much faster."
+ },
  "318": {
   "auto": true,
   "bullets": [],

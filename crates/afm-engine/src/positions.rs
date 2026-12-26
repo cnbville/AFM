@@ -83,9 +83,14 @@ pub struct PositionProfile {
     /// scaling this shape to the player's talent, so a great guard is strong and
     /// slow while a great corner is fast and light. Unlisted attributes are 45.
     pub elite_shape: &'static [(Attr, f64)],
-    /// Years added to every attribute's decline age (QBs and specialists last
-    /// longer). Physical attributes take at most 1.5 of it.
+    /// Years added to the decline age of what he has learned (quarterbacks
+    /// and specialists last longer).
     pub aging_offset: f64,
+    /// Years added to the decline age of his body (`Attr::fades_with_body`).
+    /// Set on real careers (`data/real-world/nfl_ageing.json`): a back's
+    /// legs go when a receiver's do, and what his carries take comes on top
+    /// (`wear`). Until 2026-12-26 they went a year and a half sooner.
+    pub body_aging_offset: f64,
     /// Relative chance of injury per season (1 = league average).
     pub injury_risk: f64,
     /// Share of high school players listed at the position.
@@ -166,6 +171,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (LegDrive, 50.0),
         ],
         aging_offset: 3.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.7,
         share: 0.06,
     },
@@ -232,6 +238,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: -2.5,
+        body_aging_offset: 0.0,
         injury_risk: 1.4,
         share: 0.09,
     },
@@ -295,6 +302,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 0.0,
+        body_aging_offset: 0.0,
         injury_risk: 1.0,
         share: 0.15,
     },
@@ -364,6 +372,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 0.5,
+        body_aging_offset: 0.5,
         injury_risk: 1.1,
         share: 0.06,
     },
@@ -416,6 +425,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 1.5,
+        body_aging_offset: 1.5,
         injury_risk: 0.9,
         share: 0.09,
     },
@@ -470,6 +480,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: 1.5,
+        body_aging_offset: 1.5,
         injury_risk: 0.9,
         share: 0.13,
     },
@@ -531,6 +542,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 82.0),
         ],
         aging_offset: 0.0,
+        body_aging_offset: 0.0,
         injury_risk: 1.0,
         share: 0.08,
     },
@@ -588,6 +600,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 78.0),
         ],
         aging_offset: 0.5,
+        body_aging_offset: 0.5,
         injury_risk: 1.0,
         share: 0.08,
     },
@@ -663,6 +676,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 88.0),
         ],
         aging_offset: 0.0,
+        body_aging_offset: 0.0,
         injury_risk: 1.1,
         share: 0.1,
     },
@@ -733,6 +747,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 88.0),
         ],
         aging_offset: -0.5,
+        body_aging_offset: -0.5,
         injury_risk: 1.0,
         share: 0.1,
     },
@@ -802,6 +817,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 88.0),
         ],
         aging_offset: -0.5,
+        body_aging_offset: -0.5,
         injury_risk: 1.0,
         share: 0.08,
     },
@@ -841,6 +857,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
         ],
         // Kick power and accuracy already decline late (from 36 and 37), so specialists need little extra.
         aging_offset: 2.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.25,
         share: 0.02,
     },
@@ -877,6 +894,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Strength, 45.0),
         ],
         aging_offset: 2.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.25,
         share: 0.02,
     },
@@ -900,6 +918,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
         ],
         elite_shape: &[],
         aging_offset: 2.0,
+        body_aging_offset: 1.5,
         injury_risk: 0.25,
         share: 0.0,
     },
@@ -923,6 +942,8 @@ struct Derived {
     weights: [[f64; ATTRIBUTE_COUNT]; POSITION_COUNT],
     elite_shape: [Attributes; POSITION_COUNT],
     elite_shape_overall: [f64; POSITION_COUNT],
+    /// The attributes that count at each position, with their weights.
+    counts: Vec<Vec<(usize, f64)>>,
 }
 
 // Precomputed because overall ratings are evaluated millions of times in a cohort simulation.
@@ -950,7 +971,8 @@ static DERIVED: LazyLock<Derived> = LazyLock::new(|| {
     for pos in Position::ALL {
         elite_shape_overall[pos.index()] = dot(&weights[pos.index()], &elite_shape[pos.index()]);
     }
-    Derived { weights, elite_shape, elite_shape_overall }
+    let counts = weights.iter().map(|w| w.iter().copied().enumerate().filter(|x| x.1 != 0.0).collect()).collect();
+    Derived { weights, elite_shape, elite_shape_overall, counts }
 });
 
 #[inline]
@@ -965,8 +987,13 @@ fn dot(w: &[f64; ATTRIBUTE_COUNT], a: &Attributes) -> f64 {
 /// Position overall: weighted mean of the attributes that matter at the position.
 #[inline]
 pub fn overall_for(position: Position, attrs: &Attributes) -> f64 {
-    let w = &DERIVED.weights[position.index()];
-    let mut sum = dot(w, attrs);
+    let d = &*DERIVED;
+    let w = &d.weights[position.index()];
+    // Only the ones that count, in their order: the same sum as over all 67.
+    let mut sum = 0.0;
+    for &(i, x) in &d.counts[position.index()] {
+        sum += x * attrs.at(i);
+    }
     // The strength pair is stored with its fat top (the bench, the line's
     // physics), but it counts in an overall on the thin top like every other
     // rating (physical study items 3 and 17), so a 130-strength man isn't

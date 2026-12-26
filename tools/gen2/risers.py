@@ -223,6 +223,54 @@ def growth(arms):
     table("A year's gain", rows)
 
 
+def what_moves_cost(arms):
+    """How good men who changed spots are beside men of their level and year
+    who never did: at the old spot the January before, then each January at
+    the new one, and how much of a level's average the changed men take."""
+    rows, share = [], []
+    for name, d in arms.items():
+        c = d[(d.level != "NFL") & ~d.group.isin(["ST"])]
+        jan = c[c.when == "01"].copy()
+        jan["out"] = (jan.year - jan["class"]).clip(1, 5)
+        first = c.sort_values("date").groupby("id").pos.first()
+        jan["beside"] = jan.overall - jan.groupby(["tier", "year", "out"]).overall.transform("mean")
+        jan["moved"] = jan.pos != jan.id.map(first)
+        for tier, j in jan.groupby("tier"):
+            late = j[j.year >= j.year.max() - 3]
+            share.append({"career": name, "tier": tier, "moved in 100": 100 * late.moved.mean(),
+                          "their edge": late[late.moved].beside.mean(), "the others'": late[~late.moved].beside.mean()})
+            by = j.set_index(["id", "year"])
+            nxt = j.assign(year=j.year - 1).set_index(["id", "year"]).pos
+            m = by.join(nxt.rename("pos_next"), how="inner")
+            m = m[m.pos != m.pos_next].reset_index()
+            row = {"career": name, "tier": tier, "moves": len(m), "the January before": m.beside.mean()}
+            for k in (1, 2, 3):
+                then = m.assign(year=m.year + k)[["id", "year", "pos_next", "beside"]].merge(
+                    j[["id", "year", "pos", "beside"]], on=["id", "year"], suffixes=("", "_then"))
+                then = then[then.pos == then.pos_next]
+                row[f"change by year {k}"] = (then.beside_then - then.beside).mean()
+            rows.append(row)
+    table("What changing spots does to a man, beside men of his level and year who are there too", rows)
+    table("Men not at the spot they came to college with, the last four Januaries", share)
+
+
+def levels(arms):
+    """How good each year of college is every January: whether a level moves
+    with what the men learn or with who is on the rosters."""
+    rows = []
+    for name, d in arms.items():
+        jan = d[(d.when == "01") & (d.level != "NFL")]
+        for (tier, year), j in jan.groupby(["tier", "year"]):
+            out = (j.year - j["class"]).clip(1, 5)
+            row = {"career": name, "tier": tier, "January": year, "men": len(j), "overall": j.overall.mean()}
+            for k in range(1, 6):
+                row[f"year {k}"] = j.overall[out == k].mean()
+            for k in range(1, 6):
+                row[f"in 100, {k}"] = 100 * (out == k).mean()
+            rows.append(row | {"skills": j.skills.mean(), "body": j.body.mean()})
+    table("How good they are by years since high school", rows)
+
+
 def main():
     arms = {k: load(v) for k, v in (a.split("=", 1) for a in sys.argv[1:])}
     late_risers(arms)
@@ -230,6 +278,8 @@ def main():
     moves(arms)
     stars(arms)
     growth(arms)
+    what_moves_cost(arms)
+    levels(arms)
 
 
 if __name__ == "__main__":

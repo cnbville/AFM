@@ -8,6 +8,55 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1416 (26 Dec, shipped): high school head coach searches look each town up once (PR #1685)
+**TLDR:** The January day when high schools hire their new head coaches passes much faster.
+- Continue no longer hangs for many seconds around 20 January. (PR #1685)
+- Who gets hired where stays exactly the same. (PR #1685)
+- New ready-made worlds take a little less time to build. (PR #1685)
+- Look at: Continue through the third week of January. (PR #1685)
+
+## 0.2.1415 (26 Dec, shipped): the first morning reads every man's playstyle beside the men at his spot (PR #1678), world builds: a season in half the time, same results (PR #1680)
+**TLDR:** 2 changes ship together. On your first morning in an Open development career, every player's playstyle is read against the men who play his position. Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.
+- The first morning reads every man's playstyle beside the men at his spot (PR #1678): On your first morning in an Open development career, every player's playstyle is read against the men who play his position.
+- Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches. (PR #1678)
+- A power back is still a power back on day one, and a receiving back a receiving back. (PR #1678)
+- A career you have already started gets it too, on its next Monday. (PR #1678)
+- World builds: a season in half the time, same results (PR #1680): Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.
+- Summer and fall days when high schoolers commit pass faster. (PR #1680)
+- The mid-June day when high school players change schools passes faster. (PR #1680)
+- Nothing about any result changes: the same world plays out the same way. (PR #1680)
+- Look at: a player's Development tab in a new Open development career, His playstyle. (PR #1678) Continue through a recruiting week in July. (PR #1680)
+
+## 0.2.1413 (26 Dec, shipped): practice that matters (PR #1676)
+**TLDR:** In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.
+- Nobody is born a slow learner anymore. Work, coaches, his own hours and your talks decide how fast a player grows. (PR #1676)
+- Reps against slightly better teammates teach a little more. Your young men get real scout team work in game weeks. (PR #1676)
+- A new drill pays best in its first weeks. The Focus card shows how fresh it is and what another one would pay. (PR #1676)
+- Players who hit a lot get more physical. A back who runs inside grows tougher to bring down than one who mostly runs routes. (PR #1676)
+- One focus for four years still turns a weak skill into a strong one. (PR #1676)
+- Look at: a player's Development tab, Focus and Progress (PR #1676)
+
+## 0.2.1412 (26 Dec, shipped): live talk: show the whole face in his portrait on a wide window (PR #1682)
+**TLDR:** Player portraits in live talks now show the whole face and shoulders, on any window size.
+- On a wide window the picture no longer zooms in on his forehead. (PR #1682)
+- On a tall window the card is a little bigger. (PR #1682)
+- Look at: a one-on-one with a player who has a portrait. (PR #1682)
+
+## 0.2.1411 (26 Dec, shipped): a quarterback who gets hit gets rid of the next ball sooner (PR #1675)
+**TLDR:** A quarterback who just got hit feels it: he gets rid of the next ball a little sooner, and his coordinator calls something shorter.
+- After a sack the next throw is shorter and quicker, with a screen more often, and two dropbacks later it's gone, as with real passers. (PR #1675)
+- A calm passer shrugs it off sooner than a shaky one. (PR #1675)
+- A bad beating follows him a little into the next game. A bye week clears it. (PR #1675)
+- A young, shaky passer who gets hit all year can pick up a bad habit. You're warned in December, and his staff can work it out of him. (PR #1675)
+- The plays you call yourself never change. (PR #1675)
+- Look at: the play card right after your quarterback is sacked, and "How often he goes down" on his page. (PR #1675)
+
+## 0.2.1410 (26 Dec, shipped): the playstyle card says less man coverage, and the trial has its longer runs (PR #1677)
+**TLDR:** The line on a player's playstyle card reads the way you'd say it.
+- "Less man coverage" and "more of the ball in the open field" in place of clumsy wording. (PR #1677)
+- A running quarterback has "more runs of his own". (PR #1677)
+- Look at: a player's Development tab in an Open development career, His playstyle. (PR #1677)
+
 ## 0.2.1409 (26 Dec, shipped): your call decides who the quarterback looks at first (PR #1674)
 **TLDR:** The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.
 - Every pass, on your call sheet, in the live picker and in the play library, lists who he looks at in order. (PR #1674)
