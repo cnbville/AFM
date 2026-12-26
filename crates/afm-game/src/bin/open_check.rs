@@ -22,15 +22,18 @@
 //! where everybody at a spot learns the same, to read beside it.
 //!
 //! `open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]
-//! [engine] [skills.csv] [pros folder]`: one arm; run both, side by side, on the same file.
+//! [engine|college|nfl] [skills.csv] [pros folder]`: one arm; run both, side by side, on the same file.
 //! `men.csv` gets every college man and pro of every January 1, July 15 (before
 //! the staffs' fresh look at fall camp) and September 1 (`men`):
 //! `tools/gen2/risers.py` reads late risers, position changes and small
 //! colleges' stars from it. `skills.csv` gets every skill of every spot at
 //! every level. Games are on the stand-in, or on the match engine
-//! with the word `engine`; with the word `nfl` only the NFL's are, which gives
-//! pros real snaps, starts and lessons from their own plays in minutes a
-//! season. The world file is only read. The pros folder gets `pros.csv`, every
+//! with the word `engine`, or with `college` on the engine at the colleges
+//! and in the NFL and on the stand-in at the high schools, which takes about
+//! two thirds of the time: an Open career drafts by what a man's college
+//! games show, so on the stand-in its drafts say nothing. With `nfl` only the
+//! NFL's games are on the engine, enough for a standard career's pros. The
+//! world file is only read. The pros folder gets `pros.csv`, every
 //! man in pro football, signed or not, on the first of January, May and
 //! September and on July 15 (`pros`), and at the end `careers.csv`, every
 //! season of every pro career the world has seen, its history's too
@@ -544,7 +547,7 @@ const STARTER: f64 = 72.0;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine|nfl] [skills.csv] [pros folder]";
+    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine|college|nfl] [skills.csv] [pros folder]";
     let world = std::path::Path::new(a.get(1).expect(usage));
     let open = match a.get(2).map(String::as_str) {
         Some("open") => true,
@@ -609,9 +612,13 @@ fn main() {
     w.set_sandbox_switch(Switch::Truth, true);
     // His own plays teach him (`training::jobs`), so a playstyle shows only
     // with the games on the engine: slower, and off unless asked.
-    let engine = a.get(7).is_some_and(|x| x == "engine");
+    let games = a.get(7).map_or("", |x| x.as_str());
+    let engine = matches!(games, "engine" | "college");
     w.options.engine_from = (!engine).then_some(2100);
-    w.options.nfl_engine = a.get(7).is_some_and(|x| x == "nfl");
+    w.options.nfl_engine = games == "nfl";
+    if games == "college" {
+        w.options.hs_engine_years = Some(-1000_i32 as u32);
+    }
     let year0 = w.today.year();
     let mut before = read(w);
     let mut worked = if engine { workers(w) } else { BTreeMap::new() };

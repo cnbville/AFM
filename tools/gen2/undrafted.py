@@ -114,6 +114,32 @@ def best(name, p):
     print(q.unstack(0).round(1).to_string())
 
 
+def moves(name, p):
+    """How far pros move after the draft: a year's gain and its spread by age,
+    how well one January's order still holds years later, and what became of
+    a draft's order after four years. `p` as in `best`."""
+    p = p[(p.date.str[5:7] == "01") & p.pos.isin(list(STARTERS))]
+    now = p.assign(year=p.date.str[:4].astype(int), undrafted=p["pick"] == 0)
+    now["beside"] = now.overall - now.groupby(["year", "pos"], observed=True).overall.transform("mean")
+    print(f"\n## {name}: how far they move\n")
+    for lag in (1, 3, 5):
+        then = now[["id", "year", "overall", "beside"]].assign(year=now.year - lag)
+        x = now.merge(then, on=["id", "year"], suffixes=("", "_then"))
+        if len(x) < 100:
+            continue
+        x["gain"] = x.overall_then - x.overall
+        young = x[x.age <= 26]
+        print(
+            f"{lag} years on: the order holds {x.beside.corr(x.beside_then):.2f}; men of 26 and younger "
+            f"{young.beside.corr(young.beside_then):.2f}, gain {young.gain.mean():.1f}, spread {young.gain.std():.1f}"
+        )
+        if lag == 1:
+            g = x.groupby(x.age.clip(22, 33)).gain
+            print(pd.DataFrame({"n": g.size(), "gain": g.mean(), "spread": g.std()}).round(2).T.to_string())
+    n = now.groupby("year").overall
+    print("level and spread by year", n.mean().round(1).to_dict(), n.std().round(1).to_dict())
+
+
 def stuck(name, folder, classes):
     m, p = careers(folder), pros(folder)
     p = p[p.group.notna() & (p.group != "ST")]
@@ -166,9 +192,11 @@ def main():
         if path.endswith((".csv", ".csv.gz")):
             d = pd.read_csv(path, usecols=["date", "id", "level", "age", "pos", "overall", "pick"])
             best(name, d[d.level == "NFL"])
+            moves(name, d[d.level == "NFL"])
         elif (pathlib.Path(path) / "pros.csv").exists():
             p = pd.read_csv(f"{path}/pros.csv")
             best(name, p[p.team >= 0])
+            moves(name, p[p.team >= 0])
     arms = {n: p for n, p in arms.items() if not p.endswith((".csv", ".csv.gz"))}
     if not arms:
         return

@@ -97,6 +97,9 @@
 .tr-fam { align-content: start; }
 .tr-plays { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .tr-plays .st-label { margin-right: 4px; }
+/* A pass with who the passer looks at on it, a line each. */
+.tr-pass { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; flex: 1 1 100%; }
+.tr-pass small { font-size: 12px; }
 .tr-instrow { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--hair); }
 
 /* ---------- the play designer ---------- */

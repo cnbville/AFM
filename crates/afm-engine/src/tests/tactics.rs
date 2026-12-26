@@ -4,6 +4,7 @@
 use crate::attributes::Attr;
 use crate::game::OffScheme;
 use crate::game::designer::{Design, Issue, legal, practice, review, save};
+use crate::game::first_look::{Look, Tag};
 use crate::game::flow::trace_snap_opt;
 use crate::game::playbook::*;
 use crate::game::roster::Caller;
@@ -117,21 +118,15 @@ fn a_clear_out_one_on_one_is_live() {
     assert!(one >= 15 && one > 3 * three, "go routes thrown into Cover 1 {one}, Cover 3 {three} (300 snaps each)");
 }
 
-/// The staff's best receiver isn't made the first look on a clear-out over
-/// a cloud corner (`reads_cloud`): on dagger, whose go route is its third
-/// read, passers throw the go against Cover 3, where a corner has him alone
-/// and he can beat him, more than into Cover 2's half safety. (Before the
-/// two-deep read lane they threw it about twice as often into Cover 2.)
+/// A star named as the first look on a deep route is still not thrown into
+/// a half safety over a cloud corner (`reads_cloud`): on fades the passer
+/// throws him the ball in Cover 1, where a corner has him alone, more than in
+/// Cover 2, where he sees the deep man on him and goes on with the play.
+/// (Until lane D06 a hidden draw fed the staff's best receiver here.)
 #[test]
 fn a_star_is_not_fed_into_a_half_safety() {
     let b = synthetic_team("B", Level::NFL, 0.0, OffScheme::WestCoast, 22);
-    let call = OffCall::new(
-        Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0),
-        PlayKind::Pass(concept("dagger")),
-        1.0,
-        false,
-    );
-    let goes = |cov: Coverage| {
+    let fed = |cov: Coverage| {
         let d = DefCall::new(DefPersonnel::Nickel, cov, Pressure::Four);
         let mut n = 0;
         for star in 0..3 {
@@ -142,15 +137,17 @@ fn a_star_is_not_fed_into_a_half_safety() {
                 let v = a.players[i].a(x);
                 a.players[i].attrs.set(x, (v + 15.0).min(99.0));
             }
+            let id = a.players[i].id;
+            let formation = Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0);
+            let mut call = OffCall::new(formation, PlayKind::Pass(concept("fades")), 1.0, false);
+            call.look = Some(Look::at(id, Tag::You));
             n += (0..200)
-                .filter(|&s| {
-                    let r = trace_snap_opt(&a, &b, Level::NFL, call, d, 35.0, 900 + s, false);
-                    r.route == "go" && r.target.is_some()
-                })
+                .filter(|&s| trace_snap_opt(&a, &b, Level::NFL, call, d, 35.0, 900 + s, false).target == Some(id))
                 .count();
         }
         n
     };
-    let (two, three) = (goes(Coverage::Cover2), goes(Coverage::Cover3));
-    assert!(two < three, "go routes thrown into Cover 2 {two}, Cover 3 {three} (600 snaps each)");
+    let (two, one) = (fed(Coverage::Cover2), fed(Coverage::Cover1));
+    println!("fades thrown to the star: Cover 2 {two}, Cover 1 {one} (600 snaps each)");
+    assert!(two < one, "fades thrown to the star: Cover 2 {two}, Cover 1 {one} (600 snaps each)");
 }

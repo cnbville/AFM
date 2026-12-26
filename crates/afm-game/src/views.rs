@@ -3164,6 +3164,8 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
     // Your own star rating of him, in half stars (outside the json! above:
     // it is at the macro's recursion limit).
     v["my_stars"] = json!(w.my_stars(id));
+    // How often a passer went down (Gen 2 D07).
+    v["taken"] = json!(afm_engine::world::battered::line(w, id));
     Ok(v)
 }
 

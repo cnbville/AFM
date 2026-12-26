@@ -100,9 +100,9 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
         Level::HS => 0.795,
-        Level::FBS => 1.075,
-        Level::FCS => 1.03,
-        Level::SmallCollege => 0.99,
+        Level::FBS => 1.12,
+        Level::FCS => 1.07,
+        Level::SmallCollege => 1.03,
         Level::NFL => 1.02,
     };
     let at = (age.clamp(19, 30) - 19) as usize;

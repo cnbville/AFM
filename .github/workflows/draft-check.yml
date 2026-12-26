@@ -15,10 +15,12 @@ name: Draft check (world)
 #   for tools/gen2/risers.py.
 #   With `games` on engine every game of every level is played, so each man
 #   learns from his own plays (training/jobs.rs), about half an hour a season:
-#   8 seasons fit a runner. On nfl only the NFL's games are, a few minutes a
-#   season, which is what pros' starts and snaps need. Every pro career goes to
-#   the artifact (draft-check.pros) and the undrafted who break out to the log,
-#   beside the real NFL's (tools/gen2/undrafted.py). `rules` on playstyle plays the open career twice,
+#   7 seasons fit a runner. On college the high schools stay on the stand-in,
+#   and 11 fit: an Open career's drafts read college games, so late risers
+#   and the undrafted are read there. On nfl only the NFL's games are, enough
+#   for a standard career's pros. Every pro career goes to the artifact
+#   (draft-check.pros) and the undrafted who break out to the log, beside the
+#   real NFL's (tools/gen2/undrafted.py). `rules` on playstyle plays the open career twice,
 #   once as it is and once with everybody at a spot learning the same.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
@@ -44,7 +46,7 @@ on:
       games:
         description: "The seasons' games (growth)"
         type: choice
-        options: [stand-in, nfl, engine]
+        options: [stand-in, nfl, college, engine]
         default: stand-in
       runs:
         description: "Finished growth runs to read, named (risers, undrafted): a=123 b=456:open"
@@ -76,6 +78,8 @@ jobs:
             [ "$arm" = "$r" ] && arm=open
             dir="$RUNNER_TEMP/careers/$name"
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
+            # A run its runner stopped at the time limit left the file as it was.
+            [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
             if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" = undrafted ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then

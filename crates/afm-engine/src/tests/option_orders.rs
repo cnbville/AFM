@@ -128,8 +128,8 @@ fn a_sheet_from_before_still_reads() {
     assert!(!run_fits(Personnel::P12, RunConcept::TripleOption));
     let old = (Personnel::Flex, Backfield::UnderCenter, Set::Doubles, PlayKind::Run(RunConcept::TripleOption));
     let call: SheetCall = rmp_serde::from_slice(&rmp_serde::to_vec_named(&old).unwrap()).unwrap();
-    assert_eq!(call, SheetCall(old.0, old.1, old.2, old.3, None));
-    let new = SheetCall(old.0, old.1, old.2, old.3, Some(Order::Pitch));
+    assert_eq!(call, SheetCall(old.0, old.1, old.2, old.3, None, None));
+    let new = SheetCall(old.0, old.1, old.2, old.3, Some(Order::Pitch), None);
     assert_eq!(rmp_serde::from_slice::<SheetCall>(&rmp_serde::to_vec_named(&new).unwrap()).unwrap(), new);
     // Four answers by group became five.
     #[derive(serde::Serialize)]
@@ -176,7 +176,14 @@ fn the_sheet_carries_the_order() {
     let mut a = synthetic_team("A", Level::FBS, 0.0, OffScheme::Option, 11);
     let b = synthetic_team("B", Level::FBS, 0.0, OffScheme::WestCoast, 22);
     let line = |order| {
-        SheetCall(Personnel::Flex, Backfield::UnderCenter, Set::Doubles, PlayKind::Run(RunConcept::TripleOption), order)
+        SheetCall(
+            Personnel::Flex,
+            Backfield::UnderCenter,
+            Set::Doubles,
+            PlayKind::Run(RunConcept::TripleOption),
+            order,
+            None,
+        )
     };
     a.prep.stick = 1.0;
     a.prep.sheet = vec![(crate::game::sheet::key(crate::game::sheet::FIRST, 0), vec![line(Some(Order::Keep))])];
@@ -214,6 +221,7 @@ fn you_order_an_option_on_your_sheet() {
             play: SheetKind::Run(rc),
             hash: 0,
             order: None,
+            look: None,
         }),
         why: String::new(),
         tests: String::new(),

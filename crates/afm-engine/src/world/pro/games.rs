@@ -389,6 +389,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     team.medical = crate::world::departments::sideline(w, crate::world::people::Who::Club(t)) as f32;
     // The parts still healing (engine gaps item 17).
     w.training.mark_weak(&mut team, w.today);
+    w.battered.mark(&mut team, w.today);
     super::super::chemistry::apply(w, &mut team, super::super::chemistry::Unit::Nfl);
     // The league's own typical men this season (realism audit, the run lean).
     team.league = w.nfl_season.as_ref().and_then(|s| s.men.clone());

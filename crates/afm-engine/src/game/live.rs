@@ -109,6 +109,19 @@ pub enum TossChoice {
     OffenseFirst,
 }
 
+/// How often two men go with the receiver you bracket.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum BracketWhen {
+    /// On every pass, what a plan saved before 26 December 2026 meant.
+    #[default]
+    Every,
+    /// On third and fourth down with 4 yards or more to go.
+    Long,
+    /// As often as your staff would, by the down and how far he beats your
+    /// corners (`calling::bracket_down`).
+    Staff,
+}
+
 /// A change to the matchup plan between plays or at halftime (topic 5, a
 /// word to a coordinator; topic 9). Player indexes are into the other
 /// team's players, as in `calling::Plan`.
@@ -118,6 +131,8 @@ pub struct PlanChange {
     pub target_cb: Option<Option<usize>>,
     /// Bracket this receiver (Some(None) stops the bracket).
     pub bracket: Option<Option<usize>>,
+    #[serde(default)]
+    pub bracket_when: BracketWhen,
     pub spy: Option<bool>,
     /// Kick away from their returner: short of the goal line, or squib.
     pub kick_away: Option<bool>,
@@ -466,6 +481,13 @@ pub struct Pending {
     /// The play caller's next choices from the same box (send it back).
     pub off_options: Vec<OffCall>,
     pub def_options: Vec<DefCall>,
+    /// Who the passer looks at on each call offered, your staff's first, then
+    /// `off_options` in order (lane D06, `first_look`).
+    #[serde(default)]
+    pub cards: Vec<LookCard>,
+    /// The same for the call you asked about (`Control::card`).
+    #[serde(default)]
+    pub card: Option<LookCard>,
     /// The personnel the other offense sent on (when you are on defense).
     pub their_personnel: Option<Personnel>,
     /// Advice lines (the analytics staff, the replay assistant).
@@ -495,6 +517,21 @@ pub struct Pending {
     /// Your men for the lineup picker, by position in the chart's order.
     #[serde(default)]
     pub men: Vec<super::pull::Man>,
+    /// The passer of the side with the ball, when his last dropback ended
+    /// in a sack or a hit as he threw.
+    #[serde(default)]
+    pub rattled: Option<Rattled>,
+}
+
+/// The passer who just went down, for the card and the call (a battered
+/// passer, Gen 2 D07).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Rattled {
+    pub id: u32,
+    /// Who got to him, when the play names a man.
+    pub by: Option<u32>,
+    /// A sack; false for a hit as he threw.
+    pub sack: bool,
 }
 
 /// A player waiting for a word (dialogue D6). At most one comes to you at a
@@ -560,6 +597,10 @@ pub struct Control {
     /// Set by a run.
     #[serde(skip)]
     pub asked: u32,
+    /// A call of yours whose card the next stop should work out
+    /// (`LiveGame::card`).
+    #[serde(skip)]
+    pub card: Option<OffCall>,
     #[serde(skip)]
     pub pending: Option<Pending>,
     #[serde(skip)]
@@ -957,6 +998,58 @@ pub struct LiveGame {
     pub ctl: Control,
 }
 
+/// Who the passer looks at on a call, as the snap would settle it (lane D06,
+/// `first_look`): the men in order with their routes, and what naming each man
+/// would do.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LookCard {
+    /// Its first look can be named: a pass read in order.
+    pub reads: bool,
+    /// The order: the first is the first look. One man on a screen; empty on a
+    /// run.
+    pub order: Vec<LookMan>,
+    /// The name on the call, None as drawn (also when a name on it couldn't
+    /// stand: he can't play or has no route).
+    pub look: Option<super::first_look::Look>,
+    /// Every man you could name and what it does.
+    pub men: Vec<LookName>,
+    /// Their corners, for "whoever he covers".
+    pub corners: Vec<u32>,
+    /// The man your word owes a first look, who isn't first on this one.
+    pub owed: Option<u32>,
+}
+
+/// A man in a card's order.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LookMan {
+    pub id: u32,
+    pub role: super::playbook::ORole,
+    pub route: super::playbook::Route,
+}
+
+/// What naming a man as the first look does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum LookHow {
+    /// He stands where the play looks first.
+    Seat,
+    /// He keeps his route and the passer looks there before the play.
+    Alert,
+    /// He comes off the bench for the play.
+    ComesIn,
+    /// He has no route on this play.
+    NoRoute,
+    /// He can't play.
+    Out,
+}
+
+/// A man you could name, and the order with him named.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LookName {
+    pub id: u32,
+    pub how: LookHow,
+    pub order: Vec<LookMan>,
+}
+
 /// Where a live game stands after a step.
 pub struct Step {
     pub result: GameResult,
@@ -991,6 +1084,15 @@ impl LiveGame {
             }
             return Step { result, pending: self.ctl.pending.clone(), view };
         }
+    }
+
+    /// The card of a call you are putting together at a snap of your offense
+    /// (`LookCard`): the game stays where it is.
+    pub fn card(&mut self, call: OffCall) -> Option<LookCard> {
+        self.ctl.card = Some(call);
+        let step = self.run();
+        self.ctl.card = None;
+        step.pending.and_then(|p| p.card)
     }
 
     /// Answer the waiting decision and play on to the next one.

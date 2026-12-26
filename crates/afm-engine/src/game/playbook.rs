@@ -2,6 +2,7 @@
 //! concepts, fronts, coverages and pressures. A play is a full set of
 //! assignments; the battles come out of them.
 
+use super::first_look::Look;
 use super::geom::{V2, WIDTH, v2, width};
 use super::option::Order;
 
@@ -788,14 +789,16 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         depth: PassDepth::Quick,
     },
     // The library from real playbooks (plays and tactics topic 1). Drive:
-    // a shallow cross with a dig behind it, the West Coast staple.
+    // a receiver's shallow cross with the tight end's dig behind it, the
+    // West Coast staple. (It had the two the wrong way round until lane D06,
+    // 2026-12-26: real receivers run 67% of the shallow crosses read first.)
     PassConcept {
         name: "drive",
         drop: Drop::Medium,
         protection: Protection::Standard,
         play_action: false,
-        routes: &[(TE, Drag), (Z, In(12.0)), (X, Go), (Slot, Sit(6.0)), (Slot2, Out(8.0)), (TE2, Flat)],
-        reads: &[TE, Z, Slot, RB],
+        routes: &[(Z, Drag), (TE, In(12.0)), (X, Go), (Slot, Sit(6.0)), (Slot2, Out(8.0)), (TE2, Flat)],
+        reads: &[Z, TE, Slot, RB],
         depth: PassDepth::Medium,
     },
     // Shallow cross: the split end drags under a dig and a clear-out.
@@ -867,14 +870,15 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         reads: &[TE, Slot, Z, RB],
         depth: PassDepth::Medium,
     },
-    // Texas: the back's angle route under a seam and an out.
+    // Texas: the back's angle route under a seam and an out. The play is
+    // named for his route and he is read first, then the seam (lane D06).
     PassConcept {
         name: "Texas",
         drop: Drop::Medium,
         protection: Protection::Standard,
         play_action: false,
         routes: &[(RB, Angle), (TE, Seam), (Slot, Out(10.0)), (Z, Go), (X, In(12.0)), (Slot2, Seam)],
-        reads: &[TE, RB, X, Slot],
+        reads: &[RB, TE, X, Slot],
         depth: PassDepth::Medium,
     },
     // Slot wheel: the slot wheels up the sideline under a post; it beats
@@ -929,6 +933,173 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         depth: PassDepth::Quick,
     },
 ];
+
+/// The same play with the slot receiver on the inside route it looks at
+/// first, and the tight end on the slot's job (lane D06, `OffCall::inside`).
+/// The library always gave the crossing route to the tight end, so he was
+/// read first on 29 to 36 of 100 throws (real 23); real staffs hand it to the
+/// man who runs it best: receivers run 66% of the deep crosses the passer
+/// throws his first look to, 52% of the quick outs, and on the boot he looks
+/// at the crosser about as often as at the tight end in the flat (FTN
+/// charting with nflverse, 2022-25).
+const TURNED: &[PassConcept] = &[
+    PassConcept {
+        name: "flood",
+        drop: Drop::Medium,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[(Z, Go), (TE, Flat), (Slot, Out(11.0)), (X, In(14.0)), (Slot2, Out(11.0)), (TE2, Flat)],
+        reads: &[Slot, TE, X, RB],
+        depth: PassDepth::Medium,
+    },
+    PassConcept {
+        name: "Y-cross",
+        drop: Drop::Deep,
+        protection: Protection::Six,
+        play_action: false,
+        routes: &[(Slot, In(15.0)), (Z, Post(14.0)), (X, Go), (TE, Flat), (Slot2, Curl(12.0)), (TE2, Flat)],
+        reads: &[Slot, Z, TE, X],
+        depth: PassDepth::Deep,
+    },
+    PassConcept {
+        name: "Y-option",
+        drop: Drop::Medium,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[(Slot, Sit(7.0)), (X, Go), (Z, Out(12.0)), (TE, Curl(10.0)), (Slot2, Seam), (TE2, Flat)],
+        reads: &[Slot, TE, Z, RB],
+        depth: PassDepth::Medium,
+    },
+    // The boot's routes stay: he looks at the crosser first, then the flat.
+    PassConcept {
+        name: "play-action boot",
+        drop: Drop::Boot,
+        protection: Protection::Standard,
+        play_action: true,
+        routes: &[
+            (TE, Flat),
+            (X, Comeback(14.0)),
+            (Z, Corner(12.0)),
+            (Slot, Drag),
+            (Slot2, In(12.0)),
+            (TE2, Drag),
+            (FB, Flat),
+        ],
+        reads: &[Slot, TE, Z, X],
+        depth: PassDepth::Medium,
+    },
+    // A tight end better for his position than the receivers are for theirs is
+    // looked at first like a great receiver is (`first_look::turn_chance`): a
+    // star tight end's extra first looks come on every route (FTN charting,
+    // 2022-25: digs 2.7 times as many as the usual tight end's, slants 2.1,
+    // drags 2.0, hitches 1.7, outs 1.4), and he leads 12.5 of 100 real NFL
+    // teams in targets (nflverse, 2022-24). On these three he and the slot
+    // receiver trade routes; on `TE_FIRST` he is read first on his own.
+    PassConcept {
+        name: "stick",
+        drop: Drop::Quick,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[(X, Go), (Z, Go), (TE, Sit(6.0)), (Slot2, Hitch(6.0)), (Slot, Flat), (TE2, Sit(6.0))],
+        reads: &[TE, Slot, Slot2, X, RB],
+        depth: PassDepth::Quick,
+    },
+    PassConcept {
+        name: "smash",
+        drop: Drop::Medium,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[
+            (X, Hitch(6.0)),
+            (Z, Hitch(6.0)),
+            (TE, Corner(11.0)),
+            (Slot2, Corner(11.0)),
+            (Slot, Sit(9.0)),
+            (TE2, Flat),
+        ],
+        reads: &[TE, Z, Slot2, X, Slot, RB],
+        depth: PassDepth::Medium,
+    },
+    PassConcept {
+        name: "snag",
+        drop: Drop::Quick,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[(Z, Sit(5.0)), (TE, Corner(10.0)), (Slot, Flat), (X, Slant), (Slot2, Flat), (TE2, Sit(5.0))],
+        reads: &[TE, Z, Slot, X, RB],
+        depth: PassDepth::Quick,
+    },
+    // Drive with the tight end on the drag, as it is drawn for him.
+    PassConcept {
+        name: "drive",
+        drop: Drop::Medium,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[(TE, Drag), (Z, In(12.0)), (X, Go), (Slot, Sit(6.0)), (Slot2, Out(8.0)), (TE2, Flat)],
+        reads: &[TE, Z, Slot, RB],
+        depth: PassDepth::Medium,
+    },
+];
+
+/// The plays a star tight end is read first on with his own route, the rest
+/// of the order as it is drawn (`first_look::turn_chance`).
+const TE_FIRST: [&str; 9] = [
+    "slant-flat",
+    "hitches",
+    "mesh",
+    "curl-flat",
+    "four verticals",
+    "play-action dig",
+    "fades",
+    "shallow cross",
+    "spacing",
+];
+
+/// Each library play's other way of being drawn (`turned`), by its number.
+static OTHER_WAY: std::sync::LazyLock<Vec<Option<&'static PassConcept>>> = std::sync::LazyLock::new(|| {
+    PASS_CONCEPTS
+        .iter()
+        .map(|c| {
+            if let Some(t) = TURNED.iter().find(|t| t.name == c.name) {
+                return Some(t);
+            }
+            if !TE_FIRST.contains(&c.name) {
+                return None;
+            }
+            let rest = c.reads.iter().copied().filter(|&r| r != ORole::TE);
+            let reads: Vec<ORole> = std::iter::once(ORole::TE).chain(rest).collect();
+            let t = PassConcept {
+                name: c.name,
+                drop: c.drop,
+                protection: c.protection,
+                play_action: c.play_action,
+                routes: c.routes,
+                reads: Vec::leak(reads),
+                depth: c.depth,
+            };
+            Some(&*Box::leak(Box::new(t)))
+        })
+        .collect()
+});
+
+/// Play `i` drawn its other way: with the slot receiver on the inside route
+/// it looks at first in the tight end's place, or with a star tight end read
+/// first. None for a play that always looks at the same place first.
+pub fn turned(i: usize) -> Option<&'static PassConcept> {
+    OTHER_WAY.get(i).copied().flatten()
+}
+
+/// Play `i` can be drawn its other way with a tight end on the field, and a
+/// slot receiver or not (`slot`): where the two trade routes it takes both.
+pub fn can_turn(i: usize, slot: bool, end: bool) -> bool {
+    let trades = |c: &PassConcept| TURNED.iter().any(|t| t.name == c.name) && c.name != "drive";
+    end && turned(i).is_some_and(|c| slot || !trades(c))
+}
+
+/// Play `i` as this call draws it (`OffCall::inside`).
+pub fn drawn(i: usize, inside: bool) -> &'static PassConcept {
+    inside.then(|| turned(i)).flatten().unwrap_or_else(|| pass_concept(i))
+}
 
 /// The pass halves of RPOs are called only inside an RPO.
 pub fn is_rpo_half(c: &PassConcept) -> bool {
@@ -1044,7 +1215,7 @@ pub fn route_for(c: &PassConcept, role: ORole) -> Route {
 
 /// The group's tight ends past the first, in the order they take the jobs
 /// of the receivers it lacks (lane SF2, item 2).
-fn extra_ends(p: Personnel) -> &'static [ORole] {
+pub(crate) fn extra_ends(p: Personnel) -> &'static [ORole] {
     match p {
         Personnel::P13 => &[TE2, TE3],
         Personnel::P12 | Personnel::P22 => &[TE2],
@@ -1548,6 +1719,15 @@ pub struct OffCall {
     /// read it, as every AI staff does. Read it through `ordered`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<Order>,
+    /// The first look named on the call (lane D06, `first_look`): the man the
+    /// passer looks at first, or whoever a corner covers. None: as drawn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Look>,
+    /// The play is drawn its other way (`turned`): the slot receiver on the
+    /// inside route it looks at first, or a star tight end read first. The
+    /// staff settles it from the men on the field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inside: bool,
 }
 
 impl OffCall {
@@ -1563,6 +1743,15 @@ impl OffCall {
             hail: false,
             laterals: false,
             order: None,
+            look: None,
+            inside: false,
+        }
+    }
+    /// The pass this call runs, as it is drawn for it (`drawn`).
+    pub fn pass(&self) -> Option<&'static PassConcept> {
+        match self.kind {
+            PlayKind::Pass(i) | PlayKind::Rpo(_, i) => Some(drawn(i, self.inside)),
+            _ => None,
         }
     }
     /// The order the play can take: a check at the line to another play

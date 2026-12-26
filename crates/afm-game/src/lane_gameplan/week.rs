@@ -296,7 +296,31 @@ pub(super) fn view(w: &World) -> Reply {
         "rules_changed": matches!(w.gameday.week_rules, Some((dd, _)) if dd == next.date),
         "sheet": { "drafted": d.is_some(), "waiting": waiting },
         "option": option,
+        "first": first_json(w, &s),
     }))
+}
+
+/// "Throw to first" (D06): the men your passing game runs through, up to
+/// two, and everyone it could.
+fn first_json(w: &World, s: &super::Seat) -> Value {
+    let depth = crate::looks::depth_of(&s.team, plans::level_of(s.level));
+    let men: Vec<Value> = [(Position::WR, 5), (Position::TE, 2), (Position::RB, 2)]
+        .into_iter()
+        .flat_map(|(pos, n)| depth.list(pos).iter().take(n).map(move |&k| (pos, k)))
+        .map(|(pos, k)| {
+            let id = s.team.players[k].id;
+            json!({ "id": id, "name": crate::looks::name_in(w, id), "pos": format!("{pos:?}") })
+        })
+        .collect();
+    let keep = &s.team.prep.keep;
+    let word: Vec<String> =
+        keep.feature.iter().chain(&keep.shots).map(|&id| crate::looks::last(&crate::looks::name_in(w, id))).collect();
+    json!({
+        "men": men,
+        "now": w.plans.first,
+        "word": word,
+        "may": w.plan_sides()[0],
+    })
 }
 
 /// Whether a man's snaps are yours to limit: your side of the plan, and a
@@ -496,6 +520,9 @@ fn yours(w: &World, a: &Value) -> Result<(), String> {
     if a.get("check").is_some() {
         may(w, 0)?;
     }
+    if a.get("first").is_some() {
+        may(w, 0)?;
+    }
     let line = |x: &Value| x.get("k").and_then(Value::as_u64).unwrap_or(0) as usize;
     if let Some(x) = a.get("if") {
         may(w, if_side(line(x) as u8) as usize)?;
@@ -532,6 +559,14 @@ pub(super) fn set(w: &mut World, a: &Value) -> Result<(), String> {
     }
     if let Some(x) = a.get("show") {
         return set_show(w, x);
+    }
+    if let Some(v) = a.get("first").and_then(Value::as_array) {
+        let mut men: Vec<u32> = v.iter().filter_map(Value::as_u64).filter(|&x| x > 0).map(|x| x as u32).collect();
+        men.dedup();
+        men.truncate(2);
+        w.plans.first = men;
+        w.refresh_seat_team();
+        return Ok(());
     }
     let wk = plans::week_mut(w);
     if let Some(x) = a.get("answer") {
