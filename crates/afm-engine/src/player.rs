@@ -697,10 +697,15 @@ pub struct Player {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub learning: Option<crate::open_learning::FocusHistory>,
     /// What a slump took and hasn't come back yet, in open careers. Keep it
-    /// last and never set it without `learning`: a player who left the game
-    /// is packed by position (`world::stored::KeptPlayer`).
+    /// the last part a player who left the game is packed with and never set
+    /// it without `learning`: he is packed by position
+    /// (`world::stored::KeptPlayer`, which leaves `jobs` out).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) slump: Option<Box<crate::open_learning::Slump>>,
+    /// His own work lately, play by play, in open careers
+    /// (`training::jobs`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jobs: Option<Box<crate::training::jobs::Log>>,
 }
 
 /// Hidden game-day traits on Football Manager's 1-20 scale (section 3). The
@@ -919,6 +924,7 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
         train: Default::default(),
         learning: None,
         slump: None,
+        jobs: None,
         grow: 0.0,
         craft: Default::default(),
         prog: Default::default(),

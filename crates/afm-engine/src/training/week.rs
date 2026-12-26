@@ -417,6 +417,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             career.usual_drive = Some(usual);
         }
         super::lived::training_room(w, d);
+        super::jobs::meet_systems(w);
     }
     let y = w.dates.clone();
     let frames = Frames::new(w, &y);

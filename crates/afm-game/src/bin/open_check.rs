@@ -216,7 +216,7 @@ const STARTER: f64 = 72.0;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep]";
+    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine]";
     let world = std::path::Path::new(a.get(1).expect(usage));
     let open = match a.get(2).map(String::as_str) {
         Some("open") => true,
@@ -256,7 +256,10 @@ fn main() {
     let w = g.world.as_mut().unwrap();
     assert_eq!(w.open_development(), open);
     w.set_sandbox_switch(Switch::Truth, true);
-    w.options.engine_from = Some(2100);
+    // His own plays teach him (`training::jobs`), so a playstyle shows only
+    // with the games on the engine: slower, and off unless asked.
+    let engine = a.get(7).is_some_and(|x| x == "engine");
+    w.options.engine_from = (!engine).then_some(2100);
     let year0 = w.today.year();
     let mut before = read(w);
     let marks = star_marks(&before);

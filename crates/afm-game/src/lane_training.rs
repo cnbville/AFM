@@ -18,6 +18,7 @@ use afm_engine::game::playbook::{
     self as pb, Backfield, Drop, Family as PFamily, Formation, Motion, ORole, PASS_CONCEPTS, Personnel, Protection,
     RUN_CONCEPTS, Route, Set,
 };
+use afm_engine::player::Player;
 use afm_engine::positions::Position;
 use afm_engine::tendencies::Tend;
 use afm_engine::training::offseason;
@@ -27,7 +28,7 @@ use afm_engine::training::seat::{self as ts, Board, InstallKey, SHEET, SavedDesi
 use afm_engine::training::sports;
 use afm_engine::training::week::block_of_week;
 use afm_engine::training::work::Role;
-use afm_engine::training::{FAMILIES, Family, hours};
+use afm_engine::training::{FAMILIES, Family, hours, jobs};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -1410,6 +1411,27 @@ fn own_json(w: &World, i: usize, own: &hours::Own) -> Value {
     })
 }
 
+/// His playstyle (open careers): what he does on the field beside the usual
+/// man of his level and spot, and how much more or less of each skill that
+/// teaches him, in percent.
+fn style_json(p: &Player, read_of: &dyn Fn(Attr) -> Option<Value>) -> Option<Value> {
+    let s = jobs::style(p)?;
+    let work: Vec<Value> = s
+        .work
+        .iter()
+        .map(|&(job, his, usual)| json!({ "name": jobs::name(job), "his": his.round(), "usual": usual.round() }))
+        .collect();
+    let skills: Vec<Value> = s
+        .skills
+        .iter()
+        .map(|&(a, x)| {
+            json!({ "key": a.key(), "label": a.label(), "read": read_of(a), "learns": (100.0 * (x - 1.0)).round() })
+        })
+        .collect();
+    let most = crate::lane_ratings::pos_words(p.position).1;
+    Some(json!({ "snaps": s.snaps.round(), "most": most, "work": work, "skills": skills }))
+}
+
 fn dev(w: &World, id: u32) -> Reply {
     let i = person_index(w, id).ok_or("That player is no longer in football.")?;
     let t = mine(w).ok_or("You have no team.")?;
@@ -1489,6 +1511,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "grade": { "value": tr.grade, "words": grade_words(tr.grade) },
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
         "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
+        "style": style_json(&p.player, &read_of),
         "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({
             "key": t.skill.key(), "label": t.skill.label(), "read": read_of(t.skill), "pull": t.pull, "text": t.words,
         })).collect::<Vec<_>>(),

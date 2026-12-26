@@ -20,6 +20,7 @@
 pub mod days;
 pub mod hours;
 pub mod instruction;
+pub mod jobs;
 pub mod lived;
 pub mod offseason;
 pub mod plan;
@@ -417,7 +418,8 @@ fn focus_extra(
 /// in the snaps' rate gives (`development::reps_ratio` raised to the
 /// skill's experience weight, as the yearly step's snaps). Returns the
 /// overall gained. Only a year opened with snaps landing in season. In an
-/// open career the snaps add the same part to a year of everyday work.
+/// open career the snaps add the same part to a year of everyday work, each
+/// skill's by how much he uses it (`jobs`).
 pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) -> f64 {
     if !p.train.reps_in_season() || share <= 0.0 {
         return 0.0;
@@ -430,6 +432,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
     let (mut attrs, mut ceil) = (p.attributes, p.ceilings);
     let mut gave: Vec<(Attr, f64)> = Vec::new();
     let played = p.learning.map(|_| crate::open_learning::everyday_year(p.position) * g.learning(p.train.age_now()));
+    let uses = jobs::Uses::read(p);
     for a in Attr::ALL {
         let lesson = played.filter(|_| crate::open_learning::taught_at(p.position, a));
         if lesson.is_none() && !deferred(p, a) {
@@ -441,7 +444,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
             continue;
         }
         if let Some(year) = lesson {
-            let year = year * crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a);
+            let year = year * crate::open_learning::ripens(a, p.train.age_now()) * g.snaps(a) * uses.of(a);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * extra, 0.0));
             continue;
         }

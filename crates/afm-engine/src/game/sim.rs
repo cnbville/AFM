@@ -3412,7 +3412,7 @@ impl<'a> Sim<'a> {
             return;
         }
         let (mv, picked) = if pass { self.pick_move(b, d) } else { (Move::Power, None) };
-        if pass && self.record.is_some() {
+        if pass {
             self.notes.rush_moves.push((self.agents[d].id, mv));
         }
         let (bl, de) = (&self.agents[b], &self.agents[d]);
@@ -4117,9 +4117,7 @@ impl<'a> Sim<'a> {
                         if to > edge {
                             self.eng[k].mv = mv;
                             edge = to;
-                            if self.record.is_some() {
-                                self.notes.rush_moves.push((self.agents[d].id, mv));
-                            }
+                            self.notes.rush_moves.push((self.agents[d].id, mv));
                         }
                     }
                 }
