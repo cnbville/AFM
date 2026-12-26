@@ -7685,6 +7685,8 @@ NFL points rise by half a point: a screen that is now an ordinary throw often be
 
 **The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`).
 
+**A battered passer** still gets rid of the next ball as real ones do on half as many screens (seeds 11 and 21): the throw after a sack 0.61 yards shorter (real 0.60), 2.2 more screens in 100 dropbacks (real 2.1).
+
 **Still off:** a back's screen off a fake gains 5.5 yards against 7.4 and screens rarely break for 20 (3 of 100 catches to backs, real 6 to 14); 79% to 85% of screens are caught, real 85% to 93%. High school screens gain 7 to 11 yards, because high school tacklers miss everywhere; no open file says what they really gain. Every size here is proposed, not confirmed.
 
 **Tests.** `crates/afm-engine/src/tests/screens.rs` (its man on the field, the run away from the bubble, older films, the tight end's throw) and `crates/afm-tools-tests/tests/screens.rs` (`screens_are_called_and_gain_like_the_real_ones`).
