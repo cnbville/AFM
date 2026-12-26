@@ -132,7 +132,10 @@ fn says(card: &Evidence, table: &Table) -> Option<Says> {
 /// Today's records of the men who may be in the coming draft, worked out
 /// once a day: a screen asks for one man after another. Not in the save.
 #[derive(Debug, Default)]
-pub(crate) struct Today(Mutex<Option<(Key, Arc<HashMap<u32, Arc<Says>>>)>>);
+pub(crate) struct Today(Mutex<Option<(Key, Arc<Men>)>>);
+
+/// What each man's record says, by his id.
+type Men = HashMap<u32, Arc<Says>>;
 
 /// The day, how many test days are in and how many games have been played.
 type Key = (Date, usize, usize);

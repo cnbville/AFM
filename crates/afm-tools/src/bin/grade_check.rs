@@ -728,7 +728,9 @@ fn market(w: &mut World, out: &str, turns: u32, sets: u32, drafts: u32) {
                 })
                 .collect();
             off += gap.iter().take(slots.len()).map(|x| x.abs()).sum::<f64>();
-            let step = if turn < 3 { 0.7 } else { 0.4 };
+            // A specialist who goes late or not at all hardly moves the logs:
+            // his places take longer steps.
+            let step = if turn < 3 { 0.7 } else { 0.4 } * if slots.len() < 4 { 2.5 } else { 1.0 };
             for (k, y) in y.iter_mut().enumerate() {
                 let near: Vec<f64> = (0..5).map(|j| gap[(k.min(n - 1) + j).saturating_sub(2).min(n - 1)]).collect();
                 *y += step * mean(&near);
