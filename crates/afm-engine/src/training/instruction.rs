@@ -8,6 +8,7 @@
 #[cfg(test)]
 mod tests;
 
+use super::jobs::{Lesson, Log, Uses};
 use super::plan::{Contact, Gear, Kind, Period, Week};
 use super::rules::{Book, check_week};
 use super::work::Role;
@@ -256,11 +257,12 @@ impl Makeup {
     }
 }
 
-/// The skills a staff drills at each spot, with what each one counts there.
+/// The skills a staff may drill at each spot, with what each one counts
+/// there.
 static DRILLS: LazyLock<[Vec<(Attr, f64)>; POSITION_COUNT]> = LazyLock::new(|| {
     Position::ALL.map(|pos| {
         let asked = |a| (a, crate::positions::weight(pos, a));
-        Attr::ALL.into_iter().filter(|&a| drilled(a)).map(asked).filter(|x| x.1 >= 0.04).collect()
+        Attr::ALL.into_iter().filter(|&a| drilled(a)).map(asked).filter(|x| x.1 > 0.0).collect()
     })
 });
 
@@ -269,18 +271,35 @@ static DRILLS: LazyLock<[Vec<(Attr, f64)>; POSITION_COUNT]> = LazyLock::new(|| {
 /// points better than one that is a twentieth.
 const STAFF_LEANS: f64 = 40.0;
 
+/// How far what he does decides his drill, in rating points for a skill he
+/// uses all the time beside one he uses as much as the usual man, and the
+/// other way for one he never uses: his staff sharpens what it plays him for
+/// before it patches what it never asks of him (proposed, not confirmed).
+const ROLE_LEANS: f64 = 80.0;
+
+/// How much of the job a skill has to be before a man gets a drill of his own
+/// in it, at his spot or as he plays it: blitzing is no part of the usual
+/// linebacker's drills, and it is of a man's who blitzes twice as often. A
+/// skill that counts less than this at his spot leans less for it.
+const PART_OF_JOB: f64 = 0.04;
+
 /// A player without a manual plan still receives one explicit coaching
-/// assignment: the skill furthest behind, a little sooner the more his job
-/// asks of it. Never select a task by its distance from a hidden ceiling.
+/// assignment: the skill furthest behind for what his staff's system and
+/// his own plays ask of him, a little sooner the more his job asks of it.
+/// Never select a task by its distance from a hidden ceiling.
 pub fn staff_drill(p: &Player) -> Attr {
-    drill_at(p.position, &p.attributes)
+    drill_at(p.position, &p.attributes, &Uses::read(p))
 }
 
-/// The same for these ratings at a spot.
-pub(crate) fn drill_at(pos: Position, ratings: &Attributes) -> Attr {
+/// The same for these ratings at a spot, with the work he does there.
+pub(crate) fn drill_at(pos: Position, ratings: &Attributes, uses: &Uses) -> Attr {
     let mut choice = None;
     for &(a, w) in &DRILLS[pos.index()] {
-        let score = STAFF_LEANS * w - ratings.get(a);
+        if w * uses.times(a).max(1.0) < PART_OF_JOB {
+            continue;
+        }
+        let leans = ROLE_LEANS * (uses.of(a) - 1.0) * (w / PART_OF_JOB).min(1.0);
+        let score = STAFF_LEANS * w + leans - ratings.get(a);
         if choice.is_none_or(|(_, best)| score > best) {
             choice = Some((a, score));
         }
@@ -338,19 +357,23 @@ fn everyday_work(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     if let Some((job, _)) = crate::new_job::learning(p, g.level, age) {
         job.learns(&mut p.attributes, days.worked[Family::Technique as usize]);
     }
+    let uses = Uses::read(p);
     for a in Attr::ALL {
-        skill_week((p.position, past), &mut p.attributes, a, g, age, days, 0.0);
+        skill_week((p.position, past), &mut p.attributes, a, uses.lesson(a), g, age, days, 0.0);
     }
     lived::week(p, g, age, days);
 }
 
 /// The same days for one skill of a man at `pos` with his `past`, a late
-/// starter catching up as he works; `games` is what the snaps he played
-/// add, as a part of the year (`training::reps_land`).
+/// starter catching up as he works; `lesson` is what the skill gets of his
+/// work (`jobs::Uses`) and `games` what the snaps he played add, as a part of
+/// the year (`training::reps_land`).
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn skill_week(
     (pos, past): (Position, Past),
     ratings: &mut Attributes,
     a: Attr,
+    lesson: Lesson,
     g: &GrowthCtx,
     age: u32,
     days: &Days,
@@ -359,7 +382,8 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
-        let units = year * (days.worked[f] * days.own + games) + past.catches_up(age) * days.worked[f];
+        let practice = days.worked[f] * days.own * lesson.practice;
+        let units = year * (practice + games * lesson.games) + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
 }
@@ -494,6 +518,7 @@ pub(crate) fn apply(
     history.keep_own(days.own);
     p.learning = Some(history);
     everyday_work(p, &g, age, days);
+    Log::week(&mut p.jobs);
     // The week also gives back its share of a slump, whether he practiced
     // or not: the time does it, not the lesson.
     if p.slump.as_mut().is_some_and(|s| s.recover(&mut p.attributes, passed)) {

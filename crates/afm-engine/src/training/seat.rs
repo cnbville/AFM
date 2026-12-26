@@ -1733,6 +1733,8 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
     let amount = (minutes / FOCUS_MINUTES).clamp(0.0, 1.0);
     let g = p.train.ctx(&p.personality, None, None);
     let own = hours_of(w, i).map_or(1.0, |h| h.worth());
+    // What he does now, taken to last.
+    let lesson = super::jobs::Uses::read(p).lesson(rating);
     // The games his role plays teach him too, spread over the season.
     let played = if p.train.reps_in_season() {
         let share = person.last_role.map_or(0.0, |r| match r {
@@ -1798,7 +1800,7 @@ pub(crate) fn instruction_projection(w: &World, i: usize, rating: Attr, minutes:
             let _ = history.settle(&mut attrs[1], lesson);
         }
         for a in &mut attrs {
-            skill_week((p.position, history.past()), a, rating, &g, age, &days, games);
+            skill_week((p.position, history.past()), a, rating, lesson, &g, age, &days, games);
         }
     });
     if year.is_some() && result.len() < years as usize {

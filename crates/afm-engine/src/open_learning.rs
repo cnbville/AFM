@@ -100,9 +100,9 @@ const PACE: [f64; 12] = [1.06, 1.01, 0.89, 0.78, 0.69, 0.65, 0.62, 0.58, 0.53, 0
 pub fn pace(age: u32, level: Level) -> f64 {
     let level = match level {
         Level::HS => 0.795,
-        Level::FBS => 1.12,
-        Level::FCS => 1.07,
-        Level::SmallCollege => 1.03,
+        Level::FBS => 1.075,
+        Level::FCS => 1.03,
+        Level::SmallCollege => 0.99,
         Level::NFL => 1.02,
     };
     let at = (age.clamp(19, 30) - 19) as usize;
@@ -300,11 +300,15 @@ pub struct FocusHistory {
     monday: i32,
     /// What his own hours were worth that week (`training::hours::worth`),
     /// in thousandths, which is the pace his forecast runs at (`outlook`).
-    /// 1 before any week was read.
+    /// 1 before any week was read. They need twelve bits; the four above
+    /// keep what his side of his team runs (`training::jobs::system`).
     own: NonZeroU16,
     /// Where he comes from (`roots`).
     past: Past,
 }
+
+/// The bits his own hours take in `FocusHistory::own`.
+const OWN: u16 = (1 << 12) - 1;
 
 impl Default for FocusHistory {
     fn default() -> Self {
@@ -343,7 +347,23 @@ impl FocusHistory {
 
     /// What his own hours were worth when a week was last read.
     pub(crate) fn own(&self) -> Option<f64> {
-        (self.own > NonZeroU16::MIN).then(|| f64::from(self.own.get()) / 1000.0)
+        let own = self.own.get() & OWN;
+        (own > 1).then(|| f64::from(own) / 1000.0)
+    }
+
+    /// What his side of his team runs (`training::jobs::system`), 0 before
+    /// any week was read.
+    pub fn system(&self) -> u8 {
+        (self.own.get() >> OWN.count_ones()) as u8
+    }
+
+    pub fn set_system(&mut self, system: u8) {
+        self.keep(self.own.get() & OWN, system);
+    }
+
+    fn keep(&mut self, own: u16, system: u8) {
+        let system = u16::from(system) << OWN.count_ones();
+        self.own = NonZeroU16::new(own.max(1) | system).unwrap_or(NonZeroU16::MIN);
     }
 
     /// Where he comes from.
@@ -356,7 +376,7 @@ impl FocusHistory {
     }
 
     pub(crate) fn keep_own(&mut self, worth: f64) {
-        self.own = NonZeroU16::new((worth * 1000.0).round().clamp(2.0, 60000.0) as u16).unwrap_or(NonZeroU16::MIN);
+        self.keep((worth * 1000.0).round().clamp(2.0, f64::from(OWN)) as u16, self.system());
     }
 
     fn prepare(&self, week: FocusWeek<'_>) -> Result<Lessons, WorkError> {
@@ -887,6 +907,31 @@ mod tests {
         assert_eq!(run(0.5, None).get(RouteRunning), split.get(RouteRunning));
         assert!(focus_budget(1.1, 0.5).is_err());
         assert!(focus_budget(0.5, f64::NAN).is_err());
+    }
+
+    /// The first open careers kept a Monday, the next ones his hours and his
+    /// past too, and his team's system shares their room: every save loads.
+    #[test]
+    fn an_older_career_still_loads() {
+        let past = crate::roots::Past::default();
+        let read = |bytes: Vec<u8>| rmp_serde::from_slice::<FocusHistory>(&bytes).unwrap();
+        let first = read(rmp_serde::to_vec_named(&11).unwrap());
+        assert_eq!((first.monday, first.own(), first.system()), (11, None, 0));
+        let before = read(rmp_serde::to_vec_named(&(18, 1250u16, past)).unwrap());
+        assert_eq!((before.monday, before.own(), before.system()), (18, Some(1.25), 0));
+        let mut now = before;
+        for system in [0, 3, 8] {
+            now.set_system(system);
+            now.keep_own(0.875);
+            let kept = read(rmp_serde::to_vec_named(&now).unwrap());
+            assert_eq!((kept.own(), kept.system(), kept), (Some(0.875), system, now));
+        }
+        // The longest hours anyone puts in still leave his system alone.
+        now.keep_own(crate::training::hours::worth(100.0));
+        assert_eq!((now.own().map(|x| x > 1.7), now.system()), (Some(true), 8));
+        let mut new = FocusHistory::default();
+        new.set_system(5);
+        assert_eq!((new.own(), new.system()), (None, 5));
     }
 
     fn monday(day: i32) -> FocusWeek<'static> {

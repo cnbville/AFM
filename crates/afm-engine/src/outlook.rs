@@ -5,7 +5,8 @@
 //!
 //! What his coaches drill runs three years at the pace he keeps now, by his
 //! age, his coaches, the hours he puts in, the snaps he gets and how much he
-//! improved lately, then the usual years up to his prime. A boy who began
+//! improved lately, most of it in the skills his plays use
+//! (`training::jobs`), then the usual years up to his prime. A boy who began
 //! late still catches up (`roots`), and the six ratings no drill moves go as
 //! the usual man's do (`training::lived`). His body still has the room bodies
 //! his age have, by its own clock. Only what anyone can see goes in, so when
@@ -22,8 +23,9 @@ use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
 use crate::training::Family;
-use crate::training::hours::{GROWN, usual_worth, worth};
+use crate::training::hours::{foreseen, usual_there};
 use crate::training::instruction::{drill_at, lesson_family};
+use crate::training::jobs::Uses;
 use crate::training::lived::{asks, settles, usual_year};
 use crate::training::rules::Tier;
 
@@ -108,6 +110,10 @@ struct Ahead {
     now: f64,
     /// The years after it, at a rotation man's snaps.
     later: f64,
+    /// Of those, the ones his staff's system and his plays are taken to
+    /// last (`HIS_YEARS`): the skills he uses now learn faster through them
+    /// (`training::jobs`).
+    used: f64,
     /// What more or fewer snaps make of those years, for a skill that only
     /// playing teaches.
     snaps: f64,
@@ -164,15 +170,24 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         Tier::College => Level::FBS,
         Tier::Pro => Level::NFL,
     };
-    let own = |tier| usual_worth(&p.personality, level_at(tier));
+    let own = |tier| foreseen(&p.personality, level_at(now), level_at(tier));
     // What moves his hours today, past where his makeup puts them.
     let lately = p.learning.and_then(|l| l.own()).map_or(1.0, |hours| hours / own(now));
     // The usual man of his level puts in fewer hours than the usual one of
     // the next.
-    let usual = |tier| worth(f64::from(GROWN[level_at(now) as usize] - GROWN[level_at(tier) as usize]));
+    let usual = |tier| usual_there(level_at(now), level_at(tier));
     let past = p.learning.map_or_else(Default::default, |l| l.past());
-    let mut a =
-        Ahead { now: 0.0, later: 0.0, snaps: 0.0, ripe: 0.0, his: 0.0, time: 0.0, catches_up: 0.0, settles: 0.0 };
+    let mut a = Ahead {
+        now: 0.0,
+        later: 0.0,
+        used: 0.0,
+        snaps: 0.0,
+        ripe: 0.0,
+        his: 0.0,
+        time: 0.0,
+        catches_up: 0.0,
+        settles: 0.0,
+    };
     // His coaches and his snaps, as this year opened on them.
     let staff = if open { g.learning(age) / (pace(age, g.level) * g.morale_mult).max(1e-9) } else { 1.0 };
     if open {
@@ -194,6 +209,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         if k < HIS_YEARS {
             units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
+            a.used += units;
         } else {
             units *= usual(tier);
         }
@@ -248,6 +264,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
     // Half of how early or late his body runs shows in his growth.
     let legs = if open { p.train.landed(Family::Speed) } else { 0.0 };
     let clock = f64::from(age) + legs - FEBRUARY - 0.5 * p.bloom;
+    let uses = Uses::read(p);
     let mut out = p.attributes;
     for key in Attr::ALL {
         let now = p.attributes.get(key);
@@ -255,7 +272,8 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let slump = p.slump.as_deref().map_or(0.0, |s| s.missing(key));
         let then = if drilled(key) {
             let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
-            let years = a.now * reps * ripens(key, age) + a.later;
+            let his = uses.lesson(key).practice;
+            let years = a.now * reps * ripens(key, age) * his + a.later + a.used * (his - 1.0);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
             let work = everyday_year(p.position) * work;
             everyday(now + slump, work + a.catches_up + again, a.time)
@@ -267,8 +285,11 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         out.set(key, then.min(RATING_BOUND));
     }
     let period = FOCUS_YEAR * (a.now + a.later) / f64::from(PERIODS);
-    for _ in 0..PERIODS {
-        let key = drill_at(p.position, &out);
+    let his = f64::from(PERIODS) * (a.now + a.used) / (a.now + a.later).max(1e-9);
+    for k in 0..PERIODS {
+        // His staff drills what it plays him for while that lasts.
+        let uses = if f64::from(k) + 0.5 < his { uses } else { Uses::default() };
+        let key = drill_at(p.position, &out, &uses);
         out.set(key, everyday(out.get(key), period, 0.0).min(RATING_BOUND));
     }
     // A man who changed positions is still learning the new one.

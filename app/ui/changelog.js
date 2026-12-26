@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1401", date: "26 Dec", title: "Mock drafts and public ranks now talk about the same day",
+    notes: [
+      "The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.",
+      "Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick.",
+      "It now shows his pick, or the span of picks, in the analysts' latest mocks, and how many of them have him.",
+      "Analysts' boards, public ranks and mocks now value a position the same way, so a quarterback no longer goes 7th in a mock while the same analyst's board has him past 100th.",
+      "One analyst can still love a man the others don't. You now see it as \"1 of 3 mocks\".",
+    ],
+  },
+  {
     v: "0.2.1400", date: "26 Dec", title: "Portraits show on every screen, live talks included",
     notes: [
       "Your players' portraits now follow them through the whole game, live talks included.",

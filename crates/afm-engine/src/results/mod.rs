@@ -60,7 +60,7 @@ use crate::game::{GamePlayer, GameTeam};
 use crate::player::{Level, Player};
 use crate::positions::Position;
 use crate::rng::clamp;
-use crate::training::lived;
+use crate::training::{jobs, lived};
 use crate::world::idmap::IdMap;
 
 /// How many skill reads there are.
@@ -610,6 +610,9 @@ pub struct Man {
     /// Practice evidence (item 16): it moves skills but isn't a game (no
     /// snaps land, no game is counted or named).
     pub practice: bool,
+    /// What he did on his plays at the spot he is listed at, by kind of work
+    /// (`training::jobs`): what an open career's lessons read.
+    pub jobs: Option<(Position, jobs::Count)>,
 }
 
 /// A fourth quarter this close, in points, is one score away.
@@ -661,6 +664,11 @@ pub fn evidence(level: Level, stats: &GameStats, teams: [&GameTeam; 2], big: boo
             m.opp = z[1 - side] as f32;
             m.flags = l.penalties;
             m.pressure = if big { m.snaps } else { 0 };
+        }
+    }
+    for (id, pos, c) in jobs::count(&stats.plays, &|id| who.get(&id).map(|x| x.1.position)) {
+        if let Some(m) = out.get_mut(&id) {
+            m.jobs = Some((pos, c));
         }
     }
     let close = |r: &&PlayRecord| r.quarter >= 4 && (r.score[0] - r.score[1]).abs() <= CLOSE;
@@ -983,9 +991,9 @@ pub fn apply_in(
             e.v = if mode.spread { fit(level, read, p.position).over(e.n as f64, &theirs) as f32 } else { 1.0 };
         }
         let a = read.attr();
-        // Keep every observation, game and snap. A statistical read is not a
-        // new attended drill. Its legacy correction would reprice the same
-        // reps and bypass the open career's finite coaching period.
+        // An open career learns from what a play asked of him, good or bad
+        // (`training::jobs`), not from how far his numbers sit from what
+        // his rating should give: that would pay the same reps twice.
         if p.learning.is_some() && crate::open_learning::teachable(a) {
             continue;
         }
@@ -1336,6 +1344,17 @@ pub(crate) fn world_game(
         return;
     }
     let year = w.year;
+    // What each man did goes on his own log, in the spring too: the week's
+    // lessons follow it (`training::jobs`).
+    if w.open_development() {
+        for (&id, m) in &ev {
+            let (Some((pos, c)), Some((i, _))) = (&m.jobs, person(id)) else { continue };
+            let man = w.people.get_mut(i).map(|p| &mut p.player);
+            if let Some(p) = man.filter(|p| p.id == id && p.position == *pos && p.learning.is_some()) {
+                jobs::Log::book(&mut p.jobs, *pos, c);
+            }
+        }
+    }
     let mut big: Vec<(usize, crate::world::stories::TeamKey, Read, f64)> = Vec::new();
     // In id order, so the world plays the same on every run.
     let mut men: Vec<(u32, usize, Option<crate::world::stories::TeamKey>, Man)> = ev

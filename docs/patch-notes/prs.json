@@ -8277,6 +8277,20 @@
   "title": "Put every NFL scouting and draft page under NFL Ground",
   "tldr": "As an NFL head coach, your whole draft year now sits in one place, NFL Ground. Plan days at college campuses, keep your own short list, and see which jobs your roster still has to fill."
  },
+ "1664": {
+  "auto": false,
+  "bullets": [
+   "Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick.",
+   "It now shows his pick, or the span of picks, in the analysts' latest mocks, and how many of them have him.",
+   "Analysts' boards, public ranks and mocks now value a position the same way, so a quarterback no longer goes 7th in a mock while the same analyst's board has him past 100th.",
+   "One analyst can still love a man the others don't. You now see it as \"1 of 3 mocks\"."
+  ],
+  "h": "b27b5df7263b",
+  "look": "your draft board's Mock column beside Public, and the draft outlook at a college.",
+  "players": true,
+  "title": "Mock drafts and public ranks now talk about the same day",
+  "tldr": "The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank."
+ },
  "1666": {
   "auto": false,
   "bullets": [

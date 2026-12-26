@@ -8,6 +8,7 @@ use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
 use crate::roots::{Road, start};
 use crate::training::close_year;
+use crate::training::hours::{usual_worth, worth};
 use crate::training::sports::Sports;
 use crate::world::background::Bloodline;
 

@@ -59,6 +59,47 @@ fn the_fight_for_a_job_brings_hours_and_a_long_line_takes_them() {
     assert!(hours(true, 0.0, None) < hours(true, 1.0, near));
 }
 
+/// Stuck on the bench, the usual man lets go and a fighter works more, and
+/// his page says which.
+#[test]
+fn a_fighter_stuck_on_the_bench_works_more() {
+    let mut w = legacy::seat("nfl");
+    let i = w.training_team().unwrap().roster[0];
+    let mut buried = |over: f64| {
+        let a = Attr::Competitiveness;
+        w.people[i].player.attributes.set(a, trait_norm(Level::NFL, a) + over);
+        let spot = Some(Spot { starts: false, gap: 12.0, rival: Some(0), ..Default::default() });
+        let own = read(&w.people[i], Tier::Pro, w.year, Life { spot, ..Default::default() });
+        let part = own.moved(Cause::Buried);
+        (part, reasons(&w, i, &own).into_iter().find(|r| r.hours == part).unwrap().words)
+    };
+    let (usual, fighter) = (buried(0.0), buried(15.0));
+    assert!(usual.0 < -0.5 && !usual.1.contains("can't stand"), "{usual:?}");
+    assert!(fighter.0 > 0.5 && fighter.1.contains("can't stand"), "{fighter:?}");
+}
+
+/// The same two boys: hardly apart at home, far apart at college, and a
+/// fifth apart as pros (`own_hours_put_a_fifth_between_two_typical_pros`).
+/// Who will work at college shows in nobody's forecast of a boy.
+#[test]
+fn his_habits_show_once_he_leaves_home() {
+    let man = |work_ethic: f64| {
+        let who = crate::player::ProspectOptions { id: Some(1), ..Default::default() };
+        let mut p = crate::player::generate_prospect(&mut crate::rng::Rng::new("habits"), who).personality;
+        p.work_ethic = work_ethic;
+        p
+    };
+    let (lazy, driven) = (man(6.5), man(13.5));
+    let apart = |l| usual_worth(&driven, l) / usual_worth(&lazy, l) - 1.0;
+    let (school, college, pro) = (apart(Level::HS), apart(Level::FBS), apart(Level::NFL));
+    assert!(school < 0.12 && (0.25..0.45).contains(&pro) && college > 0.7, "{school:.2} {college:.2} {pro:.2}");
+    let seen = foreseen(&driven, Level::HS, Level::FBS) / foreseen(&lazy, Level::HS, Level::FBS) - 1.0;
+    assert!((seen - school).abs() < 0.01, "{seen:.2} of {school:.2}");
+    // The usual man of a level works as its usual man there.
+    assert_eq!(usual_there(Level::FCS, Level::FCS), 1.0);
+    assert!(usual_there(Level::FBS, Level::NFL) < 0.9);
+}
+
 #[test]
 fn every_spot_is_lined_up_by_rating() {
     let w = legacy::seat("nfl");
