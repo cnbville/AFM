@@ -2482,7 +2482,7 @@ fn screen_kind(name: &str, fake: bool) -> f64 {
     let (straight, faked) = match name {
         "bubble screen" => (0.86, 0.67),
         "tunnel screen" => (0.69, 0.45),
-        "RB screen" => (0.93, 0.83),
+        "RB screen" => (0.93, 0.65),
         _ => (0.43, 4.6),
     };
     if fake { faked } else { straight }
