@@ -7,6 +7,8 @@
 //! `grade_check board <world> [men]`: the class as the grade has it: the
 //! best men with their parts, how far the clubs are from the record and from
 //! each other, and who goes where.
+//! `grade_check rows <world> <out.csv>`: every man of the class, his level,
+//! what his grade is made of and what he hides, for working on the weights.
 //! `grade_check hidden <world> [drafts]`: the hidden numbers of every college
 //! man dealt out again among them: how far any grade, board or pick moves
 //! (none may).
@@ -207,6 +209,11 @@ fn main() {
             let rows = grade_rows(&mut w);
             board(&w, &rows, arg(3, 40) as usize);
         }
+        "rows" => {
+            w.options.observed_draft = true;
+            let rows = grade_rows(&mut w);
+            write_rows(&w, &rows, &a[3]);
+        }
         "hidden" => hidden(&mut w, arg(3, 3)),
         "receiver" => receiver(&a[2], w, arg(3, 5) as usize, arg(4, 3)),
         "picks" => {
@@ -219,7 +226,7 @@ fn main() {
         "market" => market(&mut w, &a[3], arg(4, 5), arg(5, 3), arg(6, 4)),
         "film" => film(w, &a[3], a.get(4).is_none_or(|x| x != "off"), a.get(5).is_some_and(|x| x == "reload")),
         _ => eprintln!(
-            "grade_check scores | board | hidden | receiver | picks | history | market | average | skills | film <world>"
+            "grade_check scores | board | rows | hidden | receiver | picks | history | market | average | skills | film <world>"
         ),
     }
     eprintln!("done by {:.0} s", t0.elapsed().as_secs_f64());
@@ -261,6 +268,85 @@ fn scores(w: &World) {
         if let Some(x) = v.get(k - 1) {
             println!("rank {k:>5}: {x:.2}");
         }
+    }
+}
+
+fn write_rows(w: &World, rows: &[GradeRow], out: &str) {
+    let mut t = String::from(
+        "world,id,pos,level,rank,grade,film,stats,schools,playing,awards,age,tests,seen,unsure,overall,at24\n",
+    );
+    for r in rows {
+        let p = r.grade.parts;
+        let level = w.people[r.i].college.map_or("none".to_string(), |c| format!("{:?}", w.programs[c].division));
+        t += &format!("{},{},{},{level},{},{:.2}", w.options.seed, r.id, r.pos, r.rank, r.grade.grade);
+        for x in [p.film, p.stats, p.level, p.playing, p.awards, p.age, p.tests, r.grade.seen, r.grade.unsure] {
+            t += &format!(",{x:.3}");
+        }
+        let him = &w.people[r.i].player;
+        t += &format!(",{:.2},{:.2}\n", r.overall, afm_engine::debug::at_24(him));
+    }
+    std::fs::write(out, t).expect("write the rows");
+}
+
+/// Whether men from smaller schools turn out as good as their grades: each
+/// one's hidden overall (which nobody in the draft may read) beside FBS men
+/// at his position with his grade, give or take a point, for the men within
+/// a round or two of being drafted. Above zero the grade has them too low.
+fn small_schools(w: &World, rows: &[GradeRow]) {
+    println!("\nsmaller schools' men against FBS men of the same grade: how many, and how much better they are");
+    for (name, fcs) in [("FCS", true), ("below", false)] {
+        let mut line = format!("{name:<6}");
+        let mut all = Vec::new();
+        for pos in Position::ALL {
+            let here: Vec<&GradeRow> = rows.iter().filter(|r| r.pos == pos).collect();
+            let is = |r: &GradeRow, of: &dyn Fn(Division) -> bool| {
+                w.people[r.i].college.is_some_and(|c| of(w.programs[c].division))
+            };
+            let small =
+                |d: Division| if fcs { d == Division::FCS } else { !matches!(d, Division::FBS | Division::FCS) };
+            let gaps: Vec<f64> = here
+                .iter()
+                .filter(|r| r.rank <= 700 && is(r, &small))
+                .filter_map(|r| {
+                    let like: Vec<f64> = here
+                        .iter()
+                        .filter(|x| is(x, &|d| d == Division::FBS) && (x.grade.grade - r.grade.grade).abs() <= 1.0)
+                        .map(|x| x.overall)
+                        .collect();
+                    (like.len() >= 3).then(|| r.overall - mean(&like))
+                })
+                .collect();
+            line += &format!("  {pos} {} {:+.1}", gaps.len(), if gaps.is_empty() { 0.0 } else { mean(&gaps) });
+            all.extend(gaps);
+        }
+        println!("{line}  all {} {:+.2}", all.len(), if all.is_empty() { 0.0 } else { mean(&all) });
+    }
+    // The best of them by the hidden overall, and what their grades are made of.
+    let mut best: Vec<&GradeRow> = rows
+        .iter()
+        .filter(|r| {
+            let d = w.people[r.i].college.map(|c| w.programs[c].division);
+            d.is_some_and(|d| !matches!(d, Division::FBS | Division::FCS))
+        })
+        .collect();
+    best.sort_by(|a, b| b.overall.total_cmp(&a.overall));
+    println!("the best men from below the FCS: overall, rank, grade (film, stats, level, playing, age, tests)");
+    for r in best.iter().take(14) {
+        let p = r.grade.parts;
+        println!(
+            "  {:<5} {:.1} {:>5} {:.1} ({:+.1} {:+.1} {:+.1} {:+.1} {:+.1} {:+.1}) {}",
+            r.pos.to_string(),
+            r.overall,
+            r.rank,
+            r.grade.grade,
+            p.film,
+            p.stats,
+            p.level,
+            p.playing,
+            p.age,
+            p.tests,
+            w.people[r.i].college.map_or(String::new(), |c| format!("{:?}", w.programs[c].division)),
+        );
     }
 }
 
@@ -316,6 +402,7 @@ fn board(w: &World, rows: &[GradeRow], n: usize) {
             mean(&seen)
         );
     }
+    small_schools(w, rows);
     println!("\nmen by position in the public's first 32, 100 and 257");
     for pos in Position::ALL {
         let c = |n: usize| v.iter().take(n).filter(|r| r.pos == pos).count();
@@ -1003,9 +1090,9 @@ fn line(men: &[&afm_engine::debug::SkillRow], t: usize, names: &[&str]) -> afm_e
             }
             a[i][k] = -b;
         }
-        for j in 0..=n {
+        for (j, x) in a[k].iter_mut().enumerate() {
             if j != k {
-                a[k][j] /= d;
+                *x /= d;
             }
         }
         a[k][k] = 1.0 / d;
