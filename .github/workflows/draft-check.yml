@@ -24,7 +24,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth]
+        options: [demand, production, growth, risers]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth)"
@@ -38,8 +38,38 @@ on:
         description: "Play the grown worlds' games on the engine too (growth)"
         type: boolean
         default: true
+      runs:
+        description: "Finished growth runs to read, named (risers): a=123 b=456:open"
+        default: ""
 jobs:
+  # Late risers, position changes and small colleges' stars of growth runs
+  # already played, one beside the other (tools/gen2/risers.py): the tables
+  # go to the job's log and summary in about two minutes.
+  risers:
+    if: inputs.check == 'risers'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tables
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          python3 -m pip install -q pandas numpy
+          mkdir -p "$RUNNER_TEMP/careers"
+          arms=()
+          for r in $RUNS; do
+            name=${r%%=*} of=${r#*=} arm=${r##*:}
+            [ "$arm" = "$r" ] && arm=open
+            dir="$RUNNER_TEMP/careers/$name"
+            gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
+            arms+=("$name=$dir/draft-check.men.csv.gz")
+          done
+          python3 -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
+          { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
+    if: inputs.check != 'risers'
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
