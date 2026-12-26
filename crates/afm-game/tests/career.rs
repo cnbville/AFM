@@ -554,11 +554,23 @@ fn a_college_career_plays_through_its_first_games() {
     assert!(sched["rows"].as_array().unwrap().iter().any(|x| x["result"]["us"].is_number()), "{sched}");
     assert!(!ok(&mut g, "standings", json!({}))["groups"].as_array().unwrap().is_empty());
     // Every other school's games run on the engine too, not only yours:
-    // each game played is an engine game or a forfeit, never the stand-in,
-    // and the engine's team totals cover them all.
-    let log = &g.world.as_ref().unwrap().log;
+    // each game is an engine game or a forfeit, never the stand-in, or one
+    // that lightning stopped last night and its schools finish today, and
+    // the engine's team totals cover them all. A game a state association
+    // took back later was played, and is a forfeit on top.
+    let w = g.world.as_ref().unwrap();
+    let (log, waiting) = (&w.log, w.hs_games_waiting());
     assert!(log.hs_engine_games > 100, "{} high school engine games", log.hs_engine_games);
-    assert_eq!(log.hs_engine_games + log.hs_forfeits, log.hs_games, "a high school game on the stand-in");
+    let ended = log.hs_engine_games + log.hs_forfeits - log.hs_taken_back;
+    assert_eq!(
+        ended + waiting,
+        log.hs_games,
+        "a high school game on the stand-in: {} on the engine, {} forfeits ({} taken back), {waiting} waiting, {} no contests",
+        log.hs_engine_games,
+        log.hs_forfeits,
+        log.hs_taken_back,
+        log.hs_no_contests
+    );
     assert_eq!(log.hs_totals.games, 2 * log.hs_engine_games);
     let schools = g.world.as_ref().unwrap().hs_schools_with_lines();
     assert!(schools.len() > 100, "{} schools with players' engine lines this season", schools.len());

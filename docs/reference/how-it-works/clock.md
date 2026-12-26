@@ -122,7 +122,7 @@ Your kickoff and your final whistle are live moments; the sections between them 
 - High school (`hs_week`, `hs_round`): the association moves a whole playoff round. In the season the schools in the storm move their own games to Saturday, Monday or Tuesday, or up to Thursday or Wednesday ahead of a landfall, four days from the state's other game days and never a Sunday; three in ten of the games that count for no district are called off. A landfall reaches only the coast's schools. State finals under a roof stay (`FINALS_INDOORS`).
 - What goes with the game? Its week of practice and its rest (`training/week.rs`), its kickoff and your stops, the NFL's line, byes and site, homecoming and senior night, the brackets' days, the standings (a no contest counts for nobody) and days left in the season.
 - Where do you see it? The schedule ("Moved from Sun 26 Dec, blizzard", the new town, "No contest, blizzard"), the news, and a letter the morning it is decided when it is your game.
-- A game lightning stops for the night is finished another day too: [match-engine.md](match-engine.md), "Weather that changes during a game".
+- A game lightning stops for the night is finished another day too: [match-engine.md](match-engine.md), "Weather that changes during a game". It counts as a game from its kickoff (`CalendarLog::hs_games`) and has no result until it ends (`World::hs_games_waiting`); one lightning ends for good is a no contest and not a game. A win a state association takes back is a forfeit of a game already played, counted in `hs_forfeits` and `hs_taken_back` (2026-12-27).
 - Not in it: the other leagues, junior varsity games, bowls moved to another town, a last-week FBS game played on championship weekend instead of called off.
 
 ## Meetings and answers

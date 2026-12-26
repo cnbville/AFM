@@ -1557,6 +1557,10 @@ pub struct CalendarLog {
     pub hs_engine_games: u32,
     pub hs_totals: program::SeasonTotals,
     pub hs_forfeits: u32,
+    /// Of the forfeits, games already played that a state association took
+    /// back (`hs_year::forfeit`).
+    #[serde(default)]
+    pub hs_taken_back: u32,
     pub hs_no_contests: u32,
     pub hs_grade_outs: u32,
     pub hs_homecomings: u32,

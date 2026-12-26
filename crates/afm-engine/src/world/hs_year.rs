@@ -1706,6 +1706,7 @@ pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, l
         super::led::forfeited(w, super::coach::Employer::HighSchool(h), w.year, day);
     }
     w.log.hs_forfeits += n;
+    w.log.hs_taken_back += n;
     if n > 0 && w.recording {
         // A forfeit ends a winning streak.
         super::records::hs_result(w, h, false);
@@ -2599,7 +2600,10 @@ fn stopped(w: &mut World, bill: &Bill, [h, a]: [usize; 2], g: &HsPlayed, day: Da
     }
     w.hs_season.as_mut().unwrap().states[s].halt(week, h, a, day, on);
     if off {
+        // A game nobody won is a no contest, not a game played: it was
+        // counted when it kicked off.
         w.log.hs_no_contests += 1;
+        w.log.hs_games -= 1;
         let side = [h, a].iter().position(|&x| w.seat_school() == Some(x));
         crate::training::seat::game_injuries(w, day, &g.injuries, [0.0; 2], side);
     }
@@ -4069,6 +4073,15 @@ impl World {
         self.hs_season.as_ref().map_or_else(Default::default, |hs| {
             hs.book.values().filter(|e| e.games > 0).map(|e| e.school as usize).collect()
         })
+    }
+
+    /// Games lightning stopped that wait for their last quarters: they
+    /// count as games already, and as nobody's result until they end.
+    pub fn hs_games_waiting(&self) -> u32 {
+        let waits = |x: &Later| x.begun.is_some() && x.on.is_some_and(|d| d >= self.today);
+        self.hs_season
+            .as_ref()
+            .map_or(0, |hs| hs.states.iter().flat_map(|s| &s.later).filter(|x| waits(x)).count() as u32)
     }
 }
 
