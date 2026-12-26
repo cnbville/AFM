@@ -249,6 +249,7 @@ struct Worker {
     pos: Position,
     skills: Vec<(Attr, f64)>,
     used: Option<Vec<f64>>,
+    snaps: f64,
 }
 
 /// The snaps of a regular, as his log holds them on January 1.
@@ -269,7 +270,8 @@ fn workers(w: &World) -> BTreeMap<u32, Worker> {
                 his.iter().zip(&usual).map(|(his, usual)| if usual.1 > 0.0 { his.1 / usual.1 } else { 1.0 }).collect()
             });
             let skills = usual.iter().map(|&(a, _)| (a, q.attributes.get(a))).collect();
-            Some((q.id, Worker { level, pos: q.position, skills, used }))
+            let snaps = q.jobs.as_deref().map_or(0.0, jobs::Log::snaps);
+            Some((q.id, Worker { level, pos: q.position, skills, used, snaps }))
         })
         .collect()
 }
@@ -280,7 +282,7 @@ type Year<'a> = (&'a Worker, Option<&'a Worker>);
 /// What the year did to each skill of each spot: the men there and how far
 /// apart they stand in it, how the regulars who were there a year before used
 /// it, and what they gained, beside the fifth who used it most and the fifth
-/// who used it least.
+/// who used it least. Then whether the file's usual man fits this world.
 fn playstyles(
     date: &str,
     now: &BTreeMap<u32, Worker>,
@@ -296,9 +298,22 @@ fn playstyles(
     println!(
         "a year's gain, the fifth who used a skill most over the fifth who used it least (how often they used it)"
     );
+    let mut beside = Vec::new();
     for ((level, _), men) in &there {
         let pos = men[0].0.pos;
         let mut said: Vec<(f64, String)> = Vec::new();
+        // How often this world's regulars use each skill, a snap, beside the
+        // usual man of `data/job_mix.csv`: 1 when the file fits the world.
+        let regulars: Vec<(&Vec<f64>, f64)> =
+            men.iter().filter_map(|(m, _)| Some((m.used.as_ref()?, m.snaps))).collect();
+        let snaps: f64 = regulars.iter().map(|x| x.1).sum();
+        let use_of = |k: usize| regulars.iter().map(|x| x.0[k] * x.1).sum::<f64>() / snaps;
+        if regulars.len() >= 25 {
+            let of: Vec<(Attr, f64)> = men[0].0.skills.iter().enumerate().map(|(k, x)| (x.0, use_of(k))).collect();
+            let off = of.iter().filter(|x| (x.1 - 1.0).abs() >= 0.1).map(|x| format!("{} {:.2}", x.0.key(), x.1));
+            let all = mean(&of.iter().map(|x| x.1).collect::<Vec<_>>());
+            beside.push(format!("{level:<5} {pos:<5} {all:.2}; {}", off.collect::<Vec<_>>().join(", ")));
+        }
         for (k, &(a, _)) in men[0].0.skills.iter().enumerate() {
             let all: Vec<f64> = men.iter().map(|m| m.0.skills[k].1).collect();
             let (good, n) = (mean(&all), all.len());
@@ -342,6 +357,10 @@ fn playstyles(
         let first: Vec<&str> = said.iter().take(4).map(|x| x.1.as_str()).collect();
         println!("{level:<5} {pos:<5} {all:>+5.2} a skill; {}", first.join(", "));
     }
+    println!(
+        "how often the regulars used a skill beside the usual man of the file: all of them, and each one off by a tenth"
+    );
+    beside.iter().for_each(|x| println!("{x}"));
 }
 
 /// Each draft since the first day, on this January 1: how good its men still
