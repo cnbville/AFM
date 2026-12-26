@@ -247,8 +247,7 @@ fn a_second_man_takes_something_away() {
         for cov in [Coverage::Cover1, Coverage::Cover3] {
             let d = DefCall::new(DefPersonnel::Nickel, cov, Pressure::Four);
             let two = snap_with_two_on(&teams[a], &teams[b], level, c, d, man, seed);
-            // A defense that brackets a man has two on him on part of the
-            // snaps (`flow::BRACKET_SNAPS`): only those count.
+            // A pass that keeps him in to block has nobody to double.
             if two.first_look.as_deref().is_none_or(|l| l.doubled != man) {
                 continue;
             }
@@ -270,22 +269,6 @@ fn a_second_man_takes_something_away() {
     println!("alone {n1:.3} of the throws at {w1:.2} each, two on him {n2:.3} at {w2:.2} ({} throws)", sums[1][0]);
     assert!(n2 < n1, "thrown to on {n1:.3} alone, {n2:.3} with two on him");
     assert!(w2 < w1, "worth {w1:.2} alone, {w2:.2} with two on him");
-}
-
-/// A bubble needs a slot man to throw it to.
-#[test]
-fn no_bubble_without_a_slot_man() {
-    for name in [OffScheme::WestCoast, OffScheme::SpreadOption, OffScheme::AirRaid] {
-        let a = synthetic_team("A", Level::NFL, 0.0, name, 71);
-        let b = synthetic_team("B", Level::NFL, 0.0, OffScheme::WestCoast, 72);
-        for seed in 0..12 {
-            for r in &quick_game(&a, &b, Level::NFL, seed).stats.plays {
-                if r.call.contains("bubble") && !r.call.contains("RPO") {
-                    assert!(!matches!(r.personnel, "13" | "22"), "a bubble with no slot man: {}", r.call);
-                }
-            }
-        }
-    }
 }
 
 /// A sheet and a promise from before the first look load as they were.

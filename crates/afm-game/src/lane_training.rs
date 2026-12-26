@@ -1604,16 +1604,11 @@ pub(crate) fn personnel_of(s: &str) -> Personnel {
 }
 
 /// Refuses a play its group has nobody for (the triple option's pitch man,
-/// the rocket toss's slotback, the bubble's slot receiver).
+/// the rocket toss's slotback).
 pub(crate) fn runs_from(play: SheetKind, group: Personnel) -> Result<(), String> {
     match play {
         SheetKind::Run(rc) if !calling::run_fits(group, rc) => {
             Err(format!("{} personnel has nobody to run the {} with.", group.name(), rc.name()))
-        }
-        SheetKind::Pass(k)
-            if PASS_CONCEPTS.get(k as usize).is_some_and(|c| c.name == "bubble screen") && !pb::has_bubble(group) =>
-        {
-            Err(format!("{} personnel has nobody in the slot to throw the bubble to.", group.name()))
         }
         _ => Ok(()),
     }

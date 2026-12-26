@@ -27,8 +27,7 @@ use super::playbook::{
     Drop, Formation, ORole, OffCall, PassConcept, Personnel, PlayKind, Route, drawn, pass_concept, reads_in, route_in,
     turned,
 };
-use super::roster::{Depth, GamePlayer, GameTeam};
-use crate::attributes::Attr;
+use super::roster::{Depth, GameTeam};
 use crate::player::Level;
 use crate::positions::Position;
 use crate::rng::clamp;
@@ -128,9 +127,6 @@ pub const SEAT_MAX: f64 = 0.9;
 /// The chance the staff puts a receiver `gap` points better than the man the
 /// depth chart has there in the place the play looks at first.
 pub fn seat_chance(gap: f64) -> f64 {
-    if knob("LK_SEAT", 1.0) == 0.0 {
-        return 0.0;
-    }
     super::scrimmage::feed_chance(gap).min(SEAT_MAX)
 }
 
@@ -142,34 +138,7 @@ const INSIDE_PER_POINT: f64 = 0.03;
 const INSIDE_MIN: f64 = 0.1;
 
 pub fn inside_chance(gap: f64) -> f64 {
-    clamp(knob("LK_IN", INSIDE_EVEN) + knob("LK_INP", INSIDE_PER_POINT) * gap, INSIDE_MIN, 1.0 - INSIDE_MIN)
-}
-
-/// The chance a back's screen is set up for the tight end, by how many
-/// points the better man after the catch he is for his kind: at `END_SCREEN`
-/// for two as good, `END_SCREEN_POINT` more a point, at most half. Real NFL
-/// tight ends catch 26 of 100 screens that go to one of the two (FTN
-/// charting, 2022-25).
-const END_SCREEN: f64 = 0.26;
-const END_SCREEN_POINT: f64 = 0.01;
-
-pub fn end_screen_chance(gap: f64) -> f64 {
-    clamp(knob("LK_TES", END_SCREEN) + END_SCREEN_POINT * gap, 0.0, 0.5)
-}
-
-/// What a man does with the ball once he has caught it short: how a staff
-/// picks who gets the screen.
-const RUN_AFTER: &[(Attr, f64)] = &[
-    (Attr::Elusiveness, 0.3),
-    (Attr::BallCarrierVision, 0.2),
-    (Attr::Acceleration, 0.2),
-    (Attr::Balance, 0.15),
-    (Attr::LegDrive, 0.15),
-];
-
-/// His edge after the catch over his position's typical starter at the level.
-pub(crate) fn after_catch(level: Level, p: &GamePlayer) -> f64 {
-    RUN_AFTER.iter().map(|&(a, w)| w * (p.a(a) - super::synthetic::typical_starter(level, p.position, a))).sum()
+    clamp(INSIDE_EVEN + INSIDE_PER_POINT * gap, INSIDE_MIN, 1.0 - INSIDE_MIN)
 }
 
 /// A pass whose first look can be named: a dropback or a boot with a
@@ -197,7 +166,7 @@ pub fn sent_out(route: Route) -> bool {
 /// caller of the usual creativity and a man as good for his kind as the man
 /// across from him; how it grows a point of edge; and what is left of it
 /// against a defense that keeps two men on him.
-pub const MATCHUP: f64 = 0.1;
+pub const MATCHUP: f64 = 0.02;
 pub const MATCHUP_EDGE: f64 = 0.05;
 pub const MATCHUP_TWO_ON: f64 = 0.4;
 
@@ -278,20 +247,8 @@ pub fn sheet_card(
     };
     let mut card = SheetCard { reads: has_reads(c), ..SheetCard::default() };
     if !card.reads {
-        // The back's screen is the tight end's on the calls that send him out
-        // for it (`end_screen_chance`); the play names its man, or both.
-        let end = match (at(&men, ORole::TE), at(&men, ORole::RB)) {
-            (Some(t), Some(b)) if turned(i).is_some() => {
-                end_screen_chance(after_catch(level, &ps[men[t].1]) - after_catch(level, &ps[men[b].1]))
-            }
-            _ => 0.0,
-        };
-        let to = |inside: bool, p: f64| {
-            let m = list(&men, inside).into_iter().next().map(|x| x.1);
-            let of10 = (10.0 * p).round() as u8;
-            m.filter(|_| of10 > 0).map(|m| SheetMan { of10, ..m })
-        };
-        card.order = [to(false, 1.0 - end), to(true, end)].into_iter().flatten().collect();
+        // The play names its one man.
+        card.order = list(&men, false).into_iter().take(1).map(|x| x.1).collect();
         return (!card.order.is_empty()).then_some(card);
     }
     let both = turned(i).is_some() && at(&men, ORole::Slot).is_some() && at(&men, ORole::TE).is_some();

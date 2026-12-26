@@ -239,6 +239,10 @@ pub struct Plan {
     #[serde(default)]
     pub cb_yours: bool,
     pub bracket: Option<usize>,
+    /// How often two men go with `bracket` on an ordinary down
+    /// (`bracket_rate`); every snap when you set him yourself.
+    #[serde(default)]
+    pub bracket_rate: f64,
     pub spy: bool,
     /// Their pass rusher to slide to, chip and double (A8).
     #[serde(default)]
@@ -2454,6 +2458,21 @@ const SHOT_FIELD: f64 = 1.4;
 /// it, so its staffs keep the pros' (proposed, not confirmed).
 const COLLEGE_SHOT: f64 = 1.6;
 
+/// Plays called less or more so the routes thrown come out at the real NFL's
+/// shares (nflverse participation, 2023-25), now that the passer looks first
+/// where the play says (lane D06): the back's angle route is 1.0% of real
+/// throws (6.1% with Texas called as often as before, 2.1% so), shallow
+/// crosses 6.8% (10.3%, 8.3%) and slants 6.2% (4.5%, 5.4%). Proposed, not
+/// confirmed.
+fn by_route(name: &str) -> f64 {
+    match name {
+        "Texas" => 0.25,
+        "shallow cross" | "drive" => 0.7,
+        "slant-flat" => 1.2,
+        _ => 1.0,
+    }
+}
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -2505,20 +2524,12 @@ fn concept_weights(
             let like = film_concept(i);
             let own = like == i;
             let name = PASS_CONCEPTS[like].name;
-            let mut w = 1.0;
+            let mut w = by_route(name);
             match pc.depth {
                 // Screens are a staple, called on about 9% of real NFL
                 // dropbacks whatever their average gain: they slow the rush
                 // and punish blitzes (proposed, not confirmed).
-                PassDepth::Screen => {
-                    w *= if long { 1.2 } else { 1.6 }
-                        * if name == "RB screen" {
-                            super::first_look::knob("LK_SCRB", 1.0)
-                        } else {
-                            super::first_look::knob("LK_SCRW", 1.0)
-                        }
-                        * if fake { super::first_look::knob("LK_SF", 1.0) } else { 1.0 }
-                }
+                PassDepth::Screen => w *= if long { 1.2 } else { 1.6 },
                 PassDepth::Quick => {
                     w *= if short {
                         2.2
@@ -2598,10 +2609,6 @@ fn concept_weights(
             };
             if own && fav.contains(&name) {
                 w *= 2.2;
-            }
-            // A bubble needs a man in the slot.
-            if name == "bubble screen" && !super::playbook::has_bubble(fielded.personnel) {
-                return (i, 0.0);
             }
             // No receiver to bubble or tunnel for beside two split ends and
             // two slotbacks in the backfield.
@@ -3661,16 +3668,39 @@ const HELP_GAP: f64 = 3.0;
 /// charted shells.
 pub const SHELL_FEAR: f64 = 0.3;
 
-/// A staff's matchup plan (topic 5.4), made at the start of the game from
-/// what its scouts see of the other team's starters: rating estimates with
-/// an error that shrinks with film study.
-#[allow(clippy::too_many_arguments)]
 /// A staff's read of how much their offense runs through one man, for the
 /// second man on him: rating points for each share of the first looks he gets
 /// past an offense's usual first man (29 of 100 in the real NFL).
 const FED_READ: f64 = 20.0;
 const FED_USUAL: f64 = 0.29;
 
+/// How often two men go with their best receiver on an ordinary down:
+/// `BRACKET_EVEN` when our best corner is as good, `BRACKET_POINT` more for
+/// each point he isn't, at most `BRACKET_MAX`, so it is a choice snap by snap
+/// and not a coverage for the whole game. The most doubled NFL receivers see
+/// a second man on 25 to 36 of 100 snaps against man; most see one rarely.
+/// (Proposed, not confirmed.)
+const BRACKET_EVEN: f64 = 0.04;
+const BRACKET_POINT: f64 = 0.008;
+pub const BRACKET_MAX: f64 = 0.25;
+
+/// That rate on this down, by how often NFL defenses play 2-man there
+/// against their average (61,548 dropbacks, 2022-24): 0.8 of it on first
+/// down, 1.4 times on third and fourth with three or more to go, half of it
+/// with one or two.
+pub fn bracket_down(down: u8, togo: f64) -> f64 {
+    match down {
+        _ if togo <= 2.0 => 0.5,
+        1 => 0.8,
+        2 => 1.0,
+        _ => 1.4,
+    }
+}
+
+/// A staff's matchup plan (topic 5.4), made at the start of the game from
+/// what its scouts see of the other team's starters: rating estimates with
+/// an error that shrinks with film study.
+#[allow(clippy::too_many_arguments)]
 pub fn make_plan(
     own: &Staff,
     their_cbs: &[(usize, f64)],
@@ -3712,13 +3742,14 @@ pub fn make_plan(
     // Whom their passer looks at first on film is one more reason beside how
     // good he is (lane D06).
     let share = |i: usize| fed.iter().find(|x| x.0 == i).map_or(0.0, |x| x.1);
-    let bracket = {
+    let (bracket, bracket_rate) = {
         let best = their_wrs
             .iter()
             .map(|&(i, v)| (i, seen(v, rng) + 0.6 * edge(i) + FED_READ * (share(i) - FED_USUAL).max(0.0)))
             .max_by(|a, b| a.1.total_cmp(&b.1));
         let our = our_cbs.iter().copied().fold(0.0, f64::max);
-        best.filter(|b| b.1 - our > 5.0).map(|b| b.0)
+        let rate = |over: f64| clamp(BRACKET_EVEN + BRACKET_POINT * over, 0.0, BRACKET_MAX);
+        best.map(|b| (b.0, rate(b.1 - our))).filter(|b| b.1 > 0.0).map_or((None, 0.0), |b| (Some(b.0), b.1))
     };
     let spy = their_qb_run > 0.6 && rng.chance(0.4 + 0.03 * own.defense.reading);
     // Help against their best rusher (A8): every staff slides to a rusher
@@ -3734,6 +3765,7 @@ pub fn make_plan(
         target_cb,
         cb_yours: false,
         bracket,
+        bracket_rate,
         spy,
         help_on,
         vs: VsHabits::default(),

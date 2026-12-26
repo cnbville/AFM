@@ -150,13 +150,13 @@ pub fn expect(mem: &Memory, c: &Caller, look: usize) -> Vec<Expect> {
 const FED_FROM: usize = 10;
 /// The share of today's first looks one man may have before he answers, the
 /// chance of a second man on him each share past it, and the most he does it.
-const FED_SHARE: f64 = 0.35;
+const FED_SHARE: f64 = 0.5;
 const FED_SLOPE: f64 = 3.0;
 const FED_MAX: f64 = 0.4;
 
 /// The man the offense keeps looking at first today and how likely
 /// coordinator `c` puts a second man on him this snap (lane D06): the further
-/// one man's share of today's first looks is past a third, the more often. He
+/// one man's share of today's first looks is past a half, the more often. He
 /// places as many of them rightly as he does their plays (`PLACED`), so a poor
 /// reader is slow to see it. The price is real: with two men on one receiver
 /// the others see single coverage.
@@ -170,16 +170,12 @@ pub fn fed(mem: &Memory, c: &Caller) -> Option<(usize, f64)> {
             None => men.push((f, 1)),
         }
     }
-    if all < super::first_look::knob("LK_FROM", FED_FROM as f64) as usize {
+    if all < FED_FROM {
         return None;
     }
     let (man, n) = men.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)))?;
     let share = from_to(PLACED, c.reading) * n as f64 / all as f64;
-    let p = clamp(
-        (share - super::first_look::knob("LK_SHARE", FED_SHARE)) * super::first_look::knob("LK_SLOPE", FED_SLOPE),
-        0.0,
-        super::first_look::knob("LK_FMAX", FED_MAX),
-    );
+    let p = clamp((share - FED_SHARE) * FED_SLOPE, 0.0, FED_MAX);
     (p > 0.0).then_some((man as usize, p))
 }
 

@@ -1919,11 +1919,11 @@ pub struct Double {
     /// The second man: over the top of him in man coverage, underneath where
     /// his route breaks in zone.
     pub help: usize,
-    /// Help is over the top of man coverage, so his corner has the deep ball
-    /// taken care of and plays from underneath and inside.
-    pub over: bool,
     /// The passer saw the second man go with him.
     pub seen: bool,
+    /// From where he plays now to where the coverage usually has him: a
+    /// passer who missed him takes him to be there.
+    pub from: V2,
 }
 
 /// A play in progress.

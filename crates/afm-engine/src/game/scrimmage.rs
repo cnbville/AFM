@@ -1401,31 +1401,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             // and a man on a tight end or a back, who keys the run with him.
             // A man on a wide receiver has his eyes on his man. (A rusher
             // was held only for the fake's own hold, about a third of a
-            // second, and came on as if it were a straight drop.) On a screen
-            // to a receiver the backs on his side key his release, not the
-            // backfield: he turns to the ball at once. Held like the others
-            // they left him alone, and a bubble off a fake gained 8.2 yards
-            // a play, the best in the game; real receivers' screens gain no
-            // more off a fake than without one (FTN charting, 2022-25).
+            // second, and came on as if it were a straight drop.)
             if fake_back.is_some() {
-                let thrown_to = pass
-                    .as_ref()
-                    .filter(|ps| ps.concept.depth == super::playbook::PassDepth::Screen)
-                    .and_then(|ps| ps.reads.first().copied())
-                    .filter(|&r| sim.agents[r].label == "WR")
-                    .filter(|_| super::first_look::knob("LK_SHOLD", 0.0) == 0.0)
-                    .map(|r| sim.agents[r].pos.y);
                 for i in off_n..sim.agents.len() {
-                    if let Some(y) = thrown_to
-                        && matches!(
-                            slot_of[i],
-                            Some(DSlot::CBL | DSlot::CBR | DSlot::NCB | DSlot::FS | DSlot::SS | DSlot::DCB)
-                        )
-                        && (sim.agents[i].pos.y - by) * (y - by) > 0.0
-                    {
-                        sim.agents[i].fooled_until = 0.0;
-                        continue;
-                    }
                     sim.agents[i].fooled_until = match sim.agents[i].job {
                         Job::Rush { .. } | Job::Zone { .. } => sim.agents[i].read_at,
                         Job::Man { target, .. } if sim.agents[target].label != "WR" => sim.agents[i].read_at,
@@ -1879,7 +1857,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         // ---- screen: the line lets the rush through and leaks out in front of the back
         if let (Some(r), Some(ps)) = (sim.screen, pass.as_ref())
             && ps.thrown.is_none()
-            && t >= SCREEN_RELEASE + if ps.fake.is_some() { super::first_look::knob("LK_SREL", PA_TIME) } else { 0.0 }
+            && t >= 0.9
         {
             let side = if sim.agents[r].pos.y >= by { 1.0 } else { -1.0 };
             for i in 0..off_n {
@@ -4164,15 +4142,33 @@ fn assign_defense(
     // staff fears; in man, the free safety doubles him over the top.
     if let Some(b) = s.tac.bracket.and_then(|p| (0..off_n).find(|&k| sim.agents[k].p == p)) {
         let ry = sim.agents[b].pos.y;
+        // Where his route breaks, on a pass that sends him out.
+        let brk = match (roles[b], s.call.kind) {
+            (Some(role), PlayKind::Pass(c)) => {
+                let at = sim.agents[b].pos;
+                let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
+                let route = route_in(super::playbook::drawn(c, s.call.inside), &s.call.formation, role);
+                route.points(at, s.los, out).0.first().copied()
+            }
+            _ => None,
+        };
         let helper = (off_n..n)
             .filter(|&i| matches!(sim.agents[i].job, Job::Zone { deep: true, .. }))
             .min_by(|&a, &c| (sim.agents[a].pos.y - ry).abs().total_cmp(&(sim.agents[c].pos.y - ry).abs()));
         if let Some(h) = helper {
             if cov.is_man() {
-                let cushion = (sim.agents[h].pos.x - sim.agents[b].pos.x).max(5.0);
-                sim.agents[h].job = Job::Man { target: b, cushion, lag: 0.25 };
+                // Over the top of him and reading the passer, `OVER_BREAK`
+                // yards past his break and never deeper than the call has
+                // him: he breaks on the ball the corner invites.
                 let seen = sees_second(sim, roles, &s.call);
-                sim.doubled = Some(Double { man: b, help: h, over: true, seen });
+                if let Job::Zone { spot, .. } = &mut sim.agents[h].job {
+                    let home = *spot;
+                    let (top, y) = brk.map_or((home.x, ry), |k| (k.x + OVER_BREAK, k.y));
+                    spot.x = top.max(s.los + OVER_LEAST).min(home.x.max(s.los + OVER_LEAST));
+                    spot.y += DOUBLE_OVER * (y - spot.y);
+                    let from = home - *spot;
+                    sim.doubled = Some(Double { man: b, help: h, seen, from });
+                }
             } else if let Job::Zone { spot, .. } = &mut sim.agents[h].job {
                 spot.y += 0.35 * (ry - spot.y);
                 spot.x += 1.0;
@@ -4180,15 +4176,8 @@ fn assign_defense(
         }
         // In zone the man underneath leans to where his route breaks, as he
         // does against a play that keeps hurting them (`sit_on_play`).
-        if !cov.is_man()
-            && let Some(role) = roles[b]
-            && let PlayKind::Pass(c) = s.call.kind
-        {
-            let at = sim.agents[b].pos;
-            let out = if at.y >= s.ball_y { 1.0 } else { -1.0 };
-            let f = s.call.formation;
-            let (pts, _) = route_in(super::playbook::drawn(c, s.call.inside), &f, role).points(at, s.los, out);
-            let near = pts.first().and_then(|&brk| {
+        if !cov.is_man() {
+            let near = brk.and_then(|brk| {
                 (off_n..n)
                     .filter_map(|i| match sim.agents[i].job {
                         Job::Zone { deep: false, spot, .. } => Some((i, spot.dist(brk), brk)),
@@ -4196,14 +4185,14 @@ fn assign_defense(
                     })
                     .min_by(|x, y| x.1.total_cmp(&y.1))
             });
-            if let Some((h, d, brk)) = near
-                && let Job::Zone { spot, .. } = &mut sim.agents[h].job
-            {
-                let pull =
-                    super::first_look::knob("LK_DZ", DOUBLE_ZONE) * (-(d / super::repeat::HELP_NEAR).powi(2)).exp();
-                *spot = *spot + (brk - *spot).scale(pull);
+            if let Some((h, d, brk)) = near {
                 let seen = sees_second(sim, roles, &s.call);
-                sim.doubled = Some(Double { man: b, help: h, over: false, seen });
+                if let Job::Zone { spot, .. } = &mut sim.agents[h].job {
+                    let pull = DOUBLE_ZONE * (-(d / super::repeat::HELP_NEAR).powi(2)).exp();
+                    let lean = (brk - *spot).scale(pull);
+                    *spot = *spot + lean;
+                    sim.doubled = Some(Double { man: b, help: h, seen, from: lean.scale(-1.0) });
+                }
             }
         }
     }
@@ -5142,11 +5131,6 @@ const CHIP_W: f64 = 0.25;
 /// after, with 0.45 s 0.40 s.
 const PA_TIME: f64 = 0.45;
 
-/// How long the line holds the rush on a back's screen before it lets it go
-/// and leaks out in front of him, seconds; the fake's own time longer when
-/// the back fakes the run first (it let the rush go while he was still
-/// faking, so the screen came out with the rush in the passer's lap).
-const SCREEN_RELEASE: f64 = 0.9;
 const PA_MESH_UC: f64 = 0.8;
 const PA_MESH_PISTOL: f64 = 0.7;
 const PA_MESH_GUN: f64 = 0.6;
@@ -6734,6 +6718,22 @@ const CK_FROM: usize = 1;
 const CK_REACH: f64 = 7.0;
 const CK_SLING: f64 = 1.0;
 
+/// The second man on a receiver (`Tactics::bracket`, lane D06). In man the
+/// deep man goes `DOUBLE_OVER` of the way across to his break, `OVER_BREAK`
+/// yards past it, never under `OVER_LEAST` deep, and still reads the passer;
+/// in zone the man underneath leans up to `DOUBLE_ZONE` of the way to where
+/// his route breaks. A second man used to take nothing away: he ran with him
+/// as a second man defender, saw no ball come, and a doubled receiver kept
+/// his share of the throws and what they were worth. Real NFL man coverage
+/// with help over the top (2-man against Cover 1): the top man's share of
+/// the throws 24.7% against 26.8%, 0.10 less a throw, 3.8 picks of
+/// 100 against 2.2; on 2,176 games with one on the star on half the snaps 22.5%
+/// against 24.5%, 0.12 less, 3.6 against 2.3. Proposed, not confirmed.
+const DOUBLE_OVER: f64 = 0.5;
+const OVER_BREAK: f64 = 8.0;
+const OVER_LEAST: f64 = 10.0;
+const DOUBLE_ZONE: f64 = 0.8;
+
 /// The end line takes the deep ball away (engine gaps lane EG6, item 8): a
 /// man defender keeps his cushion and stays over the top of his man for the
 /// deep ball, but with the end line close behind the receiver there is little
@@ -6746,14 +6746,6 @@ const CK_SLING: f64 = 1.0;
 /// throwaways) is completed 54.0% of the time inside the 10, 60.2% from 11 to 20 and 61.9% outside
 /// the 20; on main it was 67.1%, 69.9% and 70.8%. Proposed, not confirmed.
 const END_LINE_ROOM: f64 = 20.0;
-/// How much of the end line's technique a corner plays with a teammate over
-/// the top of his man (lane D06), and how far the man underneath in zone
-/// leans to where a doubled receiver's route breaks. A second man used to
-/// take nothing away: doubled on 43 of 100 dropbacks a receiver kept his
-/// share of the throws, because his own corner still played him as if he
-/// were alone.
-const DOUBLE_UNDER: f64 = 0.5;
-const DOUBLE_ZONE: f64 = 0.5;
 const END_LINE_UNDER: f64 = 1.5;
 const END_LINE_INSIDE: f64 = 2.0;
 const END_LINE_SIT: f64 = 0.4;
@@ -8928,11 +8920,11 @@ fn sees_second(sim: &mut Sim, roles: &[Option<ORole>], call: &OffCall) -> bool {
         return true;
     };
     let read = field_read(&sim.agents[qb]) - typical_field_read(sim);
-    let p = clamp(super::first_look::knob("LK_SEE", SEE_SECOND) + SEE_SECOND_READ * read / 10.0, 0.05, 0.95);
+    let p = clamp(SEE_SECOND + SEE_SECOND_READ * read / 10.0, 0.05, 0.95);
     sim.rng.chance(p)
 }
 
-const SEE_SECOND: f64 = 0.5;
+const SEE_SECOND: f64 = 0.2;
 const SEE_SECOND_READ: f64 = 0.1;
 
 /// How open a receiver will be when the ball gets there: the gap the
@@ -8976,24 +8968,24 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
         }
         // A man defender already running with him needs no reaction time.
         let on_him = matches!(a.job, Job::Man { target, .. } if target == r);
-        // The second man on him he never saw (`sees_second`).
-        if hidden.is_some_and(|x| x.man == r && x.help == d) {
-            continue;
-        }
+        // The second man on him he never saw (`sees_second`): he takes him
+        // to be where the coverage usually has him.
+        let from = hidden.filter(|x| x.man == r && x.help == d).map_or(V2::default(), |x| x.from);
+        let at = a.pos + from;
         let watching = !on_him && sim.sees(d, q);
         // Underneath, between him and the spot near the throw's line and
         // reading his eyes: the man who picks it.
-        let lurking = |a: &Agent| {
+        let lurking = || {
             let seg = p - q;
-            let k = (a.pos - q).dot(seg) / seg.dot(seg).max(1e-6);
-            (0.15..1.0).contains(&k) && (q + seg.scale(k)).dist(a.pos) < LURK_NEAR
+            let k = (at - q).dot(seg) / seg.dot(seg).max(1e-6);
+            (0.15..1.0).contains(&k) && (q + seg.scale(k)).dist(at) < LURK_NEAR
         };
         let typ = typical_break(sim, d);
         // He turns first for a ball over his head (`turn_back`).
         let turn = if on_him { 0.0 } else { turn_back(sim, d, p) };
         let (react, pace) = if on_him {
             (0.0, 1.0)
-        } else if watching && misread < 0.0 && !lurking(a) {
+        } else if watching && misread < 0.0 && !lurking() {
             // A better reader sees his break as it is (`READ_SHARP`), a deep
             // man's read of him too (`ball_break`), even one who breaks
             // before the ball is out.
@@ -9007,7 +8999,7 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
         // While he reacts he keeps moving as he was: a deep defender
         // already running with the route loses no ground to it.
         let tau = (flight - react).max(0.0);
-        let dist = a.pos.dist(p);
+        let dist = at.dist(p);
         // The most he can close is top speed all the way: `close` below is
         // never more (his speed toward the spot is at most his top speed,
         // the sprint curve only takes away, and each step rounds the same
@@ -9023,7 +9015,7 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
         let most = vmax * (flight - tau) + pace * (vmax * tau).max(0.0);
         let far = flight - tau >= 0.0 && vmax >= -2.0 && dist - most > w.min(8.0);
         if !far {
-            let v0 = clamp(a.vel.dot((p - a.pos).norm()), -2.0, vmax);
+            let v0 = clamp(a.vel.dot((p - at).norm()), -2.0, vmax);
             let drift = v0 * (flight - tau).max(0.0);
             let close = drift + pace * (vmax * tau - (vmax - v0) * sprint * (1.0 - (-tau / sprint).exp())).max(0.0);
             let gap = dist - close;
@@ -9034,8 +9026,8 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
         }
         // In the lane: a defender between the quarterback and the spot.
         let seg = p - q;
-        let k = clamp((a.pos - q).dot(seg) / seg.dot(seg).max(1e-6), 0.0, 1.0);
-        let lane = if k > 0.3 && k < 0.95 { (q + seg.scale(k)).dist(a.pos) - 0.4 - 0.8 * k } else { f64::INFINITY };
+        let k = clamp((at - q).dot(seg) / seg.dot(seg).max(1e-6), 0.0, 1.0);
+        let lane = if k > 0.3 && k < 0.95 { (q + seg.scale(k)).dist(at) - 0.4 - 0.8 * k } else { f64::INFINITY };
         // A taller linebacker in the lane takes more of it (bug 309: real
         // quarterbacks throw at taller linebackers less, -0.14 pts of
         // targets a snap an inch at the same draft slot).
@@ -11346,12 +11338,6 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // As it goes he sits on the break sooner.
             let open = clamp((end_line() - sim.agents[target].pos.x - 1.0) / END_LINE_ROOM, 0.0, 1.0);
             let shut = 1.0 - open;
-            // With a teammate over the top (`Sim::doubled`) the deep ball
-            // isn't his either: he sits on the break from underneath and
-            // inside, part of the way he does at the end line.
-            let under = sim.doubled.is_some_and(|x| x.over && x.man == target && x.help != i) as u8 as f64
-                * super::first_look::knob("LK_DM", DOUBLE_UNDER);
-            let (open, shut) = (open * (1.0 - under), shut.max(under));
             let lag = lag - END_LINE_SIT * shut - told(sim, i, target);
             // He mirrors where he last saw his man going (topic 2): when the
             // receiver breaks, he is late by his reaction time.

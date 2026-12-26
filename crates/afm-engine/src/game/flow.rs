@@ -3446,6 +3446,11 @@ impl<'a> Game<'a> {
                 if pc != live::PlanChange::default() {
                     self.apply_plan(t, pc);
                 }
+                // A staff's own line has two men on him as often as a plan
+                // ever does, not on every snap like yours.
+                if k == 2 && !self.sides[t].team.prep.planned {
+                    self.sides[t].mem.plan.bracket_rate = super::calling::BRACKET_MAX;
+                }
             }
         }
     }
@@ -7852,13 +7857,6 @@ impl<'a> Game<'a> {
     fn inside_man(&self, call: &OffCall, off: &[(ORole, usize)]) -> bool {
         let PlayKind::Pass(i) = call.kind else { return false };
         let at = |r: ORole| off.iter().find(|x| x.0 == r).map(|x| x.1);
-        if pass_concept(i).drop == Drop::Screen {
-            let (Some(back), Some(te)) = (at(ORole::RB), at(ORole::TE)) else { return false };
-            let after = |k: usize| first_look::after_catch(self.rules().level, &self.sides[self.poss].team.players[k]);
-            return super::playbook::turned(i).is_some()
-                && crate::world::season::key_uniform(self.s.seed ^ 0x1D51_DE01, self.n as u64)
-                    < first_look::end_screen_chance(after(te) - after(back));
-        }
         let (Some(slot), Some(te)) = (at(ORole::Slot), at(ORole::TE)) else { return false };
         super::playbook::turned(i).is_some()
             && crate::world::season::key_uniform(self.s.seed ^ 0x1D51_DE00, self.n as u64)
@@ -7878,9 +7876,7 @@ impl<'a> Game<'a> {
                 let Some(&r) = reads.iter().find(|&&r| off.iter().any(|x| x.0 == r)) else { return };
                 (r, 1.0, 0x5EA7_0001)
             }
-            PlayKind::Run(rc) if rc != RunConcept::JetSweep => {
-                (ORole::Slot, first_look::knob("LK_RUN", RUN_SLOT), 0x5EA7_0002)
-            }
+            PlayKind::Run(rc) if rc != RunConcept::JetSweep => (ORole::Slot, RUN_SLOT, 0x5EA7_0002),
             _ => return,
         };
         let place = |r: ORole| wide_role(r) && !back_in(flex, r);
@@ -7907,35 +7903,27 @@ impl<'a> Game<'a> {
     }
 
     /// The receiver defense `d` keeps two men on this snap: the one its plan
-    /// brackets, on `BRACKET_SNAPS` of them, or the one the passer keeps looking at first today
-    /// (`repeat::fed`), a keyed draw. A bracket you ordered yourself stays
-    /// where you put it, and a defense you call yourself gets no second man
-    /// you didn't ask for.
+    /// brackets, as often as the plan and the down say
+    /// (`Plan::bracket_rate`, `calling::bracket_down`), or the one the passer
+    /// keeps looking at first today (`repeat::fed`), a keyed draw. A bracket
+    /// you ordered yourself is there every snap; on a defense you call
+    /// yourself only your plan's bracket is.
     fn second_man(&self, d: usize, yours: bool) -> Option<usize> {
         let side = &self.sides[d];
         let plan = side.mem.plan.bracket;
-        let force = first_look::knob("LK_FORCE", 0.0);
-        if force > 0.0 {
-            let o = &self.sides[1 - d].team;
-            let r = |k: usize| scrimmage::receiving_edge(self.rules().level, &o.players[k]);
-            let best = (0..o.players.len())
-                .filter(|&k| o.players[k].position == crate::positions::Position::WR)
-                .max_by(|&a, &b| r(a).total_cmp(&r(b)));
-            return best
-                .filter(|_| crate::world::season::key_uniform(self.s.seed ^ 0x2ED0_0002, self.n as u64) < force);
-        }
-        if yours || self.user_is(d) && plan.is_some() {
+        let rate = side.mem.plan.bracket_rate;
+        if rate >= 1.0 {
             return plan;
         }
-        match super::repeat::fed(&side.mem, &side.team.staff.defense) {
-            Some((man, p)) if crate::world::season::key_uniform(self.s.seed ^ 0x2ED0_0001, self.n as u64) < p => {
-                Some(man)
-            }
-            _ => plan.filter(|_| {
-                crate::world::season::key_uniform(self.s.seed ^ 0x2ED0_0003, self.n as u64)
-                    < first_look::knob("LK_BR", BRACKET_SNAPS)
-            }),
+        let draw = |k: u64| crate::world::season::key_uniform(self.s.seed ^ (0x2ED0_0000 + k), self.n as u64);
+        if !yours
+            && let Some((man, p)) = super::repeat::fed(&side.mem, &side.team.staff.defense)
+            && draw(1) < p
+        {
+            return Some(man);
         }
+        let rate = rate * super::calling::bracket_down(self.down, self.togo);
+        plan.filter(|_| draw(3) < rate)
     }
 
     /// Who the staff names as the first look on a call of its own: the man
@@ -7967,7 +7955,6 @@ impl<'a> Game<'a> {
         for (k, &id) in prep.first.iter().enumerate() {
             let Some(r) = role(id).filter(|&r| runs(r)) else { continue };
             let rate = if deep(r) { scrimmage::SHOTS_FIRST } else { scrimmage::FEATURE_FIRST };
-            let rate = rate.max(first_look::knob("LK_FEED", 0.0));
             if draw(3 + k as u64) < rate {
                 return Some(Look::at(id, Tag::Plan));
             }
@@ -7975,7 +7962,7 @@ impl<'a> Game<'a> {
         self.matchup_look(call, off, def, draw(9))
     }
 
-    /// The matchup a play caller goes at himself, on about one call in ten
+    /// The matchup a play caller goes at himself, on about one call in thirty
     /// (`MATCHUP`): the man with the biggest edge over the man across from
     /// him, more often the bigger it is and the more creative the caller, and
     /// seldom at a man they keep two on. A plan that attacks a corner names
@@ -8011,9 +7998,9 @@ impl<'a> Game<'a> {
             .fold(None, |b: Option<(usize, f64)>, x| if b.is_none_or(|b| x.1 > b.1) { Some(x) } else { b })?;
         let creative = clamp(self.sides[o].team.staff.offense.creativity / 12.0, 0.0, 1.6);
         let two_on = self.sides[d].mem.plan.bracket == Some(best.0);
-        let p = first_look::knob("LK_TAG", first_look::MATCHUP)
+        let p = first_look::MATCHUP
             * creative
-            * (first_look::knob("LK_TAGE", first_look::MATCHUP_EDGE) * best.1).exp().clamp(0.4, 2.5)
+            * (first_look::MATCHUP_EDGE * best.1).exp().clamp(0.4, 2.5)
             * if two_on { first_look::MATCHUP_TWO_ON } else { 1.0 };
         if draw >= p {
             return None;
@@ -11865,6 +11852,7 @@ impl<'a> Game<'a> {
         }
         if let Some(b) = pc.bracket {
             plan.bracket = b;
+            plan.bracket_rate = 1.0;
             said.push(b.map_or("no more bracket".to_string(), |i| format!("bracket #{}", id(i))));
         }
         if let Some(sp) = pc.spy {
@@ -12768,6 +12756,7 @@ pub(crate) fn snap_with_two_on(
     let setup = GameSetup::new(off, def, level, seed);
     let mut g = bare_game(&setup, off, def, 35.0, seed);
     g.sides[1].mem.plan.bracket = off.players.iter().position(|p| p.id == man);
+    g.sides[1].mem.plan.bracket_rate = 1.0;
     g.run_scrimmage_call(call, Some(dcall))
 }
 
@@ -13052,12 +13041,6 @@ pub fn seating(team: &GameTeam, level: Level) -> Seating {
         jobs: (0..team.players.len()).filter_map(|i| side.job[i].map(|s| (s, team.players[i].id))).collect(),
     }
 }
-
-/// How often a defense whose plan brackets a receiver has two men on him: the
-/// most doubled receivers in the NFL see it on 25 to 36 of 100 snaps against
-/// man (it was every snap while a second man took nothing away; lane D06,
-/// proposed, not confirmed).
-const BRACKET_SNAPS: f64 = 0.35;
 
 /// A route that can take a ball this far downfield or more is a deep
 /// route for the staff that lines its fastest receiver up on it

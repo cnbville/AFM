@@ -970,19 +970,6 @@ const TURNED: &[PassConcept] = &[
         reads: &[Slot, TE, Z, RB],
         depth: PassDepth::Medium,
     },
-    // The back's screen as the tight end's: he sells the pass block, slips
-    // out behind the line and the same linemen lead him, the back swinging
-    // the other way. Real tight ends catch 14 of 100 NFL screens, the backs
-    // 40 (FTN charting, 2022-25); ours caught none.
-    PassConcept {
-        name: "RB screen",
-        drop: Drop::Screen,
-        protection: Protection::Standard,
-        play_action: false,
-        routes: &[(X, Go), (Z, Go), (Slot, Go), (Slot2, Go), (TE, Screen), (RB, Swing), (TE2, Seam)],
-        reads: &[TE],
-        depth: PassDepth::Screen,
-    },
     // The boot's routes stay: he looks at the crosser first, then the flat.
     PassConcept {
         name: "play-action boot",
@@ -1026,13 +1013,6 @@ pub fn is_rpo_half(c: &PassConcept) -> bool {
 /// off a run fake, FTN charting).
 pub fn takes_fake(c: &PassConcept) -> bool {
     !c.play_action && !is_rpo_half(c)
-}
-
-/// Somebody stands in the slot, the man a bubble is thrown to: with two
-/// backs or two tight ends on the field nobody does, and the ball went to
-/// the outside receiver on his five-yard hitch behind a slot's blocking.
-pub fn has_bubble(p: Personnel) -> bool {
-    p.roles().iter().any(|r| matches!(r, ORole::Slot | ORole::Slot2 | ORole::Slot3))
 }
 
 /// A concept's index by name.
