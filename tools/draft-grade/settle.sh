@@ -68,6 +68,10 @@ done
 cp "$work/book/first_places.json" "$work/book/first_typical.json" "$data/"
 cp "$work/film/places.json" "$work/film/typical.json" "$data/"
 
+# Filmed classes swing by position: with a second filmed morning, run
+# `market` on it too and `average` the two folders before copying (seeds 661
+# and 653 on 2026-12-26: 20 and 31 linebackers a draft on one set of prices).
+
 # 4. The checks: nothing hidden moves anything, and who goes where.
 build
 for m in $books "$film"; do
