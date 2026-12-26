@@ -12,6 +12,11 @@ are `data/real-world/undrafted_breakouts.json`, worked out by the same code
 (`data/real-world/scripts/undrafted_breakouts.py`, `figures`). NFL games must
 have been played on the engine: the stand-in has no snaps.
 
+A FOLDER can also be a `men.csv` of a run on the stand-in, which has no snaps:
+then only the ratings are read, the undrafted among the best men at each
+position, where the real NFL's starters are 13 in 100 undrafted and its Pro
+Bowlers 6 (`best`).
+
 The second half says where the undrafted of those classes get stuck: how good
 they are beside the men who start, season by season, and what became of the
 ones who got good enough.
@@ -79,6 +84,36 @@ def side_by_side(arms, classes, years, first):
     print(d.to_string(float_format=lambda x: f"{x:.1f}", na_rep="-"))
 
 
+# Starters and Pro Bowlers the league has at a position (`league::depth_slots`,
+# `pro::honors::pro_bowl_slots` twice).
+STARTERS = {"QB": 1, "RB": 1, "WR": 3, "TE": 1, "OT": 2, "IOL": 3, "EDGE": 2, "DT": 2, "LB": 2, "CB": 2, "S": 2}
+BOWL = {"QB": 6, "RB": 6, "WR": 8, "TE": 4, "OT": 6, "IOL": 10, "EDGE": 6, "DT": 6, "LB": 8, "CB": 8, "S": 6}
+
+
+def best(name, p):
+    """The undrafted among the best by rating each 1 January, and how the
+    ratings of the drafted and the undrafted spread by age. `p` is `pros.csv`
+    or the NFL's rows of `men.csv`."""
+    p = p[(p.date.str[5:7] == "01") & p.pos.isin(list(STARTERS))].copy()
+    p["undrafted"] = p["pick"] == 0
+    p["rank"] = p.groupby(["date", "pos"], observed=True).overall.rank(ascending=False, method="first")
+    p["start"], p["bowl"] = p["rank"] <= p.pos.map(STARTERS) * 32, p["rank"] <= p.pos.map(BOWL)
+    t = pd.DataFrame({
+        "undrafted in 100 of the best to start": 100 * p[p.start].groupby("date").undrafted.mean(),
+        "of the best to go to a Pro Bowl": 100 * p[p.bowl].groupby("date").undrafted.mean(),
+    })  # fmt: skip
+    print(f"\n## {name}: the best men by rating\n")
+    print(t.round(1).to_string())
+    for what in ("start", "bowl"):
+        x = p[p[what] & (p.date >= sorted(p.date.unique())[-min(4, p.date.nunique())])]
+        print(f"{what}, last years, by position:", (100 * x.groupby("pos").undrafted.mean()).round(0).to_dict())
+    p["age"] = p.age.clip(21, 32)
+    a = p[p.date >= sorted(p.date.unique())[-min(4, p.date.nunique())]].groupby([p.undrafted, "age"]).overall
+    print("overall by age, last years: men, mean, spread, best tenth, best fiftieth")
+    q = pd.DataFrame({"n": a.size(), "mean": a.mean(), "sd": a.std(), "p90": a.quantile(0.9), "p98": a.quantile(0.98)})
+    print(q.unstack(0).round(1).to_string())
+
+
 def stuck(name, folder, classes):
     m, p = careers(folder), pros(folder)
     p = p[p.group.notna() & (p.group != "ST")]
@@ -127,6 +162,16 @@ def stuck(name, folder, classes):
 def main():
     lo, hi, years, first = map(int, sys.argv[1:5])
     arms = dict(a.split("=", 1) for a in sys.argv[5:])
+    for name, path in arms.items():
+        if path.endswith((".csv", ".csv.gz")):
+            d = pd.read_csv(path, usecols=["date", "id", "level", "age", "pos", "overall", "pick"])
+            best(name, d[d.level == "NFL"])
+        elif (pathlib.Path(path) / "pros.csv").exists():
+            p = pd.read_csv(f"{path}/pros.csv")
+            best(name, p[p.team >= 0])
+    arms = {n: p for n, p in arms.items() if not p.endswith((".csv", ".csv.gz"))}
+    if not arms:
+        return
     side_by_side(arms, (lo, hi), years, first)
     for name, folder in arms.items():
         stuck(name, folder, (lo, hi))

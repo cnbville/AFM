@@ -73,7 +73,7 @@ jobs:
             [ "$arm" = "$r" ] && arm=open
             dir="$RUNNER_TEMP/careers/$name"
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
-            if [ "$CHECK" = undrafted ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
+            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" = undrafted ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
