@@ -48,7 +48,7 @@ const KEEP: i32 = 31;
 /// Your opponent when it is your team's game.
 fn yours(w: &World, level: Level, [h, a]: [usize; 2]) -> Option<usize> {
     let (l, t) = w.seat_team()?;
-    (l == level && (t == h || t == a)).then(|| if t == h { a } else { h })
+    (l == level && (t == h || t == a)).then_some(if t == h { a } else { h })
 }
 
 /// A game (home, away) that hasn't kicked off is played `to` another day,
