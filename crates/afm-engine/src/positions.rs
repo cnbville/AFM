@@ -237,7 +237,7 @@ pub const POSITION_PROFILES: [PositionProfile; POSITION_COUNT] = [
             (Stamina, 85.0),
         ],
         aging_offset: -2.5,
-        body_aging_offset: -1.5,
+        body_aging_offset: -0.5,
         injury_risk: 1.4,
         share: 0.09,
     },

@@ -260,7 +260,7 @@ impl Attr {
     /// technique in the profiles, so until 2026-12-26 a back's went a year
     /// before his speed did, from 24 and a half.
     pub fn fades_with_body(self) -> bool {
-        self.profile().group == AttributeGroup::Physical
+        self.profile().group == AttributeGroup::Physical || self == Attr::Elusiveness
     }
 
     #[inline]

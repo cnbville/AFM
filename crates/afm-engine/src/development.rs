@@ -590,7 +590,7 @@ pub(crate) fn declines(position: crate::positions::Position, longevity: f64, key
 /// and 0.21 at 33 (`data/real-world/nfl_ageing.json`), about 2 points of
 /// Speed. Until 2026-12-26 the loss grew every year, to 5 points at 32,
 /// which ended every fast man's career at 30. Proposed, not confirmed.
-pub const BODY_LEVELS: f64 = 99.0;
+pub const BODY_LEVELS: f64 = 2.5;
 
 /// The age an attribute starts to decline: its own, a year or more later or
 /// earlier by how his body is made (`longevity`), and by his position, whose
