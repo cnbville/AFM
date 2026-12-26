@@ -2399,6 +2399,7 @@ fn kick_sim<'a>(
         fight: Vec::new(),
         fight_since: 0.0,
         screen: None,
+        screen_from: 0.0,
         hold_edge: None,
         hold_slip: [0.0; super::sim::MAX_AGENTS],
         // The same lunge in the open field as on a scrimmage play.
@@ -2423,6 +2424,7 @@ fn kick_sim<'a>(
         cuts: None,
         read_sit: false,
         rpo_key: None,
+        tagged: None,
         rpo_fit: false,
         read_at: 0.0,
         drill_seen: 0,

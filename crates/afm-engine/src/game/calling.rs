@@ -31,10 +31,11 @@ pub struct Film {
     #[serde(deserialize_with = "looks")]
     pub look: Vec<[f32; 2]>,
     /// Pass concepts and run concepts called.
+    #[serde(deserialize_with = "plays")]
     pub concepts: Vec<f32>,
     /// How many of each pass concept's throws came off a run fake (minor
     /// bug 412): they count as play action in the film's families.
-    #[serde(default = "no_fakes")]
+    #[serde(default = "no_fakes", deserialize_with = "plays")]
     pub faked: Vec<f32>,
     #[serde(deserialize_with = "padded")]
     pub runs: [f32; RUN_CONCEPTS.len()],
@@ -69,6 +70,16 @@ where
 {
     let mut v: Vec<T> = serde::Deserialize::deserialize(d)?;
     v.resize(v.len().max(LOOK_COUNT), T::default());
+    Ok(v)
+}
+
+/// The same for the library's plays (the tight end's screen came last).
+fn plays<'de, D>(d: D) -> Result<Vec<f32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let mut v: Vec<f32> = serde::Deserialize::deserialize(d)?;
+    v.resize(v.len().max(PASS_CONCEPTS.len()), 0.0);
     Ok(v)
 }
 
@@ -385,7 +396,7 @@ pub struct Memory {
     pub opp_series: u16,
     /// What the defense has been sitting on, as this offense's booth sees
     /// it: how hard, by pass concept (`repeat::notice`).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "padded")]
     pub sat_on: [f32; PASS_CONCEPTS.len()],
     /// The passes your staff has already told you about (`flow::sat_notes`).
     #[serde(default)]
@@ -395,6 +406,7 @@ pub struct Memory {
     #[serde(default)]
     pub opp_game_plays: f64,
     /// Pass concepts the other offense has run, in `PASS_CONCEPTS` order.
+    #[serde(deserialize_with = "padded")]
     pub opp_concepts: [f64; PASS_CONCEPTS.len()],
     /// How the other offense's looks part from its system's, on film and in
     /// this game (topic 7): for each look, how much its snaps could teach
@@ -1250,6 +1262,7 @@ pub fn call_offense_memo(
             && let Some(i) = pick_rpo(staff, sit, &formation, RunConcept::InsideZone, ctx, short, rng)
         {
             call.kind = PlayKind::Rpo(RunConcept::InsideZone, i);
+            run_away(&mut call);
             why = "a quick throw with a run tagged on for the defender in conflict";
         }
         call
@@ -1270,6 +1283,7 @@ pub fn call_offense_memo(
         // An RPO (topic 1): the same run with a quick throw attached.
         if let Some(i) = pick_rpo(staff, sit, &call.formation, rc, ctx, short, rng) {
             call.kind = PlayKind::Rpo(rc, i);
+            run_away(&mut call);
             why = "a run with a throw tagged on for the defender in conflict";
         }
         call
@@ -1290,6 +1304,18 @@ pub fn call_offense_memo(
     }
     call.why = why;
     call
+}
+
+/// A run with a bubble tagged on it goes away from the bubble, as staffs
+/// draw it: the linebackers flow with the run and leave the throw, where a
+/// run to the same side brought them to it.
+pub fn run_away(call: &mut OffCall) {
+    if let PlayKind::Rpo(_, i) = call.kind
+        && pass_concept(i).depth == PassDepth::Screen
+        && let Some(&r) = pass_concept(i).reads.first()
+    {
+        call.dir = if align(&call.formation, r, 0.0, 0.0).y > 0.0 { -1.0 } else { 1.0 };
+    }
 }
 
 /// How often the league throws here, from the down, the distance, the
@@ -2445,6 +2471,51 @@ fn concept_share(
 /// its weight draws 19%.
 const BOOT_CALL: f64 = 3.5;
 
+/// How often each screen is called, straight and off a play fake, sized on
+/// the real NFL's (`data/real-world/screens.json`, of 100 dropbacks: a
+/// back's 2.4 and 0.9, a tight end's 0.6 and 0.45, a receiver's 2.4 and
+/// 0.6). They weigh on top of what the coaches' table says each is worth, so
+/// a rebuilt table (`call_values`) asks for them again. College staffs call
+/// about an eighth more on the same sizes, as PFF counts them. Every size
+/// here is proposed, not confirmed.
+fn screen_kind(name: &str, fake: bool) -> f64 {
+    let (straight, faked) = match name {
+        "bubble screen" => (0.86, 0.67),
+        "tunnel screen" => (0.69, 0.45),
+        "RB screen" => (0.93, 0.83),
+        _ => (0.43, 4.6),
+    };
+    if fake { faked } else { straight }
+}
+
+/// The same by down and distance, against first down: real staffs call one
+/// on 3% of third downs with 7 or less to go, on 6% with 8 to 11 and on 15%
+/// with 12 or more.
+fn screen_down(sit: &Situation) -> f64 {
+    let by = |sizes: [f64; 4]| match sit.togo {
+        t if t <= 3.0 => sizes[0],
+        t if t < 8.0 => sizes[1],
+        t if t < 12.0 => sizes[2],
+        _ => sizes[3],
+    };
+    match sit.down {
+        3 | 4 => by([0.42, 0.65, 0.98, 1.88]),
+        2 => by([1.05, 0.82, 0.83, 0.9]),
+        _ => 1.0,
+    }
+}
+
+/// Inside the 8 and from there to the 20: with little grass left for the
+/// deep throws a screen keeps its share down to the 10 (real 9.8 of 100
+/// dropbacks from the 11 to the 20, 6.5 from the 6 to the 10, 2.7 inside).
+const SCREEN_AT_GOAL: f64 = 0.65;
+const SCREEN_IN_RED: f64 = 1.7;
+
+/// High school staffs weigh them this much less, to land on college's
+/// share: their sheets have fewer other throws off a fake. No open file
+/// counts high school screens.
+const HS_SCREENS: f64 = 0.75;
+
 /// The deep concepts' weight by down (the FBS passing lane, 2026-12-22):
 /// first down, second and 8 or more, third and fourth and 8 or more, and as
 /// much more again from the 40 to the 21, where a shot reaches the end zone.
@@ -2532,10 +2603,15 @@ fn concept_weights(
             let name = PASS_CONCEPTS[like].name;
             let mut w = by_route(name);
             match pc.depth {
-                // Screens are a staple, called on about 9% of real NFL
+                // Screens are a staple, called on 8.8 of 100 real NFL
                 // dropbacks whatever their average gain: they slow the rush
-                // and punish blitzes (proposed, not confirmed).
-                PassDepth::Screen => w *= if long { 1.2 } else { 1.6 },
+                // and punish blitzes.
+                PassDepth::Screen => {
+                    w *= screen_kind(name, fake) * screen_down(sit);
+                    if ctx.level == Level::HS {
+                        w *= HS_SCREENS;
+                    }
+                }
                 PassDepth::Quick => {
                     w *= if short {
                         2.2
@@ -2578,8 +2654,12 @@ fn concept_weights(
             } else if name == "fades" {
                 w *= 0.15;
             }
-            if goal && pc.depth == PassDepth::Screen {
-                w *= 0.3;
+            if pc.depth == PassDepth::Screen {
+                if goal {
+                    w *= SCREEN_AT_GOAL;
+                } else if red {
+                    w *= SCREEN_IN_RED;
+                }
             }
             if hurry {
                 if pc.depth == PassDepth::Screen {

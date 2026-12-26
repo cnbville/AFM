@@ -763,7 +763,7 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         protection: Protection::Standard,
         play_action: false,
         routes: &[(Slot, Bubble), (Z, Block), (X, Hitch(5.0)), (Slot2, Bubble), (TE, Block)],
-        reads: &[Slot, Slot2, X],
+        reads: &[Slot, Slot2],
         depth: PassDepth::Screen,
     },
     // Speed outs: the quick out, the most thrown route in the real NFL
@@ -931,6 +931,17 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         routes: &[(X, Slant), (Z, Slant), (Slot, Flat), (Slot2, Slant), (TE, Block)],
         reads: &[Z, Slot, X, Slot2],
         depth: PassDepth::Quick,
+    },
+    // The tight end's screen: he blocks down, lets his man go and slips out
+    // behind the line, with the guards in front of him.
+    PassConcept {
+        name: "TE screen",
+        drop: Drop::Screen,
+        protection: Protection::Standard,
+        play_action: false,
+        routes: &[(X, Go), (Z, Block), (Slot, Block), (Slot2, Go), (TE, Screen)],
+        reads: &[TE],
+        depth: PassDepth::Screen,
     },
 ];
 
@@ -1318,6 +1329,12 @@ pub(crate) fn route_set(f: &Formation) -> u8 {
 /// Everyone else as `route_for`.
 pub fn route_in(c: &PassConcept, f: &Formation, role: ORole) -> Route {
     let p = f.personnel;
+    if c.drop == Drop::Bubble && c.depth == PassDepth::Screen {
+        // The bubble goes to the man inside, and everyone outside him blocks.
+        if role == X && !f.trips() && p.has(Slot2) || role == Slot2 && f.trips() && p.has(Slot) {
+            return Block;
+        }
+    }
     let Some(r) = stand_in(c, p, role) else { return route_for(c, role) };
     let theirs = route_for(c, r);
     let Some(own) = own_route(c) else { return theirs };
@@ -1378,6 +1395,10 @@ pub const LIBRARY_ALL: u64 = u64::MAX >> (64 - PASS_CONCEPTS.len());
 /// The group can run the concept: one of its reads is on the field
 /// (`reads_in`).
 pub fn readable(c: &PassConcept, f: &Formation) -> bool {
+    if c.depth == PassDepth::Screen {
+        // A screen goes to the man it is drawn for.
+        return c.reads.first().is_some_and(|r| f.personnel.has(*r));
+    }
     c.reads.iter().any(|r| f.personnel.has(*r))
         || extra_ends(f.personnel).iter().any(|e| stand_in(c, f.personnel, *e).is_some())
 }

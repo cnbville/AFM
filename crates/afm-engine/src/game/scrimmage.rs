@@ -844,6 +844,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         fight: Vec::new(),
         fight_since: 0.0,
         screen: None,
+        screen_from: 0.0,
         hold_edge: None,
         hold_slip: [0.0; super::sim::MAX_AGENTS],
         open_reach: SCRIMMAGE_REACH,
@@ -867,6 +868,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         cuts: None,
         read_sit: false,
         rpo_key: None,
+        tagged: None,
         rpo_fit: false,
         read_at: 0.0,
         drill_seen: 0,
@@ -1264,10 +1266,21 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         if r.is_back() { Job::PassBlock { target: None } } else { hail_route(&sim.agents[i], los, by) };
                     continue;
                 }
-                sim.agents[i].job = route_job_to(&sim.agents[i], route, los, by, s.hurry, out);
+                sim.agents[i].job = route_job_to(&sim.agents[i], route, los, by, s.hurry, out, false);
                 let late = silent_late(&sim, s, i);
+                // Behind a fake a screen's man waits for the passer to come
+                // off it, or he is there and covered before the ball is.
+                let wait = if fake_back.is_some()
+                    && Some(i) != fake_back
+                    && c.reads.contains(&r)
+                    && c.depth == PassDepth::Screen
+                {
+                    PA_TIME * SCREEN_FAKE_WAIT
+                } else {
+                    0.0
+                };
                 if let Job::Route { release_delay, .. } = &mut sim.agents[i].job {
-                    *release_delay += late;
+                    *release_delay += late + wait;
                 }
             }
             let (dx, dy) = match (c.drop, f.backfield) {
@@ -1277,6 +1290,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 (Drop::Medium, _) => (-7.0, 0.0),
                 (Drop::Deep, _) => (-8.0, 0.0),
                 (Drop::Boot, _) => (-6.0, 7.0 * side),
+                (Drop::Screen, _) if c.reads == [ORole::Z] => (-5.5, 0.0),
                 (Drop::Screen, _) => (-8.5, 0.0),
                 (Drop::Bubble, _) => (-5.5, 0.0),
             };
@@ -1290,8 +1304,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 Drop::Medium => 1.6,
                 Drop::Deep => 2.1,
                 Drop::Boot => 2.2,
+                Drop::Screen if c.reads == [ORole::Z] => TUNNEL_SET,
                 Drop::Screen => 1.4,
-                Drop::Bubble => 0.75,
+                Drop::Bubble => {
+                    if c.depth == PassDepth::Screen && !is_rpo_half(c) {
+                        BUBBLE_SET
+                    } else {
+                        0.75
+                    }
+                }
             } + if fake_back.is_some() { PA_TIME } else { 0.0 };
             // Clean feet get him to the top of the drop and set sooner, a
             // few hundredths either way at the extremes. Footwork, release
@@ -1365,6 +1386,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             });
             if c.drop == Drop::Screen {
                 sim.screen = pass.as_ref().and_then(|ps| ps.reads.first().copied());
+                sim.screen_from = if c.reads == [ORole::Z] { TUNNEL_FROM } else { SCREEN_FROM }
+                    + if fake_back.is_some() { PA_TIME } else { 0.0 };
             }
             // The play fake (scheme-fit item 3): the back takes the run's
             // path through the mesh, where the quarterback rides the fake
@@ -1374,7 +1397,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             // (proposed, not confirmed: 0.8 s under center, 0.7 in the
             // pistol, 0.6 in the shotgun).
             if let Some(b) = fake_back {
-                let fdir = if boot { -side } else { side };
+                // A screen to a man who isn't faking: the run goes away from him,
+                // so the flow leaves him.
+                let away = pass
+                    .as_ref()
+                    .filter(|ps| ps.concept.depth == PassDepth::Screen)
+                    .and_then(|ps| ps.reads.first().copied())
+                    .filter(|&r| r != b)
+                    .map(|r| if sim.agents[r].pos.y >= by { -1.0 } else { 1.0 });
+                let fdir = if boot { -side } else { away.unwrap_or(side) };
                 let (mesh, at) = match f.backfield {
                     Backfield::UnderCenter => (v2(los - 4.0, by + 0.6 * fdir), PA_MESH_UC),
                     Backfield::Pistol => (v2(los - 4.6, by + 0.5 * fdir), PA_MESH_PISTOL),
@@ -1414,6 +1445,10 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             // second, and came on as if it were a straight drop.)
             if fake_back.is_some() {
                 for i in off_n..sim.agents.len() {
+                    if keys_screen(&sim, i, off_n, pass.as_ref()) {
+                        sim.agents[i].fooled_until = 0.0;
+                        continue;
+                    }
                     sim.agents[i].fooled_until = match sim.agents[i].job {
                         Job::Rush { .. } | Job::Zone { .. } => sim.agents[i].read_at,
                         Job::Man { target, .. } if sim.agents[target].label != "WR" => sim.agents[i].read_at,
@@ -1424,7 +1459,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             // The protection: a half-slide built around the back's fake
             // path when he stays in, the standard one when he releases or
             // on the boot (whose own rules come next).
-            let fdir = if boot { -side } else { side };
+            let fdir = match pass.as_ref().and_then(|ps| ps.fake.as_ref()) {
+                Some(fk) if fk.mesh.y < by => -1.0,
+                Some(_) => 1.0,
+                None => side,
+            };
             let in_pro = fake_back.is_some() && matches!(fake_route, Route::Block | Route::CheckRelease);
             if in_pro && !boot {
                 let man = pa_protection(&mut sim, off_n, &role_of, &slot_of, fdir, by);
@@ -1630,6 +1669,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 let reads = rpo_reads(&sim, pass_concept(ci), &role_of, by);
                 if let Some(&tgt) = reads.first() {
                     rpo_plan(&mut sim, qb, tgt, off_n, &role_of, mesh_t);
+                    if let PlayKind::Rpo(_, k) = s.call.kind
+                        && pass_concept(k).depth == PassDepth::Screen
+                    {
+                        sim.tagged = Some(tgt);
+                    }
                 }
             }
             run_blocking(&mut sim, off_n, &role_of, rc, dir, pulls, f.personnel == Personnel::Flex);
@@ -1675,7 +1719,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     }
                     let route = route_for(c, r);
                     if !route.blocks() {
-                        sim.agents[i].job = route_job(&sim.agents[i], route, los, by, false);
+                        sim.agents[i].job = route_job_to(&sim.agents[i], route, los, by, false, None, true);
                     }
                 }
                 rpo_corners(&mut sim, qb, off_n, mesh_t);
@@ -1867,9 +1911,13 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         // ---- screen: the line lets the rush through and leaks out in front of the back
         if let (Some(r), Some(ps)) = (sim.screen, pass.as_ref())
             && ps.thrown.is_none()
-            && t >= 0.9
+            && t >= sim.screen_from
         {
-            let side = if sim.agents[r].pos.y >= by { 1.0 } else { -1.0 };
+            let to = match &sim.agents[r].job {
+                Job::Route { pts, .. } => pts.last().map_or(sim.agents[r].pos.y, |p| p.y),
+                _ => sim.agents[r].pos.y,
+            };
+            let side = if to >= by { 1.0 } else { -1.0 };
             for i in 0..off_n {
                 let a = &sim.agents[i];
                 let inside = matches!(a.label, "LG" | "C" | "RG");
@@ -2018,6 +2066,16 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     } else {
                         let route = pass.as_ref().and_then(|p| p.fake.as_ref()).map_or(Route::Block, |fk| fk.route);
                         let mut job = route_job(&sim.agents[i], route, los, by, s.hurry);
+                        // The back's screen off a fake comes back against
+                        // the way he faked, so the flow has left it.
+                        if route == Route::Screen
+                            && let Some(fk) = pass.as_ref().and_then(|p| p.fake.as_ref())
+                            && let Job::Route { pts, .. } = &mut job
+                        {
+                            let out = if fk.mesh.y < by { 1.0 } else { -1.0 };
+                            let x = los - SCREEN_BACK;
+                            *pts = vec![v2(x, by + 4.0 * out), v2(x, by + 7.0 * out)];
+                        }
                         if let Job::Route { release_delay, .. } = &mut job {
                             *release_delay = 0.0;
                         }
@@ -2371,12 +2429,27 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 }
                 Job::RunBlock { target, pull } => {
                     let c = sim.carrier();
+                    let lead = if sim.agents[i].label == "WR" {
+                        screen_lead(&sim, pass.as_ref(), s, i, &role_of)
+                    } else {
+                        None
+                    };
                     let combo = sim.agents[i].climb.is_some();
+                    // On a run with a bubble tagged on it he was given his
+                    // man for the run: while the ball may still go outside
+                    // he takes the man who would be on the catch first.
+                    let target = match lead {
+                        Some((r, p)) if run_play => most_dangerous(&sim, off_n, i, r, p).or(target),
+                        _ => target,
+                    };
                     match target.filter(|&d| sim.blockable(d) && (sim.agents[d].engaged.is_none() || combo)) {
                         Some(d) => {
                             let dp = sim.agents[d].pos;
                             // Get between him and the ball.
                             let ball = c.map(|c| sim.agents[c].pos).unwrap_or(v2(los - 3.0, by));
+                            // On a receiver's screen the ball is on its way
+                            // outside: he keeps his man off the catch.
+                            let ball = lead.map_or(ball, |(_, p)| p);
                             // Climbing to a man on the move he takes an angle
                             // to where he will be, as a pursuer does (he ran
                             // at where the man was, and a third of the
@@ -2434,7 +2507,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // first, the distance on the square (`sq_lt`) and
                             // the same pick as `min_by` (`Nearest`): pure
                             // tests, the same man (world speed lane).
-                            let near = if t > 0.3 {
+                            let near = if let Some((r, p)) = lead {
+                                most_dangerous(&sim, off_n, i, r, p)
+                            } else if t > 0.3 {
                                 let mut near = Nearest::default();
                                 for d in off_n..sim.agents.len() {
                                     let a = &sim.agents[d];
@@ -2466,7 +2541,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                 None
                             };
                             match near {
-                                Some(d) if t > 0.3 => {
+                                Some(d) if t > 0.3 || lead.is_some() => {
                                     sim.agents[i].job = Job::RunBlock { target: Some(d), pull: false }
                                 }
                                 _ => {
@@ -3794,12 +3869,12 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
 // ------------------------------------------------------------- jobs
 
 fn route_job(a: &Agent, route: Route, los: f64, by: f64, hurry: bool) -> Job {
-    route_job_to(a, route, los, by, hurry, None)
+    route_job_to(a, route, los, by, hurry, None, false)
 }
 
 /// A route job with its outside named (+1 the offense's left), else the
 /// side of the ball he lines up on.
-fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Option<f64>) -> Job {
+fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Option<f64>, rpo: bool) -> Job {
     if route.blocks() {
         return if matches!(a.label, "WR") {
             Job::RunBlock { target: None, pull: false }
@@ -3823,8 +3898,21 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
         // The back from where he stands; a tight end from the line drops
         // behind it first, or he would catch it past his own linemen.
         Route::Screen => {
-            let x = (a.pos.x + 0.5).min(los - 2.5);
+            // A back who carried out a fake is at the line: he sinks behind it.
+            let faked = a.label != "TE" && a.pos.x > los - 2.5;
+            let x = (a.pos.x + 0.5).min(los - if faked { SCREEN_BACK } else { 2.5 });
             (vec![v2(x, a.pos.y + 4.0 * out), v2(x, a.pos.y + 7.0 * out)], true)
+        }
+        // A man already split wide has no room to run out to: he steps back
+        // behind his blocker and takes it there.
+        Route::Bubble => {
+            let (mut pts, settle) = route.points(a.pos, los, out);
+            let wide = if rpo { RPO_BUBBLE_WIDE } else { BUBBLE_WIDE };
+            let room = clamp((wide - (a.pos.y - by).abs()) / 9.5, 0.0, 1.0);
+            for p in &mut pts {
+                p.y = a.pos.y + (p.y - a.pos.y) * room;
+            }
+            (pts, settle)
         }
         r => r.points(a.pos, los, out),
     };
@@ -5187,6 +5275,50 @@ const CHIP_W: f64 = 0.25;
 /// after, with 0.45 s 0.40 s.
 const PA_TIME: f64 = 0.45;
 
+/// Screens (2026-12-26, `docs/match-engine.md`, "Screens at their real
+/// share"). Sized on 7,154 NFL screens of 2022-25
+/// (`data/real-world/screens.json`), one kind at a time: a back's, a tight
+/// end's and a receiver's, straight, off a play fake and off a run-pass
+/// option. Every size here is proposed, not confirmed.
+///
+/// Behind a fake the man a screen goes to waits this share of the fake's
+/// time before he goes, so he and the ball get there together.
+const SCREEN_FAKE_WAIT: f64 = 0.6;
+/// Seconds after the snap that the line lets the rush go and leaks out in
+/// front of a back or a tight end, and of a receiver on a tunnel screen. A
+/// play fake puts both later by its own time.
+const SCREEN_FROM: f64 = 1.2;
+const TUNNEL_FROM: f64 = 0.85;
+/// Seconds to the top of the drop on a tunnel screen and on a bubble.
+const TUNNEL_SET: f64 = 1.05;
+const BUBBLE_SET: f64 = 0.95;
+/// Yards behind the line that a back who carried out a fake comes back to.
+const SCREEN_BACK: f64 = 4.0;
+/// The widest spot a bubble takes a man to, in yards from the ball: a man
+/// already split wide steps back behind his blocker instead of running out
+/// to the sideline. The one tagged on a run is thrown to a man standing
+/// closer.
+const BUBBLE_WIDE: f64 = 17.5;
+const RPO_BUBBLE_WIDE: f64 = 14.0;
+/// The share of his top speed the man a screen goes to moves at while the
+/// passer has the ball: under control, his eyes back.
+const SCREEN_PACE: f64 = 0.6;
+/// Seconds after the snap that a receiver's screen is caught, for the men
+/// who block for it.
+const SCREEN_CATCH: f64 = 1.3;
+/// Yards from the receiver within which a man in coverage reads him and not
+/// the back's fake.
+const SCREEN_NEAR: f64 = 5.0;
+/// The chance a tick that a defender within 13 yards reads the screen, by
+/// the square of his Play Recognition against his level's typical starter's
+/// (it was read against 70 at every level, so a high school linebacker read
+/// a high school screen a third as often as a pro read a pro's); how much
+/// oftener the man covering him does, and everyone when it is a bubble
+/// tagged on a run, which the receiver shows at the snap.
+const SCREEN_READ: f64 = 0.12;
+const SCREEN_ON_HIM: f64 = 4.0;
+const TAG_READ: f64 = 1.7;
+
 const PA_MESH_UC: f64 = 0.8;
 const PA_MESH_PISTOL: f64 = 0.7;
 const PA_MESH_GUN: f64 = 0.6;
@@ -5636,9 +5768,17 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         // A receiver's release: footwork off the line, not a sprint (a jam
         // keeps him at it longer). On a silent count he first waits for the
         // ball to move.
-        if matches!(sim.agents[i].label, "WR" | "TE") && t >= silent_late(sim, s, i) {
+        // A tight end the screen goes to shows pass block at the line until
+        // he slips out.
+        let shows = sim.agents[i].label == "TE" && matches!(sim.agents[i].job, Job::Route { name: "screen", .. });
+        if matches!(sim.agents[i].label, "WR" | "TE") && !shows && t >= silent_late(sim, s, i) {
             let p = sim.agents[i].pos;
             sim.go_to(i, p + v2(2.0, 0.0), RELEASE_PACE);
+            return;
+        }
+        if shows {
+            let p = sim.agents[i].pos;
+            sim.go_to(i, p, 0.3);
             return;
         }
         // A back checks for blitzers before he releases.
@@ -5719,7 +5859,25 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         let rr_typ = || super::synthetic::typical(sim.level, sim.player(i).position, Attr::RouteRunning);
         let a = &sim.agents[i];
         let Job::Route { pts, .. } = &a.job else { return };
-        let (target, speed, done, dist) = route_step(a, pts, next, settle, rr_typ);
+        // Behind his blockers a receiver on a bubble waits for the ball before
+        // he turns up the field: he starts up as it leaves the hand.
+        if next + 1 == n_pts && matches!(a.job, Job::Route { name: "bubble", .. }) && screen_held(pass.as_ref(), s) {
+            let hold = v2(pts[n_pts - 2].x, clamp(a.pos.y, 2.5, width() - 2.5));
+            sim.go_to(i, hold, 0.3);
+            return;
+        }
+        let (target, mut speed, done, dist) = route_step(a, pts, next, settle, rr_typ);
+        // The man a screen goes to works back under control with his eyes
+        // on the passer until the ball is out: he isn't running a route.
+        if a.label == "WR"
+            && matches!(a.job, Job::Route { name: "bubble" | "screen", .. })
+            && screen_held(pass.as_ref(), s)
+            || a.label == "TE"
+                && matches!(a.job, Job::Route { name: "screen", .. })
+                && pass.as_ref().is_some_and(|p| p.thrown.is_none())
+        {
+            speed = speed.min(a.vmax * SCREEN_PACE);
+        }
         if done && let Job::Route { next: n, .. } = &mut sim.agents[i].job {
             *n += 1;
         }
@@ -6058,7 +6216,17 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
     };
     let los = sim.los;
     let me = sim.agents[i].pos;
-    let cp = sim.agents[c].pos;
+    let mut cp = sim.agents[c].pos;
+    if pre {
+        // The convoy sets up for where he will catch it, not where he is now.
+        if let Ball::Air { to, .. } = sim.ball {
+            cp = to;
+        } else if let Job::Route { pts, .. } = &sim.agents[c].job
+            && let Some(&end) = pts.last()
+        {
+            cp = end;
+        }
+    }
     let side = sim.agents[i].side;
     // The man to block: a free pursuer near the ball, or one coming at it
     // from in front of the runner (a return wall picks them up early).
@@ -6066,12 +6234,30 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
     // `min_by` on his distance (`Nearest`): roots only where they decide
     // (world speed lane). Every test is pure, so the order is free.
     let mut near = Nearest::default();
+    let share = sim.screen.is_some();
     for (d, a) in sim.agents.iter().enumerate() {
         if a.side == side || a.engaged.is_some() || !sim.blockable(d) {
             continue;
         }
         let dp = a.pos;
         let q_me = dp.dist_sq(me);
+        // A screen's convoy shares the men out: the nearest blocker who is
+        // free to take him has him, and the next one looks for the next man.
+        if share
+            && sim.agents.iter().enumerate().any(|(o, x)| {
+                o != i
+                    && x.side == side
+                    && x.engaged.is_none()
+                    && matches!(x.job, Job::Escort)
+                    && x.beat_by != Some(d)
+                    && {
+                        let q = dp.dist_sq(x.pos);
+                        q < q_me || q == q_me && o < i
+                    }
+            })
+        {
+            continue;
+        }
         // Before the screen is caught the rushers are let through; the
         // blockers look for the second level.
         let second = !pre || (a.smell || !matches!(a.job, Job::Rush { .. })) && sq_lt(q_me, 4.0);
@@ -6552,6 +6738,79 @@ fn rpo_reads(sim: &Sim, c: &PassConcept, roles: &[Option<ORole>], by: f64) -> Ve
         reads.retain(|&r| (sim.agents[r].pos.y - by) * side > 0.0);
     }
     reads
+}
+
+/// A screen, or the bubble tagged on a run, with the ball still in the
+/// passer's hands.
+fn screen_held(pass: Option<&Pass>, s: &Snap) -> bool {
+    match (pass, s.call.kind) {
+        (Some(p), _) => p.thrown.is_none() && p.concept.depth == PassDepth::Screen,
+        (None, PlayKind::Rpo(_, k)) => pass_concept(k).depth == PassDepth::Screen,
+        _ => false,
+    }
+}
+
+/// On a screen to a receiver, before he has the ball: the man it goes to on
+/// blocker `i`'s side and where he will catch it.
+fn screen_lead(sim: &Sim, pass: Option<&Pass>, s: &Snap, i: usize, roles: &[Option<ORole>]) -> Option<(usize, V2)> {
+    let c = match (pass, s.call.kind) {
+        (Some(p), _) => p.concept,
+        (None, PlayKind::Rpo(_, k)) => pass_concept(k),
+        _ => return None,
+    };
+    if c.depth != PassDepth::Screen {
+        return None;
+    }
+    match sim.ball {
+        Ball::Air { to, target: Some(r), .. } => return Some((r, to)),
+        Ball::Held(h) if sim.agents[h].label == "QB" => {}
+        _ => return None,
+    }
+    let side = sim.agents[i].pos.y - s.ball_y;
+    let r = (0..roles.len()).find(|&r| {
+        r != i
+            && roles[r].is_some_and(|x| c.reads.contains(&x))
+            && matches!(sim.agents[r].job, Job::Route { name: "bubble" | "screen", .. })
+            && (sim.agents[r].pos.y - s.ball_y) * side > 0.0
+    })?;
+    let a = &sim.agents[r];
+    // Where the route takes him by the time the ball gets there.
+    let left = (SCREEN_CATCH - sim.t).max(0.0);
+    let (at, _) = route_ahead(sim, r, left);
+    Some((r, if at.dist(a.pos) < 15.0 { at } else { a.pos }))
+}
+
+/// The most dangerous man for a receiver blocking on a screen: the free
+/// defender who would be on the catch first, of those he can get to.
+fn most_dangerous(sim: &Sim, off_n: usize, i: usize, r: usize, at: V2) -> Option<usize> {
+    let me = sim.agents[i].pos;
+    (off_n..sim.agents.len())
+        .filter(|&d| {
+            let a = &sim.agents[d];
+            sim.blockable(d)
+                && a.engaged.is_none()
+                && a.pos.dist(me) < 9.0
+                && !matches!(a.job, Job::Rush { .. })
+                && !(0..off_n).any(|o| {
+                    o != i && o != r && matches!(sim.agents[o].job, Job::RunBlock { target: Some(x), .. } if x == d)
+                })
+        })
+        .min_by(|&a, &b| {
+            let eta = |d: usize| sim.agents[d].pos.dist(at) / sim.agents[d].vmax.max(1.0);
+            eta(a).total_cmp(&eta(b))
+        })
+}
+
+/// A man in coverage near the receiver a screen goes to reads him, not the
+/// back's fake: a receiver who steps back for the ball tells him at once.
+fn keys_screen(sim: &Sim, d: usize, off_n: usize, pass: Option<&Pass>) -> bool {
+    let Some(ps) = pass else { return false };
+    if ps.concept.depth != PassDepth::Screen || matches!(sim.agents[d].job, Job::Rush { .. }) {
+        return false;
+    }
+    ps.reads
+        .iter()
+        .any(|&r| r < off_n && sim.agents[r].label == "WR" && sim.agents[r].pos.dist(sim.agents[d].pos) < SCREEN_NEAR)
 }
 
 /// The defender in conflict on an RPO and his plan for the snap. He is the
@@ -7152,13 +7411,13 @@ const HAND_IN: f64 = 0.32;
 const FIGHT_NEAR: f64 = 0.5;
 const FIGHT_FAR: f64 = 1.5;
 /// Holding a ball he has a hand on, in log odds (`holds`): the typical back
-/// with the ball in his eyes for a second and nobody on him holds 46%, more
+/// with the ball in his eyes for a second and nobody on him holds 44%, more
 /// the longer he has seen it (`HOLD_EYES` on the log of the seconds, counted
 /// from 0.16 to 2.5), 4% with the receiver fighting him for it
 /// (`HOLD_FIGHT`), and a little less at the end of his reach
 /// (`HOLD_STRETCH`). Real backs hold 15% (corners) and 30% (safeties) of the
 /// balls they touch, and most of that gap is who has the receiver on him.
-const HOLD: f64 = -0.15;
+const HOLD: f64 = -0.23;
 const HOLD_EYES: f64 = 1.46;
 const HOLD_FIGHT: f64 = 3.0;
 const HOLD_STRETCH: f64 = 0.3;
@@ -10612,14 +10871,28 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     }
     // The screen: the line lets him through too easily and the back leaks
     // out; a defender who reads it peels off for the back.
-    if let (Some(r), Some(c)) = (sim.screen, carrier)
+    // A bubble tagged on a run is read the same way, by everyone but the man
+    // the passer reads.
+    let shown = sim.screen.or(if sim.rpo_key == Some(i) { None } else { sim.tagged });
+    if let (Some(r), Some(c)) = (shown, carrier)
         && c == qb
-        && t > 1.25
+        && t > sim.screen_from + 0.35
         && matches!(job, Job::Rush { .. } | Job::Zone { .. } | Job::Man { .. })
     {
         let near = sim.agents[i].pos.dist(sim.agents[r].pos) < 13.0;
+        // His Play Recognition against his level's typical starter's: a
+        // high school linebacker reads a high school screen as a pro reads
+        // a pro's.
+        let typ = super::synthetic::typical_starter(sim.level, sim.player(i).position, Attr::PlayRecognition);
         let pr = sim.agents[i].a(Attr::PlayRecognition);
-        if !sim.agents[i].smell && near && sim.rng.chance(0.08 * (pr / 70.0).powi(2)) {
+        // The man on him has his eyes on him.
+        let eyes = if matches!(job, Job::Man { target, .. } if target == r) { SCREEN_ON_HIM } else { 1.0 };
+        if !sim.agents[i].smell
+            && near
+            && sim
+                .rng
+                .chance(SCREEN_READ * (if sim.tagged.is_some() { TAG_READ } else { 1.0 }) * eyes * (pr / typ).powi(2))
+        {
             sim.agents[i].smell = true;
         }
         if sim.agents[i].smell {

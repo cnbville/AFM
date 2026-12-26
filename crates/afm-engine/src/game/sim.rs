@@ -1969,6 +1969,8 @@ pub struct Sim<'a> {
     pub fight_since: f64,
     /// The back on a screen: linemen who leak out block for him before the catch.
     pub screen: Option<usize>,
+    /// When the line lets the rush go on it, seconds after the snap.
+    pub screen_from: f64,
     /// On an RPO until the ball is handed off, and after it is pulled: the
     /// spot along the field the line's run blocks stop at, inside its
     /// limit downfield (EG5, `scrimmage.rs`, `run_snap`).
@@ -2039,6 +2041,8 @@ pub struct Sim<'a> {
     /// (`scrimmage::rpo_plan`), whom the blocking leaves to the read, and
     /// whether his plan is to fit the run rather than stay under the throw.
     pub rpo_key: Option<usize>,
+    /// The receiver a bubble tagged on a run goes to.
+    pub tagged: Option<usize>,
     pub rpo_fit: bool,
     /// The receivers who have seen the passer break out of the pocket and
     /// work the scramble drill (lane D2), a bit an agent.
@@ -2208,6 +2212,11 @@ const SHED_LINE: f64 = 3.0;
 /// more in the box (real 3.40; proposed, not confirmed). Past -0.75 it
 /// barely moves: -0.8 gave 4.44 and -0.7 4.40 with `SHED_RUNNER` at 1.
 const RUN_BLOCK_START: f64 = -0.75;
+/// A pass block starts with the blocker this far ahead. It was -0.42 with 16
+/// screens in 100 dropbacks, which are never sacked; at the real 9 that made
+/// 2.7 sacks a team game (real 2.41). Sized with the screens (2026-12-26;
+/// proposed, not confirmed).
+const PASS_BLOCK_START: f64 = -0.46;
 /// How many times a ball carrier's after-contact skill over his level's
 /// typical man at his position counts in the tackle fight (`fight_tick`;
 /// backs' yards after contact): his Lower Body Strength, Leg Drive, Balance
@@ -2539,6 +2548,12 @@ pub(super) const TWO_GAP: f64 = 2.2;
 /// designed runs (main 28.6%, real 27.8%) and backs gained 4.69 a carry
 /// (main 4.51), at 0.25 28.0% and 4.55. Proposed, not confirmed.
 const LB_SLIP: f64 = 0.25;
+/// The same for a linebacker who meets the convoy of a screen, wherever he
+/// is: linemen on the run in the open miss him more often. Without it the
+/// convoy walled every linebacker off and 6% of a back's catches went for
+/// nothing or less (real 22%; `data/real-world/screens.json`). Proposed, not
+/// confirmed.
+const CONVOY_SLIP: f64 = 0.35;
 /// A block in space lands by the man's path (the block in space lane,
 /// 2026-12-11, `lands_block`): the yards his path passes from the blocker,
 /// after the blocker's shuffle, from a set block's whiff to an open one's
@@ -3389,7 +3404,16 @@ impl<'a> Sim<'a> {
         // A linebacker at the second level plays the climbing blocker with
         // his hands and leverage, and slips him more often.
         let second = da.label == "LB" && (da.pos.x - self.los) * self.goal > PHONE_BOOTH;
-        let p_miss = if second { (p_miss + LB_SLIP).min(0.7) } else { p_miss };
+        // The convoy of a screen meets him in the open too, wherever he is.
+        let convoy = da.label == "LB" && matches!(self.agents[b].job, Job::Escort) && self.screen.is_some();
+        let p_miss = if second {
+            (p_miss + LB_SLIP).min(0.7)
+        } else if convoy {
+            (p_miss + CONVOY_SLIP).min(0.7)
+        } else {
+            p_miss
+        };
+        let second = second || convoy;
         if self.rng.chance(p_miss) {
             self.agents[b].last_try = t;
             // Slipping a block costs him his momentum: he has to dip or
@@ -3530,7 +3554,7 @@ impl<'a> Sim<'a> {
         // ahead, -0.4: 4.38 a carry on the test rosters (real 4.50), 16.7%
         // of backs' runs stuffed (real 17.6%; proposed, not confirmed).
         // Minor bug 253: further still (`RUN_BLOCK_START`).
-        let w0 = if pass { -0.42 } else { RUN_BLOCK_START }
+        let w0 = if pass { PASS_BLOCK_START } else { RUN_BLOCK_START }
             + 0.006 * (get_off + silent - set)
             + self.front_fit(de.label, pass)
             + 0.18 * gauss(self.rng);
