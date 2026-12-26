@@ -206,6 +206,21 @@ def arrivals(name, folder, since=2028):
             "start at once, drafted": (~s.undrafted).sum() / s.season.nunique() if len(s) else 0.0,
             "undrafted": s.undrafted.sum() / s.season.nunique() if len(s) else 0.0,
         })  # fmt: skip
+    # Real classes of 2013 to 2021 beside this world's first classes drafted on film.
+    real = json.loads((ROOT / "data/real-world/undrafted_breakouts.json").read_text())
+    real = real["a class by round and NFL year, classes of 2013 to 2021"]
+    m["round"] = m.id.map(p.drop_duplicates("id").set_index("id")["round"]).fillna(0).astype(int).where(~m.undrafted, 0)
+    for k, years in ((1, 5), (2, 4), (4, 2)):
+        lo, hi = since if k > 1 else since - 1, int(m.season.max()) - years + 1
+        if hi < lo:
+            continue
+        ours = breakouts.by_round(m, (lo, hi), years)
+        print(f"\n## {name}: a class by round, NFL years 1 to {years}, classes {lo} to {hi} / real")
+        for what, rows in ours.items():
+            print(what)
+            for who, v in rows.items():
+                r = real[what][who][:years]
+                print(f"  {who:10}", "  ".join(f"{a:5.1f}/{b:<5.1f}" for a, b in zip(v, r)))
     print(f"\n## {name}: whom the drafts leave, classes since {since}, a year\n")
     print(pd.DataFrame(rows).to_string(index=False, float_format=lambda x: f"{x:.1f}"))
 

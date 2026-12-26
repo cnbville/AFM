@@ -97,6 +97,22 @@ def figures(m, classes, years, counted, squads=True):
     return f
 
 
+def by_round(m, classes, years=5):
+    """How many of a class start and how many play a quarter of the snaps in
+    each NFL year, by the round they went in (`round`, 0 the undrafted)."""
+    n = classes[1] - classes[0] + 1
+    c = m.assign(year=m.season - m.entry + 1)
+    c = c[c.entry.between(*classes) & c.year.between(1, years) & (c.pos != "ST")]
+    out = {}
+    for name, bar in [("start", 0.5), ("a quarter of the snaps or more", 0.25)]:
+        g = c[c.share >= bar].groupby(["round", "year"]).id.nunique()
+        out[name] = {
+            "undrafted" if k == 0 else f"round {k}": [round(float(g.get((k, y), 0)) / n, 1) for y in range(1, years + 1)]
+            for k in [*range(1, 8), 0]
+        }
+    return out
+
+
 def len_ok(x):
     return x == x  # noqa: PLR0124 (a mean of nothing is not a number)
 
@@ -188,6 +204,9 @@ def real(folder):
     known = players.drop_duplicates("gsis_id").set_index("gsis_id")
     drafted = set(picks.gsis_id.dropna()) | set(known.index[known.draft_pick.notna()]) | set(m[m.draft.notna()].id)
     m["undrafted"] = ~m.id.isin(drafted)
+    rounds = picks.dropna(subset=["gsis_id"]).drop_duplicates("gsis_id").set_index("gsis_id")["round"]
+    m["round"] = m.id.map(rounds).fillna(0).astype(int).where(~m.undrafted, 0)
+    m.loc[(m["round"] == 0) & ~m.undrafted, "round"] = 8
     entry = m.groupby("id").entry.min()
     came = entry.fillna(entry.index.to_series().map(known.rookie_season)).fillna(m.groupby("id").season.min())
     m["entry"] = m.id.map(came)
@@ -211,6 +230,7 @@ def main(folder, out):
         "classes of 2013 to 2017": figures(m, (2013, 2017), 9, (2013, 2025), squads=False),
         "classes of 2017 to 2021": figures(m, (2017, 2021), 5, (2017, 2025)),
     }
+    found["a class by round and NFL year, classes of 2013 to 2021"] = by_round(m, (2013, 2021))
     st = m[(m.share >= 0.5) & (m.pos != "ST")]
     found["starters, undrafted in 100, by season"] = {
         int(y): round(100 * float(x), 1) for y, x in st.groupby("season").undrafted.mean().items()
