@@ -136,8 +136,47 @@ def moves(name, p):
         if lag == 1:
             g = x.groupby(x.age.clip(22, 33)).gain
             print(pd.DataFrame({"n": g.size(), "gain": g.mean(), "spread": g.std()}).round(2).T.to_string())
+    if "team" in now:
+        # Every club's best men at its starting places: how far apart clubs
+        # stand, and how much of it holds a year on.
+        at = now.groupby(["year", "team", "pos"], observed=True).overall.rank(ascending=False, method="first")
+        club = now[at <= now.pos.map(STARTERS)].groupby(["year", "team"]).overall.mean().unstack()
+        print("how far apart the clubs' starters stand by year", club.std(axis=1).round(2).to_dict())
     n = now.groupby("year").overall
     print("level and spread by year", n.mean().round(1).to_dict(), n.std().round(1).to_dict())
+
+
+def by_year(name, folder):
+    """The league's undrafted season by season, and each class's own: a world
+    starts with careers of the other rules, so only the last seasons and the
+    classes after the first few show what this one does."""
+    m = careers(folder)
+    m = m[m.pos != "ST"]
+    m["nfl_year"] = m.season - m.entry + 1
+    share = lambda d: 100 * d.groupby("season").undrafted.mean()  # noqa: E731
+    count = lambda d: d[d.undrafted].groupby("season").size()  # noqa: E731
+    st = m[m.share >= 0.5]
+    t = pd.DataFrame({
+        "starters, undrafted in 100": share(st), "Pro Bowl": share(m[m.pb > 0]),
+        "All-Pro, either team": share(m[m.ap > 0]), "Pro Bowl men": count(m[m.pb > 0]),
+        "All-Pro men": count(m[m.ap > 0]), "first starts, any man": st.drop_duplicates("id").groupby("season").size(),
+    })  # fmt: skip
+    print(f"\n## {name}: season by season\n")
+    print(t[t.index >= 2024].round(1).to_string())
+    u = m[m.undrafted & (m.entry >= 2022)]
+    first = u[u.share >= 0.5].sort_values("season").drop_duplicates("id")
+    rows = {"men": u.groupby("entry").id.nunique()}
+    for k in range(1, 9):
+        rows[f"first start year {k}"] = first[first.nfl_year == k].groupby("entry").size()
+    rows["Pro Bowlers so far"] = u[u.pb > 0].groupby("entry").id.nunique()
+    rows["All-Pros so far"] = u[u.ap > 0].groupby("entry").id.nunique()
+    print("\nthe undrafted, class by class")
+    print(pd.DataFrame(rows).fillna(0).astype(int).to_string())
+    late = first[(first.nfl_year == 1) & (first.entry >= 2028)]
+    print("\nstarters in their first NFL year, classes since 2028, by position:", late.spot.value_counts().to_dict())
+    stars = u[(u.pb > 0) | (u.ap > 0)].groupby(["id", "spot", "entry"]).season.agg(["min", "size"]).reset_index()
+    print("the undrafted who made a Pro Bowl or an All-Pro team: spot, class, first season, how many")
+    print(stars.drop(columns="id").sort_values(["entry", "min"]).to_string(index=False))
 
 
 def stuck(name, folder, classes):
@@ -202,6 +241,7 @@ def main():
         return
     side_by_side(arms, (lo, hi), years, first)
     for name, folder in arms.items():
+        by_year(name, folder)
         stuck(name, folder, (lo, hi))
 
 
