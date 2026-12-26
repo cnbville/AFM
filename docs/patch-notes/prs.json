@@ -8500,6 +8500,19 @@
   "title": "Live talk: show the whole face in his portrait on a wide window",
   "tldr": "Player portraits in live talks now show the whole face and shoulders, on any window size."
  },
+ "1685": {
+  "auto": false,
+  "bullets": [
+   "Continue no longer hangs for many seconds around 20 January.",
+   "Who gets hired where stays exactly the same.",
+   "New ready-made worlds take a little less time to build."
+  ],
+  "h": "7f06a83ca724",
+  "look": "Continue through the third week of January.",
+  "players": true,
+  "title": "High school head coach searches look each town up once",
+  "tldr": "The January day when high schools hire their new head coaches passes much faster."
+ },
  "318": {
   "auto": true,
   "bullets": [],

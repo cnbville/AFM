@@ -255,6 +255,14 @@ impl Attr {
         ATTRIBUTE_LABELS[self as usize]
     }
 
+    /// Whether it ages as the body does: every physical rating, and
+    /// elusiveness, which is feet and hips however it was learned. It is a
+    /// technique in the profiles, so until 2026-12-26 a back's went a year
+    /// before his speed did, from 24 and a half.
+    pub fn fades_with_body(self) -> bool {
+        self.profile().group == AttributeGroup::Physical || self == Attr::Elusiveness
+    }
+
     #[inline]
     pub fn profile(self) -> &'static AttributeProfile {
         &ATTRIBUTE_PROFILES[self as usize]
@@ -449,7 +457,8 @@ pub struct AttributeProfile {
     pub experience: f64,
     /// Typical age decline begins, before player and position adjustments.
     pub decline_age: f64,
-    /// Points lost per year one year past decline_age; grows linearly each year after.
+    /// Points lost per year one year past decline_age; grows linearly each
+    /// year after, for the body only until `development::BODY_LEVELS`.
     pub decline_rate: f64,
     /// Whether a major injury can permanently cost this attribute.
     pub injury_sensitive: bool,
