@@ -1802,6 +1802,24 @@ fn held(w: &World) -> Vec<&super::talks::Promise> {
         .collect()
 }
 
+/// How much more of the snaps "more" is, as a role's word reads it
+/// (`promise::snaps_bar`).
+const MORE_SNAPS: f64 = 0.1;
+
+/// "More snaps", with no number, as he holds you to it: ten points over the
+/// share he plays now (last season's, once it is over), or half of what is
+/// left for a man who hardly leaves the field. None for a man who isn't on
+/// your team, and for a specialist, whose snaps are the kicking game's
+/// (proposed, not confirmed).
+pub fn more_snaps(w: &World, i: usize) -> Option<Usage> {
+    let yours = super::Team::seat(w).is_some_and(|t| super::claims::team_of(w, i) == Some(t));
+    if !yours || w.people[i].player.position.is_specialist() {
+        return None;
+    }
+    let now = super::promise::share_now(w, i).clamp(0.0, 1.0);
+    Some(snap_share((now + MORE_SNAPS.min(0.5 * (1.0 - now))) as f32))
+}
+
 /// At least this share of his side's snaps.
 fn snap_share(n: f32) -> Usage {
     Usage { what: What::Snaps, n, share: true, ..Usage::default() }

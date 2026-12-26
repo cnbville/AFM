@@ -36,6 +36,7 @@ pub(crate) mod craft;
 pub(crate) mod days;
 pub(crate) mod projects;
 mod week;
+pub(crate) mod word;
 
 #[cfg(test)]
 mod board_tests;
@@ -1507,6 +1508,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "practice": { "status": status, "why": why },
         "grade": { "value": tr.grade, "words": grade_words(tr.grade) },
         "growth": moved.map(|m| growth_words(m, eye, lean(reader, id))),
+        "word": word::tab(w, i),
         "own": ts::hours_of(w, i).map(|own| own_json(w, i, &own)),
         "style": style_json(&p.player, &read_of),
         "lived": afm_engine::training::lived::story(w, i).into_iter().map(|t| json!({

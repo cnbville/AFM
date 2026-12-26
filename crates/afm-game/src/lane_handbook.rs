@@ -1468,7 +1468,7 @@ fn moments(w: &World, me: TeamRef) -> Vec<Moment> {
                     date: y.trade_deadline.date,
                     page: "contracts",
                     title: "The trade deadline".into(),
-                    text: "No more trades after 4 PM ET today until the new league year. A trade puts the player's remaining bonus on the seller's cap now.".into(),
+                    text: "The last trades of the season go in by 4 PM ET today. What clubs agree after that becomes official when the new league year opens in March. A trade puts the player's remaining bonus on the seller's cap now.".into(),
                     who: Job::CapManager,
                 });
                 out.push(Moment {
@@ -1698,7 +1698,7 @@ fn year_marks(w: &World, t: TeamRef) -> Vec<(Date, Vec<&'static str>, String, St
                     y.trade_deadline.date,
                     &["contracts", "calendar"],
                     "Trade deadline",
-                    "The last day to trade until March",
+                    "The last trades that count this season",
                 );
                 add(y.wild_card, &["gameplan", "calendar"], "Wild card weekend", "The playoffs begin");
                 add(y.black_monday, &["people"], "Black Monday", "Coaches and GMs lose their jobs");

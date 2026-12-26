@@ -478,7 +478,12 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
         carry_out(w, line.him, d);
     }
     let mut heard = booked_words(w, &turn, ready.not_done.as_deref());
-    if let (Them::Player(id), Some(more)) = (line.him, ready.checked.rec.own_work) {
+    // His word on work of his own starts real sessions; without one, how
+    // much he does by himself moves by what he made up his mind to.
+    let sworn = ready.checked.rec.work_word.as_deref().filter(|_| !turn.stale);
+    if let (Them::Player(id), Some(on)) = (line.him, sworn) {
+        heard.extend(mp::work_word(w, id, on));
+    } else if let (Them::Player(id), Some(more)) = (line.him, ready.checked.rec.own_work) {
         heard.extend(mp::own_work(w, id, more));
     }
     // His yes or no to another position, before anything you do about him in
@@ -532,8 +537,8 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
                 Box::new(move |g, r| {
                     let er = r.ok().and_then(|x| x.json).and_then(|v| ear::reply(&v));
                     let read = er.as_ref().zip(g.world.as_ref()).and_then(|(er, w)| {
-                        let pos = folk::person(w, said.pid).map(|i| w.people[i].player.position);
-                        ear::Tags { today: w.today, pos }.promises(er, &keys).into_iter().next()
+                        let tags = ear::Tags::on(w, folk::person(w, said.pid));
+                        tags.promises(er, &keys).into_iter().next().or_else(|| tags.quoted(&q))
                     });
                     match does {
                         // His words for what you do aren't in your word: one
@@ -662,8 +667,7 @@ fn told(
     let mut held = false;
     let mut undone = false;
     if let Some(er) = er {
-        let pos = folk::person(w, pid).map(|i| w.people[i].player.position);
-        let tags = ear::Tags { today: w.today, pos };
+        let tags = ear::Tags::on(w, folk::person(w, pid));
         for k in plans_undone(w, pid, &tags.resolve(er, keys)) {
             if let Some(x) = plans::withdrawn(w, k as usize) {
                 heard.push(x);
@@ -1066,6 +1070,8 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
     };
     let word = if low.contains("promise") { json!({ "quote": line, "terms": "" }) } else { Value::Null };
     let more = frame.own_work && low.contains("film");
+    // "Promise me you'll work on your upper body": he says yes to it.
+    let sworn = low.contains("promise") && low.contains("work on");
     let v = json!({
         "line": if decision.is_null() { "Yes, Coach. I hear you." } else { "Alright, Coach. I'm staying." },
         "note": "He talked straight with me.",
@@ -1074,6 +1080,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
         "coach_does": null,
         "coach_plan": null, "new_position": null,
         "own_work": more.then_some("more"),
+        "work_word": sworn.then_some(line),
         "my_word": null,
         "claims": [],
         "standing": { "trust": "higher", "trust_by": "a little", "mood": "same", "mood_by": "none" },
@@ -1085,7 +1092,7 @@ fn stand_in(frame: &Frame, line: &str) -> Value {
 
 fn wake_stand_in() -> Value {
     json!({
-        "line": "", "note": "I thought it over.", "decision": null, "coach_word": null, "coach_does": null, "coach_plan": null, "new_position": null, "my_word": null,
+        "line": "", "note": "I thought it over.", "decision": null, "coach_word": null, "coach_does": null, "coach_plan": null, "new_position": null, "work_word": null, "my_word": null,
         "claims": [], "standing": { "trust": "same", "trust_by": "none", "mood": "same", "mood_by": "none" },
         "motive": null,
         "came_across": { "heat": "calm", "language": "clean", "aimed_at": "the work", "care": "none", "style": "told" }

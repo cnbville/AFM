@@ -567,7 +567,7 @@ pub fn official_talk(g: &mut Game, args: &Value) -> crate::Reply {
         if spot(w).is_none_or(|x| x.play != s.play) {
             return Step::Done(tickets::off(MOVED_ON));
         }
-        let reading = ear::Tags { today: w.today, pos: None }.resolve(&er, &keys);
+        let reading = ear::Tags { today: w.today, pos: None, more: None }.resolve(&er, &keys);
         if reading.not_talk {
             return Step::Done(json!({ "state": "none", "note": NO_FOLLOW }));
         }

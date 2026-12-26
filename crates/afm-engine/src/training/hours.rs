@@ -220,6 +220,9 @@ pub struct Own {
     pub parts: [f64; CAUSES],
     /// Extra film and technique in his plan, in hours.
     pub asked: f64,
+    /// The sessions he gave you his word on and did last week, in hours
+    /// (`word::sworn`).
+    pub sworn: f64,
     /// His place at his spot, for the words (`reasons`).
     pub spot: Option<Spot>,
 }
@@ -230,7 +233,7 @@ impl Own {
     }
 
     pub fn hours(&self) -> f64 {
-        (self.typical * self.beside().exp() + self.asked).min(self.typical * MOST)
+        (self.typical * self.beside().exp() + self.asked + self.sworn).min(self.typical * MOST)
     }
 
     /// What the hours are worth to what he learns, against the typical
@@ -286,7 +289,13 @@ pub fn reasons(w: &World, i: usize, own: &Own) -> Vec<Reason> {
     let mut out: Vec<Reason> = Cause::ALL
         .iter()
         .map(|&c| Reason { hours: own.moved(c), words: cause_words(w, i, own, c) })
-        .chain([Reason { hours: own.asked, words: "The extra sessions in his plan.".into() }])
+        .chain([
+            Reason { hours: own.asked, words: "The extra sessions in his plan.".into() },
+            Reason {
+                hours: own.sworn,
+                words: "The sessions he gave you his word on, as he did them last week.".into(),
+            },
+        ])
         .filter(|r| r.hours.abs() >= 0.1)
         .collect();
     out.sort_by(|a, b| b.hours.abs().total_cmp(&a.hours.abs()));
@@ -344,6 +353,8 @@ pub(crate) struct Life {
     /// The hours of extra film and technique in his plan that he really
     /// does.
     pub asked: f64,
+    /// The hours his word to you gives him (`word::sworn`).
+    pub sworn: f64,
 }
 
 /// What a long line ahead of a man does to his hours, and what each spread
@@ -401,7 +412,7 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
         set(Cause::Sport, -0.35);
     }
     set(Cause::Talk, life.talk);
-    Own { typical: typical(tier), parts, asked: life.asked, spot: life.spot }
+    Own { typical: typical(tier), parts, asked: life.asked, sworn: life.sworn, spot: life.spot }
 }
 
 /// Every player's own hours as the world stands today, by `World::people`:

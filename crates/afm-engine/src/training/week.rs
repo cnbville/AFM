@@ -424,6 +424,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 24 ^ 0x7EA1;
     let pkey = super::prep::key(w.options.seed as u64, d);
     // Your team first: its real plan, its battles, its notes.
+    super::word::monday(w, d);
     let seat_people = crate::world::clock::timed("training seat", || super::seat::week(w, d, &frames));
     // The week's games by team.
     let next = |x: Date| x >= d && x < d.add(7);
@@ -848,7 +849,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 // Land injury weeks immediately, using the same single physical
                 // pass as the seat. The ordinary CPU balance can still wait.
                 if restricted.is_some() {
-                    let lift = makeup.and_then(|m| m.additional(&p.player, &b, &r, attend));
+                    let lift: Vec<_> =
+                        makeup.and_then(|m| m.additional(&p.player, &b, &r, attend)).into_iter().collect();
                     let result = super::instruction::land_week(
                         &mut p.player,
                         d.0,
@@ -860,7 +862,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         pair,
                         instruction,
                         makeup,
-                        lift,
+                        &lift,
                     );
                     debug_assert!(result.is_ok(), "invalid CPU recovery plan: {result:?}");
                     return star.then_some(i);

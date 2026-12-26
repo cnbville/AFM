@@ -8,6 +8,33 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1404 (26 Dec, shipped): trade after the NFL deadline: agreed now, official in March (PR #1665)
+**TLDR:** You can now trade after the NFL deadline. Shake hands on a deal any day of the winter and it becomes official when the new league year opens in March.
+- No limit on how many trades you agree: only the other GM, the cap, a contract that runs out, an injury or a failed physical can stop one. (PR #1665)
+- A new Agreed tab shows every deal that waits, both sides of it, the day it becomes official and a Back out button. (PR #1665)
+- Back out of a deal and that GM wants more from you for a year. (PR #1665)
+- Other clubs do it too, about as often as real ones, most of them in the last days before the league year. (PR #1665)
+- Agreed deals already count on next year's cap sheet, and you are warned in time if you are over. (PR #1665)
+- Look at: the Trades screen after the deadline, and its Agreed tab. (PR #1665)
+
+## 0.2.1403 (26 Dec, shipped): focus on any rating (PR #1667)
+**TLDR:** You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus.
+- The rating menu on Development, Focus lists every rating his job uses, with upper and lower body strength next to each other. (PR #1667)
+- The projection is a fair expectation now, not one lucky or unlucky year. It shows both sides: with the focus and without it. (PR #1667)
+- When a focus adds little, the card tells you why: his age, his minutes, or how close he is to where he can get. (PR #1667)
+- When age is what lowers a rating, the card says so. (PR #1667)
+- A second focus splits his time, and the card shows how many minutes the first one gives up. (PR #1667)
+- Look at: a player's page, Development, Focus. (PR #1667)
+
+## 0.2.1402 (26 Dec, shipped): players never ask their coach for money; their agent or family does, and you decide (PR #1668)
+**TLDR:** Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide.
+- No player on your NFL or college team raises a new deal or more money with you. Ask him yourself and he can still answer. (PR #1668)
+- Requests show on Asking for you with the numbers and your people's view. Talk terms, call back or say not now. (PR #1668)
+- Nobody settles or drops a request for you. It stays on your list until you answer. (PR #1668)
+- A drafted rookie's deal stays shut until after his third season, two if he went undrafted, for every club. (PR #1668)
+- When you send a player out of your office, he says goodbye and leaves. (PR #1668)
+- Look at: Asking for you, for a player's agent or family asking about his money. (PR #1668)
+
 ## 0.2.1401 (26 Dec, shipped): mock drafts and public ranks now talk about the same day (PR #1664)
 **TLDR:** The Mock column now shows where today's mock drafts have a prospect, so it sits sensibly beside his public rank.
 - Mock used to show the best pick any analyst had given him all winter. A man who had long dropped out of round one still showed as a top-15 pick. (PR #1664)
