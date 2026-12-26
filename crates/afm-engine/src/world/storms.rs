@@ -25,7 +25,7 @@
 use super::college::CollegeSeason;
 use super::nfl_year::Window;
 use super::schedule::{self, Game, GameKind, Played};
-use super::{World, franchise, geo, key_uniform};
+use super::{World, franchise, geo, key_uniform, moved};
 use crate::calendar::data::{INDOOR_PROGRAMS, et_offset};
 use crate::calendar::weather::{self, Severe};
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Moment, Weekday, date_text};
@@ -200,6 +200,7 @@ pub(crate) fn college(w: &mut World, d: Date) {
                 .school_link(b, &bn)
                 .school_link(a, &an),
         );
+        moved::game(w, Level::College, [a, b], from, to);
         if to.is_none() {
             super::college::advance_brackets(w);
         }
@@ -327,11 +328,13 @@ pub(crate) fn nfl(w: &mut World, d: Date) {
         let s = w.nfl_season.as_mut().unwrap();
         let x = &mut s.slots[k][g];
         x.storm = Some(Storm { from, why });
+        let mut c = None;
         let to = match sent {
-            Sent::Day(c) => {
-                x.at = Moment::at(c, 19, 0);
+            Sent::Day(day) => {
+                x.at = Moment::at(day, 19, 0);
                 x.window = Window::Other;
-                format!("moves from {} to {}", date_text(from), date_text(c))
+                c = Some(day);
+                format!("moves from {} to {}", date_text(from), date_text(day))
             }
             Sent::Roof(town) => {
                 let text = format!("moves to {town}, still on {}", date_text(from));
@@ -348,6 +351,7 @@ pub(crate) fn nfl(w: &mut World, d: Date) {
                 x.at = Moment::at(sundays[j], 13, 0);
                 x.window = Window::Sunday;
                 x.line = None;
+                c = Some(sundays[j]);
                 s.weeks[j].push(pair);
                 s.slots[j].push(x);
                 for t in [pair.0, pair.1] {
@@ -357,6 +361,9 @@ pub(crate) fn nfl(w: &mut World, d: Date) {
             }
         };
         nfl_news(w, d, pair, to, why);
+        if let Some(c) = c {
+            moved::game(w, Level::Nfl, [pair.0, pair.1], from, Some(c));
+        }
     }
     // The playoffs: a day or two, never into the next round's week.
     for (n, why) in rounds {
@@ -370,6 +377,7 @@ pub(crate) fn nfl(w: &mut World, d: Date) {
         s.round_games[n].4 = Moment::at(c, 16, 30);
         s.round_storms.push((round, h, Storm { from: at.date, why }));
         nfl_news(w, d, (h, a), format!("moves from {} to {}", date_text(at.date), date_text(c)), why);
+        moved::game(w, Level::Nfl, [h, a], at.date, Some(c));
     }
 }
 
@@ -491,6 +499,9 @@ fn hs_week(w: &mut World, d: Date, s: usize, k: usize, why: Severe) {
     }
     hs.states[s].later.extend(later);
     w.log.hs_no_contests += off as u32;
+    if let Some(x) = yours {
+        moved::game(w, Level::HighSchool, [x.home as usize, x.away as usize], from, x.on);
+    }
     if !w.recording || moved + off == 0 {
         return;
     }
@@ -524,17 +535,23 @@ fn hs_week(w: &mut World, d: Date, s: usize, k: usize, why: Severe) {
 fn hs_round(w: &mut World, d: Date, s: usize, r: usize, why: Severe) {
     let from = w.hs_season.as_ref().unwrap().states[s].rounds[r];
     let Some(c) = hs_day(w, d, s, from, why) else { return };
+    // Yours in the round, once its bracket has it.
+    let yours = w.seat_school().filter(|&h| w.high_schools[h].state == s);
+    let yours = yours.and_then(|h| w.hs_playoff_next(h)).filter(|g| g.0 == from);
     let st = &mut w.hs_season.as_mut().unwrap().states[s];
     st.rounds[r] = c;
-    let last = r + 1 == st.rounds.len();
-    if last {
+    let rounds = st.rounds.len();
+    if r + 1 == rounds {
         st.finals = c;
     }
     st.moved.push((r as u8, Storm { from, why }));
+    if let Some((_, h, a)) = yours {
+        moved::game(w, Level::HighSchool, [h, a], from, Some(c));
+    }
     if !w.recording {
         return;
     }
-    let round = match st.rounds.len() - r {
+    let round = match rounds - r {
         1 => "the state finals".to_string(),
         2 => "the semifinals".to_string(),
         3 => "the quarterfinals".to_string(),
