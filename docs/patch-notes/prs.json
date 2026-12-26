@@ -8306,6 +8306,21 @@
   "title": "Portraits show on every screen, live talks included",
   "tldr": "Your players' portraits now follow them through the whole game, live talks included."
  },
+ "1667": {
+  "auto": false,
+  "bullets": [
+   "The rating menu on Development, Focus lists every rating his job uses, with upper and lower body strength next to each other.",
+   "The projection is a fair expectation now, not one lucky or unlucky year. It shows both sides: with the focus and without it.",
+   "When a focus adds little, the card tells you why: his age, his minutes, or how close he is to where he can get.",
+   "When age is what lowers a rating, the card says so.",
+   "A second focus splits his time, and the card shows how many minutes the first one gives up."
+  ],
+  "h": "c08547af6218",
+  "look": "a player's page, Development, Focus.",
+  "players": true,
+  "title": "Focus on any rating",
+  "tldr": "You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus."
+ },
  "1668": {
   "auto": false,
   "bullets": [

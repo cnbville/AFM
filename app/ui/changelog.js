@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1403", date: "26 Dec", title: "Focus on any rating",
+    notes: [
+      "You can now focus a player on any rating his position uses, Upper Body Strength included. The projection beside it shows what to really expect, with and without the focus.",
+      "The rating menu on Development, Focus lists every rating his job uses, with upper and lower body strength next to each other.",
+      "The projection is a fair expectation now, not one lucky or unlucky year. It shows both sides: with the focus and without it.",
+      "When a focus adds little, the card tells you why: his age, his minutes, or how close he is to where he can get.",
+      "When age is what lowers a rating, the card says so.",
+      "A second focus splits his time, and the card shows how many minutes the first one gives up.",
+    ],
+  },
+  {
     v: "0.2.1402", date: "26 Dec", title: "Players never ask their coach for money; their agent or family does, and you decide",
     notes: [
       "Players no longer walk into your office asking for money. Their agent or family takes it to the front office, your people bring it to you with the numbers, and you decide.",
