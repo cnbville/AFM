@@ -149,6 +149,32 @@ pub(crate) fn teaching(boost: f64, level: Level) -> f64 {
     1.0 + COACHES * ((boost - typical) / (best - typical)).clamp(-1.25, 1.25)
 }
 
+/// How many times over a pro's year counts what sets him apart from the
+/// usual man of his level: his plays, his snaps, his coaches and his own
+/// hours. TRIAL: `AFM_STAKES` (1 is the college's and today's), with
+/// `AFM_STAKES_USUAL` what the usual pro's work comes to.
+pub(crate) fn stakes(level: Level) -> f64 {
+    static S: std::sync::LazyLock<f64> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_STAKES").ok().and_then(|v| v.parse().ok()).unwrap_or(1.0));
+    if level == Level::NFL { *S } else { 1.0 }
+}
+
+/// What the usual pro's year comes to beside a rotation man's with every
+/// other part at 1.
+pub(crate) fn usual_pro() -> f64 {
+    static U: std::sync::LazyLock<f64> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_STAKES_USUAL").ok().and_then(|v| v.parse().ok()).unwrap_or(0.92));
+    *U
+}
+
+/// A pro's everyday work once what sets him apart counts `stakes` times:
+/// `units` his own, `usual` what the usual man's come to over the same days.
+/// It never takes more from him than time does on its own.
+pub(crate) fn set_apart(units: f64, usual: f64, year_share: f64, level: Level) -> f64 {
+    let s = stakes(level);
+    if s == 1.0 { units } else { (s * units - (s - 1.0) * usual).max(-FADE_YEAR * year_share) }
+}
+
 /// Everyday work on a skill (`units`), and what the same part of the year
 /// (`year_share`) takes from it.
 pub(crate) fn everyday(old: f64, units: f64, year_share: f64) -> f64 {

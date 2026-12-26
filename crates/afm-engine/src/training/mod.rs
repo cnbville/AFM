@@ -468,7 +468,7 @@ pub fn reps_land(p: &mut Player, before: f64, share: f64, focus: Option<Focus>) 
             continue;
         }
         if let Some(year) = lesson {
-            let year = year * learns(a) * uses.of(a);
+            let year = year * learns(a) * uses.of(a) * crate::open_learning::stakes(g.level);
             attrs.set(a, crate::open_learning::everyday(attrs.get(a), year * extra, 0.0));
             continue;
         }

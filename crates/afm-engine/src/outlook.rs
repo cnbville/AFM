@@ -18,7 +18,7 @@ mod tests;
 
 use crate::attributes::{Attr, Attributes, RATING_BOUND};
 use crate::development::{level_growth, playing_time_growth};
-use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens};
+use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens, set_apart, stakes};
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
@@ -114,6 +114,10 @@ struct Ahead {
     /// last (`HIS_YEARS`): the skills he uses now learn faster through them
     /// (`training::jobs`).
     used: f64,
+    /// The part of this year still to come.
+    left: f64,
+    /// The same work before `stakes`, which is what his drills run on.
+    drills: f64,
     /// What more or fewer snaps make of those years, for a skill that only
     /// playing teaches.
     snaps: f64,
@@ -181,6 +185,8 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         now: 0.0,
         later: 0.0,
         used: 0.0,
+        left: 0.0,
+        drills: 0.0,
         snaps: 0.0,
         ripe: 0.0,
         his: 0.0,
@@ -193,6 +199,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     if open {
         a.time = 1.0 - p.train.landed(lesson_family(p));
         a.now = a.time * g.learning(age) * own(now) * lately;
+        a.left = a.time;
         a.his = a.time;
         a.catches_up = a.time * past.catches_up(age);
         a.settles = a.time * settles(age) * asks(g.level);
@@ -205,18 +212,22 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         }
         let tier = tier_at(now, year);
         let level = level_at(tier);
-        let mut units = pace(year, level);
+        let typical = pace(year, level);
+        let mut units = typical;
         if k < HIS_YEARS {
             units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
-            a.used += units;
+            a.used += units * stakes(level);
         } else {
             units *= usual(tier);
         }
+        a.drills += units;
+        let apart = units * stakes(level);
+        let units = set_apart(units, typical, 1.0, level);
         a.later += units;
         a.ripe += units * ripe_at(year);
         let small = if level == Level::SmallCollege { SMALL_YEAR } else { 0.0 };
-        a.snaps += units * (if tier == now { place } else { 0.0 } - small);
+        a.snaps += apart * (if tier == now { place } else { 0.0 } - small);
         place *= KEEPS;
         a.time += 1.0;
         a.catches_up += past.catches_up(year);
@@ -273,7 +284,8 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let then = if drilled(key) {
             let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
             let his = uses.lesson(key).practice;
-            let years = a.now * reps * ripens(key, age) * his + a.later + a.used * (his - 1.0);
+            let this = set_apart(a.now * reps * his, a.left * pace(age, g.level), a.left, g.level);
+            let years = this * ripens(key, age) + a.later + a.used * (his - 1.0);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
             let work = everyday_year(p.position) * work;
             everyday(now + slump, work + a.catches_up + again, a.time)
@@ -284,8 +296,8 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         };
         out.set(key, then.min(RATING_BOUND));
     }
-    let period = FOCUS_YEAR * (a.now + a.later) / f64::from(PERIODS);
-    let his = f64::from(PERIODS) * (a.now + a.used) / (a.now + a.later).max(1e-9);
+    let period = FOCUS_YEAR * (a.now + a.drills) / f64::from(PERIODS);
+    let his = f64::from(PERIODS) * (a.now + a.used / stakes(g.level)) / (a.now + a.drills).max(1e-9);
     for k in 0..PERIODS {
         // His staff drills what it plays him for while that lasts.
         let uses = if f64::from(k) + 0.5 < his { uses } else { Uses::default() };
