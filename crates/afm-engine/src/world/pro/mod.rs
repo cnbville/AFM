@@ -2124,7 +2124,7 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
     c.status = Status::Roster;
     c.contract = Some(deal);
     c.new_team |= new;
-    c.paid = apy > money::price_cap(year) * 0.03;
+    c.paid = money::big_deal(apy, year);
     c.weeks_unsigned = 0;
     if new {
         c.teams.push(t);
@@ -2305,7 +2305,10 @@ fn camp(w: &mut World, d: Date) {
     for i in pros {
         let (team, first, new_team, payday) = {
             let c = w.people[i].pro.as_ref().unwrap();
-            (c.team, c.seasons.is_empty(), c.new_team, c.paid)
+            // A year's deal, a tag included, secures nothing yet: he plays
+            // for the next one.
+            let payday = c.paid && c.contract.as_ref().is_none_or(|k| k.real_years() > 1);
+            (c.team, c.seasons.is_empty(), c.new_team, payday)
         };
         let role = role_of(w, i);
         let tier = super::departments::tier_of(role);
