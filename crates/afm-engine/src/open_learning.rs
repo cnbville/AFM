@@ -167,6 +167,15 @@ pub(crate) fn usual_pro() -> f64 {
     *U
 }
 
+/// What the usual man would have got from the coaches this man has: his
+/// staff is worth the same to everybody it teaches, so it isn't what sets
+/// him apart. TRIAL: `AFM_STAKES_STAFF=1` counts it `stakes` times too.
+pub(crate) fn same_staff(teaching: f64) -> f64 {
+    static ALL: std::sync::LazyLock<bool> =
+        std::sync::LazyLock::new(|| std::env::var("AFM_STAKES_STAFF").is_ok_and(|v| v == "1"));
+    if *ALL { 1.0 } else { teaching }
+}
+
 /// A pro's everyday work once what sets him apart counts `stakes` times:
 /// `units` his own, `usual` what the usual man's come to over the same days.
 /// At worst he learns nothing.

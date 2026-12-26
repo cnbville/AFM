@@ -526,6 +526,11 @@ impl GrowthCtx {
         pace(age, self.level) * teaching(self.coaching_boost, self.level) * self.morale_mult
     }
 
+    /// What his coaches are worth to him in an open career.
+    pub(crate) fn staff(&self) -> f64 {
+        crate::open_learning::teaching(self.coaching_boost, self.level)
+    }
+
     /// The share of a starter's season this year opened on: last season's
     /// for a man whose games don't land one by one, else none.
     pub(crate) fn played(&self) -> f64 {

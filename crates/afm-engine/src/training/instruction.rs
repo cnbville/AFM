@@ -18,7 +18,7 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, pace, ripens, set_apart, stakes,
+    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, pace, ripens, same_staff, set_apart, stakes,
     taught_at, teachable, usual_pro,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
@@ -405,7 +405,7 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
-        let usual = everyday_year(pos) * pace(age, g.level) * ripens(a, age) * usual_pro() * days.passed[f];
+        let usual = everyday_year(pos) * pace(age, g.level) * same_staff(g.staff()) * ripens(a, age) * usual_pro() * days.passed[f];
         let practice = set_apart(year * days.worked[f] * days.own, usual, g.level) * lesson.practice;
         let games = year * stakes(g.level) * games * lesson.games;
         let units = practice + games + past.catches_up(age) * days.worked[f];

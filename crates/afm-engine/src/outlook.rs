@@ -18,7 +18,7 @@ mod tests;
 
 use crate::attributes::{Attr, Attributes, RATING_BOUND};
 use crate::development::{level_growth, playing_time_growth};
-use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens, set_apart, stakes};
+use crate::open_learning::{FOCUS_YEAR, drilled, everyday, everyday_year, lived, pace, ripe_at, ripe_late, ripens, same_staff, set_apart, stakes};
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
@@ -222,7 +222,8 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         }
         a.drills += units;
         let apart = units * stakes(level);
-        let units = set_apart(units, typical, level);
+        let taught = if tier == now && k < HIS_YEARS { same_staff(staff) } else { 1.0 };
+        let units = set_apart(units, typical * taught, level);
         if k < HIS_YEARS {
             a.used += units;
         }
@@ -286,7 +287,7 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
         let then = if drilled(key) {
             let reps = if a.now > 0.0 { g.snaps(key) } else { 1.0 };
             let his = uses.lesson(key).practice;
-            let this = set_apart(a.now * reps, a.left * pace(age, g.level), g.level) * his;
+            let this = set_apart(a.now * reps, a.left * pace(age, g.level) * same_staff(g.staff()), g.level) * his;
             let years = this * ripens(key, age) + a.later + a.used * (his - 1.0);
             let work = years + key.profile().experience * a.snaps + ripe_late(key) * a.ripe;
             let work = everyday_year(p.position) * work;
