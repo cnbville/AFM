@@ -6352,10 +6352,7 @@ impl<'a> Game<'a> {
             return;
         }
         let players = &self.sides[o].team.players;
-        let find = |ids: &[u32], line: bool| {
-            off.iter().find(|&&(rl, i)| rl.is_line() == line && ids.contains(&players[i].id)).map(|x| x.1)
-        };
-        k.help = find(&keep.help, true);
+        k.help = off.iter().find(|&&(rl, i)| rl.is_line() && keep.help.contains(&players[i].id)).map(|x| x.1);
         let mut rel = off.iter().filter(|&&(rl, i)| !rl.is_line() && keep.release.contains(&players[i].id));
         k.release = [rel.next().map(|x| x.1), rel.next().map(|x| x.1)];
     }
@@ -7817,13 +7814,7 @@ impl<'a> Game<'a> {
     /// deep man, your word on where men line up, and the man the call names.
     /// The snap and the card's preview (`preview_look`) both go through here
     /// with keyed draws, so the card says what the passer does.
-    fn settle_look(
-        &self,
-        call: &mut OffCall,
-        dcall: &DefCall,
-        off: &mut Vec<(ORole, usize)>,
-        def: &mut [(DSlot, usize)],
-    ) {
+    fn settle_look(&self, call: &mut OffCall, dcall: &DefCall, off: &mut [(ORole, usize)], def: &mut [(DSlot, usize)]) {
         call.inside = self.inside_man(call, off);
         self.best_seat(call, off);
         let burner = self.speed_package(call, off);

@@ -12378,7 +12378,7 @@ fn late_calls(results: &[afm_engine::game::GameResult], level: Level) {
 fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game::GameTeam], level: Level) {
     use afm_engine::game::first_look::LookWhy;
     use afm_engine::positions::Position as P;
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     let pos: HashMap<u32, P> = teams.iter().flat_map(|t| &t.players).map(|p| (p.id, p.position)).collect();
     let of: HashMap<u32, usize> =
         teams.iter().enumerate().flat_map(|(k, t)| t.players.iter().map(move |p| (p.id, k))).collect();
@@ -12387,7 +12387,7 @@ fn look_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game
     // By position (receiver, tight end, back): on the card, looked at first,
     // and thrown to on the first look; then each team's.
     let mut kinds = [[0.0f64; 3]; 3];
-    let mut by_team: HashMap<usize, (HashMap<u32, f64>, [f64; 3])> = HashMap::new();
+    let mut by_team: BTreeMap<usize, (BTreeMap<u32, f64>, [f64; 3])> = BTreeMap::new();
     for p in results.iter().flat_map(|g| &g.stats.plays) {
         let Some(l) = p.first_look.as_deref().filter(|_| !p.nullified) else { continue };
         n += 1.0;

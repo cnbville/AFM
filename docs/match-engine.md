@@ -7533,3 +7533,59 @@ Real delays: Holle and Flanagan's count of 136 games changed by lightning in 201
 **Games whose weather holds play as before.** The turns are drawn from their own keys, and a game without one takes no new path in the engine: weather due after the final whistle leaves every play the same (`tests/game_sky.rs`).
 
 **The wet field, the night and the no contest** (2026-12-25, the weather that moves games): rain leaves the ball wet for about an hour and a half on grass and 20 minutes on turf; a game nobody can come back for stands from halftime on or is a no contest; the early end is yours to say in your own game; the result is filed the day the game ends. Real cases behind the rules: Kentucky and Southern Mississippi 2024 (a final at 31-0 in the third quarter), Guilford and Huntingdon 2018 and the 2018 First Responder Bowl (no contests), Akron at Nebraska 2018 (the visitor couldn't stay). The sizes are proposed, not confirmed.
+
+
+## Your call sets the passer's first look (Gen 2 decision D06, 2026-12-26)
+
+**The problem.** The passer looked first at somebody other than the play's own first read on 43 of 100 NFL dropbacks. The card said "looks first to the tight end" and he threw his first look to the best receiver.
+
+**The cause.** Two hidden draws on every throw. One moved the best receiver to the front (25% to 75%, by his edge), one the man across from the plan's weak corner (50%). Neither was on the call, the card, the film or the log.
+
+**What real teams do** (FTN charting with nflverse play-by-play, NFL 2022-25, by roster position; PFR's coverage lines, 2018-25):
+
+- First reads go to receivers, tight ends and backs 72.8, 22.3 and 4.8 of 100. A team's top man gets 29% of them. The middle eight teams in ten give tight ends 15% to 33%.
+- The routes looked at first belong to whoever runs them best: receivers run 66% of the deep crosses thrown on the first look, 67% of the shallow ones and 52% of the quick outs.
+- Throws at a team's weaker corner carry over at +0.005 a yard given up: a lean, never half of all throws.
+- A star with help over him in man coverage (2-man against Cover 1): 24.7% of the throws against 26.8%, +0.172 a throw against +0.272, 3.8 picks of 100 against 2.2. The most doubled men see it on 25 to 36 of 100 snaps. Defenses play 2-man most on third and long: 1.9 times their usual rate at 8 yards or more, 0.7 on first down (130,546 dropbacks, 2018-24).
+
+**The fix** (`game/first_look.rs`, `game/flow.rs` `settle_look`; every size proposed, not confirmed). The call says who he looks at first, and it is settled before the snap:
+
+- The best receiver lines up where the play looks first more often the better he is (25% + 3 a point, at most 90%), and changes places with the man there. The order of the play never changes.
+- On four plays the slot receiver can run the inside route instead of the tight end (50% + 3 a point, 10% to 90%), and on thirteen a tight end better for his position than every receiver is for his is read first (25% + 3 a point, at most 90%). In college and high school every tight end chance is 0.73 of that (`ends_share`), as real tight ends are thrown to that much less there. A tight end leads 12.5 of 100 real NFL teams in targets; without it he led 3 of ours, with it 7 (screens, their own lane, are never thrown to him yet). Drive gives its shallow cross to a receiver and Texas reads the back first, as they are taught.
+- A call can name a man, or whoever one of their corners covers. You do it on any pass; your staff does it for a promise, for the week's plan and for a matchup it likes (about 1 call in 30).
+- A caller leans to the plays that look at his best man (`LOOK_LEAN` 0.9).
+- The passer still decides on the field: a receiver alone outside, a hot throw, a deep man sitting on a named man's route, a check at the line. Each is on the log with its reason.
+- A man looked at first all day draws a second one, and a second man now takes something away: the deep man over him comes across and reads the passer, and the passer misses the second man on 80 of 100 snaps. The defenders come to expect the ball: from half of the first looks on they break sooner on a throw to him, later on one to anybody else, and the man on him gambles more (`repeat::expected`).
+- A bracket follows those rates by down and distance (`bracket_down`). A bracket you order comes as often as you say: every pass, third and long, or as your staff would (`live::BracketWhen`).
+- Who a play looks at first is who grows from it in practice (`training/seat.rs`).
+
+**Results** (`AFM_LOOKS=1 AFM_SEASONS=17 match_check`; NFL 2,176 games, FBS and high school 2,080, seed 11, before > after):
+
+| | NFL | real | FBS | real | High school | real |
+|---|---|---|---|---|---|---|
+| Looked at first as called | 57 > 94.1 | | 93.0 | | 92.6 | |
+| Best man's share of the top five's targets | 29.7 > 31.7 | 32.2 | 31.7 > 33.9 | 32.5 | 28.6 > 30.2 | |
+| Second to fifth | 22.7 / 19.3 / 16.0 / 12.4 > 23.3 / 17.9 / 15.1 / 12.1 | 23.6 / 17.8 / 14.5 / 11.9 | 23.5 / 19.7 / 15.5 / 9.6 > 24.3 / 18.6 / 13.9 / 9.4 | 23.8 / 18.3 / 14.1 / 11.3 | 22.3 / 19.2 / 16.5 / 13.4 > 22.3 / 18.8 / 16.0 / 12.6 | |
+| Targets to receivers / tight ends / backs | 60.8 / 22.7 / 16.5 > 63.0 / 19.1 / 17.9 | 59.6 / 21.6 / 18.7 | 62.8 / 24.1 / 13.0 > 68.8 / 17.6 / 13.6 | 67.4 / 15.7 / 14.9 | 56.0 / 20.3 / 15.6 > 60.5 / 16.0 / 14.8 | |
+| Teams of 100 led by a tight end | 19 > 7 | 12 | 33 > 4 | 7 | 25 > 4 | |
+| First-look throws to receivers / tight ends / backs | 70.6 / 22.9 / 6.5 | 72.8 / 22.3 / 4.8 | 72.8 / 21.9 / 5.3 | | 69.8 / 22.2 / 8.0 | |
+| Points a team | 22.68 > 22.30 | 22.51 | 25.99 > 25.74 | | 22.37 > 22.36 | |
+| Yards an attempt | 7.02 > 6.98 | 7.05 | 7.36 > 7.28 | | 7.20 > 7.26 | |
+| Completions | 64.3% > 64.7% | 64.5% | 59.1% > 59.2% | | 58.2% > 58.8% | |
+| Interceptions | 0.79 > 0.74 | 0.76 | 0.74 > 0.73 | | 0.50 > 0.48 | |
+
+Still off: the top man gets 37% of the middle NFL team's first-look throws (real 29% on average), and sacks (2.53 > 2.68, real 2.41), which come with the screens lane: screens are 18 of 100 dropbacks here and 9 in the NFL, and none goes to a tight end.
+
+**A second man** (NFL, 2,176 games with a second man on the star on half of all snaps, a trial knob since taken out; on the other half he is alone):
+
+| Man coverage | alone > two on him | real, Cover 1 > 2-man |
+|---|---|---|
+| His share of the throws | 24.5% > 22.5% | 26.8% > 24.7% |
+| Value of a throw to him (EPA) | +0.456 > +0.339 | +0.272 > +0.172 |
+| Picks of 100 throws to him | 2.31 > 3.63 | 2.2 > 3.8 |
+
+In zone the help costs him less, as the deep men are there anyway: 34.2% > 33.6% of the throws, value about the same, picks 2.82 > 3.31. In ordinary games a defense sends a second man on about 15 of 100 dropbacks.
+
+**Feeding one man has a price.** Every other NFL team told to look at its best receiver first on every pass (the other teams play as usual, same games): its dropbacks go from -0.052 to -0.092 EPA, the best receiver leads with 38% of the top five's targets, and a second man comes on 23 of 100 dropbacks instead of 15. "Throw to first" in the week's plan, which names him about six times in ten where the play has a read for him, costs nothing and gains nothing: -0.071 to -0.073 EPA.
+
+**Tests:** `tests/first_look.rs`.
