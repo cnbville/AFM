@@ -61,6 +61,7 @@ pub mod mind;
 pub mod mind_donor;
 pub mod mind_player;
 pub mod negotiate;
+pub mod own_pay;
 pub mod purpose;
 pub mod room;
 pub mod talk;

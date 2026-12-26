@@ -27,6 +27,7 @@ use afm_engine::world::folk::parts::catalogue::your_places;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::coming::{self, Approach, Come, Wait};
 use afm_engine::world::folk::persona::makeup;
+use afm_engine::world::folk::persona::own_pay;
 use afm_engine::world::folk::scene::{self, Kind, Scene};
 use afm_engine::world::folk::{self, pitch, talks};
 use afm_engine::world::front_office::offer_read;
@@ -44,6 +45,9 @@ enum Ask<'a> {
 impl Ask<'_> {
     fn key(&self) -> String {
         match self {
+            // An agent can ask for two of his clients, and a family about
+            // his money beside his playing time.
+            Ask::Coming(a, _) if a.why == Come::Pay => format!("p{}", a.about),
             Ask::Coming(a, _) => format!("k{}", makeup::key(a.who)),
             Ask::Call(s) => format!("s{}", s.id),
         }
@@ -81,7 +85,7 @@ fn inbound_call(s: &Scene) -> bool {
     !s.done
         && match s.kind {
             Kind::FamilyCall => true,
-            Kind::ParentCall => s.c != talks::PARENT_CALL_BACK,
+            Kind::ParentCall => !matches!(s.c, talks::PARENT_CALL_BACK | talks::PARENT_PAY_BACK),
             _ => false,
         }
 }
@@ -140,7 +144,6 @@ fn subject(a: &Approach) -> Option<&'static str> {
     match (a.who, a.why) {
         (Them::Player(_), Come::Snaps) => Some("role"),
         (Them::Player(_), Come::TradeRequest | Come::Future | Come::Bowl) => Some("future"),
-        (Them::Player(_), Come::Pay) => Some("money"),
         (Them::Player(_), Come::FamilyCrisis) => Some("life"),
         _ => None,
     }
@@ -366,6 +369,12 @@ fn wait_words(w: &World, x: &Ask) -> (&'static str, String, bool) {
                         .into(),
                     false,
                 ),
+                Come::Pay => (
+                    "Waiting",
+                    "Continue doesn't hold for it. It stays here until you answer, and nobody agrees to anything for you. A week with no answer, he takes it as being left waiting."
+                        .into(),
+                    false,
+                ),
                 _ => ("Waiting", "Continue doesn't hold for it.".into(), false),
             },
         },
@@ -479,6 +488,19 @@ fn card(w: &World, x: &Ask, r: &Read) -> Value {
         // (`coming::call_family`), a recruit by the contact rules.
         if set.is_none() {
             match a.why {
+                // His pay: talk it out with whoever speaks for him, look
+                // at the money, or say not now. The deal is yours alone.
+                Come::Pay => {
+                    let college = folk::person(w, about).is_some_and(|i| w.people[i].pro.is_none());
+                    if college {
+                        options.push(json!({ "text": "Call his family back", "primary": true, "cmd": "people_call_family", "args": { "id": about, "pay": true }, "scene": true }));
+                        options.push(json!({ "text": "Open the NIL desk", "go": "nil_desk", "args": {} }));
+                    } else {
+                        let to = if matches!(a.who, Them::Agent(_)) { "Talk terms with his agent" } else { "Talk terms" };
+                        options.push(json!({ "text": to, "go": "fo_talk", "args": { "id": about } }));
+                    }
+                    options.push(json!({ "text": "Not now", "cmd": "people_pay_wait", "args": { "id": about } }));
+                }
                 Come::ParentTime => options.push(json!({ "text": "Call his family back", "primary": true, "cmd": "people_call_family", "args": { "id": about }, "scene": true })),
                 Come::RivalOffer => {
                     options.push(json!({ "text": "Call him back", "primary": true, "cmd": "recruit_call", "args": { "id": about }, "scene": true }));
@@ -524,6 +546,14 @@ fn card(w: &World, x: &Ask, r: &Read) -> Value {
     }
     if !r.keep.is_empty() {
         know.push(json!({ "head": "What would keep him", "text": format!("{}.", r.keep.join(", ")) }));
+    }
+    if let (Some(Come::Pay), Some(i)) = (a.map(|a| a.why), folk::person(w, about)) {
+        if let Some(t) = own_pay::numbers(w, i) {
+            know.push(json!({ "head": "The numbers", "text": t }));
+        }
+        if let Some(t) = own_pay::view(w, i) {
+            know.push(json!({ "head": "Your people's view", "text": t }));
+        }
     }
     know.push(json!({ "head": "If your staff takes it", "text": if_staff(w, x) }));
     json!({

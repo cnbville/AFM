@@ -2485,11 +2485,11 @@ pub(crate) fn extendable(w: &World, i: usize, d: Date, asked: bool) -> bool {
     if tagged && d > w.dates.tag_long_term_deadline.date {
         return false;
     }
-    let rookie = k.kind == money::Kind::Rookie;
-    let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
-    if rookie && (year >= 2011 && seasons < 3) {
+    if super::reopen::barred(w, k).is_some() {
         return false;
     }
+    let rookie = k.kind == money::Kind::Rookie;
+    let seasons = c.seasons.iter().filter(|s| s.games > 0).count();
     let early = w.clubs[t].office.gm.early_extensions;
     left == 0 || (left == 1 && (asked || early > 0.55 || rookie && seasons >= 3))
 }
@@ -2938,7 +2938,9 @@ fn restructurable(
                 spring && y.base > money::minimum(year, 4) * 3.0 && grade(w, t, i) >= 74.0 && !word.contains_key(&i);
             let any = !spring && y.base > money::minimum(year, 4) * 2.0;
             let spreads = k.last_year() > year || voids > 0;
-            (k.team == t && spreads && (core || any)).then_some((i, y.base))
+            // A rookie deal the rules hold shut can't be reworked either.
+            let shut = super::reopen::barred(w, k).is_some();
+            (k.team == t && spreads && !shut && (core || any)).then_some((i, y.base))
         })
         .collect();
     core.sort_by(|a, b| b.1.total_cmp(&a.1));

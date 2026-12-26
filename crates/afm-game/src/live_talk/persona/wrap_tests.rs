@@ -488,3 +488,17 @@ fn youre_back_in_the_arrest_meeting_is_its_ruling() {
     let r = g.world.as_ref().unwrap().folk.rules.arrests.last().unwrap();
     assert_eq!((r.id, r.response), (him, Response::Wait));
 }
+
+#[test]
+fn sent_out_he_says_goodbye_and_opens_nothing_new() {
+    // Cain 2026-12-25: "Good, close the door behind you", and the player
+    // answered with the new deal he wanted.
+    let (mut g, f, him) = game("wrap-door", true);
+    let f = f.unwrap();
+    let id = meeting(&mut g, Kind::StarPower, him);
+    let v = goodbye(&mut g, &f, id, "Good, close the door behind you.", "Yes, Coach. See you tomorrow.");
+    assert_eq!(v["state"], "done", "{v}");
+    let card = f.asked().iter().rfind(|r| r.label == VOICE).map(|r| format!("{r:?}")).expect("he answered");
+    assert!(card.contains("the coach just closed the talk"), "{card}");
+    assert!(!card.contains("he asks about"), "no ask of his own on the line: {card}");
+}

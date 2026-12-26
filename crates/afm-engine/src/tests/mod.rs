@@ -232,6 +232,7 @@ mod option_plays;
 mod option_staff;
 mod outside_talks;
 mod overtime;
+mod own_pay;
 mod paid_memo;
 mod passed_over;
 mod passing_front;
