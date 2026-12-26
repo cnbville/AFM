@@ -3092,7 +3092,7 @@ impl<'a> Sim<'a> {
         if let Some(h) = self.agents[i].hustle {
             return h;
         }
-        let label: &str = &self.agents[i].label;
+        let label: &str = self.agents[i].label;
         if !matches!(label, "WR" | "TE" | "RB" | "FB") {
             return 0.0;
         }
