@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1416 (26 Dec, shipped): high school head coach searches look each town up once (PR #1685)
+**TLDR:** The January day when high schools hire their new head coaches passes much faster.
+- Continue no longer hangs for many seconds around 20 January. (PR #1685)
+- Who gets hired where stays exactly the same. (PR #1685)
+- New ready-made worlds take a little less time to build. (PR #1685)
+- Look at: Continue through the third week of January. (PR #1685)
+
 ## 0.2.1415 (26 Dec, shipped): the first morning reads every man's playstyle beside the men at his spot (PR #1678), world builds: a season in half the time, same results (PR #1680)
 **TLDR:** 2 changes ship together. On your first morning in an Open development career, every player's playstyle is read against the men who play his position. Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.
 - The first morning reads every man's playstyle beside the men at his spot (PR #1678): On your first morning in an Open development career, every player's playstyle is read against the men who play his position.

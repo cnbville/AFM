@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1416", date: "26 Dec", title: "High school head coach searches look each town up once",
+    notes: [
+      "The January day when high schools hire their new head coaches passes much faster.",
+      "Continue no longer hangs for many seconds around 20 January.",
+      "Who gets hired where stays exactly the same.",
+      "New ready-made worlds take a little less time to build.",
+    ],
+  },
+  {
     v: "0.2.1415", date: "26 Dec", title: "World builds: a season in half the time, same results and 1 more",
     notes: [
       "On your first morning in an Open development career, every player's playstyle is read against the men who play his position.",
