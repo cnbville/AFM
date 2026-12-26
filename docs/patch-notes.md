@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1407 (26 Dec, shipped): draft prices from two filmed seasons (PR #1673)
+**TLDR:** Draft prices from two filmed seasons
+
 ## 0.2.1406 (26 Dec, shipped): open development careers draft by what a man has done (PR #1670)
 **TLDR:** In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone.
 - Every club's board starts from the same evidence you can look up, and clubs still misread it in their own way. (PR #1670)
