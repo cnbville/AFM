@@ -83,6 +83,7 @@ impl ReplaySetup {
             wear: self.wear,
             cold_unused: self.cold_unused,
             keep: false,
+            routes: false,
             kickoff: self.kickoff,
             indoor: self.indoor,
             year: self.year,

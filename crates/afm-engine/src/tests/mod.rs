@@ -69,6 +69,7 @@ mod division_rules;
 mod draft_board;
 mod draft_class;
 mod draft_demand;
+mod draft_grade;
 mod draft_grades;
 mod editor;
 mod faces;

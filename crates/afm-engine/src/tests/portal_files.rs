@@ -63,7 +63,7 @@ fn the_portals_read_of_a_man_is_the_files_own() {
     }
     for &i in &men {
         let (who, looks, _) = readers::evidence(&w, staff, id(&w, i));
-        let norms = readers::norms(&w, i);
+        let norms = readers::norms(&w, staff, i);
         let whole = file::read(&w, i, &who, &looks, &norms, 10.0, Some(today));
         let now = file::now_read(&w, i, &footage::footage(&w, i), &who, &looks, &norms);
         assert_eq!(now, whole.now, "{}", w.people[i].name);

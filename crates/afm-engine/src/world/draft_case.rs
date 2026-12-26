@@ -33,6 +33,9 @@ pub struct Case {
     pub made: Option<usize>,
     pub body: Option<usize>,
     pub room: usize,
+    /// Whether `room` is his age alone, all the combined grade lets anyone say
+    /// of what is still to come (`grade::on`), and not a forecast.
+    pub by_age: bool,
     /// Where his film alone would put him in the class.
     pub on_film: usize,
 }
@@ -57,9 +60,14 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
         (0..w.people.len()).filter_map(|k| read(k).map(|(pos, r, parts)| (k, pos, r, parts))).collect();
     let spot: Vec<&(usize, Position, DraftRead, DraftParts)> = class.iter().filter(|x| x.1 == position).collect();
     let at = |part: fn(&DraftParts) -> f32| 1 + spot.iter().filter(|x| part(&x.3) > part(&parts)).count();
-    let open = w.open_development() && !position.is_specialist();
-    let body = |k: usize, x: &DraftParts| {
-        if open { f64::from(x.tests) } else { links::gift(&links::links_at(&w.people[k].player, position)) }
+    // The combined grade says nothing of a specialist's body, and no gift is
+    // read beside it.
+    let graded = super::grade::on(w);
+    let open = (w.open_development() || graded) && !position.is_specialist();
+    let body = |k: usize, x: &DraftParts| match (open, graded) {
+        (true, _) => f64::from(x.tests),
+        (_, true) => 0.0,
+        _ => links::gift(&links::links_at(&w.people[k].player, position)),
     };
     let his_body = body(i, &parts);
     // The class on film alone, on the scale its boards read.
@@ -78,6 +86,7 @@ pub fn of(w: &World, i: usize) -> Option<Case> {
         made: class.iter().any(|x| x.3.made != 0.0).then(|| at(|x| x.made)),
         body: (open || his_body > 0.0).then(|| 1 + spot.iter().filter(|x| body(x.0, &x.3) > his_body).count()),
         room: at(|x| x.room),
+        by_age: graded,
         on_film: 1 + films.iter().filter(|&&(pos, film)| on(pos, film) > mine).count(),
     })
 }

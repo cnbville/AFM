@@ -1,0 +1,1429 @@
+{
+ "seasons": [
+  1.0,
+  0.7,
+  0.5
+ ],
+ "award": {
+  "Heisman": 5.0,
+  "other": 2.0
+ },
+ "learned_from": 23,
+ "unsure": [
+  7.351506464394624,
+  10.285511694001668
+ ],
+ "positions": {
+  "QB": {
+   "start": 37.41406710117752,
+   "snaps_are": "dropbacks",
+   "measures": [
+    {
+     "name": "acc",
+     "part": "film",
+     "weight": 90.27795187089555,
+     "trust_at": 300.3479888834229,
+     "share": 1.8456502700009902
+    },
+    {
+     "name": "air",
+     "part": "film",
+     "weight": 0.43102256310384984,
+     "trust_at": 35.54412429405488,
+     "share": 0.7107134897300591
+    },
+    {
+     "name": "psk",
+     "part": "film",
+     "weight": 51.41021621536441,
+     "trust_at": 111.61393898586113,
+     "share": 1.3259757231119191
+    },
+    {
+     "name": "prate",
+     "part": "film",
+     "weight": 32.18466566657956,
+     "trust_at": 54.29929146162879,
+     "share": 1.7651612207484573
+    },
+    {
+     "name": "intr",
+     "part": "stats",
+     "weight": 149.59399480310464,
+     "trust_at": 3995.9710273551054,
+     "share": 0.11579043685036698
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.08116581229989091,
+     "typical": 203.10896819985584,
+     "share": 0.99921806751604,
+     "until_tested": 210.43324279520968
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.03367558037149401,
+     "typical": 103.34770384254921,
+     "share": 0.20499520275101987,
+     "until_tested": 104.78809521418421
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 0.5299332389763388,
+     "typical": -7.573061989556835,
+     "share": 0.14252146040822883,
+     "until_tested": -7.496707726319239
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 0.6789303421107503,
+     "typical": -4.564573570759138,
+     "share": 0.12830147845572504,
+     "until_tested": -4.512681547178435
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.14905185459356896,
+     "typical": -22.240864888126683,
+     "share": 0.15359627615049945
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.17581675239730046,
+     "typical": -2.603241582030376,
+     "share": 0.9390815741042174
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.3496638634924867,
+     "typical": 1.1716713160310936,
+     "share": 0.8930776756600517
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 4.143516267878478,
+     "typical": -0.3673723965942052,
+     "share": 1.8934573250627975
+    }
+   ]
+  },
+  "RB": {
+   "start": 89.67921814326313,
+   "snaps_are": "rush",
+   "measures": [
+    {
+     "name": "yaco",
+     "part": "film",
+     "weight": 6.941985631336449,
+     "trust_at": 94.7816066055234,
+     "share": 2.1661298145036394
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 23.395939165865407,
+     "trust_at": 199.61510362025894,
+     "share": 0.8089184185908316
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.02757741638502533,
+     "typical": 199.9853987916507,
+     "share": 0.49199417567433695,
+     "until_tested": 207.99434480874604
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 4.385347844841558,
+     "typical": -4.821458853757761,
+     "share": 0.6348569623665463,
+     "until_tested": -4.737109038210565
+    },
+    {
+     "name": "split",
+     "part": "tests",
+     "weight": 4.221034528180578,
+     "typical": -1.6608536150167725,
+     "share": 0.2694632958444603,
+     "until_tested": -1.632969678458616
+    },
+    {
+     "name": "vertical",
+     "part": "tests",
+     "weight": 0.03623649197616531,
+     "typical": 30.37979087859539,
+     "share": 0.11399377112160111,
+     "until_tested": 31.557458985413234
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.07246116108077026,
+     "typical": 108.9447220041396,
+     "share": 0.4319022110815557,
+     "until_tested": 111.73651040122135
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 1.6445855202568218,
+     "typical": -7.736907429876525,
+     "share": 0.4452073232538081,
+     "until_tested": -7.597499116884587
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 1.7620768404163625,
+     "typical": -4.66178573977589,
+     "share": 0.32432498037299323,
+     "until_tested": -4.571651090689226
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.43004669017912034,
+     "typical": -22.232184343669353,
+     "share": 0.430402777823306
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.033224245940025036,
+     "typical": -3.038162207125712,
+     "share": 0.30988839180578015
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.35585615497510065,
+     "typical": -2.916156512469912,
+     "share": 1.9038889585746548
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 3.3993997861595493,
+     "typical": 0.7952209333260445,
+     "share": 1.575973833529686
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 1.9696375249713485,
+     "typical": -0.38637027936703566,
+     "share": 0.9143149722176335
+    }
+   ]
+  },
+  "WR": {
+   "start": 98.38573751446128,
+   "snaps_are": "routes",
+   "measures": [
+    {
+     "name": "yprr",
+     "part": "stats",
+     "weight": 3.5847227424210875,
+     "trust_at": 107.55577247458628,
+     "share": 1.9504063820387547
+    },
+    {
+     "name": "rtdr",
+     "part": "stats",
+     "weight": 145.28092027499414,
+     "trust_at": 427.1497497281592,
+     "share": 0.6897407730723252
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 29.596689023752013,
+     "trust_at": 258.40717912717867,
+     "share": 0.6148459483645132
+    }
+   ],
+   "other": [
+    {
+     "name": "height",
+     "part": "size",
+     "weight": 0.1563145018108455,
+     "typical": 71.1822711620373,
+     "share": 0.3736593532410202,
+     "until_tested": 72.01612956182834
+    },
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.03046550564333655,
+     "typical": 185.37753501835107,
+     "share": 0.47392549020694247,
+     "until_tested": 194.0927953825605
+    },
+    {
+     "name": "arm",
+     "part": "size",
+     "weight": 0.42204271149332145,
+     "typical": 31.254926073279858,
+     "share": 0.5509749961398096,
+     "until_tested": 31.617068349743267
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 4.613232249719877,
+     "typical": -4.765845576267876,
+     "share": 0.6627415522536997,
+     "until_tested": -4.676091638143839
+    },
+    {
+     "name": "split",
+     "part": "tests",
+     "weight": 5.185520236036647,
+     "typical": -1.6416039148455979,
+     "share": 0.3290976419647692,
+     "until_tested": -1.6113643632182328
+    },
+    {
+     "name": "vertical",
+     "part": "tests",
+     "weight": 0.04568099260694906,
+     "typical": 31.50499121112823,
+     "share": 0.1491319924973823,
+     "until_tested": 32.628532980638724
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.033745799770188684,
+     "typical": 111.84284195221458,
+     "share": 0.21839786710548226,
+     "until_tested": 114.53596472515684
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 4.092445081183093,
+     "typical": -7.480914910700723,
+     "share": 0.9993012714180277,
+     "until_tested": -7.35833318622747
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 4.478433930327456,
+     "typical": -4.548401944402248,
+     "share": 0.7455309747493166,
+     "until_tested": -4.458691348837874
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.41278353432708503,
+     "typical": -22.205156319316963,
+     "share": 0.4086803724045971
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.06389831049139857,
+     "typical": -3.100317630262446,
+     "share": 0.6103903736526696
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.2731767047768957,
+     "typical": -2.843678369129968,
+     "share": 1.4384021635139697
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 3.053748023033999,
+     "typical": 1.0995951923608192,
+     "share": 1.3417320627462228
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 3.438437817472323,
+     "typical": -0.3916133963927771,
+     "share": 1.5039332572949855
+    }
+   ]
+  },
+  "TE": {
+   "start": 59.34044666606561,
+   "snaps_are": "routes",
+   "measures": [
+    {
+     "name": "yprr",
+     "part": "stats",
+     "weight": 0.9445034957664029,
+     "trust_at": 60.278915244437776,
+     "share": 0.5035035264425265
+    },
+    {
+     "name": "rtdr",
+     "part": "stats",
+     "weight": 75.90842344124637,
+     "trust_at": 458.8963122964877,
+     "share": 0.2517359720696855
+    },
+    {
+     "name": "tprr",
+     "part": "stats",
+     "weight": 5.945082668732795,
+     "trust_at": 41.24838255880649,
+     "share": 0.32254055495680556
+    },
+    {
+     "name": "sept",
+     "part": "stats",
+     "weight": 0.7477932257482338,
+     "trust_at": 102.63968766877676,
+     "share": 0.16348109574621528
+    },
+    {
+     "name": "rbw",
+     "part": "film",
+     "weight": 38.74219482820955,
+     "trust_at": 42.03263669559985,
+     "share": 2.86475133338781
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 19.750923878513824,
+     "trust_at": 51.75202285445244,
+     "share": 1.0310938751001197
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.05756540597499315,
+     "typical": 230.48207558097948,
+     "share": 0.7607278312383822,
+     "until_tested": 236.83710150142056
+    },
+    {
+     "name": "arm",
+     "part": "size",
+     "weight": 0.10236392480143101,
+     "typical": 32.164911866713986,
+     "share": 0.12308495462412714,
+     "until_tested": 32.36286281655407
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 0.6783953702543015,
+     "typical": -4.933775955989429,
+     "share": 0.11236573277477196,
+     "until_tested": -4.8831131796144165
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.024794196344082396,
+     "typical": 109.21072218326951,
+     "share": 0.1350434219288771,
+     "until_tested": 111.0407197202872
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 0.9423549407048816,
+     "typical": -7.67504018122,
+     "share": 0.23757497480450532,
+     "until_tested": -7.605266854154862
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 2.701740573108615,
+     "typical": -4.649631087859339,
+     "share": 0.4611945295633726,
+     "until_tested": -4.604443599684355
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.13046590632149074,
+     "typical": 8.850817108030851,
+     "share": 0.5695615936378129,
+     "until_tested": 10.685647243533396
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.5139631049898746,
+     "typical": -22.193307312602172,
+     "share": 0.5122425891284237
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.032586900800250396,
+     "typical": -2.865677710443025,
+     "share": 0.3220193249566125
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.3127537047434764,
+     "typical": -3.024321620050139,
+     "share": 1.6801227172122362
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.3321641904051071,
+     "typical": 1.1897123427827343,
+     "share": 0.7746821916685024
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 2.707938995484174,
+     "typical": -0.4214644714709228,
+     "share": 1.264949868163118
+    }
+   ]
+  },
+  "OT": {
+   "start": 66.58205758246933,
+   "snaps_are": "pb_snaps",
+   "measures": [
+    {
+     "name": "pbp",
+     "part": "film",
+     "weight": 67.22967216428194,
+     "trust_at": 325.1327919452503,
+     "share": 0.6435837439267473
+    },
+    {
+     "name": "rbw",
+     "part": "film",
+     "weight": 20.70683032257027,
+     "trust_at": 57.99177582303043,
+     "share": 1.145254136257914
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 171.4380476368249,
+     "trust_at": 159.69055855469364,
+     "share": 4.243234107096867
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.07121176720570914,
+     "typical": 277.98104202413475,
+     "share": 1.369206567421915,
+     "until_tested": 296.9926323978057
+    },
+    {
+     "name": "arm",
+     "part": "size",
+     "weight": 0.45489522475115285,
+     "typical": 33.343385525649374,
+     "share": 0.507783858311969,
+     "until_tested": 33.632196487567185
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 2.7158789521809257,
+     "typical": -5.2267908037241115,
+     "share": 0.5069536682058151,
+     "until_tested": -5.253941904727777
+    },
+    {
+     "name": "vertical",
+     "part": "tests",
+     "weight": 0.07896754769327705,
+     "typical": 27.040835391728418,
+     "share": 0.2250753681104266,
+     "until_tested": 27.153984989414262
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.019832016166835352,
+     "typical": 99.7444740008867,
+     "share": 0.11379434500747719,
+     "until_tested": 100.03999864752366
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 1.9755666526504843,
+     "typical": -8.223558806764203,
+     "share": 0.6772291302952567,
+     "until_tested": -8.173455301763775
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 3.213873913451155,
+     "typical": -4.966701184368864,
+     "share": 0.724417485122119,
+     "until_tested": -4.949175442525858
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.06515229159542907,
+     "typical": 9.137247450756856,
+     "share": 0.36041793014070134,
+     "until_tested": 13.068967513626042
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.9428261211353143,
+     "typical": -22.25020824546708,
+     "share": 0.9573278972269776
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.047526308257031906,
+     "typical": -3.0304307432282305,
+     "share": 0.45449740850558323
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.48840802087343227,
+     "typical": -2.8648749343101567,
+     "share": 2.568761728502509
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.9326781230974208,
+     "typical": 1.1105193569885476,
+     "share": 0.9824622678890697
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 4.356740393343793,
+     "typical": -0.39154402894014256,
+     "share": 1.946096359927661
+    }
+   ]
+  },
+  "IOL": {
+   "start": 57.15026492407053,
+   "snaps_are": "pb_snaps",
+   "measures": [
+    {
+     "name": "pbp",
+     "part": "film",
+     "weight": 123.67675398563114,
+     "trust_at": 247.20692299127012,
+     "share": 1.4274060165510238
+    },
+    {
+     "name": "rbw",
+     "part": "film",
+     "weight": 26.506231948841155,
+     "trust_at": 70.40673396015525,
+     "share": 1.49374307485694
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 94.08465745721918,
+     "trust_at": 132.25830185897323,
+     "share": 2.8073387033336332
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.0596956525624663,
+     "typical": 272.87713453375375,
+     "share": 1.0876540057748445,
+     "until_tested": 291.105887486847
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 1.685933404647353,
+     "typical": -8.132152069044729,
+     "share": 0.5771422292875245,
+     "until_tested": -8.065803799714942
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 1.1832518825922789,
+     "typical": -4.915284678239753,
+     "share": 0.26741065874108333,
+     "until_tested": -4.885155907566285
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.09217965332871349,
+     "typical": 11.036458504249664,
+     "share": 0.48902680092529544,
+     "until_tested": 14.942889575308925
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.5467620849410649,
+     "typical": -22.182078038450708,
+     "share": 0.5353414102917322
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.39754977235373506,
+     "typical": -2.8295260601745875,
+     "share": 2.072123417932196
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.6841515109523872,
+     "typical": 1.1789524779992553,
+     "share": 0.7382778597805899
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 3.8324712564826706,
+     "typical": -0.4005967131865889,
+     "share": 1.7002336253933685
+    }
+   ]
+  },
+  "EDGE": {
+   "start": 73.14220771432825,
+   "snaps_are": "rush_snaps",
+   "measures": [
+    {
+     "name": "prw",
+     "part": "film",
+     "weight": 15.818471210954279,
+     "trust_at": 19.81754381084027,
+     "share": 1.096453850844959
+    },
+    {
+     "name": "stop",
+     "part": "stats",
+     "weight": 60.57186596335895,
+     "trust_at": 212.70947920997483,
+     "share": 0.720522144678073
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 33.75113152337957,
+     "trust_at": 58.89051826553107,
+     "share": 1.3829579507075387
+    }
+   ],
+   "other": [
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 0.7186374707401385,
+     "typical": -4.945376987519234,
+     "share": 0.10419346778804117,
+     "until_tested": -4.88123723577186
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 0.6853139014731722,
+     "typical": -7.852394939305864,
+     "share": 0.2082254879860123,
+     "until_tested": -7.706354905988564
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 0.6608008701857655,
+     "typical": -4.763321251495983,
+     "share": 0.1332562348104865,
+     "until_tested": -4.672578599908966
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.0390475873511473,
+     "typical": 12.471533595486408,
+     "share": 0.17906846237394938,
+     "until_tested": 15.247091371484888
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.5185904405535775,
+     "typical": -22.220795238227307,
+     "share": 0.5085677889963022
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.03889260060099744,
+     "typical": -2.891200152523983,
+     "share": 0.3585699385038566
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.27096715160673085,
+     "typical": -3.023022457387764,
+     "share": 1.4478849519683328
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.349118777748352,
+     "typical": 1.381142436894076,
+     "share": 0.4603442177225728
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 2.1964810098266603,
+     "typical": -0.4217326342943912,
+     "share": 0.9888486336488452
+    }
+   ]
+  },
+  "DT": {
+   "start": 63.37121447147675,
+   "snaps_are": "rush_snaps",
+   "measures": [
+    {
+     "name": "prw",
+     "part": "film",
+     "weight": 27.103984291456356,
+     "trust_at": 54.184842947823704,
+     "share": 1.266278412821127
+    },
+    {
+     "name": "stop",
+     "part": "stats",
+     "weight": 33.198250993751955,
+     "trust_at": 247.47135408745,
+     "share": 0.37501438015822297
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 55.79595400362606,
+     "trust_at": 90.86459073485213,
+     "share": 2.0236654760836683
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.067994759192627,
+     "typical": 268.49727941360595,
+     "share": 1.442251696768773,
+     "until_tested": 278.9400947217584
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 1.6935340457526453,
+     "typical": -5.219879688605804,
+     "share": 0.278852001584754,
+     "until_tested": -5.174495819462969
+    },
+    {
+     "name": "split",
+     "part": "tests",
+     "weight": 4.497562358317414,
+     "typical": -1.788884170794999,
+     "share": 0.3095717738872561,
+     "until_tested": -1.7729246965092282
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 1.0422197452050264,
+     "typical": -4.896860108516159,
+     "share": 0.21831391979987552,
+     "until_tested": -4.833879942295528
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.06852246519143135,
+     "typical": 12.245340882283557,
+     "share": 0.3718597574144217,
+     "until_tested": 15.023468020441118
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.5891401189190593,
+     "typical": -22.21199085854507,
+     "share": 0.5861302737981683
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.016445765128930027,
+     "typical": -2.8555250923755704,
+     "share": 0.1595342837834324
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.4563585907152729,
+     "typical": -3.0090220340365694,
+     "share": 2.4266533778701547
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.359643467851615,
+     "typical": 1.4879462928418266,
+     "share": 0.4505336718980556
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 0.5294224229361654,
+     "typical": -0.4240392558064401,
+     "share": 0.2319539606801403
+    }
+   ]
+  },
+  "LB": {
+   "start": 54.004315120792214,
+   "snaps_are": "snaps_def",
+   "measures": [
+    {
+     "name": "prw",
+     "part": "film",
+     "weight": 10.838829581276,
+     "trust_at": 27.29694007173806,
+     "share": 0.4762067039156944
+    },
+    {
+     "name": "pbu",
+     "part": "stats",
+     "weight": 154.096244488552,
+     "trust_at": 245.72552078569336,
+     "share": 0.8345090934405232
+    },
+    {
+     "name": "tflr",
+     "part": "stats",
+     "weight": 105.05108746628122,
+     "trust_at": 629.1959105247012,
+     "share": 0.23402023206295183
+    },
+    {
+     "name": "stop",
+     "part": "stats",
+     "weight": 45.545547403129156,
+     "trust_at": 385.9818569003416,
+     "share": 0.5133897240085507
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 37.5333961235549,
+     "trust_at": 101.08492819954455,
+     "share": 1.228482515325792
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.07349014393679923,
+     "typical": 215.73008362351808,
+     "share": 0.8815182365918098,
+     "until_tested": 223.75950535817367
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 1.4078258344737977,
+     "typical": -4.940748063595597,
+     "share": 0.21767627863572947,
+     "until_tested": -4.870874750627506
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 0.6970002411943235,
+     "typical": -7.6621958534738805,
+     "share": 0.17905652827172047,
+     "until_tested": -7.551727676499772
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.11078924085433012,
+     "typical": 12.220779220779221,
+     "share": 0.46655283338053516,
+     "until_tested": 14.414644407892238
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.3120791932629987,
+     "typical": -22.205647098272397,
+     "share": 0.3123775296538799
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.0774507446199484,
+     "typical": -2.5889829889303813,
+     "share": 0.7445348373705106
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.20764230287679142,
+     "typical": -2.7391974408357376,
+     "share": 1.1039080329124482
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 1.528402086147316,
+     "typical": -0.37986269569912184,
+     "share": 0.6862669027568818
+    }
+   ]
+  },
+  "CB": {
+   "start": 75.9893756017863,
+   "snaps_are": "cov_snaps",
+   "measures": [
+    {
+     "name": "ball",
+     "part": "film",
+     "weight": 34.022581677456216,
+     "trust_at": 35.50473560633907,
+     "share": 1.4172125086064458
+    },
+    {
+     "name": "tca",
+     "part": "stats",
+     "weight": 11.128408149024237,
+     "trust_at": 84.71812615555056,
+     "share": 0.3840093156424405
+    },
+    {
+     "name": "tkl",
+     "part": "stats",
+     "weight": 35.49683319206535,
+     "trust_at": 353.26986059192086,
+     "share": 0.4966121316656076
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 59.116355159670064,
+     "trust_at": 159.15057853167195,
+     "share": 1.5405754297499072
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.04761002030533791,
+     "typical": 178.18420498227195,
+     "share": 0.505302135275427,
+     "until_tested": 184.00996374479
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 0.7320944225661252,
+     "typical": -4.766268273145985,
+     "share": 0.1017906649848037,
+     "until_tested": -4.677442851554486
+    },
+    {
+     "name": "vertical",
+     "part": "tests",
+     "weight": 0.039142275543471106,
+     "typical": 31.96961150791002,
+     "share": 0.12392194320817561,
+     "until_tested": 32.974232146407054
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.0429487595615388,
+     "typical": 112.55503637941392,
+     "share": 0.26902962529094093,
+     "until_tested": 115.03139756885102
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 1.8197729262356699,
+     "typical": -7.508279153594553,
+     "share": 0.4201063640222411,
+     "until_tested": -7.385365998368452
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 2.003648698983668,
+     "typical": -4.561663106601695,
+     "share": 0.33717053210041303,
+     "until_tested": -4.475669789627202
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.7339137098996579,
+     "typical": -22.2143402176638,
+     "share": 0.7215872600095113
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.09154032753363106,
+     "typical": -2.8652050177506103,
+     "share": 0.8434924331069834
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.22636858708587435,
+     "typical": -3.00952410440988,
+     "share": 1.1929610121071121
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.9419259206980066,
+     "typical": 1.3751642845028131,
+     "share": 0.9055057327477435
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 2.211291239511168,
+     "typical": -0.4128204774938761,
+     "share": 0.9838835022604815
+    }
+   ]
+  },
+  "S": {
+   "start": 84.06758815024662,
+   "snaps_are": "cov_snaps",
+   "measures": [
+    {
+     "name": "ball",
+     "part": "film",
+     "weight": 20.452930706398714,
+     "trust_at": 28.848437281408604,
+     "share": 1.0517746816171423
+    },
+    {
+     "name": "pbu",
+     "part": "stats",
+     "weight": 148.21459479543276,
+     "trust_at": 220.02838305406453,
+     "share": 0.9005303891149876
+    },
+    {
+     "name": "tca",
+     "part": "stats",
+     "weight": 17.429872135734342,
+     "trust_at": 200.78962325890086,
+     "share": 0.33182932491321243
+    },
+    {
+     "name": "tkl",
+     "part": "stats",
+     "weight": 16.39261231963319,
+     "trust_at": 277.2284471432311,
+     "share": 0.3111964640594078
+    },
+    {
+     "name": "gall",
+     "part": "stats",
+     "weight": 34.542174306064375,
+     "trust_at": 114.87919234762616,
+     "share": 1.2125424575239407
+    }
+   ],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.052012464960386764,
+     "typical": 189.33885104947544,
+     "share": 0.5789573615156474,
+     "until_tested": 196.05937105514656
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 2.980177425405027,
+     "typical": -4.828564814814814,
+     "share": 0.43513362091450264,
+     "until_tested": -4.750366936615002
+    },
+    {
+     "name": "broad",
+     "part": "tests",
+     "weight": 0.040045134564908234,
+     "typical": 110.91231762065095,
+     "share": 0.2614490131726908,
+     "until_tested": 113.30835120768323
+    },
+    {
+     "name": "cone",
+     "part": "tests",
+     "weight": 2.324545965396797,
+     "typical": -7.532330597643098,
+     "share": 0.5755185865736101,
+     "until_tested": -7.405904014588947
+    },
+    {
+     "name": "shuttle",
+     "part": "tests",
+     "weight": 1.9304057756701232,
+     "typical": -4.590159231200897,
+     "share": 0.33569387464989797,
+     "until_tested": -4.504756185337498
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.44704840181023786,
+     "typical": -22.21984359912149,
+     "share": 0.4425104563666961
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.10683010603401195,
+     "typical": -2.3116195405286737,
+     "share": 0.9801568606337886
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.16594377626617768,
+     "typical": -2.8602626340338406,
+     "share": 0.8764867277550662
+    },
+    {
+     "name": "lsn",
+     "part": "playing time",
+     "weight": 1.3050705546300512,
+     "typical": 1.3382835220823528,
+     "share": 0.6200523185311435
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 2.9293958284536528,
+     "typical": -0.39966729901169346,
+     "share": 1.3262637700067959
+    }
+   ]
+  },
+  "K": {
+   "start": 58.366137156860795,
+   "snaps_are": "fg_attempts",
+   "measures": [
+    {
+     "name": "fgx",
+     "part": "film",
+     "weight": 128.66970686312666,
+     "trust_at": 38.893688342120804,
+     "share": 5.256829999208208
+    },
+    {
+     "name": "kotb",
+     "part": "film",
+     "weight": 28.7272649206204,
+     "trust_at": 15.929469087623056,
+     "share": 2.738725399016028
+    }
+   ],
+   "other": [
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.6851634154953317,
+     "typical": -22.432552649069034,
+     "share": 0.7079863831250857
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.17262047130518657,
+     "typical": 4.635159940438174,
+     "share": 1.550075651940593
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.6378707659616788,
+     "typical": 0.783190264837548,
+     "share": 2.705089671235494
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 4.554511741699772,
+     "typical": -0.12149017392438137,
+     "share": 1.0799656688391768
+    }
+   ]
+  },
+  "P": {
+   "start": 44.58268472874515,
+   "snaps_are": "punts",
+   "measures": [
+    {
+     "name": "pavg",
+     "part": "film",
+     "weight": 5.827741073962413,
+     "trust_at": 44.28061384277811,
+     "share": 6.817597231066267
+    },
+    {
+     "name": "pin",
+     "part": "film",
+     "weight": 25.540743698944482,
+     "trust_at": 139.41546671331355,
+     "share": 0.6456489986272279
+    }
+   ],
+   "other": [
+    {
+     "name": "height",
+     "part": "size",
+     "weight": 0.17607111615087453,
+     "typical": 73.24079517093506,
+     "share": 0.31521583418495597,
+     "until_tested": 73.48799033456636
+    },
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.02183933686486383,
+     "typical": 207.75960733439888,
+     "share": 0.33649751367356906,
+     "until_tested": 210.51627224618426
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.814294401138278,
+     "typical": -22.153799759942068,
+     "share": 0.7624990104192486
+    },
+    {
+     "name": "team",
+     "part": "level",
+     "weight": 0.29703157787124645,
+     "typical": -0.9790590744816402,
+     "share": 3.2052073552880938
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.08112226052150405,
+     "typical": -0.3331963769327114,
+     "share": 0.38774195597987837
+    }
+   ]
+  },
+  "LS": {
+   "start": 64.67,
+   "snaps_are": "snaps_st",
+   "measures": [],
+   "other": [
+    {
+     "name": "weight",
+     "part": "size",
+     "weight": 0.03,
+     "typical": 240.0,
+     "until_tested": 240.0
+    },
+    {
+     "name": "bench",
+     "part": "tests",
+     "weight": 0.05,
+     "typical": 18.0,
+     "until_tested": 18.0
+    },
+    {
+     "name": "forty",
+     "part": "tests",
+     "weight": 1.0,
+     "typical": -4.95,
+     "until_tested": -4.95
+    },
+    {
+     "name": "sched",
+     "part": "level",
+     "weight": 0.1,
+     "typical": 0.0
+    },
+    {
+     "name": "fbs",
+     "part": "level",
+     "weight": 1.0,
+     "typical": -0.1
+    },
+    {
+     "name": "ln_snaps",
+     "part": "playing time",
+     "weight": 0.8,
+     "typical": 1.7
+    },
+    {
+     "name": "young",
+     "part": "age",
+     "weight": 0.4,
+     "typical": -22.7
+    }
+   ]
+  }
+ }
+}
