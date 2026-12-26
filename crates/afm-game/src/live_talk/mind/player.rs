@@ -534,8 +534,8 @@ fn land(g: &mut Game, line: Line, ready: Ready) -> Step {
                 Box::new(move |g, r| {
                     let er = r.ok().and_then(|x| x.json).and_then(|v| ear::reply(&v));
                     let read = er.as_ref().zip(g.world.as_ref()).and_then(|(er, w)| {
-                        let pos = folk::person(w, said.pid).map(|i| w.people[i].player.position);
-                        ear::Tags { today: w.today, pos }.promises(er, &keys).into_iter().next()
+                        let tags = ear::Tags::on(w, folk::person(w, said.pid));
+                        tags.promises(er, &keys).into_iter().next().or_else(|| tags.quoted(&q))
                     });
                     match does {
                         // His words for what you do aren't in your word: one
@@ -664,8 +664,7 @@ fn told(
     let mut held = false;
     let mut undone = false;
     if let Some(er) = er {
-        let pos = folk::person(w, pid).map(|i| w.people[i].player.position);
-        let tags = ear::Tags { today: w.today, pos };
+        let tags = ear::Tags::on(w, folk::person(w, pid));
         for k in plans_undone(w, pid, &tags.resolve(er, keys)) {
             if let Some(x) = plans::withdrawn(w, k as usize) {
                 heard.push(x);

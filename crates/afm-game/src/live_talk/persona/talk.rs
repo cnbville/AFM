@@ -313,13 +313,12 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         let played = Played::new(w, &s);
         // The man the talk is about: the player across, or a call's client,
         // prospect or trade target.
-        let pos = match talk::across(&room) {
+        let about = match talk::across(&room) {
             Some(Them::Player(pid)) => Some(pid),
             _ => negotiate::subject(w, played.facet),
         }
-        .and_then(|pid| folk::person(w, pid))
-        .map(|i| w.people[i].player.position);
-        let tags = ear::Tags { today: w.today, pos };
+        .and_then(|pid| folk::person(w, pid));
+        let tags = ear::Tags::on(w, about);
         let reading = tags.resolve(&er, &keys);
         // A line the ear read as a goodbye doesn't close the talk by itself:
         // it counts as said and you're asked whether to wrap up
