@@ -1461,22 +1461,24 @@ impl Tags {
             if a.what == "position" { spot_said(&a.value, &a.words) } else { (None, a.value.as_str()) };
         // A season term is never a promise (it pays or moves a pick). A
         // number the ear left in the words alone is read from them.
-        let counts = ["usage", "role", "touches"].contains(&a.what.as_str());
+        // A share of the snaps told as a season's fact counts too.
+        let share = a.what == FACT_KIND && a.fact.as_ref().is_some_and(|f| f.key == "snaps");
+        let counts = share || ["usage", "role", "touches"].contains(&a.what.as_str());
+        let more = counts && (more_snaps(&a.words) || more_snaps(&a.value));
         let usage = self
             .terms(a, keys)
             .into_iter()
             .find(|u| !u.season)
-            .or_else(|| counts.then(|| self.number(&[&a.words, &a.value]))?);
-        let more = counts && (more_snaps(&a.words) || more_snaps(&a.value));
+            .or_else(|| (counts && !share).then(|| self.number(&[&a.words, &a.value]))?);
         PromiseRead {
             position,
             // A promise on one fact (custom promises lane PW2); a fact
             // promise the ear left without its fact is one it couldn't
             // name.
-            fact: (a.what == FACT_KIND).then(|| self.fact(a, keys)),
+            fact: (a.what == FACT_KIND && !(more && usage.is_some())).then(|| self.fact(a, keys)),
             kind: match usage {
                 Some(_) if more => "usage".into(),
-                None if more => "role".into(),
+                None if more && !share => "role".into(),
                 _ => a.what.clone(),
             },
             by: Some(a.when.as_str()).filter(|b| PROMISE_BY.contains(b) && *b != "none").unwrap_or("").to_string(),

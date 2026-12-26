@@ -276,8 +276,14 @@ impl Terms {
                 By::NextSeason => format!(" in the {season} season"),
             });
         }
+        out.push_str(&self.hangs());
+        out
+    }
+
+    /// What it hangs on, after a comma; empty for nothing.
+    pub fn hangs(&self) -> String {
         let cond = match self.cond {
-            Cond::None => String::new(),
+            Cond::None => return String::new(),
             Cond::Stat => format!("as long as he gives you {}", self.stat.words(self.bar)),
             Cond::Practice => "if he earns it in practice".into(),
             Cond::Conduct => "if he stays out of trouble".into(),
@@ -286,11 +292,7 @@ impl Terms {
             Cond::Health => "once he's healthy".into(),
             Cond::Work => "if he keeps his word on his own work".into(),
         };
-        if !cond.is_empty() {
-            out.push_str(", ");
-            out.push_str(&cond);
-        }
-        out
+        format!(", {cond}")
     }
 }
 

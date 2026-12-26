@@ -287,6 +287,32 @@ fn more_snaps_for_his_work_are_yours_to_keep() {
     }
 }
 
+/// A share of the snaps told as a season's fact hangs on his work too: the
+/// ear's fact has no such condition, his mind's reading of your word does.
+#[test]
+fn a_season_share_for_his_work_hangs_on_it() {
+    use afm_engine::world::folk::{promise, talks::PromiseTo};
+    let (mut g, f, him) = game("work-share");
+    let id = talk(&mut g, him);
+    let line = "If you promise to work on that and I see that progress, you'll get the majority of the snaps.";
+    let word = json!({"quote": line, "terms": "most of the snaps if he does the work", "condition": "work"});
+    let mut rec = record("Yes sir. I'll be in there every day.", Value::Null, word, ("same", "none"));
+    rec["work_word"] = json!("lifting for my upper body");
+    push(&f, &rec);
+    let act = json!({ "act": "promise", "topic": "none", "about": "", "claim": "none", "value": "",
+        "deal": "none", "what": "fact", "when": "none", "words": "you'll get the majority of the snaps",
+        "fact": { "key": "snaps", "arg": "", "mark": "at_least", "number": 51, "times": false, "seasons": 0,
+            "side": "none", "written": false, "missing": "" } });
+    let reply = json!({ "acts": [act], "hits": [], "dodged": false, "not_talk": false }).to_string();
+    f.push(EAR, Ok(body(&reply, 900, 80)));
+    let v = say(&mut g, id, line);
+    let w = g.world.as_ref().unwrap();
+    let p = w.folk.promises.iter().find(|p| p.to == PromiseTo::Player(him)).unwrap_or_else(|| panic!("{v}"));
+    assert!(p.shape.is_some() && p.terms.cond == promise::Cond::Work, "{}", p.words());
+    assert!(p.words().ends_with("if he keeps his word on his own work"), "{}", p.words());
+    assert_eq!(afm_engine::training::word::stakes(w, him).len(), 1);
+}
+
 #[test]
 fn the_talk_is_sent_again_from_the_book_with_his_answers() {
     let (mut g, f, him) = game("history");
@@ -955,7 +981,20 @@ fn real_new_position() {
 #[test]
 #[ignore]
 fn real_work_word() {
-    use afm_ai::{Key, Real};
+    use afm_ai::{Key, Model, Real};
+    /// The real model, with what the ear wrote printed.
+    struct Heard(Real);
+    impl Model for Heard {
+        fn call(&self, req: &afm_ai::Request) -> Result<afm_ai::Reply, afm_ai::Failure> {
+            let r = self.0.call(req);
+            if let Ok(x) = &r
+                && req.label == EAR
+            {
+                println!("EAR: {}", x.json.as_ref().map_or(Value::Null, |v| v["acts"].clone()));
+            }
+            r
+        }
+    }
     let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
     if raw.trim().is_empty() {
         println!("skipped: AFM_AI_KEY is empty");
@@ -970,7 +1009,7 @@ fn real_work_word() {
         let (mut g, _, him) = game("real-work-word");
         let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
         let proxy = std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1");
-        g.ai.use_real_for_tests(Arc::new(if proxy { real.with_proxy_from_env() } else { real }));
+        g.ai.use_real_for_tests(Arc::new(Heard(if proxy { real.with_proxy_from_env() } else { real })));
         g.ai.minds = minds;
         let w = g.world.as_mut().unwrap();
         let i = w.people.iter().position(|p| p.player.id == him).unwrap();

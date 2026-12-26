@@ -557,6 +557,9 @@ pub fn stakes(w: &World, id: u32) -> Vec<String> {
 
 /// The thing itself, without its season and its condition.
 fn put_up(p: &Promise) -> String {
+    if let Some(s) = p.shape.as_deref() {
+        return s.plain.clone();
+    }
     p.terms.usage.filter(|_| p.kind == PromiseKind::Usage).map_or_else(|| p.kind.words(), |u| u.words())
 }
 

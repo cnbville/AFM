@@ -3361,6 +3361,9 @@ fn make_fact(w: &mut World, scene: u32, x: Them, p: &PromiseRead, words: &str, p
         return;
     }
     let Ok(k) = folk::parts::make(w, &c, &d) else { return };
+    if p.condition == "work" {
+        folk::parts::hang_on_work(w, k);
+    }
     // Said in a room it's one to each man it covers, and the meeting's
     // summary says it once, to them (`crowd::summary`).
     if public {

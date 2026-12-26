@@ -298,7 +298,13 @@ pub fn word_promise(w: &mut World, word: usize, read: &PromiseRead, scene: u32) 
         let shape = parts::build(w, &c, &d)?;
         match parts::repeat(w, &c, &shape) {
             Some(k) => k,
-            None => parts::make(w, &c, &d)?,
+            None => {
+                let k = parts::make(w, &c, &d)?;
+                if read.condition == "work" {
+                    parts::hang_on_work(w, k);
+                }
+                k
+            }
         }
     } else {
         // A role in words is no promise the game can judge (section 15:

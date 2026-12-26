@@ -354,11 +354,11 @@ impl Promise {
     /// What you promised, in words, with a usage term's own words.
     pub fn words(&self) -> String {
         if let Some(s) = self.shape.as_deref() {
-            return s.plain.clone();
+            return format!("{}{}", s.plain, self.terms.hangs());
         }
         match self.terms.usage {
             Some(u) if matches!(self.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
-                u.words()
+                format!("{}{}", u.words(), self.terms.hangs())
             }
             // With its season and condition, when you said them.
             _ => format!("{}{}", self.kind.words(), self.terms.words(self.due)),

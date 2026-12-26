@@ -525,6 +525,14 @@ pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     Ok(k)
 }
 
+/// A promise you hung on work of his own ("if you work on that and I see
+/// the progress"): his word is the condition, as on a promise of a built
+/// kind (`Promise::words` says so).
+pub fn hang_on_work(w: &mut World, k: usize) {
+    let Some(p) = w.folk.promises.get_mut(k) else { return };
+    (p.terms.cond, p.terms.fair) = (promise::Cond::Work, 1);
+}
+
 /// The portal meeting's pull of a promise of parts: P1's cap x how much
 /// he cares about its open parts (the most) x his belief. Vague words pull
 /// no more than a pitch.
