@@ -174,7 +174,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "people_answer" => (|| {
             let id = num(args, "id")? as u32;
             let code = num(args, "code")? as u32;
-            folk::scene::answer(w, id, code)?;
+            // A pick that ends the meeting ends its talk too (a proposal's
+            // yes or no while you're still talking).
+            if folk::scene::answer(w, id, code)?.done {
+                folk::persona::office::prune(w);
+            }
             scene(w, id)
         })(),
         "people_expect" => (|| {

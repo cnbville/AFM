@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1415", date: "26 Dec", title: "World builds: a season in half the time, same results and 1 more",
+    notes: [
+      "On your first morning in an Open development career, every player's playstyle is read against the men who play his position.",
+      "Corners, safeties and linebackers start with their usual share of plays on the ball, and running backs and receivers with their usual share of catches.",
+      "A power back is still a power back on day one, and a receiving back a receiving back.",
+      "A career you have already started gets it too, on its next Monday.",
+      "Continue is quicker on the days recruits make up their minds, and new ready-made worlds take much less time to build.",
+      "Summer and fall days when high schoolers commit pass faster.",
+    ],
+  },
+  {
     v: "0.2.1413", date: "26 Dec", title: "Practice that matters",
     notes: [
       "In an Open development career, what a player does in practice now counts for more of who he becomes. Whom he lines up against, how often he hits, and how long you repeat one drill all shape him.",
