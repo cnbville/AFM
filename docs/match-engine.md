@@ -7662,26 +7662,26 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 
 | Of 100 dropbacks, EPA a play | NFL before | NFL now | Real NFL |
 |---|---|---|---|
-| All screens | 16.4, +0.01 | 8.6, +0.02 | 8.8, -0.04 |
-| Bubble and tunnel, straight | 5.9, -0.15 | 2.5, -0.05 | 2.4, -0.11 |
-| Bubble and tunnel, off a fake | 5.4, +0.24 | 0.7, +0.09 | 0.6, +0.03 |
-| Bubble on a run-pass option | 0.7, +0.11 | 0.8, -0.12 | 0.9, -0.01 |
-| Back, straight | 4.1, -0.05 | 2.6, +0.07 | 2.4, -0.04 |
-| Back, off a fake | 0.3, -0.30 | 0.9, +0.02 | 0.9, +0.12 |
-| Tight end, straight | none | 0.7, +0.15 | 0.6, -0.02 |
-| Tight end, off a fake | none | 0.5, +0.03 | 0.5, +0.09 |
+| All screens | 16.4, +0.01 | 8.5, +0.02 | 8.8, -0.04 |
+| Bubble and tunnel, straight | 5.9, -0.15 | 2.5, -0.04 | 2.4, -0.11 |
+| Bubble and tunnel, off a fake | 5.4, +0.24 | 0.8, +0.11 | 0.6, +0.03 |
+| Bubble on a run-pass option | 0.7, +0.11 | 0.7, -0.10 | 0.9, -0.01 |
+| Back, straight | 4.1, -0.05 | 2.6, +0.05 | 2.4, -0.04 |
+| Back, off a fake | 0.3, -0.30 | 0.8, +0.05 | 0.9, +0.12 |
+| Tight end, straight | none | 0.6, +0.11 | 0.6, -0.02 |
+| Tight end, off a fake | none | 0.5, +0.04 | 0.5, +0.09 |
 
 | A team game (three leagues a level, seeds 11, 21, 31) | NFL before | NFL now | Real | FBS before | FBS now | Real | HS before | HS now | Real |
 |---|---|---|---|---|---|---|---|---|---|
-| Screens of 100 dropbacks | 16.4 | 8.6 | 8.8 | 16.7 | 9.9 | about 9.9 | 16.9 | 10.5 | |
-| Points | 23.4 | 23.8 | 22.5 | 25.6 | 25.9 | 27.0 | 22.7 | 23.0 | 25.9 |
-| Net passing yards | 226 | 230 | 219 | 194 | 196 | | 145 | 148 | |
-| Rushing yards | 112 | 114 | 118 | 172 | 172 | 172 | 164 | 166 | |
-| Sacks | 2.31 | 2.42 | 2.41 | 1.94 | 1.97 | 2.00 | 2.05 | 2.05 | |
-| Interceptions | 0.71 | 0.74 | 0.76 | 0.66 | 0.69 | 0.80 | 0.44 | 0.45 | |
-| Targets, receivers / tight ends / backs | 62.5 / 19.6 / 17.8 | 58.3 / 23.2 / 18.5 | 59.6 / 21.6 / 18.7 | | | | | | |
+| Screens of 100 dropbacks | 16.4 | 8.5 | 8.8 | 16.7 | 9.6 | about 9.9 | 16.9 | 10.2 | |
+| Points | 23.4 | 23.3 | 22.5 | 25.6 | 25.2 | 27.0 | 22.7 | 22.6 | 25.9 |
+| Net passing yards | 226 | 224 | 219 | 194 | 192 | | 145 | 146 | |
+| Rushing yards | 112 | 115 | 118 | 172 | 171 | 172 | 164 | 164 | |
+| Sacks | 2.31 | 2.44 | 2.41 | 1.94 | 1.99 | 2.00 | 2.05 | 2.09 | |
+| Interceptions | 0.71 | 0.70 | 0.76 | 0.66 | 0.65 | 0.80 | 0.44 | 0.45 | |
+| Targets, receivers / tight ends / backs | 62.5 / 19.6 / 17.8 | 58.3 / 22.7 / 18.9 | 59.6 / 21.6 / 18.7 | | | | | | |
 
-NFL points rise by half a point: a screen that is now an ordinary throw often becomes a quick one, and quick throws are still caught too often (their own lane).
+The columns "now" hold the back's own linebacker too (the section below), which joined main the same day; on its own this change raised NFL points by half a point and that one took it back. A screen that is now an ordinary throw often becomes a quick one, and quick throws are still caught too often (their own lane).
 
 **The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`). The fit had one fault of its own: all 32 teams of a league drew the same practice plays all year, so one draw moved a whole league (an NFL linebacker's blitzing read 0.66 to 1.72 of the usual man's between leagues). Every team and week has its own draw now (`crates/afm-tools/src/usual_man.rs`, `play`; 1.10 to 1.16), and the file was measured on it.
 
