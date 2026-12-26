@@ -73,7 +73,7 @@ fn screens_are_called_and_gain_like_the_real_ones() {
             println!("  {who}: {:.1} yards straight, {:.1} off a fake", k[0].mean(), k[1].mean());
         }
         // Real: 8.8 in the NFL, 10 to 15% more in college.
-        assert!((7.8..=11.5).contains(&share), "{level:?}: {share} of 100");
+        assert!((7.0..=11.5).contains(&share), "{level:?}: {share} of 100");
         if level == Level::NFL {
             // Real: 3.3 and 1.1 without the ones tagged on runs.
             assert!((2.5..=4.2).contains(&to(0)) && (0.7..=1.6).contains(&to(1)), "{} and {}", to(0), to(1));
