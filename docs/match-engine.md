@@ -7673,3 +7673,38 @@ The points come off because nobody forgets the tight end any more. Runs don't mo
 **What an open career learns from it.** The Will used to get next to no man coverage work. Who has a man of his own when he covers was read again (`training/jobs/last_season.rs`, `HAS_A_MAN`): the Mike 29% and the Will 32%, from 38% and 2%, and the strong safety 23%, from 20%. The usual man of `data/job_mix.csv` was fitted again on it: the usual linebacker's man coverage work is 40% more at the NFL and in college and 47% more in high school, his zone work about a tenth less, and nobody else's moves by more than about a tenth.
 
 **Tests.** `crates/afm-engine/src/tests/backs_in_man.rs`: whose side the back is on, both inside linebackers having him in Cover 1, and somebody on every man who can go out when seven cover.
+
+## Effort when the ball isn't his (2026-12-26)
+
+**The cause.** The engine read Motor for a chase and the pass rush only. A receiver who coasts when the ball goes elsewhere and one who never stops played every snap alike: their blocks read skill and body, every route ran at 88% of top speed, and no defender ever noticed how hard a man runs. (Cain's yes to question 1 of the personality design, 2026-12-26.)
+
+**Why pace alone wasn't the answer.** Routes away from the ball run 3% faster a spread of effort paid nothing at any level (0.05 yards a dropback, error 0.05): the route is only a little deeper when the ball comes, and in man coverage no defender helped anywhere to begin with, so a decoy had nobody to hold. What pays is the defender's answer. A man on a receiver who jogs gets his eyes on the passer and helps; a man on one at full speed can't.
+
+**What was built** (how it works: `docs/reference/how-it-works/match-engine.md`, "Effort when the ball isn't his"). A receiver's, a tight end's or a back's Motor about the usual man at his job in his own league counts on his run blocks and his blocks after a catch, on routes that aren't for him (the pace a little, the coverage's look off him more), in the scramble drill and on the way to a teammate with the ball. Every size is proposed, not confirmed: no public number says what a receiver's effort is worth.
+
+**What it's worth** (one team's receivers, tight ends and backs all 18 points of Motor over the usual man against all 18 under, 6,000 games an arm on the same seeds, seed 905; the error in brackets):
+
+| High effort minus low, a team game | NFL | FBS | High school |
+|---|---|---|---|
+| Points | +0.83 (0.19) | +1.38 (0.14) | +1.46 (0.14) |
+| Yards a carry | +0.25 (0.02) | +0.26 (0.02) | +0.31 (0.02) |
+| Runs of 20 or more | +0.08 (0.01) | +0.18 (0.02) | +0.21 (0.02) |
+| Yards a dropback | +0.12 (0.03) | +0.10 (0.04) | +0.14 (0.03) |
+| The top receiver's own yards | +0.8 (0.8) | +0.9 (0.7) | -0.3 (0.4) |
+
+That is a whole group at both ends, which no real team has. One man alone moves his team by less than the check can see, and his own yards don't move, as in real life: the work shows on his teammates' plays.
+
+**What the averages did** (`match_check`, the same seeds before and after, 12,000 games a level):
+
+| A team game, before and now | NFL | FBS | High school |
+|---|---|---|---|
+| Points | 24.19 to 24.16 | 25.11 to 25.05 | 22.71 to 22.74 |
+| Yards a carry | 4.60 to 4.57 | 5.19 to 5.19 | 5.98 to 5.96 |
+| Passing yards | 233.8 to 234.5 | 193.2 to 192.4 | 149.9 to 150.1 |
+| Interceptions | 0.73 to 0.74 | 0.63 to 0.64 | 0.44 to 0.45 |
+
+Three things had pulled every level's runs and passes about 1% down and were fixed where they started. The usual man was read off the starters, but second tight ends and backs work 5 to 10 points less hard, so the men on the field sat under him (`roster_fit::typical_worker`). A blocker already at full speed could only lose pace. And a defender's look off a man who jogs was help for nothing, until the defender chasing a man at full speed came off him later (`LATE_OFF`).
+
+**One step taken out.** The chase rule jumped from 98% to full speed at a Motor of 9 on the 1-20 scale; it now rises to full speed at 10.
+
+**Tests.** `crates/afm-engine/src/tests/effort.rs`, and `tests::tape_cues` holds the film to the snaps where the engine read it.
