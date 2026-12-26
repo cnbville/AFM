@@ -965,20 +965,20 @@ impl Second {
     }
 
     /// The skills he learns only there, and how much of each: the snaps he
-    /// takes there, and as much of the week's practice as he gets with that
-    /// room, without the drills it does together (`SAME`), since he does his
-    /// own room's.
+    /// takes there, and his part of that room's practice.
     pub fn lessons(&self, own: Position) -> impl Iterator<Item = (Attr, Lesson)> + '_ {
         let only = move |a: &Attr| taught_at(self.pos, *a) && !taught_at(own, *a);
         Attr::ALL.into_iter().filter(only).map(|a| {
             let games = self.uses.of(a);
-            (a, Lesson { practice: (1.0 - SAME) * games * self.practice, games })
+            (a, Lesson { practice: games * self.practice(), games })
         })
     }
 
-    /// The part of its days that count for him there.
+    /// His part of that room's days, for what they teach him and for what
+    /// time takes from it: as much as he plays there, without the drills the
+    /// room does together (`SAME`), since he does his own room's.
     pub fn practice(&self) -> f64 {
-        self.practice
+        (1.0 - SAME) * self.practice
     }
 }
 

@@ -179,6 +179,7 @@ fn a_boy_who_plays_both_ways_learns_both_spots() {
     };
     let (one, both, there) = (year(P::RB, false), year(P::RB, true), year(P::LB, false));
     let gain = |p: &Player, a: Attr| p.attributes.get(a) - 40.0;
+    let mut there_all = Vec::new();
     for a in Attr::ALL.into_iter().filter(|&a| crate::open_learning::teachable(a)) {
         let (own, second) = (taught_at(P::RB, a), taught_at(P::LB, a));
         let (alone, his, theirs) = (gain(&one, a), gain(&both, a), gain(&there, a));
@@ -194,14 +195,18 @@ fn a_boy_who_plays_both_ways_learns_both_spots() {
             assert!(his < most + 0.2, "{a:?} {his:.2} {alone:.2} {theirs:.2}");
         } else if second {
             assert_eq!(alone, 0.0, "{a:?}");
-            // The drills the backers do together he does with the backs.
-            let about = matches!(a, Attr::Tackling | Attr::BlockShedding | Attr::Pursuit | Attr::Traffic);
-            let least = if about { 0.55 } else { 0.4 };
-            assert!(his > least * theirs && his < theirs, "{a:?} {his:.2} {theirs:.2}");
+            // He gets less of it than a backer does, whose room drills it
+            // together and whose staff drills him for it, but it gets better
+            // as a backer's does: only the days he works there take from it.
+            assert!(his > 0.0 && his < theirs && his > 0.5 * theirs - 0.5, "{a:?} {his:.2} {theirs:.2}");
+            there_all.push((his, theirs));
         } else {
             assert_eq!(his, alone, "{a:?}");
         }
     }
+    let sum = |of: fn(&(f64, f64)) -> f64| there_all.iter().map(of).sum::<f64>();
+    let (his, theirs) = (sum(|x| x.0), sum(|x| x.1));
+    assert!(his > 0.5 * theirs, "at the other spot {his:.1}, a backer {theirs:.1}");
 }
 
 /// His log keeps a spot on each side of the ball. One who moves to the spot
