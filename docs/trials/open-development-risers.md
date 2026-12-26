@@ -37,14 +37,14 @@ Each ran on two classes of 250,000 boys beside a standard class.
 
 ## What was built
 
-1. **His habits show once he leaves home** (`training/hours.rs`, `SHOWS`). A high schooler lives at home and his school runs his week, so his own drive counts little there. At college the hours are his and it counts most. A pro's job brings the lazy ones back toward the rest. The usual gap between two typical players goes from 20% everywhere to about 6% in high school, 40% at college and 20% in the NFL. **This changes a size Cain agreed on 24 December.**
-2. **A fighter stuck on the bench works more** (`CHIP`). A man far behind at his spot used to work less, whoever he was. Now his competitiveness decides: the usual man still loses a little heart, a real competitor stays late, and his page says so.
+1. **His habits show once he leaves home** (`training/hours.rs`, `SHOWS`). A high schooler lives at home and his school runs his week, so his own drive counts little there. At college the hours are his and it counts most. A pro's job brings the lazy ones back toward the rest. The usual gap between two typical players goes from 20% everywhere to about 6% in high school, 30% at college and 20% in the NFL. **This changes a size Cain agreed on 24 December.**
+2. **A fighter stuck on the bench works more** (`CHIP`). A man far behind at his spot used to work less, whoever he was. Now his competitiveness beside the usual man of his level decides: the usual man still loses a little heart, a real competitor stays late, and his page says so.
 3. **A new job is taught** (`new_job.rs`). For three years after a move his staff teaches him the skills his new spot asks for and his old one didn't, more the less the two jobs have in common, and it counts on that when it weighs the move.
 4. College teaching pace 4% down (`open_learning.rs`, `pace`), so the levels stay where they were with 1 in.
 
 People do settle with age: the order of a trait holds less from year to year in the teens than later (Bleidorn et al., Psychological Bulletin 2022, read from its abstract only).
 
-On the class of 250,000 with all four, and the playstyle rule under them:
+On the class of 250,000 with all four at their first sizes (own hours 40% apart at college), and the playstyle rule under them:
 
 | | Standard | Open before | Open now |
 | --- | --- | --- | --- |
@@ -52,10 +52,28 @@ On the class of 250,000 with all four, and the playstyle rule under them:
 | Level at 18 against level at 21, correlation | 0.78 | 0.87 | 0.79 |
 | The typical FBS man at 21 | 56.9 | 57.2 | 56.1 |
 | Men who peak at 80 or better | 40 | 17 | 12 to 14 |
-| Changed position group, in 100 a year | 0.5 | 0.2 | 1.1 to 1.2 |
+| Changed position group, in 100 a year, staffs willing to move a man for less than the class test's own bar | 0.5 | 0.2 | 1.1 to 1.2 |
 
 A class test has one coach for each boy, no depth charts and no weekly job, so its shares are not a world's, least of all the stars' (a world's twelfth January had 31 of them in the NFL against 28 and 42 in two standard careers). The world decides.
 
-## With the fixes, twelve seasons
+## What the first worlds with the fixes said
 
-Playing now on seeds 421 and 431.
+Twelve seasons, both fixes at their first sizes. The first two worlds ran on the playstyle rule's earlier sizes and the third on its final ones, and they agree.
+
+| In 100 | Real | Before, seeds 421 and 431 | With the fixes, 421, 431 and 421 again |
+| --- | --- | --- | --- |
+| Draft picks who signed on two stars or fewer | 14 to 15 | 9.2 and 5.0 | 17.6, 13.2 and 17.1 |
+| Five-stars drafted within five years | 63 | 60.6 and not read | 45.5, 45.1 and 48.2 |
+| Bottom fifth of freshmen at the usual senior's level | not known | 0.9 and 0.9 | 2.9, 2.8 and 2.8 |
+| Returning college men who change position group, a year | 4.4 to 6.3 | 1.0 and 1.1 | 3.1, 3.1 and 3.2 |
+
+Late risers were there and so were position changes, and the worlds showed two things the class test couldn't:
+
+- **College players ended 1.7 points under a standard career's at FBS,** 1.2 at FCS and 0.8 at the small colleges. Not the pace: a benched man's competitiveness was read against what the men who dress have, which is above most of a roster, so nearly every man behind a starter counted as short of fight and let his work go. The usual man on the bench lost a third of his hours in place of a tenth. He is read beside the usual man of his level now, every Monday, as his drive is (`hours.rs`, `usual_fire`). A class has no depth charts, so it couldn't show there.
+- **Too few five-stars made it** and slightly too many men without stars. Own hours went from 40% between two typical college men to 30% (`SHOWS`, 1.6 in place of 2).
+
+What the recruiting services get wrong was tried too: reading boys 40% worse put 20 of 100 picks at two stars or fewer. It isn't needed and it would have changed standard careers, so it was dropped.
+
+## The final sizes
+
+PLACEHOLDER

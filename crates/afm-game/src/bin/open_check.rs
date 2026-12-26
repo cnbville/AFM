@@ -420,7 +420,8 @@ const STARTER: f64 = 72.0;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine|college] [skills.csv]";
+    let usage =
+        "open_check <world file> <standard|open> <seasons> [csv] [men.csv] [keep] [engine|college] [skills.csv]";
     let world = std::path::Path::new(a.get(1).expect(usage));
     let open = match a.get(2).map(String::as_str) {
         Some("open") => true,
