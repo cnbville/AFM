@@ -101,6 +101,28 @@ impl DSlot {
     pub fn is_line(self) -> bool {
         matches!(self, DSlot::LE | DSlot::RE | DSlot::DTL | DSlot::DTR | DSlot::NT)
     }
+    /// Lines up out wide: too far off to hear the Mike.
+    pub fn is_wide(self) -> bool {
+        matches!(self, DSlot::CBL | DSlot::CBR)
+    }
+    /// The job his league's typical man is read at (`roster_fit::Slot`).
+    fn job(self) -> super::roster_fit::Slot {
+        use super::roster_fit::Slot;
+        match self {
+            DSlot::LE => Slot::Edge1,
+            DSlot::RE => Slot::Edge2,
+            DSlot::DTL => Slot::Dt1,
+            DSlot::DTR | DSlot::NT => Slot::Dt2,
+            DSlot::Sam => Slot::Sam,
+            DSlot::Mike => Slot::Mike,
+            DSlot::Will => Slot::Will,
+            DSlot::CBL => Slot::Cb1,
+            DSlot::CBR => Slot::Cb2,
+            DSlot::NCB | DSlot::DCB => Slot::Nb,
+            DSlot::FS => Slot::Fs,
+            DSlot::SS => Slot::Ss,
+        }
+    }
     pub fn is_lb(self) -> bool {
         matches!(self, DSlot::Sam | DSlot::Mike | DSlot::Will)
     }
@@ -856,6 +878,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         clock_run: s.clock_run,
         bites: Vec::new(),
         sooner: [0.0; super::sim::MAX_AGENTS],
+        caller: None,
+        said: 0.0,
         doubled: None,
         triggers: Vec::new(),
         two_gap: s.two_gap,
@@ -1014,6 +1038,21 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     let level_read = super::rules::trait_norm(sim.level, Attr::PlayRecognition)
         - super::rules::trait_norm(crate::Level::FBS, Attr::PlayRecognition);
     let fooling = misdirection(s);
+    // The Mike's word (`CALL_*`): who makes the defense's calls, and how
+    // much better or worse than his league's typical Mike.
+    let (lv, men) = (sim.level, sim.passer_league);
+    let own = move |d: DSlot, a: Attr| super::roster_fit::reference_in(lv, men, d.job(), a.index() as u8);
+    let caller = makes_the_call((off_n..sim.agents.len()).filter_map(|k| {
+        let d = slot_of[k]?;
+        Some((k, d, sim.agents[k].a(Attr::Communication) - own(d, Attr::Communication)))
+    }));
+    let said = caller.map_or(0.0, |k| {
+        let over = |a: Attr| (sim.agents[k].a(a) - own(DSlot::Mike, a)) / 10.0;
+        clamp((1.0 - CALL_MIND) * over(Attr::Communication) + CALL_MIND * over(Attr::FootballIq), -2.5, 2.5)
+    });
+    sim.caller = caller;
+    sim.said = said;
+    sim.notes.caller = caller.map(|k| sim.agents[k].id);
     // Off the option's look the fake is the option itself: each man has his
     // own runner to see to before he may leave him.
     let flex_fake = fake && f.personnel == Personnel::Flex;
@@ -1040,15 +1079,29 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         // bites harder on the fake.
         let downhill =
             if slot.is_lb() || matches!(slot, DSlot::FS | DSlot::SS) { sim.lean(i, Tend::Downhill) } else { 0.0 };
-        let base = 0.22 + 0.0075 * (100.0 - pr + level_read) + 0.12 * sim.rng.next() - 0.14 * downhill;
+        // Part of what a linebacker or safety reads is what he knows of the
+        // game (`MIND`), and the rest of the front and the safeties hear
+        // the call.
+        sim.agents[i].mind = mind(&sim, i);
+        let eye = pr + sim.agents[i].mind;
+        let hears = if caller == Some(i) || slot.is_wide() { 0.0 } else { said };
+        let base =
+            0.22 + 0.0075 * (100.0 - eye + level_read) + 0.12 * sim.rng.next() - 0.14 * downhill - CALL_READ * hears;
         let extra = if fake {
-            (0.15 + 0.012 * (100.0 - pr) * sim.rng.next()) * sell * bite * (1.0 + 0.9 * downhill).max(0.1)
+            (0.15 + 0.012 * (100.0 - eye).max(0.0) * sim.rng.next()) * sell * bite * (1.0 + 0.9 * downhill).max(0.1)
                 + if flex_fake { OPTION_HOLD * sell * bite } else { 0.0 }
         } else {
             0.0
         };
-        let keyed = lean * taught * clamp(pr / 80.0, 0.3, 1.2);
+        // What the look and the film tell him to expect: a man who knows the
+        // game, or hears it from one, makes more of it when it is right and
+        // is fooled by less when it is wrong (`FILM_KNOWS`), as with a route
+        // he was told to expect (`told`).
+        let typ_pr = pr - 10.0 * sim.over(i, Attr::PlayRecognition);
+        let knows = clamp(FILM_KNOWS * sim.over(i, Attr::FootballIq) + CALL_FILM * hears, -0.9, 0.9);
+        let keyed = lean * taught * clamp(typ_pr / 80.0, 0.3, 1.2);
         let tend = if run_play { -0.16 * keyed } else { 0.16 * keyed };
+        let tend = tend * if tend < 0.0 { 1.0 + knows } else { 1.0 - knows };
         let fam = if slot.is_line() { Family::Front } else { cov_fam };
         // Measured against a starter who knows his job well (0.9).
         let slow = 0.12 * (0.9 - sim.player(i).know[fam as usize] as f64);
@@ -1093,15 +1146,17 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
     // a young defender misses the check (topic 3).
     let checks = matches!(f.set, Set::Trips | Set::Bunch | Set::Empty) || f.motion != Motion::None;
     // The calls (communication): the quarterback for the offense, the
-    // center for the line's protection, the defense's green-dot man (its
-    // best communicator among the linebackers and safeties) for the defense.
+    // center for the line's protection, the Mike for the defense
+    // (`makes_the_call`).
     let comm = |k: usize| clamp(1.0 - 0.006 * (sim.agents[k].a(Attr::Communication) - 60.0), 0.75, 1.25);
     let off_call = comm(qb);
     let line_call = comm(center);
-    let def_caller = (off_n..sim.agents.len())
-        .filter(|&k| slot_of[k].is_some_and(|d| d.is_lb() || matches!(d, DSlot::FS | DSlot::SS)))
-        .max_by(|&a, &b| sim.agents[a].a(Attr::Communication).total_cmp(&sim.agents[b].a(Attr::Communication)));
-    let def_call = def_caller.map_or(1.0, comm);
+    // The typical defense's call by its league: the best communicator among
+    // its linebackers and safeties made it before the Mike did, about 4
+    // points over the typical best of them, and its busts are what the
+    // league's coverage was sized with.
+    let best = [DSlot::Mike, DSlot::FS, DSlot::SS].map(|d| own(d, Attr::Communication)).into_iter().fold(0.0, f64::max);
+    let def_call = clamp(1.0 - 0.006 * (best + 4.0 - 60.0), 0.75, 1.25) * (-CALL_BUST * said).exp();
     for i in 0..sim.agents.len() {
         let gp = sim.player(i);
         let iq = gp.a(Attr::FootballIq);
@@ -1193,14 +1248,15 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
             let disc = sim.trait20(i, Attr::Discipline);
             let prep = gp.prep as f64;
             let p = 0.035
-                + 0.002 * (65.0 - pr).max(-15.0)
+                + 0.002 * (65.0 - pr - sim.agents[i].mind).max(-15.0)
                 + 0.06 * (1.0 - know)
                 + 0.003 * (10.0 - disc)
                 + if misdirect { 0.04 } else { 0.0 }
                 + if jet { 0.03 } else { 0.0 }
                 + if read_front { 0.0 } else { 0.05 * tac.novelty }
                 + JOB_MISFIT * s.new_job.get(sim.agents[i].p).copied().unwrap_or(0.0) as f64;
-            let p = p * prep;
+            // He fits where the call puts him.
+            let p = p * prep * (-CALL_FIT * said).exp();
             if sim.rng.chance(clamp(p, 0.01, 0.35)) {
                 sim.agents[i].misfit = true;
                 let id = sim.agents[i].id;
@@ -7718,6 +7774,71 @@ const LOOK_OFF_TYPICAL: f64 = 0.5;
 /// on a look-off must be (`decoy`). Proposed, not confirmed.
 const LOOK_ACROSS: f64 = 8.0;
 
+/// Who makes the defense's calls: the Mike, unless another linebacker talks
+/// better than he does by `WEARS_DOT` points or a safety by twice that, each
+/// against the typical man at his own job. The call used to go to whoever of
+/// them had the best Communication, a safety on 83% of NFL snaps, so the
+/// Mike's own reached nobody (real: the overwhelming majority of the green
+/// dots are linebackers', a safety's now and then). `men` is each man's
+/// index, his slot and his points of Communication over that typical man.
+pub(crate) fn makes_the_call(men: impl Iterator<Item = (usize, DSlot, f64)>) -> Option<usize> {
+    men.filter(|&(_, d, _)| d.is_lb() || matches!(d, DSlot::FS | DSlot::SS))
+        .map(|(k, d, over)| {
+            let edge = match d {
+                DSlot::Mike => 2.0 * WEARS_DOT,
+                _ if d.is_lb() => WEARS_DOT,
+                _ => 0.0,
+            };
+            (k, over + edge)
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|x| x.0)
+}
+const WEARS_DOT: f64 = 12.0;
+
+/// The Mike's skills (2026-12-26, all proposed, not confirmed). A linebacker's
+/// Football IQ was read only on a bust, and only under 60, and in how well he
+/// knows the playbook, so it changed 1% of his snaps.
+///
+/// `MIND`: how much of what a linebacker or safety reads (run or pass, a fake,
+/// his run fit, the runner's way and the angle to him, a route in his zone) is
+/// what he knows of the game, his Football IQ, and not what he sees, his Play
+/// Recognition; the two together read as the second alone did. In real tracking the ground linebackers make
+/// in the first 0.8 seconds of a run spreads 0.09 yards between men; here it
+/// was 0.15 on Play Recognition alone.
+const MIND: f64 = 0.4;
+/// How much more a man makes of what the look and the film tell him to expect
+/// (less when it is wrong), a 10 points of Football IQ over the typical man at
+/// his job.
+const FILM_KNOWS: f64 = 0.6;
+/// Seconds sooner an underneath man in zone reads a route's break, a 10
+/// points of Football IQ over the typical man at his job (a deep man's is
+/// `CONCEPT_LEAD`).
+const ROUTE_KNOWS: f64 = 0.2;
+/// The call is his word, his Communication, and this share of it what he
+/// knows to say, his Football IQ.
+const CALL_MIND: f64 = 0.35;
+/// What a 10 points better call than the typical Mike's does for the others:
+/// fewer busts and misread fits (a share), more made of the film, a route
+/// read sooner and the play read sooner (seconds). The corners play what
+/// they see.
+const CALL_BUST: f64 = 0.2;
+const CALL_FIT: f64 = 0.25;
+const CALL_FILM: f64 = 0.2;
+const CALL_ROUTE: f64 = 0.05;
+const CALL_READ: f64 = 0.01;
+
+/// What a linebacker's or safety's football mind adds to what he sees
+/// (`Agent::eye`): `MIND` of his Football IQ over his Play Recognition, each
+/// read about the typical man's at his job, in rating points (0 for anyone
+/// else).
+fn mind(sim: &Sim, i: usize) -> f64 {
+    if !matches!(sim.agents[i].label, "LB" | "FS" | "SS") {
+        return 0.0;
+    }
+    MIND * 10.0 * (sim.over(i, Attr::FootballIq) - sim.over(i, Attr::PlayRecognition))
+}
+
 /// Seconds ahead along his route a deep man reads receiver `r`
 /// (`CONCEPT_LEAD`).
 fn concept_lead(sim: &Sim, d: usize) -> f64 {
@@ -11329,7 +11450,7 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // attacks once the runner is through the line.
                     // He comes down under control, taking his angle to the
                     // runner, and runs all out once the runner is through.
-                    let pr = sim.agents[i].a(Attr::PlayRecognition);
+                    let pr = sim.agents[i].eye();
                     // A safety with a deep zone is the last line.
                     let post = matches!(job, Job::Zone { deep: true, .. });
                     // He keeps his fit to the end of the run, however near
@@ -11767,7 +11888,7 @@ fn told(sim: &Sim, d: usize, r: usize) -> f64 {
         return 0.0;
     }
     let ts = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::PlayRecognition);
-    let knows = clamp((sim.agents[d].a(Attr::PlayRecognition) - ts) / 40.0, -0.6, 0.6);
+    let knows = clamp((sim.agents[d].eye() - ts) / 40.0, -0.6, 0.6);
     x * if x > 0.0 { 1.0 + knows } else { 1.0 - knows }
 }
 
@@ -12025,7 +12146,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // Pattern reading in zone (zone coverage with recognition) sets
             // how late he sees a break; anticipation sets how he leans to
             // the quarterback's eyes and jumps a route.
-            let pr = 0.6 * sim.agents[i].a(Attr::ZoneCoverage) + 0.4 * sim.agents[i].a(Attr::PlayRecognition);
+            let pr = 0.6 * sim.agents[i].a(Attr::ZoneCoverage) + 0.4 * sim.agents[i].eye();
             let antic = sim.agents[i].a(Attr::Anticipation);
             let mut target = spot;
             // A deep defender keeps a cushion that grows with the threat's
@@ -12119,7 +12240,11 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
-                let told = told(sim, i, r);
+                // What he knows of the routes himself, and what the Mike
+                // calls out to him (`ROUTE_KNOWS`, `CALL_ROUTE`).
+                let called = if sim.caller == Some(i) { 0.0 } else { CALL_ROUTE * sim.said };
+                let known = clamp(ROUTE_KNOWS * sim.over(i, Attr::FootballIq) + called, -0.5, 0.5);
+                let told = told(sim, i, r) + known;
                 let (rp, rv) = if told != 0.0 {
                     read_told(sim, trail, r, -lag, told)
                 } else if n > 0 {

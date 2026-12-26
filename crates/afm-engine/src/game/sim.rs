@@ -358,6 +358,10 @@ pub struct Agent {
     pub fit: u8,
     pub gap_y: f64,
     pub misfit: bool,
+    /// What his football mind adds to his eyes this snap (`Agent::eye`), in
+    /// rating points.
+    #[serde(default)]
+    pub mind: f64,
     /// A back on the force: the run came outside him on his side (bug 253).
     #[serde(default)]
     pub force: bool,
@@ -444,8 +448,17 @@ impl Agent {
         matches!(self.label, "LT" | "LG" | "C" | "RG" | "RT" | "DE" | "DT")
     }
 
+    /// What he reads the play with: his Play Recognition, and for a
+    /// linebacker or safety in part his Football IQ (`scrimmage::MIND`).
+    #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
+    #[inline]
+    pub fn eye(&self) -> f64 {
+        self.a(Attr::PlayRecognition) + self.mind
+    }
+
     /// How far bodies around him push him off his line: a player who moves
-    /// well through traffic slides past them (proposed, not confirmed).
+    /// well through traffic slides past them (proposed, not confirmed). What
+    /// they cost him is `Sim::wade`.
     #[cfg_attr(any(test, feature = "engine-reads"), track_caller)]
     #[inline]
     pub fn traffic(&self) -> f64 {
@@ -498,6 +511,7 @@ impl Agent {
             fit: 0,
             gap_y: 0.0,
             misfit: false,
+            mind: 0.0,
             force: false,
             climb: None,
             r,
@@ -591,6 +605,7 @@ impl Agent {
             fit: self.fit,
             gap_y: self.gap_y,
             misfit: self.misfit,
+            mind: self.mind,
             climb: self.climb,
             force: self.force,
             r: self.r,
@@ -1592,6 +1607,9 @@ pub struct Notes {
     #[serde(skip)]
     pub man_routes: Vec<super::stats::ManRoute>,
     pub busts: Vec<u32>,
+    /// Who made the defense's call (`scrimmage::makes_the_call`).
+    #[serde(default)]
+    pub caller: Option<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
     #[serde(default)]
@@ -2000,6 +2018,11 @@ pub struct Sim<'a> {
     /// Seconds sooner the defense reads each receiver's route, by agent,
     /// from the plays it was told to expect (`repeat::sooner`).
     pub sooner: [f64; MAX_AGENTS],
+    /// The man who makes the defense's calls (`scrimmage::makes_the_call`),
+    /// and how much better than his league's typical Mike he makes them, in
+    /// tens of points (`CALL_MIND`).
+    pub caller: Option<usize>,
+    pub said: f64,
     /// The receiver the defense keeps a second man on (lane D06).
     pub doubled: Option<Double>,
     /// Deep men who read the passer's throwing motion (scheme-fit item 13):
@@ -2888,6 +2911,52 @@ fn step(a: &mut Agent, t: f64) {
     }
 }
 
+/// Traffic, a body in the way (the Mike's skills, 2026-12-26): the share of
+/// his speed a defender keeps or loses each tick, a 10 points of Traffic over
+/// or under the typical man at his job in his league, for one body square in
+/// front of him (`crowd_ahead`). The typical man's cost was right already: a
+/// body between a linebacker and the end of the run costs him 0.19 yards of
+/// ground in 0.8 seconds here and in real tracking. But every man paid the
+/// same. The push off a body (`Agent::traffic`) moves a man off his spot and
+/// gives the ground back once he is past it, so it changed half of a
+/// linebacker's snaps and no result. Real linebackers' closing through bodies
+/// spreads 0.04 yards in those 0.8 seconds (0 to 0.07). Proposed, not
+/// confirmed.
+const WADE: f64 = 0.03;
+/// Yards ahead of him, and to the side of his way, that a body is in it.
+const WADE_AHEAD: f64 = 2.0;
+const WADE_WIDE: f64 = 0.9;
+/// Bodies in his way that still add up.
+const WADE_MOST: f64 = 1.5;
+/// Traffic, a blocker coming for him: how much more often a linebacker past
+/// the line, or a safety, slips the block before it lands, a 10 points of
+/// Traffic over the typical man at his job. Proposed, not confirmed.
+const SIFT: f64 = 0.025;
+
+/// How crowded the way ahead of a man at `me` going `dir` is: 1 for a body
+/// square in front of him, less for one farther off or to the side.
+pub(crate) fn crowd_ahead(me: V2, dir: V2, bodies: impl Iterator<Item = V2>) -> f64 {
+    let mut crowd = 0.0;
+    for b in bodies {
+        let r = b - me;
+        let along = r.dot(dir);
+        if along <= 0.0 || along >= WADE_AHEAD {
+            continue;
+        }
+        let off = (r.x * dir.y - r.y * dir.x).abs();
+        if off < WADE_WIDE {
+            crowd += (1.0 - off / WADE_WIDE) * (1.0 - 0.5 * along / WADE_AHEAD);
+        }
+    }
+    crowd.min(WADE_MOST)
+}
+
+/// The share of his speed a man `over` tens of points of Traffic better than
+/// the typical one has after a tick through `crowd`.
+pub(crate) fn waded(over: f64, crowd: f64) -> f64 {
+    clamp(1.0 + WADE * over * crowd, 0.5, 1.5)
+}
+
 impl<'a> Sim<'a> {
     pub fn player(&self, i: usize) -> &GamePlayer {
         let a = &self.agents[i];
@@ -3131,6 +3200,13 @@ impl<'a> Sim<'a> {
         super::roster_fit::typical_passer(self.level, self.passer_league, a)
     }
 
+    /// How far defender `i` is from the typical man at his job in `a`
+    /// (`roster_fit::typical_defender`), in tens of points.
+    pub fn over(&self, i: usize, a: Attr) -> f64 {
+        let g = &self.agents[i];
+        (g.a(a) - super::roster_fit::typical_defender(self.level, self.passer_league, g.label, a)) / 10.0
+    }
+
     /// The typical passer on a roster (`roster_fit::typical_passers`).
     pub fn typical_passers(&self, a: Attr) -> f64 {
         super::roster_fit::typical_passers(self.level, self.passer_league, a)
@@ -3209,6 +3285,7 @@ impl<'a> Sim<'a> {
         // before and after.
         let carrier = self.carrier();
         self.keep_way(carrier);
+        self.wade(carrier);
         if n > MAX_AGENTS {
             for a in self.agents.iter_mut() {
                 step(a, t);
@@ -3290,6 +3367,30 @@ impl<'a> Sim<'a> {
                 bx[nx] |= bit;
                 by[ny] |= bit;
                 cell[i] = (nx as u8, ny as u8);
+            }
+        }
+    }
+
+    /// A defender on his way through bodies (`WADE`): his own side's men and
+    /// anyone in a block, ahead of him on the way he is going.
+    fn wade(&mut self, carrier: Option<usize>) {
+        let t = self.t;
+        for i in 0..self.agents.len() {
+            let a = &self.agents[i];
+            if a.side != 1 || a.engaged.is_some() || Some(i) == carrier || a.label == "ST" || !a.up(t) {
+                continue;
+            }
+            let v = a.vel.len();
+            if v < 1.0 {
+                continue;
+            }
+            let (me, dir, room) = (a.pos, a.vel.scale(1.0 / v), a.vmax / v);
+            let bodies = self.agents.iter().enumerate();
+            let bodies = bodies.filter(|&(j, b)| i != j && Some(j) != carrier && (b.side == 1 || b.engaged.is_some()));
+            let crowd = crowd_ahead(me, dir, bodies.map(|(_, b)| b.pos));
+            if crowd > 0.0 {
+                let k = waded(self.over(i, Attr::Traffic), crowd).min(room.max(1.0));
+                self.agents[i].vel = self.agents[i].vel.scale(k);
             }
         }
     }
@@ -3401,6 +3502,8 @@ impl<'a> Sim<'a> {
         let second = da.label == "LB" && (da.pos.x - self.los) * self.goal > PHONE_BOOTH;
         // The convoy of a screen meets him in the open too, wherever he is.
         let convoy = da.label == "LB" && matches!(self.agents[b].job, Job::Escort) && self.screen.is_some();
+        let sift = if second || matches!(da.label, "FS" | "SS") { SIFT * self.over(d, Attr::Traffic) } else { 0.0 };
+        let p_miss = (p_miss + sift).max(0.02);
         let p_miss = if second {
             (p_miss + LB_SLIP).min(0.7)
         } else if convoy {
@@ -4980,7 +5083,7 @@ impl<'a> Sim<'a> {
     /// seconds (`REACT`).
     pub fn read_lag(&self, i: usize) -> f64 {
         let a = &self.agents[i];
-        let read = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit);
+        let read = 0.5 * a.eye() + 0.5 * a.a(Attr::Pursuit);
         clamp(REACT - REACT_READ * (read - 75.0), REACT_MIN, REACT_MAX)
     }
 
@@ -5067,7 +5170,7 @@ impl<'a> Sim<'a> {
             0.5 * (self.craft(i, Craft::Overruns) + self.craft(i, Craft::PoorAngles))
         };
         let a = &self.agents[i];
-        let iq = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit) + angles;
+        let iq = 0.5 * a.eye() + 0.5 * a.a(Attr::Pursuit) + angles;
         if self.record.is_some() && !self.notes.chased.contains(&a.id) {
             self.notes.chased.push(a.id);
         }

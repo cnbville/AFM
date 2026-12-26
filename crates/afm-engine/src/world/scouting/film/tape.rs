@@ -2040,8 +2040,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // `shed_power`); the chase and the tackle when he gets there.
             let db = matches!(pos, Position::CB | Position::S);
             let mut v = match pos {
-                Position::LB => vec![PlayRecognition, Traffic, Pursuit, BlockShedding],
-                Position::CB | Position::S => vec![Pursuit, PlayRecognition, Acceleration, Agility, Traffic],
+                // What he knows of the game is part of his read
+                // (`game::sim`, `Agent::eye`), a safety's too.
+                Position::LB => vec![PlayRecognition, FootballIq, Traffic, Pursuit, BlockShedding],
+                Position::S => vec![Pursuit, PlayRecognition, FootballIq, Acceleration, Agility, Traffic],
+                Position::CB => vec![Pursuit, PlayRecognition, Acceleration, Agility, Traffic],
                 _ => vec![BlockShedding, Strength, HandUse, Anchor],
             };
             // On a block: the stack and shed (`shed_power`) and its moves.
@@ -2308,6 +2311,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     // A flag on him shows his discipline.
     if r.penalties.iter().any(|f| f.2 == me) {
         list.push(Discipline);
+    }
+    // He makes the defense's calls (`PlayRecord::caller`): how well his mates
+    // line up and fit shows how he talks.
+    if r.caller == me {
+        list.push(Communication);
     }
     let mut seen = 0u128;
     list.retain(|a| {
