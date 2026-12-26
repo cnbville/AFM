@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1409", date: "26 Dec", title: "Your call decides who the quarterback looks at first",
+    notes: [
+      "The pass you call is now the pass you get: every play shows who your quarterback looks at first, and you can put your best man's name on it.",
+      "Every pass, on your call sheet, in the live picker and in the play library, lists who he looks at in order.",
+      "Pick \"First look\" on any pass to name one of your men, or whoever their weak corner covers. Your week's plan has a \"Throw to first\" list for your staff's calls.",
+      "Your best receiver lines up where the play is looking more often the better he is, sometimes in the slot. A great tight end gets the same.",
+      "Go to one man all day and the defense puts a second man on him. That now costs him catches and brings interceptions. Your own bracket on their star can come on every pass or only on third and long.",
+      "The film room and the box score show who was looked at first, and why he went somewhere else when he did.",
+    ],
+  },
+  {
+    v: "0.2.1408", date: "26 Dec", title: "Open development: what a player does drives his growth",
+    notes: [
+      "In Open development careers a player becomes what you use him as: hand a back the ball between the tackles and he grows into a power back, throw to him and he grows into a receiver.",
+      "Every play he runs, in games and in practice, trains the skills that play uses. That is now most of what he learns.",
+      "What he never does goes backward, and a new role changes him over the next seasons.",
+      "A player who hasn't played yet learns what your scheme asks of his position, and his staff drills him for the job he has.",
+      "Every other team plays by the same rule, and everyone starts your career with what he did over the last two seasons.",
+      "His Development tab shows his playstyle: what he does more and less than most men at his spot, and what it teaches him.",
+    ],
+  },
+  {
     v: "0.2.1406", date: "26 Dec", title: "Open development careers draft by what a man has done",
     notes: [
       "In Open development careers the NFL now drafts players on what they've done: film, production, test days and the level they played at. Start a new career and watch a quiet star climb the boards on his season alone.",

@@ -852,7 +852,7 @@ fn open_development_keeps_what_a_bond_teaches() {
 #[test]
 fn open_development_snaps_beat_better_opponents() {
     use crate::results::{Ledger, reps, season_snaps};
-    use crate::training::across::worth;
+    use crate::training::across::{Where, worth};
     for pos in [Position::QB, Position::RB, Position::WR, Position::OT, Position::LB, Position::CB] {
         let year = |level: Level, coaching: f64, starter: bool, across: f64| {
             let mut gained = 0.0;
@@ -884,7 +884,7 @@ fn open_development_snaps_beat_better_opponents() {
         };
         for (level, coaching) in [(Level::FBS, 15.0), (Level::SmallCollege, 12.8)] {
             let [bench, easy, starts] = [(false, 16.0), (false, -6.0), (true, -6.0)]
-                .map(|(starter, across)| year(level, coaching, starter, worth(across)));
+                .map(|(starter, across)| year(level, coaching, starter, worth(level, Where::Practice, 0.0, across)));
             println!(
                 "{pos:?} {level:?}: third man behind stars {bench:+.2}, behind weak men {easy:+.2}, starter {starts:+.2}"
             );

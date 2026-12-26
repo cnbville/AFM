@@ -8,7 +8,6 @@ use crate::training::rules::Tier;
 
 #[test]
 fn a_better_man_teaches_more_until_he_wins_every_time() {
-    let rep = |d: f64| worth(d) * USUAL;
     let table =
         [(-20.0, 0.91), (-12.0, 0.94), (-6.0, 1.0), (0.0, 1.06), (6.0, 1.09), (12.0, 1.1), (20.0, 1.1), (30.0, 1.0)];
     for (d, want) in table {
@@ -18,7 +17,35 @@ fn a_better_man_teaches_more_until_he_wins_every_time() {
     assert!((rep(80.0) - 0.9).abs() < 1e-9);
     // Real life allows about a tenth of a spread of growth: nobody's snaps
     // are worth more than a quarter past anybody else's.
-    assert!((worth(20.0) / worth(-60.0) - 1.0) < 0.25);
+    assert!((rep(20.0) / rep(-60.0) - 1.0) < 0.25);
+}
+
+/// What men of a standing met on 96 teams of the test league at each level:
+/// their usual snap is worth 1, so stars and boys at the end of the bench
+/// learn what they did before anybody looked across. Between two equal men
+/// the one who meets better men learns more. `afm-tools-tests`'s `usual_man`
+/// reads whole teams of that league by it.
+#[test]
+fn the_usual_snap_goes_by_how_good_he_is() {
+    use Where::*;
+    let met = [
+        (Level::HS, Practice, [1.075, 1.048, 1.009, 0.962]),
+        (Level::HS, Game, [1.087, 1.059, 1.009, 0.947]),
+        (Level::FBS, Practice, [1.065, 1.043, 1.027, 1.006]),
+        (Level::FBS, Game, [1.096, 1.087, 1.060, 1.009]),
+        (Level::FCS, Practice, [1.083, 1.057, 1.033, 1.011]),
+        (Level::FCS, Game, [1.098, 1.093, 1.074, 1.030]),
+        (Level::SmallCollege, Practice, [1.086, 1.064, 1.042, 1.021]),
+        (Level::SmallCollege, Game, [1.097, 1.092, 1.076, 1.036]),
+        (Level::NFL, Practice, [1.083, 1.059, 1.037, 0.981]),
+        (Level::NFL, Game, [1.096, 1.085, 1.052, 0.989]),
+    ];
+    for (level, at, row) in met {
+        for (own, x) in [-12.0, -6.0, 0.0, 6.0].into_iter().zip(row) {
+            assert!((usual(level, at, own) - x).abs() < 0.012, "{level:?} {at:?} {own}: {}", usual(level, at, own));
+            assert!(worth(level, at, own, own + 4.0) > worth(level, at, own, own - 4.0) + 0.03);
+        }
+    }
 }
 
 #[test]
@@ -51,17 +78,18 @@ fn rooms(level: Level) -> Rooms {
 fn the_scout_team_meets_the_starters() {
     let r = rooms(Level::FBS);
     let typical = |pos: Position| TYPICAL[Level::FBS as usize][pos.index()];
+    let meets = |own: f64, across: f64| worth(Level::FBS, Where::Practice, own, across);
     for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
         let n = crate::league::depth_slots(pos).starters;
         let [starter, next, young] = [0, 1, 2].map(|u| r.man(pos, u * n, typical(pos) - 8.0 * u as f64));
         // Each unit meets its own equals.
-        for x in [starter, next, young] {
-            assert!((f64::from(x.own) - worth(0.0)).abs() < 1e-6, "{pos:?} {x:?}");
+        for (x, own) in [(starter, 0.0), (next, -8.0), (young, -16.0)] {
+            assert!((f64::from(x.own) - meets(own, own)).abs() < 1e-6, "{pos:?} {x:?}");
         }
         // On the opponent's looks the young man meets men 16 points better
         // and the starter men 16 points worse.
-        assert!((f64::from(young.scout) - worth(16.0)).abs() < 1e-6, "{pos:?} {young:?}");
-        assert!((f64::from(starter.scout) - worth(-16.0)).abs() < 1e-6, "{pos:?} {starter:?}");
+        assert!((f64::from(young.scout) - meets(-16.0, 0.0)).abs() < 1e-6, "{pos:?} {young:?}");
+        assert!((f64::from(starter.scout) - meets(0.0, -16.0)).abs() < 1e-6, "{pos:?} {starter:?}");
         assert!(next.scout < next.own);
         // The mix of the two by his week.
         assert_eq!(young.week(0.0), f64::from(young.own));
@@ -80,7 +108,7 @@ fn a_short_room_fills_in_from_the_ones_above() {
     let r = Rooms::read(Level::HS, few.into_iter());
     // The third-string receiver meets the only corners there are.
     let x = r.man(Position::WR, 6, typical(Position::WR));
-    assert!((f64::from(x.own) - worth(5.0)).abs() < 1e-6, "{x:?}");
+    assert!((f64::from(x.own) - worth(Level::HS, Where::Practice, 0.0, 5.0)).abs() < 1e-6, "{x:?}");
 }
 
 #[test]
