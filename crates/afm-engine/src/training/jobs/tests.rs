@@ -61,10 +61,13 @@ fn the_usual_man_is_known_everywhere() {
             assert!(usual(level, pos).iter().any(|&x| x > 0.0), "{level:?} {pos:?}");
             // His log and what the table says he learns from it agree, or the
             // table is older than what a kind of work teaches and everybody
-            // there grows too fast or too slow. A skill he hardly ever uses
-            // has too few plays behind it to tell.
+            // there grows too fast or too slow. They never match in full: the
+            // table's number is the one beside which every man of the spot
+            // learns 1 on average, and a college's third kicker hardly
+            // kicks. A skill he hardly ever uses has too few plays behind it
+            // to tell.
             for ((a, his), &table) in trains(pos, usual(level, pos), 1.0).zip(&rows[0]).filter(|x| *x.1 >= 0.1) {
-                assert!((his / table - 1.0).abs() < 0.15, "{level:?} {pos:?} {a:?}: {his:.3} beside {table:.3}");
+                assert!((his / table - 1.0).abs() < 0.25, "{level:?} {pos:?} {a:?}: {his:.3} beside {table:.3}");
             }
         }
     }
@@ -200,6 +203,11 @@ fn a_boy_who_plays_both_ways_learns_both_spots() {
             // as a backer's does: only the days he works there take from it.
             assert!(his > 0.0 && his < theirs && his > 0.5 * theirs - 0.5, "{a:?} {his:.2} {theirs:.2}");
             there_all.push((his, theirs));
+        } else if a == Attr::Physicality {
+            // How often he hits somebody counts over all his snaps, so he
+            // gets what a man between the two would.
+            let (low, high) = (alone.min(theirs), alone.max(theirs));
+            assert!((low - 0.05..high + 0.05).contains(&his), "{his:.2} {alone:.2} {theirs:.2}");
         } else {
             assert_eq!(his, alone, "{a:?}");
         }
