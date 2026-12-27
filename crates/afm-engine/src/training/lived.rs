@@ -7,7 +7,8 @@
 //!   from an injury. A second big one takes some.
 //! - Discipline: growing up, his coach's rules, and what happens after a
 //!   flag.
-//! - Motor: his shape, hard practices, and the leaders in his room.
+//! - Motor: his shape, hard practices, the leaders in his room, and what he
+//!   does on his own, for the men who came up after that was built.
 //! - Competitiveness: a fight for his job, or a younger man passed him.
 //! - Physicality: the hits he gives and takes in practice and games, by
 //!   what he does on his snaps, and the weight room.
@@ -169,8 +170,11 @@ pub(crate) fn week(p: &mut Player, g: &GrowthCtx, age: u32, days: &Days) {
     } else {
         practice * did(Family::Contact) * his.practice + games * part * played / TYPICAL_SNAPS * his.games
     };
+    // A man who keeps at it when nobody watches goes harder when they do.
+    let past = p.learning.unwrap_or_default().past();
+    let own = if past.works_as_he_plays() { days.own } else { 1.0 };
     let year = [
-        (Attr::Motor, did(Family::Conditioning) * (0.8 + 0.4 * a.led)),
+        (Attr::Motor, did(Family::Conditioning) * (0.8 + 0.4 * a.led) * own),
         (Attr::Physicality, LIFTING * did(Family::Strength) + hits),
         (Attr::Competitiveness, part * fight),
         (Attr::Discipline, part * a.firm),
@@ -294,6 +298,8 @@ pub fn story(w: &World, i: usize) -> Vec<Told> {
     let back = healing.filter(|h| h.back <= w.today && h.from.days_to(h.back) >= LONG);
     let told = |skill, pull, words| Told { skill, pull, words };
     let snaps = f64::from(pressure);
+    let mine = w.people[i].player.learning.filter(|l| l.past().works_as_he_plays());
+    let own = mine.and_then(|l| l.own()).unwrap_or(1.0);
     vec![
         told(
             Attr::Composure,
@@ -329,12 +335,20 @@ pub fn story(w: &World, i: usize) -> Vec<Told> {
         ),
         told(
             Attr::Motor,
-            if around.led > 0.65 { 1 } else { -i8::from(around.led < 0.35) },
-            match around.led {
-                x if x > 0.65 => format!("{leader} sets the tone in his room."),
-                x if x < 0.35 => "Nobody in his room sets the tone.".into(),
-                _ => "Conditioning and hard practices build it.".into(),
-            },
+            motor_pull(around.led, own),
+            format!(
+                "{}{}",
+                match around.led {
+                    x if x > 0.65 => format!("{leader} sets the tone in his room."),
+                    x if x < 0.35 => "Nobody in his room sets the tone.".into(),
+                    _ => "Conditioning and hard practices build it.".into(),
+                },
+                match own {
+                    x if x > 1.1 => " He puts in more work on his own than most.",
+                    x if x < 0.9 => " He puts in less work on his own than most.",
+                    _ => "",
+                }
+            ),
         ),
         told(
             Attr::Competitiveness,
@@ -350,6 +364,15 @@ pub fn story(w: &World, i: usize) -> Vec<Told> {
         ),
         hitting(w, i),
     ]
+}
+
+/// Whether his room and his own hours do more for his Motor than most men's.
+fn motor_pull(led: f64, own: f64) -> i8 {
+    match (0.8 + 0.4 * led) * own {
+        x if x > 1.06 => 1,
+        x if x < 0.94 => -1,
+        _ => 0,
+    }
 }
 
 /// Physicality on his page: how often he hits somebody against most men at

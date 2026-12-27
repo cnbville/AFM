@@ -135,6 +135,9 @@ struct Ahead {
     /// The years his makeup still moves, against a full one at 19 in major
     /// college football.
     settles: f64,
+    /// The same as his own hours count in it, for his Motor
+    /// (`Past::works_as_he_plays`).
+    goes_hard: f64,
 }
 
 fn tier_of(level: Level) -> Tier {
@@ -183,6 +186,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
     // the next.
     let usual = |tier| usual_there(level_at(now), level_at(tier));
     let past = p.learning.map_or_else(Default::default, |l| l.past());
+    let hours = past.works_as_he_plays();
     let mut a = Ahead {
         now: 0.0,
         later: 0.0,
@@ -195,6 +199,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         time: 0.0,
         catches_up: 0.0,
         settles: 0.0,
+        goes_hard: 0.0,
     };
     // His coaches and his snaps, as this year opened on them.
     let staff = if open { g.learning(age) / (pace(age, g.level) * g.morale_mult).max(1e-9) } else { 1.0 };
@@ -205,6 +210,7 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         a.his = a.time;
         a.catches_up = a.time * past.catches_up(age);
         a.settles = a.time * settles(age) * asks(g.level);
+        a.goes_hard = a.settles * if hours { own(now) * lately } else { 1.0 };
     }
     let mut place = if tier_of(level) == now { (place - 1.0) * KEEPS } else { 0.0 };
     for k in u32::from(open).. {
@@ -243,7 +249,9 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
         place *= KEEPS;
         a.time += 1.0;
         a.catches_up += past.catches_up(year);
-        a.settles += settles(year) * asks(level);
+        let settled = settles(year) * asks(level);
+        a.settles += settled;
+        a.goes_hard += settled * if hours { own(tier) } else { 1.0 };
     }
     a
 }
@@ -302,7 +310,8 @@ pub(crate) fn ratings(p: &Player) -> Attributes {
             let work = everyday_year(p.position) * work;
             everyday(now + slump, work + a.catches_up + again, a.time)
         } else if lived(key) {
-            everyday(now + slump, usual_year(key, p.position) * a.settles, 0.0)
+            let years = if key == Attr::Motor { a.goes_hard } else { a.settles };
+            everyday(now + slump, usual_year(key, p.position) * years, 0.0)
         } else {
             now + room(key, now, clock)
         };

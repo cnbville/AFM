@@ -174,7 +174,7 @@ Your old team's stories and your unheld interviews when a job ends or starts (fi
 
 ## Personality and hidden traits
 
-- **Core four** (1-20): work ethic, coachability, competitiveness, love of the game (`player.rs`, `Personality`, `generate_prospect`).
+- **Core four** (1-20): work ethic, coachability, competitiveness, love of the game (`player.rs`, `Personality`, `generate_prospect`). Work ethic goes with how hard he plays at about 0.33, competitiveness with his will to win at 0.6 ([ratings.md](ratings.md), "The hidden traits").
 - **The 8 hidden traits** are drawn at 14 from a key, using no stream (`player.rs`, `Traits::draw`). Each is 10 + 3.5 x z with these links:
   - professionalism ~ work ethic 0.35
   - temper ~ loyalty -0.25 and ego 0.2

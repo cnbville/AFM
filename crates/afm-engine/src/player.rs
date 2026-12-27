@@ -2,6 +2,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use crate::athlete::Will;
 use crate::attributes::{ATTRIBUTE_PROFILES, Attr, Attributes, MIN_RATING, RATING_BOUND};
 use crate::positions::{Position, elite_shape_overall, elite_shape_value, overall_for};
 use crate::rng::{Rng, clamp, round_half_up};
@@ -822,8 +823,22 @@ pub struct ProspectOptions {
 
 static NEXT_ID: AtomicU32 = AtomicU32::new(1);
 
+/// How much of a man's work ethic is how hard he goes on the field
+/// (`athlete::Will::effort`), against boys of his spot. Cain, 2026-12-26:
+/// "Effort and work go together a bit more than today." Among the best men
+/// at a spot the two go together at about 0.35: of the 96 best receivers
+/// about 8 to 10 are high in both, and as many work all week and coast on
+/// Sunday, or the other way round. It has to be this much more at birth,
+/// because the best are picked for both. Proposed, not confirmed.
+const WORKS_AS_HE_PLAYS: f64 = 0.6;
+
+/// A trait on 1-20 from a standard normal.
+fn as_trait(z: f64) -> f64 {
+    clamp(round_half_up(10.0 + 3.5 * z), 1.0, 20.0)
+}
+
 fn trait_1_20(rng: &mut Rng) -> f64 {
-    clamp(round_half_up(rng.normal(10.0, 3.5)), 1.0, 20.0)
+    as_trait(rng.normal(0.0, 1.0))
 }
 
 pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
@@ -838,10 +853,10 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
     // Athlete first (topic 5.2): body, athletic traits and skill leanings come
     // before any position. A fixed position (tests, tools) builds the player
     // around that position's elite shape instead.
-    let (position, ceilings, body, compete) = match opts.position {
+    let (position, ceilings, body, will) = match opts.position {
         None => {
-            let (ceilings, body, natural, compete) = crate::athlete::create(rng, talent);
-            (natural, ceilings, body, compete)
+            let (ceilings, body, natural, will) = crate::athlete::create(rng, talent);
+            (natural, ceilings, body, will)
         }
         Some(position) => {
             let scale = talent / elite_shape_overall(position);
@@ -866,7 +881,8 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
             // His build: how his strength and speed ceilings sit against his position's norm.
             let dev = |a: Attr| (ceilings.get(a) - elite_shape_value(position, a) * scale) / 4.0;
             let body = crate::body::adult_body(id, position, potential, dev(Attr::Strength), dev(Attr::Speed));
-            (position, ceilings, body, rng.normal(0.0, 1.0))
+            let effort = dev(Attr::Motor).clamp(-3.0, 3.0);
+            (position, ceilings, body, Will { compete: rng.normal(0.0, 1.0), effort })
         }
     };
 
@@ -899,18 +915,26 @@ pub fn generate_prospect(rng: &mut Rng, opts: ProspectOptions) -> Player {
     let original_potential = overall_for(position, &ceilings);
     let longevity = clamp(rng.normal(0.0, 1.3), -3.0, 3.5);
     let injury_proneness = trait_1_20(rng);
+    // The man who works all week mostly goes hard on Sunday too, but not
+    // always (`WORKS_AS_HE_PLAYS`).
+    let own_work = rng.normal(0.0, 1.0);
+    let tie = WORKS_AS_HE_PLAYS;
     let personality = Personality {
-        work_ethic: trait_1_20(rng),
+        work_ethic: as_trait(tie * will.effort + (1.0 - tie * tie).sqrt() * own_work),
         coachability: trait_1_20(rng),
         // The drive to win he trains with is the will he plays with
         // (proposed, not confirmed: correlation 0.6).
-        competitiveness: clamp(round_half_up(10.0 + 3.5 * (0.6 * compete + 0.8 * rng.normal(0.0, 1.0))), 1.0, 20.0),
+        competitiveness: clamp(
+            round_half_up(10.0 + 3.5 * (0.6 * will.compete + 0.8 * rng.normal(0.0, 1.0))),
+            1.0,
+            20.0,
+        ),
         love_of_game: trait_1_20(rng),
         traits: Traits::default(),
     };
     let mut personality = personality;
-    let key =
-        (id as u64) << 20 ^ personality.work_ethic.to_bits() ^ attributes.get(Attr::Speed).to_bits().rotate_left(17);
+    // Keyed on his own part of the draw, as it always was.
+    let key = (id as u64) << 20 ^ as_trait(own_work).to_bits() ^ attributes.get(Attr::Speed).to_bits().rotate_left(17);
     personality.traits = Traits::draw(key, &personality);
     let tend = crate::tendencies::Tendencies::at_14(id, &ceilings, body.weight, body.height, &personality);
     let mut p = Player {
