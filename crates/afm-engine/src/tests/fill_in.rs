@@ -51,7 +51,7 @@ fn an_option_teams_third_back_had_a_starting_place() {
 
 /// A tiny NFL in season, a club, and at a position with a man to spare the
 /// best starter and the man who starts without him.
-fn club(yours: bool, pos: Position) -> (World, usize, usize, usize) {
+pub(super) fn club(yours: bool, pos: Position) -> (World, usize, usize, usize) {
     let mut w = super::legacy::seat("nfl");
     w.nfl_season = Some(nfl_year::new_season(&w));
     let release = w.dates.schedule_release;
@@ -109,7 +109,7 @@ fn day(w: &World, t: usize, film: f32) -> Day {
     Day { look: Look { men: men.collect(), won: true }, ..Default::default() }
 }
 
-fn starts(w: &World, t: usize, i: usize) -> bool {
+pub(super) fn starts(w: &World, t: usize, i: usize) -> bool {
     let side = games::game_side(w, t).unwrap();
     let pos = w.people[i].player.position;
     let list = depth_chart(&side.team, 99.0);

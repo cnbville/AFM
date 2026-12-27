@@ -207,7 +207,7 @@ pub fn in_season(w: &World, deal: &mut Contract, d: Date) {
 /// Whether this season's NFL games are played on the engine, so a man's row
 /// counts the games he dressed for as they go.
 fn on_engine(w: &World) -> bool {
-    w.options.engine_from.is_none_or(|from| w.year >= from)
+    w.options.nfl_on_engine(w.year)
 }
 
 /// Games he has dressed for this season: his row's, or on the stand-in, with

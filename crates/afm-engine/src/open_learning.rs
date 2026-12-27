@@ -149,6 +149,33 @@ pub(crate) fn teaching(boost: f64, level: Level) -> f64 {
     1.0 + COACHES * ((boost - typical) / (best - typical)).clamp(-1.25, 1.25)
 }
 
+/// How many times over what sets a pro apart from the usual pro counts: his
+/// snaps, his own hours and his mood (Cain 2026-12-26: "Yes, for pros
+/// only"). A season of starting or a summer of work moves a real pro two to
+/// three points a year either way; at 1 it moved him under one, the draft's
+/// order held for good and an undrafted man never passed the men picked
+/// ahead of him. What his coaches are worth stays as it is: they are the
+/// same for everybody they teach. Settled on eight worlds of twelve seasons
+/// (`docs/trials/undrafted-breakouts.md`). Proposed, not confirmed.
+const STAKES: f64 = 3.5;
+
+/// What the usual pro's work comes to beside a rotation man's with every
+/// other part at 1, so that the league learns as much as before.
+pub(crate) const USUAL_PRO: f64 = 1.05;
+
+/// `STAKES` in the NFL, 1 everywhere else.
+pub(crate) fn stakes(level: Level) -> f64 {
+    if level == Level::NFL { STAKES } else { 1.0 }
+}
+
+/// A pro's everyday work once what sets him apart counts `stakes` times:
+/// `units` his own, `usual` what the usual man's come to over the same days
+/// under the same coaches. At worst he learns nothing.
+pub(crate) fn set_apart(units: f64, usual: f64, level: Level) -> f64 {
+    let s = stakes(level);
+    if s == 1.0 { units } else { (s * units - (s - 1.0) * usual).max(0.0) }
+}
+
 /// Everyday work on a skill (`units`), and what the same part of the year
 /// (`year_share`) takes from it.
 pub(crate) fn everyday(old: f64, units: f64, year_share: f64) -> f64 {
@@ -777,6 +804,19 @@ mod tests {
         batch.record(units, worked, focus).unwrap();
         batch.settle(&mut skills).unwrap();
         skills
+    }
+
+    #[test]
+    fn what_sets_a_pro_apart_counts_more_and_nowhere_else() {
+        let usual = 0.1;
+        for level in [Level::HS, Level::FBS, Level::FCS, Level::SmallCollege] {
+            assert_eq!(set_apart(0.13, usual, level), 0.13);
+        }
+        let pro = |units| set_apart(units, usual, Level::NFL);
+        assert!((pro(usual) - usual).abs() < 1e-12, "the usual pro learns what he did");
+        assert!((pro(0.12) - usual - STAKES * 0.02).abs() < 1e-12);
+        assert!((pro(0.08) - usual + STAKES * 0.02).abs() < 1e-12);
+        assert_eq!(pro(0.01), 0.0, "at worst he learns nothing");
     }
 
     #[test]

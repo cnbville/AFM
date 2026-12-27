@@ -18,8 +18,8 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes};
 use crate::development::{Focus, GrowthCtx};
 use crate::game::sim::InjuryKind;
 use crate::open_learning::{
-    FOCUS_MINUTES, FocusPoint, FocusWeek, WorkError, drilled, everyday, everyday_year, fresh_pay, ripens, taught_at,
-    teachable, year_pay,
+    FOCUS_MINUTES, FocusPoint, FocusWeek, USUAL_PRO, WorkError, drilled, everyday, everyday_year, fresh_pay, pace,
+    ripens, set_apart, stakes, taught_at, teachable, year_pay,
 };
 use crate::open_learning::{InjuryWindow, Reassignment, ReleasedPractice, StrengthArea};
 use crate::player::{Level, Player};
@@ -445,11 +445,16 @@ pub(crate) fn skill_week(
     let f = family_of(a) as usize;
     if (days.passed[f] > 0.0 || games > 0.0) && taught_at(pos, a) {
         let year = everyday_year(pos) * g.learning(age) * ripens(a, age) * g.snaps(a);
+        let usual = everyday_year(pos) * pace(age, g.level) * g.staff() * ripens(a, age);
+        // The usual man's work over the same days under his coaches: what he
+        // does beside it counts for more in the NFL (`stakes`).
+        let usual = usual * USUAL_PRO * days.passed[f];
         // Who is across changes what his plays teach, not the drills his
         // whole room does together.
         let plays = SAME + (lesson.practice - SAME) * days.across;
-        let practice = days.worked[f] * days.own * plays;
-        let units = year * (practice + games * lesson.games) + past.catches_up(age) * days.worked[f];
+        let practice = set_apart(year * days.worked[f] * days.own, usual, g.level) * plays;
+        let games = year * stakes(g.level) * games * lesson.games;
+        let units = practice + games + past.catches_up(age) * days.worked[f];
         ratings.set(a, everyday(ratings.get(a), units, days.passed[f]));
     }
 }

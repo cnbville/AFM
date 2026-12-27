@@ -89,7 +89,7 @@ fn season_of(w: &World, i: usize) -> Option<(PlayingTime, Date)> {
         return Some((PlayingTime::Starter, at));
     }
     let season = w.changes.rules(s.year).nfl_games.max(1);
-    if w.options.engine_from.is_some_and(|from| s.year < from) {
+    if !w.options.nfl_on_engine(s.year) {
         return Some((real_role(s.starts_all(), games, season.max(games), 0.0), at));
     }
     let off = crate::world::folk::seen::offense(pos);
