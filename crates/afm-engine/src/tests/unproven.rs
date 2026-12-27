@@ -42,8 +42,8 @@ fn raise(w: &mut World, t: usize, him: usize) {
 fn better_than_all() -> (World, usize, usize) {
     let (mut w, t, _, him) = club(false, Position::CB);
     w.start_open_development();
-    let all: Vec<usize> = w.clubs[t].roster.iter().copied().collect();
-    let men: Vec<usize> = all.into_iter().filter(|&i| w.people[i].player.position == Position::CB).collect();
+    let all = w.clubs[t].roster.iter().copied();
+    let men: Vec<usize> = all.filter(|&i| w.people[i].player.position == Position::CB).collect();
     for &i in &men {
         w.people[i].pro.as_mut().unwrap().seasons.clear();
         w.people[i].player.train = Default::default();
