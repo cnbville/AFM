@@ -278,7 +278,9 @@ pub(super) fn words(w: &World, room: Room) -> String {
     }
     let first = match puller {
         Some(n) => format!("{n} starts without putting in the work, and he sees it."),
-        None => "Somebody in his room starts without putting in the work. Your staff hasn't seen enough to say who.".into(),
+        None => {
+            "Somebody in his room starts without putting in the work. Your staff hasn't seen enough to say who.".into()
+        }
     };
     match lifter.filter(|_| f64::from(room.lift) > SHOWN) {
         Some(n) => format!("{first} {n} makes up for some of it."),
