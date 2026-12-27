@@ -151,10 +151,10 @@ pub fn group(pos: Position) -> u8 {
 
 /// What a spot asks beyond its position's overall: the left tackle's feet
 /// and bend against speed rushers, the right tackle's run game, the guard's
-/// anchor and pulls, the center's calls and shotgun snap, the middle
-/// linebacker's reads (Cain: as hard as quarterback), the free safety's
+/// anchor and pulls, the center's calls and shotgun snap, the free safety's
 /// range, the strong safety's run support, the nickel's quickness, the nose
-/// tackle's size and anchor.
+/// tackle's size and anchor. The linebackers' jobs have no list: what they
+/// ask is measured on the games (`Measured`).
 fn lean(spot: Spot) -> &'static [(Attr, f64)] {
     match spot {
         Spot::RB => &[(BallCarrierVision, 0.3), (Elusiveness, 0.3), (Speed, 0.25), (Balance, 0.15)],
@@ -171,21 +171,6 @@ fn lean(spot: Spot) -> &'static [(Attr, f64)] {
         ],
         Spot::DT => &[(Acceleration, 0.35), (FinesseRush, 0.2), (PowerRush, 0.15), (Agility, 0.15), (HandUse, 0.15)],
         Spot::NT => &[(Anchor, 0.4), (Strength, 0.35), (BlockShedding, 0.25)],
-        Spot::MLB => {
-            &[(PlayRecognition, 0.3), (FootballIq, 0.25), (Communication, 0.15), (Tackling, 0.15), (Traffic, 0.15)]
-        }
-        // The Will: range and coverage, the first linebacker to blitz.
-        Spot::OLB => &[(Speed, 0.35), (Pursuit, 0.25), (ZoneCoverage, 0.25), (Blitzing, 0.15)],
-        // The Sam (L1, proposed, not confirmed): he takes on the tight end
-        // and the lead blocker and rushes off the edge.
-        Spot::SAM => &[
-            (Strength, 0.2),
-            (BlockShedding, 0.2),
-            (ManCoverage, 0.15),
-            (Tackling, 0.15),
-            (Pursuit, 0.15),
-            (Blitzing, 0.15),
-        ],
         Spot::CB => &[(Speed, 0.35), (ManCoverage, 0.35), (Press, 0.15), (Jumping, 0.15)],
         Spot::NB => &[
             (Agility, 0.35),
@@ -212,18 +197,16 @@ pub(crate) const LEAN: f64 = 0.35;
 /// 0.0124, Speed's 0.75 share), so the read below is his true speed.
 pub(crate) const SPEED_PER_LB: f64 = 0.0033 / (0.0124 * 0.75);
 
-/// A staff reads the body as one input when it names a job (linebacker L1,
-/// corner C1, safety A; Cain 2026-11-07: the coach picks, nothing forces
-/// it): his true speed where the job asks for range (the Will, the outside
-/// corner, the free safety), his size where it asks him to take on blocks
-/// and hit (the Sam, the strong safety, the slot corner who blitzes and
-/// tackles), height outside where the deep balls go. Each lean's Speed is
+/// A staff reads the body as one input when it names a job (corner C1,
+/// safety A; Cain 2026-11-07: the coach picks, nothing forces it): his true
+/// speed where the job asks for range (the outside corner, the free
+/// safety), his size where it asks him to take on blocks and hit (the
+/// strong safety, the slot corner who blitzes and tackles), height outside where the deep balls go. Each lean's Speed is
 /// read as true speed about the job's typical weight. The sizes are
 /// proposed, not confirmed; the real check is the AI's picks across a
 /// league (`ab_check`, the job rows).
 pub(crate) fn lean_value(spot: Spot, a: &Attributes, weight: f64, height: f64) -> f64 {
     let pivot = match spot {
-        Spot::OLB | Spot::SAM | Spot::MLB => 235.0,
         Spot::CB | Spot::NB => 195.0,
         Spot::FS | Spot::SS => 207.0,
         _ => weight,
@@ -236,11 +219,77 @@ pub(crate) fn lean_value(spot: Spot, a: &Attributes, weight: f64, height: f64) -
     match spot {
         // A nose tackle's size: 330 pounds counts like a 90.
         Spot::NT => 0.8 * v + 0.2 * ((weight - 240.0) / 1.0).clamp(20.0, 99.0),
-        Spot::SAM | Spot::SS => 0.85 * v + 0.15 * size(2.5),
+        Spot::SS => 0.85 * v + 0.15 * size(2.5),
         Spot::NB => 0.9 * v + 0.1 * size(2.5),
         Spot::CB => 0.9 * v + 0.1 * (50.0 + 6.0 * (height - 71.0)).clamp(1.0, 99.0),
         _ => v,
     }
+}
+
+/// What the games pay a linebacker at each of his jobs (the Will's fixes,
+/// item 3, 2026-12-27; `fit_check backers`, `docs/match-engine.md`, "Each
+/// linebacker job's rating from the games"): the points a snap his side
+/// saves for each point of each rating and each pound, with only the
+/// linebackers changed, as shares of what a point on every rating saves.
+/// So a job's rating is in the same points as his overall, and it says how
+/// good he is on a snap he plays there. The file is made by the tool, never
+/// by hand, and not by the nightly value tables: new ratings change who
+/// plays, so a table the game reads at once would never come to rest.
+/// The weights are proposed, not confirmed.
+const SPOT_VALUES_CSV: &str = include_str!("../data/spot_values.csv");
+
+/// A job's measured rating.
+struct Measured {
+    /// Each rating's share, adding up to 1.
+    weights: Vec<(Attr, f64)>,
+    /// Rating points a pound of body is worth there.
+    per_lb: f64,
+    /// Where the scale sits: the typical linebacker's rating at the job is
+    /// his overall.
+    base: f64,
+    /// What a rating point at the job is worth over a game: a snap's worth
+    /// times the snaps the job is on the field, the Mike's as 1.
+    worth: f64,
+}
+
+impl Measured {
+    fn rating(&self, a: &Attributes, weight: f64) -> f64 {
+        self.base + self.per_lb * weight + self.weights.iter().map(|&(x, w)| w * a.get(x)).sum::<f64>()
+    }
+}
+
+/// The measured ratings of the linebackers' jobs (None at any other spot).
+fn measured(spot: Spot) -> Option<&'static Measured> {
+    static T: std::sync::OnceLock<Vec<Option<Measured>>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        let mut out: Vec<Option<Measured>> = (0..SPOT_COUNT).map(|_| None).collect();
+        for line in SPOT_VALUES_CSV.lines().filter(|l| !l.starts_with('#')).skip(1) {
+            let f: Vec<&str> = line.split(',').map(str::trim).collect();
+            let spot = Spot::ALL.into_iter().find(|s| s.name() == f[0]).expect("a spot of the game");
+            let v: f64 = f[2].parse().expect("a number");
+            let m = out[spot.index()]
+                .get_or_insert(Measured { weights: Vec::new(), per_lb: 0.0, base: 0.0, worth: 1.0 });
+            match f[1] {
+                "Weight" => m.per_lb = v,
+                "base" => m.base = v,
+                "worth" => m.worth = v,
+                name => {
+                    let x = Attr::ALL.into_iter().find(|x| format!("{x:?}") == name).expect("a rating of the game");
+                    m.weights.push((x, v));
+                }
+            }
+        }
+        out
+    })[spot.index()]
+    .as_ref()
+}
+
+/// What a rating point at a job is worth against his position's other jobs
+/// when a staff seats its starters: a 4-3's Sam comes off for the nickel
+/// back and plays about a quarter of the snaps, so the best man never goes
+/// there because he is a point better at it. 1 where nothing is measured.
+pub fn job_worth(spot: Spot) -> f64 {
+    measured(spot).map_or(1.0, |m| m.worth)
 }
 
 /// His rating at a spot, in the position's rating points.
@@ -257,6 +306,7 @@ pub fn spot_rating(spot: Spot, a: &Attributes, weight: f64, height: f64) -> f64 
                 + 0.2 * a.get(Catching);
             0.5 * overall_for(Position::TE, a) + 0.5 * lead
         }
+        Spot::MLB | Spot::OLB | Spot::SAM => measured(spot).map_or(0.0, |m| m.rating(a, weight)),
         _ => {
             let pos = spot.position();
             let base = overall_for(pos, a);
@@ -291,11 +341,12 @@ pub fn spot_ratings(a: &Attributes, weight: f64, height: f64) -> [f64; SPOT_COUN
                 + 0.2 * a.get(Catching);
             0.5 * overall[Position::TE.index()] + 0.5 * lead
         }
+        Spot::MLB | Spot::OLB | Spot::SAM => spot_rating(spot, a, weight, height),
         _ => {
             let pos = spot.position();
             let base = overall[pos.index()];
-            // His group's other spots, as `spot_rating` lists them (three
-            // spots at most, so no list is built).
+            // His group's other spots, as `spot_rating` lists them (few
+            // spots, so no list is built).
             let mut sibs = [spot; 3];
             let mut n = 0;
             for &s in spots_of(pos) {
@@ -419,8 +470,8 @@ pub fn blind_side(spot: Spot, lefty: bool) -> Spot {
 }
 
 /// A staff sets its spots (each spring, and for a new roster): the starters
-/// at each position go to the spots that suit them best together, every
-/// backup to his own best spot. Returns each player's spot, in order; the
+/// at each position go to the spots that suit them best together, a spot
+/// counted by what it is worth over a game (`job_worth`), every backup to his own best spot. Returns each player's spot, in order; the
 /// caller lists him there (`set_spot`), and a spot once listed stays
 /// familiar.
 pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
@@ -443,7 +494,7 @@ pub fn choose_spots(players: &[&Player]) -> Vec<Spot> {
         let k = spots.len().min(idx.len());
         let mut done = 0;
         if k > 1 {
-            let order = best_order(&idx[..k], spots, &|i, s| r(players[i], s));
+            let order = best_order(&idx[..k], spots, &|i, s| job_worth(s) * r(players[i], s));
             for (j, i) in order.into_iter().enumerate() {
                 if let Some(i) = i {
                     out[i] = spots[j];

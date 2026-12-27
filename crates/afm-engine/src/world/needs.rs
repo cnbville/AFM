@@ -341,7 +341,8 @@ pub fn pick_starters(
 }
 
 /// The men who fill a position's spots best together: the most read at
-/// the spots' own jobs in all, from the best eight at the position (every
+/// the spots' own jobs in all, a job counted by what it is worth over a
+/// game (`spots::job_worth`), from the best eight at the position (every
 /// spot gets its own man; ties go to the spots' order). `here`: each man
 /// there that fall with his read.
 fn best_fill(men: &[Man], ks: &[usize], here: &[(f64, usize)]) -> Vec<(usize, usize)> {
@@ -368,13 +369,14 @@ fn best_fill(men: &[Man], ks: &[usize], here: &[(f64, usize)]) -> Vec<(usize, us
             return;
         };
         let mut any = false;
+        let job = spot_job(SPOTS[k].0).map_or(1.0, crate::spots::job_worth);
         for &j in pool {
             if taken.iter().any(|t| t.1 == j) {
                 continue;
             }
             any = true;
             taken.push((k, j));
-            walk(rest, pool, at, taken, sum + at(j, k), best);
+            walk(rest, pool, at, taken, sum + job * at(j, k), best);
             taken.pop();
         }
         // Fewer men than spots: the spot is left empty.

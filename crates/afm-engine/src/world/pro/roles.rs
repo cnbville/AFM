@@ -9,7 +9,8 @@
 //! plays two receivers.
 //!
 //! The rating at a job is the depth chart's spot rating where a spot exists
-//! (`spots::lean_value`, the same lean and size), and the same shape for
+//! (`spots::lean_value`, the same lean and size; a linebacker's from the
+//! games, `spots::spot_rating`), and the same shape for
 //! the jobs the depth chart doesn't name (the receiver's two, the edge's
 //! two fronts, the 3-4 end). A job the club plays only part of the time
 //! (the nickel, the Sam, a 3-4 nose, the slot in a two-receiver offense)
@@ -27,8 +28,8 @@
 use crate::attributes::Attr::{self, *};
 use crate::attributes::Attributes;
 use crate::game::roster::{Front, OffScheme, Shell};
-use crate::positions::Position;
-use crate::spots::{LEAN, SPEED_PER_LB, Spot, lean_value};
+use crate::positions::{Position, overall_for};
+use crate::spots::{LEAN, SPEED_PER_LB, Spot, lean_value, spot_rating};
 use crate::world::systems::Installed;
 
 /// A job a club can grade a man for.
@@ -147,9 +148,8 @@ fn lean(job: Job, a: &Attributes, weight: f64, height: f64) -> f64 {
         Job::TwoDeep => 0.5 * (lean_value(Spot::FS, a, weight, height) + lean_value(Spot::SS, a, weight, height)),
         Job::ThreeTech => lean_value(Spot::DT, a, weight, height),
         Job::Nose => lean_value(Spot::NT, a, weight, height),
-        Job::Mike => lean_value(Spot::MLB, a, weight, height),
-        Job::Will => lean_value(Spot::OLB, a, weight, height),
-        Job::Sam => lean_value(Spot::SAM, a, weight, height),
+        // The linebackers' jobs are rated straight from the games (`lift`).
+        Job::Mike | Job::Will | Job::Sam => 0.0,
     }
 }
 
@@ -201,11 +201,21 @@ fn jobs(pos: Position, inst: &Installed) -> Vec<(Job, f64)> {
 }
 
 /// His rating at a job over his position's overall, in rating points: his
-/// lean there over the mean of the others' (`spots::spot_rating`).
+/// lean there over the mean of the others', or a linebacker's measured
+/// rating at the job over his overall (`spots::spot_rating`).
 pub fn lift(pos: Position, job: Job, a: &Attributes, weight: f64, height: f64) -> f64 {
     let fam = family(pos);
     if fam.len() < 2 {
         return 0.0;
+    }
+    let backer = match job {
+        Job::Mike => Some(Spot::MLB),
+        Job::Will => Some(Spot::OLB),
+        Job::Sam => Some(Spot::SAM),
+        _ => None,
+    };
+    if let Some(spot) = backer {
+        return spot_rating(spot, a, weight, height) - overall_for(pos, a);
     }
     let me = lean(job, a, weight, height);
     let others: f64 =

@@ -10,6 +10,8 @@
 //!   fit_check read <run folder>
 //!   fit_check repeat <label=folder> <label=folder> ...
 //!   fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]
+//!   fit_check backers play <fbs|nfl|hs|fcs> <games> <seed> <out>
+//!   fit_check backers table <data file> <folders...>
 //!   fit_check option <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check worth-cost <worth folder> ...
@@ -37,6 +39,12 @@
 //! `read` writes the report's tables into `<run folder>/report/`. `repeat`
 //! prints the repeat table (the headline claims in every run) and each later
 //! run against the first on points, arm by arm.
+//!
+//! `backers` makes the depth chart's ratings of the Mike, the Will and the
+//! Sam from games where only the linebackers change
+//! (`afm_tools::fit::backers`): `play` each level (120,000 games about 40
+//! minutes on 4 cores), then `table` writes
+//! `crates/afm-engine/data/spot_values.csv` from their folders.
 //!
 //! `values` (lane SF11) prices every watched rating in every system, job by
 //! job, for the world's fit scores (`afm_tools::fit::values`): defaults
@@ -104,6 +112,8 @@ fn usage() -> ! {
         "usage:\n  fit_check list [fbs|nfl|hs|fcs] [arms]\n  fit_check run <fbs|nfl|hs|fcs> [games] [seed] [out] [arms]\n  \
          fit_check read <run folder>\n  fit_check repeat <label=folder> <label=folder> ...\n  \
          fit_check values <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
+         fit_check backers play <fbs|nfl|hs|fcs> <games> <seed> <out>\n  \
+         fit_check backers table <data file> <folders...>\n  \
          fit_check option <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
          fit_check worth <fbs|nfl|hs|fcs> [games] [seed] [out]\n  fit_check worth-cost <folder> ...\n  \
          fit_check worth-shard <fbs|nfl|hs|fcs> <games> <seed> <shard> <shards> <out>\n  \
@@ -215,6 +225,25 @@ fn main() {
             let out: PathBuf =
                 args.get(5).map(PathBuf::from).unwrap_or_else(|| format!("fit-out/values-{}-{seed}", args[2]).into());
             if let Err(e) = fit::values::run(level, games, seed, &out) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
+        Some("backers") => {
+            let ok = match args.get(2).map(String::as_str) {
+                Some("play") => {
+                    let Some(level) = args.get(3).and_then(|s| level_of(s)) else { usage() };
+                    let num = |i: usize| -> usize { args.get(i).and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()) };
+                    let Some(out) = args.get(6) else { usage() };
+                    fit::backers::play(level, num(4), num(5) as u32, Path::new(out))
+                }
+                Some("table") if args.len() > 4 => {
+                    let dirs: Vec<PathBuf> = args[4..].iter().map(PathBuf::from).collect();
+                    fit::backers::table(Path::new(&args[3]), &dirs)
+                }
+                _ => usage(),
+            };
+            if let Err(e) = ok {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

@@ -9,6 +9,7 @@ mod apr;
 mod aptitude;
 mod assignments;
 mod assistants;
+mod backer_spots;
 mod backs_in_man;
 mod bar_goals;
 mod battered;
