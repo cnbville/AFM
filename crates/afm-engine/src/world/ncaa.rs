@@ -335,23 +335,24 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     (limit.saturating_sub(cut), yearly.min(limit).saturating_sub(cut))
 }
 
-/// The part of a limit a program may fill in a season: all of it, but in a
-/// new world's first falls. Its colleges open with empty rosters, though
-/// their schools have played for years, and fill them the way a roster is
-/// made, a class at a time: a quarter of the limit in the first fall, all of
-/// it in the fourth (a junior college in the second). Until 2026-12-27 two
-/// classes, their transfers and the walk-ons who earned a scholarship filled
-/// it and left together, so every fourth class after them found few places
-/// in the whole country: a power program had 1 for the class of the fourth
-/// fall and 8 for the eighth's, and four-stars signed with junior colleges.
-fn opening(prog: &Program, season: i32, limit: usize) -> usize {
+/// The part of its limit and of its squad a program may fill in a season:
+/// all of it, but in a new world's first falls. Its colleges open with empty
+/// rosters, though their schools have played for years, and fill them the
+/// way a roster is made, a class at a time: a quarter in the first fall, all
+/// of it in the fourth (a junior college in the second). Until 2026-12-27
+/// two classes, their transfers and the walk-ons who earned a scholarship
+/// filled them and left together, so every fourth class after them found few
+/// places in the whole country: a power program had 1 for the class of the
+/// fourth fall and 8 for the eighth's, and four-stars signed with junior
+/// colleges.
+pub(crate) fn opening_share(prog: &Program, season: i32) -> f64 {
     let classes = if prog.division == Division::JUCO { 2 } else { 4 };
-    match season - prog.opens {
-        on_campus if prog.opens > 0 && on_campus < classes => {
-            (limit * on_campus.max(1) as usize).div_ceil(classes as usize)
-        }
-        _ => limit,
-    }
+    let on_campus = season - prog.opens;
+    if prog.opens == 0 || on_campus >= classes { 1.0 } else { on_campus.max(1) as f64 / classes as f64 }
+}
+
+fn opening(prog: &Program, season: i32, limit: usize) -> usize {
+    (limit as f64 * opening_share(prog, season)).ceil() as usize
 }
 
 /// The squad a service academy carries, every class in (`roster_limits`):
