@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1429", date: "27 Dec", title: "Receivers stop running free",
+    notes: [
+      "Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned.",
+      "Receivers with nobody near them are down by about half at every level.",
+      "Linebackers and safeties with good zone reading pick up a free route sooner, so those ratings show on the field.",
+      "Corners playing deep come up on a receiver who stops in front of them.",
+      "Play fakes still open the middle, but linebackers no longer run themselves out of the play.",
+      "Passers hit an open man more reliably.",
+    ],
+  },
+  {
     v: "0.2.1428", date: "27 Dec", title: "The Mike's Football IQ, Communication and Traffic matter on the field",
     notes: [
       "Your Mike linebacker now really runs your defense: a smart one who talks gets everyone lined up, and you'll see it on Sundays and Saturdays. Look for brains and a voice when you pick him.",

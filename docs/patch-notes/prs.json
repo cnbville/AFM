@@ -8708,6 +8708,21 @@
   "title": "World builds pass over GitHub's slow processors",
   "tldr": "A full world build now reads its processor before it starts each half."
  },
+ "1699": {
+  "auto": false,
+  "bullets": [
+   "Receivers with nobody near them are down by about half at every level.",
+   "Linebackers and safeties with good zone reading pick up a free route sooner, so those ratings show on the field.",
+   "Corners playing deep come up on a receiver who stops in front of them.",
+   "Play fakes still open the middle, but linebackers no longer run themselves out of the play.",
+   "Passers hit an open man more reliably."
+  ],
+  "h": "c683249409e3",
+  "look": "any pass play in the 2D view, and your linebackers' zone coverage.",
+  "players": true,
+  "title": "Receivers stop running free",
+  "tldr": "Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned."
+ },
  "318": {
   "auto": true,
   "bullets": [],

@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1429 (27 Dec, shipped): receivers stop running free (PR #1699)
+**TLDR:** Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned.
+- Receivers with nobody near them are down by about half at every level. (PR #1699)
+- Linebackers and safeties with good zone reading pick up a free route sooner, so those ratings show on the field. (PR #1699)
+- Corners playing deep come up on a receiver who stops in front of them. (PR #1699)
+- Play fakes still open the middle, but linebackers no longer run themselves out of the play. (PR #1699)
+- Passers hit an open man more reliably. (PR #1699)
+- Look at: any pass play in the 2D view, and your linebackers' zone coverage. (PR #1699)
+
 ## 0.2.1428 (27 Dec, shipped): the Mike's Football IQ, Communication and Traffic matter on the field (PR #1694)
 **TLDR:** Your Mike linebacker now really runs your defense: a smart one who talks gets everyone lined up, and you'll see it on Sundays and Saturdays. Look for brains and a voice when you pick him.
 - The Mike makes the defense's calls. A good talker means fewer blown assignments and wrong gaps around him. (PR #1694)
