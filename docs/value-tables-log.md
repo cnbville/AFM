@@ -2,6 +2,174 @@
 
 Each night the engine changed, the Value check workflow measures the value tables again at every level whose games changed (lane VM3, `docs/design/value-model.md`, topic 7) and lands them on main for the next app build. This page is its log, newest first: which levels were measured again, on which engine, and what moved past its noise since the last tables. The tables are in `crates/afm-engine/data/value/` (`measured.csv` says which engine each level is on); how they are read is `docs/value-tables.md`. Nothing in the world reads them yet (step 2); the player page's Attributes tab shows them (step 6), as exact numbers only under the sandbox's truth switch.
 
+## 2026-12-27: FBS, FCS, the NFL and high school measured again
+
+On engine `da6bfe3` (the last tables: `9476aa1`), GitHub run 52100468836.
+
+What changed the games or the measure since the last tables:
+
+- `da6bfe344` Merge pull request #1697 from cnbville/claude/project-thread-zkp0es
+- `5e049c348` The usual man on the field, fitted again on the new coverage
+- `ec2a93b19` wip: sizes
+- `35140ad21` wip: zone men cover men, not grass
+- `32ae443d3` What will set a man apart as a pro stays out of a boy's forecast
+- `a1ec95499` Undrafted men can break out in an Open career: the sizes are settled
+- `659460b23` The usual man fitted again, what the Mike's skills measure, a faked kick is no offense's look
+- `3292d5842` Merge remote-tracking branch 'origin/main' into claude/project-thread-azgj5g
+- `22d11d95e` The Mike's calls count for more, and the film shows a back's Football IQ
+- `81b639be7` Merge remote-tracking branch 'origin/main' into claude/project-thread-zkp0es
+- `0b875bb34` Merge pull request #1692 from cnbville/claude/project-thread-ao0wyu
+- `987ff2139` Merge main: effort without the ball, screens at their real share
+- `e2c08339d` The Mike's Football IQ, Communication and a linebacker's Traffic work through the plays
+- `36970bdde` Merge main: screens at their real share, late risers
+- `b01001526` Deals tests: an old deal is three years old
+- `ee5df0cca` A payday is one read for hours and lost seasons; the sizes measured
+- `ae0d13575` New deals and contract years move a man's own work by who he is
+- `8a5293504` Merge main: late risers, running backs' ageing, storms and the week's plan
+- `ad865591d` A return man keeps his returns on day one, and the season book is read on six leagues
+- `109cbc737` Merge remote-tracking branch 'origin/main' into claude/project-thread-zkp0es
+- and 69 more
+
+What a typical starter is worth above the next man up, in points a game (\* moved past 3 of its noise):
+
+| Job | FBS before | FBS now | FCS before | FCS now | NFL before | NFL now | HS before | HS now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| QB1 | +3.31 | +3.12\* | +2.86 | +2.86 | +3.18 | +3.25 | +2.67 | +2.61 |
+| RB1 | +1.06 | +1.09 | +0.88 | +0.86 | +1.15 | +1.15 | +0.77 | +0.74 |
+| FB | +0.27 | +0.28 | +0.21 | +0.28 | +0.49 | +0.33 | +0.66 | +0.53 |
+| X | +0.73 | +0.88 | +0.57 | +0.63 | +0.92 | +1.18\* | +0.73 | +0.54 |
+| Z | +0.91 | +0.99 | +0.68 | +0.77 | +1.13 | +1.34\* | +0.79 | +0.93 |
+| SLOT | +0.80 | +0.92 | +0.61 | +0.88\* | +0.93 | +1.02 | +0.74 | +0.76 |
+| TE1 | +0.84 | +0.84 | +0.80 | +0.84 | +0.83 | +0.91 | +0.99 | +0.99 |
+| LT | +0.83 | +0.85 | +0.76 | +0.81 | +0.99 | +1.13\* | +0.57 | +0.57 |
+| LG | +0.53 | +0.55 | +0.58 | +0.54 | +0.69 | +0.71 | +0.47 | +0.43 |
+| C | +0.41 | +0.44 | +0.39 | +0.48 | +0.44 | +0.44 | +0.56 | +0.59 |
+| RG | +0.49 | +0.54 | +0.52 | +0.55 | +0.60 | +0.55 | +0.54 | +0.61 |
+| RT | +0.77 | +0.75 | +0.77 | +0.73 | +0.91 | +1.10\* | +0.46 | +0.46 |
+| EDGE1 | +1.11 | +1.09 | +0.86 | +0.86 | +1.14 | +1.21 | +0.65 | +0.77 |
+| EDGE2 | +1.08 | +1.08 | +0.90 | +0.91 | +1.18 | +1.28 | +0.96 | +0.98 |
+| DT1 | +0.51 | +0.54 | +0.55 | +0.49 | +0.32 | +0.28 | +0.65 | +0.57 |
+| DT2 | +0.52 | +0.41 | +0.47 | +0.49 | +0.30 | +0.30 | +0.55 | +0.52 |
+| SAM | +0.47 | +0.52 | +0.44 | +0.34 | +0.52 | +0.57 | +0.22 | +0.23 |
+| MIKE | +2.14 | +2.34 | +1.98 | +2.36\* | +1.83 | +1.86 | +0.79 | +0.79 |
+| WILL | +2.12 | +2.31 | +2.03 | +2.14 | +1.47 | +1.69 | +0.87 | +0.87 |
+| CB1 | +1.77 | +1.97 | +1.53 | +1.68 | +2.28 | +2.27 | -0.10 | -0.12 |
+| CB2 | +1.80 | +1.89 | +1.69 | +1.64 | +2.20 | +2.29 | -0.13 | -0.12 |
+| NCB | +1.67 | +1.55 | +1.52 | +1.52 | +1.43 | +1.39 | -0.19 | -0.14 |
+| FS | +1.48 | +1.46 | +1.50 | +1.50 | +1.48 | +1.51 | -0.05 | -0.05 |
+| SS | +1.65 | +1.63 | +1.63 | +1.60 | +1.60 | +1.46 | -0.13 | -0.05 |
+
+7 of 96 jobs moved past 3 of their noise (luck alone would give about 0.3).
+
+Inputs whose worth moved past 4 of their noise: 114 of 10,548 (luck alone would give about 0.7), the biggest first:
+
+- the NFL, QB1 tend:Gunslinger: 4 steps were worth +0.41 a game, now +0.66 (18.1 noises)
+- the NFL, QB1 PocketPresence: 10 points were worth -0.13 a game, now +0.11 (20.5 noises)
+- FCS, FS tend:BigHit: 4 steps were worth -0.02 a game, now -0.22 (12.0 noises)
+- the NFL, Z RouteRunning: 10 points were worth +0.26 a game, now +0.43 (16.1 noises)
+- FCS, WILL tend:BigHit: 4 steps were worth 0.00 a game, now -0.15 (9.5 noises)
+- FCS, MIKE Traffic: 10 points were worth +0.02 a game, now +0.17 (12.4 noises)
+- the NFL, X RouteRunning: 10 points were worth +0.24 a game, now +0.39 (13.8 noises)
+- FCS, QB1 tend:Gunslinger: 4 steps were worth +0.24 a game, now +0.38 (10.9 noises)
+- FBS, WILL Traffic: 10 points were worth 0.00 a game, now +0.15 (13.4 noises)
+- FCS, WILL Traffic: 10 points were worth +0.01 a game, now +0.16 (11.7 noises)
+- FCS, WILL ManCoverage: 10 points were worth +0.02 a game, now +0.16 (11.1 noises)
+- the NFL, WILL ManCoverage: 10 points were worth +0.02 a game, now +0.15 (12.2 noises)
+- FBS, MIKE Traffic: 10 points were worth +0.01 a game, now +0.14 (12.3 noises)
+- the NFL, SS PlayRecognition: 10 points were worth +0.28 a game, now +0.15 (11.3 noises)
+- FBS, MIKE FootballIq: 10 points were worth 0.00 a game, now +0.11 (10.6 noises)
+- FCS, MIKE FootballIq: 10 points were worth 0.00 a game, now +0.11 (9.3 noises)
+- the NFL, SS FootballIq: 10 points were worth +0.03 a game, now +0.14 (10.0 noises)
+- the NFL, WILL ZoneCoverage: 10 points were worth +0.22 a game, now +0.11 (9.6 noises)
+- FCS, QB1 ShortAccuracy: 10 points were worth +0.29 a game, now +0.19 (10.5 noises)
+- FBS, WILL ZoneCoverage: 10 points were worth +0.25 a game, now +0.15 (9.7 noises)
+- FBS, WILL ManCoverage: 10 points were worth +0.04 a game, now +0.15 (9.4 noises)
+- the NFL, Z Arm: an inch was worth +0.13 a game, now +0.23 (4.8 noises)
+- FBS, QB1 tend:Gunslinger: 4 steps were worth +0.31 a game, now +0.40 (7.4 noises)
+- FBS, TE1 Motor: 10 points were worth -0.01 a game, now +0.09 (9.9 noises)
+- FBS, SS PlayRecognition: 10 points were worth +0.29 a game, now +0.20 (8.9 noises)
+- FCS, SLOT RouteRunning: 10 points were worth +0.21 a game, now +0.30 (9.5 noises)
+- FCS, SS FootballIq: 10 points were worth +0.02 a game, now +0.12 (7.8 noises)
+- the NFL, MIKE FootballIq: 10 points were worth 0.00 a game, now +0.09 (8.0 noises)
+- the NFL, QB1 MediumAccuracy: 10 points were worth +0.43 a game, now +0.33 (8.1 noises)
+- FCS, X RouteRunning: 10 points were worth +0.19 a game, now +0.28 (9.2 noises)
+- and 84 more
+
+Pairs and rooms that hold on new games: 63 (before 47).
+- now holds: FBS, QB1 Decisions with QB1 tend:Gunslinger
+- now holds: FBS, QB1 DeepAccuracy with QB1 Decisions
+- now holds: FBS, QB1 PocketPresence with QB1 Decisions
+- now holds: FBS, SLOT Acceleration with SLOT RouteRunning
+- now holds: FCS, FS Weight with FS tend:Contact
+- now holds: FCS, QB1 ArmStrength with QB1 ShortAccuracy
+- now holds: FCS, QB1 ArmStrength with QB1 tend:Gunslinger
+- now holds: FCS, QB1 ArmStrength with SLOT RouteRunning
+- now holds: FCS, QB1 DeepAccuracy with QB1 tend:Gunslinger
+- now holds: FCS, QB1 DeepAccuracy with SLOT RouteRunning
+- now holds: FCS, QB1 PlayRecognition with QB1 Decisions
+- now holds: FCS, QB1 PocketPresence with QB1 Decisions
+- now holds: FCS, QB1 PocketPresence with QB1 tend:Hold
+- now holds: FCS, QB1 PocketPresence with QB1 tend:Scramble
+- now holds: FCS, X Catching with X RouteRunning
+- now holds: FCS, Z Catching with Z RouteRunning
+- now holds: FCS, the corners' spread in ManCoverage
+- now holds: FCS, the receivers' RouteRunning for QB1 ArmStrength
+- now holds: the NFL, CB1 ManCoverage with CB2 ManCoverage
+- now holds: the NFL, DT2 FinesseRush with DT2 Weight
+- now holds: the NFL, QB1 ArmStrength with QB1 PocketPresence
+- now holds: the NFL, QB1 PocketPresence with QB1 Decisions
+- now holds: the NFL, QB1 PocketPresence with QB1 tend:Gunslinger
+- now holds: the NFL, QB1 PocketPresence with QB1 tend:Hold
+- now holds: the NFL, QB1 tend:Gunslinger with QB1 tend:Hold
+- now holds: the NFL, QB1 tend:Hold with RT PassBlocking
+- now holds: the NFL, SLOT Catching with SLOT RouteRunning
+- now holds: the NFL, SLOT Speed with SLOT RouteRunning
+- now holds: the NFL, X Catching with X RouteRunning
+- now holds: the NFL, X RouteRunning with SLOT RouteRunning
+- now holds: the NFL, Z ContestedCatch with Z Height
+- now holds: the NFL, Z RouteRunning with SLOT RouteRunning
+- now holds: the NFL, the line's PassBlocking for QB1 tend:Hold
+- now holds: the NFL, the receivers' ContestedCatch for QB1 tend:Gunslinger
+- now holds: the NFL, the receivers' RouteRunning for QB1 ArmStrength
+- no longer holds: FBS, CB1 ManCoverage with CB2 ManCoverage
+- no longer holds: FBS, FS Weight with FS tend:Contact
+- no longer holds: FBS, QB1 ArmStrength with QB1 ShortAccuracy
+- no longer holds: FBS, QB1 Footwork with QB1 PocketPresence
+- no longer holds: FBS, SS ZoneCoverage with SS Anticipation
+- no longer holds: FBS, the receivers' ContestedCatch for QB1 DeepAccuracy
+- no longer holds: FBS, the receivers' RouteRunning for QB1 ArmStrength
+- no longer holds: FCS, FS ZoneCoverage with FS Anticipation
+- no longer holds: FCS, QB1 tend:Gunslinger with QB1 tend:Hold
+- no longer holds: FCS, the receivers' spread in RouteRunning
+- no longer holds: the NFL, CB2 ManCoverage with CB2 Press
+- no longer holds: the NFL, DT1 FinesseRush with DT1 Weight
+- no longer holds: the NFL, EDGE1 Stamina with EDGE1 FinesseRush
+- no longer holds: the NFL, LG Agility with LG PassBlocking
+- no longer holds: the NFL, QB1 Composure with QB1 tend:Scramble
+- no longer holds: the NFL, RG Agility with RG PassBlocking
+- no longer holds: the NFL, SS ZoneCoverage with SS Anticipation
+- no longer holds: the NFL, the receivers' ContestedCatch for QB1 DeepAccuracy
+- no longer holds: the NFL, the receivers' RouteRunning for TE1 RouteRunning
+
+Flaws and tools whose price moved past 4 of its noise: 25 of 608.
+- the NFL, RT Oversets: -0.12 a game, now -0.15
+- the NFL, LT Oversets: -0.12 a game, now -0.15
+- the NFL, QB1 EyesDown: +0.01 a game, now -0.01
+- the NFL, QB1 FirstRead: -0.04 a game, now -0.06
+- the NFL, FS EyesOnQb: -0.05 a game, now -0.03
+- FCS, RT Oversets: -0.08 a game, now -0.09
+- FCS, FS EyesOnQb: -0.05 a game, now -0.04
+- FBS, FS EyesOnQb: -0.04 a game, now -0.03
+- the NFL, EDGE1 RealCounter: +0.07 a game, now +0.08
+- the NFL, EDGE1 NoPlan: -0.07 a game, now -0.08
+- FBS, QB1 FirstRead: -0.02 a game, now -0.04
+- the NFL, SS EyesOnQb: -0.03 a game, now -0.01
+- FCS, QB1 FirstRead: -0.02 a game, now -0.03
+- FCS, QB1 EyesDown: 0.00 a game, now -0.01
+- FCS, SS EyesOnQb: -0.03 a game, now -0.02
+
+Every job and rating is as sure as agreed.
+
 ## 2026-12-26: FBS, FCS, the NFL and high school measured again
 
 On engine `9476aa1` (the last tables: `66c7821`), GitHub run 51939073641.
