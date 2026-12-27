@@ -1,5 +1,7 @@
 # Live talks: how it works today
 
+A coach's review of an even year (`persona/review.rs`, `EVEN`, `place`) over main da6bfe34 on 2026-12-27, before it merged.
+
 A player's word on his own work, kept and judged (`training/word.rs`, `asks::Asks::run`, the ear's "work" condition, `Record::work_word`) over main 5207113c on 2026-12-25, before it merged.
 
 Whose business a player's pay is (`persona/own_pay.rs`, `coming::pay_not_now`) and a goodbye that opens nothing new (`Turn.closing`) over main 5207113c on 2026-12-25, before it merged.
@@ -1436,12 +1438,13 @@ Cain met his new defensive coordinator and asked "you ended on a 2-10, tell me h
   - Starters who missed two games or more, "hurt" when his season row shows games missed hurt (two at most).
   - In a season under way with six games, his side's points over the last three against the games before, when they moved 5 or more (`trend`).
   - What he'd fix first: the worst-placed number's few words.
+  - In a year where little stood out he still has numbers: with fewer than 2 points (`REACH_MIN`) he adds his side's numbers and his starters in the middle of the conference, the farthest from the middle first (`EVEN`), never ahead of anything that stood out. A tie counts as the middle of the places it shares (`place`). Since 2026-12-27; before, a room in the middle of the pack left its coach with the team's record and nothing on his men.
 - How much he sees: his football knowledge (`makeup::iq`, a coach's scheme and game management) reaches 2 points at the bottom to 6 at the top, the heaviest first (`reach`).
 - How he gives it (`talk::review_page`): the first time you ask, the header, his three heaviest points (one when he holds back) and what he'd fix first; asked again or pushed ("I was hoping for more analysis"), the points he hasn't given yet, and that counts as progress, not grinding.
 - The voice: with a season review in what he says, up to six sentences in person (three on a call), naming the numbers, games and players it gives, with his own football read of why (`voice::VOICE_RULES`). Its token limit is 450 (`VOICE_TOKENS`) and the filter keeps up to 900 characters (`filter::MAX_CHARS`).
 - Player stats in any talk: a coach of yours asked about one of his players gets that player's season numbers from the tape as before (`football::knows`), plus his telling number and its place among the conference's starters at his spot ("41 of 58 targets against him caught, the 3rd-worst rate of 28 starting corners in the Big 12", `review::player_place`).
 - Your boss before a game is played: last season's record and how it ended (`knowing::boss_view`). A college season's row in the program's history is written after the regular season and filled in when the whole postseason closes in January; until then a team's seasons read the open season's results, so the bowl and title games count and the boss and the coaches give the same record (`folk::facts::seasons`).
-- The check (item 7): `crates/afm-engine/src/tests/fresh_talks.rs` builds a small world with a season played on the engine (seed 233, scale 0.004), takes a college job on January 1 with no game under you, and asks every coach on your staff, your boss, a starter and a coach about that starter: every coach's review carries the record, the season and numbers, a man hired after it says so and his case says he hasn't coached a game, your boss knows the record, and no answer is "in general terms" or "He doesn't know." It builds a world, so it runs in Full tests. Unit tests: `crates/afm-engine/src/tests/review.rs` (a season before you came, hired after it, reach, the first answer and a push, your boss).
+- The check (item 7): `crates/afm-engine/src/tests/fresh_talks.rs` builds a small world with a season played on the engine (seed 233, scale 0.004), takes a college job on January 1 with no game under you, and asks every coach on your staff, your boss, a starter and a coach about that starter: every coach's review carries the record, the season and numbers, a man hired after it says so and his case says he hasn't coached a game, your boss knows the record, and no answer is "in general terms" or "He doesn't know." A second test reads every FBS coach's review in that world: each has numbers. It builds a world, so it runs in Full tests. Unit tests: `crates/afm-engine/src/tests/review.rs` (a season before you came, hired after it, reach, the first answer and a push, your boss).
 
 ## Talk replies that match the game (lane A, 2026-11-19)
 
