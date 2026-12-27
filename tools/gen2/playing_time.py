@@ -54,6 +54,11 @@ def opening(folder, first, last):
     return p
 
 
+def peek(path):
+    """Whether a men.csv has no header line."""
+    return pd.read_csv(path, nrows=0).columns[0] != "date"
+
+
 def lines(name, r, w):
     for k, v in r.items():
         if isinstance(v, dict):
@@ -75,6 +80,21 @@ def main(first, last, arms):
                 print(f"  {k}")
                 head = k
             print(f"    {a:16} {r!s:>26} |", " |".join(f"{x!s:>26}" for x in w))
+    print("\n\n== drafted men in 100 by draft: 22 or younger, 23, 24, 25 or older; and by years out of high school: 3 or fewer, 4, 5, 6 or more")
+    for n, d in arms.items():
+        c = careers(d, 1990, last)
+        c = c[c["pick"] > 0].drop_duplicates("id")
+        c["at"] = (c.entry - c.born).clip(22, 25)
+        men = pathlib.Path(d).with_name("draft-check.men.csv.gz")
+        out = {}
+        if men.exists():
+            m = pd.read_csv(men, header=None if peek(men) else 0)
+            m = m.rename(columns=dict(zip(m.columns[[1, 5]], ["id", "class_of"])))
+            out = m.drop_duplicates("id").set_index("id").class_of.to_dict()
+        c["years"] = (c.entry - c.id.map(out)).clip(3, 6)
+        for y, g in c[c.entry.between(first - 5, last)].groupby("entry"):
+            k = lambda s, vals: [round(100 * float((s == v).mean())) for v in vals]
+            print(f"  {n} {y} {len(g):4} men {k(g['at'], (22, 23, 24, 25))} {k(g.years, (3, 4, 5, 6)) if g.years.notna().any() else ''}")
     print("\n\n== why: 1 September, men on a 53")
     o = {n: opening(d, first, last) for n, d in arms.items()}
     for pos in real.ORDER:
