@@ -102,9 +102,12 @@ fn his_habits_show_once_he_leaves_home() {
 
 #[test]
 fn every_spot_is_lined_up_by_rating() {
-    let w = legacy::seat("nfl");
+    let mut w = legacy::seat("nfl");
+    w.start_open_development();
     let roster = w.training_team().unwrap().roster;
-    let (league, ours) = (spots(&w), team_spots(&w, &roster));
+    let league = spots(&w, usual(&w));
+    w.career.as_mut().unwrap().rooms = Some(league.1);
+    let (league, ours) = (league.0, team_spots(&w, &roster));
     let mut qbs: Vec<usize> = roster.iter().copied().filter(|&i| w.people[i].player.position == Position::QB).collect();
     qbs.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
     assert!(qbs.len() >= 2);

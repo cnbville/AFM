@@ -2624,10 +2624,12 @@ impl World {
     /// coaches' time.
     pub fn start_open_development(&mut self) {
         let (usual, fire) = (crate::training::hours::usual(self), crate::training::hours::usual_fire(self));
+        let rooms = crate::training::hours::spots(self, usual).1;
         let Some(career) = &mut self.career else { return };
         career.open_development = true;
         career.usual_drive = Some(usual);
         career.usual_fire = Some(fire);
+        career.rooms = Some(rooms);
         for p in &mut self.people {
             crate::progression::end_project(&mut p.player);
         }

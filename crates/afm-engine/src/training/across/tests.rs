@@ -142,7 +142,8 @@ fn only_a_game_week_has_a_scout_team() {
 fn a_rosters_usual_man_learns_what_he_did() {
     for seat in ["nfl", "college"] {
         let w = legacy::seat(seat);
-        let all: Vec<f64> = super::super::hours::spots(&w)
+        let all: Vec<f64> = super::super::hours::spots(&w, super::super::hours::usual(&w))
+            .0
             .into_iter()
             .flatten()
             .filter(|s| s.across != Across::default())
