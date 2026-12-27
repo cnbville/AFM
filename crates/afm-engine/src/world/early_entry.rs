@@ -34,6 +34,22 @@ const PAST_DRAFT: f64 = 1.5;
 /// confirmed).
 const KEEPS: [f64; 8] = [0.95, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.3];
 
+/// What NIL pay takes off the log-odds of going: the most it can, and the pay
+/// against his slot ([`Facts::nil`]) that takes half of that.
+///
+/// Real draftable men hardly stayed for it: third-year men were 26 in 100
+/// picks in the drafts of 2017 to 2020 and still 20 in those of 2023 to 2026,
+/// about half a point of log-odds for a man paid three quarters of his slot.
+/// Who stopped coming out were the men past the last pick, whose slot is
+/// worth little beside what a school pays: 28 underclassmen went undrafted in
+/// 2021 and 5 in 2024. The half stood at 0.3 until 2026-12-27, sized on the
+/// NFL's lists, which leave out the fourth-year men with the COVID year in
+/// hand while the world's count held them, so third-year men fell to 6 to 9
+/// in 100 picks (`data/real-world/draft_years_out.json`). Proposed, not
+/// confirmed.
+const NIL_MOST: f64 = 4.5;
+const NIL_HALF: f64 = 6.0;
+
 /// Why he went, or why a good prospect stayed: the biggest part of his
 /// choice, for his note.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -133,7 +149,9 @@ pub(crate) struct Facts {
     pub round: f64,
     /// Years since high school.
     pub years: f64,
-    pub graduated: bool,
+    /// How sure he is of his degree: 1 done, a fourth-year man's chance to
+    /// walk in May (`college::may_chance`), nothing for a third-year man.
+    pub degree: f64,
     /// His family's need, 0-1.
     pub need: f64,
     /// NIL pay he would give up against what going is worth to him
@@ -161,8 +179,7 @@ pub(crate) fn facts(w: &World, p: &Person, round: f64, draft_year: i32) -> Facts
     Facts {
         round,
         years: (draft_year - p.class_of) as f64,
-        // A December graduate knows his degree is coming when he weighs it.
-        graduated: p.cal.graduated || super::college::graduates_in_december(p, w.year, w.options.seed),
+        degree: degree(w, p),
         need: 0.6 * hardship(&p.bg) + 0.4 * clamp(p.family.decider_wants.money * 3.0, 0.0, 1.0),
         nil,
         scale: clamp((draft_year - 2011) as f64 / 3.0, 0.0, 1.0),
@@ -173,6 +190,16 @@ pub(crate) fn facts(w: &World, p: &Person, round: f64, draft_year: i32) -> Facts
         greed: t.z(Trait::Greed),
         loyalty: t.z(Trait::Loyalty),
     }
+}
+
+/// How sure he is of his degree when he weighs it. A December graduate knows
+/// it is coming, and a man in his fourth year is a spring from it: he trains
+/// for the draft and finishes his last classes, or walks in May.
+fn degree(w: &World, p: &Person) -> f64 {
+    if p.cal.graduated || super::college::graduates_in_december(p, w.year, w.options.seed) {
+        return 1.0;
+    }
+    super::college::may_chance(super::eligibility::school_year(p, w.year), p.bg.gpa)
 }
 
 /// The parts of his choice, each a term on the log-odds of going.
@@ -190,16 +217,15 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     }
     // His degree: the promise to his family kept, nothing left to stay for
     // in school (a third of 2026's list were degree finishers).
-    if f.graduated {
-        parts.push((0.6, Why::Degree));
+    if f.degree > 0.0 {
+        parts.push((0.6 * f.degree, Why::Degree));
     }
     // His family's need: a hard-up home, a decider who wants the money.
     parts.push((1.6 * (f.need - 0.35), Why::Family));
     // The NIL pay he would give up (from 2021; part B 11), against what
-    // going is worth to him: even some pay changes the math for a mid-round
-    // prospect, and more counts for less (4.5 at most).
+    // going is worth to him, more of it counting for less.
     if f.nil > 0.0 {
-        parts.push((-4.5 * f.nil / (f.nil + 0.3), Why::Nil));
+        parts.push((-NIL_MOST * f.nil / (f.nil + NIL_HALF), Why::Nil));
     }
     // The rookie scale (2011 CBA): a slotted four-year deal makes the
     // second contract the prize, and its clock starts on draft day. Real
@@ -267,11 +293,11 @@ fn dump(p: &Person, f: &Facts, draft_year: i32) {
     let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
     let _ = writeln!(
         out,
-        "{draft_year},{},{:.3},{},{},{:.3},{:.3},{},{:?},{},{:.2},{:.2},{:.2},{:.2},{}",
+        "{draft_year},{},{:.3},{},{:.2},{:.3},{:.3},{},{:?},{},{:.2},{:.2},{:.2},{:.2},{}",
         p.player.id,
         f.round,
         f.years,
-        f.graduated as u8,
+        f.degree,
         f.need,
         f.nil,
         (f.scale >= 1.0) as u8,
@@ -306,7 +332,7 @@ mod tests {
         Facts {
             round,
             years: 3.0,
-            graduated: false,
+            degree: 0.0,
             need: 0.35,
             nil: 0.0,
             scale: 1.0,
@@ -326,15 +352,19 @@ mod tests {
         // to stay stays.
         let star = Facts { years: 4.0, nil: 0.1, ..junior(1.3) };
         assert!(weigh(&star).chance > 0.75, "{:?}", weigh(&star));
-        let fringe = Facts { nil: 0.5, ..junior(6.5) };
-        assert!(weigh(&fringe).chance < 0.1, "{:?}", weigh(&fringe));
-        assert_eq!(weigh(&fringe).why, Why::Nil);
+        let fringe = Facts { nil: 3.0, ..junior(8.0) };
+        assert!(weigh(&fringe).chance < 0.05, "{:?}", weigh(&fringe));
+        // The pay a third-round junior usually turns down costs his going
+        // about a tenth; the pay an undrafted one does, most of it.
+        let share = |f: Facts| weigh(&f).chance / weigh(&Facts { nil: 0.0, ..f }).chance;
+        assert!((0.8..0.97).contains(&share(Facts { nil: 0.45, ..junior(3.0) })));
+        assert!(share(fringe) < 0.35, "{}", share(fringe));
         // Each pull raises his chance on its own.
         let mid = junior(4.5);
         let base = weigh(&mid).chance;
         for more in [
             Facts { years: 4.0, ..mid },
-            Facts { graduated: true, ..mid },
+            Facts { degree: 0.6, ..mid },
             Facts { need: 0.8, ..mid },
             Facts { pos: Position::RB, ..mid },
             Facts { new_coach: true, ..mid },

@@ -594,3 +594,13 @@ Checks that differ from the code (results-changing, so not changed here): Christ
 - Made by `scripts/ineligible_real.py DIR`, which prints the table: nflverse play-by-play (`pbp`) joined to FTN's charting (`ftn_charting`) on game and play, NFL regular seasons 2022-25 (2,174 team games). Accepted "Ineligible Downfield Pass" fouls a team game (0.113), by FTN's RPO, screen and play action flags (in that order; the rest are dropbacks) and its out-of-the-pocket flag, beside every pass thrown past the line. `match_check` keeps the table as `REAL_INEL` (engine gaps item 24, 2026-12-09).
 - What it shows: screens 0.034 a team game, play action 0.035 (0.019 of it out of the pocket, mostly boots), RPOs 0.027, other dropbacks 0.018 (0.008 out of the pocket, the scramble drill). Per 1,000 passes thrown past the line: dropbacks in the pocket 0.56, out of it 3.7; play action in the pocket 4.5, out of it 13.0.
 - Gaps: no college split (cfbfastR's play text has no RPO or play action flag); nflverse's `penalty_type` keeps accepted fouls only, so the declined ones (`match_check`'s 0.175 flagged, 2021-25) have no split.
+
+### playing_time.json (who plays in the NFL, by age and draft slot)
+
+- Made by `scripts/playing_time.py` (its head names the downloads) on 2026-12-27: nflverse's players, draft picks, weekly rosters and snap counts, 2013-2025. Snaps on offense and defense and places on a roster by position and age, snaps by year in the league, a drafted man's share of his side's snaps in his first four years by pick, and how old the drafted are. Age is the season less the year he was born.
+- Read by `tools/gen2/playing_time.py` beside a world's pros (the Draft check workflow, `check` on `playing`).
+
+### draft_years_out.json (how long after high school men are drafted)
+
+- Made by `scripts/draft_years_out.py` on 2026-12-27: nflverse's draft picks and birth dates matched to 247Sports' signing classes of 2013-2024 (sportsdataverse). About 90 in 100 drafted men are found from the 2018 draft on, 64 in 2017, whose fifth-year men left high school before the first class read.
+- By round over groups of drafts, and followed as high school classes: the classes of 2018-2020 all had a fifth season or more to play and NIL pay from 2021, the closest real men to five seasons in five years. Sizes the NIL pull in `world/early_entry.rs`; `entry_check play` reads a world beside it.

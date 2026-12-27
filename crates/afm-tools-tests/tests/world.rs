@@ -145,7 +145,9 @@ fn the_calendar_year_hangs_together() {
     // so far. A fourth-year man reads as an underclassman until January 2
     // (minor bug 421), which adds to the spread. The floor is 30 again,
     // under every count seen so far and still far above a collapse
-    // (proposed, not confirmed).
+    // (proposed, not confirmed). Since 2026-12-27 NIL pay holds a draftable
+    // man far less, so the count runs higher; it holds fourth-year men the
+    // NFL's list leaves out.
     assert!((30..=130).contains(&log.declared), "{}", log.declared);
     // The portal fills over many days, not one (T3, T9).
     assert!(log.portal_by_day.len() >= 10, "{:?}", log.portal_by_day);

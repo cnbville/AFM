@@ -28,6 +28,9 @@ name: Draft check (world)
 #   engine, half an hour a season, 10 seasons the most, and
 #   data/real-world/scripts/nfl_ageing.py sets each man's seasons beside real
 #   careers.
+# - entry: who leaves college early (entry_check play): each draft's men by
+#   years out of high school and age beside real ones, and who went of those
+#   the December board read. Games on the stand-in, 15 minutes a draft.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
@@ -39,7 +42,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, ageing]
+        options: [demand, production, growth, risers, undrafted, playing, ageing, entry]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -55,14 +58,18 @@ on:
         options: [stand-in, nfl, college, engine]
         default: stand-in
       runs:
-        description: "Finished growth runs to read, named (risers, undrafted): a=123 b=456:open"
+        description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
+      seasons:
+        description: "First and last season to read (playing)"
+        default: "2031 2037"
 jobs:
   # Late risers, position changes and small colleges' stars of growth runs
   # already played, one beside the other (tools/gen2/risers.py): the tables
-  # go to the job's log and summary in about two minutes.
+  # go to the job's log and summary in about two minutes. `playing` reads who
+  # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: inputs.check == 'risers' || inputs.check == 'undrafted'
+    if: contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -72,6 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUNS: ${{ inputs.runs }}
           CHECK: ${{ inputs.check }}
+          SEASONS: ${{ inputs.seasons }}
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
           mkdir -p "$RUNNER_TEMP/careers"
@@ -83,16 +91,18 @@ jobs:
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
             # A run its runner stopped at the time limit left the file as it was.
             [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
-            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" = undrafted ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
+            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
+          elif [ "$CHECK" = playing ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: inputs.check != 'risers' && inputs.check != 'undrafted'
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
@@ -112,7 +122,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -136,6 +146,8 @@ jobs:
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
+          elif [ "$CHECK" = entry ]; then
+            target/release/entry_check play "$f" "$DRAFTS" standard stand-in 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = ageing ]; then
             after="$(dirname "$f")/after.afmworld"
             target/release/age_check world "$f" "$DRAFTS" "$ARM" draft-check.csv "$after" 2>&1 | tee draft-check.txt
