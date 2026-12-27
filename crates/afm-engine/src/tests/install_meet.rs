@@ -180,6 +180,10 @@ fn academy_without_it() -> (World, usize) {
     let mut w = legacy::seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     assert!(crate::world::ncaa::service_academy(&w.programs[p]));
+    // Fit is read against the typical college player at each job. A world works
+    // him out every spring and on load; this one is filled by hand and had
+    // none, so every roster read the option six to eight points too low.
+    w.system_norms = systems::system_norms(&w);
     let oc = w.programs[p].oc.expect("a coordinator");
     assert!(option_staff::from_it(&w, oc), "an academy's coordinator comes from it");
     w.programs[p].installed.off = 4;
