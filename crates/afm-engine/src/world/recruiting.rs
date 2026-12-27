@@ -8012,11 +8012,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // coach who has to win now.
                 let risk = clamp((2.6 - c.gpa) / 0.6, 0.0, 1.0);
                 eval -= 4.0 * risk * (1.0 - academic_support(prog)) * (1.0 - 0.6 * pressure);
-                // A staff honors its own commitments at every stage, signing
-                // days included: its word keeps a committed recruit above
-                // anyone new it reads near him (`portal_room::word_kept`).
-                // He loses his place when the spots at his position run out,
-                // or to a man far better than he is who comes for it.
+                // A staff honors its own commitments at every stage. Until
+                // the signing days its word keeps one above anyone new, who
+                // has given none himself: he goes only when the spots at his
+                // position run out, or to a better man who is ready to come
+                // (`outgrown`). On a signing day everyone signs, and a man
+                // far better than he is takes the place
+                // (`portal_room::word_kept`).
                 //
                 // What it has heard of his injuries and trouble comes off
                 // his place on the board (`recruit_risk`), and past a line
@@ -8033,7 +8035,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     eval -= worry * all_mean_sd.1;
                 }
                 if holds {
-                    eval += super::portal_room::word_kept(w, prog.id, pool[c.k].person) * all_mean_sd.1;
+                    let word = if summer {
+                        super::portal_room::MOST_WORD
+                    } else {
+                        super::portal_room::word_kept(w, prog.id, pool[c.k].person)
+                    };
+                    eval += word * all_mean_sd.1;
                 }
                 // A kept place for the winter window: his own commitment
                 // keeps his, and anyone else is weighed against the
@@ -9483,14 +9490,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     if taken_at[j][i][0] < plans[j].scholarship[i] {
                         return None;
                     }
-                    // As the staff grades each man, his word aside.
-                    let plain =
-                        |e: &Listed| e.eval - super::portal_room::word_kept(w, j, pool[e.k()].person) * all_mean_sd.1;
-                    let (grade, last) = boards[j][i]
+                    let hold = super::portal_room::MOST_WORD * all_mean_sd.1;
+                    let last = boards[j][i]
                         .iter()
                         .filter(|e| ours(e.k()) && held[e.k()].is_some_and(|h| h.program == j))
-                        .map(|e| (plain(e), e))
-                        .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.kid.cmp(&b.1.kid)))?;
+                        .min_by(|a, b| a.eval.total_cmp(&b.eval).then(a.kid.cmp(&b.kid)))?;
+                    let grade = last.eval - hold;
                     let kid = pool[last.k()].person;
                     // The next few on the board nobody had a place to offer.
                     let from = cursor[j][i];
