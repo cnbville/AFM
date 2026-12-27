@@ -216,9 +216,9 @@ def arrivals(name, folder, since=2028):
             continue
         ours = breakouts.by_round(m, (lo, hi), years)
         print(f"\n## {name}: a class by round, NFL years 1 to {years}, classes {lo} to {hi} / real")
-        for what, rows in ours.items():
+        for what, by in ours.items():
             print(what)
-            for who, v in rows.items():
+            for who, v in by.items():
                 r = real[what][who][:years]
                 print(f"  {who:10}", "  ".join(f"{a:5.1f}/{b:<5.1f}" for a, b in zip(v, r)))
     print(f"\n## {name}: whom the drafts leave, classes since {since}, a year\n")
