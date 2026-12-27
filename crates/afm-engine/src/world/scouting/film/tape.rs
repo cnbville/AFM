@@ -556,7 +556,8 @@ fn tape_of(w: &World, id: u32, live: Option<crate::calendar::Date>, set: u8) -> 
         let res = play_game(&s);
         let side = if home { 0 } else { 1 };
         let skill = |a: Attr| crate::world::grade::skills::yours_of(w, p, a);
-        let look = Look { hash: s.rules.hash as f32, name: &|id| name_of(w, id), skill: &skill };
+        let stands = |a: Attr| crate::world::scouting::effort::stands(w, p, a, skill(a));
+        let look = Look { hash: s.rules.hash as f32, name: &|id| name_of(w, id), stands: &stands };
         let label = match (live, src) {
             (Some(d), _) => format!("{} {} {}", date_text(d), if home { "vs" } else { "at" }, name),
             (None, _) if practice => format!("Practice {}, {name}'s looks", 3 * set as usize + k + 1),
@@ -567,7 +568,7 @@ fn tape_of(w: &World, id: u32, live: Option<crate::calendar::Date>, set: u8) -> 
             (None, _) => format!("{} {} {}", week_word(k), if home { "vs" } else { "at" }, name),
         };
         tape.games.push(Game { label, strength: strength(opp) });
-        collect(&mut tape, k as u8, p, side, [h, a], &res, p.stage, &look);
+        collect(&mut tape, k as u8, p, side, [h, a], &res, &look);
     }
     if tape.snaps.is_empty() {
         return Err("He didn't get on the field in the film there is.".into());
@@ -594,14 +595,15 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
         };
         let res = rs.play(true);
         let skill = |a: Attr| crate::world::grade::skills::yours_of(w, p, a);
-        let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id), skill: &skill };
+        let stands = |a: Attr| crate::world::scouting::effort::stands(w, p, a, skill(a));
+        let look = Look { hash: rs.rules.hash as f32, name: &|id| name_of(w, id), stands: &stands };
         let opp = 1 - side;
         let vs = if side == 0 || w.game_neutral(g) { "vs" } else { "at" };
         let label = format!("{} {vs} {}", date_text(g.date), g.names[opp]);
         let st = strength(if opp == 0 { &rs.home } else { &rs.away });
         let gi = tape.games.len() as u8;
         tape.games.push(Game { label, strength: st });
-        collect(&mut tape, gi, p, side, [&rs.home, &rs.away], &res, p.stage, &look);
+        collect(&mut tape, gi, p, side, [&rs.home, &rs.away], &res, &look);
     }
     if tape.snaps.is_empty() {
         // Before your first kept game with him, or when he sat them: his
@@ -614,11 +616,12 @@ pub fn our_tape(w: &World, id: u32) -> Result<Tape, String> {
 // --- Reading the snaps --------------------------------------------------------------------
 
 /// What a still needs beyond the snap: the level's hashes, the men's names
-/// and how good the man on film is at a skill (`grade::skills::yours`).
+/// and how far over the usual man's a skill of the man on film is
+/// (`grade::skills::yours`, `effort::stands`).
 struct Look<'a> {
     hash: f32,
     name: &'a dyn Fn(u32) -> Option<String>,
-    skill: &'a dyn Fn(Attr) -> f64,
+    stands: &'a dyn Fn(Attr) -> f64,
 }
 
 /// "X. Virgo": a man's name on a still.
@@ -640,7 +643,6 @@ fn collect(
     side: usize,
     teams: [&GameTeam; 2],
     res: &crate::game::GameResult,
-    stage: Stage,
     look: &Look,
 ) {
     let me = p.player.id;
@@ -676,7 +678,7 @@ fn collect(
             continue;
         }
         let Some(mi) = fr[0].players.iter().position(|x| x.0 == me) else { continue };
-        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, stage, game, look, vmax, &top);
+        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, game, look, vmax, &top);
         tape.snaps.push(snap);
     }
 }
@@ -690,7 +692,6 @@ fn read_snap(
     side: usize,
     pos_of: &dyn Fn(u32) -> Option<(usize, Position)>,
     p: &crate::world::Person,
-    stage: Stage,
     game: u8,
     look: &Look,
     vmax: f32,
@@ -844,7 +845,7 @@ fn read_snap(
             (!cues.is_empty()).then_some(Around { id, near, foe: s != side, cues })
         })
         .collect();
-    let cues = job.cues.iter().map(|&a| (a, words::band((look.skill)(a), words::mark(stage, a)) as u8)).collect();
+    let cues = job.cues.iter().map(|&a| (a, words::band_at((look.stands)(a)) as u8)).collect();
     Snap {
         game,
         n: r.n,

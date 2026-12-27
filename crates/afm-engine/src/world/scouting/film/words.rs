@@ -234,7 +234,14 @@ pub fn mark(stage: crate::world::Stage, a: Attr) -> f64 {
 /// 0 a liability, 1 poor, 2 ordinary, 3 good, 4 a standout, against the
 /// level's mark.
 pub fn band(truth: f64, mark: f64) -> usize {
-    let z = (truth - mark) / 7.0;
+    band_at((truth - mark) / BAND)
+}
+
+/// Rating points in one spread of `band_at`.
+pub const BAND: f64 = 7.0;
+
+/// The same from how many spreads over the usual man he is.
+pub fn band_at(z: f64) -> usize {
     if z >= 1.2 {
         4
     } else if z >= 0.4 {

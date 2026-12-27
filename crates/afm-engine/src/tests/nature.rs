@@ -12,7 +12,7 @@ use crate::world::pro::scouts;
 use crate::world::scouting::file::{self, Evidence, FileRead, Link, Reader, TraitRead, WORK};
 use crate::world::scouting::film::words;
 use crate::world::scouting::nature::{self, Nature};
-use crate::world::scouting::{Kind, dept, readers};
+use crate::world::scouting::{Kind, dept, effort, readers};
 use crate::world::{Stage, World};
 
 /// A club scout who reads a man as the usual one does.
@@ -96,6 +96,8 @@ fn film_never_tells_how_he_works_in_the_week() {
     w.people[i].player.personality.work_ethic = 19.0;
     let (who, looks, f) = filed(&w, i, &all);
     assert!(!f.traits[WORK].seen);
+    let love = file::TRAIT_NAMES.iter().position(|n| n.eq_ignore_ascii_case("love of the game")).unwrap();
+    assert!(!f.traits[love].seen, "nor what he loves");
     let n = nature::read(&w, &w.people[i], 0x77, &who, &looks, &f);
     assert!(n.week.said.is_none(), "{:?}", n.week);
     assert!(n.ball.said.is_some(), "his effort is on it");
@@ -265,4 +267,38 @@ fn a_call_to_the_coaches_he_had_tells_his_week_at_a_club() {
     let g = file::read(&w, i, &rds, &late, &readers::norms(&w, staff, i), 10.0, Some(w.today));
     assert_eq!(late[g.traits[file::WORK].main].kind, Kind::OldStaff);
     assert_eq!(nature::read(&w, &w.people[i], 0x77, &rds, &late, &g), n);
+}
+
+/// Better players play harder, so the usual man is the one as good as he is:
+/// a league's effort lines spread over all five, and stars and reserves read
+/// alike. One mark a level told six in ten they were the worst there is.
+#[test]
+fn effort_reads_beside_men_as_good_as_he_is() {
+    let w = seat("nfl");
+    let men: Vec<(f64, f64)> = w
+        .people
+        .iter()
+        .filter(|p| p.stage == Stage::Pro && p.pro.as_ref().is_some_and(|c| c.team.is_some()))
+        .filter(|p| nature::on_film(p.player.position))
+        .map(|p| {
+            let now = p.player.overall();
+            (now, effort::over_usual(&w, p, now, p.player.attributes.get(Attr::Motor)))
+        })
+        .collect();
+    let mean = |v: &[(f64, f64)]| v.iter().map(|x| x.1).sum::<f64>() / v.len() as f64;
+    let mut bands = [0usize; 5];
+    men.iter().for_each(|x| bands[words::band_at(x.1)] += 1);
+    let share = bands.map(|n| n as f64 / men.len() as f64);
+    assert!(share.iter().all(|s| (0.04..0.5).contains(s)), "{share:?}");
+    let mut by = men.clone();
+    by.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let third = by.len() / 3;
+    let (best, rest) = (mean(&by[..third]), mean(&by[2 * third..]));
+    assert!(mean(&men).abs() < 0.1 && (best - rest).abs() < 0.3, "best {best:.2}, last {rest:.2}");
+    // One grade, two men: the one who gives more reads higher, in the file
+    // and on the tape.
+    let p = w.people.iter().find(|p| p.stage == Stage::Pro && p.player.position == Position::WR).unwrap();
+    let motor = p.player.attributes.get(Attr::Motor);
+    let up = |by: f64| effort::stands(&w, p, Attr::Motor, motor + by);
+    assert!(up(-15.0) < up(0.0) - 1.0 && up(0.0) < up(15.0) - 1.0);
 }

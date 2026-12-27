@@ -21,6 +21,7 @@ pub mod board;
 pub mod camp;
 pub mod combines;
 pub mod dept;
+pub(crate) mod effort;
 pub mod file;
 pub mod film;
 pub mod footage;

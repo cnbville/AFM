@@ -50,7 +50,7 @@ pub fn read(w: &World, p: &Person, key: u64, readers: &[Reader], looks: &[Eviden
     let yours = crate::world::chemistry::yours(w, p);
     let written: Vec<Kind> =
         looks.iter().filter(|l| readers[l.reader].written(l, p.player.id, w.today)).map(|l| l.kind).collect();
-    Nature { ball: ball(p, yours, &written, f), week: week(p, yours, key, looks, f) }
+    Nature { ball: ball(w, p, yours, &written, f), week: week(p, yours, key, looks, f) }
 }
 
 /// Whether a man's film shows him when the ball is somebody else's: a
@@ -67,14 +67,14 @@ fn tone(band: usize) -> i8 {
     }
 }
 
-fn ball(p: &Person, yours: bool, looks: &[Kind], f: &FileRead) -> Line {
+fn ball(w: &World, p: &Person, yours: bool, looks: &[Kind], f: &FileRead) -> Line {
     let r = &f.attrs[Attr::Motor.index()];
     let pos = p.player.position;
     if !r.seen || !on_film(pos) {
         return Line::nobody();
     }
     let sure = file::sure_words(r.sd);
-    let band = words::band(r.centre, words::mark(p.stage, Attr::Motor));
+    let band = words::band_at(super::effort::over_usual(w, p, f.now.0, r.centre));
     let said = if sure == "unsure" { first_look(band) } else { away(pos)[band] };
     let films = looks.iter().filter(|k| k.family() == super::FAMILY_FILM && **k != Kind::Numbers).count();
     let source = if yours {

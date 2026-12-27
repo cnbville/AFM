@@ -422,7 +422,8 @@ pub(crate) fn trait_value(p: &crate::world::Person, k: usize) -> f64 {
 }
 
 /// Which traits a kind of look shows, and its base error in trait points
-/// (1-20 scale). His work in the week has its own table (`week_sees`).
+/// (1-20 scale). His work in the week has its own table (`week_sees`), and
+/// what he loves about it is told by people too, never by a tape.
 fn trait_sees(kind: Kind) -> (&'static [usize], f64) {
     match kind {
         Kind::School => (&[1, 10, 9, 7, 3, 2], 3.0),
@@ -437,10 +438,10 @@ fn trait_sees(kind: Kind) -> (&'static [usize], f64) {
         Kind::Call => (&[1, 10, 9, 2], 3.0),
         Kind::OldStaff => (&[1, 10, 5, 7], 3.0),
         Kind::AllStar => (&[2, 1, 9], 3.0),
-        Kind::Director | Kind::Gm => (&[2, 3, 1], 3.2),
-        Kind::Coach => (&[2, 3, 1], 3.4),
+        Kind::Director | Kind::Gm => (&[2, 1], 3.2),
+        Kind::Coach => (&[2, 1], 3.4),
         Kind::Film | Kind::HsFilm | Kind::CollegeFilm | Kind::PortalFilm | Kind::ProFilm | Kind::CrossCheck => {
-            (&[2, 3], 4.0)
+            (&[2], 4.0)
         }
         Kind::Transcript => (&[10], 4.0),
         // On another man's tape your eye wasn't on him between the whistles.
