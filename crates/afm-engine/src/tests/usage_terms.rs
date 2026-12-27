@@ -465,6 +465,9 @@ fn kept(rs: &[GameResult], u: &Usage, id: u32) -> f64 {
 /// Your staff keeps the number you gave him, starter or backup, at every
 /// spot, and a ceiling: before this a backup's 30 snaps were kept in none
 /// of these games.
+/// 64 games a man: a starter hurt early gives his backup 70 snaps or more,
+/// so the mean of 16 games wanders 2.4 snaps (the third edge told 30 plays
+/// 41 over 192 games, 37 to 46 in any 16 of them).
 #[test]
 fn your_staff_keeps_the_number_you_gave_him() {
     use crate::game::roster::Quota;
@@ -487,14 +490,14 @@ fn your_staff_keeps_the_number_you_gave_him() {
         ("first receiver at most 35", P::WR, 0, most(35.0)),
         ("first corner at most half", P::CB, 0, Usage { share: true, ..most(0.5) }),
     ];
-    let base = games(&t[0], &t[1], 16, 6_000);
+    let base = games(&t[0], &t[1], 64, 6_000);
     let mut short = Vec::new();
     for (name, pos, k, u) in rows {
         let id = nth(&t[0], pos, k);
         let mut home = t[0].clone();
         let what = u.quota(Some(pos)).expect(name);
         home.prep.keep.counts = vec![Quota { id, what, n: u.n, share: u.share, most: u.most }];
-        let now = games(&home, &t[1], 16, 6_000);
+        let now = games(&home, &t[1], 64, 6_000);
         let mean = |rs: &[GameResult]| {
             let (n, of) = pooled(rs, &u, id, 0);
             if u.share { n / of.max(1.0) } else { n / rs.len() as f64 }
