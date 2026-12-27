@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1427 (27 Dec, shipped): not everybody changes after he gets paid (PR #1692)
+**TLDR:** What a big contract does to a player now depends on who he is. The ones who love the work keep working, so knowing a man before you pay him matters.
+- A player who worked to get paid puts in less on his own after a big deal, up to about a third less. Most players don't change at all. (PR #1692)
+- It lasts through his first season on the new money and wears off over the next year. Who he is never changes. (PR #1692)
+- In the last year of a deal, the ones who want the next contract push harder. Others stay as they are. (PR #1692)
+- The franchise tag and one-year deals no longer make anyone comfortable: he is still playing for the next one. (PR #1692)
+- Look at: a pro's own hours on the Development tab after he signs, and the reason beside them. (PR #1692)
+- Docs and tooling merged too, no game change: A world build's later jobs log where the time goes, and on which processor (PR #1693).
+
 ## 0.2.1426 (27 Dec, shipped): signed seniors keep their grades until June; portal and first-morning checks fixed (PR #1689)
 **TLDR:** Star recruits who did the work to qualify now reach campus far more often.
 - A signed senior's grades no longer drop a whole year's worth between signing day and graduation. (PR #1689)

@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1427", date: "27 Dec", title: "Not everybody changes after he gets paid",
+    notes: [
+      "What a big contract does to a player now depends on who he is. The ones who love the work keep working, so knowing a man before you pay him matters.",
+      "A player who worked to get paid puts in less on his own after a big deal, up to about a third less. Most players don't change at all.",
+      "It lasts through his first season on the new money and wears off over the next year. Who he is never changes.",
+      "In the last year of a deal, the ones who want the next contract push harder. Others stay as they are.",
+      "The franchise tag and one-year deals no longer make anyone comfortable: he is still playing for the next one.",
+    ],
+  },
+  {
     v: "0.2.1426", date: "27 Dec", title: "Signed seniors keep their grades until June; portal and first-morning checks fixed",
     notes: [
       "Star recruits who did the work to qualify now reach campus far more often.",
