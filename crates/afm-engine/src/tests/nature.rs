@@ -302,3 +302,20 @@ fn effort_reads_beside_men_as_good_as_he_is() {
     let up = |by: f64| effort::stands(&w, p, Attr::Motor, motor + by);
     assert!(up(-15.0) < up(0.0) - 1.0 && up(0.0) < up(15.0) - 1.0);
 }
+
+/// A coach who likes him doesn't glow about skipped workouts.
+#[test]
+fn a_note_leads_with_what_it_goes_on_to_say() {
+    use crate::world::scouting::file::Shade;
+    use crate::world::scouting::lines::trait_note;
+    let good = ["He'll tell", "Glowing", "Sold", "The family says", "Defended", "His mother"];
+    for shade in [Shade::Warm, Shade::Defends] {
+        for id in 0..60 {
+            let says = |k: usize, centre: f64| trait_note(k, centre, shade, 0x51, id);
+            let glows = |n: String| good.iter().any(|g| n.starts_with(g));
+            assert!(glows(says(WORK, 17.0)) && !glows(says(WORK, 3.0)));
+            // A short fuse (temper) reads bad high.
+            assert!(!glows(says(7, 17.0)) && glows(says(7, 3.0)));
+        }
+    }
+}

@@ -287,12 +287,24 @@ pub fn trait_note(k: usize, centre: f64, shade: super::file::Shade, key: u64, id
     if line.is_empty() {
         return String::new();
     }
-    let lead = match shade {
-        Shade::Warm => pick(&["He'll tell you: ", "Glowing: ", "Sold hard: "], key ^ 0x3A, id),
-        Shade::Defends => pick(&["The family says: ", "Defended: ", "His mother's word: "], key ^ 0x3B, id),
-        Shade::Cold => pick(&["Their side: ", "Cool on him: ", "From the staff he left: "], key ^ 0x3C, id),
-        Shade::True => "",
+    // A source that likes him tells his bad side against its will, and one
+    // that doesn't gives him his due the same way.
+    let good = high == super::file::trait_good_high(k);
+    let leads: &[&str] = match (shade, good) {
+        (Shade::Warm, true) => &["He'll tell you: ", "Glowing: ", "Sold hard: "],
+        (Shade::Warm, false) => &["Even he says it: ", "After a pause: ", "He likes him, but: "],
+        (Shade::Defends, true) => &["The family says: ", "Defended: ", "His mother's word: "],
+        (Shade::Defends, false) => &["Even the family says it: ", "They'd rather not say: "],
+        (Shade::Cold, true) => &["Even they say it: ", "Grudgingly: "],
+        (Shade::Cold, false) => &["Their side: ", "Cool on him: "],
+        (Shade::True, _) => &[""],
     };
+    let salt = match shade {
+        Shade::Defends => 0x3B,
+        Shade::Cold => 0x3C,
+        _ => 0x3A,
+    };
+    let lead = pick(leads, key ^ salt, id);
     format!("{lead}{line}")
 }
 
