@@ -7820,7 +7820,14 @@ A Will's Communication pays less, since he makes the calls only when he talks fa
 
 **The same count on both sides.** Receivers, tight ends and backs 3 or more yards past the line when the ball leaves, throws 1.5 to 4 seconds after the snap, no screens, no throwaways, the nearest defender by position. Real: NFL player tracking, 2022 weeks 1 to 9, 7,347 dropbacks (`data/real-world/receivers_free.json`). The game's numbers come from its own frames (`free_check`).
 
-@@COUNT@@
+| Free receivers in 100 dropbacks | Before | Now | Real NFL |
+|---|---|---|---|
+| NFL | 37 | 17 | 9.5 |
+| NFL, only the men thrown to | 14 | 7 | 3.0 |
+| FBS | 42 | 19 | |
+| High school | 50 | 26 | |
+| NFL, share of routes on play action / without | 21% / 8% | 9% / 4% | 3.6% / 2.8% |
+| NFL, middle receiver's room (yards) | 3.3 | 2.8 | 2.5 |
 
 There is no open tracking of college or high school games, so their numbers stand beside the NFL's only.
 
@@ -7842,13 +7849,25 @@ There is no open tracking of college or high school games, so their numbers stan
 
 **What the free receivers had hidden.** Throws to a man with real room were missed too often: inside 10 yards in the air, with 5 yards of room, 72% to 80% were caught, real 83% to 91%. The receivers nobody covered made up for it. Passers now miss a little less (`AIM_BASE` 1.25 to 1.18), defenders break up a little less from the same spot (`TOUCH` 2.4 to 2.1), and a passer takes a slightly tighter window (`READ_NEED` 0.3 to 0.25).
 
-@@GAMES@@
+**What games look like.** 4,000 games a level on the same seeds (7 and 8), before and now:
+
+| A team game | NFL | Real NFL | FBS | Real FBS | High school | Real high school |
+|---|---|---|---|---|---|---|
+| Points | 24.0 to 24.2 | 22.5 | 25.3 to 25.2 | 27.0 | 23.6 to 22.8 | 26.4 |
+| Net passing yards | 236 to 233 | 219 | 200 to 196 | | 158 to 148 | |
+| Caught | 65.5% to 64.9% | 64.5% | 59.3% to 58.7% | 60.6% | 58.7% to 56.9% | 56.3% |
+| Interceptions | 0.69 to 0.74 | 0.76 | 0.69 to 0.73 | | 0.49 to 0.53 | |
+| Sacks | 2.46 to 2.64 | 2.41 | 1.76 to 1.83 | 2.00 | 1.91 to 1.94 | |
+| Rushing yards | 110 to 110 | 118 | 171 to 170 | | 166 to 165 | |
+
+The NFL and college hold their points. High school loses 0.8, and its sacks and the NFL's rise a little.
 
 **Left.**
 
 - The count is still about twice the real one in the NFL, two thirds of it on short routes and play action.
 - Receivers get down the field too fast: a go route is 11 yards deep at two seconds and 20 at three, real 6 and 13. Passers throw sooner for it, and too many throws go 30 or more yards. It is not what left men free, but it stretches every zone.
-- High school passes gain too little once caught (12.2 yards a catch, real 13.9), so its scoring, already short, fell with the easy throws.
-- A throw into a crowd is still caught too often (under 2 yards of room inside 10 in the air: 70% to 79%, real 51%), and one with room too seldom.
+- High school passes gain too little once caught (12.2 yards a catch, real 13.9; 7.3 yards a pass before, 7.0 now, real 7.8), so its scoring, already short, fell with the easy throws.
+- NFL sacks went from 2.46 to 2.64 a team game (real 2.41): with fewer men free the passer holds the ball a little longer.
+- A throw into a crowd is still caught too often (under 2 yards of room and up to 10 in the air: 63% to 68%, real 51% to 52%), and one with room too seldom.
 
 Every size is proposed, not confirmed. **Test:** `crates/afm-tools-tests/tests/free_receivers.rs`.
