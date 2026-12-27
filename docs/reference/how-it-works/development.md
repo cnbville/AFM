@@ -1,5 +1,7 @@
 # Development: how it works today
 
+A payday by who he is (`training/deals.rs`) over main 0aea3442 on 2026-12-26, before it merged.
+
 Ageing and decline (a back's body, `BODY_LEVELS`, the age it reads) over main 62ff8156 on 2026-12-26, before it merged.
 
 Trouble as the growth step reads it (`offfield::long_sits`) over main 90cdd8c on 2026-12-22, before it merged.
@@ -120,7 +122,7 @@ What it reads from the world: `SeasonContext` (`development.rs`): level, coachin
 - On-field performance: `N(0, 2) - 7 * dip + 2.5 * situation * youth`, plus event swings; stored on the row as the season mean rating plus this (`SeasonRecord.performance`; empty in a no-games year).
 - Trouble (suspended or dismissed): form x0.4, setback 1.8, performance -U(3, 7).
 - Breakout: chance `base * (1 + 0.05 * (comp - 10) + 0.05 * (WE - 10)) * role`. Base 0.035 to 23, 0.02 to 27, 0.01 after. Role 1.5 for a starter aged 22 or under, 0.6 for a backup, else 1. Needs games and `snaps_factor >= 0.65`. Effect: form x2.2, performance + U(3, 7). If potential - overall < 6, ceilings on his position's attributes rise `U(2, 8) * age mult * U(0.6, 1.2)` (age mult 1.0 to 23, 0.6 to 27, 0.35 after; not physical if stalled).
-- Lost season: chance `max(0.03 + 0.004 * (10 - WE) + 0.002 * (10 - comp), 0.005) * payday_mult`, only at 17-27 or after a payday. payday_mult = clamp(2.5 + 0.25 * (10 - WE), 1, 4.5) after a big NIL deal or contract (`ctx.payday`), adding `Complacent`. Effect: form x0.4, setback 1.8, performance -U(3, 7).
+- Lost season: chance `max(0.03 + 0.004 * (10 - WE) + 0.002 * (10 - comp), 0.005) * payday_mult`, only at 17-27 or after a payday. payday_mult = 1 to 4.5 after a big NIL deal or contract (`ctx.payday`; a year's deal or a tag is no payday), by how much the money was what he worked for: his greed against his work ethic and professionalism, 2.6 for a middling man (`training/deals.rs`, `lost_season`), adding `Complacent`. Effect: form x0.4, setback 1.8, performance -U(3, 7).
 - Slump: needs games. Chance 0.16 if last year was hot (a breakout, or overall +6 over the year before not counting a spring step), else 0.06. Effect: form x0.6, performance -U(4, 9), and every non-physical attribute loses U(2, 6) after growth (x0.5 for K, P, LS).
 - Stagnation: chance `0.05 - 0.003 * (WE - 10) - 0.0015 * (comp - 10)`. Form x0.3.
 - A breakout row whose overall still fell loses the `Breakout` label (a career year on the field).

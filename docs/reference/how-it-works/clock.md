@@ -128,7 +128,7 @@ Your kickoff and your final whistle are live moments; the sections between them 
 - What else goes with a home game? Recruits you invited (`moved::guests`): in the fall an unofficial visit is on the new game day, an official one moves to the day before when the game leaves its weekend, and both are off when the game is called off, so you can ask again. The donors' suite moves with it inside its week. Your own practice week gets its game day where the game is; the two days that changed are your staff's (`moved::practice`).
 - A career saved before 26 December 2026 with a game already moved gets what was left under the old day when it loads (`moved::after_load`). A sheet the staff had already drawn up again stays; what that redraw threw away can't come back.
 - Where do you see it? The schedule ("Moved from Sun 26 Dec, blizzard", the new town, "No contest, blizzard"), the news, and a letter the morning it is decided when it is your game.
-- A game lightning stops for the night is finished another day too: [match-engine.md](match-engine.md), "Weather that changes during a game".
+- A game lightning stops for the night is finished another day too: [match-engine.md](match-engine.md), "Weather that changes during a game". It counts as a game from its kickoff (`CalendarLog::hs_games`) and has no result until it ends (`World::hs_games_waiting`); one lightning ends for good is a no contest and not a game. A win a state association takes back is a forfeit of a game already played, counted in `hs_forfeits` and `hs_taken_back` (2026-12-27).
 - Not in it: the other leagues, junior varsity games, bowls moved to another town, a last-week FBS game played on championship weekend instead of called off.
 
 ## Meetings and answers

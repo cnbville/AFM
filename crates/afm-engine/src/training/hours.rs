@@ -350,8 +350,7 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
             Why::Coach => "He doesn't trust his head coach.".into(),
             y => format!("He's {}.", y.words()),
         },
-        Cause::Contract if more => "He's playing for his next contract.".into(),
-        Cause::Contract => "He has his big contract.".into(),
+        Cause::Contract => super::deals::words(&p.player.personality, more).into(),
         Cause::Sport => match p.sports.now(w.today) {
             Some(s) => format!("It's {} season.", s.name()),
             None => "His other sport is in season.".into(),
@@ -406,8 +405,9 @@ fn fire(p: &Person, tier: Tier, usual: Option<f64>) -> f64 {
     ((p.player.attributes.get(a) - usual) / (3.5 * TRAIT_STEP)).clamp(-2.5, 2.5)
 }
 
-/// A man's own hours in a week of the season `year` (for his contract).
-pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
+/// A man's own hours in the week of day `d`, in league year `year` (for his
+/// contract).
+pub(crate) fn read(p: &Person, tier: Tier, (year, d): (i32, Date), life: Life) -> Own {
     let mut parts = [0.0; CAUSES];
     let mut set = |c: Cause, v: f64| parts[c as usize] = v;
     set(Cause::Drive, natural(&p.player.personality, tier) - life.usual);
@@ -424,19 +424,7 @@ pub(crate) fn read(p: &Person, tier: Tier, year: i32, life: Life) -> Own {
     }
     set(Cause::Home, life.home);
     set(Cause::Mood, 0.25 * f64::from(p.mood.clamp(-1.0, 1.0)));
-    if let Some(c) = p.pro.as_ref() {
-        let last = c.contract.as_ref().is_some_and(|k| k.signed + k.years.len() as i32 - 1 <= year);
-        set(
-            Cause::Contract,
-            if c.paid {
-                -0.12
-            } else if last {
-                0.1
-            } else {
-                0.0
-            },
-        );
-    }
+    set(Cause::Contract, super::deals::moves(p, year, d));
     if life.sport {
         set(Cause::Sport, -0.35);
     }
@@ -455,7 +443,7 @@ pub fn everyone(w: &World) -> Vec<Option<Own>> {
         let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
         let (usual, fire) = (usual[level as usize].into(), Some(fire[level as usize].into()));
         let life = Life { usual, fire, spot: spots[i], home, ..Default::default() };
-        Some(read(p, tier, w.year, life))
+        Some(read(p, tier, (w.year, w.today), life))
     };
     w.people.par_iter().enumerate().map(one).collect()
 }

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1426", date: "27 Dec", title: "Signed seniors keep their grades until June; portal and first-morning checks fixed",
+    notes: [
+      "Star recruits who did the work to qualify now reach campus far more often.",
+      "A signed senior's grades no longer drop a whole year's worth between signing day and graduation.",
+      "Schools that offer a player early start helping with his grades in his junior year, not only as a senior.",
+      "Schools that want a player help him make up a failed class before he graduates.",
+      "A player just short of the line can take one more class in the summer and still qualify, as the real rules allow.",
+      "When you ask an assistant to study a player's film, his read is in the file that same day, also on a player nobody had seen.",
+    ],
+  },
+  {
     v: "0.2.1425", date: "26 Dec", title: "Receivers', tight ends' and backs' effort counts when the ball isn't theirs",
     notes: [
       "How hard a receiver, tight end or back plays when the ball isn't his now shows on the field, on film and on his page.",

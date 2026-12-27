@@ -25,6 +25,9 @@ on:
       pause:
         description: "Minutes after which it stops again at a season's end"
         default: "300"
+env:
+  # Each season's log line says what took its time, as in Build a world.
+  AFM_PROFILE: "1"
 jobs:
   finish:
     runs-on: ubuntu-latest

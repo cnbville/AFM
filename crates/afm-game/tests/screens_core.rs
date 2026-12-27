@@ -27,8 +27,8 @@ fn the_desk_files_answers_and_clears_its_mail() {
     // your No. 2's first note of the guided week (lane 8, H12).
     // The world's own mail of that morning may come beside them.
     let mail = ok(&mut g, "mail", json!({}));
-    let world = common::world_mail(&mail);
-    assert_eq!(mail["unread"], 2 + world, "{mail}");
+    let (welcome, _) = common::first_letters(&mail);
+    let unread = mail["unread"].as_u64().unwrap();
     // "Asking for you" answers: its count is the list's length, and an open
     // urgent card or none comes with it.
     let asking = ok(&mut g, "talk_asking", json!({}));
@@ -36,8 +36,7 @@ fn the_desk_files_answers_and_clears_its_mail() {
     for i in asking["items"].as_array().unwrap() {
         assert!(i["id"].is_string() && i["name"].is_string() && i["text"].is_string(), "{i}");
     }
-    let welcome =
-        mail["rows"].as_array().unwrap().iter().find(|r| r["head"] == "school").unwrap_or_else(|| panic!("{mail}"));
+    assert_eq!(welcome["head"], "school", "{mail}");
     let id = welcome["id"].as_str().unwrap().to_string();
     assert_eq!(ok(&mut g, "status", json!({}))["reveals"], 1);
     let reveals = ok(&mut g, "reveals", json!({}))["moments"].clone();
@@ -45,7 +44,7 @@ fn the_desk_files_answers_and_clears_its_mail() {
     assert_eq!(ok(&mut g, "status", json!({}))["reveals"], 0);
     let letter = ok(&mut g, "letter", json!({ "id": id }));
     assert_eq!(letter["head"], "school", "{letter}");
-    assert_eq!(ok(&mut g, "mail", json!({}))["unread"], 1 + world);
+    assert_eq!(ok(&mut g, "mail", json!({}))["unread"], unread - 1);
 
     // Saved mail survives the 30-day clearing; the rest goes.
     ok(&mut g, "mail_set", json!({ "id": id, "saved": true }));

@@ -19,6 +19,7 @@
 
 pub mod across;
 pub mod days;
+pub mod deals;
 pub mod hours;
 pub mod instruction;
 pub mod jobs;

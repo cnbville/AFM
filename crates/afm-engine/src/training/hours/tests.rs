@@ -49,7 +49,7 @@ fn the_fight_for_a_job_brings_hours_and_a_long_line_takes_them() {
     let i = w.training_team().unwrap().roster[0];
     let hours = |starts, gap, rival| {
         let spot = Some(Spot { starts, gap, rival, ..Default::default() });
-        read(&w.people[i], Tier::Pro, w.year, Life { spot, ..Default::default() }).hours()
+        read(&w.people[i], Tier::Pro, (w.year, w.today), Life { spot, ..Default::default() }).hours()
     };
     let near = Some(0);
     assert!(hours(true, 1.0, near) > hours(true, 15.0, near));
@@ -69,7 +69,7 @@ fn a_fighter_stuck_on_the_bench_works_more() {
         let a = Attr::Competitiveness;
         w.people[i].player.attributes.set(a, trait_norm(Level::NFL, a) + over);
         let spot = Some(Spot { starts: false, gap: 12.0, rival: Some(0), ..Default::default() });
-        let own = read(&w.people[i], Tier::Pro, w.year, Life { spot, ..Default::default() });
+        let own = read(&w.people[i], Tier::Pro, (w.year, w.today), Life { spot, ..Default::default() });
         let part = own.moved(Cause::Buried);
         (part, reasons(&w, i, &own).into_iter().find(|r| r.hours == part).unwrap().words)
     };
