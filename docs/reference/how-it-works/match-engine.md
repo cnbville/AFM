@@ -1,5 +1,7 @@
 # Match engine: how it works today
 
+What a linebacker's Football IQ, Communication and Traffic do and who makes the defense's calls (the Mike's skills; `game/scrimmage.rs`, `makes_the_call`, `mind`, `CALL_*`; `game/sim.rs`, `wade`, `SIFT`, `Agent::eye`) checked over main 86542524 on 2026-12-26, before it merged.
+
 Effort when the ball isn't his (personality step 3; `game/sim.rs`, `effort`; `game/scrimmage.rs`, `set_effort`) checked over main 40284c18 on 2026-12-26, before it merged.
 
 How a screen plays out (screens at their real share; `game/scrimmage.rs`, `SCREEN_*`, `screen_lead`, `most_dangerous`, `keys_screen`; `game/sim.rs`, `CONVOY_SLIP`) checked over main 9476aa19 on 2026-12-26, before it merged.
@@ -172,9 +174,9 @@ Paths are under `crates/afm-engine/src/`. Ratings are 1-99 unless a line says "2
 
 ### Reading the play
 
-- Each defender's read time = max(0.12, 0.22 + 0.0075 × (100 - Play Recognition + level gap) + 0.12 × U - 0.14 × lean(Downhill) + fake + film + job + prep + motion + 0.12 × novelty) seconds (`run_snap`).
+- Each defender's read time = max(0.12, 0.22 + 0.0075 × (100 - eye + level gap) + 0.12 × U - 0.14 × lean(Downhill) + fake + film + job + prep + motion + 0.12 × novelty - 0.03 × hears) seconds (`run_snap`), eye and hears as in "What a linebacker knows" and "Who makes the defense's calls", below.
   - Level gap: the Play Recognition norm at his level minus FBS's (NFL +19, high school -19), so a typical defender reads alike at every level (`run_snap`; `game/rules.rs`, `trait_norm`).
-  - Fake (play action or a draw): (0.15 + 0.012 × (100 - PR) × U) × sell × bite × max(1 + 0.9 × lean(Downhill), 0.1); sell = e^(0.01 × (QB Ball Handling - his level's typical starter's)), never capped (`SELL_PER_POINT`; scheme-fit item 3: it was clamp(1 + 0.01 × (Ball Handling - 60), 0.6, 1.4), so nearly every college and pro starter sold it alike); bite = clamp(1.5 - 0.05 × Discipline20, 0.5, 1.5). On play action the read time is also how long the fake holds him (below, "Play action").
+  - Fake (play action or a draw): (0.15 + 0.012 × (100 - eye) × U) × sell × bite × max(1 + 0.9 × lean(Downhill), 0.1); sell = e^(0.01 × (QB Ball Handling - his level's typical starter's)), never capped (`SELL_PER_POINT`; scheme-fit item 3: it was clamp(1 + 0.01 × (Ball Handling - 60), 0.6, 1.4), so nearly every college and pro starter sold it alike); bite = clamp(1.5 - 0.05 × Discipline20, 0.5, 1.5). On play action the read time is also how long the fake holds him (below, "Play action").
   - Film: ±0.16 × keyed, sooner when what the look tells matches the play; keyed = belief lean × (0.5 + 0.5 × film study / 20) × clamp(PR / 80, 0.3, 1.2) (`run_snap`; the belief is `guess::Guess::belief`, play-calling page).
   - Job: 0.12 × (0.9 - his knowledge of the front or coverage family). Jet or orbit motion: +0.10 × bite for linebackers.
   - Prep: 0.3 × (his prep factor - 1): +0.1 s Unprepared, +0.06 Underprepared, +0.024 Patchy, -0.0075 Prepared, -0.021 Sharp (`run_snap`; `training/prep.rs`, `game_factor`).
@@ -186,11 +188,25 @@ Paths are under `crates/afm-engine/src/`. Ratings are 1-99 unless a line says "2
   - noise (road offense) = 0.06 × crowd × max(1.3 - FIQ / 100, 0.3) (minor bug 143: 0.03); check (defense against trips, bunch, empty or motion) = 0.04 × (1 - know).
   - install = 0.04 × (plan load - absorb)₊, absorb = clamp((FIQ - 30) / 45, 0.2, 1.3) (`game/roster.rs`, `absorb`, `plan`).
   - lapse = 0.03 × (1 - energy) × (10 - Concentration20) / 9.
-  - call = clamp(1 - 0.006 × (Communication - 60), 0.75, 1.25) of the QB (offense), the center (the line), the best communicator among linebackers and safeties (defense).
+  - call = clamp(1 - 0.006 × (Communication - 60), 0.75, 1.25) of the QB (offense), the center (the line), the best talker among the usual Mike and safeties of the league on defense (so the average stays), × e^(-0.3 × said), said = how good the call is ("Who makes the defense's calls", below).
   - chem (WR, TE, RB, CB, S) = 1 - 0.45 × (chemistry - 0.45).
   - prep = his week's prep factor from his latest word: None 1, Unprepared 1.33, Underprepared 1.2, Patchy 1.08, Prepared 0.975, Sharp 0.93 (`game/roster.rs`, `prep_of`; `training/prep.rs`, `game_factor`).
 - A coverage man (man or zone) who busts takes the job of the coverage man nearest him who didn't: the same man, on his own matchup (`man_job`), or the same zone, so two play one and his own man or area is left to nobody; with nobody to copy he plays a short zone where he stands (`assign_defense`; scheme-fit item 19: a man defender played a hook zone and a zone defender his own area 5 yards shallower and 40% narrower, so the men around him still covered it).
-- Run-fit misfit (linebackers and DBs on runs) = clamp((0.035 + 0.002 × max(65 - PR, -15) + 0.06 × (1 - front knowledge) + 0.003 × (10 - Discipline20) + 0.04 misdirection + 0.03 jet + 0.05 × novelty) × prep, 0.01, 0.35) (`run_snap`). A misfit linebacker fills the wrong gap: half a yard past the line, 2.5 yards past where the runner was on his first look at the run (the false way on misdirection), and he stays in it until the runner is through the line (`defend`, `misfit_gap`, `MISFIT_GAP`; realism audit item 3, the second level: he slid 2.5 yards for 0.8 s with his fill kept, so the gap he left closed behind him and a misfit cost nothing). A misfit deep back is 2 yards late to his fit (`defend`).
+- Run-fit misfit (linebackers and DBs on runs) = clamp((0.035 + 0.002 × max(65 - eye, -15) + 0.06 × (1 - front knowledge) + 0.003 × (10 - Discipline20) + 0.04 misdirection + 0.03 jet + 0.05 × novelty) × prep × e^(-0.3 × said), 0.01, 0.35) (`run_snap`). A misfit linebacker fills the wrong gap: half a yard past the line, 2.5 yards past where the runner was on his first look at the run (the false way on misdirection), and he stays in it until the runner is through the line (`defend`, `misfit_gap`, `MISFIT_GAP`; realism audit item 3, the second level: he slid 2.5 yards for 0.8 s with his fill kept, so the gap he left closed behind him and a misfit cost nothing). A misfit deep back is 2 yards late to his fit (`defend`).
+
+### Who makes the defense's calls
+
+- One man does (`makes_the_call`): the best Communication over the usual man at his own job in the league, the Mike with 24 points on top and another linebacker with 12 (`WEARS_DOT`), so it is a linebacker on about 98 of 100 NFL snaps and 96 in college, the Mike on two in three or more. A real defense's helmet speaker is a linebacker's nearly always. It was the best talker of the linebackers and safeties, a safety on 4 of 5 NFL snaps. The play keeps who it was (`PlayRecord::caller`).
+- said = clamp(0.65 × Communication + 0.35 × Football IQ, each in tens of points over the league's usual Mike, -2.5, 2.5) (`CALL_MIND`).
+- What a good call does for the defense: busts × e^(-0.3 × said), misfits × e^(-0.3 × said); for everybody but the outside corners and the caller himself (hears = said, else 0) the play read 0.03 s sooner, 0.3 more made of the film and a route in his zone read 0.05 s sooner (`CALL_BUST`, `CALL_FIT`, `CALL_READ`, `CALL_FILM`, `CALL_ROUTE`).
+
+### What a linebacker knows
+
+- eye = Play Recognition + 0.4 × (how far his Football IQ stands over his league's usual man at his job - how far his Play Recognition does), for linebackers and safeties; Play Recognition alone for the others (`mind`, `MIND`, `Agent::eye`). It is his read of run or pass, of a fake, of his run fit, of the runner's way and the angle to him, and of the ball in his zone.
+- What he makes of the look and the film: the expectation that is right counts × (1 + knows), one that is wrong × (1 - knows), knows = clamp(0.6 × Football IQ over + 0.3 × hears, -0.9, 0.9) (`FILM_KNOWS`, `CALL_FILM`).
+- Underneath in zone he reads a route's break 0.2 s sooner a 10 points of Football IQ over (`ROUTE_KNOWS`, at most 0.5 s with the call); a deep man's is `CONCEPT_LEAD`.
+
+Every size in these two sections is proposed, not confirmed; what it measured is in `docs/match-engine.md`, "The Mike's skills".
 
 ## Bodies and movement
 
@@ -199,7 +215,9 @@ Paths are under `crates/afm-engine/src/`. Ratings are 1-99 unless a line says "2
 - Accel = 4.65 + 0.008 a point of Acceleration above 60 (0.0046 below) - 0.006 × (weight - 220), clamped 2.2-7.5 yd/s² (`accel`).
 - Cut = 0.99 + 0.004 a point of Agility above 60 (0.0022 below) - 0.002 × (weight - 220), clamped 0.4-1.7; Sudden adds 0.02 × share (`cut`; `game/sim.rs`, `Agent::new`).
 - Steering: speeding up follows the sprint curve, braking is accel × (1.2 + 0.7 × cut), a turn spends accel × cut sideways; Bend helps a tight turn at speed (`game/sim.rs`, `Agent::steer`, `Agent::brake`).
-- Bodies push apart below 0.8 yards, scaled by clamp(1 - 0.008 × (Traffic - 60), 0.55, 1.35) (`Agent::traffic`, `advance`).
+- Bodies push apart below 0.8 yards, scaled by clamp(1 - 0.008 × (Traffic - 60), 0.55, 1.35) (`Agent::traffic`, `advance`). The push moves him off his spot and gives the ground back once he is past the body, so on its own it changes snaps and no result.
+- A body in his way (`Sim::wade`, `crowd_ahead`, `WADE`): each tick a defender after the ball or on his way to a spot, not on a block, keeps his speed × (1 + 0.03 × over × crowd). over = tens of points of his Traffic over his league's typical man at his job (`Sim::over`, `roster_fit::typical_defender`); crowd = the bodies within 2 yards ahead and 0.9 to the side of his way, each (1 - off / 0.9) × (1 - ahead / 4), at most 1.5. The typical man's cost is the push alone, 0.19 yards in 0.8 s behind one body as in real tracking.
+- A blocker coming for him: a linebacker past the line, or a safety, slips the block before it lands 0.025 more often a 10 points of Traffic over the typical man at his job (`lands_block`, `SIFT`).
 - Burner: +1.25% top speed × share for the carrier 2+ yards past the line or a returner, a chaser behind the carrier, a route past 9 yards, a man defender trailing deep, the target of a ball in the air past 9 yards (`link_speeds`, `BURNER`).
 
 ## The raw burner's roles (lane 4, S10-S10d)

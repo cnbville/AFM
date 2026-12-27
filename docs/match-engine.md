@@ -7762,3 +7762,54 @@ Three things had pulled every level's runs and passes about 1% down and were fix
 **One step taken out.** The chase rule jumped from 98% to full speed at a Motor of 9 on the 1-20 scale; it now rises to full speed at 10.
 
 **Tests.** `crates/afm-engine/src/tests/effort.rs`, and `tests::tape_cues` holds the film to the snaps where the engine read it.
+
+## The Mike's skills (2026-12-26)
+
+**The fault.** More than half of a Mike's rating list is Football IQ, Communication and Traffic, and the value tables paid all three about nothing: a man 10 points better won his team -0.01 to +0.01 points a game. Each had its own cause.
+
+- **Traffic** pushed a man off a body he ran into and gave the ground back once he was past it. It changed 57% of a linebacker's snaps and no result: 20 points more of it moved the ground he made in traffic by nothing (-0.014 yards in 0.8 seconds, give or take 0.011).
+- **Communication** worked through the best talker among the linebackers and safeties. That was a safety on 83 of 100 NFL snaps, 67 in college and 51 in high school, so the Mike's own word reached nobody.
+- **Football IQ** counted for a linebacker only on a busted assignment and only under 60: 1 of his snaps in 100.
+
+**Real football.**
+
+- A team without its every-down linebacker gives up 1.4 to 1.6 more expected points a game (give or take 0.5; without another regular linebacker 0.6), a third of it on runs (nflverse, 5,198 team games, 2016 to 2025). So there is something to pay for, and it is small.
+- The helmet speaker is a linebacker's on nearly every NFL defense.
+- 15,321 runs and passes of 124 games with open tracking (data from StatsBomb): a body in his way costs a linebacker 0.19 yards of ground in 0.8 seconds, two bodies 0.21. The engine's average was already that. Between men the cost spreads by 0.04 yards (0 to 0.07); in the engine it was the same for everybody. The ground a linebacker makes in the first 0.8 seconds spreads by 0.09 yards between men, 0.15 in the engine, all of it on Play Recognition.
+
+**What was built** (how it works: `docs/reference/how-it-works/match-engine.md`, "Who makes the defense's calls", "What a linebacker knows" and "Bodies and movement"). Nothing is a bonus; each skill works in the play.
+
+- A man who is better in traffic keeps more of his speed past the bodies ahead of him, and slips more of the blocks that come for him. The usual man pays what he paid.
+- The Mike makes the calls, unless he talks far worse than another linebacker or a safety. A better call means fewer busts and wrong fits around him, a play read a little sooner and more made of the film.
+- What a linebacker or safety reads is 60% what he sees (Play Recognition) and 40% what he knows (Football IQ), in his read of the play, a fake, his fit, the runner's way and the angle to him. He makes more of the film, and underneath in zone he sees a route's break sooner.
+
+Every man is read about the usual man at his job in his own league, so averages stay.
+
+**What it measures.** What 10 points better at one job wins a team, points a game (`fit_check worth`; before: the value tables; now: 80,000 college games, give or take 0.03, and 60,000 NFL games, 0.034):
+
+| 10 points better, points a game | FBS before | FBS now | NFL before | NFL now |
+|---|---|---|---|---|
+| Mike, Football IQ | 0.00 | 0.15 | 0.00 | 0.12 |
+| Mike, Traffic | 0.01 | 0.11 | 0.00 | 0.10 |
+| Mike, Communication | -0.01 | 0.09 | 0.00 | 0.07 |
+| Mike, Play Recognition | 0.20 | 0.18 | 0.10 | 0.10 |
+| Mike, Tackling | 0.31 | 0.31 | 0.21 | 0.19 |
+| Will, Football IQ | 0.01 | 0.10 | -0.01 | 0.01 |
+| Will, Traffic | 0.00 | 0.21 | 0.01 | 0.08 |
+| Will, Communication | 0.01 | 0.06 | 0.00 | 0.03 |
+
+A Will's Communication pays less, since he makes the calls only when he talks far better than the Mike. A linebacker makes them on 98 of 100 NFL snaps and 96 in college now.
+
+| A team game, before and now (4,000 games a level, seeds 7 and 8) | NFL | FBS | High school |
+|---|---|---|---|
+| Points | 24.09 to 24.03 | 25.21 to 25.26 | 23.47 to 23.57 |
+| Net passing yards | 235.3 to 234.9 | 201.1 to 200.2 | 158.3 to 158.4 |
+| Rushing yards | 109.6 to 108.5 | 171.8 to 170.9 | 165.7 to 166.3 |
+| Sacks | 2.51 to 2.54 | 1.74 to 1.76 | 1.92 to 1.91 |
+| Interceptions | 0.71 to 0.72 | 0.68 to 0.69 | 0.49 to 0.49 |
+
+("Now" holds the effort without the ball too, which joined main the same day.) The usual man of `data/job_mix.csv` was fitted again on it and hardly moved (half a percent on average): men do the same work, some do it better.
+
+**Not known.** How much one linebacker's calls are worth to a real defense, apart from his own play, no open data says. The size here is small beside his tackling. Every size is proposed, not confirmed.
+
+**Tests.** `crates/afm-engine/src/tests/mikes_word.rs`: who makes the calls, what a body costs by Traffic, and busts under a caller who talks and one who doesn't.

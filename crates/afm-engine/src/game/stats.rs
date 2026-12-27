@@ -298,6 +298,11 @@ pub struct PlayRecord {
     /// coverage from it. 0 in zone, on kicks and on plays kept before.
     #[serde(default, skip_serializing_if = "is_zero_u16")]
     pub in_man: u16,
+    /// Who made the defense's calls on the snap, the Mike nearly always
+    /// (`scrimmage::makes_the_call`): the tape shows his Communication from
+    /// it. 0 on kicks and on plays kept before.
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub caller: u32,
     /// Who rushed keeping contain on his side at the snap, on the same
     /// order as `rushed`: the engine reads a contain man's bend in his
     /// get-off and at the passer (`Sim::engage`, `scrimmage::sack_check`),
@@ -522,6 +527,7 @@ impl PlayRecord {
             pressure_at: 0.0,
             rushed: 0,
             in_man: 0,
+            caller: 0,
             contain: 0,
             families: [0; 2],
             under_center: false,

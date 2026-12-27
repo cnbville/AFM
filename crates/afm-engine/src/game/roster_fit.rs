@@ -244,6 +244,23 @@ pub fn typical_back(level: Level, league: Option<&LeagueMen>, a: Attr) -> f64 {
     [Slot::Cb1, Slot::Cb2, Slot::Fs, Slot::Ss].iter().map(|&s| reference_in(level, league, s, f)).sum::<f64>() / 4.0
 }
 
+/// The typical starter's rating in `a` among the men a defender lines up as
+/// (his label in the snap: the two inside linebackers for any linebacker, the
+/// safeties for a safety, and so on), in the league the game is played in
+/// (his level's without one). A world's linebackers sit 4 to 15 points under
+/// the level's typical man on the mental ratings, so a man read about the
+/// level's was slow and loud for no reason of his own.
+pub fn typical_defender(level: Level, league: Option<&LeagueMen>, label: &str, a: Attr) -> f64 {
+    let slots = match label {
+        "DE" => [Slot::Edge1, Slot::Edge2],
+        "DT" => [Slot::Dt1, Slot::Dt2],
+        "LB" => [Slot::Mike, Slot::Will],
+        "FS" | "SS" => [Slot::Fs, Slot::Ss],
+        _ => [Slot::Cb1, Slot::Cb2],
+    };
+    slots.iter().map(|&s| reference_in(level, league, s, a.index() as u8)).sum::<f64>() / 2.0
+}
+
 /// The typical man in coverage at a position in the league a passer throws
 /// in: a corner or a safety about the starting backs (`typical_back`), a
 /// linebacker about the starting linebackers.

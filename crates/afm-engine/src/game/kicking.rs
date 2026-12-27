@@ -2412,6 +2412,8 @@ fn kick_sim<'a>(
         bites: Vec::new(),
         doubled: None,
         sooner: [0.0; super::sim::MAX_AGENTS],
+        caller: None,
+        said: 0.0,
         triggers: Vec::new(),
         two_gap: false,
         pass_down: 0.0,

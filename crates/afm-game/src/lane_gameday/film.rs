@@ -1174,6 +1174,10 @@ mod tests {
         // Every group's looks have their row on film, the flexbone's too.
         let snaps: Vec<&Snap> = tape.snaps.iter().filter(|s| s.off == 0 && s.kind <= 1).collect();
         assert!(snaps.iter().any(|s| s.look.starts_with("flexbone")));
-        assert!(snaps.iter().all(|s| tape::look_index(&s.look).is_some()), "a look off the list");
+        // A faked kick comes from the kick's own formation, no offense's look.
+        let kick = |s: &Snap| s.look.starts_with("punt ") || s.look.starts_with("field goal ");
+        let off: Vec<&str> =
+            snaps.iter().filter(|s| !kick(s) && tape::look_index(&s.look).is_none()).map(|s| s.look.as_str()).collect();
+        assert!(off.is_empty(), "looks off the list: {off:?}");
     }
 }

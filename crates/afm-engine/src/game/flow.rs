@@ -10225,6 +10225,7 @@ impl<'a> Game<'a> {
         r.tend = res.notes.tend;
         r.fire = res.notes.fire.clone();
         r.busts = res.notes.busts.clone();
+        r.caller = res.notes.caller.unwrap_or(0);
         r.option = res.notes.option.clone();
         r.injuries = res.notes.injuries.clone();
         r.top_speed = res
