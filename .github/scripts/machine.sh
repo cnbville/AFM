@@ -6,11 +6,12 @@
 # writes go=yes (build here) or go=no (hand the work to the next job) to
 # $GITHUB_OUTPUT. GitHub hands out machines with different processors, and
 # the processor decides a world's speed. The same 2017 season of a full world
-# from the same half-built file (2026-12-27, runs 52033346936 and
-# 52037197348):
+# from the same half-built file (2026-12-27, runs 52024199060 and its twins,
+# 52033346936 and 52037197348):
 #
 #     AMD EPYC 9V45          1,006 and 1,066 s
 #     Intel 6975P-C          1,244 to 1,253 s (4 machines)
+#     AMD EPYC 9V74          1,297 to 1,310 s (3 machines)
 #     Intel 8573C            1,441 and 1,571 s
 #     AMD EPYC 7763          1,594 to 1,637 s (5 machines)
 #
@@ -20,7 +21,7 @@
 # the next job would then wait in line for longer than the slow machine costs.
 # Every seed gives the same world on any of them.
 set -uo pipefail
-SLOW='EPYC|8573C'
+SLOW='EPYC 7763|8573C'
 tries=${1:-0}
 model=$(lscpu | sed -n 's/^Model name: *//p' | head -1)
 
