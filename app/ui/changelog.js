@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1437", date: "27 Dec", title: "The old staff's mess stays theirs",
+    notes: [
+      "Take over a program with an open NCAA case and you answer only for what happens under you.",
+      "If the staff before you lied to the investigators about their own time, that is on the coach they worked for.",
+      "You no longer get suspended, or fired before your first game, for a cover-up you had no part in.",
+      "What you do yourself still counts: lie to the investigators and it is yours.",
+      "The case and its penalties on the program still come with the job.",
+    ],
+  },
+  {
     v: "0.2.1436", date: "27 Dec", title: "Clearer player types",
     notes: [
       "New players have clearer personalities: the ones who work hard all week usually play hard too. Look for the men who are both, and for the talented ones who are neither.",

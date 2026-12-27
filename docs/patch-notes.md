@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1437 (27 Dec, shipped): the old staff's mess stays theirs (PR #1705)
+**TLDR:** Take over a program with an open NCAA case and you answer only for what happens under you.
+- If the staff before you lied to the investigators about their own time, that is on the coach they worked for. (PR #1705)
+- You no longer get suspended, or fired before your first game, for a cover-up you had no part in. (PR #1705)
+- What you do yourself still counts: lie to the investigators and it is yours. (PR #1705)
+- The case and its penalties on the program still come with the job. (PR #1705)
+- Look at: a college job whose file names an open NCAA case. (PR #1705)
+
 ## 0.2.1436 (27 Dec, shipped): clearer player types (PR #1704)
 **TLDR:** New players have clearer personalities: the ones who work hard all week usually play hard too. Look for the men who are both, and for the talented ones who are neither.
 - A boy's work ethic and his Motor now go together a bit more, at every position. (PR #1704)
