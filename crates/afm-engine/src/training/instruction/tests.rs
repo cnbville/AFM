@@ -440,10 +440,14 @@ fn open_development_film_cannot_pay_for_a_physical_priority() {
             assert_eq!(run(protected, PlayRecognition), run(PlayRecognition, protected));
         }
     }
-    // A power rating is a protected focus, never a missed football drill.
-    let slot = weeks.iter().find_map(|s| s.slot).unwrap();
+    // A power rating is a protected focus, never a missed football drill: it
+    // frees no film, and only the lift his injury allows.
+    let slot = weeks.iter().find_map(|s| s.slot.filter(|v| v.lift.is_some())).unwrap();
     for power in [ArmStrength, KickPower, PuntPower] {
-        assert!(slot.plan(&player, Some(InjuryKind::Knee), 2, (power, Some(PlayRecognition))).is_none());
+        let plan = |choice| slot.plan(&player, Some(InjuryKind::Knee), choice, (power, Some(PlayRecognition)));
+        assert!(plan(1).is_none());
+        let lift = plan(2).unwrap();
+        assert_eq!((lift.missed, lift.lift, lift.target), (None, 15, StrengthArea::Upper));
     }
 }
 
@@ -685,6 +689,49 @@ fn open_development_restrictions_and_return() {
     assert_eq!((knee.target, knee.lift), (StrengthArea::Upper, 15));
     let arm = plan(Some(InjuryKind::Shoulder), 2).unwrap();
     assert_eq!(arm.target, StrengthArea::Lower);
+    // His injury decides what he can lift, never his position. Where the
+    // year's strength lands at its opening the lift still counts, on the
+    // cleared half of his body and on nothing else.
+    for pos in Position::ALL {
+        let mut whole = calendar(if pos.is_specialist() { Role::Specialist } else { Role::Starter });
+        whole.retain(|s| s.slot.is_some_and(|v| v.lift.is_some()));
+        let mut man = prospect(pos, 44);
+        // Room under his body's limit, so every pound can count.
+        for a in [Attr::Strength, Attr::LowerBody] {
+            man.ceilings.set(a, man.attributes.get(a) + 15.0);
+        }
+        for (kind, target) in [(InjuryKind::Achilles, Attr::Strength), (InjuryKind::Hand, Attr::LowerBody)] {
+            // The same weeks out with film alone, and with the lift.
+            let [film, both] = [1, 2].map(|choice| {
+                let mut p = man.clone();
+                for s in &whole {
+                    let lifted = if choice == 2 { (Some(target), 15) } else { (None, 0) };
+                    let receipt = step(&mut p, s, Some(kind), choice);
+                    assert_eq!(receipt.replacements, [(Some(Attr::PlayRecognition), 15), lifted], "{pos:?} {kind:?}");
+                }
+                p.attributes
+            });
+            for a in Attr::ALL {
+                assert_eq!(both.get(a) != film.get(a), a == target, "{pos:?} {kind:?} {a:?}");
+            }
+            // A strength that lands week by week keeps the week's own luck.
+            assert!(both.get(target) > film.get(target) || crate::training::defers(pos, target), "{pos:?} {kind:?}");
+            // A week whose own period was film anyway frees no more film,
+            // and the practice he misses still frees the weight room.
+            let slot = whole[0].slot.unwrap();
+            let study = (Attr::PlayRecognition, None);
+            assert!(slot.plan(&man, Some(kind), 1, study).is_none());
+            let m = slot.plan(&man, Some(kind), 2, study).unwrap();
+            let log = apply(&mut man.clone(), whole[0].day.0, &days(whole[0].base), study, whole[0].hurt, Some(m));
+            assert_eq!(log.unwrap().replacements, [(None, 0), (Some(target), 15)], "{pos:?} {kind:?}");
+        }
+        for kind in [InjuryKind::Concussion, InjuryKind::Neck] {
+            assert!(whole[0].slot.unwrap().plan(&man, Some(kind), 2, (drill(pos), None)).is_none());
+        }
+        for kind in [InjuryKind::Back, InjuryKind::Fracture] {
+            assert_eq!(whole[0].slot.unwrap().plan(&man, Some(kind), 2, (drill(pos), None)).unwrap().lift, 0);
+        }
+    }
     let old = p.attributes;
     // Away from the team nobody teaches him, and what his job uses fades.
     let idle = Days { worked: [0.0; FAMILIES], ..days(s.base) };
@@ -781,9 +828,7 @@ fn open_development_repeated_spells_by_position() {
                     outcomes[2]
                 );
                 assert!(films > 0, "{pos:?} {pattern}: no replacement in the entire group");
-                if pos == Position::EDGE && pattern == "eight" && injury == InjuryKind::Knee {
-                    assert!(lifts > 0 && strength > 0.0);
-                }
+                assert!(lifts > 0 && strength > 0.0, "{pos:?} {pattern}: no lift for the healthy half");
             }
         }
     }

@@ -725,10 +725,7 @@ fn open_development_work_log_separates_reassigned_minutes() {
     assert_eq!(regular["work"][1], json!({"label":Attr::PlayRecognition.label(), "minutes":15}));
 }
 
-fn plan_json(w: &World, id: u32, pos: Position, tr: &afm_engine::training::Train) -> Value {
-    // The position that opened this training year determines its weekly work.
-    let at = if tr.pending() { tr.position() } else { pos };
-    let weekly_strength = [Attr::Strength, Attr::LowerBody].into_iter().any(|a| afm_engine::training::defers(at, a));
+fn plan_json(w: &World, id: u32, pos: Position) -> Value {
     let plan = w.training.plan_of(id);
     let points = w.points_of(id);
     let focus = points.first().map(|pt| pt.rating());
@@ -749,7 +746,6 @@ fn plan_json(w: &World, id: u32, pos: Position, tr: &afm_engine::training::Train
     json!({
         "open_development": w.open_development(),
         "instruction": session,
-        "weekly_strength": weekly_strength,
         "recovery": plan.recovery,
         "focus": focus.map(|a| a.key()),
         "focus_tool": first_tool,
@@ -922,7 +918,7 @@ fn practice(w: &World) -> Reply {
             v["practice"] = json!(status);
             v["practice_why"] = json!(why);
             v["growth"] = json!(by_id.get(&id).map(|&m| growth_words(m as f64, eye, lean(reader, id))));
-            v["plan"] = plan_json(w, id, pos, tr);
+            v["plan"] = plan_json(w, id, pos);
             v["may_plan"] = json!(w.may_plan(id));
             v["sport"] = json!((st.tier == Tier::High).then(|| p.sports.words()).flatten());
             let hurt_why =
@@ -1534,7 +1530,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "age": p.age_on(w.today),
         "role": role.label(),
         "may_plan": w.may_plan(id),
-        "plan": plan_json(w, id, pos, tr),
+        "plan": plan_json(w, id, pos),
         "teacher": teacher(w, t, i),
         "load": { "level": lvl, "trend": trend, "spike": tr.spike() > 1.45, "acute": tr.load[0], "chronic": tr.load[1] },
         "practice": { "status": status, "why": why },

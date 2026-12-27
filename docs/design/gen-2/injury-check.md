@@ -2,6 +2,8 @@
 
 [Decision log](../gen-2-decisions.md) · [How to play](build-day.md#use-the-feature) · [All 168 comparisons](injury-check.csv) · [Test source](../../../crates/afm-engine/src/training/instruction/tests.rs) · [Run output](injury-check.txt)
 
+**Since 27 December 2026 every position lifts.** The tables below are from 24 December. QB, WR, CB, S, K and P got film only then. They now lift the healthy half of the body too, and a week whose own drill was film no longer costs anybody the lift. Today's numbers are in [how it works](../../reference/how-it-works/open-development.md), "Hurt players".
+
 ## What changed for a player
 
 Take an EDGE working on finesse rush and play recognition. The healthy test week starts both at 55, with an old ceiling of 55. Each skill ends at 55.0270. A copy with an old rush ceiling of 85 finishes at the same ratings. A repeat payment on the same Monday is rejected. Closing the year twice adds no missed lessons. The same test covers a position drill plus recognition at all 14 positions. The three specialists use their kicking calendar and finish at 55.0405.
