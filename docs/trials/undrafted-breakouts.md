@@ -42,17 +42,29 @@ Eight worlds of twelve seasons with parts 2 and 3 in, the last five seasons, see
 
 3.5 is the smallest size that brings the stars near real on both seeds, and 4.5 adds nothing. All-Pro teams are 42 men, so one man is 2.4 in 100: read them loosely.
 
-What else moved at 3.5:
+## The same worlds on the final code
 
-| | Real | As it was | 3.5 |
+A test then found that part 1 had also moved what everybody expects of high school and college players, years before anyone can know who works and plays as a pro. That is out: it counts in a pro's own forecast only (`outlook.rs`, `ahead`). Both worlds were played again on that code (runs 52060000636 and 52060003159):
+
+| In 100, last five seasons | Real | As it was | Final |
 | --- | --- | --- | --- |
-| A class's draft order five years on, correlation | 0.52 | 0.84 and 0.85 | 0.75 and 0.76 |
-| Undrafted rookies who start, a class (11 to 17 in worlds without part 2) | 3.2 | 6.9 and 8.0 | 8.0 and 6.3 |
-| The typical pro, January 2038 | | 75.1 and 75.4 | 74.9 and 74.8 |
-| Picks who signed on two stars or fewer, drafts 2030-37 | 14 to 15 | 13.4 and 11.4 | 12.3 and 10.9 |
+| Pro Bowlers who went undrafted | 6.2 | 1.6 and 1.4 | **4.9 and 3.3** |
+| All-Pros, both teams | 7.7 | 0.5 and 1.9 | **1.9 and 3.8** |
+| Starters who went undrafted | 13.1 | 17.8 and 16.5 | **18.2 and 19.9** |
 
-- The league stands as high as before, and the best clubs are no further from the worst (starters 1.2 to 1.6 points apart).
-- Late risers in the draft moved by about one pick in 100, inside what two runs of one build differ by. Both columns drift under real in later drafts; that was so before this change.
+Two runs of one size differ by one to two Pro Bowlers in 100. Over the four worlds at 3.5 the average is 4.7, real 6.2, before 1.5.
+
+What else moved, on the final code:
+
+| | Real | As it was | Final |
+| --- | --- | --- | --- |
+| A class's draft order five years on, correlation | 0.52 | 0.84 and 0.85 | 0.76 and 0.77 |
+| Undrafted rookies who start, a class (11 to 17 in worlds without part 2) | 3.2 | 6.9 and 8.0 | 7.4 and 8.0 |
+| The typical pro, January 2038 | | 75.1 and 75.4 | 74.7 and 74.8 |
+| Picks who signed on two stars or fewer, drafts 2030-37 | 14 to 15 | 13.4 and 11.4 | 14.9 and 11.8 |
+
+- The league stands as high as before, and the best clubs are no further from the worst (starters 1.0 to 2.0 points apart from season to season, 0.9 to 1.7 before).
+- Late risers in the draft hold. The second seed drifts under real in later drafts, before this change and after it.
 - Position changes in college didn't move.
 
 ## What was tried and dropped
@@ -68,5 +80,6 @@ About 120 versions ran first on a closed league of 32 clubs, in minutes each.
 
 ## What is left
 
-- **Too many undrafted starters in years three to five** (16 to 20 a class, real 11 to 12) and twice as many rookies, with and without this change. Nearly all of it is at linebacker (30 to 32 in 100 starters, real 12), quarterback (12 to 16, real 3) and tight end (18 to 27, real 10). The two best linebackers a draft leaves rate better than the usual pick of rounds one to three, so the draft grade misses them.
+- **Stars are at about three quarters of real** (4.7 of 100 Pro Bowlers, real 6.2). A bigger size adds none.
+- **Too many undrafted starters in years three to five** (14 to 21 a class, real 11 to 12) and twice as many rookies, with and without this change. Nearly all of it is at linebacker (24 to 33 in 100 starters, real 12), quarterback (8 to 16, real 3) and tight end (15 to 27, real 10). The two best linebackers a draft leaves rate better than the usual pick of rounds one to three, so the draft grade misses them.
 - Standard careers: the depth chart still doesn't reach the field, and undrafted stars stay too few.
