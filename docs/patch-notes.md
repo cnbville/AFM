@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1432 (27 Dec, shipped): fill a new world's rosters a class at a time (PR #1698)
+**TLDR:** A four-star with the grades now finds a place at a four-year school, even when he decides late.
+- On signing day, another school can give a commitment's place to a far better recruit who turns up late. A loyal head coach does it less often. (PR #1698)
+- So a commitment you lost out on can come free on signing day, and a rival's class can change at the last minute. (PR #1698)
+- Your own commitments keep their places until you let them go. (PR #1698)
+- New worlds are built with more even class sizes in their early history. (PR #1698)
+- Look at: Signing day and the recruiting board. (PR #1698)
+
 ## 0.2.1431 (27 Dec, shipped): a hard worker lifts his position room, a coaster pulls it down (PR #1696)
 **TLDR:** Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.
 - The hardest worker at a spot gets the men beside him to do more on their own, most of all the young ones, if they listen to him and he plays. (PR #1696)

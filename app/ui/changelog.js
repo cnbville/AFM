@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1432", date: "27 Dec", title: "Fill a new world's rosters a class at a time",
+    notes: [
+      "A four-star with the grades now finds a place at a four-year school, even when he decides late.",
+      "On signing day, another school can give a commitment's place to a far better recruit who turns up late. A loyal head coach does it less often.",
+      "So a commitment you lost out on can come free on signing day, and a rival's class can change at the last minute.",
+      "Your own commitments keep their places until you let them go.",
+      "New worlds are built with more even class sizes in their early history.",
+    ],
+  },
+  {
     v: "0.2.1431", date: "27 Dec", title: "A hard worker lifts his position room, a coaster pulls it down",
     notes: [
       "Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.",
