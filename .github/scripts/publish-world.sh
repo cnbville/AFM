@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Publishes the world in ./out on the worlds page (cnbville/afm-worlds), as
-# a release tagged name-commit, then its tallies and its log: the "Build a
-# world" workflow's world job runs it, or the finish job when the world was
-# built over two machines (NB13). Needs GH_TOKEN (WORLDS_TOKEN), SEED, YEARS
+# a release tagged name-commit, then its tallies and its log: the segment of
+# "Build a world" that reaches the end runs it (world-segment.yml), as do
+# "Finish a world" and "Dated worlds". Needs GH_TOKEN (WORLDS_TOKEN), SEED, YEARS
 # and SHA (STOP=jan1 for a world that stops on Jan 1); writes tag=... to
 # GITHUB_OUTPUT.
 #
