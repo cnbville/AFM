@@ -3,9 +3,10 @@
 //! `sim::crowd_ahead`, `sim::waded`).
 
 use crate::attributes::Attr;
+use crate::game::geom::v2;
 use crate::game::roster::GameTeam;
 use crate::game::scrimmage::{DSlot, makes_the_call};
-use crate::game::sim::{crowd_ahead, v2, waded};
+use crate::game::sim::{crowd_ahead, waded};
 use crate::game::synthetic::synthetic_league;
 use crate::game::{GameSetup, play_game};
 use crate::player::Level;
@@ -57,12 +58,13 @@ fn bodies_cost_ground_by_traffic() {
     assert!(waded(2.0, two) > 1.0 && waded(-2.0, two) < 1.0);
 }
 
-/// A defense's busts over a few games, its linebackers `add` points better
-/// in Communication.
+/// A defense's busts over a few games, every man who may make its calls `add`
+/// points better in Communication (a quiet Mike alone hands them to a safety
+/// who talks).
 fn busts(add: f64) -> usize {
     let mut t = synthetic_league(Level::FBS, 4, 91);
     let talk = |t: &mut GameTeam| {
-        for p in t.players.iter_mut().filter(|p| p.position == Position::LB) {
+        for p in t.players.iter_mut().filter(|p| matches!(p.position, Position::LB | Position::S)) {
             let c = p.attrs.get(Attr::Communication) + add;
             p.attrs.set(Attr::Communication, c.clamp(1.0, 99.0));
         }
@@ -78,8 +80,8 @@ fn busts(add: f64) -> usize {
 }
 
 #[test]
-fn a_mike_who_talks_saves_his_mates_busts() {
+fn a_caller_who_talks_saves_his_mates_busts() {
     let (quiet, loud) = (busts(-20.0), busts(20.0));
     assert!(quiet > 40, "{quiet} busts");
-    assert!((loud as f64) < 0.8 * quiet as f64, "{quiet} busts with a quiet Mike, {loud} with a loud one");
+    assert!((loud as f64) < 0.8 * quiet as f64, "{quiet} busts with a quiet caller, {loud} with a loud one");
 }

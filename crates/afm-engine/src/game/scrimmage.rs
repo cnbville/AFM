@@ -7917,11 +7917,11 @@ const CALL_MIND: f64 = 0.35;
 /// fewer busts and misread fits (a share), more made of the film, a route
 /// read sooner and the play read sooner (seconds). The corners play what
 /// they see.
-const CALL_BUST: f64 = 0.2;
-const CALL_FIT: f64 = 0.25;
-const CALL_FILM: f64 = 0.2;
+const CALL_BUST: f64 = 0.3;
+const CALL_FIT: f64 = 0.3;
+const CALL_FILM: f64 = 0.3;
 const CALL_ROUTE: f64 = 0.05;
-const CALL_READ: f64 = 0.01;
+const CALL_READ: f64 = 0.03;
 
 /// What a linebacker's or safety's football mind adds to what he sees
 /// (`Agent::eye`): `MIND` of his Football IQ over his Play Recognition, each

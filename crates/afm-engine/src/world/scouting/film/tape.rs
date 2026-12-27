@@ -2059,11 +2059,13 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // `shed_power`); the chase and the tackle when he gets there.
             let db = matches!(pos, Position::CB | Position::S);
             let mut v = match pos {
-                // What he knows of the game is part of his read
-                // (`game::sim`, `Agent::eye`), a safety's too.
+                // What he knows of the game is part of his read (`game::sim`,
+                // `Agent::eye`) and of what he makes of the film
+                // (`scrimmage`, `FILM_KNOWS`), the backs' too.
                 Position::LB => vec![PlayRecognition, FootballIq, Traffic, Pursuit, BlockShedding],
-                Position::S => vec![Pursuit, PlayRecognition, FootballIq, Acceleration, Agility, Traffic],
-                Position::CB => vec![Pursuit, PlayRecognition, Acceleration, Agility, Traffic],
+                Position::CB | Position::S => {
+                    vec![Pursuit, PlayRecognition, FootballIq, Acceleration, Agility, Traffic]
+                }
                 _ => vec![BlockShedding, Strength, HandUse, Anchor],
             };
             // On a block: the stack and shed (`shed_power`) and its moves.
@@ -2124,7 +2126,13 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             };
             // His break on the throw and his read of the route (`ball_cover`,
             // `route_ahead`), the bodies between him and the ball.
-            v.extend([Acceleration, Agility, Anticipation, FootballIq, Traffic]);
+            v.extend([Acceleration, Agility, FootballIq, Traffic]);
+            // On a man of his own he guesses at the break only where he
+            // jumps a route (`jump_route`); in zone he always leans to what
+            // the passer shows him.
+            if !man_on(me, pos, r, c) || r.tend.jump.is_some_and(|j| j.0 == me) {
+                v.push(Anticipation);
+            }
             // The ball in the air: how soon he reads the throw, in man too
             // (`Agent::ball_react`), how he judges where it comes down and
             // finds it over his shoulder (`PlayRecord::tracked`,
@@ -2310,7 +2318,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // behind.
         Role::Away => {
             let mut v = if matches!(pos, Position::CB | Position::S) && !kick_play {
-                let mut v = vec![PlayRecognition, Pursuit, Acceleration, Agility];
+                let mut v = vec![PlayRecognition, FootballIq, Pursuit, Acceleration, Agility];
                 if man_on(me, pos, r, c) {
                     v.extend([ManCoverage, Flexibility]);
                 }
