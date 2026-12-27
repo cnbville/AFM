@@ -7785,6 +7785,31 @@ Three things had pulled every level's runs and passes about 1% down and were fix
 
 Every man is read about the usual man at his job in his own league, so averages stay.
 
-@@TABLES@@
+**What it measures.** What 10 points better at one job wins a team, points a game (`fit_check worth`; before: the value tables; now: 80,000 college games, give or take 0.03, and 60,000 NFL games, 0.034):
+
+| 10 points better, points a game | FBS before | FBS now | NFL before | NFL now |
+|---|---|---|---|---|
+| Mike, Football IQ | 0.00 | 0.15 | 0.00 | 0.12 |
+| Mike, Traffic | 0.01 | 0.11 | 0.00 | 0.10 |
+| Mike, Communication | -0.01 | 0.09 | 0.00 | 0.07 |
+| Mike, Play Recognition | 0.20 | 0.18 | 0.10 | 0.10 |
+| Mike, Tackling | 0.31 | 0.31 | 0.21 | 0.19 |
+| Will, Football IQ | 0.01 | 0.10 | -0.01 | 0.01 |
+| Will, Traffic | 0.00 | 0.21 | 0.01 | 0.08 |
+| Will, Communication | 0.01 | 0.06 | 0.00 | 0.03 |
+
+A Will's Communication pays less, since he makes the calls only when he talks far better than the Mike. A linebacker makes them on 98 of 100 NFL snaps and 96 in college now.
+
+| A team game, before and now (4,000 games a level, seeds 7 and 8) | NFL | FBS | High school |
+|---|---|---|---|
+| Points | 24.09 to 24.03 | 25.21 to 25.26 | 23.47 to 23.57 |
+| Net passing yards | 235.3 to 234.9 | 201.1 to 200.2 | 158.3 to 158.4 |
+| Rushing yards | 109.6 to 108.5 | 171.8 to 170.9 | 165.7 to 166.3 |
+| Sacks | 2.51 to 2.54 | 1.74 to 1.76 | 1.92 to 1.91 |
+| Interceptions | 0.71 to 0.72 | 0.68 to 0.69 | 0.49 to 0.49 |
+
+("Now" holds the effort without the ball too, which joined main the same day.) The usual man of `data/job_mix.csv` was fitted again on it and hardly moved (half a percent on average): men do the same work, some do it better.
+
+**Not known.** How much one linebacker's calls are worth to a real defense, apart from his own play, no open data says. The size here is small beside his tackling. Every size is proposed, not confirmed.
 
 **Tests.** `crates/afm-engine/src/tests/mikes_word.rs`: who makes the calls, what a body costs by Traffic, and busts under a caller who talks and one who doesn't.
