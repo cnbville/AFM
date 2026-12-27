@@ -64,11 +64,15 @@ fn quantile(v: &mut [f64], q: f64) -> f64 {
     v[((v.len() - 1) as f64 * q).round() as usize]
 }
 
+/// One game's men, top speeds, throws (time and depth) and the room round
+/// each catch.
+type OneGame = (Vec<Sample>, Vec<(&'static str, f64)>, Vec<(f64, f64)>, Vec<(usize, [f64; 7])>);
+
 pub fn read(level: Level, games: usize, seed: u32) -> Read {
     let teams = test_league(level, 32, seed);
     let positions: HashMap<u32, Position> =
         teams.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
-    let all: Vec<(Vec<Sample>, Vec<(&'static str, f64)>, Vec<(f64, f64)>, Vec<(usize, [f64; 7])>)> = (0..games)
+    let all: Vec<OneGame> = (0..games)
         .into_par_iter()
         .map(|g| {
             let (h, v) = league_pair(g, teams.len());
