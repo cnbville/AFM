@@ -1,0 +1,238 @@
+name: Build a world segment
+# One machine's share of a world (called by Build a world's part1 to part8,
+# chained one after another). A segment first looks at its processor
+# (.github/scripts/machine.sh): on a slow one it does nothing and hands the
+# work, as it got it, to the next call, which is a fresh machine; `passes`
+# counts how often that may still happen in this run. Otherwise it builds the
+# world (the first segment) or carries the half-world artifact on (the later
+# ones) for at most `pause` minutes, to the end of a season, and either hands
+# the new half on as its own artifact or, when the history is done, publishes
+# the world. A job may run six hours and a 30-year world may need more
+# (2026-12-19: seed 653's finish was cut off at six hours and a relay finished
+# it by hand), so there can be four such segments; the fourth never stops.
+# The segments give the same world as one unbroken build
+# (`tests::split_build` stops it twice, resumes from the written file and
+# compares every store), whichever processor runs them. Needs the
+# WORLDS_TOKEN secret (passed on with `secrets: inherit`).
+on:
+  workflow_call:
+    inputs:
+      build:
+        description: "Build a world's inputs, as JSON"
+        type: string
+        required: true
+      prev:
+        description: "The segment before this one's outputs, as JSON ({} for the first)"
+        type: string
+        required: true
+    outputs:
+      half:
+        description: "yes while the world isn't done: the next segment takes it"
+        value: ${{ jobs.segment.outputs.half }}
+      artifact:
+        description: "The half-world artifact to carry on (empty: build from the start)"
+        value: ${{ jobs.segment.outputs.artifact }}
+      segment:
+        description: "The number of the next segment that does work"
+        value: ${{ jobs.segment.outputs.segment }}
+      passes:
+        description: "How many slow machines may still be passed over"
+        value: ${{ jobs.segment.outputs.passes }}
+      tag:
+        description: "The worlds page release, when this segment published the world"
+        value: ${{ jobs.segment.outputs.tag }}
+env:
+  # One line a season in the build's log with the seconds each step took, so
+  # a step that grew shows up by name (world speed lane, 2026-12-26: seasons
+  # had gone from 310 to 720 seconds in six weeks and nothing said where).
+  AFM_PROFILE: "1"
+  SEED: ${{ fromJSON(inputs.build).seed }}
+  YEARS: ${{ fromJSON(inputs.build).years }}
+  PUBLISH: ${{ fromJSON(inputs.build).publish }}
+  CHECK: ${{ fromJSON(inputs.build).check }}
+  QUICK: ${{ fromJSON(inputs.build).quick }}
+  STOP: ${{ fromJSON(inputs.build).stop }}
+  IN_ARTIFACT: ${{ fromJSON(inputs.prev).artifact }}
+  SEGMENT: ${{ fromJSON(inputs.prev).segment || '1' }}
+  PASSES: ${{ fromJSON(inputs.prev).passes || '4' }}
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    # GitHub's most for a job on its own machines.
+    timeout-minutes: 360
+    outputs:
+      half: ${{ steps.next.outputs.half }}
+      artifact: ${{ steps.next.outputs.artifact }}
+      segment: ${{ steps.next.outputs.segment }}
+      passes: ${{ steps.next.outputs.passes }}
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      # A star mix check alone is short, so it takes any machine.
+      - name: Look at the machine
+        id: machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$QUICK" = yes ] || [ -n "$CHECK" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          else
+            .github/scripts/machine.sh "$PASSES"
+          fi
+      # The toolsets this job never uses go first, and the world, its log and
+      # its book go on whichever disk has the most room (the old check took
+      # /mnt whenever mkdir worked there, even when /mnt is no disk of its
+      # own). The disks are printed here and after each big step.
+      - name: Make room
+        if: steps.machine.outputs.go == 'yes'
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        if: steps.machine.outputs.go == 'yes'
+        with:
+          name: world-tools
+          path: tools
+      - run: chmod +x tools/*
+        if: steps.machine.outputs.go == 'yes'
+      - uses: actions/download-artifact@v4
+        if: steps.machine.outputs.go == 'yes' && env.IN_ARTIFACT != ''
+        with:
+          name: ${{ env.IN_ARTIFACT }}
+          path: out
+      # Only a check world's book (below) compiles anything here.
+      - uses: dtolnay/rust-toolchain@1.100.1
+        if: steps.machine.outputs.go == 'yes' && env.QUICK != 'yes' && (env.PUBLISH == 'no' || env.CHECK != '')
+      - uses: Swatinem/rust-cache@v2
+        if: steps.machine.outputs.go == 'yes' && env.QUICK != 'yes' && (env.PUBLISH == 'no' || env.CHECK != '')
+      - name: Build the world
+        id: build
+        if: steps.machine.outputs.go == 'yes' && env.CHECK == '' && env.QUICK != 'yes'
+        env:
+          LOG: ${{ fromJSON(inputs.build).log }}
+          SCALE: ${{ fromJSON(inputs.build).scale }}
+          START: ${{ fromJSON(inputs.build).start }}
+          PAUSE: ${{ fromJSON(inputs.build).pause }}
+          FINISH_PAUSE: ${{ fromJSON(inputs.build).finish_pause }}
+        run: |
+          if [ -n "$IN_ARTIFACT" ]; then
+            ls -la out/ && du -sh out/*
+            # The fourth segment that works runs to the end.
+            pause="$FINISH_PAUSE"
+            if [ "$SEGMENT" -ge 4 ]; then pause=0; fi
+            AFM_WORLD_LOG=off AFM_PAUSE_AFTER="$pause" tools/afm_world resume out/*.afmworld.half
+          else
+            # A world with its log never stops.
+            log=on pause=
+            if [ "$LOG" = no ]; then log=off pause="$PAUSE"; fi
+            AFM_WORLD_LOG="$log" AFM_PAUSE_AFTER="$pause" AFM_STOP="$STOP" AFM_START="$START" \
+              tools/afm_world "$SEED" "$YEARS" out "$SCALE"
+          fi
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          if ls out/*.afmworld.half > /dev/null 2>&1; then
+            echo "half=yes" >> "$GITHUB_OUTPUT"
+            name=half-world
+            if [ "$SEGMENT" -gt 1 ]; then name="half-world-$SEGMENT"; fi
+            echo "artifact=$name" >> "$GITHUB_OUTPUT"
+          fi
+      # Stopped part way: the half-built world and its tallies so far, already
+      # packed, go to the next segment as they are.
+      - name: Keep the half-built world for the next segment
+        if: steps.build.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: |
+            out/*.afmworld.half
+            out/*.afmdata.part/
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+      - name: Download the world to check
+        if: steps.machine.outputs.go == 'yes' && env.CHECK != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out && cd out
+          gh release download "$CHECK" --repo cnbville/afm-worlds --pattern '*.afmworld*'
+          f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
+          if [ -n "$f" ]; then cat "$f".* > "$f" && rm "$f".*; fi
+          ls -la
+      # The world goes up first, then its tallies and its log (the script
+      # says how).
+      - name: Publish it on the worlds page
+        id: publish
+        if: steps.machine.outputs.go == 'yes' && env.PUBLISH != 'no' && env.CHECK == '' && env.QUICK != 'yes' && steps.build.outputs.half != 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          SHA: ${{ github.sha }}
+        run: .github/scripts/publish-world.sh
+      # The world reader's book (lane R4, docs/world-reader.md) for a world
+      # that isn't published: a check world, or a worlds page release being
+      # checked. A published world's book is the book job's.
+      - name: Build the book
+        if: steps.machine.outputs.go == 'yes' && env.QUICK != 'yes' && (env.PUBLISH == 'no' || env.CHECK != '') && steps.build.outputs.half != 'yes'
+        continue-on-error: true
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+        run: .github/scripts/build-book.sh
+      # A check that fails never stops a world from being published.
+      - name: Star mix check
+        if: steps.machine.outputs.go == 'yes' && steps.build.outputs.half != 'yes'
+        continue-on-error: true
+        run: |
+          if [ "$QUICK" = yes ]; then
+            tools/star_mix build "$SEED" "$YEARS" | tee star_mix.txt
+          else
+            tools/star_mix out/*.afmworld | tee star_mix.txt
+          fi
+          { echo '```'; cat star_mix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.machine.outputs.go == 'yes' && steps.build.outputs.half != 'yes'
+        continue-on-error: true
+        with:
+          name: star-mix
+          path: star_mix.txt
+      # The support departments by level, their reads against the typical
+      # head and six years of the support market on a stand-in carousel
+      # (support departments). A check that fails never stops a world.
+      - name: Support departments check
+        if: steps.machine.outputs.go == 'yes' && steps.build.outputs.half != 'yes' && env.QUICK != 'yes'
+        continue-on-error: true
+        run: |
+          tools/support_check out/*.afmworld market 6 | tee support.txt
+          { echo '```'; cat support.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.machine.outputs.go == 'yes' && steps.build.outputs.half != 'yes' && env.QUICK != 'yes'
+        continue-on-error: true
+        with:
+          name: support-departments
+          path: support.txt
+      # A checked world gets its book added to its own release.
+      - name: Add the book to the checked world
+        if: steps.machine.outputs.go == 'yes' && env.PUBLISH != 'no' && env.CHECK != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+        run: |
+          cd out
+          for b in *.afmbook.zst; do
+            [ -f "$b" ] || continue
+            if [ "$(stat -c %s "$b")" -gt 2000000000 ]; then
+              split -b 1900M -d -a 3 --numeric-suffixes=1 "$b" "$b."
+              rm "$b"
+            fi
+            gh release upload "$CHECK" ./"$b"* --repo cnbville/afm-worlds --clobber
+          done
+      # What the next segment gets: the work as it came in from a machine
+      # passed over, else the new half.
+      - name: Hand on
+        id: next
+        env:
+          GO: ${{ steps.machine.outputs.go }}
+          HALF: ${{ steps.build.outputs.half }}
+          ARTIFACT: ${{ steps.build.outputs.artifact }}
+        run: |
+          if [ "$GO" = yes ]; then
+            { echo "half=$HALF"; echo "artifact=$ARTIFACT"; echo "segment=$((SEGMENT + 1))"; echo "passes=$PASSES"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "half=yes"; echo "artifact=$IN_ARTIFACT"; echo "segment=$SEGMENT"; echo "passes=$((PASSES - 1))"; } >> "$GITHUB_OUTPUT"
+          fi
