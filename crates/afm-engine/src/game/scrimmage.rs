@@ -1511,6 +1511,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         continue;
                     }
                     sim.agents[i].fooled_until = match sim.agents[i].job {
+                        // A cornerback in zone keys his receiver, not the
+                        // back: the fake shows him nothing.
+                        Job::Zone { .. } if sim.agents[i].label == "CB" => 0.0,
                         Job::Rush { .. } | Job::Zone { .. } => sim.agents[i].read_at,
                         Job::Man { target, .. } if sim.agents[target].label != "WR" => sim.agents[i].read_at,
                         _ => 0.0,
@@ -4136,10 +4139,10 @@ fn assign_defense(
         Job::Zone { spot: v2(x, spot.y), deep, width, matched: false }
     };
     let side_y = |side: f64, from_sideline: f64| if side > 0.0 { width() - from_sideline } else { from_sideline };
-    let deep_third = |side: f64| zone(v2(los + 16.0, side_y(side, 9.5)), true, 14.0);
+    let deep_third = |side: f64| zone(v2(los + DEEP_THIRD, side_y(side, 9.5)), true, 14.0);
     let deep_mid = zone(v2(los + 17.0, by * 0.5 + mid() * 0.5), true, 18.0);
     let deep_half = |side: f64| zone(v2(los + 16.0, mid() + side * 9.5), true, 26.0);
-    let quarter_out = |side: f64| zone(v2(los + 13.0, side_y(side, 9.0)), true, 13.0);
+    let quarter_out = |side: f64| zone(v2(los + DEEP_QUARTER, side_y(side, 9.0)), true, 13.0);
     let quarter_in = |side: f64| zone(v2(los + 13.0, mid() + side * 4.5), true, 13.0);
     // The curl to the flat is read off the widest receiver on his side, a
     // few yards inside him (`CURL_INSIDE`), never tighter to the ball than
@@ -4149,13 +4152,13 @@ fn assign_defense(
     let curl_off = [wide_off(-1.0), wide_off(1.0)].map(|w| (w - CURL_INSIDE).max(CURL_OFF));
     let curl_flat = |side: f64| {
         let off = curl_off[usize::from(side > 0.0)];
-        zone(v2(los + 9.0, (by + side * off).clamp(CURL_EDGE, width() - CURL_EDGE)), false, 12.0)
+        zone(v2(los + CURL_DEPTH, (by + side * off).clamp(CURL_EDGE, width() - CURL_EDGE)), false, 12.0)
     };
     // The flat: from the sideline to about the numbers (it sat on the
     // numbers, right on top of the outside receiver's hitch).
     let flat = |side: f64| zone(v2(los + 4.0, side_y(side, 6.0)), false, 8.0);
-    let hook = |side: f64| zone(v2(los + 10.0, by + side * 4.5), false, 9.0);
-    let middle = zone(v2(los + 10.5, by), false, 9.0);
+    let hook = |side: f64| zone(v2(los + HOOK_DEPTH, by + side * 4.5), false, 9.0);
+    let middle = zone(v2(los + MIDDLE_DEPTH, by), false, 9.0);
 
     let flip = if travel { -1.0 } else { 1.0 };
     let cb_side = |d: DSlot| flip * if d == DSlot::CBL { 1.0 } else { -1.0 };
@@ -7313,7 +7316,11 @@ fn option_pitch(sim: &mut Sim, s: &Snap, qb: usize, pm: usize, off_n: usize) -> 
 /// It was 1.6: quarterbacks passed up open men, ran out of reads and threw
 /// 29% of NFL targets to the flat (real 9%). At 0.3 the flat is 18%, the
 /// rest is the play library's (proposed, not confirmed).
-const READ_NEED: f64 = 0.3;
+///
+/// 0.25 since 2026-12-27, 0.3 before (the free receivers lane): his targets had
+/// 3.6 yards of room when the ball left, real ones 2.8, and with zone men on
+/// the receivers he waited for more than he gets.
+const READ_NEED: f64 = 0.25;
 
 /// A passing down (realism audit item 11, lane D3): how sure a defense is
 /// of a pass from the down, distance, score and clock, read as the level's
@@ -7640,7 +7647,12 @@ const AIM_SHORT: f64 = 0.02;
 /// synthetic rosters NFL completion fell from 65.6% to 64.3% and FBS from
 /// 60.4% to 59.2%. At 1.25 every level is back within half a point of
 /// where it was.
-const AIM_BASE: f64 = 1.25;
+///
+/// 1.18 since 2026-12-27 (the free receivers lane): throws with real room
+/// missed too often (game 72% to 80% caught with 5 yards of it inside 10 air
+/// yards, real 83% to 91%, `data/real-world/receivers_free.json`), which the
+/// receivers nobody covered had hidden.
+const AIM_BASE: f64 = 1.18;
 /// The yards of flight from which a throw carries the whole of the miss
 /// every throw has, however short (`aim_sd`). A flip to a back 6 yards away
 /// carried it all, so it missed as wide as a 7-yard throw at a receiver
@@ -7742,8 +7754,11 @@ const BREAKUP_COVER: f64 = 0.012;
 /// The typical back's hands on a ball he can reach (`breakup_hands`), and how
 /// often a man at the ball touches one on target, × his hands, his closeness,
 /// his timing (`timed`) and the receiver's own skill on it.
+/// `TOUCH` was 2.4 until defenders stood where real ones do (the free
+/// receivers lane, 2026-12-27): with a man near every throw it broke up 13% of
+/// the NFL's; 12.2% now.
 const BACK_HANDS: f64 = 0.58;
-const TOUCH: f64 = 2.4;
+const TOUCH: f64 = 2.1;
 /// How much more of them he touches with the receiver off him: nobody keeps
 /// him from the ball.
 const TOUCH_ALONE: f64 = 1.9;
@@ -9095,7 +9110,7 @@ fn quarterback(
             - contest * run_under
             - over_line
             - big
-            - contest * (0.05 * (depth - 12.0).max(0.0)).min(1.2)
+            - contest * (DEEP_CHANCE * (depth - 12.0).max(0.0)).min(1.2)
             - if alone { contest * MAN_CHANCE } else { 0.0 }
             - if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
             - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
@@ -10734,6 +10749,60 @@ const KNOW_HOT: f64 = 0.85;
 const KNOW_READ: f64 = 0.1;
 const KNOW_LOOK: f64 = 0.08;
 
+/// Where the men in zone stand and whom they take (the free receivers lane,
+/// 2026-12-27; proposed, not confirmed). A receiver 3 or more yards downfield
+/// had nobody within 7 yards when the ball left 37 times in 100 NFL dropbacks,
+/// 9.5 on real tracking (`data/real-world/receivers_free.json`). Zone men
+/// guarded grass: they sank past the depth real ones keep, two walled one
+/// route while the one beside it ran free, and the deep corners stood 5 to 7
+/// yards over routes that had stopped.
+///
+/// The outside deep men's landmarks (16 and 13 before; real corners are 7.8
+/// yards deep at two seconds and 11.7 at three).
+const DEEP_THIRD: f64 = 12.0;
+const DEEP_QUARTER: f64 = 10.0;
+/// The underneath landmarks (9, 10 and 10.5 before; real linebackers in
+/// coverage are 5.9 yards deep at two seconds and 7.2 at three), and the pace
+/// a man drops to one with nothing to cover yet: a shuffle, not a sprint.
+const CURL_DEPTH: f64 = 7.0;
+const HOOK_DEPTH: f64 = 8.0;
+const MIDDLE_DEPTH: f64 = 8.5;
+const DROP_PACE: f64 = 0.5;
+/// A mate this near a route has it (`has_mate`).
+const HAS_ROUTE: f64 = 4.0;
+/// The zone read (0.6 Zone Coverage, 0.4 what he sees and knows) at which he
+/// sorts the routes out as he reads the play, and the seconds later for every
+/// 10 points under it (`sorted_at`): the usual NFL man is there at once, the
+/// college man 0.4 s later, the high school one 0.8.
+const SORT_SHARP: f64 = 80.0;
+const SORT_LATE: f64 = 0.15;
+/// How far across he looks for a route nobody has, how far behind his
+/// landmark, and how far out of his area he goes for one.
+const ZONE_LOOK: f64 = 10.0;
+const ZONE_BEHIND: f64 = 8.0;
+const ZONE_LEAVE: f64 = 6.0;
+/// The outside deep man's cushion on a route coming at him, and what each yard
+/// a second of it adds (1.5 and 0.4 before, which the inside deep men keep).
+const CORNER_CUSHION: f64 = 0.5;
+const CORNER_CUSHION_RUN: f64 = 0.15;
+/// A route slower than this down the field (yards a second) has stopped, and
+/// he comes up to this many yards over it.
+const STOPPED: f64 = 3.0;
+const CORNER_UP: f64 = 3.0;
+/// The speed down the field at which a man in man coverage keeps his whole
+/// cushion; less speed, less of it.
+const CUSHION_RUN: f64 = 5.0;
+/// How fast a linebacker steps down on a play fake while he reads it (yards a
+/// second), and how fast he slides with the back (a share of his top speed).
+/// He filled at full speed and stood 1.7 yards deep a second after the snap;
+/// real linebackers on play action are at 4.0 then, and 3.6 half a second
+/// later.
+const FAKE_STEP: f64 = 1.0;
+const FAKE_SLIDE: f64 = 0.5;
+/// The room a deep ball needs less, a yard past 12 (0.05 before, sized on deep
+/// corners who stood off every route).
+const DEEP_CHANCE: f64 = 0.025;
+
 /// The base chance a lineman square in the lane bats the ball, and how that
 /// goes with the throw's distance: × `BAT_ARC` at 8 yards, a third of it left
 /// every `BAT_FALL` yards more (`batter`).
@@ -11643,6 +11712,14 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
                     // flows short of the sticks (`lb_fill`).
                     let fit = sim.agents[i].fit;
                     let (fill, hold) = lb_fill(s, fit);
+                    // On a play fake he steps down under control, still
+                    // reading it, and slides with the back (`FAKE_STEP`).
+                    if fooled {
+                        let down = if (me.x - s.los) * sim.goal > fill { -FAKE_STEP * sim.goal } else { 0.0 };
+                        let slide = FAKE_SLIDE * sim.agents[i].vmax;
+                        sim.steer(i, v2(down, clamp((cp.y - me.y) * 2.2, -slide, slide)));
+                        return;
+                    }
                     // A misfit fills the wrong gap and sits in it until the
                     // runner is through the line (`misfit_gap`).
                     if sim.agents[i].misfit {
@@ -12071,6 +12148,87 @@ fn bitten(sim: &Sim, i: usize) -> Option<V2> {
     (sim.t < at + turn).then_some(spot)
 }
 
+/// When a zone man has sorted out the routes around him, who is free and who
+/// has stopped: with his read of the play when he reads zone like a pro, later
+/// the less he does (`SORT_LATE`).
+fn sorted_at(sim: &Sim, i: usize) -> f64 {
+    let a = &sim.agents[i];
+    let zone = 0.6 * a.a(Attr::ZoneCoverage) + 0.4 * a.eye();
+    a.read_at + SORT_LATE * (SORT_SHARP - zone).max(0.0) / 10.0
+}
+
+/// How an underneath man takes the route he plays (`under_route`).
+#[derive(Clone, Copy, PartialEq)]
+enum Take {
+    /// In his area, and nobody else has it.
+    Free,
+    /// Outside his area, and nobody has it.
+    Beyond,
+    /// In his area, with a mate on it already.
+    Shared,
+}
+
+/// A mate in coverage has this route: he is within `HAS_ROUTE` of it, and
+/// nearer it than this man.
+fn has_mate(sim: &Sim, i: usize, r: usize) -> bool {
+    let p = sim.agents[r].pos;
+    let near = (sim.agents[i].pos.dist(p) - 0.5).min(HAS_ROUTE);
+    near > 0.0
+        && sim.agents.iter().enumerate().any(|(j, a)| {
+            a.side == 1
+                && j != i
+                && matches!(a.job, Job::Zone { .. } | Job::Man { .. })
+                && a.pos.dist_sq(p) < near * near
+        })
+}
+
+/// The nearest route nobody has, `ZONE_LOOK` yards across from him at most
+/// and short of `deep`.
+fn loose_route(sim: &Sim, i: usize, los: f64, deep: f64) -> Option<usize> {
+    let me = sim.agents[i].pos;
+    let mut near = Nearest::default();
+    for (r, a) in sim.agents.iter().enumerate().take_while(|(_, a)| a.side == 0) {
+        if matches!(a.job, Job::Route { .. })
+            && a.pos.x > los + 1.0
+            && a.pos.x < deep
+            && (a.pos.y - me.y).abs() < ZONE_LOOK
+            && !has_mate(sim, i, r)
+        {
+            near.offer(r, a.pos.dist_sq(me));
+        }
+    }
+    near.get()
+}
+
+/// The route an underneath man in zone plays, and how. He covers men, not
+/// grass: once he has sorted the routes out (`sorted_at`), the deepest route in his area nobody
+/// has, then the nearest short one, then a free route beside his area. With
+/// every route near him taken he helps on the deepest in his area, as he did
+/// on every snap before: two men walled one route while the one beside it ran
+/// free (the free receivers lane, 2026-12-27).
+fn under_route(sim: &Sim, i: usize, los: f64, threats: &[usize], spot: V2) -> Option<(usize, Take)> {
+    let x = |r: usize| sim.agents[r].pos.x;
+    let pick = |free: bool| {
+        let open = |r: &usize| !free || !has_mate(sim, i, *r);
+        // The deepest one past the short ones: he walls it and lets those
+        // come to him.
+        let deepest = threats.iter().copied().filter(|&r| x(r) > los + 3.5).filter(open);
+        deepest.max_by(|&a, &b| x(a).total_cmp(&x(b))).or_else(|| {
+            let far = |r: usize| sim.agents[r].pos.dist(spot);
+            threats.iter().copied().filter(open).min_by(|&a, &b| far(a).total_cmp(&far(b)))
+        })
+    };
+    if sim.t >= sorted_at(sim, i) {
+        if let Some(r) = pick(true) {
+            return Some((r, Take::Free));
+        }
+        if let Some(r) = loose_route(sim, i, los, spot.x + ZONE_BEHIND) {
+            return Some((r, Take::Beyond));
+        }
+    }
+    pick(false).map(|r| (r, Take::Shared))
+}
+
 fn cover(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &Option<Pass>, trail: &Trails) {
     cover_inner(sim, i, job, s, qb, pass, trail);
     // The end line: nobody covers anything behind it.
@@ -12129,6 +12287,15 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 cushion
             } else {
                 (cushion - (t * 2.2)).max(if deep { 0.6 } else { 0.0 })
+            };
+            // The cushion is for a man running at him: once he has read the
+            // route, it goes with his man's speed down the field, so he comes
+            // up on one who has stopped (`CUSHION_RUN`).
+            let cush = if t >= sim.agents[i].read_at && (est.x - s.los) * sim.goal > 1.5 {
+                let least = if deep { 0.6 } else { 0.0 };
+                least + (cush - least).max(0.0) * clamp(v.x * sim.goal / CUSHION_RUN, 0.0, 1.0)
+            } else {
+                cush
             };
             // Over the top has nowhere to land with the end line behind his
             // man, so he gives up the cushion and plays from underneath
@@ -12269,11 +12436,27 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // How deep he sinks at least: his landmark, or once an outside
             // deep man has read a quick drop, his sit (`quick_read`).
             let floor_x = if deep && quick_read(sim, i, pass, spot) { spot.x.min(s.los + QUICK_SIT) } else { spot.x };
+            // The outside deep man, a cornerback over a third or a quarter:
+            // the sideline helps him, so he plays on the receiver, not over
+            // him (`CORNER_CUSHION`).
+            let outside = deep && width < 15.0 && matches!(sim.agents[i].label, "CB" | "NB");
+            let has_read = t > sorted_at(sim, i);
             if deep {
                 if let Some(&r) = threats.iter().max_by(|&&a, &&b| seen[a].x.total_cmp(&seen[b].x)) {
                     let rp = seen[r];
                     let rv = seen_v[r];
-                    let cushion = 1.5 + 0.4 * rv.x.max(0.0);
+                    // The deepest route in his area has stopped in front of
+                    // him: nothing is left to stay deep for, so he comes up
+                    // on it (`CORNER_UP`).
+                    let stopped = outside && has_read && rv.x < STOPPED;
+                    let floor_x = if stopped { floor_x.min(rp.x + CORNER_UP) } else { floor_x };
+                    let cushion = if stopped {
+                        CORNER_UP
+                    } else if outside {
+                        CORNER_CUSHION + CORNER_CUSHION_RUN * rv.x.max(0.0)
+                    } else {
+                        1.5 + 0.4 * rv.x.max(0.0)
+                    };
                     // Two verticals in his area: he splits them, leaning to the deeper.
                     // The two deepest past 8 yards, deepest first and an
                     // equal one behind the one met first, as the stable sort
@@ -12324,21 +12507,20 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                     }
                 } else {
                     target = v2(floor_x.max(me.x), spot.y);
+                    // Nobody in his area: he goes over the nearest route
+                    // nobody has.
+                    if outside
+                        && has_read
+                        && let Some(r) = loose_route(sim, i, s.los, f64::MAX)
+                    {
+                        let p = sim.agents[r].pos;
+                        target = v2(p.x + CORNER_UP + 1.0, spot.y + (p.y - spot.y) * 0.65);
+                    }
                 }
-            } else if let Some(&r) = threats
-                .iter()
-                .filter(|&&k| sim.agents[k].pos.x > s.los + 3.5)
-                // The deepest route in his area: he walls it and lets the
-                // short ones come to him.
-                .max_by(|&&a, &&b| sim.agents[a].pos.x.total_cmp(&sim.agents[b].pos.x))
-                .or_else(|| {
-                    threats
-                        .iter()
-                        .min_by(|&&a, &&b| sim.agents[a].pos.dist(spot).total_cmp(&sim.agents[b].pos.dist(spot)))
-                })
-            {
-                // He sits under a route at depth; a shallow one he only
-                // squeezes, keeping his depth for what comes behind him.
+            } else if let Some((r, take)) = under_route(sim, i, s.los, threats, spot) {
+                // He sits under a route at depth; a shallow one he comes up
+                // on when nobody else has it, and only squeezes when a mate
+                // does, keeping his depth for what comes behind him.
                 // His eyes are on the quarterback, so he sees a break late:
                 // he plays where the route was a beat ago (quicker for a
                 // sharp reader). Within a level it reads at `ZONE_LAG` about
@@ -12367,9 +12549,15 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                     (sim.agents[r].pos, sim.agents[r].vel)
                 };
                 let under = rp + (q - rp).norm().scale(1.3);
-                let lim = width / 2.0 + 3.0;
-                let floor = if rp.x > s.los + 3.5 { s.los } else { (spot.x - 3.0).max(s.los + 2.0) };
-                target = v2(under.x.clamp(floor, spot.x + 6.0), under.y.clamp(spot.y - lim, spot.y + lim));
+                let lim = width / 2.0 + if take == Take::Beyond { 3.0 + ZONE_LEAVE } else { 3.0 };
+                let floor = if rp.x > s.los + 3.5 {
+                    s.los
+                } else if take == Take::Shared {
+                    (spot.x - 3.0).max(s.los + 2.0)
+                } else {
+                    (rp.x + 1.0).max(s.los + 2.0)
+                };
+                target = v2(under.x.clamp(floor, (spot.x + 6.0).max(floor)), under.y.clamp(spot.y - lim, spot.y + lim));
                 // He moves with the route he is under (not easing into a spot
                 // the receiver has already left).
                 carry = rv.scale(0.9);
@@ -12463,7 +12651,9 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let vm = sim.agents[i].vmax;
                 sim.steer(i, if want.len() > vm { want.norm().scale(vm) } else { want });
             } else {
-                sim.go_to(i, target, 1.0);
+                // Underneath with nothing to cover he drops under control,
+                // his eyes on the routes (`DROP_PACE`).
+                sim.go_to(i, target, if deep { 1.0 } else { DROP_PACE });
             }
             // Keep facing the quarterback while dropping, unless he has
             // turned to run with a vertical.

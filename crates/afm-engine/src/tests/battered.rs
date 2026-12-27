@@ -161,7 +161,7 @@ fn your_call_stays_your_call() {
     let i = (0..PASS_CONCEPTS.len()).find(|&k| pass_concept(k).name == "four verticals").unwrap();
     let mine = OffCall::new(gun(), PlayKind::Pass(i), 1.0, false);
     let (mut after, mut as_called) = (0, 0);
-    for seed in 0..2 {
+    for seed in 0..10 {
         let setup = GameSetup::new(&teams[0], &teams[1], Level::NFL, 8_300 + seed);
         let mut live = LiveGame::new(teams[0].clone(), teams[1].clone(), Params::of(&setup), 0, settings);
         let mut step = live.run();
