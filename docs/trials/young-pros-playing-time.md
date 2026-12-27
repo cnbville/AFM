@@ -55,4 +55,26 @@ Those real classes all had a fifth season or more to play and NIL pay to play it
 
 ## After
 
-The same four worlds are being played with the fix.
+The same four worlds with the fix, seasons 2031 to 2037. Snaps in 100, before and after:
+
+| | Real | Open 421 | Open 431 | Standard 421 | Standard 431 |
+| --- | --- | --- | --- | --- | --- |
+| All, 22 or younger | 6.9 | 2.2, 3.8 | 2.1, 3.8 | 2.8, 4.9 | 3.0, 4.6 |
+| All, 31 or older | 12.1 | 15.2, 14.8 | 15.0, 14.7 | 15.2, 14.5 | 16.0, 15.7 |
+| Backs, 22 or younger | 11.7 | 2.6, 4.8 | 2.6, 6.0 | 4.0, 7.7 | 3.7, 10.6 |
+
+- **The draft.** Of the men drafted from 2027 on, 21 to 36 in 100 are 22 or younger in a year's class (real 34 to 37, 12 to 19 before). Third-year men are 5 to 21 picks in 100, usually 10 to 17 (real 20, 7 before).
+- **How good each level is** has not moved: the average FBS man is within 0.2 points and the average NFL man within 0.35 of the same world without the fix, both ways. The best one in a hundred FBS men are 0.2 to 1.6 points weaker in every year read, because more of them leave a year earlier.
+- **Rookies** still have their real share in Open careers (10.4 and 10.6, real 10.8) and a little less in standard ones (9.5 and 8.9).
+- **Undrafted men in Open careers** made 2.7 in 100 Pro Bowls in both worlds, against 4.9 and 3.3 before (real 6.2). Over five seasons that is a handful of men, so part of it can be luck. It has not been told apart from an effect of the fix.
+
+## The two questions beside it
+
+- **Too many old men in standard careers: only a small part is the same cause.** Older rookies push everybody after them up by about a third of a year. With the fix the men of 31 or older still have 23 to 30 in 100 snaps at tackle (real 15), 21 to 22 inside (14), 16 at safety (11) and 47 to 52 at quarterback (32). Open careers have the same trouble on the line. A second cause holds the places there.
+- **Backs who are gone too early: another cause.** Backs of 29 or 30 were on a club again a year later 50 to 53 times in 100 in standard careers before and 57 after (real 61), those of 27 or 28 66 (real 71).
+
+## What is left
+
+- **Fifth-year men are still 52 to 72 picks in 100, real 46.** Open careers have the most. So the youngest men are still short of their real share, most of all in Open careers.
+- **First-round quarterbacks hardly play.** In standard careers they had 10 to 16 in 100 of the spot's snaps in each of their first four years before the fix and 15 to 36 after it, real 55 to 72. Clubs draft about 19 quarterbacks a year, real 11.
+- **First-round tackles start 2 to 4 points behind the usual starter and don't pass the old ones.**
