@@ -20,7 +20,7 @@
 # the next job would then wait in line for longer than the slow machine costs.
 # Every seed gives the same world on any of them.
 set -uo pipefail
-SLOW='EPYC 7763|8573C'
+SLOW='EPYC|8573C'
 tries=${1:-0}
 model=$(lscpu | sed -n 's/^Model name: *//p' | head -1)
 
