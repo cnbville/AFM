@@ -137,7 +137,10 @@ pub(crate) struct RecoverySlot {
 pub(crate) struct Makeup {
     released: ReleasedPractice,
     injured: Option<StrengthArea>,
-    missed: Attr,
+    /// The drill he misses, whose minutes the extra film takes. None when
+    /// his own period was no football drill: his film was all his already,
+    /// and only the practice he misses is free, for the weight room.
+    missed: Option<Attr>,
     target: StrengthArea,
     lift: u8,
     pub load: f64,
@@ -222,7 +225,7 @@ impl RecoverySlot {
         let missed = std::iter::once(assigned.0).chain(assigned.1).find(|&a| {
             a.profile().group == AttributeGroup::Technical
                 && self.ordinary.point(a).attended_fraction >= if assigned.1.is_some() { 1.0 } else { 0.5 }
-        })?;
+        });
         let injured = match kind? {
             AnkleSprain | HighAnkleSprain | Hamstring | Knee | Acl | Foot | Groin | Calf | Hip | Quad | Achilles => {
                 Some(Lower)
@@ -231,7 +234,12 @@ impl RecoverySlot {
             _ => None,
         };
         let target = if injured == Some(Upper) { Lower } else { Upper };
-        let lift = self.lift.filter(|_| choice == 2 && injured.is_some() && super::deferred(p, target.rating()));
+        // His injury decides what he can lift, never his position or the
+        // drill of the week.
+        let lift = self.lift.filter(|_| choice == 2 && injured.is_some() && super::grows(p, target.rating()));
+        if missed.is_none() && lift.is_none() {
+            return None;
+        }
         let (load, ratio_delta) = lift.unwrap_or((self.film_load, 0.0));
         Some(Makeup {
             released: self.released,
@@ -248,6 +256,8 @@ impl RecoverySlot {
 impl Makeup {
     /// Amend only the selected physical rating. Keep the same keyed draw and
     /// the ordinary work already included in the original week's landing.
+    /// Where the year's strength landed at its opening the lift moves the
+    /// rating by itself (`super::alone`).
     pub(crate) fn additional(
         self,
         p: &Player,
@@ -570,9 +580,11 @@ pub(crate) fn apply(
     }
     let mut replacements = [(None, 0); 2];
     if let Some(m) = makeup {
-        evidence[count] = Attr::PlayRecognition;
-        count += 1;
-        replacements[0] = (Some(Attr::PlayRecognition), 15);
+        if m.missed.is_some() {
+            evidence[count] = Attr::PlayRecognition;
+            count += 1;
+            replacements[0] = (Some(Attr::PlayRecognition), 15);
+        }
         if m.lift > 0 {
             evidence[count] = m.target.rating();
             count += 1;
@@ -584,11 +596,11 @@ pub(crate) fn apply(
     let fresh = fresh_pay(g.level) / usual;
     let verified = &evidence[..count];
     let lesson = FocusWeek { monday, covered_share: passed, learning, fresh, first, second, verified };
-    if let Some(m) = makeup {
+    if let Some((m, missed_field_skill)) = makeup.and_then(|m| Some((m, m.missed?))) {
         let window =
             InjuryWindow { injured: m.injured, available: 15 + m.lift, film_capacity: 15, lift_capacity: m.lift };
         let work = Reassignment {
-            missed_field_skill: m.missed,
+            missed_field_skill,
             film_skill: Attr::PlayRecognition,
             film_minutes: 15,
             lift_area: m.target,

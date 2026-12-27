@@ -115,13 +115,6 @@ assert.match(ui.dvIndividualWork(d.plan, true), /data-t="Focus"[\s\S]*data-t="Pl
 assert.match(ui.dvPlan(d), /data-f="recovery"[^>]*>.*value="2" selected/);
 assert.match(ui.dvPlan(d), /staff will log/);
 assert.match(ui.dvPlan(d), /Film \+ unaffected strength/);
-d.plan.weekly_strength = false;
-assert.match(ui.dvPlan(d), /Film only this year/);
-d.plan.recovery = 1;
-assert.match(ui.dvPlan(d), /Strength is updated once a year/);
-assert.doesNotMatch(ui.dvPlan(d), /Film \+ unaffected strength|Film only this year/);
-d.plan.weekly_strength = true;
-d.plan.recovery = 2;
 d.plan.instruction = {
   date: "7 Sep", work: [
     { label: "Finesse rush", minutes: 0 },

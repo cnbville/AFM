@@ -17,7 +17,6 @@ DRILLS = {
 POSITIONS = tuple(DRILLS)
 SITES = ("Knee", "Shoulder")
 PATTERNS = ("short", "eight", "long", "two_spells", "four_spells", "alternate")
-FILM_ONLY = {"QB", "WR", "CB", "S", "K", "P"}
 CHECKS = {
     "all_positions_two_points_and_year_close",
     "film_cannot_pay_for_a_physical_priority",
@@ -73,8 +72,8 @@ def read_run(log):
         assert int(count) == int(up) + int(tie) + int(down) == n, row
         assert min(int(up), int(tie), int(down)) >= 0, row
         # This controlled calendar provides extra film to every participant.
-        # Only the positions with weekly strength can record a lift.
-        assert int(films) == n and int(lifts) == (0 if pos in FILM_ONLY else n), row
+        # Every position lifts what the injury leaves him.
+        assert int(films) == n and int(lifts) == n, row
         assert int(up) + int(down) <= int(lifts), row
         assert 0 < float(recognition) < 1 and -1 < float(strength) < 1, row
         if not int(lifts):

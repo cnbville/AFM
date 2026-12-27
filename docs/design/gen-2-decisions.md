@@ -160,7 +160,7 @@ Read decision by decision on 26 December 2026, after D04 and D05 turned out to h
 | D09 | none | none | Waits for the owner's coach design. |
 | D10 | `open_learning.rs`, `SPOT_YEAR`; `training/jobs.rs`, `jobs_at` | `open_development_all_positions_two_points_and_year_close`, `every_taught_skill_has_its_work` | |
 | D11 | this page | | |
-| D12 | `training/instruction.rs`, `RecoverySlot::plan` | `open_development_restrictions_and_return` | Quarterbacks, receivers, corners, safeties, kickers and punters get film only. |
+| D12 | `training/instruction.rs`, `RecoverySlot::plan`, `Makeup::additional`; `training/mod.rs`, `land_adjusted`, `alone` (the lift at a spot whose year of strength lands at once) | `open_development_restrictions_and_return` and `open_development_repeated_spells_by_position` (all 14 positions, both halves of the body) | |
 | D13 | `open_learning.rs`, `FOCUS_YEAR`, `FADE_YEAR` | `open_development_four_college_years_of_focus` | |
 | D14 | `open_learning.rs`, `teaching`; `training/hours.rs` (his own hours tell about 6% between two typical boys in high school, 30% at college, 20% in the NFL: `SHOWS`); `player.rs`, `takes_teaching` | `training/hours/tests.rs`, `open_development_learns_no_faster_for_coachability`, `open_development_keeps_what_a_bond_teaches` | |
 | D16 | `roots.rs`; `training/lived.rs`; `training/jobs.rs`, `contact` (his own hits make him physical) | `roots/tests.rs`, `training/lived/tests.rs`, `his_own_hits_make_him_physical`, `a_team_that_never_hits_keeps_only_the_games_part` | |
