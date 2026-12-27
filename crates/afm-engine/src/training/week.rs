@@ -668,11 +668,15 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     };
     // Where each man stands at his spot and what goes on at home move his
     // own hours (open careers).
-    let (spots, homes, firm) = if open {
-        (super::hours::spots(w), super::hours::homes(w, d), super::lived::Firm::read(w))
+    let ((spots, rooms), homes, firm) = if open {
+        (super::hours::spots(w, usual), super::hours::homes(w, d), super::lived::Firm::read(w))
     } else {
         Default::default()
     };
+    let felt = rooms.felt;
+    if let Some(career) = w.career.as_mut().filter(|_| open) {
+        career.rooms = Some(rooms);
+    }
     let (people, programs, schools) = (&mut w.people, &w.programs, &w.high_schools);
     let training = &w.training;
     let others_hurt = &training.others_hurt;
@@ -875,6 +879,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                         (year, d),
                         super::hours::Life {
                             usual: super::hours::level(p, programs).map_or(0.0, |l| usual[l as usize].into()),
+                            felt: super::hours::level(p, programs).map_or(0.0, |l| felt[l as usize].into()),
                             fire: super::hours::level(p, programs).and_then(|l| Some(fire?[l as usize].into())),
                             spot: spots[i],
                             home: homes.get(&p.player.id).copied().unwrap_or(0.0),

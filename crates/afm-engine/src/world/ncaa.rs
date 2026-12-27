@@ -320,7 +320,7 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     // academies kept the 85 and the 25, so a class stopped near 40 with its
     // walk-ons (real 66-68 freshmen a year at Army and Navy).
     if service_academy(prog) {
-        let squad = ACADEMY_SQUAD.saturating_sub(cut);
+        let squad = opening(prog, season, ACADEMY_SQUAD).saturating_sub(cut);
         return (squad, squad);
     }
     let (limit, yearly) = scholarship_rules(prog.division, season, opted_out(prog));
@@ -331,7 +331,28 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     // stopped at about 1.4 normal classes (FBS 39, FCS 33, D2 and the NAIA
     // 42, D3 45, junior colleges 56), a stand-in from the world's first build.
     let yearly = yearly.unwrap_or(limit);
-    (limit.saturating_sub(cut), yearly.saturating_sub(cut))
+    let limit = if whole_roster_limit(prog, season) { limit } else { opening(prog, season, limit) };
+    (limit.saturating_sub(cut), yearly.min(limit).saturating_sub(cut))
+}
+
+/// The part of its limit and of its squad a program may fill in a season:
+/// all of it, but in a new world's first falls. Its colleges open with empty
+/// rosters, though their schools have played for years, and fill them the
+/// way a roster is made, a class at a time: a quarter in the first fall, all
+/// of it in the fourth (a junior college in the second). Until 2026-12-27
+/// two classes, their transfers and the walk-ons who earned a scholarship
+/// filled them and left together, so every fourth class after them found few
+/// places in the whole country: a power program had 1 for the class of the
+/// fourth fall and 8 for the eighth's, and four-stars signed with junior
+/// colleges.
+pub(crate) fn opening_share(prog: &Program, season: i32) -> f64 {
+    let classes = if prog.division == Division::JUCO { 2 } else { 4 };
+    let on_campus = season - prog.opens;
+    if prog.opens == 0 || on_campus >= classes { 1.0 } else { on_campus.max(1) as f64 / classes as f64 }
+}
+
+fn opening(prog: &Program, season: i32, limit: usize) -> usize {
+    (limit as f64 * opening_share(prog, season)).ceil() as usize
 }
 
 /// The squad a service academy carries, every class in (`roster_limits`):

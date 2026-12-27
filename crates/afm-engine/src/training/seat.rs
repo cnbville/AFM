@@ -1969,8 +1969,10 @@ fn own_hours(
     let p = &w.people[i];
     let id = p.player.id;
     let extra = if does { w.training.plan_of(id).extra } else { 0 };
+    let (usual, felt) = super::hours::beside(w, p);
     let life = super::hours::Life {
-        usual: super::hours::beside(w, p),
+        usual,
+        felt,
         fire: super::hours::fire_beside(w, p),
         spot: spots.get(&i).copied(),
         home: homes.get(&id).copied().unwrap_or(0.0),

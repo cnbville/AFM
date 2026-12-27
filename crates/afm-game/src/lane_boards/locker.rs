@@ -12,6 +12,7 @@ use std::collections::{HashMap, HashSet};
 use afm_engine::game::stats::{GameStats, PlayType, SPRUNG_RUN};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::training::room::{self, Mover};
 use afm_engine::world::World;
 use afm_engine::world::charts::pair_chemistry;
 use afm_engine::world::folk::ties::Kind;
@@ -313,8 +314,20 @@ pub fn board(w: &World) -> Reply {
         .collect();
 
     // The rooms: each position's mood, ties inside it, its starters'
-    // chemistry and the unlock it gave this season.
+    // chemistry, the unlock it gave this season and who takes the others
+    // along or keeps them back in what they do on their own.
     let unlock = unlocks(w);
+    let movers = room::movers(w);
+    let mover = |m: &Mover| {
+        let p = &w.people[m.man];
+        let men = if m.others == 1 { "1 other".to_string() } else { format!("{} others", m.others) };
+        let does = if m.lifts {
+            format!("is always there first: {men} here put in more on their own beside him.")
+        } else {
+            format!("starts without putting in the work: {men} here put in less on their own.")
+        };
+        json!({ "id": p.player.id, "name": p.name, "lifts": m.lifts, "words": does })
+    };
     let rooms: Vec<Value> = Position::ALL
         .iter()
         .filter_map(|&pos| {
@@ -347,6 +360,7 @@ pub fn board(w: &World) -> Reply {
                 "links": links,
                 "chem": chem,
                 "unlock": unlock.get(&pos),
+                "movers": movers.iter().filter(|m| w.people[m.man].player.position == pos).map(mover).collect::<Vec<_>>(),
             }))
         })
         .collect();

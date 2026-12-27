@@ -927,10 +927,14 @@ pub fn spoken(w: &World, speaker: Them, him: Them) -> Vec<String> {
 /// What your player does on his own in an open career, and why, as he
 /// knows it himself.
 fn own_hours(w: &World, i: usize) -> Option<String> {
-    use crate::training::hours::in_words;
+    use crate::training::{hours::in_words, room};
     let own = crate::training::seat::hours_of(w, i)?;
+    let room = room::movers(w).into_iter().find(|m| m.man == i).map_or("", |m| match m.lifts {
+        true => ". The others in your room see you there first and stay longer because of it",
+        false => ". The others in your room see you start without doing more, and do less themselves",
+    });
     Some(format!(
-        "On your own, beside what the team has you do, you put in about {} hours a week (film at night, work after practice). Most players at your level do about {}",
+        "On your own, beside what the team has you do, you put in about {} hours a week (film at night, work after practice). Most players at your level do about {}{room}",
         in_words(own.hours()),
         in_words(own.typical)
     ))

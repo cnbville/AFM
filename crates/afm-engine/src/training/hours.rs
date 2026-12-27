@@ -2,8 +2,8 @@
 //! throws after practice, beside everything his team's week holds. They
 //! take the place of the standard career's fixed work ethic number in what
 //! he learns, because anyone can see them and they change: his drive sets
-//! where they start, then his job, the man pushing him or in his way, his
-//! mood, his contract, another sport and your talks move them.
+//! where they start, then his job, the man pushing him or in his way, the
+//! men he shares a room with (`room`), his mood, his contract, another sport and your talks move them.
 //!
 //! Twice the typical man's hours teach him 41% more and half of them 29%
 //! less (`worth`), which puts about 20% between two typical pros, 30%
@@ -16,7 +16,8 @@
 #[cfg(test)]
 mod tests;
 
-use super::across::{Across, Rooms};
+use super::across::{self, Across};
+use super::room::{Room, Rooms, Side};
 use super::rules::Tier;
 use super::seat;
 use crate::attributes::Attr;
@@ -72,9 +73,20 @@ const SHOWS: [f64; 3] = [0.3, 1.6, 1.0];
 /// Where his hours start, beside a man of middling drive: his work ethic,
 /// and a little his professionalism, as far as they show where he plays.
 pub fn natural(p: &Personality, tier: Tier) -> f64 {
-    let drive = (p.work_ethic - 10.0) / 3.5;
+    shows(tier) * drive(p)
+}
+
+/// The drive behind it, wherever he plays.
+pub(super) fn drive(p: &Personality) -> f64 {
+    let ethic = (p.work_ethic - 10.0) / 3.5;
     let habits = (p.traits.get(Trait::Professionalism) - 10.0) / 3.5;
-    shows(tier) * (0.3 * drive + 0.1 * habits)
+    0.3 * ethic + 0.1 * habits
+}
+
+/// How much of what the men beside him do reaches his hours: a high school
+/// runs his week for him, so little of it does there.
+pub(super) fn reach(tier: Tier) -> f64 {
+    shows(tier).min(1.0)
 }
 
 fn shows(tier: Tier) -> f64 {
@@ -137,10 +149,16 @@ pub(crate) fn usual(w: &World) -> Usual {
     std::array::from_fn(|k| if sums[k].1 > 0.0 { (sums[k].0 / sums[k].1) as f32 } else { GROWN[k] })
 }
 
-/// The usual man's `natural` at this man's level, as of this week.
-pub(super) fn beside(w: &World, p: &Person) -> f64 {
-    let usual = w.career.as_ref().and_then(|c| c.usual_drive).unwrap_or(GROWN);
-    level(p, &w.programs).map_or(0.0, |l| usual[l as usize].into())
+/// The usual man's `natural` at each level as of this week.
+fn usual_now(w: &World) -> Usual {
+    w.career.as_ref().and_then(|c| c.usual_drive).unwrap_or(GROWN)
+}
+
+/// That at this man's level, and what a room does to the usual man there.
+pub(super) fn beside(w: &World, p: &Person) -> (f64, f64) {
+    let Some(l) = level(p, &w.programs).map(|l| l as usize) else { return (0.0, 0.0) };
+    let felt = w.career.as_ref().and_then(|c| c.rooms.as_ref()).map_or(0.0, |r| r.felt[l]);
+    (usual_now(w)[l].into(), felt.into())
 }
 
 /// The usual man's Competitiveness at each level today: a fighter is one
@@ -189,6 +207,8 @@ pub struct Spot {
     /// (`VOICE`), and whose it is.
     pub led: f32,
     pub leader: Option<u32>,
+    /// What the men beside him do to his hours (`room`).
+    pub room: Room,
     /// What a practice snap teaches him by who is across (`across`).
     pub across: Across,
 }
@@ -213,6 +233,7 @@ pub enum Cause {
     Job,
     Fight,
     Buried,
+    Room,
     Home,
     Mood,
     Contract,
@@ -220,7 +241,7 @@ pub enum Cause {
     Talk,
 }
 
-pub const CAUSES: usize = 9;
+pub const CAUSES: usize = 10;
 
 impl Cause {
     pub const ALL: [Cause; CAUSES] = [
@@ -228,6 +249,7 @@ impl Cause {
         Cause::Job,
         Cause::Fight,
         Cause::Buried,
+        Cause::Room,
         Cause::Home,
         Cause::Mood,
         Cause::Contract,
@@ -340,6 +362,7 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
         Cause::Fight => format!("He's close to taking {rival}'s job."),
         Cause::Buried if more => format!("He's a long way behind {rival}, and he can't stand it."),
         Cause::Buried => format!("He's a long way behind {rival}."),
+        Cause::Room => super::room::words(w, own.spot.map_or(Room::default(), |s| s.room)),
         Cause::Home => match home_event(w, id, w.today) {
             Some((e, true)) => format!("He {}.", e.words()),
             _ => "Something is going on that he hasn't told you about.".into(),
@@ -367,6 +390,8 @@ fn cause_words(w: &World, i: usize, own: &Own, c: Cause) -> String {
 pub(crate) struct Life {
     /// The usual man's `natural` at his level (`usual`).
     pub usual: f64,
+    /// What his room does to the usual man there (`Rooms::felt`).
+    pub felt: f64,
     /// The usual man's Competitiveness there (`usual_fire`); `None` reads
     /// him beside the men who dress.
     pub fire: Option<f64>,
@@ -410,13 +435,14 @@ fn fire(p: &Person, tier: Tier, usual: Option<f64>) -> f64 {
 pub(crate) fn read(p: &Person, tier: Tier, (year, d): (i32, Date), life: Life) -> Own {
     let mut parts = [0.0; CAUSES];
     let mut set = |c: Cause, v: f64| parts[c as usize] = v;
-    set(Cause::Drive, natural(&p.player.personality, tier) - life.usual);
+    set(Cause::Drive, natural(&p.player.personality, tier) - life.usual - life.felt);
     if let Some(s) = life.spot {
         // The job brings the work with it; a man close behind or just ahead
         // brings more. A man far from the field lets it go, unless he is one
         // who can't stand sitting there.
         set(Cause::Job, if s.starts { 0.1 } else { 0.0 });
         set(Cause::Fight, 0.2 * s.fight());
+        set(Cause::Room, s.room.moves());
         if !s.starts {
             let far = 1.0 - (-f64::from(s.gap) / 10.0).exp();
             set(Cause::Buried, far * (BURIED + CHIP * fire(p, tier, life.fire)));
@@ -436,13 +462,15 @@ pub(crate) fn read(p: &Person, tier: Tier, (year, d): (i32, Date), life: Life) -
 /// what his makeup, his spot, his home, his mood and his contract bring,
 /// without your talks, his plan or another sport (`open_check` reads it).
 pub fn everyone(w: &World) -> Vec<Option<Own>> {
-    let (spots, homes, usual, fire) = (spots(w), homes(w, w.today), usual(w), usual_fire(w));
+    let (homes, usual, fire) = (homes(w, w.today), usual(w), usual_fire(w));
+    let (spots, rooms) = spots(w, usual);
     let one = |(i, p): (usize, &Person)| {
         let level = level(p, &w.programs)?;
         let tier = tier_of(level);
         let home = homes.get(&p.player.id).copied().unwrap_or(0.0);
         let (usual, fire) = (usual[level as usize].into(), Some(fire[level as usize].into()));
-        let life = Life { usual, fire, spot: spots[i], home, ..Default::default() };
+        let felt = rooms.felt[level as usize].into();
+        let life = Life { usual, felt, fire, spot: spots[i], home, ..Default::default() };
         Some(read(p, tier, (w.year, w.today), life))
     };
     w.people.par_iter().enumerate().map(one).collect()
@@ -507,7 +535,7 @@ pub(super) fn place(t: Team) -> (u32, usize) {
 
 /// A man in his team's line at a spot: the team and spot, his rating there
 /// and his place in `World::people`.
-type Row = (u64, f64, u32);
+pub(super) type Row = (u64, f64, u32);
 
 fn row(w: &World, i: usize) -> Option<Row> {
     let p = &w.people[i];
@@ -516,19 +544,34 @@ fn row(w: &World, i: usize) -> Option<Row> {
     Some((key, p.player.overall(), i as u32))
 }
 
-/// Lines every spot up as its coaches do, by rating, and gives each man his
-/// place in it.
-fn line_up(w: &World, mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
+/// The spot a line is at.
+pub(super) fn spot_of(m: &Row) -> Position {
+    Position::ALL[(m.0 % POSITION_COUNT as u64) as usize]
+}
+
+/// And its team.
+pub(super) fn team_of(m: &Row) -> u64 {
+    m.0 / POSITION_COUNT as u64
+}
+
+/// Lines every spot up as its coaches do, by rating.
+fn sort(rows: &mut [Row]) {
     rows.par_sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+}
+
+/// Gives each man of whole teams his place in his line (`rows` in order),
+/// beside the usual man's `natural` and the rooms of each level.
+fn line_up(w: &World, rows: &[Row], usual: Usual, felt: &Rooms, mut give: impl FnMut(usize, Spot)) {
     let man = |m: &Row| &w.people[m.2 as usize].player;
-    let spot_of = |m: &Row| Position::ALL[(m.0 % POSITION_COUNT as u64) as usize];
-    let team_of = |m: &Row| m.0 / POSITION_COUNT as u64;
     for team in rows.chunk_by(|a, b| team_of(a) == team_of(b)) {
         // Who each man works against, from the same rooms.
         let level = level(&w.people[team[0].2 as usize], &w.programs).unwrap_or(Level::NFL);
-        let rooms = Rooms::read(level, team.iter().map(|m| (spot_of(m), m.1)));
+        let rooms = across::Rooms::read(level, team.iter().map(|m| (spot_of(m), m.1)));
+        let side = Side::read(level, team);
+        let drive = f64::from(usual[level as usize]) / shows(tier_of(level));
         for men in team.chunk_by(|a, b| a.0 == b.0) {
             let spot = spot_of(&men[0]);
+            let beside = felt.of(w, drive, level, side, men);
             let jobs = crate::league::depth_slots(spot).starters;
             // The two strongest voices in the room: the first one hears the
             // other.
@@ -549,24 +592,41 @@ fn line_up(w: &World, mut rows: Vec<Row>, mut give: impl FnMut(usize, Spot)) {
                 let leader = voices.into_iter().flatten().find(|v| v.1 != m.2);
                 let led = leader.map_or(0.5, |v| ((v.0 - VOICE[0]) / (VOICE[1] - VOICE[0])).clamp(0.0, 1.0)) as f32;
                 let (rival, leader) = (other.map(|o| o.2), leader.map(|v| v.1));
-                give(m.2 as usize, Spot { starts, gap, rival, passed, led, leader, across: rooms.man(spot, k, m.1) });
+                let (across, room) = (rooms.man(spot, k, m.1), beside[k]);
+                give(m.2 as usize, Spot { starts, gap, rival, passed, led, leader, room, across });
             }
         }
     }
 }
 
-/// Every man's place at his spot, by `World::people`.
-pub(crate) fn spots(w: &World) -> Vec<Option<Spot>> {
-    let rows = (0..w.people.len()).into_par_iter().filter_map(|i| row(w, i)).collect();
+/// Every man's place at his spot, by `World::people`, and the rooms of every
+/// level, beside the usual man's `natural` there.
+pub(crate) fn spots(w: &World, usual: Usual) -> (Vec<Option<Spot>>, Rooms) {
+    let mut rows: Vec<Row> = (0..w.people.len()).into_par_iter().filter_map(|i| row(w, i)).collect();
+    sort(&mut rows);
+    let mut rooms = Rooms::read(w, &rows);
     let mut out = vec![None; w.people.len()];
-    line_up(w, rows, |i, s| out[i] = Some(s));
-    out
+    let mut sums = [(0.0, 0.0); 5];
+    line_up(w, &rows, usual, &rooms, |i, s| {
+        if let Some(l) = level(&w.people[i], &w.programs) {
+            let (sum, men) = &mut sums[l as usize];
+            *sum += s.room.moves();
+            *men += 1.0;
+        }
+        out[i] = Some(s);
+    });
+    rooms.felt = sums.map(|(sum, men)| if men > 0.0 { (sum / men) as f32 } else { 0.0 });
+    (out, rooms)
 }
 
-/// The same for one team's men.
+/// The places of one team's men, beside the rest as of this week.
 pub(crate) fn team_spots(w: &World, roster: &[usize]) -> HashMap<usize, Spot> {
     let mut out = HashMap::with_capacity(roster.len());
-    line_up(w, roster.iter().filter_map(|&i| row(w, i)).collect(), |i, s| {
+    let mut rows: Vec<Row> = roster.iter().filter_map(|&i| row(w, i)).collect();
+    sort(&mut rows);
+    let none = Rooms::default();
+    let rooms = w.career.as_ref().and_then(|c| c.rooms.as_ref()).unwrap_or(&none);
+    line_up(w, &rows, usual_now(w), rooms, |i, s| {
         out.insert(i, s);
     });
     out

@@ -8,6 +8,33 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1431 (27 Dec, shipped): a hard worker lifts his position room, a coaster pulls it down (PR #1696)
+**TLDR:** Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.
+- The hardest worker at a spot gets the men beside him to do more on their own, most of all the young ones, if they listen to him and he plays. (PR #1696)
+- A starter who does the least costs his room hours. A strong team picks up most of it, a weak one can't. (PR #1696)
+- Nobody's character changes. Move the worker or the coaster on and his effect goes with him. (PR #1696)
+- A player's Development tab names who moves his hours, once your staff has worked with that man for a month. (PR #1696)
+- The locker room's Groups tab shows who lifts each room and who holds it back. (PR #1696)
+- Look at: People, Locker room, Groups. Then open a young player in a room somebody lifts and read why he works what he works. (PR #1696)
+
+## 0.2.1430 (27 Dec, shipped): undrafted players can become stars (PR #1697)
+**TLDR:** In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster.
+- What an NFL player does with his chance counts for much more: his snaps and his own work after practice. (PR #1697)
+- A pro who plays and works pulls away from the pack, and one who does neither falls behind, whatever round he was picked in. (PR #1697)
+- Undrafted rookies start behind the drafted men and earn the job by playing. (PR #1697)
+- A club's own view of its players now decides who starts, not only who dresses. (PR #1697)
+- High school, college and standard careers play as before. (PR #1697)
+- Look at: the Development tab of an undrafted player on your NFL roster, his own hours and his snaps. (PR #1697)
+
+## 0.2.1429 (27 Dec, shipped): receivers stop running free (PR #1699)
+**TLDR:** Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned.
+- Receivers with nobody near them are down by about half at every level. (PR #1699)
+- Linebackers and safeties with good zone reading pick up a free route sooner, so those ratings show on the field. (PR #1699)
+- Corners playing deep come up on a receiver who stops in front of them. (PR #1699)
+- Play fakes still open the middle, but linebackers no longer run themselves out of the play. (PR #1699)
+- Passers hit an open man more reliably. (PR #1699)
+- Look at: any pass play in the 2D view, and your linebackers' zone coverage. (PR #1699)
+
 ## 0.2.1428 (27 Dec, shipped): the Mike's Football IQ, Communication and Traffic matter on the field (PR #1694)
 **TLDR:** Your Mike linebacker now really runs your defense: a smart one who talks gets everyone lined up, and you'll see it on Sundays and Saturdays. Look for brains and a voice when you pick him.
 - The Mike makes the defense's calls. A good talker means fewer blown assignments and wrong gaps around him. (PR #1694)

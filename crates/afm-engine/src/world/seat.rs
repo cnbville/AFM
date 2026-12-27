@@ -1381,6 +1381,7 @@ impl World {
             last_instruction: None,
             usual_drive: None,
             usual_fire: None,
+            rooms: None,
             logs_begun: false,
             you: Me::from(you.clone()),
             coach: id,
@@ -1563,6 +1564,10 @@ pub struct Career {
     /// And the usual man's Competitiveness there (`usual_fire`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usual_fire: Option<crate::training::hours::Usual>,
+    /// And what the men beside him do to a man's own hours there
+    /// (`training::room`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rooms: Option<crate::training::room::Rooms>,
     /// An open career: its players' logs were begun from the books, each man
     /// beside the men at his spot (`training::jobs`). One saved before that
     /// has them begun on its next Monday.
