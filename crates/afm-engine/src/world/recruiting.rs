@@ -8016,9 +8016,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // the signing days its word keeps one above anyone new, who
                 // has given none himself: he goes only when the spots at his
                 // position run out, or to a better man who is ready to come
-                // (`outgrown`). On a signing day everyone signs, and a man
-                // far better than he is takes the place
-                // (`portal_room::word_kept`).
+                // (`outgrown`). On the signing days a man far better than
+                // he is takes the place, or has it kept for him in December
+                // when he decides in February (`portal_room::word_kept`).
                 //
                 // What it has heard of his injuries and trouble comes off
                 // his place on the board (`recruit_risk`), and past a line

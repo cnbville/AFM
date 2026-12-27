@@ -35,18 +35,34 @@ Seed 907 (first season 2006, full size, stand-in games), four-stars without kick
 
 ## Today's rules
 
-Seed 661 from 8 July 2025, 155 days to the day after the December signing day, before and after. Only the second fix can act here, since a world already built keeps its rosters.
+Seed 661 from 8 July 2025 to late February 2026, before and after. Only the second fix can act here, since a world already built keeps its rosters.
 
-- Qualified four-stars at a junior college: 0 or 1 of 242 before and after.
-- Signed on scholarship, three-stars at power programs 1,157 and 1,147, at Group of 5 programs 663 and 664. Four-stars at power programs 178 and 177, five-stars 43 and 42. Class sizes are the same.
+- Qualified four-stars at a junior college on December's signing day: 0 or 1 of 242 before and after.
 
-| Commitments broken, July to December | Before | After | Real, class of 2024, whole cycle |
-|---|---|---|---|
-| Power programs | 14.6% | 16.1% | 18.8% |
-| Group of 5 | 13.9% | 15.0% | |
-| FCS | 13.3% | 14.1% | |
+| Signed on scholarship by late February | Before | After |
+|---|---|---|
+| Power programs | 1,586 | 1,561 |
+| of them four-stars and five-stars | 235 | 233 |
+| Group of 5 | 2,024 | 2,007 |
+| FCS | 3,017 | 2,918 |
 
-A first version let the weaker word count in every week of the summer. It broke 21.8%, 25.8% and 24.0%, because a better man who had not even committed pushed commitments out week after week. So the word gives way on the signing days only.
+- December's classes are 2% to 6% smaller (power programs 1,448 and 1,418, Group of 5 1,755 and 1,693, FCS 2,701 and 2,548). A staff that wants a far better man who decides in February keeps the place for him. Most of these places fill by late February, not all: 0.4 men a class at power programs and 0.8 at FCS programs are missing.
+
+| Commitments broken | July to December, before | after | July to February, before | after | Real, class of 2024, whole cycle |
+|---|---|---|---|---|---|
+| Power programs | 14.7% | 16.1% | 14.6% | 17.2% | 18.8% |
+| Group of 5 | 13.8% | 14.9% | 13.8% | 16.4% | |
+| FCS | 13.3% | 14.1% | 13.7% | 17.2% | |
+
+A first version let the weaker word count in every week of the summer. It broke 21.8%, 25.8% and 24.0% by December, because a better man who had not even committed pushed commitments out week after week. So the word gives way on the signing days only.
+
+## The world checks
+
+On the final code the shared test world (seed 7) passes the five-star check and the new four-star check. Three others are red:
+
+- **Positions' race mix** (FBS quarterbacks 26.2% Black, real 21%) is red on main too, at 27.3% on the same day.
+- **Captains who play** (97 of 127, line 80%) sits in a check that is red on main too, on an earlier line. Captains are voted in camp, and the vote counts men who can't play that fall: transfers sitting out a year and men without the grades. In worlds built on main 83% to 85% of captains play today.
+- **How far apart teams' race mixes are** reads 8.7 points, line 9.0. Two full worlds built on main read 9.4 and 9.7 (real 13.7), and the luck of one world is about 0.6 either way, so the line is met or missed by chance. This change does not lower it: 11.2 before and 11.7 after on seed 907, and 13.1 before and after for the class of 2026 on seed 661.
 
 ## What is left
 
