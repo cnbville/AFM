@@ -219,6 +219,47 @@ fn a_ruling_on_the_old_staff_stops_you_with_its_numbers_and_leaves_you_out() {
     assert!(ruled, "one of eight is proven");
 }
 
+/// A case that names one man over the breaks charges him alone. A new coach
+/// was fired for cause in his first July on a charge against the man before
+/// him, because a slip under him was in the same case.
+#[test]
+fn a_charge_on_the_coach_before_you_is_none_of_yours() {
+    // The later break under you: a slip, then a willful one of your staff's
+    // that the old coach has no part in, then the same with the old coach
+    // having known of his own staff's.
+    for (willful, knew, on_you) in [(false, false, false), (true, false, true), (true, true, false)] {
+        let mut w = world("college");
+        let j = other(&w);
+        let old = w.programs[j].head_coach.unwrap();
+        let c = college_case(&mut w, j, Stage::Resolution, 30);
+        let first = w.infractions.cases[c as usize].acts[0];
+        if knew {
+            w.infractions.acts[first as usize].knew =
+                vec![inf::Knower { who: Party::Coach(old), part: inf::Part::Knew }];
+        }
+        staff::take_job(&mut w, Employer::College(j), Role::HeadCoach);
+        let me = w.career.as_ref().unwrap().coach;
+        let mut a = w.infractions.acts[first as usize].clone();
+        a.by = Party::Aide(Org::Program(j), inf::Aide::Recruiting);
+        a.willful = willful;
+        a.head = Some(me);
+        a.date = Some(w.today);
+        a.knew.clear();
+        let k = inf::act(&mut w, a);
+        let x = &mut w.infractions.cases[c as usize];
+        x.acts.push(k);
+        x.ruled = true;
+        x.decided = Some(w.today);
+        let s = x.steps.as_mut().unwrap();
+        s.stage = Stage::Decided;
+        s.grade = Some(Grade::LevelI);
+        s.charges = vec![RuleId::HeadCoachResponsibility];
+        assert_eq!(case::charged_head(&w, c), Some(if on_you { me } else { old }), "willful {willful}, knew {knew}");
+        yours::decided(&mut w, c);
+        assert_eq!(meetings(&w, c).contains(&yours::DECISION), on_you, "willful {willful}, knew {knew}");
+    }
+}
+
 #[test]
 fn a_closed_postseason_comes_off_what_your_boss_asks() {
     let mut w = world("college");

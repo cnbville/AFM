@@ -1508,8 +1508,10 @@ fn your_part(w: &World, c: u32) -> YourPart {
         level_one: matches!(st.grade, Some(Grade::LevelI | Grade::Major))
             || st.grade == Some(Grade::Commission)
                 && x.penalties.iter().any(|p| matches!(p, Penalty::Postseason { .. })),
-        // His staff's breaks, when he was their head coach.
-        charged: st.charges.contains(&R::HeadCoachResponsibility) && any_on_your_watch(w, c),
+        // The charge names one man: his staff's breaks, when he was their
+        // head coach. A charge on your predecessor is none of yours, though
+        // a break under you is in the same case.
+        charged: me.is_some() && case::charged_head(w, c) == me,
         ..YourPart::default()
     };
     for &k in &x.acts {
@@ -1638,8 +1640,12 @@ fn candidates(w: &World, j: usize) -> Vec<usize> {
 /// The ruling's suspension of you in a case: its place in the penalties
 /// and the games.
 fn your_games(w: &World, c: u32) -> Option<(usize, u8)> {
+    let me = your_coach(w);
     w.infractions.cases[c as usize].penalties.iter().enumerate().find_map(|(n, p)| match p {
-        Penalty::Suspension { games, by: suspension::By::Ruling, .. } => Some((n, *games)),
+        // One that names no man (an older file) sits the head coach.
+        Penalty::Suspension { games, coach, by: suspension::By::Ruling, .. } if coach.is_none() || *coach == me => {
+            Some((n, *games))
+        }
         _ => None,
     })
 }

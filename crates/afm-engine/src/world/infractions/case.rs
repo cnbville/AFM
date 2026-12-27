@@ -1152,6 +1152,51 @@ impl School {
     }
 }
 
+/// The willful Level I and II breaks in a case by a head coach's staff,
+/// which he answers for (Bylaw 11.1.1.1).
+fn staff_broke(w: &World, levels: &[(u32, Weight)]) -> Vec<u32> {
+    levels
+        .iter()
+        .filter(|(k, wt)| {
+            let a = &w.infractions.acts[*k as usize];
+            let staff = match super::coach_of(w, a.by) {
+                Some(x) => Some(x) != a.head,
+                None => matches!(a.by, Party::Aide(..)),
+            };
+            *wt != Weight::Minor && a.willful && staff
+        })
+        .map(|x| x.0)
+        .collect()
+}
+
+/// The head coach a charge of head coach responsibility names: the man over
+/// the breaks, wherever he is now (Chip Kelly after Oregon in 2013, Harbaugh
+/// after Michigan in 2024), never whoever holds the job at the hearing. The
+/// one who did it or knew comes first (what he knew is no other man's
+/// charge), else the head coach of his staff's latest break.
+fn head_over(w: &World, acts: &[u32], staff_broke: &[u32]) -> Option<usize> {
+    let latest = |v: &mut dyn Iterator<Item = u32>| {
+        v.filter_map(|k| {
+            let a = &w.infractions.acts[k as usize];
+            Some((a.date, k, a.head?))
+        })
+        .max()
+        .map(|x| x.2)
+    };
+    let knew = |k: &u32| head_part(w, &w.infractions.acts[*k as usize]);
+    latest(&mut acts.iter().copied().filter(knew)).or_else(|| latest(&mut staff_broke.iter().copied()))
+}
+
+/// The head coach a decided case charged with head coach responsibility.
+pub(crate) fn charged_head(w: &World, c: u32) -> Option<usize> {
+    let x = &w.infractions.cases[c as usize];
+    if !x.steps.as_ref()?.charges.contains(&R::HeadCoachResponsibility) {
+        return None;
+    }
+    let levels: Vec<(u32, Weight)> = x.acts.iter().map(|&k| (k, level(w, k, &x.acts))).collect();
+    head_over(w, &x.acts, &staff_broke(w, &levels))
+}
+
 /// The level, the charges beyond the acts, the factors and the class of a
 /// case over these acts, by today's process.
 fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdict {
@@ -1165,32 +1210,9 @@ fn verdict(w: &World, c: u32, j: usize, acts: &[u32], school: &School) -> Verdic
     // staff's Level I and II breaks unless he shows he promoted compliance
     // and watched; a stronger office makes that case, and a head coach who
     // knew can't.
-    let staff_broke: Vec<&(u32, Weight)> = levels
-        .iter()
-        .filter(|(k, wt)| {
-            let a = &w.infractions.acts[*k as usize];
-            let staff = match super::coach_of(w, a.by) {
-                Some(x) => Some(x) != a.head,
-                None => matches!(a.by, Party::Aide(..)),
-            };
-            *wt != Weight::Minor && a.willful && staff
-        })
-        .collect();
+    let staff_broke = staff_broke(w, &levels);
     let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
-    // The head coach charged is the man over the breaks, wherever he is now
-    // (Chip Kelly after Oregon in 2013, Harbaugh after Michigan in 2024),
-    // never whoever holds the job at the hearing: the latest break's head
-    // coach.
-    let hc = staff_broke
-        .iter()
-        .map(|x| x.0)
-        .chain(acts.iter().copied().filter(|&k| head_part(w, &w.infractions.acts[k as usize])))
-        .filter_map(|k| {
-            let a = &w.infractions.acts[k as usize];
-            Some((a.date, k, a.head?))
-        })
-        .max()
-        .map(|x| x.2);
+    let hc = head_over(w, acts, &staff_broke);
     let mut hc_charged = None;
     if process.levels && school.head && hc.is_some() && (!staff_broke.is_empty() || knew) && (knew || !school.rebutted)
     {
