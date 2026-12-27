@@ -8708,6 +8708,21 @@
   "title": "World builds pass over GitHub's slow processors",
   "tldr": "A full world build now reads its processor before it starts each half."
  },
+ "1697": {
+  "auto": false,
+  "bullets": [
+   "What an NFL player does with his chance counts for much more: his snaps and his own work after practice.",
+   "A pro who plays and works pulls away from the pack, and one who does neither falls behind, whatever round he was picked in.",
+   "Undrafted rookies start behind the drafted men and earn the job by playing.",
+   "A club's own view of its players now decides who starts, not only who dresses.",
+   "High school, college and standard careers play as before."
+  ],
+  "h": "5800af387ccb",
+  "look": "the Development tab of an undrafted player on your NFL roster, his own hours and his snaps.",
+  "players": true,
+  "title": "Undrafted players can become stars",
+  "tldr": "In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster."
+ },
  "1699": {
   "auto": false,
   "bullets": [

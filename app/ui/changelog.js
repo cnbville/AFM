@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1430", date: "27 Dec", title: "Undrafted players can become stars",
+    notes: [
+      "In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster.",
+      "What an NFL player does with his chance counts for much more: his snaps and his own work after practice.",
+      "A pro who plays and works pulls away from the pack, and one who does neither falls behind, whatever round he was picked in.",
+      "Undrafted rookies start behind the drafted men and earn the job by playing.",
+      "A club's own view of its players now decides who starts, not only who dresses.",
+      "High school, college and standard careers play as before.",
+    ],
+  },
+  {
     v: "0.2.1429", date: "27 Dec", title: "Receivers stop running free",
     notes: [
       "Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned.",
