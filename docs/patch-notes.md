@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1426 (27 Dec, shipped): signed seniors keep their grades until June; portal and first-morning checks fixed (PR #1689)
+**TLDR:** Star recruits who did the work to qualify now reach campus far more often.
+- A signed senior's grades no longer drop a whole year's worth between signing day and graduation. (PR #1689)
+- Schools that offer a player early start helping with his grades in his junior year, not only as a senior. (PR #1689)
+- Schools that want a player help him make up a failed class before he graduates. (PR #1689)
+- A player just short of the line can take one more class in the summer and still qualify, as the real rules allow. (PR #1689)
+- When you ask an assistant to study a player's film, his read is in the file that same day, also on a player nobody had seen. (PR #1689)
+- Look at: your signees in June, when the final transcripts come in. (PR #1689)
+
 ## 0.2.1425 (26 Dec, shipped): receivers', tight ends' and backs' effort counts when the ball isn't theirs (PR #1691)
 **TLDR:** How hard a receiver, tight end or back plays when the ball isn't his now shows on the field, on film and on his page.
 - A receiver with a high Motor finishes his blocks, runs his decoy routes hard and works back to a scrambling quarterback. (PR #1691)

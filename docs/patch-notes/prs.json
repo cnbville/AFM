@@ -8620,6 +8620,21 @@
   "title": "Your week's work follows a game that gets another day",
   "tldr": "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day."
  },
+ "1689": {
+  "auto": false,
+  "bullets": [
+   "A signed senior's grades no longer drop a whole year's worth between signing day and graduation.",
+   "Schools that offer a player early start helping with his grades in his junior year, not only as a senior.",
+   "Schools that want a player help him make up a failed class before he graduates.",
+   "A player just short of the line can take one more class in the summer and still qualify, as the real rules allow.",
+   "When you ask an assistant to study a player's film, his read is in the file that same day, also on a player nobody had seen."
+  ],
+  "h": "5fbf32d6c96c",
+  "look": "your signees in June, when the final transcripts come in.",
+  "players": true,
+  "title": "Signed seniors keep their grades until June; portal and first-morning checks fixed",
+  "tldr": "Star recruits who did the work to qualify now reach campus far more often."
+ },
  "1690": {
   "auto": false,
   "bullets": [],
