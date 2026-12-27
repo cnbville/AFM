@@ -220,12 +220,19 @@ fn ahead(p: &Player, open: bool, age: u32) -> Ahead {
             units *= own(tier) * lately * if tier == now { staff } else { 1.0 };
             a.his += 1.0;
         } else {
-            units *= usual(tier);
+            // What a pro's makeup puts in counts for more (`stakes`) and is
+            // his for good; a boy's read of it is not.
+            units *= if now == Tier::Pro { own(tier) } else { usual(tier) };
         }
         a.drills += units;
-        let apart = units * stakes(level);
-        let taught = if tier == now && k < HIS_YEARS { staff } else { 1.0 };
-        let units = set_apart(units, typical * taught, level);
+        // Nobody can say yet what will set a man apart as a pro before he is
+        // one, so his years there are the usual ones.
+        let mut apart = units;
+        if now == Tier::Pro {
+            let taught = if k < HIS_YEARS { staff } else { 1.0 };
+            apart *= stakes(level);
+            units = set_apart(units, typical * taught, level);
+        }
         if k < HIS_YEARS {
             a.used += units;
         }

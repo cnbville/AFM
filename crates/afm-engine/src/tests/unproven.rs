@@ -24,22 +24,31 @@ fn season(w: &mut World, i: usize, ago: i32, snaps: u32) {
     w.people[i].pro.as_mut().unwrap().seasons.push(ProSeason { year, snaps: [0, snaps, 0], ..Default::default() });
 }
 
-/// Trains him until the club holds him a point over its other corners.
-fn raise(w: &mut World, t: usize, him: usize) {
-    let others = w.clubs[t].roster.iter().copied();
-    let others = others.filter(|&i| i != him && w.people[i].player.position == Position::CB);
-    let best = others.map(|i| held(w, t, i)).fold(f64::MIN, f64::max);
-    while held(w, t, him) < best + 1.0 {
-        let skills = &mut w.people[him].player.attributes;
+/// Trains him until the club holds him for `to`.
+fn lift(w: &mut World, t: usize, i: usize, to: f64) {
+    while held(w, t, i) < to {
+        let skills = &mut w.people[i].player.attributes;
         for a in Attr::ALL {
             skills.set(a, (skills.get(a) + 0.5).min(99.0));
         }
     }
 }
 
-/// A club's corners in an open career, all in their first season, and the
-/// last of them raised to a point over the best: `(club, him)`.
-fn better_than_all() -> (World, usize, usize) {
+/// The club's other corners all as good as the best of them, and him a point
+/// over them.
+fn best_by_a_point(w: &mut World, t: usize, him: usize) {
+    let others = w.clubs[t].roster.iter().copied();
+    let others: Vec<usize> = others.filter(|&i| i != him && w.people[i].player.position == Position::CB).collect();
+    let best = others.iter().map(|&i| held(w, t, i)).fold(f64::MIN, f64::max);
+    for i in others {
+        lift(w, t, i, best);
+    }
+    lift(w, t, him, best + 1.0);
+}
+
+/// A club's corners in an open career, all in their first season and all
+/// first-round picks, one of them the best by a point: `(club, him)`.
+fn corners() -> (World, usize, usize) {
     let (mut w, t, _, him) = club(false, Position::CB);
     w.start_open_development();
     let all = w.clubs[t].roster.iter().copied();
@@ -49,13 +58,13 @@ fn better_than_all() -> (World, usize, usize) {
         w.people[i].player.train = Default::default();
         picked(&mut w, i, Some(1));
     }
-    raise(&mut w, t, him);
+    best_by_a_point(&mut w, t, him);
     (w, t, him)
 }
 
 #[test]
 fn an_undrafted_man_starts_behind_and_catches_up() {
-    let (mut w, t, him) = better_than_all();
+    let (mut w, t, him) = corners();
     let first = pro::held_for(&w, t, him);
     let behind = |w: &World| first - pro::held_for(w, t, him);
     let mut last = 0.0;
@@ -84,7 +93,7 @@ fn an_undrafted_man_starts_behind_and_catches_up() {
 
 #[test]
 fn what_a_club_holds_its_men_for_decides_who_plays() {
-    let (mut w, t, him) = better_than_all();
+    let (mut w, t, him) = corners();
     pro::order_depth(&mut w, t);
     assert!(starts(&w, t, him), "the best corner the club has");
     picked(&mut w, him, None);
@@ -97,7 +106,7 @@ fn what_a_club_holds_its_men_for_decides_who_plays() {
     }
     // A season's snaps later he has the job.
     season(&mut w, him, 0, 900);
-    raise(&mut w, t, him);
+    best_by_a_point(&mut w, t, him);
     pro::order_depth(&mut w, t);
     assert!(starts(&w, t, him));
 }
