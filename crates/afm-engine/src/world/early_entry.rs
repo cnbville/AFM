@@ -133,7 +133,9 @@ pub(crate) struct Facts {
     pub round: f64,
     /// Years since high school.
     pub years: f64,
-    pub graduated: bool,
+    /// How sure he is of his degree: 1 done, a fourth-year man's chance to
+    /// walk in May (`college::may_chance`), nothing for a third-year man.
+    pub degree: f64,
     /// His family's need, 0-1.
     pub need: f64,
     /// NIL pay he would give up against what going is worth to him
@@ -161,8 +163,7 @@ pub(crate) fn facts(w: &World, p: &Person, round: f64, draft_year: i32) -> Facts
     Facts {
         round,
         years: (draft_year - p.class_of) as f64,
-        // A December graduate knows his degree is coming when he weighs it.
-        graduated: p.cal.graduated || super::college::graduates_in_december(p, w.year, w.options.seed),
+        degree: degree(w, p),
         need: 0.6 * hardship(&p.bg) + 0.4 * clamp(p.family.decider_wants.money * 3.0, 0.0, 1.0),
         nil,
         scale: clamp((draft_year - 2011) as f64 / 3.0, 0.0, 1.0),
@@ -185,6 +186,16 @@ fn trial(name: &str, size: f64) -> f64 {
     size
 }
 
+/// How sure he is of his degree when he weighs it. A December graduate knows
+/// it is coming, and a man in his fourth year is a spring from it: he trains
+/// for the draft and finishes his last classes, or walks in May.
+fn degree(w: &World, p: &Person) -> f64 {
+    if p.cal.graduated || super::college::graduates_in_december(p, w.year, w.options.seed) {
+        return 1.0;
+    }
+    super::college::may_chance(super::eligibility::school_year(p, w.year), p.bg.gpa)
+}
+
 /// The parts of his choice, each a term on the log-odds of going.
 fn parts(f: &Facts) -> Vec<(f64, Why)> {
     let mut parts: Vec<(f64, Why)> = Vec::with_capacity(10);
@@ -203,8 +214,8 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     }
     // His degree: the promise to his family kept, nothing left to stay for
     // in school (a third of 2026's list were degree finishers).
-    if f.graduated {
-        parts.push((0.6, Why::Degree));
+    if f.degree > 0.0 {
+        parts.push((0.6 * f.degree, Why::Degree));
     }
     // His family's need: a hard-up home, a decider who wants the money.
     parts.push((1.6 * (f.need - 0.35), Why::Family));
@@ -280,11 +291,11 @@ fn dump(p: &Person, f: &Facts, draft_year: i32) {
     let Ok(mut out) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
     let _ = writeln!(
         out,
-        "{draft_year},{},{:.3},{},{},{:.3},{:.3},{},{:?},{},{:.2},{:.2},{:.2},{:.2},{}",
+        "{draft_year},{},{:.3},{},{:.2},{:.3},{:.3},{},{:?},{},{:.2},{:.2},{:.2},{:.2},{}",
         p.player.id,
         f.round,
         f.years,
-        f.graduated as u8,
+        f.degree,
         f.need,
         f.nil,
         (f.scale >= 1.0) as u8,
@@ -319,7 +330,7 @@ mod tests {
         Facts {
             round,
             years: 3.0,
-            graduated: false,
+            degree: 0.0,
             need: 0.35,
             nil: 0.0,
             scale: 1.0,
@@ -347,7 +358,7 @@ mod tests {
         let base = weigh(&mid).chance;
         for more in [
             Facts { years: 4.0, ..mid },
-            Facts { graduated: true, ..mid },
+            Facts { degree: 1.0, ..mid },
             Facts { need: 0.8, ..mid },
             Facts { pos: Position::RB, ..mid },
             Facts { new_coach: true, ..mid },

@@ -59,6 +59,7 @@ def figures(m, classes):
         g["places by age"] = {band(b): pct(d[d.a.between(*b)].weeks.sum(), d.weeks.sum()) for b in AGES}
         g["snaps by NFL year"] = {str(y): pct(d[d.yr == y].sn.sum(), d.sn.sum()) for y in range(1, 6)}
         first = c[c.yr == 1]
+        g["on a club again a year later, by age"] = {band(b): again(m, d, b) for b in AGES}
         g["drafted men a class"] = round(first[first.pick > 0].id.nunique() / n, 1)
         g["of them by age"] = {
             band(b): pct(first[(first.pick > 0) & first.a.between(*b)].id.nunique(), first[first.pick > 0].id.nunique())
@@ -80,6 +81,15 @@ def figures(m, classes):
 
 def pct(a, b):
     return round(100.0 * float(a) / float(b), 1) if b else 0.0
+
+
+def again(m, d, b):
+    """Of the men of an age band with a place, those with one the next season."""
+    last = m.season.max()
+    here = d[(d.weeks > 0) & (d.season < last) & d.a.between(*b)]
+    there = m[m.weeks > 0]
+    next_year = set(zip(there.id, there.season))
+    return pct(sum((i, s + 1) in next_year for i, s in zip(here.id, here.season)), len(here))
 
 
 def rate(c, y):
