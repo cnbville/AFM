@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1435", date: "27 Dec", title: "Hurt players at every position lift what their injury leaves them",
+    notes: [
+      "Hurt players at every position now keep lifting with the healthy part of their body. Pick \"Film + unaffected strength\" in a hurt player's plan in an Open development career.",
+      "Quarterbacks, receivers, corners, safeties, kickers and punters now get the weight room while they are out, like everybody else.",
+      "A leg injury leaves a player the upper body to train; a shoulder or hand injury leaves him the legs.",
+      "He also lifts in weeks when his own coaching time was film.",
+      "Every other team's hurt players do the same.",
+    ],
+  },
+  {
     v: "0.2.1434", date: "27 Dec", title: "Rate the Mike, the Will and the Sam by what the games pay",
     notes: [
       "Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam.",

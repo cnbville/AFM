@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1435 (27 Dec, shipped): hurt players at every position lift what their injury leaves them (PR #1702)
+**TLDR:** Hurt players at every position now keep lifting with the healthy part of their body. Pick "Film + unaffected strength" in a hurt player's plan in an Open development career.
+- Quarterbacks, receivers, corners, safeties, kickers and punters now get the weight room while they are out, like everybody else. (PR #1702)
+- A leg injury leaves a player the upper body to train; a shoulder or hand injury leaves him the legs. (PR #1702)
+- He also lifts in weeks when his own coaching time was film. (PR #1702)
+- Every other team's hurt players do the same. (PR #1702)
+- Look at: a hurt player's Development tab, Plan, During injury. (PR #1702)
+
 ## 0.2.1434 (27 Dec, shipped): rate the Mike, the Will and the Sam by what the games pay (PR #1700)
 **TLDR:** Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam.
 - Your best two linebackers play the Mike and the Will, the jobs that stay on the field. The Sam comes off when the nickel back comes on. (PR #1700)

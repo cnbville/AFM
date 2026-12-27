@@ -8795,6 +8795,20 @@
   "title": "Coaches always know their season",
   "tldr": "Ask any coach how last season went and he talks numbers, also after an average year."
  },
+ "1702": {
+  "auto": false,
+  "bullets": [
+   "Quarterbacks, receivers, corners, safeties, kickers and punters now get the weight room while they are out, like everybody else.",
+   "A leg injury leaves a player the upper body to train; a shoulder or hand injury leaves him the legs.",
+   "He also lifts in weeks when his own coaching time was film.",
+   "Every other team's hurt players do the same."
+  ],
+  "h": "6de0d1220c45",
+  "look": "a hurt player's Development tab, Plan, During injury.",
+  "players": true,
+  "title": "Hurt players at every position lift what their injury leaves them",
+  "tldr": "Hurt players at every position now keep lifting with the healthy part of their body. Pick \"Film + unaffected strength\" in a hurt player's plan in an Open development career."
+ },
  "318": {
   "auto": true,
   "bullets": [],
