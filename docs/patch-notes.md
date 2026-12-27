@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1436 (27 Dec, shipped): clearer player types (PR #1704)
+**TLDR:** New players have clearer personalities: the ones who work hard all week usually play hard too. Look for the men who are both, and for the talented ones who are neither.
+- A boy's work ethic and his Motor now go together a bit more, at every position. (PR #1704)
+- Exceptions stay: you will still meet a man who works all week and coasts on Sunday, and the other way round. (PR #1704)
+- In Open development careers the work a man puts in on his own builds his Motor, and his Development tab tells you when he does more or less than most. (PR #1704)
+- It is for new players only. Nobody in your save changes, so the world fills with clearer types over the years. (PR #1704)
+- Value tables measured again: FBS, FCS, NFL, HS on engine da6bfe3 [skip ci]
+- Look at: the work ethic and the Motor of the boys in your next recruiting classes. (PR #1704)
+
 ## 0.2.1435 (27 Dec, shipped): hurt players at every position lift what their injury leaves them (PR #1702)
 **TLDR:** Hurt players at every position now keep lifting with the healthy part of their body. Pick "Film + unaffected strength" in a hurt player's plan in an Open development career.
 - Quarterbacks, receivers, corners, safeties, kickers and punters now get the weight room while they are out, like everybody else. (PR #1702)

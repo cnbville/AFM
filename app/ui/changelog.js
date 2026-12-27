@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1436", date: "27 Dec", title: "Clearer player types",
+    notes: [
+      "New players have clearer personalities: the ones who work hard all week usually play hard too. Look for the men who are both, and for the talented ones who are neither.",
+      "A boy's work ethic and his Motor now go together a bit more, at every position.",
+      "Exceptions stay: you will still meet a man who works all week and coasts on Sunday, and the other way round.",
+      "In Open development careers the work a man puts in on his own builds his Motor, and his Development tab tells you when he does more or less than most.",
+      "It is for new players only. Nobody in your save changes, so the world fills with clearer types over the years.",
+    ],
+  },
+  {
     v: "0.2.1435", date: "27 Dec", title: "Hurt players at every position lift what their injury leaves them",
     notes: [
       "Hurt players at every position now keep lifting with the healthy part of their body. Pick \"Film + unaffected strength\" in a hurt player's plan in an Open development career.",
