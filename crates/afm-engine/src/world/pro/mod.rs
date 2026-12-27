@@ -600,6 +600,72 @@ pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
     crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons)
 }
 
+/// How far behind an undrafted man starts in the fight for a job, in rating
+/// points, because no club has seen him do it yet: thirty-two of them passed
+/// on him in April, and a good August doesn't wipe that out. Without it a
+/// class had 11 to 17 undrafted rookies starting right away, real 3, and the
+/// drafted rounds had theirs (`docs/trials/undrafted-breakouts.md`).
+/// Proposed, not confirmed.
+const UNPROVEN: f64 = 5.0;
+/// The parts of it a drafted man starts with, rounds one to seven (0 and 8
+/// are the undrafted).
+const PASSED_ON: [f64; 9] = [1.0, 0.0, 0.05, 0.15, 0.3, 0.4, 0.55, 0.8, 1.0];
+/// The snaps on offense or defense that show a club all of him, and what a
+/// season in the building shows by itself.
+const SHOWN_SNAPS: f64 = 900.0;
+const SHOWN_YEAR: f64 = 0.25;
+
+/// The points still against a man in the depth chart (`UNPROVEN`).
+fn unproven(pro: &ProCareer, year: i32) -> f64 {
+    let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
+    let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
+    let years = pro.seasons.iter().filter(|s| s.year < year).count() as f64;
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * years;
+    UNPROVEN * PASSED_ON[round] * (1.0 - shown).max(0.0)
+}
+
+/// How good team `t` holds player `i` for when it names its starters: its
+/// own grade, less for an old man and for one it has yet to see do it
+/// (`unproven`, in an open career), more for last season's starter here.
+fn standing(w: &World, t: usize, i: usize) -> f64 {
+    let p = &w.people[i];
+    let mut v = grade(w, t, i);
+    let Some(pro) = p.pro.as_ref() else { return v };
+    let pos = p.player.position;
+    let age = p.player.age as f64;
+    if !pos.is_specialist() {
+        v -= (age - 30.0).max(0.0) * 0.6;
+        if w.open_development() {
+            v -= unproven(pro, w.year);
+        }
+    }
+    // Last season's starter here, his playoff starts counted. An open career
+    // reads it all season; a standard one loses it on opening day until he
+    // has started eight, which only says who dresses there (`held_for`).
+    let started = |s: &ProSeason| s.team == Some(t) && s.starts_all() >= 8;
+    let job = if w.open_development() {
+        pro.seasons.iter().rev().take_while(|s| s.year >= w.year - 1).any(started)
+    } else {
+        pro.seasons.last().is_some_and(started)
+    };
+    if job && age < 32.0 {
+        v += if pos == Position::QB { 3.0 } else { 1.5 };
+    }
+    v
+}
+
+/// The points between what his club holds a man for and what he is
+/// (`standing`), for the match engine, which names its starters from the
+/// ratings: without them a club's depth chart said who dressed and never who
+/// played. Open careers only; a standard one plays as it always has.
+pub(crate) fn held_for(w: &World, t: usize, i: usize) -> f64 {
+    let p = &w.people[i].player;
+    if !w.open_development() || p.position.is_specialist() {
+        return 0.0;
+    }
+    standing(w, t, i) - p.overall()
+}
+
 /// Orders a team's active players at each position by its view of them:
 /// last year's starter keeps the job unless clearly beaten, and staffs lean
 /// from a fading veteran to the younger man (as the class model's camp).
@@ -614,15 +680,7 @@ pub(crate) fn order_depth(w: &mut World, t: usize) {
             continue;
         }
         let pos = p.player.position;
-        let mut v = grade(w, t, i);
-        let age = p.player.age as f64;
-        if !pos.is_specialist() {
-            v -= (age - 30.0).max(0.0) * 0.6;
-        }
-        // Last season's starter here, his playoff starts counted.
-        if pro.seasons.last().is_some_and(|s| s.team == Some(t) && s.starts_all() >= 8) && age < 32.0 {
-            v += if pos == Position::QB { 3.0 } else { 1.5 };
-        }
+        let mut v = standing(w, t, i);
         if pro.out_weeks > 0 || pro.hold == market::Hold::Out {
             v -= 50.0;
         }
@@ -2367,7 +2425,7 @@ fn camp(w: &mut World, d: Date) {
         // (`nfl_year::engine_games`): a stand-in season keeps the yearly
         // step's snaps.
         let closing = w.results.ledgers.remove(&w.people[i].player.id);
-        let nfl_engine = w.options.engine_from.is_none_or(|from| w.year >= from) && !w.clubs.is_empty();
+        let nfl_engine = w.options.nfl_on_engine(w.year) && !w.clubs.is_empty();
         let results = (w.options.results.on && team.is_some() && nfl_engine).then_some(w.options.results);
         // His real injuries since his last step (realism audit item 1),
         // when last season played on the engine.
@@ -2527,7 +2585,7 @@ pub(crate) fn preseason_dates(w: &World) -> Vec<Date> {
 /// backups and rookies playing (see `games::preseason_side`).
 fn preseason_week(w: &mut World, d: Date, week: usize, weeks: usize) {
     let year = w.year;
-    let on = w.options.engine_from.is_none_or(|from| year >= from);
+    let on = w.options.nfl_on_engine(year);
     if !on {
         return;
     }
@@ -2587,7 +2645,7 @@ fn preseason_week(w: &mut World, d: Date, week: usize, weeks: usize) {
 /// summer evening under Canton's open sky, with backups and rookies.
 pub(crate) fn hof_game(w: &mut World, d: Date) {
     let year = w.year;
-    if !w.options.engine_from.is_none_or(|from| year >= from) {
+    if !w.options.nfl_on_engine(year) {
         return;
     }
     let seed = w.options.seed as u64 ^ (year as u64) << 20 ^ 0x40F;
@@ -3469,7 +3527,7 @@ fn season_end(w: &mut World, d: Date) {
     let season_games = w.rules.nfl_games.max(1);
     // A season on the stand-in has no box scores: a player on a roster at
     // the end played the season, a starter started it.
-    if !w.options.engine_from.is_none_or(|from| year >= from) {
+    if !w.options.nfl_on_engine(year) {
         let games = if year >= 2021 { 17 } else { 16 };
         for t in 0..w.clubs.len() {
             for pos in Position::ALL {
