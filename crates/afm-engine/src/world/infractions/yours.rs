@@ -344,7 +344,7 @@ pub(super) fn on_your_watch(w: &World, a: &Act) -> bool {
 }
 
 /// Whether any act in a case did.
-pub(super) fn any_on_your_watch(w: &World, c: u32) -> bool {
+pub(crate) fn any_on_your_watch(w: &World, c: u32) -> bool {
     w.infractions.cases[c as usize].acts.iter().any(|&k| on_your_watch(w, &w.infractions.acts[k as usize]))
 }
 
@@ -1170,9 +1170,15 @@ pub(crate) fn after_proof(w: &mut World, c: u32, mut acts: Vec<u32>) -> Vec<u32>
         Org::Club(t) => (w.nfl[t].head_coach, "the league's investigators"),
     };
     let mut new: Vec<Act> = Vec::new();
+    // What a man hides or won't answer stays with the head coach he broke
+    // the rule under: the old staff's lies about their own time are no
+    // break under you. Your own answer is yours.
+    let over = |w: &World, who: Party, k: u32| {
+        if who == Party::You { head } else { w.infractions.acts[k as usize].head }
+    };
     let lie = |w: &World, who: Party, k: u32| {
         let mut a = Act::new(w, super::office::hiding(at), at, who);
-        a.head = head;
+        a.head = over(w, who, k);
         a.covers = Some(k);
         a.what.push(format!(
             "told {asked} nothing of {}",
@@ -1180,7 +1186,7 @@ pub(crate) fn after_proof(w: &mut World, c: u32, mut acts: Vec<u32>) -> Vec<u32>
         ));
         a
     };
-    let refusal = |w: &World, who: Party| {
+    let refusal = |w: &World, who: Party, head: Option<usize>| {
         // The league's own rules hold a refusal and a lie in one.
         let rule = if matches!(at, Org::Club(_)) { R::NflFalseAnswer } else { R::FailureToCooperate };
         let mut a = Act::new(w, rule, at, who);
@@ -1199,7 +1205,7 @@ pub(crate) fn after_proof(w: &mut World, c: u32, mut acts: Vec<u32>) -> Vec<u32>
                 }
             }
         }
-        Some(Said::Refused) => new.push(refusal(w, Party::You)),
+        Some(Said::Refused) => new.push(refusal(w, Party::You, head)),
         _ => {}
     }
     let on_paper = super::commission_seat::its(w, c) && !super::commission_seat::sits_down(w, c);
@@ -1220,7 +1226,7 @@ pub(crate) fn after_proof(w: &mut World, c: u32, mut acts: Vec<u32>) -> Vec<u32>
             }
             Said::Refused if !refused.contains(&m.who) => {
                 refused.push(m.who);
-                new.push(refusal(w, m.who));
+                new.push(refusal(w, m.who, over(w, m.who, m.act)));
             }
             _ => {}
         }

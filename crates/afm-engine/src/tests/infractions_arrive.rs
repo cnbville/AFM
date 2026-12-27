@@ -219,9 +219,55 @@ fn a_ruling_on_the_old_staff_stops_you_with_its_numbers_and_leaves_you_out() {
     assert!(ruled, "one of eight is proven");
 }
 
-/// A case that names one man over the breaks charges him alone. A new coach
-/// was fired for cause in his first July on a charge against the man before
-/// him, because a slip under him was in the same case.
+/// The old staff's lies to the investigators about their own time are no
+/// break under you. They were booked under whoever was head coach when the
+/// investigation ended, so a new coach was charged for his predecessor's
+/// cover-up, sat eight games and was fired for cause in his first July.
+#[test]
+fn the_old_staff_s_lies_about_their_own_time_are_not_yours() {
+    let mut w = world("college");
+    let j = other(&w);
+    let old = w.programs[j].head_coach.unwrap();
+    let oc = w.programs[j].oc.unwrap();
+    let c = college_case(&mut w, j, Stage::Investigation, 30);
+    let k = w.infractions.cases[c as usize].acts[0];
+    staff::take_job(&mut w, Employer::College(j), Role::HeadCoach);
+    let me = w.career.as_ref().unwrap().coach;
+    let man = |who, said| yours::Answer { who, act: k, part: inf::Part::Did, said, inside: false };
+    let y = w.infractions.cases[c as usize].steps.as_mut().unwrap().yours.get_or_insert_default();
+    y.said = Some(yours::Said::Truth);
+    y.men = vec![
+        man(Party::Coach(oc), yours::Said::Denied),
+        man(Party::Coach(old), yours::Said::Denied),
+        man(Party::Aide(Org::Program(j), inf::Aide::Recruiting), yours::Said::Refused),
+    ];
+    let acts = yours::after_proof(&mut w, c, vec![k]);
+    assert_eq!(acts.len(), 4, "two lies and a refusal");
+    for &a in &acts {
+        assert_eq!(w.infractions.acts[a as usize].head, Some(old), "{:?}", w.infractions.acts[a as usize]);
+    }
+    assert!(!yours::any_on_your_watch(&w, c), "nothing in it happened under you");
+    let x = &mut w.infractions.cases[c as usize];
+    let s = x.steps.as_mut().unwrap();
+    s.stage = Stage::Decided;
+    s.grade = Some(Grade::LevelI);
+    s.charges = vec![RuleId::HeadCoachResponsibility];
+    assert_eq!(case::charged_head(&w, c), Some(old));
+    let before = boss::trust(&w, Team::College(j));
+    yours::decided(&mut w, c);
+    assert_eq!(boss::trust(&w, Team::College(j)), before, "and it costs you nothing with your boss");
+    assert!(!meetings(&w, c).contains(&yours::DECISION));
+    // Your own lie about it is yours.
+    w.infractions.acts[k as usize].knew.push(inf::Knower { who: Party::You, part: inf::Part::Knew });
+    let y = w.infractions.cases[c as usize].steps.as_mut().unwrap().yours.as_mut().unwrap();
+    y.said = Some(yours::Said::Denied);
+    y.men.clear();
+    let acts = yours::after_proof(&mut w, c, vec![k]);
+    assert_eq!(w.infractions.acts[*acts.last().unwrap() as usize].head, Some(me));
+}
+
+/// A case that names one man over the breaks charges him alone. One on
+/// the man before you isn't yours because a slip under you is in it too.
 #[test]
 fn a_charge_on_the_coach_before_you_is_none_of_yours() {
     // The later break under you: a slip, then a willful one of your staff's
