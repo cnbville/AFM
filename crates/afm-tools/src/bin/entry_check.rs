@@ -12,7 +12,7 @@
 //! real drafts (`YEARS_OUT`), the declared by what they read in December, and
 //! their ages. College and NFL games on the engine with `engine` (an Open
 //! career's drafts read college film; about half an hour a season), else on
-//! the stand-in (about 6 minutes). The world as it stands before the last
+//! the stand-in (about 15 minutes). The world as it stands before the last
 //! draft's December read goes to the last file, to play only that winter again.
 
 use afm_engine::calendar::Date;

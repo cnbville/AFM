@@ -34,6 +34,22 @@ const PAST_DRAFT: f64 = 1.5;
 /// confirmed).
 const KEEPS: [f64; 8] = [0.95, 0.85, 0.75, 0.65, 0.55, 0.5, 0.45, 0.3];
 
+/// What NIL pay takes off the log-odds of going: the most it can, and the pay
+/// against his slot ([`Facts::nil`]) that takes half of that.
+///
+/// Real draftable men hardly stayed for it: third-year men were 26 in 100
+/// picks in the drafts of 2017 to 2020 and still 20 in those of 2023 to 2026,
+/// about half a point of log-odds for a man paid three quarters of his slot.
+/// Who stopped coming out were the men past the last pick, whose slot is
+/// worth little beside what a school pays: 28 underclassmen went undrafted in
+/// 2021 and 5 in 2024. The half stood at 0.3 until 2026-12-27, sized on the
+/// NFL's lists, which leave out the fourth-year men with the COVID year in
+/// hand while the world's count held them, so third-year men fell to 6 to 9
+/// in 100 picks (`data/real-world/draft_years_out.json`). Proposed, not
+/// confirmed.
+const NIL_MOST: f64 = 4.5;
+const NIL_HALF: f64 = 6.0;
+
 /// Why he went, or why a good prospect stayed: the biggest part of his
 /// choice, for his note.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -176,16 +192,6 @@ pub(crate) fn facts(w: &World, p: &Person, round: f64, draft_year: i32) -> Facts
     }
 }
 
-/// Trial only, off the branch before it merges.
-fn trial(name: &str, size: f64) -> f64 {
-    #[cfg(feature = "debug")]
-    if let Some(x) = std::env::var(name).ok().and_then(|x| x.parse().ok()) {
-        return x;
-    }
-    let _ = name;
-    size
-}
-
 /// How sure he is of his degree when he weighs it. A December graduate knows
 /// it is coming, and a man in his fourth year is a spring from it: he trains
 /// for the draft and finishes his last classes, or walks in May.
@@ -205,10 +211,7 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     // His age: a fourth-year player has less to gain from a year more and
     // more to lose on the clock to a second contract; a true junior can
     // still climb.
-    parts.push((
-        trial("AFM_ENTRY_FOURTH", 0.55) * clamp(f.years - 3.0, 0.0, 1.0) + 0.35 * clamp(f.years - 4.0, 0.0, 1.0),
-        Why::Age,
-    ));
+    parts.push((0.55 * clamp(f.years - 3.0, 0.0, 1.0) + 0.35 * clamp(f.years - 4.0, 0.0, 1.0), Why::Age));
     if f.years <= 3.0 && f.round > 2.5 {
         parts.push((-0.25, Why::Young));
     }
@@ -220,10 +223,9 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     // His family's need: a hard-up home, a decider who wants the money.
     parts.push((1.6 * (f.need - 0.35), Why::Family));
     // The NIL pay he would give up (from 2021; part B 11), against what
-    // going is worth to him: even some pay changes the math for a mid-round
-    // prospect, and more counts for less (4.5 at most).
+    // going is worth to him, more of it counting for less.
     if f.nil > 0.0 {
-        parts.push((-4.5 * f.nil / (f.nil + trial("AFM_ENTRY_NIL", 0.3)), Why::Nil));
+        parts.push((-NIL_MOST * f.nil / (f.nil + NIL_HALF), Why::Nil));
     }
     // The rookie scale (2011 CBA): a slotted four-year deal makes the
     // second contract the prize, and its clock starts on draft day. Real
@@ -350,15 +352,19 @@ mod tests {
         // to stay stays.
         let star = Facts { years: 4.0, nil: 0.1, ..junior(1.3) };
         assert!(weigh(&star).chance > 0.75, "{:?}", weigh(&star));
-        let fringe = Facts { nil: 0.5, ..junior(6.5) };
-        assert!(weigh(&fringe).chance < 0.1, "{:?}", weigh(&fringe));
-        assert_eq!(weigh(&fringe).why, Why::Nil);
+        let fringe = Facts { nil: 3.0, ..junior(8.0) };
+        assert!(weigh(&fringe).chance < 0.05, "{:?}", weigh(&fringe));
+        // The pay a third-round junior usually turns down costs his going
+        // about a tenth; the pay an undrafted one does, most of it.
+        let share = |f: Facts| weigh(&f).chance / weigh(&Facts { nil: 0.0, ..f }).chance;
+        assert!((0.8..0.97).contains(&share(Facts { nil: 0.45, ..junior(3.0) })));
+        assert!(share(fringe) < 0.35, "{}", share(fringe));
         // Each pull raises his chance on its own.
         let mid = junior(4.5);
         let base = weigh(&mid).chance;
         for more in [
             Facts { years: 4.0, ..mid },
-            Facts { degree: 1.0, ..mid },
+            Facts { degree: 0.6, ..mid },
             Facts { need: 0.8, ..mid },
             Facts { pos: Position::RB, ..mid },
             Facts { new_coach: true, ..mid },

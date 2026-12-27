@@ -28,6 +28,9 @@ name: Draft check (world)
 #   engine, half an hour a season, 10 seasons the most, and
 #   data/real-world/scripts/nfl_ageing.py sets each man's seasons beside real
 #   careers.
+# - entry: who leaves college early (entry_check play): each draft's men by
+#   years out of high school and age beside real ones, and who went of those
+#   the December board read. Games on the stand-in, 15 minutes a draft.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
@@ -105,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.check == 'entry' && inputs.runs || inputs.check != 'growth' && inputs.check != 'ageing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
+        arm: ${{ fromJSON(inputs.check != 'growth' && inputs.check != 'ageing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
     defaults:
@@ -144,8 +147,6 @@ jobs:
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = entry ]; then
-            read -r AFM_ENTRY_NIL AFM_ENTRY_FOURTH <<< "$ARM"
-            export AFM_ENTRY_NIL AFM_ENTRY_FOURTH
             target/release/entry_check play "$f" "$DRAFTS" standard stand-in 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = ageing ]; then
             after="$(dirname "$f")/after.afmworld"
