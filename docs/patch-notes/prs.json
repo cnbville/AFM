@@ -8767,6 +8767,21 @@
   "title": "Receivers stop running free",
   "tldr": "Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned."
  },
+ "1700": {
+  "auto": false,
+  "bullets": [
+   "Your best two linebackers play the Mike and the Will, the jobs that stay on the field. The Sam comes off when the nickel back comes on.",
+   "Each job's rating now comes from what linebackers do in games, so it tells you who will play well there.",
+   "A good Will is nearly always a good Mike too: tackling, coverage and quickness count most at both.",
+   "The Mike's job asks a little more for zone coverage, Football IQ and strong legs, the Will's a little more for pursuit.",
+   "Your own depth order stays as you set it."
+  ],
+  "h": "6693617288e4",
+  "look": "your depth chart's linebackers, and the Needs map.",
+  "players": true,
+  "title": "Rate the Mike, the Will and the Sam by what the games pay",
+  "tldr": "Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam."
+ },
  "1701": {
   "auto": false,
   "bullets": [

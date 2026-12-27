@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1434", date: "27 Dec", title: "Rate the Mike, the Will and the Sam by what the games pay",
+    notes: [
+      "Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam.",
+      "Your best two linebackers play the Mike and the Will, the jobs that stay on the field. The Sam comes off when the nickel back comes on.",
+      "Each job's rating now comes from what linebackers do in games, so it tells you who will play well there.",
+      "A good Will is nearly always a good Mike too: tackling, coverage and quickness count most at both.",
+      "The Mike's job asks a little more for zone coverage, Football IQ and strong legs, the Will's a little more for pursuit.",
+      "Your own depth order stays as you set it.",
+    ],
+  },
+  {
     v: "0.2.1433", date: "27 Dec", title: "Coaches always know their season",
     notes: [
       "Ask any coach how last season went and he talks numbers, also after an average year.",

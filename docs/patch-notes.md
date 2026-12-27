@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1434 (27 Dec, shipped): rate the Mike, the Will and the Sam by what the games pay (PR #1700)
+**TLDR:** Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam.
+- Your best two linebackers play the Mike and the Will, the jobs that stay on the field. The Sam comes off when the nickel back comes on. (PR #1700)
+- Each job's rating now comes from what linebackers do in games, so it tells you who will play well there. (PR #1700)
+- A good Will is nearly always a good Mike too: tackling, coverage and quickness count most at both. (PR #1700)
+- The Mike's job asks a little more for zone coverage, Football IQ and strong legs, the Will's a little more for pursuit. (PR #1700)
+- Your own depth order stays as you set it. (PR #1700)
+- Look at: your depth chart's linebackers, and the Needs map. (PR #1700)
+
 ## 0.2.1433 (27 Dec, shipped): coaches always know their season (PR #1701)
 **TLDR:** Ask any coach how last season went and he talks numbers, also after an average year.
 - A position coach whose room finished in the middle of the conference now tells you where it ranked and how his starters did. (PR #1701)
