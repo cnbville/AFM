@@ -38,16 +38,16 @@ Each world was played eleven seasons with college games on the engine, once with
 
 What the room moved each level's average by, in points, over the pairs:
 
-| | After 7 seasons, mean of the pairs | After 11 seasons, mean of the pairs | After 11 seasons, pair by pair (421, 431, then 431, 451 with 1697) |
+| | After 7 seasons, mean of the pairs | After 11 seasons, mean of the pairs | After 11 seasons, pair by pair (421, 431, then 421, 431, 451 with 1697) |
 | --- | --- | --- | --- |
-| NFL | +0.14 | +0.01 | -0.18, -0.22, +0.30, +0.13 |
-| FBS | +0.04 | +0.01 | 0.00, +0.05, +0.02, -0.03 |
-| FCS | -0.03 | -0.04 | -0.06, -0.04, +0.07, -0.13 |
-| Small colleges | -0.02 | -0.07 | -0.11, -0.05, -0.08, -0.05 |
-| High schools | 0.00 | 0.00 | -0.01, 0.00, 0.00, +0.01 |
+| NFL | +0.12 | +0.01 | -0.18, -0.22, +0.03, +0.30, +0.13 |
+| FBS | +0.04 | +0.02 | 0.00, +0.05, +0.04, +0.02, -0.03 |
+| FCS | -0.02 | -0.01 | -0.06, -0.04, +0.09, +0.07, -0.13 |
+| Small colleges | -0.01 | -0.05 | -0.11, -0.05, +0.03, -0.08, -0.05 |
+| High schools | -0.01 | 0.00 | -0.01, 0.00, -0.01, 0.00, +0.01 |
 
-- **After seven seasons** (the mark set for this) every level is within 0.15 points of the run without it in three pairs. In the fourth, seed 431 with 1697, the NFL is 0.42 over and FBS 0.23 over. That is luck: the gap there jumps about from year to year (-0.06, +0.24, +0.04, +0.42) rather than growing, the three other pairs go both ways, and the same seed's NFL ends anywhere from 75.0 to 75.5 across the last four versions of the code without a room.
-- **The best 1 in 100** don't move in the NFL (mean 0.0, from -0.4 to +0.5) or in high school (+0.1). At FBS they end 0.4 higher (+0.1 to +0.8), and over the last five Januaries FBS holds 3% more men as good as the best 1 in 100 at the start (325 against 299 in the very last). Great workers who find each other get a little more out of it.
-- **NFL stars:** 21 against 22 and 13 against 13 on main, 51 against 57 and 76 against 74 with 1697, which is what makes more of them.
-- **Points:** the NFL's don't move (23.1 a team game with it, 23.2 without). FBS teams score 0.4 more, 26.2 against 25.8, on the way to the real 27.6.
+- **After seven seasons** (the mark set for this) every level is within 0.15 points of the run without it in four pairs. In the fifth, seed 431 with 1697, the NFL is 0.42 over and FBS 0.23 over. That is luck: the gap there jumps about from year to year (-0.06, +0.24, +0.04, +0.42) rather than growing, the four other pairs go both ways, and the same seed's NFL ends anywhere from 75.0 to 75.5 across the last four versions of the code without a room.
+- **The best 1 in 100** don't move in the NFL (mean 0.0, from -0.4 to +0.5) or in high school (+0.1). At FBS they end 0.4 higher (+0.1 to +0.8), and over the last five Januaries FBS holds 4% more men as good as the best 1 in 100 at the start (325 against 297 in the very last). Great workers who find each other get a little more out of it.
+- **NFL stars:** 21 against 22 and 13 against 13 on main, 76 against 84, 51 against 57 and 76 against 74 with 1697, which is what makes more of them.
+- **Points:** the NFL's don't move (23.0 a team game with it, 23.2 without). FBS teams score 0.3 more, 26.0 against 25.7, on the way to the real 27.6.
 - **What the room does to hours** stays as sized on the test world: a spread of 0.01 to 0.04 between men's log hours at every level, beside 0.30 to 0.57 for their own makeup (0.10 in high school).
