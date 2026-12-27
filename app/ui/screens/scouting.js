@@ -211,6 +211,7 @@ function scFileSummary(f) {
       <div class="sc-grade"><div>${s.yours ? '<span class="st-label">Your staff</span>' : ""}<b class="sc-role-big">${esc(s.role)}</b><span class="sub">Staff ${esc(s.sure)}.</span></div><div class="sc-nowread"><span class="st-label">His level now</span>${range(s.now, null, { p: f.id, k: "ovr" })}</div></div>
       <dl class="kv"><dt>Floor and ceiling</dt><dd>${esc(s.floor || "Not read yet")}</dd>
       <dt>Best at</dt><dd>${esc(s.strengths.join(", ") || "-")}</dd><dt>Watch</dt><dd>${esc(s.weaknesses.join(", ") || "-")}</dd>
+      ${f.nature.map((l) => `<dt>${esc(l.title)}</dt><dd>${l.said ? `${esc(l.said)} <small class="muted">· ${esc(l.sure)}</small>` : `<span class="muted">Not known yet</span> <small class="muted">· ${esc(l.tell)}</small>`}</dd>`).join("")}
       <dt>Medical</dt><dd>${scMed(s.medical)}${s.examined ? "" : ' <small class="muted">· not examined, records only</small>'}</dd></dl></div>
     <div class="sc-col"><div class="panel warm"><h2>Hints <small>real things they noticed; any could be wrong</small></h2>${hints}</div>
       <div class="panel warm"><h2>Plays like a young</h2>${comp}</div></div>
@@ -270,10 +271,28 @@ function scFileTend(f) {
     <div class="opinion">A read from film: more film narrows it. ${f.mine ? "Your coaches see him every day." : ""}</div>${rows}</div>`;
 }
 
+// Who he is in two lines: away from the ball, from his film, and in the week,
+// which film never shows. A line nobody can fill yet says what would, with
+// the button for it.
+const scTone = (l) => (l.tone > 0 ? "good" : l.tone < 0 ? "warn" : "");
+function scNature(f) {
+  const way = (x) => (x.asked
+    ? `<span class="st-pill">${esc(x.ask)}: asked</span>`
+    : x.ask === "Watch his film now"
+      ? `<button class="st-btn small glass" data-go="film" data-id="${f.id}">${esc(x.ask)}</button>`
+      : x.list !== undefined
+        ? `<button class="st-btn small glass" data-act="sc-list" data-id="${f.id}" data-list="${x.list}" data-on="1">${esc(x.ask)}</button>`
+        : `<button class="st-btn small glass" data-act="sc-ask" data-id="${f.id}" data-kind="${esc(x.ask)}">${esc(x.ask)}</button>`);
+  const line = (l) => `<div class="panel warm sc-nat"><div class="sc-nat-h"><h2>${esc(l.title)}</h2>${l.said ? `<span class="st-pill">Staff ${esc(l.sure)}</span>` : ""}</div>
+    ${l.said ? `<p class="sc-nat-said"><span class="dot ${scTone(l)}"></span><b>${esc(l.said)}</b></p><small>${esc(l.source)}${l.shade ? ` · ${esc(l.shade)}` : ""}${l.note ? `: “${esc(l.note)}”` : ""}</small>` : `<p class="sc-nat-said"><b class="muted">Not known yet</b></p><small>${esc(l.tell)}</small>`}
+    ${l.ways.length ? `<div class="sc-nat-ways">${l.said ? '<span class="st-label">To be surer</span>' : ""}${l.ways.map(way).join("")}</div>` : ""}</div>`;
+  return `<div class="grid2 sc-nats">${f.nature.map(line).join("")}</div>`;
+}
+
 function scFileChar(f) {
   const rows = f.character;
   const seen = rows.filter((c) => c.note);
-  return `<div class="grid2"><div class="panel warm"><h2>Character <small>${rows.length} traits</small></h2>
+  return `${scNature(f)}<div class="grid2"><div class="panel warm"><h2>Character <small>${rows.length} traits</small></h2>
     ${rows.length ? `<div class="sc-traits">${rows.map((c) => `<div class="sc-trait" title="${esc(c.note || "")}"><span>${esc(c.name)}</span><span>${c.word === "Not read yet" ? '<span class="muted">Not read yet</span>' : `<span class="dot ${c.good ? "good" : "warn"}"></span><b>${esc(c.word)}</b>`}</span><span class="muted">${esc(c.sure || "")}</span></div>`).join("")}</div>` : scEmpty("Your staff hasn't read his character yet: it takes calls, visits and time around him.")}</div>
     <div style="display:grid;gap:18px"><div class="panel warm"><h2>The notes <small>each says where it came from and how that source runs</small></h2>
       ${seen.length ? seen.map((c) => `<article class="sc-note"><div><span class="st-label">${esc(c.name)}</span><span class="st-pill">${esc(scCap(c.shade))}</span></div><p>${rich(c.note)}</p><small>${esc(scCap(c.source))}${c.who ? ` · ${esc(c.who)}` : ""}</small></article>`).join("") : scEmpty("No notes yet.")}</div>
@@ -555,7 +574,7 @@ async function scBoardSide(r, x) {
       <h2>${scName(r.id, r.name)}</h2><div class="sub">${scWhere(r)} · ${esc(r.class)} · ${esc(r.ht)}, ${r.wt}</div></div>
     <div class="sc-side-g"><span class="st-label">Your grade</span><b>${esc(r.grade_words)}</b>${s ? `<span>${esc(s.role)} · staff ${esc(s.sure)}</span>` : '<span class="sc-dim">Not seen by your staff: graded off the public board</span>'}</div>
     ${s ? `<div class="sc-side-sec"><span class="st-label">Key reads · 1-99, his level now</span>${keyReads.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: r.id, k: a.key })}</div>`).join("") || '<span class="sc-dim">No key attribute read yet.</span>'}</div>
-      <div class="sc-side-sec"><span class="st-label">Medical and character</span><div>${scMed(s.medical)}</div>${f.character.filter((c) => c.note).slice(0, 2).map((c) => `<p class="sc-q">“${esc(c.note)}”<small>${esc(scCap(c.source))}</small></p>`).join("")}</div>
+      <div class="sc-side-sec"><span class="st-label">Medical and character</span><div>${scMed(s.medical)}</div>${f.nature.map((l) => `<p class="sc-q"><b>${esc(l.title)}:</b> ${esc(l.said || "Not known yet.")}${l.said ? `<small>${esc(l.source)} · ${esc(l.sure)}</small>` : ""}</p>`).join("")}${f.character.filter((c) => c.note).slice(0, 2).map((c) => `<p class="sc-q">“${esc(c.note)}”<small>${esc(scCap(c.source))}</small></p>`).join("")}</div>
       ${s.hints.length ? `<div class="sc-side-sec"><span class="st-label">Hints</span>${s.hints.slice(0, 2).map((h) => `<p class="sc-q">${esc(h.text)}${h.by ? `<small>${esc(h.by)}</small>` : ""}</p>`).join("")}</div>` : ""}
       ${f.voices.length ? `<div class="sc-side-sec"><span class="st-label">The meeting</span>${f.voices.slice(0, 3).map((v) => `<p class="sc-q">“${esc(v.says)}”<small>${esc(v.who)}, ${esc(v.job)}</small></p>`).join("")}<div class="sc-final"><span class="st-label">Final say</span><b>${headDoes("You, head coach", "The head coach")}</b></div></div>` : ""}` : ""}
     <div class="sc-side-sec">${headDoes(`<span class="st-label">Your call</span>

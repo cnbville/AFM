@@ -17,9 +17,9 @@ pub fn pick<'a>(opts: &[&'a str], key: u64, id: u64) -> &'a str {
     opts[k.min(opts.len() - 1)]
 }
 
-/// A trait read in words (topic 5): never a number. `centre` is on 1-20.
-pub fn trait_word(k: usize, c: f64) -> &'static str {
-    let band = if c >= 16.0 {
+/// A trait's band on the 1-20 scale, 0 to 4.
+pub fn trait_band(c: f64) -> usize {
+    if c >= 16.0 {
         4
     } else if c >= 12.5 {
         3
@@ -29,7 +29,12 @@ pub fn trait_word(k: usize, c: f64) -> &'static str {
         1
     } else {
         0
-    };
+    }
+}
+
+/// A trait read in words (topic 5): never a number. `centre` is on 1-20.
+pub fn trait_word(k: usize, c: f64) -> &'static str {
+    let band = trait_band(c);
     const W: [[&str; 5]; 13] = [
         ["won't put the work in", "needs a push", "does what's asked", "a hard worker", "first in, last out"],
         ["tunes coaches out", "hard to coach", "takes coaching", "easy to coach", "a coach's dream"],
@@ -143,9 +148,15 @@ pub fn attr_phrase(a: Attr, good: bool) -> &'static str {
 }
 
 /// Who a character note came from, at each level (topic 5).
-pub fn note_source(kind: super::Kind, key: u64, id: u64) -> (&'static str, super::file::Shade) {
+pub fn note_source(
+    kind: super::Kind,
+    stage: crate::world::Stage,
+    key: u64,
+    id: u64,
+) -> (&'static str, super::file::Shade) {
     use super::Kind as K;
     use super::file::Shade as S;
+    use crate::world::Stage;
     match kind {
         K::School => {
             let opts: [(&str, S); 4] = [
@@ -159,6 +170,11 @@ pub fn note_source(kind: super::Kind, key: u64, id: u64) -> (&'static str, super
         K::Interview | K::Visit | K::LocalDay => ("our interview", S::True),
         K::Background => ("club security", S::True),
         K::Social => ("his social media", S::True),
+        // Whoever coaches him now is who you met at practice or on the phone.
+        K::Practice | K::Game | K::Call if matches!(stage, Stage::College | Stage::Declared) => {
+            ("his position coach", S::Warm)
+        }
+        K::Practice | K::Game | K::Call if stage == Stage::Pro => ("his coaches", S::Warm),
         K::Practice | K::Game => ("his high school coach", S::Warm),
         K::Camp => ("our camp coaches", S::True),
         K::Call => {

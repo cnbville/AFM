@@ -638,7 +638,8 @@ pub fn short(a: Attr) -> String {
 }
 
 /// After the whistle (SK51): what he does in the seconds after the play,
-/// from who he is. `went_well` is how the snap went for him.
+/// from who he is on the field (his work in the week isn't on film).
+/// `went_well` is how the snap went for him.
 pub fn after(p: &crate::player::Player, went_well: bool, salt: f64) -> Option<&'static str> {
     let pe = &p.personality;
     let t = &pe.traits;
@@ -660,7 +661,7 @@ pub fn after(p: &crate::player::Player, went_well: bool, salt: f64) -> Option<&'
         }
     } else if temper >= 15.0 {
         "Slaps the turf and has words with the official."
-    } else if pe.love_of_game <= 7.0 || pe.work_ethic <= 7.0 {
+    } else if pe.love_of_game <= 7.0 {
         "Walks back slowly, head down."
     } else if lead >= 14.0 {
         "Gathers the others and takes the blame himself."

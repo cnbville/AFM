@@ -175,7 +175,8 @@ async function drFileCard(c, dr, w, tab) {
       : `<p class="dr-dim">Nothing measured yet.</p>`;
   } else if (t === "Medical") {
     const m = f && f.medical;
-    const worries = f && f.character ? f.character.filter((x) => x.word !== "Not read yet" && x.good === false) : [];
+    const own = f && f.nature ? f.nature.filter((l) => l.said && l.tone < 0).map((l) => ({ name: l.title, word: l.said.replace(/\.$/, ""), note: l.note })) : [];
+    const worries = f && f.character ? [...own, ...f.character.filter((x) => x.word !== "Not read yet" && x.good === false)] : [];
     const lists = f && f.board && f.board.lists ? f.board.lists : [];
     body = `<div class="dr-med"><div class="dr-kv"><span>Medical</span><b class="${m && m.grade >= 1 ? "warn" : ""}">${m ? esc(m.words) : "No read"}</b></div><p class="dr-note">${m ? (m.notes && m.notes.length ? m.notes.map(esc).join(" ") : "Clean: nothing on file.") + (m.examined ? "" : " Records only: your doctors haven't examined him.") : "Your doctors have nothing on him."}</p></div>
       <div class="dr-med"><div class="dr-kv"><span>Character</span><b class="${c.character === "Concern" ? "warn" : ""}">${esc(c.character || "Not read yet")}</b></div>${worries.length ? `<span class="dr-dim">What your staff noticed</span>` + worries.slice(0, 3).map((x) => `<p class="dr-note"><b>${esc(x.name)}: ${esc(x.word)}.</b> ${esc(x.note || "")}</p>`).join("") : ""}</div>

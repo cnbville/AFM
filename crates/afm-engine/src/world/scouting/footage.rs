@@ -447,15 +447,16 @@ pub fn analytics_sd(f: &Footage) -> f64 {
 }
 
 /// Whether the numbers say anything about a skill: a role skill once his
-/// role has the snaps, and the film mind (production shows decisions and
-/// motor); not his talk or his body.
+/// role has the snaps, and part of the film mind (production shows his
+/// decisions); not his talk, his body or his effort, which no stat line
+/// counts (Cain, 26 December 2026: his film shows it).
 pub fn numbers_see(f: &Footage, a: Attr, pos: Position) -> bool {
     if f.level != 2 || f.snaps < 100.0 {
         return false;
     }
     match a.category() {
         Category::Physical => false,
-        Category::Mental => matches!(a, Attr::Decisions | Attr::Motor | Attr::Anticipation | Attr::PlayRecognition),
+        Category::Mental => matches!(a, Attr::Decisions | Attr::Anticipation | Attr::PlayRecognition),
         _ => role_of(a, pos).is_some_and(|r| f.role[r] >= ROLE_MIN),
     }
 }

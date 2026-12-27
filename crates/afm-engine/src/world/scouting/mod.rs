@@ -33,6 +33,7 @@ pub mod lines;
 pub mod live;
 pub mod lookback;
 pub mod med_news;
+pub mod nature;
 pub mod outside;
 pub mod own;
 pub mod physical;
