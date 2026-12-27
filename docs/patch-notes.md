@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1428 (27 Dec, shipped): the Mike's Football IQ, Communication and Traffic matter on the field (PR #1694)
+**TLDR:** Your Mike linebacker now really runs your defense: a smart one who talks gets everyone lined up, and you'll see it on Sundays and Saturdays. Look for brains and a voice when you pick him.
+- The Mike makes the defense's calls. A good talker means fewer blown assignments and wrong gaps around him. (PR #1694)
+- Football IQ helps linebackers and safeties read the play, see through fakes and break on routes sooner. (PR #1694)
+- Linebackers who are good in traffic get through the pile faster and slip more blocks on the way to the ball. (PR #1694)
+- Film shows a defender's Football IQ in more places, and the Mike's Communication. (PR #1694)
+- Look at: your Mike's Football IQ, Communication and Traffic on his Attributes tab. (PR #1694)
+- Docs and tooling merged too, no game change: World builds pass over GitHub's slow processors (PR #1695).
+
 ## 0.2.1427 (27 Dec, shipped): not everybody changes after he gets paid (PR #1692)
 **TLDR:** What a big contract does to a player now depends on who he is. The ones who love the work keep working, so knowing a man before you pay him matters.
 - A player who worked to get paid puts in less on his own after a big deal, up to about a third less. Most players don't change at all. (PR #1692)

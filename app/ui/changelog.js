@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1428", date: "27 Dec", title: "The Mike's Football IQ, Communication and Traffic matter on the field",
+    notes: [
+      "Your Mike linebacker now really runs your defense: a smart one who talks gets everyone lined up, and you'll see it on Sundays and Saturdays. Look for brains and a voice when you pick him.",
+      "The Mike makes the defense's calls. A good talker means fewer blown assignments and wrong gaps around him.",
+      "Football IQ helps linebackers and safeties read the play, see through fakes and break on routes sooner.",
+      "Linebackers who are good in traffic get through the pile faster and slip more blocks on the way to the ball.",
+      "Film shows a defender's Football IQ in more places, and the Mike's Communication.",
+    ],
+  },
+  {
     v: "0.2.1427", date: "27 Dec", title: "Not everybody changes after he gets paid",
     notes: [
       "What a big contract does to a player now depends on who he is. The ones who love the work keep working, so knowing a man before you pay him matters.",
