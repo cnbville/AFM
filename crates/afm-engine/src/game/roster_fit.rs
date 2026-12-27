@@ -126,10 +126,12 @@ impl Slot {
     }
 
     /// The slot's man on a depth chart: his position and place (0 the
-    /// first), the defense's jobs by place as a named order names them
-    /// (`spots::board_jobs`: SAM, MIKE, WILL; two corners, then the nickel;
-    /// FS, SS). The fullback is a back or tight end past the first, read
-    /// about the typical fullback (`synthetic::typical_fb`).
+    /// first): the linebackers as staffs seat them, the best at the jobs
+    /// that play the most (`spots::job_worth`: the Mike, the Will, then the
+    /// Sam), the backs by place as a named order names them
+    /// (`spots::board_jobs`: two corners, then the nickel; FS, SS). The
+    /// fullback is a back or tight end past the first, read about the
+    /// typical fullback (`synthetic::typical_fb`).
     pub fn typical_man(self) -> (Position, usize) {
         use Position as P;
         match self {
@@ -151,9 +153,9 @@ impl Slot {
             Slot::Edge2 => (P::EDGE, 1),
             Slot::Dt1 => (P::DT, 0),
             Slot::Dt2 => (P::DT, 1),
-            Slot::Sam => (P::LB, 0),
-            Slot::Mike => (P::LB, 1),
-            Slot::Will => (P::LB, 2),
+            Slot::Mike => (P::LB, 0),
+            Slot::Will => (P::LB, 1),
+            Slot::Sam => (P::LB, 2),
             Slot::Cb1 => (P::CB, 0),
             Slot::Cb2 => (P::CB, 1),
             Slot::Nb => (P::CB, 2),

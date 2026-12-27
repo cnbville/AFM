@@ -188,6 +188,11 @@ Problems found after step 1 whose fix is step 2's: the world reading the tables 
 - **The hands lane is built** (2026-12-25, the catch point lane; `docs/match-engine.md`, "Who gets a hand on a thrown ball, and who holds it"). It found a second cause of the missing hands, in the player maker: a skill only a rival spot uses gave way without end until a boy's own spot was his best one, so one point of overall too many cost a safety 30 points of Catching (`athlete.rs`, `best_spot`). A safety now keeps the hands he was born with. What is left for step 2 is where a boy with good hands plays, since a safety's overall still gives Catching no weight.
 - **How step 2 checks it** (proposed, not confirmed). On a world built with step 2: safeties' and linebackers' Catching against the level's typical starter at each level, and picks of throws against real (`hs_games.json`, cfbfastR, nflverse). The test leagues draw safeties with the typical man's hands, so the lanes that sized picks on them (SF5, SF6) are read again on the world's own teams then.
 
+### Linebackers' jobs (Cain's yes 2026-12-26, built 2026-12-27)
+
+- The Mike's, the Will's and the Sam's ratings come from the games now, not from hand-written lists (`crates/afm-engine/data/spot_values.csv`, `fit_check backers`; `docs/match-engine.md`, "Each linebacker job's rating from the games"). Staffs seat the three by what a job is worth over a game.
+- Left for step 2: who the three starters are, and every other position's jobs, still come from the overall and its lists.
+
 ## Cain's answers
 
 - **Topic 1, 2026-12-06:** agreed: worth in team points a game above replacement, both "to anyone" and "to your team", on the condition that every valuable attribute is taken into account. Before agreeing he asked how an okay starter differs from an elite one (the size above replacement: about +1 against +4 and up, as WAR reads), how it scales for good and bad teams (the two numbers), and to see it on the real screens: the mock-ups are on the canvas https://claude.ai/artifact/Xd26f5DoPLX7Hz1hnjfWV8 and the real Attributes tab with worth drawn in is in the project folder at `afm/value-model/` (Louisville save, today's measured slopes, a guessed replacement mark). That screen showed the root: today's strip calls a corner's Communication his best skill, and the engine pays it nothing at his job.

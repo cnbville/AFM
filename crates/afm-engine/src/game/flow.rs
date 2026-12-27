@@ -1003,7 +1003,10 @@ impl<'a> Side<'a> {
                 }
                 continue;
             }
-            let order = best_order(&list, spots, &value);
+            // A job counts by what it is worth over a game: the best
+            // linebacker isn't the Sam, who comes off for the nickel back
+            // (`spots::job_worth`).
+            let order = best_order(&list, spots, &|i, sp| spots::job_worth(sp) * value(i, sp));
             for (k, i) in order.into_iter().enumerate() {
                 if let Some(i) = i {
                     familiar[i] |= spots[k].bit();

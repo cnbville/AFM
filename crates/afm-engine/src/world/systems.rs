@@ -785,7 +785,7 @@ pub fn roster_fit(w: &World, roster: &[usize]) -> PerSystem {
         let seats: Vec<(usize, Spot)> = if spots.len() > 1 && !men.is_empty() {
             let r = |i: usize, s: Spot| {
                 let p = &w.people[i].player;
-                crate::spots::spot_rating(s, &p.attributes, p.body.weight, p.body.height)
+                crate::spots::job_worth(s) * crate::spots::spot_rating(s, &p.attributes, p.body.weight, p.body.height)
             };
             let order = crate::spots::best_order(&men, spots, &r);
             order.into_iter().zip(spots).filter_map(|(i, &s)| i.map(|i| (i, s))).collect()
