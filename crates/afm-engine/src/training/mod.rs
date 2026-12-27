@@ -28,6 +28,7 @@ pub mod offseason;
 pub mod plan;
 pub mod practice;
 pub mod prep;
+pub mod room;
 pub mod rules;
 pub mod seat;
 pub mod sports;

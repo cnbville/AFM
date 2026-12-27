@@ -107,7 +107,7 @@ static TYPICAL: LazyLock<[[f64; POSITION_COUNT]; 5]> = LazyLock::new(|| {
 
 /// How far a man rated `overall` at `pos` is over the level's typical
 /// starter there.
-fn over(level: Level, pos: Position, overall: f64) -> f64 {
+pub(super) fn over(level: Level, pos: Position, overall: f64) -> f64 {
     overall - TYPICAL[level as usize][pos.index()]
 }
 
