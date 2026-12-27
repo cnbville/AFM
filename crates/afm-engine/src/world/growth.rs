@@ -63,13 +63,18 @@ pub fn table(w: &World) -> Table {
         .collect()
 }
 
-/// The table kept for the season, for the screens (one world open at a
-/// time). The world's own steps read `table` fresh, so two worlds in one
-/// process never share a table.
+/// The table kept while the clock stands, for the screens and for a step
+/// that reads many teams. Its key names this world's own people list and
+/// the minute the clock stands at, so what it gives is what `table` gives
+/// today: never another world's, and never one read earlier in the year.
+/// Kept for the year and keyed by the seed, it handed one career the table
+/// of another on the same world, and the front offices' roster calls
+/// (`roster_call::club_calls_at`) then cut different men by which of the
+/// two had read it first, or by whether a screen had.
 pub fn cached(w: &World) -> Arc<Table> {
-    type Kept = Option<((u32, i32, usize), Arc<Table>)>;
+    type Kept = Option<((u64, i32, u16), Arc<Table>)>;
     static CACHE: Mutex<Kept> = Mutex::new(None);
-    let key = (w.options.seed, w.year, w.people.len());
+    let key = (w.people.stamp().0, w.today.0, w.played);
     let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((k, v)) = g.as_ref()
         && *k == key

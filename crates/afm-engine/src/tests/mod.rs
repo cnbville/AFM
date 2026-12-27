@@ -127,6 +127,7 @@ mod ground_week;
 mod ground_winter;
 mod growth_reps;
 mod growth_signs;
+mod growth_table;
 mod guess;
 mod haggling;
 mod hand_aim;
