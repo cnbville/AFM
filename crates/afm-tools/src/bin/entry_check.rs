@@ -5,11 +5,169 @@
 //! Usage: entry_check [scale] [history_years] [seed] [engine_from] [hs]
 //! (high school games on the stand-in, for speed, unless `hs` is given:
 //! then they play as the test world plays them).
+//!
+//! `entry_check play <world file> <drafts> [standard|open] [stand-in|engine]
+//! [world file to write]`: a written world played on through its next drafts,
+//! each with who was drafted by round and by years out of high school beside
+//! real drafts (`YEARS_OUT`), the declared by what they read in December, and
+//! their ages. College and NFL games on the engine with `engine` (an Open
+//! career's drafts read college film; about half an hour a season), else on
+//! the stand-in (about 6 minutes). The world as it stands before the last
+//! draft's December read goes to the last file, to play only that winter again.
 
-use afm_engine::world::{World, WorldOptions};
+use afm_engine::calendar::Date;
+use afm_engine::world::{Stage, World, WorldOptions};
+
+/// Real drafted men in 100 by years out of high school (3, 4, 5, 6 or more),
+/// by round, drafts of 2023 to 2026, when nearly everybody had a fifth season
+/// or more to play and NIL money to play it for (2017 to 2020 beside it).
+/// nflverse's draft picks matched by name and birth date to 247Sports'
+/// signing classes, 90% of them found.
+const YEARS_OUT: [([u32; 4], [u32; 4]); 7] = [
+    ([59, 26, 14, 2], [55, 37, 9, 0]),
+    ([30, 42, 21, 7], [48, 39, 12, 0]),
+    ([17, 43, 29, 11], [17, 58, 25, 0]),
+    ([15, 35, 37, 13], [23, 55, 21, 2]),
+    ([10, 36, 41, 12], [15, 57, 27, 1]),
+    ([9, 28, 47, 16], [13, 52, 32, 3]),
+    ([5, 31, 45, 19], [14, 45, 40, 1]),
+];
+
+fn play(args: &[String]) {
+    let mut w = afm_engine::save::read_world(std::path::Path::new(&args[0])).expect("read the world");
+    let drafts: i32 = args[1].parse().expect("drafts");
+    if args.get(2).is_some_and(|a| a == "open") {
+        afm_engine::debug::open_career(&mut w);
+    }
+    w.options.engine_from = if args.get(3).is_some_and(|a| a == "engine") { None } else { Some(2100) };
+    w.options.hs_engine_years = Some(-1000_i32 as u32);
+    logs(&w);
+    let first = w.today.year() + i32::from(w.today >= w.dates.draft[0].date);
+    for year in first - 12..first {
+        class_of(&w, year);
+    }
+    for year in first..first + drafts {
+        if let Some(out) = args.get(4).filter(|_| year == first + drafts - 1) {
+            while w.today < Date::ymd(year - 1, 12, 1) {
+                w.advance_day();
+            }
+            afm_engine::save::write_world(&w, std::path::Path::new(out), "Before December", "entry_check", None)
+                .expect("write");
+        }
+        while w.today < Date::ymd(year, 2, 10) {
+            w.advance_day();
+        }
+        went(&w, year);
+        while w.today < Date::ymd(year, 5, 2) {
+            w.advance_day();
+        }
+        class_of(&w, year);
+    }
+    logs(&w);
+}
+
+/// Who went of the men a season's December board had with a year left to
+/// play, by the round they read and their years out of high school, with the
+/// middle man's NIL pay.
+fn went(w: &World, year: i32) {
+    println!("== {year}: went of those read with a year left, by years out of high school (3, 4, 5), and their usual NIL pay");
+    for round in 1..=8 {
+        let mut row = String::new();
+        for years in 3..=5 {
+            let men: Vec<_> = w
+                .people
+                .iter()
+                .filter(|p| matches!(p.stage, Stage::College | Stage::Declared) && year - p.class_of == years)
+                .filter(|p| p.cal.declare_plan.is_some() && p.cal.draft_read.is_some_and(|r| r.round == round))
+                .filter(|p| round < 8 || p.cal.declare_plan == Some(true))
+                .collect();
+            let gone = men.iter().filter(|p| p.stage == Stage::Declared).count();
+            let mut pay: Vec<f64> = men.iter().map(|p| p.nil_income).collect();
+            pay.sort_by(f64::total_cmp);
+            let usual = pay.get(pay.len() / 2).copied().unwrap_or(0.0);
+            row.push_str(&format!("  {gone:>3} of {:<4} ({:>5.0}K)", men.len(), usual / 1000.0));
+        }
+        println!("  round {round} {row}");
+    }
+}
+
+/// Every college man on a world's December board with a draftable read: a row
+/// each with what he hears, his years out of high school, his NIL pay and
+/// what he decided.
+fn facts(args: &[String]) {
+    let w = afm_engine::save::read_world(std::path::Path::new(&args[0])).expect("read the world");
+    let year = w.dates.draft[0].date.year() + i32::from(w.today > w.dates.draft[2].date);
+    println!("draft,id,years,round,advisory,pos,division,nil,plan,why,stage,graduated,season");
+    for p in &w.people {
+        let Some(r) = p.cal.draft_read.filter(|r| r.round <= 8) else { continue };
+        let Some(c) = p.college.or(p.path.last().copied()) else { continue };
+        println!(
+            "{year},{},{},{},{},{:?},{:?},{:.0},{},{},{:?},{},{}",
+            p.player.id,
+            year - p.class_of,
+            r.round,
+            p.cal.advisory.unwrap_or(0),
+            p.player.position,
+            w.programs[c].division,
+            p.nil_income,
+            p.cal.declare_plan.map_or(-1, i32::from),
+            p.cal.declare_why.unwrap_or(0),
+            p.stage,
+            p.cal.graduated,
+            p.college_seasons,
+        );
+    }
+}
+
+/// One draft's men by round, years out of high school and age.
+fn class_of(w: &World, year: i32) {
+    let mut by = [[0u32; 4]; 8];
+    let mut ages = [0u32; 4];
+    for p in &w.people {
+        let Some((y, round, ..)) = p.pro.as_ref().and_then(|c| c.draft) else { continue };
+        if y != year {
+            continue;
+        }
+        let k = (year - p.class_of).clamp(3, 6) as usize - 3;
+        by[round.clamp(1, 7) as usize - 1][k] += 1;
+        by[7][k] += 1;
+        ages[(year - p.born.year()).clamp(22, 25) as usize - 22] += 1;
+    }
+    println!("== the {year} draft: in 100 by years out of high school (3, 4, 5, 6 or more); real 2023-26, 2017-20");
+    for (r, row) in by.iter().enumerate() {
+        let n = row.iter().sum::<u32>().max(1);
+        let real = YEARS_OUT.get(r).map_or(String::new(), |x| format!("{:?} {:?}", x.0, x.1));
+        let name = if r == 7 { "all".to_string() } else { format!("round {}", r + 1) };
+        println!("  {name:<8} {n:>4} men {:?} {real}", row.map(|x| (100 * x + n / 2) / n));
+    }
+    let n = ages.iter().sum::<u32>().max(1);
+    println!("  born 22 years before or fewer, 23, 24, 25: {:?}, real 2022-26 [35, 37, 22, 6]", ages.map(|x| 100 * x / n));
+}
+
+/// Each football year's early entrants from the world's own record.
+fn logs(w: &World) {
+    for l in w.log_history.iter().rev().take(16).rev() {
+        let by: Vec<String> = l.entry_by_round.iter().map(|r| format!("{}/{}", r[1], r[0])).collect();
+        println!(
+            "{} draft: {} declared, {} withdrew, {} with a degree, drafted by round {:?}; went of those read, by round: {}",
+            l.year + 1,
+            l.declared,
+            l.withdrew,
+            l.declared_graduates,
+            l.early_drafted,
+            by.join(" ")
+        );
+    }
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).is_some_and(|a| a == "facts") {
+        return facts(&args[2..]);
+    }
+    if args.get(1).is_some_and(|a| a == "play") {
+        return play(&args[2..]);
+    }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(1.0);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(3);
     let seed: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(7);

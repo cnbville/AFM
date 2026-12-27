@@ -39,7 +39,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, ageing]
+        options: [demand, production, growth, risers, undrafted, playing, ageing, entry]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arm: ${{ fromJSON(inputs.check != 'growth' && inputs.check != 'ageing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
+        arm: ${{ fromJSON(inputs.check == 'entry' && inputs.runs || inputs.check != 'growth' && inputs.check != 'ageing' && '["draft"]' || inputs.rules == 'both' && '["standard", "open"]' || inputs.rules == 'playstyle' && '["open", "open-same"]' || format('["{0}"]', inputs.rules)) }}
     env:
       ARM: ${{ matrix.arm }}
     defaults:
@@ -119,7 +119,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -143,6 +143,10 @@ jobs:
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt
+          elif [ "$CHECK" = entry ]; then
+            read -r AFM_ENTRY_NIL AFM_ENTRY_FOURTH <<< "$ARM"
+            export AFM_ENTRY_NIL AFM_ENTRY_FOURTH
+            target/release/entry_check play "$f" "$DRAFTS" standard stand-in 2>&1 | tee draft-check.txt
           elif [ "$CHECK" = ageing ]; then
             after="$(dirname "$f")/after.afmworld"
             target/release/age_check world "$f" "$DRAFTS" "$ARM" draft-check.csv "$after" 2>&1 | tee draft-check.txt

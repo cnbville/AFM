@@ -175,6 +175,16 @@ pub(crate) fn facts(w: &World, p: &Person, round: f64, draft_year: i32) -> Facts
     }
 }
 
+/// Trial only, off the branch before it merges.
+fn trial(name: &str, size: f64) -> f64 {
+    #[cfg(feature = "debug")]
+    if let Some(x) = std::env::var(name).ok().and_then(|x| x.parse().ok()) {
+        return x;
+    }
+    let _ = name;
+    size
+}
+
 /// The parts of his choice, each a term on the log-odds of going.
 fn parts(f: &Facts) -> Vec<(f64, Why)> {
     let mut parts: Vec<(f64, Why)> = Vec::with_capacity(10);
@@ -184,7 +194,7 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     // His age: a fourth-year player has less to gain from a year more and
     // more to lose on the clock to a second contract; a true junior can
     // still climb.
-    parts.push((0.55 * clamp(f.years - 3.0, 0.0, 1.0) + 0.35 * clamp(f.years - 4.0, 0.0, 1.0), Why::Age));
+    parts.push((trial("AFM_ENTRY_FOURTH", 0.55) * clamp(f.years - 3.0, 0.0, 1.0) + 0.35 * clamp(f.years - 4.0, 0.0, 1.0), Why::Age));
     if f.years <= 3.0 && f.round > 2.5 {
         parts.push((-0.25, Why::Young));
     }
@@ -199,7 +209,7 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     // going is worth to him: even some pay changes the math for a mid-round
     // prospect, and more counts for less (4.5 at most).
     if f.nil > 0.0 {
-        parts.push((-4.5 * f.nil / (f.nil + 0.3), Why::Nil));
+        parts.push((-4.5 * f.nil / (f.nil + trial("AFM_ENTRY_NIL", 0.3)), Why::Nil));
     }
     // The rookie scale (2011 CBA): a slotted four-year deal makes the
     // second contract the prize, and its clock starts on draft day. Real
