@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1433", date: "27 Dec", title: "Coaches always know their season",
+    notes: [
+      "Ask any coach how last season went and he talks numbers, also after an average year.",
+      "A position coach whose room finished in the middle of the conference now tells you where it ranked and how his starters did.",
+      "Before, he could give you the team's record and nothing on his own players.",
+      "What really stood out, good or bad, still comes first.",
+    ],
+  },
+  {
     v: "0.2.1432", date: "27 Dec", title: "Fill a new world's rosters a class at a time",
     notes: [
       "A four-star with the grades now finds a place at a four-year school, even when he decides late.",

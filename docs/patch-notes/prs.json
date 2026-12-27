@@ -8767,6 +8767,19 @@
   "title": "Receivers stop running free",
   "tldr": "Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned."
  },
+ "1701": {
+  "auto": false,
+  "bullets": [
+   "A position coach whose room finished in the middle of the conference now tells you where it ranked and how his starters did.",
+   "Before, he could give you the team's record and nothing on his own players.",
+   "What really stood out, good or bad, still comes first."
+  ],
+  "h": "f4e18990eaba",
+  "look": "a talk with a position coach at the start of a career, asked how his group did last season.",
+  "players": true,
+  "title": "Coaches always know their season",
+  "tldr": "Ask any coach how last season went and he talks numbers, also after an average year."
+ },
  "318": {
   "auto": true,
   "bullets": [],

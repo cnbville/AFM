@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1433 (27 Dec, shipped): coaches always know their season (PR #1701)
+**TLDR:** Ask any coach how last season went and he talks numbers, also after an average year.
+- A position coach whose room finished in the middle of the conference now tells you where it ranked and how his starters did. (PR #1701)
+- Before, he could give you the team's record and nothing on his own players. (PR #1701)
+- What really stood out, good or bad, still comes first. (PR #1701)
+- Look at: a talk with a position coach at the start of a career, asked how his group did last season. (PR #1701)
+
 ## 0.2.1432 (27 Dec, shipped): fill a new world's rosters a class at a time (PR #1698)
 **TLDR:** A four-star with the grades now finds a place at a four-year school, even when he decides late.
 - On signing day, another school can give a commitment's place to a far better recruit who turns up late. A loyal head coach does it less often. (PR #1698)
