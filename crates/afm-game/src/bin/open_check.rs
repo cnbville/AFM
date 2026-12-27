@@ -38,7 +38,9 @@
 //! man in pro football, signed or not, on the first of January, May and
 //! September and on July 15 (`pros`), and at the end `careers.csv`, every
 //! season of every pro career the world has seen, its history's too
-//! (`careers`): `tools/gen2/undrafted.py` reads the undrafted from them. With
+//! (`careers`): `tools/gen2/undrafted.py` reads the undrafted from them, and
+//! `draft.csv`, everybody in each draft a few days before it, with what his
+//! draft grade is made of and what he hides (`draft_class`). With
 //! 0 seasons it writes both from the file as it stands. `keep` is a folder: the
 //! world as it stands on every fifth January 1 and on the last goes there
 //! (`<date>.afmworld`), for `match_check` to play its clubs on the engine
@@ -267,6 +269,90 @@ fn pros(w: &World, f: &mut impl Write) {
 fn entry(w: &World, c: &ProCareer) -> i32 {
     let left = c.alumnus.and_then(|k| w.alumni.get(k)).map(|a| a.year);
     c.draft.map(|d| d.0).or(left).unwrap_or(c.first_year)
+}
+
+/// Everybody in the coming draft on the morning of April 20, a row each: what
+/// the combined grade makes of him and out of what (`world::grade`), where he
+/// played his last three seasons, and what he hides, every rating with it. It
+/// scores the grade; no draft reads it.
+fn draft_class(w: &World, f: &mut impl Write, header: bool) {
+    use afm_engine::world::grade::{Past, formula};
+    let day = afm_engine::calendar::Date::ymd(w.today.year(), 4, 24);
+    let past = Past::of(w);
+    if header {
+        let facts = formula::fact_names();
+        let skills: Vec<String> = Attr::ALL.iter().map(|a| format!("r_{a:?}")).collect();
+        writeln!(
+            f,
+            "year,id,pos,division,road,class,filmed,score,read,grade,film,stats,schools,playing,awards,age,tests,seen,\
+             unsure,snaps0,snaps1,snaps2,was,stars,overall,prime,best_other,over,{},{}",
+            facts.join(","),
+            skills.join(",")
+        )
+        .unwrap();
+    }
+    for p in w.people.iter().filter(|p| p.stage == Stage::Declared) {
+        let (Some(read), q) = (p.cal.draft_read, &p.player) else { continue };
+        let (card, table) = past.card(p, day);
+        let Some(g) = formula::grade(&card, table) else { continue };
+        let road: Vec<&str> = p.path.iter().map(|&c| w.programs[c].division.name()).collect();
+        let last = past.last().unwrap_or(w.today.year() - 1);
+        let was: Vec<String> = (0..3)
+            .map(|k| {
+                let rows = w.stats.by_player.get(&q.id).into_iter().flatten().map(|&r| &w.stats.seasons[r as usize]);
+                rows.filter(|r| i32::from(r.year) == last - k).map(|r| r.pos.to_string()).next().unwrap_or_default()
+            })
+            .collect();
+        let fit = fits(q, Eye::coach(12.0).staff(0x434F_0000));
+        let best = Position::ALL
+            .into_iter()
+            .filter(|s| !s.is_specialist() && *s != q.position)
+            .max_by(|a, b| fit[a.index()].total_cmp(&fit[b.index()]))
+            .expect("another spot");
+        let x = g.parts;
+        write!(
+            f,
+            "{},{},{},{},{},{},{},{:.2},{:.2},{:.2}",
+            w.today.year(),
+            q.id,
+            q.position,
+            p.college.map_or("none", |c| w.programs[c].division.name()),
+            road.join(">"),
+            p.class_of,
+            u8::from(std::ptr::eq(table, formula::Table::film())),
+            read.score,
+            read.grade,
+            g.grade
+        )
+        .unwrap();
+        for v in [x.film, x.stats, x.level, x.playing, x.awards, x.age, x.tests, g.seen, g.unsure] {
+            write!(f, ",{v:.3}").unwrap();
+        }
+        for s in &card.seasons {
+            write!(f, ",{:.0}", s.snaps).unwrap();
+        }
+        write!(
+            f,
+            ",{},{},{:.2},{:.2},{best},{:.2}",
+            was.join(">"),
+            p.stars,
+            q.overall(),
+            w.truth(q).expect("the truth switch is on").potential(),
+            fit[best.index()] - fit[q.position.index()]
+        )
+        .unwrap();
+        for v in formula::facts(&card, table).expect("weights at every position") {
+            match v {
+                Some(v) => write!(f, ",{v:.4}").unwrap(),
+                None => write!(f, ",").unwrap(),
+            }
+        }
+        for &a in Attr::ALL.iter() {
+            write!(f, ",{:.1}", q.attributes.get(a)).unwrap();
+        }
+        writeln!(f).unwrap();
+    }
+    f.flush().unwrap();
 }
 
 /// Every season of every pro career, a row each; a man who came in and never
@@ -597,6 +683,10 @@ fn main() {
         )
         .unwrap();
     }
+    let mut class = pros_to
+        .as_ref()
+        .map(|dir| std::io::BufWriter::new(std::fs::File::create(dir.join("draft.csv")).expect("the classes' csv")));
+    let mut classes = 0;
     let keep = out(6).map(std::path::PathBuf::from);
     if let Some(dir) = &keep {
         std::fs::create_dir_all(dir).expect("the folder to keep worlds in");
@@ -646,6 +736,12 @@ fn main() {
             }
         }
         if !first && w.today.year() == year {
+            if (w.today.month(), w.today.day()) == (4, 20)
+                && let Some(f) = &mut class
+            {
+                draft_class(w, f, classes == 0);
+                classes += 1;
+            }
             if matches!((w.today.month(), w.today.day()), (5, 1) | (7, 15) | (9, 1))
                 && let Some(f) = &mut signed
             {
