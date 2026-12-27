@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1431 (27 Dec, shipped): a hard worker lifts his position room, a coaster pulls it down (PR #1696)
+**TLDR:** Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.
+- The hardest worker at a spot gets the men beside him to do more on their own, most of all the young ones, if they listen to him and he plays. (PR #1696)
+- A starter who does the least costs his room hours. A strong team picks up most of it, a weak one can't. (PR #1696)
+- Nobody's character changes. Move the worker or the coaster on and his effect goes with him. (PR #1696)
+- A player's Development tab names who moves his hours, once your staff has worked with that man for a month. (PR #1696)
+- The locker room's Groups tab shows who lifts each room and who holds it back. (PR #1696)
+- Look at: People, Locker room, Groups. Then open a young player in a room somebody lifts and read why he works what he works. (PR #1696)
+
 ## 0.2.1430 (27 Dec, shipped): undrafted players can become stars (PR #1697)
 **TLDR:** In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster.
 - What an NFL player does with his chance counts for much more: his snaps and his own work after practice. (PR #1697)

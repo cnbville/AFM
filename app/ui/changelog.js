@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1431", date: "27 Dec", title: "A hard worker lifts his position room, a coaster pulls it down",
+    notes: [
+      "Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.",
+      "The hardest worker at a spot gets the men beside him to do more on their own, most of all the young ones, if they listen to him and he plays.",
+      "A starter who does the least costs his room hours. A strong team picks up most of it, a weak one can't.",
+      "Nobody's character changes. Move the worker or the coaster on and his effect goes with him.",
+      "A player's Development tab names who moves his hours, once your staff has worked with that man for a month.",
+      "The locker room's Groups tab shows who lifts each room and who holds it back.",
+    ],
+  },
+  {
     v: "0.2.1430", date: "27 Dec", title: "Undrafted players can become stars",
     notes: [
       "In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster.",
