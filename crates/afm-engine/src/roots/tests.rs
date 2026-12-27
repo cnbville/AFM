@@ -24,7 +24,7 @@ fn mean(xs: impl Iterator<Item = f64>) -> f64 {
 #[test]
 fn a_past_reads_back_as_it_was_kept() {
     assert_eq!(size_of::<Option<FocusHistory>>(), 24);
-    assert!(!Past::default().known());
+    assert!(!Past::default().known() && !Past::default().works_as_he_plays());
     assert_eq!((Past::default().at_start(), Past::default().catches_up(14)), (0.0, 0.0));
     let fathers = [Bloodline::None, Bloodline::CollegePlayer, Bloodline::NflPlayer];
     let winters = [None, Some(Sport::Basketball), Some(Sport::Wrestling)];
@@ -39,6 +39,12 @@ fn a_past_reads_back_as_it_was_kept() {
                     assert!(past.known());
                     assert_eq!((past.began(), past.father(), past.sports()), (began, father, sports));
                     assert!((past.coaches() - coaches).abs() < 1e-9);
+                    // A boy made today is told from one in an older save, and
+                    // reads back the same otherwise.
+                    let new: Past = rmp_serde::from_slice(&rmp_serde::to_vec_named(&past.made()).unwrap()).unwrap();
+                    assert!(new.known() && new.works_as_he_plays() && !past.works_as_he_plays());
+                    assert_eq!((new.began(), new.father(), new.sports()), (began, father, sports));
+                    assert_eq!(new.coaches(), past.coaches());
                 }
             }
         }

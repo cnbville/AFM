@@ -293,11 +293,21 @@ fn size_z(natural: Position, fw: f64) -> f64 {
     (playing_weight(fitted_frame(natural, fw), natural) - combine_size(natural).2) / 10.0
 }
 
+/// What drives him, as he is drawn: two standard normals his personality
+/// shares with his ratings.
+#[derive(Clone, Copy)]
+pub(crate) struct Will {
+    /// His will to win, under Competitiveness, Toughness and Motor.
+    pub compete: f64,
+    /// How hard he goes on the field, the most of his Motor.
+    pub effort: f64,
+}
+
 /// The athlete's shape: what each attribute would be if he became an elite
 /// player, before talent scales it. Returns the shape, the frame, his will
-/// to compete (a standard normal, which his personality shares) and his
+/// (`Will`, which his personality shares) and his
 /// explosiveness (a standard normal: his own speed and burst roll).
-fn draw_shape(rng: &mut Rng) -> (Attributes, (f64, f64), f64, f64, [f64; 3]) {
+fn draw_shape(rng: &mut Rng) -> (Attributes, (f64, f64), Will, f64, [f64; 3]) {
     use Attr::*;
     let (fh, fw) = draw_frame(rng);
     let mut shape = Attributes::filled(45.0);
@@ -413,7 +423,7 @@ fn draw_shape(rng: &mut Rng) -> (Attributes, (f64, f64), f64, f64, [f64; 3]) {
     shape.set(Motor, leaning(mix(&[(0.8, engine), (0.5, compete)])));
     shape.set(Competitiveness, leaning(compete));
     shape.set(Physicality, leaning(mix(&[(0.6, hit), (0.5, tough), (0.4, compete)])));
-    (shape, (fh, fw), compete, explosive, frame_parts)
+    (shape, (fh, fw), Will { compete, effort: engine }, explosive, frame_parts)
 }
 
 /// The physicals whose frame part (the body blend in `draw_shape`) is
@@ -437,6 +447,28 @@ static FRAME_MEANS: LazyLock<[[f64; 3]; POSITION_COUNT]> = LazyLock::new(|| {
         n[k] += 1.0;
     }
     std::array::from_fn(|k| sum[k].map(|s| if n[k] > 0.0 { s / n[k] } else { 0.0 }))
+});
+
+/// The mean and spread of `Will::effort` among the boys whose best spot is
+/// each position. A spot that asks for Motor or Pursuit draws the boys who
+/// go hard, and his work ethic is tied to how hard he goes for his spot
+/// (`player::WORKS_AS_HE_PLAYS`), so no spot gets harder workers by it.
+static EFFORT_MEANS: LazyLock<[(f64, f64); POSITION_COUNT]> = LazyLock::new(|| {
+    let mut rng = Rng::new("athlete-effort");
+    let mut sums = [(0.0, 0.0, 0.0); POSITION_COUNT];
+    for _ in 0..40_000 {
+        let (shape, frame, will, _, _) = draw_shape(&mut rng);
+        let s = &mut sums[best_fit(&shape, frame).0.index()];
+        *s = (s.0 + 1.0, s.1 + will.effort, s.2 + will.effort * will.effort);
+    }
+    sums.map(|(n, x, xx)| {
+        // Nobody's best spot is long snapper.
+        if n < 50.0 {
+            return (0.0, 1.0);
+        }
+        let mean: f64 = x / n;
+        (mean, (xx / n - mean * mean).sqrt())
+    })
 });
 
 /// Whether a leaning is the boy's own, with no body in it: every skill and
@@ -745,11 +777,11 @@ fn best_fit(shape: &Attributes, frame: (f64, f64)) -> (Position, f64) {
     (Position::ALL[k], overall_for(Position::ALL[k], shape))
 }
 
-/// Ceilings, his body, his natural position and his will to compete (a
-/// standard normal) for a new athlete of the given talent. Talent is how
+/// Ceilings, his body, his natural position and his will (against the boys
+/// of that spot) for a new athlete of the given talent. Talent is how
 /// good he can become at the spot that suits him best.
-pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position, f64) {
-    let (mut shape, (fh, fw), compete, explosive, frame_parts) = draw_shape(rng);
+pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position, Will) {
+    let (mut shape, (fh, fw), mut will, explosive, frame_parts) = draw_shape(rng);
     let (natural, fit) = best_fit(&shape, (fh, fw));
     // Inside his spot his frame no longer sets his strength (the strength
     // draw lane, 2026-12-20). The frame's likeness to each spot's elite
@@ -867,7 +899,9 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     body.frame_weight = frame;
     body.frame_height = frame_height;
     thin_tops(&mut ceilings);
-    (ceilings, body, natural, compete)
+    let (mean, sd) = EFFORT_MEANS[natural.index()];
+    will.effort = (will.effort - mean) / sd;
+    (ceilings, body, natural, will)
 }
 
 /// The most a skill can give way to `best_spot`, in rating points times its

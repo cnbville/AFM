@@ -85,10 +85,23 @@ const RUNS_OUT: f64 = 1.8;
 
 /// How much of what puts him ahead goes for the ratings no drill moves too
 /// (`training::lived`): a boy who played more and better has been through
-/// more by 14. As in a standard class, his composure follows least.
+/// more by 14. As in a standard class, his composure follows least. Part of
+/// how hard he goes is his own (`GOES_HARD`).
 fn follows(a: Attr) -> f64 {
-    if a == Attr::Composure { 0.6 } else { 0.95 }
+    match a {
+        Attr::Composure => 0.6,
+        Attr::Motor => 0.65,
+        _ => 0.95,
+    }
 }
+
+/// How far his own nature moves a boy's Motor at 14, a spread of it. How
+/// hard a boy goes is less his years of football than who he is, so a good
+/// player can coast from the start and a raw one can never stop. Without it
+/// the best boys all went hard at 14, whoever they were, and the hard workers
+/// who caught up with them did not: of the 96 best NFL receivers 3 were high
+/// in both and 17 split. Proposed, not confirmed.
+const GOES_HARD: f64 = 1.7;
 
 /// How each skill's share of its pattern at 14 differs from boy to boy, as
 /// in a standard class (`generate_prospect`).
@@ -113,7 +126,9 @@ pub struct Past(u16);
 /// has begun by.
 const YOUNGEST: u32 = 5;
 const LATEST: u32 = 14;
-const KNOWN: u16 = 1 << 15;
+/// Set on everyone who played before hard work showed in a man's Motor
+/// (`Past::works_as_he_plays`), so nobody in a save changes.
+const BEFORE: u16 = 1 << 15;
 
 impl Past {
     /// A boy who came up in football: `began` before rounding, `coach` how
@@ -128,12 +143,23 @@ impl Past {
     fn new(began: u32, coaches: f64, father: Bloodline, sports: Sports) -> Past {
         let years = began.clamp(YOUNGEST, YOUNGEST + 15) - YOUNGEST;
         let coaches = (coaches * 10.0).round().clamp(-15.0, 15.0) as i16 + 16;
-        Past(KNOWN | years as u16 | u16::from(sports.packed()) << 4 | (father as u16) << 8 | (coaches as u16) << 10)
+        Past(BEFORE | years as u16 | u16::from(sports.packed()) << 4 | (father as u16) << 8 | (coaches as u16) << 10)
     }
 
     /// Whether it was ever drawn: a save from before has none.
     pub fn known(self) -> bool {
         self.0 != 0
+    }
+
+    /// A boy made from today on, not one who was already there.
+    fn made(self) -> Past {
+        Past(self.0 & !BEFORE)
+    }
+
+    /// Whether the hours he puts in on his own build his Motor too
+    /// (`training::lived`).
+    pub(crate) fn works_as_he_plays(self) -> bool {
+        self.known() && self.0 & BEFORE == 0
     }
 
     /// The age he began to play tackle football.
@@ -209,10 +235,12 @@ pub fn shares(s: Sport, a: Attr) -> bool {
 
 /// A spot's boys as a standard class draws them at 14: how high their
 /// drilled skills are headed on average, which is where every boy's pattern
-/// is set, and how their gifts stand.
+/// is set, how their gifts stand, and how much of their pattern is Motor
+/// (`goes_hard`).
 struct Usual {
     level: f64,
     gifts: (f64, f64),
+    motor: (f64, f64),
 }
 
 /// The average of what his spot's overall counts among the attributes `of`
@@ -246,23 +274,30 @@ pub(crate) fn craft(pos: Position, ratings: &Attributes) -> f64 {
     average(pos, drilled, |a| ratings.get(a))
 }
 
+/// How much of the pattern he was drawn with is Motor.
+fn goes_hard(p: &Player) -> f64 {
+    p.ceilings.get(Attr::Motor) / craft(p.position, &p.ceilings).max(1.0)
+}
+
 static USUAL: LazyLock<[Usual; POSITION_COUNT]> = LazyLock::new(|| {
     let mut rng = Rng::new("roots-usual");
-    let mut sums = [[0.0; 4]; POSITION_COUNT];
+    let mut sums = [[0.0; 6]; POSITION_COUNT];
     for id in 0..40_000 {
         let p = generate_prospect(&mut rng, ProspectOptions { id: Some(id), ..Default::default() });
         let b = gifts(p.position, &p.attributes);
         let s = &mut sums[p.position.index()];
-        *s = [s[0] + 1.0, s[1] + craft(p.position, &p.ceilings), s[2] + b, s[3] + b * b];
+        let m = goes_hard(&p);
+        let his = [1.0, craft(p.position, &p.ceilings), b, b * b, m, m * m];
+        *s = std::array::from_fn(|k| s[k] + his[k]);
     }
     std::array::from_fn(|k| {
-        let [n, level, b, bb] = sums[k];
+        let [n, level, b, bb, m, mm] = sums[k];
         // Nobody is born a long snapper.
         if n < 50.0 {
-            return Usual { level: 45.0, gifts: (30.0, 5.0) };
+            return Usual { level: 45.0, gifts: (30.0, 5.0), motor: (1.0, 0.2) };
         }
-        let mean = b / n;
-        Usual { level: level / n, gifts: (mean, (bb / n - mean * mean).max(1.0).sqrt()) }
+        let spread = |x: f64, xx: f64, least: f64| (x / n, (xx / n - (x / n).powi(2)).sqrt().max(least));
+        Usual { level: level / n, gifts: spread(b, bb, 1.0), motor: spread(m, mm, 0.01) }
     })
 });
 
@@ -293,6 +328,9 @@ pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, sports: Spo
         let mut v = if raw > 40.0 { 40.0 + (raw - 40.0) * 0.5 } else { raw };
         if !drilled(a) {
             v += follows(a) * been_through;
+            if a == Attr::Motor {
+                v += GOES_HARD * ((goes_hard(p) - usual.motor.0) / usual.motor.1).clamp(-3.0, 3.0);
+            }
         } else {
             v += ahead;
             if sports.all().any(|s| shares(s, a)) {
@@ -304,7 +342,7 @@ pub(crate) fn start(p: &mut Player, culture: f64, father: Bloodline, sports: Spo
         }
         p.attributes.set(a, clamp(v, MIN_RATING, RATING_BOUND));
     }
-    p.learning.get_or_insert_default().set_past(past);
+    p.learning.get_or_insert_default().set_past(past.made());
 }
 
 /// A stream of his own, from who he was drawn as: ids start again in every

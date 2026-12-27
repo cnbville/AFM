@@ -5,7 +5,7 @@ use crate::development::{SeasonContext, develop_season};
 use crate::open_learning::lived;
 use crate::player::{Level, PlayingTime, ProspectOptions, generate_prospect};
 use crate::rng::Rng;
-use crate::roots::{Road, start};
+use crate::roots::{Road, recall, start};
 use crate::tests::legacy;
 use crate::training::sports::Sports;
 use crate::world::background::Bloodline;
@@ -37,6 +37,30 @@ fn week_of(p: &Player, days: Days) -> Player {
 
 fn whole_year(around: Around) -> Days {
     Days { passed: [1.0; 7], worked: [1.0; 7], own: 1.0, around, across: 1.0 }
+}
+
+/// The hours a man puts in on his own build his Motor too, but only for one
+/// who came up after that was built: nobody already in a save changes.
+#[test]
+fn his_own_hours_make_him_go_harder_and_nobody_in_a_save_moves() {
+    let new = {
+        let mut p = boy(1);
+        year(&mut p, Level::HS, PlayingTime::Backup);
+        p
+    };
+    let mut old = new.clone();
+    // Everyone who was there when the career started, and every boy of an
+    // open save from before.
+    recall(&mut old, 0.0, Bloodline::None, Sports::default(), 0.0);
+    let after = |p: &Player, own| week_of(p, Days { own, ..whole_year(Around::default()) }).attributes;
+    let [more, usual, less] = [1.3, 1.0, 0.8].map(|own| after(&new, own));
+    assert!(more.get(Attr::Motor) > usual.get(Attr::Motor) && usual.get(Attr::Motor) > less.get(Attr::Motor));
+    for a in six().filter(|&a| a != Attr::Motor) {
+        assert_eq!(more.get(a), less.get(a), "{a:?} moves by his hours");
+    }
+    for own in [1.3, 0.8] {
+        assert_eq!(after(&old, own).get(Attr::Motor), usual.get(Attr::Motor));
+    }
 }
 
 /// Cain, 2026-12-24: "They move as far as today: 5 to 9 points from 15 to
