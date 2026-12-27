@@ -37,7 +37,10 @@ fn every_spot_keeps_its_boys_and_its_pace() {
     let field: Vec<Position> = Position::ALL.into_iter().filter(|p| !p.is_specialist()).collect();
     for pos in field {
         let ((had, taught), (has, teaches)) = (standard[pos.index()], open[pos.index()]);
-        assert!((has - had).abs() < 0.9, "{pos}: {has:.1} of 100 seniors, {had:.1} in a standard class");
+        // Nobody in a class has a role, and `OPEN_FIT` is set halfway between
+        // that and one where everybody does: a class of a million has 8.5
+        // backs of 100 seniors where a standard one has 9.45.
+        assert!((has - had).abs() < 1.25, "{pos}: {has:.1} of 100 seniors, {had:.1} in a standard class");
         assert!((teaches - taught).abs() < 0.35, "{pos}: {teaches:+.2} a year, {taught:+.2} in a standard class");
     }
 }
