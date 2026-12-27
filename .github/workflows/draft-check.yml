@@ -57,9 +57,6 @@ on:
       runs:
         description: "Finished growth runs to read, named (risers, undrafted): a=123 b=456:open"
         default: ""
-      stakes:
-        description: "TRIAL: AFM_STAKES, AFM_STAKES_USUAL and AFM_UNPROVEN (growth): 2.5 0.92 4"
-        default: ""
 jobs:
   # Late risers, position changes and small colleges' stars of growth runs
   # already played, one beside the other (tools/gen2/risers.py): the tables
@@ -135,10 +132,7 @@ jobs:
           CHECK: ${{ inputs.check }}
           DRAFTS: ${{ inputs.drafts }}
           GAMES: ${{ inputs.games }}
-          STAKES: ${{ inputs.stakes }}
         run: |
-          read -r AFM_STAKES AFM_STAKES_USUAL AFM_UNPROVEN <<< "$STAKES" || true
-          if [ -n "$AFM_STAKES" ]; then export AFM_STAKES AFM_STAKES_USUAL AFM_UNPROVEN="${AFM_UNPROVEN:-0}"; else unset AFM_STAKES AFM_STAKES_USUAL AFM_UNPROVEN; fi
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then
             target/release/production_check "$f" "$DRAFTS" draft-check.csv 2>&1 | tee draft-check.txt

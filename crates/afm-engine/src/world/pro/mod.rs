@@ -600,25 +600,28 @@ pub(crate) fn read_doubt(w: &World, t: usize, i: usize) -> f64 {
     crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons)
 }
 
-/// How far behind a man starts in the fight for a job because his club has
-/// not seen him do it yet: thirty-two clubs passed on him in April, and a
-/// good August doesn't wipe that out. Rounds one to seven, then the
-/// undrafted, as parts of an undrafted man's.
+/// How far behind an undrafted man starts in the fight for a job, in rating
+/// points, because no club has seen him do it yet: thirty-two of them passed
+/// on him in April, and a good August doesn't wipe that out. Without it a
+/// class had 11 to 17 undrafted rookies starting right away, real 3, and the
+/// drafted rounds had theirs (`docs/trials/undrafted-breakouts.md`).
+/// Proposed, not confirmed.
+const UNPROVEN: f64 = 5.0;
+/// The parts of it a drafted man starts with, rounds one to seven (0 and 8
+/// are the undrafted).
 const PASSED_ON: [f64; 9] = [1.0, 0.0, 0.05, 0.15, 0.3, 0.4, 0.55, 0.8, 1.0];
 /// The snaps on offense or defense that show a club all of him, and what a
 /// season in the building shows by itself.
 const SHOWN_SNAPS: f64 = 900.0;
 const SHOWN_YEAR: f64 = 0.25;
 
-/// `PASSED_ON`'s points still against a man in the depth chart. TRIAL:
-/// `AFM_UNPROVEN`, an undrafted man's on his first day.
+/// The points still against a man in the depth chart (`UNPROVEN`).
 fn unproven(pro: &ProCareer, year: i32) -> f64 {
-    static ALL: std::sync::LazyLock<f64> =
-        std::sync::LazyLock::new(|| std::env::var("AFM_UNPROVEN").ok().and_then(|v| v.parse().ok()).unwrap_or(0.0));
     let round = pro.draft.map_or(0, |x| x.1 as usize).min(8);
     let snaps: u32 = pro.seasons.iter().map(|s| s.snaps[0] + s.snaps[1]).sum();
-    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * pro.seasons.iter().filter(|s| s.year < year).count() as f64;
-    *ALL * PASSED_ON[round] * (1.0 - shown).max(0.0)
+    let years = pro.seasons.iter().filter(|s| s.year < year).count() as f64;
+    let shown = f64::from(snaps) / SHOWN_SNAPS + SHOWN_YEAR * years;
+    UNPROVEN * PASSED_ON[round] * (1.0 - shown).max(0.0)
 }
 
 /// How good team `t` holds player `i` for when it names its starters: its

@@ -270,49 +270,6 @@ def stuck(name, folder, classes):
     print((pd.cut(-y1.ahead, [-99, 0, 2, 4, 6, 8, 10, 15, 99]).value_counts(sort=False) / n).round(1).to_string())
 
 
-def what_if(name, folder, since=2029):
-    """TRIAL: who would start if clubs held it against a man that they passed
-    on him, for sizes of it (`world::pro`, `unproven`)."""
-    m, p = careers(folder), pros(folder)
-    p = p[(p.when == "09") & (p.year >= since) & (p.status == "roster") & p.pos.isin(list(STARTERS))].copy()
-    slots = {**STARTERS, "CB": 3}
-    m = m.assign(snaps=m.off + m["def"])
-    parts = []
-    for y, d in p.groupby("year"):
-        b = m[m.season < y].groupby("id").agg(snaps=("snaps", "sum"), years=("season", "size"))
-        l = m[(m.season == y - 1) & (m.starts >= 8)].set_index(["id", "team"]).index
-        d = d.join(b, on="id").fillna({"snaps": 0, "years": 0})
-        d["held"] = [k in l for k in zip(d.id, d.team)]
-        parts.append(d)
-    d = pd.concat(parts)
-    d["shown"], n = d.snaps / 900 + 0.25 * d.years, d.year.nunique()
-    late = [1.0, 0.0, 0.05, 0.15, 0.3, 0.4, 0.55, 0.8]
-    early = [1.0, 0.0, 0.25, 0.4, 0.6, 0.7, 0.8, 0.9]
-    even = [1.0, 0.0, 0.1, 0.2, 0.4, 0.55, 0.7, 0.85]
-    rng = np.random.default_rng(7)
-    miss = rng.normal(size=len(d)) * 1.8 / (1 + 0.4 * d.years)
-    nfl = (d.year - d.entry + 1).clip(1, 6)
-    print(f"\n## {name}: what if, starters a year by round (1-7, undrafted), NFL years 1, 2, 3 and the undrafted in 100; the starters' overall")
-    m["round"] = m.id.map(p.drop_duplicates("id").set_index("id")["round"]).fillna(0).astype(int)
-    s = m[(m.season >= since) & (m.share >= 0.5)]
-    row = lambda x, k: " ".join(f"{(x[x.k == k]['round'] == r).sum() / n:5.1f}" for r in [1, 2, 3, 4, 5, 6, 7, 0])
-    s = s.assign(k=s.season - s.entry + 1)
-    for k in (1, 2, 3):
-        print(f"  played  year {k}: {row(s, k)}   {100 * s.undrafted.mean():.1f}")
-    for shape, table in (("late", late), ("even", even), ("early", early)):
-        for size in (0, 3, 5, 7, 9, 12) if shape == "even" else (5, 9):
-            for years in (0.25, 0.4):
-                shown = d.snaps / 900 + years * d.years
-                v = d.overall + miss + 1.5 * (d.held & (d.age < 32)) - (d.age - 30).clip(lower=0) * 0.6
-                v -= size * d["round"].map(dict(enumerate(table))) * (1 - shown).clip(lower=0)
-                on = v.groupby([d.year, d.team, d.pos]).rank(ascending=False, method="first") <= d.pos.map(slots)
-                x = d[on].assign(k=nfl[on])
-                print(f"  {shape:5} {size:2} {years}: " + " | ".join(row(x, k) for k in (1, 2, 3)) + f" | {100 * x.undrafted.mean():.1f}  {x.overall.mean():.2f}")
-    print("  overall on 1 September, on the 53, NFL year 1: " + str(d[nfl == 1].groupby("round").overall.mean().round(1).to_dict()))
-    top = d[(nfl == 1) & d.undrafted]
-    print("  undrafted rookies on the 53 by position a year " + str((top.groupby("pos").size() / n).round(1).to_dict()))
-
-
 def main():
     lo, hi, years, first = map(int, sys.argv[1:5])
     arms = dict(a.split("=", 1) for a in sys.argv[5:])
@@ -333,7 +290,6 @@ def main():
         by_year(name, folder)
         arrivals(name, folder)
         stuck(name, folder, (lo, hi))
-        what_if(name, folder)
 
 
 if __name__ == "__main__":
