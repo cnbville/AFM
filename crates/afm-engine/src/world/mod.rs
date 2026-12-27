@@ -1882,6 +1882,8 @@ impl World {
         tallies: Option<&std::path::Path>,
     ) -> World {
         let mut w = World::empty(options);
+        let first = w.year;
+        w.programs.iter_mut().for_each(|p| p.opens = first);
         if let Some(log) = log {
             w.attach_log(log);
         }
@@ -2042,7 +2044,6 @@ impl World {
             p.set_history(true);
             programs.push(p);
         }
-        programs.iter_mut().for_each(|p| p.opens = first);
         let mut high_schools = Vec::new();
         let mut states = Vec::new();
         let total_programs: f64 = data::STATES.iter().map(|s| s.programs as f64).sum();

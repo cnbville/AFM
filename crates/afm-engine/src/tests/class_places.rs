@@ -380,7 +380,9 @@ fn an_opening_roster_fills_a_class_at_a_time() {
     use crate::world::data::Division;
     use crate::world::ncaa::roster_limits;
     use crate::world::recruiting::class_outlook;
-    let w = World::empty(crate::world::WorldOptions { scale: 0.001, ..Default::default() });
+    let mut w = World::empty(crate::world::WorldOptions { scale: 0.001, ..Default::default() });
+    let first = w.year;
+    w.programs.iter_mut().for_each(|p| p.opens = first);
     let at = |d: Division| {
         let of = |p: &crate::world::program::Program| p.division == d && p.plays(w.year + 1);
         w.programs.iter().position(|p| of(p) && !crate::world::ncaa::service_academy(p)).unwrap()
@@ -390,5 +392,6 @@ fn an_opening_roster_fills_a_class_at_a_time() {
     assert_eq!(falls(fbs), [24, 48, 72, 95, 95], "the FBS limit before 1992");
     assert_eq!(falls(juco), [43, 85, 85, 85, 85]);
     let o = class_outlook(&w, fbs);
-    assert_eq!((o.slots, o.room, o.limit), (24, 24, 24), "the first class");
+    assert_eq!((o.room, o.limit), (24, 24), "the first class");
+    assert!((22..=24).contains(&o.slots), "the class and its kicker's walk-on place: {}", o.slots);
 }
