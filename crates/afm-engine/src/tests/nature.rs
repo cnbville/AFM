@@ -187,7 +187,7 @@ fn both_lines_wait_for_somebody_to_look() {
 #[test]
 fn what_a_big_deal_would_do_has_one_read_and_nothing_shows_it() {
     let (w, i) = class(false, Position::WR);
-    let mut p = w.people[i].player.personality.clone();
+    let mut p = w.people[i].player.personality;
     let mut say = |greed: u8, work: f64, pro: u8| {
         p.traits.greed = greed;
         p.traits.professionalism = pro;
