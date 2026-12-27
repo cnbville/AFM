@@ -39,7 +39,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, ageing]
+        options: [demand, production, growth, risers, undrafted, playing, ageing]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -55,14 +55,18 @@ on:
         options: [stand-in, nfl, college, engine]
         default: stand-in
       runs:
-        description: "Finished growth runs to read, named (risers, undrafted): a=123 b=456:open"
+        description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
+      seasons:
+        description: "First and last season to read (playing)"
+        default: "2031 2037"
 jobs:
   # Late risers, position changes and small colleges' stars of growth runs
   # already played, one beside the other (tools/gen2/risers.py): the tables
-  # go to the job's log and summary in about two minutes.
+  # go to the job's log and summary in about two minutes. `playing` reads who
+  # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: inputs.check == 'risers' || inputs.check == 'undrafted'
+    if: contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -72,6 +76,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUNS: ${{ inputs.runs }}
           CHECK: ${{ inputs.check }}
+          SEASONS: ${{ inputs.seasons }}
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
           mkdir -p "$RUNNER_TEMP/careers"
@@ -83,16 +88,18 @@ jobs:
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
             # A run its runner stopped at the time limit left the file as it was.
             [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
-            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" = undrafted ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
+            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
+          elif [ "$CHECK" = playing ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: inputs.check != 'risers' && inputs.check != 'undrafted'
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
