@@ -8,6 +8,48 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1434 (27 Dec, shipped): rate the Mike, the Will and the Sam by what the games pay (PR #1700)
+**TLDR:** Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam.
+- Your best two linebackers play the Mike and the Will, the jobs that stay on the field. The Sam comes off when the nickel back comes on. (PR #1700)
+- Each job's rating now comes from what linebackers do in games, so it tells you who will play well there. (PR #1700)
+- A good Will is nearly always a good Mike too: tackling, coverage and quickness count most at both. (PR #1700)
+- The Mike's job asks a little more for zone coverage, Football IQ and strong legs, the Will's a little more for pursuit. (PR #1700)
+- Your own depth order stays as you set it. (PR #1700)
+- Look at: your depth chart's linebackers, and the Needs map. (PR #1700)
+
+## 0.2.1433 (27 Dec, shipped): coaches always know their season (PR #1701)
+**TLDR:** Ask any coach how last season went and he talks numbers, also after an average year.
+- A position coach whose room finished in the middle of the conference now tells you where it ranked and how his starters did. (PR #1701)
+- Before, he could give you the team's record and nothing on his own players. (PR #1701)
+- What really stood out, good or bad, still comes first. (PR #1701)
+- Look at: a talk with a position coach at the start of a career, asked how his group did last season. (PR #1701)
+
+## 0.2.1432 (27 Dec, shipped): fill a new world's rosters a class at a time (PR #1698)
+**TLDR:** A four-star with the grades now finds a place at a four-year school, even when he decides late.
+- On signing day, another school can give a commitment's place to a far better recruit who turns up late. A loyal head coach does it less often. (PR #1698)
+- So a commitment you lost out on can come free on signing day, and a rival's class can change at the last minute. (PR #1698)
+- Your own commitments keep their places until you let them go. (PR #1698)
+- New worlds are built with more even class sizes in their early history. (PR #1698)
+- Look at: Signing day and the recruiting board. (PR #1698)
+
+## 0.2.1431 (27 Dec, shipped): a hard worker lifts his position room, a coaster pulls it down (PR #1696)
+**TLDR:** Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.
+- The hardest worker at a spot gets the men beside him to do more on their own, most of all the young ones, if they listen to him and he plays. (PR #1696)
+- A starter who does the least costs his room hours. A strong team picks up most of it, a weak one can't. (PR #1696)
+- Nobody's character changes. Move the worker or the coaster on and his effect goes with him. (PR #1696)
+- A player's Development tab names who moves his hours, once your staff has worked with that man for a month. (PR #1696)
+- The locker room's Groups tab shows who lifts each room and who holds it back. (PR #1696)
+- Look at: People, Locker room, Groups. Then open a young player in a room somebody lifts and read why he works what he works. (PR #1696)
+
+## 0.2.1430 (27 Dec, shipped): undrafted players can become stars (PR #1697)
+**TLDR:** In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster.
+- What an NFL player does with his chance counts for much more: his snaps and his own work after practice. (PR #1697)
+- A pro who plays and works pulls away from the pack, and one who does neither falls behind, whatever round he was picked in. (PR #1697)
+- Undrafted rookies start behind the drafted men and earn the job by playing. (PR #1697)
+- A club's own view of its players now decides who starts, not only who dresses. (PR #1697)
+- High school, college and standard careers play as before. (PR #1697)
+- Look at: the Development tab of an undrafted player on your NFL roster, his own hours and his snaps. (PR #1697)
+
 ## 0.2.1429 (27 Dec, shipped): receivers stop running free (PR #1699)
 **TLDR:** Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned.
 - Receivers with nobody near them are down by about half at every level. (PR #1699)

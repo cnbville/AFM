@@ -690,14 +690,11 @@ pub(crate) fn lessons(t: &SeatTraining, p: &mut Player, d: Date, passed: &[f64; 
     for x in t.words.iter().filter(|x| x.id == p.id) {
         let (On::Skill(a), Some(week)) = (x.on, x.week_of(d)) else { continue };
         let g = p.train.ctx(p, None, None);
-        // A corner's bench press is no part of his job's year, so it has no
-        // landing to ride on: the sessions move it by themselves.
-        if !super::defers(p.train.position(), a) && super::grows(p, a) {
+        if !super::defers(p.train.position(), a) {
             let took = focus_take(p.takes_teaching()) * SESSION_MINUTES * f64::from(week.done) / 60.0;
-            let share = passed[family_of(a) as usize] * took;
-            let rate =
-                g.rate(a, crate::development::growth_age_factor(p.train.development_age(), a.profile().growth_window));
-            crate::development::grow_share(&mut p.attributes, &mut p.ceilings, a, rate, share, 0.0, 0.0);
+            let (mut attrs, mut ceilings) = (p.attributes, p.ceilings);
+            super::alone(p, (&mut attrs, &mut ceilings), a, passed[family_of(a) as usize] * took);
+            (p.attributes, p.ceilings) = (attrs, ceilings);
         }
         let Some(mut history) = p.learning.filter(|_| learning::drilled(a)) else { continue };
         // The same drill as any other: it goes stale on it too.

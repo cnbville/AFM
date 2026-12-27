@@ -1895,6 +1895,8 @@ impl World {
         tallies: Option<&std::path::Path>,
     ) -> World {
         let mut w = World::empty(options);
+        let first = w.year;
+        w.programs.iter_mut().for_each(|p| p.opens = first);
         if let Some(log) = log {
             w.attach_log(log);
         }

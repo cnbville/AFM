@@ -16,6 +16,7 @@
 //! every team slot and every watched man's slots; `read` turns them into the
 //! report's tables.
 
+pub mod backers;
 pub mod read;
 pub mod tables;
 pub mod values;

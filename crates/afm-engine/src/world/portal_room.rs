@@ -227,6 +227,32 @@ fn lets_go(w: &World, j: usize, head: usize, kid: usize) -> f64 {
     (1.0 + lean) * (1.0 - 0.5 * tie) * home * (1.0 - 0.5 * pipe.clamp(0.0, 1.0))
 }
 
+/// What a staff's word to commitment `kid` is worth on its own board on a
+/// signing day, in film standard deviations: how far better a man who comes
+/// for a place must be before it goes to him and not to the kid. [`WORD_SD`]
+/// for a middling head coach and a kid with no tie, more for a loyal coach, a
+/// kid who has been his for long and has been on campus, one from the
+/// program's own state or from a high school it signs from (`lets_go`). Until
+/// 2026-12-27 it was [`MOST_WORD`] for everyone, which no recruit beats: a
+/// class its commitments had filled by August stayed shut, and a four-star
+/// who took his time, far over the last man of a hundred classes, signed with
+/// a junior college. Yours stands at the most: your commitments are yours to
+/// let go.
+pub(crate) fn word_kept(w: &World, j: usize, kid: usize) -> f64 {
+    match w.programs[j].head_coach {
+        Some(head) if super::front_office::program(w) != Some(j) => (WORD_SD / lets_go(w, j, head, kid)).min(MOST_WORD),
+        _ => MOST_WORD,
+    }
+}
+
+/// See [`word_kept`] (proposed, not confirmed): about five of a board's
+/// errors on one recruit, a gap no staff mistakes.
+const WORD_SD: f64 = 2.0;
+
+/// The most a staff's word is worth, and what it is worth to every staff
+/// before the signing days: nobody new reads this far over a man it holds.
+pub(crate) const MOST_WORD: f64 = 5.0;
+
 /// The steps by which a recruit reads over a commitment at his spot, on the
 /// staff's own board: a step is two of its board's errors on one recruit
 /// (`BOARD_ERR`, by the head coach's evaluating).

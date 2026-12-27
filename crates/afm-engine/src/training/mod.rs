@@ -37,7 +37,7 @@ pub mod week;
 pub mod word;
 pub mod work;
 
-use crate::attributes::{Attr, AttributeGroup, Category};
+use crate::attributes::{Attr, AttributeGroup, Attributes, Category};
 use crate::development::{Focus, GrowthCtx, declines, focus_cost, focus_take, grow_share, growth_age_factor};
 use crate::player::{Level, Player};
 use crate::positions::{Position, overall_for};
@@ -387,6 +387,10 @@ fn land_adjusted(
     let mut extra: Vec<(Attr, f64)> = Vec::new();
     for a in Attr::ALL {
         let own: f64 = lifts.iter().filter(|(target, _)| *target == a).map(|(_, extra)| extra).sum();
+        if own > 0.0 && !defers(p.train.position(), a) {
+            alone(p, (&mut attrs, &mut ceil), a, own);
+            continue;
+        }
         let s = share[family_of(a) as usize] + own;
         if s <= 0.0 || !deferred(p, a) {
             continue;
@@ -411,11 +415,22 @@ fn land_adjusted(
     p.overall() - before
 }
 
+/// Lands work on a rating his job doesn't use, such as a corner's bench
+/// press: its year was paid at the checkpoint, so there is no weekly landing
+/// for the work to ride on and it moves the rating by itself, by its `part`
+/// of a year at the pace and inside the ceiling the year had.
+fn alone(p: &Player, (attrs, ceilings): (&mut Attributes, &mut Attributes), a: Attr, part: f64) {
+    if grows(p, a) {
+        let age_factor = growth_age_factor(p.train.development_age(), a.profile().growth_window);
+        grow_share(attrs, ceilings, a, p.train.ctx(p, None, None).rate(a, age_factor), part, 0.0, 0.0);
+    }
+}
+
 /// Where a focused skill would have landed without the focus (the same
 /// share and noise): what the focus added is the rest.
 fn focus_extra(
-    attrs: &crate::attributes::Attributes,
-    ceil: &crate::attributes::Attributes,
+    attrs: &Attributes,
+    ceil: &Attributes,
     a: Attr,
     plain_rate: f64,
     share: f64,

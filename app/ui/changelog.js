@@ -17,6 +17,58 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1434", date: "27 Dec", title: "Rate the Mike, the Will and the Sam by what the games pay",
+    notes: [
+      "Your linebackers now line up where they help most. Check who your staff has at Mike, Will and Sam.",
+      "Your best two linebackers play the Mike and the Will, the jobs that stay on the field. The Sam comes off when the nickel back comes on.",
+      "Each job's rating now comes from what linebackers do in games, so it tells you who will play well there.",
+      "A good Will is nearly always a good Mike too: tackling, coverage and quickness count most at both.",
+      "The Mike's job asks a little more for zone coverage, Football IQ and strong legs, the Will's a little more for pursuit.",
+      "Your own depth order stays as you set it.",
+    ],
+  },
+  {
+    v: "0.2.1433", date: "27 Dec", title: "Coaches always know their season",
+    notes: [
+      "Ask any coach how last season went and he talks numbers, also after an average year.",
+      "A position coach whose room finished in the middle of the conference now tells you where it ranked and how his starters did.",
+      "Before, he could give you the team's record and nothing on his own players.",
+      "What really stood out, good or bad, still comes first.",
+    ],
+  },
+  {
+    v: "0.2.1432", date: "27 Dec", title: "Fill a new world's rosters a class at a time",
+    notes: [
+      "A four-star with the grades now finds a place at a four-year school, even when he decides late.",
+      "On signing day, another school can give a commitment's place to a far better recruit who turns up late. A loyal head coach does it less often.",
+      "So a commitment you lost out on can come free on signing day, and a rival's class can change at the last minute.",
+      "Your own commitments keep their places until you let them go.",
+      "New worlds are built with more even class sizes in their early history.",
+    ],
+  },
+  {
+    v: "0.2.1431", date: "27 Dec", title: "A hard worker lifts his position room, a coaster pulls it down",
+    notes: [
+      "Who you put in a room now matters beyond his own play: a relentless worker takes his whole position group along, and a star who coasts drags it down. Only in careers with Open development.",
+      "The hardest worker at a spot gets the men beside him to do more on their own, most of all the young ones, if they listen to him and he plays.",
+      "A starter who does the least costs his room hours. A strong team picks up most of it, a weak one can't.",
+      "Nobody's character changes. Move the worker or the coaster on and his effect goes with him.",
+      "A player's Development tab names who moves his hours, once your staff has worked with that man for a month.",
+      "The locker room's Groups tab shows who lifts each room and who holds it back.",
+    ],
+  },
+  {
+    v: "0.2.1430", date: "27 Dec", title: "Undrafted players can become stars",
+    notes: [
+      "In Open development careers, an undrafted player can now play his way to the Pro Bowl. Keep an eye on the last men on your roster.",
+      "What an NFL player does with his chance counts for much more: his snaps and his own work after practice.",
+      "A pro who plays and works pulls away from the pack, and one who does neither falls behind, whatever round he was picked in.",
+      "Undrafted rookies start behind the drafted men and earn the job by playing.",
+      "A club's own view of its players now decides who starts, not only who dresses.",
+      "High school, college and standard careers play as before.",
+    ],
+  },
+  {
     v: "0.2.1429", date: "27 Dec", title: "Receivers stop running free",
     notes: [
       "Defenders now find the open man in zone, so far fewer receivers stand alone and every completion has to be earned.",

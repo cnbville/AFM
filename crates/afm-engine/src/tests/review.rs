@@ -108,6 +108,22 @@ fn season(w: &mut World, allowed: i32) {
     });
 }
 
+/// A season where your team sits in the middle of its conference in every
+/// number: nothing stood out.
+fn even_season(w: &mut World) {
+    let (mine, others) = conference(w);
+    let n = others.len();
+    for r in 0..6 {
+        for (k, &o) in others.iter().enumerate() {
+            // The others in a line from 15 points a game up, yours between
+            // the two in the middle.
+            tally(w, o, others[(k + 1) % n], [15 + 2 * k as i32, 15 + 2 * ((k + 1) % n) as i32], 118 - 7 * r);
+        }
+        let half = 14 + n as i32;
+        tally(w, mine, others[n / 2], [half, 15 + 2 * (n / 2) as i32], 117 - 7 * r);
+    }
+}
+
 /// Your defensive coordinator, his first season `from` seasons after this
 /// one (negative: before).
 fn coordinator(w: &mut World, from: i32) -> usize {
@@ -152,6 +168,23 @@ fn a_coordinator_knows_a_season_played_before_you_came() {
     assert!(words.iter().any(|x| x.contains("gave up 38.0 points a game") && x.contains(" of ")), "{words:?}");
     assert!(words.last().unwrap().starts_with(FIX), "{words:?}");
     assert!(!words.iter().any(|x| x.contains("general terms")), "{words:?}");
+}
+
+/// A year in the middle of the pack is still a year he can walk you through:
+/// a running backs coach of an even season had only its record to give
+/// (Full tests, 2026-12-27).
+#[test]
+fn a_room_in_the_middle_of_the_conference_still_has_its_numbers() {
+    let mut w = seat("college");
+    even_season(&mut w);
+    let c = coordinator(&mut w, -2);
+    w.coaches[c].job.as_mut().unwrap().role = Role::PositionCoach(crate::world::coach::Group::RB);
+    let m = makeup::makeup(&w, Them::Coach(c));
+    let r = review::review(&w, c, &m).unwrap();
+    assert_eq!(r.points.len(), review::REACH_MIN, "{r:?}");
+    assert!(r.points.iter().all(|p| p.chars().any(|ch| ch.is_ascii_digit()) && p.contains(" of ")), "{r:?}");
+    assert!(r.points.iter().any(|p| p.contains("yards a carry")), "{r:?}");
+    assert_eq!(r.fix, None, "nothing stood out as bad: {r:?}");
 }
 
 #[test]

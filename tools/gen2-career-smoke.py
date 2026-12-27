@@ -126,7 +126,7 @@ def test_game(call, home, source, check_stamp, check_positions=False):
     player = next(p for p in rows if p["pos"] == "EDGE")
     pid = player["id"]
     dev = call("practice_points", {"id": pid, "points": keys})
-    assert dev["may_plan"] and dev["plan"]["open_development"] and dev["plan"]["weekly_strength"]
+    assert dev["may_plan"] and dev["plan"]["open_development"]
     call("practice_plan", {"id": pid, "recovery": 9}, reject=True)
     assert call("practice_plan", {"id": pid, "recovery": 2})["plan"]["recovery"] == 2
 

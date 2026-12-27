@@ -142,3 +142,27 @@ fn every_talk_at_the_start_of_a_career_knows_last_season() {
         assert!(!bad(&k.words), "{:?}", k.words);
     }
 }
+
+/// A year in the middle of the pack leaves no coach without a word on his
+/// men: every coach of a side or a room, at every FBS program with its
+/// season on file, has numbers in his review (your own staff's alone is one
+/// draw of the world: its running backs coach had none on 2026-12-27).
+#[test]
+fn every_coach_in_the_country_has_numbers_on_his_season() {
+    let w = fresh();
+    let (mut read, mut bare) = (0, Vec::new());
+    for p in (0..w.programs.len()).filter(|&p| w.programs[p].division == crate::world::data::Division::FBS) {
+        let team = Team::College(p);
+        for (c, _) in facts::assistants(&w, team) {
+            let m = crate::world::folk::persona::makeup::makeup(&w, Them::Coach(c));
+            let Some(r) = review::review(&w, c, &m) else { continue };
+            read += 1;
+            if !r.points.iter().any(|x| x.chars().any(|ch| ch.is_ascii_digit())) {
+                bare.push(format!("{} {}: {:?}", team.name(&w), facts::coach_role(&w, c), r.points));
+            }
+        }
+    }
+    eprintln!("{read} reviews read");
+    assert!(read >= 100, "coaches with a season to review: {read}");
+    assert!(bare.is_empty(), "{} of {read} have nothing: {bare:?}", bare.len());
+}
