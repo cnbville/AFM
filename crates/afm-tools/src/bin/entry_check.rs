@@ -19,18 +19,18 @@ use afm_engine::calendar::Date;
 use afm_engine::world::{Stage, World, WorldOptions};
 
 /// Real drafted men in 100 by years out of high school (3, 4, 5, 6 or more),
-/// by round, drafts of 2023 to 2026, when nearly everybody had a fifth season
-/// or more to play and NIL money to play it for (2017 to 2020 beside it).
-/// nflverse's draft picks matched by name and birth date to 247Sports'
-/// signing classes, 90% of them found.
-const YEARS_OUT: [([u32; 4], [u32; 4]); 7] = [
-    ([59, 26, 14, 2], [55, 37, 9, 0]),
-    ([30, 42, 21, 7], [48, 39, 12, 0]),
-    ([17, 43, 29, 11], [17, 58, 25, 0]),
-    ([15, 35, 37, 13], [23, 55, 21, 2]),
-    ([10, 36, 41, 12], [15, 57, 27, 1]),
-    ([9, 28, 47, 16], [13, 52, 32, 3]),
-    ([5, 31, 45, 19], [14, 45, 40, 1]),
+/// by round and for all: the drafts of 2023 to 2026, and the high school
+/// classes of 2018 to 2020, who all had a fifth season or more to play and
+/// NIL pay to play it for (`data/real-world/draft_years_out.json`).
+const YEARS_OUT: [([u32; 4], [u32; 4]); 8] = [
+    ([59, 26, 14, 2], [59, 22, 17, 2]),
+    ([30, 42, 21, 7], [33, 40, 21, 6]),
+    ([17, 43, 29, 11], [27, 34, 27, 11]),
+    ([15, 35, 37, 13], [14, 33, 41, 11]),
+    ([10, 36, 41, 12], [14, 33, 41, 11]),
+    ([9, 28, 47, 16], [8, 24, 52, 16]),
+    ([5, 31, 45, 19], [8, 24, 52, 16]),
+    ([20, 34, 34, 12], [23, 30, 36, 11]),
 ];
 
 fn play(args: &[String]) {
@@ -70,7 +70,9 @@ fn play(args: &[String]) {
 /// play, by the round they read and their years out of high school, with the
 /// middle man's NIL pay.
 fn went(w: &World, year: i32) {
-    println!("== {year}: went of those read with a year left, by years out of high school (3, 4, 5), and their usual NIL pay");
+    println!(
+        "== {year}: went of those read with a year left, by years out of high school (3, 4, 5), and their usual NIL pay"
+    );
     for round in 1..=8 {
         let mut row = String::new();
         for years in 3..=5 {
@@ -133,15 +135,20 @@ fn class_of(w: &World, year: i32) {
         by[7][k] += 1;
         ages[(year - p.born.year()).clamp(22, 25) as usize - 22] += 1;
     }
-    println!("== the {year} draft: in 100 by years out of high school (3, 4, 5, 6 or more); real 2023-26, 2017-20");
+    println!(
+        "== the {year} draft: in 100 by years out of high school (3, 4, 5, 6 or more); real drafts of 2023-26, then classes of 2018-20"
+    );
     for (r, row) in by.iter().enumerate() {
         let n = row.iter().sum::<u32>().max(1);
-        let real = YEARS_OUT.get(r).map_or(String::new(), |x| format!("{:?} {:?}", x.0, x.1));
+        let real = format!("{:?} {:?}", YEARS_OUT[r].0, YEARS_OUT[r].1);
         let name = if r == 7 { "all".to_string() } else { format!("round {}", r + 1) };
         println!("  {name:<8} {n:>4} men {:?} {real}", row.map(|x| (100 * x + n / 2) / n));
     }
     let n = ages.iter().sum::<u32>().max(1);
-    println!("  born 22 years before or fewer, 23, 24, 25: {:?}, real 2022-26 [35, 37, 22, 6]", ages.map(|x| 100 * x / n));
+    println!(
+        "  born 22 years before or fewer, 23, 24, 25: {:?}, real 2022-26 [35, 37, 22, 6]",
+        ages.map(|x| 100 * x / n)
+    );
 }
 
 /// Each football year's early entrants from the world's own record.

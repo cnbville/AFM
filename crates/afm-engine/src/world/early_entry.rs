@@ -194,7 +194,10 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
     // His age: a fourth-year player has less to gain from a year more and
     // more to lose on the clock to a second contract; a true junior can
     // still climb.
-    parts.push((trial("AFM_ENTRY_FOURTH", 0.55) * clamp(f.years - 3.0, 0.0, 1.0) + 0.35 * clamp(f.years - 4.0, 0.0, 1.0), Why::Age));
+    parts.push((
+        trial("AFM_ENTRY_FOURTH", 0.55) * clamp(f.years - 3.0, 0.0, 1.0) + 0.35 * clamp(f.years - 4.0, 0.0, 1.0),
+        Why::Age,
+    ));
     if f.years <= 3.0 && f.round > 2.5 {
         parts.push((-0.25, Why::Young));
     }
