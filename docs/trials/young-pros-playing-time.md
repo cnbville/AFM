@@ -27,7 +27,7 @@ By years in the league instead, an Open career is at real: rookies have 11.1% of
 | Real, 2023 to 2026 | 20 | 34 | 46 |
 | World, 2029 to 2033 | 7 | 21 | 72 |
 
-The world was close until the first NIL winter and broke there. A prospect weighs his NIL pay against his slot, and pay worth three tenths of the slot took away half of everything pay could: 2.25 points of log-odds. A second-round junior went 45 times in 100, and nobody read in rounds five to seven went.
+The world was close until the first NIL winter and broke there. A prospect weighs his NIL pay against his slot, and pay worth three tenths of the slot took away half of everything pay could: 2.25 points of log-odds. A second-round junior went 45 times in 100, and hardly anybody read in rounds five to seven did.
 
 That size was fitted on the NFL's lists of early entrants (100 in 2022, 63 in 2026). The lists leave out the fourth-year men with the COVID year in hand. The world's count held them. So matching the two counts sent the third-year men back to school. Who is really drafted says otherwise: third-year men went from 26 to 20 in 100 picks. The ones who stopped coming out were the men past the last pick, 28 undrafted underclassmen in 2021 and 5 in 2024.
 
@@ -53,4 +53,6 @@ Sizes tried on seed 421, standard career, games on the stand-in, drafts of 2029 
 
 Those real classes all had a fifth season or more to play and NIL pay to play it for, the closest real men to the five seasons everybody has from 2026.
 
-RESULTS
+## After
+
+The same four worlds are being played with the fix.
