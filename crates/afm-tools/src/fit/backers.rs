@@ -45,6 +45,8 @@ const ARM: f64 = 1.0;
 const WEIGHT: f64 = 0.08;
 const TEAMS: usize = 32;
 const BLOCKS: usize = 20;
+/// Games a part: the parts of a block are played side by side.
+const PART: usize = 100;
 /// The ratings, then his height, weight and arms.
 const N_ATTR: usize = Attr::ALL.len();
 const NX: usize = N_ATTR + 3;
@@ -123,28 +125,49 @@ fn move_man(p: &mut GamePlayer, person: &Player, typ: &Typical, level: Level, r:
 /// Snaps by front (4-3, 3-4): each job's, then all.
 type Shares = [[f64; 4]; 2];
 
-fn add<const N: usize>(mut a: [[f64; N]; 2], b: [[f64; N]; 2]) -> [[f64; N]; 2] {
-    for (x, y) in a.iter_mut().flatten().zip(b.iter().flatten()) {
-        *x += y;
-    }
-    a
-}
-
-fn game(
-    league: &[(GameTeam, Vec<Player>)],
-    lbs: &[Vec<usize>],
-    typ: &Typical,
+/// What a run plays with: the league, each team's linebackers in it and the
+/// typical man.
+struct Run {
+    league: Vec<(GameTeam, Vec<Player>)>,
+    lbs: Vec<Vec<usize>>,
+    typ: Typical,
     level: Level,
     seed: u32,
-    g: usize,
-    acc: &mut [f64],
-    shares: &mut Shares,
-) {
+}
+
+/// The sums of some games.
+struct Sums {
+    acc: Vec<f64>,
+    shares: Shares,
+}
+
+impl Sums {
+    fn new() -> Self {
+        Sums { acc: vec![0.0; JOBS.len() * LEN], shares: Shares::default() }
+    }
+
+    fn add(&mut self, o: &Sums) {
+        for (x, y) in self.acc.iter_mut().zip(&o.acc) {
+            *x += y;
+        }
+        for (x, y) in self.shares.iter_mut().flatten().zip(o.shares.iter().flatten()) {
+            *x += y;
+        }
+    }
+}
+
+/// A man's id and what was moved on him.
+type Moved = (u32, Vec<(usize, f64)>);
+
+fn game(run: &Run, g: usize, sums: &mut Sums) {
+    let Run { league, lbs, typ, level, seed } = run;
+    let (level, seed) = (*level, *seed);
+    let Sums { acc, shares } = sums;
     let (h, a) = league_pair(g, TEAMS);
     let gs = ((seed as u64) << 40) ^ (g as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
     let mut r = Draw(gs ^ 0x7A1E_0000_5EED_0000);
     let mut teams = Vec::new();
-    let mut moved: Vec<Vec<(u32, Vec<(usize, f64)>)>> = Vec::new();
+    let mut moved: Vec<Vec<Moved>> = Vec::new();
     for k in [h, a] {
         let mut t = league[k].0.clone();
         let mut men = Vec::new();
@@ -220,29 +243,30 @@ pub fn play(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Str
     let typ = typical(&league, &lbs);
     let mut f = std::io::BufWriter::new(std::fs::File::create(out.join("sums.bin")).map_err(|e| e.to_string())?);
     let per = games / BLOCKS;
+    let run = Run { league, lbs, typ, level, seed };
     let mut shares = Shares::default();
     let t0 = std::time::Instant::now();
     for b in 0..BLOCKS {
-        let (acc, sh) = (b * per..(b + 1) * per)
+        // A few games a part, the parts added up in their own order: the
+        // same seed writes the same sums on any machine.
+        let parts: Vec<Sums> = (0..per.div_ceil(PART))
             .into_par_iter()
-            .fold(
-                || (vec![0.0; JOBS.len() * LEN], Shares::default()),
-                |(mut acc, mut sh), g| {
-                    game(&league, &lbs, &typ, level, seed, g, &mut acc, &mut sh);
-                    (acc, sh)
-                },
-            )
-            .reduce(
-                || (vec![0.0; JOBS.len() * LEN], Shares::default()),
-                |mut a, b| {
-                    for (x, y) in a.0.iter_mut().zip(&b.0) {
-                        *x += y;
-                    }
-                    (a.0, add(a.1, b.1))
-                },
-            );
-        shares = add(shares, sh);
-        for x in acc {
+            .map(|p| {
+                let mut sums = Sums::new();
+                for g in p * PART..((p + 1) * PART).min(per) {
+                    game(&run, b * per + g, &mut sums);
+                }
+                sums
+            })
+            .collect();
+        let mut sums = Sums::new();
+        for p in &parts {
+            sums.add(p);
+        }
+        for (x, y) in shares.iter_mut().flatten().zip(sums.shares.iter().flatten()) {
+            *x += y;
+        }
+        for x in sums.acc {
             f.write_all(&x.to_le_bytes()).map_err(|e| e.to_string())?;
         }
         eprintln!("block {b} of {BLOCKS}: {:.0} s", t0.elapsed().as_secs_f64());
@@ -254,9 +278,9 @@ pub fn play(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Str
     for a in Attr::ALL {
         men += &format!(",{a:?}");
     }
-    for (k, v) in lbs.iter().enumerate() {
+    for (k, v) in run.lbs.iter().enumerate() {
         for &i in v.iter().take(JOBS.len()) {
-            let p = &league[k].0.players[i];
+            let p = &run.league[k].0.players[i];
             men += &format!("\n{},{},{}", overall_for(Position::LB, &p.attrs), p.height, p.weight);
             for a in Attr::ALL {
                 men += &format!(",{}", p.attrs.get(a));
@@ -376,7 +400,7 @@ pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
     let mut men: Vec<Vec<Vec<f64>>> = Vec::new();
     for d in dirs {
         let sums: Vec<f64> =
-            read(d.join("sums.bin"))?.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
+            read(d.join("sums.bin"))?.as_chunks::<8>().0.iter().map(|c| f64::from_le_bytes(*c)).collect();
         if sums.len() != BLOCKS * JOBS.len() * LEN {
             return Err(format!("{}: {} numbers, not a whole run", d.display(), sums.len()));
         }
