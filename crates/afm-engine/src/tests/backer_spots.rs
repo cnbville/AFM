@@ -47,18 +47,20 @@ fn a_job_is_rated_in_the_points_of_his_overall() {
             assert!((gain - 4.0).abs() < 0.01, "{s:?} gains {gain:.3} on 4 points everywhere");
         }
     }
-    // The levels' starting linebackers read as good at each job as overall.
+    // One scale for the three jobs: a level's linebackers read as good at one
+    // as at the next, and near their overall. The class sim's men, whom the
+    // file's base is set on, sit within a point of it; the synthetic men's
+    // skills are spread differently, so they get four.
     for level in [Level::HS, Level::FBS, Level::NFL] {
         let teams = synthetic_league(level, 16, 9);
-        for s in JOBS {
-            let off: Vec<f64> = teams
-                .iter()
-                .flat_map(|t| t.players.iter().filter(|p| p.position == Position::LB))
-                .map(|p| p.spot_r[s.index()] - overall_for(Position::LB, &p.attrs))
-                .collect();
-            let mean = off.iter().sum::<f64>() / off.len() as f64;
-            assert!(mean.abs() < 2.0, "{level:?} {s:?}: {mean:+.2} from their overall");
-        }
+        let men: Vec<_> = teams.iter().flat_map(|t| t.players.iter().filter(|p| p.position == Position::LB)).collect();
+        let off = JOBS.map(|s| {
+            men.iter().map(|p| p.spot_r[s.index()] - overall_for(Position::LB, &p.attrs)).sum::<f64>()
+                / men.len() as f64
+        });
+        assert!(off.iter().all(|x| x.abs() < 4.0), "{level:?}: {off:.2?} from their overall");
+        let (lo, hi) = off.iter().fold((f64::MAX, f64::MIN), |(l, h), &x| (l.min(x), h.max(x)));
+        assert!(hi - lo < 1.5, "{level:?}: the jobs' scales are apart, {off:.2?}");
     }
 }
 
@@ -72,9 +74,8 @@ fn the_best_linebacker_is_not_the_sam() {
     // The best man reads a point better at Sam than anywhere: he still
     // plays every down, and the third man is the Sam.
     let men = [[80.0, 80.0, 81.0], [72.0, 72.0, 71.0], [66.0, 66.0, 65.0]];
-    let order = best_order(&[0, 1, 2], &JOBS, &|i, s| {
-        job_worth(s) * men[i][JOBS.iter().position(|j| *j == s).unwrap()]
-    });
+    let order =
+        best_order(&[0, 1, 2], &JOBS, &|i, s| job_worth(s) * men[i][JOBS.iter().position(|j| *j == s).unwrap()]);
     assert_eq!(order[2], Some(2), "{order:?}");
     // On game day: no staff's best linebacker by a clear margin is its Sam.
     let mut read = 0;

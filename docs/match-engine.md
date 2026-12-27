@@ -7871,3 +7871,83 @@ The NFL and college hold their points. High school loses 0.8, and its sacks and 
 - A throw into a crowd is still caught too often (under 2 yards of room and up to 10 in the air: 63% to 68%, real 51% to 52%), and one with room too seldom.
 
 Every size is proposed, not confirmed. **Test:** `crates/afm-tools-tests/tests/free_receivers.rs`.
+
+## Each linebacker job's rating from the games (2026-12-27)
+
+**The question.** A staff rates each linebacker at Mike, Will and Sam. Those ratings came from three lists of skills written by hand: the Mike for reads, the Will for range, the Sam for strength. Do the games pay what the lists say?
+
+**Two faults.**
+
+- **The lists made the jobs too different.** They spread a man's Will and Mike ratings 1.7 points apart. When real rosters' linebackers are swapped at random between the jobs, the games back about a sixth of that: a good Will is a good Mike.
+- **Staffs seated the three as if each job played every snap.** The Mike plays all of them, the Will about 85% and a 4-3's Sam about 20%, since he comes off for the nickel back. Yet a point at Sam counted like a point at Mike. On 7 of 32 college teams and 6 of 32 NFL teams the best linebacker was the Sam, and watched most of the game.
+
+**How it was measured** (`fit_check backers`, `crates/afm-tools/src/fit/backers.rs`). Only the three starting linebackers of both teams change: the level's typical man, every rating moved up to 20 points either way, his height and weight too. Every run and pass is read by the points it was expected to bring. 120,000 games each at FBS and the NFL, 80,000 each at FCS and high school. A skill pays the same at all three jobs unless the games tell them apart, so the noise of three separate reads never makes a difference.
+
+**What a snap pays**, in shares of all his skills together:
+
+| Skill | Mike | Will | Sam |
+|---|---|---|---|
+| Tackling | 12.5% | 13.1% | 12.2% |
+| Zone coverage | 10.2% | 8.3% | 8.4% |
+| Man coverage | 8.4% | 9.7% | 7.9% |
+| Block shedding | 7.7% | 6.8% | 7.4% |
+| Acceleration | 7.3% | 7.4% | 7.6% |
+| Speed | 6.9% | 6.5% | 5.4% |
+| Agility | 6.6% | 7.6% | 7.1% |
+| Lower body | 5.9% | 4.5% | 5.3% |
+| Play recognition | 5.6% | 4.6% | 6.2% |
+| Football IQ | 5.4% | 3.4% | 5.5% |
+| Traffic | 4.6% | 4.7% | 4.8% |
+| Communication | 2.9% | 2.9% | 3.0% |
+| Pursuit | 2.6% | 4.0% | 3.3% |
+
+The other skills, from hand use to jumping, pay 1% to 2% each. Long arms pay a little (0.2 points an inch) and are left out, since no depth chart reads them.
+
+- The three jobs ask for nearly the same man. Tackling, coverage and quickness come first everywhere.
+- The Mike's job pays more for zone coverage, Football IQ and strong legs. The Will's pays more for pursuit, agility and effort.
+- Size by itself pays little: an inch is worth a tenth of a rating point, and weight by itself nothing.
+- The levels differ in two places. Tackling pays about twice as much in high school (0.23 against 0.11), and man coverage more in the NFL (0.12 to 0.13 against 0.08 in college), which throws more. One list still ranks men almost as each level's own would (they agree at 0.98 to 1.00), so all levels share it.
+
+**Does it tell who plays better?** 128 real roster linebackers a level, drawn at random onto the jobs of other teams (30,000 games a level, none of them used above). Put side by side, the measured rating carries most of the read:
+
+| Points saved a snap for one rating point, both ratings together | Old list | Measured |
+|---|---|---|
+| FBS Mike | 0.0004 ± 0.0007 | 0.0061 ± 0.0007 |
+| FBS Will | 0.0017 ± 0.0007 | 0.0038 ± 0.0007 |
+| FBS Sam | 0.0013 ± 0.0016 | 0.0044 ± 0.0017 |
+| NFL Mike | 0.0003 ± 0.0005 | 0.0049 ± 0.0006 |
+| NFL Will | 0.0018 ± 0.0006 | 0.0027 ± 0.0006 |
+| NFL Sam | 0.0005 ± 0.0013 | 0.0047 ± 0.0013 |
+
+At the Mike the old list adds nothing. At the Will it still adds a little that the measured rating misses: alone, the measured one goes with a man's worth at 0.99 in college and 0.97 in the NFL, the old one at 0.98 and 0.97.
+
+**What was built** (how it works: `docs/reference/how-it-works/ratings.md`).
+
+- `data/spot_values.csv` holds the shares, and the depth chart rates the Mike, the Will and the Sam by it (`spots.rs`, `spot_rating`). The hand-written lists are gone. The typical linebacker's rating at a job is his overall.
+- A staff counts a job by what it is worth over a game (`spots.rs`, `job_worth`: the Mike 1, the Will 0.72, the Sam 0.20). So the best two play Mike and Will. It is the same rule on game day, in spring, in the Needs map and in a staff's read of a system.
+- An NFL club grades a prospect at Mike, Will or Sam by the same ratings (`world/pro/roles.rs`).
+- The typical man each linebacker is read about sits at the job staffs give him now (`game/roster_fit.rs`, `typical_man`).
+- Your own depth order is kept as you set it.
+
+The file is made by the tool, not by the nightly value tables. New ratings change who plays, new games would change the tables, and a file the game reads at once would never come to rest.
+
+**What it changes.** Seating by worth saves a defense 0.9 points a game in college and 1.0 in the NFL against the old seats (± 0.2, the same 128 men). The test league over 6,000 games a level (`match_check`, seeds 3 and 4):
+
+| A team game | College | NFL | High school |
+|---|---|---|---|
+| Points | 24.4 to 24.0 (real 27) | 24.7 to 24.2 (real 22.5) | 22.5 to 22.3 |
+| Yards a carry | 5.02 to 4.94 (real 5.12) | 4.38 to 4.28 (real 4.50) | 6.00 to 5.96 |
+| Rushing yards | 168 to 165 (real 172) | 112 to 109 (real 118) | 169 to 167 |
+| Yards a pass | 7.18 to 7.13 | 7.58 to 7.49 | 7.12 to 7.09 |
+| Sacks | 1.97 to 1.96 | 2.47 to 2.46 | 1.89 to 1.87 |
+
+The most tackles in a season (2,500 games, seed 5) go from 163 to 175 in the NFL (real 183) and from 163 to 201 in college (real 160; the tenth best 128 to 135, real 126): a team's best linebacker now plays every snap.
+
+**Left.**
+
+- Runs were already short of real and are a little shorter now, since better men play the run.
+- College's best tacklers finish too many plays.
+- Who the three starters are still comes from the overall, whose weights are written by hand. Two men of the same overall can be 1.5 points apart in what the games pay. That is step 2 of the value model (`docs/design/value-model.md`).
+- Three corners are seated the same old way, though the nickel is off the field when the offense goes heavy. The best corner is the nickel on 8 of 32 college teams and 5 of 32 NFL teams.
+
+Every weight is proposed, not confirmed. **Test:** `crates/afm-engine/src/tests/backer_spots.rs`.

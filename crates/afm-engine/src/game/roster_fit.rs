@@ -129,8 +129,9 @@ impl Slot {
     /// first): the linebackers as staffs seat them, the best at the jobs
     /// that play the most (`spots::job_worth`: the Mike, the Will, then the
     /// Sam), the backs by place as a named order names them
-    /// (`spots::board_jobs`: two corners, then the nickel; FS, SS). The fullback is a back or tight end past the first, read
-    /// about the typical fullback (`synthetic::typical_fb`).
+    /// (`spots::board_jobs`: two corners, then the nickel; FS, SS). The
+    /// fullback is a back or tight end past the first, read about the
+    /// typical fullback (`synthetic::typical_fb`).
     pub fn typical_man(self) -> (Position, usize) {
         use Position as P;
         match self {

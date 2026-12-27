@@ -48,6 +48,8 @@ const BLOCKS: usize = 20;
 /// The ratings, then his height, weight and arms.
 const N_ATTR: usize = Attr::ALL.len();
 const NX: usize = N_ATTR + 3;
+const HEIGHT_AT: usize = N_ATTR;
+const WEIGHT_AT: usize = N_ATTR + 1;
 /// With a term for each defense and each offense.
 const W: usize = NX + 2 * TEAMS;
 /// One job's sums in a block: snaps, points saved, squares, X'y, X'X.
@@ -114,11 +116,7 @@ fn move_man(p: &mut GamePlayer, person: &Player, typ: &Typical, level: Level, r:
     p.tend = Default::default();
     let mut x: Vec<(usize, f64)> =
         Attr::ALL.iter().enumerate().map(|(j, &a)| (j, p.attrs.get(a) - typ.attrs[j])).collect();
-    x.extend([
-        (N_ATTR, p.height - typ.height),
-        (N_ATTR + 1, p.weight - typ.weight),
-        (N_ATTR + 2, p.arm - typ.arm),
-    ]);
+    x.extend([(N_ATTR, p.height - typ.height), (N_ATTR + 1, p.weight - typ.weight), (N_ATTR + 2, p.arm - typ.arm)]);
     x
 }
 
@@ -252,14 +250,14 @@ pub fn play(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Str
     f.flush().map_err(|e| e.to_string())?;
     // The typical man, and the shape of the league's own starters, for the
     // scale and for the check on real men.
-    let mut men = String::from("overall,Weight");
+    let mut men = String::from("overall,Height,Weight");
     for a in Attr::ALL {
         men += &format!(",{a:?}");
     }
     for (k, v) in lbs.iter().enumerate() {
         for &i in v.iter().take(JOBS.len()) {
             let p = &league[k].0.players[i];
-            men += &format!("\n{},{}", overall_for(Position::LB, &p.attrs), p.weight);
+            men += &format!("\n{},{},{}", overall_for(Position::LB, &p.attrs), p.height, p.weight);
             for a in Attr::ALL {
                 men += &format!(",{}", p.attrs.get(a));
             }
@@ -276,6 +274,27 @@ pub fn play(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), Str
 
 /// How far past its noise a weight must stand to be kept (standard errors).
 const KEEP: f64 = 3.0;
+
+/// The share of a linebacker's snaps the engine must read a rating on, at
+/// some level, for it to be weighed.
+const READ: f64 = 0.005;
+
+/// Whether an input can pay a linebacker at all: a rating the engine reads
+/// on his snaps (`data/value/engine_reads.csv`, the nightly's own count),
+/// his Stamina, which works between snaps, and his height and weight. A
+/// long snapper's rating is moved with the rest, so whatever it shows is
+/// noise. His arms are printed and left out: a depth chart doesn't have them.
+fn weighed(i: usize) -> bool {
+    const READS: &str = include_str!("../../../afm-engine/data/value/engine_reads.csv");
+    let name = input_name(i);
+    i == HEIGHT_AT
+        || i == WEIGHT_AT
+        || name == "Stamina"
+        || READS
+            .lines()
+            .map(|l| l.split(',').collect::<Vec<_>>())
+            .any(|f| f.len() > 4 && f[1] == "LB" && f[2] == name && f[4].parse::<f64>().is_ok_and(|read| read >= READ))
+}
 
 /// One level's read of a job: what a point of each input saves on a snap
 /// and its noise, and what a point on every rating does.
@@ -347,20 +366,17 @@ fn weighted(v: &[(f64, f64)]) -> (f64, f64) {
 /// unless the games tell them apart (a chi-square test at 5%), and where
 /// they do each job's own is pulled toward the shared one by its noise: a
 /// difference between the jobs is never the noise of three separate reads.
-/// A weight is kept past `KEEP` of its noise, and only a rating that helps
-/// is one. Height and arms are printed and left out: a depth chart reads
-/// neither for a linebacker.
+/// A weight is kept past `KEEP` of its noise when it can pay at all
+/// (`weighed`), and only a rating that helps is one.
 pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
     let read = |p: PathBuf| std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()));
     let mut levels: Vec<Vec<JobRead>> = Vec::new();
     let mut shares: Vec<[f64; 3]> = Vec::new();
-    // The league's own starters: overall, weight, ratings.
+    // The league's own starters: overall, height, weight, ratings.
     let mut men: Vec<Vec<Vec<f64>>> = Vec::new();
     for d in dirs {
-        let sums: Vec<f64> = read(d.join("sums.bin"))?
-            .chunks_exact(8)
-            .map(|c| f64::from_le_bytes(c.try_into().unwrap()))
-            .collect();
+        let sums: Vec<f64> =
+            read(d.join("sums.bin"))?.chunks_exact(8).map(|c| f64::from_le_bytes(c.try_into().unwrap())).collect();
         if sums.len() != BLOCKS * JOBS.len() * LEN {
             return Err(format!("{}: {} numbers, not a whole run", d.display(), sums.len()));
         }
@@ -378,7 +394,10 @@ pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
         for (s, j) in jobs.iter().enumerate() {
             println!(
                 "  {:?}: a point on every rating saves {:.5} ± {:.5} points a snap, on the field for {:.3} of them",
-                JOBS[s].0, j.point, j.point_noise, shares.last().unwrap()[s]
+                JOBS[s].0,
+                j.point,
+                j.point_noise,
+                shares.last().unwrap()[s]
             );
         }
         men.push(rows("men.csv")?);
@@ -410,6 +429,7 @@ pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
         } else {
             0.0
         };
+        let can = weighed(i);
         let (m, se) = weighted(&v.iter().map(|x| (x.0, (x.1.powi(2) + tau2).sqrt())).collect::<Vec<_>>());
         for (s, x) in v.iter().enumerate() {
             let pull = tau2 / (tau2 + x.1.powi(2));
@@ -417,28 +437,31 @@ pub fn table(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
             // The noise of his own, between the shared one's and its own.
             let noise = if tau2 > 0.0 { (pull * x.1.powi(2)).sqrt().max(se.min(x.1)) } else { se };
             let helps = own > 0.0 || i >= N_ATTR;
-            out[s] = if helps && own.abs() > KEEP * noise { own } else { 0.0 };
+            out[s] = if can && helps && own.abs() > KEEP * noise { own } else { 0.0 };
         }
         if out.iter().any(|x| *x != 0.0) || m.abs() > KEEP * se {
             let own: Vec<String> = v.iter().map(|x| format!("{:+.4} ± {:.4}", x.0, x.1)).collect();
-            println!("{:<20} {m:+.4} ± {se:.4}  {q:>8.1}  {}", input_name(i), own.join("  "));
+            let kept = if out.iter().all(|x| *x == 0.0) { "  left out" } else { "" };
+            println!("{:<20} {m:+.4} ± {se:.4}  {q:>8.1}  {}{kept}", input_name(i), own.join("  "));
         }
     }
     let mut csv = String::from(
         "# Made by `fit_check backers table` (crates/afm-tools/src/fit/backers.rs), never by hand: what a\n\
-         # linebacker's ratings and his weight pay at each of his jobs on a snap, as shares of a point on\n\
+         # linebacker's ratings and his size pay at each of his jobs on a snap, as shares of a point on\n\
          # every rating; `base` sets the scale to his overall; `worth` is the job over a game, the Mike as 1.\n\
          spot,input,value\n",
     );
     for (s, (spot, _)) in JOBS.iter().enumerate() {
         let sum: f64 = w[..N_ATTR].iter().map(|x| x[s]).sum();
-        let per_lb = w[N_ATTR + 1][s] / sum;
+        let (per_inch, per_lb) = (w[HEIGHT_AT][s] / sum, w[WEIGHT_AT][s] / sum);
         for (i, x) in w[..N_ATTR].iter().enumerate().filter(|x| x.1[s] != 0.0) {
             csv += &format!("{},{},{:.5}\n", spot.name(), input_name(i), x[s] / sum);
         }
-        csv += &format!("{},Weight,{per_lb:.5}\n", spot.name());
+        csv += &format!("{0},Height,{per_inch:.5}\n{0},Weight,{per_lb:.5}\n", spot.name());
         // The typical starter reads as good at the job as he is overall.
-        let off = |m: &Vec<f64>| m[0] - per_lb * m[1] - (0..N_ATTR).map(|i| w[i][s] / sum * m[2 + i]).sum::<f64>();
+        let off = |m: &Vec<f64>| {
+            m[0] - per_inch * m[1] - per_lb * m[2] - (0..N_ATTR).map(|i| w[i][s] / sum * m[3 + i]).sum::<f64>()
+        };
         let by_level: Vec<f64> = men.iter().map(|v| v.iter().map(off).sum::<f64>() / v.len() as f64).collect();
         let base = by_level.iter().sum::<f64>() / by_level.len() as f64;
         println!("{spot:?}: base {base:.2}, by level {by_level:.2?}");

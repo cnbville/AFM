@@ -1,5 +1,7 @@
 # Ratings: how it works today
 
+The three linebacker jobs' ratings from the games and what a job is worth (`spots.rs`, `Measured`, `job_worth`) checked over main 188d9cb3 on 2026-12-27, before it merged.
+
 Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28 and lane 6 on 2026-10-29; the kicking spots at placement (minor bug 165) at 3817c01 on 2026-10-31; the kept 67-skill middles (Kept reads, last bullets) at 695d72d on 2026-11-13; the Attributes page's data (`attr_view`, its lists and the hover's weight line) at 8a0192b on 2026-11-14. The Attributes tab screen (attributes page, lane 3) at 28d5e87 on 2026-11-14. The position-aware name hover (H1) over main b928a3c on 2026-11-14. The high school marks read nationally with a "Near home" line (Cain 2026-11-14), checked over main 1bb7575 on 2026-11-14, before it merged. Upper and lower body strength (68 visible, physical study item 4b) checked over main c2f99ef on 2026-11-15, before it merged. The placement's need (the progression build's step 4a) checked over main 5423bd8 on 2026-11-16, before it merged. No 99 wall, the thin top and the 94 rule gone (step 4c, physical study items 1, 17, 18 and 21) and overalls reading the strength pair on the thin top checked over main 66cf9e1 on 2026-11-16, before they merged. "99+" on the screens (step 6) checked over main 132cdc7 on 2026-11-17, before it merged. Ball tracking read for corners and safeties (scheme-fit lane SF6) checked over main 28c7563 on 2026-11-20, before it merged. A move that takes when the card and the position disagree (realism audit item 3) over main 6ec2e07 on 2026-11-25, before it merged. The level rating said where it stands, with its hover (sanity check O3), over main e43f04a on 2026-12-02, before it merged. The lineman footwork lane (a lineman's footwork and leg drive in his blocks, his play recognition in protection, the long snapper's composure) checked over main f3d9a84 on 2026-12-06, before it merged. Compare showing only the skills in play at the compared men's positions checked over main da826c0 on 2026-12-13, before it merged. Every later look weighing the room as the placement does (thread "Draft each position at its real share") checked over main 3e376b8 on 2026-12-22, before it merged; how a staff settles its room ("Moving later") at 5e69c7b on 2026-12-23.
 
 ## Quick answers
@@ -100,7 +102,10 @@ The progression build's step 4c (physical study items 1, 17, 18 and 21; Cain 202
   - LS: long snapping 9.0 of a 13.0 total (about 69%).
 - Each profile also has `elite_shape` (attributes of an elite player there; unlisted = 45), `aging_offset` (years added to decline: QB +3, K/P/LS +2, RB -2.5; physical attributes take at most 1.5 of it), `injury_risk` (RB 1.4, K/P/LS 0.25) and `share` of HS players (WR 0.15, IOL 0.13, LS 0) (`positions.rs`, `PositionProfile`).
 - Overall at another position: the same formula with that position's weights (`game/roster.rs`, `overall_at`; `world/norms.rs`, `Rated::At`).
-- Spots inside a position (LT/RT, NT, nickel and so on): position overall + 0.35 × (his lean at this spot - the sibling spots' average) / 2. A nose tackle's lean reads weight: 0.8 × lean + 0.2 × clamp(weight - 240, 20, 99). Fullback = half TE overall, half a lead-block mix (`spots.rs`, `spot_rating`, `lean_value`, `LEAN`). A spot he has never been listed at costs `fill_in` points (center 6, MLB 4, QB/K/P/LS 8, FS↔SS 1.5, DT↔NT 0, else 3) (`spots.rs`, `fill_in`).
+- Spots inside a position (LT/RT, NT, nickel and so on): position overall + 0.35 × (his lean at this spot - the sibling spots' average) / 2. A nose tackle's lean reads weight: 0.8 × lean + 0.2 × clamp(weight - 240, 20, 99). Fullback = half TE overall, half a lead-block mix (`spots.rs`, `spot_rating`, `lean_value`, `LEAN`).
+- The three linebacker jobs (Mike, Will, Sam) have no hand-written list since 2026-12-27. Each is rated by what the games show his ratings and height save on a snap there, as shares that add up to 1, with the typical linebacker's rating at the job his overall (`spots.rs`, `Measured`, `spot_rating`; `data/spot_values.csv`, made by `fit_check backers`). The three pay almost the same skills: tackling, coverage, quickness, shedding blocks and reading the play. A Mike's job pays a little more for zone coverage, Football IQ and strong legs, a Will's for pursuit and agility. How it was measured: `docs/match-engine.md`, "Each linebacker job's rating from the games". The weights are proposed, not confirmed.
+- What a job is worth to the staff that seats three linebackers (`spots.rs`, `job_worth`): a snap's worth times the snaps the job is on the field, the Mike's as 1. The Mike 1, the Will 0.72, the Sam 0.20.
+- A spot he has never been listed at costs `fill_in` points (center 6, MLB 4, QB/K/P/LS 8, FS↔SS 1.5, DT↔NT 0, else 3) (`spots.rs`, `fill_in`).
 
 ## Position fit (where a staff places him)
 
@@ -214,7 +219,7 @@ The screen is `app/ui/screens/attrs.js` (`attrTab`; `PT.Attributes` in `screens/
 - `crates/afm-game/src/lane_ratings/attrs/lists.rs`: the Attributes page's position lists (core and also with reasons); `attrs.rs`, `MOVE` 1.5.
 - `crates/afm-game/src/lane_squadboards.rs`: `followed` (the board's top 300), `read_now` (what a kept read holds), `key_attrs` (the top four by position weight over 0.02).
 - `scouting.rs`: `to_stars`, `level_visibility`, tier cut 52; `career.rs`, `NFL_LEVELS` (65/75/85/92).
-- `spots.rs`: `LEAN` 0.35, `fill_in`.
+- `spots.rs`: `LEAN` 0.35, `fill_in`; `data/spot_values.csv`: the linebacker jobs' weights and worth.
 - `athlete.rs`: `misfit` (0.04, 25 lb slack, cap 0.5), `premium`, `Eye::coach`.
 
 ## Related pages

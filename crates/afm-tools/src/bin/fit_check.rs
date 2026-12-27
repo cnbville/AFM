@@ -233,7 +233,8 @@ fn main() {
             let ok = match args.get(2).map(String::as_str) {
                 Some("play") => {
                     let Some(level) = args.get(3).and_then(|s| level_of(s)) else { usage() };
-                    let num = |i: usize| -> usize { args.get(i).and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()) };
+                    let num =
+                        |i: usize| -> usize { args.get(i).and_then(|s| s.parse().ok()).unwrap_or_else(|| usage()) };
                     let Some(out) = args.get(6) else { usage() };
                     fit::backers::play(level, num(4), num(5) as u32, Path::new(out))
                 }

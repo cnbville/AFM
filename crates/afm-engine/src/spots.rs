@@ -229,7 +229,7 @@ pub(crate) fn lean_value(spot: Spot, a: &Attributes, weight: f64, height: f64) -
 /// What the games pay a linebacker at each of his jobs (the Will's fixes,
 /// item 3, 2026-12-27; `fit_check backers`, `docs/match-engine.md`, "Each
 /// linebacker job's rating from the games"): the points a snap his side
-/// saves for each point of each rating and each pound, with only the
+/// saves for each point of each rating, inch and pound, with only the
 /// linebackers changed, as shares of what a point on every rating saves.
 /// So a job's rating is in the same points as his overall, and it says how
 /// good he is on a snap he plays there. The file is made by the tool, never
@@ -242,7 +242,8 @@ const SPOT_VALUES_CSV: &str = include_str!("../data/spot_values.csv");
 struct Measured {
     /// Each rating's share, adding up to 1.
     weights: Vec<(Attr, f64)>,
-    /// Rating points a pound of body is worth there.
+    /// Rating points an inch and a pound of body are worth there.
+    per_inch: f64,
     per_lb: f64,
     /// Where the scale sits: the typical linebacker's rating at the job is
     /// his overall.
@@ -253,8 +254,9 @@ struct Measured {
 }
 
 impl Measured {
-    fn rating(&self, a: &Attributes, weight: f64) -> f64 {
-        self.base + self.per_lb * weight + self.weights.iter().map(|&(x, w)| w * a.get(x)).sum::<f64>()
+    fn rating(&self, a: &Attributes, weight: f64, height: f64) -> f64 {
+        let skill: f64 = self.weights.iter().map(|&(x, w)| w * a.get(x)).sum();
+        self.base + self.per_inch * height + self.per_lb * weight + skill
     }
 }
 
@@ -267,9 +269,15 @@ fn measured(spot: Spot) -> Option<&'static Measured> {
             let f: Vec<&str> = line.split(',').map(str::trim).collect();
             let spot = Spot::ALL.into_iter().find(|s| s.name() == f[0]).expect("a spot of the game");
             let v: f64 = f[2].parse().expect("a number");
-            let m = out[spot.index()]
-                .get_or_insert(Measured { weights: Vec::new(), per_lb: 0.0, base: 0.0, worth: 1.0 });
+            let m = out[spot.index()].get_or_insert(Measured {
+                weights: Vec::new(),
+                per_inch: 0.0,
+                per_lb: 0.0,
+                base: 0.0,
+                worth: 1.0,
+            });
             match f[1] {
+                "Height" => m.per_inch = v,
                 "Weight" => m.per_lb = v,
                 "base" => m.base = v,
                 "worth" => m.worth = v,
@@ -306,7 +314,7 @@ pub fn spot_rating(spot: Spot, a: &Attributes, weight: f64, height: f64) -> f64 
                 + 0.2 * a.get(Catching);
             0.5 * overall_for(Position::TE, a) + 0.5 * lead
         }
-        Spot::MLB | Spot::OLB | Spot::SAM => measured(spot).map_or(0.0, |m| m.rating(a, weight)),
+        Spot::MLB | Spot::OLB | Spot::SAM => measured(spot).map_or(0.0, |m| m.rating(a, weight, height)),
         _ => {
             let pos = spot.position();
             let base = overall_for(pos, a);
