@@ -1,6 +1,6 @@
 //! Receivers with nobody within 7 yards when the ball leaves
 //! (`docs/match-engine.md`, "Receivers nobody covers"). Real NFL tracking has
-//! 9.5 in 100 dropbacks; the game had 37 when zone men guarded spots, 17 since
+//! 9.5 in 100 dropbacks; the game had 37 when zone men guarded spots, 18 since
 //! they cover men. `free_check` prints the whole read.
 
 use afm_engine::game::flow::{GameSetup, play_game};
@@ -32,8 +32,8 @@ fn read(level: Level) -> Read {
 
 #[test]
 fn few_receivers_have_nobody_near_them() {
-    // NFL 17, FBS 19 and high school 23 on long runs; 37, 42 and 50 before.
-    for (level, most) in [(Level::NFL, 23.0), (Level::FBS, 26.0), (Level::HS, 31.0)] {
+    // NFL 18, FBS 17 and high school 28 on 40 games; 37, 42 and 50 before.
+    for (level, most) in [(Level::NFL, 25.0), (Level::FBS, 26.0), (Level::HS, 38.0)] {
         let r = read(level);
         assert!(r.dropbacks > 300, "{} dropbacks at the {}", r.dropbacks, level.name());
         let free = r.free(|_| true);

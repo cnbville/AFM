@@ -40,7 +40,10 @@ fn main() {
         serde_json::from_str(include_str!("../../../../data/real-world/receivers_free.json")).expect("real numbers");
     let at = &real["at_the_throw"];
     println!("{} dropbacks (real numbers are the NFL's)", all.dropbacks);
-    println!("{:<18}{:>9}{:>8}{:>10}{:>8}{:>10}{:>8}", "3+ yards past", "median", "real", "over 7 yd", "real", "per 100", "real");
+    println!(
+        "{:<18}{:>9}{:>8}{:>10}{:>8}{:>10}{:>8}",
+        "3+ yards past", "median", "real", "over 7 yd", "real", "per 100", "real"
+    );
     let row = |name: &str, which: &dyn Fn(&Room) -> bool, r: &serde_json::Value| {
         let mut near: Vec<f64> = all.rooms.iter().filter(|q| which(q)).map(|q| q.near).collect();
         near.sort_by(f64::total_cmp);

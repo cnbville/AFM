@@ -7316,7 +7316,11 @@ fn option_pitch(sim: &mut Sim, s: &Snap, qb: usize, pm: usize, off_n: usize) -> 
 /// It was 1.6: quarterbacks passed up open men, ran out of reads and threw
 /// 29% of NFL targets to the flat (real 9%). At 0.3 the flat is 18%, the
 /// rest is the play library's (proposed, not confirmed).
-const READ_NEED: f64 = 0.3;
+///
+/// 0.25 since 2026-12-27, 0.3 before (the free receivers lane): his targets had
+/// 3.6 yards of room when the ball left, real ones 2.8, and with zone men on
+/// the receivers he waited for more than he gets.
+const READ_NEED: f64 = 0.25;
 
 /// A passing down (realism audit item 11, lane D3): how sure a defense is
 /// of a pass from the down, distance, score and clock, read as the level's
@@ -7751,8 +7755,8 @@ const BREAKUP_COVER: f64 = 0.012;
 /// often a man at the ball touches one on target, × his hands, his closeness,
 /// his timing (`timed`) and the receiver's own skill on it.
 /// `TOUCH` was 2.4 until defenders stood where real ones do (the free
-/// receivers lane, 2026-12-27): with a man near every throw, 12.8% were broken
-/// up; now 12.2%, and by air yards as real.
+/// receivers lane, 2026-12-27): with a man near every throw it broke up 13% of
+/// the NFL's; 12.2% now.
 const BACK_HANDS: f64 = 0.58;
 const TOUCH: f64 = 2.1;
 /// How much more of them he touches with the receiver off him: nobody keeps
@@ -10766,6 +10770,12 @@ const MIDDLE_DEPTH: f64 = 8.5;
 const DROP_PACE: f64 = 0.5;
 /// A mate this near a route has it (`has_mate`).
 const HAS_ROUTE: f64 = 4.0;
+/// The zone read (0.6 Zone Coverage, 0.4 what he sees and knows) at which he
+/// sorts the routes out as he reads the play, and the seconds later for every
+/// 10 points under it (`sorted_at`): the usual NFL man is there at once, the
+/// college man 0.4 s later, the high school one 0.8.
+const SORT_SHARP: f64 = 80.0;
+const SORT_LATE: f64 = 0.15;
 /// How far across he looks for a route nobody has, how far behind his
 /// landmark, and how far out of his area he goes for one.
 const ZONE_LOOK: f64 = 10.0;
@@ -12138,6 +12148,15 @@ fn bitten(sim: &Sim, i: usize) -> Option<V2> {
     (sim.t < at + turn).then_some(spot)
 }
 
+/// When a zone man has sorted out the routes around him, who is free and who
+/// has stopped: with his read of the play when he reads zone like a pro, later
+/// the less he does (`SORT_LATE`).
+fn sorted_at(sim: &Sim, i: usize) -> f64 {
+    let a = &sim.agents[i];
+    let zone = 0.6 * a.a(Attr::ZoneCoverage) + 0.4 * a.eye();
+    a.read_at + SORT_LATE * (SORT_SHARP - zone).max(0.0) / 10.0
+}
+
 /// How an underneath man takes the route he plays (`under_route`).
 #[derive(Clone, Copy, PartialEq)]
 enum Take {
@@ -12182,7 +12201,7 @@ fn loose_route(sim: &Sim, i: usize, los: f64, deep: f64) -> Option<usize> {
 }
 
 /// The route an underneath man in zone plays, and how. He covers men, not
-/// grass: once he has read the play, the deepest route in his area nobody
+/// grass: once he has sorted the routes out (`sorted_at`), the deepest route in his area nobody
 /// has, then the nearest short one, then a free route beside his area. With
 /// every route near him taken he helps on the deepest in his area, as he did
 /// on every snap before: two men walled one route while the one beside it ran
@@ -12199,7 +12218,7 @@ fn under_route(sim: &Sim, i: usize, los: f64, threats: &[usize], spot: V2) -> Op
             threats.iter().copied().filter(open).min_by(|&a, &b| far(a).total_cmp(&far(b)))
         })
     };
-    if sim.t >= sim.agents[i].read_at {
+    if sim.t >= sorted_at(sim, i) {
         if let Some(r) = pick(true) {
             return Some((r, Take::Free));
         }
@@ -12421,7 +12440,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // the sideline helps him, so he plays on the receiver, not over
             // him (`CORNER_CUSHION`).
             let outside = deep && width < 15.0 && matches!(sim.agents[i].label, "CB" | "NB");
-            let has_read = t > sim.agents[i].read_at;
+            let has_read = t > sorted_at(sim, i);
             if deep {
                 if let Some(&r) = threats.iter().max_by(|&&a, &&b| seen[a].x.total_cmp(&seen[b].x)) {
                     let rp = seen[r];
