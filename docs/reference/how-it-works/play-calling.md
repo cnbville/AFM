@@ -212,12 +212,12 @@ Paths are under `crates/afm-engine/src/` unless they start with `crates/`. Coach
 
 | DC's shell | Cover 3 | C3 match | Cover 1 | C1 robber | Cover 4 | Cover 2 | Cover 6 | 2-man | Cover 0 | Tampa 2 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Cover 3 | 38 | 23 | 15 | 5 | 10 | 7 | 8 | 3 | 4 | 4 |
-| Quarters | 14 | 12 | 10 | 4 | 30 | 9 | 18 | 4 | 3 | 3 |
-| Man pressure | 20 | 12 | 26 | 12 | 8 | 4 | 5 | 7 | 9 | 2 |
-| Cover 2 | 20 | 9 | 9 | 3 | 10 | 21 | 10 | 4 | 2 | 10 |
+| Cover 3 | 31.2 | 18.9 | 25.5 | 8.5 | 7.6 | 8.1 | 3.6 | 3.4 | 4 | 4.6 |
+| Quarters | 11.5 | 9.8 | 17 | 6.8 | 22.8 | 10.4 | 8.1 | 4.5 | 3 | 3.5 |
+| Man pressure | 16.4 | 9.8 | 44.2 | 20.4 | 6.1 | 4.6 | 2.2 | 7.9 | 9 | 2.3 |
+| Cover 2 | 16.4 | 7.4 | 15.3 | 5.1 | 7.6 | 24.4 | 4.5 | 4.5 | 2 | 11.6 |
 
-Sized on real calls (2026-12-21): the old guesses played two-high on 47.1% of the NFL test league's dropbacks; each family's Cover 3 and Cover 3 match × 1.45, Cover 6 × 1.29, Cover 2, Tampa 2 and 2-man × 0.73 put it at 40.2% (real 41.5%, Cover 2 19.1%, Cover 3 24.6%; `data/real-world/shells.json`). `match_check` prints the shells by situation against real.
+Sized on real calls (2026-12-21): the old guesses played two-high on 47.1% of the NFL test league's dropbacks; each family's Cover 3 and Cover 3 match × 1.45, Cover 6 × 1.29, Cover 2, Tampa 2 and 2-man × 0.73 put it at 40.2% (real 41.5%, Cover 2 19.1%, Cover 3 24.6%; `data/real-world/shells.json`). Sized again on 2026-12-27 on the call table measured with receivers at a real pace, where zones give up less and staffs had left man coverage (Cover 1 and robber on 17.5% of dropbacks, real 29.8%): Cover 1 and robber × 1.7, Cover 3 and its match × 0.82, Cover 4 × 0.76, Cover 6 × 0.45, Cover 2 and Tampa 2 × 1.16, 2-man × 1.13. The NFL test league's dropbacks after it: two-high 44.0%, Cover 1 and robber 28.0%, Cover 3 and its match 25.1%, Cover 2 and Tampa 2 20.7%, Cover 4 12.6%, Cover 6 5.6%, 2-man 5.1%, Cover 0 3.0%. `match_check` prints the shells by situation against real.
 
 - Then, with a = adaptation / 20. Two-high (Cover 2, Tampa 2, Cover 4, Cover 6, 2-man): × 1.5 long, × 0.55 at 2 or less to go; × (1 + a × (3 × deep hurt + 1.5 × (their pass share - 0.55)₊)); × e^(-0.25 - 0.08 × today's run) (`answers::shell_lean`; until 2026-12-22 a run that hurt cut them up to half, ten times as hard as real); × e^(-0.25 × acts × what the look says) (`SHELL_LOOK`; until 2026-12-22 × max(1 - 2 × lean_run, 0.2)); × 1.6 against the hurry-up.
 - Today, what he answers (`game/answers.rs`, `Today::read`; 2026-12-22, sizes proposed, not confirmed), each × a: share = (their runs - the film's run share × their plays) / (their plays + 10); run = the yards over the typical carry (4.4, below the NFL 4.9) of their last 8 runs, each cut at 25 - 0.5 × his reading, summed / (runs + 4), so a poor reader takes one long run for a run he can't stop; pass = their EPA on dropbacks / (dropbacks + 10).

@@ -2062,7 +2062,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 let me = sim.agents[i].pos;
                 let d = me.dist(to);
                 let left = (arrive - t).max(DT);
-                let speed = (d / left).min(sim.agents[i].vmax);
+                let speed = (d / left).min(sim.agents[i].vmax * FIELD_PACE);
                 // The heading from the same distance (`toward`).
                 let want = toward(me, to, d).scale(speed);
                 let want = inside_lines(&sim.agents[i], want, 0.3);
@@ -2793,6 +2793,25 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 sim.agents[qb].job = Job::Carrier;
                 aim = None;
             }
+        }
+
+        // Who does what on a pass, as it starts.
+        if s.routes && pass.is_some() && sim.notes.pass_jobs.is_empty() {
+            sim.notes.pass_jobs = sim
+                .agents
+                .iter()
+                .filter_map(|a| {
+                    let job = match &a.job {
+                        Job::Route { name, .. } => *name,
+                        Job::Man { .. } => "man",
+                        Job::Zone { deep: true, .. } => "deep",
+                        Job::Zone { .. } => "under",
+                        Job::Rush { .. } => "rush",
+                        _ => return None,
+                    };
+                    Some((a.id, job))
+                })
+                .collect();
         }
 
         // The routes, until the ball comes out or the passer gives up on
@@ -6028,8 +6047,8 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         // he slips out.
         let shows = sim.agents[i].label == "TE" && matches!(sim.agents[i].job, Job::Route { name: "screen", .. });
         if matches!(sim.agents[i].label, "WR" | "TE") && !shows && t >= silent_late(sim, s, i) {
-            let p = sim.agents[i].pos;
-            sim.go_to(i, p + v2(2.0, 0.0), RELEASE_PACE);
+            let pace = RELEASE_PACE * sim.agents[i].vmax;
+            sim.agents[i].steer_at(v2(pace, 0.0), pace);
             return;
         }
         if shows {
@@ -6148,9 +6167,12 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
             // since): the same heading.
             toward(me, target, dist)
         };
+        // His ball is up and he is on the last leg of his route: he runs for it.
+        let open = !settle && next + 1 >= n_pts && opens_up(sim, i, qb);
+        let speed = if open { speed.max(FIELD_PACE * sim.agents[i].vmax) } else { speed };
         // On his route he stays a yard inside the end line (`inside_lines`).
         let want = inside_lines(&sim.agents[i], dir.scale(speed), 1.0);
-        sim.steer(i, want);
+        run_pace(&mut sim.agents[i], want, next > 0 || open);
     } else if walled_end {
         // The end line ended his route (goal-line passing lane): he holds
         // at the back of the end zone with his feet in and plays the ball
@@ -6189,8 +6211,10 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
         // can't catch it): he gears down to stop a yard inside the end line
         // (`inside_lines`; he used to slide along it toward the middle once
         // he was there, too fast to stay in).
-        let want = inside_lines(&sim.agents[i], dir.scale(route_pace(&sim.agents[i])), 1.0);
-        sim.steer(i, want);
+        let open = opens_up(sim, i, qb);
+        let pace = if open { FIELD_PACE * sim.agents[i].vmax } else { route_pace(&sim.agents[i]) };
+        let want = inside_lines(&sim.agents[i], dir.scale(pace), 1.0);
+        run_pace(&mut sim.agents[i], want, n_pts > 1 || open);
     }
 }
 
@@ -6247,16 +6271,30 @@ impl Nearest {
 }
 
 /// A wide receiver's or tight end's release off the line (minor bug 135):
-/// the stance, the release move and the first steps of the stem take about
-/// half a second, less for a good Release, at a quarter of his speed. With
-/// it, flatter slants and deep balls judged a little worse, NFL throws of
-/// 20+ air yards fell from 15.5% to 13.6% of targets (real 11.5%), those of
-/// 0-9 rose from 36.2% to 46.6% (real 50.1%) and 10-19 fell from 32.0% to
-/// 23.7% (real 20.7%, nflverse 2021-2025; 6,000 `match_check` games):
-/// receivers had left the line at a sprint and ran every route deeper at
-/// the real time to throw (proposed, not confirmed).
-const RELEASE: f64 = 0.5;
-const RELEASE_PACE: f64 = 0.25;
+/// he sees the snap, comes out of his stance and makes his release move, for
+/// 0.6 of a second times his Release (0.7 to 1.3), at a tenth of his speed.
+/// In NFL tracking a receiver has gone 0.2 yards and moves at 1.4 yards a
+/// second half a second after the snap; the game's had gone 1.2 and ran 3.8
+/// (0.5 of a second at a quarter of his speed before; the route speed lane,
+/// 2026-12-27, `data/real-world/route_speed.json`; proposed, not confirmed).
+const RELEASE: f64 = 0.6;
+const RELEASE_PACE: f64 = 0.1;
+
+/// The pace of a route up the stem, a share of his top speed. NFL receivers
+/// settle at 7.9 yards a second on a go route, the fastest tenth at 9, where
+/// the same men top out at 11 in a forty. It was 0.88, so a go route was
+/// 11.2 yards deep two seconds after the snap and 20.5 at three (real 6.1
+/// and 13.4). A forty a tenth of a second slower costs 0.2 yards a second on
+/// a real deep route, which is what a share of top speed gives. Proposed, not
+/// confirmed.
+const ROUTE_PACE: f64 = 0.755;
+
+/// The fastest anybody runs on a pass while the ball isn't in a runner's
+/// hands, a share of his top speed: a receiver under a deep ball, and the man
+/// who covers him. Both top out at 8.8 yards a second in NFL tracking (the
+/// fastest tenth 9.85); in the game they ran 9.8 and 10.4. They look for a
+/// ball or a man as they run. Proposed, not confirmed.
+const FIELD_PACE: f64 = 0.865;
 
 /// How late a road receiver leaves on the silent count, less so a focused
 /// one.
@@ -6271,11 +6309,34 @@ fn footwork(a: &Agent) -> f64 {
 }
 
 /// How fast a receiver runs his route before the ball is in the air: under
-/// control, short of his drill top speed, so he can break and find the
-/// ball (real receivers run routes well under their combine speed). Once the
-/// ball is thrown he goes full speed to it (proposed, not confirmed).
+/// control, so he can break and find the ball (`ROUTE_PACE`). Under the ball
+/// he opens up to `FIELD_PACE`.
 fn route_pace(a: &Agent) -> f64 {
-    0.88 * a.vmax * (1.0 + a.pace)
+    ROUTE_PACE * a.vmax * (1.0 + a.pace)
+}
+
+/// How long a receiver takes to look for a ball that is up: at once on a
+/// timing throw, a beat later when he is still running away from the
+/// quarterback.
+fn ball_look(sim: &Sim, r: usize, q: V2) -> f64 {
+    let a = &sim.agents[r];
+    let facing_qb = a.face.dot((q - a.pos).norm()) > -0.2;
+    (if facing_qb { 0.1 } else { 0.25 }) + 0.003 * (100.0 - a.a(Attr::BallTracking))
+}
+
+/// Whether he has seen that the ball is up and his: he opens up to
+/// `FIELD_PACE` on the way he is going, before he can read where a long one
+/// comes down (`ball_react`). The passer leads him by the same (`Predict`).
+fn opens_up(sim: &Sim, i: usize, qb: usize) -> bool {
+    matches!(sim.ball, Ball::Air { target: Some(r), release, .. }
+        if r == i && sim.t >= release + WINDUP + ball_look(sim, i, sim.agents[qb].pos))
+}
+
+/// One tick of a route. Up the stem he builds to the pace he runs it at, not
+/// to a sprint he cuts short; out of the break he drives as hard as he can.
+fn run_pace(a: &mut Agent, want: V2, broke: bool) {
+    let top = if broke { a.vmax } else { route_pace(a) };
+    a.steer_at(want, top);
 }
 
 /// Effort when the ball isn't his (`Sim::effort`; Cain, 2026-12-26; every
@@ -7734,8 +7795,9 @@ const HIP: f64 = 1.5;
 /// he asks for past 12 yards when the man who has him sets the window, none
 /// of it with that man over the top watching the ball (`help_over`). Sized
 /// with `ONE_ON_ONE` on real throws 20+ yards in the air against Cover 1
-/// (14.4%, `data/real-world/shells.json`). Proposed, not confirmed.
-const MAN_CHANCE: f64 = 0.8;
+/// (14.4%, `data/real-world/shells.json`), and again once receivers ran at real
+/// speed and got there later (0.8 before). Proposed, not confirmed.
+const MAN_CHANCE: f64 = 1.2;
 
 /// A breakup, a point of his job's coverage about his league's typical back
 /// (`typical_back`; 0.004 from 60 before).
@@ -7811,6 +7873,13 @@ const GRAVITY_INCHES: f64 = 386.0;
 /// second, under his drive to get there with the ball (`defend`; the
 /// receiver separation lane).
 const BREAK_EASE: f64 = 2.2;
+/// How fast a man who breaks on a thrown ball from somewhere else gets, a
+/// share of his top speed: he turns out of his drop and looks for the ball on
+/// the way. The nearest defender does 5.5 yards a second as a short ball
+/// arrives and 6.0 on one 10 to 19 yards downfield (NFL tracking); he did 6.3
+/// and 7.2 in the game. The man already running with the receiver keeps his
+/// pace (`FIELD_PACE`). Proposed, not confirmed.
+const BREAK_PACE: f64 = 0.8;
 /// Seconds a defender who saw the ball thrown needs, once he breaks on it,
 /// to find it over his shoulder as he runs to it (scheme-fit item 15): turn
 /// his head and pick up its flight, so on a long ball he plays it as a man
@@ -9684,7 +9753,7 @@ fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
     let mut flight = 0.0;
     // The look-ahead's spots go in this thread's buffer from the last call
     // (`PREDICT_SPOTS`), emptied first: only its room is reused.
-    let mut ahead = Predict::new(sim, r, PREDICT_SPOTS.take());
+    let mut ahead = Predict::new(sim, r, q, PREDICT_SPOTS.take());
     for _ in 0..3 {
         let dist = q.dist(p);
         flight = 0.28 + dist / (ball_speed(power, dist) * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
@@ -9820,7 +9889,7 @@ fn read_pace(sim: &Sim, d: usize) -> (f64, f64) {
     let forty =
         5.56 - 0.0124 * (0.75 * ts(Attr::Speed) + 0.25 * ts(Attr::Acceleration)) + crate::body::forty_weight(weight);
     let tau = crate::body::sprint_tau(ts(Attr::Acceleration), weight, 0.0, forty);
-    (crate::body::top_speed(forty, tau) * (1.0 - 0.08 * a.tired), tau * (1.0 + 0.1 * a.tired))
+    (FIELD_PACE * crate::body::top_speed(forty, tau) * (1.0 - 0.08 * a.tired), tau * (1.0 + 0.1 * a.tired))
 }
 
 /// His highest reach at the catch point, inches off the ground (D1): his
@@ -9900,6 +9969,9 @@ struct Predict<'s> {
     next: usize,
     /// He has settled in his spot: he stays where he is.
     stopped: bool,
+    /// When he sees the ball is up and runs for it (`opens_up`), seconds from
+    /// now: the passer leads him to where he will be.
+    up: f64,
     /// Where he is after each tick, from now (index 0).
     spots: Vec<V2>,
 }
@@ -9907,13 +9979,13 @@ struct Predict<'s> {
 impl<'s> Predict<'s> {
     /// `spots` is a buffer to reuse: it is emptied, then holds his spot
     /// now, as `vec![a.pos]` did.
-    fn new(sim: &'s Sim<'s>, r: usize, mut spots: Vec<V2>) -> Predict<'s> {
+    fn new(sim: &'s Sim<'s>, r: usize, q: V2, mut spots: Vec<V2>) -> Predict<'s> {
         let src = &sim.agents[r];
         let next = if let Job::Route { next, .. } = &src.job { *next } else { 0 };
         let a = src.without_job();
         spots.clear();
         spots.push(a.pos);
-        Predict { sim, r, next, stopped: false, spots, a }
+        Predict { sim, r, next, stopped: false, up: WINDUP + ball_look(sim, r, q), spots, a }
     }
 
     fn at(&mut self, dt: f64) -> V2 {
@@ -9925,15 +9997,19 @@ impl<'s> Predict<'s> {
         let steps = (dt / DT).round() as usize;
         let rr_typ = super::synthetic::typical(self.sim.level, self.sim.player(self.r).position, Attr::RouteRunning);
         while self.spots.len() <= steps {
+            let open = self.spots.len() as f64 * DT > self.up;
             if !self.stopped {
                 let a = &mut self.a;
                 if self.next < pts.len() {
+                    let broke = self.next > 0;
                     let (target, speed, done, dist) = route_step(a, pts, self.next, *settle, || rr_typ);
                     if done {
                         self.next += 1;
                     }
+                    let open = open && !*settle && self.next + 1 >= pts.len();
+                    let speed = if open { speed.max(FIELD_PACE * a.vmax) } else { speed };
                     let want = inside_lines(a, toward(a.pos, target, dist).scale(speed), 1.0);
-                    a.steer(want);
+                    run_pace(a, want, broke || open);
                     a.pos = a.pos + a.vel.scale(DT);
                 } else if walled(pts) {
                     // He holds at the back of the end zone (`run_route`).
@@ -9953,8 +10029,9 @@ impl<'s> Predict<'s> {
                     } else {
                         dir
                     };
-                    let want = inside_lines(a, dir.scale(route_pace(a)), 1.0);
-                    a.steer(want);
+                    let speed = if open { FIELD_PACE * a.vmax } else { route_pace(a) };
+                    let want = inside_lines(a, dir.scale(speed), 1.0);
+                    run_pace(a, want, pts.len() > 1 || open);
                     a.pos = a.pos + a.vel.scale(DT);
                 }
             }
@@ -10287,17 +10364,15 @@ fn throw(
         let (deep, wide) = (gauss(sim.rng), gauss(sim.rng));
         sim.agents[d].misjudge = along.scale(miss * deep) + across.scale(miss * JUDGE_ACROSS * wide);
     }
-    // The receiver looks for it: at once on a timing throw, a beat later
-    // when he is still running away from the quarterback.
+    // The receiver looks for it (`ball_look`).
     let aw = sim.agents[r].a(Attr::BallTracking);
-    let facing_qb = sim.agents[r].face.dot((q - sim.agents[r].pos).norm()) > -0.2;
     // He can't know where a long ball will come down until he has seen
     // some of its flight: until then he keeps running his route, then he
     // adjusts to it. Good hands and eyes read it sooner (proposed, not
     // confirmed).
     let skill = 0.5 * aw + 0.5 * sim.agents[r].a(Attr::Catching);
     let read = (flight - 0.6).max(0.0) * clamp(0.55 - 0.002 * (skill - 60.0), 0.4, 0.7);
-    sim.agents[r].ball_react = t + (if facing_qb { 0.1 } else { 0.25 } + 0.003 * (100.0 - aw)).max(read);
+    sim.agents[r].ball_react = t + ball_look(sim, r, q).max(read);
     if let Some((d, contact)) = late {
         ps.hit = true;
         let id = sim.agents[d].id;
@@ -10768,6 +10843,15 @@ const CURL_DEPTH: f64 = 7.0;
 const HOOK_DEPTH: f64 = 8.0;
 const MIDDLE_DEPTH: f64 = 8.5;
 const DROP_PACE: f64 = 0.5;
+/// A deep man's own pace as he backs off, a share of his top speed; a route
+/// running at him makes him as much faster as it runs. He used to sprint to
+/// his landmark: a deep corner did 5.3 yards a second half a second after
+/// the snap (NFL tracking 0.7) and stood 2 yards too deep at one second.
+/// Proposed, not confirmed.
+const DEEP_DROP: f64 = 0.47;
+/// How long a man in zone takes to see the snap and move, seconds. The
+/// receivers' own is in `RELEASE`. Proposed, not confirmed.
+const SNAP_SEEN: f64 = 0.3;
 /// A mate this near a route has it (`has_mate`).
 const HAS_ROUTE: f64 = 4.0;
 /// The zone read (0.6 Zone Coverage, 0.4 what he sees and knows) at which he
@@ -10799,9 +10883,10 @@ const CUSHION_RUN: f64 = 5.0;
 /// later.
 const FAKE_STEP: f64 = 1.0;
 const FAKE_SLIDE: f64 = 0.5;
-/// The room a deep ball needs less, a yard past 12 (0.05 before, sized on deep
-/// corners who stood off every route).
-const DEEP_CHANCE: f64 = 0.025;
+/// The room a deep ball needs less, a yard past 12: sized on how much real
+/// passers throw 20 yards and more (11.5% of NFL throws; 0.025 while
+/// receivers were 20 yards deep after three seconds). Proposed, not confirmed.
+const DEEP_CHANCE: f64 = 0.08;
 
 /// The base chance a lineman square in the lane bats the ball, and how that
 /// goes with the throw's distance: × `BAT_ARC` at 8 yards, a third of it left
@@ -11449,7 +11534,12 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
             let me = sim.agents[i].pos;
             let gap = me.dist(spot);
             let left = (arrive - t).max(DT);
-            let speed = (gap / left).max(gap * BREAK_EASE).min(sim.agents[i].vmax);
+            let pace = if matches!(sim.ball, Ball::Air { target: Some(r), .. } if has_him(sim, i, r)) {
+                FIELD_PACE
+            } else {
+                BREAK_PACE
+            };
+            let speed = (gap / left).max(gap * BREAK_EASE).min(sim.agents[i].vmax * pace);
             sim.steer(i, toward(me, spot, gap).scale(speed));
             return;
         }
@@ -12323,10 +12413,17 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 sim.steer(i, (j - me).norm().scale(vm));
                 return;
             }
+            let top = sim.agents[i].vmax * FIELD_PACE;
+            let want = if want.len() > top { want.norm().scale(top) } else { want };
             sim.steer(i, want);
             hand_fight(sim, i, target, s, pass);
         }
         Job::Zone { spot, deep, width, matched } => {
+            // He sees the snap before he moves (`SNAP_SEEN`).
+            if t < SNAP_SEEN {
+                sim.steer(i, V2::default());
+                return;
+            }
             // A route that runs into him or past him is a hand fight too
             // (engine gaps item 23 of 2026-12-08): he reroutes it, rides it
             // or grabs it as it goes by, the man he is closest to.
@@ -12648,12 +12745,15 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             }
             if carry.len() > 0.0 {
                 let want = (target - me).scale(2.2) + carry;
-                let vm = sim.agents[i].vmax;
+                let full = sim.agents[i].vmax * FIELD_PACE;
+                // Deep, he backs off at his own pace (`DEEP_DROP`) and only as
+                // much faster as the route makes him.
+                let vm = if deep { full.min(sim.agents[i].vmax * DEEP_DROP + carry.len()) } else { full };
                 sim.steer(i, if want.len() > vm { want.norm().scale(vm) } else { want });
             } else {
                 // Underneath with nothing to cover he drops under control,
                 // his eyes on the routes (`DROP_PACE`).
-                sim.go_to(i, target, if deep { 1.0 } else { DROP_PACE });
+                sim.go_to(i, target, if deep { DEEP_DROP } else { DROP_PACE });
             }
             // Keep facing the quarterback while dropping, unless he has
             // turned to run with a vertical.
