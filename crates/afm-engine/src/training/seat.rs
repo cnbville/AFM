@@ -1695,7 +1695,7 @@ pub(crate) fn focus_minutes_ahead(w: &World, i: usize, rating: Attr) -> f64 {
     let plan = w.training.plan_of(p.id);
     let family = family_of(rating);
     let mental = family == Family::Mental;
-    let own = super::offseason::own_effort(p, person.pro.as_ref().is_some_and(|c| c.paid), false);
+    let own = super::offseason::own_effort(person, w.year, w.today);
     let extra = extra_chance(p);
     let (mut year, mut blocks) = (None, [0; BLOCKS]);
     let (mut minutes, mut reach) = (0.0, 0.0);
@@ -1981,7 +1981,7 @@ fn own_hours(
         asked: f64::from((extra & 3).count_ones()),
         sworn: super::word::sworn(&w.training, id),
     };
-    super::hours::read(p, st.tier, w.year, life)
+    super::hours::read(p, st.tier, (w.year, d), life)
 }
 
 /// A player's prep this week on your team (TR36): the AI's read, from his
@@ -2194,11 +2194,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         // The minutes his focus gets this week (individual practice, topic 5b).
         // His week's individual minutes, on the field and in the film room:
         // his points of emphasis work on them (flaws and tools as well).
-        let own = if absent || own_time {
-            Some(super::offseason::own_effort(&p.player, p.pro.as_ref().is_some_and(|c| c.paid), false))
-        } else {
-            None
-        };
+        let own = if absent || own_time { Some(super::offseason::own_effort(p, w.year, d)) } else { None };
         let plain = own_week(&pw.week, &plan, hurt, false);
         let mins = (
             focus_minutes(&plain, &pw.neutral, &mine, role, camp, false, own),
@@ -2271,17 +2267,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         let own_hours = open.then(|| own_hours(w, &st, i, (&spots, &homes), pw.block, d, does));
         let r = if absent {
             // Not at a voluntary week: his own work, as on his own time.
-            [super::offseason::own_effort(&p.player, p.pro.as_ref().is_some_and(|c| c.paid), false); FAMILIES]
+            [super::offseason::own_effort(p, w.year, d); FAMILIES]
         } else if own_time {
             // His time on his own (topic 9): what he really does.
-            let paid = p.pro.as_ref().is_some_and(|c| c.paid);
-            let last_year = p
-                .pro
-                .as_ref()
-                .and_then(|c| c.contract.as_ref())
-                .is_some_and(|k| k.signed + k.years.len() as i32 - 1 <= w.year);
-            let effort = super::offseason::own_effort(&p.player, paid, last_year)
-                * if plan.extra > 0 && does { 1.08 } else { 1.0 };
+            let effort = super::offseason::own_effort(p, w.year, d) * if plan.extra > 0 && does { 1.08 } else { 1.0 };
             away.push((i, effort));
             [effort; FAMILIES]
         } else {
@@ -2291,7 +2280,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         // College and high school summers are the staff's: the strength
         // staff see who comes and how hard he works (topic 9).
         if !own_time && pw.block == Block::Summer && st.tier != Tier::Pro {
-            away.push((i, super::offseason::own_effort(&p.player, false, false)));
+            away.push((i, super::offseason::own_effort(p, w.year, d)));
         }
         // A high schooler's other sport takes its share of the week.
         if st.tier == Tier::High

@@ -1400,7 +1400,7 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
     c.status = Status::Roster;
     c.contract = Some(deal);
     c.new_team |= new;
-    c.paid = apy > money::price_cap(year) * 0.03;
+    c.paid = money::big_deal(apy, year);
     c.weeks_unsigned = 0;
     c.ideal = None;
     if o.start {

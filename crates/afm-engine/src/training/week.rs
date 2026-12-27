@@ -417,14 +417,6 @@ pub fn team_week(f: &Frame, block: Block, bk: &[Book; 7], wk: &Week, nk: &Week) 
     }
 }
 
-/// How hard a player works on his own (topic 9): his professionalism and
-/// ambition, a little lower for one just paid. Around 1 for the average
-/// player (the yearly calibration), 0.6-1.4 at the ends (proposed, not
-/// confirmed).
-pub fn own_ratio(p: &crate::player::Player, just_paid: bool) -> f64 {
-    super::offseason::own_effort(p, just_paid, false)
-}
-
 /// Whether he comes to a voluntary week (NFL phases and OTAs, summer
 /// workouts): most do; veterans with little to prove skip some
 /// (proposed, not confirmed).
@@ -841,12 +833,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             };
             let mut staged = p.player.train;
             let b = cover(&mut staged, &base);
-            let own = |p: &crate::world::Person| {
-                let c = p.pro.as_ref();
-                let last_year =
-                    c.and_then(|c| c.contract.as_ref()).is_some_and(|k| k.signed + k.years.len() as i32 - 1 <= year);
-                [super::offseason::own_effort(&p.player, c.is_some_and(|c| c.paid), last_year); FAMILIES]
-            };
+            let own = |p: &crate::world::Person| [super::offseason::own_effort(p, year, d); FAMILIES];
             let mut r = match tw {
                 Some(tw) if !tw.own && !absent => tw.r[role as usize],
                 _ => own(p),
@@ -885,7 +872,7 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                     own: super::hours::read(
                         p,
                         tier,
-                        year,
+                        (year, d),
                         super::hours::Life {
                             usual: super::hours::level(p, programs).map_or(0.0, |l| usual[l as usize].into()),
                             fire: super::hours::level(p, programs).and_then(|l| Some(fire?[l as usize].into())),

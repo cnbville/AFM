@@ -81,6 +81,7 @@ pub fn asks(pos: Position) -> &'static [Ask] {
                 ask("rb_protect", "Can he pick up the blitz?", &[PassBlocking, PlayRecognition]),
                 ask("rb_hands", "Is he a threat out of the backfield?", &[Catching, RouteRunning]),
                 ask("rb_ball", "Does he protect the ball in traffic?", &[BallSecurity, LegDrive]),
+                ask("rb_motor", "Does he play hard when the ball goes away?", &[Motor]),
             ];
             A
         }
@@ -90,6 +91,7 @@ pub fn asks(pos: Position) -> &'static [Ask] {
                 ask("wr_air", "Does he win the ball in the air?", &[ContestedCatch, BallTracking]),
                 ask("wr_deep", "Does he separate deep?", &[Speed, Acceleration, RouteRunning]),
                 ask("wr_hands", "Are his hands reliable?", &[Catching, Concentration]),
+                ask("wr_motor", "Does he play hard when the ball goes away?", &[Motor]),
             ];
             A
         }
@@ -98,6 +100,7 @@ pub fn asks(pos: Position) -> &'static [Ask] {
                 ask("te_block", "Can he block at the point of attack?", &[RunBlocking, HandUse]),
                 ask("te_routes", "Is he a real receiving threat?", &[RouteRunning, Catching]),
                 ask("te_air", "Does he win in traffic?", &[ContestedCatch, BodyControl]),
+                ask("te_motor", "Does he play hard when the ball goes away?", &[Motor]),
             ];
             A
         }
@@ -208,6 +211,26 @@ pub fn level_mark(stage: crate::world::Stage) -> f64 {
     }
 }
 
+/// How far under his other ratings a college starter's effort, nerve and the
+/// like sit (FBS starters about 50 in Motor against 59 in their skills; at
+/// high schools and in the NFL they sit together).
+pub const COLLEGE_TRAITS: f64 = 9.0;
+
+/// Whether a rating is one of those: what he is like, not what he is taught.
+pub fn trait_like(a: Attr) -> bool {
+    use Attr::*;
+    matches!(a, Discipline | Toughness | Motor | Composure | Concentration | Competitiveness | Physicality)
+}
+
+/// The level's usual mark for one rating: each is read about its own usual
+/// starter there, or every college man's effort would look a liability
+/// (`COLLEGE_TRAITS`).
+pub fn mark(stage: crate::world::Stage, a: Attr) -> f64 {
+    use crate::world::Stage;
+    let college = matches!(stage, Stage::College | Stage::Declared);
+    level_mark(stage) - if college && trait_like(a) { COLLEGE_TRAITS } else { 0.0 }
+}
+
 /// 0 a liability, 1 poor, 2 ordinary, 3 good, 4 a standout, against the
 /// level's mark.
 pub fn band(truth: f64, mark: f64) -> usize {
@@ -227,9 +250,20 @@ pub fn band(truth: f64, mark: f64) -> usize {
 
 /// What a sharp eye sees of an attribute on one snap, by his band (0-4):
 /// the line the tape gives, true to what he is.
-pub fn cue(a: Attr, band: usize) -> &'static str {
+pub fn cue(pos: Position, a: Attr, band: usize) -> &'static str {
     use Attr::*;
     let b = band.min(4);
+    // A receiver's, a tight end's or a back's effort is what he does when
+    // the ball isn't his: his routes, his blocks (`game::sim`, `effort`).
+    if a == Motor && matches!(pos, Position::WR | Position::TE | Position::RB) {
+        return [
+            "Jogs once the ball isn't his.",
+            "Goes half speed when the play goes somewhere else.",
+            "Does his part when the ball goes somewhere else.",
+            "Works to the whistle with the ball going the other way.",
+            "Full speed to the last step, and the ball was never coming to him.",
+        ][b];
+    }
     let lines: [&'static str; 5] = match a {
         Press => [
             "Lunges at the jam and whiffs; the receiver is past him before he turns.",
@@ -561,8 +595,8 @@ pub fn note_head(bands: &[u8], of: usize) -> String {
 
 /// A catch as it lands in a cut-up (Cain 2026-11-04): the line, then
 /// "again", then the pattern forming.
-pub fn running(a: Attr, band: u8, n: usize) -> String {
-    let line = cue(a, band as usize);
+pub fn running(pos: Position, a: Attr, band: u8, n: usize) -> String {
+    let line = cue(pos, a, band as usize);
     match n {
         0 | 1 => line.to_string(),
         2 => format!("Again, his {}: {line}", short(a)),

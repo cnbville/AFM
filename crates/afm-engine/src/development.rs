@@ -1252,10 +1252,9 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // Complacency, a bad scheme fit, a coach who never trusts him: the quiet reasons prospects bust.
     let base_lost =
         (0.03 + (10.0 - personality.work_ethic) * 0.004 + (10.0 - personality.competitiveness) * 0.002).max(0.005);
-    // A big NIL deal or a big contract (fix list 4.5): the drive can go, more
-    // so for a low work ethic. Proposed, not confirmed: 2.5 times as likely
-    // at an average work ethic, 4 times at 4, about even at 16 and up.
-    let payday_mult = if ctx.payday { clamp(2.5 + 0.25 * (10.0 - personality.work_ethic), 1.0, 4.5) } else { 1.0 };
+    // A big NIL deal or a big contract (fix list 4.5): the drive can go, by
+    // how much the money was what he worked for.
+    let payday_mult = if ctx.payday { crate::training::deals::lost_season(&personality) } else { 1.0 };
     let lost_season_chance = if (17.0..=27.0).contains(&age) || ctx.payday { base_lost * payday_mult } else { 0.0 };
     why.breakout_chance = breakout_chance;
     why.slump_chance = slump_chance;

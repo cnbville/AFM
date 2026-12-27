@@ -363,10 +363,12 @@ playerTab("Data", {
     const routes = (d.routes || []).length ? pdtTable(["Route", "Tgt", "Rec", "Catch%", "Yds", "Y/T", "EPA/T", "Sep"], d.routes.map((r) => [r.route, r.tgt, r.rec, r.catch, r.yds, r.ypt, r.epa, r.sep])) : "";
     const runs = d.runs ? pdtRuns(d.runs) : "";
     const prs = (d.pressure || []).some((s) => s.prs) ? pdtPressure(d.pressure) : "";
+    const sp = d.sprung;
+    const sprung = sp ? `<p>${sp.runs === 1 ? "<b>1</b> run of 10 yards or more came" : `<b>${sp.runs}</b> runs of 10 yards or more came`} off his block, ${sp.yards} yards in all.${sp.long ? ` <b>${sp.long}</b> went 20 or more.` : ""}</p>` : "";
     const splits = (d.splits || []).map((t) => panel(`Splits · ${t.title}`, pdtTable(["Split", ...t.heads], t.rows.map((r) => [r.split, ...r.cells])))).join("");
     const log = d.log && d.log.rows.length ? pdtTable(["Date", "Opponent", "Result", ...d.log.heads], d.log.rows.map((g) => [g.date, `${g.at ? g.at + " " : ""}${g.opp ? teamA(g.opp) : "?"}${g.kind && g.kind !== "regular" ? ` <span class="tag soft">${esc(g.kind)}</span>` : ""}`, g.result, ...g.cells]), [1], { pin: 2 }) : "";
     const ch = d.charting ? `<p class="dt-src">${esc(d.charting.kind[0].toUpperCase() + d.charting.kind.slice(1))}${d.charting.days > 1 ? `, ${d.charting.days} days behind` : ""}.</p>` : `<p class="dt-src">Box scores only at this level: no third party charts it snap by snap, so the charted maps don't show.</p>`;
-    return `<div class="dt pdt">${bar}<div class="pdt-grid">${panel("Facet grades", facets, "GrPass")}${panel("Where he lined up", align)}${panel(`Throw map · as the ${d.throws ? d.throws.role : ""}`, throws)}${panel("Run paths", runs)}${panel("Route map", routes)}${panel("Pressure map", prs)}</div>${splits}${panel("Game by game", log)}${ch}</div>`;
+    return `<div class="dt pdt">${bar}<div class="pdt-grid">${panel("Facet grades", facets, "GrPass")}${panel("Where he lined up", align)}${panel(`Throw map · as the ${d.throws ? d.throws.role : ""}`, throws)}${panel("Long runs he sprang", sprung, "Sprung")}${panel("Run paths", runs)}${panel("Route map", routes)}${panel("Pressure map", prs)}</div>${splits}${panel("Game by game", log)}${ch}</div>`;
   },
 });
 

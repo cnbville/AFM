@@ -262,13 +262,14 @@ pub(super) fn work(s: &players::Season, team: &Called, mean: &Called, usual: &[f
 /// His season beside those of the men at his spot (`all`, their books put
 /// together): of each kind of work what the usual man does, times how much
 /// more or less of it he did than they. What none of their books holds he
-/// did as often as the usual man.
+/// did as often as the usual man. A back who mostly returns kicks has more
+/// returns than snaps, as he has in the log his own plays write.
 pub(super) fn beside(c: &Count, all: &Count, usual: &[f64; JOBS]) -> Count {
     let mut out = *c;
     for ((x, theirs), usual) in out.done.iter_mut().zip(all.done).zip(usual) {
         let theirs = f64::from(theirs) / f64::from(all.snaps);
         let times = if theirs > 0.0 { f64::from(*x) / f64::from(c.snaps) / theirs } else { 1.0 };
-        *x = (times * usual).min(1.0) as f32 * c.snaps;
+        *x = (times * usual) as f32 * c.snaps;
     }
     out
 }

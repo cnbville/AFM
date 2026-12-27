@@ -2179,7 +2179,7 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
     c.status = Status::Roster;
     c.contract = Some(deal);
     c.new_team |= new;
-    c.paid = apy > money::price_cap(year) * 0.03;
+    c.paid = money::big_deal(apy, year);
     c.weeks_unsigned = 0;
     if new {
         c.teams.push(t);
@@ -2360,7 +2360,8 @@ fn camp(w: &mut World, d: Date) {
     for i in pros {
         let (team, first, new_team, payday) = {
             let c = w.people[i].pro.as_ref().unwrap();
-            (c.team, c.seasons.is_empty(), c.new_team, c.paid)
+            let payday = c.paid && c.contract.as_ref().is_some_and(crate::training::deals::payday);
+            (c.team, c.seasons.is_empty(), c.new_team, payday)
         };
         let role = role_of(w, i);
         let tier = super::departments::tier_of(role);

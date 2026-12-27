@@ -17,6 +17,38 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1425", date: "26 Dec", title: "Receivers', tight ends' and backs' effort counts when the ball isn't theirs",
+    notes: [
+      "How hard a receiver, tight end or back plays when the ball isn't his now shows on the field, on film and on his page.",
+      "A receiver with a high Motor finishes his blocks, runs his decoy routes hard and works back to a scrambling quarterback.",
+      "Defenders notice: they look off a man who jogs and help on the throw, and they can't leave one who runs every route at full speed.",
+      "Film study has a new question for receivers, tight ends and backs: does he play hard when the ball goes away?",
+      "His Data tab shows how many long runs his blocks sprang.",
+      "One man wins moments. A whole room that works hard is worth about a point a game.",
+    ],
+  },
+  {
+    v: "0.2.1424", date: "26 Dec", title: "Screens at their real share, and a tight end screen",
+    notes: [
+      "Screens are a change-up again, not the best play in the book. Call one at the right moment and it pays; lean on it and the defense is there.",
+      "Every staff calls about half as many screens, as real ones do, and saves more of them for third and long.",
+      "A bubble off a run fake no longer beats every defense: the corner in front of him sees it coming.",
+      "New play: the tight end screen. He blocks first, lets his man go and slips out behind the guards.",
+      "Your blockers each find their own man, and your receiver waits for them before he turns up the field.",
+      "Your tight ends see more of the ball on ordinary throws.",
+    ],
+  },
+  {
+    v: "0.2.1423", date: "26 Dec", title: "Open development: late risers and position changes",
+    notes: [
+      "With Open development on, players find their level later, as in real life: a quiet two-star can outwork a class at college, and a man who switches position really learns the new job.",
+      "What a boy does on his own says little of who he'll be. Once he's at college the hours are his, and that is where the workers pull away.",
+      "A competitive player stuck on the bench works harder instead of letting go. His Development tab says so.",
+      "A player who changes position learns what the new spot asks over three years, faster the closer the two jobs are.",
+      "Coaches move players more often, to spots that fit them.",
+    ],
+  },
+  {
     v: "0.2.1422", date: "26 Dec", title: "Your week's work follows a game that gets another day",
     notes: [
       "Your game plan now stays with a game when a storm moves it. Everything you set for the week is still there on the new day.",

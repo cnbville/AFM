@@ -6,8 +6,10 @@
 
 use super::Family;
 use super::rules::{Block, Tier};
+use crate::calendar::Date;
 use crate::player::{Player, Trait};
 use crate::rng::clamp;
+use crate::world::Person;
 
 pub(super) fn hash01(id: u32, salt: u64) -> f64 {
     let mut z = (id as u64) << 16 ^ salt ^ 0x5B0A_7E11;
@@ -17,17 +19,20 @@ pub(super) fn hash01(id: u32, salt: u64) -> f64 {
     (z >> 11) as f64 / (1u64 << 53) as f64
 }
 
+/// How much of what a deal does to a man's hours shows in his own time, where
+/// two men stand closer together than in an open career's hours.
+const DEAL: f64 = 0.65;
+
 /// How hard a player really works when nobody makes him (topic 9): his
-/// professionalism, ambition and work ethic, a little less for one just
-/// paid, more in a contract year. About 1 for the average player.
-pub fn own_effort(p: &Player, just_paid: bool, contract_year: bool) -> f64 {
-    let t = &p.personality.traits;
+/// professionalism, ambition and work ethic, and what his contract does to
+/// a man like him (`deals`). About 1 for the average player.
+pub fn own_effort(p: &Person, year: i32, d: Date) -> f64 {
+    let t = &p.player.personality.traits;
     clamp(
         1.0 + 0.12 * t.z(Trait::Professionalism)
             + 0.06 * t.z(Trait::Ambition)
-            + 0.01 * (p.personality.work_ethic - 10.0)
-            - if just_paid { 0.08 } else { 0.0 }
-            + if contract_year { 0.06 } else { 0.0 },
+            + 0.01 * (p.player.personality.work_ethic - 10.0)
+            + DEAL * super::deals::moves(p, year, d),
         0.55,
         1.45,
     )

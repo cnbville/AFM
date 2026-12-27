@@ -7639,6 +7639,58 @@ Two dropbacks later nothing is left at any level (+0.06 yards at the NFL). A pla
 
 **Tests.** `crates/afm-engine/src/tests/battered.rs` (the snap, the fade, the caller, your own call, the interception against the sack, January's rule, the next game, a season in a world) and `crates/afm-tools-tests/tests/battered.rs` (`battered_passers_match_the_real_ones`: 1,360 NFL games against the real bands).
 
+## Screens at their real share (2026-12-26)
+
+**What was wrong.** Staffs called a screen on 16.0 of 100 NFL dropbacks, 16.6 in college and 15.3 in high school. Real NFL staffs call one on 8.8. The bubble off a run fake was the best play in the game: +0.26 EPA in the NFL and +0.39 at 9.0 yards in FBS games (real +0.03 and 5.5 yards). A back's screen was sacked on 7% of FBS snaps and 13% of high school's (real 0.1% in the NFL), and there was no screen to a tight end at all, who catches one real screen in seven.
+
+**Real screens** (`data/real-world/screens.json`, `scripts/screens.py`: 7,154 of them among 81,050 NFL dropbacks, 2022-25, FTN's charting on nflverse). They are worth -0.04 EPA together, a little less than every other dropback (+0.03). A back's and a tight end's gain more off a fake than straight; a receiver's never pays much. Staffs call 3 of 100 on third and 7 or less and 15 on third and 12 or more.
+
+**The causes, each fixed where it starts:**
+- **The fake fooled the men who can see the bubble.** The corner and the nickel stood and played the back's fake while the receiver in front of them stepped back for the ball. A man within 5 yards of him reads him now (`keys_screen`).
+- **Everyone chased the same defender, and linebackers couldn't get past the convoy.** Each lineman takes his own man now, and sets up where the ball will be caught. A linebacker slips a lineman in the open more often (`CONVOY_SLIP`). A back's screen goes for nothing or less on one catch in ten (real one in five).
+- **The receiver ran upfield before the ball came,** and caught a late one 10 yards past the line. He waits behind his blockers and turns up as it leaves the hand (`screen_held`). A man already split wide no longer runs out to the sideline (`BUBBLE_WIDE`).
+- **The rush was let through too soon and the passer threw too late,** so back screens were sacked. The line lets go at 1.2 s, later behind a fake.
+- **The back came back into his own fake.** Off a fake he slips out the other way now, and on any other screen the fake goes away from the man it is thrown to.
+- **The run ran at the bubble tagged on it,** 7 times in 10, which brought the linebackers to it. It goes away from it now (`run_away`), and the men near the receiver see it (`TAG_READ`).
+- **Defenders read a screen on one scale at every level,** so a high school linebacker read one a third as often as a pro. He is read against his own level's typical starter.
+- **A bubble was called with no slot on the field** and went to the split end's hitch. A screen needs its man (`readable`).
+- **The call sheet weighed every screen alike.** Each kind has its own size, straight and off a fake, and its own share by down and near the goal (`screen_kind`, `screen_down`).
+
+**The tight end's screen** is a new play in the library (the 31st): he shows pass block, lets his man go and slips out behind the guards. Older saves read the longer list as they were.
+
+**What moved with it.** Half the screens became other dropbacks, which are picked more often. A defender holds the balls he touches a little less (`HOLD`, -0.15 to -0.23).
+
+| Of 100 dropbacks, EPA a play | NFL before | NFL now | Real NFL |
+|---|---|---|---|
+| All screens | 16.4, +0.01 | 8.5, +0.02 | 8.8, -0.04 |
+| Bubble and tunnel, straight | 5.9, -0.15 | 2.5, -0.04 | 2.4, -0.11 |
+| Bubble and tunnel, off a fake | 5.4, +0.24 | 0.8, +0.11 | 0.6, +0.03 |
+| Bubble on a run-pass option | 0.7, +0.11 | 0.7, -0.10 | 0.9, -0.01 |
+| Back, straight | 4.1, -0.05 | 2.6, +0.05 | 2.4, -0.04 |
+| Back, off a fake | 0.3, -0.30 | 0.8, +0.05 | 0.9, +0.12 |
+| Tight end, straight | none | 0.6, +0.11 | 0.6, -0.02 |
+| Tight end, off a fake | none | 0.5, +0.04 | 0.5, +0.09 |
+
+| A team game (three leagues a level, seeds 11, 21, 31) | NFL before | NFL now | Real | FBS before | FBS now | Real | HS before | HS now | Real |
+|---|---|---|---|---|---|---|---|---|---|
+| Screens of 100 dropbacks | 16.4 | 8.5 | 8.8 | 16.7 | 9.6 | about 9.9 | 16.9 | 10.2 | |
+| Points | 23.4 | 23.3 | 22.5 | 25.6 | 25.2 | 27.0 | 22.7 | 22.6 | 25.9 |
+| Net passing yards | 226 | 224 | 219 | 194 | 192 | | 145 | 146 | |
+| Rushing yards | 112 | 115 | 118 | 172 | 171 | 172 | 164 | 164 | |
+| Sacks | 2.31 | 2.44 | 2.41 | 1.94 | 1.99 | 2.00 | 2.05 | 2.09 | |
+| Interceptions | 0.71 | 0.70 | 0.76 | 0.66 | 0.65 | 0.80 | 0.44 | 0.45 | |
+| Targets, receivers / tight ends / backs | 62.5 / 19.6 / 17.8 | 58.3 / 22.7 / 18.9 | 59.6 / 21.6 / 18.7 | | | | | | |
+
+The columns "now" hold the back's own linebacker too (the section below), which joined main the same day; on its own this change raised NFL points by half a point and that one took it back. A screen that is now an ordinary throw often becomes a quick one, and quick throws are still caught too often (their own lane).
+
+**The tables on the new engine:** the coaches' call table (`call_values 2000`), the roster table (`call_values roster 100000`), the analysts' models (`xcomp_fit 600`, `xyards_fit 600`, `xpass_fit 600 7`, `decide_fit 1500 1`) and the usual man's jobs (`job_mix fit 6`). The fit had one fault of its own: all 32 teams of a league drew the same practice plays all year, so one draw moved a whole league (an NFL linebacker's blitzing read 0.66 to 1.72 of the usual man's between leagues). Every team and week has its own draw now (`crates/afm-tools/src/usual_man.rs`, `play`; 1.10 to 1.16), and the file was measured on it.
+
+**A battered passer** still gets rid of the next ball as real ones do on half as many screens (seeds 11 and 21): the throw after a sack 0.61 yards shorter (real 0.60), 2.2 more screens in 100 dropbacks (real 2.1).
+
+**Still off:** a back's screen off a fake gains 5.5 yards against 7.4 and screens rarely break for 20 (3 of 100 catches to backs, real 6 to 14); 79% to 85% of screens are caught, real 85% to 93%. High school screens gain 7 to 11 yards, because high school tacklers miss everywhere; no open file says what they really gain. Every size here is proposed, not confirmed.
+
+**Tests.** `crates/afm-engine/src/tests/screens.rs` (its man on the field, the run away from the bubble, older films, the tight end's throw) and `crates/afm-tools-tests/tests/screens.rs` (`screens_are_called_and_gain_like_the_real_ones`).
+
 ## The back belongs to his side in man coverage (2026-12-26)
 
 **The cause.** In man coverage the engine went down its list of defenders and gave the back to the first linebacker who wasn't rushing. The Mike comes first in that list. So on every man call with four rushers he had the back 100 times in 100, whichever side the back stood on, and the Will robbed the middle. The same list never gave a fullback to anybody, and on the robber call and two-man under, where both safeties have other jobs, it left the tight end alone on two snaps in three.
@@ -7673,3 +7725,40 @@ The points come off because nobody forgets the tight end any more. Runs don't mo
 **What an open career learns from it.** The Will used to get next to no man coverage work. Who has a man of his own when he covers was read again (`training/jobs/last_season.rs`, `HAS_A_MAN`): the Mike 29% and the Will 32%, from 38% and 2%, and the strong safety 23%, from 20%. The usual man of `data/job_mix.csv` was fitted again on it: the usual linebacker's man coverage work is 40% more at the NFL and in college and 47% more in high school, his zone work about a tenth less, and nobody else's moves by more than about a tenth.
 
 **Tests.** `crates/afm-engine/src/tests/backs_in_man.rs`: whose side the back is on, both inside linebackers having him in Cover 1, and somebody on every man who can go out when seven cover.
+
+## Effort when the ball isn't his (2026-12-26)
+
+**The cause.** The engine read Motor for a chase and the pass rush only. A receiver who coasts when the ball goes elsewhere and one who never stops played every snap alike: their blocks read skill and body, every route ran at 88% of top speed, and no defender ever noticed how hard a man runs. (Cain's yes to question 1 of the personality design, 2026-12-26.)
+
+**Why pace alone wasn't the answer.** Routes away from the ball run 3% faster a spread of effort paid nothing at any level (0.05 yards a dropback, error 0.05): the route is only a little deeper when the ball comes, and in man coverage no defender helped anywhere to begin with, so a decoy had nobody to hold. What pays is the defender's answer. A man on a receiver who jogs gets his eyes on the passer and helps; a man on one at full speed can't.
+
+**What was built** (how it works: `docs/reference/how-it-works/match-engine.md`, "Effort when the ball isn't his"). A receiver's, a tight end's or a back's Motor about the usual man at his job in his own league counts on his run blocks and his blocks after a catch, on routes that aren't for him (the pace a little, the coverage's look off him more), in the scramble drill and on the way to a teammate with the ball. Every size is proposed, not confirmed: no public number says what a receiver's effort is worth.
+
+**What it's worth** (one team's receivers, tight ends and backs all 18 points of Motor over the usual man against all 18 under, 6,000 games an arm on the same seeds, seed 905; the error in brackets):
+
+| High effort minus low, a team game | NFL | FBS | High school |
+|---|---|---|---|
+| Points | +0.83 (0.19) | +1.38 (0.14) | +1.46 (0.14) |
+| Yards a carry | +0.25 (0.02) | +0.26 (0.02) | +0.31 (0.02) |
+| Runs of 20 or more | +0.08 (0.01) | +0.18 (0.02) | +0.21 (0.02) |
+| Yards a dropback | +0.12 (0.03) | +0.10 (0.04) | +0.14 (0.03) |
+| The top receiver's own yards | +0.8 (0.8) | +0.9 (0.7) | -0.3 (0.4) |
+
+That is a whole group at both ends, which no real team has. One man alone moves his team by less than the check can see, and his own yards don't move, as in real life: the work shows on his teammates' plays.
+
+In the value measure (`fit_check worth nfl`, 40,000 games, seed 905) a point of a wide receiver's Motor is worth 0.006 team points a game on average over the three spots (error 0.002), a fifth of a point of his Route Running (0.026), so effort never beats talent. The nightly value tables read it on many more games.
+
+**What the averages did** (`match_check`, the same seeds before and after, 12,000 games a level):
+
+| A team game, before and now | NFL | FBS | High school |
+|---|---|---|---|
+| Points | 24.19 to 24.16 | 25.11 to 25.05 | 22.71 to 22.74 |
+| Yards a carry | 4.60 to 4.57 | 5.19 to 5.19 | 5.98 to 5.96 |
+| Passing yards | 233.8 to 234.5 | 193.2 to 192.4 | 149.9 to 150.1 |
+| Interceptions | 0.73 to 0.74 | 0.63 to 0.64 | 0.44 to 0.45 |
+
+Three things had pulled every level's runs and passes about 1% down and were fixed where they started. The usual man was read off the starters, but second tight ends and backs work 5 to 10 points less hard, so the men on the field sat under him (`roster_fit::typical_worker`). A blocker already at full speed could only lose pace. And a defender's look off a man who jogs was help for nothing, until the defender chasing a man at full speed came off him later (`LATE_OFF`).
+
+**One step taken out.** The chase rule jumped from 98% to full speed at a Motor of 9 on the 1-20 scale; it now rises to full speed at 10.
+
+**Tests.** `crates/afm-engine/src/tests/effort.rs`, and `tests::tape_cues` holds the film to the snaps where the engine read it.

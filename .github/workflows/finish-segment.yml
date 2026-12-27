@@ -45,6 +45,9 @@ on:
       tag:
         description: "The worlds page release, when this segment published the world"
         value: ${{ jobs.segment.outputs.tag }}
+env:
+  # Each season's log line says what took its time, as in Build a world.
+  AFM_PROFILE: "1"
 jobs:
   segment:
     runs-on: ubuntu-latest

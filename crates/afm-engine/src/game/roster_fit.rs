@@ -244,6 +244,20 @@ pub fn typical_back(level: Level, league: Option<&LeagueMen>, a: Attr) -> f64 {
     [Slot::Cb1, Slot::Cb2, Slot::Fs, Slot::Ss].iter().map(|&s| reference_in(level, league, s, f)).sum::<f64>() / 4.0
 }
 
+/// The typical man in coverage at a position in the league a passer throws
+/// in: a corner or a safety about the starting backs (`typical_back`), a
+/// linebacker about the starting linebackers.
+pub fn typical_cover(level: Level, league: Option<&LeagueMen>, pos: Position, a: Attr) -> f64 {
+    let f = a.index() as u8;
+    match pos {
+        Position::CB | Position::S => typical_back(level, league, a),
+        Position::LB => {
+            [Slot::Sam, Slot::Mike, Slot::Will].iter().map(|&s| reference_in(level, league, s, f)).sum::<f64>() / 3.0
+        }
+        _ => super::synthetic::typical_starter(level, pos, a),
+    }
+}
+
 /// The typical starting receiver's rating in `a` at a position in the
 /// league a passer throws in (his level's without one).
 pub fn typical_target(level: Level, league: Option<&LeagueMen>, pos: Position, a: Attr) -> f64 {
@@ -254,6 +268,24 @@ pub fn typical_target(level: Level, league: Option<&LeagueMen>, pos: Position, a
         _ => return super::synthetic::typical_starter(level, pos, a),
     };
     slot.iter().map(|&s| reference_in(level, league, s, a.index() as u8)).sum::<f64>() / slot.len() as f64
+}
+
+/// The usual man on the field at a receiver's, a tight end's or a back's job
+/// in his league: the starters and the men who come in for them, each by how
+/// much he plays, since a second tight end works less hard than the first
+/// and makes a third of the blocks. Read about the starters alone, the men
+/// on the field sat under the usual man and every level's runs lost 1%.
+pub fn typical_worker(level: Level, league: Option<&LeagueMen>, label: &str, a: Attr) -> f64 {
+    let at = |s: Slot| reference_in(level, league, s, a.index() as u8);
+    match label {
+        "WR" => typical_target(level, league, Position::WR, a),
+        "TE" => 0.55 * at(Slot::Te1) + 0.33 * at(Slot::Te2) + 0.12 * at(Slot::Te3),
+        "FB" => at(Slot::Fb),
+        _ => {
+            let man = |k: usize| typical_at(level, Position::RB, k).0[a.index()];
+            at(Slot::Rb) - 0.4 * (man(0) - man(1))
+        }
+    }
 }
 
 /// One slot's row in `LeagueMen`: his ratings in `Attr::ALL` order, then
