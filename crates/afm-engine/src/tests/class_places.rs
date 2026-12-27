@@ -372,3 +372,23 @@ fn a_man_you_forced_past_a_full_class_is_never_told_there_is_no_place() {
     assert!(told(&w, ids[ids.len() - 2]), "the coordinator told the other");
     assert_eq!(w.log.no_place, 1);
 }
+
+/// A new world's empty rosters fill over the classes a roster is made of,
+/// whoever fills them, so no later class finds them all full at once.
+#[test]
+fn an_opening_roster_fills_a_class_at_a_time() {
+    use crate::world::data::Division;
+    use crate::world::ncaa::roster_limits;
+    use crate::world::recruiting::class_outlook;
+    let w = World::empty(crate::world::WorldOptions { scale: 0.001, ..Default::default() });
+    let at = |d: Division| {
+        let of = |p: &crate::world::program::Program| p.division == d && p.plays(w.year + 1);
+        w.programs.iter().position(|p| of(p) && !crate::world::ncaa::service_academy(p)).unwrap()
+    };
+    let (fbs, juco) = (at(Division::FBS), at(Division::JUCO));
+    let falls = |j: usize| (1..=5).map(|k| roster_limits(&w.programs[j], w.year + k).0).collect::<Vec<_>>();
+    assert_eq!(falls(fbs), [24, 48, 72, 95, 95], "the FBS limit before 1992");
+    assert_eq!(falls(juco), [43, 85, 85, 85, 85]);
+    let o = class_outlook(&w, fbs);
+    assert_eq!((o.slots, o.room, o.limit), (24, 24, 24), "the first class");
+}

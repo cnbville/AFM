@@ -6,7 +6,7 @@ Everything below that Raichel has not answered is marked **proposed, not confirm
 
 ## The shape of it
 
-- `World::new` builds the whole country, then runs 30 years of hidden history before the 2026 start (decision: 30 years). Six extra spin-up years run first so rosters, coaches and prestige settle; nothing from them is kept.
+- `World::new` builds the whole country, then runs 30 years of hidden history before the 2026 start (decision: 30 years). Twelve extra spin-up years run first (`SPIN_UP_YEARS`) so rosters, coaches and prestige settle; nothing from them is kept. Rosters start empty and fill a class at a time over the first four falls (`ncaa::opening`, 2026-12-27).
 - Since section 4 (2026-10-16) the world runs on a daily clock: each thing happens on its real day under that year's rules (see "Section 4: the calendar" below). Before that, every year ran in one fixed order.
 - Each person has his own random stream, so a seed gives the same world on any machine. A 30-year world takes about 100 seconds in release mode.
 - Game results are a stand-in until section 3: each team's strength comes from its starters, with home field and a win chance from the strength gap.

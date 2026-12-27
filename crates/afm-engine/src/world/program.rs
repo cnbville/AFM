@@ -400,6 +400,10 @@ pub struct Program {
     /// Seasons with no team (not started yet, dropped or suspended), from
     /// the real history (`college_history.csv`).
     pub dark: Vec<(i32, i32)>,
+    /// The world's first season, which every roster starts empty
+    /// (`ncaa::roster_limits`); 0 in a file from before 2026-12-27.
+    #[serde(default)]
+    pub opens: i32,
     /// A new program's build year (SK68): it fields a team that practices
     /// and plays no games.
     #[serde(default)]
@@ -1032,6 +1036,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         prestige_start: 0.0,
         prestige_rel: 0.5,
         dark: Vec::new(),
+        opens: 0,
         waiting: None,
         build_year: None,
         history: Vec::new(),
