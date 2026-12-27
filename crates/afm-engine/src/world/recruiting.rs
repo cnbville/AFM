@@ -3700,6 +3700,7 @@ fn class_plan(
     }
     let (limit, signees) = super::ncaa::roster_limits(prog, sign_year);
     let scale = limit as f64 / REAL_ROSTER_TOTAL;
+    let full_squad = level_roster(prog.division) * super::ncaa::opening_share(prog, sign_year);
     // [scholarship, walk-on] players expected next fall, and those the staff
     // expects to stay two years.
     let mut now = [[0.0; 2]; POSITION_COUNT];
@@ -3777,7 +3778,7 @@ fn class_plan(
             // Under a scholarship limit the walk-ons fill out a real squad's
             // specialists, as at every other position.
             let habit = key_uniform(seed ^ 0x5EC1_A115 ^ k as u64, prog.id as u64);
-            let squad = if whole_roster { target } else { on_squad * level_roster(prog.division) / REAL_ROSTER_TOTAL };
+            let squad = if whole_roster { target } else { on_squad * full_squad / REAL_ROSTER_TOTAL };
             let total = (squad + habit).floor();
             let on_scholarship = specialist_scholarships(pos).min(total);
             plan.scholarship[k] = plan_count(on_scholarship, now[k][0], stay[k][0]);
@@ -3804,12 +3805,12 @@ fn class_plan(
             } else {
                 // Preferred walk-ons fill out a real squad for the level
                 // (topic 5.1), on top of the scholarship signees.
-                let squad = on_squad * level_roster(prog.division) / REAL_ROSTER_TOTAL;
+                let squad = on_squad * full_squad / REAL_ROSTER_TOTAL;
                 let signed = plan.scholarship[k] as f64;
                 plan.walk_on[k] = plan_count(squad, now[k][0] + now[k][1] + signed, stay[k][0] + stay[k][1] + signed);
             }
         }
-        let depth = if plan.whole_roster { target } else { on_squad * level_roster(prog.division) / REAL_ROSTER_TOTAL };
+        let depth = if plan.whole_roster { target } else { on_squad * full_squad / REAL_ROSTER_TOTAL };
         plan.open_at[k] = crate::rng::round_half_up(depth - now[k][0] - now[k][1]).max(0.0) as usize;
     }
     let room = limit.saturating_sub(returning.round() as usize);
@@ -8011,10 +8012,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 // coach who has to win now.
                 let risk = clamp((2.6 - c.gpa) / 0.6, 0.0, 1.0);
                 eval -= 4.0 * risk * (1.0 - academic_support(prog)) * (1.0 - 0.6 * pressure);
-                // A staff honors its own commitments at every stage, signing
-                // days included: five film standard deviations keep a
-                // committed recruit above anyone new, so he loses his place
-                // only when the spots at his position run out.
+                // A staff honors its own commitments at every stage. Until
+                // the signing days its word keeps one above anyone new, who
+                // has given none himself: he goes only when the spots at his
+                // position run out, or to a better man who is ready to come
+                // (`outgrown`). On the signing days a man far better than
+                // he is takes the place, or has it kept for him in December
+                // when he decides in February (`portal_room::word_kept`).
                 //
                 // What it has heard of his injuries and trouble comes off
                 // his place on the board (`recruit_risk`), and past a line
@@ -8031,7 +8035,12 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     eval -= worry * all_mean_sd.1;
                 }
                 if holds {
-                    eval += 5.0 * all_mean_sd.1;
+                    let word = if summer {
+                        super::portal_room::MOST_WORD
+                    } else {
+                        super::portal_room::word_kept(w, prog.id, pool[c.k].person)
+                    };
+                    eval += word * all_mean_sd.1;
                 }
                 // A kept place for the winter window: his own commitment
                 // keeps his, and anyone else is weighed against the
@@ -9481,7 +9490,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     if taken_at[j][i][0] < plans[j].scholarship[i] {
                         return None;
                     }
-                    let hold = 5.0 * all_mean_sd.1;
+                    let hold = super::portal_room::MOST_WORD * all_mean_sd.1;
                     let last = boards[j][i]
                         .iter()
                         .filter(|e| ours(e.k()) && held[e.k()].is_some_and(|h| h.program == j))

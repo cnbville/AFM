@@ -131,6 +131,31 @@ fn a_staff_drops_a_commitment_only_for_a_clearly_better_recruit() {
     assert!(hard < w.people.len() / 2, "most commitments stand: {hard} of {}", w.people.len());
 }
 
+/// What a staff's word holds against (`word_kept`): a gap no staff mistakes,
+/// more from a loyal coach and for a kid from home, and at your school
+/// whatever comes, since letting a commitment go is yours.
+#[test]
+fn a_staffs_word_gives_way_only_to_a_far_better_man() {
+    let (mut w, mine) = seat();
+    let j = other(&w, mine);
+    let d = w.today;
+    let kid = commit(&mut w, 0, j, d);
+    let head = w.programs[j].head_coach.unwrap();
+    let away = (0..w.states.len()).find(|&s| s != w.programs[j].state).unwrap();
+    let mut word = |loyalty: f64, temper: f64, home: bool| {
+        let q = &mut w.coaches[head].personality;
+        (q.loyalty, q.temper, q.ambition) = (loyalty, temper, temper);
+        w.people[kid].home_state = if home { w.programs[j].state } else { away };
+        portal_room::word_kept(&w, j, kid)
+    };
+    let (middling, hard, loyal) = (word(10.0, 10.0, false), word(3.0, 18.0, false), word(19.0, 4.0, false));
+    assert!(hard < middling && middling < loyal, "{hard}, {middling}, {loyal}");
+    assert!(hard >= 1.0, "never for a man near him: {hard}");
+    assert!(word(10.0, 10.0, true) > middling, "a kid from home");
+    let yours = commit(&mut w, 1, mine, d);
+    assert!(portal_room::word_kept(&w, mine, yours) >= loyal, "yours stand");
+}
+
 #[test]
 fn a_man_told_in_time_is_free_with_his_reason_on_his_card() {
     let (mut w, mine) = seat();

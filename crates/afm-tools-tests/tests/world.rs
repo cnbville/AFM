@@ -607,6 +607,38 @@ fn five_stars_find_division_one_places() {
     assert!(n * 100 <= all, "{n} of {all} 5-stars began at a junior college: {at_juco:?}");
 }
 
+/// A new world's rosters fill a class at a time (`ncaa::roster_limits`), so
+/// every class finds places in Division I. While two classes filled them,
+/// each fourth class found them full, and of the 481 four-stars of the class
+/// of 2014, 113 began at a junior college. Real ones who do missed their
+/// grades. The first class signs with staffs that have met no one yet.
+#[test]
+fn four_stars_find_division_one_places() {
+    let w = &*WORLD;
+    let mut classes: std::collections::BTreeMap<i32, [u32; 2]> = Default::default();
+    let mut add = |class: i32, first: Option<&usize>| {
+        let Some(&c) = first else { return };
+        let n = classes.entry(class).or_default();
+        n[0] += 1;
+        n[1] += (w.programs[c].division == Division::JUCO) as u32;
+    };
+    let mut counted = std::collections::HashSet::new();
+    for p in w.people.iter().filter(|p| p.stars == 4) {
+        counted.insert(p.player.id);
+        add(p.class_of, p.path.first());
+    }
+    for a in w.alumni.iter().filter(|a| a.stars == 4) {
+        if !a.player.as_ref().is_some_and(|x| counted.contains(&x.id)) {
+            add(a.class_of, a.colleges.first());
+        }
+    }
+    eprintln!("4-stars by class, and those who began at a junior college: {classes:?}");
+    let first = w.first_year() + 1;
+    for (class, [all, juco]) in classes.range(first + 1..) {
+        assert!(juco * 20 <= *all, "class of {class}: {juco} of {all} 4-stars began at a junior college");
+    }
+}
+
 /// A seed gives the same world on any number of cores (bug check, build
 /// 9): two small worlds built on one core and on four match person by
 /// person, draft pick by draft pick and in the NFL's money.
