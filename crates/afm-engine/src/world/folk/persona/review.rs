@@ -22,9 +22,11 @@
 //! - in a season under way, his side's last three games against the rest.
 //!
 //! He sees as many points as his football knowledge reaches (`reach`), the
-//! heaviest first. A coach hired after the season says so: it isn't his to
-//! own, but he has studied its tape. Every size here is Claude's, proposed,
-//! not confirmed.
+//! heaviest first. In a year where little stood out he still has his
+//! numbers: he fills up to `REACH_MIN` points with his side's numbers and
+//! his starters in the middle of the conference (`EVEN`). A coach hired
+//! after the season says so: it isn't his to own, but he has studied its
+//! tape. Every size here is Claude's, proposed, not confirmed.
 
 use std::collections::{HashMap, HashSet};
 
@@ -45,6 +47,10 @@ pub const FIRST_POINTS: usize = 3;
 /// The fewest and most points his eye reaches.
 pub const REACH_MIN: usize = 2;
 pub const REACH_MAX: usize = 6;
+/// The weight of a number or a starter in the middle of the conference, the
+/// most: under anything that stood out, and said only when he has fewer
+/// than `REACH_MIN` points without it.
+pub const EVEN: f64 = 0.2;
 /// A number stands out when its place in the conference is this far from
 /// the middle (0 to 0.5 on a scale where 0 is the best and 1 the worst).
 pub const STANDS_OUT: f64 = 0.2;
@@ -215,6 +221,8 @@ fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Rev
     let under_way = in_season(w, team, season);
     let peers = peers(w, team, season);
     let mut pts: Vec<(f64, String)> = Vec::new();
+    // What didn't stand out: an even year still has its numbers.
+    let mut even: Vec<(f64, String)> = Vec::new();
     let mut worst: Option<(f64, &'static str)> = None;
     for mt in metrics(of) {
         let Some(v) = (mt.val)(&mine) else { continue };
@@ -223,12 +231,15 @@ fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Rev
             Some((label, rows)) => {
                 let vals: Vec<f64> = rows.iter().filter_map(|r| (mt.val)(r)).collect();
                 let Some(s) = place(v, &vals, mt.high_good) else { continue };
-                if (s - 0.5).abs() < STANDS_OUT {
-                    continue;
-                }
+                let off = (s - 0.5).abs();
                 let n = vals.len();
                 let r = 1 + vals.iter().filter(|&&x| if mt.high_good { x > v + 1e-9 } else { x < v - 1e-9 }).count();
-                pts.push(((s - 0.5).abs() * 2.0, format!("{line}, {} of {n} {label}", ordinal(r))));
+                let line = format!("{line}, {} of {n} {label}", ordinal(r));
+                if off < STANDS_OUT {
+                    even.push((EVEN * off * 2.0, line));
+                    continue;
+                }
+                pts.push((off * 2.0, line));
                 if s > 0.5 && worst.is_none_or(|x| s > x.0) {
                     worst = Some((s, mt.short));
                 }
@@ -243,9 +254,16 @@ fn read(w: &World, team: Team, role: Role, since: i32, m: &Makeup) -> Option<Rev
     if under_way {
         pts.extend(trend(team, &rows, of));
     }
-    pts.extend(starters(w, team, season, &mine, of, peers.as_ref().map(|p| p.0.as_str())));
+    let (stood, middling) = starters(w, team, season, &mine, of, peers.as_ref().map(|p| p.0.as_str()));
+    pts.extend(stood);
+    even.extend(middling);
     pts.sort_by(|a, b| b.0.total_cmp(&a.0));
     pts.truncate(reach(m));
+    if pts.len() < REACH_MIN {
+        even.sort_by(|a, b| b.0.total_cmp(&a.0));
+        even.truncate(REACH_MIN - pts.len());
+        pts.extend(even);
+    }
     let side = of.words();
     let header = if under_way {
         format!("{HEADER} so far, the {season} season: the team is {wins}-{losses}; he runs {side}")
@@ -287,14 +305,16 @@ fn of_side(of: Of) -> &'static str {
     }
 }
 
-/// Its place among the values, 0 the best to 1 the worst. None with too
-/// few to rank against.
+/// Its place among the values (its own is one of them), 0 the best to 1 the
+/// worst, a tie in the middle of the places it shares: a number everyone has
+/// stands out for nobody. None with too few to rank against.
 fn place(v: f64, vals: &[f64], high_good: bool) -> Option<f64> {
     if vals.len() < MIN_PEERS {
         return None;
     }
     let better = vals.iter().filter(|&&x| if high_good { x > v + 1e-9 } else { x < v - 1e-9 }).count();
-    Some(better as f64 / (vals.len() - 1).max(1) as f64)
+    let tied = vals.iter().filter(|&&x| (x - v).abs() <= 1e-9).count().saturating_sub(1);
+    Some((better as f64 + tied as f64 / 2.0) / (vals.len() - 1).max(1) as f64)
 }
 
 /// Where a team's points a game placed it among its peers in a season
@@ -778,6 +798,11 @@ fn trend(team: Team, games: &[GameRow], of: Of) -> Vec<(f64, String)> {
     )]
 }
 
+/// A count with its word: "1 drop", "4 drops".
+fn many(n: f64, one: &str) -> String {
+    format!("{n} {one}{}", if n == 1.0 { "" } else { "s" })
+}
+
 /// A starter's one telling number at his spot: (value, more is better,
 /// the number in words). None with too small a sample.
 pub fn key_rate(d: &depth::Depth, pos: Position) -> Option<(f64, bool, String)> {
@@ -786,16 +811,17 @@ pub fn key_rate(d: &depth::Depth, pos: Position) -> Option<(f64, bool, String)> 
         Position::QB => {
             let att = g(Dc::Att);
             (att >= 60.0)
-                .then(|| (g(Dc::Int) / att, false, format!("{} interceptions in {} attempts", g(Dc::Int), att)))
+                .then(|| (g(Dc::Int) / att, false, format!("{} in {} attempts", many(g(Dc::Int), "interception"), att)))
         }
         Position::RB => {
             let c = g(Dc::RAtt);
-            (c >= 40.0)
-                .then(|| (g(Dc::RMtf) / c, true, format!("{} missed tackles forced on {} carries", g(Dc::RMtf), c)))
+            (c >= 40.0).then(|| {
+                (g(Dc::RMtf) / c, true, format!("{} forced on {} carries", many(g(Dc::RMtf), "missed tackle"), c))
+            })
         }
         Position::WR | Position::TE => {
             let t = g(Dc::Tgt);
-            (t >= 20.0).then(|| (g(Dc::Drop) / t, false, format!("{} drops on {} targets", g(Dc::Drop), t)))
+            (t >= 20.0).then(|| (g(Dc::Drop) / t, false, format!("{} on {} targets", many(g(Dc::Drop), "drop"), t)))
         }
         Position::OT | Position::IOL => {
             let pb = g(Dc::PbSnaps);
@@ -803,18 +829,20 @@ pub fn key_rate(d: &depth::Depth, pos: Position) -> Option<(f64, bool, String)> 
                 (
                     g(Dc::PrsAllowed) / pb,
                     false,
-                    format!("{} pressures given up in {} pass-block snaps", g(Dc::PrsAllowed), pb),
+                    format!("{} given up in {} pass-block snaps", many(g(Dc::PrsAllowed), "pressure"), pb),
                 )
             })
         }
         Position::EDGE | Position::DT => {
             let pr = g(Dc::PrSnaps);
-            (pr >= 60.0).then(|| (g(Dc::Prs) / pr, true, format!("{} pressures in {} pass rushes", g(Dc::Prs), pr)))
+            (pr >= 60.0)
+                .then(|| (g(Dc::Prs) / pr, true, format!("{} in {} pass rushes", many(g(Dc::Prs), "pressure"), pr)))
         }
         Position::LB | Position::S => {
             let a = g(Dc::Tkl) + g(Dc::Miss);
-            (a >= 20.0)
-                .then(|| (g(Dc::Miss) / a, false, format!("{} missed tackles to {} made", g(Dc::Miss), g(Dc::Tkl))))
+            (a >= 20.0).then(|| {
+                (g(Dc::Miss) / a, false, format!("{} to {} made", many(g(Dc::Miss), "missed tackle"), g(Dc::Tkl)))
+            })
         }
         Position::CB => {
             let t = g(Dc::TgtA);
@@ -885,18 +913,22 @@ fn placed(v: f64, vals: &[f64], high_good: bool, pos: Position, label: &str) -> 
     let better = vals.iter().filter(|&&x| if high_good { x > v + 1e-9 } else { x < v - 1e-9 }).count();
     let words = if s > 0.5 {
         let worse = vals.iter().filter(|&&x| if high_good { x < v - 1e-9 } else { x > v + 1e-9 }).count();
-        format!("the {}-worst rate", ordinal(worse + 1))
+        format!("the {}worst rate", if worse == 0 { String::new() } else { format!("{}-", ordinal(worse + 1)) })
     } else {
-        format!("the {}-best rate", ordinal(better + 1))
+        format!("the {}best rate", if better == 0 { String::new() } else { format!("{}-", ordinal(better + 1)) })
     };
     Some(format!("{words} of {n} starting {} {label}", spot_words(pos)))
 }
 
+/// Lines of a review with their weights.
+type Points = Vec<(f64, String)>;
+
 /// His side's (or room's) starters at their own spot: who struggled and who
 /// stood out against the conference's starters there (two and one at
-/// most), and the starters who missed games (two at most).
-fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Option<&str>) -> Vec<(f64, String)> {
-    let Some((level, _)) = level_of(team) else { return Vec::new() };
+/// most), and the starters who missed games (two at most); then, apart,
+/// the starters in the middle of the conference, for an even year.
+fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Option<&str>) -> (Points, Points) {
+    let Some((level, _)) = level_of(team) else { return Default::default() };
     let unit = of.unit();
     let ids: Vec<u32> = mine.starters.iter().filter(|s| if unit == 0 { s.1 } else { s.2 } >= 2).map(|s| s.0).collect();
     let rows = rows_of(w, level, season, &ids);
@@ -909,6 +941,7 @@ fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Op
     ours.sort_by_key(|r| r.id);
     let mut struggled = Vec::new();
     let mut stood = Vec::new();
+    let mut middling = Vec::new();
     if let Some(label) = label {
         let mut by_spot: HashMap<Position, Vec<f64>> = HashMap::new();
         for r in &ours {
@@ -932,6 +965,8 @@ fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Op
                 struggled.push((0.4 + 0.5 * s, line));
             } else if s <= STOOD_OUT {
                 stood.push((0.35 + 0.4 * (1.0 - s), line));
+            } else {
+                middling.push((EVEN * (s - 0.5).abs() * 2.0, line));
             }
         }
     }
@@ -956,7 +991,7 @@ fn starters(w: &World, team: Team, season: i32, mine: &Season, of: Of, label: Op
     }
     missed.sort_by(|a, b| b.0.total_cmp(&a.0));
     missed.truncate(2);
-    struggled.into_iter().chain(stood).chain(missed).collect()
+    (struggled.into_iter().chain(stood).chain(missed).collect(), middling)
 }
 
 /// A man's starts on offense and defense that season.

@@ -106,13 +106,11 @@ fn the_portal_comes_as_messages_with_the_names_matched() {
     );
     let all = rows(&mut g);
 
-    // The world has its own entrants on those days too, so find the day by the
-    // size of the crowd I put in. The day is one message, with a count and the
-    // names of the few that matter.
-    let day: Vec<&Value> = subject_starting(&all, "Portal day:")
-        .into_iter()
-        .filter(|r| r["count"].as_u64().is_some_and(|c| c >= n as u64))
-        .collect();
+    // The window's other days have their own messages, some as big as the
+    // crowd I put in, so find mine by its day: the one just played. The day is
+    // one message, with a count and the names of the few that matter.
+    let day: Vec<&Value> =
+        subject_starting(&all, "Portal day:").into_iter().filter(|r| r["day"] == "Yesterday").collect();
     assert_eq!(day.len(), 1, "one portal-day message for the day: {all:?}");
     let day = day[0];
     assert!(day["count"].as_u64().unwrap() >= n as u64, "{day}");
