@@ -1,10 +1,9 @@
 //! Plays and tactics: the play designer's rules and the new plays running
 //! on the engine.
 
-use crate::attributes::Attr;
 use crate::game::OffScheme;
 use crate::game::designer::{Design, Issue, legal, practice, review, save};
-use crate::game::first_look::{Look, Tag};
+use crate::game::first_look::{Look, LookWhy, Tag};
 use crate::game::flow::trace_snap_opt;
 use crate::game::playbook::*;
 use crate::game::roster::Caller;
@@ -118,36 +117,39 @@ fn a_clear_out_one_on_one_is_live() {
     assert!(one >= 15 && one > 3 * three, "go routes thrown into Cover 1 {one}, Cover 3 {three} (300 snaps each)");
 }
 
-/// A star named as the first look on a deep route is still not thrown into
-/// a half safety over a cloud corner (`reads_cloud`): on fades the passer
-/// throws him the ball in Cover 1, where a corner has him alone, more than in
-/// Cover 2, where he sees the deep man on him and goes on with the play.
-/// (Until lane D06 a hidden draw fed the staff's best receiver here.)
+/// A deep route the call names is no matchup over a cloud corner
+/// (`reads_cloud`): told to go at a corner on fades, the passer looks first
+/// at that corner's man in Cover 1, and in Cover 2, where the corner sits in
+/// the flat and a half safety waits over the top, he nearly always goes on
+/// with the play. (Until 2026-12-27 this counted the throws to a star, but
+/// the play reads both fades first whatever the call names, and which of the
+/// two came open settled the count, not this read.)
 #[test]
-fn a_star_is_not_fed_into_a_half_safety() {
+fn a_named_man_over_a_cloud_corner_is_no_matchup() {
+    let a = synthetic_team("A", Level::NFL, 0.0, OffScheme::WestCoast, 11);
     let b = synthetic_team("B", Level::NFL, 0.0, OffScheme::WestCoast, 22);
-    let fed = |cov: Coverage| {
+    let looks = |cov: Coverage| {
         let d = DefCall::new(DefPersonnel::Nickel, cov, Pressure::Four);
-        let mut n = 0;
-        for star in 0..3 {
-            let mut a = synthetic_team("A", Level::NFL, 0.0, OffScheme::WestCoast, 11);
-            let wr = a.players.iter().enumerate().filter(|(_, p)| p.position == Position::WR).map(|(i, _)| i);
-            let i = wr.collect::<Vec<_>>()[star];
-            for x in [Attr::Catching, Attr::RouteRunning, Attr::Release] {
-                let v = a.players[i].a(x);
-                a.players[i].attrs.set(x, (v + 15.0).min(99.0));
-            }
-            let id = a.players[i].id;
+        let (mut named, mut left) = (0, 0);
+        for cb in b.players.iter().filter(|p| p.position == Position::CB) {
             let formation = Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0);
             let mut call = OffCall::new(formation, PlayKind::Pass(concept("fades")), 1.0, false);
-            call.look = Some(Look::at(id, Tag::You));
-            n += (0..200)
-                .filter(|&s| trace_snap_opt(&a, &b, Level::NFL, call, d, 35.0, 900 + s, false).target == Some(id))
-                .count();
+            call.look = Some(Look { man: cb.id, theirs: true, tag: Tag::You });
+            for s in 0..100 {
+                let r = trace_snap_opt(&a, &b, Level::NFL, call, d, 35.0, 900 + s, false);
+                match r.first_look.as_deref().map(|l| l.why) {
+                    Some(LookWhy::Tag(_)) => named += 1,
+                    Some(LookWhy::Covered(_)) => left += 1,
+                    _ => {}
+                }
+            }
         }
-        n
+        (named, left)
     };
-    let (two, one) = (fed(Coverage::Cover2), fed(Coverage::Cover1));
-    println!("fades thrown to the star: Cover 2 {two}, Cover 1 {one} (600 snaps each)");
-    assert!(two < one, "fades thrown to the star: Cover 2 {two}, Cover 1 {one} (600 snaps each)");
+    let (two, one) = (looks(Coverage::Cover2), looks(Coverage::Cover1));
+    println!("fades at a named corner (looked at his man, went on with the play): Cover 2 {two:?}, Cover 1 {one:?}");
+    // The corner over the play's own first read is looked at in both; the
+    // other corner's man is left on about 85 of 100 snaps in Cover 2.
+    assert!(one.0 >= 150 && one.1 == 0, "Cover 1 {one:?}");
+    assert!((70..=98).contains(&two.1), "Cover 2 {two:?}");
 }

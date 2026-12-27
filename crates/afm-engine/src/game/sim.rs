@@ -670,6 +670,13 @@ impl Agent {
     /// Speed up, slow down and cut toward the wanted velocity, within
     /// his acceleration, sprint curve and agility.
     pub fn steer(&mut self, want: V2) {
+        self.steer_at(want, self.vmax);
+    }
+
+    /// `steer` for a man who builds to `top`, a speed short of his own: he
+    /// pushes off for the pace he means to run at, not for a sprint he
+    /// cuts short.
+    pub fn steer_at(&mut self, want: V2, top: f64) {
         let a = self;
         let v = a.vel;
         let speed = a.vel_len();
@@ -692,7 +699,7 @@ impl Agent {
         let par = dv.dot(dir);
         let perp = dv - dir.scale(par);
         // Speeding up: the sprint curve (fast early, easing to top speed).
-        let up = ((a.vmax - speed).max(0.0) / a.tau).max(a.accel * 0.2) * DT;
+        let up = ((top - speed).max(0.0) / a.tau).max(a.accel * 0.2) * DT;
         let down = a.brake() * DT;
         let par_c = par.clamp(-down, up);
         let pl = perp.len();
@@ -1630,6 +1637,9 @@ pub struct Notes {
     /// `PlayRecord::man_routes`.
     #[serde(skip)]
     pub man_routes: Vec<super::stats::ManRoute>,
+    /// `PlayRecord::pass_jobs`.
+    #[serde(skip)]
+    pub pass_jobs: Vec<(u32, &'static str)>,
     pub busts: Vec<u32>,
     /// Who made the defense's call (`scrimmage::makes_the_call`).
     #[serde(default)]
@@ -2441,6 +2451,17 @@ const WAYS: usize = 7;
 /// 16.5% of NFL backs' 20+ runs, 12.2% with lane SF9b's open field and
 /// this pace (real 7.2%, nflverse 2024; proposed, not confirmed).
 const CARRY_PACE: f64 = 0.985;
+
+/// How fast a man runs at a runner who is still behind him, a share of his
+/// top speed: he can be cut back on, so he comes under control. He came flat
+/// out from anywhere on the field. In NFL tracking (2022, weeks 1 to 9) the
+/// middle back chasing a run of 20 yards or more tops out at 7.5 yards a
+/// second, the fastest tenth at 9.5; the game's ran 10.3 and 11.2. Once
+/// the runner is past him it is a race and he sprints. Sized on yards after
+/// the catch and a carry at all three levels (the route speed lane,
+/// 2026-12-27; `data/real-world/route_speed.json`; proposed, not
+/// confirmed).
+const PURSUE_PACE: f64 = 0.86;
 /// The chance a tick that he works off it then (proposed, not confirmed).
 const SPACE_BLOCK_LEAVE: f64 = 0.6;
 
@@ -5289,7 +5310,10 @@ impl<'a> Sim<'a> {
         }
         // Full speed at the moving aim point (go_to would ease into it).
         let me = self.agents[i].pos;
-        let vm = self.agents[i].vmax * effort * cap;
+        // In front of the runner he keeps something back to turn with
+        // (`PURSUE_PACE`); behind him he sprints.
+        let pace = if facing { PURSUE_PACE } else { 1.0 };
+        let vm = self.agents[i].vmax * effort * cap * pace;
         let dir = (target - me).norm();
         let dir = if dir.len() < 0.5 { (cp - me).norm() } else { dir };
         self.steer(i, dir.scale(vm));

@@ -10196,6 +10196,7 @@ impl<'a> Game<'a> {
         r.fought = res.notes.fought.clone();
         r.beaten = res.notes.beaten.clone();
         r.man_routes = res.notes.man_routes.clone();
+        r.pass_jobs = res.notes.pass_jobs.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {

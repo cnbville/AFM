@@ -3016,58 +3016,62 @@ fn coverage_values(mem: &Memory, sharp: f64, shaken: f64) -> [f64; COVERAGE_COUN
 /// with FTN's coverage, 2022-25). Each family's Cover 3 and Cover 3 match
 /// were scaled by 1.45, Cover 6 by 1.29, Cover 2, Tampa 2 and 2-man by 0.73,
 /// so every family keeps its own lean and the league's mix is real's: 40.2%
-/// two-high, Cover 2 and Tampa 2 18.4%, Cover 3 25.8%. Cover 0 stays above
-/// real (7.0% against 4.1%) for the red zone and short yardage leans sized
-/// on it. Proposed, not confirmed.
+/// two-high, Cover 2 and Tampa 2 18.4%, Cover 3 25.8%. Sized again on
+/// 2026-12-27, when the call table was measured on receivers who run at a
+/// real pace: against them zones give up less, so staffs left man coverage
+/// (Cover 1 17.5% of dropbacks, real 29.8%; Cover 6 13.1%, real 5.8%). Each
+/// coverage by real's share over the game's: Cover 1 and robber × 1.7,
+/// Cover 3 and its match × 0.82, Cover 4 × 0.76, Cover 6 × 0.45, Cover 2 and
+/// Tampa 2 × 1.16, 2-man × 1.13. Proposed, not confirmed.
 pub fn shell_mix(shell: Shell) -> [(Coverage, f64); COVERAGE_COUNT] {
     match shell {
         Shell::Cover3 => [
-            (Coverage::Cover3, 38.0),
-            (Coverage::Cover3Match, 23.0),
-            (Coverage::Cover1, 15.0),
-            (Coverage::Cover1Robber, 5.0),
-            (Coverage::Cover4, 10.0),
-            (Coverage::Cover2, 7.0),
-            (Coverage::Cover6, 8.0),
-            (Coverage::Cover2Man, 3.0),
+            (Coverage::Cover3, 31.2),
+            (Coverage::Cover3Match, 18.9),
+            (Coverage::Cover1, 25.5),
+            (Coverage::Cover1Robber, 8.5),
+            (Coverage::Cover4, 7.6),
+            (Coverage::Cover2, 8.1),
+            (Coverage::Cover6, 3.6),
+            (Coverage::Cover2Man, 3.4),
             (Coverage::Cover0, 4.0),
-            (Coverage::Tampa2, 4.0),
+            (Coverage::Tampa2, 4.6),
         ],
         Shell::Quarters => [
-            (Coverage::Cover3, 14.0),
-            (Coverage::Cover3Match, 12.0),
-            (Coverage::Cover1, 10.0),
-            (Coverage::Cover1Robber, 4.0),
-            (Coverage::Cover4, 30.0),
-            (Coverage::Cover2, 9.0),
-            (Coverage::Cover6, 18.0),
-            (Coverage::Cover2Man, 4.0),
+            (Coverage::Cover3, 11.5),
+            (Coverage::Cover3Match, 9.8),
+            (Coverage::Cover1, 17.0),
+            (Coverage::Cover1Robber, 6.8),
+            (Coverage::Cover4, 22.8),
+            (Coverage::Cover2, 10.4),
+            (Coverage::Cover6, 8.1),
+            (Coverage::Cover2Man, 4.5),
             (Coverage::Cover0, 3.0),
-            (Coverage::Tampa2, 3.0),
+            (Coverage::Tampa2, 3.5),
         ],
         Shell::ManPressure => [
-            (Coverage::Cover3, 20.0),
-            (Coverage::Cover3Match, 12.0),
-            (Coverage::Cover1, 26.0),
-            (Coverage::Cover1Robber, 12.0),
-            (Coverage::Cover4, 8.0),
-            (Coverage::Cover2, 4.0),
-            (Coverage::Cover6, 5.0),
-            (Coverage::Cover2Man, 7.0),
+            (Coverage::Cover3, 16.4),
+            (Coverage::Cover3Match, 9.8),
+            (Coverage::Cover1, 44.2),
+            (Coverage::Cover1Robber, 20.4),
+            (Coverage::Cover4, 6.1),
+            (Coverage::Cover2, 4.6),
+            (Coverage::Cover6, 2.2),
+            (Coverage::Cover2Man, 7.9),
             (Coverage::Cover0, 9.0),
-            (Coverage::Tampa2, 2.0),
+            (Coverage::Tampa2, 2.3),
         ],
         Shell::Cover2 => [
-            (Coverage::Cover3, 20.0),
-            (Coverage::Cover3Match, 9.0),
-            (Coverage::Cover1, 9.0),
-            (Coverage::Cover1Robber, 3.0),
-            (Coverage::Cover4, 10.0),
-            (Coverage::Cover2, 21.0),
-            (Coverage::Cover6, 10.0),
-            (Coverage::Cover2Man, 4.0),
+            (Coverage::Cover3, 16.4),
+            (Coverage::Cover3Match, 7.4),
+            (Coverage::Cover1, 15.3),
+            (Coverage::Cover1Robber, 5.1),
+            (Coverage::Cover4, 7.6),
+            (Coverage::Cover2, 24.4),
+            (Coverage::Cover6, 4.5),
+            (Coverage::Cover2Man, 4.5),
             (Coverage::Cover0, 2.0),
-            (Coverage::Tampa2, 10.0),
+            (Coverage::Tampa2, 11.6),
         ],
     }
 }
