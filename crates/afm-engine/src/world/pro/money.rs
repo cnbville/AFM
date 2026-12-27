@@ -22,6 +22,11 @@ pub fn price_cap(year: i32) -> f64 {
     }
 }
 
+/// Whether `apy` a year is a big deal, a payday, in league year `year`.
+pub fn big_deal(apy: f64, year: i32) -> bool {
+    apy > price_cap(year) * 0.03
+}
+
 /// Whether a hard cap binds this league year (1994 on, not 2010).
 pub fn capped(year: i32) -> bool {
     year >= 1994 && year != 2010
@@ -224,6 +229,10 @@ impl Contract {
     /// Average a year: the headline number agents sell.
     pub fn apy(&self) -> f64 {
         self.total() / self.real_years().max(1) as f64
+    }
+    /// A big deal beside the league it was signed in (`big_deal`).
+    pub fn big(&self) -> bool {
+        big_deal(self.apy(), self.new_from)
     }
     /// What he is sure to get at signing: the bonus and guaranteed base.
     pub fn guaranteed(&self) -> f64 {
