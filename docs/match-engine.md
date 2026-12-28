@@ -8110,16 +8110,16 @@ A defender lunges or dives at a runner from 1.6 to 2.4 yards, which is right for
 **The games** (12 test leagues of 1,000 games a level before and after, the same men on both sides; `docs/engine-baseline.md` has every row):
 
 | A team game | NFL before | Now | Real | FBS before | Now | Real | FCS before | Now | Real | High school before | Now | Real |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Points | 22.7 | 23.8 | 22.5 | 25.7 | 26.6 | 27.0 | 26.2 | 27.3 | 26.3 | 24.3 | 25.3 | 25.2 |
-| Yards a pass | 6.56 | 6.92 | 7.09 | 6.91 | 7.29 | 7.29 | 6.80 | 7.22 | 7.04 | 7.08 | 7.51 | 7.85 |
-| Yards after a catch | 4.6 | 5.37 | 5.19 | 5.6 | 6.38 |  | 5.7 | 6.55 |  | 7.4 | 8.26 |  |
-| Completed | 61.9% | 61.7% | 64.9% | 57.2% | 57.1% | 60.6% | 56.2% | 56.1% | 59.4% | 53.9% | 54.0% | 56.3% |
-| Third downs converted | 36.7% | 36.9% | 39.8% | 36.9% | 37.1% | 40.3% | 37.8% | 38.0% | 40.6% | 35.7% | 36.3% |  |
-| Net pass yards | 199 | 211 | 219 | 186 | 197 |  | 186 | 199 |  | 147 | 157 |  |
-| Interceptions | 0.88 | 0.85 | 0.76 | 0.79 | 0.77 | 0.80 | 0.83 | 0.81 | 0.83 | 0.52 | 0.51 | 0.65 |
-| Sacks | 2.69 | 2.75 | 2.41 | 1.86 | 1.93 | 2.00 | 1.86 | 1.92 | 1.82 | 1.94 | 1.98 | 1.08 |
-| Yards a carry | 4.54 | 4.52 | 4.51 | 5.22 | 5.16 | 5.12 | 5.51 | 5.48 | 5.10 | 6.38 | 6.35 |  |
+|---|---| --- |---|---| --- |---|---| --- |---|---| --- |---|
+| Points | 22.7 | 23.8 | 22.5 | 25.7 | 26.7 | 27.0 | 26.2 | 27.2 | 26.3 | 24.3 | 25.5 | 25.2 |
+| Yards a pass | 6.56 | 6.89 | 7.09 | 6.91 | 7.31 | 7.29 | 6.80 | 7.20 | 7.04 | 7.08 | 7.52 | 7.85 |
+| Yards after a catch | 4.6 | 5.37 | 5.19 | 5.6 | 6.41 |  | 5.7 | 6.54 |  | 7.4 | 8.26 |  |
+| Completed | 61.9% | 61.5% | 64.9% | 57.2% | 57.1% | 60.6% | 56.2% | 56.1% | 59.4% | 53.9% | 53.9% | 56.3% |
+| Third downs converted | 36.7% | 37.0% | 39.8% | 36.9% | 37.0% | 40.3% | 37.8% | 37.9% | 40.6% | 35.7% | 36.3% |  |
+| Net pass yards | 199 | 210 | 219 | 186 | 197 |  | 186 | 199 |  | 147 | 158 |  |
+| Interceptions | 0.88 | 0.86 | 0.76 | 0.79 | 0.75 | 0.80 | 0.83 | 0.80 | 0.83 | 0.52 | 0.51 | 0.65 |
+| Sacks | 2.69 | 2.77 | 2.41 | 1.86 | 1.93 | 2.00 | 1.86 | 1.91 | 1.82 | 1.94 | 1.96 | 1.08 |
+| Yards a carry | 4.54 | 4.52 | 4.51 | 5.22 | 5.16 | 5.12 | 5.51 | 5.48 | 5.10 | 6.38 | 6.36 |  |
 
 Runs, sacks, interceptions and completions stay where they were. FBS passes now gain what real ones do, and FBS and high school points are at real. The NFL's and FCS's are a point over.
 
@@ -8140,7 +8140,7 @@ From the 6 to the 20 it is the throw into the end zone: as many go there as in r
 
 **College and high school** had the same fault: the same rule took their receivers down. It is why their passes gained too little. It does not explain their completions, which don't move: that is the second cause.
 
-**The tables.** What each call gains (`call_values.csv`), what it gains from a team's own men (`roster_values.csv`), the scheme fit (`fit_values.csv`), the usual man's jobs (`job_mix.csv`) and the models behind yards, completion and pass rate over expected and the analysts' decisions were all measured again. With the new call table NFL staffs call man on 36% of throws (32% before, real 37%) and Cover 0 on 4.6% (2.4%, real 4.2% to 4.7%).
+**The tables.** What each call gains (`call_values.csv`), what it gains from a team's own men (`roster_values.csv`), the scheme fit (`fit_values.csv`), the usual man's jobs (`job_mix.csv`) and the models behind yards, completion and pass rate over expected and the analysts' decisions were all measured again. With the new call table NFL staffs call man on 36% of throws (32% before, real 37%) and Cover 0 on 4.6% (2.4%, real 4.2% to 4.7%). The runs' rows of the roster table are measured on 400,000 draws instead of 100,000 (`call_values roster 400000 run:`): the smaller run had a fast back worth hardly more on the toss than on inside zone by luck (0.0014 yards a point apart; 0.0106, give or take 0.0015, on fresh draws).
 
 **Tried and not built.** The same reach for every ball carrier: runs went to 5.8 yards a carry. The end of the fast grip alone: a third of the gap. A reach with no closing speed in it: a man breaking on the ball at full speed stopped short of him.
 
