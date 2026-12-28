@@ -50,7 +50,7 @@ on:
       check:
         description: "What to read"
         type: choice
-        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks]
+        options: [demand, production, growth, risers, undrafted, playing, careers, ageing, entry, quarterbacks, young]
         default: demand
       drafts:
         description: "Drafts to make (demand), sets of scouts' errors (production) or seasons (growth, ageing)"
@@ -83,7 +83,7 @@ jobs:
   # go to the job's log and summary in about two minutes. `playing` reads who
   # plays in the NFL by age and draft slot (tools/gen2/playing_time.py).
   risers:
-    if: contains(fromJSON('["risers", "undrafted", "playing", "careers"]'), inputs.check)
+    if: contains(fromJSON('["risers", "undrafted", "playing", "careers", "young"]'), inputs.check)
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
     steps:
@@ -106,7 +106,7 @@ jobs:
             # A run its runner stopped at the time limit left the file as it was.
             [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
             whole+=("$name=$dir") pros+=("$name=$dir/draft-check.pros") men+=("$name=$dir/draft-check.men.csv.gz")
-            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
+            if [ "$CHECK" = young ]; then arms+=("$name=$dir"); elif [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
@@ -121,6 +121,8 @@ jobs:
             wait
             $py/risers.py "${men[@]}" > "$out/5" 2>&1 || true
             cat "$out"/* | tee risers.txt
+          elif [ "$CHECK" = young ]; then
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/young.py $SEASONS "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
@@ -128,7 +130,7 @@ jobs:
           fi
           { echo '```'; cat risers.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
   run:
-    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers"]'), inputs.check) }}
+    if: ${{ !contains(fromJSON('["risers", "undrafted", "playing", "careers", "young"]'), inputs.check) }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     strategy:
