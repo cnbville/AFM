@@ -589,7 +589,7 @@ fn receiver(path: &str, w: World, men: usize, drafts: u32) {
     }
     for r in wr.iter().take(men) {
         let (hurt, trouble) = record(r);
-        println!("{}: injuries {hurt:.2} on the doctors' scale, red flags {trouble:.0}", w.people[r.i].name);
+        println!("{}: injuries {hurt:.2} on the doctors' scale, red flags {trouble:.2}", w.people[r.i].name);
     }
     let picked: Vec<usize> = wr.iter().take(men).map(|r| r.i).collect();
     println!(

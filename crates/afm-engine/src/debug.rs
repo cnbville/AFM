@@ -1663,3 +1663,35 @@ pub fn draft_store(w: &crate::world::World) -> &crate::world::grade::Store {
 pub fn draft_film_share(w: &crate::world::World) -> Option<f64> {
     crate::world::grade::season::running_share(w)
 }
+
+/// Writes trouble on a man's public record as the game would have
+/// (`flag_check`; trial tooling only): what happened (`folk::offfield`'s
+/// words, "a DUI"), the games his team gave him or that he was sent off, in
+/// the season `ago` seasons back. A man whose December read is a scout's
+/// carries it there too. True if he has a season that far back.
+pub fn plant_trouble(w: &mut crate::world::World, i: usize, what: &str, games: u8, sent_off: bool, ago: usize) -> bool {
+    use crate::player::DevelopmentEvent::{Dismissed, Suspended};
+    let on = crate::world::grade::on(w);
+    let p = &mut w.people[i];
+    let n = p.player.history.len();
+    if ago >= n || !p.player.history[n - 1 - ago].level.is_college() {
+        return false;
+    }
+    let was = crate::world::red_flags::points(p);
+    let age = p.player.history[n - 1 - ago].age;
+    p.note(format!("Off-field trouble at {age}: {what}."));
+    if games > 0 {
+        let games = crate::world::news::count(games as u32, "game");
+        p.note(format!("Suspended {games} by his team at {age} for {what}."));
+        p.player.history[n - 1 - ago].events.add(Suspended);
+    }
+    if sent_off {
+        p.note(format!("Dismissed from the team at {age} for {what}."));
+        p.player.history[n - 1 - ago].events.add(Dismissed);
+    }
+    let more = crate::world::red_flags::points(p) - was;
+    if !on && let Some(r) = &mut p.cal.draft_read {
+        r.grade -= more;
+    }
+    true
+}

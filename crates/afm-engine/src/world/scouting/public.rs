@@ -224,7 +224,7 @@ impl Reading {
     /// His grade on the scale with the news on him.
     fn grade(&self, w: &World, i: usize) -> Option<f64> {
         let p = &w.people[i];
-        p.cal.draft_read.map(|r| self.scale.grade(pro_spot(p), r.grade) + spring_news(w, p.player.id))
+        p.cal.draft_read.map(|r| self.scale.of_man(p, pro_spot(p), r.grade) + spring_news(w, p.player.id))
     }
 
     /// Where the public's read puts him: his grade and what his position is

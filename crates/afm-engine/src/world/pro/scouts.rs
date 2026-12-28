@@ -26,8 +26,9 @@ use crate::player::Trait;
 use crate::positions::{POSITION_COUNT, Position, overall_for, weight};
 use crate::rng::{Rng, clamp};
 use crate::world::coach::{GROUP_COUNT, Group};
-use crate::world::grade::board::Class;
+use crate::world::grade::board::{self, Class};
 use crate::world::production::{DRAFT_POINTS, Production};
+use crate::world::red_flags;
 use crate::world::scouting::footage::{self, Footage};
 use crate::world::{Stage, World};
 
@@ -944,22 +945,24 @@ fn true_risk(p: &crate::world::Person) -> f64 {
     clamp((0.6 * -t.z(Trait::Professionalism) + 0.5 * t.z(Trait::Temper)) / 0.28, -3.0, 4.0)
 }
 
-/// The red flags everyone knows: a dismissal or a suspension in college.
-fn flags(p: &crate::world::Person) -> f64 {
-    use crate::career::PIPELINE;
-    p.player
-        .history
-        .iter()
-        .map(|s| {
-            if s.events.has(crate::player::DevelopmentEvent::Dismissed) {
-                PIPELINE.red_flag_discount.dismissed
-            } else if s.events.has(crate::player::DevelopmentEvent::Suspended) {
-                PIPELINE.red_flag_discount.suspended
-            } else {
-                0.0
-            }
-        })
-        .sum()
+/// How far apart two typical GMs stand on trouble (the bold one, `Gm::risk`,
+/// lives with it), and how far one club's word on one man stands from
+/// another's: both on a log scale, both proposed, not confirmed. In the drafts
+/// Weir and Wu read (2005 to 2009) more than a quarter of the Bengals' picks
+/// came with a worry about character and none of the Seahawks'.
+const BOLD: f64 = 1.2;
+const HEARD: f64 = 0.4;
+
+/// How a club takes a man's record beside a typical club, as a factor on what
+/// it costs him (`red_flags::cost`).
+fn minds(w: &World, src: Src, p: &crate::world::Person) -> f64 {
+    let Src::Nfl(t) = src else { return 1.0 };
+    (BOLD * (0.5 - w.clubs[t].office.gm.risk) - HEARD * heard(t, p)).same_exp()
+}
+
+/// What this club has made of him by asking around, in spreads: up is good.
+fn heard(t: usize, p: &crate::world::Person) -> f64 {
+    -key_normal((t as u64) << 48 ^ 0xC4A4, p.player.id as u64)
 }
 
 /// Grade points a full measured link adds to a club's read (D3, Claude's
@@ -1318,7 +1321,8 @@ pub(crate) fn read_src(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx)
     };
     let made = DRAFT_POINTS * numbers * ctx.production.made(p.player.id);
     let tests = crate::outlook::tests(&p.player, pos, err[PHYSICAL] / prec[PHYSICAL]);
-    let grade = now + q * (pot - now) + made + tests + gift_pts - competition_discount(division) - flags(p) + word;
+    let grade = now + q * (pot - now) + made + tests + gift_pts - competition_discount(division) + word
+        - red_flags::points(p) * minds(w, src, p);
     let var = now_var * (1.0 - q) * (1.0 - q) + q * q / pot_prec;
     // The character read: the services' talk only, if nobody asked.
     let risk = if risk_prec > 0.0 {
@@ -1427,28 +1431,23 @@ fn read_shown(w: &World, src: Src, i: usize, looks: &[Look], ctx: &Ctx, class: &
         Src::Nfl(t) if !w.scouting.own.words.is_empty() => crate::world::scouting::own::word_lift(w, t, p.player.id),
         _ => 0.0,
     };
-    let g = man.grade.grade + man.shared + err + numbers - crate::world::grade::board::flags(p);
+    let g = man.grade.grade + man.shared + err + numbers;
     Read {
-        grade: class.prices.number(pos, g) + word,
+        grade: board::slid(class.prices.number(pos, g), red_flags::cost(p) * minds(w, src, p)) + word,
         var: NUMBERS * NUMBERS / prec,
-        risk: risk_shown(w, t, p),
+        risk: risk_shown(t, p),
         visited: looks.iter().any(|l| l.kind == LookKind::Visit),
     }
 }
 
 /// A club's read of a man's character from his record alone, in the board's
-/// standard deviations: 0 for a man who has given nobody a reason to ask. A
-/// suspension, a dismissal or an off-field matter still on file worries every
-/// club, each by its own tolerance (proposed, not confirmed).
-fn risk_shown(w: &World, t: usize, p: &crate::world::Person) -> f64 {
-    let flags = flags(p) / crate::career::PIPELINE.red_flag_discount.suspended;
-    let matter = crate::world::folk::offfield::since(w, p.player.id, w.today.add(-365));
-    if flags <= 0.0 && !matter {
-        return 0.0;
-    }
-    0.3 * flags.min(2.0)
-        + if matter { 0.4 } else { 0.0 }
-        + 0.8 * key_normal((t as u64) << 48 ^ 0xC4A4, p.player.id as u64)
+/// standard deviations: 0 for a man who has given nobody a reason to ask. What
+/// is on his record worries every club, more the more it costs him, each by
+/// what it hears of him: about one in five takes a man off its board whose
+/// college sent him off (proposed, not confirmed).
+fn risk_shown(t: usize, p: &crate::world::Person) -> f64 {
+    let cost = red_flags::cost(p);
+    if cost == 0.0 { 0.0 } else { 0.5 * cost.min(1.0) - 0.8 * heard(t, p) }
 }
 
 /// Where a man of this class tested, as the clubs' files have it.
@@ -2185,10 +2184,14 @@ fn board_from(
                 let v_pub = trust_public / 16.0;
                 let mut g = (v_own * own + v_pub * public) / (v_own + v_pub);
                 // His character as the club reads it (section 6
-                // traits): a real worry costs up to a few points.
-                g -= 1.0 * (x.risk - 0.5).max(0.0);
+                // traits): a real worry costs up to a few points. The
+                // combined grade's clubs only have his record, and it has
+                // cost him already.
+                if shown.is_none() {
+                    g -= 1.0 * (x.risk - 0.5).max(0.0);
+                }
                 let mut off: Option<&str> = None;
-                if x.risk >= 2.5 || (flags(p) >= crate::career::PIPELINE.red_flag_discount.dismissed && x.risk >= 1.0) {
+                if x.risk >= 2.5 || (red_flags::sent_off(p) && x.risk >= 1.0) {
                     off = Some("his character");
                     b.character.insert(i);
                 }

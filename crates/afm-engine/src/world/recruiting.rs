@@ -505,9 +505,10 @@ pub(crate) fn class_is_set(w: &mut World) {
 /// (Cain, 2026-12-24): his film against the level he played it at, his
 /// production (`made`, in grade points), what he can still learn and his
 /// body, which the clubs add on their own boards once he tests
-/// (`pro::scouts::read_src`). A dismissal or a suspension costs him.
+/// (`pro::scouts::read_src`). Trouble on his record costs him (`flags`, in
+/// points; `red_flags`).
 pub(crate) fn public_read(
-    p: &crate::player::Player,
+    flags: f64,
     seen: &crate::player::Player,
     division: Division,
     opts: ScoutOptions,
@@ -515,18 +516,8 @@ pub(crate) fn public_read(
     made: f64,
     rng: &mut Rng,
 ) -> (f64, super::DraftParts) {
-    use crate::player::DevelopmentEvent::{Dismissed, Suspended};
     let rep = scout_player(seen, opts, rng);
-    let youth = clamp((23.0 - p.age as f64) / 3.0, 0.0, 1.0);
-    let flags: f64 = p
-        .history
-        .iter()
-        .map(|s| match &s.events {
-            e if e.has(Dismissed) => PIPELINE.red_flag_discount.dismissed,
-            e if e.has(Suspended) => PIPELINE.red_flag_discount.suspended,
-            _ => 0.0,
-        })
-        .sum();
+    let youth = clamp((23.0 - seen.age as f64) / 3.0, 0.0, 1.0);
     let film = rep.overall + tape_lean - competition_discount(division);
     let room = (0.25 + 0.2 * youth) * (rep.potential - rep.overall);
     let tests = crate::outlook::tests(seen, seen.position, 0.0);
@@ -632,7 +623,8 @@ pub(crate) fn draft_reads(w: &mut World) {
         let seen = projected.as_ref().unwrap_or(&p.player);
         let opts = ScoutOptions { accuracy, level };
         let made = super::production::DRAFT_POINTS * production.made(id);
-        let (grade, parts) = public_read(&p.player, seen, division, opts, tape_lean, made, &mut p.rng);
+        let flags = super::red_flags::points(p);
+        let (grade, parts) = public_read(flags, seen, division, opts, tape_lean, made, &mut p.rng);
         rows.push((i, seen.position, grade));
         p.cal.draft_parts = Some(parts);
     }
@@ -699,7 +691,8 @@ pub(crate) fn board_again(w: &World, points: f64, seed: u32) -> Vec<(usize, Posi
             let opts = ScoutOptions { accuracy: 13.0, level: division_level(division) };
             let mut rng = Rng::new(seed.wrapping_mul(0x9E37_79B1) ^ p.player.id.wrapping_mul(0x85EB_CA77));
             let made = points * production.made(p.player.id);
-            let (grade, parts) = public_read(&p.player, &p.player, division, opts, lean, made, &mut rng);
+            let (grade, parts) =
+                public_read(super::red_flags::points(p), &p.player, division, opts, lean, made, &mut rng);
             ((i, p.player.position, grade), parts)
         })
         .unzip();
@@ -1738,10 +1731,11 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     let mut pool: Vec<(usize, f64)> = declared_ids
         .iter()
         .map(|&i| {
-            let mut g = scale.grade(w.people[i].player.position, grades[&i]);
+            let p = &w.people[i];
+            let mut g = scale.of_man(p, p.player.position, grades[&i]);
             // (The combined grade's public read has its own miss in it.)
             if !shown {
-                g += 1.0 * key_normal(seed ^ draft_year as u64, w.people[i].player.id as u64);
+                g += 1.0 * key_normal(seed ^ draft_year as u64, p.player.id as u64);
             }
             (i, g)
         })

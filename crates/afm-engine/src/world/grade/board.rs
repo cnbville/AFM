@@ -12,9 +12,10 @@ use super::prices::{Graded, Prices, best};
 use crate::game::roster::{OffScheme, Shell};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::same::Same;
+use crate::world::red_flags;
 use crate::world::season::key_normal;
 use crate::world::systems::Installed;
-use crate::world::{DraftParts, DraftRead, Person, Stage, World};
+use crate::world::{DraftParts, DraftRead, Stage, World};
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -27,9 +28,6 @@ const MEDIA: f64 = 1.0;
 /// How much of a man (`Grade::seen`) the misreads' sizes are for; one seen
 /// less is misread more, by how far such men land from their grades.
 const SEEN: f64 = 0.75;
-/// Grade points a point of the public record's red flags costs
-/// (`observed::red_flags` counts in the old board's points).
-const FLAG: f64 = 0.65;
 
 // --- Board numbers --------------------------------------------------------------------------
 
@@ -231,13 +229,15 @@ impl Class {
     /// about him and nobody's own miss.
     pub fn number(&self, w: &World, i: usize) -> f64 {
         let (p, s) = (&w.people[i], self.get(i));
-        self.prices.number(p.player.position, s.grade.grade + s.shared - flags(p))
+        slid(self.prices.number(p.player.position, s.grade.grade + s.shared), red_flags::cost(p))
     }
 }
 
-/// Grade points his public record's red flags cost him.
-pub(crate) fn flags(p: &Person) -> f64 {
-    FLAG * crate::world::observed::red_flags(p)
+/// A board number moved down by what his record costs him, in logs of the
+/// pick. The grade says how good he is, and trouble doesn't change that: it
+/// changes where he goes.
+pub(crate) fn slid(number: f64, cost: f64) -> f64 {
+    if cost == 0.0 { number } else { number_at(log_pick(number) + cost) }
 }
 
 /// The public's read of one man.
@@ -262,9 +262,10 @@ fn public(w: &World, class: &Class, people: &[usize], draft_year: i32) -> Vec<Ro
             let p = &w.people[i];
             let s = class.get(i);
             let media = MEDIA * s.unsure * key_normal(seed ^ 0x3ED1A, p.player.id as u64);
-            let grade = s.grade.grade + s.shared + media - flags(p);
+            let grade = s.grade.grade + s.shared + media;
             let [made, room, tests] = [s.grade.parts.production(), s.grade.parts.age, s.grade.parts.tests];
-            let read = DraftRead { grade, score: class.prices.number(p.player.position, grade), round: 8 };
+            let score = slid(class.prices.number(p.player.position, grade), red_flags::cost(p));
+            let read = DraftRead { grade, score, round: 8 };
             let parts = DraftParts {
                 film: (grade - made - room - tests) as f32,
                 made: made as f32,
@@ -303,7 +304,7 @@ pub(crate) fn read(w: &mut World, people: &[usize], draft_year: i32) -> Vec<Row>
             .iter()
             .map(|&i| {
                 let (p, s) = (&w.people[i], class.get(i));
-                (p.player.position, p.player.id, s.grade.grade + s.shared - flags(p), s.unsure, there[&i])
+                (p.player.position, p.player.id, s.grade.grade + s.shared, s.unsure, there[&i])
             })
             .collect();
         // Most of a list plays below the FCS, where nobody films a season.
