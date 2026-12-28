@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1443 (28 Dec, shipped): linebackers get drafted (PR #1711)
+**TLDR:** In Open development careers, clubs now see how much a college player has really played, so good linebackers no longer slip through the draft.
+- Three-year college starters at linebacker go where they belong, and men who hardly played wait longer. (PR #1711)
+- Every position's playing time counts by what games show it is worth. (PR #1711)
+- Players, ratings and saves stay as they are; the next draft in your career already uses it. (PR #1711)
+- Look at: your draft board in the spring, linebackers first. (PR #1711)
+
 ## 0.2.1442 (28 Dec, shipped): the star who needs the ball (PR #1710)
 **TLDR:** Some stars pout when the ball doesn't come. You can now call one for him, have a word on the sideline, or stick to your plan and see who he really is.
 - A receiver, tight end or back with a big ego and little professionalism works less for his teammates the longer he waits for a ball. Most players never do. (PR #1710)

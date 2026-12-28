@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1443", date: "28 Dec", title: "Linebackers get drafted",
+    notes: [
+      "In Open development careers, clubs now see how much a college player has really played, so good linebackers no longer slip through the draft.",
+      "Three-year college starters at linebacker go where they belong, and men who hardly played wait longer.",
+      "Every position's playing time counts by what games show it is worth.",
+      "Players, ratings and saves stay as they are; the next draft in your career already uses it.",
+    ],
+  },
+  {
     v: "0.2.1442", date: "28 Dec", title: "The star who needs the ball",
     notes: [
       "Some stars pout when the ball doesn't come. You can now call one for him, have a word on the sideline, or stick to your plan and see who he really is.",
