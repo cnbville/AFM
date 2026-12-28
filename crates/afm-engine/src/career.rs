@@ -1426,19 +1426,6 @@ pub(crate) fn draft_order(teams: &[Team], rng: &mut Rng) -> Vec<usize> {
 /// The weakest starter a club is content with, at any position.
 pub const STARTER_LINE: f64 = 78.0;
 
-/// TRIAL: sizes set while the program runs ("OLD=31 SET=0").
-static KNOBS: std::sync::RwLock<Vec<(String, f64)>> = std::sync::RwLock::new(Vec::new());
-pub fn set_knobs(text: &str) {
-    *KNOBS.write().unwrap() = text
-        .split_whitespace()
-        .filter_map(|x| x.split_once('='))
-        .filter_map(|(k, v)| Some((k.to_string(), v.parse().ok()?)))
-        .collect();
-}
-pub fn knob(name: &str, usual: f64) -> f64 {
-    KNOBS.read().unwrap().iter().find(|x| x.0 == name).map_or(usual, |x| x.1)
-}
-
 /// How much of a position's value a club pays in a round: all of it in the
 /// first two, less as the picks get cheap.
 pub(crate) fn round_weight(round: u32) -> f64 {
@@ -1607,12 +1594,18 @@ pub fn need_in_round(starter: f64, depth: f64, round: u32) -> f64 {
 pub const FRANCHISE_QB: f64 = 82.0;
 pub const FRANCHISE_NEED: f64 = -8.0;
 
-fn old_at(pos: Position) -> u32 {
-    if pos == Position::QB { knob("OLD", 35.0) as u32 } else { 31 }
-}
-
 /// The rating points short of the line that make a point of need.
 pub const NEED_STEP: f64 = 2.5;
+
+/// The age from which a starter's job reads a point of need for his years
+/// alone. A quarterback holds his level to about 34 and fades from there
+/// (data/real-world/qb_careers.json), and clubs draft that way: with a
+/// passer in the league's better half aged 31 to 34 they took one in round
+/// one in 1 draft of 84, with one of 35 or more in 11 of 61 (2007-2026).
+/// Sizes proposed, not confirmed.
+fn old_at(pos: Position) -> u32 {
+    if pos == Position::QB { 35 } else { 31 }
+}
 
 /// The least a need reads from the depth chart: no starting job to fill.
 pub const NEED_FLOOR: f64 = -1.5;

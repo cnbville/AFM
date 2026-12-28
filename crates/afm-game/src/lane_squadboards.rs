@@ -802,7 +802,7 @@ pub(crate) use afm_engine::world::growth::{at as growth_at, quantile, tier_of};
 
 /// How much players grow in a year at each age, at each level, from the
 /// world's own records (`afm_engine::world::growth`), kept while the clock stands.
-pub(crate) fn growth_table(w: &World) -> std::sync::Arc<afm_engine::world::growth::Table> {
+pub(crate) fn growth_table(w: &World) -> std::sync::Arc<HashMap<(u32, u8), [f64; 5]>> {
     afm_engine::world::growth::cached(w)
 }
 

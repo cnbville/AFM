@@ -124,7 +124,6 @@ pub struct Call {
     /// and in a good case.
     pub now: f64,
     pub last: f64,
-    pub soon: f64,
     pub good: f64,
     /// Years of growth before his last season (seasons, contract years).
     pub years: u32,
@@ -590,15 +589,18 @@ pub fn calls_by(
     level_marks: Option<&LevelMarks>,
 ) -> Vec<Call> {
     let Some((pool, gtier)) = pool(w, team) else { return Vec::new() };
+    // A college man on his way out is in nobody's plans. His plan for the
+    // draft stays on his record once he is a pro, so it speaks only for a man
+    // still in college: read on everyone, a club's coaches saw none of its men
+    // who had left college early (a quarter of the NFL, its stars first), and
+    // called the backup of a star the starter they wanted a man over.
     let roster: Vec<usize> = team
         .roster(w)
         .into_iter()
         .filter(|&i| {
             let p = &w.people[i];
-            p.cal.portal.is_none()
-                && p.cut_here().is_none()
-                && (p.cal.declare_plan != Some(true)
-                    || (p.stage == Stage::Pro && crate::career::knob("FIX", 1.0) > 0.0))
+            let leaving = p.stage == Stage::College && p.cal.declare_plan == Some(true);
+            p.cal.portal.is_none() && p.cut_here().is_none() && !leaving
         })
         .collect();
     let next = next_season(w);
@@ -678,10 +680,8 @@ pub fn calls_by(
                 Job::Depth => backup,
             };
             let tiers = vec![gtier; years as usize];
-            let last = *growth::carry(table, now, p.player.age, pos, &tiers, growth::MID).last().unwrap_or(&now);
-            let good = *growth::carry(table, now, p.player.age, pos, &tiers, growth::GOOD).last().unwrap_or(&now);
-            let path = growth::carry(table, now, p.player.age, pos, &tiers, growth::MID);
-            let soon = path[(crate::career::knob("SOON", 2.0) as usize).min(path.len() - 1)];
+            let last = *growth::carry(table, now, p.player.age, &tiers, growth::MID).last().unwrap_or(&now);
+            let good = *growth::carry(table, now, p.player.age, &tiers, growth::GOOD).last().unwrap_or(&now);
             // The market at his job: the men a window at or above the mark
             // the program could land. Without a market read yet (an old
             // save before its first window, the NFL, high school) it is
@@ -723,7 +723,6 @@ pub fn calls_by(
                 place: (place, back.len()),
                 now,
                 last,
-                soon,
                 good,
                 years,
                 line,

@@ -148,6 +148,11 @@ fn a_projection_and_a_club_price_a_position_the_same() {
 fn only_a_club_without_a_quarterback_pays_for_the_best_one() {
     let (set, open) = (worth(Position::QB, 84.0, 1, 20, -8.0, 1.0), worth(Position::QB, 84.0, 1, 20, 3.0, 1.0));
     assert!(set.position < 0.25 * open.position);
+    // Not at the very top either: a club with its man there once took the
+    // class's best first overall.
+    let first = worth(Position::QB, 84.0, 1, 1, -8.0, 1.0);
+    assert!((first.position - set.position).abs() < 1e-9, "{} at the first pick", first.position);
+    assert!(worth(Position::QB, 84.0, 1, 1, 0.0, 1.0).position > 2.0 * first.position);
     assert_eq!(franchise_chance(86.0, 80.0, 1, -8.0), 0.0);
     assert_eq!(franchise_chance(86.0, 80.0, 3, 3.0), 0.0);
     assert!(franchise_chance(86.0, 80.0, 1, 3.0) > 6.0);
@@ -189,6 +194,23 @@ fn a_pick_answers_the_need_and_an_empty_job_is_a_hole() {
     team.depth[Position::OT.index()] = vec![Member::background(90.0, 26)];
     assert_eq!(need_at(&team, Position::OT, line), NEED_CAP);
     assert!(need_planned(&team, Position::OT, line, 1) < 0.0, "the other tackle is good");
+}
+
+/// A quarterback plays on at his level where other men fade: his age alone
+/// is a need from 35, theirs from 31 (thread "Draft fewer first-round
+/// quarterbacks", 2026-12-28).
+#[test]
+fn a_good_quarterback_in_his_early_thirties_is_no_need() {
+    use crate::league::Member;
+    let mut team = make_league(&mut Rng::new("old-passer")).remove(0);
+    let mut at = |pos: Position, rating: f64, age: u32| {
+        team.depth[pos.index()] = vec![Member::background(rating, age); crate::league::depth_slots(pos).starters];
+        need_at(&team, pos, 80.0)
+    };
+    assert_eq!(at(Position::QB, 88.0, 33), at(Position::QB, 88.0, 28).max(crate::career::NEED_FLOOR));
+    assert_eq!(at(Position::QB, 80.0, 34), at(Position::QB, 80.0, 26));
+    assert_eq!(at(Position::QB, 80.0, 35), at(Position::QB, 80.0, 34) + 1.0);
+    assert_eq!(at(Position::RB, 80.0, 31), at(Position::RB, 80.0, 30) + 1.0);
 }
 
 /// Late picks are for depth (thread "Draft the right number of kickers",

@@ -1934,7 +1934,9 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
 fn club_need(w: &World, run: &DraftRun, t: usize, pos: Position, g: f64, round: u32, pick: u32) -> f64 {
     let called = called_need(w, run, t, pos);
     let starter = run.need_planned(w, t, pos, run.made_at(w, t, pos));
-    if starter <= crate::career::FRANCHISE_NEED && crate::career::knob("SET", 1.0) > 0.0 {
+    // A club with its franchise quarterback has no job there for its coaches
+    // to call: a call added on top read as a club without one.
+    if pos == Position::QB && starter <= crate::career::FRANCHISE_NEED {
         return starter;
     }
     if pos.is_specialist() {

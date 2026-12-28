@@ -100,17 +100,7 @@ jobs:
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = playing ]; then
-            ls -R "$RUNNER_TEMP/careers" | head -60
-            mkdir -p hand
-            for d in "$RUNNER_TEMP"/careers/*/draft-check.pros; do
-              n=$(basename "$(dirname "$d")")
-              awk -F, 'NR==1||$3=="QB"' "$d/careers.csv" > "hand/$n.careers.csv"
-              cut -d, -f1,3-7 "$d/careers.csv" | sort -u > "hand/$n.drafted.csv"
-              head -1 "$d/draft.csv" > "hand/$n.draft.csv"; grep -a ',QB,' "$d/draft.csv" >> "hand/$n.draft.csv" || true
-              head -1 "$d/pros.csv" > "hand/$n.pros.csv"; grep -a ',QB,' "$d/pros.csv" >> "hand/$n.pros.csv" || true
-            done
-            tar c hand | xz -9 | base64 -w 3000 | sed 's/^/TARX /'
-            echo ok | tee risers.txt
+            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/risers.py "${arms[@]}" | tee risers.txt
           fi
@@ -136,7 +126,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
         env:
-          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check --bin zz_diag' || '--bin draft_need_check' }}
+          TOOL: ${{ inputs.check == 'growth' && '-p afm-game -p afm-tools --bin open_check --bin match_check' || inputs.check == 'ageing' && '-p afm-tools --bin age_check --bin match_check' || inputs.check == 'production' && '--bin production_check' || inputs.check == 'entry' && '-p afm-tools --bin entry_check' || inputs.check == 'quarterbacks' && '-p afm-tools --bin qb_check --bin match_check' || '--bin draft_need_check' }}
           # Same results, a faster build.
           CARGO_PROFILE_RELEASE_LTO: "off"
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -166,7 +156,6 @@ jobs:
           elif [ "$CHECK" = quarterbacks ]; then
             after="$(dirname "$f")/after.afmworld"
             python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
-            if [ "$GAMES" != stand-in ]; then [ "$GAMES" = nfl ] && export AFM_Q="FIX=0 SPOT=0 SOON=99 OLD=31 SET=0"; target/release/zz_diag "$f" 8 "$((2025 + DRAFTS))" 2>&1 | tee draft-check.txt; exit 0; fi
             target/release/qb_check "$f" "$DRAFTS" draft-check.csv "$after" 2>&1 | tee draft-check.txt
             rm "$f"
             "$RUNNER_TEMP/py/bin/python" -I tools/nfl/quarterbacks.py draft-check.csv $SEASONS 2>&1 | tee -a draft-check.txt
