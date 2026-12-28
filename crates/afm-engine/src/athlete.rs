@@ -1361,6 +1361,12 @@ pub fn fits(p: &Player, eye: Eye) -> [f64; POSITION_COUNT] {
     fits_as(p, perceived(p, eye), |_, _| ())
 }
 
+/// How he rates at every spot by where he is headed, his frame's misfit
+/// taken off: what every staff's read of him is an error around (`fits`).
+pub(crate) fn rates_at(p: &Player) -> [f64; POSITION_COUNT] {
+    fits_as(p, p.outlook_ratings(), |_, _| ())
+}
+
 /// The same for a man who has a spot: what a staff weighing a move counts
 /// on. In an open career it knows he would be taught what the new job asks
 /// and his own never did (`new_job`).

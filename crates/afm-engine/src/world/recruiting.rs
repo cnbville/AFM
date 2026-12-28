@@ -5181,7 +5181,7 @@ fn camp_rankings(
     film_scale: (f64, f64),
     find_snappers: bool,
 ) {
-    // Each high school's snapper: the best snapper not at QB, K or P, as on game day.
+    // Each high school's snapper: the best of the boys who work at it, not at QB, K or P.
     // The class that just signed is still on the rosters until June: skip it.
     let class = seniors.iter().map(|&k| w.people[pool[k].person].class_of).max().unwrap_or(i32::MIN);
     let mut snapper: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
@@ -5192,6 +5192,7 @@ fn camp_rankings(
             .iter()
             .copied()
             .filter(|&i| w.people[i].class_of >= class)
+            .filter(|&i| !w.people[i].never_snaps)
             .filter(|&i| !matches!(w.people[i].player.position, Position::QB | Position::K | Position::P))
             .max_by(|&a, &b| {
                 let f = |i: usize| {
@@ -5218,7 +5219,6 @@ fn camp_rankings(
             p.player.position
         } else if snapper.get(&p.hs) == Some(&i)
             && p.stars == 0
-            && !p.regular_talent
             && p.player.body.weight <= crate::athlete::LS_MAX_WEIGHT
         {
             // A 300-pound center who snaps on Fridays projects as a

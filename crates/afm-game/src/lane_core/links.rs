@@ -218,6 +218,46 @@ fn words(text: &str) -> Vec<(usize, usize)> {
     v
 }
 
+/// A team's name as lines of text write it: "Michigan" inside "Western
+/// Michigan" or "Michigan State" is another school.
+pub struct Named {
+    name: String,
+    /// Every other team's name that holds this one.
+    longer: Vec<String>,
+}
+
+impl Named {
+    pub fn new(w: &World, t: TeamRef) -> Named {
+        let clubs = (0..w.nfl.len()).map(|i| w.nfl_team_name(i));
+        let colleges = w.programs.iter().map(|p| w.program_name(p.id).to_string());
+        let schools = w.high_schools.iter().map(|s| w.school_name(s.id).to_string());
+        Named::among(crate::views::team_name(w, t), clubs.chain(colleges).chain(schools))
+    }
+
+    fn among(name: String, teams: impl Iterator<Item = String>) -> Named {
+        let longer = teams.filter(|n| n.len() > name.len() && n.contains(name.as_str())).collect();
+        Named { name, longer }
+    }
+
+    /// Whether the line names this team itself somewhere.
+    pub fn is_in(&self, text: &str) -> bool {
+        let n = self.name.as_str();
+        if n.is_empty() {
+            return false;
+        }
+        text.match_indices(n).any(|(at, _)| {
+            let end = at + n.len();
+            let whole = !text[..at].chars().next_back().is_some_and(char::is_alphanumeric)
+                && !text[end..].chars().next().is_some_and(char::is_alphanumeric);
+            whole
+                && !self.longer.iter().any(|l| {
+                    l.match_indices(n)
+                        .any(|(k, _)| at.checked_sub(k).is_some_and(|s| text.as_bytes()[s..].starts_with(l.as_bytes())))
+                })
+        })
+    }
+}
+
 /// Finds the teams and people named in lines of text and links them.
 /// Built once for a screen's lines: one pass over the world's names.
 pub struct Linker<'a> {
@@ -570,6 +610,20 @@ mod tests {
         let s = format!("{} hires {} from {}", player(3, "Iowa"), coach(7, "Mike Tillis"), screen("standings", "9-3"));
         assert_eq!(strip(&s), "Iowa hires Mike Tillis from 9-3");
         assert_eq!(strip("plain [[ text"), "plain [[ text");
+    }
+
+    #[test]
+    fn a_school_is_not_the_one_whose_name_holds_its_own() {
+        let teams = ["Michigan", "Western Michigan", "Michigan State", "Ohio", "Ohio State"];
+        let named = |n: &str| Named::among(n.to_string(), teams.iter().map(|t| t.to_string()));
+        let michigan = named("Michigan");
+        assert!(!michigan.is_in("Western Michigan names Erik Hoopaugh its head coach."));
+        assert!(!michigan.is_in("A transfer picks Michigan State."));
+        assert!(!michigan.is_in("The Michiganders are loud."));
+        assert!(michigan.is_in("Michigan names Erik Hoopaugh its head coach."));
+        assert!(michigan.is_in("Western Michigan visits Michigan."));
+        assert!(named("Western Michigan").is_in("Western Michigan visits Michigan."));
+        assert!(!named("Ohio").is_in("Ohio State wins."));
     }
 
     #[test]

@@ -383,11 +383,10 @@ pub struct Person {
     /// The kicking and snapping camps' own stars for a kicker, punter or
     /// long snapper (fix list 1.5): what staffs recruit specialists on.
     pub camp_stars: u8,
-    /// Talented enough to be recruited as a regular (a talent draw at
-    /// `ethnicity::SNAPPER_TOP` or above): his race odds were drawn at his
-    /// own position, never a snapper's, so the camps never make him a long
-    /// snapper (A25). False in older saves.
-    pub(crate) regular_talent: bool,
+    /// He never took up snapping (`ethnicity::takes_up_snapping`), so the
+    /// camps never make him a long snapper. False for boys in older saves,
+    /// where any boy could be one; files keep the field's old name.
+    pub(crate) never_snaps: bool,
     /// Hidden visibility to college recruiters, 0-1 (topic 4).
     pub(crate) visibility: f64,
     /// His college-and-later part (`Later`), kept only once he uses it; read
@@ -3201,15 +3200,27 @@ fn new_kid(
     background::listens(&mut family, &player.personality);
     apply_background(&mut player, &mut bg, &family, &mut rng);
     people::sync_new(&mut player, &bg, &family);
-    // Drawn with the odds of the position his body fits now, before any
-    // coach moves him, or a snapper's if he has the knack (A25).
+    // Whether he works at snapping, keyed, so no draw moves.
     let knack = ethnicity::snapper_knack(
         player.ceilings.get(crate::attributes::Attr::LongSnapping),
         player.original_potential,
         z,
     );
-    let fits = if knack { crate::positions::Position::LS } else { player.position };
-    let ethnicity = ethnicity::player_ethnicity(s, z, Some(fits), &mut rng);
+    let rates = crate::athlete::rates_at(&player);
+    let snapping = rates[crate::positions::Position::LS.index()];
+    let roll = season::key_uniform(u64::from(seed_world) ^ 0x5A4B, u64::from(id));
+    let snaps = knack && !player.position.kicks() && ethnicity::takes_up_snapping(snapping, z, roll);
+    // Drawn with the odds of every spot he may end up at (A25): how he rates
+    // at each, not only the one his body fits best today. A kicker's or a
+    // snapper's craft is settled already.
+    let plays = if snaps {
+        ethnicity::Plays::At(crate::positions::Position::LS)
+    } else if player.position.kicks() {
+        ethnicity::Plays::At(player.position)
+    } else {
+        ethnicity::Plays::Rated(&rates)
+    };
+    let ethnicity = ethnicity::player_ethnicity(s, z, plays, &mut rng);
     // Grades drift through high school: effort pushes them up.
     let gpa_trend =
         rng.normal(0.0, 0.07) + 0.012 * (player.personality.work_ethic - 10.0) + 0.04 * (bg.home_stability - 0.5);
@@ -3231,7 +3242,7 @@ fn new_kid(
         brand: 0.0,
         stars: 0,
         camp_stars: 0,
-        regular_talent: ethnicity::regular_talent(z),
+        never_snaps: !snaps,
         visibility: 0.0,
         sit_out: 0.0,
         hs_transfers: 0,

@@ -201,7 +201,19 @@ mod tests {
         let mut g = Game::new(dir.clone());
         ok(&mut g, "build_world", json!({ "seed": 23, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
         let jobs = ok(&mut g, "jobs", json!({ "level": "college" }));
-        let job = jobs["jobs"][0]["ref"].clone();
+        // The first open job with a conference to be ranked in: an
+        // independent's has no rivals, and which job comes first is the
+        // world's luck.
+        let job = {
+            let w = g.wm().unwrap();
+            let rivals = |p: usize| {
+                let me = &w.programs[p];
+                w.programs.iter().filter(|q| q.division == me.division && q.conference == me.conference).count() - 1
+            };
+            let all = jobs["jobs"].as_array().unwrap();
+            let open = all.iter().find(|j| rivals(j["ref"]["id"].as_u64().unwrap() as usize) >= 2);
+            open.expect("a job in a conference")["ref"].clone()
+        };
         ok(&mut g, "start_career", json!({ "name": "Test Coach", "job": job, "seed": 3 }));
         {
             // Start clean: nothing ranked yet.
