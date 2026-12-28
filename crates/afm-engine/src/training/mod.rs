@@ -218,6 +218,15 @@ pub(crate) fn body_after_load(p: &mut Player) {
     p.ceilings = ceil;
 }
 
+/// Every man's body year put on the calendar once, in a file from before
+/// (`World::train_rev`).
+pub(crate) fn after_load(w: &mut crate::world::World) {
+    if w.train_rev < crate::world::TRAIN_REV {
+        w.people.iter_mut().for_each(|p| body_after_load(&mut p.player));
+        w.train_rev = crate::world::TRAIN_REV;
+    }
+}
+
 impl Train {
     /// The year opened at a checkpoint with growth held back.
     pub(crate) fn open(g: &GrowthCtx, age: u32, development_age: f64, pos: Position, load: [u8; 2]) -> Train {
