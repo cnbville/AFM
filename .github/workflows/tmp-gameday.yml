@@ -15,7 +15,7 @@ jobs:
           save-if: false
       - run: .github/scripts/more_swap.sh 16
       - run: python3 .github/scripts/heavy_step.py -- cargo build -p afm-engine -p afm-ai --lib --profile test
-      - run: python3 .github/scripts/heavy_step.py --engine-built -- cargo test -p afm-game --test gameday -- game_day_from --nocapture
+      - run: python3 .github/scripts/heavy_step.py --engine-built -- cargo test -p afm-game --test gameday -- --nocapture
         env:
           AFM_TEST_WORLDS: ${{ runner.temp }}/test-worlds
           MEMORY_EVERY: "60"
