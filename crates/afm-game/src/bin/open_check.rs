@@ -707,7 +707,8 @@ fn main() {
     g.world = Some(afm_engine::save::read_world(world).unwrap_or_else(|e| panic!("{e}")));
     let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
     // Another number plays the same world on with other luck.
-    let luck: u64 = std::env::var("AFM_LUCK").ok().filter(|x| !x.is_empty()).map_or(99, |x| x.parse().expect("AFM_LUCK"));
+    let luck: u64 =
+        std::env::var("AFM_LUCK").ok().filter(|x| !x.is_empty()).map_or(99, |x| x.parse().expect("AFM_LUCK"));
     g.call(
         "start_career_seat",
         &json!({"name": "Test Coach", "age": 41, "background": "hs_coach", "job": job,
