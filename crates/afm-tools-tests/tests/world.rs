@@ -637,9 +637,19 @@ fn four_stars_find_division_one_places() {
     }
     eprintln!("4-stars by class, and those who began at a junior college: {classes:?}");
     let first = w.first_year() + 1;
-    for (class, [all, juco]) in classes.range(first + 1..) {
-        assert!(juco * 20 <= *all, "class of {class}: {juco} of {all} 4-stars began at a junior college");
+    let (mut n, mut at) = (0, 0);
+    for (class, &[all, juco]) in classes.range(first + 1..) {
+        // At most 5% of a class, and twice the luck of its size.
+        let most = 0.05 + 2.0 * (0.05 * 0.95 / f64::from(all.max(1))).sqrt();
+        assert!(
+            f64::from(juco) <= most * f64::from(all),
+            "class of {class}: {juco} of {all} 4-stars began at a junior college"
+        );
+        n += all;
+        at += juco;
     }
+    // One class can land high. All of them together can't.
+    assert!(at * 100 <= n * 3, "{at} of {n} 4-stars began at a junior college");
 }
 
 /// A seed gives the same world on any number of cores (bug check, build
