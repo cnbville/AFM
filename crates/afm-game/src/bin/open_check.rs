@@ -603,6 +603,43 @@ fn drafts(w: &World, since: i32) {
     }
 }
 
+/// Men by their college record: how many of each draft's pros were picked, and
+/// how many of the seasons as a starter (half the games or more on the field
+/// first) and Pro Bowls belong to men nobody drafted.
+fn records(w: &World, since: i32) {
+    use afm_engine::player::DevelopmentEvent::{Dismissed, Suspended};
+    let mut by: BTreeMap<&str, [usize; 6]> = BTreeMap::new();
+    for p in &w.people {
+        let Some(c) = p.pro.as_deref().filter(|c| entry(w, c) >= since) else { continue };
+        let has = |e| p.player.history.iter().any(|h| h.level.is_college() && h.events.has(e));
+        let record = if has(Dismissed) {
+            "sent off"
+        } else if has(Suspended) {
+            "suspended"
+        } else {
+            "clean"
+        };
+        let picked = c.draft.is_some_and(|d| d.2 > 0);
+        let started = c.seasons.iter().filter(|s| s.field_starts.is_some_and(|n| n >= 9)).count();
+        let bowls = c.seasons.iter().filter(|s| s.pro_bowl).count();
+        for k in [record, "everybody"] {
+            let n = by.entry(k).or_default();
+            n[0] += 1;
+            n[1] += usize::from(picked);
+            n[2] += started;
+            n[3] += if picked { 0 } else { started };
+            n[4] += bowls;
+            n[5] += if picked { 0 } else { bowls };
+        }
+    }
+    println!(
+        "college record of the pros from {since} on: men, drafted | seasons as a starter, undrafted men's | Pro Bowls, undrafted men's"
+    );
+    for (k, n) in by {
+        println!("{k:<10} {:>6} {:>5} | {:>6} {:>5} | {:>4} {:>4}", n[0], n[1], n[2], n[3], n[4], n[5]);
+    }
+}
+
 /// The overall a pro who starts has (`career::NFL_LEVELS`), a little under
 /// it so a young man counts.
 const STARTER: f64 = 72.0;
@@ -827,6 +864,7 @@ fn main() {
         first = false;
         before = now;
     }
+    records(w, year0);
     if let Some(dir) = &pros_to {
         let mut f = std::io::BufWriter::new(std::fs::File::create(dir.join("careers.csv")).expect("the careers' csv"));
         careers(w, &mut f);
