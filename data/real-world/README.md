@@ -246,6 +246,8 @@ Gaps (exact):
 
 **workout_stock.csv** and **workout_stock.json** (added 2026-12-25): what each combine drill has been worth to where a man was picked. The csv has, for 11 positions and six drills, the average at the position's own weight, what a pound changes, the spread, and the log picks a spread better has gone with (all six drills fitted together); the json what men picked at each place usually showed, and how far the biggest movers on real consensus boards went after the 2025 and 2026 combines (Grinding the Mocks' published lists, read through web search). From nflverse's combine release, classes 2005-2025 (`scripts/workout_stock.py`). `world/scouting/workouts.rs` reads the csv.
 
+**red_flags.json** (added 2026-12-28): what arrests, suspensions and dismissals in college cost real men in the draft, by how the matter ended, and how many had any. Weir and Wu's published numbers, police records on college rosters, and our own read of 2,502 men from the drafts of 2005 to 2025 (nflverse and each man's Wikipedia page, coded by hand), as sizes with their errors and no names. `flag_check` sets a world beside it.
+
 **mock_accuracy.json** (added 2026-12-23): how close the public gets before a draft: mock drafts' points, first-rounders named and right clubs, a consensus board's overlap with the picks, the College Advisory Committee's grades against where men went, and early entrants a year. Read from public write-ups (URLs in the file), not from the sites' own tables. `mock_check` sets a world beside it.
 - Gap: no open dataset has arm length and hand size for every player. Their formulas in `body.rs` come from the 2025 combine OL and QB lists (CBS) and are approximate.
 

@@ -405,23 +405,10 @@ pub fn strong_seasons(w: &World, draft_year: i32, people: &[usize]) -> HashMap<u
         .collect()
 }
 
-/// The public record's red flags: suspensions and dismissals, as the
-/// game's December read counts them (`career::PIPELINE.red_flag_discount`).
+/// What the trouble on his record costs him, in logs of the pick
+/// (`red_flags::cost`).
 pub fn red_flags(p: &super::Person) -> f64 {
-    use crate::career::PIPELINE;
-    p.player
-        .history
-        .iter()
-        .map(|s| {
-            if s.events.has(crate::player::DevelopmentEvent::Dismissed) {
-                PIPELINE.red_flag_discount.dismissed
-            } else if s.events.has(crate::player::DevelopmentEvent::Suspended) {
-                PIPELINE.red_flag_discount.suspended
-            } else {
-                0.0
-            }
-        })
-        .sum()
+    super::red_flags::cost(p)
 }
 
 /// The draft's spring snapshot for the observed draft: each club's camp

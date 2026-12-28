@@ -122,7 +122,7 @@ fn age_and(rest: &str) -> Option<(u32, String)> {
 }
 
 /// One story line read as a record entry, or none.
-fn read(note: &str) -> Option<(Mark, u32)> {
+pub(crate) fn line(note: &str) -> Option<(Mark, u32)> {
     if let Some(r) = note.strip_prefix("Off-field trouble at ") {
         let (age, kind) = age_and(r)?;
         return Some((Mark::Trouble(kind), age));
@@ -181,7 +181,7 @@ pub fn record(w: &World, i: usize) -> Vec<Entry> {
     let mut out: Vec<Entry> = p
         .notes
         .iter()
-        .filter_map(|n| read(n))
+        .filter_map(|n| line(n))
         .map(|(mark, age)| Entry { mark, age, year: season_of(p.born, age) })
         .collect();
     let id = p.player.id;

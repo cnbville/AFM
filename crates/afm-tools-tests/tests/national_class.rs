@@ -10,7 +10,7 @@ use afm_engine::career::{
 };
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
-use afm_tools::stats::{Summary, last_ages, mean, median, summarize};
+use afm_tools::stats::{Summary, summarize};
 
 static CLASS: LazyLock<(CohortResult, Summary)> = LazyLock::new(|| {
     let result = simulate_cohort(CohortOptions::new(250_000, "national-class"));
@@ -18,29 +18,14 @@ static CLASS: LazyLock<(CohortResult, Summary)> = LazyLock::new(|| {
     (result, s)
 });
 
-/// The ages quarterbacks' and backs' careers of 4+ seasons end at.
-struct Ends {
-    qb: Vec<f64>,
-    rb: Vec<f64>,
-}
-
-fn ends(class: &CohortResult) -> Ends {
-    Ends { qb: last_ages(&class.records, Position::QB), rb: last_ages(&class.records, Position::RB) }
-}
-
 /// 31 more classes, for what one class can't show.
-static MORE: LazyLock<Vec<(Summary, Ends)>> = LazyLock::new(|| {
-    (1..32)
-        .map(|k| {
-            let class = simulate_cohort(CohortOptions::new(250_000, format!("reach-{k}").as_str()));
-            (summarize(&class), ends(&class))
-        })
-        .collect()
+static MORE: LazyLock<Vec<Summary>> = LazyLock::new(|| {
+    (1..32).map(|k| summarize(&simulate_cohort(CohortOptions::new(250_000, format!("reach-{k}").as_str())))).collect()
 });
 
 /// The mean over all 32 classes.
 fn mean_of(read: impl Fn(&Summary) -> f64) -> f64 {
-    (read(s()) + MORE.iter().map(|(more, _)| read(more)).sum::<f64>()) / (MORE.len() + 1) as f64
+    (read(s()) + MORE.iter().map(&read).sum::<f64>()) / (MORE.len() + 1) as f64
 }
 
 fn s() -> &'static Summary {
@@ -284,12 +269,14 @@ fn gives_early_picks_time_and_sends_cut_players_to_the_practice_squad_or_free_ag
 
 #[test]
 fn drafts_kickers_and_punters_off_their_own_board_late() {
-    let res = result();
-    let specialists: Vec<_> =
-        res.records.iter().filter(|r| r.draft_pick.is_some() && r.player.position.is_specialist()).collect();
-    assert!(!specialists.is_empty() && specialists.len() < 12);
-    for r in specialists {
-        assert!(draft_round(r.draft_pick.unwrap(), res.draft_slots) >= 4);
+    // About five a draft, but one class draws anywhere from none to ten (32
+    // classes, 2026-12-28; this one draws none), so the number is read over
+    // all of them and the round in each.
+    let drafted = mean_of(|s| s.nfl.specialists.drafted as f64);
+    assert!((3.0..8.0).contains(&drafted), "{drafted} kickers and punters a draft");
+    for s in MORE.iter().chain([s()]) {
+        assert!(s.nfl.specialists.drafted < 14);
+        assert!(s.nfl.specialists.earliest_round.is_none_or(|r| r >= 4), "{:?}", s.nfl.specialists);
     }
 }
 
@@ -297,20 +284,15 @@ fn drafts_kickers_and_punters_off_their_own_board_late() {
 fn ends_running_back_careers_sooner_than_quarterback_careers() {
     // Real NFL careers of 4+ seasons that ended in 2000-2020 (nflverse,
     // `nfl_careers.json`): the last season comes at a median 31.1 for
-    // quarterbacks and 28.9 for backs. A class has about ten such
-    // quarterbacks, whose median runs from 28 to 32 from class to class
-    // (12 classes, 2026-12-28), at times under the backs', so all 32
-    // classes are read together: about 300 quarterbacks and 600 backs.
-    let mut all = ends(result());
-    for (_, more) in MORE.iter() {
-        all.qb.extend(&more.qb);
-        all.rb.extend(&more.rb);
-    }
-    let (rb, qb) = (mean(&all.rb), mean(&all.qb));
-    assert!(rb + 0.3 < qb, "backs' careers end at {rb:.2} on average, quarterbacks' at {qb:.2}");
-    let (rb, qb) = (median(&all.rb), median(&all.qb));
+    // quarterbacks and 28.9 for backs. A class has about a dozen such
+    // quarterbacks, so one class's medians swing by years (30 to 33 for
+    // quarterbacks and 28 to 30 for backs over 32 classes, 2026-12-28) and
+    // the mean over all of them is read (31.1 and 28.9).
+    let qb = mean_of(|s| s.nfl.median_last_age.qb);
+    let rb = mean_of(|s| s.nfl.median_last_age.rb);
+    assert!(rb + 1.0 < qb, "backs' careers end at {rb}, quarterbacks' at {qb}");
     assert!(
-        (qb - 31.1).abs() <= 2.0 && (rb - 28.9).abs() <= 2.0,
+        (qb - 31.1).abs() <= 1.5 && (rb - 28.9).abs() <= 1.5,
         "quarterbacks {qb} (real 31.1), backs {rb} (real 28.9)"
     );
 }

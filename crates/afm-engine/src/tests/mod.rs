@@ -316,6 +316,7 @@ mod recruit_budget;
 mod recruit_case;
 mod recruit_reach;
 mod recruit_risk;
+mod red_flags;
 mod reinjury;
 mod repeat;
 mod rest;

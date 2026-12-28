@@ -100,6 +100,14 @@ impl DraftScale {
         self.align.align(pos, raw)
     }
 
+    /// The grade on the scale of a man the scouts list at `pos`, with what the
+    /// trouble on his record costs him. A standard career's raw grades have it
+    /// in them already; the combined grade only says how good he is.
+    pub(crate) fn of_man(&self, p: &Person, pos: Position, raw: f64) -> f64 {
+        let g = self.grade(pos, raw);
+        if self.priced.is_some() { super::grade::board::slid(g, super::red_flags::cost(p)) } else { g }
+    }
+
     /// Where a man with this grade on the scale stands on a board no one
     /// club's needs touch: his grade and his position's value at the round
     /// his grade reaches.
