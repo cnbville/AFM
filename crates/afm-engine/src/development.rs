@@ -607,7 +607,12 @@ pub const BODY_LEVELS: f64 = 2.5;
 /// bodies and whose craft each have their own years.
 fn decline_onset(position: crate::positions::Position, longevity: f64, key: Attr, open: bool) -> f64 {
     let at = position.profile();
-    let offset = if key.fades_with_body() {
+    let line = matches!(position, Position::OT | Position::IOL) && open;
+    let offset = if line {
+        crate::tune::get("LINE", at.aging_offset)
+    } else if open && position == Position::QB && !key.fades_with_body() {
+        crate::tune::get("QB", at.aging_offset)
+    } else if key.fades_with_body() {
         at.body_aging_offset
     } else if real_qb_years(position, open) {
         QB_CRAFT_AGES
