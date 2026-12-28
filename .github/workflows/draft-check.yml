@@ -37,6 +37,7 @@ name: Draft check (world)
 #   NFL games on the engine, 15 minutes a season, 12 seasons the most.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
+run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
 on:
   workflow_dispatch:
     inputs:
@@ -61,6 +62,12 @@ on:
         type: choice
         options: [stand-in, nfl, college, engine]
         default: stand-in
+      luck:
+        description: "Other luck on the same world (growth): any number"
+        default: "99"
+      tune:
+        description: "Sizes to try (growth): NAME=VALUE NAME=VALUE"
+        default: ""
       runs:
         description: "Finished growth runs to read, named (risers, undrafted, playing): a=123 b=456:open"
         default: ""
@@ -147,6 +154,8 @@ jobs:
           DRAFTS: ${{ inputs.drafts }}
           GAMES: ${{ inputs.games }}
           SEASONS: ${{ inputs.seasons }}
+          AFM_LUCK: ${{ inputs.luck }}
+          AFM_TUNE: ${{ inputs.tune }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           if [ "$CHECK" = production ]; then

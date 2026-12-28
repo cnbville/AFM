@@ -48,7 +48,9 @@
 //! (`AFM_AB_WORLD`): what a rule does to the games shows only once the whole
 //! league grew up under it. An empty name skips a file. A scale 0.05 world
 //! holds about 100 draft picks' worth of talent in the real 224, so read the
-//! draft against the other arm, never against real.
+//! draft against the other arm, never against real. `AFM_LUCK=<number>` plays
+//! the same world on with other luck (99 is the usual one): two of them say how
+//! far a number moves by luck alone.
 
 use afm_engine::same::Same;
 use std::collections::{BTreeMap, BTreeSet};
@@ -704,10 +706,12 @@ fn main() {
     let mut g = Game::new(dir.clone());
     g.world = Some(afm_engine::save::read_world(world).unwrap_or_else(|e| panic!("{e}")));
     let job = g.call("jobs", &json!({"level": "hs"})).expect("jobs")["jobs"][0]["ref"].clone();
+    // Another number plays the same world on with other luck.
+    let luck: u64 = std::env::var("AFM_LUCK").ok().filter(|x| !x.is_empty()).map_or(99, |x| x.parse().expect("AFM_LUCK"));
     g.call(
         "start_career_seat",
         &json!({"name": "Test Coach", "age": 41, "background": "hs_coach", "job": job,
-                "start": "head", "seed": 99, "open_development": open}),
+                "start": "head", "seed": luck, "open_development": open}),
     )
     .expect("start");
     let w = g.world.as_mut().unwrap();
