@@ -10,7 +10,7 @@ use afm_engine::career::{
 };
 use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
-use afm_tools::stats::{Summary, median_last_age, summarize};
+use afm_tools::stats::{Summary, last_ages, mean, median, summarize};
 
 static CLASS: LazyLock<(CohortResult, Summary)> = LazyLock::new(|| {
     let result = simulate_cohort(CohortOptions::new(250_000, "national-class"));
@@ -18,14 +18,29 @@ static CLASS: LazyLock<(CohortResult, Summary)> = LazyLock::new(|| {
     (result, s)
 });
 
+/// The ages quarterbacks' and backs' careers of 4+ seasons end at.
+struct Ends {
+    qb: Vec<f64>,
+    rb: Vec<f64>,
+}
+
+fn ends(class: &CohortResult) -> Ends {
+    Ends { qb: last_ages(&class.records, Position::QB), rb: last_ages(&class.records, Position::RB) }
+}
+
 /// 31 more classes, for what one class can't show.
-static MORE: LazyLock<Vec<Summary>> = LazyLock::new(|| {
-    (1..32).map(|k| summarize(&simulate_cohort(CohortOptions::new(250_000, format!("reach-{k}").as_str())))).collect()
+static MORE: LazyLock<Vec<(Summary, Ends)>> = LazyLock::new(|| {
+    (1..32)
+        .map(|k| {
+            let class = simulate_cohort(CohortOptions::new(250_000, format!("reach-{k}").as_str()));
+            (summarize(&class), ends(&class))
+        })
+        .collect()
 });
 
 /// The mean over all 32 classes.
 fn mean_of(read: impl Fn(&Summary) -> f64) -> f64 {
-    (read(s()) + MORE.iter().map(&read).sum::<f64>()) / (MORE.len() + 1) as f64
+    (read(s()) + MORE.iter().map(|(more, _)| read(more)).sum::<f64>()) / (MORE.len() + 1) as f64
 }
 
 fn s() -> &'static Summary {
@@ -282,19 +297,20 @@ fn drafts_kickers_and_punters_off_their_own_board_late() {
 fn ends_running_back_careers_sooner_than_quarterback_careers() {
     // Real NFL careers of 4+ seasons that ended in 2000-2020 (nflverse,
     // `nfl_careers.json`): the last season comes at a median 31.1 for
-    // quarterbacks and 28.9 for backs. A class has about a dozen such
-    // quarterbacks, so each median gets 2.5 years. (The check before read
-    // only retirements after 3+ seasons, 7 quarterbacks a class, whose
-    // median moved from 35 to 28 with minor bug 165's placement fix.)
-    // The split ceiling doesn't move it (four classes with `calibrate`,
-    // 2026-11-15: quarterbacks 31-32 off, 31-34 on; backs 27-29 both), but
-    // this class's seed draws 34 with it on, so each median gets 3 years
-    // (about two of a dozen men's medians' spreads).
-    let records = &result().records;
-    let (rb, qb) = (median_last_age(records, Position::RB), median_last_age(records, Position::QB));
-    assert!(rb < qb, "backs' careers end at {rb}, quarterbacks' at {qb}");
+    // quarterbacks and 28.9 for backs. A class has about ten such
+    // quarterbacks, whose median runs from 28 to 32 from class to class
+    // (12 classes, 2026-12-28), at times under the backs', so all 32
+    // classes are read together: about 300 quarterbacks and 600 backs.
+    let mut all = ends(result());
+    for (_, more) in MORE.iter() {
+        all.qb.extend(&more.qb);
+        all.rb.extend(&more.rb);
+    }
+    let (rb, qb) = (mean(&all.rb), mean(&all.qb));
+    assert!(rb + 0.3 < qb, "backs' careers end at {rb:.2} on average, quarterbacks' at {qb:.2}");
+    let (rb, qb) = (median(&all.rb), median(&all.qb));
     assert!(
-        (qb - 31.1).abs() <= 3.0 && (rb - 28.9).abs() <= 3.0,
+        (qb - 31.1).abs() <= 2.0 && (rb - 28.9).abs() <= 2.0,
         "quarterbacks {qb} (real 31.1), backs {rb} (real 28.9)"
     );
 }

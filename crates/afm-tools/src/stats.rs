@@ -749,17 +749,20 @@ pub fn summarize(result: &CohortResult) -> Summary {
     }
 }
 
-/// Last age of an NFL career of 4+ seasons, however it ended (retired or
-/// left unsigned), median by position: the measure real careers are read
-/// with (`nfl_careers.json`, `last_season_age.by_group_4plus_seasons`).
+/// Last age of every NFL career of 4+ seasons at a position, however it ended
+/// (retired or left unsigned): the measure real careers are read with
+/// (`nfl_careers.json`, `last_season_age.by_group_4plus_seasons`).
+pub fn last_ages(records: &[CareerRecord], pos: Position) -> Vec<f64> {
+    records
+        .iter()
+        .filter(|r| r.player.position == pos && r.pro_exit.is_some() && r.nfl_seasons >= 4)
+        .map(|r| r.player.history.last().unwrap().age as f64)
+        .collect()
+}
+
+/// The median of `last_ages`.
 pub fn median_last_age(records: &[CareerRecord], pos: Position) -> f64 {
-    median(
-        &records
-            .iter()
-            .filter(|r| r.player.position == pos && r.pro_exit.is_some() && r.nfl_seasons >= 4)
-            .map(|r| r.player.history.last().unwrap().age as f64)
-            .collect::<Vec<_>>(),
-    )
+    median(&last_ages(records, pos))
 }
 
 /// Real share of draft picks by position, 2000-2025 (nflverse, `data/real-world/draft_positions_2000_2025.csv`).
