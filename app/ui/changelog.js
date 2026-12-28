@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1438", date: "28 Dec", title: "College men who will be drafted leave for the NFL again",
+    notes: [
+      "College stars leave for the NFL when they should again. Expect younger draft classes and more 21- and 22-year-old rookies on the field.",
+      "A junior who hears he will be drafted mostly goes, even when his school pays him well.",
+      "NIL money still keeps the fringe prospect in school.",
+      "A senior close to his degree counts it when he decides whether to leave.",
+      "NFL rookies arrive younger, so they have more years ahead of them.",
+    ],
+  },
+  {
     v: "0.2.1437", date: "27 Dec", title: "The old staff's mess stays theirs",
     notes: [
       "Take over a program with an open NCAA case and you answer only for what happens under you.",
