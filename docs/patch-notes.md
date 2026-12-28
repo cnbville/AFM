@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1447 (28 Dec, shipped): let young tackles take over jobs in standard careers (PR #1717)
+**TLDR:** Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down.
+- Tackles, guards and centers learn the pro game in their first few seasons and are at their best at about 25 to 28. (PR #1717)
+- They start to slow down around 30, as the men they block do, not at 32 or 33. (PR #1717)
+- Fewer linemen of 31 or older start, so a tackle you draft has a real road to the job. (PR #1717)
+- An old lineman who loses his job rarely wins it back. (PR #1717)
+- Open development careers are unchanged. (PR #1717)
+- Look at: the age of your starting tackles, and whether the next one is on your roster. (PR #1717)
+
 ## 0.2.1446 (28 Dec, shipped): one mistake no longer ruins a draft (PR #1715)
 **TLDR:** College players with a suspension on their record now fall about as far in the draft as real ones do, not off the board.
 - A one-game suspension costs a mid-round prospect about 25 picks. It used to cost him close to a hundred. (PR #1715)

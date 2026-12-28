@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1447", date: "28 Dec", title: "Let young tackles take over jobs in standard careers",
+    notes: [
+      "Young offensive linemen now take over jobs in standard careers, instead of waiting behind men of 33 who never slowed down.",
+      "Tackles, guards and centers learn the pro game in their first few seasons and are at their best at about 25 to 28.",
+      "They start to slow down around 30, as the men they block do, not at 32 or 33.",
+      "Fewer linemen of 31 or older start, so a tackle you draft has a real road to the job.",
+      "An old lineman who loses his job rarely wins it back.",
+      "Open development careers are unchanged.",
+    ],
+  },
+  {
     v: "0.2.1446", date: "28 Dec", title: "One mistake no longer ruins a draft",
     notes: [
       "College players with a suspension on their record now fall about as far in the draft as real ones do, not off the board.",
