@@ -6,6 +6,7 @@
 //! rating is your staff's read; potential stays in words.
 
 use afm_engine::calendar::Level;
+use afm_engine::same::Same;
 use afm_engine::world::hunt::{self, End, Hunt, Seat, ai, generational};
 use afm_engine::world::scouting::{self as sc, readers};
 use afm_engine::world::{Stage, World};
@@ -358,7 +359,7 @@ fn suggest(w: &World, s: Seat, team: usize) -> Vec<Value> {
                 })
                 .map(|p| (p.cal.service_read.get().unwrap_or(0.0), p.player.id))
                 .collect();
-            top.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            top.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             ids.extend(top.into_iter().take(40).map(|x| (x.1, "The services' best")));
         }
         Seat::Club => {
@@ -372,7 +373,7 @@ fn suggest(w: &World, s: Seat, team: usize) -> Vec<Value> {
                 .filter(|p| p.stage == Stage::College && p.pro.is_none() && dy - p.class_of >= 2)
                 .filter_map(|p| p.cal.draft_read.map(|r| (r.score, p.player.id)))
                 .collect();
-            top.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            top.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             ids.extend(top.into_iter().take(40).map(|x| (x.1, "The scouts' early word")));
         }
         Seat::School => {
@@ -405,7 +406,7 @@ fn suggest(w: &World, s: Seat, team: usize) -> Vec<Value> {
         v["why"] = json!(why);
         rows.push((c, v));
     }
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     rows.into_iter().take(14).map(|x| x.1).collect()
 }
 

@@ -3,6 +3,7 @@
 //! whys; an NFL club with its seasons, money and people; one club season;
 //! a draft class; an agent. Every name opens its own page.
 
+use afm_engine::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use rusqlite::types::Value as Sql;
@@ -430,7 +431,7 @@ pub fn game(b: &mut Book, row: i64, f: &Filters) -> Result<Value, String> {
             } else {
                 format!("{as_} covered")
             };
-            let ou = ((hp + ap) as f64 - tot).signum();
+            let ou = ((hp + ap) as f64 - tot).same_signum();
             s.push_str(&format!(
                 ": {ats}, and the {} points went {}",
                 hp + ap,
@@ -594,7 +595,7 @@ pub fn game(b: &mut Book, row: i64, f: &Filters) -> Result<Value, String> {
                 ));
             }
         }
-        items.sort_by(|a, b| a.0.total_cmp(&b.0));
+        items.sort_by(|a, b| a.0.same_cmp(&b.0));
         let total = items.len();
         let list_items: Vec<Value> = items.into_iter().take(10).map(|x| x.1).collect();
         push(
@@ -1186,7 +1187,7 @@ fn player_tables(p: &mut Value, lines: &[Row], sides: &[String; 2], who: &People
             continue;
         }
         // Away first, as the score reads; the busiest first within a team.
-        rows.sort_by(|a, b| int(b, "_i").cmp(&int(a, "_i")).then((l.order)(b).total_cmp(&(l.order)(a))));
+        rows.sort_by(|a, b| int(b, "_i").cmp(&int(a, "_i")).then((l.order)(b).same_cmp(&(l.order)(a))));
         let mut cols = vec![
             json!({ "name": "player", "label": "Player", "minw": 170 }),
             json!({ "name": "pos", "label": "Pos" }),
@@ -1784,7 +1785,7 @@ pub fn club_season(b: &mut Book, team: i64, year: i64, f: &Filters) -> Result<Va
             lines
                 .iter()
                 .filter(|r| num(r, k) > 0.0)
-                .max_by(|a, b| num(a, k).total_cmp(&num(b, k)))
+                .max_by(|a, b| num(a, k).same_cmp(&num(b, k)))
                 .map(|r| json!({ "text": format!("{label}: {} ({}), {}", text(r, "name"), text(r, "pos"), one_dp(num(r, k))), "link": format!("e/people/{}", int(r, "id")) }))
         };
         let items: Vec<Value> = [
@@ -2206,7 +2207,7 @@ pub fn agent(b: &mut Book, row: i64, f: &Filters) -> Result<Value, String> {
                 (x, json!([team_name(b, "nfl", year, k as i64), format!("{x:+.2}"), word]), json!(format!("club/{k}")))
             })
             .collect();
-        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        rows.sort_by(|a, b| a.0.same_cmp(&b.0));
         push(
             &mut p,
             json!({ "kind": "table", "title": "Standing with each club", "note": "Below zero after hard talks, holdouts or a client released; sourest first",

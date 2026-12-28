@@ -14,6 +14,7 @@ use crate::game::GameTeam;
 use crate::game::talk::{Day, Move, Pick, Record, Unit};
 use crate::player::Trait;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 
 /// A talk you gave (pregame or halftime), kept for the wear of your tones.
@@ -68,7 +69,7 @@ fn hurt(w: &World, team: Team, dressed: &GameTeam) -> Option<u32> {
                 let p = &w.people[i].player;
                 p.personality.traits.get(Trait::Leadership) + 0.5 * p.age as f64
             };
-            s(a).total_cmp(&s(b)).then(w.people[b].player.id.cmp(&w.people[a].player.id))
+            s(a).same_cmp(&s(b)).then(w.people[b].player.id.cmp(&w.people[a].player.id))
         })
         .map(|i| w.people[i].player.id)
 }

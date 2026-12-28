@@ -7,6 +7,7 @@
 //! Games are on the stand-in. Reads the public books only, so the same tool
 //! runs on a commit from before the weekly pay (2026-12-24).
 
+use afm_engine::same::Same;
 use afm_engine::world::pro::{self, Status, money};
 use afm_engine::world::{Stage, World, WorldOptions};
 use std::collections::BTreeMap;
@@ -147,7 +148,7 @@ fn room(w: &World, week: usize) {
         .filter(|&t| !w.clubs[t].roster.is_empty())
         .map(|t| pro::cap_room(w, t, year) / money::price_cap(year) * 100.0)
         .collect();
-    r.sort_by(f64::total_cmp);
+    r.sort_by(f64::same_cmp);
     let n = r.len().max(1);
     let men = |s: Status| {
         let c = w.people.iter().filter_map(|p| p.pro.as_ref()).filter(|c| c.team.is_some() && c.status == s).count();
@@ -178,7 +179,7 @@ fn season_pay(w: &World, year: i32, on: &BTreeMap<u32, u32>) {
             let s = p.pro.as_ref().and_then(|c| c.seasons.iter().rev().find(|s| s.year == year));
             v.push((s.map_or(0.0, |s| s.pay), n));
         }
-        v.sort_by(|x, y| x.0.total_cmp(&y.0));
+        v.sort_by(|x, y| x.0.same_cmp(&y.0));
         let mid = v.get(v.len() / 2).map_or(0.0, |x| x.0);
         let mut weeks: Vec<u32> = v.iter().map(|x| x.1).collect();
         weeks.sort_unstable();

@@ -24,6 +24,7 @@
 //!
 //! Proposed, not confirmed: every rate here.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::{Hunt, Seat};
@@ -126,7 +127,7 @@ fn college(w: &mut World, d: Date) {
     if cands.is_empty() {
         return;
     }
-    cands.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    cands.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     cands.truncate(800);
     let chased = super::generational::of_class(w, class_of).and_then(|id| sc::place(w, id));
     let mine = your_team(w, Seat::College);
@@ -207,7 +208,7 @@ fn clubs(w: &mut World, d: Date) {
     if cands.is_empty() {
         return;
     }
-    cands.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    cands.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     cands.truncate(64);
     let mine = your_team(w, Seat::Club);
     let mut order: Vec<(f64, usize)> = crate::world::franchise::active_teams_in(w, dy)
@@ -215,7 +216,7 @@ fn clubs(w: &mut World, d: Date) {
         .filter(|&t| t < w.clubs.len())
         .map(|t| (w.nfl[t].strength(), t))
         .collect();
-    order.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    order.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     let chased = super::generational::of_draft(w, dy).and_then(|id| sc::place(w, id));
     let busy: HashSet<u32> =
         w.hunt.ai.iter().filter(|h| h.level == CLUB && h.year == dy && h.open()).map(|h| h.team).collect();
@@ -279,7 +280,7 @@ fn schools(w: &mut World, d: Date) {
         if v.is_empty() {
             continue;
         }
-        v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         let keep = ((v.len() as f64 * 0.03).ceil() as usize).max(1);
         v.truncate(keep);
         nation.extend(v.iter().take(2).copied());
@@ -407,7 +408,7 @@ pub(crate) fn pile_on(w: &mut World, d: Date, h: &Hunt, heat: f64) {
             if pool.is_empty() {
                 return;
             }
-            pool.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+            pool.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
             pool.truncate(5);
             let j = pool[((u / (0.1 * heat)) * pool.len() as f64).min(pool.len() as f64 - 1.0) as usize];
             let class_of = p.class_of;

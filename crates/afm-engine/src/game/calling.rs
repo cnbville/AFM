@@ -20,6 +20,7 @@ use super::tables::{self, Clock};
 use super::win_chance::{Params, State, fourth_ends};
 use crate::player::Level;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// What a team has shown this season (topics 5.1 and 7.1): the trail the
 /// other staff studies.
@@ -771,7 +772,7 @@ pub fn fourth_conv(togo: f64, edge: f64, college: bool) -> f64 {
     let k = CONV_YARDS[1..11].iter().filter(|&&y| t > y).count();
     let f = (t - CONV_YARDS[k]) / (CONV_YARDS[k + 1] - CONV_YARDS[k]);
     let lo = odds[k] + f * (odds[k + 1] - odds[k]) + edge;
-    clamp(1.0 / (1.0 + (-lo).exp()), 0.02, 0.93)
+    clamp(1.0 / (1.0 + (-lo).same_exp()), 0.02, 0.93)
 }
 
 impl Situation {
@@ -1554,7 +1555,7 @@ fn fake_chance(staff: &Staff, mem: &Memory, sit: &Situation, ctx: &OffCtx, memo:
     let odds = real / (1.0 - real).max(1e-6)
         * fake_lean(staff.off_scheme)
         * (1.0 + ctx.lean.play_action)
-        * (trust(c.reading) * gain).exp();
+        * (trust(c.reading) * gain).same_exp();
     odds / (1.0 + odds)
 }
 
@@ -1686,21 +1687,21 @@ impl Groups {
         if spot.short.is_none() && !spot.hurry {
             let own = groups::habit(staff, ctx.level);
             for x in &mut g.items[..g.n] {
-                x.1 *= (own * groups::blockers(x.0)).exp();
+                x.1 *= (own * groups::blockers(x.0)).same_exp();
             }
         }
         if cr > 0.0 && ctx.fit != super::roster_fit::OffFit::default() {
             for x in &mut g.items[..g.n] {
-                x.1 *= (cr * ctx.fit.group_of(x.0, pass)).exp();
+                x.1 *= (cr * ctx.fit.group_of(x.0, pass)).same_exp();
             }
         }
         if week.heavy != 0.0 && spot.short.is_none() && !spot.hurry {
             for x in &mut g.items[..g.n] {
-                x.1 *= week.group(x.0).exp();
+                x.1 *= week.group(x.0).same_exp();
             }
             if week.heavy > 0.0 && available(Personnel::P12, ctx) == Personnel::P12 && !g.has(Personnel::P12) {
                 let total: f64 = g.all().iter().map(|x| x.1).sum();
-                g.add(Personnel::P12, PUT_IN_12 * total * week.heavy.exp_m1());
+                g.add(Personnel::P12, PUT_IN_12 * total * week.heavy.same_exp_m1());
             }
         }
         g
@@ -2148,7 +2149,7 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
     // NFL keeps its own book.
     // The option's own book already holds his runs.
     if below_nfl && scheme != OffScheme::Option {
-        let lean = (QB_LEGS_LEAN * ctx.qb_legs).exp();
+        let lean = (QB_LEGS_LEAN * ctx.qb_legs).same_exp();
         for x in w.iter_mut() {
             match x.0 {
                 ZoneRead | SpeedOption | TripleOption => x.1 *= lean,
@@ -2231,7 +2232,7 @@ fn run_weights(staff: &Staff, mem: &Memory, f: &Formation, ctx: &OffCtx, short: 
         let [sum, n] = mem.run_res[k];
         let today = if n >= 3.0 { sum / n } else { 0.0 };
         let own = ctx.fit.run.get(k).copied().unwrap_or(0.0) as f64;
-        x.1 *= (tr * 1.5 * ev + ad * 0.8 * today + cr * 1.5 * own).exp();
+        x.1 *= (tr * 1.5 * ev + ad * 0.8 * today + cr * 1.5 * own).same_exp();
     }
     w
 }
@@ -2710,12 +2711,12 @@ fn concept_weights(
             // A play-action concept's own row is its faked play.
             let faked = fake && takes_fake(&PASS_CONCEPTS[like]);
             let mine = if faked { ctx.fit.fake[like] } else { ctx.fit.pass[like] } as f64;
-            w *= (tr * (ev[like] - mean) + cr * mine).exp();
+            w *= (tr * (ev[like] - mean) + cr * mine).same_exp();
             // Toward the plays that look at his best man first (lane D06).
-            w *= looks(i).exp();
+            w *= looks(i).same_exp();
             // Away from the play the defense has been sitting on, and to
             // the ones that start like it (`repeat`).
-            w *= super::repeat::answer_back(mem, c, i).exp();
+            w *= super::repeat::answer_back(mem, c, i).same_exp();
             // Third and fourth down (topic 6.2): a caller who knows the
             // situation calls routes that reach the sticks.
             if sticks {
@@ -3249,8 +3250,8 @@ pub fn call_defense_memo(
         let table = call_values();
         let w = base.map(|(cov, w)| {
             let own = ctx.fit.look[col(cov, false)] as f64;
-            let mut w = w * (-tr * (given[cov as usize] - mean) - cr * own).exp();
-            w *= super::repeat::cover_lean(&coming, |k| tr * table[k][col(cov, false)]).exp();
+            let mut w = w * (-tr * (given[cov as usize] - mean) - cr * own).same_exp();
+            w *= super::repeat::cover_lean(&coming, |k| tr * table[k][col(cov, false)]).same_exp();
             if cov.high() == 2 {
                 w *= if long {
                     1.5
@@ -3260,15 +3261,15 @@ pub fn call_defense_memo(
                     1.0
                 };
                 w *= 1.0 + sharp * (deep_hurting * 3.0 + (opp_pass - 0.55).max(0.0) * 1.5);
-                w *= answers::shell_lean(&today, &mem.plan).exp();
-                w *= (-SHELL_LOOK * acts * guess.look).exp();
+                w *= answers::shell_lean(&today, &mem.plan).same_exp();
+                w *= (-SHELL_LOOK * acts * guess.look).same_exp();
             }
             // A hitter at safety rotates down into the box more, a rangy
             // pair stays two high more (S-A; proposed, not confirmed).
             // 0.15 a point of his read: about +0.07 men in the box per
             // 10 lb of safety on the field, as real.
             let k = 0.15 * ctx.hitter;
-            w *= if cov.high() == 2 { (-k).exp() } else { k.exp() };
+            w *= if cov.high() == 2 { (-k).same_exp() } else { k.same_exp() };
             // The red zone (lane EG6): man and Cover 0 lean in as the goal
             // comes nearer, from nothing at the 20 to `RED_ZONE_MAN` and
             // `RED_ZONE_ZERO` on the log-odds at the goal line.
@@ -3281,7 +3282,7 @@ pub fn call_defense_memo(
                 // dropbacks, as on every snap inside the 3 (50.5%; nflverse
                 // participation data, 2023-25).
                 w *= if short {
-                    COVER0_SHORT.powf(1.0 - near)
+                    COVER0_SHORT.same_powf(1.0 - near)
                 } else if long {
                     0.3
                 } else {
@@ -3289,14 +3290,14 @@ pub fn call_defense_memo(
                 };
             }
             if cov.is_man() {
-                w *= (RED_ZONE_MAN * near).exp();
+                w *= (RED_ZONE_MAN * near).same_exp();
                 // Third and fourth down (lane D3): man to the sticks.
-                w *= third_lean(sit, &THIRD_MAN).exp();
+                w *= third_lean(sit, &THIRD_MAN).same_exp();
                 // And how much of it he planned for this opponent (`week`).
-                w *= mem.plan.week.man.exp();
+                w *= mem.plan.week.man.same_exp();
             }
             if cov == Coverage::Cover0 {
-                w *= (RED_ZONE_ZERO * near).exp();
+                w *= (RED_ZONE_ZERO * near).same_exp();
             }
             if sit.hurry() && cov.high() == 2 {
                 w *= 1.6;
@@ -3573,7 +3574,7 @@ pub(super) fn lean_odds(p: f64, x: f64) -> f64 {
     if x == 0.0 || p <= 0.0 || p >= 1.0 {
         return p;
     }
-    let o = p / (1.0 - p) * x.exp();
+    let o = p / (1.0 - p) * x.same_exp();
     o / (1.0 + o)
 }
 
@@ -3651,7 +3652,7 @@ fn package_centers() -> &'static [[[f64; 2]; 4]; 4] {
     C.get_or_init(|| {
         let cut =
             ((NICKEL_RANGE.0 - NICKEL_TYPICAL) / NICKEL_SPREAD, (NICKEL_RANGE.1 - NICKEL_TYPICAL) / NICKEL_SPREAD);
-        let dime = PACKAGE_DIME_WITH.hypot(PACKAGE_DIME_OWN);
+        let dime = PACKAGE_DIME_WITH.same_hypot(PACKAGE_DIME_OWN);
         let mut c = [[[0.0; 2]; 4]; 4];
         for (w, rows) in PACKAGES.iter().enumerate() {
             for (d, row) in rows.iter().enumerate() {
@@ -3676,8 +3677,8 @@ fn lean_center(mean: f64, size: f64, cut: (f64, f64)) -> f64 {
         let (mut sum, mut all) = (0.0, 0.0);
         for k in -45..=45 {
             let z = k as f64 / 10.0;
-            let w = (-z * z / 2.0).exp();
-            sum += w / (1.0 + (-(l + size * clamp(z, cut.0, cut.1))).exp());
+            let w = (-z * z / 2.0).same_exp();
+            sum += w / (1.0 + (-(l + size * clamp(z, cut.0, cut.1))).same_exp());
             all += w;
         }
         sum / all
@@ -3692,7 +3693,7 @@ fn lean_center(mean: f64, size: f64, cut: (f64, f64)) -> f64 {
         }
     }
     let l = 0.5 * (lo + hi);
-    1.0 / (1.0 + (-l).exp())
+    1.0 / (1.0 + (-l).same_exp())
 }
 
 /// How far the base front the head coach asks for (update 2, G2) moves the
@@ -3707,7 +3708,7 @@ const PACKAGE_FRONT_BASE: f64 = 0.76;
 /// The log odds of a chance.
 fn logit(p: f64) -> f64 {
     let p = clamp(p, 1e-6, 1.0 - 1e-6);
-    (p / (1.0 - p)).ln()
+    (p / (1.0 - p)).same_ln()
 }
 
 /// The front (topic 1): a 4-3 staff plays over, under and wide-nine looks,
@@ -3850,14 +3851,14 @@ pub fn make_plan(
     // average, all-out fear at 10 (proposed, not confirmed).
     let (burner, fear) = deep_seen
         .iter()
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .map(|&(i, v)| (i, clamp((v - our_deep - 2.0) / 8.0, 0.0, 1.0)))
         .filter(|x| x.1 > 0.0)
         .map_or((None, 0.0), |(i, f)| (Some(i), f));
     // Attack the weakest corner when he is clearly the weak one.
     let target_cb = {
         let mut cbs: Vec<(usize, f64)> = their_cbs.iter().map(|&(i, v)| (i, seen(v, rng))).collect();
-        cbs.sort_by(|a, b| a.1.total_cmp(&b.1));
+        cbs.sort_by(|a, b| a.1.same_cmp(&b.1));
         if cbs.len() >= 2 && cbs[1].1 - cbs[0].1 > 4.0 { Some(cbs[0].0) } else { None }
     };
     // Bracket their best receiver when no corner of ours can match him,
@@ -3870,7 +3871,7 @@ pub fn make_plan(
         let best = their_wrs
             .iter()
             .map(|&(i, v)| (i, seen(v, rng) + 0.6 * edge(i) + FED_READ * (share(i) - FED_USUAL).max(0.0)))
-            .max_by(|a, b| a.1.total_cmp(&b.1));
+            .max_by(|a, b| a.1.same_cmp(&b.1));
         let our = our_cbs.iter().copied().fold(0.0, f64::max);
         let rate = |over: f64| clamp(BRACKET_EVEN + BRACKET_POINT * over, 0.0, BRACKET_MAX);
         best.map(|b| (b.0, rate(b.1 - our))).filter(|b| b.1 > 0.0).map_or((None, 0.0), |b| (Some(b.0), b.1))
@@ -3880,7 +3881,7 @@ pub fn make_plan(
     // its tackles can't handle alone, the more clearly he is better than
     // the men who'd block him. Read from film like the rest of the plan.
     let help_on = {
-        let best = their_rushers.iter().map(|&(i, v)| (i, seen(v, rng))).max_by(|a, b| a.1.total_cmp(&b.1));
+        let best = their_rushers.iter().map(|&(i, v)| (i, seen(v, rng))).max_by(|a, b| a.1.same_cmp(&b.1));
         let ours =
             if our_blockers.is_empty() { 0.0 } else { our_blockers.iter().sum::<f64>() / our_blockers.len() as f64 };
         best.filter(|b| b.1 - ours > HELP_GAP).map(|b| b.0)
@@ -3973,7 +3974,7 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, worth: &FourthW
         + clamp(GO_ROOM * (room - worth.typical), -GO_ROOM_MOST, GO_ROOM_MOST)
         + GO_BOLD * (agg - 10.0)
         + if staff.off_scheme == OffScheme::Option { GO_OPTION * clamp((5.0 - sit.togo) / 2.0, 0.0, 1.0) } else { 0.0 };
-    let p = 1.0 / (1.0 + (-odds).exp());
+    let p = 1.0 / (1.0 + (-odds).same_exp());
     let says = if room > 0.0 { 1.0 } else { 0.0 };
     let follow = clamp(GO_SHARP * (gm - super::rules::coach_norm(level)), -0.15, 0.15);
     if rng.chance(clamp(p + follow * (says - p), 0.0, 1.0)) { FourthDown::Go } else { kick }
@@ -4265,7 +4266,7 @@ pub fn td_foul(
 /// (`TD_FOUL_CLEAR`). `u` is a uniform draw.
 fn foul_pick(staff: &Staff, level: Level, habit: [f64; 3], worth: [Option<f64>; 3], u: f64) -> Option<usize> {
     let at = |k: usize| worth[k].unwrap_or(0.0);
-    let best = (0..3).filter(|&k| worth[k].is_some()).max_by(|&a, &b| at(a).total_cmp(&at(b)))?;
+    let best = (0..3).filter(|&k| worth[k].is_some()).max_by(|&a, &b| at(a).same_cmp(&at(b)))?;
     // One worth next to nothing beside the best is no choice at all: nobody
     // kicks for one down two with no time to score again.
     let real = |k: usize| worth[k].is_some() && at(k) >= FOUL_NO_CHOICE * at(best);

@@ -23,6 +23,7 @@ use super::across::over;
 use super::hours::{Row, Usual, drive, level, place, reach, spot_of, team_of, tier_of};
 use crate::league::depth_slots;
 use crate::player::{Level, Player, Trait};
+use crate::same::Same;
 use crate::world::World;
 use std::collections::BTreeMap;
 
@@ -186,7 +187,7 @@ impl Rooms {
                 *x = usual as f32;
             }
             let (sum, teams) = &mut apart[level as usize];
-            *sum += (mean - usual).powi(2);
+            *sum += (mean - usual).same_powi(2);
             *teams += 1.0;
         }
         out.spread = apart.map(|(sum, teams)| if teams > 0.0 { f64::sqrt(sum / teams) as f32 } else { 0.0 });
@@ -204,7 +205,7 @@ impl Rooms {
             return 0.5;
         }
         let rest = (side.sum - him - (side.men - 1.0) * f64::from(usual)) / side.men;
-        1.0 / (1.0 + (CARRIED * rest / spread).exp())
+        1.0 / (1.0 + (CARRIED * rest / spread).same_exp())
     }
 
     /// What his room does to each man of one spot on a team, `men` the best

@@ -8,6 +8,7 @@
 //! like his compare men against their own seasons' fields, whatever the
 //! era.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeSet, HashSet};
 
 use afm_engine::positions::Position;
@@ -376,7 +377,7 @@ pub(super) fn percentiles(rows: &[Row], qual: &[bool], card: &[Cm]) -> Vec<Vec<O
         // A number that only says how he plays shades high as more.
         let better = cm.about().3 || cm.neutral();
         let mut peers: Vec<f64> = rows.iter().zip(qual).filter(|(_, q)| **q).filter_map(|(r, _)| r.vals[k]).collect();
-        peers.sort_by(f64::total_cmp);
+        peers.sort_by(f64::same_cmp);
         let n = peers.len();
         if n < 2 {
             continue;
@@ -467,7 +468,7 @@ fn era_vals(rows: &[Row], qual: &[bool], card: &[Cm]) -> Vec<Vec<Option<f64>>> {
         let v: Vec<f64> = rows.iter().zip(qual).filter(|(_, q)| **q).filter_map(|(r, _)| r.vals[k]).collect();
         let n = v.len() as f64;
         let mean = v.iter().sum::<f64>() / n.max(1.0);
-        let sd = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0).max(1.0)).sqrt();
+        let sd = (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / (n - 1.0).max(1.0)).sqrt();
         let sign = if better || cm.neutral() { 1.0 } else { -1.0 };
         for (i, r) in rows.iter().enumerate() {
             out[i][k] = if v.len() < 2 {
@@ -582,7 +583,7 @@ fn middles(rows: &[Row], qual: &[bool], card: &[Cm]) -> Vec<Option<f64>> {
             if v.is_empty() {
                 return None;
             }
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             let n = v.len();
             Some(if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 })
         })

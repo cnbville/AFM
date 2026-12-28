@@ -13,6 +13,7 @@
 //!
 //! Same engine and code paths as the game; the game itself changes nothing.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use afm_engine::Rng;
@@ -89,7 +90,7 @@ pub fn sub_safeties(teams: &mut [GameTeam]) {
     }
     for t in teams {
         let mut s: Vec<usize> = (0..t.players.len()).filter(|&i| t.players[i].position == Position::S).collect();
-        s.sort_by(|&a, &b| t.players[b].overall_at(Position::S).total_cmp(&t.players[a].overall_at(Position::S)));
+        s.sort_by(|&a, &b| t.players[b].overall_at(Position::S).same_cmp(&t.players[a].overall_at(Position::S)));
         for &i in s.iter().skip(2).take(2) {
             t.players[i].spots_played |= afm_engine::spots::Spot::NB.bit();
         }
@@ -470,7 +471,7 @@ const TAIL_MISS: f64 = 1.5;
 /// silently kept the league's own man.
 fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player {
     let mut pool = tail_pool(gp, part, high, level);
-    pool.sort_by(|a, b| a.0.total_cmp(&b.0));
+    pool.sort_by(|a, b| a.0.same_cmp(&b.0));
     if lens(level) == Lens::Drafted {
         // Each league man takes one of the tail's men by his own id, so a
         // group is many drafted men rather than a few, then his skills are
@@ -482,7 +483,7 @@ fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player
         return finish(p, gp, level);
     }
     let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
-    let (_, _, p) = tail.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("a tail");
+    let (_, _, p) = tail.iter().min_by(|a, b| a.1.same_cmp(&b.1)).expect("a tail");
     finish(p.clone(), gp, level)
 }
 
@@ -594,7 +595,7 @@ fn drafted_pool(gp: &GamePlayer, part: Part) -> Vec<(f64, f64, Player)> {
     let target = overall_for(gp.position, &gp.attrs);
     let mut near: Vec<(f64, &Player)> =
         drafted(gp.position).iter().map(|p| ((overall_for(gp.position, &p.attributes) - target).abs(), p)).collect();
-    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    near.sort_by(|a, b| a.0.same_cmp(&b.0));
     near.into_iter()
         .take(draft_pool_size(gp.position))
         .map(|(miss, p)| (body_number(p, p.id, part), miss, p.clone()))
@@ -655,7 +656,7 @@ fn tail_pool(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Vec<(f64,
 fn level_body(gp: &GamePlayer, part: Part, level: Level) -> (f64, f64) {
     type Key = (u32, Level, u8, u64);
     static SEEN: std::sync::OnceLock<std::sync::Mutex<HashMap<Key, (f64, f64)>>> = std::sync::OnceLock::new();
-    let key = (gp.id, level, part as u8, overall_for(gp.position, &gp.attrs).to_bits());
+    let key = (gp.id, level, part as u8, overall_for(gp.position, &gp.attrs).same_bits());
     let seen = SEEN.get_or_init(Default::default);
     if let Some(&m) = seen.lock().expect("level body").get(&key) {
         return m;
@@ -663,7 +664,7 @@ fn level_body(gp: &GamePlayer, part: Part, level: Level) -> (f64, f64) {
     let pool = tail_pool(gp, part, false, level);
     let n = pool.len() as f64;
     let mean = pool.iter().map(|x| x.0).sum::<f64>() / n;
-    let sd = (pool.iter().map(|x| (x.0 - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
+    let sd = (pool.iter().map(|x| (x.0 - mean).same_powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
     seen.lock().expect("level body").insert(key, (mean, sd));
     (mean, sd)
 }
@@ -926,7 +927,7 @@ fn set_board(t: &mut GameTeam, boarded: &[(usize, Spot)]) {
         let best = |pick: &dyn Fn(usize) -> bool, used: &[usize]| {
             (0..t.players.len())
                 .filter(|&i| t.players[i].position == pos && !used.contains(&i) && pick(i))
-                .max_by(|&a, &b| own(a).total_cmp(&own(b)))
+                .max_by(|&a, &b| own(a).same_cmp(&own(b)))
         };
         // A job the board holds twice (the two guards) takes one listed
         // man: its second slot goes to the best man left whose own spot it
@@ -944,7 +945,7 @@ fn set_board(t: &mut GameTeam, boarded: &[(usize, Spot)]) {
     }
     let mut rest: Vec<usize> =
         (0..t.players.len()).filter(|&i| t.players[i].position == pos && !used.contains(&i)).collect();
-    rest.sort_by(|&a, &b| own(b).total_cmp(&own(a)));
+    rest.sort_by(|&a, &b| own(b).same_cmp(&own(a)));
     used.extend(rest);
     let ids: Vec<u32> = used.iter().map(|&i| t.players[i].id).collect();
     t.order.retain(|(p, _)| *p != pos);

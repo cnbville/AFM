@@ -5,6 +5,7 @@
 use super::*;
 use crate::attributes::Attr;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::tests::legacy;
 use crate::training::hours::{self, Cause, Own, everyone, level};
 use crate::world::folk::bonds;
@@ -16,7 +17,7 @@ fn receivers() -> (World, Vec<usize>) {
     w.start_open_development();
     let mut room: Vec<usize> = w.training_team().unwrap().roster;
     room.retain(|&i| w.people[i].player.position == Position::WR);
-    room.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    room.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
     assert!(room.len() >= 5, "{}", room.len());
     let usual = f64::from(hours::usual(&w)[Level::NFL as usize]);
     for &i in &room {
@@ -105,7 +106,7 @@ fn a_starter_who_coasts_costs_a_bad_team_more_than_a_contender() {
     for (z, left) in [(1.5, 4.9), (0.0, 4.4), (-1.5, 4.0)] {
         // The typical starter himself, among 22 whose others average `z`.
         let side = Side { sum: z * 2.0 * 22.0, men: 22.0 };
-        let five = 5.0 * (-PULL * league.slack(Level::NFL, (2, 0), side, 0.0)).exp();
+        let five = 5.0 * (-PULL * league.slack(Level::NFL, (2, 0), side, 0.0)).same_exp();
         assert!((five - left).abs() < 0.06, "{z}: {five}");
     }
     // A coaster nobody plays costs his room nothing.

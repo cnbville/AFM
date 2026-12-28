@@ -9,6 +9,7 @@
 
 use super::tape::Cut;
 use crate::calendar::{Date, Weekday};
+use crate::same::Same;
 use crate::world::coach::Group;
 use crate::world::scouting::readers::{self, COACH, Staff};
 use crate::world::{Stage, World};
@@ -188,7 +189,7 @@ pub(crate) fn week(w: &mut World, d: Date) {
                         .filter(|(_, p)| Group::of(p.player.position).offense() == side)
                         .map(|(_, p)| p.player.id)
                         .filter(|&id| !seen_lately(w, id))
-                        .min_by_key(|&id| crate::world::season::key_uniform(d.0 as u64, id as u64).to_bits());
+                        .min_by_key(|&id| crate::world::season::key_uniform(d.0 as u64, id as u64).same_bits());
                     let Some(id) = pick else { continue };
                     let i = super::super::place(w, id).unwrap_or(0);
                     let name = w.people[i].name.clone();

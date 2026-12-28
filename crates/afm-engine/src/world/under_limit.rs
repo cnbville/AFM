@@ -38,6 +38,7 @@ use super::infractions::{Org, Penalty};
 use super::{Stage, World, ncaa};
 use crate::calendar::anchors::YearDates;
 use crate::calendar::{Date, Moment, date_text, zone};
+use crate::same::Same;
 use crate::text::upper_first;
 
 /// Men named after the ones who have to go: the next in line.
@@ -418,7 +419,7 @@ pub(crate) fn order(
     let mut rest: Vec<usize> = w.programs[j].roster.iter().copied().filter(|i| !called.contains(i)).collect();
     rest.sort_by(|&a, &b| {
         (w.people[b].walk_on.cmp(&w.people[a].walk_on))
-            .then(read(a).total_cmp(&read(b)))
+            .then(read(a).same_cmp(&read(b)))
             .then(w.people[a].player.id.cmp(&w.people[b].player.id))
     });
     let (needed, spare): (Vec<usize>, Vec<usize>) = rest.into_iter().partition(|&i| fo::walk_ons::in_two_deep(w, i, j));

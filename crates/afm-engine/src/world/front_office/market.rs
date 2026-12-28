@@ -13,6 +13,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::yours::{self, Letter, News, Weight};
 use crate::world::{Seat, World};
@@ -1793,7 +1794,7 @@ pub fn people_you_know(w: &World, p: &Placement) -> Vec<Known> {
             }
         }
     }
-    out.sort_by(|a, b| b.strength.total_cmp(&a.strength).then(b.to.cmp(&a.to)));
+    out.sort_by(|a, b| b.strength.same_cmp(&a.strength).then(b.to.cmp(&a.to)));
     out.truncate(40);
     out
 }
@@ -1893,7 +1894,7 @@ impl World {
                 .map_or(0.0, |i| self.people[i].player.overall() + sd * super::key_n(self, salt, id as u64))
         };
         let mut his: Vec<u32> = ids.clone();
-        his.sort_by(|a, b| read(*b).total_cmp(&read(*a)));
+        his.sort_by(|a, b| read(*b).same_cmp(&read(*a)));
         let mine: f64 = ids.iter().take(n).map(|&i| read(i)).sum::<f64>() / n as f64;
         let best: f64 = his.iter().take(n).map(|&i| read(i)).sum::<f64>() / n as f64;
         let gap = best - mine;

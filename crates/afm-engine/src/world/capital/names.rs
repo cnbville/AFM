@@ -19,6 +19,7 @@
 
 use super::scenes::{self, Kind, NAME_DOWN, NAME_KEEP, NAME_LEAVE};
 use crate::calendar::{Date, Level, Loudness};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::scene::{self as fscene, Kind as SceneKind, Scene};
@@ -162,7 +163,7 @@ pub(crate) fn seed(w: &mut World) {
             .iter()
             .filter(|d| d.alive() && d.home == p as u32 && d.pro.is_none() && d.capacity >= floor)
             .collect();
-        v.sort_by(|a, b| b.capacity.total_cmp(&a.capacity).then(a.id.cmp(&b.id)));
+        v.sort_by(|a, b| b.capacity.same_cmp(&a.capacity).then(a.id.cmp(&b.id)));
         let mut rooms_named: Vec<u8> = Vec::new();
         for d in v.into_iter().take(SEED_MOST) {
             if super::draw(w, 50, d.id as u64) >= SEED_CHANCE {
@@ -219,7 +220,7 @@ pub(crate) fn name_buildings(w: &mut World) {
                 None => by.push((y.donor, y.total, y.room)),
             }
         }
-        by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        by.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         let year = x.ground.unwrap_or(w.year);
         let mut named_rooms: Vec<u8> = Vec::new();
         let mut building = false;

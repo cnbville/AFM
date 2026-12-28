@@ -17,6 +17,7 @@ use afm_engine::attributes::Attributes;
 use afm_engine::league::depth_slots;
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::needs::{self as map, Man, SPOTS, pick_starters, role_of, verdict};
 use afm_engine::world::norms::{Marks, Rated};
 use afm_engine::world::{Stage, World};
@@ -462,7 +463,7 @@ fn best_move(
                 _ => None,
             }
         })
-        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .max_by(|a, b| a.0.same_cmp(&b.0))
         .map(|x| (x.1, x.2, x.3, x.4))
 }
 

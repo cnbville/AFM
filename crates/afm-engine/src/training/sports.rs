@@ -20,6 +20,7 @@ use crate::calendar::Date;
 use crate::player::Player;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -270,7 +271,7 @@ fn suits<const N: usize>(p: &Player, seed: u32, from: [(Sport, f64); N]) -> Opti
     from.into_iter()
         .map(|(s, odds)| (s, odds - luck(seed, p, s), odds))
         .filter(|x| x.1 > 0.0)
-        .max_by(|a, b| (a.1 / a.2).total_cmp(&(b.1 / b.2)))
+        .max_by(|a, b| (a.1 / a.2).same_cmp(&(b.1 / b.2)))
         .map(|x| x.0)
 }
 

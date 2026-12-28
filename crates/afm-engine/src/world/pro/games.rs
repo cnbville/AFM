@@ -4,6 +4,7 @@
 //! games, starts, snaps (and how strong the teams he took them against
 //! were), his statistics and his injuries.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -267,7 +268,7 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
         .map(|x| &w.people[x.0])
         .filter(|p| matches!(p.player.position, Position::OT | Position::IOL))
         .collect();
-    line.sort_by(|a, b| pro_snaps(b).total_cmp(&pro_snaps(a)));
+    line.sort_by(|a, b| pro_snaps(b).same_cmp(&pro_snaps(a)));
     let back = line
         .iter()
         .take(5)
@@ -824,7 +825,7 @@ pub(crate) fn record(
     // chance from the two strengths read at kickoff, and whether the
     // regular season is over.
     let postseason = w.nfl_season.as_ref().is_some_and(|s| s.booked);
-    let pre = 1.0 / (1.0 + (-(1.1 * (opp_z[1] - opp_z[0]) + 0.1)).exp());
+    let pre = 1.0 / (1.0 + (-(1.1 * (opp_z[1] - opp_z[0]) + 0.1)).same_exp());
     crate::world::stories::nfl_game(w, teams, &r.stats, postseason, pre);
     if w.options.keep_game_log && w.recording {
         w.game_log.add_nfl(year, teams, &r.stats);

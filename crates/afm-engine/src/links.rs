@@ -15,6 +15,7 @@
 //! situations each count in full; in the same situation the strongest counts
 //! in full, the next at half (and a third at a quarter).
 
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use crate::attributes::{Attr, Attributes};
@@ -224,7 +225,7 @@ impl Links {
     /// The links he has, strongest first.
     pub fn list(&self) -> Vec<(Link, f64)> {
         let mut v: Vec<(Link, f64)> = Link::ALL.iter().map(|&l| (l, self.get(l))).filter(|x| x.1 > 0.0).collect();
-        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1));
         v
     }
 
@@ -253,14 +254,14 @@ impl Links {
 /// first for what can't be coached: size, length, speed and burst.
 pub fn gift(links: &Links) -> f64 {
     let mut v: Vec<f64> = links.0.iter().map(|&x| x as f64).filter(|&x| x > 0.0).collect();
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     v.iter().zip([1.0, 0.6, 0.4, 0.3, 0.2, 0.15, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]).map(|(x, w)| x * w).sum()
 }
 
 /// Stacking in one situation (agreed, question 15): the strongest counts
 /// in full, the next at half, a third at a quarter.
 pub fn stacked(s: &mut [f64]) -> f64 {
-    s.sort_by(|a, b| b.total_cmp(a));
+    s.sort_by(|a, b| b.same_cmp(a));
     s.iter().zip([1.0, 0.5, 0.25, 0.125]).map(|(v, w)| v * w).sum()
 }
 
@@ -319,11 +320,11 @@ static COMBINE: LazyLock<[Combine; POSITION_COUNT]> = LazyLock::new(|| {
             } else {
                 0.0
             };
-            let arm = (0.425 * h + off, ((0.425 * hs).powi(2) + 0.8f64.powi(2)).sqrt());
+            let arm = (0.425 * h + off, ((0.425 * hs).same_powi(2) + 0.8f64.same_powi(2)).sqrt());
             c.arm = arm;
-            c.wing = (2.03 * arm.0 + 12.3, ((2.03 * arm.1).powi(2) + 1.0).sqrt());
+            c.wing = (2.03 * arm.0 + 12.3, ((2.03 * arm.1).same_powi(2) + 1.0).sqrt());
             let hand = 9.45 + 0.08 * (h - 74.0) + if lineman(pos) { 0.35 } else { 0.0 };
-            c.hand = (hand, ((0.08 * hs).powi(2) + 0.35f64.powi(2)).sqrt());
+            c.hand = (hand, ((0.08 * hs).same_powi(2) + 0.35f64.same_powi(2)).sqrt());
         }
         if let (Some(w), Some(ws)) = (num(4), num(5)) {
             c.wt = (w, ws);

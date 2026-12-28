@@ -10,6 +10,7 @@
 //!        position and role, and each July's payday by position for starters.
 
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, WorldOptions};
 use std::path::Path;
@@ -178,7 +179,7 @@ struct Landing {
 
 /// Count, median, 90th percentile and top of a list of dollars.
 fn spread(v: &mut [f64]) -> String {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     if v.is_empty() {
         return "none".into();
     }
@@ -206,7 +207,7 @@ fn transfers(landed: &[Landing]) {
         }
     }
     let mut top: Vec<&Landing> = landed.iter().collect();
-    top.sort_by(|a, b| b.money.total_cmp(&a.money));
+    top.sort_by(|a, b| b.money.same_cmp(&a.money));
     println!("-- the 25 biggest --");
     for l in top.iter().take(25) {
         println!(
@@ -352,10 +353,10 @@ fn starters(w: &World) {
             }
         }
         for v in medians.values_mut() {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
         }
         let q = |v: &mut Vec<f64>| {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             if v.is_empty() {
                 return "none".to_string();
             }
@@ -407,7 +408,7 @@ fn starters(w: &World) {
                 })
                 .map(money)
                 .collect();
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             let p25 = if v.is_empty() { 0.0 } else { v[(v.len() - 1) / 4] };
             println!("  {}: p25 {} {}", pos.name(), m(p25), spread(&mut v));
         }
@@ -462,8 +463,8 @@ fn payday(w: &World) {
             }
             totals.push((t, j));
         }
-        totals.sort_by(|a, b| b.0.total_cmp(&a.0));
-        deals.sort_by(|a, b| b.0.total_cmp(&a.0));
+        totals.sort_by(|a, b| b.0.same_cmp(&a.0));
+        deals.sort_by(|a, b| b.0.same_cmp(&a.0));
         let budget: f64 = progs.iter().map(|&j| w.programs[j].collective.budget).sum();
         let school: f64 = progs
             .iter()
@@ -527,7 +528,7 @@ fn offers(w: &World, year: i32) {
             .rev()
             .map(|s| {
                 let v = &mut by[s];
-                v.sort_by(|a, b| a.total_cmp(b));
+                v.sort_by(|a, b| a.same_cmp(b));
                 let mean = v.iter().sum::<f64>() / (v.len().max(1) as f64);
                 format!("{s}★ {} mean {} max {}", v.len(), m(mean), m(v.last().copied().unwrap_or(0.0)))
             })
@@ -538,7 +539,7 @@ fn offers(w: &World, year: i32) {
         // valuations via SI), and its quarterbacks (real P4 QB signees
         // $100-300K, five-star QBs $750K-1M).
         let mut rich: Vec<usize> = (0..w.programs.len()).filter(|&j| group(w, j) == Some(g)).collect();
-        rich.sort_by(|&a, &b| w.programs[b].collective.budget.total_cmp(&w.programs[a].collective.budget));
+        rich.sort_by(|&a, &b| w.programs[b].collective.budget.same_cmp(&w.programs[a].collective.budget));
         let class = |j: usize| -> Vec<(Position, u8, f64)> {
             w.programs[j].era.offers.iter().filter(|o| o.0 == year - 1).map(|o| (o.1, o.2, o.3)).collect()
         };

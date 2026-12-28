@@ -35,6 +35,7 @@
 //! men it would keep are due (`Safe`), and a practice squad, which changes
 //! every week, waits until a man makes the 53.
 
+use afm_engine::same::Same;
 use std::collections::HashSet;
 
 use afm_ai::portraits::{Book, DOLLAR, End, Folder, Job, LIMIT_MOST, PRICE, PicId, RESERVE, SIZE, State, faking, now};
@@ -218,7 +219,7 @@ fn men(w: &World, t: TeamRef, at: PhotoTeam) -> Vec<(usize, Photo)> {
             wanted(w, i, at).map(|shot| (read, i, shot))
         })
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     v.into_iter().map(|(_, i, shot)| (i, shot)).collect()
 }
 

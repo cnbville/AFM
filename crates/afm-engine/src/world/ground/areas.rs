@@ -15,6 +15,7 @@
 //! `World.areas` (one per county, for area pipelines) is a different thing and
 //! stays as it is.
 
+use crate::same::Same;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -166,9 +167,7 @@ pub fn area_for(state: usize, county: &str, place: (f64, f64)) -> u16 {
     let own = in_state(state);
     own.iter()
         .copied()
-        .min_by(|&a, &b| {
-            geo::miles_between(place, area(a).center).total_cmp(&geo::miles_between(place, area(b).center))
-        })
+        .min_by(|&a, &b| geo::miles_between(place, area(a).center).same_cmp(&geo::miles_between(place, area(b).center)))
         .unwrap_or(0)
 }
 
@@ -380,7 +379,7 @@ pub fn characters(w: &World) -> Vec<Character> {
     let line_all = f.iter().map(|a| a.line as f64).sum::<f64>() / all_recruits.max(1.0);
     // The states' football culture, ranked.
     let mut cultures: Vec<f64> = w.states.iter().map(|s| s.culture).collect();
-    cultures.sort_by(f64::total_cmp);
+    cultures.sort_by(f64::same_cmp);
     let top = cultures.get(cultures.len().saturating_sub(10)).copied().unwrap_or(f64::MAX);
     let low = cultures.get(9).copied().unwrap_or(f64::MIN);
     f.iter()
@@ -435,7 +434,7 @@ pub fn characters(w: &World) -> Vec<Character> {
             } else if culture <= low {
                 words.push((1.2, "football isn't the first sport here".into()));
             }
-            words.sort_by(|x, y| y.0.total_cmp(&x.0));
+            words.sort_by(|x, y| y.0.same_cmp(&x.0));
             Character { public, words: words.into_iter().take(3).map(|(_, s)| s).collect() }
         })
         .collect()
@@ -585,10 +584,10 @@ pub fn pins(w: &World, program: Option<usize>) -> Vec<Pins> {
     for (k, o) in out.iter_mut().enumerate() {
         o.signees.sort_by(|a, b| b.class_of.cmp(&a.class_of).then(a.name.cmp(&b.name)));
         let mut l = std::mem::take(&mut legends[k]);
-        l.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.class_of.cmp(&b.1.class_of)).then(a.1.name.cmp(&b.1.name)));
+        l.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.class_of.cmp(&b.1.class_of)).then(a.1.name.cmp(&b.1.name)));
         o.legends = l.into_iter().take(LEGENDS).map(|(_, p)| p).collect();
         let mut p: Vec<(usize, f64)> = lines[k].iter().map(|(&a, &b)| (a, b)).filter(|x| x.1 >= 0.05).collect();
-        p.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        p.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         o.pipelines = p
             .into_iter()
             .take(PIPELINES)

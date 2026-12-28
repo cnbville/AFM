@@ -7,6 +7,7 @@
 
 use afm_engine::calendar::date_text;
 use afm_engine::calendar::iso;
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::attributes::Attr;
@@ -553,7 +554,7 @@ pub(crate) fn times_rows(w: &World, p: &afm_engine::world::Person) -> Vec<Value>
         let best = |hand: bool| {
             all.iter()
                 .filter(|t| t.event == ev && (t.timed == Timed::Hand) == hand)
-                .min_by(|a, b| a.secs.total_cmp(&b.secs).then(b.date.0.cmp(&a.date.0)))
+                .min_by(|a, b| a.secs.same_cmp(&b.secs).then(b.date.0.cmp(&a.date.0)))
         };
         let Some(t) = best(false).or_else(|| best(true)) else { continue };
         let place = match t.at {
@@ -2131,7 +2132,7 @@ pub fn team_page(w: &World, t: TeamRef) -> Value {
             ("Tackles", Stat::Tackles),
             ("Sacks", Stat::Sacks),
         ] {
-            if let Some((id, pos, all)) = lines.iter().max_by(|a, b| a.2[key as usize].total_cmp(&b.2[key as usize]))
+            if let Some((id, pos, all)) = lines.iter().max_by(|a, b| a.2[key as usize].same_cmp(&b.2[key as usize]))
                 && all[key as usize] > 0.0
             {
                 let name = views::person_index(w, *id).map(|k| w.people[k].name.clone()).unwrap_or_default();

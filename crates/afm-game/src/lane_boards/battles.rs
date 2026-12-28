@@ -6,6 +6,7 @@
 //! (yours from practice, theirs from the scouting file or the tape).
 //! Games kept before the chart have the won and lost reps only.
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::attributes::Attr;
@@ -885,8 +886,8 @@ impl Ctx<'_> {
                         / ks.len().max(1) as f64
                 };
                 let many: Vec<&(&str, Vec<usize>)> = groups.iter().filter(|g| g.1.len() >= 3).collect();
-                let worst = many.iter().max_by(|a, b| rate(&a.1).total_cmp(&rate(&b.1)));
-                let best = many.iter().min_by(|a, b| rate(&a.1).total_cmp(&rate(&b.1)));
+                let worst = many.iter().max_by(|a, b| rate(&a.1).same_cmp(&rate(&b.1)));
+                let best = many.iter().min_by(|a, b| rate(&a.1).same_cmp(&rate(&b.1)));
                 match (best, worst) {
                     (Some(b), Some(x)) if b.0 != x.0 && m == Mode::Pass => format!(
                         "{} held up best ({}% pressure); {} gave up the most ({}%).",
@@ -912,7 +913,7 @@ impl Ctx<'_> {
             Mode::Run if !groups.is_empty() => {
                 let ypc = |ks: &Vec<usize>| ks.iter().map(|&k| snaps[k].yards).sum::<f64>() / ks.len().max(1) as f64;
                 let many: Vec<&(&str, Vec<usize>)> = groups.iter().filter(|g| g.1.len() >= 3).collect();
-                match many.iter().max_by(|a, b| ypc(&a.1).total_cmp(&ypc(&b.1))) {
+                match many.iter().max_by(|a, b| ypc(&a.1).same_cmp(&ypc(&b.1))) {
                     Some(b) => format!("{} worked best: {:.1} yards a run on {}.", b.0, ypc(&b.1), b.1.len()),
                     None => format!(
                         "{} {}, no scheme called three times.",

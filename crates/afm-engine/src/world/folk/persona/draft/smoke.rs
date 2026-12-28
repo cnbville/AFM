@@ -22,6 +22,7 @@
 
 use super::super::Them;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::scouting::predraft::Leak;
 use crate::world::season::key_uniform;
@@ -176,7 +177,7 @@ pub fn read(w: &World, team: usize, player: u32, call: bool) -> Read {
             .filter(|&t| t < w.nfl.len())
             .map(top)
             .collect();
-        tops.sort_by(|a, b| a.total_cmp(b));
+        tops.sort_by(|a, b| a.same_cmp(b));
         if !tops.is_empty() {
             let median = tops[tops.len() / 2];
             if top(team) < median - 2.0 {

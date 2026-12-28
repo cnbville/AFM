@@ -16,6 +16,7 @@
 use super::pro::honors::{film_weight, stats_value};
 use crate::game::stats::StatLine;
 use crate::positions::Position;
+use crate::same::Same;
 
 /// The groups whose typical starter a season is read against, in the order
 /// of the tables below. Receivers share one group whatever their position,
@@ -83,7 +84,7 @@ pub fn rank_share(r: Option<usize>) -> f64 {
 
 /// The mean and spread of a group's starters: its best `n` seasons.
 pub(crate) fn typical(mut v: Vec<f64>, n: usize) -> (f64, f64) {
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     v.truncate(n.max(1));
     if v.is_empty() {
         return (0.0, 1.0);

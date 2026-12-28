@@ -15,6 +15,7 @@
 //! `AFM_PLAY=n` plays it on n seasons first.
 //! Usage: finance_check [seed] [history_years] [future_years] [scale]
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::finance::{college, hs, nfl};
 use afm_engine::world::{World, WorldOptions};
@@ -281,10 +282,10 @@ fn spread_report(w: &World) {
         if rows.is_empty() {
             continue;
         }
-        rows.sort_by(|a, b| a.2[0].total_cmp(&b.2[0]));
+        rows.sort_by(|a, b| a.2[0].same_cmp(&b.2[0]));
         let n = rows.len();
         let quant = |v: &mut Vec<f64>, f: f64| {
-            v.sort_by(f64::total_cmp);
+            v.sort_by(f64::same_cmp);
             v[((v.len() as f64 - 1.0) * f).round() as usize]
         };
         let q = |i: usize, f: f64| quant(&mut rows.iter().map(|r| r.2[i]).collect(), f);
@@ -440,7 +441,7 @@ fn pay_report(w: &World) {
         if v.is_empty() {
             continue;
         }
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let q = |f: f64| m2(v[((v.len() as f64 - 1.0) * f) as usize]);
         println!(
             "{dv:?} earned: n {} | min {} | p10 {} | median {} | p90 {} | max {}",
@@ -560,11 +561,11 @@ fn share_lines(w: &World) {
         // The old inputs, at the old constants: a budget guessed from
         // prestige, $1M x (it / $80M)^3 and 2.5% of it.
         let guess = match prog.division {
-            Division::FBS => 30.0e6 * (250.0f64 / 30.0).powf(prog.prestige.clamp(0.0, 1.0)),
-            _ => 8.0e6 * (35.0f64 / 8.0).powf(prog.prestige.clamp(0.0, 1.0)),
+            Division::FBS => 30.0e6 * (250.0f64 / 30.0).same_powf(prog.prestige.clamp(0.0, 1.0)),
+            _ => 8.0e6 * (35.0f64 / 8.0).same_powf(prog.prestige.clamp(0.0, 1.0)),
         };
         let old = match prog.division {
-            Division::FBS => (1.0e6 * (guess / 80.0e6).powi(3)).clamp(0.3e6, 3.0e6),
+            Division::FBS => (1.0e6 * (guess / 80.0e6).same_powi(3)).clamp(0.3e6, 3.0e6),
             _ => (0.025 * guess).clamp(0.1e6, 1.0e6),
         };
         let key = if prog.division == Division::FBS { prog.conference.clone() } else { "(FCS)".to_string() };
@@ -674,7 +675,7 @@ fn drift_report(w: &World) {
     for ((y, t), v) in &rows {
         let at = |k: usize, q: f64| {
             let mut c: Vec<f64> = v.iter().map(|r| r[k]).collect();
-            c.sort_by(f64::total_cmp);
+            c.sort_by(f64::same_cmp);
             c[(q * (c.len() - 1) as f64) as usize] / 1.0e6
         };
         println!(
@@ -754,7 +755,7 @@ fn hs_report(w: &World) {
             (b.sum(0..hs::INCOME), b.sum(hs::INCOME..hs::N) - b.l[hs::STIPENDS] as f64, s.crowd, s.fee)
         })
         .collect();
-    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.sort_by(|a, b| a.0.same_cmp(&b.0));
     let n = rows.len();
     if n == 0 {
         return;

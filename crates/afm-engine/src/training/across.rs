@@ -23,6 +23,7 @@ use crate::game::stats::{GameStats, PlayType};
 use crate::game::synthetic::typical_starter;
 use crate::player::Level;
 use crate::positions::{POSITION_COUNT, Position, overall_for};
+use crate::same::Same;
 use crate::world::World;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -59,7 +60,7 @@ pub enum Where {
 /// both beside the level's typical starter at their own spot. Past 20 points
 /// he loses every one and it starts to fall.
 fn rep(d: f64) -> f64 {
-    (0.9 + 0.2 / (1.0 + (-(d + 6.0) / 4.0).exp()) - 0.01 * (d - 20.0).max(0.0)).max(0.9)
+    (0.9 + 0.2 / (1.0 + (-(d + 6.0) / 4.0).same_exp()) - 0.01 * (d - 20.0).max(0.0)).max(0.9)
 }
 
 /// By level, in practice and in games: how good the men are whom the level's
@@ -81,7 +82,7 @@ const MEETS: [[(f64, f64); 2]; 5] = [
 /// tenth less than before, and every season would have fewer stars.
 fn usual(level: Level, at: Where, own: f64) -> f64 {
     let (men, wide) = MEETS[level as usize][at as usize];
-    0.9 + 0.2 / (1.0 + (-(men - own + 6.0) / wide).exp())
+    0.9 + 0.2 / (1.0 + (-(men - own + 6.0) / wide).same_exp())
 }
 
 /// What a snap teaches a man `own` over the level's typical starter against
@@ -208,7 +209,7 @@ impl Rooms {
 pub fn by_standing(level: Level, team: &GameTeam, foe: &GameTeam, scout: f64) -> Vec<[f64; 3]> {
     let room = |t: &GameTeam| {
         let mut v: Vec<(Position, f64)> = t.players.iter().map(|p| (p.position, p.overall_at(p.position))).collect();
-        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1));
         v
     };
     let men = room(team);
@@ -326,7 +327,7 @@ fn met(w: &World, roster: &[usize], i: usize, scout: f64) -> Option<Met> {
     let level = super::hours::level(&w.people[i], &w.programs)?;
     let room = |pos: Position| {
         let mut v: Vec<usize> = roster.iter().copied().filter(|&k| w.people[k].player.position == pos).collect();
-        v.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
+        v.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()).then(a.cmp(&b)));
         v
     };
     let mine = unit(me.position, room(me.position).iter().position(|&k| k == i)?);

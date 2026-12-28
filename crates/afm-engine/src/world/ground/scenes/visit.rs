@@ -10,6 +10,7 @@
 use super::{LEAVE, State, eye, put_doc, put_state, state};
 use crate::calendar::Date;
 use crate::calendar::date_text;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::scene::{Scene, Who as SWho};
 use crate::world::folk::voice::Facts;
@@ -510,7 +511,7 @@ fn unseen(w: &mut World, prog: usize, h: usize) -> Vec<usize> {
             cand.push((pct, i));
         }
     }
-    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    cand.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     cand.truncate(LOOK_AT);
     cand.into_iter().map(|x| x.1).collect()
 }

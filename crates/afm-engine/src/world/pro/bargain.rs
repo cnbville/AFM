@@ -15,6 +15,7 @@ use super::office::{Mode, Power};
 use super::{money, space};
 use crate::calendar::Date;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::front_office::deals::{self, Condition, Pick};
 use crate::world::season::{key_normal, key_uniform};
@@ -365,10 +366,10 @@ pub fn few(w: &World, (buyer, seller): (usize, usize), aim: f64, most: f64, lim:
     let off = |p: &Paid| (price(p) - aim).abs();
     let nearest = |all: &mut dyn Iterator<Item = Paid>| {
         all.filter(|p| (floor..=most).contains(&price(p)) && p.worth >= lim.least)
-            .min_by(|a, b| off(a).total_cmp(&off(b)))
+            .min_by(|a, b| off(a).same_cmp(&off(b)))
     };
     let mut mine = read(buyer);
-    mine.sort_by(|a, b| a.1.total_cmp(&b.1));
+    mine.sort_by(|a, b| a.1.same_cmp(&b.1));
     let of = |y: i32| mine.iter().filter(move |x| x.0.year == y);
     let one = years.iter().find_map(|&y| nearest(&mut of(y).map(|x| paid(&[x], None))));
     if one.is_some() {
@@ -482,7 +483,7 @@ pub fn build(w: &World, buyer: usize, seller: usize, i: usize, value: f64, lim: 
             (p, v)
         })
         .collect();
-    avail.sort_by(|a, b| b.1.total_cmp(&a.1));
+    avail.sort_by(|a, b| b.1.same_cmp(&a.1));
     // A man coming back can be the whole price.
     let owes = pk.back.is_empty()
         || left >= super::trades::read_by(w, buyer, super::trades::LATE_PICK)
@@ -581,7 +582,7 @@ pub fn reread(
     let mut less = pk.clone();
     if pk.picks.len() > 1 {
         let on = |t: usize, k: usize| deals::pick_points(w, t, &pk.picks[k]);
-        let k = (0..pk.picks.len()).min_by(|&a, &b| on(buyer, a).total_cmp(&on(buyer, b)))?;
+        let k = (0..pk.picks.len()).min_by(|&a, &b| on(buyer, a).same_cmp(&on(buyer, b)))?;
         less.cost -= on(buyer, k);
         less.worth -= on(seller, k);
         let off = less.picks.remove(k);

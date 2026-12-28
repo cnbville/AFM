@@ -4,6 +4,7 @@
 //! where it is thin, and the defensive line's rotation by series.
 
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::spots::group as pos_group;
 use afm_engine::training::seat::Board;
 use afm_engine::world::World;
@@ -58,7 +59,7 @@ pub(crate) fn view(w: &World, a: &Value) -> Reply {
                     })
                     .map(|p| (p.overall_at(pos), p.id))
                     .collect();
-                rest.sort_by(|a, b| b.0.total_cmp(&a.0));
+                rest.sort_by(|a, b| b.0.same_cmp(&a.0));
                 v.extend(rest.into_iter().map(|r| r.1));
             }
             (pos, v)
@@ -199,7 +200,7 @@ pub(crate) fn view(w: &World, a: &Value) -> Reply {
                 Some((mid, j))
             })
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
         pool.push(json!({ "pos": pos.name(), "players": v.into_iter().map(|x| x.1).collect::<Vec<_>>() }));
     }
     // The line rotation by series.

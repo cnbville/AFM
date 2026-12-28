@@ -21,6 +21,7 @@
 //! Every size is Claude's (proposed, not confirmed).
 
 use super::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, Part, RECORD_BOTTOM, RECORD_TOP, sum};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::cast::{self, Cast, CastRef, Role as CastRole};
 use crate::world::folk::persona::Them;
@@ -342,7 +343,7 @@ fn hottest(w: &World, team: Team) -> Option<(f32, String)> {
         .open
         .iter()
         .filter(|s| s.public && s.phase.open() && s.you.is_some() && s.heat >= STORY_ASKED && s.about(key))
-        .max_by(|a, b| a.heat.total_cmp(&b.heat).then(b.id.cmp(&a.id)))
+        .max_by(|a, b| a.heat.same_cmp(&b.heat).then(b.id.cmp(&a.id)))
         .map(|s| (s.heat, crate::world::storylines::tell::question_inside(w, s)))
 }
 
@@ -470,7 +471,7 @@ pub fn tell(w: &World, s: &Scene, c: &Cast) -> Option<String> {
         .filter(|(f, y)| !y.is_empty() && if strong { f.by > 0.0 } else { f.by < 0.0 })
         .map(|(f, y)| (f.by.abs(), y.as_str()))
         .collect();
-    why.sort_by(|a, b| b.0.total_cmp(&a.0));
+    why.sort_by(|a, b| b.0.same_cmp(&a.0));
     let why: Vec<String> = why
         .into_iter()
         .take(SHOWN)

@@ -9,6 +9,7 @@
 //! `AFM_PROFILE=1` prints where each year's time went.
 
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_engine::world::{Stage, World, WorldOptions};
 
 fn main() {
@@ -136,7 +137,7 @@ fn grades(w: &World) {
     if n > 10.0 {
         let slope = (n * sxy - sx * sy) / (n * sxx - sx * sx);
         let icpt = (sy - slope * sx) / n;
-        let resid = (pts.iter().map(|(x, y)| (y - icpt - slope * x).powi(2)).sum::<f64>() / n).sqrt();
+        let resid = (pts.iter().map(|(x, y)| (y - icpt - slope * x).same_powi(2)).sum::<f64>() / n).sqrt();
         println!(
             "college fit: grade - 60 = {icpt:.2} + {slope:.3} x (overall - position group mean); residual sd {resid:.2} (running grade), about {:.1} a week",
             resid / 0.539

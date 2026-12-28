@@ -39,6 +39,7 @@
 use super::calling::{DefCtx, Memory, Situation};
 use super::roster::Caller;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// How many of their last runs a staff reads for how well they run.
 pub const RECENT: usize = 8;
@@ -128,7 +129,7 @@ pub fn safety_down(mem: &Memory, sit: &Situation, receivers: usize, ctx: &DefCtx
         l += DOWN_PLAN;
     }
     l += mem.plan.load;
-    (1.0 - sit.def_ease) / (1.0 + (-l).exp())
+    (1.0 - sit.def_ease) / (1.0 + (-l).same_exp())
 }
 
 /// How far today moves the odds of a fifth back on the field: heavier men

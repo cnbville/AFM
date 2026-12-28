@@ -36,6 +36,7 @@ use crate::calendar::{Date, Level};
 use crate::game::stats::StatLine;
 use crate::player::{PlayingTime, Trait};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::{Person, Stage, World};
 
 // ---------------------------------------------------------------------------
@@ -792,7 +793,7 @@ pub(super) fn best_ahead(w: &World, i: usize, t: &Terms) -> Option<usize> {
         Some(a) => vec![a],
         None => seen::ahead(w, i),
     };
-    ahead.iter().filter_map(|&a| super::person(w, a)).max_by(|&a, &b| looks(w, a).total_cmp(&looks(w, b)))
+    ahead.iter().filter_map(|&a| super::person(w, a)).max_by(|&a, &b| looks(w, a).same_cmp(&looks(w, b)))
 }
 
 /// How reachable a stat bar looks: his line now against the bar.
@@ -1005,7 +1006,7 @@ pub fn starter_rate(w: &World, pos: Position, stat: Stat) -> f64 {
         // pros.
         return stat.fallback(Team::seat(w).map_or(Level::College, |t| t.level()));
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[v.len() / 2]
 }
 

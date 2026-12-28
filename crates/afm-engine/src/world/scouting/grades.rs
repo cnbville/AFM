@@ -23,6 +23,7 @@
 //! (`refresh`). Sizes are proposed, not confirmed.
 
 use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::season::key_normal;
 
@@ -148,7 +149,7 @@ fn chart(place: f64) -> f64 {
 /// Places for scores, best first; ties share the middle of their places.
 fn places_of(scores: &[f64]) -> Vec<f64> {
     let mut order: Vec<usize> = (0..scores.len()).collect();
-    order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| scores[b].same_cmp(&scores[a]).then(a.cmp(&b)));
     let mut out = vec![0.0; scores.len()];
     let mut k = 0;
     while k < order.len() {
@@ -191,7 +192,7 @@ pub(crate) fn class_scores(men: &[Man], places: &[f64]) -> Vec<(u16, f64)> {
 pub(crate) fn letters(scores: &[f64], mid: f64, step: f64, tilt: f64, floor: u8) -> Vec<u8> {
     let n = scores.len().max(1) as f64;
     let mean = scores.iter().sum::<f64>() / n;
-    let sd = (scores.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / n).sqrt();
+    let sd = (scores.iter().map(|s| (s - mean).same_powi(2)).sum::<f64>() / n).sqrt();
     scores
         .iter()
         .map(|s| {
@@ -204,7 +205,7 @@ pub(crate) fn letters(scores: &[f64], mid: f64, step: f64, tilt: f64, floor: u8)
 /// Ranks (1 the best) for scores.
 fn ranks(scores: &[f64]) -> Vec<u16> {
     let mut order: Vec<usize> = (0..scores.len()).collect();
-    order.sort_by(|&a, &b| scores[b].total_cmp(&scores[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| scores[b].same_cmp(&scores[a]).then(a.cmp(&b)));
     let mut out = vec![0u16; scores.len()];
     for (r, &k) in order.iter().enumerate() {
         out[k] = r as u16 + 1;
@@ -387,7 +388,7 @@ fn weekend(w: &mut World, year: i32) {
             let at = places_of(&graded.iter().map(|i| grade[i]).collect::<Vec<_>>());
             let slots: Vec<f64> = {
                 let mut s: Vec<f64> = drafted.iter().filter(|x| grade.contains_key(&x.0)).map(|x| x.1 as f64).collect();
-                s.sort_by(f64::total_cmp);
+                s.sort_by(f64::same_cmp);
                 s
             };
             // A graded man's place on the desk's board is the pick slot
@@ -481,7 +482,7 @@ fn regrade(w: &mut World, year: i32) {
     // is worth the first pick.
     let slots: Vec<f64> = {
         let mut s: Vec<f64> = g.men.iter().map(|m| m.pick as f64).collect();
-        s.sort_by(f64::total_cmp);
+        s.sort_by(f64::same_cmp);
         s
     };
     let place: Vec<f64> = at
@@ -542,7 +543,7 @@ fn regrade_news(w: &mut World, k: usize) {
         .filter_map(|m| m.redraft.map(|r| (chart(r as f64) - chart(m.pick as f64), m)))
         .filter(|x| x.0 > 0.0)
         .collect();
-    steals.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.pick.cmp(&b.1.pick)));
+    steals.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.pick.cmp(&b.1.pick)));
     let lines: Vec<String> = steals
         .iter()
         .take(3)
@@ -655,7 +656,7 @@ fn rerank_news(w: &mut World, k: usize) {
         .iter()
         .flat_map(|p| p.men.iter().filter(|s| s.stars <= 3).map(move |s| (s.worth as f64, p.program, s.id, s.stars)))
         .collect();
-    finds.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.cmp(&b.2)));
+    finds.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.2.cmp(&b.2)));
     let mut person: Option<(u32, String)> = None;
     if let Some(&(v, j, id, stars)) = finds.first()
         && v > 0.0

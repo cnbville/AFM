@@ -26,6 +26,7 @@ use crate::attributes::{Attr, Category};
 use crate::game::synthetic::typical_starter;
 use crate::player::{Level, Trait};
 use crate::positions::weight;
+use crate::same::Same;
 use crate::world::folk::{self as folk, persona::makeup};
 use crate::world::{Stage, World};
 
@@ -100,7 +101,7 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
     let Them::Player(id) = him else { return Vec::new() };
     let Some(i) = folk::person(w, id) else { return Vec::new() };
     let mut v = view(w, i);
-    v.sort_by(|a, b| b.1.total_cmp(&a.1));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut out = Vec::new();
     let good: Vec<String> = v
         .iter()

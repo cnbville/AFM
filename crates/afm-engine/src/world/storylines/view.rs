@@ -7,6 +7,7 @@
 
 use super::{BeatKind, Family, Part, Phase, Story, Who, moves};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::stories::TeamKey;
 
@@ -283,7 +284,7 @@ pub fn needs_you(w: &World, s: &Story) -> bool {
 pub fn mine(w: &World) -> Vec<&Story> {
     let mut v: Vec<&Story> =
         w.storylines.open.iter().filter(|s| s.you.is_some() && s.public && s.phase.open()).collect();
-    v.sort_by(|a, b| b.heat.total_cmp(&a.heat).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| b.heat.same_cmp(&a.heat).then(a.id.cmp(&b.id)));
     v
 }
 
@@ -291,7 +292,7 @@ pub fn mine(w: &World) -> Vec<&Story> {
 pub fn private(w: &World) -> Vec<&Story> {
     let mut v: Vec<&Story> =
         w.storylines.open.iter().filter(|s| s.you.is_some() && !s.public && s.phase.open()).collect();
-    v.sort_by(|a, b| b.heat.total_cmp(&a.heat).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| b.heat.same_cmp(&a.heat).then(a.id.cmp(&b.id)));
     v
 }
 
@@ -309,7 +310,7 @@ pub fn elsewhere(w: &World, n: usize) -> Vec<&Story> {
             })
         })
         .collect();
-    v.sort_by(|a, b| b.heat.total_cmp(&a.heat).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| b.heat.same_cmp(&a.heat).then(a.id.cmp(&b.id)));
     v.truncate(n);
     v
 }
@@ -324,7 +325,7 @@ pub fn ended_since(w: &World, from: Date) -> Vec<&Story> {
         .filter(|s| s.public && s.phase != Phase::Fizzled && s.closed.is_some_and(|c| c >= from))
         .filter(|s| s.you.is_some() || following(w, s.id) || s.near)
         .collect();
-    v.sort_by(|a, b| b.closed.cmp(&a.closed).then(b.peak_heat.total_cmp(&a.peak_heat)));
+    v.sort_by(|a, b| b.closed.cmp(&a.closed).then(b.peak_heat.same_cmp(&a.peak_heat)));
     v.dedup_by_key(|s| s.id);
     v
 }

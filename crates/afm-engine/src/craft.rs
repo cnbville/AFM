@@ -23,6 +23,7 @@ use crate::attributes::Attr;
 use crate::player::{Level, Player};
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 
 /// Rating points a full flaw costs, and a full tool adds, in its own
 /// situation (sizes, item 1, confirmed: the size of a full link).
@@ -1042,7 +1043,7 @@ pub fn beaten_up(p: &mut Player, u: [f64; 2]) -> Option<Craft> {
     let held = SCARS
         .into_iter()
         .filter(|&c| p.craft.sev(c) >= GONE)
-        .max_by(|a, b| p.craft.sev(*a).total_cmp(&p.craft.sev(*b)).then(b.index().cmp(&a.index())));
+        .max_by(|a, b| p.craft.sev(*a).same_cmp(&p.craft.sev(*b)).then(b.index().cmp(&a.index())));
     if let Some(c) = held {
         let v = clamp(p.craft.sev(c) + 0.15, 0.0, 1.0);
         p.craft.set(c, v);
@@ -1064,7 +1065,7 @@ pub fn beaten_up(p: &mut Player, u: [f64; 2]) -> Option<Craft> {
         let (k, light) = (0..SLOTS)
             .filter(|&k| p.craft.items[k].craft().is_some_and(|c| c.is_flaw()))
             .map(|k| (k, p.craft.items[k].sev()))
-            .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
+            .min_by(|a, b| a.1.same_cmp(&b.1).then(a.0.cmp(&b.0)))?;
         if light >= v {
             return None;
         }
@@ -1153,7 +1154,7 @@ fn lean(p: &Player, c: Craft) -> f64 {
     // His weak spot in what it belongs to leans him toward a flaw (and his
     // strong spot toward a tool).
     let own = if c.is_flaw() { 0.5 * low(c.owner()) } else { -0.5 * low(c.owner()) };
-    clamp((v + own).exp2(), 0.7, 1.4)
+    clamp((v + own).same_exp2(), 0.7, 1.4)
 }
 
 /// The share of his position's flaws a raw 14-year-old carries (topic 3.2:
@@ -1182,7 +1183,7 @@ fn draw_raw(p: &mut Player) {
             picks.push((c, clamp(0.15 + 0.25 * sevu, 0.1, 0.5)));
         }
     }
-    picks.sort_by(|a, b| b.1.total_cmp(&a.1));
+    picks.sort_by(|a, b| b.1.same_cmp(&a.1));
     for (c, v) in picks.into_iter().take(SLOTS) {
         out.set(c, v);
     }
@@ -1326,7 +1327,7 @@ pub fn year(p: &mut Player, coaching: f64, level: Level, playing: f64, staff: Op
     let held_tools = cr.tools();
     let cands: Vec<Craft> = Craft::for_position(pos).filter(|c| !c.is_flaw() && !cr.has(*c)).collect();
     let w: Vec<f64> = cands.iter().map(|&c| lean(p, c)).collect();
-    let gift = if w.is_empty() { 1.0 } else { (w.iter().sum::<f64>() / w.len() as f64).powi(2) };
+    let gift = if w.is_empty() { 1.0 } else { (w.iter().sum::<f64>() / w.len() as f64).same_powi(2) };
     let p_tool =
         0.3 * gift * coach.min(1.5) * (0.4 + 0.6 * playing) * take * settle.max(0.3) / (1.0 + held_tools as f64);
     if r.next() < p_tool && !cands.is_empty() {
@@ -1431,8 +1432,8 @@ pub struct Teach {
 /// teacher and the player: an average teacher (11) and player (10) take
 /// about a year over a typical flaw, a poor teacher (8) two.
 pub fn pace(p: &Player, c: Craft, t: &Teach) -> f64 {
-    let teach = clamp((t.teaching - 4.0) / 11.0, 0.1, 1.1).powf(1.5);
-    let take = clamp((p.takes_teaching() - 2.0) / 14.0, 0.2, 1.15).powf(1.2);
+    let teach = clamp((t.teaching - 4.0) / 11.0, 0.1, 1.1).same_powf(1.5);
+    let take = clamp((p.takes_teaching() - 2.0) / 14.0, 0.2, 1.15).same_powf(1.2);
     // By about 26 a habit is set: a 30-year-old takes about twice as long
     // (sizes item 2).
     let age = clamp(1.0 - 0.0625 * (p.age as f64 - 22.0).max(0.0), 0.5, 1.0);
@@ -1476,7 +1477,7 @@ pub fn staff_points(cr: &Crafts, pos: Position, mould: f64) -> [Option<Craft>; 2
             (c, it.sev() * (1.0 - m + m * (0.3 + 0.7 * w)))
         })
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then((a.0 as u8).cmp(&(b.0 as u8))));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then((a.0 as u8).cmp(&(b.0 as u8))));
     [v.first().map(|x| x.0), v.get(1).map(|x| x.0)]
 }
 

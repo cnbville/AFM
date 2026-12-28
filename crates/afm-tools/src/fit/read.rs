@@ -7,6 +7,7 @@
 //! `.f32` sums, the audit's own runs included: slots are found by name, and a
 //! measure whose slot a run lacks shows as a dash.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -533,7 +534,7 @@ pub struct Eff {
 fn sd(v: &[f64]) -> f64 {
     let n = v.len() as f64;
     let mean = v.iter().sum::<f64>() / n;
-    (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
+    (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / (n - 1.0)).sqrt()
 }
 
 /// Paired over the blocks: the band is the spread of the block-by-block
@@ -1193,7 +1194,7 @@ fn recruited(run: &Run) -> String {
                 .filter(|v| !v.is_nan())
                 .collect();
             let se_g = if per.len() > 3 { sd(&per) / (per.len() as f64).sqrt() } else { f64::NAN };
-            let var = |v: &[f64]| if v.len() > 1 { sd(v).powi(2) / v.len() as f64 } else { f64::NAN };
+            let var = |v: &[f64]| if v.len() > 1 { sd(v).same_powi(2) / v.len() as f64 } else { f64::NAN };
             let se_d = (var(&ta) + var(&tb)).sqrt();
             let z = d / se_d;
             let mark = if z.abs() >= 1.96 { "*" } else { "" };
@@ -1457,7 +1458,7 @@ fn weights(run: &Run, eff: &Effects) -> String {
             if w.is_empty() {
                 continue;
             }
-            w.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+            w.sort_by(|a, b| b.1.abs().same_cmp(&a.1.abs()));
             let meas = |a: &str| arms.iter().find(|x| x.0 == a);
             let mut cells = Vec::new();
             for (a, wt) in &w {
@@ -1478,7 +1479,7 @@ fn weights(run: &Run, eff: &Effects) -> String {
                 .iter()
                 .filter(|x| !w.iter().any(|(a, _)| format!("{a:?}") == x.0) && x.2.abs() >= 1.96 && x.1 > 0.0)
                 .collect();
-            extra_meas.sort_by(|a, b| b.1.total_cmp(&a.1));
+            extra_meas.sort_by(|a, b| b.1.same_cmp(&a.1));
             let _ = writeln!(
                 md,
                 "| {role} in {ctx} | {sl}{} | {} | {} |",
@@ -1623,7 +1624,7 @@ pub fn repeat(runs: &[(String, Run)]) -> String {
         );
         for k in ["opposite", "second only", "first only"] {
             let Some(v) = out.get_mut(k) else { continue };
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             let _ = writeln!(md, "{k}:");
             for (_, id, fv, fz, nv, nz) in v.iter().take(25) {
                 let _ = writeln!(md, "- {id}: {first} {fv:+.2} (z {fz:+.1}), {name} {nv:+.2} (z {nz:+.1})");

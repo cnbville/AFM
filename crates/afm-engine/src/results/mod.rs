@@ -51,6 +51,7 @@
 
 pub mod table;
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::attributes::{ATTRIBUTE_COUNT, Attr, MIN_RATING, RATING_BOUND};
@@ -574,7 +575,7 @@ pub fn fit(level: Level, read: Read, pos: Position) -> &'static Fit {
 pub fn strength(t: &GameTeam) -> f64 {
     let mut o: Vec<f64> =
         t.players.iter().filter(|p| !p.position.is_specialist()).map(|p| p.overall_at(p.position)).collect();
-    o.sort_unstable_by(|a, b| b.total_cmp(a));
+    o.sort_unstable_by(|a, b| b.same_cmp(a));
     let n = o.len().min(22);
     if n == 0 {
         return 0.0;
@@ -910,8 +911,8 @@ impl Ledger {
             return 0.0;
         }
         let k = x.seasons as f64;
-        let (own, rest) = ((f.tp / f.b).powi(2), (f.tau * f.tau - f.tp * f.tp).max(0.0) / (f.b * f.b));
-        let noise = (f.sd / f.b).powi(2) / (x.n as f64 / k).max(1.0);
+        let (own, rest) = ((f.tp / f.b).same_powi(2), (f.tau * f.tau - f.tp * f.tp).max(0.0) / (f.b * f.b));
+        let noise = (f.sd / f.b).same_powi(2) / (x.n as f64 / k).max(1.0);
         x.s as f64 / k * own / (own + (rest + noise) / k)
     }
 
@@ -1296,7 +1297,7 @@ impl Book {
             let (last, (last_a, last_b)) = if x.year == year - 1 {
                 (x.centre(prior), x.spread(prior, season))
             } else if f.b > 0.0 {
-                (0.0, ((f.tau / f.b).powi(2), (f.sd / f.b).powi(2)))
+                (0.0, ((f.tau / f.b).same_powi(2), (f.sd / f.b).same_powi(2)))
             } else {
                 (0.0, (0.0, 0.0))
             };

@@ -1,6 +1,7 @@
 //! Staffs, the coaching carousel, and the yearly update of every program's
 //! prestige, grades and NIL collective (topics 3, 7 and 8).
 
+use crate::same::Same;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::coach::{
@@ -152,7 +153,7 @@ pub(crate) fn earned(w: &World, c: usize) -> Option<Seen> {
             *s = Some(at);
             return;
         };
-        let k = 1.0 - (1.0f64 - if head { 0.3 } else { 0.15 }).powi(seasons.max(0));
+        let k = 1.0 - (1.0f64 - if head { 0.3 } else { 0.15 }).same_powi(seasons.max(0));
         now.typical += k * (at.typical - now.typical);
         now.shows += k * (at.shows - now.shows);
     };
@@ -1010,7 +1011,7 @@ fn line_2024(w: &World, e: Employer, role: Role) -> f64 {
             ((x, x), 0.0, 1.0)
         }
     };
-    lo * (hi / lo).powf(clamp(x, 0.0, 1.0)) * era
+    lo * (hi / lo).same_powf(clamp(x, 0.0, 1.0)) * era
 }
 
 /// Where a college sits on its level's pay line, 0-1: what its athletic
@@ -1026,7 +1027,7 @@ fn money_place(w: &World, p: usize) -> f64 {
     };
     let earned = super::finance::college::earned(&d.budget, d) / super::finance::data::college_index(d.budget.year);
     let (lo, hi) = PAY_MONEY[w.programs[p].division as usize];
-    (earned.max(1.0) / lo).ln() / (hi / lo).ln()
+    (earned.max(1.0) / lo).same_ln() / (hi / lo).same_ln()
 }
 
 /// Each level's two ends of its pay line in earned money a year, today's
@@ -1096,7 +1097,7 @@ fn hottest_by(w: &World, list: &[usize], k: usize, reader: Seen, rung: Option<u8
         rung.map_or(h, |r| reader.typical + rung_share(w, c, reader, r) * (h - reader.typical))
     };
     let mut ranked: Vec<(f64, usize)> = list.iter().map(|&c| (heat(c), c)).collect();
-    let by = |a: &(f64, usize), b: &(f64, usize)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1));
+    let by = |a: &(f64, usize), b: &(f64, usize)| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1));
     // Only the top k need sorting.
     if ranked.len() > k {
         ranked.select_nth_unstable_by(k - 1, by);
@@ -1287,7 +1288,7 @@ pub(crate) fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -
     // can't (realism audit item 6). He weighs the last bid against what
     // he'd make staying, on the same roll.
     if !home && let Some((last, stay)) = pay::auction(w, c, offer, o.employer, o.role) {
-        let money = 0.05 * (last / stay).ln();
+        let money = 0.05 * (last / stay).same_ln();
         let pull = pull - parts[money_part].0 + money;
         parts[money_part].0 = money;
         if u >= chance_at(pull) {
@@ -1299,7 +1300,7 @@ pub(crate) fn weigh_offer_at(w: &mut World, c: usize, o: Opening, rank: usize) -
     }
     note(w, u, "yes");
     // Why, in plain words: the two biggest pulls.
-    parts.sort_by(|x, y| y.0.total_cmp(&x.0));
+    parts.sort_by(|x, y| y.0.same_cmp(&x.0));
     let why: Vec<String> = parts.into_iter().filter(|x| x.0 > 0.01 && !x.1.is_empty()).take(2).map(|x| x.1).collect();
     Some((if why.is_empty() { "a fresh start".to_string() } else { why.join(" and ") }, offer))
 }
@@ -1452,7 +1453,7 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
     // makes now, his own deal, raised by the market and his results.
     let now = super::folk::hiring::pay_now(w, c).max(1.0);
     let money_part = parts.len();
-    parts.push((0.05 * (offer / now).ln(), say("a big raise")));
+    parts.push((0.05 * (offer / now).same_ln(), say("a big raise")));
     // The NFL: the top of the profession for the ambitious. A gifted
     // recruiter gives up his edge there; an NFL man who hates recruiting stays.
     let recruiter = (coach.ability().recruiting - 10.0) / 10.0;
@@ -2014,7 +2015,7 @@ fn hire_all(w: &mut World, mut queue: Vec<Opening>, moved: &mut HashSet<usize>, 
     let mut guard = 0;
     while !queue.is_empty() && guard < 200_000 {
         guard += 1;
-        queue.sort_by(|a, b| (a.prestige + rung(a.role)).total_cmp(&(b.prestige + rung(b.role))));
+        queue.sort_by(|a, b| (a.prestige + rung(a.role)).same_cmp(&(b.prestige + rung(b.role))));
         let o = queue.pop().unwrap();
         if matches!(o.employer, Employer::College(_)) {
             schedule_search(w, o);
@@ -2117,7 +2118,7 @@ pub(crate) fn college_searches_day(w: &mut World, force: bool) {
             return;
         }
         due.sort_by(|a, b| {
-            (b.opening.prestige + rung(b.opening.role)).total_cmp(&(a.opening.prestige + rung(a.opening.role)))
+            (b.opening.prestige + rung(b.opening.role)).same_cmp(&(a.opening.prestige + rung(a.opening.role)))
         });
         let buzz = buzz_list(w);
         let mut moved = std::mem::take(&mut w.moved_cycle);
@@ -2197,7 +2198,7 @@ pub(crate) fn rung_share(w: &World, c: usize, reader: Seen, rung: u8) -> f64 {
     let at = co.job.map(|j| j.employer).or_else(|| co.history.last().map(|s| s.employer));
     match at {
         Some(e @ Employer::College(q)) if employer_seen(w, e).shows == reader.shows => {
-            RUNG.powi(ladder(w.programs[q].division).saturating_sub(rung) as i32)
+            RUNG.same_powi(ladder(w.programs[q].division).saturating_sub(rung) as i32)
         }
         _ => 1.0,
     }
@@ -2230,14 +2231,14 @@ pub(crate) fn head_record_by(w: &World, c: usize, reader: Seen, rung: Option<u8>
         let shows = if shows >= reader.shows {
             match (rung, e) {
                 (Some(r), Employer::College(q)) if shows == reader.shows => {
-                    RUNG.powi(ladder(w.programs[q].division).saturating_sub(r) as i32)
+                    RUNG.same_powi(ladder(w.programs[q].division).saturating_sub(r) as i32)
                 }
                 _ => 1.0,
             }
         } else {
-            (shows / reader.shows).powi(2)
+            (shows / reader.shows).same_powi(2)
         };
-        let fade = HEAD_FADE.powi((cy - to).max(0));
+        let fade = HEAD_FADE.same_powi((cy - to).max(0));
         let n = ((to - from).max(0) as f64).max(((won + lost) as f64 / 12.0).min(1.0));
         seasons += fade * n;
         seen += fade * n * shows;
@@ -2367,7 +2368,7 @@ pub(crate) fn knew_state(w: &World, c: usize, at: Option<Employer>, state: usize
     let here = if at.and_then(|e| employer_state(w, e)) == Some(state) { 1.0 } else { 0.0 };
     let ties = co.ties_at(|h| w.high_schools[h].state == state);
     let home = if co.home_state == Some(state) { 0.15 } else { 0.0 };
-    (0.5 * here + 0.5 * (1.0 - (-ties / 1.5).exp()) + home).min(1.0)
+    (0.5 * here + 0.5 * (1.0 - (-ties / 1.5).same_exp()) + home).min(1.0)
 }
 
 /// Whether an employer and a coach parted this cycle or last: it let him
@@ -2564,7 +2565,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                 a.teaching[g as usize] - 10.0
                     + rng.normal(0.0, read_sd)
                     + 2.5 * u.growth_read()
-                    + 0.8 * (1.0 + u.moved_up).ln()
+                    + 0.8 * (1.0 + u.moved_up).same_ln()
             };
             match o.role {
                 // A coordinator hire is judged on his side of the ball.
@@ -2742,11 +2743,11 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
         && year >= 2003
         && let Some(k) = (0..scored.len())
             .filter(|&i| w.coaches[scored[i].0].ethnicity != Ethnicity::White && Some(scored[i].0) != me)
-            .max_by(|&a, &b| scored[a].1.total_cmp(&scored[b].1))
+            .max_by(|&a, &b| scored[a].1.same_cmp(&scored[b].1))
     {
         scored[k].1 += 1.0;
     }
-    scored.sort_by(|a, b| b.1.total_cmp(&a.1));
+    scored.sort_by(|a, b| b.1.same_cmp(&a.1));
     let mut hired = kept;
     let mut why = match &agreed {
         Some(a) => a.why.clone(),
@@ -2815,7 +2816,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             .filter(|c| !moved.contains(c))
             .filter(|&c| !super::folk::you::away(w, c))
             .filter(|&c| Some(c) != me || market::would_hear(w, o.employer, o.role))
-            .max_by(|&a, &b| standing_by(w, a, reader).total_cmp(&standing_by(w, b, reader)));
+            .max_by(|&a, &b| standing_by(w, a, reader).same_cmp(&standing_by(w, b, reader)));
         why = "the names outside said no".to_string();
         if hired.is_some() && hired == me {
             market::offer(w, o.employer, o.role, o.prestige, 0);
@@ -2879,7 +2880,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             let pool = if let Employer::HighSchool(h) = o.employer {
                 CoachPool::HighSchool(w.high_schools[h].state)
             } else if o.role == Role::HeadCoach
-                && w.rng.chance(1.0 - (-hiring_bias(Ethnicity::Black, year, needs_prestige) / 3.0).exp())
+                && w.rng.chance(1.0 - (-hiring_bias(Ethnicity::Black, year, needs_prestige) / 3.0).same_exp())
             {
                 CoachPool::CollegeHead1990
             } else {
@@ -3128,7 +3129,7 @@ fn could_bring(w: &World, p: usize, role: Role) -> f64 {
         return 0.0;
     }
     let k = ((worth.len() - 1) as f64 * BRING_SHARE).round() as usize;
-    let (_, v, _) = worth.select_nth_unstable_by(k, |a, b| a.total_cmp(b));
+    let (_, v, _) = worth.select_nth_unstable_by(k, |a, b| a.same_cmp(b));
     *v
 }
 
@@ -3305,7 +3306,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     let proving_now = w.coaches[c].prove_it == Some(year - 1);
     if proving_now {
         let before = w.bars.college.get(p).and_then(|b| b.heat_of(c, year - 1)).unwrap_or(0.0);
-        judged.pressed = 1.0 - (-before.max(0.0) / review::HEAT_SCALE).exp();
+        judged.pressed = 1.0 - (-before.max(0.0) / review::HEAT_SCALE).same_exp();
     }
     let read = judged.read;
     let bar = judged.bar.unwrap_or(0.0);
@@ -3556,7 +3557,7 @@ fn staff_review(w: &mut World, p: usize, head: usize, heat: f64, openings: &mut 
     }
     // However many are marked go (realism audit item 12, Cain 2026-11-15:
     // the old cap of four a year is gone), the weakest first.
-    marked.sort_by(|x, y| y.2.total_cmp(&x.2));
+    marked.sort_by(|x, y| y.2.same_cmp(&x.2));
     for (role, a, _) in marked {
         if market::spared(w, a, "let go by the head coach") {
             continue;
@@ -3911,7 +3912,7 @@ pub(crate) fn interim(w: &World, p: usize) -> Option<usize> {
     let coached = |c: usize| season.is_none_or(|y| w.coaches[c].job.is_some_and(|j| j.first_season() <= y));
     let best = |list: &mut dyn Iterator<Item = usize>| {
         list.filter(|&c| !super::folk::you::away(w, c) && coached(c))
-            .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
+            .max_by(|&a, &b| w.coaches[a].reputation.same_cmp(&w.coaches[b].reputation))
     };
     best(&mut [prog.oc, prog.dc].into_iter().flatten())
         .or_else(|| best(&mut prog.position_coaches.iter().copied().flatten()))
@@ -4028,7 +4029,7 @@ pub(crate) fn first_season_at(w: &World, e: Employer) -> i32 {
 /// (2022); and the customary one-year extension is withheld after a down
 /// year with the pay kept (Wisconsin, Luke Fickell after 4-8 in 2025).
 pub(crate) fn kept_term(read: f64, full: i32) -> i32 {
-    let hot = 1.0 - (-read.max(0.0) / review::HEAT_SCALE).exp();
+    let hot = 1.0 - (-read.max(0.0) / review::HEAT_SCALE).same_exp();
     let added = if hot < KEPT_HOT { 2 } else { 1 };
     (1 + added).min(full.max(1))
 }
@@ -4112,7 +4113,7 @@ fn athletic_budget(prog: &program::Program) -> f64 {
         Division::D3 => (1.5e6, 6.0e6),
         Division::JUCO => (1.0e6, 3.0e6),
     };
-    lo * (hi / lo).powf(clamp(prog.prestige, 0.0, 1.0))
+    lo * (hi / lo).same_powf(clamp(prog.prestige, 0.0, 1.0))
 }
 
 /// The share of a division's athletic directors who are women: the NCAA's
@@ -5087,7 +5088,7 @@ pub(crate) fn open_spots(
     for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
         let k = pos.index();
         for slot in 0..places(pos).starters {
-            sum += rooms[k].get(slot).map_or(1.0, |&o| 1.0 / (1.0 + ((o - norm[k]) / HOLD_SPREAD).exp()));
+            sum += rooms[k].get(slot).map_or(1.0, |&o| 1.0 / (1.0 + ((o - norm[k]) / HOLD_SPREAD).same_exp()));
             spots += 1.0;
         }
     }
@@ -5119,7 +5120,7 @@ fn openings(w: &World, season: i32) -> Vec<f64> {
             }
         }
         for v in all[j].iter_mut().chain(back[j].iter_mut()) {
-            v.sort_by(|a, b| b.total_cmp(a));
+            v.sort_by(|a, b| b.same_cmp(a));
         }
     }
     let mut sums = [[(0.0f64, 0.0f64); POSITION_COUNT]; data::DIVISION_COUNT];
@@ -5312,7 +5313,7 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
             * (0.5 + p.fans)
             * (0.7 + 0.3 * p.recent)
             * super::capital::rooms::atmosphere_lift(p);
-        raw[i][GradeCat::CampusLife as usize] = (p.enrollment as f64).ln() + 0.3 * academics;
+        raw[i][GradeCat::CampusLife as usize] = (p.enrollment as f64).same_ln() + 0.3 * academics;
     }
     // The commitments' lifts come off while the grades move from their own
     // reads, and go back on after (GR44).
@@ -5321,7 +5322,7 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
         let ids: Vec<usize> = (0..n).filter(|&i| w.programs[i].division == division).collect();
         for cat in GradeCat::ALL {
             let mut sorted: Vec<(f64, usize)> = ids.iter().map(|&i| (raw[i][cat as usize], i)).collect();
-            sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
+            sorted.sort_by(|a, b| a.0.same_cmp(&b.0));
             let m = sorted.len().max(2) - 1;
             for (rank, &(_, i)) in sorted.iter().enumerate() {
                 let target = 55.0 + 44.0 * rank as f64 / m as f64;
@@ -5428,7 +5429,7 @@ pub fn facilities_grade_now(w: &mut World, p: usize) {
     let division = w.programs[p].division;
     let mut sorted: Vec<(f64, usize)> =
         (0..w.programs.len()).filter(|&i| w.programs[i].division == division).map(|i| (reads[i], i)).collect();
-    sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
+    sorted.sort_by(|a, b| a.0.same_cmp(&b.0));
     let m = sorted.len().max(2) - 1;
     if let Some(rank) = sorted.iter().position(|&(_, i)| i == p) {
         let target = 55.0 + 44.0 * rank as f64 / m as f64;
@@ -5653,7 +5654,7 @@ pub(crate) fn take_seat_with(
         };
         let last = (w.year - you.age as i32 + 22 + years).min(w.year - 1);
         let p = super::former::Played { pos, grade, div: Division::FBS as u8, college: None, last, former: None };
-        c.fame = p.fame() * 0.99f64.powi((w.year - last).max(0));
+        c.fame = p.fame() * 0.99f64.same_powi((w.year - last).max(0));
         c.played = Some(p);
     } else {
         c.fame = 2.0;
@@ -5665,7 +5666,7 @@ pub(crate) fn take_seat_with(
     // You keep learning like any coach, to the edge of a long career.
     c.learning_ceiling = 20.0;
     // You came up coaching the group you teach best.
-    if let Some(g) = (0..Group::ALL.len()).max_by(|&a, &b| you.teaching[a].total_cmp(&you.teaching[b])) {
+    if let Some(g) = (0..Group::ALL.len()).max_by(|&a, &b| you.teaching[a].same_cmp(&you.teaching[b])) {
         c.came_up = Group::ALL[g];
     }
     // The position you played or the group you came up coaching (C5).
@@ -6151,7 +6152,7 @@ pub(crate) fn analysts_from_the_street(w: &mut World) {
     if free.is_empty() {
         return;
     }
-    free.sort_by(|&a, &b| w.coaches[b].reputation.total_cmp(&w.coaches[a].reputation));
+    free.sort_by(|&a, &b| w.coaches[b].reputation.same_cmp(&w.coaches[a].reputation));
     let mut have: HashMap<usize, usize> = HashMap::new();
     for c in live(w).filter(|c| !c.retired) {
         if let Some(j) = c.junior_now()
@@ -6164,7 +6165,7 @@ pub(crate) fn analysts_from_the_street(w: &mut World) {
     let mut programs: Vec<usize> = (0..w.programs.len())
         .filter(|&p| w.programs[p].division == Division::FBS && Some(Employer::College(p)) != mine)
         .collect();
-    programs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige));
+    programs.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige));
     for p in programs {
         let open = junior_slots(w, Employer::College(p))
             .iter()
@@ -6207,7 +6208,7 @@ pub(crate) fn new_hs_coordinator(w: &mut World, s: usize, role: Role, age: u32) 
             .iter()
             .copied()
             .filter(|g| g.offense() == off && *g != Group::Specialists)
-            .max_by(|a, b| co.ability.teaching[*a as usize].total_cmp(&co.ability.teaching[*b as usize]));
+            .max_by(|a, b| co.ability.teaching[*a as usize].same_cmp(&co.ability.teaching[*b as usize]));
         if let Some(b) = best {
             co.came_up = b;
         }
@@ -6349,7 +6350,7 @@ pub(crate) fn hs_staff_year(w: &mut World) {
                         + 3.0 * super::season::key_normal(seed ^ 0x45F1 ^ s as u64, c as u64)
                         + if his_man(w, c) { OWN_TREE } else { 0.0 }
                 };
-                k(a).total_cmp(&k(b)).then(b.cmp(&a))
+                k(a).same_cmp(&k(b)).then(b.cmp(&a))
             });
             let mine = pick.is_some_and(|c| his_man(w, c));
             match pick {

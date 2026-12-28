@@ -39,6 +39,7 @@ use crate::body::{body_at, body_now};
 use crate::calendar::Date;
 use crate::player::{Level as RowLevel, PlayingTime};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::training::sports::Sport;
 use crate::world::background::Bloodline;
 use crate::world::folk::claims::words::spot;
@@ -283,7 +284,7 @@ pub(crate) fn why(w: &World, i: usize, eye: f64, key: u64) -> Vec<Why> {
         Bloodline::CollegePlayer => v.push((0.3, Why::Blood { nfl: false })),
         Bloodline::None => {}
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.into_iter().take(REASONS).map(|x| x.1).collect()
 }
 

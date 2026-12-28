@@ -15,6 +15,7 @@
 
 use crate::game::roster::{GamePlayer, GameTeam};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::{Person, Stage, World};
 
 /// What a team's games count as for chemistry.
@@ -58,7 +59,7 @@ fn seasons_together(w: &World, a: &Person, b: &Person, unit: Unit) -> f64 {
 }
 
 fn chem_of(years: f64) -> f32 {
-    (1.0 - (-0.55 * years).exp()) as f32
+    (1.0 - (-0.55 * years).same_exp()) as f32
 }
 
 /// Sets each passer's, receiver's and defensive back's chemistry on a game
@@ -68,7 +69,7 @@ pub(crate) fn apply(w: &World, team: &mut GameTeam, unit: Unit) {
         |g: &GamePlayer| super::scouting::place(w, g.id).map(|i| &w.people[i]).filter(|p| p.stage != Stage::Done);
     let by_exp = |pos: &[Position]| {
         let mut v: Vec<usize> = (0..team.players.len()).filter(|&k| pos.contains(&team.players[k].position)).collect();
-        v.sort_by(|&a, &b| team.players[b].experience.total_cmp(&team.players[a].experience).then(a.cmp(&b)));
+        v.sort_by(|&a, &b| team.players[b].experience.same_cmp(&team.players[a].experience).then(a.cmp(&b)));
         v
     };
     let qbs = by_exp(&[Position::QB]);

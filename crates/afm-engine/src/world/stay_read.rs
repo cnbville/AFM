@@ -36,6 +36,7 @@
 //! It is a reason of its own, so it is added on top of the read, outside
 //! the levelling and the limit.
 
+use crate::same::Same;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -295,12 +296,12 @@ impl Ctx {
             returning.entry((c, pos)).or_default().push((p.player.id, p.player.overall()));
         }
         for v in returning.values_mut() {
-            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+            v.sort_by(|a, b| b.1.same_cmp(&a.1));
         }
         let nil_median = pay
             .into_iter()
             .map(|(k, mut v)| {
-                v.sort_by(|a, b| a.total_cmp(b));
+                v.sort_by(|a, b| a.same_cmp(b));
                 (k, v[v.len() / 2])
             })
             .collect();

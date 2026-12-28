@@ -19,6 +19,7 @@
 //! with his drift, so the limit grows with him (everyday item 10; ceilings,
 //! not today's ratings, so a boy's young reads don't hold his limit down).
 
+use crate::same::Same;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -212,7 +213,7 @@ fn maps() -> &'static Vec<Option<RankMap>> {
                     for k in 0..n {
                         let xs: Vec<f64> = group.iter().map(|d| part_value(&d.1, d.2, ps[k].0)).collect();
                         let m = xs.iter().sum::<f64>() / xs.len() as f64;
-                        let v = xs.iter().map(|x| (x - m).powi(2)).sum::<f64>() / xs.len() as f64;
+                        let v = xs.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / xs.len() as f64;
                         mean[k] = m;
                         sd[k] = v.sqrt().max(1e-6);
                     }
@@ -221,8 +222,8 @@ fn maps() -> &'static Vec<Option<RankMap>> {
                     };
                     let mut ts: Vec<f64> = group.iter().map(|d| score(&d.1, d.2)).collect();
                     let mut cs: Vec<f64> = group.iter().map(|d| d.1.get(a)).collect();
-                    ts.sort_by(|x, y| x.total_cmp(y));
-                    cs.sort_by(|x, y| x.total_cmp(y));
+                    ts.sort_by(|x, y| x.same_cmp(y));
+                    cs.sort_by(|x, y| x.same_cmp(y));
                     let at = |v: &[f64], q: f64| v[((q * (v.len() - 1) as f64).round() as usize).min(v.len() - 1)];
                     let mut t = [0.0; Q];
                     let mut c = [0.0; Q];
@@ -367,7 +368,7 @@ fn map_position(pos: Position, a: Attr) -> Position {
         .iter()
         .copied()
         .filter(|&p| maps()[limited_index(a).unwrap() * POSITION_COUNT + p.index()].is_some())
-        .max_by(|x, y| weight(*x, a).total_cmp(&weight(*y, a)))
+        .max_by(|x, y| weight(*x, a).same_cmp(&weight(*y, a)))
         .unwrap_or(pos)
 }
 
@@ -662,7 +663,7 @@ pub const EVERYDAY: f64 = 0.10;
 static SLOW_FROM: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x404B800000000000);
 
 pub fn set_slow_from(c: f64) {
-    SLOW_FROM.store(c.to_bits(), Ordering::Relaxed);
+    SLOW_FROM.store(c.same_bits(), Ordering::Relaxed);
 }
 
 /// The span of the slowing past `SLOW_FROM`: 5 (0: no slowing). A trial
@@ -670,7 +671,7 @@ pub fn set_slow_from(c: f64) {
 static TOP_SLOW: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x4014000000000000);
 
 pub fn set_top_slow(span: f64) {
-    TOP_SLOW.store(span.to_bits(), Ordering::Relaxed);
+    TOP_SLOW.store(span.same_bits(), Ordering::Relaxed);
 }
 
 /// How much of a year's closing a ceiling at `c` still gets (Cain's card
@@ -790,7 +791,7 @@ pub const WEIGHT_ROOM: [(Attr, f64, f64); 8] = [
 /// benchers. `RESPONSE_SKEW` a z squared past the typical man, less its
 /// mean (half of it).
 pub fn response(z: f64) -> f64 {
-    0.8 * z + RESPONSE_SKEW * (z.max(0.0).powi(2) - 0.5)
+    0.8 * z + RESPONSE_SKEW * (z.max(0.0).same_powi(2) - 0.5)
 }
 
 /// The weight room response's skew (see `response`). Proposed, not
@@ -881,7 +882,7 @@ pub(crate) fn breakout(p: &mut Player, level: Level, hit: bool, mean: f64, teste
         .filter(|&a| works(p, a, hs))
         .map(|a| (a, room(p, a) * weight(p.position, a)))
         .filter(|x| x.1 > 0.0)
-        .max_by(|x, y| x.1.total_cmp(&y.1))
+        .max_by(|x, y| x.1.same_cmp(&y.1))
         .map(|x| x.0)
     else {
         return 0.0;
@@ -1112,7 +1113,7 @@ impl Lean {
         } else {
             0.25
         };
-        Lean(clamp(own * 2f64.powf(clamp(security, -1.0, 1.0)), 0.125, 4.0))
+        Lean(clamp(own * 2f64.same_powf(clamp(security, -1.0, 1.0)), 0.125, 4.0))
     }
 }
 
@@ -1156,7 +1157,7 @@ pub fn project_skills(p: &Player) -> Vec<Attr> {
         return Vec::new();
     }
     let mut v: Vec<Attr> = LIMITED.iter().copied().filter(|&a| weight(p.position, a) >= 0.5 * top).collect();
-    v.sort_by(|x, y| weight(p.position, *y).total_cmp(&weight(p.position, *x)));
+    v.sort_by(|x, y| weight(p.position, *y).same_cmp(&weight(p.position, *x)));
     v
 }
 
@@ -1239,7 +1240,7 @@ pub fn best_bet(p: &Player, sharp: f64, eye: f64, r: &mut Rng) -> Option<(Attr, 
         .iter()
         .filter(|&&a| weight(p.position, a) >= 0.5 * top)
         .map(|&a| (a, staff_read(p, a, sharp, eye, r) * weight(p.position, a) / top))
-        .max_by(|x, y| x.1.total_cmp(&y.1))
+        .max_by(|x, y| x.1.same_cmp(&y.1))
 }
 
 /// The least a staff reads a bet as worth before it runs one (ceiling
@@ -1564,7 +1565,7 @@ pub fn ai_room(
                 })
                 .map(|(i, p)| (i, body_bet(p, eye, &mut r)))
                 .filter(|c| c.1 >= BODY_BET_FLOOR)
-                .max_by(|a, b| a.1.total_cmp(&b.1));
+                .max_by(|a, b| a.1.same_cmp(&b.1));
             if let Some((i, _)) = best
                 && r.chance(lean.fill())
             {
@@ -1587,11 +1588,11 @@ pub fn ai_room(
     // A win-now staff only bets on kids already close to the field.
     if lean.0 < 0.5 {
         let mut ov: Vec<f64> = members.iter().map(|p| p.overall()).collect();
-        ov.sort_by(|a, b| b.total_cmp(a));
+        ov.sort_by(|a, b| b.same_cmp(a));
         let bar = ov.get(ov.len() / 3).copied().unwrap_or(0.0);
         cands.retain(|c| members[c.0].overall() >= bar);
     }
-    cands.sort_by(|a, b| b.2.total_cmp(&a.2));
+    cands.sort_by(|a, b| b.2.same_cmp(&a.2));
     for c in cands.into_iter().take(open) {
         if r.chance(lean.fill() * clamp(scale, 0.0, 1.0)) {
             out.push((c.0, Change::Start(c.1)));
@@ -1869,7 +1870,7 @@ pub fn your_body_read(p: &Player, kind: BodyKind, eye: f64, staff: f64, years: u
     let center = z * on / (on + 1.0);
     let half = (1.0 + (10.0 - clamp(eye, 1.0, 20.0)) / 20.0) / (on + 1.0);
     let frame = if kind == BodyKind::Strength { frame_room(p) } else { 1.0 };
-    let close = 1.0 - (1.0 - clamp(BODY_YEAR * coach_mult(staff), 0.0, 1.0)).powi(years as i32);
+    let close = 1.0 - (1.0 - clamp(BODY_YEAR * coach_mult(staff), 0.0, 1.0)).same_powi(years as i32);
     let mut out = Vec::new();
     for (k, &(a, most)) in kind.ratings().iter().enumerate() {
         let used = if on > 0.0 { p.prog.body_used[k] as f64 / 2.0 } else { 0.0 };
@@ -1984,7 +1985,7 @@ pub fn trim_at(pos: Position, a: Attr, c: f64) -> f64 {
 static TRIM_LIMIT_SHARE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub fn set_trim_limit_share(f: f64) {
-    TRIM_LIMIT_SHARE.store(f.to_bits(), Ordering::Relaxed);
+    TRIM_LIMIT_SHARE.store(f.same_bits(), Ordering::Relaxed);
 }
 
 /// The natural ceiling a trim starts from.

@@ -30,6 +30,7 @@
 //! up is the standouts' own road (`recruiting::portal_open`). Sizes
 //! proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::player::{PlayingTime, Trait};
@@ -123,7 +124,7 @@ impl Board {
                 }
             }
             for v in &mut spots {
-                v.sort_by(|a: &f64, b| b.total_cmp(a));
+                v.sort_by(|a: &f64, b| b.same_cmp(a));
             }
             depth[j] = spots;
         }
@@ -178,7 +179,7 @@ impl Best {
     }
 
     fn odds(&self, over: f64) -> f64 {
-        (1.0 - (-RATE * over.max(0.0)).exp()) * if self.sits { SITS } else { 1.0 }
+        (1.0 - (-RATE * over.max(0.0)).same_exp()) * if self.sits { SITS } else { 1.0 }
     }
 
     /// The share of that chance his coaches' exit gave him: the rest he'd
@@ -275,7 +276,7 @@ pub(crate) fn best(w: &World, b: &Board, label: i32, i: usize, (here, buyout): (
             let m = m * if m > 0.0 { want_money } else { 1.0 };
             (j, m, s * if s > 0.0 { want_place } else { 1.0 } + known, call)
         })
-        .max_by(|x, y| (x.1 + x.2 + x.3).total_cmp(&(y.1 + y.2 + y.3)).then(y.0.cmp(&x.0)))?;
+        .max_by(|x, y| (x.1 + x.2 + x.3).same_cmp(&(y.1 + y.2 + y.3)).then(y.0.cmp(&x.0)))?;
     // The coaches he played for last fall, against the ones here today.
     let prog = &w.programs[c];
     let (head, room) = match p.college_staff.last().filter(|s| s.1 == c) {

@@ -13,6 +13,7 @@
 use afm_engine::game::flow::quick_game_in;
 use afm_engine::game::stats::{PlayRecord, PlayType};
 use afm_engine::player::Level;
+use afm_engine::same::Same;
 use afm_engine::world::tally::calls::punt_to;
 use afm_engine::world::tally::decide::{
     self, FG_BANDS, PGWE_TERMS, PUNT_BANDS, TOGO_BANDS, fg_band, garbage, pgwe_features, punt_band, togo_band,
@@ -75,7 +76,7 @@ fn logit<const N: usize>(rows: &[([f64; N], f64)]) -> [f64; N] {
         let mut g = [0.0; N];
         for (x, y) in rows {
             let z: f64 = b.iter().zip(x).map(|(b, x)| b * x).sum();
-            let p = 1.0 / (1.0 + (-z).exp());
+            let p = 1.0 / (1.0 + (-z).same_exp());
             let w = (p * (1.0 - p)).max(1e-6);
             for i in 0..N {
                 g[i] += (y - p) * x[i];
@@ -103,7 +104,7 @@ fn logit<const N: usize>(rows: &[([f64; N], f64)]) -> [f64; N] {
 #[allow(clippy::needless_range_loop)]
 fn solve<const N: usize>(mut h: [[f64; N]; N], mut g: [f64; N]) -> [f64; N] {
     for c in 0..N {
-        let p = (c..N).max_by(|&a, &b| h[a][c].abs().total_cmp(&h[b][c].abs())).unwrap();
+        let p = (c..N).max_by(|&a, &b| h[a][c].abs().same_cmp(&h[b][c].abs())).unwrap();
         h.swap(c, p);
         g.swap(c, p);
         if h[c][c].abs() < 1e-12 {
@@ -231,7 +232,7 @@ fn main() {
         let p: Vec<f64> = t
             .games
             .iter()
-            .map(|(x, _)| 1.0 / (1.0 + (-w.iter().zip(x).map(|(b, x)| b * x).sum::<f64>()).exp()))
+            .map(|(x, _)| 1.0 / (1.0 + (-w.iter().zip(x).map(|(b, x)| b * x).sum::<f64>()).same_exp()))
             .collect();
         let home = t.games.iter().map(|g| g.1).sum::<f64>() / t.games.len().max(1) as f64;
         let right = t.games.iter().zip(&p).filter(|(g, p)| (g.1 - 0.5) * (**p - 0.5) > 0.0).count() as f64

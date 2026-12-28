@@ -29,6 +29,7 @@
 //! ground broke and the year it opened, each with its source (the README
 //! says how it was gathered).
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -191,7 +192,7 @@ impl Building {
             return 0.0;
         }
         let age = (season - self.opened) as f64;
-        self.value_2024 * share(self.kind, self.rooms) * 0.5f64.powf(age / HALF_LIFE)
+        self.value_2024 * share(self.kind, self.rooms) * 0.5f64.same_powf(age / HALF_LIFE)
     }
 
     /// Its cost in the books: the real figure, else the fallback value back
@@ -269,7 +270,7 @@ fn parse(text: &str) -> BTreeMap<String, Vec<Building>> {
         if v.is_empty() {
             v = rows.iter().filter(|(b, _)| b.kind == k && b.cost.is_some()).map(|(b, _)| b.value_2024).collect();
         }
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v.get(v.len() / 2).copied().unwrap_or(10.0)
     };
     let mut out: BTreeMap<String, Vec<Building>> = BTreeMap::new();

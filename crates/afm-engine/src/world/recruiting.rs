@@ -4,6 +4,7 @@
 //! (topic 8).
 
 use crate::calendar::date_text;
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::background::Decider;
@@ -206,7 +207,7 @@ fn boarding_intake(
                     if ovr.is_empty() {
                         return Vec::new();
                     }
-                    ovr.sort_by(|a, b| b.total_cmp(a));
+                    ovr.sort_by(|a, b| b.same_cmp(a));
                     let bar = ovr[(ovr.len() as f64 * 0.03) as usize];
                     list.iter()
                         .copied()
@@ -244,7 +245,7 @@ fn boarding_intake(
                     (i, p.player.overall() + 2.0 * key_normal(staff, p.player.id as u64))
                 })
                 .collect();
-            ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+            ranked.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
             for (i, _) in ranked {
                 if open == 0 {
                     break;
@@ -361,7 +362,7 @@ const VETERAN_MIN: f64 = 0.004;
 /// says, as a share of the cap: the minimum for a backup, up to the top-five
 /// price for an elite one (proposed, not confirmed: the curve's bend).
 pub(crate) fn market_value(top5: f64, grade: f64) -> f64 {
-    VETERAN_MIN + (top5 - VETERAN_MIN) * clamp((grade - 66.0) / 24.0, 0.0, 1.0).powf(1.6)
+    VETERAN_MIN + (top5 - VETERAN_MIN) * clamp((grade - 66.0) / 24.0, 0.0, 1.0).same_powf(1.6)
 }
 
 /// What clubs pay for a position on draft day, on the same scale as
@@ -466,7 +467,7 @@ fn class_reads(w: &World, rows: &[(usize, Position, f64)], slots: usize) -> Vec<
     let scale = super::draft_scale::DraftScale::of(w, &samples, slots);
     let scores: Vec<f64> = rows.iter().map(|&(_, pos, raw)| scale.score(pos, scale.grade(pos, raw))).collect();
     let mut board = scores.clone();
-    board.sort_by(|a, b| b.total_cmp(a));
+    board.sort_by(|a, b| b.same_cmp(a));
     rows.iter()
         .zip(scores)
         .map(|(&(i, _, grade), score)| {
@@ -752,7 +753,7 @@ pub(crate) fn advisory_grades(w: &mut World) {
                 continue;
             }
             let score = |k: usize| w.people[asking[k]].cal.draft_read.map_or(0.0, |r| r.score);
-            ks.sort_by(|&a, &b| score(b).total_cmp(&score(a)).then(a.cmp(&b)));
+            ks.sort_by(|&a, &b| score(b).same_cmp(&score(a)).then(a.cmp(&b)));
             for (n, &k) in ks.iter().enumerate() {
                 let first = w.people[asking[k]].cal.draft_read.is_some_and(|r| r.round <= 1);
                 sent[k] = n < cap || first;
@@ -987,7 +988,11 @@ pub(crate) fn declarations(w: &mut World, phase: Declare) {
                         let from = last_game.get(&c).map_or(advisory, |d| d.add(1)).max(advisory);
                         let avail = from.days_to(deadline).max(1) as f64;
                         let comp = p.player.personality.competitiveness;
-                        let x = key_uniform(seed, p.player.id as u64).powf(clamp(1.5 + 0.05 * (comp - 10.0), 1.0, 2.0));
+                        let x = key_uniform(seed, p.player.id as u64).same_powf(clamp(
+                            1.5 + 0.05 * (comp - 10.0),
+                            1.0,
+                            2.0,
+                        ));
                         from.add((avail * x).floor() as i32)
                     };
                     if own > date {
@@ -1109,7 +1114,7 @@ pub(crate) fn combine_invites(w: &mut World) {
         .filter(|(_, p)| p.stage == Stage::Declared)
         .filter_map(|(i, p)| p.cal.draft_read.map(|r| (r.score, i)))
         .collect();
-    pool.sort_by(|a, b| b.0.total_cmp(&a.0));
+    pool.sort_by(|a, b| b.0.same_cmp(&a.0));
     // The league invites about 330 a year whatever the class (nflverse
     // 2000-2026: 319-337, 464 in 2021's virtual year; minor bug 97: the
     // draftable reads plus 60 gave 214-217), so the best 330 of the pool by
@@ -1172,7 +1177,7 @@ fn best_testers(w: &mut World, invited: &[usize]) {
     }
     let norms = by_pos.map(|v: Vec<f64>| {
         let m = v.iter().sum::<f64>() / v.len().max(1) as f64;
-        let var = v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len().max(1) as f64;
+        let var = v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / v.len().max(1) as f64;
         (m, var.sqrt().max(0.1))
     });
     let mut best: Option<(usize, workouts::Workout)> = None;
@@ -1254,7 +1259,7 @@ pub(crate) fn all_star_invites(w: &mut World, game: &'static str) {
         .filter(|(_, p)| game != "HBCU Legacy Bowl" || p.college.is_some_and(hbcu))
         .filter_map(|(i, p)| p.cal.draft_read.map(|r| (r.score, i)))
         .collect();
-    pool.sort_by(|a, b| b.0.total_cmp(&a.0));
+    pool.sort_by(|a, b| b.0.same_cmp(&a.0));
     // The games before this one in the order have taken their players
     // already, so each takes the best left.
     let size = match game {
@@ -1622,7 +1627,7 @@ impl DraftRun {
                 Some((read(i)?, super::pro::climb::gone_by(place, picks)))
             })
             .collect();
-        men.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
+        men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.same_cmp(&b.1)));
         let Some(&(last, _)) = men.last() else { return need };
         let (mut none, mut free) = (1.0, 0.0);
         for &(x, gone) in &men {
@@ -1741,7 +1746,7 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
             (i, g)
         })
         .collect();
-    pool.sort_by(|a, b| b.1.total_cmp(&a.1));
+    pool.sort_by(|a, b| b.1.same_cmp(&a.1));
     // Each club picks from its own board, read from its own scouts' files
     // (section 7, topic 9); the public grade only fills in what it barely saw.
     let mut boards = super::pro::scouts::boards(w, &pool, &scale.align);
@@ -1751,7 +1756,7 @@ pub(crate) fn draft_begin_on(w: &mut World, demand: Option<&[f64; crate::positio
     let news = |i: usize| super::scouting::public::spring_news(w, w.people[i].player.id);
     let mut by_score: Vec<(usize, f64)> =
         pool.iter().map(|&(i, g)| (i, scale.score(w.people[i].player.position, g + news(i)))).collect();
-    by_score.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    by_score.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     let public_rank = super::pro::scouts::public_ranks(&by_score);
     let places = super::scouting::places(w);
     // The observed draft hunts nobody: a club's hunt reads a man's stars and
@@ -1845,7 +1850,7 @@ pub(crate) fn candidates(run: &DraftRun, t: usize) -> Vec<usize> {
             .skip(PUBLIC)
             .filter_map(|(idx, x)| b.grade.get(&x.0).map(|&g| (g, idx)))
             .collect();
-        let by = |a: &(f64, usize), b: &(f64, usize)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1));
+        let by = |a: &(f64, usize), b: &(f64, usize)| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1));
         if own.len() > OWN {
             own.select_nth_unstable_by(OWN - 1, by);
             own.truncate(OWN);
@@ -2085,7 +2090,7 @@ fn observed_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u32) -> O
     // A club whose job is filled buys a man to sit: it pays a backup's price,
     // however good he is.
     let later = if pos == Position::QB && coverage >= 1 {
-        (super::grade::size("QB_BACKUP", QB_BACKUP).ln() - super::grade::board::log_pick(g)).max(0.0)
+        (super::grade::size("QB_BACKUP", QB_BACKUP).same_ln() - super::grade::board::log_pick(g)).max(0.0)
     } else {
         0.0
     };
@@ -2310,7 +2315,7 @@ pub(crate) fn draft_end(
     let early_left = pool.iter().filter(|x| early(&w.people[x.0])).count() as u32;
     w.log.early_drafted[7] += early_left;
     let mut drafted: Vec<f64> = picked.iter().map(|x| w.people[x.0].player.overall()).collect();
-    drafted.sort_by(|a, b| b.total_cmp(a));
+    drafted.sort_by(|a, b| b.same_cmp(a));
     if !drafted.is_empty() {
         let end_of = |r: u32| board.iter().rposition(|x| x.1 <= r).map_or(0, |k| k + 1);
         let at = |r: u32| drafted[end_of(r).min(drafted.len() - 1)];
@@ -2795,7 +2800,7 @@ pub(crate) fn pursued(programs: &[Program], p: &Person) -> f64 {
         .iter()
         .filter(|&&j| programs.get(j).is_some_and(|g| matches!(g.division, Division::FBS | Division::FCS)))
         .count();
-    1.0 - (-(n as f64 / PURSUED_SCHOOLS).powi(2)).exp()
+    1.0 - (-(n as f64 / PURSUED_SCHOOLS).same_powi(2)).same_exp()
 }
 /// The schools behind a recruit at which [`pursued`] reads 0.63.
 const PURSUED_SCHOOLS: f64 = 6.0;
@@ -3007,7 +3012,7 @@ fn first_fall(film: f64, ceiling: f64) -> f64 {
 /// not; with fewer than a two-deep back, the typical man it has back
 /// (`typical`), since a transfer there walks into its two-deep.
 fn two_deep_bar(men: &mut [(f64, f64)], slots: usize, typical: f64) -> f64 {
-    men.sort_by(|a, b| b.0.total_cmp(&a.0));
+    men.sort_by(|a, b| b.0.same_cmp(&a.0));
     let back: Vec<f64> = men.iter().filter(|m| m.1 >= 0.5).map(|m| m.0).collect();
     back.get(2 * slots.max(1) - 1).copied().unwrap_or(typical)
 }
@@ -3063,7 +3068,7 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
             .filter(|&i| w.people[i].walk_on && fo::walk_ons::in_two_deep(w, i, j))
             .map(|i| (w.people[i].last_performance.get().unwrap_or(w.people[i].player.overall()), i))
             .collect();
-        cands.sort_by(|a, b| b.0.total_cmp(&a.0));
+        cands.sort_by(|a, b| b.0.same_cmp(&a.0));
         // A team keeps one long snapper on scholarship at most (trial 8
         // finding 9: real teams usually have one): a walk-on snapper earns
         // one only when no snapper on the roster has it.
@@ -3123,7 +3128,7 @@ pub(crate) fn camp_walk_ons(w: &mut World) {
         }
     }
     for list in by_state.iter_mut() {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         list.truncate(20);
     }
     let seed = w.options.seed as u64 ^ (season as u64) << 20 ^ 0x7A1C;
@@ -3872,7 +3877,7 @@ fn hold_places(
     habits: &super::transfer_habit::Habits,
 ) {
     let mut back: Vec<f64> = men.iter().flatten().filter(|m| m.1 >= 0.5).map(|m| m.0).collect();
-    back.sort_by(|a, b| a.total_cmp(b));
+    back.sort_by(|a, b| a.same_cmp(b));
     let typical = back.get(back.len() / 2).copied().unwrap_or(0.0);
     let class = (signed_class + plan.slots) as f64;
     let regular = |k: usize| !Position::ALL[k].is_specialist();
@@ -4062,7 +4067,7 @@ const STANDARD_SPREAD: [f64; 3] = [0.26, 0.20, 0.10];
 fn service_tiers(world_seed: u64, class_of: i32, class: f64) -> [(u8, usize); 4] {
     let mut z = 0.0;
     for k in 0..40 {
-        z += STANDARD_CARRY.powi(k) * key_normal(world_seed ^ 0x57A2_DA2D, (class_of - k) as u64);
+        z += STANDARD_CARRY.same_powi(k) * key_normal(world_seed ^ 0x57A2_DA2D, (class_of - k) as u64);
     }
     z *= (1.0 - STANDARD_CARRY * STANDARD_CARRY).sqrt();
     let rated = (SERVICE_TIERS.iter().map(|t| t.1).sum::<f64>() * class).round() as usize;
@@ -4071,7 +4076,7 @@ fn service_tiers(world_seed: u64, class_of: i32, class: f64) -> [(u8, usize); 4]
     for k in 0..3 {
         let (stars, share) = SERVICE_TIERS[k];
         let sd = STANDARD_SPREAD[k];
-        let n = (share * class * (sd * z - sd * sd / 2.0).exp()).round() as usize;
+        let n = (share * class * (sd * z - sd * sd / 2.0).same_exp()).round() as usize;
         out[k] = (stars, n);
         used += n;
     }
@@ -4121,7 +4126,7 @@ const OFFER_READ: f64 = 6.0;
 /// his tape watched, so the offers lift what the services see of him.
 fn star_score(film: f64, projection: f64, visibility: f64, gift: f64, sheet: f64, film_sd: f64) -> f64 {
     let seen = visibility.max(sheet);
-    0.25 * film + 0.75 * projection - 12.0 * (1.0 - seen).powi(2)
+    0.25 * film + 0.75 * projection - 12.0 * (1.0 - seen).same_powi(2)
         + SERVICE_GIFT * film_sd * gift * visibility
         + OFFER_READ * film_sd * sheet
 }
@@ -4369,7 +4374,7 @@ pub(crate) fn early_weight(stars: u8) -> f64 {
 /// barely matters. 1 at home, 0.5 at 300 miles, 0.12 at 800 (proposed, not
 /// confirmed; it was a straight line out to 1,500 miles).
 pub(crate) fn closeness(miles: f64) -> f64 {
-    1.0 / (1.0 + (miles / 300.0).powi(2))
+    1.0 / (1.0 + (miles / 300.0).same_powi(2))
 }
 
 /// Miles from his home, his high school's town, to a program's campus
@@ -4518,7 +4523,7 @@ pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> f64 {
 /// programs outside his home state ([`home_weight`]'s curve; national
 /// recruiting NR1 reads a typical kid's by his stars).
 pub(crate) fn home_fade(away: f64) -> f64 {
-    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-away / HOME_FADE_OFFERS).exp()
+    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-away / HOME_FADE_OFFERS).same_exp()
 }
 
 /// What a program's level and name are worth to a recruit with these
@@ -4529,7 +4534,7 @@ pub(crate) fn level_name_pull(prog: &Program, year: i32, prestige: f64, developm
     let lv = recruit_level(prog, year);
     let mut u = 1.6 * lv * (0.5 + prestige + development) + (0.25 + prestige) * name_read(prog, lv);
     if five_star {
-        u += FIVE_STAR_PULL * brand_of(prog).powi(3) * lv;
+        u += FIVE_STAR_PULL * brand_of(prog).same_powi(3) * lv;
     }
     u
 }
@@ -4697,7 +4702,7 @@ fn utility_near(
     // win titles and fill first rounds (about 15-17 sign one a year, real
     // 2024-25, 247Sports; dynasty item 11.1, proposed, not confirmed).
     if p.stars == 5 {
-        u += FIVE_STAR_PULL * brand.powi(3) * lv;
+        u += FIVE_STAR_PULL * brand.same_powi(3) * lv;
     }
     u
 }
@@ -4938,7 +4943,7 @@ impl RosterView {
             let mut u = [0.0; POSITION_COUNT];
             for pos in Position::ALL {
                 let v = &mut r[pos.index()];
-                v.sort_by(|a, b| b.0.total_cmp(&a.0));
+                v.sort_by(|a, b| b.0.same_cmp(&a.0));
                 let n = crate::game::roster::starters(pos).min(v.len());
                 if n > 0 {
                     u[pos.index()] = v[..n].iter().map(|x| x.0).sum::<f64>() / n as f64;
@@ -5194,7 +5199,7 @@ fn camp_rankings(
                     p.attributes.get(crate::attributes::Attr::LongSnapping)
                         + 0.1 * p.attributes.get(crate::attributes::Attr::FootballIq)
                 };
-                f(a).total_cmp(&f(b))
+                f(a).same_cmp(&f(b))
             });
         if let Some(i) = best {
             snapper.insert(s.id, i);
@@ -5237,7 +5242,7 @@ fn camp_rankings(
     let scale = w.options.scale;
     let mut snappers: Vec<usize> = Vec::new();
     for (s, list) in lists.iter_mut().enumerate() {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0));
         for (rank, &(_, k)) in list.iter().enumerate() {
             let tiers = if spots[s] == Position::LS { &SNAP_TIERS } else { &CAMP_TIERS };
             let Some(&(stars, _)) = tiers.iter().find(|t| (rank as f64) < (t.1 * scale).round().max(1.0)) else {
@@ -5261,7 +5266,7 @@ fn camp_rankings(
     let grades: Vec<f64> = snappers.iter().map(|&k| w.people[pool[k].person].player.overall()).collect();
     if grades.len() >= 2 {
         let m = grades.iter().sum::<f64>() / grades.len() as f64;
-        let sd = (grades.iter().map(|g| (g - m).powi(2)).sum::<f64>() / grades.len() as f64).sqrt().max(1.0);
+        let sd = (grades.iter().map(|g| (g - m).same_powi(2)).sum::<f64>() / grades.len() as f64).sqrt().max(1.0);
         for (&k, &g) in snappers.iter().zip(&grades) {
             pool[k].film = film_scale.0 + film_scale.1 * (g - m) / sd;
         }
@@ -5367,7 +5372,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
     if class.len() < 10 {
         return;
     }
-    class.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    class.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     class.truncate(((class.len() as f64) * 0.06).ceil() as usize);
     let idx: Vec<usize> = {
         let mut v: Vec<usize> = class.iter().map(|c| c.1).collect();
@@ -5393,7 +5398,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         })
         .collect();
     let mut ranked = reads;
-    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ranked.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     // The four-year programs that offer early, best first.
     let mut progs: Vec<(f64, usize)> = w
         .programs
@@ -5403,7 +5408,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         .filter(|p| !fo::yours_program(w, p.id, fo::Duty::Board))
         .map(|p| (p.prestige + if p.division == Division::FBS { 1.0 } else { 0.0 }, p.id))
         .collect();
-    progs.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    progs.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let np = progs.len().max(1) as f64;
     let pct: Vec<(usize, f64)> = progs.iter().enumerate().map(|(k, &(_, j))| (j, 1.0 - k as f64 / np)).collect();
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 18 ^ 0xE0FF;
@@ -5414,7 +5419,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         (0..w.programs.len()).into_par_iter().map(|j| super::recruit_risk::stance(w, j)).collect();
     let mut posts: Vec<(usize, String, u32, String)> = Vec::new();
     for (r, &(i, _)) in ranked.iter().enumerate() {
-        let want = (most * (-(r as f64) / (scale_r * scale)).exp()).floor() as usize;
+        let want = (most * (-(r as f64) / (scale_r * scale)).same_exp()).floor() as usize;
         let have = w.people[i].cal.early_offers.len();
         if want <= have {
             continue;
@@ -5452,7 +5457,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
                 (score, j)
             })
             .collect();
-        fits.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        fits.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let first = have == 0;
         let new: Vec<usize> = fits.iter().take(want - have).map(|f| f.1).collect();
         let Some(&top) = new.first() else { continue };
@@ -6007,7 +6012,7 @@ fn plan_visits(w: &World, i: usize, c: &VisitDay) -> Option<VisitPlan> {
             if official.len() > 1 {
                 let appeal = appeals(w, i, &official, None);
                 let mut by: Vec<(usize, f64)> = official.into_iter().zip(appeal).collect();
-                by.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+                by.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
                 official = by.into_iter().map(|x| x.0).collect();
             }
         }
@@ -6648,7 +6653,7 @@ pub(crate) fn word_bar(world_seed: u32, p: &Person) -> f64 {
         - 0.04 * f(t.ambition)
         - if p.family.decider == Decider::Handler { 0.4 } else { 0.0 }
         + 0.25 * key_normal(world_seed as u64 ^ 0x30_4D, p.player.id as u64);
-    WORD_BAR * z.clamp(-1.2, 1.2).exp()
+    WORD_BAR * z.clamp(-1.2, 1.2).same_exp()
 }
 
 /// Whether he has been on this school's campus or lives close enough to
@@ -6676,7 +6681,7 @@ fn drawn_by(w: &World, i: usize, from: usize, to: usize) -> &'static str {
         "it felt more like his place",
     ];
     let gain = |k: &usize| b[*k].0 - a[*k].0;
-    let k = (0..words.len()).max_by(|x, y| gain(x).total_cmp(&gain(y)).then(y.cmp(x))).unwrap_or(6);
+    let k = (0..words.len()).max_by(|x, y| gain(x).same_cmp(&gain(y)).then(y.cmp(x))).unwrap_or(6);
     words[k]
 }
 
@@ -6955,7 +6960,7 @@ pub(crate) fn rate_underclass(w: &mut World, class_of: i32, d: Date, reach: [f64
     // before.
     let mut by_film: Vec<(f64, usize)> =
         members.par_iter().with_min_len(256).map(|&i| (film_of(&w.people[i]), i)).collect();
-    by_film.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    by_film.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let top = ((by_film.len() as f64) * 0.08).ceil() as usize;
     let mut looked: Vec<usize> = by_film.iter().take(top).map(|x| x.1).collect();
     for &(_, i) in by_film.iter().skip(top) {
@@ -7008,7 +7013,7 @@ pub(crate) fn rate_underclass(w: &mut World, class_of: i32, d: Date, reach: [f64
         w.people[i].cal.service_read = Some(read).into();
     }
     let mut order: Vec<&(usize, f64, f64)> = scored.iter().collect();
-    order.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.0.cmp(&b.0)));
+    order.sort_by(|a, b| b.2.same_cmp(&a.2).then(a.0.cmp(&b.0)));
     let class = 250_000.0 * w.options.scale;
     let specialist: Vec<bool> = order.iter().map(|x| w.people[x.0].player.position.is_specialist()).collect();
     let quotas: Vec<(u8, usize)> = service_tiers(world_seed, class_of, class)
@@ -7058,7 +7063,7 @@ fn underclass_camps(w: &mut World, members: &[usize], seed: u64, short: f64) {
     }
     let scale = w.options.scale * short;
     for (s, list) in lists.iter_mut().enumerate() {
-        list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        list.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let tiers = if spots[s] == Position::LS { &SNAP_TIERS } else { &CAMP_TIERS };
         for (rank, &(_, i)) in list.iter().enumerate() {
             let Some(&(stars, _)) = tiers.iter().find(|t| (rank as f64) < (t.1 * scale).round().max(1.0)) else {
@@ -7405,7 +7410,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             .zip(&sheets)
             .map(|(r, &sheet)| star_score(r.film, r.projection, r.visibility, r.gift, sheet, all_mean_sd.1))
             .collect();
-        by_star.sort_by(|&a, &b| score[b].total_cmp(&score[a]));
+        by_star.sort_by(|&a, &b| score[b].same_cmp(&score[a]));
         let specialist: Vec<bool> =
             by_star.iter().map(|&k| w.people[pool[k].person].player.position.is_specialist()).collect();
         let quotas: Vec<(u8, usize)> = service_tiers(w.options.seed as u64, sign_year, class).to_vec();
@@ -7554,7 +7559,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     interest.sort_by(|&a, &b| {
         let ka = pool[a].film.max(pool[a].projection - 6.0);
         let kb = pool[b].film.max(pool[b].projection - 6.0);
-        kb.total_cmp(&ka)
+        kb.same_cmp(&ka)
     });
     interest.truncate(((class * 0.25) as usize).max(50).min(pool.len()));
     // A recruit with a verbal commitment stays in view of his school.
@@ -7623,7 +7628,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let mut place = vec![1.0f64; pool.len()];
     {
         let mut by_film: Vec<usize> = (0..pool.len()).collect();
-        by_film.sort_by(|&a, &b| pool[b].film.total_cmp(&pool[a].film).then(a.cmp(&b)));
+        by_film.sort_by(|&a, &b| pool[b].film.same_cmp(&pool[a].film).then(a.cmp(&b)));
         for (n, k) in by_film.into_iter().enumerate() {
             place[k] = (n as f64 / class).min(1.0);
         }
@@ -8053,7 +8058,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 };
                 seen.push((c.k, eval, special, c.pos, worth));
             }
-            seen.sort_by(|a, b| b.1.total_cmp(&a.1));
+            seen.sort_by(|a, b| b.1.same_cmp(&a.1));
             // Junior college leagues cap out-of-state players (Mississippi and
             // Kansas both do), so one JUCO can't sign every national blue-chip.
             if prog.division == Division::JUCO {
@@ -8730,7 +8735,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         (u + feel(j, k) + top_money(lead, m, field.other(j)), j)
                     })
                     .collect();
-                liked.sort_by(|a, b| b.0.total_cmp(&a.0));
+                liked.sort_by(|a, b| b.0.same_cmp(&a.0));
                 // Official visits before he decides (T5): a summer committer
                 // could take none before juniors were allowed them (2018).
                 // An April committer has had no time for them; before 2018
@@ -9494,7 +9499,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let last = boards[j][i]
                         .iter()
                         .filter(|e| ours(e.k()) && held[e.k()].is_some_and(|h| h.program == j))
-                        .min_by(|a, b| a.eval.total_cmp(&b.eval).then(a.kid.cmp(&b.kid)))?;
+                        .min_by(|a, b| a.eval.same_cmp(&b.eval).then(a.kid.cmp(&b.kid)))?;
                     let grade = last.eval - hold;
                     let kid = pool[last.k()].person;
                     // The next few on the board nobody had a place to offer.
@@ -9562,7 +9567,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
             }
         }
-        dropped.sort_by(|&a, &b| pool[b].film.total_cmp(&pool[a].film).then(a.cmp(&b)));
+        dropped.sort_by(|&a, &b| pool[b].film.same_cmp(&pool[a].film).then(a.cmp(&b)));
         for k in dropped {
             let who = pool[k].person;
             let p = &w.people[who];
@@ -9610,7 +9615,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 options
                     .iter()
                     .filter(|o| !o.2 && (!d1 || matches!(programs[o.1].division, Division::FBS | Division::FCS)))
-                    .max_by(|a, b| a.0.total_cmp(&b.0))
+                    .max_by(|a, b| a.0.same_cmp(&b.0))
                     .map(|o| o.1)
             };
             let over = [turned_down(false), turned_down(true)];
@@ -9675,11 +9680,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
         for list in by_state.iter_mut() {
-            list.sort_by(|&a, &b| pool[b].film.total_cmp(&pool[a].film).then(a.cmp(&b)));
+            list.sort_by(|&a, &b| pool[b].film.same_cmp(&pool[a].film).then(a.cmp(&b)));
         }
         let mut order: Vec<usize> =
             (0..pn).filter(|&j| matches!(programs[j].division, Division::FBS | Division::FCS)).collect();
-        order.sort_by(|&a, &b| programs[b].prestige.total_cmp(&programs[a].prestige).then(a.cmp(&b)));
+        order.sort_by(|&a, &b| programs[b].prestige.same_cmp(&programs[a].prestige).then(a.cmp(&b)));
         for j in order {
             let (prog, plan) = (&programs[j], &plans[j]);
             for &k in &by_state[prog.state] {
@@ -10251,7 +10256,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 offer_list.dedup();
                 offer_list.sort_by(|&a, &b| {
                     (w.programs[b].prestige + 0.3 * level_value(w.programs[b].division))
-                        .total_cmp(&(w.programs[a].prestige + 0.3 * level_value(w.programs[a].division)))
+                        .same_cmp(&(w.programs[a].prestige + 0.3 * level_value(w.programs[a].division)))
                         .then(a.cmp(&b))
                 });
                 let offer_names: Vec<String> = offer_list.iter().map(|&o| w.program_name(o).to_string()).collect();
@@ -11812,7 +11817,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
     let mut out = [None; DIVISION_COUNT];
     if let Some(top) = odds(Division::FBS) {
         out[Division::FBS as usize] = Some(1.0);
-        out[Division::FCS as usize] = odds(Division::FCS).map(|o| (o / top).powf(LANDING_WEIGHT));
+        out[Division::FCS as usize] = odds(Division::FCS).map(|o| (o / top).same_powf(LANDING_WEIGHT));
     }
     out
 }
@@ -11985,7 +11990,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     let mut medians = [[99.0; POSITION_COUNT]; DIVISION_COUNT];
     for (d, list) in starters.iter_mut().enumerate() {
         for (k, v) in list.iter_mut().enumerate() {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             if !v.is_empty() {
                 medians[d][k] = v[v.len() / 2];
             }
@@ -12407,9 +12412,9 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         } else if no_windows {
             // Within about three weeks of his last game, sooner for the best.
             let after = last_game[c].max(today);
-            after.add(1 + (20.0 * (1.0 - q).powi(2) * key_uniform(seed ^ 0xE7, id)).floor() as i32)
+            after.add(1 + (20.0 * (1.0 - q).same_powi(2) * key_uniform(seed ^ 0xE7, id)).floor() as i32)
         } else {
-            today.add((len * (1.0 - q).powi(2) * key_uniform(seed ^ 0xE7, id)).floor() as i32)
+            today.add((len * (1.0 - q).same_powi(2) * key_uniform(seed ^ 0xE7, id)).floor() as i32)
         };
         let decide_in = 3 + (22.0 * (1.0 - q) * key_uniform(seed ^ 0xD7, id)).round() as i32;
         if why == Why::Dismissed && serious_matter(w, i) {
@@ -12566,7 +12571,7 @@ impl DepthBars {
             .map(|spots| {
                 std::array::from_fn(|k| {
                     let v = &mut spots[k];
-                    v.sort_by(|a, b| a.total_cmp(b));
+                    v.sort_by(|a, b| a.same_cmp(b));
                     [at(v, 1), at(v, 2)]
                 })
             })
@@ -12637,7 +12642,7 @@ fn cut_by_level(bars: &DepthBars, places: [usize; 3], men: &[(usize, f64, u32)])
         let level = NATIONAL[l];
         let here = competition_discount(if l == 2 { Division::FCS } else { Division::FBS });
         let mut worth: Vec<f64> = men.iter().map(|&(k, play, left)| bars.worth(level, k, play + here, left)).collect();
-        worth.sort_by(|a, b| b.total_cmp(a));
+        worth.sort_by(|a, b| b.same_cmp(a));
         worth.get(called as usize).copied()
     })
 }
@@ -12683,7 +12688,7 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
             // urgency) has the spot on its board too.
             let over = super::folk::roster_call::over_at(w, j, pos.index());
             open[j][pos.index()] = (slots.saturating_sub(returning[pos.index()]) + over).min(slots);
-            depth[j][pos.index()].sort_by(|a, b| b.total_cmp(a));
+            depth[j][pos.index()].sort_by(|a, b| b.same_cmp(a));
         }
     }
     let mut view = RosterView::new(&w.programs, &w.people, leaving);
@@ -13145,7 +13150,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
     }
     // The bidding war: the program behind raises while it can win.
     for _ in 0..6 {
-        let Some(lead) = (0..out.len()).max_by(|&a, &b| out[a].1.total_cmp(&out[b].1)) else { return };
+        let Some(lead) = (0..out.len()).max_by(|&a, &b| out[a].1.same_cmp(&out[b].1)) else { return };
         let bar = out[lead].1;
         let challenger = (0..out.len())
             .filter(|&k| k != lead && tops[k].is_some_and(|t| out[k].6.is_some_and(|g| t > g + 1.0)))
@@ -13154,7 +13159,7 @@ fn bid_for(w: &World, i: usize, out: &mut [Suitor], money: &TransferMoney, norms
                 let at_top = base[k] + terms(out[k].0, out[k].3, weigh(&out[k], t));
                 (at_top > bar).then_some((at_top, k))
             })
-            .max_by(|a, b| a.0.total_cmp(&b.0));
+            .max_by(|a, b| a.0.same_cmp(&b.0));
         let Some((_, k)) = challenger else { return };
         let (mut lo, mut hi) = (out[k].6.unwrap_or(0.0), tops[k].unwrap_or(0.0));
         for _ in 0..8 {
@@ -13394,7 +13399,7 @@ pub(crate) fn portal_place(w: &World, i: usize, j: usize) -> Option<(PlayingTime
 fn plays_far_down(w: &World, label: i32, i: usize) -> bool {
     let seed = w.options.seed as u64 ^ ((label as u64) << 24) ^ 0xFA11;
     let love = (w.people[i].player.personality.love_of_game / 20.0).clamp(0.0, 1.0);
-    key_uniform(seed ^ 0x57E9, w.people[i].player.id as u64) < love.powf(STEP_DOWN_POW)
+    key_uniform(seed ^ 0x57E9, w.people[i].player.id as u64) < love.same_powf(STEP_DOWN_POW)
 }
 
 /// The days his finalists host him on campus (portal recruiting): up to
@@ -13432,7 +13437,7 @@ fn finalist_visits(
     yours: Option<(usize, super::folk::case::Case)>,
 ) -> Vec<(usize, Date)> {
     let mut order: Vec<usize> = (0..ranked.len()).filter(|&k| Some(ranked[k].0) != skip).collect();
-    order.sort_by(|&a, &b| ranked[b].1.total_cmp(&ranked[a].1).then(ranked[a].0.cmp(&ranked[b].0)));
+    order.sort_by(|&a, &b| ranked[b].1.same_cmp(&ranked[a].1).then(ranked[a].0.cmp(&ranked[b].0)));
     let days = order.first().map_or_else(Vec::new, |&k| visit_days(w, e, ranked[k].0));
     let mut hosts = Vec::new();
     for (n, &k) in order.iter().take(days.len()).enumerate() {
@@ -13608,7 +13613,7 @@ fn portal_ranked_hosts(
     }
     money.top(&mut ranked);
     let hosts = finalist_visits(w, i, &e, &mut ranked, w.today, skip, your_case(pwant.as_ref(), id));
-    ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    ranked.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     (ranked, hosts)
 }
 
@@ -13697,7 +13702,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         due.iter().map(|&i| (i, super::nil_bid::market_read(w, &w.people[i], &market.unproven))).collect();
     let yes = |i: usize| yours_in(pwant.as_ref(), w.people[i].player.id).1.is_some();
     let seen = |i: usize| read[&i] - w.people[i].college.map_or(0.0, |c| competition_discount(w.programs[c].division));
-    due.sort_by(|&a, &b| yes(b).cmp(&yes(a)).then(seen(b).total_cmp(&seen(a))).then(a.cmp(&b)));
+    due.sort_by(|&a, &b| yes(b).cmp(&yes(a)).then(seen(b).same_cmp(&seen(a))).then(a.cmp(&b)));
     let pn = w.programs.len();
     let season = market.season;
     let one_time = w.changes.rules(season).one_time_transfer;
@@ -13820,7 +13825,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         TransferMoney::of(w, &market, i).top(&mut ranked);
         // His finalists hosted him on campus while he shopped.
         finalist_visits(w, i, &entry, &mut ranked, today, skip, your_case(pwant.as_ref(), id));
-        ranked.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        ranked.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         #[cfg(test)]
         DECIDED_ON.with(|v| {
             if let Some(v) = v.borrow_mut().as_mut() {
@@ -13839,7 +13844,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         let waited = since.days_to(today).max(1) as f64;
         let fell = promised.is_none()
             && ranked.len() >= 2
-            && key_uniform(seed, w.people[i].player.id as u64) > 0.99f64.powf(waited);
+            && key_uniform(seed, w.people[i].player.id as u64) > 0.99f64.same_powf(waited);
         let pick = if promised.is_some() {
             promised
         } else if fell {
@@ -14195,7 +14200,7 @@ pub(crate) fn nil_weight(role: Option<PlayingTime>, pos: Position, stars: u8, ed
     };
     // No top on his play (the new NIL scheme, item 7): the old +15 clamp
     // is gone, the −15 floor stays.
-    w * star_nil(stars).powf(NIL_STARS_PLAYED) * market * (NIL_PLAY * edge.max(-15.0)).exp()
+    w * star_nil(stars).same_powf(NIL_STARS_PLAYED) * market * (NIL_PLAY * edge.max(-15.0)).same_exp()
 }
 
 /// The top of NIL Go's range for program `j`'s third-party deal with him
@@ -14454,7 +14459,7 @@ pub(crate) fn nil_medians(w: &World) -> Medians {
             {
                 let fresh = fresh_medians(w);
                 assert!(
-                    m.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()),
+                    m.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.same_bits() == b.same_bits()),
                     "kept NIL medians differ from a fresh walk"
                 );
                 KEPT_READS.with(|c| c.set(c.get() + 1));
@@ -14481,7 +14486,7 @@ fn screen_medians(w: &World) -> Medians {
     {
         let fresh = fresh_medians(w);
         assert!(
-            m.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()),
+            m.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.same_bits() == b.same_bits()),
             "a screen's NIL medians differ from a fresh walk"
         );
     }
@@ -14506,7 +14511,7 @@ fn medians_of<'a>(w: &World, men: impl Iterator<Item = &'a Person>) -> Medians {
     let mut m = [[f64::NAN; POSITION_COUNT]; DIVISION_COUNT];
     for (d, list) in v.iter_mut().enumerate() {
         for (k, x) in list.iter_mut().enumerate() {
-            x.sort_by(|a, b| a.total_cmp(b));
+            x.sort_by(|a, b| a.same_cmp(b));
             if !x.is_empty() {
                 m[d][k] = x[x.len() / 2];
             }
@@ -14535,7 +14540,7 @@ pub(crate) fn bid_lifts(w: &World) -> super::nil_bid::Lifts {
     {
         let fresh = lifts_of(w, w.people.iter());
         assert!(
-            lifts.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.to_bits() == b.to_bits()),
+            lifts.iter().flatten().zip(fresh.iter().flatten()).all(|(a, b)| a.same_bits() == b.same_bits()),
             "a screen's bid lifts differ from a fresh walk"
         );
     }
@@ -14557,7 +14562,7 @@ fn lifts_of<'a>(w: &World, men: impl Iterator<Item = &'a Person>) -> super::nil_
         }
     }
     let median = |v: &mut Vec<f64>| {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         (!v.is_empty()).then(|| v[v.len() / 2])
     };
     let mut lifts = [[0.0; POSITION_COUNT]; 4];
@@ -14748,12 +14753,12 @@ pub(crate) fn share_standing(p: &Person, level: usize, season: i32, bars: &super
     let role = p.cal.nil_role.map_or(p.last_role, |r| Some(r.0));
     if role == Some(PlayingTime::Starter) {
         let edge = bars.median(level, pos).map_or(0.0, |m| play - m);
-        return (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).exp();
+        return (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).same_exp();
     }
     let step = if super::eligibility::school_year(p, season) <= 2 { SHARE_YOUNG } else { SHARE_OLD };
     let part = if role == Some(PlayingTime::Rotation) { SHARE_ROTATION } else { SHARE_BENCH };
     let edge = bars.median(level, pos).map_or(0.0, |m| play + step - m);
-    part * (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).exp()
+    part * (super::nil_bid::BID_PLAY * edge.max(super::nil_bid::BID_FLOOR)).same_exp()
 }
 
 /// A man's weight in his school's revenue share: his standing
@@ -14783,9 +14788,9 @@ pub(crate) fn share_weight(pos: Position, standing: f64, level: usize, first: bo
     }
     let star = super::nil_bid::star_bid;
     let mid = if level == 0 { star(4) } else { 1.0 };
-    let paid = 1.0 + (standing / mid).ln() / (star(4) / star(3)).ln();
+    let paid = 1.0 + (standing / mid).same_ln() / (star(4) / star(3)).same_ln();
     let paid = if first && pos == Position::QB { paid.max(0.0) } else { paid.clamp(0.0, 1.0) };
-    standing * share_at(pos).powf(paid)
+    standing * share_at(pos).same_powf(paid)
 }
 
 /// A school's first quarterback among `men` (each his spot, his standing
@@ -14796,7 +14801,7 @@ pub(crate) fn share_weight(pos: Position, standing: f64, level: usize, first: bo
 fn first_quarterback(men: impl Iterator<Item = (Position, f64, f64)>) -> Option<usize> {
     men.enumerate()
         .filter(|(_, m)| m.0 == Position::QB)
-        .max_by(|(_, a), (_, b)| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)))
+        .max_by(|(_, a), (_, b)| a.1.same_cmp(&b.1).then(a.2.same_cmp(&b.2)))
         .map(|(k, _)| k)
 }
 
@@ -14968,7 +14973,7 @@ pub(crate) fn roster_split(
     // deals the men without one were out whatever their standing.
     let mut order: Vec<(f64, f64, usize)> =
         roster.iter().zip(&standing).map(|(&i, &at)| (at, w.people[i].player.overall(), i)).collect();
-    order.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    order.sort_by(|a, b| b.0.same_cmp(&a.0).then(b.1.same_cmp(&a.1)));
     let frac = if level == 0 { NIL_PAID_P4 } else { NIL_PAID_OTHER };
     let n = (frac * roster.len() as f64).round() as usize;
     let paid_set: std::collections::HashSet<usize> =
@@ -15390,10 +15395,10 @@ pub(crate) fn nil_payouts(w: &mut World) {
                 v
             }
         };
-        paid.sort_by(|a, b| b.0.total_cmp(&a.0));
+        paid.sort_by(|a, b| b.0.same_cmp(&a.0));
         let team_median = {
             let mut v: Vec<f64> = roster.iter().filter_map(|&i| w.people[i].last_performance.get()).collect();
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             if v.is_empty() { 50.0 } else { v[v.len() / 2] }
         };
         let mut jealousy = 0.0;
@@ -15536,7 +15541,7 @@ impl PaidLine {
             }
         }
         july += (plan.slots + plan.walk_on_room) as f64;
-        men.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+        men.sort_by(|a, b| b.0.same_cmp(&a.0).then(b.1.same_cmp(&a.1)));
         let qb = first_quarterback(men.iter().map(|m| (m.4, m.3, m.1)));
         let keys = men
             .iter()
@@ -15656,7 +15661,7 @@ fn pays_recruit(w: &World, j: usize, i: usize) -> Option<f64> {
     let pays = line.pays(line.standing(p, share), p.player.overall(), p.player.position);
     if w.paid_memo.check {
         let fresh = pays_fresh(w, j, i);
-        assert_eq!(pays.map(f64::to_bits), fresh.map(f64::to_bits), "kept paid line, {j} {i} {:?}", w.today);
+        assert_eq!(pays.map(f64::same_bits), fresh.map(f64::same_bits), "kept paid line, {j} {i} {:?}", w.today);
         w.paid_memo.checked[0].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     pays
@@ -15806,7 +15811,11 @@ impl<'a> PaidScope<'a> {
         if let Some(&b) = kept.bids.lock().unwrap_or_else(|e| e.into_inner()).get(&i) {
             if self.w.paid_memo.check {
                 let fresh = work();
-                assert_eq!((b.0.to_bits(), b.1.to_bits()), (fresh.0.to_bits(), fresh.1.to_bits()), "kept bid, {j} {i}");
+                assert_eq!(
+                    (b.0.same_bits(), b.1.same_bits()),
+                    (fresh.0.same_bits(), fresh.1.same_bits()),
+                    "kept bid, {j} {i}"
+                );
                 self.w.paid_memo.checked[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
             return b;
@@ -16147,7 +16156,7 @@ fn six_parts(
         + super::capital::rooms::campus_life_want(p) * (g(GradeCat::CampusLife) - 0.77)
         + wants.prestige * prestige;
     if p.stars == 5 {
-        name += FIVE_STAR_PULL * brand.powi(3) * lv;
+        name += FIVE_STAR_PULL * brand.same_powi(3) * lv;
     }
     [
         (home * close_w * close, close),
@@ -16354,7 +16363,7 @@ const LATER_CAREER: f64 = 7.0e6;
 /// `rates.json`), the career priced on the year's NFL cap. Never his
 /// hidden potential: the world's read is his stars.
 pub(crate) fn lifetime_money(p: &Person, year: i32) -> f64 {
-    let family = FAMILY_TOP * p.bg.money.clamp(0.0, 1.0).powi(3);
+    let family = FAMILY_TOP * p.bg.money.clamp(0.0, 1.0).same_powi(3);
     // (first round, any round)
     let (first, any) = match p.stars {
         5.. => (0.2098, 0.622),
@@ -16376,7 +16385,7 @@ pub(crate) fn money_feel(p: &Person, year: i32, dollars: f64) -> f64 {
 
 /// [`money_feel`] with his lifetime money read already.
 pub(crate) fn feel_against(life: f64, dollars: f64) -> f64 {
-    MONEY_FEEL * (dollars.max(0.0) / life).ln_1p()
+    MONEY_FEEL * (dollars.max(0.0) / life).same_ln_1p()
 }
 
 /// Trial tooling (`debug`): the game as it was before the clear top offer
@@ -16433,7 +16442,7 @@ pub(crate) fn top_money_weight(money_w: f64, more: f64) -> f64 {
 /// [`top_money_weight`] at `top` per point.
 fn lift_weight(top: f64, money_w: f64, more: f64) -> f64 {
     let w = money_w.max(HUNGRY_AT);
-    top * w * more * (w / HUNGRY_AT).powf(HUNGRY_POW)
+    top * w * more * (w / HUNGRY_AT).same_powf(HUNGRY_POW)
 }
 
 /// The lift of money that tops every other offer: `weight`
@@ -16442,7 +16451,7 @@ fn lift_weight(top: f64, money_w: f64, more: f64) -> f64 {
 /// tops no one.
 pub(crate) fn top_money(weight: f64, mine: f64, other: f64) -> f64 {
     let other = other.max(TOP_MONEY_FLOOR);
-    if mine <= other || before_f3() { 0.0 } else { weight * (mine / other).ln() }
+    if mine <= other || before_f3() { 0.0 } else { weight * (mine / other).same_ln() }
 }
 
 /// The two best moneys on a player's list, each program counted once.
@@ -16833,7 +16842,7 @@ mod tests {
         assert!(p.jan[k] <= p.scholarship[k]);
         assert_eq!(p.jan[Position::QB.index()], 0, "no one at quarterback to replace");
         let mut overall: Vec<f64> = wr.iter().map(|&i| w.people[i].player.overall()).collect();
-        overall.sort_by(|a, b| b.total_cmp(a));
+        overall.sort_by(|a, b| b.same_cmp(a));
         assert_eq!(p.jan_bar[k], overall[5], "the foot of a three-receiver two-deep");
         // A kept place: open to anyone until the kept ones, then only to a
         // recruit at least as good as the transfer.
@@ -17019,7 +17028,7 @@ mod tests {
         view.read_public(&w, &std::collections::HashSet::new(), year + 1);
         let fits = super::super::systems::fits(&w.people[i].player, w.people[i].player.position, &w.system_norms);
         let mut fbs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].power_conference(year)).collect();
-        fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+        fbs.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
         let big = fbs[0];
         let at = |program: usize, money: f64| Stood {
             program,
@@ -17053,7 +17062,7 @@ mod tests {
         let close = |money: f64| Stood { ties: 0.6, ..at(big, money) };
         let pays = |small: usize, money: f64| [close(50_000.0), at(small, money)];
         let deals: Vec<(usize, f64)> =
-            fbs[1..].iter().flat_map(|&s| (1..=12).map(move |k| (s, 50_000.0 * 1.5f64.powi(k)))).collect();
+            fbs[1..].iter().flat_map(|&s| (1..=12).map(move |k| (s, 50_000.0 * 1.5f64.same_powi(k)))).collect();
         for wants in [own, family] {
             (w.people[i].family.own_wants, w.people[i].family.decider_wants) = (wants, wants);
             for &(small, money) in &deals {
@@ -17294,8 +17303,8 @@ mod tests {
                 let (men, starters) = (view.men(0, pos), view.starters(0, pos));
                 let room = super::super::spot_room::from_men(pos, starters, men, who, me).years(h);
                 let worth = super::super::spot_room::worth_over(pos, starters, men, who, me, h);
-                assert_eq!(worth.to_bits(), room.worth().to_bits(), "{pos:?} against {men:?}");
-                assert_eq!(view.open(0, who, pos, me, h).to_bits(), room.as_grade().to_bits(), "{pos:?}");
+                assert_eq!(worth.same_bits(), room.worth().same_bits(), "{pos:?} against {men:?}");
+                assert_eq!(view.open(0, who, pos, me, h).same_bits(), room.as_grade().same_bits(), "{pos:?}");
                 let fit = view.recruit_fit(0, who, pos, &wants, me, early);
                 let (least, most) = view.fit_ends(0, pos, &wants, early);
                 assert!(least - 1e-9 <= fit && fit <= most + 1e-9, "{pos:?}: {least} {fit} {most}");

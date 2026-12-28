@@ -9,6 +9,7 @@
 //! window, and the AI's staffs hire a five-star's coach by the same rule.
 //! Sizes are Claude's picks (proposed, not confirmed).
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::network::{Favour, Other};
@@ -357,7 +358,7 @@ pub(crate) fn ai_head_starts(w: &mut World, movers: &[usize], label: i32) {
                 let near = crate::world::recruiting::closeness(crate::world::geo::miles(st, q.state));
                 (net + near + 0.3 * key_uniform(seed ^ 0x77, (j as u64) << 32 ^ id as u64), j)
             })
-            .max_by(|a, b| a.0.total_cmp(&b.0));
+            .max_by(|a, b| a.0.same_cmp(&b.0));
         let Some((_, to)) = best else { continue };
         // A buyout is paid the day he signs (`buyout_due`), a premium now.
         let owed = if kind == 0 { cost } else { 0.0 };
@@ -416,7 +417,7 @@ fn c15_week(w: &mut World, d: Date) {
         }
         v.push((x.sent, x.warmth, k, p));
     }
-    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)));
     let Some(&(_, _, k, p)) = v.first() else { return };
     // His star: the program's best starter with a season left.
     let star = w.programs[p]
@@ -432,7 +433,7 @@ fn c15_week(w: &mut World, d: Date) {
                 && q.last_role == Some(crate::world::PlayingTime::Starter)
                 && !crate::world::college::no_season_left(q, w.programs[p].division, season)
         })
-        .max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall()));
+        .max_by(|&a, &b| w.people[a].player.overall().same_cmp(&w.people[b].player.overall()));
     let Some(i) = star else { return };
     w.folk.backchannel.called = season;
     let (kind, cost) = price(w, i, p, season);
@@ -949,7 +950,7 @@ fn ai_hs_hires(w: &mut World) {
             .copied()
             .filter(|&j| w.programs[j].division == Division::FBS && Some(j) != mine)
             .map(|j| (crate::world::recruiting::appeal(w, i, j, None), j))
-            .max_by(|a, b| a.0.total_cmp(&b.0));
+            .max_by(|a, b| a.0.same_cmp(&b.0));
         let Some((_, j)) = lead else { continue };
         let role = Role::PositionCoach(w.coaches[c].came_up);
         w.folk.backchannel.asked.push(id);
@@ -1008,7 +1009,7 @@ fn hs_offer(w: &mut World) {
             .filter(|&j| matches!(w.programs[j].division, Division::FBS | Division::FCS))
             .filter(|&j| !crate::world::staff::parted(w, me, Employer::College(j)))
             .map(|j| (crate::world::recruiting::appeal(w, i, j, None), j))
-            .max_by(|a, b| a.0.total_cmp(&b.0));
+            .max_by(|a, b| a.0.same_cmp(&b.0));
         let Some((_, j)) = lead else { continue };
         let role = Role::PositionCoach(w.coaches[me].came_up);
         let e = Employer::College(j);
@@ -1075,7 +1076,7 @@ fn c20_week(w: &mut World, d: Date) {
         if !p.cal.offers.contains(&j) {
             liked.push((crate::world::recruiting::appeal(w, i, j, None), j));
         }
-        liked.sort_by(|a, b| b.0.total_cmp(&a.0));
+        liked.sort_by(|a, b| b.0.same_cmp(&a.0));
         liked.iter().take(3).any(|x| x.1 == j) && roll(w, 0xC20 ^ d.0 as u64, p.player.id as u64) < 0.08
     });
     let Some(i) = kid else { return };
@@ -1246,7 +1247,7 @@ fn c18_week(w: &mut World, d: Date) {
             _ => None,
         })
         .collect();
-    let Some(&(_, f)) = men.iter().max_by(|a, b| a.0.total_cmp(&b.0)) else { return };
+    let Some(&(_, f)) = men.iter().max_by(|a, b| a.0.same_cmp(&b.0)) else { return };
     let eye = w.formers.get(f).map_or(10.0, |x| x.eye as f64);
     let sd = 1.5 + 0.45 * (20.0 - eye);
     let key = w.folk.base as u64 ^ 0xC18 ^ (d.0 as u64) << 20;
@@ -1263,7 +1264,7 @@ fn c18_week(w: &mut World, d: Date) {
                 && !p.player.position.kicks()
         })
         .map(|(i, p)| (p.player.overall() + sd * crate::world::season::key_normal(key, p.player.id as u64), i))
-        .max_by(|a, b| a.0.total_cmp(&b.0));
+        .max_by(|a, b| a.0.same_cmp(&b.0));
     let Some((_, i)) = kid else { return };
     w.folk.backchannel.trainer_call = d.year();
     let man = w.formers.get(f).map_or_else(String::new, |x| x.name.clone());
@@ -1421,7 +1422,7 @@ fn c19_day(w: &mut World, d: Date) {
             _ => None,
         })
         .collect();
-    let Some(&(_, a)) = agents.iter().max_by(|x, y| x.0.total_cmp(&y.0)) else { return };
+    let Some(&(_, a)) = agents.iter().max_by(|x, y| x.0.same_cmp(&y.0)) else { return };
     let client = (0..w.people.len())
         .filter(|&i| {
             let p = &w.people[i];
@@ -1429,7 +1430,7 @@ fn c19_day(w: &mut World, d: Date) {
                 && crate::world::pro::market::on_market(w, i, true)
         })
         .max_by(|&x, &y| {
-            crate::world::pro::market::consensus(w, x).total_cmp(&crate::world::pro::market::consensus(w, y))
+            crate::world::pro::market::consensus(w, x).same_cmp(&crate::world::pro::market::consensus(w, y))
         });
     let Some(i) = client else { return };
     w.folk.backchannel.agent_call = w.year;

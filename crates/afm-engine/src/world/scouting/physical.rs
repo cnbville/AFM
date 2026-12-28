@@ -19,6 +19,7 @@
 //!
 //! Display only: the game reads it for projections, no world step does.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use rayon::prelude::*;
@@ -149,7 +150,7 @@ pub fn physical_fit(w: &World) -> PhysFit {
     let fit = |v: &[(f64, f64)]| -> [f64; 2] {
         let n = v.len() as f64;
         let (mg, mc) = (v.iter().map(|x| x.0).sum::<f64>() / n, v.iter().map(|x| x.1).sum::<f64>() / n);
-        let var = v.iter().map(|x| (x.0 - mg).powi(2)).sum::<f64>() / n;
+        let var = v.iter().map(|x| (x.0 - mg).same_powi(2)).sum::<f64>() / n;
         let cov = v.iter().map(|x| (x.0 - mg) * (x.1 - mc)).sum::<f64>() / n;
         let share = if var > 1e-6 { clamp(cov / var, 0.0, 1.0) } else { 0.0 };
         [mc - share * mg, share]

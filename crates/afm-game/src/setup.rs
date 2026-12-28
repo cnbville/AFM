@@ -1,6 +1,7 @@
 //! Starting a career (section 8, topics 1-3 and 10): the world library,
 //! the setup's choices, save files and bug packs.
 
+use afm_engine::same::Same;
 use std::path::{Path, PathBuf};
 
 use afm_engine::tendencies::Style;
@@ -796,7 +797,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                         .iter()
                         .map(|g| (g.name(), p.grades[*g as usize].round()))
                         .collect();
-                    grades.sort_by(|a, b| b.1.total_cmp(&a.1));
+                    grades.sort_by(|a, b| b.1.same_cmp(&a.1));
                     j["division"] = json!(p.division.name());
                     j["conference"] = json!(w.conference_name(&p.conference));
                     j["city"] = json!(format!("{}, {}", p.city, w.states[p.state].code));
@@ -833,7 +834,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                 .collect()
         }
     };
-    v.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1["name"].as_str().cmp(&b.1["name"].as_str())));
+    v.sort_by(|a, b| a.0.same_cmp(&b.0).then_with(|| a.1["name"].as_str().cmp(&b.1["name"].as_str())));
     json!({ "level": level, "jobs": v.into_iter().map(|x| x.1).collect::<Vec<_>>() })
 }
 
@@ -855,7 +856,7 @@ pub fn similar(w: &World, args: &Value) -> Value {
         .map(|a| a.iter().filter_map(Value::as_f64).collect())
         .filter(|v: &Vec<f64>| v.len() == RATING_COUNT)
         .unwrap_or_else(|| starting_ratings(b));
-    let top = (0..GROUP_COUNT).max_by(|&x, &y| r[x].total_cmp(&r[y]).then(y.cmp(&x))).unwrap_or(0);
+    let top = (0..GROUP_COUNT).max_by(|&x, &y| r[x].same_cmp(&r[y]).then(y.cmp(&x))).unwrap_or(0);
     let hs = b.key == "hs_coach";
     // How the world reads your road's standing, by your place (words by
     // place, `staff::place`): a high school road among the head coaches of
@@ -886,7 +887,7 @@ pub fn similar(w: &World, args: &Value) -> Value {
             })
         })
         .collect();
-    v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     let coaches: Vec<Value> = v
         .iter()
         .take(3)
@@ -1089,7 +1090,7 @@ pub(crate) fn you_from(w: &World, args: &Value) -> Result<You, String> {
     // above their floor, never off a locked strength's value.
     let mut spent: f64 = r.iter().sum();
     while spent > total + 1e-9 {
-        let Some(k) = (0..RATING_COUNT).filter(|&k| r[k] > floor[k]).max_by(|&a, &b| r[a].total_cmp(&r[b])) else {
+        let Some(k) = (0..RATING_COUNT).filter(|&k| r[k] > floor[k]).max_by(|&a, &b| r[a].same_cmp(&r[b])) else {
             break;
         };
         r[k] -= 1.0;
@@ -1109,7 +1110,7 @@ pub(crate) fn you_from(w: &World, args: &Value) -> Result<You, String> {
     // defense, a special teams man hands both to his coordinators).
     // Your position or group decides it on the roads that pick one (C5).
     let top = group.unwrap_or_else(|| {
-        (0..GROUP_COUNT).max_by(|&x, &y| teaching[x].total_cmp(&teaching[y]).then(y.cmp(&x))).unwrap_or(0)
+        (0..GROUP_COUNT).max_by(|&x, &y| teaching[x].same_cmp(&teaching[y]).then(y.cmp(&x))).unwrap_or(0)
     });
     let side = if top < 4 {
         "offense"
@@ -1231,7 +1232,7 @@ pub(crate) fn road_ties(w: &mut World, args: &Value, own: Option<usize>, stops: 
         v.sort_by(|&a, &z| {
             let (ha, hz) = (&w.high_schools[a], &w.high_schools[z]);
             let near = |h: &afm_engine::world::high_school::HighSchool| first_area.is_some_and(|x| h.area == x);
-            near(hz).cmp(&near(ha)).then(hz.prestige.total_cmp(&ha.prestige)).then(a.cmp(&z))
+            near(hz).cmp(&near(ha)).then(hz.prestige.same_cmp(&ha.prestige)).then(a.cmp(&z))
         });
         v.truncate(n);
         v

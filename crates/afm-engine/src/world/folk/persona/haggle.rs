@@ -11,6 +11,7 @@
 //! walk-away is read on the terms you put up (years, a title, the
 //! play-calling, a guarantee), and his number moves by the same amount.
 
+use crate::same::Same;
 /// The share of the gap a middling man gives in his first round.
 pub const GIVE: f64 = 0.4;
 /// Each round after, he gives this share of what he gave the round before.
@@ -51,7 +52,7 @@ pub fn step(now: f64, walk: f64, rounds: u32, pace: f64, offer: f64) -> Step {
         return Step::Counter(now);
     }
     let target = walk.max(offer.min(now));
-    let give = pace * DECAY.powi(rounds as i32);
+    let give = pace * DECAY.same_powi(rounds as i32);
     Step::Counter((now - give * (now - target)).max(walk))
 }
 

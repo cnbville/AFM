@@ -11,6 +11,7 @@
 use super::market::{self, Offer, Pending};
 use super::{Status, grade, money, pay, release, squad};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::front_office as fo;
 use crate::world::{Stage, World};
 
@@ -148,7 +149,7 @@ pub(crate) fn gives_way(w: &World, t: usize, i: usize, keep: &[(usize, f64)]) ->
                         && release::if_cut(w, x.0, w.today, split).is_none_or(|x| x.saves >= 0.0)
                 })
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
+        .min_by(|a, b| a.1.same_cmp(&b.1).then(a.0.cmp(&b.0)))
         .map(|x| x.0)
         .filter(|&j| his >= grade(w, t, j) + CLEARLY)
 }
@@ -264,12 +265,12 @@ pub(crate) fn off_the_street(w: &World, t: usize, pos: crate::positions::Positio
         })
         .collect();
     // The best first, the later one on a tie.
-    men.sort_by(|a, b| b.1.total_cmp(&a.1).then(b.0.cmp(&a.0)));
+    men.sort_by(|a, b| b.1.same_cmp(&a.1).then(b.0.cmp(&a.0)));
     let room = super::free_room(w, t, year);
     let pays =
         |x: &&(usize, f64, f64, f64)| x.2 <= x.3 * 1.05 || (room >= x.2 * left && market::worth(w, t, x.0).1 >= x.2);
     if let Some(x) = men.iter().find(pays) {
         return Some((x.0, if x.2 <= x.3 * 1.05 { x.3 } else { x.2 }));
     }
-    men.iter().min_by(|a, b| (a.2 / a.3).total_cmp(&(b.2 / b.3)).then(a.0.cmp(&b.0))).map(|x| (x.0, x.3))
+    men.iter().min_by(|a, b| (a.2 / a.3).same_cmp(&(b.2 / b.3)).then(a.0.cmp(&b.0))).map(|x| (x.0, x.3))
 }

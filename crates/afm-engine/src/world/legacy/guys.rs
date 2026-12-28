@@ -12,6 +12,7 @@
 use super::World;
 use crate::calendar::{Date, Level, Weekday};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::Stage;
 use crate::world::coach::Group;
@@ -108,7 +109,7 @@ fn find(w: &World, id: u32) -> Option<usize> {
 /// Your best teaching group (where people credit go when it's about players).
 pub fn best_group(w: &World) -> usize {
     w.your_ability()
-        .map_or(0, |a| (0..a.teaching.len()).max_by(|&x, &y| a.teaching[x].total_cmp(&a.teaching[y])).unwrap_or(0))
+        .map_or(0, |a| (0..a.teaching.len()).max_by(|&x, &y| a.teaching[x].same_cmp(&a.teaching[y])).unwrap_or(0))
 }
 
 /// Your guys from college who were drafted.
@@ -985,9 +986,9 @@ pub fn notable(w: &World, n: usize) -> Vec<&Guy> {
         career + 2.0 * g.bond.abs() + if g.gone { -1.0 } else { 0.0 } + 0.2 * g.to as f32 / 2000.0
     };
     let mut v: Vec<&Guy> = w.legacy.guys.iter().filter(|g| !g.grudge()).collect();
-    v.sort_by(|a, b| score(b).total_cmp(&score(a)).then(a.id.cmp(&b.id)));
+    v.sort_by(|a, b| score(b).same_cmp(&score(a)).then(a.id.cmp(&b.id)));
     v.truncate(n.saturating_sub(1));
-    let worst = w.legacy.guys.iter().filter(|g| g.grudge()).min_by(|a, b| a.bond.total_cmp(&b.bond));
+    let worst = w.legacy.guys.iter().filter(|g| g.grudge()).min_by(|a, b| a.bond.same_cmp(&b.bond));
     match worst {
         Some(g) => v.push(g),
         None => {
@@ -996,7 +997,7 @@ pub fn notable(w: &World, n: usize) -> Vec<&Guy> {
                 .guys
                 .iter()
                 .filter(|g| !v.iter().any(|x| x.id == g.id))
-                .max_by(|a, b| score(a).total_cmp(&score(b)))
+                .max_by(|a, b| score(a).same_cmp(&score(b)))
             {
                 v.push(g);
             }

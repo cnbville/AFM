@@ -4,6 +4,7 @@
 //! The generator and its seeding match the original TypeScript model, so a
 //! label like `"national-class"` gives the same raw stream in both.
 
+use crate::same::Same;
 use std::f64::consts::PI;
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -106,15 +107,15 @@ impl Rng {
             u = self.next();
         }
         let v = self.next();
-        let r = (-2.0 * u.ln()).sqrt();
-        self.spare_normal = Some(r * (2.0 * PI * v).sin());
-        mean + sd * r * (2.0 * PI * v).cos()
+        let r = (-2.0 * u.same_ln()).sqrt();
+        self.spare_normal = Some(r * (2.0 * PI * v).same_sin());
+        mean + sd * r * (2.0 * PI * v).same_cos()
     }
 
     /// Multiplicative noise centred on 1 (median 1, always positive).
     #[inline]
     pub fn log_normal(&mut self, sd: f64) -> f64 {
-        self.normal(0.0, sd).exp()
+        self.normal(0.0, sd).same_exp()
     }
 
     pub fn pick<'a, T>(&mut self, items: &'a [T]) -> &'a T {

@@ -5,6 +5,7 @@ use crate::game::synthetic::synthetic_team;
 use crate::game::{GameStats, OffScheme};
 use crate::player::Level;
 use crate::positions::{Position, overall_for};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::fill_in::{self, Case, Look, Seen, chance, goes_back, stands};
 use crate::world::nfl_year;
@@ -66,7 +67,7 @@ pub(super) fn club(yours: bool, pos: Position) -> (World, usize, usize, usize) {
     let mut men: Vec<usize> = all.iter().copied().filter(|&i| games::can_dress(&w, i)).collect();
     men.sort_by(|&a, &b| {
         let r = |i: usize| overall_for(pos, &w.people[i].player.attributes);
-        r(b).total_cmp(&r(a)).then(a.cmp(&b))
+        r(b).same_cmp(&r(a)).then(a.cmp(&b))
     });
     men.truncate(n + 1);
     assert_eq!(men.len(), n + 1);
@@ -81,7 +82,7 @@ pub(super) fn club(yours: bool, pos: Position) -> (World, usize, usize, usize) {
     pro::order_depth(&mut w, t);
     men.sort_by(|&a, &b| {
         let r = |i: usize| w.people[i].player.overall() + crate::training::impression(&w.people[i].player.train);
-        r(b).total_cmp(&r(a))
+        r(b).same_cmp(&r(a))
     });
     (w, t, men[0], men[n])
 }

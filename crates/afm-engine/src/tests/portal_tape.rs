@@ -9,6 +9,7 @@ use crate::attributes::Attributes;
 use crate::calendar::Date;
 use crate::player::PlayingTime;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::clock::PortalWindow;
 use crate::world::data::Division;
 use crate::world::front_office::{Duty, Owner};
@@ -312,7 +313,7 @@ fn measure_the_portal_tape_through_january() {
     let mut fbs: Vec<usize> = (0..w.programs.len())
         .filter(|&p| w.programs[p].division == Division::FBS && w.programs[p].plays(w.year + 1))
         .collect();
-    fbs.sort_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige).then(a.cmp(&b)));
+    fbs.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige).then(a.cmp(&b)));
     let mine = fbs[fbs.len() / 2];
     w.start_career(&you(), Job::College(mine), 7);
     w.front_office.set_owner(Duty::Portal, Owner::Staff);

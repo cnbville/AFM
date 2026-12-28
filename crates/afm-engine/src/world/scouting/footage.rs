@@ -13,6 +13,7 @@
 //! systems, teammates), so the whole league misses the same players for
 //! the same visible reasons. Sizes are Claude's, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::attributes::{Attr, Category};
@@ -282,7 +283,7 @@ fn unit_mean(w: &World, prog: usize, g: crate::world::coach::Group, n: usize) ->
     if v.len() < n {
         return None;
     }
-    v.sort_by(|a, b| b.total_cmp(a));
+    v.sort_by(|a, b| b.same_cmp(a));
     Some(v[..n].iter().sum::<f64>() / n as f64)
 }
 
@@ -355,7 +356,7 @@ fn offense_spot(player: &crate::player::Player, pos: Position) -> Position {
         .into_iter()
         .max_by(|&a, &b| {
             crate::positions::overall_for(a, &player.attributes)
-                .total_cmp(&crate::positions::overall_for(b, &player.attributes))
+                .same_cmp(&crate::positions::overall_for(b, &player.attributes))
         })
         .unwrap_or(WR)
 }

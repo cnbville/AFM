@@ -11,6 +11,7 @@
 //! is named but never on the table, and once he commits no visit stands
 //! between you.
 
+use afm_engine::same::Same;
 use std::sync::Arc;
 
 use afm_ai::Fake;
@@ -103,7 +104,7 @@ pub(super) fn candidates(w: &mut World, mine: usize, decider: Option<Decider>) -
             let p = &w.programs[k];
             k != mine && p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p)
         })
-        .min_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige))
+        .min_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige))
         .unwrap();
     let year = w.people.iter().filter(|p| p.stage == Stage::HighSchool).map(|p| p.class_of).min().unwrap();
     let kids: Vec<usize> = (0..w.people.len())
@@ -343,7 +344,7 @@ fn a_raise_replaces_the_first_number_and_a_rivals_move_is_a_call() {
             .filter(|&k| k != mine && w.programs[k].division == Division::FBS && !w.people[i].cal.offers.contains(&k))
             .max_by(|a, b| {
                 afm_engine::world::front_office::college::appeal_of(w, i, *a)
-                    .total_cmp(&afm_engine::world::front_office::college::appeal_of(w, i, *b))
+                    .same_cmp(&afm_engine::world::front_office::college::appeal_of(w, i, *b))
             })
             .unwrap();
         w.people[i].cal.offers.push(strong);

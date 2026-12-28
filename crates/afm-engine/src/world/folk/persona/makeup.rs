@@ -14,6 +14,7 @@ use super::Them;
 use super::wants::Kind;
 use crate::attributes::Attr;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::coach::Role as CoachRole;
 use crate::world::folk::Team;
 use crate::world::folk::cast::{self, Role as CastRole};
@@ -470,7 +471,7 @@ pub fn years_with(w: &World, a: usize, b: usize) -> f64 {
     crate::world::chemistry::pair(w, a, b).map_or(0.0, |chem| {
         // chem = 1 - e^(-0.55 x seasons): back out the seasons.
         let c = (chem as f64).clamp(0.0, 0.99);
-        -(1.0 - c).ln() / 0.55
+        -(1.0 - c).same_ln() / 0.55
     })
 }
 

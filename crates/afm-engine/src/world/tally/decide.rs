@@ -29,6 +29,7 @@ use crate::game::playbook::{PASS_CONCEPTS, RUN_CONCEPTS};
 use crate::game::stats::{PlayRecord, PlayType, TeamStats};
 use crate::game::win_chance::{Params, State, chance};
 use crate::player::Level;
+use crate::same::Same;
 
 use super::games::Adv;
 
@@ -225,7 +226,7 @@ pub fn pgwe(level: Level, a: &[Adv; 2], b: &[TeamStats; 2], neutral: bool) -> f6
         x[0] = 0.0;
     }
     let z: f64 = PGWE[row(level)].iter().zip(x).map(|(w, x)| w * x).sum();
-    1.0 / (1.0 + (-z).exp())
+    1.0 / (1.0 + (-z).same_exp())
 }
 
 /// Garbage time, as the public sites leave it out: in college and high

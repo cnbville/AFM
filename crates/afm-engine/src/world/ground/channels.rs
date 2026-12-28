@@ -35,6 +35,7 @@
 //! Every size is the build's pick, proposed, not confirmed. Every draw is
 //! keyed: nothing here touches the world's random stream.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -197,7 +198,7 @@ fn convention(w: &mut World, d: Date) {
                     _ => None,
                 })
                 .collect();
-            v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+            v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.same_cmp(&b.1)).then(a.2.cmp(&b.2)));
             v.truncate(HALL);
             v.into_iter().map(move |x| (prog, h, x.2))
         })
@@ -242,15 +243,15 @@ fn clinics(w: &mut World, d: Date) {
             let mut pool: Vec<(f64, u32)> = heads
                 .iter()
                 .filter_map(|&(c, at)| {
-                    let pull = (-geo::miles_between(home, at) / reach).exp();
+                    let pull = (-geo::miles_between(home, at) / reach).same_exp();
                     if pull < 1e-4 {
                         return None;
                     }
                     let u = super::unit(seed, &[0xC11C, u64::from(c), prog as u64, year]).max(1e-12);
-                    Some((u.ln() / pull, c))
+                    Some((u.same_ln() / pull, c))
                 })
                 .collect();
-            pool.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            pool.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             // Twice as many as it talks with: some are at another clinic.
             pool.truncate(2 * CLINIC_TALKS * men.len());
             (prog, men, pool.into_iter().map(|x| x.1).collect())
@@ -330,7 +331,7 @@ fn plan_satellites(w: &mut World, season: i32) {
                         .then_some((x, a, host))
                 })
                 .collect();
-            cands.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            cands.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             let mut flights = 3 * road::purse(wr, prog, &[]).flights as usize;
             let mut out: Vec<Satellite> = Vec::new();
             for (_, a, host) in cands {
@@ -386,7 +387,7 @@ fn men_for(w: &World, prog: usize, area: u16, season: i32) -> Vec<u32> {
         .flatten()
         .map(|&c| (super::unit(w.options.seed, &[0x5A80, c as u64, area as u64, season as u64]), c as u32))
         .collect();
-    rest.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    rest.sort_by(|a, b| a.0.same_cmp(&b.0).then(a.1.cmp(&b.1)));
     for (_, c) in rest {
         if !men.contains(&c) {
             men.push(c);

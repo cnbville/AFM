@@ -7,6 +7,7 @@
 
 mod common;
 
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Stage, World, ncaa, portal_day};
 use afm_game::Game;
@@ -41,7 +42,7 @@ fn career(tag: &str, n: usize) -> (Game, std::path::PathBuf, Vec<u32>) {
         let mut fbs: Vec<usize> = (0..w.programs.len())
             .filter(|&j| w.programs[j].division == Division::FBS && w.programs[j].plays(w.year))
             .collect();
-        fbs.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+        fbs.sort_by(|&a, &b| w.programs[b].prestige.same_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
         let third = fbs.len() / 3;
         fbs[third..2 * third]
             .iter()

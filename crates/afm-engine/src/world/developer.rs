@@ -29,6 +29,7 @@
 //! no world has measured it.
 
 use crate::calendar::{Event, Kind, Level, Loudness};
+use crate::same::Same;
 use crate::world::coach::{GROUP_COUNT, Group};
 use crate::world::data::Division;
 use crate::world::folk::claims::{Alum, Alumni, AlumniIndex as Index, PICK_YEARS};
@@ -203,7 +204,7 @@ fn press(w: &mut World, year: i32) {
                 continue;
             }
             let better = best.as_ref().is_none_or(|(b, _)| {
-                r.low.cmp(&b.low).then(r.weight.total_cmp(&b.weight)).then(b.picks.cmp(&r.picks)).is_gt()
+                r.low.cmp(&b.low).then(r.weight.same_cmp(&b.weight)).then(b.picks.cmp(&r.picks)).is_gt()
             });
             if better {
                 best = Some((r, j));

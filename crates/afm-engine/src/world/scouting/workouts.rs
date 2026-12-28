@@ -14,6 +14,7 @@
 //! day, is neither helped nor hurt by it. The clubs don't read this: each
 //! files the day itself (`pro::scouts::combine`).
 
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use super::Kind;
@@ -137,7 +138,7 @@ fn publish(w: &mut World, men: &[usize], date: Date, kind: Kind) {
         let mut day = Workout { date, pro_day: kind == Kind::ProDay, pos, weight, results, stock: 0.0 };
         // A small world's class is a share of a real one.
         let place = ((rank + 1) as f64 / scale).max(1.0);
-        day.stock = day.worth() - (EXPECTED.0 - EXPECTED.1 * place.ln());
+        day.stock = day.worth() - (EXPECTED.0 - EXPECTED.1 * place.same_ln());
         w.scouting.predraft.workouts.insert(id, day);
     }
 }
@@ -177,7 +178,7 @@ pub fn of(w: &World, id: u32) -> Option<&Workout> {
 /// How far a workout has moved him by today, in log places.
 fn moved(w: &World, x: &Workout) -> f64 {
     let days = (w.today.0 - x.date.0).max(0) as f64;
-    x.stock * (SETTLED + BUZZ * (-days / BUZZ_DAYS).exp())
+    x.stock * (SETTLED + BUZZ * (-days / BUZZ_DAYS).same_exp())
 }
 
 /// What his workout is worth with the public today, in grade points: up for
@@ -204,7 +205,7 @@ fn told(drill: usize, c: &Combine) -> String {
 pub(crate) fn headline(x: &Workout, good: bool) -> String {
     let d = x.drills();
     let mut order: Vec<usize> = (0..6).filter(|&k| if good { d[k] > 0.0 } else { d[k] < 0.0 }).collect();
-    order.sort_by(|&a, &b| d[b].abs().total_cmp(&d[a].abs()).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| d[b].abs().same_cmp(&d[a].abs()).then(a.cmp(&b)));
     let said: Vec<String> = order.iter().take(2).map(|&k| told(k, &x.results)).collect();
     if said.is_empty() {
         return format!("tested at {:.0} pounds", x.weight);
@@ -223,7 +224,7 @@ pub fn movers(w: &World) -> Vec<(u32, bool)> {
         .map(|(&id, x)| (moved(w, x), id))
         .filter(|(m, _)| m.abs() >= TALKED)
         .collect();
-    v.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.abs().same_cmp(&a.0.abs()).then(a.1.cmp(&b.1)));
     v.into_iter().map(|(m, id)| (id, m > 0.0)).collect()
 }
 

@@ -11,6 +11,7 @@ use super::data;
 use super::{Book, Line, Owner, Project, ProjectKind, Spread, dollars, draw, draw_normal, story};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::franchise::{self, Roof};
@@ -87,7 +88,7 @@ impl Home {
     /// sold as experiences, fading as it ages (SoFi, AT&T, Allegiant).
     pub fn premium(&self, year: i32) -> f64 {
         let age = self.age(year) as f64;
-        0.55 * (-age / 14.0).exp() + 0.08
+        0.55 * (-age / 14.0).same_exp() + 0.08
     }
 }
 
@@ -406,7 +407,7 @@ pub(crate) fn add_club(w: &mut World, t: usize, city: &str, state: &str, dome: b
             false,
         );
     }
-    let cost = 2.4e9 * 1.035f64.powi((first - 2026).max(0));
+    let cost = 2.4e9 * 1.035f64.same_powi((first - 2026).max(0));
     c.home = Home {
         name: format!("{city} Stadium"),
         capacity: 65_000,
@@ -432,7 +433,7 @@ pub(crate) fn add_club(w: &mut World, t: usize, city: &str, state: &str, dome: b
 
 /// The local money factor: market, stadium, brand and fans.
 fn local_factor(w: &World, t: usize, year: i32) -> f64 {
-    let m = (metro_share(w, t, year) / 4.0).powf(0.22);
+    let m = (metro_share(w, t, year) / 4.0).same_powf(0.22);
     let c = &w.finance.nfl[t];
     let stad = 1.0 + 0.9 * c.home.premium(year);
     let brand = 0.72 + 0.56 * data::brand(t);
@@ -518,7 +519,7 @@ pub(crate) fn open_year(w: &mut World, t: usize, year: i32) {
     let sold = c.seasons.last().map_or(0.9, |s| s.sellouts as f64 / s.home_games.max(1) as f64);
     let list = (c.waitlist as f64 / c.home.capacity.max(1) as f64).min(1.0);
     c.price = (data::nfl_ticket(year)
-        * (local / (total * (1.0 - data::national_share(year)) / teams)).powf(0.6)
+        * (local / (total * (1.0 - data::national_share(year)) / teams)).same_powf(0.6)
         * (0.92 + 0.1 * sold + 0.06 * list)) as f32;
     c.budget = b.clone();
     c.now = Book::new(year);
@@ -795,7 +796,7 @@ pub(crate) fn demand(w: &World, t: usize, opp: usize, d: Date, preseason: bool, 
     let fans = w.clubs.get(t).map_or(0.0, |cl| cl.office.fans);
     let brand = data::brand(t);
     let (city, _) = city(w, t, year);
-    let market = (metro_share(w, t, year) / 4.0).ln().clamp(-1.2, 1.6);
+    let market = (metro_share(w, t, year) / 4.0).same_ln().clamp(-1.2, 1.6);
     let opp_brand = data::BRAND.get(opp).copied().unwrap_or(0.5);
     let (wins, losses, _) = w.nfl_record(t);
     let wp = if wins + losses > 0 { wins as f64 / (wins + losses) as f64 - 0.5 } else { 0.0 };
@@ -1037,7 +1038,7 @@ fn values(w: &mut World) {
         }
         list.push((v, t));
     }
-    list.sort_by(|a, b| b.0.total_cmp(&a.0));
+    list.sort_by(|a, b| b.0.same_cmp(&a.0));
     let Some(&(top, best)) = list.first() else { return };
     let avg = list.iter().map(|x| x.0).sum::<f64>() / list.len() as f64;
     let who = if year >= 1998 { "Forbes" } else { "Financial World" };
@@ -1314,7 +1315,7 @@ fn report_cards(w: &mut World, year: i32) {
         }
         rows.push((sum, t, g));
     }
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     for (rank, &(_, t, g)) in rows.iter().enumerate() {
         w.finance.cards.push(Card { year, team: t as u8, grades: g, rank: (rank + 1) as u8 });
     }

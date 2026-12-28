@@ -4,6 +4,7 @@
 
 use crate::calendar::Date;
 use crate::player::PlayingTime;
+use crate::same::Same;
 use crate::world::front_office::college::{contract_of, deal_of, fill_deals, set_deal, set_term, usual_deals};
 use crate::world::nil_bid::{self, DealKind, NilDeal};
 use crate::world::{Stage, World, ncaa};
@@ -125,7 +126,7 @@ fn your_multi_year_deal_can_be_raised_not_lowered() {
     // The term's rules, not the pot: no budget limit.
     w.set_sandbox_switch(crate::world::sandbox::Switch::NilBudget, true);
     fill_deals(&mut w);
-    let (id, _) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    let (id, _) = usual_deals(&w, j).into_iter().max_by(|a, b| a.1.same_cmp(&b.1)).unwrap();
     let i = w.people.iter().position(|p| p.player.id == id).unwrap();
     // A player who values a guarantee.
     let p = &mut w.people[i];

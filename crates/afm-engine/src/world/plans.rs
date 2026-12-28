@@ -26,6 +26,7 @@ use crate::game::sheet;
 use crate::game::week::{Part, Show, WeekPlan, Why};
 use crate::game::{Film, GameTeam, PlayType};
 use crate::rng::{Rng, clamp};
+use crate::same::Same;
 use crate::tendencies::Instruction;
 use crate::training::seat::{SheetKind, SheetPlay};
 
@@ -695,7 +696,7 @@ fn mix(counts: Vec<(SheetPlay, f64)>, want: usize) -> Vec<SheetPlay> {
     for (i, x) in passes.into_iter().take(np).enumerate() {
         keyed.push(((i as f64 + 0.5) / np as f64, x.0));
     }
-    keyed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    keyed.sort_by(|a, b| a.0.same_cmp(&b.0));
     keyed.into_iter().map(|x| x.1).collect()
 }
 
@@ -772,7 +773,7 @@ pub fn favourites(w: &World, qb: Option<u32>) -> Vec<(usize, u32, f64)> {
         }
     }
     by.retain(|x| x.1 >= 8);
-    by.sort_by(|a, b| (b.2 / b.1 as f64).total_cmp(&(a.2 / a.1 as f64)));
+    by.sort_by(|a, b| (b.2 / b.1 as f64).same_cmp(&(a.2 / a.1 as f64)));
     by.truncate(3);
     by
 }
@@ -966,7 +967,7 @@ fn top_coverage(f: &Film) -> Option<(Coverage, f64)> {
     if all < 10.0 {
         return None;
     }
-    let (k, v) = f.cov.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1))?;
+    let (k, v) = f.cov.iter().enumerate().max_by(|a, b| a.1.same_cmp(b.1))?;
     Some((Coverage::ALL[k], *v as f64 / all as f64))
 }
 
@@ -1263,7 +1264,7 @@ pub(super) fn week_by(w: &World, team: &GameTeam, next: &Next, c: usize, own: [f
     // His creativity on each side, in the system he knows best.
     let idea = |k: super::systems::Kind| {
         let know = &w.coaches[c].systems.know;
-        let best = k.slots().iter().copied().max_by(|&a, &b| know[a].total_cmp(&know[b]).then(b.cmp(&a)));
+        let best = k.slots().iter().copied().max_by(|&a, &b| know[a].same_cmp(&know[b]).then(b.cmp(&a)));
         super::season::coach_caller(w, Some(c), best.unwrap_or(k.slot(0))).creativity
     };
     let mut staff = team.staff;
@@ -1414,7 +1415,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
             {
                 // One line a play, in his most used formation for it, with
                 // the weight of all of them: a box says which play.
-                counts.sort_by(|a, b| b.1.total_cmp(&a.1));
+                counts.sort_by(|a, b| b.1.same_cmp(&a.1));
                 let mut plays: Vec<(SheetPlay, f64)> = Vec::new();
                 for (p, w) in counts {
                     match plays.iter_mut().find(|x| x.0.play == p.play) {
@@ -1422,7 +1423,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
                         None => plays.push((p, w)),
                     }
                 }
-                plays.sort_by(|a, b| b.1.total_cmp(&a.1));
+                plays.sort_by(|a, b| b.1.same_cmp(&a.1));
                 counts = plays;
             }
             // Never empty: a box with no fitting calls takes the base call.
@@ -1606,7 +1607,7 @@ pub fn draft_sides(team: &GameTeam, inp: &DraftIn, notes: [&[u8]; 2]) -> (Vec<En
                 None => counts.push((key, 1.0)),
             }
         }
-        counts.sort_by(|a, b| b.1.total_cmp(&a.1));
+        counts.sort_by(|a, b| b.1.same_cmp(&a.1));
         if counts.is_empty() {
             counts.push(((Coverage::Cover1, Pressure::LbBlitz), 1.0));
         }
@@ -2718,7 +2719,7 @@ pub fn disagreements(w: &World, c: usize, g: &Guidelines, offense: bool) -> Vec<
             }
         }
         if let Some(m) = g.man.to {
-            let best = (7..11).max_by(|&a, &b| know[a].total_cmp(&know[b])).unwrap_or(7);
+            let best = (7..11).max_by(|&a, &b| know[a].same_cmp(&know[b])).unwrap_or(7);
             if (m - guide::habit_man(super::systems::SHELLS[best - 7])).abs() > 0.15 {
                 v.push(("man", g.man.firm));
             }

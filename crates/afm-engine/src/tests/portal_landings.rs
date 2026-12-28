@@ -3,6 +3,7 @@
 //! man left, and an FCS player reads his level's odds of landing in
 //! Division I against FBS's.
 
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::recruiting::{count_landing_for_test as count, landing_read};
 use crate::world::{World, WorldOptions};
@@ -37,7 +38,7 @@ fn fcs_reads_its_division_one_landings_against_fbs() {
     let r = landing_read(&w, 2030);
     assert_eq!(r[Division::FBS as usize], Some(1.0));
     let k = r[Division::FCS as usize].unwrap();
-    let want = 0.5f64.powf(crate::world::recruiting::LANDING_WEIGHT);
+    let want = 0.5f64.same_powf(crate::world::recruiting::LANDING_WEIGHT);
     assert!((k - want).abs() < 1e-9, "FCS 30% against FBS 60%: {k}");
     assert!(k < 1.0 && k > 0.5, "fewer land, so fewer leave, but not in the same proportion: {k}");
     // No read for a level below Division I, or a cycle with no tally.

@@ -8,6 +8,7 @@ use afm_engine::game::guide::{self, BaseFront, Firm, Guidelines, Pace, Want};
 use afm_engine::game::playbook::Personnel;
 use afm_engine::game::{OffScheme, PlayType};
 use afm_engine::player::Level as PlayerLevel;
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::folk::coach_key;
 use afm_engine::world::plans;
@@ -141,7 +142,7 @@ fn own_sub(name: &str, set: bool, agree: bool, own: &str) -> String {
 /// kind's list.
 pub(super) fn best(know: &PerSystem, kind: Kind) -> usize {
     let v = kind.common().iter().enumerate();
-    v.max_by(|a, b| know[*a.1].total_cmp(&know[*b.1])).map_or(0, |x| x.0)
+    v.max_by(|a, b| know[*a.1].same_cmp(&know[*b.1])).map_or(0, |x| x.0)
 }
 
 /// The offense a coach knows best, by its place in `OFFENSES`: the triple
@@ -370,7 +371,7 @@ pub(super) fn view(w: &World) -> Reply {
         let expect = want.map_or(own, |t| guide::expected(own, t, k));
         let near = (0..4)
             .min_by(|&a, &b| {
-                (guide::habit_man(SHELLS[a]) - expect).abs().total_cmp(&(guide::habit_man(SHELLS[b]) - expect).abs())
+                (guide::habit_man(SHELLS[a]) - expect).abs().same_cmp(&(guide::habit_man(SHELLS[b]) - expect).abs())
             })
             .unwrap_or(0);
         let gj = games_json("man", &Value::Null);
@@ -499,7 +500,7 @@ pub(super) fn view(w: &World) -> Reply {
         let own_p = groups
             .iter()
             .copied()
-            .max_by(|a, b| season_share(*a).unwrap_or(0.0).total_cmp(&season_share(*b).unwrap_or(0.0)))
+            .max_by(|a, b| season_share(*a).unwrap_or(0.0).same_cmp(&season_share(*b).unwrap_or(0.0)))
             .filter(|p| season_share(*p).is_some())
             .unwrap_or(afm_engine::game::groups::base_group(
                 st.off_scheme,

@@ -17,6 +17,7 @@ use crate::attributes::Attr;
 use crate::calendar::Date;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 use crate::world::grade::skills::yours;
@@ -424,7 +425,7 @@ pub fn questions(w: &World, id: u32) -> Vec<Question> {
         wide(a) - a.attrs.iter().map(|&x| super::lean_sd(steady, x)).sum::<f64>() / a.attrs.len().max(1) as f64
     };
     let mut out = Vec::new();
-    if let Some(a) = asks.iter().max_by(|x, y| room(x).total_cmp(&room(y))) {
+    if let Some(a) = asks.iter().max_by(|x, y| room(x).same_cmp(&room(y))) {
         let seen =
             own.as_ref().is_some_and(|r| a.attrs.iter().any(|x| r.attrs.get(x.index()).copied().flatten().is_some()));
         let why = if seen {
@@ -434,7 +435,7 @@ pub fn questions(w: &World, id: u32) -> Vec<Question> {
         };
         out.push(make(a, why.into()));
     }
-    if let Some(a) = asks.iter().filter(|a| split(a) >= 3.0).max_by(|x, y| split(x).total_cmp(&split(y)))
+    if let Some(a) = asks.iter().filter(|a| split(a) >= 3.0).max_by(|x, y| split(x).same_cmp(&split(y)))
         && !out.iter().any(|q| q.key == a.key)
     {
         out.push(make(a, "Your staff disagree on this one.".into()));
@@ -1381,7 +1382,7 @@ fn quick(w: &mut World) -> Result<String, String> {
             qa.iter().map(|&a| (a, 1.0 / s.snaps.iter().filter(|x| shows(x, a)).count().max(1) as f64)).collect();
         let score = |x: &Snap| rare.iter().filter(|r| shows(x, r.0)).map(|r| r.1).sum::<f64>();
         let mut keep: Vec<usize> = (0..s.snaps.len()).collect();
-        keep.sort_by(|&a, &b| score(&s.snaps[b]).total_cmp(&score(&s.snaps[a])).then(a.cmp(&b)));
+        keep.sort_by(|&a, &b| score(&s.snaps[b]).same_cmp(&score(&s.snaps[a])).then(a.cmp(&b)));
         keep.truncate(n);
         keep.sort_unstable();
         let kept: Vec<Snap> = keep.iter().map(|&k| s.snaps[k].clone()).collect();

@@ -12,6 +12,7 @@
 use afm_engine::attributes::{ATTRIBUTE_COUNT, Attr};
 use afm_engine::calendar::date_text;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::text::upper_first;
 use afm_engine::world::scouting::film::{self as fm, session, tape, there, time};
 use afm_engine::world::scouting::{self as sc, readers, yours};
@@ -316,7 +317,7 @@ fn home(w: &World) -> Value {
             })
         })
         .collect();
-    by_pos.sort_by(|a, b| b["hours"].as_f64().unwrap_or(0.0).total_cmp(&a["hours"].as_f64().unwrap_or(0.0)));
+    by_pos.sort_by(|a, b| b["hours"].as_f64().unwrap_or(0.0).same_cmp(&a["hours"].as_f64().unwrap_or(0.0)));
     let year = w.today.year();
     let year_hours = fr.years.iter().find(|x| x.0 == year).map_or(0.0, |x| x.1);
     let finds: Vec<Value> = fr
@@ -420,7 +421,7 @@ fn team_camp_options(w: &World) -> Vec<Value> {
         .filter(|&c| w.programs[c].state == state || afm_engine::world::geo::miles(state, w.programs[c].state) <= 300.0)
         .map(|c| (w.programs[c].prestige, c))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.into_iter().take(10).map(|(_, c)| json!({ "program": c, "name": w.program_name(c) })).collect()
 }
 

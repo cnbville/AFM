@@ -6,6 +6,7 @@ use crate::attributes::{ATTRIBUTE_COUNT, Attr, AttributeGroup, Attributes, MIN_R
 use crate::player::Level;
 use crate::positions::{POSITION_COUNT, Position, weight};
 use crate::roots::Past;
+use crate::same::Same;
 use std::num::NonZeroU16;
 
 /// The ratings with no ceiling of their own in an open career.
@@ -240,12 +241,12 @@ const SCALE: f64 = 30.0;
 /// two at 90, two and a half at 98. The last steps to the top are what tells
 /// a star from a good starter, so they are as rare as in a standard career.
 fn cost(rating: f64) -> f64 {
-    rating.min(KNEE) + SCALE * ((rating - KNEE).max(0.0) / SCALE).exp_m1()
+    rating.min(KNEE) + SCALE * ((rating - KNEE).max(0.0) / SCALE).same_exp_m1()
 }
 
 /// The rating that much work reaches. Round only at storage.
 fn reached(work: f64) -> f64 {
-    (work.min(KNEE) + SCALE * ((work - KNEE).max(0.0) / SCALE).ln_1p()).min(RATING_BOUND)
+    (work.min(KNEE) + SCALE * ((work - KNEE).max(0.0) / SCALE).same_ln_1p()).min(RATING_BOUND)
 }
 
 /// A lesson's work on a rating, which can only raise it.
@@ -465,7 +466,7 @@ impl FocusHistory {
         // The last Monday's week is the one just behind him.
         let since = (i64::from(monday) - i64::from(self.monday)) / 7 - 1;
         let kept = self.drills.iter().find(|x| x.1 > 0 && usize::from(x.0) == a.index());
-        kept.map_or(0.0, |x| f64::from(x.1) / 16.0 * (-(since.max(0) as f64) / FORGETS).exp())
+        kept.map_or(0.0, |x| f64::from(x.1) / 16.0 * (-(since.max(0) as f64) / FORGETS).same_exp())
     }
 
     /// What drilling a skill pays on a Monday, 1 for one he never did.
@@ -478,7 +479,7 @@ impl FocusHistory {
     pub fn next_week(&self, a: Attr, today: i32) -> (f64, u32) {
         let monday = self.monday.saturating_add(7).max(today);
         let left = self.count(a, monday) / (STALE * (1.0 / AS_NEW - 1.0));
-        (self.freshness(a, monday), if left > 1.0 { (FORGETS * left.ln()).ceil() as u32 } else { 0 })
+        (self.freshness(a, monday), if left > 1.0 { (FORGETS * left.same_ln()).ceil() as u32 } else { 0 })
     }
 
     /// More of one drill in a week that is already closed (`training::word`):
@@ -492,7 +493,7 @@ impl FocusHistory {
     /// Closes a week: the counts fall, and what he drilled is added.
     fn close(&mut self, monday: i32, work: impl IntoIterator<Item = (Attr, f64)>) {
         let weeks = ((i64::from(monday) - i64::from(self.monday)) / 7).max(1) as f64;
-        let left = (-weeks / FORGETS).exp();
+        let left = (-weeks / FORGETS).same_exp();
         for x in &mut self.drills {
             // Always at least one, or the smallest counts would never go.
             x.1 = ((f64::from(x.1) * left).round() as u8).min(x.1.saturating_sub(1));

@@ -5,6 +5,7 @@
 //! of a draft nobody can call, run a few hundred times. It never looks at
 //! another club's own board. What comes out is a chance, not a promise.
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::positions::Position;
@@ -48,7 +49,7 @@ impl Rng {
     }
     fn normal(&mut self) -> f64 {
         let (a, b) = (self.unit(), self.unit());
-        (-2.0 * a.ln()).sqrt() * (std::f64::consts::TAU * b).cos()
+        (-2.0 * a.same_ln()).sqrt() * (std::f64::consts::TAU * b).same_cos()
     }
 }
 
@@ -165,7 +166,7 @@ pub fn run(w: &World, run: &DraftRun, me: usize, checks: &[usize], watch: &[usiz
             let chance = match wants_qb[k - from] {
                 Some((round, need)) if !qb_gone => {
                     let mut left: Vec<usize> = passers.iter().copied().filter(|&j| !taken[j]).collect();
-                    left.sort_by(|&a, &b| base[b].total_cmp(&base[a]));
+                    left.sort_by(|&a, &b| base[b].same_cmp(&base[a]));
                     match left[..] {
                         [best, next, ..] => Some((best, scale.franchise_chance(base[best], base[next], round, need))),
                         _ => None,
@@ -219,6 +220,7 @@ impl Mock {
 #[cfg(test)]
 mod tests {
     use super::Rng;
+    use afm_engine::same::Same;
 
     #[test]
     fn the_stream_is_fixed_and_normal() {
@@ -228,7 +230,7 @@ mod tests {
         let mut r = Rng(11);
         let v: Vec<f64> = (0..20_000).map(|_| r.normal()).collect();
         let mean = v.iter().sum::<f64>() / v.len() as f64;
-        let sd = (v.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+        let sd = (v.iter().map(|x| (x - mean).same_powi(2)).sum::<f64>() / v.len() as f64).sqrt();
         assert!(mean.abs() < 0.03, "mean {mean}");
         assert!((sd - 1.0).abs() < 0.03, "sd {sd}");
     }

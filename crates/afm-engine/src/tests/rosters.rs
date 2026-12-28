@@ -13,6 +13,7 @@
 use crate::player::{DepthLabel, Events, Level, OptF64, OptIdx, PlayingTime, SeasonRecord};
 use crate::positions::Position;
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::data::Division;
 use crate::world::{Person, Stage, World, pro};
 use std::sync::OnceLock;
@@ -130,7 +131,7 @@ fn make(w: &mut World) -> Men {
     let mut fbs: Vec<usize> = (0..w.programs.len())
         .filter(|&j| w.programs[j].division == Division::FBS && w.programs[j].plays(w.year))
         .collect();
-    fbs.sort_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige).then(a.cmp(&b)));
+    fbs.sort_by(|&a, &b| w.programs[a].prestige.same_cmp(&w.programs[b].prestige).then(a.cmp(&b)));
     let n = fbs.len() as f64;
     let mut people = Vec::new();
     for (rank, &j) in fbs.iter().enumerate() {
@@ -249,7 +250,7 @@ fn a_college_seat_has_a_team_at_every_fbs_school() {
             .filter(|p| w.programs[p.college.unwrap()].power_conference(w.year) == power)
             .map(|p| p.nil_paid())
             .collect();
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v[v.len() / 2]
     };
     assert!(paid(false) > 10_000.0 && paid(true) > 2.0 * paid(false), "{} and {}", paid(true), paid(false));

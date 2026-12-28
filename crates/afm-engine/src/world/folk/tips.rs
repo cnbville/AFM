@@ -25,6 +25,7 @@ use super::network::Other;
 use super::{Team, coach_link, player_link};
 use crate::body::{Drills, body_now, height_text};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::former::Life;
 use crate::world::ground::projection::{self, Why};
 use crate::world::scouting::Kind as LookKind;
@@ -271,7 +272,7 @@ pub(crate) fn why_missed(w: &World, i: usize) -> Option<String> {
         }
     }
     v.retain(|x| x.0 >= 0.03);
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     let first = v.first()?;
     Some(match v.get(1) {
         Some(second) if second.0 >= 0.6 * first.0 => format!("{} {}", first.1, second.1),
@@ -492,10 +493,10 @@ fn pool(w: &World, f: &From, nfl: bool, key: u64) -> Vec<Cand> {
         }
     }
     let mut out = v.clone();
-    out.sort_by(|a, b| b.read.total_cmp(&a.read));
+    out.sort_by(|a, b| b.read.same_cmp(&a.read));
     out.truncate(3);
     if !nfl {
-        v.sort_by(|a, b| b.ahead.unwrap_or(0.0).total_cmp(&a.ahead.unwrap_or(0.0)));
+        v.sort_by(|a, b| b.ahead.unwrap_or(0.0).same_cmp(&a.ahead.unwrap_or(0.0)));
         let film = out.len();
         for c in v {
             if out.len() >= film + 3 {
@@ -594,7 +595,7 @@ fn camp_said(w: &World, f: &From, i: usize, key: u64) -> (Vec<String>, f64, f64)
     );
     let mut offers: Vec<(f64, usize)> =
         p.cal.offers.iter().map(|&j| (crate::world::recruiting::appeal(w, i, j, None), j)).collect();
-    offers.sort_by(|a, b| b.0.total_cmp(&a.0));
+    offers.sort_by(|a, b| b.0.same_cmp(&a.0));
     if offers.is_empty() {
         out.push("Nobody's offered him yet. You'd be first.".into());
     } else {

@@ -6,6 +6,7 @@
 
 use afm_engine::game::playbook::{Coverage, PASS_CONCEPTS, RUN_CONCEPTS, play_in, takes_fake};
 use afm_engine::game::sheet;
+use afm_engine::same::Same;
 use afm_engine::training::seat::{SheetKind, SheetPlay};
 use afm_engine::world::World;
 use afm_engine::world::plans::{self, Play, WET};
@@ -62,7 +63,7 @@ fn def_shape(snaps: &[(bool, bool, bool, u8, bool)]) -> Option<Shape> {
 }
 
 fn similarity(a: &Shape, b: &Shape, weights: &[f64; 7]) -> f64 {
-    let d: f64 = a.iter().zip(b).zip(weights).map(|((x, y), w)| w * (x - y).powi(2)).sum::<f64>().sqrt();
+    let d: f64 = a.iter().zip(b).zip(weights).map(|((x, y), w)| w * (x - y).same_powi(2)).sum::<f64>().sqrt();
     (1.0 - d / 0.6).clamp(0.0, 1.0)
 }
 
@@ -141,7 +142,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
         };
         rows.push((sim, t, them));
     }
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     let like: Vec<&(f64, &Tape, u8)> = rows.iter().filter(|r| r.0 >= 0.55).take(4).collect();
     // The opponent's side of the ball we look at: their defense against
     // offenses like ours, their offense against defenses like ours.
@@ -232,7 +233,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
             }
         }
         by.retain(|b| b.2 >= 3);
-        by.sort_by(|a, b| (b.4 / b.2 as f64).total_cmp(&(a.4 / a.2 as f64)));
+        by.sort_by(|a, b| (b.4 / b.2 as f64).same_cmp(&(a.4 / a.2 as f64)));
         for b in by.iter().take(4) {
             let sheet_has = on_sheet(&b.0);
             worked.push(json!({ "name": b.0, "look": b.1, "n": b.2, "ypp": (b.3 / b.2 as f64 * 10.0).round() / 10.0, "on_sheet": sheet_has }));
@@ -261,7 +262,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
             }
         }
         by.retain(|b| b.1 >= 4);
-        by.sort_by(|a, b| (a.2 / a.1 as f64).total_cmp(&(b.2 / b.1 as f64)));
+        by.sort_by(|a, b| (a.2 / a.1 as f64).same_cmp(&(b.2 / b.1 as f64)));
         for b in by.iter().take(4) {
             worked.push(json!({ "name": b.0, "look": "coverage", "n": b.1, "ypp": (b.2 / b.1 as f64 * 10.0).round() / 10.0, "on_sheet": on_sheet(&b.0) }));
         }

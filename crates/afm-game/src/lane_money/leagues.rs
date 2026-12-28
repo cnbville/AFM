@@ -3,6 +3,7 @@
 //! CFL, its draft; and each other-league club's own page: its staff, its
 //! roster with the Canadians marked, its seasons and this year's games.
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::pro::other::{self as o, CFL, LEAGUE_COUNT, Row};
 use serde_json::{Value, json};
@@ -196,7 +197,7 @@ fn season(w: &World, k: u8, year: i32) -> Value {
     let mut rows = table;
     rows.sort_by(|a, b| {
         let key = |r: &Row| if k == CFL { r.points() as f64 } else { r.pct() };
-        key(b).total_cmp(&key(a)).then((b.pf as i32 - b.pa as i32).cmp(&(a.pf as i32 - a.pa as i32)))
+        key(b).same_cmp(&key(a)).then((b.pf as i32 - b.pa as i32).cmp(&(a.pf as i32 - a.pa as i32)))
     });
     let mut weeks: Vec<Value> = Vec::new();
     let mut by_week: std::collections::BTreeMap<(u8, u8), Vec<Value>> = std::collections::BTreeMap::new();

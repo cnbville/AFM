@@ -9,6 +9,7 @@ use afm_engine::calendar::{Date, Level as Cal};
 use afm_engine::game::playbook::Family;
 use afm_engine::game::roster::GamePlayer;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::training::plan::{Kind, weekday_index};
 use afm_engine::training::seat as ts;
 use afm_engine::world::World;
@@ -103,7 +104,7 @@ fn days_left(today: Date, game: Date) -> i32 {
 /// grasp already (the game team carries it).
 fn by_friday(now: f64, iq: f64, days: i32) -> f64 {
     let r = (0.07 + 0.002 * (iq - 60.0)).clamp(0.03, 0.12);
-    (1.0 - (1.0 - now) * (1.0 - r).powi(days)).clamp(0.0, 0.99)
+    (1.0 - (1.0 - now) * (1.0 - r).same_powi(days)).clamp(0.0, 0.99)
 }
 
 /// A game's snaps for a starter and a backup at the level.
@@ -259,7 +260,7 @@ pub(super) fn view(w: &World, a: &Value) -> Reply {
             json!({ "name": f.name(), "calls": wt.round(), "now": super::pct(g), "friday": super::pct(fri), "new": g < ready - 0.08 })
         })
         .collect();
-    fam_rows.sort_by(|a, b| a["now"].as_f64().unwrap_or(0.0).total_cmp(&b["now"].as_f64().unwrap_or(0.0)));
+    fam_rows.sort_by(|a, b| a["now"].as_f64().unwrap_or(0.0).same_cmp(&b["now"].as_f64().unwrap_or(0.0)));
     // The week's chart: the six days before the game, logged where they
     // have passed, then the projection.
     let mut chart: Vec<Value> = Vec::new();

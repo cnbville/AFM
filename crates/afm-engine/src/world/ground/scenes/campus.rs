@@ -11,6 +11,7 @@ use super::Kind;
 use super::{LEAVE, State, eye, put_doc, put_state, state};
 use crate::calendar::Date;
 use crate::numbers::num;
+use crate::same::Same;
 use crate::world::folk::scene::{Scene, Who as SWho};
 use crate::world::folk::{self as folk, Team};
 use crate::world::ground::people::{self, Who};
@@ -416,7 +417,7 @@ fn host(w: &World, prog: usize, id: u32, d: Date) -> String {
         .max_by(|&a, &b| {
             let la = w.people[a].player.personality.traits.leadership as f64;
             let lb = w.people[b].player.personality.traits.leadership as f64;
-            la.total_cmp(&lb).then(b.cmp(&a))
+            la.same_cmp(&lb).then(b.cmp(&a))
         });
     let host = host.map_or_else(|| "His host".to_string(), |j| w.people[j].name.clone());
     let pe = p.player.personality;
@@ -682,7 +683,7 @@ fn stations(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<us
             cand.push((pct, i));
         }
     }
-    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    cand.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let kids: Vec<usize> = cand.into_iter().take(8).map(|x| x.1).collect();
     let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
     let seen = eye::scan(w, s, eye::Place::Stations, &kids, by, Some("at your camp"), 0xCA5E, 3);
@@ -713,7 +714,7 @@ fn pit(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<usize>,
         let pct = leads::worth(w, prog, i).unwrap_or(0.0);
         cand.push((pct, i));
     }
-    cand.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    cand.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let kids: Vec<usize> = cand.into_iter().take(12).map(|x| x.1).collect();
     let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
     let seen = eye::scan(w, s, eye::Place::OneOnOnes, &kids, by, Some("in your camp's one-on-ones"), 0x1A1A, 3);

@@ -15,6 +15,7 @@
 //! town's support (`legacy::hs`) and each team's results against the line.
 //! Every size here is Claude's pick (proposed, not confirmed).
 
+use crate::same::Same;
 use std::collections::HashSet;
 
 use super::Team;
@@ -1562,7 +1563,7 @@ fn star(g: &SeatGame, side: usize) -> Option<u32> {
         .iter()
         .map(|(&id, l)| (id, score(l)))
         .filter(|x| x.1 >= 10.0)
-        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0)))
         .map(|x| x.0)
 }
 

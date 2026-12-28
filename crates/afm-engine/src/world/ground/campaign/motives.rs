@@ -13,6 +13,7 @@
 //! his built traits, the boosters' wants and the program.
 
 use super::goals::{self, Aim};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::{AcademicTier, Division};
 use crate::world::folk::Team;
@@ -102,7 +103,7 @@ trait ReadCmp {
 
 impl ReadCmp for crate::world::Person {
     fn cmp_read(&self, o: &Self) -> std::cmp::Ordering {
-        self.cal.service_read.get().unwrap_or(0.0).total_cmp(&o.cal.service_read.get().unwrap_or(0.0))
+        self.cal.service_read.get().unwrap_or(0.0).same_cmp(&o.cal.service_read.get().unwrap_or(0.0))
     }
 }
 
@@ -114,7 +115,7 @@ pub fn flagship(w: &World, prog: usize) -> bool {
         .iter()
         .enumerate()
         .filter(|(_, q)| q.state == st && q.division == Division::FBS)
-        .max_by(|a, b| a.1.prestige.total_cmp(&b.1.prestige).then(b.0.cmp(&a.0)))
+        .max_by(|a, b| a.1.prestige.same_cmp(&b.1.prestige).then(b.0.cmp(&a.0)))
         .is_some_and(|x| x.0 == prog)
 }
 
@@ -307,7 +308,7 @@ pub fn motives(w: &World, prog: usize, class: i32) -> Vec<Motive> {
             weight: 0.35,
         });
     }
-    v.sort_by(|a, b| b.weight.total_cmp(&a.weight).then(a.aim.goal.cmp(&b.aim.goal)));
+    v.sort_by(|a, b| b.weight.same_cmp(&a.weight).then(a.aim.goal.cmp(&b.aim.goal)));
     v.dedup_by(|a, b| a.aim.goal == b.aim.goal && a.aim.of == b.aim.of);
     v
 }

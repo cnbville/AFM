@@ -6,6 +6,7 @@
 
 use crate::calendar::Weekday;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::pro::{self, Status, late, market, money};
 use crate::world::{World, WorldOptions};
 
@@ -22,7 +23,7 @@ fn on_the_street(w: &mut World, pos: Position) -> (usize, usize) {
             w.people[i].player.position == pos
                 && w.people[i].pro.as_ref().is_some_and(|c| c.status == Status::Roster && c.team.is_some())
         })
-        .max_by(|&a, &b| market::consensus(w, a).total_cmp(&market::consensus(w, b)))
+        .max_by(|&a, &b| market::consensus(w, a).same_cmp(&market::consensus(w, b)))
         .unwrap();
     let from = w.people[i].pro.as_ref().unwrap().team.unwrap();
     pro::release_with(w, i, d, "a test", false, false, pro::DeadWhy::Released);

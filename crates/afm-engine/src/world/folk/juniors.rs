@@ -16,6 +16,7 @@
 
 use super::{Team, coach_key, facts, network, talks};
 use crate::calendar::Loudness;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Post, Role};
 use crate::world::data::Division;
@@ -212,7 +213,7 @@ pub fn candidates(w: &World, post: Post) -> Vec<Pick> {
         b.rank
             .0
             .cmp(&a.rank.0)
-            .then(b.rank.1.total_cmp(&a.rank.1))
+            .then(b.rank.1.same_cmp(&a.rank.1))
             .then(a.coach.cmp(&b.coach))
             .then(a.former.cmp(&b.former))
     });

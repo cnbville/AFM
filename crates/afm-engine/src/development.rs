@@ -8,6 +8,7 @@ use crate::attributes::{
 use crate::player::{DevelopmentEvent as Ev, Events, Level, OptF64, Player, PlayingTime, SeasonRecord};
 use crate::positions::{Position, overall_for, weight};
 use crate::rng::{Rng, clamp, round_half_up};
+use crate::same::Same;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Trouble {
@@ -346,7 +347,7 @@ pub fn focus_cost_skills(pos: Position, focus: Attr) -> Vec<(Attr, f64)> {
         .filter(|&a| a != focus && a.profile().group != AttributeGroup::Physical && weight(pos, a) > 0.0)
         .map(|a| (a, weight(pos, a)))
         .collect();
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.index().cmp(&b.0.index())));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.index().cmp(&b.0.index())));
     v.truncate(4);
     v
 }
@@ -462,8 +463,8 @@ impl GrowthCtx {
     pub fn rate(&self, key: Attr, age_factor: f64) -> f64 {
         let profile = &ATTRIBUTE_PROFILES[key.index()];
         let boost = if profile.group == AttributeGroup::Physical { self.physical_boost } else { self.coaching_boost };
-        let coaching = boost.powf(profile.coachability);
-        let snaps = self.snaps_mult.powf(profile.experience);
+        let coaching = boost.same_powf(profile.coachability);
+        let snaps = self.snaps_mult.same_powf(profile.experience);
         let redshirt_lift = if self.redshirt && profile.group == AttributeGroup::Physical { 1.35 } else { 1.0 };
         // College staffs teach the technique and the reads high school never did, so the raw catch up there.
         let hs_lag = if self.hs {
@@ -546,8 +547,8 @@ impl GrowthCtx {
     pub(crate) fn snaps(&self, key: Attr) -> f64 {
         use crate::open_learning::{EVERYDAY_YEAR, FADE_YEAR};
         let (level, e) = (level_growth(self.level), key.profile().experience);
-        let kept = 1.0 - (1.0 - level.powf(e)) * (1.0 - FADE_YEAR / EVERYDAY_YEAR);
-        (self.snaps_mult / level).powf(e) * kept
+        let kept = 1.0 - (1.0 - level.same_powf(e)) * (1.0 - FADE_YEAR / EVERYDAY_YEAR);
+        (self.snaps_mult / level).same_powf(e) * kept
     }
 }
 
@@ -569,8 +570,8 @@ pub fn weight_room_room(position: crate::positions::Position, potential: f64, fr
 pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64, adult: f64) -> f64 {
     let hs = clamp(age - 14.0, 0.0, 4.0);
     let past = clamp(age - 18.0, 0.0, 8.0);
-    let left =
-        (1.0 - weight_room_pace(true, 10.0, 0.0)).powf(hs) * (1.0 - weight_room_pace(false, 10.0, 0.0)).powf(past);
+    let left = (1.0 - weight_room_pace(true, 10.0, 0.0)).same_powf(hs)
+        * (1.0 - weight_room_pace(false, 10.0, 0.0)).same_powf(past);
     crate::athlete::frame_behind(position, potential, left, adult)
 }
 
@@ -726,7 +727,7 @@ pub(crate) fn grow_share(
     if gap <= 0.0 || share <= 0.0 || rate <= 0.0 {
         return 0.0;
     }
-    let prop = 1.0 - (share * (1.0 - rate).ln()).exp();
+    let prop = 1.0 - (share * (1.0 - rate).same_ln()).same_exp();
     let given = FINISHING_STEP * rate * done.clamp(0.0, 1.0);
     let add = gap.min((gap + given) * prop + FINISHING_STEP * rate * share) + noise;
     let before = attrs.get(key);
@@ -1192,7 +1193,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // bloomers are the most likely to be done.
     // Once stalled, his physical ceilings stay where they settled.
     let mut stalled = player.has_had(Ev::BodyStalled);
-    if (18.0..=20.0).contains(&age) && !stalled && rng.chance(STALL_CHANCE * (-0.7 * player.bloom).exp()) {
+    if (18.0..=20.0).contains(&age) && !stalled && rng.chance(STALL_CHANCE * (-0.7 * player.bloom).same_exp()) {
         stalled = true;
         events.add(Ev::BodyStalled);
         for key in Attr::ALL {
@@ -1334,7 +1335,7 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     // skills results test (the progression update, everyday item 5).
     let mut breakout_mean = 0.0;
     if replace {
-        let base = (0.125f64).exp() * (1.0 - 0.15 * dip) * (1.0 + 0.12 * situation * youth);
+        let base = (0.125f64).same_exp() * (1.0 - 0.15 * dip) * (1.0 + 0.12 * situation * youth);
         if events.has(Ev::LostSeason) {
             form_tested = base * 0.4;
         } else {
@@ -2006,7 +2007,7 @@ pub fn growth_age_factor(age: f64, window: (f64, f64)) -> f64 {
     } else if age <= end {
         1.0
     } else {
-        0.55f64.powf(age - end)
+        0.55f64.same_powf(age - end)
     }
 }
 

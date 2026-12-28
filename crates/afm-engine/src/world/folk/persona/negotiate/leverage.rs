@@ -35,6 +35,7 @@ use super::trade::{self, Move};
 use super::{Facet, facet, gm_club, knows};
 use crate::calendar::text::date_words;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::claims::rooms::{self, Want};
 use crate::world::folk::claims::words::spot;
@@ -629,7 +630,7 @@ fn gm_read(w: &World, club: usize, about: Option<usize>, him: Them) -> Option<Le
                 .map(|&p| (p, handshake::need(w, club, p)))
                 .filter(|x| x.1 >= knows::HOLE)
                 .collect();
-            holes.sort_by(|a, b| b.1.total_cmp(&a.1));
+            holes.sort_by(|a, b| b.1.same_cmp(&a.1));
             if !holes.is_empty() {
                 let spots: Vec<&str> = holes.iter().take(2).map(|x| spot(x.0)).collect();
                 push(&mut f, Part::Case, 0.0, format!("you need help at {}", spots.join(" and ")));

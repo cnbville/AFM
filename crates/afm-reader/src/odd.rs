@@ -7,6 +7,7 @@
 //!
 //! Each row names its page, the record it is about and the facts.
 
+use afm_engine::same::Same;
 use rusqlite::params;
 use rusqlite::types::Value as S;
 
@@ -121,7 +122,7 @@ pub fn write_all(b: &Book, have: &dyn Fn(&str) -> bool, issues: &Issues) -> rusq
         {
             continue;
         }
-        vals.sort_by(|a, b| a.total_cmp(b));
+        vals.sort_by(|a, b| a.same_cmp(b));
         let mut picked: Vec<(f64, Vec<S>)> = Vec::new();
         b.each(o.sql, |r| {
             let Some(v) = num(Some(&r.get::<_, S>(3)?)) else { return Ok(()) };
@@ -131,7 +132,7 @@ pub fn write_all(b: &Book, have: &dyn Fn(&str) -> bool, issues: &Issues) -> rusq
             }
             Ok(())
         })?;
-        picked.sort_by(|a, b| if o.low { a.0.total_cmp(&b.0) } else { b.0.total_cmp(&a.0) });
+        picked.sort_by(|a, b| if o.low { a.0.same_cmp(&b.0) } else { b.0.same_cmp(&a.0) });
         for (p, r) in picked.into_iter().take(KEEP / 4) {
             let year = match r.get(2) {
                 Some(S::Integer(y)) => Some(*y),

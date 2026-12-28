@@ -21,6 +21,7 @@
 //! the design's (proposed, not confirmed); lane PB1 moves the bar into the
 //! world, and this measure then reads it from there.
 
+use afm_engine::same::Same;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::path::Path;
@@ -402,7 +403,7 @@ pub fn worths(
     for (era, (n, counts)) in l {
         for (m, &k) in counts {
             if k > 0 {
-                out.insert((*era, *m), -(f64::from(k) / f64::from(*n)).log2());
+                out.insert((*era, *m), -(f64::from(k) / f64::from(*n)).same_log2());
             }
         }
     }
@@ -469,7 +470,7 @@ pub fn ladder_text(w: &World, seasons: &[FbsSeason], with_log: bool, real: &J) -
                 continue;
             }
             let share = f64::from(k) / f64::from(*n);
-            let ww = if k > 0 { format!("{:.2}", -share.log2()) } else { "-".into() };
+            let ww = if k > 0 { format!("{:.2}", -share.same_log2()) } else { "-".into() };
             let rw = real_w.map_or("-".into(), |x| format!("{x:.2}"));
             let _ = writeln!(t, "| {m} | {k} | {:.1}% | {ww} | {rw} |", 100.0 * share);
         }
@@ -533,7 +534,7 @@ pub fn nfl_text(w: &World) -> String {
         let _ = writeln!(t, "| Rung | World share | World worth | By the rule | Rule's worth |");
         let _ = writeln!(t, "|---|---|---|---|---|");
         let win = rows.iter().filter(|s| s.wins > s.losses).count() as f64 / n;
-        let _ = writeln!(t, "| a winning season | {:.1}% | {:.2} | - | - |", 100.0 * win, -win.log2());
+        let _ = writeln!(t, "| a winning season | {:.1}% | {:.2} | - | - |", 100.0 * win, -win.same_log2());
         let div = rows.iter().filter(|s| s.division_title).count() as f64 / n;
         if div > 0.0 {
             let rule =
@@ -542,16 +543,17 @@ pub fn nfl_text(w: &World) -> String {
                 t,
                 "| a division title | {:.1}% | {:.2} | {:.1}% | {:.2} |",
                 100.0 * div,
-                -div.log2(),
+                -div.same_log2(),
                 100.0 * rule,
-                -rule.log2()
+                -rule.same_log2()
             );
         }
         for (rung, k) in rungs {
             let share = rows.iter().filter(|s| s.round >= k).count() as f64 / n;
             let r = rule(k);
-            let ww = if share > 0.0 { format!("{:.2}", -share.log2()) } else { "-".into() };
-            let _ = writeln!(t, "| {rung} | {:.1}% | {ww} | {:.1}% | {:.2} |", 100.0 * share, 100.0 * r, -r.log2());
+            let ww = if share > 0.0 { format!("{:.2}", -share.same_log2()) } else { "-".into() };
+            let _ =
+                writeln!(t, "| {rung} | {:.1}% | {ww} | {:.1}% | {:.2} |", 100.0 * share, 100.0 * r, -r.same_log2());
         }
     }
     t
@@ -601,7 +603,7 @@ pub fn hs_text(w: &World) -> String {
     let row = |t: &mut String, name: &str, x: &[u32; 8]| {
         let n = f64::from(x[0].max(1));
         let pct = |k: usize| format!("{:.1}%", 100.0 * f64::from(x[k]) / n);
-        let worth = if x[7] > 0 { format!("{:.2}", -(f64::from(x[7]) / n).log2()) } else { "-".into() };
+        let worth = if x[7] > 0 { format!("{:.2}", -(f64::from(x[7]) / n).same_log2()) } else { "-".into() };
         let cells: Vec<String> = (1..8).map(pct).collect();
         let _ = writeln!(t, "| {name} | {} | {} | {worth} |", x[0], cells.join(" | "));
     };
@@ -1668,7 +1670,7 @@ pub fn changes_text(w: &World) -> String {
             let mut r: Vec<(&String, f64)> =
                 o.iter().filter(|x| x.0 != "not given").map(|(k, v)| (k, v["n"].as_f64().unwrap_or(0.0))).collect();
             let given: f64 = r.iter().map(|x| x.1).sum();
-            r.sort_by(|a, b| b.1.total_cmp(&a.1));
+            r.sort_by(|a, b| b.1.same_cmp(&a.1));
             let cells: Vec<String> = r.iter().map(|(k, n)| format!("{k} {:.0}%", 100.0 * n / given.max(1.0))).collect();
             let _ = writeln!(t, "  - real ({given:.0} named): {}", cells.join(", "));
         }
@@ -1858,13 +1860,13 @@ pub fn stored_text(w: &World, seasons: &[FbsSeason]) -> String {
     let _ = writeln!(t, "| Tier | Programs | Lowest | Quarter | Middle | Three quarters | Highest |");
     let _ = writeln!(t, "|---|---|---|---|---|---|---|");
     for (tier, v) in tiers.iter_mut() {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         let q: Vec<String> = [0.0, 0.25, 0.5, 0.75, 1.0].iter().map(|&x| format!("{:.2}", quantile(v, x))).collect();
         let _ = writeln!(t, "| {tier} | {} | {} |", v.len(), q.join(" | "));
     }
     let mut best: Vec<(f64, &str)> =
         now.iter().filter_map(|s| Some((bar_of(s.program)?, w.programs[s.program].real_name.as_str()))).collect();
-    best.sort_by(|a, b| b.0.total_cmp(&a.0));
+    best.sort_by(|a, b| b.0.same_cmp(&a.0));
     let top: Vec<String> = best.iter().take(10).map(|(b, n)| format!("{n} {b:.2}")).collect();
     let _ = writeln!(t, "\nThe ten highest: {}.", top.join(", "));
     // The real paths' programs.
@@ -1886,7 +1888,7 @@ pub fn stored_text(w: &World, seasons: &[FbsSeason]) -> String {
     // The NFL and high schools.
     let sorted = |v: Vec<f64>| {
         let mut v = v;
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v
     };
     let nfl = sorted(w.bars.nfl.iter().filter_map(|b| b.bar.map(f64::from)).collect());

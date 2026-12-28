@@ -10,6 +10,7 @@
 //!
 //! Public facts only (`world::scouting::grades`).
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::scouting::grades::{self, DraftGrades, SignedClass};
 use afm_engine::world::scouting::public::DeskKind;
@@ -180,7 +181,7 @@ fn program_rows(w: &World, c: &SignedClass, mine: Option<u16>) -> Vec<Value> {
     rows.sort_by_key(|p| (p.later.unwrap_or(u16::MAX), p.program));
     rows.iter()
         .map(|p| {
-            let best = p.men.iter().max_by(|a, b| a.worth.total_cmp(&b.worth).then(b.id.cmp(&a.id)));
+            let best = p.men.iter().max_by(|a, b| a.worth.same_cmp(&b.worth).then(b.id.cmp(&a.id)));
             let stars = |n: u8| p.men.iter().filter(|s| s.stars == n).count();
             json!({
                 "team": college(w, p.program),
@@ -203,7 +204,7 @@ fn finds(w: &World, c: &SignedClass) -> Vec<Value> {
         .iter()
         .flat_map(|p| p.men.iter().filter(|s| s.stars <= 3 && s.worth > 0.0).map(move |s| (s.worth, p.program, s)))
         .collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.id.cmp(&b.2.id)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.2.id.cmp(&b.2.id)));
     v.iter()
         .take(10)
         .map(|(worth, j, s)| {

@@ -2,6 +2,7 @@
 //! full rosters, staffs in place, a draft that mostly comes from FBS, and
 //! national titles won by the strongest programs.
 
+use afm_engine::same::Same;
 use std::sync::LazyLock;
 
 use afm_engine::positions::Position;
@@ -454,7 +455,7 @@ fn people_live() {
                 (apy > 0.0 && worth > 0.0).then_some(apy / worth)
             })
             .collect();
-        r.sort_by(f64::total_cmp);
+        r.sort_by(f64::same_cmp);
         r[r.len() / 2]
     };
     let (all, vets, old) = (middle(false, false), middle(true, false), middle(false, true));
@@ -473,7 +474,7 @@ fn people_live() {
         .enumerate()
         .filter_map(|(i, p)| p.pro.as_ref()?.seasons.iter().find(|s| s.year == w.year - 1).map(|s| (s.pay, i)))
         .collect();
-    paid.sort_by(|a, b| b.0.total_cmp(&a.0));
+    paid.sort_by(|a, b| b.0.same_cmp(&a.0));
     for &(pay, i) in paid.iter().take(3) {
         let p = &w.people[i];
         let k = p.pro.as_ref().and_then(|c| c.contract.as_ref());
@@ -660,11 +661,11 @@ fn a_seed_gives_the_same_world_on_any_core_count() {
             let mut h = std::collections::hash_map::DefaultHasher::new();
             for p in &w.people {
                 p.player.id.hash(&mut h);
-                p.player.overall().to_bits().hash(&mut h);
-                p.mood.to_bits().hash(&mut h);
+                p.player.overall().same_bits().hash(&mut h);
+                p.mood.same_bits().hash(&mut h);
                 (p.stage as u8).hash(&mut h);
                 p.college.hash(&mut h);
-                p.pro.as_ref().map(|c| (c.team, c.contract.as_ref().map(|k| k.apy().to_bits()))).hash(&mut h);
+                p.pro.as_ref().map(|c| (c.team, c.contract.as_ref().map(|k| k.apy().same_bits()))).hash(&mut h);
             }
             for c in &w.clubs {
                 c.captains.hash(&mut h);
@@ -675,7 +676,7 @@ fn a_seed_gives_the_same_world_on_any_core_count() {
             }
             // The storylines (update 2): the same seed tells the same stories.
             for st in w.storylines.open.iter().chain(&w.storylines.ended) {
-                (st.id, st.kind, st.subject, st.phase, st.heat.to_bits(), st.beats.len()).hash(&mut h);
+                (st.id, st.kind, st.subject, st.phase, st.heat.same_bits(), st.beats.len()).hash(&mut h);
                 for b in &st.beats {
                     b.text.hash(&mut h);
                 }
@@ -1125,7 +1126,7 @@ fn each_place_sends_its_own_mix() {
     let (s, n) = (pct(region[0]), pct(region[1]));
     assert!(s - n > 20.0, "Deep South rosters {s:.0}% Black, upper Midwest {n:.0}%");
     let mean = teams.iter().sum::<f64>() / teams.len() as f64;
-    let sd = (teams.iter().map(|t| (t - mean).powi(2)).sum::<f64>() / teams.len() as f64).sqrt();
+    let sd = (teams.iter().map(|t| (t - mean).same_powi(2)).sum::<f64>() / teams.len() as f64).sqrt();
     assert!(sd > 9.0, "FBS teams' Black shares spread {sd:.1} points");
     assert!(pct(d3) < 36.0, "Division III {:.0}% Black", pct(d3));
 }

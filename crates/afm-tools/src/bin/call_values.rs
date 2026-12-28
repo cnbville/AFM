@@ -32,6 +32,7 @@ use afm_engine::game::roster::GameTeam;
 use afm_engine::game::roster_fit::{self, Cell, SLOTS, Slot, WEIGHT};
 use afm_engine::game::{Front, OffScheme, Shell};
 use afm_engine::player::{Level, Player};
+use afm_engine::same::Same;
 use afm_tools::ab::{Knob, Part, change_one, synthetic};
 use afm_tools::fit::{Base, base_team};
 use rayon::prelude::*;
@@ -806,7 +807,7 @@ fn invert(m: &[f64], p: usize) -> Vec<f64> {
         inv[i * p + i] = 1.0;
     }
     for col in 0..p {
-        let piv = (col..p).max_by(|&x, &y| a[x * p + col].abs().total_cmp(&a[y * p + col].abs())).unwrap();
+        let piv = (col..p).max_by(|&x, &y| a[x * p + col].abs().same_cmp(&a[y * p + col].abs())).unwrap();
         if piv != col {
             for k in 0..p {
                 a.swap(col * p + k, piv * p + k);
@@ -871,11 +872,11 @@ fn shrink(cells: &[Cell], fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
         let members: Vec<usize> = (0..cells.len()).filter(|&k| family(cells[k]) == kind).collect();
         for j in 0..pairs {
             let b: Vec<f64> = members.iter().map(|&k| fits[k].0[j]).collect();
-            let v: Vec<f64> = members.iter().map(|&k| fits[k].1[j].powi(2).max(1e-12)).collect();
+            let v: Vec<f64> = members.iter().map(|&k| fits[k].1[j].same_powi(2).max(1e-12)).collect();
             let w: Vec<f64> = v.iter().map(|x| 1.0 / x).collect();
             let sw: f64 = w.iter().sum();
             let m = b.iter().zip(&w).map(|(b, w)| b * w).sum::<f64>() / sw;
-            let q: f64 = b.iter().zip(&w).map(|(b, w)| w * (b - m).powi(2)).sum();
+            let q: f64 = b.iter().zip(&w).map(|(b, w)| w * (b - m).same_powi(2)).sum();
             let df = members.len().saturating_sub(1) as f64;
             let tau2 = if df > 0.0 && q > chi2_95(df) {
                 let sw2: f64 = w.iter().map(|w| w * w).sum();
@@ -890,8 +891,8 @@ fn shrink(cells: &[Cell], fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
             for (i, &k) in members.iter().enumerate() {
                 let pull = if tau2 > 0.0 { tau2 / (tau2 + v[i]) } else { 0.0 };
                 let post = ms + pull * (b[i] - ms);
-                let sd = (pull * v[i] + (1.0 - pull).powi(2) * se_m * se_m).sqrt();
-                out[k][j] = post.signum() * (post.abs() - KEEP * sd).max(0.0);
+                let sd = (pull * v[i] + (1.0 - pull).same_powi(2) * se_m * se_m).sqrt();
+                out[k][j] = post.same_signum() * (post.abs() - KEEP * sd).max(0.0);
             }
         }
     }
@@ -903,5 +904,5 @@ fn shrink(cells: &[Cell], fits: &[(Vec<f64>, Vec<f64>)]) -> Vec<Vec<f64>> {
 fn chi2_95(df: f64) -> f64 {
     let z = 1.6449;
     let a = 2.0 / (9.0 * df);
-    df * (1.0 - a + z * a.sqrt()).powi(3)
+    df * (1.0 - a + z * a.sqrt()).same_powi(3)
 }

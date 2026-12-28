@@ -5,6 +5,7 @@
 //! and terms on the season (incentives, NIL clauses, conditional picks,
 //! staff and boss goals).
 
+use crate::same::Same;
 use std::collections::BTreeMap;
 
 use super::legacy::seat;
@@ -191,7 +192,7 @@ fn regular(t: &GameTeam, rs: &[GameResult], pos: Position) -> u32 {
         .iter()
         .filter(|p| p.position == pos)
         .map(|p| (p.id, pooled(rs, &snaps, p.id, 0).0))
-        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .max_by(|a, b| a.1.same_cmp(&b.1))
         .unwrap()
         .0
 }

@@ -44,6 +44,7 @@ use super::playbook::{
 };
 use super::roster::Caller;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// One of the offense's dropbacks today, as the staff logs it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -119,7 +120,7 @@ pub fn expect(mem: &Memory, c: &Caller, look: usize) -> Vec<Expect> {
         }
         film[k] = (film[k] - 1.0).max(0.0);
         let age = mem.opp_series.saturating_sub(s.series);
-        let w = if age == 0 { live } else { told * FADE.powi(age as i32 - 1) };
+        let w = if age == 0 { live } else { told * FADE.same_powi(age as i32 - 1) };
         let w = w * if s.look as usize == look { 1.0 } else { OTHER_LOOK };
         seen[k] += w;
         epa[k] += w * (s.epa as f64).min(cut);
@@ -141,7 +142,7 @@ pub fn expect(mem: &Memory, c: &Caller, look: usize) -> Vec<Expect> {
             })
         })
         .collect();
-    out.sort_by(|a, b| b.sure.total_cmp(&a.sure).then(a.concept.cmp(&b.concept)));
+    out.sort_by(|a, b| b.sure.same_cmp(&a.sure).then(a.concept.cmp(&b.concept)));
     out
 }
 
@@ -217,7 +218,7 @@ fn hurt_by(log: &[Seen], concept: usize) -> Option<usize> {
             None => men.push((t, s.epa)),
         }
     }
-    men.into_iter().filter(|m| m.1 > 0.0).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|m| m.0 as usize)
+    men.into_iter().filter(|m| m.1 > 0.0).max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0))).map(|m| m.0 as usize)
 }
 
 /// How far the calls lean from what the table says a look gives up to the
@@ -272,11 +273,11 @@ const ODDS_TURN: i32 = 4;
 pub fn watch(of: &[Expect]) -> [Option<Watch>; 2] {
     let told = |e: &Expect| {
         let warned = WARNED + (1.0 - WARNED) * e.hurt / (e.hurt + WARNED_HALF);
-        let sit = 1.0 / (1.0 + (EVEN_ODDS / e.now).powi(ODDS_TURN));
+        let sit = 1.0 / (1.0 + (EVEN_ODDS / e.now).same_powi(ODDS_TURN));
         Watch { concept: e.concept as u8, sure: sit * warned, man: e.man }
     };
     let mut all: Vec<Watch> = of.iter().map(told).collect();
-    all.sort_by(|a, b| b.sure.total_cmp(&a.sure).then(a.concept.cmp(&b.concept)));
+    all.sort_by(|a, b| b.sure.same_cmp(&a.sure).then(a.concept.cmp(&b.concept)));
     [all.first().copied(), all.get(1).copied()]
 }
 
@@ -413,7 +414,7 @@ pub fn counter(concept: usize) -> usize {
             let c = &PASS_CONCEPTS[k];
             c.depth != PassDepth::Screen && !super::playbook::is_rpo_half(c) && !c.play_action
         })
-        .min_by(|&a, &b| t[a].total_cmp(&t[b]))
+        .min_by(|&a, &b| t[a].same_cmp(&t[b]))
         .unwrap_or(concept)
 }
 

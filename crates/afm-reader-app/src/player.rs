@@ -8,6 +8,7 @@
 //! world without birth dates. The why of each step is the world log's
 //! growth row for that season when the book has the log.
 
+use afm_engine::same::Same;
 use serde_json::{Map, Value, json};
 
 use crate::book::{Book, Filters, json_sql, q};
@@ -195,7 +196,7 @@ pub fn why_text(v: &Value) -> String {
             }
         }
     }
-    terms.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+    terms.sort_by(|a, b| b.1.abs().same_cmp(&a.1.abs()));
     let mut parts: Vec<String> = terms.iter().take(6).map(|(k, f)| format!("{k} {f:+.1}")).collect();
     parts.extend(ctx.into_iter().take(3));
     parts.join(", ")

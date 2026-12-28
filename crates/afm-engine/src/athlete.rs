@@ -18,6 +18,7 @@ use crate::attributes::{ATTRIBUTE_PROFILES, Attr, AttributeGroup, Attributes, MI
 use crate::body::{Body, combine_size};
 use crate::player::Player;
 use crate::positions::{POSITION_COUNT, Position, elite_shape_value, overall_for, weight};
+use crate::same::Same;
 use std::sync::LazyLock;
 
 use crate::rng::{Rng, clamp};
@@ -78,7 +79,7 @@ pub const LOWER_TIE: f64 = 0.75;
 /// spread `sd`): tied at `LOWER_TIE`, the rest drawn on a stream keyed to
 /// what is already drawn, so no other draw in the generator moves.
 pub(crate) fn lower_with(upper: f64, sd: f64, key: u32) -> f64 {
-    let z = Rng::new(key ^ (upper as f32).to_bits() ^ 0x10B0_D1E5).normal(0.0, 1.0);
+    let z = Rng::new(key ^ (upper as f32).same_bits() ^ 0x10B0_D1E5).normal(0.0, 1.0);
     LOWER_TIE * upper + (1.0 - LOWER_TIE * LOWER_TIE).sqrt() * sd * z
 }
 
@@ -86,7 +87,7 @@ pub(crate) fn lower_with(upper: f64, sd: f64, key: u32) -> f64 {
 pub fn phi(x: f64) -> f64 {
     let t = 1.0 / (1.0 + 0.3275911 * x.abs() / std::f64::consts::SQRT_2);
     let poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
-    let erf = 1.0 - poly * (-x * x / 2.0).exp();
+    let erf = 1.0 - poly * (-x * x / 2.0).same_exp();
     if x >= 0.0 { 0.5 * (1.0 + erf) } else { 0.5 * (1.0 - erf) }
 }
 
@@ -102,7 +103,7 @@ fn body_likeness(height: f64, weight: f64, pos: Position) -> f64 {
     let (hm, hs, wm, ws) = combine_size(pos);
     let dh = (height - hm) / hs;
     let dw = (weight - wm) / ws;
-    (-0.5 * (dh * dh + dw * dw)).exp()
+    (-0.5 * (dh * dh + dw * dw)).same_exp()
 }
 
 /// The inches talent moved a boy's height by until 2026-12-22, whatever his
@@ -250,7 +251,7 @@ pub const SIZE_FIT: [(f64, f64, f64, f64); POSITION_COUNT] = [
 /// stream keyed by his frame, so no other draw moves.
 fn fitted_height(natural: Position, fh: f64, fw: f64, talent: f64) -> (f64, f64) {
     let (fit_h, extra, _, _) = SIZE_FIT[natural.index()];
-    let mut r = Rng::new(fh.to_bits() as u32 ^ (fw.to_bits() >> 20) as u32 ^ 0x51_2E5F);
+    let mut r = Rng::new(fh.same_bits() as u32 ^ (fw.same_bits() >> 20) as u32 ^ 0x51_2E5F);
     let frame = fh + fit_h + r.normal(0.0, extra);
     let below = clamp((TALL_ENOUGH_FROM - talent) / (TALL_ENOUGH_FROM - 45.0), 0.0, 1.3);
     let short = SHORT_BY[natural.index()] * below * r.normal(1.0, SHORT_VARIES).max(0.0);
@@ -330,7 +331,7 @@ fn draw_shape(rng: &mut Rng) -> (Attributes, (f64, f64), Will, f64, [f64; 3]) {
     shape.add(Strength, own_strength);
     // The lower body moves with the upper mostly, but men differ (physical
     // study item 4b), on its own stream so no other draw moves.
-    shape.set(LowerBody, shape.get(Strength) - own_strength + lower_with(own_strength, 5.0, fh.to_bits() as u32));
+    shape.set(LowerBody, shape.get(Strength) - own_strength + lower_with(own_strength, 5.0, fh.same_bits() as u32));
     shape.add(Stamina, rng.normal(0.0, 5.0));
     // Balance and bend are their own gifts (proposed, not confirmed: about
     // as spread as agility).
@@ -756,7 +757,7 @@ static FIT_SCALE: LazyLock<[f64; POSITION_COUNT]> = LazyLock::new(|| {
             let k = pos.index();
             let target = roster_need(pos) / total;
             let actual = (count[k] / sample.len() as f64).max(1e-4);
-            scale[k] *= clamp(0.2 * (target / actual).ln(), -0.004, 0.004).exp();
+            scale[k] *= clamp(0.2 * (target / actual).same_ln(), -0.004, 0.004).same_exp();
         }
     }
     scale
@@ -766,7 +767,7 @@ fn argmax_scaled(row: &[f64; POSITION_COUNT], scale: &[f64; POSITION_COUNT]) -> 
     PLACED
         .iter()
         .map(|p| p.index())
-        .max_by(|&a, &b| (row[a] * scale[a]).total_cmp(&(row[b] * scale[b])))
+        .max_by(|&a, &b| (row[a] * scale[a]).same_cmp(&(row[b] * scale[b])))
         .expect("positions")
 }
 
@@ -889,7 +890,7 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
         }
         ceilings.set(a, clamp(base.get(a) + n, MIN_RATING, RATING_BOUND));
     }
-    let n = lower_with(strength_noise, 4.0, base.get(Attr::LowerBody).to_bits() as u32);
+    let n = lower_with(strength_noise, 4.0, base.get(Attr::LowerBody).same_bits() as u32);
     ceilings.set(Attr::LowerBody, clamp(base.get(Attr::LowerBody) + n, MIN_RATING, RATING_BOUND));
     best_spot(natural, &mut ceilings, |_| true);
     let (height, frame_height) = fitted_height(natural, fh, fw, talent);
@@ -1026,13 +1027,13 @@ pub const TOP_ROOM: f64 = 3.0;
 /// A value past the knee, thinned (`TOP_KNEE`).
 pub fn thin_top(v: f64) -> f64 {
     let (k, r) = (TOP_KNEE, TOP_ROOM);
-    if v <= k { v } else { k + r * (1.0 + (v - k) / r).ln() }
+    if v <= k { v } else { k + r * (1.0 + (v - k) / r).same_ln() }
 }
 
 /// The draw a thinned value stands for (`thin_top` undone).
 pub fn raw_top(v: f64) -> f64 {
     let (k, r) = (TOP_KNEE, TOP_ROOM);
-    if v <= k { v } else { k + r * (((v - k) / r).exp() - 1.0) }
+    if v <= k { v } else { k + r * (((v - k) / r).same_exp() - 1.0) }
 }
 
 /// A rating or ceiling that moved from `start` to `end`: a rise past the
@@ -1326,7 +1327,7 @@ fn misfit(height: f64, weight: f64, pos: Position) -> f64 {
     let h = (height - hm) / hs;
     let w = ((weight - wm).abs() - 25.0).max(0.0) / ws;
     let over = |z: f64, band: f64| (z.abs() - band).max(0.0);
-    clamp(0.04 * over(h, 0.5).powi(2) + 0.04 * over(w, 1.0).powi(2), 0.0, 0.5)
+    clamp(0.04 * over(h, 0.5).same_powi(2) + 0.04 * over(w, 1.0).same_powi(2), 0.0, 0.5)
 }
 
 fn player_misfit(p: &Player, pos: Position) -> f64 {
@@ -1417,7 +1418,7 @@ pub fn set_position(p: &mut Player, pos: Position) {
         .filter(|&s| s != crate::spots::Spot::FB)
         .max_by(|&a, &b| {
             let r = |s| crate::spots::spot_rating(s, &p.attributes, p.body.weight, p.body.height);
-            r(a).total_cmp(&r(b))
+            r(a).same_cmp(&r(b))
         })
         .unwrap_or(crate::spots::spots_of(pos)[0]);
     p.spot = s;
@@ -1627,7 +1628,7 @@ pub fn place_class(players: &mut [&mut Player], eye: Eye) {
     let fit: Vec<[f64; POSITION_COUNT]> = players.par_iter().with_min_len(64).map(|p| fits(p, eye)).collect();
     let best: Vec<f64> = fit.iter().map(|f| PLACED.iter().map(|q| f[q.index()]).fold(f64::MIN, f64::max)).collect();
     let mut order: Vec<usize> = (0..players.len()).collect();
-    order.sort_by(|&a, &b| best[b].total_cmp(&best[a]));
+    order.sort_by(|&a, &b| best[b].same_cmp(&best[a]));
     let mut filled = [0.0; POSITION_COUNT];
     for i in order {
         let scale = best[i].abs().max(1.0);
@@ -1660,7 +1661,7 @@ pub fn place_class(players: &mut [&mut Player], eye: Eye) {
                     // not confirmed).
                     fit[i][k] / scale + room_pull(open) + premium(pos)
                 };
-                score(a).total_cmp(&score(b))
+                score(a).same_cmp(&score(b))
             })
             .expect("positions");
         filled[pick.index()] += 1.0;
@@ -1740,7 +1741,7 @@ impl SpotLook {
         // Spots are weighed the way the head coach placed him: fit, what the
         // spot is worth and the room's open places.
         let at = |q: Position| self.fit[q.index()] + room_pull(open[q.index()]);
-        let (pos, best) = PLACED.iter().map(|&q| (q, at(q))).max_by(|a, b| a.1.total_cmp(&b.1)).expect("positions");
+        let (pos, best) = PLACED.iter().map(|&q| (q, at(q))).max_by(|a, b| a.1.same_cmp(&b.1)).expect("positions");
         // Nobody moves a regular to kicker late.
         if pos == self.here || pos.is_specialist() {
             return None;

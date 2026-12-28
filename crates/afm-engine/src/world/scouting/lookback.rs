@@ -8,6 +8,7 @@
 //! most carries the verdict on his record, which is how a staff learns
 //! whose eye to trust.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use crate::calendar::Date;
@@ -204,7 +205,7 @@ pub(crate) fn snapshot(w: &mut World, grades: &HashMap<u32, f64>, public: &HashM
                 by.push((c, k));
             }
         }
-        by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        by.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         for (n, &(_, k)) in by.iter().enumerate() {
             v[k].numbers = Some(n as u32 + 1);
         }
@@ -253,7 +254,7 @@ fn record_class(w: &mut World, prog: usize) {
             .map_or(p.player.overall(), |r| r.2.ceiling.0);
         v.push((read, i));
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut out = Vec::new();
     for (k, &(_, i)) in v.iter().enumerate() {
         let p = &w.people[i];
@@ -333,7 +334,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                 .filter(|(_, g)| g.year == yr)
                 .map(|(k, g)| (outcome_score(w, places.get(&g.id).copied()), k))
                 .collect();
-            scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+            scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
             let recs = if list == 0 { &mut w.scouting.records.drafts } else { &mut w.scouting.records.classes };
             for (r, (_, k)) in scored.into_iter().enumerate() {
                 recs[k].outcome = Some(r as u32 + 1);

@@ -19,6 +19,7 @@
 //! its own in the game yet, so its own players keep the coaches' simple
 //! read (`simple`) and everyone else is "Not seen".
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -168,7 +169,7 @@ fn read_one(w: &World, staff: Staff, k: usize) -> Seen {
             .iter()
             .map(|&pos| (pos, afm_engine::positions::overall_for(pos, &f.centres)))
             .collect();
-        all.sort_by(|a, b| b.1.total_cmp(&a.1));
+        all.sort_by(|a, b| b.1.same_cmp(&a.1));
         s.positions = all.into_iter().take(4).map(|(pos, c)| (pos, yours::range((c, f.now.1 + 1.0)))).collect();
     }
     if let Some(o) = yours::own_read(w, staff, id, staff_read.as_ref().map(|x| &x.2)) {
@@ -385,7 +386,7 @@ pub fn links(p: &Player, own: bool, measured: bool, eye: f64, reader: u64) -> Ve
             })
         })
         .collect();
-    out.sort_by(|a, b| b.0.total_cmp(&a.0));
+    out.sort_by(|a, b| b.0.same_cmp(&a.0));
     out.into_iter().map(|x| x.1).collect()
 }
 

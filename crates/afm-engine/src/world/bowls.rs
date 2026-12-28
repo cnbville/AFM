@@ -18,6 +18,7 @@
 //!
 //! Every size here is proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use super::World;
@@ -183,7 +184,7 @@ impl<'a> Draw<'a> {
         let state = super::geo::state_index(b.state).unwrap_or(0);
         let miles = super::geo::miles_between(super::geo::campus(p.state, &p.city), super::geo::place(state, b.town));
         let place = self.pos.get(&t).copied().unwrap_or(140) as f64;
-        let mut x = -RANK_TEN * place / 10.0 + p.fans * (FANS + NEAR * (-miles / DRIVE).exp());
+        let mut x = -RANK_TEN * place / 10.0 + p.fans * (FANS + NEAR * (-miles / DRIVE).same_exp());
         let here = |y: i32| {
             self.book.iter().any(|v| v.year as i32 == y && v.bowl as usize == k && v.teams.contains(&(t as u16)))
         };
@@ -237,10 +238,7 @@ impl<'a> Draw<'a> {
 
     /// The one of `teams` bowl `k` wants most.
     fn wanted(&self, k: usize, teams: impl Iterator<Item = usize>, opp: Option<usize>) -> Option<usize> {
-        teams
-            .map(|t| (t, self.appeal(t, k, opp)))
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))
-            .map(|(t, _)| t)
+        teams.map(|t| (t, self.appeal(t, k, opp))).max_by(|a, b| a.1.same_cmp(&b.1).then(b.0.cmp(&a.0))).map(|(t, _)| t)
     }
 
     /// The five-win teams that could fill a place of `conf`'s, in the order
@@ -387,7 +385,7 @@ fn says_no(w: &World, cs: &CollegeSeason, t: usize, day: Date) -> (f64, No) {
     // A happy room wants one more game together.
     let mood = (1.0 - 0.8 * p.team_mood as f64).clamp(0.4, 1.8);
     let sum: f64 = parts.iter().map(|x| x.0).sum();
-    let why = parts.iter().max_by(|a, b| a.0.total_cmp(&b.0)).map_or(No::Done, |x| x.1);
+    let why = parts.iter().max_by(|a, b| a.0.same_cmp(&b.0)).map_or(No::Done, |x| x.1);
     ((sum * no_era(year) * mood).min(0.9), why)
 }
 

@@ -10,6 +10,7 @@
 //! confirmed.
 
 use super::{Bank, key, memo, pay};
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Coach, Employer, Group, Role};
 use crate::world::storylines::catalogue::Rating;
@@ -499,7 +500,7 @@ pub(crate) fn best_assistant(w: &World) -> Option<usize> {
     let rank = |i: usize| (staff[i].coordinator.is_some(), staff[i].teaching);
     (0..staff.len()).max_by(|&a, &b| {
         let (x, y) = (rank(a), rank(b));
-        x.0.cmp(&y.0).then(x.1.total_cmp(&y.1)).then(b.cmp(&a))
+        x.0.cmp(&y.0).then(x.1.same_cmp(&y.1)).then(b.cmp(&a))
     })
 }
 

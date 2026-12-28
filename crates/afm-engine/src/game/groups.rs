@@ -37,6 +37,7 @@ use super::playbook::Personnel::{self, *};
 use super::roster::{OffScheme, Staff};
 use super::tables;
 use crate::player::Level;
+use crate::same::Same;
 
 type Book = &'static [(Personnel, f64)];
 
@@ -174,8 +175,8 @@ pub(super) fn situation(sit: &Situation) -> f64 {
     let here = if sit.down == 2 && sit.togo < 9.5 { Situation { down: 1, togo: 10.0, ..*sit } } else { *sit };
     let odds = |p: f64| {
         let p = p.clamp(0.02, 0.98);
-        (p / (1.0 - p)).ln()
+        (p / (1.0 - p)).same_ln()
     };
     let usual = tables::real_pass_rate(1, 10.0, 0, 1, 1200.0, sit.college);
-    (SITUATION * (odds(usual) - odds(league_pass(&here)))).exp()
+    (SITUATION * (odds(usual) - odds(league_pass(&here)))).same_exp()
 }

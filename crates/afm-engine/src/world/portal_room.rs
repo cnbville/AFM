@@ -38,6 +38,7 @@
 //! Every size here is Claude's pick under Cain's proxy: proposed, not
 //! confirmed, and not yet measured on a world.
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::season::{key_normal, key_uniform};
@@ -110,7 +111,7 @@ fn read_sd(eye: f64) -> f64 {
 fn grade_err(eye: f64) -> f64 {
     let sd = read_sd(eye);
     let road = super::recruiting::JAN_ROAD;
-    (((1.0 - road) * sd).powi(2) + (road * CEILING_READ * sd).powi(2)).sqrt()
+    (((1.0 - road) * sd).same_powi(2) + (road * CEILING_READ * sd).same_powi(2)).sqrt()
 }
 
 /// Every program's commitments holding a place next fall, and its class's
@@ -179,7 +180,7 @@ impl Held {
             .get(j)?
             .iter()
             .filter(|c| c.pos == k)
-            .min_by(|a, b| a.grade.total_cmp(&b.grade).then(a.person.cmp(&b.person)))?;
+            .min_by(|a, b| a.grade.same_cmp(&b.grade).then(a.person.cmp(&b.person)))?;
         // An interim staff doesn't break a commitment for a transfer.
         let head = w.programs[j].head_coach?;
         let (sum, n) = self.class[j];

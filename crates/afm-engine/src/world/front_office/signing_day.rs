@@ -17,6 +17,7 @@
 
 use crate::calendar::Date;
 use crate::calendar::text::date_words;
+use crate::same::Same;
 use crate::world::deadlines::{self, Ends, State};
 use crate::world::{World, class_rank};
 
@@ -240,7 +241,7 @@ fn read(w: &World, j: usize, i: usize, to: usize) -> Option<Loss> {
     };
     let race = || {
         let e = edges(w, i, to, j);
-        (0..e.len()).max_by(|&a, &b| e[a].total_cmp(&e[b]).then(b.cmp(&a))).filter(|&k| e[k] > 0.004)
+        (0..e.len()).max_by(|&a, &b| e[a].same_cmp(&e[b]).then(b.cmp(&a))).filter(|&k| e[k] > 0.004)
     };
     // A line both schools keep didn't decide between them.
     let line = line_fact(w, j, i).filter(|_| college::short_of_line(w, to, i).is_none());

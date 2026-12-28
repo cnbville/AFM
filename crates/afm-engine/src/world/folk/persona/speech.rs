@@ -23,6 +23,7 @@ use super::Them;
 use super::makeup::{self, Makeup};
 use super::wants::Kind;
 use crate::calendar::born;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::Role;
 use crate::world::folk::cast::Role as CastRole;
@@ -57,7 +58,7 @@ pub fn habits(w: &World, him: Them, coach: &str) -> Vec<String> {
     for (k, x) in ways.iter_mut().enumerate() {
         x.1 = x.1.max(0.02) * (0.4 + roll(10 + k as u64));
     }
-    ways.sort_by(|a, b| b.1.total_cmp(&a.1));
+    ways.sort_by(|a, b| b.1.same_cmp(&a.1));
     let n = if roll(3) < 0.5 { 1 } else { 2 };
     out.extend(ways.iter().take(n).map(|x| x.0.to_string()));
     if let Some(p) = phrase(kind, &m, age, roll(4), roll(5)) {

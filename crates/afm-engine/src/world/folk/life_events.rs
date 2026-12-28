@@ -39,6 +39,7 @@
 
 use crate::calendar::{Date, Loudness, Weekday};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::text::upper_first;
 use crate::world::World;
 
@@ -349,7 +350,7 @@ pub fn divorce_year(years: i32, year: i32) -> f64 {
 /// The weekly chance of a hard stretch: the divorce chance, times hard
 /// stretches a divorce, by home, the fit and what she remembers.
 pub fn rough_week(years: i32, year: i32, home: f64, fit: f64, memory: f64, again: bool) -> f64 {
-    let rel = (HOME_K * (0.6 - home)).exp() * (FIT_K * (0.6 - fit)).exp() * (-MEMORY_K * memory).exp();
+    let rel = (HOME_K * (0.6 - home)).same_exp() * (FIT_K * (0.6 - fit)).same_exp() * (-MEMORY_K * memory).same_exp();
     let again = if again { AGAIN } else { 1.0 };
     (divorce_year(years, year) * ROUGH_PER_DIVORCE * again * rel / 52.0).min(0.2)
 }
@@ -365,7 +366,7 @@ pub fn end_chance(answer: u8, kept: bool, home: f64) -> f64 {
         2 => 0.75,
         _ => 0.55,
     };
-    (base * (2.5 * (0.6 - home)).exp()).clamp(0.03, 0.95)
+    (base * (2.5 * (0.6 - home)).same_exp()).clamp(0.03, 0.95)
 }
 
 /// The children a couple wants (`WANTED`).
@@ -383,7 +384,7 @@ pub fn fecund(age: f64) -> f64 {
 
 /// The weekly chance from the monthly one.
 pub fn weekly(month: f64) -> f64 {
-    1.0 - (1.0 - month).powf(7.0 / 30.44)
+    1.0 - (1.0 - month).same_powf(7.0 / 30.44)
 }
 
 // --- The day's steps -------------------------------------------------------
@@ -569,7 +570,9 @@ fn engage(w: &mut World, d: Date) {
 fn engaged(w: &mut World, d: Date) {
     let Some(p) = yp::partner(w) else { return };
     let memory = remembered(w, d);
-    let rel = (HOME_K * (0.6 - home(w))).exp() * (FIT_K * (0.6 - fit(w) as f64)).exp() * (-MEMORY_K * memory).exp();
+    let rel = (HOME_K * (0.6 - home(w))).same_exp()
+        * (FIT_K * (0.6 - fit(w) as f64)).same_exp()
+        * (-MEMORY_K * memory).same_exp();
     if roll(w, 0xE7D, d) < ENGAGED_END * rel {
         let her = p.first.clone();
         let why = match stream(w, 0xE7D1, d).int(0, 2) {

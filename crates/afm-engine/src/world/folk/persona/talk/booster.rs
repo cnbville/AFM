@@ -32,6 +32,7 @@ use super::leverage::{
     push, sum,
 };
 use super::stakes;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::capital::donors::{self, Donor};
 use crate::world::capital::drive::{self, Stage};
@@ -424,7 +425,7 @@ fn cost(
         .pledges
         .iter()
         .filter(|x| x.donor == d.id && x.program == p as u32 && x.open() && x.total > 0.0)
-        .max_by(|a, b| a.left().total_cmp(&b.left()))
+        .max_by(|a, b| a.left().same_cmp(&b.left()))
     {
         let room = x.room.and_then(|k| donors::ROOMS.get(k as usize)).map_or_else(
             || if x.drive != 0 { "the drive".to_string() } else { "the program".to_string() },

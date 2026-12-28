@@ -2,6 +2,7 @@
 //! football steers a few families' choice of school, so the best boys
 //! bunch at the strong programs, the private powers among them.
 
+use crate::same::Same;
 use crate::world::recruiting::boarding;
 use crate::world::school_choice::{OFF, ROOM_MIN, ROOM_SHARE, football_name};
 use crate::world::{Stage, World, WorldOptions};
@@ -30,7 +31,7 @@ fn top(w: &World) -> (f64, f64) {
     for c in classes {
         let mut best: Vec<&crate::world::Person> =
             w.people.iter().filter(|p| p.stage == Stage::HighSchool && p.class_of == c).collect();
-        best.sort_by(|a, b| b.player.original_potential.total_cmp(&a.player.original_potential));
+        best.sort_by(|a, b| b.player.original_potential.same_cmp(&a.player.original_potential));
         best.truncate(best.len() / 100);
         let share = |f: &dyn Fn(&crate::world::high_school::HighSchool) -> bool| {
             best.iter().filter(|p| f(&w.high_schools[p.hs])).count() as f64 / best.len() as f64 / k

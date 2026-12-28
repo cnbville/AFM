@@ -17,6 +17,7 @@
 //! names what the room wants (`talk::weigh::room_wants`, the most held
 //! first), so the ear can say which want a fact is argued for (`speaks_to`).
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::crowd;
@@ -109,7 +110,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
             _ => Some((p.who, 0.0)),
         })
         .collect();
-    rest.sort_by(|a, b| a.1.total_cmp(&b.1));
+    rest.sort_by(|a, b| a.1.same_cmp(&b.1));
     let n_lead = lead.len();
     let named: Vec<Them> = lead.into_iter().chain(rest.into_iter().take(MAX_NAMED).map(|x| x.0)).collect();
     for (k, who) in named.iter().enumerate() {

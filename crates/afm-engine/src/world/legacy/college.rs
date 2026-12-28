@@ -11,6 +11,7 @@
 
 use super::{ACT_BOOKING, ACT_STRINGS, Bank, key, letter, memo, pay};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::college::CollegeSeason;
@@ -121,7 +122,7 @@ pub fn state_top(w: &World, state: usize, class: i32, n: usize) -> Vec<usize> {
         .filter(|(_, p)| p.home_state == state && p.class_of == class && p.stars >= 3)
         .map(|(i, p)| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id, i))
         .collect();
-    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.same_cmp(&a.1)).then(a.2.cmp(&b.2)));
     v.into_iter().take(n).map(|x| x.3).collect()
 }
 
@@ -204,7 +205,7 @@ fn target_conf(w: &World, p: usize) -> Option<String> {
     }
     confs.sort();
     let read = |c: &str| realign::case(w, p, c, w.year).map_or(f64::NEG_INFINITY, |x| x.read - x.bar);
-    confs.into_iter().max_by(|a, b| read(a).total_cmp(&read(b)).then(b.cmp(a)))
+    confs.into_iter().max_by(|a, b| read(a).same_cmp(&read(b)).then(b.cmp(a)))
 }
 
 /// L7: your brand now, against the conference you'd climb to.
@@ -255,7 +256,7 @@ fn brand_vs(w: &World, p: usize, target: String) -> Option<Brand> {
     let interest = crate::world::finance::realign::would_invite(w, p, &target);
     let invited = w.realign.iter().any(|r| r.0 == p);
     let weakest =
-        bars.iter().filter(|b| b.1 < b.2).min_by(|a, b| (a.1 - a.2).total_cmp(&(b.1 - b.2))).map(|b| b.0.clone());
+        bars.iter().filter(|b| b.1 < b.2).min_by(|a, b| (a.1 - a.2).same_cmp(&(b.1 - b.2))).map(|b| b.0.clone());
     let next = if invited {
         "The invitation is accepted: you move next season.".to_string()
     } else if interest {
@@ -607,7 +608,7 @@ fn booking_letter(w: &mut World, p: usize) {
                 (crate::world::season::key_uniform(w.options.seed as u64 ^ salt, (q as u64) << 20 ^ year as u64), q)
             })
             .collect();
-        c.sort_by(|a, b| a.0.total_cmp(&b.0));
+        c.sort_by(|a, b| a.0.same_cmp(&b.0));
         c.first().map(|x| x.1)
     };
     // Each call is from a school with the date open, and a home-and-home

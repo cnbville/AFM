@@ -11,6 +11,7 @@
 
 use super::yours::{self, Ask, before};
 use super::*;
+use crate::same::Same;
 use crate::world::front_office::offer_read::OfferRead;
 
 /// What he says to a day.
@@ -145,7 +146,7 @@ fn said(w: &World, i: usize, x: &Deadline, r: &Weighed) -> Vec<String> {
             format!("It isn't his call alone: {} {has} the last word.", crate::text::lower_first(who)),
         ));
     }
-    minds.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    minds.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     out.extend(minds.into_iter().take(2).map(|x| x.1));
     out
 }

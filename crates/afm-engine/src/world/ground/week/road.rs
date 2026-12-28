@@ -12,6 +12,7 @@
 
 use super::{Done, DoneKind, Road, seat_program};
 use crate::calendar::{Date, Weekday, counts_road_days};
+use crate::same::Same;
 use crate::world::ground::areas::{self, Trip};
 use crate::world::ground::people::{self, Holder, Who};
 use crate::world::ground::standing::{self, Contact, Level};
@@ -280,7 +281,7 @@ pub(crate) fn kid_weight(w: &World, prog: usize, i: usize) -> f64 {
         Some((_, _, f)) => {
             let usual = WEIGHT[(crate::world::ground::campaign::goals::star_line(w, prog) as usize).min(5)];
             let bar = crate::world::ground::campaign::goals::starter_bar(w, prog);
-            let want = 2f64.powf(((f.ceiling.0 - bar) / PROJ_STEP).clamp(PROJ_RANGE.0, PROJ_RANGE.1));
+            let want = 2f64.same_powf(((f.ceiling.0 - bar) / PROJ_STEP).clamp(PROJ_RANGE.0, PROJ_RANGE.1));
             usual * want * (stars / usual).sqrt()
         }
         None => stars,
@@ -515,7 +516,7 @@ fn pick_schools(
             (s, h)
         })
         .collect();
-    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    scored.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     scored.into_iter().filter(|x| x.0 > -500.0).take(n).map(|x| x.1).collect()
 }
 

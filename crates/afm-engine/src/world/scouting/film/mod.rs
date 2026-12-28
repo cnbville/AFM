@@ -27,6 +27,7 @@ pub mod words;
 use crate::attributes::{ATTRIBUTE_COUNT, Attr};
 use crate::calendar::{Date, Weekday};
 use crate::positions::{Position, weight};
+use crate::same::Same;
 use crate::world::World;
 
 /// What a session watches: a player, or a team (your next opponent).
@@ -103,7 +104,7 @@ pub const EYE_LEAN: f64 = 4.0;
 /// and mental ones such as play recognition and footwork). Proposed, not
 /// confirmed: the cube and the trait weights.
 pub fn lean_sd(eye: f64, a: Attr) -> f64 {
-    EYE_LEAN * (0.85 + 0.6 * words::subtle(a)) * super::file::sharp(eye).max(0.0).powi(3)
+    EYE_LEAN * (0.85 + 0.6 * words::subtle(a)) * super::file::sharp(eye).max(0.0).same_powi(3)
 }
 
 /// Your eye's lasting misjudgment of one man's trait, in its sd (a
@@ -597,7 +598,7 @@ pub fn sharpen_with(
             // the tape replaced.
             cov += wt * (1.0 - rest / 81.0).clamp(0.0, 1.0);
         }
-        misjudged += (wt * lean).powi(2);
+        misjudged += (wt * lean).same_powi(2);
         attrs[k] = Some((c, var.sqrt()));
     }
     if total > 0.0 {

@@ -12,6 +12,7 @@
 //! home states of the men on its FBS and FCS rosters against the 2025 ones
 //! (`data/real-world/college_home_states.csv`).
 
+use afm_engine::same::Same;
 use afm_engine::world::data::{Division, STATES};
 use afm_engine::world::{Person, Stage, World, WorldOptions, geo, school_sizes, state_share};
 
@@ -57,7 +58,7 @@ fn report(w: &World, colleges: bool) {
     let at_school = at.clone();
     let (mut best, mut top) = (vec![0.0; N], vec![0.0; N]);
     for class in by_class.values_mut() {
-        class.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        class.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let k = |share: f64| ((class.len() as f64 * share).round() as usize).max(1);
         class[..k(0.022)].iter().for_each(|x| best[x.1] += 1.0);
         class[..k(0.001)].iter().for_each(|x| top[x.1] += 1.0);

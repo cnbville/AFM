@@ -19,6 +19,7 @@ use super::{Person, World};
 use crate::player::Trait;
 use crate::positions::Position;
 use crate::rng::clamp;
+use crate::same::Same;
 
 /// Log-odds of going by the round he hears, at the top of each round
 /// (round 8: just past the last pick), for a third-year junior from an
@@ -138,7 +139,7 @@ fn by_round(round: f64) -> f64 {
 /// How often a man with a year left goes from where he reads (1.0 the top
 /// pick, 8.0 just past the last), all else even.
 pub(crate) fn goes(round: f64) -> f64 {
-    1.0 / (1.0 + (-by_round(round)).exp())
+    1.0 / (1.0 + (-by_round(round)).same_exp())
 }
 
 /// What he weighs, before the weights: kept apart so a trial can dump
@@ -274,12 +275,12 @@ pub(crate) fn lean(w: &World, p: &Person, round: f64, draft_year: i32) -> Lean {
 fn weigh(f: &Facts) -> Lean {
     let parts = parts(f);
     let logit = by_round(3.5) + parts.iter().map(|x| x.0).sum::<f64>();
-    let chance = clamp(1.0 / (1.0 + (-logit).exp()), 0.0, 0.97);
+    let chance = clamp(1.0 / (1.0 + (-logit).same_exp()), 0.0, 0.97);
     let going = chance >= 0.5;
     let why = parts
         .iter()
         .filter(|x| if going { x.0 > 0.0 } else { x.0 < 0.0 })
-        .max_by(|a, b| a.0.abs().total_cmp(&b.0.abs()))
+        .max_by(|a, b| a.0.abs().same_cmp(&b.0.abs()))
         .map_or(Why::Slot, |x| x.1);
     Lean { chance, why }
 }

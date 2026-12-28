@@ -44,6 +44,7 @@ pub mod motives;
 pub mod report;
 pub mod talk;
 
+use crate::same::Same;
 use goals::{Aim, Read, Verdict};
 
 use crate::calendar::{Date, Weekday, YearDates};
@@ -474,7 +475,7 @@ fn guide_schools(w: &World, prog: usize) -> (Option<u16>, Vec<usize>) {
                 .iter()
                 .copied()
                 .filter(|&h| coach(h).is_some_and(|c| standing::points(w, c, hold) >= 25.0))
-                .max_by(|&x, &y| w.high_schools[x].prestige.total_cmp(&w.high_schools[y].prestige))
+                .max_by(|&x, &y| w.high_schools[x].prestige.same_cmp(&w.high_schools[y].prestige))
         });
         let pick_prog = schools
             .iter()
@@ -484,20 +485,20 @@ fn guide_schools(w: &World, prog: usize) -> (Option<u16>, Vec<usize>) {
                 coach(h)
                     .is_some_and(|c| standing::points(w, c, crate::world::ground::Holder::Program(prog as u32)) >= 25.0)
             })
-            .max_by(|&x, &y| w.high_schools[x].prestige.total_cmp(&w.high_schools[y].prestige));
+            .max_by(|&x, &y| w.high_schools[x].prestige.same_cmp(&w.high_schools[y].prestige));
         let pick_heard = schools
             .iter()
             .copied()
             .filter(|&h| Some(h) != pick_you && Some(h) != pick_prog)
             .filter(|&h| board_schools.contains(&h))
             .filter(|&h| coach(h).is_some_and(|c| standing::level(w, prog, c) == standing::Level::Stranger))
-            .max_by(|&x, &y| w.high_schools[x].prestige.total_cmp(&w.high_schools[y].prestige))
+            .max_by(|&x, &y| w.high_schools[x].prestige.same_cmp(&w.high_schools[y].prestige))
             .or_else(|| {
                 schools
                     .iter()
                     .copied()
                     .filter(|&h| Some(h) != pick_you && Some(h) != pick_prog)
-                    .max_by(|&x, &y| w.high_schools[x].prestige.total_cmp(&w.high_schools[y].prestige))
+                    .max_by(|&x, &y| w.high_schools[x].prestige.same_cmp(&w.high_schools[y].prestige))
             });
         let v: Vec<usize> = [pick_you, pick_prog, pick_heard].into_iter().flatten().collect();
         let score = 2 * pick_you.is_some() as i32 + 2 * pick_prog.is_some() as i32 + v.len() as i32;
@@ -533,7 +534,7 @@ fn ground_words(w: &World, prog: usize) -> String {
         .filter(|(_, a)| a.state == st)
         .map(|(k, a)| (standing::area_level(w, prog, k as u16, &talent), a.name))
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     match rows.first() {
         Some(&(p, name)) if p >= 25.0 => format!(
             "We're {} in {name}; everywhere else in the state we're starting from less.",
@@ -1374,7 +1375,7 @@ pub fn report_areas(w: &World, prog: usize) -> Vec<u16> {
             by.push((t, k as u16));
         }
     }
-    by.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    by.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     by.into_iter().take(24).map(|x| x.1).collect()
 }
 

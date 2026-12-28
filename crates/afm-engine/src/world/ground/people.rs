@@ -18,6 +18,7 @@
 //! learn them from his record and your staff's read.
 
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
@@ -796,7 +797,7 @@ fn family_wants(w: &World, who: Who) -> Vec<&'static str> {
         (d.development, "a path to the NFL"),
         (d.prestige, "a winner"),
     ];
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     let mut out = vec!["the truth"];
     out.extend(v.iter().take(2).map(|x| x.1));
     out

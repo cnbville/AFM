@@ -17,6 +17,7 @@ use crate::attributes::Attr;
 use crate::calendar::{Date, Level, Loudness};
 use crate::game::stats::{GameStats, PlayType, StatLine};
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::World;
 
 use super::lines::Fill;
@@ -693,7 +694,7 @@ pub(crate) fn after_game(w: &mut World, ctx: &GameCtx, s: &GameStats) {
                         + 6.0 * (l.pass_td + l.rush_td + l.rec_td) as f64,
                 )
             })
-            .max_by(|a, b| a.1.total_cmp(&b.1));
+            .max_by(|a, b| a.1.same_cmp(&b.1));
         if let Some((id, v)) = star
             && v >= 25.0
             && let Some(&i) = who.get(&id)
@@ -1183,7 +1184,7 @@ fn units(w: &mut World, level: Level) {
                 (if low { -s } else { s }, x.0)
             })
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0));
         v.into_iter().map(|x| x.1).collect::<Vec<_>>()
     };
     let best_d = rank(1, true, &teams);

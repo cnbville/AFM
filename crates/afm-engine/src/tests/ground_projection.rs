@@ -4,6 +4,7 @@
 
 use super::ground_leads::world;
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::Stage;
 use crate::world::World;
 use crate::world::background::Bloodline;
@@ -300,7 +301,7 @@ fn an_area_scout_reads_the_man_at_24() {
     let at = crate::world::pro::scouts::at_24(&p);
     let share = (at - now) / room;
     println!("room {room:.1}, at 24 {at:.1} from {now:.1}: {share:.3}");
-    assert!((share - (1.0 - 0.85f64.powf(2.5))).abs() < 1e-6);
+    assert!((share - (1.0 - 0.85f64.same_powf(2.5))).abs() < 1e-6);
     // At 24 or older he is what he is.
     p.age = 25;
     assert!((crate::world::pro::scouts::at_24(&p) - now).abs() < 1e-9);

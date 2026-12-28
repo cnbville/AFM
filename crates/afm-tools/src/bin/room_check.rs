@@ -9,13 +9,14 @@ use afm_engine::attributes::Attr;
 use afm_engine::body::{Drills, body_now};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::records::Stat;
 use afm_engine::world::{Stage, World};
 use std::path::Path;
 
 fn pct(v: &mut [f64], q: f64) -> f64 {
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q).round() as usize] }
 }
 
@@ -88,7 +89,7 @@ fn main() {
                 && row(i).3 >= 5.08
         })
         .collect();
-    slow.sort_by(|&a, &b| row(b).3.total_cmp(&row(a).3));
+    slow.sort_by(|&a, &b| row(b).3.same_cmp(&row(a).3));
     for &i in slow.iter().take(25) {
         let p = &w.people[i];
         let r = row(i);

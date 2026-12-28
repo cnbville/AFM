@@ -3,6 +3,7 @@
 //! how real teams call games and bend it by their own scheme and judgment;
 //! EPA in the stats uses the expected points.
 
+use crate::same::Same;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -306,7 +307,7 @@ pub fn real_play_action_rate(down: u8, togo: f64, yardline_100: f64, score_diff:
     let x = t.down_togo.get(&(d, togo_bucket(official(togo)))).copied().unwrap_or(-1.3)
         + t.score_time.get(&(score_bucket(score_diff), c)).copied().unwrap_or(0.0)
         + t.field.get(&zone).copied().unwrap_or(0.0);
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 
 /// The real coaches' fourth-down fit (`fourth_calls.py`): the log odds of
@@ -402,7 +403,7 @@ pub fn real_fourth_go_share(
     timeouts: f64,
     college: bool,
 ) -> f64 {
-    1.0 / (1.0 + (-real_fourth_go(togo, yardline_100, lead, quarter, half_left, timeouts, college)).exp())
+    1.0 / (1.0 + (-real_fourth_go(togo, yardline_100, lead, quarter, half_left, timeouts, college)).same_exp())
 }
 
 fn clamp01(x: f64) -> f64 {
@@ -586,7 +587,7 @@ fn at_spot(row: &[f64; 7], spot: f64) -> f64 {
 }
 
 fn odds_share(x: f64) -> f64 {
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 
 /// How far real offenses tied or down one score with `left` seconds of the
@@ -636,5 +637,5 @@ pub fn win_probability(score_diff: i32, game_seconds_left: f64, yardline_100: f6
     }
     // Outside the table: a logistic on the margin per remaining possession.
     let poss = (game_seconds_left / 330.0).max(0.4);
-    1.0 / (1.0 + (-(score_diff as f64) / (4.5 * poss.sqrt())).exp())
+    1.0 / (1.0 + (-(score_diff as f64) / (4.5 * poss.sqrt())).same_exp())
 }

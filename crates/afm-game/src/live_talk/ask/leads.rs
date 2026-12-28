@@ -14,6 +14,7 @@
 //! clock runs: the mail is filed with no call, and the one call waits for you
 //! to open it. All sizes here are proposed, not confirmed.
 
+use afm_engine::same::Same;
 use std::collections::HashSet;
 
 use afm_ai::Request;
@@ -167,12 +168,12 @@ pub fn outliers(w: &World, me: TeamRef) -> Vec<Lead> {
                 },
             ));
         }
-        found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
+        found.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.id.cmp(&b.1.id)));
         for (s, l) in found.into_iter().take(PER_GROUP) {
             all.push((s, gi, l));
         }
     }
-    all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2.id.cmp(&b.2.id)));
+    all.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.2.id.cmp(&b.2.id)));
     all.into_iter().take(MAX_LEADS).map(|x| x.2).collect()
 }
 

@@ -24,6 +24,7 @@
 //! How it works: `docs/reference/how-it-works/scouting.md`, "A day at a
 //! school".
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::calendar::{Date, date_text};
@@ -173,7 +174,7 @@ fn list(w: &World) -> Reply {
             (yours, ranked, points, v)
         })
         .collect();
-    rows.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)).then(b.2.total_cmp(&a.2)));
+    rows.sort_by(|a, b| (b.0, b.1).cmp(&(a.0, a.1)).then(b.2.same_cmp(&a.2)));
     let (days, why) = when(w);
     let booked: Vec<Value> =
         w.scouting.schools.days.iter().filter(|d| d.state == State::Planned).map(|d| brief(w, d)).collect();

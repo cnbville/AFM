@@ -10,6 +10,7 @@
 //! interest (his offers, where he has committed). A block the world can't
 //! fill is left out.
 
+use afm_engine::same::Same;
 use std::collections::HashMap;
 
 use afm_engine::attributes::Attr;
@@ -96,7 +97,7 @@ fn strong_and_short(w: &World, k: usize) -> (Vec<&'static str>, Vec<&'static str
     if rated.len() < 4 {
         return (Vec::new(), Vec::new());
     }
-    rated.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.index().cmp(&b.1.index())));
+    rated.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.index().cmp(&b.1.index())));
     let best = rated.iter().take(2).map(|x| x.1.label()).collect();
     let worst = rated.iter().rev().take(1).map(|x| x.1.label()).collect();
     (best, worst)
@@ -221,7 +222,7 @@ pub fn books(w: &World, h: usize) -> Value {
             mid(r).map(|m| (m, k, r, whose))
         })
         .collect();
-    men.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    men.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let prospect = |&(m, k, r, whose): &(f64, usize, Read, &'static str)| {
         let p = &w.people[k];
         let (kind, words) = stand(w, k, me);

@@ -12,6 +12,7 @@
 //! grades_check world <world or save file> [days]: that world played on, then
 //! only the Academic Progress Rate (`world::apr`) beside the NCAA's report.
 
+use afm_engine::same::Same;
 use std::collections::BTreeMap;
 
 use afm_engine::player::Trait;
@@ -439,7 +440,7 @@ fn rosters(w: &World) {
         }
     }
     let pct = |v: &mut Vec<f64>, q: f64| -> f64 {
-        v.sort_by(|a, b| a.total_cmp(b));
+        v.sort_by(|a, b| a.same_cmp(b));
         if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q).round() as usize] }
     };
     for (what, v) in [

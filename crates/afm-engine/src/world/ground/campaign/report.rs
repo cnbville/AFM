@@ -10,6 +10,7 @@
 use super::goals::{self, Verdict};
 use super::{Slot, standing};
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::ground::areas;
@@ -205,7 +206,7 @@ pub(crate) fn build(w: &World, prog: usize, d: Date) -> Report {
         .iter()
         .enumerate()
         .filter(|(_, r)| r.moved > 0.5)
-        .max_by(|a, b| a.1.moved.total_cmp(&b.1.moved))
+        .max_by(|a, b| a.1.moved.same_cmp(&b.1.moved))
         .map(|x| x.0);
     let outworked = outworked(w, prog, &c.feb.iter().map(|x| x.0).collect::<Vec<_>>(), d);
     let men = w

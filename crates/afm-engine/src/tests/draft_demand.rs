@@ -7,6 +7,7 @@ use crate::league::{demand, depth_slots, leave_chance, make_league, starter_line
 use crate::level_rating::PositionAligner;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::Rng;
+use crate::same::Same;
 use crate::world::draft_scale::{DraftScale, franchise_chance, position_value, worth};
 
 /// Even shares over the eleven positions, one of them moved.
@@ -29,7 +30,7 @@ fn class() -> Vec<(Position, f64)> {
 
 fn picked(a: &PositionAligner, class: &[(Position, f64)], picks: usize, pos: Position) -> usize {
     let mut v: Vec<(f64, Position)> = class.iter().map(|&(p, x)| (a.align(p, x), p)).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.iter().take(picks).filter(|x| x.1 == pos).count()
 }
 
@@ -54,7 +55,7 @@ fn a_board_spreads_its_best_as_the_class_does() {
     let class = class();
     let board = PositionAligner::by_demand(&class, &shares(Position::LB, 2.0), 257);
     let best = |mut v: Vec<f64>| {
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         v
     };
     let own = best(class.iter().map(|c| c.1).collect());
@@ -114,7 +115,7 @@ fn the_weakest_of_three_is_not_a_hole_at_every_club() {
 fn read_early(class: &[(Position, f64)], picks: usize, pos: Position) -> usize {
     let scale = DraftScale::on(class, picks, picks, &shares(pos, 1.0));
     let mut v: Vec<(f64, Position)> = class.iter().map(|&(p, x)| (scale.score(p, scale.grade(p, x)), p)).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     v.iter().take(picks).filter(|x| x.1 == pos).count()
 }
 

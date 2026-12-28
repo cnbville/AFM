@@ -23,6 +23,7 @@ use super::people::{self, Holder, Who};
 use super::standing::{self, Level};
 use crate::calendar::Date;
 use crate::calendar::short_text;
+use crate::same::Same;
 use crate::text::{
     Bit::{Name, Words},
     line,
@@ -394,7 +395,7 @@ fn rival_row(w: &World, prog: usize, man: u32, areas: &[u16], by_area: &[Vec<usi
             home.push((talent.get(h).copied().unwrap_or(1.0), w.school_name(h).to_string()));
         }
     }
-    home.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    home.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let since = c.history.iter().rev().take_while(|s| s.employer == job.employer).map(|s| s.from).min();
     let mut career = Vec::new();
     if let Some(y) = since {

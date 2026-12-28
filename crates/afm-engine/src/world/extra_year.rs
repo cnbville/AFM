@@ -25,6 +25,7 @@
 
 use crate::player::PlayingTime;
 use crate::rng::clamp;
+use crate::same::Same;
 
 use super::Person;
 use super::data::Division;
@@ -53,7 +54,7 @@ fn by_role(role: Option<PlayingTime>) -> f64 {
 }
 
 fn share(logit: f64) -> f64 {
-    1.0 / (1.0 + (-logit).exp())
+    1.0 / (1.0 + (-logit).same_exp())
 }
 
 /// What a class plan expects of a senior nobody has asked yet: how often men

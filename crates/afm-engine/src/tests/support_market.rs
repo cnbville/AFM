@@ -5,6 +5,7 @@
 //! his own strength coach.
 
 use super::legacy::seat;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::Division;
 use crate::world::finance::college::{self, RECRUITING, STAFF};
@@ -53,7 +54,7 @@ fn the_staff_line_is_a_share_of_what_the_department_earns() {
         assert!(mine.iter().all(|r| (r.1 - s0).abs() < 1e-3 && (r.2 - r0).abs() < 1e-3), "tier {t}: one share");
     }
     // The richest department spends the most: no tier top flattens it.
-    lines.sort_by(|a, b| b.0.total_cmp(&a.0));
+    lines.sort_by(|a, b| b.0.same_cmp(&a.0));
     let top = lines[0].1;
     let mid = lines[lines.len() / 2].1;
     assert!(top > 1.3 * mid, "the richest spends well above the middle: {top:.0} against {mid:.0}");
@@ -74,7 +75,7 @@ fn heads_are_paid_by_their_post_and_the_richer_posts_pay_more() {
         .iter()
         .map(|&p| (w.finance.college[p].budget.l[STAFF] as f64, w.programs[p].support.strength.pay as f64))
         .collect();
-    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    rows.sort_by(|a, b| b.0.same_cmp(&a.0));
     let half = rows.len() / 2;
     let rich = rows[..half].iter().map(|r| r.1).sum::<f64>() / half as f64;
     let poor = rows[half..].iter().map(|r| r.1).sum::<f64>() / (rows.len() - half) as f64;

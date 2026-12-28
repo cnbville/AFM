@@ -25,6 +25,7 @@
 
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Person, Stage, World};
 use std::collections::{BTreeMap, HashMap};
@@ -310,7 +311,7 @@ fn q(v: &mut [f64], at: f64) -> f64 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(|a, b| a.total_cmp(b));
+    v.sort_by(|a, b| a.same_cmp(b));
     v[((v.len() - 1) as f64 * at).round() as usize]
 }
 
@@ -366,7 +367,7 @@ fn pots(w: &World) {
         println!("   fans p10 {:.2} median {:.2} p90 {:.2}", q(&mut fans, 0.1), q(&mut fans, 0.5), q(&mut fans, 0.9));
     }
     let mut rich: Vec<usize> = (0..w.programs.len()).filter(|&j| level(w, j) == Some("P4")).collect();
-    rich.sort_by(|&a, &b| w.programs[b].collective.budget.total_cmp(&w.programs[a].collective.budget));
+    rich.sort_by(|&a, &b| w.programs[b].collective.budget.same_cmp(&w.programs[a].collective.budget));
     let top: Vec<String> = rich
         .iter()
         .take(10)
@@ -525,7 +526,7 @@ fn payday(w: &World) {
                     .filter(|p| p.player.position == P::QB)
                     .map(|p| p.cal.nil_school as f64)
                     .collect();
-                qb.sort_by(|a, b| b.total_cmp(a));
+                qb.sort_by(|a, b| b.same_cmp(a));
                 if pot > 0.0 {
                     one.push(qb.first().copied().unwrap_or(0.0));
                     two.push(qb.get(1).copied().unwrap_or(0.0));
@@ -595,7 +596,7 @@ fn payday(w: &World) {
         .filter(|(_, p)| p.stage == Stage::College)
         .map(|(i, p)| (p.nil_income, i))
         .collect();
-    top.sort_by(|a, b| b.0.total_cmp(&a.0));
+    top.sort_by(|a, b| b.0.same_cmp(&a.0));
     println!("-- the 15 biggest (brand included; real stars ~$4-7.5M) --");
     for &(x, i) in top.iter().take(15) {
         let p = &w.people[i];
@@ -670,7 +671,7 @@ fn transfers(landed: &[Landed]) {
         println!("  {g} all: {}", spread(&mut v));
     }
     let mut top: Vec<&Landed> = landed.iter().collect();
-    top.sort_by(|a, b| b.amount.total_cmp(&a.amount));
+    top.sort_by(|a, b| b.amount.same_cmp(&a.amount));
     for x in top.iter().take(10) {
         println!("  {} {}", m(x.amount), x.what);
     }
@@ -693,12 +694,12 @@ fn offers(w: &World, year: i32) {
         println!("{g}: {}", line.join("\n    "));
     }
     let mut rich: Vec<usize> = (0..w.programs.len()).filter(|&j| level(w, j) == Some("P4")).collect();
-    rich.sort_by(|&a, &b| w.programs[b].collective.budget.total_cmp(&w.programs[a].collective.budget));
+    rich.sort_by(|&a, &b| w.programs[b].collective.budget.same_cmp(&w.programs[a].collective.budget));
     let class = |j: usize| -> Vec<(Position, u8, f64)> {
         w.programs[j].era.offers.iter().filter(|o| o.0 == year - 1).map(|o| (o.1, o.2, o.3)).collect()
     };
     let mut totals: Vec<(f64, usize)> = rich.iter().map(|&j| (class(j).iter().map(|x| x.2).sum(), j)).collect();
-    totals.sort_by(|a, b| b.0.total_cmp(&a.0));
+    totals.sort_by(|a, b| b.0.same_cmp(&a.0));
     let t: Vec<String> = totals
         .iter()
         .take(8)
@@ -722,7 +723,7 @@ fn offers(w: &World, year: i32) {
             qbs.push((x.2, j));
         }
     }
-    qbs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    qbs.sort_by(|a, b| b.0.same_cmp(&a.0));
     let t: Vec<String> = qbs
         .iter()
         .take(5)
@@ -1071,7 +1072,7 @@ fn rows(
     let medians: HashMap<(usize, usize), f64> = by
         .into_iter()
         .map(|(k, mut v)| {
-            v.sort_by(|a, b| a.total_cmp(b));
+            v.sort_by(|a, b| a.same_cmp(b));
             (k, v[v.len() / 2])
         })
         .collect();

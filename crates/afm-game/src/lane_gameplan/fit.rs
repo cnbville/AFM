@@ -8,6 +8,7 @@ use afm_engine::attributes::Attr;
 use afm_engine::calendar::Level as Cal;
 use afm_engine::game::guide::{self, Guidelines};
 use afm_engine::positions::Position;
+use afm_engine::same::Same;
 use afm_engine::world::coach::Role;
 use afm_engine::world::folk::staffing;
 use afm_engine::world::front_office::college::{self as desk, Standing};
@@ -307,9 +308,9 @@ pub(super) fn recruits(w: &World, a: &Value) -> Reply {
     }
     // Talent-alone order and the guideline's order.
     let mut by_talent: Vec<usize> = (0..rows.len()).collect();
-    by_talent.sort_by(|&x, &y| rows[y].0.total_cmp(&rows[x].0));
+    by_talent.sort_by(|&x, &y| rows[y].0.same_cmp(&rows[x].0));
     let mut by_fit: Vec<usize> = (0..rows.len()).collect();
-    by_fit.sort_by(|&x, &y| rows[y].1.total_cmp(&rows[x].1));
+    by_fit.sort_by(|&x, &y| rows[y].1.same_cmp(&rows[x].1));
     let mut out: Vec<Value> = Vec::new();
     for (rank, &k) in by_fit.iter().enumerate() {
         let mut r = rows[k].2.clone();

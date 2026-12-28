@@ -18,6 +18,7 @@ use super::pro::games::{self as pro_games, Fixture, Side};
 use super::season::{key_normal, key_uniform};
 use super::{World, franchise, recruiting, staff};
 use crate::calendar::{Date, Event, Kind, Level, Link, Loudness, Moment, Weekday, YearDates};
+use crate::same::Same;
 use crate::text::upper_first;
 
 /// Win odds per standard deviation of roster strength (a logit), per point
@@ -335,7 +336,7 @@ fn places(s: &NflSeason) -> Vec<usize> {
         if has_results(s) {
             tie_order(s, &mut members, false);
         } else {
-            members.sort_by(|&a, &b| record_key(s, b).total_cmp(&record_key(s, a)).then(a.cmp(&b)));
+            members.sort_by(|&a, &b| record_key(s, b).same_cmp(&record_key(s, a)).then(a.cmp(&b)));
         }
         for (k, &t) in members.iter().enumerate() {
             place[t] = k;
@@ -350,7 +351,7 @@ fn strength_places(w: &World, div: &[usize]) -> Vec<usize> {
     let mut place = vec![0; n];
     for d in 0..8 {
         let mut members: Vec<usize> = (0..n).filter(|&t| div[t] == d).collect();
-        members.sort_by(|&a, &b| w.nfl[b].strength().total_cmp(&w.nfl[a].strength()).then(a.cmp(&b)));
+        members.sort_by(|&a, &b| w.nfl[b].strength().same_cmp(&w.nfl[a].strength()).then(a.cmp(&b)));
         for (k, &t) in members.iter().enumerate() {
             place[t] = k;
         }
@@ -402,7 +403,7 @@ fn win_pct(s: &NflSeason, t: usize) -> f64 {
 /// with restarts (proposed, not confirmed); the hidden strength stands in
 /// for the coin toss.
 pub(crate) fn tie_order(s: &NflSeason, teams: &mut [usize], wild: bool) {
-    teams.sort_by(|&a, &b| win_pct(s, b).total_cmp(&win_pct(s, a)).then(a.cmp(&b)));
+    teams.sort_by(|&a, &b| win_pct(s, b).same_cmp(&win_pct(s, a)).then(a.cmp(&b)));
     let mut k = 0;
     while k < teams.len() {
         let mut e = k + 1;
@@ -423,7 +424,7 @@ fn by_keys(s: &NflSeason, group: &[usize], wild: bool) -> Vec<usize> {
     let mut keys: Vec<(usize, Vec<f64>)> = group.iter().map(|&t| (t, tie_keys(s, t, group, wild))).collect();
     keys.sort_by(|x, y| {
         for (p, q) in x.1.iter().zip(&y.1) {
-            let c = q.total_cmp(p);
+            let c = q.same_cmp(p);
             if c != std::cmp::Ordering::Equal {
                 return c;
             }
@@ -542,7 +543,7 @@ fn tie_order_division_only(s: &NflSeason, teams: &mut [usize]) {
         teams.sort_by(|&a, &b| {
             let (x, y) = (tie_keys(s, a, &group, false), tie_keys(s, b, &group, false));
             for (p, q) in x.iter().zip(&y) {
-                let c = q.total_cmp(p);
+                let c = q.same_cmp(p);
                 if c != std::cmp::Ordering::Equal {
                     return c;
                 }
@@ -559,7 +560,7 @@ pub(crate) fn standings_order(s: &NflSeason, teams: &mut [usize]) {
         tie_order(s, teams, false);
     } else {
         let key = |x: usize| if x < s.wins.len() { record_key(s, x) } else { 0.0 };
-        teams.sort_by(|&a, &b| key(b).total_cmp(&key(a)).then(a.cmp(&b)));
+        teams.sort_by(|&a, &b| key(b).same_cmp(&key(a)).then(a.cmp(&b)));
     }
 }
 
@@ -822,7 +823,7 @@ fn quota_match(
     while let Some(x) = (0..n).filter(|&t| q[t] > 0).max_by_key(|&t| (q[t], n - t)) {
         let y = (0..n)
             .filter(|&y| y != x && q[y] > 0 && allowed(x, y) && !met[x][y])
-            .min_by(|&a, &b| cost(x, a).total_cmp(&cost(x, b)));
+            .min_by(|&a, &b| cost(x, a).same_cmp(&cost(x, b)));
         if let Some(y) = y {
             link(met, x, y, true);
             edges.push((x, y));
@@ -895,7 +896,7 @@ fn week_matching(left: &[(usize, usize)], n: usize, key: u64, off: &[bool]) -> O
         adj[b].push(g);
     }
     for (t, list) in adj.iter_mut().enumerate() {
-        list.sort_by(|&x, &y| key_uniform(key ^ t as u64, x as u64).total_cmp(&key_uniform(key ^ t as u64, y as u64)));
+        list.sort_by(|&x, &y| key_uniform(key ^ t as u64, x as u64).same_cmp(&key_uniform(key ^ t as u64, y as u64)));
     }
     let mut used: Vec<bool> = adj.iter().zip(off).map(|(a, &o)| a.is_empty() || o).collect();
     let mut pick = Vec::new();
@@ -990,7 +991,7 @@ fn byes_first(
         let key = seed ^ 0xB1E5 ^ attempt << 40;
         // Every bye a club needs, in a keyed order.
         let mut owed: Vec<usize> = playing.iter().flat_map(|&t| std::iter::repeat_n(t, n_weeks - count[t])).collect();
-        owed.sort_by(|&a, &b| key_uniform(key, a as u64).total_cmp(&key_uniform(key, b as u64)));
+        owed.sort_by(|&a, &b| key_uniform(key, a as u64).same_cmp(&key_uniform(key, b as u64)));
         let mut off = vec![vec![false; n]; n_weeks];
         let mut per = vec![0usize; n_weeks];
         let weeks: Vec<usize> = (lo..=hi).collect();
@@ -1010,7 +1011,7 @@ fn byes_first(
             let mut order = weeks.clone();
             order.sort_by(|&x, &y| {
                 key_uniform(key ^ 0x77, (x as u64) << 16 ^ a as u64)
-                    .total_cmp(&key_uniform(key ^ 0x77, (y as u64) << 16 ^ a as u64))
+                    .same_cmp(&key_uniform(key ^ 0x77, (y as u64) << 16 ^ a as u64))
             });
             let Some(&k) = order.iter().find(|&&k| per[k] + 2 <= 6 && !off[k][a] && !off[k][b]) else {
                 continue 'draw;
@@ -1075,7 +1076,7 @@ fn assign_weeks(
                 order.sort_by(|&x, &y| {
                     let ux = remaining[left[x].0].max(remaining[left[x].1]) as f64 + key_uniform(key, x as u64);
                     let uy = remaining[left[y].0].max(remaining[left[y].1]) as f64 + key_uniform(key, y as u64);
-                    uy.total_cmp(&ux)
+                    uy.same_cmp(&ux)
                 });
                 let mut used = vec![false; n];
                 let mut pick = Vec::new();
@@ -1686,7 +1687,7 @@ fn relocate(w: &mut World, d: Date, rng: &mut crate::rng::Rng) {
         .max_by(|&a, &b| {
             let ka = team_row(a).map_or(16, |r| r.market_rank) as f64 - w.nfl[a].owner;
             let kb = team_row(b).map_or(16, |r| r.market_rank) as f64 - w.nfl[b].owner;
-            ka.total_cmp(&kb)
+            ka.same_cmp(&kb)
         })
         .unwrap_or(0);
     let yes = (0..32).filter(|_| rng.chance(0.7)).count() as u32;
@@ -2027,7 +2028,7 @@ fn formula_slots(w: &mut World, season: i32, seed: u64) {
         let best = |taken: &Vec<bool>, pred: &dyn Fn(&(usize, usize)) -> bool| -> Option<usize> {
             (0..games.len())
                 .filter(|&g| !taken[g] && pred(&games[g]))
-                .max_by(|&a, &b| score(&games[a]).total_cmp(&score(&games[b])).then(b.cmp(&a)))
+                .max_by(|&a, &b| score(&games[a]).same_cmp(&score(&games[b])).then(b.cmp(&a)))
         };
         let open = |g: &(usize, usize)| prime[g.0] < PRIME_CAP && prime[g.1] < PRIME_CAP;
         // International games first: a team goes abroad once a year. The
@@ -2048,7 +2049,7 @@ fn formula_slots(w: &mut World, season: i32, seed: u64) {
                 })
                 .min_by(|&a, &b| {
                     key_uniform(seed ^ 0xAB ^ k as u64, a as u64)
-                        .total_cmp(&key_uniform(seed ^ 0xAB ^ k as u64, b as u64))
+                        .same_cmp(&key_uniform(seed ^ 0xAB ^ k as u64, b as u64))
                 });
             if let Some(g) = pick {
                 used_abroad[games[g].0] = true;
@@ -2265,7 +2266,7 @@ fn flex_window(w: &mut World, d: Date, y: &YearDates, window: Window) {
                 && rested(games[g].0)
                 && rested(games[g].1)
         })
-        .max_by(|&a, &b| value(&games[a]).total_cmp(&value(&games[b])).then(b.cmp(&a)))
+        .max_by(|&a, &b| value(&games[a]).same_cmp(&value(&games[b])).then(b.cmp(&a)))
     else {
         return;
     };
@@ -2330,11 +2331,11 @@ fn win_totals(w: &mut World, d: Date) {
     let s: Vec<(usize, f64)> = teams.iter().map(|&t| (t, w.nfl[t].strength())).collect();
     let m = s.len().max(1) as f64;
     let mean = s.iter().map(|x| x.1).sum::<f64>() / m;
-    let sd = (s.iter().map(|x| (x.1 - mean).powi(2)).sum::<f64>() / m).sqrt().max(0.5);
+    let sd = (s.iter().map(|x| (x.1 - mean).same_powi(2)).sum::<f64>() / m).sqrt().max(0.5);
     // A line sits on the half win nearest what the roster should win.
     let mut v: Vec<(f64, usize)> =
         s.iter().map(|&(t, x)| (((0.5 + 0.13 * (x - mean) / sd) * games).floor() + 0.5, t)).collect();
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.sort_by(|a, b| b.0.same_cmp(&a.0));
     let line = |x: &(f64, usize)| format!("{} {:.1}", w.nfl[x.1].name, x.0);
     let top: Vec<String> = v.iter().take(3).map(line).collect();
     let bottom: Vec<String> = v.iter().rev().take(3).map(line).collect();
@@ -2350,7 +2351,7 @@ fn roster_z(w: &World) -> Vec<f64> {
     let on: Vec<f64> = (0..n).filter(|&t| active[t]).map(|t| strength[t]).collect();
     let m = on.len().max(1) as f64;
     let mean = on.iter().sum::<f64>() / m;
-    let sd = (on.iter().map(|s| (s - mean).powi(2)).sum::<f64>() / m).sqrt().max(0.5);
+    let sd = (on.iter().map(|s| (s - mean).same_powi(2)).sum::<f64>() / m).sqrt().max(0.5);
     (0..n).map(|t| if active[t] { (strength[t] - mean) / sd } else { 0.0 }).collect()
 }
 
@@ -2403,7 +2404,7 @@ fn win_prob(s: &NflSeason, home: usize, away: usize, field: f64) -> f64 {
 
 fn chance(s: &NflSeason, z: [f64; 2], home: usize, away: usize, field: f64) -> f64 {
     let x = PER_SD * (z[0] - z[1]) + PER_STAFF * (s.staff[home] - s.staff[away]) + field;
-    1.0 / (1.0 + (-x).exp())
+    1.0 / (1.0 + (-x).same_exp())
 }
 
 /// A preseason week's gates (later extras topic 1): half the league hosts,
@@ -2536,7 +2537,7 @@ fn play_day(w: &mut World, d: Date, t: u16) {
         let p = win_prob_on(s, h, a, field, d);
         let chance = p;
         let z = [strength(s, h, d), strength(s, a, d)];
-        let pe = 1.0 / (1.0 + (-(PER_SD * (z[0] - z[1]) + field)).exp());
+        let pe = 1.0 / (1.0 + (-(PER_SD * (z[0] - z[1]) + field)).same_exp());
         s.expect[h] += pe;
         s.expect[a] += 1.0 - pe;
         // The engine's score, or the stand-in's draw.
@@ -2713,7 +2714,7 @@ fn stakes(w: &mut World, k: usize, d: Date) {
     let best = |t: usize| wins(t) + left[t];
     // The `n`-th highest of a list (1 = highest).
     let nth = |mut v: Vec<f64>, n: usize| {
-        v.sort_by(|a, b| b.total_cmp(a));
+        v.sort_by(|a, b| b.same_cmp(a));
         v.get(n.saturating_sub(1)).copied().unwrap_or(f64::NEG_INFINITY)
     };
     // A game is a team's stake when its result can settle the team's
@@ -2791,7 +2792,7 @@ pub(crate) fn field(w: &World, s: &NflSeason) -> ([Vec<usize>; 2], Vec<Option<us
                     tie_order(s, &mut m, false);
                     m.first().copied()
                 } else {
-                    m.into_iter().max_by(|&a, &b| record_key(s, a).total_cmp(&record_key(s, b)))
+                    m.into_iter().max_by(|&a, &b| record_key(s, a).same_cmp(&record_key(s, b)))
                 }
             })
             .collect();
@@ -2800,8 +2801,8 @@ pub(crate) fn field(w: &World, s: &NflSeason) -> ([Vec<usize>; 2], Vec<Option<us
             tie_order(s, &mut winners, true);
             tie_order(s, &mut rest, true);
         } else {
-            winners.sort_by(|&a, &b| record_key(s, b).total_cmp(&record_key(s, a)));
-            rest.sort_by(|&a, &b| record_key(s, b).total_cmp(&record_key(s, a)));
+            winners.sort_by(|&a, &b| record_key(s, b).same_cmp(&record_key(s, a)));
+            rest.sort_by(|&a, &b| record_key(s, b).same_cmp(&record_key(s, a)));
         }
         let field: Vec<usize> = winners.into_iter().chain(rest).take(per_conf).collect();
         for (k, &t) in field.iter().enumerate() {
@@ -3233,7 +3234,7 @@ fn order_from(s: &NflSeason) -> Vec<usize> {
     v.sort_by(|&a, &b| {
         let ra = (s.out_round[a], record_key(s, a));
         let rb = (s.out_round[b], record_key(s, b));
-        ra.0.cmp(&rb.0).then(ra.1.total_cmp(&rb.1))
+        ra.0.cmp(&rb.0).then(ra.1.same_cmp(&rb.1))
     });
     v
 }
@@ -3309,7 +3310,7 @@ pub(crate) fn mock_order(w: &World) -> Option<Vec<usize>> {
         r => r,
     };
     let mut v: Vec<usize> = (0..s.wins.len()).filter(|&t| s.active[t]).collect();
-    v.sort_by(|&a, &b| round(a).cmp(&round(b)).then(record_key(s, a).total_cmp(&record_key(s, b))));
+    v.sort_by(|&a, &b| round(a).cmp(&round(b)).then(record_key(s, a).same_cmp(&record_key(s, b))));
     Some(v)
 }
 

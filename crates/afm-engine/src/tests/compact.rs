@@ -3,6 +3,7 @@
 //! results and world files don't move.
 
 use crate::player::OptF64;
+use crate::same::Same;
 use crate::world::records::{STAT_COUNT, StatSet};
 
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -27,7 +28,7 @@ fn a_stat_row_keeps_every_value_and_the_file_shape() {
     a[STAT_COUNT - 1] = 1e-9;
     let s = StatSet::from(a);
     for k in 0..STAT_COUNT {
-        assert_eq!(s.get(k).to_bits(), a[k].to_bits(), "stat {k}");
+        assert_eq!(s.get(k).same_bits(), a[k].same_bits(), "stat {k}");
     }
     assert_eq!(StatSet::default().to_array(), [0f32; STAT_COUNT]);
     // Written exactly as the plain array, and read back from it.
@@ -36,8 +37,8 @@ fn a_stat_row_keeps_every_value_and_the_file_shape() {
         let compact = rmp_serde::to_vec_named(&Compact { s: s.clone(), o: o.into() }).unwrap();
         assert_eq!(plain, compact);
         let back: Compact = rmp_serde::from_slice(&plain).unwrap();
-        assert_eq!(back.s.to_array().map(f32::to_bits), a.map(f32::to_bits));
-        assert_eq!(back.o.get().map(f64::to_bits), o.map(f64::to_bits));
+        assert_eq!(back.s.to_array().map(f32::same_bits), a.map(f32::same_bits));
+        assert_eq!(back.o.get().map(f64::same_bits), o.map(f64::same_bits));
     }
 }
 

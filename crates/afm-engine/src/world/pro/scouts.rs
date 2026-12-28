@@ -11,6 +11,7 @@
 //! (the scouting year, interview counts, the bonus pool) are researched;
 //! the sizes and weights are Claude's, proposed, not confirmed.
 
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -381,7 +382,7 @@ pub(crate) fn staff(w: &mut World, turnover: bool, draft_year: i32) {
     // Richer clubs move first in the market (SK7).
     let mut order: Vec<usize> = (0..w.clubs.len()).filter(|&t| active_in(w, t, draft_year)).collect();
     let budgets: Vec<f64> = (0..w.clubs.len()).map(|t| crate::world::finance::nfl::spend_level(w, t)).collect();
-    order.sort_by(|&a, &b| budgets[b].total_cmp(&budgets[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| budgets[b].same_cmp(&budgets[a]).then(a.cmp(&b)));
     for &t in &order {
         if !turnover && !w.clubs[t].scouts.is_empty() {
             continue;
@@ -416,7 +417,7 @@ pub(crate) fn staff(w: &mut World, turnover: bool, draft_year: i32) {
         let mut director = kept.iter().position(|s| s.role == Role::Director).map(|k| kept.remove(k));
         let mut nats: Vec<Scout> = kept.iter().filter(|s| s.role == Role::National).cloned().collect();
         let mut area: Vec<Scout> = kept.into_iter().filter(|s| s.role == Role::Area).collect();
-        let best = |v: &Vec<Scout>| (0..v.len()).max_by(|&a, &b| v[a].standing().total_cmp(&v[b].standing()));
+        let best = |v: &Vec<Scout>| (0..v.len()).max_by(|&a, &b| v[a].standing().same_cmp(&v[b].standing()));
         if director.is_none() {
             director = Some(match best(&nats) {
                 Some(k) if rng.chance(0.6) => {
@@ -461,7 +462,7 @@ pub(crate) fn staff(w: &mut World, turnover: bool, draft_year: i32) {
     if turnover {
         // The unsigned wait a year; the old and the long-unwanted leave.
         w.scouting.market.retain(|s| year - s.born < 66 && rng.chance(0.8));
-        w.scouting.market.sort_by(|a, b| b.standing().total_cmp(&a.standing()));
+        w.scouting.market.sort_by(|a, b| b.standing().same_cmp(&a.standing()));
         w.scouting.market.truncate(240);
     }
 }
@@ -903,7 +904,7 @@ impl Ctx {
         let ms = |v: &[f64]| {
             let n = v.len().max(1) as f64;
             let m = v.iter().sum::<f64>() / n;
-            let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt().max(0.5);
+            let sd = (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt().max(0.5);
             (m, sd)
         };
         let mut size = Vec::new();
@@ -1644,7 +1645,7 @@ pub(crate) fn at_24(p: &crate::player::Player) -> f64 {
     let now = p.overall();
     let room = (p.outlook() - now).max(0.0);
     let years = (24.0 - crate::body::age_now(p)).max(0.0);
-    now + room * (1.0 - (1.0 - AT24_RATE).powf(years))
+    now + room * (1.0 - (1.0 - AT24_RATE).same_powf(years))
 }
 
 /// How many men the draft takes at this world's size.
@@ -1662,7 +1663,7 @@ pub(super) fn records(w: &World, men: &[usize]) -> HashMap<usize, f64> {
 /// [`list_medians`] from a list's records: the middle one, twice, since
 /// nobody projects a man while the combined grade is on.
 fn record_bars(mut numbers: Vec<f64>) -> (f64, f64) {
-    numbers.sort_by(f64::total_cmp);
+    numbers.sort_by(f64::same_cmp);
     let bar = numbers.get(numbers.len() / 2).copied().unwrap_or(70.0);
     (bar, bar)
 }
@@ -1670,7 +1671,7 @@ fn record_bars(mut numbers: Vec<f64>) -> (f64, f64) {
 /// The median man of a list today and at 24.
 fn list_medians<'a>(list: impl Iterator<Item = &'a crate::player::Player> + Clone) -> (f64, f64) {
     let median = |mut v: Vec<f64>| {
-        v.sort_by(f64::total_cmp);
+        v.sort_by(f64::same_cmp);
         v.get(v.len() / 2).copied()
     };
     let bar = median(list.clone().map(|p| p.overall()).collect()).unwrap_or(60.0);
@@ -1715,7 +1716,7 @@ pub(super) fn fall_list(w: &World) -> FallList {
         };
         listed = seniors.iter().flatten().map(|&i| (i, now(i))).collect();
     }
-    listed.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    listed.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     listed.truncate(slots * 5);
     let on_list: HashSet<usize> = listed.iter().map(|x| x.0).collect();
     let (bar, bar24) = match &shown {
@@ -1727,7 +1728,7 @@ pub(super) fn fall_list(w: &World) -> FallList {
     let mut count = vec![0usize; w.programs.len()];
     for &(i, s) in &listed {
         if let Some(c) = w.people[i].college {
-            pull[c] += (-(top - s) / 8.0).exp() + 0.2;
+            pull[c] += (-(top - s) / 8.0).same_exp() + 0.2;
             count[c] += 1;
         }
     }
@@ -1738,7 +1739,7 @@ pub(super) fn fall_list(w: &World) -> FallList {
 pub(super) fn region_schools(w: &World, fl: &FallList, r: u8) -> Vec<usize> {
     let mut v: Vec<usize> =
         (0..w.programs.len()).filter(|&c| !fl.seniors[c].is_empty() && region_of(w.programs[c].state) == r).collect();
-    v.sort_by(|&a, &b| fl.pull[b].total_cmp(&fl.pull[a]).then(a.cmp(&b)));
+    v.sort_by(|&a, &b| fl.pull[b].same_cmp(&fl.pull[a]).then(a.cmp(&b)));
     v
 }
 
@@ -1755,7 +1756,7 @@ pub(super) fn service_list(
         Some(m) => men.filter_map(|&i| Some((i, m.get(&i)? + service_miss(w, svc, i)?))).collect(),
         None => men.filter_map(|&i| service_grade(w, svc, i).map(|g| (i, g))).collect(),
     };
-    v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    v.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
     v.into_iter().take(slots * 5).map(|x| x.0).collect()
 }
 
@@ -1854,7 +1855,7 @@ pub(crate) fn region_week(w: &mut World, t: usize, k: u8, region: u8, d: Date, s
             })
             .filter_map(|(i, p)| p.cal.draft_read.map(|r| (r.score, i)))
             .collect();
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         v.truncate(60);
         if v.is_empty() {
             return;
@@ -1923,7 +1924,7 @@ pub(crate) fn combine(w: &mut World, invited: &[usize]) {
         }
         let mut list: Vec<(usize, f64)> =
             invited.iter().map(|&i| (i, r[t].get(&i).map_or_else(|| public_grade(w, i), |x| x.grade))).collect();
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        list.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         // Your war room's own interview list goes first.
         let mine = super::super::scouting::predraft::seat_list(w, t, super::super::scouting::predraft::LIST_INTERVIEW);
         let mut take = interviews;
@@ -2490,9 +2491,9 @@ pub(crate) fn rush(
                     let pos = w.people[i].player.position;
                     plans[t].jobs[pos.index()].players < depth_slots(pos).starters
                 };
-                list.sort_by(|a, b| vacant(b.0).cmp(&vacant(a.0)).then(b.1.total_cmp(&a.1)).then(a.0.cmp(&b.0)));
+                list.sort_by(|a, b| vacant(b.0).cmp(&vacant(a.0)).then(b.1.same_cmp(&a.1)).then(a.0.cmp(&b.0)));
             }
-            None => list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0))),
+            None => list.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0))),
         }
         lists[t] = list;
     }
@@ -2534,7 +2535,7 @@ pub(crate) fn rush(
                 cursor[t] += 1;
             }
             let n = calls.len();
-            let weights: Vec<f64> = (0..n).map(|k| ((n - k) as f64).powi(2)).collect();
+            let weights: Vec<f64> = (0..n).map(|k| ((n - k) as f64).same_powi(2)).collect();
             let total: f64 = weights.iter().sum::<f64>().max(1.0);
             for (k, &(at, i, g)) in calls.iter().enumerate() {
                 let bonus = (pool_left[t] * weights[k] / total).max(floor);
@@ -2554,7 +2555,7 @@ pub(crate) fn rush(
             break;
         }
         let mut order: Vec<(usize, f64)> = best_grade.into_iter().collect();
-        order.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        order.sort_by(|a, b| b.1.same_cmp(&a.1).then(a.0.cmp(&b.0)));
         let before = signed.len();
         for (i, _) in order {
             let p = &w.people[i];

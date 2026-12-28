@@ -30,6 +30,7 @@ use super::talk::{Said, channels, store};
 use crate::calendar::Loudness;
 use crate::game::talk::Tone;
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::coach::Group as Pos;
 use crate::world::folk::scene::{self, Kind, Scene};
 use crate::world::folk::talks::{Reason, Subject};
@@ -163,7 +164,7 @@ pub fn held(w: &mut World, scene: u32) {
             (x, (-mood).max(0.0) + 5.0 * (-take(x)).max(0.0))
         })
         .collect();
-    men.sort_by(|a, b| b.1.total_cmp(&a.1));
+    men.sort_by(|a, b| b.1.same_cmp(&a.1));
     let men: Vec<Them> = men.into_iter().map(|x| x.0).collect();
     if men.is_empty() {
         return;
@@ -406,9 +407,9 @@ fn weight(w: &mut World, m: &Meeting) -> f64 {
         .into_iter()
         .map(|t| {
             let o = Manner::of_tone(t);
-            (t, (o.heat - mn.heat).powi(2) + (o.care - mn.care).powi(2) + (o.ask - mn.ask).powi(2))
+            (t, (o.heat - mn.heat).same_powi(2) + (o.care - mn.care).same_powi(2) + (o.ask - mn.ask).same_powi(2))
         })
-        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .min_by(|a, b| a.1.same_cmp(&b.1))
         .map_or(Tone::Calm, |x| x.0);
     let t = match tone {
         Tone::Calm => 0u8,
@@ -524,7 +525,7 @@ fn secondhand(w: &mut World, m: &Meeting, out: &mut Vec<String>) -> Vec<(usize, 
             .takes
             .iter()
             .filter(|t| t.1 != 0.0 && t.0 != i)
-            .max_by(|a, b| crowd::closeness(w, i, a.0).total_cmp(&crowd::closeness(w, i, b.0)))
+            .max_by(|a, b| crowd::closeness(w, i, a.0).same_cmp(&crowd::closeness(w, i, b.0)))
         else {
             continue;
         };
@@ -617,7 +618,7 @@ fn recruits(w: &mut World, team: Team, all: &[(usize, f32)]) {
         if p.stage != Stage::HighSchool || !p.cal.offers.contains(&prog) {
             continue;
         }
-        let home = homes.iter().filter(|h| h.0 == p.hs).map(|h| h.1).max_by(|a, b| a.abs().total_cmp(&b.abs()));
+        let home = homes.iter().filter(|h| h.0 == p.hs).map(|h| h.1).max_by(|a, b| a.abs().same_cmp(&b.abs()));
         let host = p.cal.visits.iter().any(|v| v.0 == prog && today.days_to(v.1).abs() <= VISIT_DAYS);
         let word = home.or((p.family.older_brother_at == Some(prog) || host).then_some(mean));
         if let Some(v) = word.filter(|v| v.abs() > crowd::MOVED) {

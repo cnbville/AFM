@@ -6,6 +6,7 @@
 
 use super::draft_board::order;
 use crate::positions::Position;
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::needs::{self, SPOTS};
 use crate::world::pro::{self, money};
@@ -255,7 +256,7 @@ fn a_job_follows_the_depth_chart_and_no_prospect_moves_with_it() {
     let mut ends: Vec<usize> = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::Pro && w.people[i].player.position == Position::EDGE)
         .collect();
-    ends.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    ends.sort_by(|&a, &b| w.people[b].player.overall().same_cmp(&w.people[a].player.overall()));
     for &i in &ends[..2] {
         if w.people[i].pro.as_ref().unwrap().team.is_some() {
             pro::release(&mut w, i, d, "test");

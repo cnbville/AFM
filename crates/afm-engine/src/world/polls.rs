@@ -10,6 +10,7 @@
 //! his last ballot. A release costs a few thousand small sums, so weekly
 //! polls across a 30-year history take well under a second a season.
 
+use crate::same::Same;
 use std::collections::HashMap;
 
 use super::World;
@@ -95,7 +96,7 @@ impl Ev {
 fn zscore(v: &mut [f64]) {
     let n = v.len().max(1) as f64;
     let m = v.iter().sum::<f64>() / n;
-    let sd = (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / n).sqrt();
+    let sd = (v.iter().map(|x| (x - m).same_powi(2)).sum::<f64>() / n).sqrt();
     // Capped at three standard deviations: one number far from the rest
     // (a lone big name, an early week when few teams have played) can't
     // swamp every other part of a ballot.
@@ -244,7 +245,7 @@ fn evidence_for(w: &World, committee: bool) -> Ev {
         }
         let g = games[o].len() as f64;
         let sure = g / (g + 2.0);
-        sure / (1.0 + (-r[o] / 7.0).exp()) + (1.0 - sure) / (1.0 + (-1.2 * pre_z[o]).exp())
+        sure / (1.0 + (-r[o] / 7.0).same_exp()) + (1.0 - sure) / (1.0 + (-1.2 * pre_z[o]).same_exp())
     };
     let s_of: Vec<Vec<f64>> = games.iter().map(|l| l.iter().map(|g| strength(g.opp)).collect()).collect();
     for (l, s) in games.iter_mut().zip(s_of) {
@@ -547,7 +548,7 @@ fn fresh(ev: &Ev, v: &Voter, week: u64) -> Vec<f64> {
                     * (t.power * (0.45 + 0.5 * (1.0 - res))
                         + t.eye * 0.35 * (1.3 - res)
                         + t.margin * 0.45 * tf(tr.margin))
-                + t.pre * 1.2 * 0.8f64.powf(games)
+                + t.pre * 1.2 * 0.8f64.same_powf(games)
                 + t.brand * 0.35 * tf(tr.brand);
             if t.g5 {
                 f -= 0.6 * tf(tr.g5);
@@ -610,7 +611,7 @@ fn ballot(ev: &Ev, v: &Voter, fresh: &[f64], prev: &[usize], shift: &[f64]) -> V
     // August order more (real week-one polls barely move but for losses):
     // half the gap to a full hold after one game, fading as games pile up.
     let played = ev.games.iter().map(|l| l.len()).sum::<usize>() as f64 / ev.games.len().max(1) as f64;
-    let early = 0.5 * 0.7f64.powf((played - 1.0).max(0.0));
+    let early = 0.5 * 0.7f64.same_powf((played - 1.0).max(0.0));
     let lam = if prev.is_empty() {
         0.0
     } else {
@@ -618,7 +619,7 @@ fn ballot(ev: &Ev, v: &Voter, fresh: &[f64], prev: &[usize], shift: &[f64]) -> V
         base + (1.0 - base) * early
     };
     let mut sorted = fresh.to_vec();
-    sorted.sort_by(|a, b| b.total_cmp(a));
+    sorted.sort_by(|a, b| b.same_cmp(a));
     // A team new to his ballot has to push its way on.
     let mut s: Vec<f64> = fresh.iter().map(|f| f - if prev.is_empty() { 0.0 } else { 0.25 }).collect();
     // Voters move teams places on last week's ballot: a close road loss
@@ -632,7 +633,7 @@ fn ballot(ev: &Ev, v: &Voter, fresh: &[f64], prev: &[usize], shift: &[f64]) -> V
         }
     }
     let mut order: Vec<usize> = (0..s.len()).collect();
-    order.sort_by(|&a, &b| s[b].total_cmp(&s[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| s[b].same_cmp(&s[a]).then(a.cmp(&b)));
     order.truncate(32);
     head_to_head(ev, &mut order);
     order.truncate(25);
@@ -897,7 +898,7 @@ fn panel_points(ev: &Ev, ballots: &[&Vec<u16>]) -> (Vec<f64>, usize) {
 /// Ranks (1 = best) from scores, higher better.
 fn ranks(v: &[f64]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..v.len()).collect();
-    order.sort_by(|&a, &b| v[b].total_cmp(&v[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| v[b].same_cmp(&v[a]).then(a.cmp(&b)));
     let mut r = vec![0; v.len()];
     for (k, &i) in order.iter().enumerate() {
         r[i] = k + 1;
@@ -1078,7 +1079,7 @@ pub(crate) fn bcs(w: &mut World) -> Release {
         (0..n)
             .map(|i| {
                 let mut pts: Vec<f64> = comp_ranks.iter().map(|r| (26.0 - r[i] as f64).max(0.0)).collect();
-                pts.sort_by(|a, b| a.total_cmp(b));
+                pts.sort_by(|a, b| a.same_cmp(b));
                 let computer = pts[1..5].iter().sum::<f64>() / 100.0;
                 let h = if hn > 0 { hp[i] / (25.0 * hn as f64) } else { 0.0 };
                 let c = if cn > 0 { cp[i] / (25.0 * cn as f64) } else { 0.0 };
@@ -1092,7 +1093,7 @@ pub(crate) fn bcs(w: &mut World) -> Release {
         let base: Vec<f64> = (0..n)
             .map(|i| {
                 let mut c: Vec<f64> = comp_ranks.iter().map(|r| r[i] as f64).collect();
-                c.sort_by(|a, b| a.total_cmp(b));
+                c.sort_by(|a, b| a.same_cmp(b));
                 // From 1999 the worst computer ranking is dropped.
                 let computer =
                     if year >= 1999 { c[..5].iter().sum::<f64>() / 5.0 } else { c.iter().sum::<f64>() / 6.0 };
@@ -1121,7 +1122,7 @@ pub(crate) fn bcs(w: &mut World) -> Release {
         quality(&base).into_iter().map(|x| -x).collect()
     };
     let mut order: Vec<usize> = (0..n).collect();
-    order.sort_by(|&a, &b| score[b].total_cmp(&score[a]).then(a.cmp(&b)));
+    order.sort_by(|&a, &b| score[b].same_cmp(&score[a]).then(a.cmp(&b)));
     order.truncate(25);
     Release {
         top: order.iter().map(|&i| ev.t[i].team).collect(),
@@ -1217,7 +1218,7 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
     // Each member's best `size` of a set (recusals left out).
     let best_of = |k: usize, set: &[usize], size: usize| -> Vec<usize> {
         let mut v: Vec<usize> = set.iter().copied().filter(|&i| !recused[k][i]).collect();
-        v.sort_by(|&a, &b| evals[k][b].total_cmp(&evals[k][a]).then(a.cmp(&b)));
+        v.sort_by(|&a, &b| evals[k][b].same_cmp(&evals[k][a]).then(a.cmp(&b)));
         v.truncate(size);
         v
     };
@@ -1248,9 +1249,7 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
         // Votes count as a share of the members free to vote for a team.
         let share = |i: usize| votes[i] as f64 / free(i).max(1) as f64;
         let mut pick = left.clone();
-        pick.sort_by(|&a, &b| {
-            share(b).total_cmp(&share(a)).then(mean_eval(b).total_cmp(&mean_eval(a))).then(a.cmp(&b))
-        });
+        pick.sort_by(|&a, &b| share(b).same_cmp(&share(a)).then(mean_eval(b).same_cmp(&mean_eval(a))).then(a.cmp(&b)));
         pick.truncate(need);
         left.retain(|i| !pick.contains(i));
         let pool: Vec<usize> = carry.iter().copied().chain(pick).collect();
@@ -1265,7 +1264,7 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
                     + mine
                         .iter()
                         .filter(|&&b| b != a)
-                        .map(|&b| compare(&ev, a, b) * (-(evals[k][a] - evals[k][b]).abs()).exp())
+                        .map(|&b| compare(&ev, a, b) * (-(evals[k][a] - evals[k][b]).abs()).same_exp())
                         .sum::<f64>()
             };
             let mut order = mine.clone();
@@ -1273,7 +1272,7 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
             order.sort_by(|&a, &b| {
                 let sa = s.iter().find(|x| x.0 == a).unwrap().1;
                 let sb = s.iter().find(|x| x.0 == b).unwrap().1;
-                sb.total_cmp(&sa).then(a.cmp(&b))
+                sb.same_cmp(&sa).then(a.cmp(&b))
             });
             for (r, &i) in order.iter().enumerate() {
                 total[i] += (r + 1) as f64;
@@ -1282,7 +1281,7 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
         }
         let mut ranked = pool.clone();
         let avg = |i: usize| if voters[i] == 0 { f64::MAX } else { total[i] / voters[i] as f64 };
-        ranked.sort_by(|&a, &b| avg(a).total_cmp(&avg(b)).then(a.cmp(&b)));
+        ranked.sort_by(|&a, &b| avg(a).same_cmp(&avg(b)).then(a.cmp(&b)));
         let take = 3.min(ranked.len()).min(25 - placed.len());
         placed.extend(&ranked[..take]);
         carry = ranked[take..].to_vec();
@@ -1294,7 +1293,7 @@ pub(crate) fn committee(w: &mut World, date: Date) -> Release {
     // follow by the members' average read.
     if placed.len() < 25 {
         let mut rest: Vec<usize> = (0..n).filter(|i| !placed.contains(i)).collect();
-        rest.sort_by(|&a, &b| mean_eval(b).total_cmp(&mean_eval(a)).then(a.cmp(&b)));
+        rest.sort_by(|&a, &b| mean_eval(b).same_cmp(&mean_eval(a)).then(a.cmp(&b)));
         placed.extend(rest.into_iter().take(25 - placed.len()));
     }
     Release { top: placed.iter().map(|&i| ev.t[i].team).collect(), points: Vec::new(), firsts: Vec::new() }

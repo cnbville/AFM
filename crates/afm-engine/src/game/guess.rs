@@ -31,6 +31,7 @@ use super::playbook::{Backfield, Formation, LOOK_COUNT, Personnel, SET_COUNT, Se
 use super::roster::{Caller, OffScheme};
 use super::tables::{self, Clock};
 use crate::player::Level;
+use crate::same::Same;
 use std::sync::OnceLock;
 
 /// The guess on one snap, on the log odds of a run.
@@ -55,11 +56,11 @@ const TIP: f64 = 3.0;
 
 fn odds(p: f64) -> f64 {
     let p = p.clamp(0.01, 0.99);
-    (p / (1.0 - p)).ln()
+    (p / (1.0 - p)).same_ln()
 }
 
 fn chance(l: f64) -> f64 {
-    1.0 / (1.0 + (-l).exp())
+    1.0 / (1.0 + (-l).same_exp())
 }
 
 impl Guess {
@@ -100,7 +101,7 @@ impl Guess {
             0
         };
         let real = tables::real_play_action_rate(sit.down, sit.togo, sit.yardline_100, sit.score_diff, sit.clock());
-        let fake = lean_odds(real, calling::fake_lean(scheme).ln());
+        let fake = lean_odds(real, calling::fake_lean(scheme).same_ln());
         Guess {
             base: -odds(calling::expected_pass(sit, scheme)),
             look: tell(shares(scheme, !sit.college)[when][off.look()], fake),
@@ -172,7 +173,7 @@ const RARE: f64 = 0.002;
 /// The log odds of a run a look adds, when `fake` of the dropbacks come off
 /// a run fake.
 fn tell([run, drop]: [f64; 2], fake: f64) -> f64 {
-    ((run + RARE) / (fake * run + (1.0 - fake) * drop + RARE)).ln()
+    ((run + RARE) / (fake * run + (1.0 - fake) * drop + RARE)).same_ln()
 }
 
 fn work_out(scheme: OffScheme, nfl: bool) -> Shares {
@@ -213,7 +214,7 @@ pub fn lesson(common: &Guess, run: bool) -> [f64; 2] {
 /// nothing of the down, so its first and tens stand for all of it.
 pub fn film_lesson(scheme: OffScheme, nfl: bool, look: usize, usual: f64, run: f64, pass: f64) -> [f64; 2] {
     let fake =
-        lean_odds(tables::real_play_action_rate(1, 10.0, 60.0, 0, Clock::Normal), calling::fake_lean(scheme).ln());
+        lean_odds(tables::real_play_action_rate(1, 10.0, 60.0, 0, Clock::Normal), calling::fake_lean(scheme).same_ln());
     let p = chance(usual + tell(shares(scheme, nfl)[0][look], fake));
     let n = run + pass;
     [n * p * (1.0 - p), run - n * p]

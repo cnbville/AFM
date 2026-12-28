@@ -24,6 +24,7 @@ use crate::open_learning::{
 use crate::player::{Level, Player};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::roots::body;
+use crate::same::Same;
 use crate::training::Family;
 use crate::training::hours::{foreseen, usual_there};
 use crate::training::instruction::{drilled_year, drills, lesson_family};
@@ -46,7 +47,7 @@ const LATELY: f64 = 0.2;
 fn usual_gain(level: Level, age: u32) -> f64 {
     let age = f64::from(age);
     // The first college years teach most.
-    let young = 0.075 * (23.0 - age).clamp(0.0, 5.0).powi(2);
+    let young = 0.075 * (23.0 - age).clamp(0.0, 5.0).same_powi(2);
     match level {
         Level::HS => 1.9,
         Level::NFL => (0.2 * (27.6 - age)).clamp(-0.6, 1.3),

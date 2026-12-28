@@ -19,6 +19,7 @@ use afm_engine::game::geom::{DT, v2};
 use afm_engine::game::sim::Agent;
 use afm_engine::player::Player;
 use afm_engine::rng::Rng;
+use afm_engine::same::Same;
 
 /// Weight bands with the real split, its share of the forty.
 const BANDS: [(f64, f64, f64, f64); 6] = [
@@ -55,10 +56,10 @@ fn fit(xy: &[(f64, f64)]) -> (f64, f64, f64) {
     let n = xy.len().max(1) as f64;
     let mx = xy.iter().map(|p| p.0).sum::<f64>() / n;
     let my = xy.iter().map(|p| p.1).sum::<f64>() / n;
-    let sxx = xy.iter().map(|p| (p.0 - mx).powi(2)).sum::<f64>();
+    let sxx = xy.iter().map(|p| (p.0 - mx).same_powi(2)).sum::<f64>();
     let sxy = xy.iter().map(|p| (p.0 - mx) * (p.1 - my)).sum::<f64>();
     let b = sxy / sxx.max(1e-12);
-    let res = (xy.iter().map(|p| (p.1 - my - b * (p.0 - mx)).powi(2)).sum::<f64>() / n).sqrt();
+    let res = (xy.iter().map(|p| (p.1 - my - b * (p.0 - mx)).same_powi(2)).sum::<f64>() / n).sqrt();
     (my, res, b)
 }
 

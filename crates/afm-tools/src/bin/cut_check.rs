@@ -11,6 +11,7 @@
 //! Usage: cut_check <world file> [eve out file]
 //! A world already on cutdown morning plays no days before the cut.
 
+use afm_engine::same::Same;
 use afm_engine::world::World;
 use afm_engine::world::pro::Status;
 use std::collections::BTreeMap;
@@ -128,7 +129,7 @@ fn main() {
         let worst = men
             .iter()
             .filter(|&(&j, o)| o.team == m.team && o.pos == m.pos && where_now(&w, j, o.team) == 0)
-            .min_by(|a, b| a.1.ovr.total_cmp(&b.1.ovr).then(a.0.cmp(b.0)));
+            .min_by(|a, b| a.1.ovr.same_cmp(&b.1.ovr).then(a.0.cmp(b.0)));
         if let Some((_, o)) = worst
             && m.ovr >= o.ovr + 5.0
         {
@@ -162,7 +163,7 @@ fn main() {
         let n = v.len() as f64;
         let ovr = v.iter().map(|m| m.ovr).sum::<f64>() / n;
         let read = v.iter().map(|m| m.read - m.ovr).sum::<f64>() / n;
-        let sd = (v.iter().map(|m| (m.read - m.ovr).powi(2)).sum::<f64>() / n).sqrt();
+        let sd = (v.iter().map(|m| (m.read - m.ovr).same_powi(2)).sum::<f64>() / n).sqrt();
         let score = v.iter().map(|m| m.score - m.ovr).sum::<f64>() / n;
         println!("  {name:<14} true {ovr:5.1}  read-true {read:+5.2} (rms {sd:4.2})  score-true {score:+5.2}");
     }

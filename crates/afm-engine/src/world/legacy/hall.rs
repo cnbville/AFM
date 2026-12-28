@@ -9,6 +9,7 @@
 //! your numbers against it, your place on the all-time list, what would
 //! move it, and the real greats from before the world's history.
 
+use crate::same::Same;
 use std::sync::OnceLock;
 
 use super::{Bank, key, memo, pay};
@@ -298,7 +299,7 @@ fn state_halls(w: &mut World) {
         if v.is_empty() {
             continue;
         }
-        v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        v.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
         let code = w.states[st].code.clone();
         for (_, c, line) in v.into_iter().take(quota(w, st)) {
             let name = w.coaches[c].name.clone();
@@ -322,7 +323,7 @@ fn national_hall(w: &mut World) {
         }
         best.push((hs_score(&rec), c, line_of(&rec)));
     }
-    best.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    best.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     for (_, c, line) in best.into_iter().take(2) {
         let name = w.coaches[c].name.clone();
         w.legacy.halls.push(Inducted { coach: c as u32, name, hall: "US".into(), year, line });

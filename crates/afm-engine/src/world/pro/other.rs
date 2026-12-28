@@ -12,6 +12,7 @@
 //! history (see `docs/world-model.md`, "Final build lane 4").
 
 use crate::calendar::date_text;
+use crate::same::Same;
 use std::collections::{HashMap, HashSet};
 
 use rayon::prelude::*;
@@ -484,7 +485,7 @@ pub fn season_span(k: u8, year: i32) -> Option<(Date, Date, Date)> {
         Playoff::None => 0,
         Playoff::Cfl => 3,
         Playoff::PerDiv => 2,
-        Playoff::Top(n) => (n.max(2) as f64).log2().ceil() as i32,
+        Playoff::Top(n) => (n.max(2) as f64).same_log2().ceil() as i32,
     };
     Some((f.start, f.start.add(7 * (reg / 2)), f.start.add(7 * (reg + rounds))))
 }
@@ -1057,7 +1058,7 @@ fn fill(w: &mut World, d: Date, k: u8, fr: usize, size: usize) {
         pool.entry(p.player.position).or_default().push((i, v));
     }
     for v in pool.values_mut().chain(nat_street.values_mut()) {
-        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v.sort_by(|a, b| b.1.same_cmp(&a.1));
     }
     // The CFL's ratio: the Canadians it needs come first, at the spots
     // Canadians fill on real rosters (the interior line, safety,
@@ -1150,7 +1151,7 @@ fn fill(w: &mut World, d: Date, k: u8, fr: usize, size: usize) {
             .filter(|&i| w.people[i as usize].player.position == pos)
             .map(|i| (w.people[i as usize].player.overall(), i))
             .collect();
-        here.sort_by(|a, b| a.0.total_cmp(&b.0));
+        here.sort_by(|a, b| a.0.same_cmp(&b.0));
         let mut over = here.len().saturating_sub(n);
         for &(_, i) in &here {
             if over == 0 {
@@ -1716,7 +1717,7 @@ pub(crate) fn ratio_starters_from(
         .map(|&pos| {
             let mut v: Vec<(f64, u32)> =
                 ps.iter().filter(|p| p.position == pos).map(|p| (p.overall_at(pos), p.id)).collect();
-            v.sort_by(|a, b| b.0.total_cmp(&a.0));
+            v.sort_by(|a, b| b.0.same_cmp(&a.0));
             if let Some((_, ids)) = order.iter().find(|(p, _)| *p == pos) {
                 // His listed men, then the rest as the staff ranks them.
                 let mut listed: Vec<(f64, u32)> = ids
@@ -2104,7 +2105,7 @@ fn finish(w: &mut World, d: Date, li: usize, f: &Format, note: &'static str) {
     let final_score =
         title.map_or([0, 0], |g| if Some(g.home) == champion { g.score } else { [g.score[1], g.score[0]] });
     let mut table = live.table.clone();
-    table.sort_by(|a, b| b.pct().total_cmp(&a.pct()).then(b.pf.cmp(&a.pf)));
+    table.sort_by(|a, b| b.pct().same_cmp(&a.pct()).then(b.pf.cmp(&a.pf)));
     let games = std::mem::take(&mut live.games);
     let season = Season { league: k, year, table: table.clone(), champion, runner_up, final_score, note, games };
     w.others.live.remove(li);

@@ -1,6 +1,7 @@
 //! The coaching market (realism audit item 6): a coach's pay is bid up by
 //! the market and his results, not set by the job alone.
 
+use crate::same::Same;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
 use crate::world::folk::hiring::pay_now;
@@ -98,7 +99,7 @@ fn the_pay_line_follows_what_the_department_earns() {
             (earned, salary(&w, Employer::College(p), Role::HeadCoach), college::tier(&w, p, w.year))
         })
         .collect();
-    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+    rows.sort_by(|a, b| a.0.same_cmp(&b.0));
     for x in rows.windows(2) {
         assert!(x[1].1 >= x[0].1, "more money, no less pay: {:?} then {:?}", x[0], x[1]);
     }
@@ -123,7 +124,7 @@ fn a_newcomer_from_high_school_is_priced_from_his_own_pay() {
     let rich = *progs
         .iter()
         .max_by(|&&a, &&b| {
-            salary(&w, Employer::College(a), Role::OffensiveCoordinator).total_cmp(&salary(
+            salary(&w, Employer::College(a), Role::OffensiveCoordinator).same_cmp(&salary(
                 &w,
                 Employer::College(b),
                 Role::OffensiveCoordinator,

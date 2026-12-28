@@ -7,6 +7,7 @@
 
 use super::geom::{DT, V2};
 use super::sim::{Ball, Frame, Job, Sim};
+use crate::same::Same;
 
 /// No partner, no holder.
 pub const NONE: u8 = 255;
@@ -160,7 +161,7 @@ fn ball_z(sim: &Sim) -> f64 {
             let thrower_h = sim
                 .agents
                 .iter()
-                .min_by(|a, b| a.pos.dist(from).total_cmp(&b.pos.dist(from)))
+                .min_by(|a, b| a.pos.dist(from).same_cmp(&b.pos.dist(from)))
                 .map_or(75.0, |a| sim.teams[a.side][a.p].height);
             let h0 = thrower_h * 1.12 / 36.0;
             let h1 = if target.is_some() { CATCH_Z } else { 0.0 };
@@ -275,7 +276,7 @@ pub(crate) fn frame(sim: &Sim, prev: &[Frame]) -> Frame {
                 _ => Act::Stand,
             }
         };
-        poses.push(Pose { face: face.y.atan2(face.x) as f32, act, with });
+        poses.push(Pose { face: face.y.same_atan2(face.x) as f32, act, with });
     }
     Frame {
         t,
@@ -290,5 +291,5 @@ pub(crate) fn frame(sim: &Sim, prev: &[Frame]) -> Frame {
 
 /// A frame's facing as a unit vector.
 pub fn facing(p: &Pose) -> V2 {
-    super::geom::v2((p.face as f64).cos(), (p.face as f64).sin())
+    super::geom::v2((p.face as f64).same_cos(), (p.face as f64).same_sin())
 }

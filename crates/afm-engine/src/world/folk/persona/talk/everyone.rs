@@ -48,6 +48,7 @@ use super::leverage::{
 };
 use super::reach;
 use super::stakes;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Post, Role};
 use crate::world::departments::{self, Area};
@@ -211,9 +212,9 @@ fn record_by(wins: u32, losses: u32) -> f32 {
 fn name_by(his: f64, other: f64) -> f32 {
     let d = his - other;
     if d.abs() >= NAME_FAR {
-        2.0 * NAME_BY * d.signum() as f32
+        2.0 * NAME_BY * d.same_signum() as f32
     } else if d.abs() >= NAME_OFF {
-        NAME_BY * d.signum() as f32
+        NAME_BY * d.same_signum() as f32
     } else {
         0.0
     }
@@ -371,9 +372,9 @@ fn his_record(w: &World, c: usize, team: Team, role: Role, f: &mut Vec<Factor>, 
         let usual = rooms::usual_points(team);
         let off = if scored { (x - usual) / usual } else { (usual - x) / usual };
         let by = if off.abs() >= super::leverage::FAR {
-            super::leverage::UNIT_FAR_BY * off.signum() as f32
+            super::leverage::UNIT_FAR_BY * off.same_signum() as f32
         } else if off.abs() >= super::leverage::OFF {
-            super::leverage::UNIT_BY * off.signum() as f32
+            super::leverage::UNIT_BY * off.same_signum() as f32
         } else {
             0.0
         };

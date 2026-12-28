@@ -4,6 +4,7 @@
 //! writes once a week, one list, when ones you value have ten days or fewer.
 
 use crate::calendar::Date;
+use crate::same::Same;
 use crate::world::combines::{self, Stop};
 use crate::world::ground::leads::{self, How, Lead};
 use crate::world::ground::window::{self, Kind};
@@ -23,7 +24,7 @@ fn ready() -> (World, usize, Vec<u32>, Date, Stop) {
     let (state, town) = (school.state, geo::place(school.state, &school.town));
     let stop = combines::stops(y)
         .into_iter()
-        .min_by(|a, b| geo::miles_between(town, a.place()).total_cmp(&geo::miles_between(town, b.place())))
+        .min_by(|a, b| geo::miles_between(town, a.place()).same_cmp(&geo::miles_between(town, b.place())))
         .unwrap();
     let day = stop.date;
     let picks: Vec<usize> =

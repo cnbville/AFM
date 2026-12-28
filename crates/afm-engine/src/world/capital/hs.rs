@@ -31,6 +31,7 @@
 //! Claude's (proposed, not confirmed).
 
 use crate::calendar::date_text;
+use crate::same::Same;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{Date, Event, Kind, Level, Loudness, Weekday};
@@ -211,7 +212,7 @@ pub fn target(w: &World, h: usize, r: HsRoom) -> f64 {
     match r {
         HsRoom::Stadium => {
             let c = base_crowd(w, h);
-            clamp(1.0 + 4.0 * (c / 200.0).ln() / (12_000.0f64 / 200.0).ln(), 0.8, 5.0)
+            clamp(1.0 + 4.0 * (c / 200.0).same_ln() / (12_000.0f64 / 200.0).same_ln(), 0.8, 5.0)
         }
         HsRoom::Turf => clamp(1.5 + 3.0 * s.resources, 0.0, 5.0),
         HsRoom::Locker => clamp(0.8 + 3.2 * s.resources + 0.4 * s.prestige, 0.5, 5.0),
@@ -342,12 +343,12 @@ fn boosters(w: &mut World) {
             .into_iter()
             .map(|r| (r, target(w, h, r) - c.level(r)))
             .filter(|x| x.1 >= 0.5)
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .max_by(|a, b| a.1.same_cmp(&b.1))
         else {
             continue;
         };
         let k = project_for(r);
-        let cost = PROJECTS[k].1 * 1.03f64.powi(year - 2026);
+        let cost = PROJECTS[k].1 * 1.03f64.same_powi(year - 2026);
         let money = w.finance.hs[h].budget.l[crate::world::finance::hs::PURCHASES_LINE] as f64;
         let chance = clamp(0.25 * behind, 0.0, 0.6) * clamp(2.0 * money / cost.max(1.0), 0.0, 1.0);
         if super::draw(w, 67, (h as u64) << 16 ^ year as u64) < chance {
@@ -757,7 +758,7 @@ pub fn yes_parts(w: &World, b: &Bond) -> YesParts {
     let win = if games == 0 { 0.5 } else { wins as f64 / games as f64 };
     let crowd = d.iter().map(|&h| crate::world::finance::hs::usual_crowd(w, h) as f64).sum::<f64>();
     let size = d.iter().map(|&h| 350.0 + 0.9 * w.high_schools[h].enrollment as f64).sum::<f64>();
-    let crowds = clamp(0.02 * (crowd / size.max(1.0)).ln(), -0.03, 0.03);
+    let crowds = clamp(0.02 * (crowd / size.max(1.0)).same_ln(), -0.03, 0.03);
     let enrollment: f64 = d.iter().map(|&h| w.high_schools[h].enrollment as f64).sum();
     let burden = b.cost / (enrollment.max(100.0) * 25_000.0 * hs_index(b.day.year()) / hs_index(2026).max(1e-9));
     let culture = w.states[s.state].culture.clamp(-1.0, 1.5);

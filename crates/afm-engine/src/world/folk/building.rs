@@ -46,6 +46,7 @@ use super::talks::Reason;
 use super::{Team, bonds, roll};
 use crate::calendar::{Date, Level, Zone};
 use crate::player::Trait;
+use crate::same::Same;
 use crate::world::grades::TermKind;
 use crate::world::people::{Staffer, Who as Dept};
 use crate::world::{Stage, World};
@@ -1070,7 +1071,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
             moments.push((weight, m));
         }
     }
-    moments.sort_by(|a, b| b.0.total_cmp(&a.0));
+    moments.sort_by(|a, b| b.0.same_cmp(&a.0));
     let moments: Vec<Moment> = moments.into_iter().take(MOST).map(|x| x.1).collect();
     Some(Here { section: s, place: here, words: here.words(), around: around(w, here), moments })
 }

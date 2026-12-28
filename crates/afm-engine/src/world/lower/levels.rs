@@ -18,6 +18,7 @@ use super::leagues::{self, go, place};
 use super::{Fit, Read, closed_league, fit, key, least, members, moving, next_home, takes};
 use crate::numbers::num;
 use crate::rng::clamp;
+use crate::same::Same;
 use crate::world::World;
 use crate::world::data::{self, Division};
 use crate::world::finance::{college, draw, realign};
@@ -242,7 +243,7 @@ pub(super) fn middle(d: Division) -> f64 {
         Division::D3 => 2_480.0,
         Division::JUCO => 3_500.0,
     };
-    n.ln()
+    n.same_ln()
 }
 
 /// Whether a school has been at its level long enough to change it: five
@@ -271,7 +272,7 @@ pub(crate) fn leaves(p: &Program, to: Division) -> f64 {
         return 0.0;
     }
     let held = p.division == Division::D3 || matches!(to, Division::D2 | Division::NAIA);
-    if held { (-STAYS * super::choosy(p)).exp() } else { 1.0 }
+    if held { (-STAYS * super::choosy(p)).same_exp() } else { 1.0 }
 }
 
 /// The chance in a year that a school starts the climb to a level.
@@ -284,8 +285,8 @@ fn pull(w: &World, read: &Read, p: usize, to: Division) -> f64 {
     {
         return 0.0;
     }
-    let size = clamp((UP_SIZE * (read.size(p) - middle(prog.division))).exp(), 0.05, 6.0);
-    rate * size * (UP_FORM * (read.form(p) - 0.5)).exp() * leaves(prog, to)
+    let size = clamp((UP_SIZE * (read.size(p) - middle(prog.division))).same_exp(), 0.05, 6.0);
+    rate * size * (UP_FORM * (read.form(p) - 0.5)).same_exp() * leaves(prog, to)
 }
 
 /// The schools below that start the climb to a level this summer and find
@@ -338,7 +339,7 @@ pub(crate) fn call_up(w: &mut World, read: &Read, to: Division, name: &str, year
             ready.push((f.members(), p));
         }
     }
-    ready.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    ready.sort_by(|a, b| b.0.same_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut took = 0;
     for (_, p) in ready.into_iter().take(3 * room) {
         if took >= room {
@@ -387,8 +388,8 @@ pub(crate) fn step_down(w: &mut World, read: &Read, year: i32) {
             if to == Division::D3 && (super::stops::public(prog) || read.black[p]) {
                 continue;
             }
-            let small = clamp((DOWN_SIZE * (middle(d) - read.size(p))).exp(), 0.1, 6.0);
-            let losing = (DOWN_FORM * (0.5 - read.form(p))).exp();
+            let small = clamp((DOWN_SIZE * (middle(d) - read.size(p))).same_exp(), 0.1, 6.0);
+            let losing = (DOWN_FORM * (0.5 - read.form(p))).same_exp();
             let chance = rate * small * losing * leaves(prog, to);
             if draw(w, 0x2ECB + to as u64, p as u64, year) >= chance || !rooted(w, p, year) {
                 continue;

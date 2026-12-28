@@ -15,6 +15,7 @@
 //! `docs/reference/how-it-works/recruiting.md`, "Academics and
 //! eligibility". Sizes proposed, not confirmed.
 
+use crate::same::Same;
 use rayon::prelude::*;
 
 use super::data::Division;
@@ -670,7 +671,7 @@ pub(crate) fn ruled_out(w: &mut World) -> (u32, u32) {
         let id = p.player.id;
         let love = (p.player.personality.love_of_game / 20.0).clamp(0.0, 1.0);
         let left = super::eligibility::juco_open(p) && !super::college::no_season_left(p, Division::JUCO, season - 1);
-        let go = left && key_uniform(seed, id as u64) < love.powf(JUCO_POW);
+        let go = left && key_uniform(seed, id as u64) < love.same_powf(JUCO_POW);
         let to = go.then(|| nearest_juco(w, &room, p.home_state)).flatten();
         super::front_office::college::drop_deals(w, id);
         let from = w.program_name(c).to_string();
@@ -758,7 +759,7 @@ pub(super) fn nearest_juco(w: &World, room: &[isize], home: usize) -> Option<usi
             (u8::from(q.state == home), q.footprint.get(home).copied().unwrap_or(0.0))
         };
         let (ka, kb) = (key(a), key(b));
-        ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1)).then(b.cmp(&a))
+        ka.0.cmp(&kb.0).then(ka.1.same_cmp(&kb.1)).then(b.cmp(&a))
     })
 }
 
