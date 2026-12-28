@@ -35,6 +35,9 @@ name: Draft check (world)
 #   and how they grow (qb_check), beside real careers
 #   (tools/nfl/quarterbacks.py). A standard career's world is played on with
 #   NFL games on the engine, 15 minutes a season, 12 seasons the most.
+# - careers: every read of finished growth runs at once: how careers run
+#   (tools/gen2/careers.py), whether the draft's order holds and who starts
+#   (tools/gen2/order.py), playing time, the undrafted and late risers.
 # By hand only, about an hour on a runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 run-name: "Draft check ${{ inputs.check }} ${{ inputs.tag }} ${{ inputs.rules }} luck ${{ inputs.luck }} ${{ inputs.tune }}"
@@ -94,7 +97,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install -q pandas numpy
           mkdir -p "$RUNNER_TEMP/careers"
-          arms=()
+          arms=() whole=() pros=() men=()
           for r in $RUNS; do
             name=${r%%=*} of=${r#*=} arm=${r##*:}
             [ "$arm" = "$r" ] && arm=open
@@ -102,12 +105,22 @@ jobs:
             gh run download "${of%%:*}" -n "draft-check-$arm" -D "$dir"
             # A run its runner stopped at the time limit left the file as it was.
             [ ! -f "$dir/draft-check.men.csv" ] || gzip "$dir/draft-check.men.csv"
-            if [ "$CHECK" = careers ]; then arms+=("$name=$dir"); elif [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
+            whole+=("$name=$dir") pros+=("$name=$dir/draft-check.pros") men+=("$name=$dir/draft-check.men.csv.gz")
+            if [ -d "$dir/draft-check.pros" ] && [ "$CHECK" != risers ]; then arms+=("$name=$dir/draft-check.pros"); else arms+=("$name=$dir/draft-check.men.csv.gz"); fi
           done
           if [ "$CHECK" = undrafted ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/undrafted.py 2026 2032 5 2027 "${arms[@]}" | tee risers.txt
           elif [ "$CHECK" = careers ]; then
-            "$RUNNER_TEMP/py/bin/python" -I tools/gen2/careers.py $SEASONS "${arms[@]}" | tee risers.txt
+            # Every read at once, each on its own core.
+            py="$RUNNER_TEMP/py/bin/python -I tools/gen2" out="$RUNNER_TEMP/out" last=${SEASONS#* }
+            mkdir -p "$out"
+            $py/careers.py $SEASONS "${whole[@]}" > "$out/1" 2>&1 &
+            $py/order.py $SEASONS 2027 "$last" "${pros[@]}" > "$out/2" 2>&1 &
+            $py/playing_time.py $SEASONS "${pros[@]}" > "$out/3" 2>&1 &
+            $py/undrafted.py 2027 $((last - 4)) 5 ${SEASONS% *} "${pros[@]}" > "$out/4" 2>&1 &
+            wait
+            $py/risers.py "${men[@]}" > "$out/5" 2>&1 || true
+            cat "$out"/* | tee risers.txt
           elif [ "$CHECK" = playing ]; then
             "$RUNNER_TEMP/py/bin/python" -I tools/gen2/playing_time.py $SEASONS "${arms[@]}" | tee risers.txt
           else
