@@ -10,7 +10,8 @@ name: World Reader app
 on:
   push:
     branches: [main]
-    paths: ["reader/**", "crates/afm-reader-app/**", "crates/afm-reader/**", "crates/afm-engine/**", ".github/workflows/reader-app.yml"]
+    paths: ["reader/**", "crates/afm-reader-app/**", "crates/afm-reader/**", "crates/afm-engine/**", ".github/workflows/reader-app.yml",
+      ".github/scripts/mac-compile.sh", ".github/scripts/mac-link.sh", ".github/scripts/mac/**"]
   workflow_dispatch:
 permissions:
   contents: write
