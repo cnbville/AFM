@@ -33,12 +33,13 @@ fn star() -> Wait {
 }
 
 /// A big ego needs the ball and professionalism keeps it in: the usual man
-/// needs nothing, a professional next to nothing whatever his ego, and no point of either is a step.
+/// needs nothing, a professional never enough for his sideline to see it
+/// (`SHOWS`) whatever his ego, and no point of either is a step.
 #[test]
 fn his_makeup_decides() {
     assert_eq!(need_of(10.0, 10.0), 0.0);
     for ego in 1..=20 {
-        assert!(need_of(ego as f64, 19.0) < 0.1, "a professional with an ego of {ego}");
+        assert!(need_of(ego as f64, 19.0) < 0.3, "a professional with an ego of {ego}");
     }
     assert!(need_of(18.0, 6.0) > 0.9 && need_of(15.0, 9.0) > 0.4 && need_of(12.0, 12.0) == 0.0);
     for ego in 1..20 {
