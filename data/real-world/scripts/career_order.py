@@ -28,6 +28,9 @@ GROUP = {
     "MLB": "front seven", "CB": "CB", "DB": "CB", "S": "S", "FS": "S", "SS": "S", "SAF": "S",
 }  # fmt: skip
 
+# By number, so that comp picks and a world's rounds count alike.
+ROUNDS = [("picks 1-32", 1, 32), ("33-64", 33, 64), ("65-105", 65, 105), ("106-176", 106, 176), ("177 on", 177, 300)]
+
 
 def figures(m, classes, first, last):
     """`m` has a row a man and season: id, season, entry, pick (0 undrafted),
@@ -53,6 +56,13 @@ def figures(m, classes, first, last):
     w = d.assign(k=d.season - d.entry + 1).pivot_table(index="id", columns="k", values="share", aggfunc="sum")
     w = w.reindex(index=man.index, columns=range(1, 8)).fillna(0)
     end = int(m.season.max())
+    five = man.entry + 4 <= end
+    starts = (w[[1, 2, 3, 4, 5]] >= 0.5).sum(axis=1)[five]
+    pick = man["pick"][five]
+    for name, lo, hi in ROUNDS:
+        by = pick.between(lo, hi)
+        f[f"{name}: never start in five years, in 100"] = 100 * (starts[by] == 0).mean()
+        f[f"{name}: start in three or more, in 100"] = 100 * (starts[by] >= 3).mean()
     for k in range(1, 7):
         by = man.entry + k - 1 <= end
         if by.sum() > 100:
