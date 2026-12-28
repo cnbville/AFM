@@ -94,16 +94,19 @@ fn a_club_believes_in_the_quarterback_it_drafted_until_he_plays() {
     let (mut w, t, _, him) = room(8.0, 1);
     let held = |w: &World| pro::held_for(w, t, him);
     let first = held(&w);
-    let mut last = first;
-    for pick in [20, 40, 100, 250] {
-        w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, pick, t));
-        assert!(held(&w) < last, "pick {pick}: {} {last}", held(&w));
-        last = held(&w);
-    }
     // Another club's pick is only what he is.
     w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, 1, t + 1));
     let plain = held(&w);
     assert!(plain < first);
+    let mut last = first;
+    for pick in [20, 40, 250] {
+        w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, pick, t));
+        let now = held(&w);
+        // Nobody is held for less than he is.
+        assert!(now < last && now >= plain, "pick {pick}: {now} after {last}, plain {plain}");
+        last = now;
+    }
+    assert_eq!(last, plain, "a last-rounder is only what he is");
     // Half of what proves him clears half of it, all of it all.
     w.people[him].pro.as_mut().unwrap().draft = Some((w.year, 1, 1, t));
     play(&mut w, him, 400);

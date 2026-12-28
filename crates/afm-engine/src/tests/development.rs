@@ -41,7 +41,9 @@ fn peaks_speed_in_the_mid_20s_and_awareness_around_30() {
 
 #[test]
 fn keeps_kickers_and_quarterbacks_going_longer_than_running_backs() {
-    let peak_age = |position: Position| {
+    // The last season within 3 points of his best: a quarterback is level from
+    // 24 on, so the season of his very best says little.
+    let good_until = |position: Position| {
         let mut rng = Rng::new(format!("peak-{position}"));
         let ages: Vec<f64> = (0..300)
             .map(|_| {
@@ -49,24 +51,25 @@ fn keeps_kickers_and_quarterbacks_going_longer_than_running_backs() {
                     &mut rng,
                     ProspectOptions { position: Some(position), talent_z: Some(3.0), ..Default::default() },
                 );
-                let mut best = (0.0, 0.0);
+                let mut years = Vec::new();
                 while p.age < 40 {
                     {
                         let ctx = context_for(p.age);
                         develop_season(&mut p, &ctx, &mut rng)
                     };
-                    if p.overall() > best.0 {
-                        best = (p.overall(), p.age as f64);
-                    }
+                    years.push((p.overall(), p.age as f64));
                 }
-                best.1
+                let best = years.iter().map(|y| y.0).fold(0.0, f64::max);
+                years.iter().rev().find(|y| y.0 > best - 3.0).unwrap().1
             })
             .collect();
         mean(&ages)
     };
-    let rb = peak_age(Position::RB);
-    assert!(peak_age(Position::QB) > rb + 3.0);
-    assert!(peak_age(Position::K) > rb + 5.0);
+    let rb = good_until(Position::RB);
+    let (qb, k) = (good_until(Position::QB), good_until(Position::K));
+    eprintln!("within 3 points of his best until: RB {rb:.1}, QB {qb:.1}, K {k:.1}");
+    assert!(qb > rb + 3.0, "QB {qb:.1}, RB {rb:.1}");
+    assert!(k > rb + 5.0, "K {k:.1}, RB {rb:.1}");
 }
 
 #[test]
