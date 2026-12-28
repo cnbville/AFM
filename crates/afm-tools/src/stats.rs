@@ -232,6 +232,17 @@ pub struct Specialists {
     pub signed: usize,
     pub seasons_at_38_plus: f64,
     pub oldest_season: u32,
+    pub drafted: usize,
+    /// Earliest round one was drafted in (None if none was).
+    pub earliest_round: Option<u32>,
+}
+
+/// The median last season of NFL careers of four years or more
+/// (`median_last_age`).
+#[derive(Serialize, Debug, PartialEq)]
+pub struct LastAge {
+    pub qb: f64,
+    pub rb: f64,
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -239,6 +250,7 @@ pub struct Nfl {
     pub season_overall: SeasonOverall,
     pub career_length: CareerLength,
     pub median_peak_age: PeakAge,
+    pub median_last_age: LastAge,
     /// Upside veterans of 33-35 still show above their rating.
     pub veteran_potential_gap: f64,
     pub specialists: Specialists,
@@ -574,6 +586,10 @@ pub fn summarize(result: &CohortResult) -> Summary {
                 round7: round(mean(&late_round.iter().map(|r| r.nfl_seasons as f64).collect::<Vec<_>>()), 2),
                 udfa: round(mean(&pros.iter().filter(|r| r.udfa).map(|r| r.nfl_seasons as f64).collect::<Vec<_>>()), 2),
             },
+            median_last_age: LastAge {
+                qb: median_last_age(records, Position::QB),
+                rb: median_last_age(records, Position::RB),
+            },
             median_peak_age: PeakAge {
                 all_but_kp: median(&peak_ages_by(&[
                     Position::QB,
@@ -614,6 +630,8 @@ pub fn summarize(result: &CohortResult) -> Summary {
                     specialist_nfl_rows.len(),
                 )),
                 oldest_season: specialist_nfl_rows.iter().map(|s| s.age).max().unwrap_or(0),
+                drafted: drafted.iter().filter(|r| is_specialist(r)).count(),
+                earliest_round: drafted.iter().filter(|r| is_specialist(r)).map(|r| round_of(r)).min(),
             },
         },
         small_schools: SmallSchools {
